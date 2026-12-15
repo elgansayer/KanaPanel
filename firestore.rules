@@ -1,0 +1,347 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.size() >= 2 && slug.size() <= 80 && slug.matches('^[a-z0-9-]+$');
+    }
+
+    function isSafeUrlOrEmpty(val, maxLen) {
+      return val is string
+        && val.size() <= maxLen
+        && (val == '' || val.matches('^(https://|/[^/]).*'));
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Blueprints (Pillar 2: Anti-Update-Gap) ---
+    function isValidSettings(s) {
+      return s is map
+        && s.keys().hasAll([
+          'fontSize', 'lineHeight', 'letterSpacing', 'fontFamily',
+          'theme', 'showOriginalJp', 'showSpeakerLabels', 'showRomaji', 'showTranslation'
+        ])
+        && s.keys().hasOnly([
+          'fontSize', 'lineHeight', 'letterSpacing', 'fontFamily',
+          'theme', 'showOriginalJp', 'showSpeakerLabels', 'showRomaji', 'showTranslation'
+        ])
+        && s.fontSize is number && s.fontSize >= 18 && s.fontSize <= 56
+        && s.lineHeight is string && s.lineHeight in ['normal', 'relaxed', 'loose']
+        && s.letterSpacing is string && s.letterSpacing in ['normal', 'wide', 'wider']
+        && s.fontFamily is string && s.fontFamily in ['biz-udpgothic', 'noto-sans-jp', 'system-sans']
+        && s.theme is string && s.theme in ['dark-hc', 'yellow-black', 'light-hc', 'sepia']
+        && s.showOriginalJp is bool
+        && s.showSpeakerLabels is bool
+        && s.showRomaji is bool
+        && s.showTranslation is bool;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'settings', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'settings', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() <= 100
+        && isSafeUrlOrEmpty(data.photoURL, 500)
+        && isValidSettings(data.settings)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLanguageIslandEntry(data, userId, itemId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'kind', 'kana', 'originalJp', 'romaji',
+          'translation', 'seriesTitle', 'chapterTitle', 'savedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'kind', 'kana', 'originalJp', 'romaji',
+          'translation', 'seriesTitle', 'chapterTitle', 'savedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == itemId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.kind is string && data.kind in ['word', 'sentence']
+        && data.kana is string && data.kana.size() >= 1 && data.kana.size() <= 500
+        && data.originalJp is string && data.originalJp.size() <= 500
+        && data.romaji is string && data.romaji.size() <= 800
+        && data.translation is string && data.translation.size() <= 800
+        && data.seriesTitle is string && data.seriesTitle.size() <= 200
+        && data.chapterTitle is string && data.chapterTitle.size() <= 200
+        && data.savedAt is number && data.savedAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSeriesProgress(data, userId, seriesSlug) {
+      return data.keys().hasAll([
+          'seriesSlug', 'ownerId', 'lastChapterId', 'scrollY', 'readChapters', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'seriesSlug', 'ownerId', 'lastChapterId', 'scrollY', 'readChapters', 'createdAt', 'updatedAt'
+        ])
+        && data.seriesSlug is string && data.seriesSlug == seriesSlug && isValidSlug(data.seriesSlug)
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.lastChapterId is string && data.lastChapterId.size() <= 128
+        && data.scrollY is number && data.scrollY >= 0 && data.scrollY <= 1000000
+        && data.readChapters is list && data.readChapters.size() <= 500
+        && (data.readChapters.size() == 0 || (data.readChapters[0] is string && data.readChapters[0].size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSharedSeries(data, seriesSlug) {
+      return data.keys().hasAll([
+          'seriesSlug', 'englishTitle', 'japaneseTitle', 'titleKana',
+          'coverImageUrl', 'sourceSite', 'startUrl', 'lastEpisodeUrl',
+          'manifestUrl', 'chapterCount', 'sourceType', 'isPublic',
+          'createdByUid', 'createdByName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'seriesSlug', 'englishTitle', 'japaneseTitle', 'titleKana',
+          'coverImageUrl', 'sourceSite', 'startUrl', 'lastEpisodeUrl',
+          'manifestUrl', 'chapterCount', 'sourceType', 'isPublic',
+          'createdByUid', 'createdByName', 'createdAt', 'updatedAt'
+        ])
+        && data.seriesSlug is string && data.seriesSlug == seriesSlug && isValidSlug(data.seriesSlug)
+        && data.englishTitle is string && data.englishTitle.size() >= 1 && data.englishTitle.size() <= 160
+        && data.japaneseTitle is string && data.japaneseTitle.size() >= 1 && data.japaneseTitle.size() <= 160
+        && data.titleKana is string && data.titleKana.size() >= 1 && data.titleKana.size() <= 200
+        && isSafeUrlOrEmpty(data.coverImageUrl, 1000)
+        && data.sourceSite is string && data.sourceSite.size() >= 1 && data.sourceSite.size() <= 120
+        && data.startUrl is string && data.startUrl.size() >= 1 && data.startUrl.size() <= 500 && data.startUrl.matches('^https://.*')
+        && isSafeUrlOrEmpty(data.lastEpisodeUrl, 500)
+        && isSafeUrlOrEmpty(data.manifestUrl, 500)
+        && data.chapterCount is number && data.chapterCount >= 0 && data.chapterCount <= 5000
+        && data.sourceType is string && data.sourceType in ['bundled', 'uploaded', 'scraped']
+        && data.isPublic is bool && data.isPublic == true
+        && data.createdByUid is string && isValidId(data.createdByUid)
+        && data.createdByName is string && data.createdByName.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSharedChapter(data, seriesSlug, chapterId) {
+      return data.keys().hasAll([
+          'chapterId', 'seriesSlug', 'chapterNumber', 'title', 'titleKana',
+          'sourceUri', 'dataUrl', 'panelCount', 'hasSpacedKana',
+          'isPublic', 'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'chapterId', 'seriesSlug', 'chapterNumber', 'title', 'titleKana',
+          'sourceUri', 'dataUrl', 'panelCount', 'hasSpacedKana', 'panels',
+          'isPublic', 'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.chapterId is string && data.chapterId == chapterId && isValidId(data.chapterId)
+        && data.seriesSlug is string && data.seriesSlug == seriesSlug && isValidSlug(data.seriesSlug)
+        && data.chapterNumber is number && data.chapterNumber >= 0 && data.chapterNumber <= 10000
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.titleKana is string && data.titleKana.size() <= 250
+        && isSafeUrlOrEmpty(data.sourceUri, 500)
+        && isSafeUrlOrEmpty(data.dataUrl, 500)
+        && data.panelCount is number && data.panelCount >= 0 && data.panelCount <= 500
+        && data.hasSpacedKana is bool
+        && (!('panels' in data) || (data.panels is list && data.panels.size() <= 150 && (data.panels.size() == 0 || data.panels[0] is map)))
+        && data.isPublic is bool && data.isPublic == true
+        && data.createdByUid is string && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: /users/{userId} (Strict Private Owner Isolation) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'settings', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Subcollection: /users/{userId}/island/{itemId}
+      match /island/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isValidLanguageIslandEntry(incoming(), userId, itemId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isValidLanguageIslandEntry(incoming(), userId, itemId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'kana', 'originalJp', 'romaji', 'translation', 'seriesTitle', 'chapterTitle', 'savedAt', 'updatedAt'
+          ])
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+      }
+
+      // Subcollection: /users/{userId}/progress/{seriesSlug}
+      match /progress/{seriesSlug} {
+        allow get: if isValidId(userId) && isValidSlug(seriesSlug) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidSlug(seriesSlug)
+          && isValidSeriesProgress(incoming(), userId, seriesSlug)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidSlug(seriesSlug)
+          && isValidSeriesProgress(incoming(), userId, seriesSlug)
+          && incoming().ownerId == existing().ownerId
+          && incoming().seriesSlug == existing().seriesSlug
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'lastChapterId', 'scrollY', 'readChapters', 'updatedAt'
+          ])
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isValidId(userId) && isValidSlug(seriesSlug) && isOwner(userId);
+      }
+    }
+
+    // --- Collection: /series/{seriesSlug} (Shared Community Manga Gallery) ---
+    match /series/{seriesSlug} {
+      allow get: if isValidSlug(seriesSlug) && resource.data.isPublic == true;
+      allow list: if resource.data.isPublic == true;
+
+      allow create: if isVerifiedUser()
+        && isValidSlug(seriesSlug)
+        && isValidSharedSeries(incoming(), seriesSlug)
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidSlug(seriesSlug)
+        && isValidSharedSeries(incoming(), seriesSlug)
+        && incoming().seriesSlug == existing().seriesSlug
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Creator updates series metadata
+          (existing().createdByUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'englishTitle', 'japaneseTitle', 'titleKana', 'coverImageUrl',
+              'lastEpisodeUrl', 'manifestUrl', 'chapterCount', 'sourceType', 'updatedAt'
+            ]))
+          ||
+          // Action 2: Community contributor adds newly synced chapters (non-destructive)
+          (incoming().chapterCount >= existing().chapterCount
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'lastEpisodeUrl', 'manifestUrl', 'chapterCount', 'sourceType', 'updatedAt'
+            ]))
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidSlug(seriesSlug)
+        && existing().createdByUid == request.auth.uid;
+
+      // Subcollection: /series/{seriesSlug}/chapters/{chapterId}
+      match /chapters/{chapterId} {
+        allow get: if isValidSlug(seriesSlug)
+          && isValidId(chapterId)
+          && resource.data.isPublic == true
+          && exists(/databases/$(database)/documents/series/$(seriesSlug))
+          && get(/databases/$(database)/documents/series/$(seriesSlug)).data.isPublic == true;
+        allow list: if isValidSlug(seriesSlug)
+          && resource.data.isPublic == true
+          && exists(/databases/$(database)/documents/series/$(seriesSlug))
+          && get(/databases/$(database)/documents/series/$(seriesSlug)).data.isPublic == true;
+
+        allow create: if isVerifiedUser()
+          && isValidSlug(seriesSlug)
+          && isValidId(chapterId)
+          && isValidSharedChapter(incoming(), seriesSlug, chapterId)
+          && incoming().createdByUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/series/$(seriesSlug));
+
+        allow update: if isVerifiedUser()
+          && isValidSlug(seriesSlug)
+          && isValidId(chapterId)
+          && isValidSharedChapter(incoming(), seriesSlug, chapterId)
+          && incoming().seriesSlug == existing().seriesSlug
+          && incoming().chapterId == existing().chapterId
+          && incoming().createdByUid == existing().createdByUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action 1: Chapter uploader updates chapter content
+            (existing().createdByUid == request.auth.uid
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'titleKana', 'sourceUri', 'dataUrl', 'panelCount', 'hasSpacedKana', 'panels', 'updatedAt'
+              ]))
+            ||
+            // Action 2: Community contributor upgrades an unprocessed scraped chapter with spaced-kana panels
+            (existing().hasSpacedKana == false
+              && incoming().hasSpacedKana == true
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'titleKana', 'dataUrl', 'panelCount', 'hasSpacedKana', 'panels', 'updatedAt'
+              ]))
+          )
+          && exists(/databases/$(database)/documents/series/$(seriesSlug));
+
+        allow delete: if isVerifiedUser()
+          && isValidSlug(seriesSlug)
+          && isValidId(chapterId)
+          && existing().createdByUid == request.auth.uid;
+      }
+    }
+  }
+}

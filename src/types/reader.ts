@@ -1,0 +1,181 @@
+export interface WordToken {
+  surface: string;
+  kana: string;
+  romaji?: string;
+  gloss?: string;
+}
+
+export interface DialogueEntry {
+  speaker_id: string;
+  spaced_kana: string;
+  original_jp: string;
+  romaji?: string;
+  translation_en?: string;
+  tokens?: WordToken[];
+}
+
+export interface PanelData {
+  panel_id: string;
+  page_number?: number;
+  panel_index?: number;
+  image_url: string;
+  alt?: string;
+  dialogues: DialogueEntry[];
+}
+
+export interface ChapterData {
+  chapter_id: string;
+  chapter_number: number;
+  title: string;
+  title_kana?: string;
+  source_uri?: string;
+  masked_bubbles?: boolean;
+  is_live_scraped?: boolean;
+  requires_purchase?: boolean;
+  panels: PanelData[];
+}
+
+export interface ChapterSummary {
+  chapter_id: string;
+  chapter_number: number;
+  title: string;
+  title_kana?: string;
+  panel_count: number;
+  data_url: string;
+  source_uri?: string;
+  has_spaced_kana?: boolean;
+  panels?: PanelData[];
+}
+
+export interface SeriesManifest {
+  series_slug?: string;
+  english_title?: string;
+  series_title: string;
+  series_title_kana?: string;
+  cover_image_url?: string;
+  source_url?: string;
+  last_episode_url?: string;
+  next_uri?: string | null;
+  generated_at?: string;
+  chapters: ChapterSummary[];
+}
+
+export type SeriesSourceType = 'bundled' | 'uploaded' | 'scraped';
+
+export interface SeriesEntry {
+  series_slug: string;
+  english_title: string;
+  series_title: string;
+  series_title_kana: string;
+  cover_image_url: string;
+  source_site: string;
+  start_url: string;
+  last_episode_url?: string;
+  manifest_url: string;
+  chapter_count: number;
+  source_type?: SeriesSourceType;
+  is_custom?: boolean;
+  created_by_uid?: string;
+  created_by_name?: string;
+}
+
+export interface LibraryCatalog {
+  default_series: string;
+  series: SeriesEntry[];
+}
+
+export type ThemeId = 'dark-hc' | 'yellow-black' | 'light-hc' | 'sepia';
+export type FontFamilyId = 'biz-udpgothic' | 'noto-sans-jp' | 'system-sans';
+export type LineHeightId = 'normal' | 'relaxed' | 'loose';
+export type LetterSpacingId = 'normal' | 'wide' | 'wider';
+export type VoiceId = 'Kore' | 'Zephyr' | 'Puck' | 'Charon' | 'Fenrir';
+
+export interface ReaderSettings {
+  fontSize: number; // 18px to 56px
+  lineHeight: LineHeightId;
+  letterSpacing: LetterSpacingId;
+  fontFamily: FontFamilyId;
+  theme: ThemeId;
+  showOriginalJp: boolean;
+  showSpeakerLabels: boolean;
+  showRomaji: boolean;
+  showTranslation: boolean;
+  ttsVoice: VoiceId;
+  ttsRate: number;
+}
+
+export interface ReadingProgress {
+  seriesSlug: string;
+  chapterId: string;
+  scrollY: number;
+  readChapters: string[];
+  updatedAt: number;
+}
+
+export interface SeriesProgressRecord {
+  seriesSlug: string;
+  lastChapterId: string;
+  scrollY: number;
+  readChapters: string[];
+}
+
+export interface LanguageIslandItem {
+  id: string;
+  kind: 'word' | 'sentence';
+  kana: string;
+  originalJp: string;
+  romaji: string;
+  translation: string;
+  seriesTitle: string;
+  chapterTitle: string;
+  savedAt: number;
+}
+
+export interface SeriesUpdateResult {
+  series_slug: string;
+  checked_at: string;
+  status: 'up_to_date' | 'updates_available' | 'pipeline_started' | 'offline_or_unreachable';
+  message: string;
+  latest_remote_title?: string;
+  discovered_new_episodes?: number;
+  cli_command?: string;
+}
+
+export interface ScrapeJobStatus {
+  seriesSlug: string;
+  status: 'idle' | 'running' | 'completed' | 'error';
+  discoveredCount: number;
+  totalPages?: number;
+  publicChapterCount?: number;
+  maxChapters: number;
+  latestTitle?: string;
+  japaneseTitle?: string;
+  coverImageUrl?: string;
+  lastEpisodeUrl?: string;
+  manifestUrl?: string;
+  error?: string;
+  startedAt?: string;
+  finishedAt?: string;
+  chapters: ChapterSummary[];
+}
+
+export interface BatchConvertStatus {
+  status: 'idle' | 'running' | 'completed' | 'error';
+  totalSeries: number;
+  completedSeries: number;
+  totalChaptersDiscovered: number;
+  totalPagesDiscovered: number;
+  ocrConvertedChapters: number;
+  currentSeries?: string;
+  currentChapter?: string;
+  error?: string;
+  seriesSummary: Array<{
+    seriesSlug: string;
+    englishTitle: string;
+    chapterCount: number;
+    publicChapterCount: number;
+    totalPages: number;
+    ocrConvertedCount: number;
+    status: string;
+  }>;
+}

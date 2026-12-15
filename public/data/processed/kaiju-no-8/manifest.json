@@ -1,0 +1,17 @@
+{
+  "series_slug": "kaiju-no-8",
+  "series_title": "怪獣8号",
+  "series_title_kana": "かいじゅう 8 ごう",
+  "source_url": "https://shonenjumpplus.com/episode/13933686331674116047",
+  "generated_at": "2026-12-15T00:00:00Z",
+  "chapters": [
+    {
+      "chapter_id": "chapter_0001",
+      "chapter_number": 1,
+      "title": "第1話 怪獣になった男",
+      "title_kana": "だい 1 わ かいじゅう に なった おとこ",
+      "panel_count": 2,
+      "data_url": "/data/processed/kaiju-no-8/chapter_0001/data.json"
+    }
+  ]
+}

@@ -1,0 +1,185 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  clampFontSize,
+  clampZoom,
+  computePinchDistance,
+  DEFAULT_SETTINGS,
+  getAdjacentChapters,
+  isChapterRead,
+  markChapterRead,
+  MAX_FONT_SIZE,
+  MIN_FONT_SIZE,
+  removeIslandItem,
+  sanitizeProgress,
+  sanitizeSettings,
+  toggleChapterRead,
+  upsertIslandItem,
+  validateChapterJson,
+  validateMangaSeriesInput,
+} from './readerState';
+import type { ChapterSummary } from '../types/reader';
+
+test('default settings keep romaji and translations hidden by default', () => {
+  assert.equal(DEFAULT_SETTINGS.showRomaji, false);
+  assert.equal(DEFAULT_SETTINGS.showTranslation, false);
+  assert.equal(DEFAULT_SETTINGS.showOriginalJp, false);
+});
+
+test('clampFontSize respects 18px to 56px bounds', () => {
+  assert.equal(clampFontSize(10), MIN_FONT_SIZE);
+  assert.equal(clampFontSize(18), 18);
+  assert.equal(clampFontSize(34.6), 35);
+  assert.equal(clampFontSize(80), MAX_FONT_SIZE);
+  assert.equal(clampFontSize(Number.NaN), DEFAULT_SETTINGS.fontSize);
+});
+
+test('sanitizeSettings preserves romaji and translation toggles and falls back safely on corrupt input', () => {
+  const cleaned = sanitizeSettings({
+    fontSize: 44,
+    theme: 'yellow-black',
+    fontFamily: 'noto-sans-jp',
+    lineHeight: 'loose',
+    letterSpacing: 'wider',
+    showOriginalJp: true,
+    showSpeakerLabels: false,
+    showRomaji: true,
+    showTranslation: true,
+  });
+  assert.equal(cleaned.showRomaji, true);
+  assert.equal(cleaned.showTranslation, true);
+  assert.equal(cleaned.fontSize, 44);
+
+  const fallback = sanitizeSettings({
+    fontSize: 999,
+    theme: 'invalid-theme',
+    showRomaji: 'yes',
+  });
+  assert.equal(fallback.fontSize, MAX_FONT_SIZE);
+  assert.equal(fallback.theme, DEFAULT_SETTINGS.theme);
+  assert.equal(fallback.showRomaji, false);
+});
+
+test('sanitizeProgress preserves seriesSlug and readChapters and handles malformed payloads', () => {
+  const valid = sanitizeProgress({
+    seriesSlug: 'kaiju-no-8',
+    chapterId: 'chapter_0001',
+    scrollY: 420.7,
+    readChapters: ['chapter_0001', 'chapter_0001', 42],
+    updatedAt: 1700000000,
+  });
+  assert.deepEqual(valid, {
+    seriesSlug: 'kaiju-no-8',
+    chapterId: 'chapter_0001',
+    scrollY: 421,
+    readChapters: ['chapter_0001'],
+    updatedAt: 1700000000,
+  });
+
+  assert.equal(sanitizeProgress(null), null);
+  assert.equal(sanitizeProgress({ chapterId: '' }), null);
+});
+
+test('markChapterRead, toggleChapterRead, and isChapterRead manage read/unread state cleanly', () => {
+  const step1 = markChapterRead([], 'chapter_0001');
+  assert.equal(isChapterRead(step1, 'chapter_0001'), true);
+  assert.equal(isChapterRead(step1, 'chapter_0002'), false);
+
+  const step2 = markChapterRead(step1, 'chapter_0001');
+  assert.equal(step2.length, 1);
+
+  const step3 = toggleChapterRead(step2, 'chapter_0002');
+  assert.deepEqual(step3, ['chapter_0001', 'chapter_0002']);
+
+  const step4 = toggleChapterRead(step3, 'chapter_0001');
+  assert.deepEqual(step4, ['chapter_0002']);
+});
+
+test('upsertIslandItem deduplicates and removeIslandItem deletes cleanly', () => {
+  const list1 = upsertIslandItem([], {
+    kind: 'word',
+    kana: 'ちきゅう',
+    originalJp: '地球',
+    romaji: 'chikyuu',
+    translation: 'the Earth',
+    seriesTitle: 'One-Punch Man',
+    chapterTitle: '第1話 一撃',
+  });
+  assert.equal(list1.length, 1);
+  assert.match(list1[0].id, /^[a-zA-Z0-9_-]+$/);
+
+  const list2 = upsertIslandItem(list1, {
+    kind: 'word',
+    kana: 'ちきゅう',
+    originalJp: '地球',
+    romaji: 'chikyuu',
+    translation: 'Earth',
+    seriesTitle: 'One-Punch Man',
+    chapterTitle: '第1話 一撃',
+  });
+  assert.equal(list2.length, 1);
+  assert.equal(list2[0].translation, 'Earth');
+
+  const list3 = removeIslandItem(list2, list2[0].id);
+  assert.equal(list3.length, 0);
+});
+
+test('validateMangaSeriesInput accepts English titles, cover photos, and allowlisted GigaViewer sites', () => {
+  const valid = validateMangaSeriesInput({
+    englishTitle: 'Dandadan',
+    title: 'ダンダダン',
+    titleKana: 'ダンダダン',
+    coverImageUrl: 'https://cdn-scissors.gigaviewer.com/thumb.jpg',
+    startUrl: 'https://shonenjumpplus.com/episode/3269632237310729754',
+  });
+  assert.equal(valid.ok, true);
+  if (valid.ok) {
+    assert.equal(valid.series.series_slug, 'dandadan');
+    assert.equal(valid.series.english_title, 'Dandadan');
+    assert.equal(valid.series.cover_image_url, 'https://cdn-scissors.gigaviewer.com/thumb.jpg');
+    assert.equal(valid.series.source_site, 'shonenjumpplus.com');
+  }
+
+  const badCover = validateMangaSeriesInput({
+    englishTitle: 'Dandadan',
+    coverImageUrl: 'javascript:alert(1)',
+    startUrl: 'https://shonenjumpplus.com/episode/3269632237310729754',
+  });
+  assert.equal(badCover.ok, false);
+
+  const ssrfAttempt = validateMangaSeriesInput({
+    englishTitle: 'Local',
+    startUrl: 'http://127.0.0.1:8080/secret',
+  });
+  assert.equal(ssrfAttempt.ok, false);
+
+  const nonAllowed = validateMangaSeriesInput({
+    englishTitle: 'Unknown',
+    startUrl: 'https://example.com/episode/1',
+  });
+  assert.equal(nonAllowed.ok, false);
+});
+
+test('getAdjacentChapters returns correct previous and next chapters', () => {
+  const chapters: ChapterSummary[] = [
+    { chapter_id: 'chapter_0001', chapter_number: 1, title: 'Ch 1', panel_count: 4, data_url: '/1.json' },
+    { chapter_id: 'chapter_0002', chapter_number: 2, title: 'Ch 2', panel_count: 2, data_url: '/2.json' },
+  ];
+  assert.equal(getAdjacentChapters(chapters, 'chapter_0001').next?.chapter_id, 'chapter_0002');
+  assert.equal(getAdjacentChapters(chapters, 'chapter_0002').prev?.chapter_id, 'chapter_0001');
+});
+
+test('validateChapterJson blocks javascript: image URLs', () => {
+  const unsafe = validateChapterJson({
+    chapter_id: 'chapter_0001',
+    panels: [{ panel_id: 'p1', image_url: 'javascript:alert(1)', dialogues: [] }],
+  });
+  assert.equal(unsafe.ok, false);
+});
+
+test('clampZoom and computePinchDistance calculate lightbox zoom accurately', () => {
+  assert.equal(clampZoom(0.5), 1);
+  assert.equal(clampZoom(2.345), 2.35);
+  assert.equal(clampZoom(10), 4);
+  assert.equal(computePinchDistance({ clientX: 0, clientY: 0 }, { clientX: 3, clientY: 4 }), 5);
+});

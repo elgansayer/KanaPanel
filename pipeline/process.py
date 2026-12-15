@@ -1,0 +1,552 @@
+#!/usr/bin/env python3
+"""
+process.py — Multi-Manga Panel Slicer, Reading Order, MangaOCR, Spaced-Kana,
+Romaji & Optional English Translation Pipeline.
+
+Processes raw manga pages from `data/raw/<series_slug>/chapter_XXXX/page_XXX.jpg`
+(and also supports legacy flat `data/raw/chapter_XXXX/`) into:
+  - `data/processed/library.json` (multi-manga catalog read by KanaPanel PWA)
+  - `data/processed/<series_slug>/manifest.json`
+  - `data/processed/<series_slug>/chapter_XXXX/data.json`
+  - `data/processed/<series_slug>/chapter_XXXX/panel_XXX.webp`
+
+Each dialogue item includes:
+  - `speaker_id`
+  - `spaced_kana` (MeCab wakachigaki, kanji -> hiragana, katakana preserved)
+  - `original_jp` (raw OCR Japanese)
+  - `romaji` (Hepburn romaji generated automatically)
+  - `tokens` (per-word `{ surface, kana, romaji }` for instant word lookup & Language Island)
+  - `translation_en` (populated when `--translate` is passed and `deep-translator` is installed)
+
+Usage:
+    # Process all chapters of One-Punch Man with masked bubbles:
+    python pipeline/process.py --series-slug one-punch-man --mask-bubbles
+
+    # Process another manga (e.g. Kaiju No. 8) with automatic English translations:
+    python pipeline/process.py --series-slug kaiju-no-8 --mask-bubbles --translate
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import re
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+import jaconv
+import numpy as np
+from fugashi import Tagger
+from PIL import Image, ImageDraw
+from tqdm import tqdm
+
+DEFAULT_RAW_DIR = Path("data/raw")
+DEFAULT_OUT_DIR = Path("data/processed")
+DEFAULT_LOG_FILE = Path("data/process.log")
+
+KANJI_RE = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf\u3005]")
+KATAKANA_ONLY_RE = re.compile(r"^[\u30a1-\u30fa\u30fc\u30fb]+$")
+PUNCT_RE = re.compile(r"^[。、！？…・,.!?\-ー「」『』（）()]+$")
+
+
+def setup_logging(log_file: Path, verbose: bool = False) -> logging.Logger:
+    log_file.parent.mkdir(parents=True, exist_ok=True)
+    logger = logging.getLogger("kanapanel.process")
+    logger.setLevel(logging.DEBUG if verbose else logging.INFO)
+    logger.handlers.clear()
+
+    fmt = logging.Formatter("%(asctime)s [%(levelname)s] %(message)s", "%Y-%m-%d %H:%M:%S")
+    fh = logging.FileHandler(log_file, encoding="utf-8")
+    fh.setLevel(logging.DEBUG)
+    fh.setFormatter(fmt)
+    logger.addHandler(fh)
+
+    sh = logging.StreamHandler(sys.stdout)
+    sh.setLevel(logging.DEBUG if verbose else logging.INFO)
+    sh.setFormatter(fmt)
+    logger.addHandler(sh)
+    return logger
+
+
+class JapaneseAnalyzer:
+    """
+    Tokenizes Japanese with fugashi + unidic-lite, outputs spaced kana (wakachigaki),
+    Hepburn romaji, per-word tokens, and optional English translation.
+    """
+
+    def __init__(self, enable_translate: bool = False, logger: Optional[logging.Logger] = None) -> None:
+        self.tagger = Tagger()
+        self.kakasi = None
+        try:
+            import pykakasi  # type: ignore
+
+            self.kakasi = pykakasi.kakasi()
+        except Exception:
+            if logger:
+                logger.info("pykakasi not installed; romaji will be computed client-side by the PWA.")
+
+        self.translator = None
+        if enable_translate:
+            try:
+                from deep_translator import GoogleTranslator  # type: ignore
+
+                self.translator = GoogleTranslator(source="ja", target="en")
+            except Exception:
+                if logger:
+                    logger.warning("--translate requested but deep-translator is not installed; skipping translation_en.")
+
+    def _to_romaji(self, kana: str) -> str:
+        if kana == "は":
+            return "wa"
+        if kana == "へ":
+            return "e"
+        if kana == "を":
+            return "o"
+        if self.kakasi is not None:
+            parts = self.kakasi.convert(kana)
+            return "".join(p.get("hepburn", p.get("orig", "")) for p in parts)
+        return ""
+
+    def analyze(self, text: str) -> Dict[str, Any]:
+        cleaned = re.sub(r"\s+", "", text or "").strip()
+        if not cleaned:
+            return {"spaced_kana": "", "romaji": "", "tokens": [], "translation_en": ""}
+
+        kana_parts: List[str] = []
+        romaji_parts: List[str] = []
+        tokens: List[Dict[str, str]] = []
+
+        for word in self.tagger(cleaned):
+            surface = word.surface
+            if not surface:
+                continue
+
+            if PUNCT_RE.match(surface):
+                kana_parts.append(surface)
+                tokens.append({"surface": surface, "kana": surface, "romaji": surface})
+                continue
+
+            if KATAKANA_ONLY_RE.match(surface):
+                kana_tok = surface
+            elif KANJI_RE.search(surface):
+                reading = getattr(word.feature, "kana", None) or getattr(word.feature, "pron", None)
+                kana_tok = jaconv.kata2hira(reading) if (reading and reading != "*") else surface
+            else:
+                kana_tok = surface
+
+            rom = self._to_romaji(kana_tok)
+            kana_parts.append(kana_tok)
+            if rom:
+                romaji_parts.append(rom)
+            tokens.append({"surface": surface, "kana": kana_tok, "romaji": rom})
+
+        spaced_kana = re.sub(r"\s{2,}", " ", " ".join(kana_parts)).strip()
+        romaji = " ".join(romaji_parts).strip()
+
+        translation_en = ""
+        if self.translator is not None:
+            try:
+                translation_en = self.translator.translate(cleaned) or ""
+            except Exception:
+                translation_en = ""
+
+        return {
+            "spaced_kana": spaced_kana,
+            "romaji": romaji,
+            "tokens": tokens,
+            "translation_en": translation_en,
+        }
+
+
+def bbox_center(box: Sequence[float]) -> Tuple[float, float]:
+    return ((box[0] + box[2]) * 0.5, (box[1] + box[3]) * 0.5)
+
+
+def bbox_intersection_area(a: Sequence[float], b: Sequence[float]) -> float:
+    x1, y1 = max(a[0], b[0]), max(a[1], b[1])
+    x2, y2 = min(a[2], b[2]), min(a[3], b[3])
+    return max(0.0, x2 - x1) * max(0.0, y2 - y1)
+
+
+def sort_boxes_japanese_rtl(boxes: List[List[float]]) -> List[int]:
+    if not boxes:
+        return []
+    indexed = sorted(enumerate(boxes), key=lambda item: item[1][1])
+    rows: List[List[Tuple[int, List[float]]]] = []
+    for idx, box in indexed:
+        y1, y2 = box[1], box[3]
+        h = max(1.0, y2 - y1)
+        placed = False
+        for row in rows:
+            ref_y1 = min(b[1][1] for b in row)
+            ref_y2 = max(b[1][3] for b in row)
+            overlap = min(y2, ref_y2) - max(y1, ref_y1)
+            if overlap > 0.35 * min(h, max(1.0, ref_y2 - ref_y1)):
+                row.append((idx, box))
+                placed = True
+                break
+        if not placed:
+            rows.append([(idx, box)])
+
+    rows.sort(key=lambda r: min(b[1][1] for b in r))
+    ordered: List[int] = []
+    for row in rows:
+        row.sort(key=lambda item: (-item[1][2], item[1][1]))
+        ordered.extend(item[0] for item in row)
+    return ordered
+
+
+def assign_bubbles_to_panels(
+    panels: List[List[float]],
+    texts: List[List[float]],
+    is_essential: Optional[List[bool]] = None,
+) -> Dict[int, List[int]]:
+    mapping: Dict[int, List[int]] = {i: [] for i in range(len(panels))}
+    if not panels or not texts:
+        return mapping
+
+    for t_idx, t_box in enumerate(texts):
+        if is_essential is not None and t_idx < len(is_essential) and not is_essential[t_idx]:
+            continue
+        best_panel = -1
+        best_overlap = 0.0
+        for p_idx, p_box in enumerate(panels):
+            ov = bbox_intersection_area(t_box, p_box)
+            if ov > best_overlap:
+                best_overlap = ov
+                best_panel = p_idx
+        if best_panel == -1:
+            tx, ty = bbox_center(t_box)
+            best_panel = min(
+                range(len(panels)),
+                key=lambda p_idx: (tx - bbox_center(panels[p_idx])[0]) ** 2 + (ty - bbox_center(panels[p_idx])[1]) ** 2,
+            )
+        mapping[best_panel].append(t_idx)
+    return mapping
+
+
+class MagiV2AndOCRRunner:
+    def __init__(self, device: str, logger: logging.Logger) -> None:
+        import torch
+        from manga_ocr import MangaOcr
+        from transformers import AutoModel
+
+        self.device = ("cuda" if torch.cuda.is_available() else "cpu") if device == "auto" else device
+        logger.info("Loading Magi v2 (`ragavsachdeva/magiv2`) on device=%s ...", self.device)
+        self.magi = AutoModel.from_pretrained("ragavsachdeva/magiv2", trust_remote_code=True).to(self.device)
+        self.magi.eval()
+
+        logger.info("Loading MangaOCR (`kha-white/manga-ocr-base`) ...")
+        self.ocr = MangaOcr(force_cpu=(self.device == "cpu"))
+
+    def detect_page(self, image_np: np.ndarray) -> Dict[str, Any]:
+        import torch
+
+        with torch.no_grad():
+            return self.magi.predict_detections_and_associations([image_np])[0]
+
+    def read_bubble(self, bubble_crop: Image.Image) -> str:
+        return self.ocr(bubble_crop).strip()
+
+
+def build_speaker_lookup(page_result: Dict[str, Any], chapter_speaker_map: Dict[int, str]) -> Dict[int, str]:
+    t2c_pairs = page_result.get("text_character_associations") or []
+    cluster_labels = page_result.get("character_cluster_labels") or []
+    text_to_speaker: Dict[int, str] = {}
+    for pair in t2c_pairs:
+        if not isinstance(pair, (list, tuple)) or len(pair) < 2:
+            continue
+        t_idx, c_idx = int(pair[0]), int(pair[1])
+        cluster_id = int(cluster_labels[c_idx]) if c_idx < len(cluster_labels) else c_idx
+        if cluster_id not in chapter_speaker_map:
+            chapter_speaker_map[cluster_id] = f"Speaker {len(chapter_speaker_map) + 1}"
+        text_to_speaker[t_idx] = chapter_speaker_map[cluster_id]
+    return text_to_speaker
+
+
+def clamp_box(box: Sequence[float], width: int, height: int, pad: int = 0) -> Tuple[int, int, int, int]:
+    x1 = max(0, int(round(box[0])) - pad)
+    y1 = max(0, int(round(box[1])) - pad)
+    x2 = min(width, max(x1 + 1, int(round(box[2])) + pad))
+    y2 = min(height, max(y1 + 1, int(round(box[3])) + pad))
+    return x1, y1, x2, y2
+
+
+def process_chapter(
+    series_slug: str,
+    raw_chapter_dir: Path,
+    series_out_dir: Path,
+    runner: MagiV2AndOCRRunner,
+    analyzer: JapaneseAnalyzer,
+    mask_bubbles: bool,
+    webp_quality: int,
+    force: bool,
+    logger: logging.Logger,
+) -> Optional[Dict[str, Any]]:
+    chapter_id = raw_chapter_dir.name
+    out_chapter_dir = series_out_dir / chapter_id
+    out_data_path = out_chapter_dir / "data.json"
+
+    raw_meta_path = raw_chapter_dir / "meta.json"
+    raw_meta: Dict[str, Any] = json.loads(raw_meta_path.read_text(encoding="utf-8")) if raw_meta_path.exists() else {}
+
+    chapter_number = int(raw_meta.get("chapter_number") or re.sub(r"\D+", "", chapter_id) or 1)
+    title = raw_meta.get("title") or f"第{chapter_number}話"
+    title_kana = analyzer.analyze(title)["spaced_kana"]
+
+    url_prefix = f"/data/processed/{series_slug}/{chapter_id}"
+
+    if not force and out_data_path.exists():
+        existing = json.loads(out_data_path.read_text(encoding="utf-8"))
+        logger.info("[SKIP] %s/%s already processed (%d panels).", series_slug, chapter_id, len(existing.get("panels", [])))
+        return {
+            "chapter_id": chapter_id,
+            "chapter_number": chapter_number,
+            "title": existing.get("title", title),
+            "title_kana": existing.get("title_kana", title_kana),
+            "panel_count": len(existing.get("panels", [])),
+            "data_url": f"{url_prefix}/data.json",
+        }
+
+    page_files = sorted(raw_chapter_dir.glob("page_*.jpg"))
+    if not page_files:
+        return None
+
+    out_chapter_dir.mkdir(parents=True, exist_ok=True)
+    panels_output: List[Dict[str, Any]] = []
+    chapter_speaker_map: Dict[int, str] = {}
+    panel_counter = 0
+
+    for page_num, page_path in enumerate(tqdm(page_files, desc=f"{series_slug}/{chapter_id}", unit="page"), start=1):
+        with Image.open(page_path) as pil_im:
+            rgb_im = pil_im.convert("RGB")
+            img_w, img_h = rgb_im.size
+            page_result = runner.detect_page(np.array(rgb_im))
+
+            raw_panels = [list(b) for b in (page_result.get("panels") or [])] or [[0.0, 0.0, float(img_w), float(img_h)]]
+            raw_texts = [list(b) for b in (page_result.get("texts") or [])]
+            is_essential = page_result.get("is_essential_text")
+
+            panel_order = sort_boxes_japanese_rtl(raw_panels)
+            panel_to_texts = assign_bubbles_to_panels(raw_panels, raw_texts, is_essential)
+            text_to_speaker = build_speaker_lookup(page_result, chapter_speaker_map)
+
+            for p_idx in panel_order:
+                panel_counter += 1
+                px1, py1, px2, py2 = clamp_box(raw_panels[p_idx], img_w, img_h, pad=2)
+                panel_crop = rgb_im.crop((px1, py1, px2, py2))
+
+                bubble_indices = panel_to_texts.get(p_idx, [])
+                if bubble_indices:
+                    ordered_local = sort_boxes_japanese_rtl([raw_texts[t] for t in bubble_indices])
+                    ordered_bubbles = [bubble_indices[i] for i in ordered_local]
+                else:
+                    ordered_bubbles = []
+
+                dialogues: List[Dict[str, Any]] = []
+                mask_rects: List[Tuple[int, int, int, int]] = []
+
+                for t_idx in ordered_bubbles:
+                    tx1, ty1, tx2, ty2 = clamp_box(raw_texts[t_idx], img_w, img_h, pad=4)
+                    original_jp = runner.read_bubble(rgb_im.crop((tx1, ty1, tx2, ty2)))
+                    if not original_jp:
+                        continue
+
+                    analyzed = analyzer.analyze(original_jp)
+                    entry: Dict[str, Any] = {
+                        "speaker_id": text_to_speaker.get(t_idx, "Narration"),
+                        "spaced_kana": analyzed["spaced_kana"],
+                        "original_jp": original_jp,
+                        "tokens": analyzed["tokens"],
+                    }
+                    if analyzed["romaji"]:
+                        entry["romaji"] = analyzed["romaji"]
+                    if analyzed["translation_en"]:
+                        entry["translation_en"] = analyzed["translation_en"]
+                    dialogues.append(entry)
+
+                    mask_rects.append(
+                        (
+                            max(0, tx1 - px1),
+                            max(0, ty1 - py1),
+                            min(panel_crop.width, tx2 - px1),
+                            min(panel_crop.height, ty2 - py1),
+                        )
+                    )
+
+                if mask_bubbles and mask_rects:
+                    draw = ImageDraw.Draw(panel_crop)
+                    for rect in mask_rects:
+                        if rect[2] > rect[0] and rect[3] > rect[1]:
+                            draw.rectangle(rect, fill=(255, 255, 255))
+
+                panel_filename = f"panel_{panel_counter:03d}.webp"
+                panel_crop.save(out_chapter_dir / panel_filename, format="WEBP", quality=webp_quality, method=6)
+
+                panels_output.append(
+                    {
+                        "panel_id": f"{series_slug}_{chapter_id}_p{panel_counter:03d}",
+                        "page_number": page_num,
+                        "panel_index": panel_counter,
+                        "image_url": f"{url_prefix}/{panel_filename}",
+                        "dialogues": dialogues,
+                    }
+                )
+
+    chapter_payload = {
+        "chapter_id": chapter_id,
+        "chapter_number": chapter_number,
+        "title": title,
+        "title_kana": title_kana,
+        "source_uri": raw_meta.get("source_uri", ""),
+        "masked_bubbles": mask_bubbles,
+        "panels": panels_output,
+    }
+    out_data_path.write_text(json.dumps(chapter_payload, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    return {
+        "chapter_id": chapter_id,
+        "chapter_number": chapter_number,
+        "title": title,
+        "title_kana": title_kana,
+        "panel_count": len(panels_output),
+        "data_url": f"{url_prefix}/data.json",
+    }
+
+
+def write_series_manifest_and_library(
+    out_root: Path,
+    series_slug: str,
+    series_title: str,
+    series_title_kana: str,
+    source_url: str,
+    source_site: str,
+) -> Path:
+    series_dir = out_root / series_slug
+    chapters: List[Dict[str, Any]] = []
+    for data_file in sorted(series_dir.glob("chapter_*/data.json")):
+        payload = json.loads(data_file.read_text(encoding="utf-8"))
+        cid = payload["chapter_id"]
+        chapters.append(
+            {
+                "chapter_id": cid,
+                "chapter_number": int(payload.get("chapter_number", 0)),
+                "title": payload.get("title", cid),
+                "title_kana": payload.get("title_kana", ""),
+                "panel_count": len(payload.get("panels", [])),
+                "data_url": f"/data/processed/{series_slug}/{cid}/data.json",
+            }
+        )
+
+    chapters.sort(key=lambda c: (c["chapter_number"], c["chapter_id"]))
+    manifest = {
+        "series_slug": series_slug,
+        "series_title": series_title,
+        "series_title_kana": series_title_kana,
+        "source_url": source_url,
+        "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "chapters": chapters,
+    }
+    manifest_path = series_dir / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # Maintain multi-manga data/processed/library.json index
+    library_path = out_root / "library.json"
+    if library_path.exists():
+        library = json.loads(library_path.read_text(encoding="utf-8"))
+    else:
+        library = {"default_series": series_slug, "series": []}
+
+    entry = {
+        "series_slug": series_slug,
+        "series_title": series_title,
+        "series_title_kana": series_title_kana,
+        "source_site": source_site,
+        "start_url": source_url,
+        "manifest_url": f"/data/processed/{series_slug}/manifest.json",
+        "chapter_count": len(chapters),
+    }
+    library["series"] = [s for s in library.get("series", []) if s.get("series_slug") != series_slug]
+    library["series"].append(entry)
+    library_path.write_text(json.dumps(library, ensure_ascii=False, indent=2), encoding="utf-8")
+    return manifest_path
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Multi-manga Magi v2 + MangaOCR + Spaced-Kana + Romaji pipeline.")
+    parser.add_argument("--series-slug", default="one-punch-man", help="Series folder slug under data/raw/ and data/processed/.")
+    parser.add_argument("--series-title", default="", help="Override series display title.")
+    parser.add_argument("--raw-dir", type=Path, default=DEFAULT_RAW_DIR, help="Root raw directory.")
+    parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUT_DIR, help="Root processed directory.")
+    parser.add_argument("--mask-bubbles", action="store_true", help="Fill speech bubble boxes with solid white.")
+    parser.add_argument("--translate", action="store_true", help="Translate dialogue sentences to English if deep-translator is installed.")
+    parser.add_argument("--limit", type=int, default=0, help="Process at most N chapters (0 = all).")
+    parser.add_argument("--device", choices=["auto", "cuda", "cpu"], default="auto", help="Inference device.")
+    parser.add_argument("--quality", type=int, default=84, help="WebP quality (1-100).")
+    parser.add_argument("--force", action="store_true", help="Re-process chapters even if data.json exists.")
+    parser.add_argument("--log-file", type=Path, default=DEFAULT_LOG_FILE, help="Log output path.")
+    parser.add_argument("-v", "--verbose", action="store_true", help="Verbose logging.")
+    return parser.parse_args()
+
+
+def main() -> int:
+    args = parse_args()
+    logger = setup_logging(args.log_file, args.verbose)
+    series_slug = re.sub(r"[^a-z0-9-]+", "-", args.series_slug.strip().lower()).strip("-")
+
+    raw_series_dir = args.raw_dir / series_slug
+    if not raw_series_dir.exists() and any(args.raw_dir.glob("chapter_*")):
+        # Support legacy flat data/raw/chapter_XXXX layout cleanly
+        raw_series_dir = args.raw_dir
+
+    chapter_dirs = sorted(p for p in raw_series_dir.glob("chapter_*") if p.is_dir())
+    if not chapter_dirs:
+        logger.error("No chapter_* folders found in %s. Run scrape.py first.", raw_series_dir)
+        return 1
+
+    if args.limit > 0:
+        chapter_dirs = chapter_dirs[: args.limit]
+
+    state_file = raw_series_dir / "series_state.json"
+    state = json.loads(state_file.read_text(encoding="utf-8")) if state_file.exists() else {}
+    series_title = args.series_title or state.get("series_title") or series_slug
+    source_url = state.get("start_url", "https://tonarinoyj.jp/episode/13932016480028985383")
+    source_site = state.get("source_site", "tonarinoyj.jp")
+
+    analyzer = JapaneseAnalyzer(enable_translate=args.translate, logger=logger)
+    runner = MagiV2AndOCRRunner(device=args.device, logger=logger)
+
+    series_out_dir = args.output_dir / series_slug
+    series_out_dir.mkdir(parents=True, exist_ok=True)
+
+    for raw_ch_dir in chapter_dirs:
+        process_chapter(
+            series_slug=series_slug,
+            raw_chapter_dir=raw_ch_dir,
+            series_out_dir=series_out_dir,
+            runner=runner,
+            analyzer=analyzer,
+            mask_bubbles=args.mask_bubbles,
+            webp_quality=args.quality,
+            force=args.force,
+            logger=logger,
+        )
+
+    title_kana = analyzer.analyze(series_title)["spaced_kana"]
+    manifest_path = write_series_manifest_and_library(
+        out_root=args.output_dir,
+        series_slug=series_slug,
+        series_title=series_title,
+        series_title_kana=title_kana,
+        source_url=source_url,
+        source_site=source_site,
+    )
+    logger.info("Updated series manifest & multi-manga library: %s", manifest_path.resolve())
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  computeDescrambleTiles,
+  makeFirestoreSafeId,
+  parseEpisodeJsonFromHtml,
+  toEpisodeJsonUrl,
+  validateCdnImageUrl,
+  validatePublisherUrl,
+} from './gigaviewer.ts';
+
+test('parseEpisodeJsonFromHtml parses single- and double-quoted GigaViewer script tags', () => {
+  const htmlSingle = `<script id='episode-json' type='text/json' data-value='{&quot;readableProduct&quot;:{&quot;title&quot;:&quot;[第1話]怪獣8号&quot;,&quot;nextReadableProductUri&quot;:&quot;https://shonenjumpplus.com/episode/2&quot;}}'></script>`;
+  const parsed1 = parseEpisodeJsonFromHtml(htmlSingle);
+  assert.ok(parsed1);
+  assert.equal((parsed1.readableProduct as { title: string }).title, '[第1話]怪獣8号');
+
+  const htmlDouble = `<script data-value="{&quot;readableProduct&quot;:{&quot;title&quot;:&quot;Ch 1&quot;}}" id="episode-json"></script>`;
+  const parsed2 = parseEpisodeJsonFromHtml(htmlDouble);
+  assert.ok(parsed2);
+  assert.equal((parsed2.readableProduct as { title: string }).title, 'Ch 1');
+
+  assert.equal(parseEpisodeJsonFromHtml('<html>no script</html>'), null);
+});
+
+test('computeDescrambleTiles generates 16 4x4 transposed tiles with multiple-of-8 dimensions', () => {
+  const tiles = computeDescrambleTiles(800, 1150, 4, 8);
+  assert.equal(tiles.length, 16);
+  // floor(800 / 32) * 8 = 25 * 8 = 200
+  // floor(1150 / 32) * 8 = 35 * 8 = 280
+  assert.equal(tiles[0].width, 200);
+  assert.equal(tiles[0].height, 280);
+
+  // Tile (row=1, col=2) should move from (col*200, row*280) = (400, 280) -> (row*200, col*280) = (200, 560)
+  const tileR1C2 = tiles[1 * 4 + 2];
+  assert.deepEqual(tileR1C2, {
+    srcLeft: 400,
+    srcTop: 280,
+    dstLeft: 200,
+    dstTop: 560,
+    width: 200,
+    height: 280,
+  });
+
+  // Invalid dimensions return empty array safely
+  assert.deepEqual(computeDescrambleTiles(0, 100), []);
+  assert.deepEqual(computeDescrambleTiles(10, 10), []);
+});
+
+test('validatePublisherUrl and validateCdnImageUrl enforce strict SSRF allowlists', () => {
+  assert.ok(validatePublisherUrl('https://tonarinoyj.jp/episode/13932016480028985383'));
+  assert.ok(validatePublisherUrl('https://shonenjumpplus.com/episode/13933686331674116047'));
+  assert.equal(validatePublisherUrl('http://tonarinoyj.jp/episode/13932016480028985383'), null);
+  assert.equal(validatePublisherUrl('https://169.254.169.254/latest/meta-data'), null);
+  assert.equal(validatePublisherUrl('https://evil.example.com/episode/1'), null);
+
+  assert.ok(
+    validateCdnImageUrl('https://cdn-img.tonarinoyj.jp/public/page/2/13932016480029106231-abc')
+  );
+  assert.ok(
+    validateCdnImageUrl('https://cdn-scissors.gigaviewer.com/image/scale/abc/thumb')
+  );
+  assert.equal(validateCdnImageUrl('https://localhost:3000/secret.png'), null);
+  assert.equal(validateCdnImageUrl('http://cdn-img.tonarinoyj.jp/page.jpg'), null);
+});
+
+test('toEpisodeJsonUrl appends .json cleanly without duplication', () => {
+  const u1 = new URL('https://tonarinoyj.jp/episode/13932016480028985383/');
+  assert.equal(toEpisodeJsonUrl(u1), 'https://tonarinoyj.jp/episode/13932016480028985383.json');
+
+  const u2 = new URL('https://tonarinoyj.jp/episode/13932016480028985383.json');
+  assert.equal(toEpisodeJsonUrl(u2), 'https://tonarinoyj.jp/episode/13932016480028985383.json');
+});
+
+test('makeFirestoreSafeId produces deterministic ASCII IDs matching Firestore isValidId', () => {
+  const id1 = makeFirestoreSafeId('word', 'しゅみ');
+  const id2 = makeFirestoreSafeId('word', 'しゅみ');
+  const id3 = makeFirestoreSafeId('sentence', 'しゅみ で ヒーロー を やっている もの だ');
+  assert.equal(id1, id2);
+  assert.notEqual(id1, id3);
+  assert.match(id1, /^[a-zA-Z0-9_-]{1,128}$/);
+  assert.match(id3, /^[a-zA-Z0-9_-]{1,128}$/);
+});

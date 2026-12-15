@@ -1,0 +1,29 @@
+{
+  "default_series": "one-punch-man",
+  "series": [
+    {
+      "series_slug": "one-punch-man",
+      "english_title": "One-Punch Man",
+      "series_title": "ワンパンマン",
+      "series_title_kana": "ワンパンマン",
+      "cover_image_url": "/src/assets/images/panel_ch1_01_1797338643173.jpg",
+      "source_site": "tonarinoyj.jp",
+      "start_url": "https://tonarinoyj.jp/episode/13932016480028985383",
+      "manifest_url": "/data/processed/manifest.json",
+      "chapter_count": 287,
+      "source_type": "bundled"
+    },
+    {
+      "series_slug": "kaiju-no-8",
+      "english_title": "Kaiju No. 8",
+      "series_title": "怪獣8号",
+      "series_title_kana": "かいじゅう 8 ごう",
+      "cover_image_url": "/src/assets/images/panel_s2_ch1_01_1797339563947.jpg",
+      "source_site": "shonenjumpplus.com",
+      "start_url": "https://shonenjumpplus.com/episode/13933686331674116123",
+      "manifest_url": "/data/processed/kaiju-no-8/manifest.json",
+      "chapter_count": 48,
+      "source_type": "bundled"
+    }
+  ]
+}

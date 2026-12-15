@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="dark-hc"] {
+  --reader-bg: #000000;
+  --reader-surface: #111111;
+  --reader-surface-elevated: #1a1a1a;
+  --reader-text: #ffffff;
+  --reader-text-muted: #c7c7cc;
+  --reader-accent: #ffffff;
+  --reader-accent-fg: #000000;
+  --reader-border: #333333;
+  --reader-focus: #ffe600;
+  --reader-panel-bg: #0a0a0a;
+  --reader-code-bg: #141414;
+}
+
+[data-theme="yellow-black"] {
+  --reader-bg: #000000;
+  --reader-surface: #0d0d00;
+  --reader-surface-elevated: #1a1800;
+  --reader-text: #ffe600;
+  --reader-text-muted: #e6cf00;
+  --reader-accent: #ffe600;
+  --reader-accent-fg: #000000;
+  --reader-border: #5c5200;
+  --reader-focus: #ffffff;
+  --reader-panel-bg: #000000;
+  --reader-code-bg: #121000;
+}
+
+[data-theme="light-hc"] {
+  --reader-bg: #ffffff;
+  --reader-surface: #f4f4f5;
+  --reader-surface-elevated: #e4e4e7;
+  --reader-text: #000000;
+  --reader-text-muted: #3f3f46;
+  --reader-accent: #000000;
+  --reader-accent-fg: #ffffff;
+  --reader-border: #d4d4d8;
+  --reader-focus: #005fcc;
+  --reader-panel-bg: #fafafa;
+  --reader-code-bg: #f4f4f5;
+}
+
+[data-theme="sepia"] {
+  --reader-bg: #f5ecd7;
+  --reader-surface: #ebe0c6;
+  --reader-surface-elevated: #e1d3b4;
+  --reader-text: #231a10;
+  --reader-text-muted: #5a4632;
+  --reader-accent: #3d2814;
+  --reader-accent-fg: #fdf8ee;
+  --reader-border: #cbb996;
+  --reader-focus: #7c3f00;
+  --reader-panel-bg: #efe5ce;
+  --reader-code-bg: #e7dac0;
+}
+
+@layer base {
+  html {
+    background-color: var(--reader-bg);
+    color: var(--reader-text);
+    font-family: "Plus Jakarta Sans", "BIZ UDPGothic", "Noto Sans JP", system-ui, sans-serif;
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--reader-bg);
+    color: var(--reader-text);
+    min-height: 100dvh;
+    overflow-x: clip;
+  }
+
+  button,
+  a,
+  input,
+  select {
+    font-family: inherit;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--reader-focus);
+    outline-offset: 2px;
+  }
+}
+
+.reader-dialogue {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  font-feature-settings: "palt" 0;
+}
+
+.font-mono-code {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

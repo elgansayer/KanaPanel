@@ -1,0 +1,349 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and synced accessibility display preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "settings": {
+          "type": "object",
+          "description": "Reader accessibility preferences (fontSize, theme, fontFamily, romaji/translation toggles)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "photoURL", "settings", "createdAt", "updatedAt"]
+    },
+    "LanguageIslandEntry": {
+      "title": "LanguageIslandEntry",
+      "description": "A saved Japanese word or sentence card in the user's personal Language Island.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["word", "sentence"]
+        },
+        "kana": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "originalJp": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "romaji": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "translation": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "seriesTitle": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "chapterTitle": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "savedAt": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "kind",
+        "kana",
+        "originalJp",
+        "romaji",
+        "translation",
+        "seriesTitle",
+        "chapterTitle",
+        "savedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SeriesProgress": {
+      "title": "SeriesProgress",
+      "description": "Per-user reading progress, last scroll offset, and read chapter IDs for a manga series.",
+      "type": "object",
+      "properties": {
+        "seriesSlug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lastChapterId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "scrollY": {
+          "type": "number"
+        },
+        "readChapters": {
+          "type": "array",
+          "description": "Bounded list (max 500) of read chapter IDs for this series."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["seriesSlug", "ownerId", "lastChapterId", "scrollY", "readChapters", "createdAt", "updatedAt"]
+    },
+    "SharedSeries": {
+      "title": "SharedSeries",
+      "description": "Shared multi-user manga catalog item displayed in the community gallery with English title and cover image.",
+      "type": "object",
+      "properties": {
+        "seriesSlug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "englishTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "japaneseTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "titleKana": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "coverImageUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "sourceSite": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "startUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "lastEpisodeUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "manifestUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "chapterCount": {
+          "type": "number"
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["bundled", "uploaded", "scraped"]
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "seriesSlug",
+        "englishTitle",
+        "japaneseTitle",
+        "titleKana",
+        "coverImageUrl",
+        "sourceSite",
+        "startUrl",
+        "lastEpisodeUrl",
+        "manifestUrl",
+        "chapterCount",
+        "sourceType",
+        "isPublic",
+        "createdByUid",
+        "createdByName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SharedChapter": {
+      "title": "SharedChapter",
+      "description": "Shared chapter entry under a manga series, storing either processed spaced-kana panels or a live GigaViewer episode pointer.",
+      "type": "object",
+      "properties": {
+        "chapterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "seriesSlug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "chapterNumber": {
+          "type": "number"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "titleKana": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "sourceUri": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "dataUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "panelCount": {
+          "type": "number"
+        },
+        "hasSpacedKana": {
+          "type": "boolean"
+        },
+        "panels": {
+          "type": "array",
+          "description": "Optional bounded list (max 150) of processed panel objects with image_url and dialogues."
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "chapterId",
+        "seriesSlug",
+        "chapterNumber",
+        "title",
+        "titleKana",
+        "sourceUri",
+        "dataUrl",
+        "panelCount",
+        "hasSpacedKana",
+        "isPublic",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and display/accessibility preferences."
+    },
+    "/users/{userId}/island/{itemId}": {
+      "schema": { "$ref": "#/entities/LanguageIslandEntry" },
+      "description": "Personal saved words and sentences for Language Island."
+    },
+    "/users/{userId}/progress/{seriesSlug}": {
+      "schema": { "$ref": "#/entities/SeriesProgress" },
+      "description": "Personal reading progress, scroll position, and read/unread chapter IDs."
+    },
+    "/series/{seriesSlug}": {
+      "schema": { "$ref": "#/entities/SharedSeries" },
+      "description": "Shared multi-user manga gallery entries with English titles and cover thumbnails."
+    },
+    "/series/{seriesSlug}/chapters/{chapterId}": {
+      "schema": { "$ref": "#/entities/SharedChapter" },
+      "description": "Shared manga chapters belonging to a series in the community gallery."
+    }
+  }
+}

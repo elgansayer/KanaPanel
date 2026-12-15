@@ -1,0 +1,23 @@
+{
+  "series_title": "ワンパンマン",
+  "source_url": "https://tonarinoyj.jp/episode/13932016480028985383",
+  "generated_at": "2026-12-15T00:00:00Z",
+  "chapters": [
+    {
+      "chapter_id": "chapter_0001",
+      "chapter_number": 1,
+      "title": "第1話 一撃",
+      "title_kana": "だい 1 わ いちげき",
+      "panel_count": 4,
+      "data_url": "/data/processed/chapter_0001/data.json"
+    },
+    {
+      "chapter_id": "chapter_0002",
+      "chapter_number": 2,
+      "title": "第2話 孤独のサイボーグ",
+      "title_kana": "だい 2 わ こどく の サイボーグ",
+      "panel_count": 2,
+      "data_url": "/data/processed/chapter_0002/data.json"
+    }
+  ]
+}

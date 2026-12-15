@@ -1,0 +1,147 @@
+export const ALLOWED_GIGAVIEWER_HOSTS = new Set<string>([
+  'tonarinoyj.jp',
+  'shonenjumpplus.com',
+  'comic-days.com',
+  'kuragebunch.com',
+  'sunday-webry.com',
+  'comic-action.com',
+  'comic-gardo.com',
+  'viewer.heros-web.com',
+  'pocket.shonenmagazine.com',
+  'comic-zenon.com',
+  'magcomi.com',
+]);
+
+export const ALLOWED_GIGAVIEWER_CDN_HOSTS = new Set<string>([
+  'cdn-img.tonarinoyj.jp',
+  'cdn-ak-img.tonarinoyj.jp',
+  'cdn-ak-img.shonenjumpplus.com',
+  'cdn-img.shonenjumpplus.com',
+  'cdn-img.comic-days.com',
+  'cdn-img.kuragebunch.com',
+  'cdn-img.sunday-webry.com',
+  'cdn-img.comic-action.com',
+  'cdn-img.comic-gardo.com',
+  'cdn-img.magcomi.com',
+  'cdn-img.comic-zenon.com',
+  'cdn-img.heros-web.com',
+  'cdn-img.pocket.shonenmagazine.com',
+  'cdn-scissors.gigaviewer.com',
+  'cdn-ak-img.comic-days.com',
+  'cdn-ak-img.kuragebunch.com',
+  'cdn-ak-img.sunday-webry.com',
+]);
+
+export interface DescrambleTile {
+  srcLeft: number;
+  srcTop: number;
+  dstLeft: number;
+  dstTop: number;
+  width: number;
+  height: number;
+}
+
+export function validatePublisherUrl(rawUrl: string): URL | null {
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== 'https:') return null;
+    if (!ALLOWED_GIGAVIEWER_HOSTS.has(parsed.hostname.toLowerCase())) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function validateCdnImageUrl(rawUrl: string): URL | null {
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== 'https:') return null;
+    if (!ALLOWED_GIGAVIEWER_CDN_HOSTS.has(parsed.hostname.toLowerCase())) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function toEpisodeJsonUrl(url: URL): string {
+  const clean = `${url.origin}${url.pathname}`.replace(/\/+$/, '');
+  return clean.endsWith('.json') ? clean : `${clean}.json`;
+}
+
+/**
+ * Extracts GigaViewer embedded episode JSON from HTML `<script id="episode-json" data-value="...">`
+ * (supports both single and double quotes, used by Shonen Jump+ and other GigaViewer sites).
+ */
+export function parseEpisodeJsonFromHtml(html: string): Record<string, unknown> | null {
+  const match =
+    html.match(/id=['"]episode-json['"][^>]*data-value=(['"])([\s\S]*?)\1/i) ||
+    html.match(/data-value=(['"])([\s\S]*?)\1[^>]*id=['"]episode-json['"]/i);
+  if (!match || !match[2]) return null;
+  const unescaped = match[2]
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>');
+  try {
+    const parsed = JSON.parse(unescaped);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * GigaViewer 'baku' tile scramble reverses a 4x4 grid transpose where each tile
+ * has dimensions floor(dim / (divideNum * multiple)) * multiple.
+ */
+export function computeDescrambleTiles(
+  width: number,
+  height: number,
+  divideNum = 4,
+  multiple = 8
+): DescrambleTile[] {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    return [];
+  }
+  const cellWidth = Math.floor(width / (divideNum * multiple)) * multiple;
+  const cellHeight = Math.floor(height / (divideNum * multiple)) * multiple;
+  if (cellWidth <= 0 || cellHeight <= 0) {
+    return [];
+  }
+
+  const tiles: DescrambleTile[] = [];
+  for (let row = 0; row < divideNum; row += 1) {
+    for (let col = 0; col < divideNum; col += 1) {
+      tiles.push({
+        srcLeft: col * cellWidth,
+        srcTop: row * cellHeight,
+        dstLeft: row * cellWidth,
+        dstTop: col * cellHeight,
+        width: cellWidth,
+        height: cellHeight,
+      });
+    }
+  }
+  return tiles;
+}
+
+/**
+ * Deterministic ASCII-safe Firestore document ID (matches ^[a-zA-Z0-9_\-]+$).
+ */
+export function makeFirestoreSafeId(prefix: string, rawKey: string): string {
+  const cleanPrefix = prefix.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || 'item';
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  const input = rawKey.trim();
+  for (let i = 0; i < input.length; i += 1) {
+    const c = input.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= c + i;
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  const hex1 = (h1 >>> 0).toString(16).padStart(8, '0');
+  const hex2 = (h2 >>> 0).toString(16).padStart(8, '0');
+  return `${cleanPrefix}_${hex1}${hex2}`;
+}
