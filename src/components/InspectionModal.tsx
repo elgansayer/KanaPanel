@@ -1,7 +1,23 @@
 import React, { useEffect, useRef } from 'react';
-import { Bookmark, BookmarkCheck, Loader2, Square, Volume2, X } from 'lucide-react';
+import {
+  Bookmark,
+  BookmarkCheck,
+  Loader2,
+  Minus,
+  Plus,
+  RefreshCw,
+  Square,
+  Volume2,
+  X,
+} from 'lucide-react';
 import type { ReaderSettings } from '../types/reader';
-import { getFontCssFamily } from '../utils/readerState';
+import {
+  clampTranslationScale,
+  getFontCssFamily,
+  MAX_TRANSLATION_SCALE,
+  MIN_TRANSLATION_SCALE,
+  scalePx,
+} from '../utils/readerState';
 
 export interface InspectionTarget {
   kind: 'word' | 'sentence';
@@ -11,6 +27,11 @@ export interface InspectionTarget {
   translation: string;
   seriesTitle: string;
   chapterTitle: string;
+  translating?: boolean;
+  translationError?: string;
+  contextSentenceKana?: string;
+  contextSentenceJp?: string;
+  contextSentenceTranslation?: string;
 }
 
 interface InspectionModalProps {
@@ -26,6 +47,8 @@ interface InspectionModalProps {
     kind: 'word' | 'sentence';
     rateOverride?: number;
   }) => void;
+  onRetryTranslation?: (target: InspectionTarget) => void;
+  onChangeTranslationScale?: (nextScale: number) => void;
   onToggleSave: (target: InspectionTarget) => void;
   onClose: () => void;
 }
@@ -37,6 +60,8 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
   speakingId,
   loadingSpeechId,
   onSpeakText,
+  onRetryTranslation,
+  onChangeTranslationScale,
   onToggleSave,
   onClose,
 }) => {
@@ -56,6 +81,13 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
   if (!target) return null;
 
   const headingText = target.kind === 'word' ? 'Word Translation' : 'Sentence Translation';
+  const scale = clampTranslationScale(settings.translationScale);
+  const scalePercent = Math.round(scale * 100);
+  const kanaSize = scalePx(target.kind === 'word' ? 28 : 22, scale, 18, 56);
+  const kanjiSize = scalePx(18, scale, 14, 38);
+  const romajiSize = scalePx(16, scale, 13, 34);
+  const translationSize = scalePx(22, scale, 16, 48);
+  const statusSize = scalePx(17, scale, 14, 34);
 
   return (
     <div
@@ -68,74 +100,123 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
       }}
     >
       <div
-        className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl border p-5 sm:p-6 space-y-5"
+        className="w-full sm:max-w-lg max-h-[90dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border p-4 sm:p-5 space-y-3.5"
         style={{
           backgroundColor: 'var(--reader-bg)',
           color: 'var(--reader-text)',
           borderColor: 'var(--reader-border)',
+          paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))',
         }}
       >
-        <div className="flex items-center justify-between gap-4">
-          <h2 id="inspection-modal-title" className="text-base font-bold">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="inspection-modal-title" className="text-base font-bold truncate">
             {headingText}
           </h2>
-          <button
-            ref={closeBtnRef}
-            type="button"
-            onClick={onClose}
-            aria-label="Close translation popup"
-            className="min-h-[44px] min-w-[44px] rounded-xl border flex items-center justify-center shrink-0"
-            style={{ borderColor: 'var(--reader-border)' }}
-          >
-            <X className="w-5 h-5" aria-hidden="true" />
-          </button>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {onChangeTranslationScale && (
+              <div
+                className="inline-flex items-center rounded-xl border overflow-hidden"
+                style={{
+                  borderColor: 'var(--reader-border)',
+                  backgroundColor: 'var(--reader-surface)',
+                }}
+              >
+                <button
+                  type="button"
+                  data-testid="popup-scale-decrease-btn"
+                  aria-label="Decrease popup text size"
+                  disabled={scale <= MIN_TRANSLATION_SCALE}
+                  onClick={() => onChangeTranslationScale(clampTranslationScale(scale - 0.1))}
+                  className="min-h-[44px] min-w-[40px] flex items-center justify-center disabled:opacity-35"
+                >
+                  <Minus className="w-4 h-4" aria-hidden="true" />
+                </button>
+                <span
+                  data-testid="popup-scale-value"
+                  className="px-1.5 text-xs font-bold tabular-nums select-none"
+                  style={{ color: 'var(--reader-text-muted)' }}
+                >
+                  {scalePercent}%
+                </span>
+                <button
+                  type="button"
+                  data-testid="popup-scale-increase-btn"
+                  aria-label="Increase popup text size"
+                  disabled={scale >= MAX_TRANSLATION_SCALE}
+                  onClick={() => onChangeTranslationScale(clampTranslationScale(scale + 0.1))}
+                  className="min-h-[44px] min-w-[40px] flex items-center justify-center disabled:opacity-35"
+                >
+                  <Plus className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+
+            <button
+              ref={closeBtnRef}
+              type="button"
+              onClick={onClose}
+              aria-label="Close translation popup"
+              className="min-h-[44px] min-w-[44px] rounded-xl border flex items-center justify-center shrink-0"
+              style={{ borderColor: 'var(--reader-border)' }}
+            >
+              <X className="w-5 h-5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
-        {/* Selected Japanese Kana & Original Kanji */}
+        {/* Selected Japanese Kana, Kanji, Romaji & Audio */}
         <div
-          className="rounded-xl border p-4 space-y-2"
+          className="rounded-xl border p-3.5 sm:p-4 space-y-2"
           style={{
             backgroundColor: 'var(--reader-surface)',
             borderColor: 'var(--reader-border)',
           }}
         >
-          <p
-            lang="ja"
-            data-testid="inspect-kana"
-            className="reader-dialogue font-bold leading-snug"
-            style={{
-              fontFamily: getFontCssFamily(settings.fontFamily),
-              fontSize: target.kind === 'word' ? '30px' : '22px',
-            }}
-          >
-            {target.kana}
-          </p>
-
-          {target.originalJp && target.originalJp !== target.kana && (
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <p
               lang="ja"
-              className="text-base font-medium"
+              data-testid="inspect-kana"
+              className="reader-dialogue font-bold leading-snug"
               style={{
-                color: 'var(--reader-text-muted)',
                 fontFamily: getFontCssFamily(settings.fontFamily),
+                fontSize: `${kanaSize}px`,
               }}
             >
-              Kanji: {target.originalJp}
+              {target.kana}
             </p>
-          )}
+
+            {target.originalJp && target.originalJp !== target.kana && (
+              <p
+                lang="ja"
+                data-testid="inspect-kanji"
+                className="reader-dialogue font-semibold leading-snug"
+                style={{
+                  color: 'var(--reader-text-muted)',
+                  fontFamily: getFontCssFamily(settings.fontFamily),
+                  fontSize: `${kanjiSize}px`,
+                }}
+              >
+                {target.originalJp}
+              </p>
+            )}
+          </div>
 
           {target.romaji && (
             <p
               data-testid="inspect-romaji"
-              className="text-base font-semibold tracking-wide"
-              style={{ color: 'var(--reader-text-muted)' }}
+              className="reader-dialogue font-semibold tracking-wide leading-snug"
+              style={{
+                color: 'var(--reader-text-muted)',
+                fontSize: `${romajiSize}px`,
+              }}
             >
               {target.romaji}
             </p>
           )}
 
           {/* Pronunciation Playback Controls */}
-          <div className="flex flex-wrap items-center gap-2 pt-2">
+          <div className="flex flex-wrap items-center gap-2 pt-1">
             {(() => {
               const normalKey = `inspect-normal-${target.kind}-${target.kana}`;
               const slowKey = `inspect-slow-${target.kind}-${target.kana}`;
@@ -157,7 +238,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
                         kind: target.kind,
                       })
                     }
-                    className="min-h-[44px] px-4 rounded-xl border text-sm font-bold inline-flex items-center gap-2 transition-opacity hover:opacity-90"
+                    className="min-h-[44px] px-3.5 rounded-xl border text-sm font-bold inline-flex items-center gap-2 transition-opacity hover:opacity-90"
                     style={{
                       borderColor:
                         playingNormal || loadingNormal ? 'var(--reader-accent)' : 'var(--reader-border)',
@@ -230,25 +311,61 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
           </div>
         </div>
 
-        {/* Translation */}
-        <div className="space-y-1.5">
-          <div className="text-xs font-bold" style={{ color: 'var(--reader-text-muted)' }}>
-            English Meaning
-          </div>
-          <p
-            data-testid="inspect-translation"
-            className="text-xl font-bold leading-relaxed"
-          >
-            {target.translation}
-          </p>
+        {/* Translation (scaled by translationScale, zero redundant labels or instructional filler) */}
+        <div className="px-0.5">
+          {target.translating ? (
+            <div
+              role="status"
+              data-testid="inspect-translation-loading"
+              className="flex items-center gap-2 py-1 font-semibold"
+              style={{
+                color: 'var(--reader-text-muted)',
+                fontSize: `${statusSize}px`,
+              }}
+            >
+              <Loader2 className="w-4 h-4 shrink-0 animate-spin" aria-hidden="true" />
+              <span>Translating...</span>
+            </div>
+          ) : target.translation ? (
+            <p
+              data-testid="inspect-translation"
+              className="reader-dialogue font-bold leading-snug"
+              style={{ fontSize: `${translationSize}px` }}
+            >
+              {target.translation}
+            </p>
+          ) : target.translationError ? (
+            <div className="flex items-center justify-between gap-3 py-1">
+              <p
+                className="font-medium"
+                style={{
+                  color: 'var(--reader-text-muted)',
+                  fontSize: `${statusSize}px`,
+                }}
+              >
+                {target.translationError}
+              </p>
+              {onRetryTranslation && (
+                <button
+                  type="button"
+                  onClick={() => onRetryTranslation(target)}
+                  className="min-h-[40px] px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 shrink-0"
+                  style={{ borderColor: 'var(--reader-border)' }}
+                >
+                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Retry</span>
+                </button>
+              )}
+            </div>
+          ) : null}
         </div>
 
         {/* Save to Language Island CTA */}
-        <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+        <div className="pt-1">
           <button
             type="button"
             onClick={() => onToggleSave(target)}
-            className="flex-1 min-h-[52px] px-4 py-3 rounded-xl font-bold text-base flex items-center justify-center gap-2 transition-opacity hover:opacity-90"
+            className="w-full min-h-[50px] px-4 py-3 rounded-xl font-bold text-base flex items-center justify-center gap-2 transition-opacity hover:opacity-90"
             style={{
               backgroundColor: isSaved ? 'var(--reader-surface-elevated)' : 'var(--reader-accent)',
               color: isSaved ? 'var(--reader-text)' : 'var(--reader-accent-fg)',

@@ -92,6 +92,7 @@ export type VoiceId = 'Kore' | 'Zephyr' | 'Puck' | 'Charon' | 'Fenrir';
 
 export interface ReaderSettings {
   fontSize: number; // 18px to 56px
+  translationScale: number; // 0.8 to 2.0 (80% to 200%)
   lineHeight: LineHeightId;
   letterSpacing: LetterSpacingId;
   fontFamily: FontFamilyId;
@@ -128,6 +129,20 @@ export interface LanguageIslandItem {
   translation: string;
   seriesTitle: string;
   chapterTitle: string;
+  savedAt: number;
+}
+
+export interface MangaBookmark {
+  id: string;
+  seriesSlug: string;
+  seriesTitle: string;
+  chapterId: string;
+  chapterNumber: number;
+  chapterTitle: string;
+  panelId: string;
+  panelNumber: number;
+  pageNumber: number;
+  snippet: string;
   savedAt: number;
 }
 

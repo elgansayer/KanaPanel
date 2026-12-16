@@ -1,0 +1,353 @@
+{
+  "chapter_id": "chapter_0001",
+  "chapter_number": 1,
+  "title": "[第1話] ワンパンマン",
+  "title_kana": "[第1話] ワンパンマン",
+  "source_uri": "https://tonarinoyj.jp/episode/13932016480028985383",
+  "masked_bubbles": false,
+  "is_live_scraped": false,
+  "cloud_converted": true,
+  "panels": [
+    {
+      "panel_id": "chapter_0001_page_001",
+      "page_number": 1,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106231-8c432509ff37398c7c5e4c81b5c2d125&scramble=baku",
+      "alt": "[第1話] ワンパンマン — Page 1",
+      "dialogues": []
+    },
+    {
+      "panel_id": "chapter_0001_page_002",
+      "page_number": 2,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106251-3e5a42e1790c9b3c4a4e6657905c66d6&scramble=baku",
+      "alt": "[第1話] ワンパンマン — Page 2",
+      "dialogues": []
+    },
+    {
+      "panel_id": "chapter_0001_page_003",
+      "page_number": 3,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106268-0bc94d5035d614e30138ae5834083a79&scramble=baku",
+      "alt": "[第1話] ワンパンマン — Page 3",
+      "dialogues": []
+    },
+    {
+      "panel_id": "chapter_0001_page_004",
+      "page_number": 4,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106282-d29ca41cda4d1a1ce5021e7a2bc91491&scramble=baku",
+      "alt": "[第1話] ワンパンマン — Page 4",
+      "dialogues": []
+    },
+    {
+      "panel_id": "chapter_0001_page_005",
+      "page_number": 5,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106297-8de57df2ad5c84167173300ff24856ed&scramble=baku",
+      "alt": "[第1話] ワンパンマン — Page 5",
+      "dialogues": []
+    },
+    {
+      "panel_id": "chapter_0001_page_006",
+      "page_number": 6,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106310-794eead4c9c157ddc3773f5ad7200c7b&scramble=baku",
+      "alt": "[第1話] ワンパンマン — Page 6",
+      "dialogues": []
+    },
+    {
+      "panel_id": "chapter_0001_page_007",
+      "page_number": 7,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106324-4d8fdc4cd6ec6c05626d5fb819ff08e9&scramble=baku",
+      "alt": "[第1話] ワンパンマン — Page 7",
+      "dialogues": [
+        {
+          "speaker_id": "Narration",
+          "spaced_kana": "もの すごい ごうおん と ゆれ が つづい て い ます ！！",
+          "original_jp": "ものすごい轟音と揺れが続いています！！",
+          "romaji": "mono sugoi gōon to yure가 tsudui te i masu ! !",
+          "translation_en": "A tremendous roar and shaking continue!!"
+        },
+        {
+          "speaker_id": "Narration",
+          "spaced_kana": "とつじょ a し を おそった だいばくはつ は なお も きぼ を かくだい さ せ 、 まち ぜんたい が まるで",
+          "original_jp": "突如A市を襲った大爆発はなおも規模を拡大させ、町全体がまるで",
+          "romaji": "totsujo a shi wo osotta daibakuhatsu wa nao mo kibo wo kakudai sa se , machi zentai ga marude",
+          "translation_en": "The sudden massive explosion that attacked City A is expanding even further, making the entire town look like..."
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "いく か",
+          "original_jp": "行くか",
+          "romaji": "iku ka",
+          "translation_en": "Shall I go?"
+        }
+      ]
+    },
+    {
+      "panel_id": "chapter_0001_page_008",
+      "page_number": 8,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106332-2b8a83f49da446e36d6a522e314ae0b1&scramble=baku",
+      "alt": "[第1話] ワンパンマン — Page 8",
+      "dialogues": [
+        {
+          "speaker_id": "Narration",
+          "spaced_kana": "せいぎ しっこう",
+          "original_jp": "正義執行",
+          "romaji": "seigi shikkō",
+          "translation_en": "Executing justice"
+        }
+      ]
+    },
+    {
+      "panel_id": "chapter_0001_page_009",
+      "page_number": 9,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106341-8c2b284e0b949908fd5a0199c7b9f721&scramble=baku",
+      "alt": "[第1話] ワンパンマン — Page 9",
+      "dialogues": [
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "えーん",
+          "original_jp": "えーん",
+          "romaji": "ēn",
+          "translation_en": "Waaah"
+        },
+        {
+          "speaker_id": "Speaker 2",
+          "spaced_kana": "うえーん",
+          "original_jp": "うえーん",
+          "romaji": "uēn",
+          "translation_en": "Waaah"
+        },
+        {
+          "speaker_id": "Speaker 2",
+          "spaced_kana": "パパー",
+          "original_jp": "パパー",
+          "romaji": "papā",
+          "translation_en": "Daddy!"
+        },
+        {
+          "speaker_id": "Speaker 2",
+          "spaced_kana": "ママー",
+          "original_jp": "ママー",
+          "romaji": "mamā",
+          "translation_en": "Mommy!"
+        }
+      ]
+    },
+    {
+      "panel_id": "chapter_0001_page_010",
+      "page_number": 10,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106348-6b15d16c420b898d11640cdeb32d2c3b&scramble=baku",
+      "alt": "[第1話] ワンパンマン — Page 10",
+      "dialogues": []
+    },
+    {
+      "panel_id": "chapter_0001_page_011",
+      "page_number": 11,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106353-d3702df5bd74b81a995cb99c2e212e8c&scramble=baku",
+      "alt": "[第1話] ワンパンマン — Page 11",
+      "dialogues": []
+    },
+    {
+      "panel_id": "chapter_0001_page_012",
+      "page_number": 12,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106359-017f63dcae7a63fa6ca22941d131dfb3&scramble=baku",
+      "alt": "[第1話] ワンパンマン — Page 12",
+      "dialogues": []
+    },
+    {
+      "panel_id": "chapter_0001_page_013",
+      "page_number": 13,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106364-65d325a56a01dd09af83a112fe8579c0&scramble=baku",
+      "alt": "[第1話] ワンパンマン — Page 13",
+      "dialogues": [
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "なにもの だ おまえ は",
+          "original_jp": "何者だお前は",
+          "romaji": "nanimono da omae ha",
+          "translation_en": "Who the hell are you?"
+        }
+      ]
+    },
+    {
+      "panel_id": "chapter_0001_page_014",
+      "page_number": 14,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106369-458324767d267b82b3f1b5dbec28d3bc&scramble=baku",
+      "alt": "[第1話] ワンパンマン — Page 14",
+      "dialogues": [
+        {
+          "speaker_id": "Speaker 2",
+          "spaced_kana": "しゅみ で ヒーロー を やって いる もの だ",
+          "original_jp": "趣味でヒーローをやっている者だ",
+          "romaji": "shumi de hiro- wo yatte iru mono da",
+          "translation_en": "I'm a guy who does hero work as a hobby."
+        }
+      ]
+    },
+    {
+      "panel_id": "chapter_0001_page_015",
+      "page_number": 15,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106376-60d33bf7be47a1bd809add56da077bc9&scramble=baku",
+      "alt": "[第1話] ワンパンマン — Page 15",
+      "dialogues": [
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "なん だ その てきとう な せってい は …",
+          "original_jp": "なんだその適当な設定は…",
+          "romaji": "nan da sono tekitou na settei ha...",
+          "translation_en": "What kind of half-assed background is that..."
+        }
+      ]
+    },
+    {
+      "panel_id": "chapter_0001_page_016",
+      "page_number": 16,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106385-9b56a133657f77dc9c4bc34fcf10b4a7&scramble=baku",
+      "alt": "[第1話] ワンパンマン — Page 16",
+      "dialogues": [
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "わたし は にんげん ども が かんきょう おせん を くりかえす こと に よって うまれた ワクチンマン だ",
+          "original_jp": "私は人間どもが環境汚染を繰り返すことによって生まれたワクチンマンだ",
+          "romaji": "watashi ha ningen domo ga kankyou osen wo kurikaesu koto ni yotte umareta wakuchinman da",
+          "translation_en": "I am Vaccine Man, born from the environmental pollution repeated by humans."
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "ちきゅう は いっこ の せいめいたい で ある",
+          "original_jp": "地球は一個の生命体である",
+          "romaji": "chikyuu ha ikko no seimeitai de aru",
+          "translation_en": "The Earth is a single living organism."
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "きさまら にんげん は ちきゅう の いのち を むばみつづける びょうげんきん に ほかならない —",
+          "original_jp": "貴様ら人間は地球の命を蝕み続ける病原菌に他ならない—",
+          "romaji": "kisamara ningen ha chikyuu no inochi wo mubamitsuzukeru byougenkin ni hokaranai —",
+          "translation_en": "You humans are nothing more than pathogens eating away at the Earth's life—"
+        }
+      ]
+    },
+    {
+      "panel_id": "chapter_0001_page_017",
+      "page_number": 17,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106395-3abb8e139442fc9b91bd1d71bbf8b725&scramble=baku",
+      "alt": "[第1話] ワンパンマン — Page 17",
+      "dialogues": [
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "わたし は そんな にんげん ども と それ が うみだした がいあく ぶんめい を まっしょう する ため",
+          "original_jp": "私はそんな人間どもとそれが生み出した害悪文明を抹消するため",
+          "romaji": "watashi ha sonna ningen domo to sore ga umidashita gaiaku bunmei wo masshou suru tame",
+          "translation_en": "In order to eradicate such humans and the harmful civilization they produced..."
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "ちきゅう の いし に よって うみだされた の だ ！",
+          "original_jp": "地球の意志によって生み出されたのだ！",
+          "romaji": "chikyuu no ishi ni yotte umidasareta noda!",
+          "translation_en": "I was brought forth by the will of the Earth!"
+        },
+        {
+          "speaker_id": "Speaker 2",
+          "spaced_kana": "それ を ！ しゅみ ？ しゅみ だ と",
+          "original_jp": "それを！趣味？趣味だと",
+          "romaji": "sore wo! shumi? shumi da to",
+          "translation_en": "As for that! A hobby? You call it a hobby?!"
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "そんな りゆう で ちきゅう の しと で ある わたし に はむかう と は",
+          "original_jp": "そんな理由で地球の使徒である私に刃向かうとは",
+          "romaji": "sonna riyuu de chikyuu no shito de aru watashi ni hamukau to ha",
+          "translation_en": "To raise your blade against me, an apostle of the Earth, for such a reason..."
+        }
+      ]
+    },
+    {
+      "panel_id": "chapter_0001_page_018",
+      "page_number": 18,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106400-d509dce3cc05da9e8bc3cfd15200e045&scramble=baku",
+      "alt": "[第1話] ワンパンマン — Page 18",
+      "dialogues": [
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "やはり にんげん こねたやし に する ほかない よう だ ！",
+          "original_jp": "やはり人間根絶やしにするほかないようだ！",
+          "romaji": "yahari ningen konetayashi ni suru hokanai you da!",
+          "translation_en": "It seems we have no choice but to completely exterminate humanity!"
+        }
+      ]
+    },
+    {
+      "panel_id": "chapter_0001_page_019",
+      "page_number": 19,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106406-e548b70b6f28d58cb4f49034ec19b522&scramble=baku",
+      "alt": "[第1話] ワンパンマン — Page 19",
+      "dialogues": []
+    },
+    {
+      "panel_id": "chapter_0001_page_020",
+      "page_number": 20,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106411-b798b51d745c90f45b596ffd05d297bd&scramble=baku",
+      "alt": "[第1話] ワンパンマン — Page 20",
+      "dialogues": [
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "ぐっ は あ あ あ あ あ あ あ あ あ あ あ あ あ あ あ",
+          "original_jp": "ぐっはあああああああああああああああああ",
+          "romaji": "guh aaaaaaaaaaaaaaaaaaaa",
+          "translation_en": "Guaaaah!"
+        }
+      ]
+    },
+    {
+      "panel_id": "chapter_0001_page_021",
+      "page_number": 21,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106418-9094a9d258fe6297156dab6be1aa27ce&scramble=baku",
+      "alt": "[第1話] ワンパンマン — Page 21",
+      "dialogues": []
+    },
+    {
+      "panel_id": "chapter_0001_page_022",
+      "page_number": 22,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106424-92a05d61abbcdd00ccd541145406c7d6&scramble=baku",
+      "alt": "[第1話] ワンパンマン — Page 22",
+      "dialogues": [
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "また ワンパン で おわ っ ち ま っ た",
+          "original_jp": "またワンパンで終わっちまった",
+          "romaji": "mata wanpan de owatchimatta",
+          "translation_en": "It ended in one punch again."
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "くそったれ え え え え え え え え え え え え",
+          "original_jp": "くそったれええええええええええええ",
+          "romaji": "kusottare eeeeeeeeeeee",
+          "translation_en": "Dammit!"
+        }
+      ]
+    }
+  ]
+}

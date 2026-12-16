@@ -21,7 +21,7 @@
         },
         "settings": {
           "type": "object",
-          "description": "Reader accessibility preferences (fontSize, theme, fontFamily, romaji/translation toggles)"
+          "description": "Reader accessibility preferences (fontSize, translationScale, lineHeight, letterSpacing, fontFamily, theme, showOriginalJp, showSpeakerLabels, showRomaji, showTranslation, ttsVoice, ttsRate)"
         },
         "createdAt": {
           "type": "string",
@@ -145,6 +145,90 @@
         }
       },
       "required": ["seriesSlug", "ownerId", "lastChapterId", "scrollY", "readChapters", "createdAt", "updatedAt"]
+    },
+    "MangaBookmark": {
+      "title": "MangaBookmark",
+      "description": "A per-manga bookmark pointing to a specific chapter and panel inside a manga series.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "seriesSlug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "seriesTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "chapterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "chapterNumber": {
+          "type": "number"
+        },
+        "chapterTitle": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "panelId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "panelNumber": {
+          "type": "number"
+        },
+        "pageNumber": {
+          "type": "number"
+        },
+        "snippet": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "savedAt": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "seriesSlug",
+        "seriesTitle",
+        "chapterId",
+        "chapterNumber",
+        "chapterTitle",
+        "panelId",
+        "panelNumber",
+        "pageNumber",
+        "snippet",
+        "savedAt",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "SharedSeries": {
       "title": "SharedSeries",
@@ -336,6 +420,10 @@
     "/users/{userId}/progress/{seriesSlug}": {
       "schema": { "$ref": "#/entities/SeriesProgress" },
       "description": "Personal reading progress, scroll position, and read/unread chapter IDs."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/MangaBookmark" },
+      "description": "Personal per-manga panel bookmarks allowing instant resume at any point in any manga."
     },
     "/series/{seriesSlug}": {
       "schema": { "$ref": "#/entities/SharedSeries" },

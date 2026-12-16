@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   exportLanguageIslandCsv,
+  hasKnownWordTranslation,
   kanaToRomaji,
   kanaTokenToRomaji,
+  lookupWordGloss,
   resolveDialogueTokens,
 } from './japaneseLanguage';
 
@@ -43,6 +45,17 @@ test('resolveDialogueTokens preserves word glosses and skips punctuation for glo
   assert.equal(tokens[2].kana, 'ヒーロー');
   assert.equal(tokens[2].gloss, 'hero');
   assert.equal(tokens[7].isPunctuation, true);
+});
+
+test('lookupWordGloss resolves known words cleanly and returns empty string for unknown words', () => {
+  const known = lookupWordGloss('とつじょ');
+  assert.equal(known.kanji, '突如');
+  assert.equal(known.gloss, 'suddenly; all of a sudden');
+  assert.equal(hasKnownWordTranslation(known.gloss), true);
+
+  const unknown = lookupWordGloss('めずらしいことば');
+  assert.equal(unknown.gloss, '');
+  assert.equal(hasKnownWordTranslation(unknown.gloss), false);
 });
 
 test('exportLanguageIslandCsv produces valid escaped UTF-8 CSV', () => {

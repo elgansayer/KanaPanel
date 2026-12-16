@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { BookOpen, Download, Eye, EyeOff, Loader2, Search, Square, Trash2, Volume2 } from 'lucide-react';
 import type { LanguageIslandItem, ReaderSettings } from '../types/reader';
 import { exportLanguageIslandCsv } from '../utils/japaneseLanguage';
-import { getFontCssFamily } from '../utils/readerState';
+import { getFontCssFamily, scalePx } from '../utils/readerState';
 
 interface LanguageIslandViewProps {
   items: LanguageIslandItem[];
@@ -336,7 +336,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                   className="reader-dialogue font-bold leading-relaxed"
                   style={{
                     fontFamily: getFontCssFamily(settings.fontFamily),
-                    fontSize: item.kind === 'word' ? '28px' : '22px',
+                    fontSize: `${scalePx(item.kind === 'word' ? 26 : 21, settings.translationScale, 18, 52)}px`,
                   }}
                 >
                   {item.kana}
@@ -345,10 +345,11 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                 {item.originalJp && item.originalJp !== item.kana && (
                   <p
                     lang="ja"
-                    className="text-base"
+                    className="reader-dialogue"
                     style={{
                       color: 'var(--reader-text-muted)',
                       fontFamily: getFontCssFamily(settings.fontFamily),
+                      fontSize: `${scalePx(16, settings.translationScale, 13, 34)}px`,
                     }}
                   >
                     {item.originalJp}
@@ -369,13 +370,26 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                     Reveal Romaji &amp; Translation
                   </button>
                 ) : (
-                  <div className="space-y-1 pt-1 border-t" style={{ borderColor: 'var(--reader-border)' }}>
+                  <div className="space-y-1.5 pt-2 border-t" style={{ borderColor: 'var(--reader-border)' }}>
                     {item.romaji && (
-                      <p className="text-sm font-semibold" style={{ color: 'var(--reader-text-muted)' }}>
+                      <p
+                        className="reader-dialogue font-semibold"
+                        style={{
+                          color: 'var(--reader-text-muted)',
+                          fontSize: `${scalePx(15, settings.translationScale, 13, 32)}px`,
+                        }}
+                      >
                         {item.romaji}
                       </p>
                     )}
-                    <p className="text-lg font-semibold leading-snug">{item.translation}</p>
+                    <p
+                      className="reader-dialogue font-semibold leading-snug"
+                      style={{
+                        fontSize: `${scalePx(19, settings.translationScale, 15, 42)}px`,
+                      }}
+                    >
+                      {item.translation}
+                    </p>
                   </div>
                 )}
               </article>

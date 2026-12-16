@@ -1,0 +1,708 @@
+{
+  "chapter_id": "chapter_0002",
+  "chapter_number": 2,
+  "title": "[第2話] ワンパンマン",
+  "title_kana": "[第2話] ワンパンマン",
+  "source_uri": "https://tonarinoyj.jp/episode/13932016480028985382",
+  "masked_bubbles": false,
+  "is_live_scraped": false,
+  "cloud_converted": true,
+  "panels": [
+    {
+      "panel_id": "chapter_0002_page_001",
+      "page_number": 1,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029105957-66a8c1dc8d70dce49c3d52d9f4d5aea0&scramble=baku",
+      "alt": "[第2話] ワンパンマン — Page 1",
+      "dialogues": []
+    },
+    {
+      "panel_id": "chapter_0002_page_002",
+      "page_number": 2,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029105973-84fa8d69a5ee19f22fb09baa2aad9530&scramble=baku",
+      "alt": "[第2話] ワンパンマン — Page 2",
+      "dialogues": [
+        {
+          "speaker_id": "Narration",
+          "spaced_kana": "さんねん まえ",
+          "original_jp": "三年前",
+          "romaji": "sannen mae",
+          "translation_en": "Three years ago"
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "きゃぁぁぁぁぁあ",
+          "original_jp": "きゃぁぁぁぁぁあ",
+          "romaji": "kyaaaaaaaa",
+          "translation_en": "Kyaaaaaa!"
+        },
+        {
+          "speaker_id": "Speaker 2",
+          "spaced_kana": "わー",
+          "original_jp": "わー",
+          "romaji": "waa",
+          "translation_en": "Waah!"
+        },
+        {
+          "speaker_id": "Speaker 3",
+          "spaced_kana": "なに か きもい へん な の が で た ぞ にげろぉおおお",
+          "original_jp": "何かキモい変なのが出たぞ逃げろぉおおお",
+          "romaji": "nani ka kimoi hen na no ga deta zo nigerooooo",
+          "translation_en": "Some gross weirdo appeared, run awayyy!"
+        },
+        {
+          "speaker_id": "Speaker 4",
+          "spaced_kana": "あれれ 〜？ きみ は にげ なく て も いい の か な 〜 ぷくぷくぷく ( わらい )",
+          "original_jp": "あれれ〜？キミは逃げなくてもいいのかな〜プクプクプク(笑)",
+          "romaji": "arere~? kimi wa nige nakute mo ii no ka na~ pukupukupuku (warai)",
+          "translation_en": "Arere~? Is it okay for you not to run away? Pukupukupuku (lol)"
+        }
+      ]
+    },
+    {
+      "panel_id": "chapter_0002_page_003",
+      "page_number": 3,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029105987-0a96c577f56e0d682a5cd1ff58f89043&scramble=baku",
+      "alt": "[第2話] ワンパンマン — Page 3",
+      "dialogues": [
+        {
+          "speaker_id": "Speaker 5",
+          "spaced_kana": "はぁぁ 。。。",
+          "original_jp": "はぁぁ。。。",
+          "romaji": "haaa...",
+          "translation_en": "Haa..."
+        },
+        {
+          "speaker_id": "Speaker 4",
+          "spaced_kana": "ぷくぷく かいしゃ つかれ の しんじん てき ところ か",
+          "original_jp": "プクプク会社疲れの新人的ところか",
+          "romaji": "pukupuku kaisha tsukare no shinjin teki tokoro ka",
+          "translation_en": "Pukupuku, a newcomer tired of company life or something."
+        },
+        {
+          "speaker_id": "Speaker 4",
+          "spaced_kana": "かに を くい すぎ て とつぜん へんたい を おこし た この おれ かにらんて さま を まえ に し て にげない と は … ぷくぷく",
+          "original_jp": "カニを食いすぎて突然変態を起こしたこの俺カニランテ様を前にして逃げないとは…プクプク",
+          "romaji": "kani o kui sugi te totsuzen hentai o okoshi ta kono ore kanirante sama o mae ni shi te nigenai to wa... pukupuku",
+          "translation_en": "Not running away from me, Kanirante-sama, who underwent sudden metamorphosis after eating too many crabs... Pukupuku."
+        },
+        {
+          "speaker_id": "Speaker 6",
+          "spaced_kana": "しに たい ん だ ね",
+          "original_jp": "死にたいんだね",
+          "romaji": "shini tai n da ne",
+          "translation_en": "You want to die, huh?"
+        },
+        {
+          "speaker_id": "Speaker 4",
+          "spaced_kana": "そう だろう",
+          "original_jp": "そうだろう",
+          "romaji": "sou darou",
+          "translation_en": "I suppose so."
+        },
+        {
+          "speaker_id": "Speaker 6",
+          "spaced_kana": "ひとつ ……… ちがう な",
+          "original_jp": "一つ………違うな",
+          "romaji": "hitotsu......... chigau na",
+          "translation_en": "One... that's wrong."
+        }
+      ]
+    },
+    {
+      "panel_id": "chapter_0002_page_004",
+      "page_number": 4,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106003-7eaa1d203effcbd97932fb2880ea848e&scramble=baku",
+      "alt": "[第2話] ワンパンマン — Page 4",
+      "dialogues": [
+        {
+          "speaker_id": "Speaker 6",
+          "spaced_kana": "おれ は さらりーまん じゃ なく むしょく",
+          "original_jp": "俺はサラリーマンじゃなく無職",
+          "romaji": "ore wa sarariiman ja naku mushoku",
+          "translation_en": "I'm not a salaryman, I'm unemployed."
+        },
+        {
+          "speaker_id": "Speaker 6",
+          "spaced_kana": "そして いま しゅうしょく かつどう ちゅう だ",
+          "original_jp": "そして今就職活動中だ",
+          "romaji": "soshite ima shuushoku katsudou chuu da",
+          "translation_en": "And right now I'm job hunting."
+        },
+        {
+          "speaker_id": "Speaker 6",
+          "spaced_kana": "きょう も めんせつ だっ た が みごと に おとさ れ た よ",
+          "original_jp": "今日も面接だったが見事に落とされたよ",
+          "romaji": "kyouも mensetsu datta ga migoto ni otosa reta yo",
+          "translation_en": "Today's interview also resulted in me getting neatly rejected."
+        },
+        {
+          "speaker_id": "Speaker 6",
+          "spaced_kana": "なん か ぜんぶ ど ー で も よく なっ て",
+          "original_jp": "なんか全部どーでもよくなって",
+          "romaji": "nan ka zenbu do- de mo yoku nat te",
+          "translation_en": "Suddenly everything just felt like whatever."
+        },
+        {
+          "speaker_id": "Speaker 4",
+          "spaced_kana": "かにらんて さま が しゅつげん し た ところ で にげる きぶん じゃ ねー や",
+          "original_jp": "カニランテ様が出現したところで逃げる気分じゃねーや",
+          "romaji": "kanirante sama ga shutsuugen shi ta tokoro de nigeru kibun ja nee ya",
+          "translation_en": "I'm not in the mood to run away just because Kanirante-sama appeared."
+        },
+        {
+          "speaker_id": "Speaker 4",
+          "spaced_kana": "で 、 にげ なきゃ どう な ん だ ？",
+          "original_jp": "で、逃げなきゃどうなんだ？",
+          "romaji": "de, nige nakya dou na n da?",
+          "translation_en": "So, what if I don't run?"
+        }
+      ]
+    },
+    {
+      "panel_id": "chapter_0002_page_005",
+      "page_number": 5,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106016-7017367e91d6417b06ca4d81225b2964&scramble=baku",
+      "alt": "[第2話] ワンパンマン — Page 5",
+      "dialogues": [
+        {
+          "speaker_id": "Speaker 4",
+          "spaced_kana": "ぷくぷくぷく ( わらい ) きみ は おれさま と おなじく め が しん で いる",
+          "original_jp": "プクプクプク(笑)キミは俺様と同じく目が死んでいる",
+          "romaji": "pukupukupuku (warai) kimi wa oresama to onajiku me ga shin de iru",
+          "translation_en": "Pukupukupuku (lol) Your eyes are dead, just like mine."
+        },
+        {
+          "speaker_id": "Speaker 4",
+          "spaced_kana": "しんだ め の よしみ だ とくべつ に みのがし て あげ ましょ う",
+          "original_jp": "死んだ目のよしみだ特別に見逃してあげましょう",
+          "romaji": "shinda me no yoshimi da tokubetsu ni minogashi て agemashou",
+          "translation_en": "For old time's sake with dead eyes, I'll make an exception and let you go."
+        },
+        {
+          "speaker_id": "Speaker 4",
+          "spaced_kana": "それ に いま は べつ の えもの を さがし て い て ね",
+          "original_jp": "それに今は別の獲物を探していてね",
+          "romaji": "sore ni ima wa betsu no emono o sagashi te i te ne",
+          "translation_en": "Besides, right now I'm looking for different prey."
+        },
+        {
+          "speaker_id": "Speaker 4",
+          "spaced_kana": "あご の われ た がき を さがし て いる の だ よ",
+          "original_jp": "アゴの割れたガキを探しているのだよ",
+          "romaji": "ago no ware ta gaki o sagashi te iru no da yo",
+          "translation_en": "I'm looking for a brat with a split chin."
+        },
+        {
+          "speaker_id": "Speaker 6",
+          "spaced_kana": "?",
+          "original_jp": "?",
+          "romaji": "?",
+          "translation_en": "?"
+        },
+        {
+          "speaker_id": "Speaker 4",
+          "spaced_kana": "みつけ たら やつざき の けい だ ぷっくっくっくっくっくっ ( わらい )",
+          "original_jp": "見つけたら八つ裂きの刑だプックックックックックック(笑)",
+          "romaji": "mitsuke tara yatsuzaki no kei da pukkukkukkukkukku (warai)",
+          "translation_en": "If I find him, it's the punishment of being torn limb from limb! Pukkukkukkukku (lol)"
+        }
+      ]
+    },
+    {
+      "panel_id": "chapter_0002_page_006",
+      "page_number": 6,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106038-f96910ffa15737b865b5643827d7ed65&scramble=baku",
+      "alt": "[第2話] ワンパンマン — Page 6",
+      "dialogues": [
+        {
+          "speaker_id": "Speaker 6",
+          "spaced_kana": "あ ！",
+          "original_jp": "あ！",
+          "romaji": "a!",
+          "translation_en": "Ah!"
+        },
+        {
+          "speaker_id": "Speaker 7",
+          "spaced_kana": "ん ？ なに み て ん だ よ",
+          "original_jp": "ん？何見てんだよ",
+          "romaji": "n? nani mi te n da yo",
+          "translation_en": "Hm? What are you staring at?"
+        },
+        {
+          "speaker_id": "Speaker 4",
+          "spaced_kana": "あご の われ た がき みつけ たら やつざき",
+          "original_jp": "アゴの割れたガキ見つけたら八つ裂き",
+          "romaji": "ago no ware ta gaki mitsuke tara yatsuzaki",
+          "translation_en": "A brat with a split chin, if I find him, I'll tear him apart."
+        }
+      ]
+    },
+    {
+      "panel_id": "chapter_0002_page_007",
+      "page_number": 7,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106060-583acdfcf9bd3648e7fee05df319f8a8&scramble=baku",
+      "alt": "[第2話] ワンパンマン — Page 7",
+      "dialogues": [
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "おい ガキ",
+          "original_jp": "おいガキ",
+          "romaji": "oi gaki",
+          "translation_en": "Hey, brat."
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "おまえ カニ の かいぶつ に なに か し て ない よ な ?",
+          "original_jp": "お前カニの怪物に何かしてないよな?",
+          "romaji": "omae kani no kaibutsu ni nani ka shi te nai yo na?",
+          "translation_en": "You didn't do something to the crab monster, did you?"
+        },
+        {
+          "speaker_id": "Speaker 2",
+          "spaced_kana": "え ?",
+          "original_jp": "え?",
+          "romaji": "e?",
+          "translation_en": "Huh?"
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "こうえん で ね て た から マジック で ちくび かい だ よ コイツ だ",
+          "original_jp": "公園で寝てたからマジックで乳首かいだよコイツだ",
+          "romaji": "kōen de ne te ta kara majikku de chikubi kai da yo koitsu da",
+          "translation_en": "He was sleeping in the park, so I drew on his nipples with a magic marker! It's this guy!"
+        }
+      ]
+    },
+    {
+      "panel_id": "chapter_0002_page_008",
+      "page_number": 8,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106072-ce9b5a22aac4006d706e9e7749f0c85f&scramble=baku",
+      "alt": "[第2話] ワンパンマン — Page 8",
+      "dialogues": [
+        {
+          "speaker_id": "Narration",
+          "spaced_kana": "この ガキ じぶん が やっ た こと を まだ わかっ て ない",
+          "original_jp": "このガキ自分がやった事をまだわかってない",
+          "romaji": "kono gaki jibun ga yat ta koto o mada wakat te nai",
+          "translation_en": "This brat doesn't realize yet what he's done."
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "どう する !? いま なら まだ どこ か に かくす こと も できる が",
+          "original_jp": "どうする!?今ならまだどこかに隠すこともできるが",
+          "romaji": "dō suru!? ima nara mada doko ka ni kakusu kotoもdekiru ga",
+          "translation_en": "What do I do!? Even now I could still hide him somewhere, but..."
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "でも かわいく ない な コイツ",
+          "original_jp": "でも可愛くないなコイツ",
+          "romaji": "demo kawaiku nai na koitsu",
+          "translation_en": "But this kid isn't very cute."
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "…… あ ?",
+          "original_jp": "……あ?",
+          "romaji": "……a?",
+          "translation_en": "...Huh?"
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "おれ に は かんけい ない し ほうっ て おく か ?",
+          "original_jp": "俺には関係ないし放っておくか?",
+          "romaji": "ore ni wa kankei nai shi hōt te oku ka?",
+          "translation_en": "It has nothing to do with me. Should I just leave him be?"
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "そう だ よ どうでも いい こと じゃ ねー か",
+          "original_jp": "そうだよいちどうでもいい事じゃねーか",
+          "romaji": "sō da yo dōdemo ii koto ja nē ka",
+          "translation_en": "That's right, whatever, isn't it none of my business?"
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "フッ",
+          "original_jp": "フッ",
+          "romaji": "futsu",
+          "translation_en": "Heh."
+        }
+      ]
+    },
+    {
+      "panel_id": "chapter_0002_page_009",
+      "page_number": 9,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106089-5f4ae82c84fc8781247db811b31702c0&scramble=baku",
+      "alt": "[第2話] ワンパンマン — Page 9",
+      "dialogues": [
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "み 〜 っけ",
+          "original_jp": "見〜っけ",
+          "romaji": "mi~ kke",
+          "translation_en": "Found you~"
+        },
+        {
+          "speaker_id": "Speaker 2",
+          "spaced_kana": "うわ !? なに やっ て ん だ おれ は !!",
+          "original_jp": "うわ!?何やってんだ俺は!!",
+          "romaji": "uwa!? nani yat te n da ore wa!!",
+          "translation_en": "Whoa!? What am I doing!?"
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "あく 〜 ?",
+          "original_jp": "あく〜?",
+          "romaji": "aku~?",
+          "translation_en": "Huh~?"
+        }
+      ]
+    },
+    {
+      "panel_id": "chapter_0002_page_010",
+      "page_number": 10,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106099-5a772fffd6a9648be995f2ed4cf086d8&scramble=baku",
+      "alt": "[第2話] ワンパンマン — Page 10",
+      "dialogues": [
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "ガキ !! ねらい は おまえ だ !! はやく にげろ !!!",
+          "original_jp": "ガキ!!狙いはお前だ!!早く逃げろ!!!",
+          "romaji": "gaki!! nerai wa omae da!! hayaku nigero!!!",
+          "translation_en": "Brat!! You're the target!! Run away fast!!!"
+        },
+        {
+          "speaker_id": "Speaker 2",
+          "spaced_kana": "で … でも …… おれ に かまう な はやく いけ !!",
+          "original_jp": "で…でも……俺に構うな早く行け!!",
+          "romaji": "de… demo…… ore ni kamau na hayaku ike!!",
+          "translation_en": "B-But...... Don't worry about me, go on!"
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "サッカー ボール が … ボール か よ いい から はやく いけ って !!",
+          "original_jp": "サッカーボールが…ボールかよいいから早く行けって!!",
+          "romaji": "sakkā bōru ga… bōru ka yo ii kara hayaku ike tte!!",
+          "translation_en": "A soccer ball... A ball? Just hurry up and go!!"
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "キミィ なん の つもり だい",
+          "original_jp": "キミィ何のつもりだい",
+          "romaji": "kimī nan no tsumori dai",
+          "translation_en": "What do you think you're doing, kid?"
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "まさか その クソ ガキ を かばう き かい ?",
+          "original_jp": "まさかその糞ガキをかばう気かい?",
+          "romaji": "masaka sono kuso gaki o kabau ki kai?",
+          "translation_en": "Don't tell me you're protecting that little brat?"
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "ころす ぞ",
+          "original_jp": "殺すぞ",
+          "romaji": "korosu zo",
+          "translation_en": "I'll kill you."
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "おいおい まさか と は おもう が こども の イタズラ ごとき で さつい を おこし てる の か ? よく かんがえろ アンタ",
+          "original_jp": "おいおいまさかとは思うが子供のイタズラごときで殺意を起こしてるのか?よく考えろアンタ",
+          "romaji": "oi-oi masaka to wa omou ga kodomo no itazura gotoki de satsui o okoshi teru no ka? yoku kangaero anta",
+          "translation_en": "Hey now, surely you aren't feeling murderous intent over a kid's prank? Think about it, pal."
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "プク ( わらい ) もう なん にん も きりさい て き た よ",
+          "original_jp": "プク(笑)もう何人も切り裂いてきたよ",
+          "romaji": "puku (warai) mō nan nin mo kirisai te ki ta yo",
+          "translation_en": "Puku (lol), I've already sliced up plenty of people."
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "この すがた を ばか に し た やつ は もれなく ね プク ( わらい )",
+          "original_jp": "この姿を馬鹿にした奴はもれなくね プク(笑)",
+          "romaji": "kono sugata o baka ni shi ta yatsu wa morenaku ne puku (warai)",
+          "translation_en": "Anyone who makes fun of this appearance, without exception... Puku (lol)."
+        }
+      ]
+    },
+    {
+      "panel_id": "chapter_0002_page_011",
+      "page_number": 11,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106146-f3adbb11393a0cde967fd1d0bd161982&scramble=baku",
+      "alt": "[第2話] ワンパンマン — Page 11",
+      "dialogues": [
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "その ガキ ァ おれ さま の ボディ に ちくび を かき やがっ た ん だ",
+          "original_jp": "そのガキァ俺様のボディに乳首を描きやがったんだ",
+          "romaji": "sono gaki'a oresama no bodii ni chikubi o kaki yagat ta n da",
+          "translation_en": "That brat drew nipples on my body!"
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "しかも ゆうせい だ ぞ ! この て で は タオル で つよく ふく こと も でき ん !",
+          "original_jp": "しかも油性だぞ!この手ではタオルで強く拭くこともできん!",
+          "romaji": "shikamo yūsei da zo! kono te de wa taoru de tsuyoku fuku koto mo dekin!",
+          "translation_en": "And it's permanent marker! I can't even wipe it off strongly with a towel!"
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "ゆるす まじ !!",
+          "original_jp": "許すまじ!!",
+          "romaji": "yurusu maji!!",
+          "translation_en": "Unforgivable!!"
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "じゃま を する なら キミ も いっしょう しゅうかつ でき ない からだ に し て やる !!",
+          "original_jp": "邪魔をするならキミも一生就活できない体にしてやる!!",
+          "romaji": "jama o suru nara kimi mo isshō shūkatsu deki nai karada ni shi te yaru!!",
+          "translation_en": "If you get in my way, I'll make sure you can't get a job for the rest of your life!!"
+        }
+      ]
+    },
+    {
+      "panel_id": "chapter_0002_page_012",
+      "page_number": 12,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106162-723752e2f8c321df4ee646b1e07bd4da&scramble=baku",
+      "alt": "[第2話] ワンパンマン — Page 12",
+      "dialogues": [
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "おい わらっ た か いま ?",
+          "original_jp": "おい笑ったか今?",
+          "romaji": "oi warat ta ka ima?",
+          "translation_en": "Hey, did you just laugh?"
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "あー っ はっ はっ はっ はっ は はっ は はっ は",
+          "original_jp": "あーっはっはっはっはっははっははっは",
+          "romaji": "ā- tsu hat hat hat hat ha hat ha hat ha",
+          "translation_en": "Ah-hahahahahaha!"
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "なんか おもいだし た",
+          "original_jp": "なんか思い出した",
+          "romaji": "nanka omoidashi ta",
+          "translation_en": "I just remembered something."
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "おまえ むかし み た アニメ の あくやく そっくり だ わ",
+          "original_jp": "お前昔見たアニメの悪役そっくりだわ",
+          "romaji": "omae mukashi mi ta anime no akuyaku sokkuri da wa",
+          "translation_en": "You look just like a villain from an anime I used to watch."
+        }
+      ]
+    },
+    {
+      "panel_id": "chapter_0002_page_013",
+      "page_number": 13,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106176-7c2fa96f9247fb84c0d1755777370192&scramble=baku",
+      "alt": "[第2話] ワンパンマン — Page 13",
+      "dialogues": [
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "が っ",
+          "original_jp": "がッ",
+          "romaji": "ga tsu",
+          "translation_en": "Gah!"
+        },
+        {
+          "speaker_id": "Speaker 2",
+          "spaced_kana": "ひ っ",
+          "original_jp": "ひっ",
+          "romaji": "hi tsu",
+          "translation_en": "Eep!"
+        },
+        {
+          "speaker_id": "Speaker 2",
+          "spaced_kana": "ひ い い い い い い い い い い い い",
+          "original_jp": "ひいいいいいいいいいいいいい",
+          "romaji": "hiiiiiiiiiiiiii",
+          "translation_en": "Aaaaaah!"
+        },
+        {
+          "speaker_id": "Speaker 3",
+          "spaced_kana": "し ね",
+          "original_jp": "死ね",
+          "romaji": "shi ne",
+          "translation_en": "Die!"
+        }
+      ]
+    },
+    {
+      "panel_id": "chapter_0002_page_014",
+      "page_number": 14,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106186-c2873d775b30b0c88cefa4be746e48d6&scramble=baku",
+      "alt": "[第2話] ワンパンマン — Page 14",
+      "dialogues": [
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "ま て こ ら",
+          "original_jp": "待てコラ",
+          "romaji": "mate kora",
+          "translation_en": "Wait, hey!"
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "こ の しょうねん か の じだい に がき を ころす なんて みすごせ ー ん",
+          "original_jp": "この少年化の時代にガキを殺すなんて見過ごせーん",
+          "romaji": "kono shōnen ka no jidai ni gaki o korosu nante misugoseen",
+          "translation_en": "I can't overlook someone killing a kid in this age of juvenileization!"
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "また おもいだした",
+          "original_jp": "また思い出した",
+          "romaji": "mata omoidashita",
+          "translation_en": "I remembered again."
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "おれ ちいさい ころ ヒーロー に なりたかった ん だ よ",
+          "original_jp": "俺 小さい頃ヒーローになりたかったんだよ",
+          "romaji": "ore chiisai koro hīrō ni naritakatta n da yo",
+          "translation_en": "When I was little, I wanted to be a hero."
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "サラリーマン じゃ なく て",
+          "original_jp": "サラリーマンじゃなくて",
+          "romaji": "sararīman ja nakute",
+          "translation_en": "Not a salaryman,"
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "てめー みて ー な あからさま な あくやく を いちげき で ぶっとばす ヒーロー に なりたかった ん だ よ",
+          "original_jp": "テメーみてーなあからさまな悪役を一撃でぶっ飛ばすヒーローになりたかったんだよ",
+          "romaji": "temē mitee na akarasama na akuyaku o ichigeki de buttobasu hīrō ni naritakatta n da yo",
+          "translation_en": "I wanted to be a hero who sends blatant villains like you flying with one hit."
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "しゅうかつ は やめ だ",
+          "original_jp": "就活はやめだ",
+          "romaji": "shūkatsu wa yame da",
+          "translation_en": "I'm quitting job hunting!"
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "かかって こい こ ら ！",
+          "original_jp": "かかって来いコラ！",
+          "romaji": "kakatte koi kora!",
+          "translation_en": "Bring it on, hey!"
+        }
+      ]
+    },
+    {
+      "panel_id": "chapter_0002_page_015",
+      "page_number": 15,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106196-6a1c124ccd5525697656cad7142f7305&scramble=baku",
+      "alt": "[第2話] ワンパンマン — Page 15",
+      "dialogues": [
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "なあに が ヒーロー だ",
+          "original_jp": "なあにがヒーローだ",
+          "romaji": "nāni ga hīrō da",
+          "translation_en": "What kind of hero are you?"
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "きみ に しょうき なんて ね ー よ",
+          "original_jp": "キミに勝機なんてねーよ",
+          "romaji": "kimi ni shōki nante nē yo",
+          "translation_en": "You don't stand a chance."
+        },
+        {
+          "speaker_id": "Speaker 2",
+          "spaced_kana": "ぷ ー く っ く ( わら )",
+          "original_jp": "プークック(笑)",
+          "romaji": "pūkukku (wara)",
+          "translation_en": "Pfft (lol)"
+        },
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "く ？",
+          "original_jp": "ク?",
+          "romaji": "ku?",
+          "translation_en": "Gu?"
+        },
+        {
+          "speaker_id": "Speaker 2",
+          "spaced_kana": "ぷぐあ あ っ い は あ あ あ あ あ あ あ あ あ あ あ あ あ あ",
+          "original_jp": "プグアあっいはあああああああああああああああ",
+          "romaji": "pagua a i ha aaaaaaaaaaaaaa",
+          "translation_en": "Puguaaaaaagh!"
+        }
+      ]
+    },
+    {
+      "panel_id": "chapter_0002_page_016",
+      "page_number": 16,
+      "panel_index": 1,
+      "image_url": "/api/gigaviewer/page?src=https%3A%2F%2Fcdn-img.tonarinoyj.jp%2Fpublic%2Fpage%2F2%2F13932016480029106222-8eb0c0a663ac60a3274b618a0aa5cd8f&scramble=baku",
+      "alt": "[第2話] ワンパンマン — Page 16",
+      "dialogues": [
+        {
+          "speaker_id": "Speaker 1",
+          "spaced_kana": "あ あ あ あ あ あ あ あ あ あ あ あ あ あ あ",
+          "original_jp": "あああああああああああああああ",
+          "romaji": "aaaaaaaaaaaaaaa",
+          "translation_en": "Aaaaaah!"
+        },
+        {
+          "speaker_id": "Speaker 2",
+          "spaced_kana": "は あ は っ",
+          "original_jp": "ハアハッ",
+          "romaji": "ha a ha tsu",
+          "translation_en": "Haa, hah."
+        },
+        {
+          "speaker_id": "Speaker 3",
+          "spaced_kana": "おもえば あれ から ３ねん たつ の か ……",
+          "original_jp": "思えばあれから3年経つのか……",
+          "romaji": "omoeba are kara sannen tatsu no ka......",
+          "translation_en": "Come to think of it, it's been 3 years since then..."
+        },
+        {
+          "speaker_id": "Speaker 3",
+          "spaced_kana": "おれ は はげる くらい しにものぐるい で とっくん し て むてき の パワー を み に つける こと に せいこう し た なりたかった ヒーロー に なれた はず だっ た",
+          "original_jp": "俺はハゲるくらい死に物狂いで特訓して無敵のパワーを身につける事に成功したなりたかったヒーローになれたはずだった",
+          "romaji": "ore hageru kurai shinimonogurui de tokkun shi te muteki no pawā o mi ni tsukeru koto ni seikō shi ta naritakatta hīrō ni nareta hazu datta",
+          "translation_en": "I trained desperately enough to go bald, succeeded in acquiring invincible power, and should have been able to become the hero I wanted to be."
+        },
+        {
+          "speaker_id": "Speaker 3",
+          "spaced_kana": "だが なぜ だろ う こんな に も こころ が みたされない の は ……",
+          "original_jp": "だが なぜだろうこんなにも心が満たされないのは……",
+          "romaji": "daga naze darō konna ni mo kokoro ga mitasarenai no wa......",
+          "translation_en": "Yet why is my heart still so unfulfilled..."
+        }
+      ]
+    }
+  ]
+}

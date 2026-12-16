@@ -171,32 +171,78 @@ def bbox_intersection_area(a: Sequence[float], b: Sequence[float]) -> float:
     return max(0.0, x2 - x1) * max(0.0, y2 - y1)
 
 
+def natural_number_key(path_obj: Path) -> Tuple[int, str]:
+    match = re.search(r"(\d+)(?!.*\d)", path_obj.stem if path_obj.is_file() else path_obj.name)
+    return (int(match.group(1)) if match else 10**9, path_obj.name)
+
+
 def sort_boxes_japanese_rtl(boxes: List[List[float]]) -> List[int]:
+    """
+    Orders manga panel or speech-bubble bounding boxes in strict Japanese reading order
+    (right-to-left, top-to-bottom) using recursive XY-cut partitioning:
+    1. Prefer horizontal gutters (top-to-bottom strip order).
+    2. Otherwise split along vertical gutters (right-to-left column order, crucial when a tall
+       panel sits beside two vertically stacked sub-panels).
+    3. Fallback to overlap-grouped rows sorted right-to-left when boxes overlap without clean gutters.
+    """
     if not boxes:
         return []
-    indexed = sorted(enumerate(boxes), key=lambda item: item[1][1])
-    rows: List[List[Tuple[int, List[float]]]] = []
-    for idx, box in indexed:
-        y1, y2 = box[1], box[3]
-        h = max(1.0, y2 - y1)
-        placed = False
-        for row in rows:
-            ref_y1 = min(b[1][1] for b in row)
-            ref_y2 = max(b[1][3] for b in row)
-            overlap = min(y2, ref_y2) - max(y1, ref_y1)
-            if overlap > 0.35 * min(h, max(1.0, ref_y2 - ref_y1)):
-                row.append((idx, box))
-                placed = True
-                break
-        if not placed:
-            rows.append([(idx, box)])
 
-    rows.sort(key=lambda r: min(b[1][1] for b in r))
-    ordered: List[int] = []
-    for row in rows:
-        row.sort(key=lambda item: (-item[1][2], item[1][1]))
-        ordered.extend(item[0] for item in row)
-    return ordered
+    def _xy_cut(indices: List[int]) -> List[int]:
+        if len(indices) <= 1:
+            return indices
+
+        # Step 1: Try horizontal gutter split (top -> bottom)
+        by_top = sorted(indices, key=lambda i: (boxes[i][1], -boxes[i][2]))
+        h_groups: List[List[int]] = []
+        current_group = [by_top[0]]
+        current_max_y = boxes[by_top[0]][3]
+        for idx in by_top[1:]:
+            y1, y2 = boxes[idx][1], boxes[idx][3]
+            h = max(1.0, y2 - y1)
+            # Clean horizontal separation (allowing tiny 12% overlap margin for slanted frames)
+            if y1 >= current_max_y - 0.12 * h:
+                h_groups.append(current_group)
+                current_group = [idx]
+                current_max_y = y2
+            else:
+                current_group.append(idx)
+                current_max_y = max(current_max_y, y2)
+        h_groups.append(current_group)
+
+        if len(h_groups) > 1:
+            result: List[int] = []
+            for grp in h_groups:
+                result.extend(_xy_cut(grp))
+            return result
+
+        # Step 2: Try vertical gutter split (right -> left)
+        by_right = sorted(indices, key=lambda i: (-boxes[i][2], boxes[i][1]))
+        v_groups: List[List[int]] = []
+        current_col = [by_right[0]]
+        current_min_x = boxes[by_right[0]][0]
+        for idx in by_right[1:]:
+            x1, x2 = boxes[idx][0], boxes[idx][2]
+            w = max(1.0, x2 - x1)
+            if x2 <= current_min_x + 0.12 * w:
+                v_groups.append(current_col)
+                current_col = [idx]
+                current_min_x = x1
+            else:
+                current_col.append(idx)
+                current_min_x = min(current_min_x, x1)
+        v_groups.append(current_col)
+
+        if len(v_groups) > 1:
+            result = []
+            for col in v_groups:
+                result.extend(_xy_cut(col))
+            return result
+
+        # Step 3: Fallback for overlapping irregular boxes — sort by top row, then right-to-left
+        return sorted(indices, key=lambda i: (round(boxes[i][1] / 40.0), -boxes[i][2], boxes[i][1]))
+
+    return _xy_cut(list(range(len(boxes))))
 
 
 def assign_bubbles_to_panels(
@@ -311,7 +357,7 @@ def process_chapter(
             "data_url": f"{url_prefix}/data.json",
         }
 
-    page_files = sorted(raw_chapter_dir.glob("page_*.jpg"))
+    page_files = sorted(raw_chapter_dir.glob("page_*.jpg"), key=natural_number_key)
     if not page_files:
         return None
 
@@ -502,7 +548,10 @@ def main() -> int:
         # Support legacy flat data/raw/chapter_XXXX layout cleanly
         raw_series_dir = args.raw_dir
 
-    chapter_dirs = sorted(p for p in raw_series_dir.glob("chapter_*") if p.is_dir())
+    chapter_dirs = sorted(
+        (p for p in raw_series_dir.glob("chapter_*") if p.is_dir()),
+        key=natural_number_key,
+    )
     if not chapter_dirs:
         logger.error("No chapter_* folders found in %s. Run scrape.py first.", raw_series_dir)
         return 1

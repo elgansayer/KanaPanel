@@ -9,7 +9,7 @@
       "cover_image_url": "/src/assets/images/panel_ch1_01_1797338643173.jpg",
       "source_site": "tonarinoyj.jp",
       "start_url": "https://tonarinoyj.jp/episode/13932016480028985383",
-      "manifest_url": "/data/processed/manifest.json",
+      "manifest_url": "/data/scraped/one-punch-man/manifest.json",
       "chapter_count": 287,
       "source_type": "bundled"
     },
@@ -21,7 +21,7 @@
       "cover_image_url": "/src/assets/images/panel_s2_ch1_01_1797339563947.jpg",
       "source_site": "shonenjumpplus.com",
       "start_url": "https://shonenjumpplus.com/episode/13933686331674116123",
-      "manifest_url": "/data/processed/kaiju-no-8/manifest.json",
+      "manifest_url": "/data/scraped/kaiju-no-8/manifest.json",
       "chapter_count": 48,
       "source_type": "bundled"
     }

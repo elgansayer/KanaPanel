@@ -64,6 +64,8 @@
     font-family: "Plus Jakarta Sans", "BIZ UDPGothic", "Noto Sans JP", system-ui, sans-serif;
     -webkit-text-size-adjust: 100%;
     scroll-behavior: smooth;
+    overflow-x: clip;
+    max-width: 100%;
   }
 
   body {
@@ -72,6 +74,12 @@
     color: var(--reader-text);
     min-height: 100dvh;
     overflow-x: clip;
+    max-width: 100%;
+  }
+
+  #root {
+    max-width: 100%;
+    overflow-x: clip;
   }
 
   button,
@@ -79,6 +87,7 @@
   input,
   select {
     font-family: inherit;
+    touch-action: manipulation;
   }
 
   :focus-visible {
@@ -88,9 +97,19 @@
 }
 
 .reader-dialogue {
-  word-break: keep-all;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
+  word-break: break-word;
   font-feature-settings: "palt" 0;
+  max-width: 100%;
+}
+
+.reader-word-btn {
+  display: inline;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
+  text-align: left;
 }
 
 .font-mono-code {

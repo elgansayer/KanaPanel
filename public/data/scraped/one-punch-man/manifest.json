@@ -16,9 +16,9 @@
       "title": "[第1話] ワンパンマン",
       "title_kana": "[第1話] ワンパンマン",
       "panel_count": 22,
-      "data_url": "/api/gigaviewer/episode?seriesSlug=one-punch-man&url=https%3A%2F%2Ftonarinoyj.jp%2Fepisode%2F13932016480028985383&chapterId=chapter_0001&chapterNumber=1",
+      "data_url": "/data/processed/one-punch-man/chapter_0001/data.json",
       "source_uri": "https://tonarinoyj.jp/episode/13932016480028985383",
-      "has_spaced_kana": false,
+      "has_spaced_kana": true,
       "is_public": true
     },
     {
@@ -27,9 +27,9 @@
       "title": "[第2話] ワンパンマン",
       "title_kana": "[第2話] ワンパンマン",
       "panel_count": 16,
-      "data_url": "/api/gigaviewer/episode?seriesSlug=one-punch-man&url=https%3A%2F%2Ftonarinoyj.jp%2Fepisode%2F13932016480028985382&chapterId=chapter_0002&chapterNumber=2",
+      "data_url": "/data/processed/one-punch-man/chapter_0002/data.json",
       "source_uri": "https://tonarinoyj.jp/episode/13932016480028985382",
-      "has_spaced_kana": false,
+      "has_spaced_kana": true,
       "is_public": true
     },
     {

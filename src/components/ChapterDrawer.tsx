@@ -1,5 +1,6 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bookmark,
   BookOpen,
   Check,
   CheckCircle2,
@@ -8,25 +9,30 @@ import {
   FolderUp,
   RefreshCw,
   Search,
+  Trash2,
   Upload,
   X,
 } from 'lucide-react';
 import type {
   ChapterData,
   ChapterSummary,
+  MangaBookmark,
   ScrapeJobStatus,
   SeriesEntry,
   SeriesUpdateResult,
 } from '../types/reader';
+import { formatChapterOrderLabel } from '../utils/ordering';
 import { validateChapterJson } from '../utils/readerState';
 
 interface ChapterDrawerProps {
   isOpen: boolean;
+  initialTab?: 'chapters' | 'bookmarks';
   seriesList: SeriesEntry[];
   activeSeries: SeriesEntry | null;
   chapters: ChapterSummary[];
   currentChapterId: string;
   readChapters: string[];
+  bookmarks: MangaBookmark[];
   showOriginalJp: boolean;
   scrapeJob?: ScrapeJobStatus;
   updateState: {
@@ -39,6 +45,8 @@ interface ChapterDrawerProps {
   onCheckUpdates: () => void;
   onSelectChapter: (chapterId: string) => void;
   onToggleChapterRead: (chapterId: string) => void;
+  onJumpToBookmark: (bookmark: MangaBookmark) => void;
+  onDeleteBookmark: (id: string) => void;
   onImportLocalChapter: (chapter: ChapterData) => void;
   onOpenGallery: () => void;
   onOpenUploadModal: () => void;
@@ -47,11 +55,13 @@ interface ChapterDrawerProps {
 
 export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
   isOpen,
+  initialTab = 'chapters',
   seriesList,
   activeSeries,
   chapters,
   currentChapterId,
   readChapters,
+  bookmarks,
   showOriginalJp,
   scrapeJob,
   updateState,
@@ -60,6 +70,8 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
   onCheckUpdates,
   onSelectChapter,
   onToggleChapterRead,
+  onJumpToBookmark,
+  onDeleteBookmark,
   onImportLocalChapter,
   onOpenGallery,
   onOpenUploadModal,
@@ -69,7 +81,14 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
   const [importError, setImportError] = useState<string | null>(null);
   const [chapterQuery, setChapterQuery] = useState('');
   const [readFilter, setReadFilter] = useState<'all' | 'unread' | 'read'>('all');
+  const [drawerTab, setDrawerTab] = useState<'chapters' | 'bookmarks'>(initialTab);
   const [copiedCmd, setCopiedCmd] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setDrawerTab(initialTab);
+    }
+  }, [isOpen, initialTab]);
 
   const readSet = useMemo(() => new Set(readChapters), [readChapters]);
 
@@ -80,8 +99,10 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
       if (readFilter === 'unread' && isRead) return false;
       if (readFilter === 'read' && !isRead) return false;
       if (!q) return true;
+      const orderLabel = formatChapterOrderLabel(ch).toLowerCase();
       return (
         String(ch.chapter_number).includes(q) ||
+        orderLabel.includes(q) ||
         ch.title.toLowerCase().includes(q) ||
         (ch.title_kana ?? '').toLowerCase().includes(q)
       );
@@ -137,7 +158,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
       }}
     >
       <div
-        className="w-full sm:max-w-xl max-h-[88vh] rounded-t-3xl sm:rounded-2xl border flex flex-col overflow-hidden"
+        className="w-full sm:max-w-xl max-h-[92dvh] sm:max-h-[88vh] rounded-t-3xl sm:rounded-2xl border flex flex-col overflow-hidden"
         style={{
           backgroundColor: 'var(--reader-bg)',
           color: 'var(--reader-text)',
@@ -145,11 +166,11 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
         }}
       >
         <div
-          className="flex items-center justify-between gap-4 px-5 py-4 border-b shrink-0"
+          className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 sm:py-4 border-b shrink-0"
           style={{ borderColor: 'var(--reader-border)' }}
         >
           <div className="min-w-0">
-            <h2 id="chapter-drawer-title" className="text-lg font-bold truncate">
+            <h2 id="chapter-drawer-title" className="text-base sm:text-lg font-bold truncate">
               {activeSeries ? activeSeries.english_title : 'Chapters'}
             </h2>
             <p className="text-xs truncate mt-0.5" style={{ color: 'var(--reader-text-muted)' }}>
@@ -160,16 +181,16 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close chapter drawer"
-            className="min-h-[48px] min-w-[48px] rounded-xl border flex items-center justify-center shrink-0"
+            className="min-h-[44px] min-w-[44px] rounded-xl border flex items-center justify-center shrink-0"
             style={{ borderColor: 'var(--reader-border)' }}
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5">
+        <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4">
           {/* Quick Series Switcher Strip */}
-          <section aria-label="Switch manga series" className="space-y-2.5">
+          <section aria-label="Switch manga series" className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-bold" style={{ color: 'var(--reader-text-muted)' }}>
                 Manga Series ({seriesList.length})
@@ -180,7 +201,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                   onClose();
                   onOpenGallery();
                 }}
-                className="text-xs font-bold underline min-h-[36px] px-1"
+                className="text-xs font-bold underline min-h-[32px] px-1"
               >
                 Open Full Gallery
               </button>
@@ -195,7 +216,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => onSelectSeries(series.series_slug)}
-                    className="min-h-[48px] px-3.5 py-2 rounded-xl border text-left shrink-0 flex items-center gap-2.5"
+                    className="min-h-[44px] px-3 py-1.5 rounded-xl border text-left shrink-0 flex items-center gap-2"
                     style={{
                       borderColor: isSelected ? 'var(--reader-accent)' : 'var(--reader-border)',
                       backgroundColor: isSelected ? 'var(--reader-accent)' : 'var(--reader-surface)',
@@ -206,7 +227,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                       <img
                         src={series.cover_image_url}
                         alt=""
-                        className="w-7 h-7 rounded-md object-cover shrink-0"
+                        className="w-6 h-6 rounded-md object-cover shrink-0"
                       />
                     )}
                     <span className="text-xs font-bold whitespace-nowrap">{series.english_title}</span>
@@ -216,44 +237,50 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
             </div>
           </section>
 
-          {/* Auto-Scrape & Update Controls */}
+          {/* Compact Auto-Scrape & Update Bar */}
           {activeSeries && (
             <section
               aria-labelledby="update-series-heading"
-              className="rounded-xl border p-4 space-y-3"
+              className="rounded-xl border p-3 space-y-2.5"
               style={{
                 borderColor: 'var(--reader-border)',
                 backgroundColor: 'var(--reader-surface)',
               }}
             >
-              <div className="space-y-1">
-                <h3 id="update-series-heading" className="text-sm font-bold">
-                  Auto-Scrape &amp; Sync Episodes
+              <div className="flex items-center justify-between gap-2">
+                <h3 id="update-series-heading" className="text-xs font-bold">
+                  Sync Episodes ({activeSeries.source_site})
                 </h3>
-                <p className="text-xs" style={{ color: 'var(--reader-text-muted)' }}>
-                  Crawl every public episode live from {activeSeries.source_site} or check for new releases.
-                </p>
+                {scrapeJob && scrapeJob.status !== 'idle' && (
+                  <span role="status" className="text-[11px] font-bold tabular-nums truncate" style={{ color: 'var(--reader-text-muted)' }}>
+                    {scrapeJob.status === 'running'
+                      ? `${scrapeJob.discoveredCount} found...`
+                      : scrapeJob.status === 'completed'
+                      ? `${scrapeJob.discoveredCount} synced`
+                      : 'Sync error'}
+                  </span>
+                )}
               </div>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   disabled={isScraping}
                   onClick={() => onAutoScrapeSeries(activeSeries)}
-                  className="min-h-[44px] px-4 rounded-xl font-bold text-xs inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-55"
+                  className="min-h-[44px] px-3 rounded-xl font-bold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-55"
                   style={{
                     backgroundColor: 'var(--reader-accent)',
                     color: 'var(--reader-accent-fg)',
                   }}
                 >
                   <RefreshCw
-                    className={`w-4 h-4 shrink-0 ${isScraping ? 'animate-spin' : ''}`}
+                    className={`w-3.5 h-3.5 shrink-0 ${isScraping ? 'animate-spin' : ''}`}
                     aria-hidden="true"
                   />
-                  <span>
+                  <span className="truncate">
                     {isScraping
-                      ? `Scraping (${scrapeJob?.discoveredCount ?? 0} found)...`
-                      : 'Auto-Scrape All Episodes'}
+                      ? `Scraping (${scrapeJob?.discoveredCount ?? 0})...`
+                      : 'Auto-Scrape All'}
                   </span>
                 </button>
 
@@ -261,7 +288,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                   type="button"
                   onClick={onCheckUpdates}
                   disabled={updateState.checking}
-                  className="min-h-[44px] px-3.5 rounded-xl border font-bold text-xs inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-50"
+                  className="min-h-[44px] px-3 rounded-xl border font-bold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50"
                   style={{
                     borderColor: 'var(--reader-border)',
                     backgroundColor: 'var(--reader-bg)',
@@ -276,13 +303,9 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                 </button>
               </div>
 
-              {scrapeJob && scrapeJob.status !== 'idle' && (
-                <p role="status" className="text-xs font-bold tabular-nums">
-                  {scrapeJob.status === 'running'
-                    ? `Crawling live: ${scrapeJob.discoveredCount} episode(s) found (${scrapeJob.latestTitle ?? ''})`
-                    : scrapeJob.status === 'completed'
-                    ? `Live scrape complete: ${scrapeJob.discoveredCount} episode(s) available to read.`
-                    : `Scrape error: ${scrapeJob.error}`}
+              {scrapeJob?.status === 'error' && scrapeJob.error && (
+                <p role="alert" className="text-xs font-bold">
+                  Scrape error: {scrapeJob.error}
                 </p>
               )}
 
@@ -339,142 +362,265 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
             </section>
           )}
 
-          {/* Chapter Filter & Search */}
-          <section aria-labelledby="chapters-list-heading" className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Primary Drawer View Switcher: Chapters vs Per-Manga Bookmarks */}
+          <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="Chapter drawer view">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={drawerTab === 'chapters'}
+              onClick={() => setDrawerTab('chapters')}
+              className="min-h-[44px] px-3 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 tabular-nums"
+              style={{
+                borderColor: drawerTab === 'chapters' ? 'var(--reader-accent)' : 'var(--reader-border)',
+                backgroundColor: drawerTab === 'chapters' ? 'var(--reader-accent)' : 'var(--reader-surface)',
+                color: drawerTab === 'chapters' ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
+              }}
+            >
+              <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Chapters ({chapters.length})</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={drawerTab === 'bookmarks'}
+              onClick={() => setDrawerTab('bookmarks')}
+              data-testid="drawer-bookmarks-tab"
+              className="min-h-[44px] px-3 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 tabular-nums"
+              style={{
+                borderColor: drawerTab === 'bookmarks' ? 'var(--reader-accent)' : 'var(--reader-border)',
+                backgroundColor: drawerTab === 'bookmarks' ? 'var(--reader-accent)' : 'var(--reader-surface)',
+                color: drawerTab === 'bookmarks' ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
+              }}
+            >
+              <Bookmark className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Bookmarks ({bookmarks.length})</span>
+            </button>
+          </div>
+
+          {drawerTab === 'bookmarks' ? (
+            <section aria-labelledby="bookmarks-list-heading" className="space-y-2.5">
               <h3
-                id="chapters-list-heading"
+                id="bookmarks-list-heading"
                 className="text-sm font-bold tabular-nums"
                 style={{ color: 'var(--reader-text-muted)' }}
               >
-                Chapters ({filteredChapters.length} / {chapters.length})
+                {activeSeries ? `${activeSeries.english_title} Bookmarks` : 'Saved Bookmarks'} ({bookmarks.length})
               </h3>
 
-              <div className="flex items-center gap-1.5">
-                {(['all', 'unread', 'read'] as const).map((tab) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    onClick={() => setReadFilter(tab)}
-                    aria-pressed={readFilter === tab}
-                    className="min-h-[36px] px-2.5 rounded-lg border text-xs font-bold capitalize"
-                    style={{
-                      borderColor: readFilter === tab ? 'var(--reader-accent)' : 'var(--reader-border)',
-                      backgroundColor: readFilter === tab ? 'var(--reader-accent)' : 'var(--reader-surface)',
-                      color: readFilter === tab ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
-                    }}
-                  >
-                    {tab}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {chapters.length > 6 && (
-              <div className="relative">
-                <Search
-                  className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                  style={{ color: 'var(--reader-text-muted)' }}
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  value={chapterQuery}
-                  onChange={(e) => setChapterQuery(e.target.value)}
-                  placeholder="Jump to chapter number or title..."
-                  aria-label="Filter chapters"
-                  className="w-full min-h-[44px] pl-9 pr-3 rounded-xl border text-sm"
+              {bookmarks.length === 0 ? (
+                <div
+                  className="rounded-xl border p-4 text-sm"
                   style={{
-                    backgroundColor: 'var(--reader-surface)',
                     borderColor: 'var(--reader-border)',
-                    color: 'var(--reader-text)',
+                    backgroundColor: 'var(--reader-surface)',
+                    color: 'var(--reader-text-muted)',
                   }}
-                />
-              </div>
-            )}
-
-            {filteredChapters.length === 0 ? (
-              <div
-                className="rounded-xl border p-4 text-sm space-y-2"
-                style={{
-                  borderColor: 'var(--reader-border)',
-                  backgroundColor: 'var(--reader-surface)',
-                  color: 'var(--reader-text-muted)',
-                }}
-              >
-                <p>
-                  {chapters.length === 0
-                    ? 'No chapters loaded yet. Click Auto-Scrape All Episodes above or upload a processed Python folder.'
-                    : 'No chapters match this filter.'}
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {filteredChapters.map((ch) => {
-                  const active = ch.chapter_id === currentChapterId;
-                  const isRead = readSet.has(ch.chapter_id);
-                  const displayTitle = !showOriginalJp && ch.title_kana ? ch.title_kana : ch.title;
-                  return (
+                >
+                  No bookmarks saved for {activeSeries?.english_title ?? 'this manga'} yet. Tap Bookmark on any panel while reading to save your exact spot.
+                </div>
+              ) : (
+                <div className="space-y-2" data-testid="drawer-bookmarks-list">
+                  {bookmarks.map((bm) => (
                     <div
-                      key={ch.chapter_id}
+                      key={bm.id}
                       className="rounded-xl border flex items-stretch overflow-hidden"
                       style={{
-                        borderColor: active ? 'var(--reader-accent)' : 'var(--reader-border)',
-                        backgroundColor: active ? 'var(--reader-accent)' : 'var(--reader-surface)',
-                        color: active ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
+                        borderColor: 'var(--reader-border)',
+                        backgroundColor: 'var(--reader-surface)',
+                        color: 'var(--reader-text)',
                       }}
                     >
                       <button
                         type="button"
-                        aria-current={active ? 'page' : undefined}
                         onClick={() => {
-                          onSelectChapter(ch.chapter_id);
+                          onJumpToBookmark(bm);
                           onClose();
                         }}
-                        className="flex-1 min-h-[64px] px-4 py-3 text-left flex items-center justify-between gap-3 min-w-0"
+                        className="flex-1 min-h-[60px] px-3.5 py-2.5 text-left space-y-1 min-w-0"
                       >
-                        <div className="min-w-0 space-y-1">
-                          <div className="text-base font-bold leading-snug truncate" lang="ja">
-                            {displayTitle}
-                          </div>
-                          <div className="text-xs opacity-85 tabular-nums flex flex-wrap items-center gap-2">
-                            <span>Ch. {ch.chapter_number}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{ch.panel_count} {ch.has_spaced_kana === false ? 'pages' : 'panels'}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{isRead ? 'Read' : 'Unread'}</span>
-                          </div>
+                        <div className="text-xs font-bold tabular-nums flex flex-wrap items-center gap-1.5">
+                          <span>Ch. {bm.chapterNumber}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>Panel {bm.panelNumber}</span>
+                          {bm.pageNumber > 0 && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>Page {bm.pageNumber}</span>
+                            </>
+                          )}
                         </div>
-                        <BookOpen className="w-4 h-4 shrink-0 opacity-80" aria-hidden="true" />
+                        {bm.chapterTitle && (
+                          <div className="text-xs truncate" style={{ color: 'var(--reader-text-muted)' }} lang="ja">
+                            {bm.chapterTitle}
+                          </div>
+                        )}
+                        {bm.snippet && (
+                          <div className="text-sm font-semibold truncate" lang="ja">
+                            {bm.snippet}
+                          </div>
+                        )}
                       </button>
 
                       <button
                         type="button"
-                        onClick={() => onToggleChapterRead(ch.chapter_id)}
-                        aria-label={isRead ? `Mark Chapter ${ch.chapter_number} unread` : `Mark Chapter ${ch.chapter_number} read`}
-                        title={isRead ? 'Mark as unread' : 'Mark as read'}
-                        className="min-w-[52px] border-l flex items-center justify-center shrink-0"
+                        onClick={() => onDeleteBookmark(bm.id)}
+                        aria-label={`Remove bookmark Chapter ${bm.chapterNumber} Panel ${bm.panelNumber}`}
+                        className="min-w-[48px] border-l flex items-center justify-center shrink-0"
                         style={{
-                          borderColor: active ? 'var(--reader-accent-fg)' : 'var(--reader-border)',
+                          borderColor: 'var(--reader-border)',
+                          color: 'var(--reader-text-muted)',
                         }}
                       >
-                        {isRead ? (
-                          <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
-                        ) : (
-                          <Circle className="w-5 h-5 opacity-60" aria-hidden="true" />
-                        )}
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>
                     </div>
-                  );
-                })}
+                  ))}
+                </div>
+              )}
+            </section>
+          ) : (
+            /* Chapter Filter & Search */
+            <section aria-labelledby="chapters-list-heading" className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3
+                  id="chapters-list-heading"
+                  className="text-sm font-bold tabular-nums"
+                  style={{ color: 'var(--reader-text-muted)' }}
+                >
+                  Chapters ({filteredChapters.length} / {chapters.length})
+                </h3>
+
+                <div className="flex items-center gap-1.5">
+                  {(['all', 'unread', 'read'] as const).map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      onClick={() => setReadFilter(tab)}
+                      aria-pressed={readFilter === tab}
+                      className="min-h-[36px] px-2.5 rounded-lg border text-xs font-bold capitalize"
+                      style={{
+                        borderColor: readFilter === tab ? 'var(--reader-accent)' : 'var(--reader-border)',
+                        backgroundColor: readFilter === tab ? 'var(--reader-accent)' : 'var(--reader-surface)',
+                        color: readFilter === tab ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
+                      }}
+                    >
+                      {tab}
+                    </button>
+                  ))}
+                </div>
               </div>
-            )}
-          </section>
+
+              {chapters.length > 6 && (
+                <div className="relative">
+                  <Search
+                    className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    style={{ color: 'var(--reader-text-muted)' }}
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={chapterQuery}
+                    onChange={(e) => setChapterQuery(e.target.value)}
+                    placeholder="Jump to chapter number or title..."
+                    aria-label="Filter chapters"
+                    className="w-full min-h-[44px] pl-9 pr-3 rounded-xl border text-sm"
+                    style={{
+                      backgroundColor: 'var(--reader-surface)',
+                      borderColor: 'var(--reader-border)',
+                      color: 'var(--reader-text)',
+                    }}
+                  />
+                </div>
+              )}
+
+              {filteredChapters.length === 0 ? (
+                <div
+                  className="rounded-xl border p-4 text-sm space-y-2"
+                  style={{
+                    borderColor: 'var(--reader-border)',
+                    backgroundColor: 'var(--reader-surface)',
+                    color: 'var(--reader-text-muted)',
+                  }}
+                >
+                  <p>
+                    {chapters.length === 0
+                      ? 'No chapters loaded yet. Click Auto-Scrape All above or upload a processed Python folder.'
+                      : 'No chapters match this filter.'}
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {filteredChapters.map((ch) => {
+                    const active = ch.chapter_id === currentChapterId;
+                    const isRead = readSet.has(ch.chapter_id);
+                    const displayTitle = !showOriginalJp && ch.title_kana ? ch.title_kana : ch.title;
+                    return (
+                      <div
+                        key={ch.chapter_id}
+                        className="rounded-xl border flex items-stretch overflow-hidden"
+                        style={{
+                          borderColor: active ? 'var(--reader-accent)' : 'var(--reader-border)',
+                          backgroundColor: active ? 'var(--reader-accent)' : 'var(--reader-surface)',
+                          color: active ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
+                        }}
+                      >
+                        <button
+                          type="button"
+                          aria-current={active ? 'page' : undefined}
+                          onClick={() => {
+                            onSelectChapter(ch.chapter_id);
+                            onClose();
+                          }}
+                          className="flex-1 min-h-[60px] px-3.5 py-2.5 text-left flex items-center justify-between gap-2.5 min-w-0"
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="text-sm sm:text-base font-bold leading-snug truncate" lang="ja">
+                              {displayTitle}
+                            </div>
+                            <div className="text-xs opacity-85 tabular-nums flex flex-wrap items-center gap-1.5">
+                              <span>{formatChapterOrderLabel(ch)}</span>
+                              <span aria-hidden="true">·</span>
+                              <span>{ch.panel_count} {ch.has_spaced_kana === false ? 'pages' : 'panels'}</span>
+                              <span aria-hidden="true">·</span>
+                              <span>{isRead ? 'Read' : 'Unread'}</span>
+                            </div>
+                          </div>
+                          <BookOpen className="w-4 h-4 shrink-0 opacity-80" aria-hidden="true" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => onToggleChapterRead(ch.chapter_id)}
+                          aria-label={isRead ? `Mark Chapter ${ch.chapter_number} unread` : `Mark Chapter ${ch.chapter_number} read`}
+                          title={isRead ? 'Mark as unread' : 'Mark as read'}
+                          className="min-w-[48px] border-l flex items-center justify-center shrink-0"
+                          style={{
+                            borderColor: active ? 'var(--reader-accent-fg)' : 'var(--reader-border)',
+                          }}
+                        >
+                          {isRead ? (
+                            <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
+                          ) : (
+                            <Circle className="w-5 h-5 opacity-60" aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
         </div>
 
         <div
-          className="px-5 py-4 border-t space-y-2 shrink-0"
-          style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
+          className="px-3.5 sm:px-5 py-3 border-t space-y-2 shrink-0"
+          style={{
+            borderColor: 'var(--reader-border)',
+            backgroundColor: 'var(--reader-surface)',
+            paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+          }}
         >
           <input
             ref={fileInputRef}
@@ -487,27 +633,27 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
             aria-label="Import local chapter data.json"
           />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => {
                 onClose();
                 onOpenUploadModal();
               }}
-              className="min-h-[48px] px-3.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2"
+              className="min-h-[44px] px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5"
               style={{
                 backgroundColor: 'var(--reader-accent)',
                 color: 'var(--reader-accent-fg)',
               }}
             >
               <FolderUp className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Upload Python Folder</span>
+              <span className="truncate">Upload Folder</span>
             </button>
 
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="min-h-[48px] px-3.5 rounded-xl border font-semibold text-xs flex items-center justify-center gap-2"
+              className="min-h-[44px] px-3 rounded-xl border font-semibold text-xs flex items-center justify-center gap-1.5"
               style={{
                 borderColor: 'var(--reader-border)',
                 backgroundColor: 'var(--reader-bg)',
@@ -515,7 +661,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
               }}
             >
               <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Load Single data.json</span>
+              <span className="truncate">Load data.json</span>
             </button>
           </div>
 

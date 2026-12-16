@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { GoogleGenAI } from '@google/genai';
+import crypto from 'crypto';
 import express from 'express';
 import fs from 'fs';
 import http from 'http';
@@ -15,6 +16,7 @@ import {
   validateCdnImageUrl,
   validatePublisherUrl,
 } from './src/utils/gigaviewer.ts';
+import { extractTrailingNumber } from './src/utils/ordering.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -207,62 +209,220 @@ async function fetchGigaViewerJson(url: URL): Promise<Record<string, unknown>> {
   }
 }
 
+const PAGE_CACHE_DIR = path.resolve(__dirname, 'data', 'cache', 'pages');
+const descrambledPageCache = new Map<string, Buffer>();
+const MAX_DESCRAMBLED_CACHE_ITEMS = 150;
+const inFlightPageDecodes = new Map<string, Promise<Buffer>>();
+const MAX_IMAGE_CONCURRENCY = 6;
+let activeImageDecodes = 0;
+const imageDecodeQueue: Array<() => void> = [];
+
+function withImageConcurrencyLimit<T>(task: () => Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const run = () => {
+      activeImageDecodes += 1;
+      task()
+        .then(resolve, reject)
+        .finally(() => {
+          activeImageDecodes -= 1;
+          const next = imageDecodeQueue.shift();
+          if (next) next();
+        });
+    };
+
+    if (activeImageDecodes < MAX_IMAGE_CONCURRENCY) {
+      run();
+    } else {
+      imageDecodeQueue.push(run);
+    }
+  });
+}
+
+function setDescrambledCache(cacheKey: string, buf: Buffer): void {
+  if (descrambledPageCache.has(cacheKey)) {
+    descrambledPageCache.delete(cacheKey);
+  } else if (descrambledPageCache.size >= MAX_DESCRAMBLED_CACHE_ITEMS) {
+    const oldest = descrambledPageCache.keys().next().value;
+    if (oldest) descrambledPageCache.delete(oldest);
+  }
+  descrambledPageCache.set(cacheKey, buf);
+}
+
+function sortRawPanelsInReadingOrder(
+  panels: Array<Record<string, unknown>>
+): Array<Record<string, unknown>> {
+  if (!Array.isArray(panels) || panels.length === 0) return [];
+  const decorated = panels
+    .filter((p): p is Record<string, unknown> => Boolean(p && typeof p === 'object'))
+    .map((panel, originalIdx) => {
+      const panelId = typeof panel.panel_id === 'string' ? panel.panel_id : '';
+      const pageFromId = panelId.match(/page_(\d+)/i)?.[1];
+      const pageNum =
+        typeof panel.page_number === 'number' && Number.isFinite(panel.page_number)
+          ? panel.page_number
+          : pageFromId
+          ? Number.parseInt(pageFromId, 10)
+          : originalIdx + 1;
+      const panelIdx =
+        typeof panel.panel_index === 'number' && Number.isFinite(panel.panel_index)
+          ? panel.panel_index
+          : extractTrailingNumber(panelId);
+      return { panel, pageNum, panelIdx, originalIdx };
+    });
+
+  decorated.sort((a, b) => {
+    if (a.pageNum !== b.pageNum) return a.pageNum - b.pageNum;
+    if (a.panelIdx !== b.panelIdx) return a.panelIdx - b.panelIdx;
+    return a.originalIdx - b.originalIdx;
+  });
+
+  return decorated.map((entry) => entry.panel);
+}
+
+function sortRawChaptersInOrder<T extends Record<string, unknown>>(chapters: T[]): T[] {
+  return [...chapters].sort((a, b) => {
+    const idA = typeof a.chapter_id === 'string' ? a.chapter_id : '';
+    const idB = typeof b.chapter_id === 'string' ? b.chapter_id : '';
+    const numA =
+      typeof a.chapter_number === 'number' && Number.isFinite(a.chapter_number)
+        ? a.chapter_number
+        : extractTrailingNumber(idA);
+    const numB =
+      typeof b.chapter_number === 'number' && Number.isFinite(b.chapter_number)
+        ? b.chapter_number
+        : extractTrailingNumber(idB);
+    if (numA !== numB) return numA - numB;
+
+    const idNumA = extractTrailingNumber(idA);
+    const idNumB = extractTrailingNumber(idB);
+    if (idNumA !== idNumB) return idNumA - idNumB;
+
+    return idA.localeCompare(idB);
+  });
+}
+
+function findCachedProcessedChapterPath(
+  seriesSlug: string,
+  chapterId: string,
+  localProcessedBase: string,
+  publicProcessedBase: string
+): string | null {
+  for (const base of [localProcessedBase, publicProcessedBase]) {
+    const resolvedBase = path.resolve(base);
+    const candidate = path.resolve(resolvedBase, seriesSlug, chapterId, 'data.json');
+    if (candidate.startsWith(resolvedBase + path.sep) && fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
 async function descramblePageToWebp(
   validCdnUrl: URL,
   scramble: 'baku' | 'none'
 ): Promise<Buffer> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
+  const cacheKey = crypto
+    .createHash('sha256')
+    .update(`${scramble}|${validCdnUrl.toString()}`)
+    .digest('hex');
+
+  // 1. Fast LRU memory cache hit
+  const memHit = descrambledPageCache.get(cacheKey);
+  if (memHit) {
+    setDescrambledCache(cacheKey, memHit);
+    return memHit;
+  }
+
+  // 2. Disk cache hit
+  const diskPath = path.resolve(PAGE_CACHE_DIR, `${cacheKey}.webp`);
+  if (diskPath.startsWith(PAGE_CACHE_DIR + path.sep) && fs.existsSync(diskPath)) {
+    try {
+      const diskBuf = await fs.promises.readFile(diskPath);
+      if (diskBuf.length > 0) {
+        setDescrambledCache(cacheKey, diskBuf);
+        return diskBuf;
+      }
+    } catch {
+      // Fall through to upstream fetch
+    }
+  }
+
+  // 3. Coalesce concurrent requests for the same page
+  const inFlight = inFlightPageDecodes.get(cacheKey);
+  if (inFlight) {
+    return inFlight;
+  }
+
+  const decodePromise = withImageConcurrencyLimit(async () => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 18000);
+    try {
+      const upstream = await fetch(validCdnUrl.toString(), {
+        method: 'GET',
+        redirect: 'manual',
+        signal: controller.signal,
+        headers: {
+          'User-Agent': USER_AGENT,
+          Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+        },
+      });
+      if (!upstream.ok) {
+        throw new Error(`Upstream CDN returned HTTP ${upstream.status}`);
+      }
+
+      const rawBuffer = Buffer.from(await upstream.arrayBuffer());
+      if (rawBuffer.length > 15 * 1024 * 1024) {
+        throw new Error('Upstream image exceeds size limit.');
+      }
+
+      let outBuffer: Buffer;
+      if (scramble === 'none') {
+        outBuffer = await sharp(rawBuffer).webp({ quality: 84 }).toBuffer();
+      } else {
+        const meta = await sharp(rawBuffer).metadata();
+        const width = meta.width ?? 0;
+        const height = meta.height ?? 0;
+        const tiles = computeDescrambleTiles(width, height, 4, 8);
+
+        if (tiles.length === 0) {
+          outBuffer = await sharp(rawBuffer).webp({ quality: 84 }).toBuffer();
+        } else {
+          const composites = await Promise.all(
+            tiles.map(async (tile) => ({
+              input: await sharp(rawBuffer)
+                .extract({
+                  left: tile.srcLeft,
+                  top: tile.srcTop,
+                  width: tile.width,
+                  height: tile.height,
+                })
+                .toBuffer(),
+              left: tile.dstLeft,
+              top: tile.dstTop,
+            }))
+          );
+          outBuffer = await sharp(rawBuffer).composite(composites).webp({ quality: 84 }).toBuffer();
+        }
+      }
+
+      setDescrambledCache(cacheKey, outBuffer);
+      try {
+        await fs.promises.mkdir(PAGE_CACHE_DIR, { recursive: true });
+        await fs.promises.writeFile(diskPath, outBuffer);
+      } catch {
+        // Ignore read-only disk cache environments
+      }
+      return outBuffer;
+    } finally {
+      clearTimeout(timeout);
+    }
+  });
+
+  inFlightPageDecodes.set(cacheKey, decodePromise);
   try {
-    const upstream = await fetch(validCdnUrl.toString(), {
-      method: 'GET',
-      redirect: 'manual',
-      signal: controller.signal,
-      headers: {
-        'User-Agent': USER_AGENT,
-        Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
-      },
-    });
-    if (!upstream.ok) {
-      throw new Error(`Upstream CDN returned HTTP ${upstream.status}`);
-    }
-
-    const rawBuffer = Buffer.from(await upstream.arrayBuffer());
-    if (rawBuffer.length > 15 * 1024 * 1024) {
-      throw new Error('Upstream image exceeds size limit.');
-    }
-
-    if (scramble === 'none') {
-      return await sharp(rawBuffer).webp({ quality: 84 }).toBuffer();
-    }
-
-    const meta = await sharp(rawBuffer).metadata();
-    const width = meta.width ?? 0;
-    const height = meta.height ?? 0;
-    const tiles = computeDescrambleTiles(width, height, 4, 8);
-
-    if (tiles.length === 0) {
-      return await sharp(rawBuffer).webp({ quality: 84 }).toBuffer();
-    }
-
-    const composites = await Promise.all(
-      tiles.map(async (tile) => ({
-        input: await sharp(rawBuffer)
-          .extract({
-            left: tile.srcLeft,
-            top: tile.srcTop,
-            width: tile.width,
-            height: tile.height,
-          })
-          .toBuffer(),
-        left: tile.dstLeft,
-        top: tile.dstTop,
-      }))
-    );
-
-    return await sharp(rawBuffer).composite(composites).webp({ quality: 84 }).toBuffer();
+    return await decodePromise;
   } finally {
-    clearTimeout(timeout);
+    inFlightPageDecodes.delete(cacheKey);
   }
 }
 
@@ -561,7 +721,7 @@ async function convertSingleChapterCloud(params: {
     throw new Error(`Cloud Gemini OCR failed: ${lastOcrError}`);
   }
 
-  const cleanPanels = panels.filter(Boolean);
+  const cleanPanels = sortRawPanelsInReadingOrder(panels.filter(Boolean));
   const chapterResult = {
     chapter_id: chapterId,
     chapter_number: chapterNumber,
@@ -623,6 +783,7 @@ async function runAutoScrapeJob(params: {
   baseScrapedDir: string;
   publicScrapedDir: string;
   localProcessedBase: string;
+  publicProcessedBase: string;
 }): Promise<ScrapeJob> {
   const {
     slug,
@@ -632,6 +793,7 @@ async function runAutoScrapeJob(params: {
     baseScrapedDir,
     publicScrapedDir,
     localProcessedBase,
+    publicProcessedBase,
   } = params;
   const job: ScrapeJob = {
     seriesSlug: slug,
@@ -687,10 +849,9 @@ async function runAutoScrapeJob(params: {
       );
 
       const chapterId = `chapter_${String(index).padStart(4, '0')}`;
-      const cachedProcessed = path.resolve(localProcessedBase, slug, chapterId, 'data.json');
-      const hasCachedOcr =
-        cachedProcessed.startsWith(path.resolve(localProcessedBase) + path.sep) &&
-        fs.existsSync(cachedProcessed);
+      const hasCachedOcr = Boolean(
+        findCachedProcessedChapterPath(slug, chapterId, localProcessedBase, publicProcessedBase)
+      );
 
       job.chapters.push({
         chapter_id: chapterId,
@@ -758,11 +919,13 @@ async function startServer() {
   app.use(express.json({ limit: '512kb' }));
 
   const localProcessedBase = path.resolve(__dirname, 'data', 'processed');
+  const publicProcessedBase = path.resolve(__dirname, 'public', 'data', 'processed');
   const localScrapedBase = path.resolve(__dirname, 'data', 'scraped');
   const publicScrapedBase = path.resolve(__dirname, 'public', 'data', 'scraped');
   const localUploadsBase = path.resolve(__dirname, 'data', 'uploads');
 
   app.use('/data/processed', createSafeStaticMiddleware(localProcessedBase));
+  app.use('/data/processed', createSafeStaticMiddleware(publicProcessedBase));
   app.use('/data/scraped', createSafeStaticMiddleware(localScrapedBase));
   app.use('/data/scraped', createSafeStaticMiddleware(publicScrapedBase));
   app.use('/data/uploads', createSafeStaticMiddleware(localUploadsBase));
@@ -780,7 +943,7 @@ async function startServer() {
     try {
       const webpOut = await descramblePageToWebp(validCdnUrl, scramble);
       res.setHeader('Content-Type', 'image/webp');
-      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
       res.send(webpOut);
     } catch (err) {
       res.status(502).json({
@@ -802,12 +965,22 @@ async function startServer() {
         : 'chapter_0001';
     const chapterNumber = Math.max(1, Math.min(10000, Number(req.query.chapterNumber) || 1));
 
-    // Serve cached cloud-converted spaced-kana chapter if already processed
+    // Serve cached cloud-converted spaced-kana chapter if already processed (local or bundled public)
     if (seriesSlug) {
-      const cachedPath = path.resolve(localProcessedBase, seriesSlug, chapterId, 'data.json');
-      if (cachedPath.startsWith(localProcessedBase + path.sep) && fs.existsSync(cachedPath)) {
+      const cachedPath = findCachedProcessedChapterPath(
+        seriesSlug,
+        chapterId,
+        localProcessedBase,
+        publicProcessedBase
+      );
+      if (cachedPath) {
         try {
-          const cached = JSON.parse(fs.readFileSync(cachedPath, 'utf-8'));
+          const cached = JSON.parse(fs.readFileSync(cachedPath, 'utf-8')) as Record<string, unknown>;
+          if (Array.isArray(cached.panels)) {
+            cached.panels = sortRawPanelsInReadingOrder(
+              cached.panels as Array<Record<string, unknown>>
+            );
+          }
           res.json(cached);
           return;
         } catch {
@@ -843,20 +1016,22 @@ async function startServer() {
             (p as Record<string, unknown>).type === 'image')
       );
 
-      const panels = mainPages
-        .map((p, idx) => {
-          const validSrc = validateCdnImageUrl(String(p.src));
-          if (!validSrc) return null;
-          return {
-            panel_id: `${chapterId}_page_${String(idx + 1).padStart(3, '0')}`,
-            page_number: idx + 1,
-            panel_index: 1,
-            image_url: buildProxiedImageUrl(validSrc.toString(), scrambleMode),
-            alt: `${title} — Page ${idx + 1}`,
-            dialogues: [],
-          };
-        })
-        .filter((p): p is NonNullable<typeof p> => p !== null);
+      const panels = sortRawPanelsInReadingOrder(
+        mainPages
+          .map((p, idx) => {
+            const validSrc = validateCdnImageUrl(String(p.src));
+            if (!validSrc) return null;
+            return {
+              panel_id: `${chapterId}_page_${String(idx + 1).padStart(3, '0')}`,
+              page_number: idx + 1,
+              panel_index: 1,
+              image_url: buildProxiedImageUrl(validSrc.toString(), scrambleMode),
+              alt: `${title} — Page ${idx + 1}`,
+              dialogues: [],
+            };
+          })
+          .filter((p): p is NonNullable<typeof p> => p !== null)
+      );
 
       res.json({
         chapter_id: chapterId,
@@ -961,6 +1136,7 @@ async function startServer() {
       baseScrapedDir: localScrapedBase,
       publicScrapedDir: publicScrapedBase,
       localProcessedBase,
+      publicProcessedBase,
     });
 
     const started = activeScrapeJobs.get(seriesSlug);
@@ -1063,6 +1239,7 @@ async function startServer() {
             baseScrapedDir: localScrapedBase,
             publicScrapedDir: publicScrapedBase,
             localProcessedBase,
+            publicProcessedBase,
           });
 
           batchConvertState.seriesSummary[i].chapterCount = job.discoveredCount;
@@ -1182,7 +1359,29 @@ async function startServer() {
       if (manifestPath.startsWith(base + path.sep) && fs.existsSync(manifestPath)) {
         try {
           const parsed = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as Record<string, unknown>;
-          const chapters = Array.isArray(parsed.chapters) ? parsed.chapters : [];
+          const rawChapters = Array.isArray(parsed.chapters)
+            ? (parsed.chapters as Array<Record<string, unknown>>)
+            : [];
+          const chapters = sortRawChaptersInOrder(rawChapters).map((ch) => {
+            const chapterId = typeof ch.chapter_id === 'string' ? ch.chapter_id : '';
+            const hasCached =
+              chapterId &&
+              CHAPTER_ID_RE.test(chapterId) &&
+              Boolean(
+                findCachedProcessedChapterPath(
+                  slug,
+                  chapterId,
+                  localProcessedBase,
+                  publicProcessedBase
+                )
+              );
+            if (!hasCached) return ch;
+            return {
+              ...ch,
+              has_spaced_kana: true,
+              data_url: `/data/processed/${slug}/${chapterId}/data.json`,
+            };
+          });
           res.json({
             seriesSlug: slug,
             status: 'completed',
@@ -1348,23 +1547,25 @@ async function startServer() {
           : idx + 1;
       const rawPanels = Array.isArray(ch.panels) ? (ch.panels as Array<Record<string, unknown>>) : [];
 
-      const rewrittenPanels = rawPanels.map((panel, pIdx) => {
-        const origUrl = String(panel.image_url || '');
-        const baseName = path.basename(origUrl.split('?')[0]);
-        const chapterKey = `${chapterId}/${baseName}`;
-        const resolvedImg =
-          savedImageMap.get(chapterKey) ||
-          savedImageMap.get(baseName) ||
-          (origUrl.startsWith('/data/') || origUrl.startsWith('/src/assets/') || origUrl.startsWith('https://')
-            ? origUrl
-            : firstImageUrl);
-        return {
-          ...panel,
-          panel_id: String(panel.panel_id || `${chapterId}_panel_${String(pIdx + 1).padStart(3, '0')}`),
-          image_url: resolvedImg,
-          dialogues: Array.isArray(panel.dialogues) ? panel.dialogues : [],
-        };
-      });
+      const rewrittenPanels = sortRawPanelsInReadingOrder(
+        rawPanels.map((panel, pIdx) => {
+          const origUrl = String(panel.image_url || '');
+          const baseName = path.basename(origUrl.split('?')[0]);
+          const chapterKey = `${chapterId}/${baseName}`;
+          const resolvedImg =
+            savedImageMap.get(chapterKey) ||
+            savedImageMap.get(baseName) ||
+            (origUrl.startsWith('/data/') || origUrl.startsWith('/src/assets/') || origUrl.startsWith('https://')
+              ? origUrl
+              : firstImageUrl);
+          return {
+            ...panel,
+            panel_id: String(panel.panel_id || `${chapterId}_panel_${String(pIdx + 1).padStart(3, '0')}`),
+            image_url: resolvedImg,
+            dialogues: Array.isArray(panel.dialogues) ? panel.dialogues : [],
+          };
+        })
+      );
 
       const chapterDir = path.resolve(seriesUploadDir, chapterId);
       if (!chapterDir.startsWith(seriesUploadDir + path.sep)) continue;
@@ -1400,8 +1601,8 @@ async function startServer() {
       fullChapters.push({ ...cleanChapterData, data_url: dataUrl, has_spaced_kana: true });
     }
 
-    chapterSummaries.sort((a, b) => Number(a.chapter_number) - Number(b.chapter_number));
-    fullChapters.sort((a, b) => Number(a.chapter_number) - Number(b.chapter_number));
+    const sortedSummaries = sortRawChaptersInOrder(chapterSummaries);
+    const sortedFullChapters = sortRawChaptersInOrder(fullChapters);
 
     const coverImageUrl = coverUploadUrl || firstImageUrl;
     const manifest = {
@@ -1412,7 +1613,7 @@ async function startServer() {
       cover_image_url: coverImageUrl,
       source_url: startUrl,
       generated_at: new Date().toISOString(),
-      chapters: chapterSummaries,
+      chapters: sortedSummaries,
     };
 
     fs.writeFileSync(
@@ -1426,9 +1627,9 @@ async function startServer() {
       manifestUrl: `/data/uploads/${seriesSlug}/manifest.json`,
       coverImageUrl,
       uploadedImageCount: savedImageMap.size / 2,
-      chapterCount: chapterSummaries.length,
+      chapterCount: sortedSummaries.length,
       manifest,
-      chapters: fullChapters,
+      chapters: sortedFullChapters,
     });
   });
 
@@ -1568,6 +1769,117 @@ async function startServer() {
         err instanceof Error ? err.message : 'Could not synthesize Japanese pronunciation audio.';
       res.status(502).json({ error: message });
     }
+  });
+
+  // 10. Contextual Japanese Word Translation via Gemini Interactions API (server-side, cached)
+  const wordTranslationCache = new Map<string, { translation: string; kanji: string }>();
+  const MAX_WORD_TRANSLATION_CACHE = 500;
+  const WORD_TRANSLATION_SCHEMA = {
+    type: 'object',
+    properties: {
+      translation: {
+        type: 'string',
+        description:
+          'Concise, natural English translation of the specific Japanese word as used in the sentence (e.g. "suddenly; all of a sudden"). Max 10 words, no extra commentary.',
+      },
+      kanji: {
+        type: 'string',
+        description:
+          'Standard Japanese kanji/surface form matching the word in context (e.g. "突如"), or empty string if normally written only in kana.',
+      },
+    },
+    required: ['translation', 'kanji'],
+  };
+
+  app.post('/api/translate/word', async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const word = typeof body.word === 'string' ? body.word.trim() : '';
+    const sentenceKana =
+      typeof body.sentenceKana === 'string' ? body.sentenceKana.trim().slice(0, 400) : '';
+    const sentenceJp =
+      typeof body.sentenceJp === 'string' ? body.sentenceJp.trim().slice(0, 400) : '';
+    const sentenceTranslation =
+      typeof body.sentenceTranslation === 'string'
+        ? body.sentenceTranslation.trim().slice(0, 400)
+        : '';
+
+    if (!word || word.length > 80) {
+      res.status(400).json({ error: 'Please provide a Japanese word between 1 and 80 characters.' });
+      return;
+    }
+
+    const cacheKey = `${word}|${sentenceJp || sentenceKana}`;
+    const cached = wordTranslationCache.get(cacheKey);
+    if (cached) {
+      wordTranslationCache.delete(cacheKey);
+      wordTranslationCache.set(cacheKey, cached);
+      res.json(cached);
+      return;
+    }
+
+    const geminiClient = getGeminiClient();
+    if (!geminiClient) {
+      res.status(503).json({ error: 'Translation service unavailable.' });
+      return;
+    }
+
+    const contextLines = [
+      `Target word (kana): ${word}`,
+      sentenceJp ? `Original sentence (Japanese): ${sentenceJp}` : '',
+      sentenceKana ? `Sentence (spaced kana): ${sentenceKana}` : '',
+      sentenceTranslation ? `Sentence English meaning: ${sentenceTranslation}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const attempts: Array<{ model: string; thinking: 'minimal' | 'low' }> = [
+      { model: 'gemini-3.5-flash-lite', thinking: 'minimal' },
+      { model: 'gemini-4-hydrogen', thinking: 'low' },
+    ];
+
+    let lastErr: unknown = null;
+    for (const cfg of attempts) {
+      try {
+        const interaction = await geminiClient.interactions.create({
+          model: cfg.model,
+          system_instruction:
+            'You are a concise Japanese-to-English manga dictionary. Given a single Japanese word in kana and its surrounding sentence, return ONLY its accurate contextual English meaning (short dictionary gloss, e.g. "suddenly; all of a sudden" or "older brother") and its standard kanji form in that sentence (or empty string if usually kana-only). Never add instructions or explanations.',
+          input: contextLines,
+          generation_config: { thinking_level: cfg.thinking },
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: WORD_TRANSLATION_SCHEMA,
+          },
+          store: false,
+        });
+
+        const rawText = interaction.output_text?.trim() || '{}';
+        const parsed = JSON.parse(rawText) as { translation?: string; kanji?: string };
+        const translation =
+          typeof parsed.translation === 'string' ? parsed.translation.trim().slice(0, 160) : '';
+        const kanji = typeof parsed.kanji === 'string' ? parsed.kanji.trim().slice(0, 80) : '';
+
+        if (!translation) {
+          throw new Error('Empty translation returned.');
+        }
+
+        const result = { translation, kanji };
+        if (wordTranslationCache.size >= MAX_WORD_TRANSLATION_CACHE) {
+          const oldest = wordTranslationCache.keys().next().value;
+          if (oldest) wordTranslationCache.delete(oldest);
+        }
+        wordTranslationCache.set(cacheKey, result);
+        res.json(result);
+        return;
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+
+    res.status(502).json({
+      error: lastErr instanceof Error ? lastErr.message : 'Could not translate word right now.',
+    });
   });
 
   const httpServer = http.createServer(app);

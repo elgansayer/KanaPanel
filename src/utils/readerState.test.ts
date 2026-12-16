@@ -2,18 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   clampFontSize,
+  clampTranslationScale,
   clampZoom,
   computePinchDistance,
   DEFAULT_SETTINGS,
   getAdjacentChapters,
+  getSeriesBookmarks,
   isChapterRead,
+  makeBookmarkId,
   markChapterRead,
   MAX_FONT_SIZE,
   MIN_FONT_SIZE,
+  removeBookmark,
   removeIslandItem,
+  sanitizeBookmarks,
   sanitizeProgress,
   sanitizeSettings,
+  scalePx,
   toggleChapterRead,
+  upsertBookmark,
   upsertIslandItem,
   validateChapterJson,
   validateMangaSeriesInput,
@@ -32,6 +39,17 @@ test('clampFontSize respects 18px to 56px bounds', () => {
   assert.equal(clampFontSize(34.6), 35);
   assert.equal(clampFontSize(80), MAX_FONT_SIZE);
   assert.equal(clampFontSize(Number.NaN), DEFAULT_SETTINGS.fontSize);
+});
+
+test('clampTranslationScale and scalePx bound and scale translation typography cleanly', () => {
+  assert.equal(clampTranslationScale(0.2), 0.8);
+  assert.equal(clampTranslationScale(1.34), 1.35);
+  assert.equal(clampTranslationScale(3.5), 2.0);
+  assert.equal(clampTranslationScale(Number.NaN), DEFAULT_SETTINGS.translationScale);
+  assert.equal(scalePx(20, 1.5), 30);
+  assert.equal(scalePx(20, 2.0, 12, 36), 36);
+  assert.equal(sanitizeSettings({ translationScale: 1.6 }).translationScale, 1.6);
+  assert.equal(sanitizeSettings({ translationScale: 99 }).translationScale, 2.0);
 });
 
 test('sanitizeSettings preserves romaji and translation toggles and falls back safely on corrupt input', () => {
@@ -182,4 +200,96 @@ test('clampZoom and computePinchDistance calculate lightbox zoom accurately', ()
   assert.equal(clampZoom(2.345), 2.35);
   assert.equal(clampZoom(10), 4);
   assert.equal(computePinchDistance({ clientX: 0, clientY: 0 }, { clientX: 3, clientY: 4 }), 5);
+});
+
+test('bookmarks isolate cleanly per manga, deduplicate by panel, and sanitize safely', () => {
+  const b1 = upsertBookmark([], {
+    seriesSlug: 'one-punch-man',
+    seriesTitle: 'One-Punch Man',
+    chapterId: 'chapter_0001',
+    chapterNumber: 1,
+    chapterTitle: '第1話 一撃',
+    panelId: 'ch1_p07',
+    panelNumber: 7,
+    pageNumber: 7,
+    snippet: 'おれ は しゅみ で ヒーロー を やっている もの だ',
+    savedAt: 1000,
+  });
+  assert.equal(b1.length, 1);
+  assert.match(b1[0].id, /^[a-zA-Z0-9_-]{1,128}$/);
+  assert.equal(b1[0].id, makeBookmarkId('one-punch-man', 'chapter_0001', 'ch1_p07'));
+
+  // Add second bookmark on another manga
+  const b2 = upsertBookmark(b1, {
+    seriesSlug: 'kaiju-no-8',
+    seriesTitle: 'Kaiju No. 8',
+    chapterId: 'chapter_0002',
+    chapterNumber: 2,
+    chapterTitle: '第2話',
+    panelId: 'page_004',
+    panelNumber: 4,
+    pageNumber: 4,
+    snippet: 'かいじゅう が あらわれた',
+    savedAt: 2000,
+  });
+  assert.equal(b2.length, 2);
+  assert.equal(getSeriesBookmarks(b2, 'one-punch-man').length, 1);
+  assert.equal(getSeriesBookmarks(b2, 'kaiju-no-8').length, 1);
+  assert.equal(getSeriesBookmarks(b2, 'dandadan').length, 0);
+
+  // Add another bookmark on OPM in a later chapter (newest first)
+  const b3 = upsertBookmark(b2, {
+    seriesSlug: 'one-punch-man',
+    seriesTitle: 'One-Punch Man',
+    chapterId: 'chapter_0002',
+    chapterNumber: 2,
+    chapterTitle: '第2話 蟹と就活',
+    panelId: 'ch2_p03',
+    panelNumber: 3,
+    pageNumber: 3,
+    snippet: 'おまえ だれ だ',
+    savedAt: 3000,
+  });
+  const opmList = getSeriesBookmarks(b3, 'one-punch-man');
+  assert.equal(opmList.length, 2);
+  assert.equal(opmList[0].panelId, 'ch2_p03');
+  assert.equal(opmList[1].panelId, 'ch1_p07');
+
+  // Re-upserting same panel updates without duplicating
+  const b4 = upsertBookmark(b3, {
+    seriesSlug: 'one-punch-man',
+    seriesTitle: 'One-Punch Man',
+    chapterId: 'chapter_0001',
+    chapterNumber: 1,
+    chapterTitle: '第1話 一撃',
+    panelId: 'ch1_p07',
+    panelNumber: 7,
+    pageNumber: 7,
+    snippet: 'updated snippet',
+    savedAt: 4000,
+  });
+  assert.equal(b4.length, 3);
+  assert.equal(getSeriesBookmarks(b4, 'one-punch-man')[0].snippet, 'updated snippet');
+
+  // Remove deletes only target bookmark
+  const b5 = removeBookmark(b4, b4[0].id);
+  assert.equal(b5.length, 2);
+  assert.equal(getSeriesBookmarks(b5, 'kaiju-no-8').length, 1);
+
+  // Sanitize drops malformed items
+  const sanitized = sanitizeBookmarks([
+    null,
+    { seriesSlug: '../bad', chapterId: 'c1', panelId: 'p1' },
+    {
+      seriesSlug: 'one-punch-man',
+      chapterId: 'chapter_0001',
+      panelId: 'p01',
+      chapterNumber: 1,
+      panelNumber: 1,
+      pageNumber: 1,
+      savedAt: 500,
+    },
+  ]);
+  assert.equal(sanitized.length, 1);
+  assert.equal(sanitized[0].seriesSlug, 'one-punch-man');
 });

@@ -20,11 +20,13 @@ import type {
   ChapterData,
   ChapterSummary,
   LanguageIslandItem,
+  MangaBookmark,
   ReaderSettings,
   SeriesEntry,
   SeriesProgressRecord,
 } from '../types/reader';
 import {
+  makeBookmarkId,
   makeIslandItemId,
   sanitizeReadChapters,
   sanitizeSettings,
@@ -244,6 +246,118 @@ export async function saveSeriesProgressCloud(
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export function subscribeUserBookmarks(
+  uid: string,
+  onData: (bookmarks: MangaBookmark[]) => void
+): Unsubscribe {
+  const path = `users/${uid}/bookmarks`;
+  const q = query(
+    collection(db, 'users', uid, 'bookmarks'),
+    where('ownerId', '==', uid),
+    limit(300)
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list: MangaBookmark[] = snapshot.docs.map((d) => {
+        const data = d.data();
+        const seriesSlug = String(data.seriesSlug ?? '');
+        const chapterId = String(data.chapterId ?? '');
+        const panelId = String(data.panelId ?? '');
+        return {
+          id: String(data.id ?? d.id),
+          seriesSlug,
+          seriesTitle: String(data.seriesTitle ?? seriesSlug),
+          chapterId,
+          chapterNumber: typeof data.chapterNumber === 'number' ? data.chapterNumber : 0,
+          chapterTitle: String(data.chapterTitle ?? ''),
+          panelId,
+          panelNumber: typeof data.panelNumber === 'number' ? data.panelNumber : 1,
+          pageNumber: typeof data.pageNumber === 'number' ? data.pageNumber : 1,
+          snippet: String(data.snippet ?? ''),
+          savedAt: typeof data.savedAt === 'number' ? data.savedAt : Date.now(),
+        };
+      });
+      list.sort((a, b) => b.savedAt - a.savedAt);
+      onData(list);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export async function upsertCloudBookmark(
+  uid: string,
+  bookmark: Omit<MangaBookmark, 'id' | 'savedAt'> & { id?: string; savedAt?: number }
+): Promise<void> {
+  if (!/^[a-z0-9-]{2,80}$/.test(bookmark.seriesSlug)) return;
+  const chapterId = bookmark.chapterId.trim().slice(0, 128);
+  const panelId = bookmark.panelId.trim().slice(0, 128);
+  if (!chapterId || !panelId) return;
+
+  const id =
+    bookmark.id && /^[a-zA-Z0-9_-]{1,128}$/.test(bookmark.id)
+      ? bookmark.id
+      : makeBookmarkId(bookmark.seriesSlug, chapterId, panelId);
+  const path = `users/${uid}/bookmarks/${id}`;
+  const ref = doc(db, 'users', uid, 'bookmarks', id);
+
+  const seriesTitle = (bookmark.seriesTitle || bookmark.seriesSlug).trim().slice(0, 200) || bookmark.seriesSlug;
+  const chapterNumber = Math.max(0, Math.min(10000, Number(bookmark.chapterNumber) || 0));
+  const chapterTitle = (bookmark.chapterTitle || '').trim().slice(0, 200);
+  const panelNumber = Math.max(1, Math.min(1000, Math.round(Number(bookmark.panelNumber) || 1)));
+  const pageNumber = Math.max(0, Math.min(1000, Math.round(Number(bookmark.pageNumber) || panelNumber)));
+  const snippet = (bookmark.snippet || '').trim().slice(0, 300);
+  const savedAt = typeof bookmark.savedAt === 'number' && bookmark.savedAt >= 0 ? bookmark.savedAt : Date.now();
+
+  try {
+    const existing = await getDoc(ref);
+    if (existing.exists()) {
+      await updateDoc(ref, {
+        seriesTitle,
+        chapterNumber,
+        chapterTitle,
+        panelNumber,
+        pageNumber,
+        snippet,
+        savedAt,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        id,
+        ownerId: uid,
+        seriesSlug: bookmark.seriesSlug,
+        seriesTitle,
+        chapterId,
+        chapterNumber,
+        chapterTitle,
+        panelId,
+        panelNumber,
+        pageNumber,
+        snippet,
+        savedAt,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteCloudBookmark(uid: string, id: string): Promise<void> {
+  const cleanId = safeId(id, '');
+  if (!cleanId) return;
+  const path = `users/${uid}/bookmarks/${cleanId}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'bookmarks', cleanId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 

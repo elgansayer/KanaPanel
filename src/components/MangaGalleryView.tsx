@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
+  Bookmark,
   BookOpen,
   Cloud,
   FolderUp,
@@ -12,11 +13,12 @@ import {
 } from 'lucide-react';
 import type {
   BatchConvertStatus,
+  MangaBookmark,
   ScrapeJobStatus,
   SeriesEntry,
   SeriesProgressRecord,
 } from '../types/reader';
-import { validateMangaSeriesInput } from '../utils/readerState';
+import { getSeriesBookmarks, validateMangaSeriesInput } from '../utils/readerState';
 
 interface MangaGalleryViewProps {
   user: User | null;
@@ -25,12 +27,14 @@ interface MangaGalleryViewProps {
   seriesList: SeriesEntry[];
   activeSeriesSlug: string;
   progressBySeries: Record<string, SeriesProgressRecord>;
+  bookmarks: MangaBookmark[];
   scrapeJobs: Record<string, ScrapeJobStatus>;
   batchConvertState: BatchConvertStatus;
   showOriginalJp: boolean;
   onSignIn: () => void;
   onSignOut: () => void;
   onSelectSeries: (seriesSlug: string) => void;
+  onJumpToBookmark: (bookmark: MangaBookmark) => void;
   onAddAndAutoScrape: (series: SeriesEntry) => Promise<void> | void;
   onAutoScrapeSeries: (series: SeriesEntry) => Promise<void> | void;
   onConvertAllCloud: (runOcr: boolean) => Promise<void> | void;
@@ -44,12 +48,14 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   seriesList,
   activeSeriesSlug,
   progressBySeries,
+  bookmarks,
   scrapeJobs,
   batchConvertState,
   showOriginalJp,
   onSignIn,
   onSignOut,
   onSelectSeries,
+  onJumpToBookmark,
   onAddAndAutoScrape,
   onAutoScrapeSeries,
   onConvertAllCloud,
@@ -425,6 +431,8 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
             job?.discoveredCount || 0
           );
           const readCount = progressBySeries[series.series_slug]?.readChapters.length ?? 0;
+          const seriesBookmarks = getSeriesBookmarks(bookmarks, series.series_slug);
+          const latestBookmark = seriesBookmarks[0] ?? null;
           const coverPhoto = job?.coverImageUrl || series.cover_image_url;
           const jpDisplay =
             !showOriginalJp && series.series_title_kana
@@ -488,6 +496,15 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
                     <span>
                       {readCount} / {Math.max(effectiveChapterCount, readCount)} read
                     </span>
+                    {seriesBookmarks.length > 0 && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>
+                          {seriesBookmarks.length}{' '}
+                          {seriesBookmarks.length === 1 ? 'bookmark' : 'bookmarks'}
+                        </span>
+                      </>
+                    )}
                     <span aria-hidden="true">·</span>
                     <span>{series.source_site}</span>
                   </div>
@@ -525,6 +542,25 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
                     <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>{isSelected ? 'Continue Reading' : 'Open Reader'}</span>
                   </button>
+
+                  {latestBookmark && (
+                    <button
+                      type="button"
+                      onClick={() => onJumpToBookmark(latestBookmark)}
+                      data-testid={`gallery-resume-bookmark-${series.series_slug}`}
+                      className="w-full min-h-[44px] px-4 rounded-xl border font-bold text-xs flex items-center justify-center gap-2"
+                      style={{
+                        borderColor: 'var(--reader-accent)',
+                        backgroundColor: 'var(--reader-bg)',
+                        color: 'var(--reader-text)',
+                      }}
+                    >
+                      <Bookmark className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate tabular-nums">
+                        Resume Bookmark (Ch. {latestBookmark.chapterNumber} · Panel {latestBookmark.panelNumber})
+                      </span>
+                    </button>
+                  )}
 
                   <button
                     type="button"

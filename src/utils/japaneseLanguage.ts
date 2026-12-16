@@ -157,6 +157,25 @@ export const OFFLINE_WORD_GLOSS: Record<string, { kanji?: string; gloss: string 
   ひなん: { kanji: '避難', gloss: 'evacuation' },
   ゆうどう: { kanji: '誘導', gloss: 'guidance / escort' },
   さいゆうせん: { kanji: '最優先', gloss: 'top priority' },
+
+  // Common manga action & narration vocabulary
+  とつじょ: { kanji: '突如', gloss: 'suddenly; all of a sudden' },
+  あらわれた: { kanji: '現れた', gloss: 'appeared; showed up' },
+  なぞ: { kanji: '謎', gloss: 'mystery; mysterious' },
+  きょうふ: { kanji: '恐怖', gloss: 'terror; fear' },
+  はかい: { kanji: '破壊', gloss: 'destruction' },
+  たすけて: { kanji: '助けて', gloss: 'help! / save me!' },
+  だいじょうぶ: { kanji: '大丈夫', gloss: 'all right; okay' },
+  つよい: { kanji: '強い', gloss: 'strong; powerful' },
+  さいきょう: { kanji: '最強', gloss: 'the strongest' },
+  にいさん: { kanji: '兄さん', gloss: 'older brother' },
+  かた: { kanji: '肩', gloss: 'shoulder' },
+  ころせ: { kanji: '殺せ', gloss: 'kill!' },
+  どうして: { gloss: 'why; how come' },
+  ただ: { gloss: 'just; only; merely' },
+  つよさ: { kanji: '強さ', gloss: 'strength; power' },
+  やっと: { gloss: 'finally; at last' },
+  おとこ: { kanji: '男', gloss: 'man' },
 };
 
 const PUNCT_ONLY_RE = /^[。、！？…・,.!?\-ー「」『』（）()]+$/;
@@ -288,8 +307,12 @@ export function lookupWordGloss(kana: string, surface?: string): { kanji: string
   }
   return {
     kanji: surface || kana,
-    gloss: 'Tap Save to study this word in Language Island (add custom notes or check full sentence translation).',
+    gloss: '',
   };
+}
+
+export function hasKnownWordTranslation(translation: string | undefined): boolean {
+  return Boolean(translation && translation.trim().length > 0);
 }
 
 export function resolveDialogueTokens(dialogue: DialogueEntry): ResolvedWordToken[] {
@@ -327,10 +350,7 @@ export function resolveDialogueRomaji(dialogue: DialogueEntry): string {
 }
 
 export function resolveDialogueTranslation(dialogue: DialogueEntry): string {
-  return (
-    dialogue.translation_en?.trim() ||
-    'No full-sentence translation bundled for this custom chapter yet. Tap individual words for romaji and glosses.'
-  );
+  return dialogue.translation_en?.trim() || '';
 }
 
 function escapeCsvCell(value: string): string {

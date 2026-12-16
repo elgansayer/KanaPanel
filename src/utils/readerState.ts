@@ -5,6 +5,7 @@ import type {
   LanguageIslandItem,
   LetterSpacingId,
   LineHeightId,
+  MangaBookmark,
   ReaderSettings,
   ReadingProgress,
   SeriesEntry,
@@ -19,16 +20,20 @@ export const SETTINGS_STORAGE_KEY = 'kanapanel.settings.v1';
 export const PROGRESS_STORAGE_KEY = 'kanapanel.progress.v2';
 export const READ_CHAPTERS_STORAGE_KEY = 'kanapanel.read_chapters.v1';
 export const ISLAND_STORAGE_KEY = 'kanapanel.language_island.v1';
+export const BOOKMARKS_STORAGE_KEY = 'kanapanel.bookmarks.v1';
 export const CUSTOM_SERIES_STORAGE_KEY = 'kanapanel.custom_series.v1';
 
 export const MIN_FONT_SIZE = 18;
 export const MAX_FONT_SIZE = 56;
+export const MIN_TRANSLATION_SCALE = 0.8;
+export const MAX_TRANSLATION_SCALE = 2.0;
 export const MIN_ZOOM = 1;
 export const MAX_ZOOM = 4;
 export const MAX_READ_CHAPTERS = 500;
 
 export const DEFAULT_SETTINGS: ReaderSettings = {
   fontSize: 28,
+  translationScale: 1.2,
   lineHeight: 'relaxed',
   letterSpacing: 'wide',
   fontFamily: 'biz-udpgothic',
@@ -138,6 +143,17 @@ export function clampFontSize(size: number): number {
   return Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, Math.round(size)));
 }
 
+export function clampTranslationScale(scale: number): number {
+  if (!Number.isFinite(scale)) return DEFAULT_SETTINGS.translationScale;
+  const rounded = Math.round(scale * 20) / 20;
+  return Math.min(MAX_TRANSLATION_SCALE, Math.max(MIN_TRANSLATION_SCALE, rounded));
+}
+
+export function scalePx(basePx: number, scale: number, minPx = 12, maxPx = 64): number {
+  const safeScale = clampTranslationScale(scale);
+  return Math.min(maxPx, Math.max(minPx, Math.round(basePx * safeScale)));
+}
+
 export function clampZoom(zoom: number): number {
   if (!Number.isFinite(zoom)) return MIN_ZOOM;
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(zoom * 100) / 100));
@@ -150,6 +166,9 @@ export function sanitizeSettings(raw: unknown): ReaderSettings {
   const obj = raw as Record<string, unknown>;
   return {
     fontSize: clampFontSize(typeof obj.fontSize === 'number' ? obj.fontSize : DEFAULT_SETTINGS.fontSize),
+    translationScale: clampTranslationScale(
+      typeof obj.translationScale === 'number' ? obj.translationScale : DEFAULT_SETTINGS.translationScale
+    ),
     lineHeight: VALID_LINE_HEIGHTS.has(obj.lineHeight as LineHeightId)
       ? (obj.lineHeight as LineHeightId)
       : DEFAULT_SETTINGS.lineHeight,
@@ -272,6 +291,90 @@ export function upsertIslandItem(
 
 export function removeIslandItem(items: LanguageIslandItem[], id: string): LanguageIslandItem[] {
   return items.filter((it) => it.id !== id);
+}
+
+export function makeBookmarkId(seriesSlug: string, chapterId: string, panelId: string): string {
+  return makeFirestoreSafeId('bm', `${seriesSlug}__${chapterId}__${panelId}`);
+}
+
+export function sanitizeBookmarks(raw: unknown): MangaBookmark[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const valid: MangaBookmark[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue;
+    const obj = entry as Record<string, unknown>;
+    const seriesSlug = typeof obj.seriesSlug === 'string' ? obj.seriesSlug.trim().slice(0, 80) : '';
+    const chapterId = typeof obj.chapterId === 'string' ? obj.chapterId.trim().slice(0, 128) : '';
+    const panelId = typeof obj.panelId === 'string' ? obj.panelId.trim().slice(0, 128) : '';
+    if (!/^[a-z0-9-]{2,80}$/.test(seriesSlug) || !chapterId || !panelId) continue;
+
+    const id =
+      typeof obj.id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(obj.id)
+        ? obj.id
+        : makeBookmarkId(seriesSlug, chapterId, panelId);
+    if (seen.has(id)) continue;
+    seen.add(id);
+
+    const chapterNumber =
+      typeof obj.chapterNumber === 'number' && Number.isFinite(obj.chapterNumber) && obj.chapterNumber >= 0
+        ? Math.min(10000, obj.chapterNumber)
+        : 0;
+    const panelNumber =
+      typeof obj.panelNumber === 'number' && Number.isFinite(obj.panelNumber) && obj.panelNumber >= 1
+        ? Math.min(1000, Math.round(obj.panelNumber))
+        : 1;
+    const pageNumber =
+      typeof obj.pageNumber === 'number' && Number.isFinite(obj.pageNumber) && obj.pageNumber >= 0
+        ? Math.min(1000, Math.round(obj.pageNumber))
+        : panelNumber;
+
+    valid.push({
+      id,
+      seriesSlug,
+      seriesTitle:
+        typeof obj.seriesTitle === 'string' && obj.seriesTitle.trim()
+          ? obj.seriesTitle.trim().slice(0, 200)
+          : seriesSlug,
+      chapterId,
+      chapterNumber,
+      chapterTitle: typeof obj.chapterTitle === 'string' ? obj.chapterTitle.trim().slice(0, 200) : '',
+      panelId,
+      panelNumber,
+      pageNumber,
+      snippet: typeof obj.snippet === 'string' ? obj.snippet.trim().slice(0, 300) : '',
+      savedAt: typeof obj.savedAt === 'number' && Number.isFinite(obj.savedAt) ? obj.savedAt : Date.now(),
+    });
+    if (valid.length >= 300) break;
+  }
+  valid.sort((a, b) => b.savedAt - a.savedAt);
+  return valid;
+}
+
+export function upsertBookmark(
+  bookmarks: MangaBookmark[],
+  next: Omit<MangaBookmark, 'id' | 'savedAt'> & { savedAt?: number }
+): MangaBookmark[] {
+  const id = makeBookmarkId(next.seriesSlug, next.chapterId, next.panelId);
+  const record: MangaBookmark = {
+    ...next,
+    id,
+    seriesTitle: (next.seriesTitle || next.seriesSlug).trim().slice(0, 200),
+    chapterTitle: (next.chapterTitle || '').trim().slice(0, 200),
+    snippet: (next.snippet || '').trim().slice(0, 300),
+    savedAt: next.savedAt ?? Date.now(),
+  };
+  return [record, ...bookmarks.filter((bm) => bm.id !== id)].sort((a, b) => b.savedAt - a.savedAt);
+}
+
+export function removeBookmark(bookmarks: MangaBookmark[], id: string): MangaBookmark[] {
+  return bookmarks.filter((bm) => bm.id !== id);
+}
+
+export function getSeriesBookmarks(bookmarks: MangaBookmark[], seriesSlug: string): MangaBookmark[] {
+  return bookmarks
+    .filter((bm) => bm.seriesSlug === seriesSlug)
+    .sort((a, b) => b.savedAt - a.savedAt);
 }
 
 export function getAdjacentChapters(

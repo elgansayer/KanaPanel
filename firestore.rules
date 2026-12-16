@@ -50,10 +50,12 @@ service cloud.firestore {
           'theme', 'showOriginalJp', 'showSpeakerLabels', 'showRomaji', 'showTranslation'
         ])
         && s.keys().hasOnly([
-          'fontSize', 'lineHeight', 'letterSpacing', 'fontFamily',
-          'theme', 'showOriginalJp', 'showSpeakerLabels', 'showRomaji', 'showTranslation'
+          'fontSize', 'translationScale', 'lineHeight', 'letterSpacing', 'fontFamily',
+          'theme', 'showOriginalJp', 'showSpeakerLabels', 'showRomaji', 'showTranslation',
+          'ttsVoice', 'ttsRate'
         ])
         && s.fontSize is number && s.fontSize >= 18 && s.fontSize <= 56
+        && (!('translationScale' in s) || (s.translationScale is number && s.translationScale >= 0.8 && s.translationScale <= 2.0))
         && s.lineHeight is string && s.lineHeight in ['normal', 'relaxed', 'loose']
         && s.letterSpacing is string && s.letterSpacing in ['normal', 'wide', 'wider']
         && s.fontFamily is string && s.fontFamily in ['biz-udpgothic', 'noto-sans-jp', 'system-sans']
@@ -61,7 +63,9 @@ service cloud.firestore {
         && s.showOriginalJp is bool
         && s.showSpeakerLabels is bool
         && s.showRomaji is bool
-        && s.showTranslation is bool;
+        && s.showTranslation is bool
+        && (!('ttsVoice' in s) || (s.ttsVoice is string && s.ttsVoice.size() <= 32 && s.ttsVoice in ['Kore', 'Zephyr', 'Puck', 'Charon', 'Fenrir']))
+        && (!('ttsRate' in s) || (s.ttsRate is number && s.ttsRate >= 0.6 && s.ttsRate <= 1.5));
     }
 
     function isValidUserProfile(data, userId) {
@@ -111,6 +115,33 @@ service cloud.firestore {
         && data.scrollY is number && data.scrollY >= 0 && data.scrollY <= 1000000
         && data.readChapters is list && data.readChapters.size() <= 500
         && (data.readChapters.size() == 0 || (data.readChapters[0] is string && data.readChapters[0].size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMangaBookmark(data, userId, bookmarkId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'seriesSlug', 'seriesTitle', 'chapterId', 'chapterNumber',
+          'chapterTitle', 'panelId', 'panelNumber', 'pageNumber', 'snippet',
+          'savedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'seriesSlug', 'seriesTitle', 'chapterId', 'chapterNumber',
+          'chapterTitle', 'panelId', 'panelNumber', 'pageNumber', 'snippet',
+          'savedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == bookmarkId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.seriesSlug is string && isValidSlug(data.seriesSlug)
+        && data.seriesTitle is string && data.seriesTitle.size() >= 1 && data.seriesTitle.size() <= 200
+        && data.chapterId is string && data.chapterId.size() >= 1 && data.chapterId.size() <= 128
+        && data.chapterNumber is number && data.chapterNumber >= 0 && data.chapterNumber <= 10000
+        && data.chapterTitle is string && data.chapterTitle.size() <= 200
+        && data.panelId is string && data.panelId.size() >= 1 && data.panelId.size() <= 128
+        && data.panelNumber is number && data.panelNumber >= 1 && data.panelNumber <= 1000
+        && data.pageNumber is number && data.pageNumber >= 0 && data.pageNumber <= 1000
+        && data.snippet is string && data.snippet.size() <= 300
+        && data.savedAt is number && data.savedAt >= 0
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -250,6 +281,38 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/users/$(userId));
 
         allow delete: if isValidId(userId) && isValidSlug(seriesSlug) && isOwner(userId);
+      }
+
+      // Subcollection: /users/{userId}/bookmarks/{bookmarkId}
+      match /bookmarks/{bookmarkId} {
+        allow get: if isValidId(userId) && isValidId(bookmarkId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(bookmarkId)
+          && isValidMangaBookmark(incoming(), userId, bookmarkId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(bookmarkId)
+          && isValidMangaBookmark(incoming(), userId, bookmarkId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().seriesSlug == existing().seriesSlug
+          && incoming().chapterId == existing().chapterId
+          && incoming().panelId == existing().panelId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'seriesTitle', 'chapterNumber', 'chapterTitle', 'panelNumber', 'pageNumber', 'snippet', 'savedAt', 'updatedAt'
+          ])
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isValidId(userId) && isValidId(bookmarkId) && isOwner(userId);
       }
     }
 

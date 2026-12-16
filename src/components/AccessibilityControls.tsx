@@ -11,10 +11,13 @@ import type {
 import { SPEECH_RATE_OPTIONS, VOICE_OPTIONS } from '../utils/japaneseAudio';
 import {
   clampFontSize,
+  clampTranslationScale,
   DEFAULT_SETTINGS,
   FONT_OPTIONS,
   MAX_FONT_SIZE,
+  MAX_TRANSLATION_SCALE,
   MIN_FONT_SIZE,
+  MIN_TRANSLATION_SCALE,
   THEME_OPTIONS,
 } from '../utils/readerState';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -182,6 +185,76 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
             aria-label="Increase text size"
             disabled={settings.fontSize >= MAX_FONT_SIZE}
             onClick={() => update('fontSize', clampFontSize(settings.fontSize + 2))}
+            className="min-h-[48px] min-w-[48px] rounded-xl border flex items-center justify-center disabled:opacity-40 shrink-0"
+            style={{
+              borderColor: 'var(--reader-border)',
+              backgroundColor: 'var(--reader-surface-elevated)',
+              color: 'var(--reader-text)',
+            }}
+          >
+            <Plus className="w-5 h-5" aria-hidden="true" />
+          </button>
+        </div>
+      </section>
+
+      {/* 2b. Translation & Popup Font Scale (80% - 200%) */}
+      <section aria-labelledby="ctrl-translationscale-heading">
+        <div className="flex items-center justify-between mb-3">
+          <label
+            id="ctrl-translationscale-heading"
+            htmlFor="reader-translation-scale-slider"
+            className="text-sm font-bold"
+            style={{ color: 'var(--reader-text-muted)' }}
+          >
+            Translation &amp; Popup Size
+          </label>
+          <span
+            data-testid="translation-scale-value"
+            className="text-base font-bold tabular-nums"
+            style={{ color: 'var(--reader-text)' }}
+          >
+            {Math.round(settings.translationScale * 100)}%
+          </span>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            aria-label="Decrease translation text size"
+            disabled={settings.translationScale <= MIN_TRANSLATION_SCALE}
+            onClick={() =>
+              update('translationScale', clampTranslationScale(settings.translationScale - 0.1))
+            }
+            className="min-h-[48px] min-w-[48px] rounded-xl border flex items-center justify-center disabled:opacity-40 shrink-0"
+            style={{
+              borderColor: 'var(--reader-border)',
+              backgroundColor: 'var(--reader-surface-elevated)',
+              color: 'var(--reader-text)',
+            }}
+          >
+            <Minus className="w-5 h-5" aria-hidden="true" />
+          </button>
+
+          <input
+            id="reader-translation-scale-slider"
+            type="range"
+            min={Math.round(MIN_TRANSLATION_SCALE * 100)}
+            max={Math.round(MAX_TRANSLATION_SCALE * 100)}
+            step={5}
+            value={Math.round(settings.translationScale * 100)}
+            onChange={(e) =>
+              update('translationScale', clampTranslationScale(Number(e.target.value) / 100))
+            }
+            className="flex-1 h-10 cursor-pointer accent-current"
+          />
+
+          <button
+            type="button"
+            aria-label="Increase translation text size"
+            disabled={settings.translationScale >= MAX_TRANSLATION_SCALE}
+            onClick={() =>
+              update('translationScale', clampTranslationScale(settings.translationScale + 0.1))
+            }
             className="min-h-[48px] min-w-[48px] rounded-xl border flex items-center justify-center disabled:opacity-40 shrink-0"
             style={{
               borderColor: 'var(--reader-border)',

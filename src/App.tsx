@@ -1,17 +1,21 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
+  Bookmark,
   BookOpen,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Circle,
+  LayoutGrid,
   LogIn,
   RefreshCw,
   SlidersHorizontal,
+  Terminal,
 } from 'lucide-react';
 import { auth, signInWithGoogle, signOutUser } from './firebase';
 import {
+  deleteCloudBookmark,
   deleteCloudIslandItem,
   ensureUserProfile,
   loadSharedSeriesChapters,
@@ -20,8 +24,10 @@ import {
   saveSeriesProgressCloud,
   saveUserSettingsCloud,
   subscribeSharedSeriesGallery,
+  subscribeUserBookmarks,
   subscribeUserIsland,
   subscribeUserProgress,
+  upsertCloudBookmark,
   upsertCloudIslandItem,
 } from './services/firestoreService';
 import type {
@@ -31,6 +37,7 @@ import type {
   DialogueEntry,
   LanguageIslandItem,
   LibraryCatalog,
+  MangaBookmark,
   PanelData,
   ReaderSettings,
   ScrapeJobStatus,
@@ -51,18 +58,28 @@ import {
   type ResolvedWordToken,
 } from './utils/japaneseLanguage';
 import {
+  formatChapterOrderLabel,
+  mergeChaptersLists,
+  normalizeChapterData,
+} from './utils/ordering';
+import {
+  BOOKMARKS_STORAGE_KEY,
   CUSTOM_SERIES_STORAGE_KEY,
   DEFAULT_SETTINGS,
   getAdjacentChapters,
   getFontCssFamily,
+  getSeriesBookmarks,
   ISLAND_STORAGE_KEY,
   isChapterRead,
   LETTER_SPACING_VALUES,
+  makeBookmarkId,
   makeIslandItemId,
   markChapterRead,
   PROGRESS_STORAGE_KEY,
   READ_CHAPTERS_STORAGE_KEY,
+  removeBookmark,
   removeIslandItem,
+  sanitizeBookmarks,
   sanitizeIslandItems,
   sanitizeProgress,
   sanitizeReadChapters,
@@ -70,6 +87,7 @@ import {
   SETTINGS_STORAGE_KEY,
   THEME_OPTIONS,
   toggleChapterRead,
+  upsertBookmark,
   upsertIslandItem,
 } from './utils/readerState';
 import { AccessibilityControls } from './components/AccessibilityControls';
@@ -149,6 +167,16 @@ function loadSavedIsland(): LanguageIslandItem[] {
   }
 }
 
+function loadSavedBookmarks(): MangaBookmark[] {
+  try {
+    const raw = window.localStorage.getItem(BOOKMARKS_STORAGE_KEY);
+    if (!raw) return [];
+    return sanitizeBookmarks(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
+
 function loadCustomSeries(): SeriesEntry[] {
   try {
     const raw = window.localStorage.getItem(CUSTOM_SERIES_STORAGE_KEY);
@@ -163,33 +191,6 @@ function loadCustomSeries(): SeriesEntry[] {
   } catch {
     return [];
   }
-}
-
-function mergeChaptersLists(lists: ChapterSummary[][]): ChapterSummary[] {
-  const byId = new Map<string, ChapterSummary>();
-  for (const list of lists) {
-    for (const ch of list) {
-      const existing = byId.get(ch.chapter_id);
-      if (!existing) {
-        byId.set(ch.chapter_id, ch);
-      } else {
-        // Prefer entries that have processed spaced-kana dialogue or inline panels
-        const incomingScore =
-          (ch.has_spaced_kana !== false ? 2 : 0) + (ch.panels && ch.panels.length > 0 ? 1 : 0);
-        const existingScore =
-          (existing.has_spaced_kana !== false ? 2 : 0) +
-          (existing.panels && existing.panels.length > 0 ? 1 : 0);
-        if (incomingScore > existingScore) {
-          byId.set(ch.chapter_id, {
-            ...existing,
-            ...ch,
-            source_uri: ch.source_uri || existing.source_uri,
-          });
-        }
-      }
-    }
-  }
-  return Array.from(byId.values()).sort((a, b) => a.chapter_number - b.chapter_number);
 }
 
 export default function App() {
@@ -216,6 +217,8 @@ export default function App() {
 
   const [localIslandItems, setLocalIslandItems] = useState<LanguageIslandItem[]>(loadSavedIsland);
   const [cloudIslandItems, setCloudIslandItems] = useState<LanguageIslandItem[]>([]);
+  const [localBookmarks, setLocalBookmarks] = useState<MangaBookmark[]>(loadSavedBookmarks);
+  const [cloudBookmarks, setCloudBookmarks] = useState<MangaBookmark[]>([]);
   const [localProgressMap, setLocalProgressMap] =
     useState<Record<string, SeriesProgressRecord>>(loadLocalReadMap);
   const [cloudProgressMap, setCloudProgressMap] = useState<Record<string, SeriesProgressRecord>>({});
@@ -233,6 +236,10 @@ export default function App() {
   const [chapterConverting, setChapterConverting] = useState(false);
   const [chapterConvertError, setChapterConvertError] = useState<string | null>(null);
   const [inspectionTarget, setInspectionTarget] = useState<InspectionTarget | null>(null);
+  const wordTranslationCacheRef = useRef<Map<string, { translation: string; kanji: string }>>(
+    new Map()
+  );
+  const wordTranslateReqRef = useRef(0);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [loadingSpeechId, setLoadingSpeechId] = useState<string | null>(null);
 
@@ -247,7 +254,9 @@ export default function App() {
 
   const [isDisplayDrawerOpen, setIsDisplayDrawerOpen] = useState(false);
   const [isChapterDrawerOpen, setIsChapterDrawerOpen] = useState(false);
+  const [chapterDrawerTab, setChapterDrawerTab] = useState<'chapters' | 'bookmarks'>('chapters');
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [highlightedPanelId, setHighlightedPanelId] = useState<string | null>(null);
   const [lightboxState, setLightboxState] = useState<{
     panel: PanelData;
     panelNumber: number;
@@ -255,12 +264,19 @@ export default function App() {
 
   const pendingScrollRestoreRef = useRef<number | null>(null);
   const pendingChapterRestoreRef = useRef<string | null>(null);
+  const pendingBookmarkTargetRef = useRef<{
+    seriesSlug: string;
+    chapterId: string;
+    panelId: string;
+  } | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
   const pollTimersRef = useRef<Record<string, number>>({});
   const settingsSyncTimerRef = useRef<number | null>(null);
   const cloudScrollTimerRef = useRef<number | null>(null);
   const initialSettingsLoadedRef = useRef(false);
 
   const islandItems = user && profileReady ? cloudIslandItems : localIslandItems;
+  const bookmarks = user && profileReady ? cloudBookmarks : localBookmarks;
   const progressBySeries = user && profileReady ? cloudProgressMap : localProgressMap;
 
   // Merge bundled library, shared Firestore gallery, and local custom series
@@ -311,6 +327,18 @@ export default function App() {
 
   const savedItemIds = useMemo(() => new Set(islandItems.map((i) => i.id)), [islandItems]);
 
+  const activeSeriesBookmarks = useMemo(
+    () => (activeSeries ? getSeriesBookmarks(bookmarks, activeSeries.series_slug) : []),
+    [bookmarks, activeSeries]
+  );
+
+  const latestActiveBookmark = activeSeriesBookmarks[0] ?? null;
+
+  const bookmarkedPanelKeys = useMemo(
+    () => new Set(activeSeriesBookmarks.map((bm) => `${bm.chapterId}::${bm.panelId}`)),
+    [activeSeriesBookmarks]
+  );
+
   // 1. Firebase Auth listener + ensureUserProfile gate
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (firebaseUser) => {
@@ -320,6 +348,7 @@ export default function App() {
       if (!firebaseUser) {
         setProfileReady(false);
         setCloudIslandItems([]);
+        setCloudBookmarks([]);
         setCloudProgressMap({});
         return;
       }
@@ -339,17 +368,21 @@ export default function App() {
     return unsub;
   }, []);
 
-  // 2. Subscribe to user's private Language Island & Reading Progress once profile is ready
+  // 2. Subscribe to user's private Language Island, Bookmarks & Reading Progress once profile is ready
   useEffect(() => {
     if (!authReady || !user || !profileReady) return;
     const unsubIsland = subscribeUserIsland(user.uid, (items) => {
       setCloudIslandItems(items);
+    });
+    const unsubBookmarks = subscribeUserBookmarks(user.uid, (items) => {
+      setCloudBookmarks(items);
     });
     const unsubProgress = subscribeUserProgress(user.uid, (records) => {
       setCloudProgressMap(records);
     });
     return () => {
       unsubIsland();
+      unsubBookmarks();
       unsubProgress();
     };
   }, [authReady, user, profileReady]);
@@ -406,6 +439,15 @@ export default function App() {
       // Ignore storage errors
     }
   }, [localIslandItems]);
+
+  // Persist guest per-manga bookmarks locally
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(BOOKMARKS_STORAGE_KEY, JSON.stringify(localBookmarks));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [localBookmarks]);
 
   // Persist guest read chapters map locally
   useEffect(() => {
@@ -599,7 +641,7 @@ export default function App() {
     if (!currentChapterId) return;
 
     if (customChapters[currentChapterId]) {
-      setChapterData(customChapters[currentChapterId]);
+      setChapterData(normalizeChapterData(customChapters[currentChapterId]));
       setLoading(false);
       setError(null);
       return;
@@ -610,14 +652,16 @@ export default function App() {
 
     // If Firestore chapter has inline processed panels, render immediately!
     if (summary.panels && summary.panels.length > 0) {
-      setChapterData({
-        chapter_id: summary.chapter_id,
-        chapter_number: summary.chapter_number,
-        title: summary.title,
-        title_kana: summary.title_kana,
-        source_uri: summary.source_uri,
-        panels: summary.panels,
-      });
+      setChapterData(
+        normalizeChapterData({
+          chapter_id: summary.chapter_id,
+          chapter_number: summary.chapter_number,
+          title: summary.title,
+          title_kana: summary.title_kana,
+          source_uri: summary.source_uri,
+          panels: summary.panels,
+        })
+      );
       setLoading(false);
       setError(null);
       return;
@@ -646,10 +690,12 @@ export default function App() {
       })
       .then((data) => {
         if (cancelled) return;
-        setChapterData(data);
+        setChapterData(normalizeChapterData(data));
         setLoading(false);
 
-        if (pendingScrollRestoreRef.current !== null) {
+        if (pendingBookmarkTargetRef.current) {
+          pendingScrollRestoreRef.current = null;
+        } else if (pendingScrollRestoreRef.current !== null) {
           const targetY = pendingScrollRestoreRef.current;
           pendingScrollRestoreRef.current = null;
           window.requestAnimationFrame(() => {
@@ -843,9 +889,47 @@ export default function App() {
     [handleSpeakJapanese]
   );
 
+  const scrollToPanelId = useCallback((panelId: string) => {
+    const escaped =
+      typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+        ? CSS.escape(panelId)
+        : panelId.replace(/"/g, '\\"');
+    const targetEl = document.querySelector<HTMLElement>(`article[data-panel-id="${escaped}"]`);
+    if (targetEl) {
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    setHighlightedPanelId(panelId);
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightedPanelId((cur) => (cur === panelId ? null : cur));
+      highlightTimerRef.current = null;
+    }, 2400);
+  }, []);
+
+  // Automatically jump to a pending bookmark panel once the target series + chapter finishes rendering
+  useEffect(() => {
+    const pending = pendingBookmarkTargetRef.current;
+    if (!pending || activeView !== 'reader' || loading || !chapterData || !activeSeries) return;
+    if (pending.seriesSlug !== activeSeries.series_slug || pending.chapterId !== chapterData.chapter_id) {
+      return;
+    }
+    pendingBookmarkTargetRef.current = null;
+    pendingScrollRestoreRef.current = null;
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        scrollToPanelId(pending.panelId);
+      });
+    });
+  }, [activeView, loading, chapterData, activeSeries, scrollToPanelId]);
+
   useEffect(() => {
     return () => {
       stopJapaneseSpeech();
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
     };
   }, []);
 
@@ -855,6 +939,7 @@ export default function App() {
     setLoadingSpeechId(null);
     pendingScrollRestoreRef.current = null;
     pendingChapterRestoreRef.current = null;
+    pendingBookmarkTargetRef.current = null;
     setActiveView('reader');
     setActiveSeriesSlug(slug);
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -866,6 +951,7 @@ export default function App() {
       setSpeakingId(null);
       setLoadingSpeechId(null);
       pendingScrollRestoreRef.current = null;
+      pendingBookmarkTargetRef.current = null;
       setActiveView('reader');
       setCurrentChapterId(chapterId);
       window.scrollTo({ top: 0, behavior: 'auto' });
@@ -888,6 +974,106 @@ export default function App() {
       }
     },
     [activeSeries, progressBySeries, persistProgressRecord]
+  );
+
+  const handleTogglePanelBookmark = useCallback(
+    (panel: PanelData, panelNumber: number) => {
+      if (!activeSeries || !chapterData) return;
+      const slug = activeSeries.series_slug;
+      const id = makeBookmarkId(slug, chapterData.chapter_id, panel.panel_id);
+      const alreadyBookmarked = bookmarks.some((bm) => bm.id === id);
+
+      if (alreadyBookmarked) {
+        if (user && profileReady) {
+          void deleteCloudBookmark(user.uid, id);
+          return;
+        }
+        setLocalBookmarks((prev) => removeBookmark(prev, id));
+        return;
+      }
+
+      const firstLine = panel.dialogues[0];
+      const snippet = firstLine
+        ? (!settings.showOriginalJp ? firstLine.spaced_kana : firstLine.original_jp).slice(0, 120)
+        : '';
+
+      const nextRecord = {
+        seriesSlug: slug,
+        seriesTitle: activeSeries.english_title || activeSeries.series_title,
+        chapterId: chapterData.chapter_id,
+        chapterNumber: chapterData.chapter_number,
+        chapterTitle:
+          !settings.showOriginalJp && chapterData.title_kana
+            ? chapterData.title_kana
+            : chapterData.title,
+        panelId: panel.panel_id,
+        panelNumber,
+        pageNumber: panel.page_number ?? panelNumber,
+        snippet,
+      };
+
+      if (user && profileReady) {
+        void upsertCloudBookmark(user.uid, { ...nextRecord, id, savedAt: Date.now() });
+        return;
+      }
+
+      setLocalBookmarks((prev) => upsertBookmark(prev, nextRecord));
+    },
+    [activeSeries, chapterData, bookmarks, user, profileReady, settings.showOriginalJp]
+  );
+
+  const handleDeleteBookmark = useCallback(
+    (id: string) => {
+      if (user && profileReady) {
+        void deleteCloudBookmark(user.uid, id);
+        return;
+      }
+      setLocalBookmarks((prev) => removeBookmark(prev, id));
+    },
+    [user, profileReady]
+  );
+
+  const handleJumpToBookmark = useCallback(
+    (bookmark: MangaBookmark) => {
+      stopJapaneseSpeech();
+      setSpeakingId(null);
+      setLoadingSpeechId(null);
+      pendingScrollRestoreRef.current = null;
+      const alreadyInReader = activeView === 'reader';
+      setActiveView('reader');
+
+      if (activeSeries?.series_slug === bookmark.seriesSlug) {
+        if (
+          alreadyInReader &&
+          currentChapterId === bookmark.chapterId &&
+          chapterData?.chapter_id === bookmark.chapterId
+        ) {
+          pendingBookmarkTargetRef.current = null;
+          window.requestAnimationFrame(() => {
+            scrollToPanelId(bookmark.panelId);
+          });
+        } else {
+          pendingBookmarkTargetRef.current = {
+            seriesSlug: bookmark.seriesSlug,
+            chapterId: bookmark.chapterId,
+            panelId: bookmark.panelId,
+          };
+          if (currentChapterId !== bookmark.chapterId) {
+            setCurrentChapterId(bookmark.chapterId);
+          }
+        }
+        return;
+      }
+
+      pendingChapterRestoreRef.current = bookmark.chapterId;
+      pendingBookmarkTargetRef.current = {
+        seriesSlug: bookmark.seriesSlug,
+        chapterId: bookmark.chapterId,
+        panelId: bookmark.panelId,
+      };
+      setActiveSeriesSlug(bookmark.seriesSlug);
+    },
+    [activeView, activeSeries, currentChapterId, chapterData, scrollToPanelId]
   );
 
   // Live Node.js Backend Auto-Scrape (Episode 1 -> Latest) + Cloud Publish
@@ -1099,7 +1285,7 @@ export default function App() {
         setChapterConvertError(payload.error || 'Cloud spaced-kana conversion failed.');
         return;
       }
-      const converted = payload as ChapterData;
+      const converted = normalizeChapterData(payload as ChapterData);
       setChapterData(converted);
       setCustomChapters((prev) => ({ ...prev, [converted.chapter_id]: converted }));
       if (user && profileReady) {
@@ -1270,19 +1456,89 @@ export default function App() {
     ? activeSeries.english_title
     : 'Loading chapter...';
 
+  const fetchWordTranslation = useCallback(async (target: InspectionTarget) => {
+    const reqId = ++wordTranslateReqRef.current;
+    const cacheKey = `${target.kana}|${target.contextSentenceJp || target.contextSentenceKana || ''}`;
+
+    setInspectionTarget((prev) =>
+      prev && prev.kind === 'word' && prev.kana === target.kana
+        ? { ...prev, translating: true, translationError: undefined }
+        : prev
+    );
+
+    try {
+      const res = await fetch('/api/translate/word', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          word: target.kana,
+          sentenceKana: target.contextSentenceKana || '',
+          sentenceJp: target.contextSentenceJp || '',
+          sentenceTranslation: target.contextSentenceTranslation || '',
+        }),
+      });
+      const data = (await res.json()) as { translation?: string; kanji?: string; error?: string };
+      if (!res.ok || !data.translation) {
+        throw new Error(data.error || 'Could not translate word.');
+      }
+
+      const resolved = {
+        translation: data.translation.trim(),
+        kanji: (data.kanji || '').trim(),
+      };
+      wordTranslationCacheRef.current.set(cacheKey, resolved);
+
+      if (wordTranslateReqRef.current !== reqId) return;
+      setInspectionTarget((prev) => {
+        if (!prev || prev.kind !== 'word' || prev.kana !== target.kana) return prev;
+        return {
+          ...prev,
+          translation: resolved.translation,
+          originalJp: resolved.kanji || prev.originalJp,
+          translating: false,
+          translationError: undefined,
+        };
+      });
+    } catch {
+      if (wordTranslateReqRef.current !== reqId) return;
+      setInspectionTarget((prev) => {
+        if (!prev || prev.kind !== 'word' || prev.kana !== target.kana) return prev;
+        return {
+          ...prev,
+          translating: false,
+          translationError: 'Translation unavailable right now.',
+        };
+      });
+    }
+  }, []);
+
   const handleInspectWord = useCallback(
-    (token: ResolvedWordToken, _dialogue: DialogueEntry) => {
-      setInspectionTarget({
+    (token: ResolvedWordToken, dialogue: DialogueEntry) => {
+      const sentenceKey = `${token.kana}|${dialogue.original_jp || dialogue.spaced_kana}`;
+      const cached = wordTranslationCacheRef.current.get(sentenceKey);
+      const knownTranslation = cached?.translation || token.gloss || '';
+      const knownKanji = cached?.kanji || token.surface || token.kana;
+
+      const nextTarget: InspectionTarget = {
         kind: 'word',
         kana: token.kana,
-        originalJp: token.surface,
+        originalJp: knownKanji,
         romaji: token.romaji,
-        translation: token.gloss,
+        translation: knownTranslation,
         seriesTitle: activeSeries?.english_title || activeSeriesTitle,
         chapterTitle: activeChapterTitle,
-      });
+        translating: !knownTranslation,
+        contextSentenceKana: dialogue.spaced_kana,
+        contextSentenceJp: dialogue.original_jp,
+        contextSentenceTranslation: resolveDialogueTranslation(dialogue),
+      };
+
+      setInspectionTarget(nextTarget);
+      if (!knownTranslation) {
+        void fetchWordTranslation(nextTarget);
+      }
     },
-    [activeSeries, activeSeriesTitle, activeChapterTitle]
+    [activeSeries, activeSeriesTitle, activeChapterTitle, fetchWordTranslation]
   );
 
   const handleInspectSentence = useCallback(
@@ -1304,12 +1560,21 @@ export default function App() {
     (target: InspectionTarget) => {
       const id = makeIslandItemId(target.kind, target.kana);
       const alreadySaved = savedItemIds.has(id);
+      const cleanItem = {
+        kind: target.kind,
+        kana: target.kana,
+        originalJp: target.originalJp,
+        romaji: target.romaji,
+        translation: target.translation || '',
+        seriesTitle: target.seriesTitle,
+        chapterTitle: target.chapterTitle,
+      };
 
       if (user && profileReady) {
         if (alreadySaved) {
           void deleteCloudIslandItem(user.uid, id);
         } else {
-          void upsertCloudIslandItem(user.uid, { ...target, id, savedAt: Date.now() });
+          void upsertCloudIslandItem(user.uid, { ...cleanItem, id, savedAt: Date.now() });
         }
         return;
       }
@@ -1318,7 +1583,7 @@ export default function App() {
         if (prev.some((it) => it.id === id)) {
           return removeIslandItem(prev, id);
         }
-        return upsertIslandItem(prev, target);
+        return upsertIslandItem(prev, cleanItem);
       });
     },
     [savedItemIds, user, profileReady]
@@ -1351,9 +1616,9 @@ export default function App() {
         color: 'var(--reader-text)',
       }}
     >
-      {/* Compact single-row Top Bar (56px high — fits cleanly on 390px mobile) */}
+      {/* Breathable Top Bar: Mobile shows Brand + Account + Display; Desktop shows full top nav */}
       <header
-        className="sticky top-0 z-30 h-14 border-b px-2.5 sm:px-6 flex items-center justify-between gap-2 sm:gap-6"
+        className="sticky top-0 z-30 h-14 border-b px-3 sm:px-6 flex items-center justify-between gap-3 sm:gap-6 max-w-full"
         style={{
           backgroundColor: 'var(--reader-bg)',
           borderColor: 'var(--reader-border)',
@@ -1366,15 +1631,15 @@ export default function App() {
             setActiveView('reader');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          className="text-sm sm:text-lg font-bold tracking-tight whitespace-nowrap shrink-0 text-left min-h-[44px] flex items-center"
+          className="text-base sm:text-lg font-bold tracking-tight whitespace-nowrap shrink-0 text-left min-h-[44px] flex items-center"
         >
           KanaPanel
         </button>
 
-        {/* Zone 2: Clean single-line text navigation links */}
+        {/* Zone 2: Desktop single-line text navigation links (Mobile uses dedicated thumb-zone bottom bar) */}
         <nav
           aria-label="Primary navigation"
-          className="flex items-center gap-2 sm:gap-5 text-xs sm:text-sm font-semibold"
+          className="hidden sm:flex items-center gap-5 text-sm font-semibold"
         >
           <button
             type="button"
@@ -1434,13 +1699,13 @@ export default function App() {
         </nav>
 
         {/* Zone 3: Account + Display Action */}
-        <div className="shrink-0 flex items-center gap-1.5 sm:gap-2">
+        <div className="shrink-0 flex items-center gap-2">
           {user ? (
             <button
               type="button"
               onClick={() => setActiveView('gallery')}
               aria-label={`Signed in as ${user.displayName || 'user'}`}
-              className="min-h-[40px] min-w-[40px] px-1.5 sm:px-2.5 rounded-xl border flex items-center justify-center gap-1.5 shrink-0"
+              className="min-h-[44px] min-w-[44px] px-2 sm:px-2.5 rounded-xl border flex items-center justify-center gap-1.5 shrink-0"
               style={{
                 borderColor: 'var(--reader-border)',
                 backgroundColor: 'var(--reader-surface)',
@@ -1464,7 +1729,7 @@ export default function App() {
               type="button"
               onClick={() => void handleGoogleSignIn()}
               aria-label="Sign in with Google"
-              className="min-h-[40px] px-2 sm:px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="min-h-[44px] px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
               style={{
                 borderColor: 'var(--reader-border)',
                 backgroundColor: 'var(--reader-surface)',
@@ -1472,7 +1737,7 @@ export default function App() {
               }}
             >
               <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="hidden md:inline">Sign In</span>
+              <span>Sign In</span>
             </button>
           )}
 
@@ -1480,20 +1745,20 @@ export default function App() {
             type="button"
             onClick={() => setIsDisplayDrawerOpen(true)}
             aria-label="Open display and accessibility controls"
-            className="min-h-[40px] px-2.5 sm:px-3.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-opacity hover:opacity-90"
+            className="min-h-[44px] px-3 sm:px-3.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-opacity hover:opacity-90"
             style={{
               backgroundColor: 'var(--reader-accent)',
               color: 'var(--reader-accent-fg)',
             }}
           >
             <SlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className="hidden sm:inline">Display</span>
+            <span>Display</span>
           </button>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="flex-1 w-full">
+      {/* Main Content (with bottom safe padding for fixed mobile tab bar) */}
+      <main className="flex-1 w-full max-w-full min-w-0 pb-20 sm:pb-0">
         {activeView === 'gallery' ? (
           <MangaGalleryView
             user={user}
@@ -1502,12 +1767,14 @@ export default function App() {
             seriesList={allSeries}
             activeSeriesSlug={activeSeries?.series_slug ?? ''}
             progressBySeries={progressBySeries}
+            bookmarks={bookmarks}
             scrapeJobs={scrapeJobs}
             batchConvertState={batchConvertState}
             showOriginalJp={settings.showOriginalJp}
             onSignIn={() => void handleGoogleSignIn()}
             onSignOut={() => void handleSignOut()}
             onSelectSeries={handleSelectSeries}
+            onJumpToBookmark={handleJumpToBookmark}
             onAddAndAutoScrape={handleAddAndAutoScrape}
             onAutoScrapeSeries={handleAutoScrapeSeries}
             onConvertAllCloud={handleConvertAllCloud}
@@ -1568,12 +1835,15 @@ export default function App() {
                   </h1>
                 </div>
 
-                {/* Large touch-friendly inline quick controls */}
-                <div className="flex flex-wrap items-center gap-2.5">
+                {/* Large touch-friendly inline quick controls (clean 2-col grid on mobile) */}
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5">
                   <button
                     type="button"
-                    onClick={() => setIsChapterDrawerOpen(true)}
-                    className="min-h-[48px] px-4 rounded-xl border text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap"
+                    onClick={() => {
+                      setChapterDrawerTab('chapters');
+                      setIsChapterDrawerOpen(true);
+                    }}
+                    className="min-h-[48px] px-3 sm:px-4 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap"
                     style={{
                       borderColor: 'var(--reader-border)',
                       backgroundColor: 'var(--reader-surface)',
@@ -1581,7 +1851,7 @@ export default function App() {
                     }}
                   >
                     <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>Chapters ({allChapterSummaries.length})</span>
+                    <span className="truncate">Chapters ({allChapterSummaries.length})</span>
                   </button>
 
                   {currentChapterId && (
@@ -1590,7 +1860,7 @@ export default function App() {
                       onClick={() => handleToggleChapterRead(currentChapterId)}
                       aria-pressed={currentChapterIsRead}
                       data-testid="toggle-chapter-read-btn"
-                      className="min-h-[48px] px-4 rounded-xl border text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap"
+                      className="min-h-[48px] px-3 sm:px-4 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap"
                       style={{
                         borderColor: currentChapterIsRead
                           ? 'var(--reader-accent)'
@@ -1620,7 +1890,7 @@ export default function App() {
                         showOriginalJp: !prev.showOriginalJp,
                       }))
                     }
-                    className="min-h-[48px] px-4 rounded-xl border text-sm font-bold whitespace-nowrap"
+                    className="min-h-[48px] px-3 sm:px-4 rounded-xl border text-xs sm:text-sm font-bold whitespace-nowrap"
                     style={{
                       borderColor: 'var(--reader-border)',
                       backgroundColor: settings.showOriginalJp
@@ -1640,7 +1910,7 @@ export default function App() {
                       disabled={activeScrapeJob?.status === 'running'}
                       onClick={() => void handleAutoScrapeSeries(activeSeries)}
                       data-testid="reader-auto-scrape-btn"
-                      className="min-h-[48px] px-4 rounded-xl border text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-55"
+                      className="min-h-[48px] px-3 sm:px-4 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-55"
                       style={{
                         borderColor: 'var(--reader-border)',
                         backgroundColor: 'var(--reader-surface)',
@@ -1653,7 +1923,7 @@ export default function App() {
                         }`}
                         aria-hidden="true"
                       />
-                      <span>
+                      <span className="truncate">
                         {activeScrapeJob?.status === 'running'
                           ? `Scraping (${activeScrapeJob.discoveredCount})...`
                           : 'Auto-Scrape All'}
@@ -1662,18 +1932,61 @@ export default function App() {
                   )}
                 </div>
 
+                {/* Per-Manga Resume Bookmark Bar (visible whenever active manga has saved bookmarks) */}
+                {latestActiveBookmark && (
+                  <div
+                    data-testid="resume-bookmark-bar"
+                    className="rounded-xl border px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+                    style={{
+                      borderColor: 'var(--reader-border)',
+                      backgroundColor: 'var(--reader-surface)',
+                    }}
+                  >
+                    <div className="flex items-center gap-2 min-w-0 text-xs font-bold tabular-nums">
+                      <Bookmark className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate">
+                        Bookmark: Ch. {latestActiveBookmark.chapterNumber} · Panel {latestActiveBookmark.panelNumber}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleJumpToBookmark(latestActiveBookmark)}
+                        data-testid="resume-bookmark-jump-btn"
+                        className="min-h-[44px] px-3.5 rounded-lg text-xs font-bold whitespace-nowrap"
+                        style={{
+                          backgroundColor: 'var(--reader-accent)',
+                          color: 'var(--reader-accent-fg)',
+                        }}
+                      >
+                        Jump
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setChapterDrawerTab('bookmarks');
+                          setIsChapterDrawerOpen(true);
+                        }}
+                        data-testid="open-bookmarks-drawer-btn"
+                        className="min-h-[44px] px-3 rounded-lg border text-xs font-bold whitespace-nowrap tabular-nums"
+                        style={{
+                          borderColor: 'var(--reader-border)',
+                          backgroundColor: 'var(--reader-bg)',
+                          color: 'var(--reader-text)',
+                        }}
+                      >
+                        All ({activeSeriesBookmarks.length})
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {activeScrapeJob && activeScrapeJob.status === 'running' && (
                   <p role="status" className="text-xs font-bold tabular-nums">
                     Crawling {activeSeries?.english_title}: {activeScrapeJob.discoveredCount} episode(s) discovered so
                     far ({activeScrapeJob.latestTitle})...
                   </p>
                 )}
-
-                <p className="text-xs" style={{ color: 'var(--reader-text-muted)' }}>
-                  {chapterData?.is_live_scraped
-                    ? 'Viewing live descrambled publisher pages (tap any page to pinch-zoom). Click Convert to Spaced Kana (Cloud) below to extract accessible spaced-kana dialogue right in the backend.'
-                    : 'Tap any Japanese word to inspect its translation & save it to Language Island.'}
-                </p>
 
                 {chapterData?.is_live_scraped && !chapterData.requires_purchase && chapterData.source_uri && (
                   <div className="pt-1 space-y-2">
@@ -1765,9 +2078,12 @@ export default function App() {
                       totalPanels={chapterData.panels.length}
                       settings={settings}
                       savedItemIds={savedItemIds}
+                      isBookmarked={bookmarkedPanelKeys.has(`${chapterData.chapter_id}::${panel.panel_id}`)}
+                      isHighlighted={highlightedPanelId === panel.panel_id}
                       speakingId={speakingId}
                       loadingSpeechId={loadingSpeechId}
                       onSpeakText={handleSpeakJapanese}
+                      onToggleBookmark={handleTogglePanelBookmark}
                       onZoomPanel={(p, num) => setLightboxState({ panel: p, panelNumber: num })}
                       onInspectWord={handleInspectWord}
                       onInspectSentence={handleInspectSentence}
@@ -1838,7 +2154,7 @@ export default function App() {
                       <ChevronLeft className="w-5 h-5 shrink-0" aria-hidden="true" />
                       <span className="truncate">
                         {prevChapter
-                          ? `Previous: Ch. ${prevChapter.chapter_number}`
+                          ? `Previous: ${formatChapterOrderLabel(prevChapter)}`
                           : 'Previous Chapter'}
                       </span>
                     </button>
@@ -1863,7 +2179,7 @@ export default function App() {
                     >
                       <span className="truncate">
                         {nextChapter
-                          ? `Next: Ch. ${nextChapter.chapter_number}`
+                          ? `Next: ${formatChapterOrderLabel(nextChapter)}`
                           : 'End of Chapters'}
                       </span>
                       <ChevronRight className="w-5 h-5 shrink-0" aria-hidden="true" />
@@ -1907,6 +2223,53 @@ export default function App() {
         )}
       </main>
 
+      {/* Fixed Thumb-Zone Mobile Bottom Tab Bar (< 640px) */}
+      <nav
+        aria-label="Mobile navigation"
+        className="sm:hidden fixed bottom-0 inset-x-0 z-30 border-t grid grid-cols-4"
+        style={{
+          backgroundColor: 'var(--reader-bg)',
+          borderColor: 'var(--reader-border)',
+          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+        }}
+      >
+        {(
+          [
+            { id: 'reader', label: 'Reader', icon: BookOpen },
+            { id: 'gallery', label: 'Gallery', icon: LayoutGrid },
+            {
+              id: 'island',
+              label: islandItems.length > 0 ? `Island (${islandItems.length})` : 'Island',
+              icon: Bookmark,
+            },
+            { id: 'pipeline', label: 'Pipeline', icon: Terminal },
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const active = activeView === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveView(tab.id)}
+              aria-current={active ? 'page' : undefined}
+              className={`min-h-[56px] py-1.5 px-1 flex flex-col items-center justify-center gap-1 border-t-2 transition-opacity ${
+                active ? 'opacity-100' : 'opacity-65'
+              }`}
+              style={{
+                borderTopColor: active ? 'var(--reader-accent)' : 'transparent',
+                color: 'var(--reader-text)',
+              }}
+            >
+              <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <span className="text-[11px] font-bold leading-none truncate max-w-full">
+                {tab.label}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
+
       {/* Modals & Drawers */}
       <DisplayDrawer
         isOpen={isDisplayDrawerOpen}
@@ -1918,11 +2281,13 @@ export default function App() {
 
       <ChapterDrawer
         isOpen={isChapterDrawerOpen}
+        initialTab={chapterDrawerTab}
         seriesList={allSeries}
         activeSeries={activeSeries}
         chapters={allChapterSummaries}
         currentChapterId={currentChapterId}
         readChapters={activeReadChapters}
+        bookmarks={activeSeriesBookmarks}
         showOriginalJp={settings.showOriginalJp}
         scrapeJob={activeScrapeJob}
         updateState={updateState}
@@ -1931,6 +2296,8 @@ export default function App() {
         onCheckUpdates={() => void handleCheckUpdates()}
         onSelectChapter={(id) => handleSelectChapter(id)}
         onToggleChapterRead={handleToggleChapterRead}
+        onJumpToBookmark={handleJumpToBookmark}
+        onDeleteBookmark={handleDeleteBookmark}
         onImportLocalChapter={handleImportLocalChapter}
         onOpenGallery={() => setActiveView('gallery')}
         onOpenUploadModal={() => setIsUploadModalOpen(true)}
@@ -1951,6 +2318,10 @@ export default function App() {
         speakingId={speakingId}
         loadingSpeechId={loadingSpeechId}
         onSpeakText={handleSpeakJapanese}
+        onRetryTranslation={(t) => void fetchWordTranslation(t)}
+        onChangeTranslationScale={(nextScale) =>
+          setSettings((prev) => ({ ...prev, translationScale: nextScale }))
+        }
         onToggleSave={handleToggleSaveInspection}
         onClose={() => setInspectionTarget(null)}
       />
