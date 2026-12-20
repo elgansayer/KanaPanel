@@ -1,0 +1,66 @@
+{
+  "format": "island-pack",
+  "version": 1,
+  "language": "ja",
+  "app": { "id": "renshuu-islands", "name": "Renshuu Islands" },
+  "exportedAt": "2026-12-20T12:00:00Z",
+  "islands": [
+    {
+      "id": "custom-mtrain",
+      "name": "My morning train",
+      "kana": "わたしの しま",
+      "description": "I take the train.",
+      "level": "N5",
+      "items": [
+        {
+          "id": "custom-mtrain-0",
+          "kind": "sentence",
+          "kana": "でんしゃ に のります。",
+          "text": "電車に乗ります。",
+          "romaji": "densha ni norimasu",
+          "translation": { "en": "I take the train." },
+          "tokens": [
+            { "kana": "でんしゃ", "surface": "電車", "romaji": "densha", "gloss": "train", "pos": "noun" },
+            { "kana": "に", "romaji": "ni", "gloss": "onto", "pos": "particle" },
+            { "kana": "のります", "surface": "乗ります", "romaji": "norimasu", "gloss": "get on", "pos": "verb" }
+          ],
+          "note": "に marks what you get on.",
+          "level": "N5",
+          "extra": { "renshuu-islands": { "blankIndex": 1, "distractors": ["で", "を", "が"], "tts": ["電車", "に", "乗ります"] } }
+        },
+        {
+          "id": "custom-mtrain-kanapanel-sentence_1a2b3c4d5e6f7a8b",
+          "kind": "sentence",
+          "kana": "まって ください！",
+          "text": "待ってください！",
+          "romaji": "matte kudasai",
+          "translation": { "en": "Please wait!" },
+          "tokens": [
+            { "kana": "まって", "surface": "待って", "romaji": "matte", "pos": "word" },
+            { "kana": "ください", "romaji": "kudasai", "pos": "word" }
+          ],
+          "note": "Say this in your own words, then change one detail and try it again.",
+          "level": "N5",
+          "context": { "work": "ほしの まち", "section": "第1話", "location": "p3-panel2" },
+          "origin": { "app": "kanapanel", "id": "sentence_1a2b3c4d5e6f7a8b" },
+          "extra": { "renshuu-islands": { "blankIndex": 1, "distractors": ["わかります", "ちがいます", "おねがいします"], "tts": ["待って", "ください"] } }
+        },
+        {
+          "id": "custom-mtrain-2",
+          "kind": "sentence",
+          "kana": "うえの で おります。",
+          "romaji": "ueno de orimasu",
+          "translation": { "en": "I get off at Ueno." },
+          "tokens": [
+            { "kana": "うえの", "romaji": "ueno", "pos": "word" },
+            { "kana": "で", "romaji": "de", "pos": "particle" },
+            { "kana": "おります", "romaji": "orimasu", "pos": "word" }
+          ],
+          "note": "で marks the place.",
+          "level": "N5",
+          "extra": { "renshuu-islands": { "blankIndex": 2, "distractors": ["のります", "わかります", "ちがいます"], "tts": ["うえの", "で", "おります"] } }
+        }
+      ]
+    }
+  ]
+}

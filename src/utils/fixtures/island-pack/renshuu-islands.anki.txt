@@ -1,0 +1,10 @@
+#separator:tab
+#html:true
+#notetype:Basic
+#guid column:1
+#deck column:2
+#tags column:3
+#columns:GUID	Deck	Tags	Front	Back
+renshuu-islands:custom-mtrain-0	Renshuu Islands::My morning train	renshuu-islands::custom-mtrain N5	<div lang="ja">でんしゃ に のります。</div>	<b>I take the train.</b><br><span lang="ja">電車に乗ります。</span><br><i>densha ni norimasu</i><br><small>に marks what you get on.</small>
+kanapanel:sentence_1a2b3c4d5e6f7a8b	Renshuu Islands::My morning train	renshuu-islands::custom-mtrain N5	<div lang="ja">まって ください！</div>	<b>Please wait!</b><br><span lang="ja">待ってください！</span><br><i>matte kudasai</i><br><small>Say this in your own words, then change one detail and try it again.</small><br><small>ほしの まち · 第1話</small>
+renshuu-islands:custom-mtrain-2	Renshuu Islands::My morning train	renshuu-islands::custom-mtrain N5	<div lang="ja">うえの で おります。</div>	<b>I get off at Ueno.</b><br><i>ueno de orimasu</i><br><small>で marks the place.</small>

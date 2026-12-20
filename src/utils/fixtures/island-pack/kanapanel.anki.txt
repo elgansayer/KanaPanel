@@ -1,0 +1,11 @@
+#separator:tab
+#html:true
+#notetype:Basic
+#guid column:1
+#deck column:2
+#tags column:3
+#columns:GUID	Deck	Tags	Front	Back
+kanapanel:sentence_1a2b3c4d5e6f7a8b	KanaPanel::ほしの まち	kanapanel::hoshi-no-machi	<div lang="ja">まって ください！</div>	<b>Please wait!</b><br><span lang="ja">待ってください！</span><br><i>matte kudasai!</i><br><small>ほしの まち · 第1話</small>
+kanapanel:word_0f1e2d3c4b5a6978	KanaPanel::ほしの まち	kanapanel::hoshi-no-machi	<div lang="ja">ほし</div>	<b>star</b><br><span lang="ja">星</span><br><i>hoshi</i><br><small>ほしの まち · 第1話</small>
+kanapanel:sentence_9a8b7c6d5e4f3a2b	KanaPanel::ほしの まち	kanapanel::hoshi-no-machi	<div lang="ja">「いくな」 って いった でしょ</div>	<b>I said &quot;don't go&quot; &amp; you went anyway.</b><br><span lang="ja">「行くな」って言ったでしょ</span><br><i>&quot;ikuna&quot; tte itta desho</i><br><small>ほしの まち · 第2話</small>
+kanapanel:sentence_5c5c5c5c0d0d0d0d	KanaPanel::Wind & Trees	kanapanel::kaze-to-ki N4 weather small-talk	<div lang="ja">かぜ が つよい ね</div>	<b>The wind is strong, isn't it?</b><br><i>kaze ga tsuyoi ne</i><br><small>ね asks for agreement.<br>Say it &lt;softly&gt;.</small>

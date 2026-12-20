@@ -1,0 +1,60 @@
+{
+  "format": "island-pack",
+  "version": 1,
+  "language": "ja",
+  "app": { "id": "kanapanel", "name": "KanaPanel" },
+  "exportedAt": "2026-12-20T09:30:00Z",
+  "islands": [
+    {
+      "id": "hoshi-no-machi",
+      "name": "ほしの まち",
+      "items": [
+        {
+          "id": "sentence_1a2b3c4d5e6f7a8b",
+          "kind": "sentence",
+          "kana": "まって ください！",
+          "text": "待ってください！",
+          "romaji": "matte kudasai!",
+          "translation": { "en": "Please wait!" },
+          "context": { "work": "ほしの まち", "section": "第1話", "location": "p3-panel2" },
+          "addedAt": "2026-12-19T21:04:05Z"
+        },
+        {
+          "id": "word_0f1e2d3c4b5a6978",
+          "kind": "word",
+          "kana": "ほし",
+          "text": "星",
+          "romaji": "hoshi",
+          "translation": { "en": "star" },
+          "context": { "work": "ほしの まち", "section": "第1話" }
+        },
+        {
+          "id": "sentence_9a8b7c6d5e4f3a2b",
+          "kind": "sentence",
+          "kana": "「いくな」 って いった でしょ",
+          "text": "「行くな」って言ったでしょ",
+          "romaji": "\"ikuna\" tte itta desho",
+          "translation": { "en": "I said \"don't go\" & you went anyway." },
+          "context": { "work": "ほしの まち", "section": "第2話" }
+        }
+      ]
+    },
+    {
+      "id": "kaze-to-ki",
+      "name": "Wind & Trees",
+      "kana": "かぜと き",
+      "level": "N4",
+      "items": [
+        {
+          "id": "sentence_5c5c5c5c0d0d0d0d",
+          "kind": "sentence",
+          "kana": "かぜ が つよい ね",
+          "romaji": "kaze ga tsuyoi ne",
+          "translation": { "en": "The wind is strong, isn't it?" },
+          "note": "ね asks for agreement.\nSay it <softly>.",
+          "tags": ["weather", "small-talk"]
+        }
+      ]
+    }
+  ]
+}
