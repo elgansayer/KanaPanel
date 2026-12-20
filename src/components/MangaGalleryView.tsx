@@ -29,7 +29,7 @@ import { sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
 
 type GalleryTab = 'all' | 'community' | 'portals';
 
-const DEFAULT_GITHUB_REPO_URL = 'https://github.com/elgansayer/kanapanel';
+const DEFAULT_GITHUB_REPO_URL = 'https://github.com/elgansayer/KanaPanel';
 
 interface MangaGalleryViewProps {
   user: User | null;

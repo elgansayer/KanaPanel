@@ -8,7 +8,7 @@ import { sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
 
 type FileKey = 'readme' | 'requirements' | 'scrape' | 'process';
 
-const DEFAULT_GITHUB_REPO_URL = 'https://github.com/elgansayer/kanapanel';
+const DEFAULT_GITHUB_REPO_URL = 'https://github.com/elgansayer/KanaPanel';
 
 interface PipelineGuideViewProps {
   onOpenUploadModal?: () => void;
