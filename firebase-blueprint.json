@@ -230,9 +230,9 @@
         "updatedAt"
       ]
     },
-    "SharedSeries": {
-      "title": "SharedSeries",
-      "description": "Shared multi-user manga catalog item displayed in the community gallery with English title and cover image.",
+    "UserSeries": {
+      "title": "UserSeries",
+      "description": "Private user-synced or uploaded manga series metadata.",
       "type": "object",
       "properties": {
         "seriesSlug": {
@@ -240,6 +240,12 @@
           "minLength": 2,
           "maxLength": 80,
           "pattern": "^[a-z0-9-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
         "englishTitle": {
           "type": "string",
@@ -285,18 +291,17 @@
           "type": "string",
           "enum": ["bundled", "uploaded", "scraped"]
         },
-        "isPublic": {
-          "type": "boolean"
-        },
-        "createdByUid": {
+        "originalAuthor": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
+          "maxLength": 160
         },
-        "createdByName": {
+        "sourcePublisher": {
           "type": "string",
-          "maxLength": 100
+          "maxLength": 160
+        },
+        "sourceAttribution": {
+          "type": "string",
+          "maxLength": 500
         },
         "createdAt": {
           "type": "string",
@@ -309,6 +314,7 @@
       },
       "required": [
         "seriesSlug",
+        "ownerId",
         "englishTitle",
         "japaneseTitle",
         "titleKana",
@@ -319,19 +325,22 @@
         "manifestUrl",
         "chapterCount",
         "sourceType",
-        "isPublic",
-        "createdByUid",
-        "createdByName",
         "createdAt",
         "updatedAt"
       ]
     },
-    "SharedChapter": {
-      "title": "SharedChapter",
-      "description": "Shared chapter entry under a manga series, storing either processed spaced-kana panels or a live GigaViewer episode pointer.",
+    "UserChapterSummary": {
+      "title": "UserChapterSummary",
+      "description": "Lightweight chapter index metadata under a user's manga series (excludes heavy panel arrays).",
       "type": "object",
       "properties": {
         "chapterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
           "type": "string",
           "minLength": 1,
           "maxLength": 128,
@@ -369,18 +378,8 @@
         "hasSpacedKana": {
           "type": "boolean"
         },
-        "panels": {
-          "type": "array",
-          "description": "Optional bounded list (max 150) of processed panel objects with image_url and dialogues."
-        },
-        "isPublic": {
+        "hasPanelsDoc": {
           "type": "boolean"
-        },
-        "createdByUid": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
         "createdAt": {
           "type": "string",
@@ -393,6 +392,7 @@
       },
       "required": [
         "chapterId",
+        "ownerId",
         "seriesSlug",
         "chapterNumber",
         "title",
@@ -401,10 +401,137 @@
         "dataUrl",
         "panelCount",
         "hasSpacedKana",
-        "isPublic",
-        "createdByUid",
+        "hasPanelsDoc",
         "createdAt",
         "updatedAt"
+      ]
+    },
+    "UserChapterPanels": {
+      "title": "UserChapterPanels",
+      "description": "On-demand processed panel payload for a single chapter, fetched only when opening that chapter.",
+      "type": "object",
+      "properties": {
+        "chapterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "seriesSlug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "panelCount": {
+          "type": "number"
+        },
+        "panels": {
+          "type": "array",
+          "description": "Bounded list (max 150) of processed panel objects with image_url and dialogues."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "chapterId",
+        "ownerId",
+        "seriesSlug",
+        "panelCount",
+        "panels",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CommunitySeries": {
+      "title": "CommunitySeries",
+      "description": "Publicly browsable community-shared manga series uploaded by verified users (never stores PII emails).",
+      "type": "object",
+      "properties": {
+        "seriesId": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-z0-9-]+$" },
+        "seriesSlug": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-z0-9-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uploaderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "englishTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "japaneseTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "titleKana": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "coverImageUrl": { "type": "string", "maxLength": 1000 },
+        "sourceSite": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "startUrl": { "type": "string", "maxLength": 500 },
+        "originalAuthor": { "type": "string", "maxLength": 160 },
+        "sourcePublisher": { "type": "string", "maxLength": 160 },
+        "sourceAttribution": { "type": "string", "maxLength": 500 },
+        "manifestUrl": { "type": "string", "maxLength": 500 },
+        "chapterCount": { "type": "number" },
+        "sourceType": { "type": "string", "enum": ["uploaded", "scraped"] },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "seriesId", "seriesSlug", "ownerId", "uploaderName",
+        "englishTitle", "japaneseTitle", "titleKana",
+        "coverImageUrl", "sourceSite", "startUrl",
+        "originalAuthor", "sourcePublisher", "sourceAttribution",
+        "manifestUrl", "chapterCount", "sourceType", "visibility",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "CommunityChapterSummary": {
+      "title": "CommunityChapterSummary",
+      "description": "Lightweight chapter index metadata for a public community-shared manga series.",
+      "type": "object",
+      "properties": {
+        "chapterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seriesId": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-z0-9-]+$" },
+        "chapterNumber": { "type": "number" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "titleKana": { "type": "string", "maxLength": 250 },
+        "sourceUri": { "type": "string", "maxLength": 500 },
+        "dataUrl": { "type": "string", "maxLength": 500 },
+        "panelCount": { "type": "number" },
+        "hasSpacedKana": { "type": "boolean" },
+        "hasPanelsDoc": { "type": "boolean" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "chapterId", "ownerId", "seriesId", "chapterNumber", "title", "titleKana",
+        "sourceUri", "dataUrl", "panelCount", "hasSpacedKana", "hasPanelsDoc", "visibility",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "CommunityChapterPanels": {
+      "title": "CommunityChapterPanels",
+      "description": "On-demand processed panel payload for a single chapter in a public community series.",
+      "type": "object",
+      "properties": {
+        "chapterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seriesId": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-z0-9-]+$" },
+        "panelCount": { "type": "number" },
+        "panels": { "type": "array" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "chapterId", "ownerId", "seriesId", "panelCount", "panels", "visibility",
+        "createdAt", "updatedAt"
       ]
     }
   },
@@ -425,13 +552,29 @@
       "schema": { "$ref": "#/entities/MangaBookmark" },
       "description": "Personal per-manga panel bookmarks allowing instant resume at any point in any manga."
     },
-    "/series/{seriesSlug}": {
-      "schema": { "$ref": "#/entities/SharedSeries" },
-      "description": "Shared multi-user manga gallery entries with English titles and cover thumbnails."
+    "/users/{userId}/series/{seriesSlug}": {
+      "schema": { "$ref": "#/entities/UserSeries" },
+      "description": "Private user-synced or uploaded manga series catalog entries."
     },
-    "/series/{seriesSlug}/chapters/{chapterId}": {
-      "schema": { "$ref": "#/entities/SharedChapter" },
-      "description": "Shared manga chapters belonging to a series in the community gallery."
+    "/users/{userId}/series/{seriesSlug}/chapters/{chapterId}": {
+      "schema": { "$ref": "#/entities/UserChapterSummary" },
+      "description": "Lightweight chapter index summaries belonging to a user's manga series."
+    },
+    "/users/{userId}/series/{seriesSlug}/chapterPanels/{chapterId}": {
+      "schema": { "$ref": "#/entities/UserChapterPanels" },
+      "description": "On-demand processed panel payloads fetched only when opening a specific chapter."
+    },
+    "/communitySeries/{seriesId}": {
+      "schema": { "$ref": "#/entities/CommunitySeries" },
+      "description": "Publicly readable community gallery catalog showing everyone's shared uploads with author & source credits."
+    },
+    "/communitySeries/{seriesId}/chapters/{chapterId}": {
+      "schema": { "$ref": "#/entities/CommunityChapterSummary" },
+      "description": "Lightweight chapter summaries for community-shared manga series."
+    },
+    "/communitySeries/{seriesId}/chapterPanels/{chapterId}": {
+      "schema": { "$ref": "#/entities/CommunityChapterPanels" },
+      "description": "On-demand processed panel payloads for a community-shared chapter."
     }
   }
 }

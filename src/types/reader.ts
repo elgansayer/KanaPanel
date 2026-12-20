@@ -44,6 +44,7 @@ export interface ChapterSummary {
   data_url: string;
   source_uri?: string;
   has_spaced_kana?: boolean;
+  has_panels_doc?: boolean;
   panels?: PanelData[];
 }
 
@@ -75,6 +76,10 @@ export interface SeriesEntry {
   chapter_count: number;
   source_type?: SeriesSourceType;
   is_custom?: boolean;
+  is_community?: boolean;
+  original_author?: string;
+  source_publisher?: string;
+  source_attribution?: string;
   created_by_uid?: string;
   created_by_name?: string;
 }

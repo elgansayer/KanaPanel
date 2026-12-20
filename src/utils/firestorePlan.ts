@@ -1,0 +1,154 @@
+import type { ChapterData, ChapterSummary, ReaderSettings, SeriesProgressRecord } from '../types/reader';
+
+export const MAX_BATCH_OPS = 400;
+export const MAX_INLINE_PANELS = 150;
+export const MAX_INLINE_PANEL_BYTES = 250_000;
+export const SCROLL_SYNC_MIN_DELTA_PX = 120;
+
+export interface PublishChapterInput extends ChapterSummary {
+  fullPanels?: ChapterData['panels'];
+}
+
+export type PlannedPublishOp =
+  | { kind: 'series'; seriesSlug: string }
+  | { kind: 'chapterSummary'; seriesSlug: string; chapterId: string; chapter: PublishChapterInput; hasPanelsDoc: boolean }
+  | { kind: 'chapterPanels'; seriesSlug: string; chapterId: string; panels: ChapterData['panels'] };
+
+export function canStorePanelsDoc(panels: ChapterData['panels'] | undefined): panels is ChapterData['panels'] {
+  if (!Array.isArray(panels) || panels.length === 0 || panels.length > MAX_INLINE_PANELS) {
+    return false;
+  }
+  try {
+    return JSON.stringify(panels).length < MAX_INLINE_PANEL_BYTES;
+  } catch {
+    return false;
+  }
+}
+
+export function sanitizeDocId(val: string, fallback: string): string {
+  const clean = val.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+  return clean.length >= 1 ? clean : fallback;
+}
+
+/**
+ * Plans chunked atomic Firestore writeBatch operations for publishing a series
+ * alongside its lightweight chapter summaries and split chapterPanels documents.
+ *
+ * Guarantees:
+ * - Batch 0 always begins with the parent series document write.
+ * - A chapter's `chapterPanels` write is always co-located in the same batch as
+ *   its `chapterSummary` write (so `existsAfter` rules always pass atomically).
+ * - Every batch contains at most `maxOpsPerBatch` operations (default 400 < 500 limit).
+ */
+export function planSeriesPublishBatches(params: {
+  seriesSlug: string;
+  chapters: PublishChapterInput[];
+  maxOpsPerBatch?: number;
+}): PlannedPublishOp[][] {
+  const maxOps = Math.max(3, Math.min(MAX_BATCH_OPS, params.maxOpsPerBatch ?? MAX_BATCH_OPS));
+  const batches: PlannedPublishOp[][] = [[{ kind: 'series', seriesSlug: params.seriesSlug }]];
+  const seenChapterIds = new Set<string>();
+
+  for (const ch of params.chapters) {
+    const chId = sanitizeDocId(ch.chapter_id, `chapter_${ch.chapter_number}`);
+    if (seenChapterIds.has(chId)) continue;
+    seenChapterIds.add(chId);
+
+    const panelsCandidate = ch.fullPanels ?? ch.panels;
+    const storePanels = canStorePanelsDoc(panelsCandidate);
+    const opsNeeded = storePanels ? 2 : 1;
+
+    let currentBatch = batches[batches.length - 1];
+    if (currentBatch.length + opsNeeded > maxOps) {
+      currentBatch = [];
+      batches.push(currentBatch);
+    }
+
+    currentBatch.push({
+      kind: 'chapterSummary',
+      seriesSlug: params.seriesSlug,
+      chapterId: chId,
+      chapter: ch,
+      hasPanelsDoc: storePanels,
+    });
+
+    if (storePanels) {
+      currentBatch.push({
+        kind: 'chapterPanels',
+        seriesSlug: params.seriesSlug,
+        chapterId: chId,
+        panels: panelsCandidate,
+      });
+    }
+  }
+
+  return batches;
+}
+
+export function hasSettingsChanged(prev: ReaderSettings | null, next: ReaderSettings): boolean {
+  if (!prev) return true;
+  return (
+    prev.fontSize !== next.fontSize ||
+    prev.translationScale !== next.translationScale ||
+    prev.lineHeight !== next.lineHeight ||
+    prev.letterSpacing !== next.letterSpacing ||
+    prev.fontFamily !== next.fontFamily ||
+    prev.theme !== next.theme ||
+    prev.showOriginalJp !== next.showOriginalJp ||
+    prev.showSpeakerLabels !== next.showSpeakerLabels ||
+    prev.showRomaji !== next.showRomaji ||
+    prev.showTranslation !== next.showTranslation ||
+    prev.ttsVoice !== next.ttsVoice ||
+    prev.ttsRate !== next.ttsRate
+  );
+}
+
+export function shouldSyncProgressToCloud(
+  prev: SeriesProgressRecord | null | undefined,
+  next: SeriesProgressRecord,
+  forceImmediate: boolean
+): boolean {
+  if (!prev) return true;
+  if (prev.lastChapterId !== next.lastChapterId) return true;
+  if (prev.readChapters.length !== next.readChapters.length) return true;
+  for (let i = 0; i < next.readChapters.length; i += 1) {
+    if (prev.readChapters[i] !== next.readChapters[i]) return true;
+  }
+  const scrollDelta = Math.abs((next.scrollY || 0) - (prev.scrollY || 0));
+  if (forceImmediate) {
+    return scrollDelta > 0;
+  }
+  return scrollDelta >= SCROLL_SYNC_MIN_DELTA_PX;
+}
+
+export function mergePaginatedById<T extends { id: string }>(existing: T[], incoming: T[]): T[] {
+  if (existing.length === 0) return [...incoming];
+  if (incoming.length === 0) return [...existing];
+  const seen = new Set(existing.map((item) => item.id));
+  const merged = [...existing];
+  for (const item of incoming) {
+    if (!seen.has(item.id)) {
+      seen.add(item.id);
+      merged.push(item);
+    }
+  }
+  return merged;
+}
+
+export function isFirestoreIndexError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const code = (error as { code?: unknown }).code;
+  const message = error instanceof Error ? error.message : String((error as { message?: unknown }).message ?? '');
+  return (
+    code === 'failed-precondition' ||
+    message.toLowerCase().includes('requires an index') ||
+    message.toLowerCase().includes('failed-precondition')
+  );
+}
+
+export function isFirestoreNotFoundError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const code = (error as { code?: unknown }).code;
+  const message = error instanceof Error ? error.message : String((error as { message?: unknown }).message ?? '');
+  return code === 'not-found' || message.toLowerCase().includes('no document to update');
+}

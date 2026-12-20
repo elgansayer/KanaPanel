@@ -1,23 +1,26 @@
 # KanaPanel Firestore Security Specification (Phase 0)
 
 ## 1. Data Invariants
-1. **Private User Isolation**: `/users/{userId}`, `/users/{userId}/island/{itemId}`, `/users/{userId}/progress/{seriesSlug}`, and `/users/{userId}/bookmarks/{bookmarkId}` are readable and writable ONLY by the authenticated, email-verified user whose `request.auth.uid == userId`.
-2. **Master Gate Parent Integrity**: Creating or updating documents in `/users/{userId}/island/{itemId}`, `/users/{userId}/progress/{seriesSlug}`, or `/users/{userId}/bookmarks/{bookmarkId}` requires parent `/users/{userId}` to exist. Creating or updating `/series/{seriesSlug}/chapters/{chapterId}` requires parent `/series/{seriesSlug}` to exist.
-3. **Immutable Ownership & Timestamps**: `uid`, `ownerId`, `createdByUid`, `seriesSlug`, `chapterId`, `panelId`, and `createdAt` can never be mutated after creation; `createdAt` and `updatedAt` must strictly equal `request.time`.
-4. **Shared Gallery Public Visibility**: `/series/{seriesSlug}` and `/series/{seriesSlug}/chapters/{chapterId}` enforce `resource.data.isPublic == true` on `get` and `list` queries so non-public or malformed records cannot be listed.
-5. **Bounded Arrays & Strings**: Every string field enforces strict `.size()` caps; `readChapters` is capped at 500 entries with element type verification; `panels` is capped at 150 entries.
-6. **Verified Identity Writes**: Every write requires `request.auth != null && request.auth.token.email_verified == true`.
+1. **Strict Private User-Only Isolation**: Every collection in Firestore lives strictly under `/users/{userId}` (`/users/{userId}`, `/island/{itemId}`, `/progress/{seriesSlug}`, `/bookmarks/{bookmarkId}`, `/series/{seriesSlug}`, `/series/{seriesSlug}/chapters/{chapterId}`, and `/series/{seriesSlug}/chapterPanels/{chapterId}`). All paths outside `/users/{userId}/**` are denied by the global catch-all rule (`allow read, write: if false`). Every read and write requires `request.auth != null && request.auth.token.email_verified == true && request.auth.uid == userId` AND verifies `ownerId == request.auth.uid` on the document.
+2. **Master Gate & Atomic Batch Integrity**:
+   - Creating or updating `/users/{userId}/island/{itemId}`, `/users/{userId}/progress/{seriesSlug}`, `/users/{userId}/bookmarks/{bookmarkId}`, or `/users/{userId}/series/{seriesSlug}` requires `/users/{userId}` to exist (`exists(...)`).
+   - Creating or updating `/users/{userId}/series/{seriesSlug}/chapters/{chapterId}` requires `/users/{userId}/series/{seriesSlug}` to exist (`existsAfter(...)`), enabling atomic batched creation of a series and its chapters.
+   - Creating or updating `/users/{userId}/series/{seriesSlug}/chapterPanels/{chapterId}` requires `/users/{userId}/series/{seriesSlug}/chapters/{chapterId}` to exist (`existsAfter(...)`), ensuring panel payloads cannot be orphaned from their chapter summary.
+3. **No Bulk Listing of Users or Heavy Panel Blobs**: `allow list` is strictly `false` on `/users/{userId}` and `/users/{userId}/series/{seriesSlug}/chapterPanels/{chapterId}`.
+4. **Immutable Ownership & Temporal Integrity**: `uid`, `ownerId`, `id`, `kind`, `seriesSlug`, `chapterId`, `panelId`, and `createdAt` can never be mutated after creation; `createdAt` (on create) and `updatedAt` (on create and update) must strictly equal `request.time`.
+5. **Bounded Arrays & Strings**: Every string field enforces strict `.size()` caps; `readChapters` is capped at 500 entries with element type verification; `panels` inside `chapterPanels` is capped at 150 entries and never embedded in chapter summaries.
+6. **Zero Redundant Rule Reads on List Queries**: Every `allow list` rule enforces `isOwner(userId) && resource.data.ownerId == request.auth.uid` without calling `get()` or `exists()`.
 
 ## 2. The "Dirty Dozen" Attack Payloads (All Must Fail with PERMISSION_DENIED)
-1. **Cross-User Profile Read**: User B executes `get('/users/userA')` or `list('/users/userA/bookmarks')`.
-2. **Shadow Field & Settings Poisoning on Profile**: User A creates `/users/userA` with an extra `isAdmin: true` ghost field, an unknown key inside `settings`, an unsupported `ttsVoice`, or an out-of-range `ttsRate` / `translationScale`.
-3. **Unverified Email Write**: User with `email_verified: false` tries to create `/users/userA/island/word_1` or `/users/userA/bookmarks/bm_1`.
-4. **Owner Spoofing on Island/Bookmarks**: User A tries to create `/users/userA/island/word_1` or `/users/userA/bookmarks/bm_1` with `ownerId: 'userB'`.
-5. **Orphaned Subcollection Write**: User A tries to create `/users/userA/island/word_1` or `/users/userA/bookmarks/bm_1` when `/users/userA` does not exist.
-6. **Timestamp Forgery**: User A creates `/users/userA/progress/one-punch-man` or `/users/userA/bookmarks/bm_1` with a backdated client `createdAt`.
-7. **ID Poisoning**: User A tries to create `/series/` with a 200-char ID or invalid characters `../admin`.
-8. **Array Poisoning on readChapters**: User A writes `readChapters: [12345]` (non-string element) or > 500 items.
-9. **Immutable Ownership Hijack**: User B updates `/series/one-punch-man` to change `createdByUid` to `'userB'`.
-10. **Non-Owner Series Metadata Tampering**: User B updates `englishTitle` or `startUrl` on a series owned by User A.
-11. **Private Series Creation Bypass**: User A creates `/series/secret` with `isPublic: false` to hide an unindexed record.
-12. **Blanket List Without Public Filter**: Unfiltered list on `/users` or listing `/series` documents where `isPublic != true`.
+1. **Cross-User Read/List**: User B executes `get('/users/userA')`, `list('/users/userA/series')`, or `list('/users/userA/bookmarks')`.
+2. **Legacy Public Path Access**: Any user (signed in or guest) tries to read or write `/series/one-punch-man` or `/series/one-punch-man/chapters/ch1`.
+3. **Shadow Field & Settings Poisoning on Profile**: User A creates `/users/userA` with an extra `isAdmin: true` field, an unknown key inside `settings`, an unsupported `ttsVoice`, or out-of-range `ttsRate` / `translationScale`.
+4. **Unverified Email Write**: User with `email_verified: false` tries to read or write `/users/userA/island/word_1` or `/users/userA/series/one-punch-man`.
+5. **Owner Spoofing**: User A tries to create `/users/userA/bookmarks/bm_1` or `/users/userA/series/opm` with `ownerId: 'userB'`.
+6. **Orphaned Subcollection Write**: User A tries to create `/users/userA/series/opm/chapterPanels/ch1` without a parent `/users/userA/series/opm/chapters/ch1` document.
+7. **Timestamp Forgery**: User A creates or updates `/users/userA/progress/one-punch-man` with a client-supplied backdated `createdAt` or `updatedAt`.
+8. **ID Poisoning**: User A tries to create `/users/userA/series/..admin` or a 200-char document ID.
+9. **Array Poisoning on `readChapters` / `panels`**: User A writes `readChapters: [12345]` (non-string) or > 500 items, or `panels: ["bad"]` or > 150 items.
+10. **Immutable Field Mutation**: User A updates `/users/userA/island/word_1` trying to change `kind` from `'word'` to `'sentence'` or alter `createdAt`.
+11. **Heavy Payload Smuggling into Chapter Summary**: User A tries to write a `panels` field onto `/users/userA/series/opm/chapters/ch1`.
+12. **Bulk Listing Heavy Panel Blobs or Users**: User A executes `list('/users')` or `list('/users/userA/series/opm/chapterPanels')`.

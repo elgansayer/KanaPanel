@@ -11,7 +11,10 @@
       "start_url": "https://tonarinoyj.jp/episode/13932016480028985383",
       "manifest_url": "/data/scraped/one-punch-man/manifest.json",
       "chapter_count": 287,
-      "source_type": "bundled"
+      "source_type": "bundled",
+      "original_author": "ONE (story) & Yusuke Murata (art)",
+      "source_publisher": "Tonari no Young Jump (Shueisha)",
+      "source_attribution": "Indexed from publicly free episodes on Shueisha's official Tonari no Young Jump web portal (tonarinoyj.jp). All artwork and story rights belong to ONE, Yusuke Murata, and Shueisha."
     },
     {
       "series_slug": "kaiju-no-8",
@@ -23,7 +26,10 @@
       "start_url": "https://shonenjumpplus.com/episode/13933686331674116123",
       "manifest_url": "/data/scraped/kaiju-no-8/manifest.json",
       "chapter_count": 48,
-      "source_type": "bundled"
+      "source_type": "bundled",
+      "original_author": "Naoya Matsumoto",
+      "source_publisher": "Shonen Jump+ (Shueisha)",
+      "source_attribution": "Indexed from publicly free episodes on Shueisha's official Shonen Jump+ portal (shonenjumpplus.com). All artwork and story rights belong to Naoya Matsumoto and Shueisha."
     }
   ]
 }

@@ -1,13 +1,16 @@
 import 'dotenv/config';
 import { GoogleGenAI } from '@google/genai';
+import { execFile } from 'child_process';
 import crypto from 'crypto';
 import express from 'express';
 import fs from 'fs';
 import http from 'http';
 import multer from 'multer';
+import os from 'os';
 import path from 'path';
 import sharp from 'sharp';
 import { fileURLToPath } from 'url';
+import { promisify } from 'util';
 import { createServer as createViteServer } from 'vite';
 import {
   computeDescrambleTiles,
@@ -16,12 +19,103 @@ import {
   validateCdnImageUrl,
   validatePublisherUrl,
 } from './src/utils/gigaviewer.ts';
+import {
+  coalesceInFlight,
+  getLruMapEntry,
+  normalizeTtsCacheKey,
+  normalizeWordCacheKey,
+  serializeBoundedWordCache,
+  setLruMapEntry,
+  type CachedWordTranslation,
+} from './src/utils/cacheKeys.ts';
 import { extractTrailingNumber } from './src/utils/ordering.ts';
+import {
+  isAdminUser,
+  parseAdminEmails,
+  parseAllowedOrigins,
+  resolveAllowedCorsOrigin,
+  SlidingWindowRateLimiter,
+  verifyFirebaseIdTokenHeader,
+  type VerifiedFirebaseUser,
+} from './src/utils/serverAuthGuard.ts';
+import {
+  classifyCloudUploadFiles,
+  isValidPdfBuffer,
+  MAX_CLOUD_UPLOAD_PAGES,
+  MAX_PDF_BYTES,
+  naturalCompareFilenames,
+  sanitizeAttributionUrl,
+} from './src/utils/pdfUploadHelper.ts';
+
+const execFileAsync = promisify(execFile);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
+
+function loadFirebaseProjectId(): string {
+  const fromEnv = (process.env.FIREBASE_PROJECT_ID || '').trim();
+  if (fromEnv) return fromEnv;
+  try {
+    const cfgPath = path.resolve(__dirname, 'firebase-applet-config.json');
+    const raw = JSON.parse(fs.readFileSync(cfgPath, 'utf-8')) as { projectId?: string };
+    return typeof raw.projectId === 'string' ? raw.projectId.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+const FIREBASE_PROJECT_ID = loadFirebaseProjectId();
+const ADMIN_EMAILS = parseAdminEmails(process.env.ADMIN_EMAILS);
+const ALLOWED_CORS_ORIGINS = parseAllowedOrigins(process.env.ALLOWED_ORIGINS, process.env.APP_URL);
+const rateLimiter = new SlidingWindowRateLimiter(10_000);
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+
+function getClientIp(req: express.Request): string {
+  return (req.ip || req.socket.remoteAddress || 'unknown').slice(0, 80);
+}
+
+async function requireVerifiedUser(
+  req: express.Request,
+  res: express.Response,
+  authRequiredMessage: string
+): Promise<VerifiedFirebaseUser | null> {
+  const outcome = await verifyFirebaseIdTokenHeader(
+    req.headers.authorization,
+    FIREBASE_PROJECT_ID
+  );
+  if (!outcome.ok) {
+    res.status(401).json({
+      code: 'AUTH_REQUIRED',
+      error: authRequiredMessage || outcome.reason,
+    });
+    return null;
+  }
+  return outcome.user;
+}
+
+function enforceRateLimit(
+  res: express.Response,
+  key: string,
+  limit: number,
+  windowMs: number,
+  message: string
+): boolean {
+  const check = rateLimiter.checkAndConsume(key, limit, windowMs);
+  if (!check.allowed) {
+    res.setHeader('Retry-After', String(check.retryAfterSec));
+    res.status(429).json({
+      code: 'RATE_LIMITED',
+      error: message,
+      retryAfterSec: check.retryAfterSec,
+    });
+    return false;
+  }
+  return true;
+}
 
 const SLUG_RE = /^[a-z0-9-]{2,60}$/;
 const CHAPTER_ID_RE = /^[a-zA-Z0-9_-]{1,80}$/;
@@ -41,8 +135,82 @@ const audioAi = HAS_VALID_GEMINI_KEY
   : null;
 
 const ALLOWED_TTS_VOICES = new Set(['Kore', 'Zephyr', 'Puck', 'Charon', 'Fenrir']);
+const TTS_CACHE_DIR = path.resolve(__dirname, 'data', 'cache', 'tts');
 const ttsWavCache = new Map<string, Buffer>();
-const MAX_TTS_CACHE_ITEMS = 80;
+const inFlightTts = new Map<string, Promise<Buffer>>();
+const MAX_TTS_CACHE_ITEMS = 300;
+
+const WORD_CACHE_DIR = path.resolve(__dirname, 'data', 'cache', 'translations');
+const WORD_CACHE_FILE = path.join(WORD_CACHE_DIR, 'words.json');
+const MAX_WORD_TRANSLATION_CACHE = 10_000;
+const wordTranslationCache = new Map<string, CachedWordTranslation>();
+const inFlightWordTranslations = new Map<string, Promise<CachedWordTranslation>>();
+let wordCacheDiskLoaded = false;
+let wordCacheFlushTimer: ReturnType<typeof setTimeout> | null = null;
+
+function hydrateWordCacheFromDisk(): void {
+  if (wordCacheDiskLoaded) return;
+  wordCacheDiskLoaded = true;
+  try {
+    if (!fs.existsSync(WORD_CACHE_FILE)) return;
+    const raw = fs.readFileSync(WORD_CACHE_FILE, 'utf-8');
+    const parsed = JSON.parse(raw) as Record<string, CachedWordTranslation>;
+    if (!parsed || typeof parsed !== 'object') return;
+    for (const [k, v] of Object.entries(parsed)) {
+      const norm = normalizeWordCacheKey(k);
+      if (norm && v && typeof v.translation === 'string' && v.translation.trim()) {
+        setLruMapEntry(
+          wordTranslationCache,
+          norm,
+          {
+            translation: v.translation.trim().slice(0, 200),
+            kanji: typeof v.kanji === 'string' ? v.kanji.trim().slice(0, 80) : '',
+          },
+          MAX_WORD_TRANSLATION_CACHE
+        );
+      }
+    }
+  } catch {
+    // Ignore corrupt or read-only cache file
+  }
+}
+
+function scheduleWordCacheDiskFlush(): void {
+  if (wordCacheFlushTimer) return;
+  wordCacheFlushTimer = setTimeout(() => {
+    wordCacheFlushTimer = null;
+    void (async () => {
+      try {
+        await fs.promises.mkdir(WORD_CACHE_DIR, { recursive: true });
+        const payload = serializeBoundedWordCache(
+          wordTranslationCache.entries(),
+          MAX_WORD_TRANSLATION_CACHE
+        );
+        const tmpFile = `${WORD_CACHE_FILE}.tmp`;
+        await fs.promises.writeFile(tmpFile, JSON.stringify(payload), 'utf-8');
+        await fs.promises.rename(tmpFile, WORD_CACHE_FILE);
+      } catch {
+        // Ignore read-only filesystem errors
+      }
+    })();
+  }, 400);
+}
+
+const EPISODE_CACHE_DIR = path.resolve(__dirname, 'data', 'cache', 'episodes');
+const EPISODE_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+const episodeJsonCache = new Map<string, { payload: Record<string, unknown>; cachedAt: number }>();
+const inFlightEpisodes = new Map<string, Promise<Record<string, unknown>>>();
+const MAX_EPISODE_CACHE_ITEMS = 200;
+
+const scrapedStatusMemoryCache = new Map<string, Record<string, unknown>>();
+
+function invalidateScrapedStatusCache(slug?: string): void {
+  if (slug) {
+    scrapedStatusMemoryCache.delete(slug.trim().toLowerCase());
+  } else {
+    scrapedStatusMemoryCache.clear();
+  }
+}
 
 function getGeminiClient(): GoogleGenAI | null {
   const key = (process.env.GEMINI_API_KEY || '').trim();
@@ -137,7 +305,13 @@ function createSafeStaticMiddleware(baseDir: string): express.RequestHandler {
       return;
     }
     if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
+      const ext = path.extname(resolved).toLowerCase();
       res.setHeader('Content-Type', getContentType(resolved));
+      if (ext === '.webp' || ext === '.jpg' || ext === '.jpeg' || ext === '.png') {
+        res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+      } else {
+        res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=86400');
+      }
       fs.createReadStream(resolved).pipe(res);
       return;
     }
@@ -736,6 +910,7 @@ async function convertSingleChapterCloud(params: {
 
   fs.mkdirSync(chapterDir, { recursive: true });
   fs.writeFileSync(cachePath, JSON.stringify(chapterResult, null, 2), 'utf-8');
+  invalidateScrapedStatusCache(seriesSlug);
   return chapterResult;
 }
 
@@ -773,6 +948,7 @@ function persistScrapedManifest(
       // Ignore read-only public dir in production container
     }
   }
+  invalidateScrapedStatusCache(slug);
 }
 
 async function runAutoScrapeJob(params: {
@@ -916,7 +1092,38 @@ async function runAutoScrapeJob(params: {
 
 async function startServer() {
   const app = express();
+  app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+
+  // Security headers + strict allowlisted CORS (no wildcard on authenticated APIs)
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+
+    const reqOrigin = req.headers.origin;
+    const allowedOrigin = resolveAllowedCorsOrigin(reqOrigin, ALLOWED_CORS_ORIGINS);
+    if (allowedOrigin) {
+      res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      res.setHeader('Access-Control-Max-Age', '600');
+    }
+
+    if (req.method === 'OPTIONS' && req.path.startsWith('/api/')) {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
   app.use(express.json({ limit: '512kb' }));
+
+  app.get('/api/health', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  });
 
   const localProcessedBase = path.resolve(__dirname, 'data', 'processed');
   const publicProcessedBase = path.resolve(__dirname, 'public', 'data', 'processed');
@@ -930,8 +1137,226 @@ async function startServer() {
   app.use('/data/scraped', createSafeStaticMiddleware(publicScrapedBase));
   app.use('/data/uploads', createSafeStaticMiddleware(localUploadsBase));
 
-  // 1. Live GigaViewer image proxy & 4x4 tile descrambler (strict CDN host allowlist)
+  // 0. Fast Single-Request Cold-Start Bootstrap (eliminates 3-hop library -> manifest -> chapter waterfall)
+  const resolveScrapeStatusForSlug = (slug: string): Record<string, unknown> => {
+    const liveJob = activeScrapeJobs.get(slug);
+    if (liveJob) return liveJob as unknown as Record<string, unknown>;
+
+    const memCached = scrapedStatusMemoryCache.get(slug);
+    if (memCached) return memCached;
+
+    const candidateManifests = [
+      path.resolve(localScrapedBase, slug, 'manifest.json'),
+      path.resolve(publicScrapedBase, slug, 'manifest.json'),
+    ];
+
+    for (const manifestPath of candidateManifests) {
+      const base = manifestPath.includes(`${path.sep}public${path.sep}`)
+        ? publicScrapedBase
+        : localScrapedBase;
+      if (manifestPath.startsWith(base + path.sep) && fs.existsSync(manifestPath)) {
+        try {
+          const parsed = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as Record<string, unknown>;
+          const rawChapters = Array.isArray(parsed.chapters)
+            ? (parsed.chapters as Array<Record<string, unknown>>)
+            : [];
+          // Scan processed chapter dirs once instead of 500+ individual stat calls
+          const processedIds = new Set<string>();
+          for (const procBase of [localProcessedBase, publicProcessedBase]) {
+            const seriesProcDir = path.resolve(procBase, slug);
+            if (seriesProcDir.startsWith(procBase + path.sep) && fs.existsSync(seriesProcDir)) {
+              try {
+                for (const entry of fs.readdirSync(seriesProcDir, { withFileTypes: true })) {
+                  if (entry.isDirectory() && CHAPTER_ID_RE.test(entry.name)) {
+                    if (fs.existsSync(path.join(seriesProcDir, entry.name, 'data.json'))) {
+                      processedIds.add(entry.name);
+                    }
+                  }
+                }
+              } catch {
+                // Ignore directory read error
+              }
+            }
+          }
+
+          const chapters = sortRawChaptersInOrder(rawChapters).map((ch) => {
+            const chapterId = typeof ch.chapter_id === 'string' ? ch.chapter_id : '';
+            if (!chapterId || !processedIds.has(chapterId)) return ch;
+            return {
+              ...ch,
+              has_spaced_kana: true,
+              data_url: `/data/processed/${slug}/${chapterId}/data.json`,
+            };
+          });
+
+          const statusObj: Record<string, unknown> = {
+            seriesSlug: slug,
+            status: 'completed',
+            discoveredCount: chapters.length,
+            totalPages: typeof parsed.total_pages === 'number' ? parsed.total_pages : 0,
+            publicChapterCount:
+              typeof parsed.public_chapter_count === 'number'
+                ? parsed.public_chapter_count
+                : chapters.length,
+            maxChapters: chapters.length,
+            japaneseTitle: typeof parsed.series_title === 'string' ? parsed.series_title : undefined,
+            coverImageUrl: typeof parsed.cover_image_url === 'string' ? parsed.cover_image_url : undefined,
+            lastEpisodeUrl: typeof parsed.last_episode_url === 'string' ? parsed.last_episode_url : undefined,
+            manifestUrl: `/data/scraped/${slug}/manifest.json`,
+            chapters,
+          };
+          scrapedStatusMemoryCache.set(slug, statusObj);
+          return statusObj;
+        } catch {
+          // Try next candidate
+        }
+      }
+    }
+
+    return {
+      seriesSlug: slug,
+      status: 'idle',
+      discoveredCount: 0,
+      totalPages: 0,
+      publicChapterCount: 0,
+      maxChapters: 1000,
+      chapters: [],
+    };
+  };
+
+  const readJsonFileSafe = (candidatePaths: string[]): Record<string, unknown> | null => {
+    for (const p of candidatePaths) {
+      if (fs.existsSync(p)) {
+        try {
+          return JSON.parse(fs.readFileSync(p, 'utf-8')) as Record<string, unknown>;
+        } catch {
+          // Try next
+        }
+      }
+    }
+    return null;
+  };
+
+  const resolveBootstrapPayload = (requestedSlug?: string, requestedChapterId?: string) => {
+    const library = readJsonFileSafe([
+      path.join(localProcessedBase, 'library.json'),
+      path.join(publicProcessedBase, 'library.json'),
+    ]) ?? {
+      default_series: 'one-punch-man',
+      series: [],
+    };
+
+    const seriesList = Array.isArray(library.series)
+      ? (library.series as Array<Record<string, unknown>>)
+      : [];
+    const defaultSlug =
+      typeof library.default_series === 'string' && SLUG_RE.test(library.default_series)
+        ? library.default_series
+        : 'one-punch-man';
+
+    const activeSlug =
+      requestedSlug && SLUG_RE.test(requestedSlug) ? requestedSlug : defaultSlug;
+    const activeSeriesEntry = seriesList.find((s) => s.series_slug === activeSlug) ?? null;
+
+    const scrapeStatus = resolveScrapeStatusForSlug(activeSlug);
+
+    let manifest: Record<string, unknown> | null = null;
+    const manifestUrl =
+      activeSeriesEntry && typeof activeSeriesEntry.manifest_url === 'string'
+        ? activeSeriesEntry.manifest_url
+        : '';
+
+    if (manifestUrl.startsWith('/data/scraped/')) {
+      const rel = manifestUrl.slice('/data/scraped/'.length);
+      manifest = readJsonFileSafe([
+        path.resolve(localScrapedBase, rel),
+        path.resolve(publicScrapedBase, rel),
+      ]);
+    } else if (manifestUrl.startsWith('/data/processed/')) {
+      const rel = manifestUrl.slice('/data/processed/'.length);
+      manifest = readJsonFileSafe([
+        path.resolve(localProcessedBase, rel),
+        path.resolve(publicProcessedBase, rel),
+      ]);
+    } else if (manifestUrl.startsWith('/data/uploads/')) {
+      const rel = manifestUrl.slice('/data/uploads/'.length);
+      manifest = readJsonFileSafe([path.resolve(localUploadsBase, rel)]);
+    }
+
+    const scrapeChapters = Array.isArray(scrapeStatus.chapters)
+      ? (scrapeStatus.chapters as Array<Record<string, unknown>>)
+      : [];
+    const manifestChapters =
+      manifest && Array.isArray(manifest.chapters)
+        ? (manifest.chapters as Array<Record<string, unknown>>)
+        : [];
+    const firstChapterId =
+      (requestedChapterId && CHAPTER_ID_RE.test(requestedChapterId) ? requestedChapterId : '') ||
+      (typeof scrapeChapters[0]?.chapter_id === 'string' ? scrapeChapters[0].chapter_id : '') ||
+      (typeof manifestChapters[0]?.chapter_id === 'string' ? manifestChapters[0].chapter_id : '') ||
+      'chapter_0001';
+
+    let chapter: Record<string, unknown> | null = null;
+    const cachedChapterPath = findCachedProcessedChapterPath(
+      activeSlug,
+      firstChapterId,
+      localProcessedBase,
+      publicProcessedBase
+    );
+    if (cachedChapterPath) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(cachedChapterPath, 'utf-8')) as Record<
+          string,
+          unknown
+        >;
+        if (Array.isArray(parsed.panels)) {
+          parsed.panels = sortRawPanelsInReadingOrder(
+            parsed.panels as Array<Record<string, unknown>>
+          );
+        }
+        chapter = parsed;
+      } catch {
+        chapter = null;
+      }
+    }
+
+    return {
+      library,
+      activeSeriesSlug: activeSlug,
+      manifest,
+      scrapeStatus,
+      chapter,
+    };
+  };
+
+  app.get('/api/bootstrap', (req, res) => {
+    const slug =
+      typeof req.query.seriesSlug === 'string' ? req.query.seriesSlug.trim().toLowerCase() : '';
+    const chapterId =
+      typeof req.query.chapterId === 'string' ? req.query.chapterId.trim() : '';
+
+    const payload = resolveBootstrapPayload(
+      SLUG_RE.test(slug) ? slug : undefined,
+      CHAPTER_ID_RE.test(chapterId) ? chapterId : undefined
+    );
+    res.setHeader('Cache-Control', 'public, max-age=120, stale-while-revalidate=3600');
+    res.json(payload);
+  });
+
+  // 1. Live GigaViewer image proxy & 4x4 tile descrambler (strict CDN host allowlist + IP rate limit)
   app.get('/api/gigaviewer/page', async (req, res) => {
+    if (
+      !enforceRateLimit(
+        res,
+        `ip:page:${getClientIp(req)}`,
+        180,
+        MINUTE_MS,
+        'Too many page requests. Please pause briefly and try again.'
+      )
+    ) {
+      return;
+    }
+
     const rawSrc = typeof req.query.src === 'string' ? req.query.src : '';
     const scramble = req.query.scramble === 'none' ? 'none' : 'baku';
     const validCdnUrl = validateCdnImageUrl(rawSrc);
@@ -952,8 +1377,20 @@ async function startServer() {
     }
   });
 
-  // 2. Live On-Demand GigaViewer Episode Loader (returns cached spaced-kana if converted, else live descrambled pages)
+  // 2. Live On-Demand GigaViewer Episode Loader (returns cached spaced-kana or disk/memory cached live episode)
   app.get('/api/gigaviewer/episode', async (req, res) => {
+    if (
+      !enforceRateLimit(
+        res,
+        `ip:ep:${getClientIp(req)}`,
+        60,
+        MINUTE_MS,
+        'Too many chapter requests. Please pause briefly and try again.'
+      )
+    ) {
+      return;
+    }
+
     const rawUrl = typeof req.query.url === 'string' ? req.query.url : '';
     const seriesSlug =
       typeof req.query.seriesSlug === 'string' && SLUG_RE.test(req.query.seriesSlug)
@@ -981,6 +1418,7 @@ async function startServer() {
               cached.panels as Array<Record<string, unknown>>
             );
           }
+          res.setHeader('Cache-Control', 'public, max-age=600, stale-while-revalidate=86400');
           res.json(cached);
           return;
         } catch {
@@ -995,55 +1433,108 @@ async function startServer() {
       return;
     }
 
+    const epCacheKey = crypto
+      .createHash('sha256')
+      .update(`${validUrl.origin}${validUrl.pathname}|${chapterId}|${chapterNumber}`)
+      .digest('hex');
+
+    // 1. In-memory LRU episode cache
+    const memEp = getLruMapEntry(episodeJsonCache, epCacheKey);
+    if (memEp && Date.now() - memEp.cachedAt < EPISODE_CACHE_TTL_MS) {
+      res.setHeader('Cache-Control', 'public, max-age=600, stale-while-revalidate=86400');
+      res.json(memEp.payload);
+      return;
+    }
+
+    // 2. Disk episode cache
+    const epDiskPath = path.resolve(EPISODE_CACHE_DIR, `${epCacheKey}.json`);
+    if (epDiskPath.startsWith(EPISODE_CACHE_DIR + path.sep) && fs.existsSync(epDiskPath)) {
+      try {
+        const stat = fs.statSync(epDiskPath);
+        if (Date.now() - stat.mtimeMs < EPISODE_CACHE_TTL_MS) {
+          const parsed = JSON.parse(fs.readFileSync(epDiskPath, 'utf-8')) as Record<string, unknown>;
+          setLruMapEntry(
+            episodeJsonCache,
+            epCacheKey,
+            { payload: parsed, cachedAt: stat.mtimeMs },
+            MAX_EPISODE_CACHE_ITEMS
+          );
+          res.setHeader('Cache-Control', 'public, max-age=600, stale-while-revalidate=86400');
+          res.json(parsed);
+          return;
+        }
+      } catch {
+        // Fall through to live fetch
+      }
+    }
+
     try {
-      const payload = await fetchGigaViewerJson(validUrl);
-      const readable = (payload.readableProduct ?? payload) as Record<string, unknown>;
-      const title =
-        typeof readable.title === 'string' && readable.title.trim()
-          ? readable.title.trim()
-          : `Chapter ${chapterNumber}`;
-      const isPublic = readable.isPublic !== false;
-      const pageStructure = (readable.pageStructure ?? {}) as Record<string, unknown>;
-      const scrambleMode = pageStructure.choJuGiga === 'baku' ? 'baku' : 'none';
-      const rawPages = Array.isArray(pageStructure.pages) ? pageStructure.pages : [];
+      const responsePayload = await coalesceInFlight(inFlightEpisodes, epCacheKey, async () => {
+        const payload = await fetchGigaViewerJson(validUrl);
+        const readable = (payload.readableProduct ?? payload) as Record<string, unknown>;
+        const title =
+          typeof readable.title === 'string' && readable.title.trim()
+            ? readable.title.trim()
+            : `Chapter ${chapterNumber}`;
+        const isPublic = readable.isPublic !== false;
+        const pageStructure = (readable.pageStructure ?? {}) as Record<string, unknown>;
+        const scrambleMode = pageStructure.choJuGiga === 'baku' ? 'baku' : 'none';
+        const rawPages = Array.isArray(pageStructure.pages) ? pageStructure.pages : [];
 
-      const mainPages = rawPages.filter(
-        (p): p is Record<string, unknown> =>
-          Boolean(p) &&
-          typeof p === 'object' &&
-          typeof (p as Record<string, unknown>).src === 'string' &&
-          ((p as Record<string, unknown>).type === 'main' ||
-            (p as Record<string, unknown>).type === 'image')
-      );
+        const mainPages = rawPages.filter(
+          (p): p is Record<string, unknown> =>
+            Boolean(p) &&
+            typeof p === 'object' &&
+            typeof (p as Record<string, unknown>).src === 'string' &&
+            ((p as Record<string, unknown>).type === 'main' ||
+              (p as Record<string, unknown>).type === 'image')
+        );
 
-      const panels = sortRawPanelsInReadingOrder(
-        mainPages
-          .map((p, idx) => {
-            const validSrc = validateCdnImageUrl(String(p.src));
-            if (!validSrc) return null;
-            return {
-              panel_id: `${chapterId}_page_${String(idx + 1).padStart(3, '0')}`,
-              page_number: idx + 1,
-              panel_index: 1,
-              image_url: buildProxiedImageUrl(validSrc.toString(), scrambleMode),
-              alt: `${title} — Page ${idx + 1}`,
-              dialogues: [],
-            };
-          })
-          .filter((p): p is NonNullable<typeof p> => p !== null)
-      );
+        const panels = sortRawPanelsInReadingOrder(
+          mainPages
+            .map((p, idx) => {
+              const validSrc = validateCdnImageUrl(String(p.src));
+              if (!validSrc) return null;
+              return {
+                panel_id: `${chapterId}_page_${String(idx + 1).padStart(3, '0')}`,
+                page_number: idx + 1,
+                panel_index: 1,
+                image_url: buildProxiedImageUrl(validSrc.toString(), scrambleMode),
+                alt: `${title} — Page ${idx + 1}`,
+                dialogues: [],
+              };
+            })
+            .filter((p): p is NonNullable<typeof p> => p !== null)
+        );
 
-      res.json({
-        chapter_id: chapterId,
-        chapter_number: chapterNumber,
-        title,
-        title_kana: title,
-        source_uri: `${validUrl.origin}${validUrl.pathname}`,
-        masked_bubbles: false,
-        is_live_scraped: true,
-        requires_purchase: !isPublic && panels.length === 0,
-        panels,
+        const built: Record<string, unknown> = {
+          chapter_id: chapterId,
+          chapter_number: chapterNumber,
+          title,
+          title_kana: title,
+          source_uri: `${validUrl.origin}${validUrl.pathname}`,
+          masked_bubbles: false,
+          is_live_scraped: true,
+          requires_purchase: !isPublic && panels.length === 0,
+          panels,
+        };
+
+        setLruMapEntry(
+          episodeJsonCache,
+          epCacheKey,
+          { payload: built, cachedAt: Date.now() },
+          MAX_EPISODE_CACHE_ITEMS
+        );
+        void fs.promises
+          .mkdir(EPISODE_CACHE_DIR, { recursive: true })
+          .then(() => fs.promises.writeFile(epDiskPath, JSON.stringify(built), 'utf-8'))
+          .catch(() => {});
+
+        return built;
       });
+
+      res.setHeader('Cache-Control', 'public, max-age=600, stale-while-revalidate=86400');
+      res.json(responsePayload);
     } catch (err) {
       res.status(502).json({
         error: err instanceof Error ? err.message : 'Unable to fetch episode pages from publisher.',
@@ -1051,7 +1542,7 @@ async function startServer() {
     }
   });
 
-  // 3. Cloud Backend Chapter Spaced-Kana OCR Converter (Gemini Vision server-side)
+  // 3. Cloud Backend Chapter Spaced-Kana OCR Converter (cached free; uncached requires sign-in + quota)
   app.post('/api/series/convert-chapter', async (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const seriesSlug = typeof body.seriesSlug === 'string' ? body.seriesSlug.trim().toLowerCase() : '';
@@ -1071,6 +1562,63 @@ async function startServer() {
       return;
     }
 
+    // Serve already-processed cached chapter for free without calling Gemini
+    if (!force) {
+      const cachedPath = findCachedProcessedChapterPath(
+        seriesSlug,
+        chapterId,
+        localProcessedBase,
+        publicProcessedBase
+      );
+      if (cachedPath) {
+        try {
+          const cached = JSON.parse(fs.readFileSync(cachedPath, 'utf-8')) as Record<string, unknown>;
+          res.setHeader('X-Cache', 'HIT');
+          res.json(cached);
+          return;
+        } catch {
+          // Fall through to authenticated conversion
+        }
+      }
+    }
+
+    const verifiedUser = await requireVerifiedUser(
+      req,
+      res,
+      'Sign in with Google to convert uncached chapters with Cloud OCR.'
+    );
+    if (!verifiedUser) return;
+
+    const userIsAdmin = isAdminUser(verifiedUser, ADMIN_EMAILS);
+    if (force && !userIsAdmin) {
+      res.status(403).json({
+        code: 'FORBIDDEN',
+        error: 'Only administrators can force re-conversion of already cached chapters.',
+      });
+      return;
+    }
+
+    if (!userIsAdmin) {
+      if (
+        !enforceRateLimit(
+          res,
+          `ocr:hr:${verifiedUser.uid}`,
+          3,
+          HOUR_MS,
+          'Hourly Cloud OCR limit reached (3 chapters/hour). Please try again later.'
+        ) ||
+        !enforceRateLimit(
+          res,
+          `ocr:day:${verifiedUser.uid}`,
+          10,
+          DAY_MS,
+          'Daily Cloud OCR limit reached (10 chapters/day). Please try again tomorrow.'
+        )
+      ) {
+        return;
+      }
+    }
+
     if (!getGeminiClient()) {
       res.status(503).json({
         error: 'Cloud OCR service is temporarily unavailable. Please try again shortly.',
@@ -1087,6 +1635,7 @@ async function startServer() {
         localProcessedBase,
         force,
       });
+      res.setHeader('X-Cache', 'MISS');
       res.json(converted);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Cloud chapter conversion failed.';
@@ -1094,8 +1643,28 @@ async function startServer() {
     }
   });
 
-  // 4. Backend Auto-Scrape Crawler (Episode 1 -> Latest chain across ALL 100s of episodes)
-  app.post('/api/series/auto-scrape', (req, res) => {
+  // 4. Backend Auto-Scrape Crawler (requires sign-in + hourly quota)
+  app.post('/api/series/auto-scrape', async (req, res) => {
+    const verifiedUser = await requireVerifiedUser(
+      req,
+      res,
+      'Sign in with Google to auto-scrape chapters from publishers.'
+    );
+    if (!verifiedUser) return;
+
+    if (
+      !isAdminUser(verifiedUser, ADMIN_EMAILS) &&
+      !enforceRateLimit(
+        res,
+        `scrape:hr:${verifiedUser.uid}`,
+        10,
+        HOUR_MS,
+        'Hourly auto-scrape limit reached. Please try again later.'
+      )
+    ) {
+      return;
+    }
+
     const body = (req.body ?? {}) as Record<string, unknown>;
     const seriesSlug = typeof body.seriesSlug === 'string' ? body.seriesSlug.trim().toLowerCase() : '';
     const englishTitle =
@@ -1153,8 +1722,23 @@ async function startServer() {
     );
   });
 
-  // 5. Cloud Batch Convert All Manga (All Series, All Chapters)
-  app.post('/api/series/convert-all', (req, res) => {
+  // 5. Cloud Batch Convert All Manga (Admin-only to prevent public API quota drain)
+  app.post('/api/series/convert-all', async (req, res) => {
+    const verifiedUser = await requireVerifiedUser(
+      req,
+      res,
+      'Sign in with an administrator account to run batch cloud conversion.'
+    );
+    if (!verifiedUser) return;
+
+    if (!isAdminUser(verifiedUser, ADMIN_EMAILS)) {
+      res.status(403).json({
+        code: 'FORBIDDEN',
+        error: 'Batch cloud conversion is restricted to app administrators.',
+      });
+      return;
+    }
+
     if (batchConvertState.status === 'running') {
       res.json(batchConvertState);
       return;
@@ -1333,90 +1917,21 @@ async function startServer() {
     });
   });
 
-  // 6. Poll Live Auto-Scrape Status (checks in-memory, data/scraped, and public/data/scraped)
+  // 6. Poll Live Auto-Scrape Status (fast memory-cached lookup across live jobs, data/scraped, and public/data/scraped)
   app.get('/api/series/scrape-status/:slug', (req, res) => {
     const slug = String(req.params.slug || '').trim().toLowerCase();
     if (!SLUG_RE.test(slug)) {
       res.status(400).json({ error: 'Invalid series slug.' });
       return;
     }
-
-    const liveJob = activeScrapeJobs.get(slug);
-    if (liveJob) {
-      res.json(liveJob);
-      return;
+    const status = resolveScrapeStatusForSlug(slug);
+    if (status.status !== 'running') {
+      res.setHeader('Cache-Control', 'public, max-age=120, stale-while-revalidate=3600');
     }
-
-    const candidateManifests = [
-      path.resolve(localScrapedBase, slug, 'manifest.json'),
-      path.resolve(publicScrapedBase, slug, 'manifest.json'),
-    ];
-
-    for (const manifestPath of candidateManifests) {
-      const base = manifestPath.includes(`${path.sep}public${path.sep}`)
-        ? publicScrapedBase
-        : localScrapedBase;
-      if (manifestPath.startsWith(base + path.sep) && fs.existsSync(manifestPath)) {
-        try {
-          const parsed = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as Record<string, unknown>;
-          const rawChapters = Array.isArray(parsed.chapters)
-            ? (parsed.chapters as Array<Record<string, unknown>>)
-            : [];
-          const chapters = sortRawChaptersInOrder(rawChapters).map((ch) => {
-            const chapterId = typeof ch.chapter_id === 'string' ? ch.chapter_id : '';
-            const hasCached =
-              chapterId &&
-              CHAPTER_ID_RE.test(chapterId) &&
-              Boolean(
-                findCachedProcessedChapterPath(
-                  slug,
-                  chapterId,
-                  localProcessedBase,
-                  publicProcessedBase
-                )
-              );
-            if (!hasCached) return ch;
-            return {
-              ...ch,
-              has_spaced_kana: true,
-              data_url: `/data/processed/${slug}/${chapterId}/data.json`,
-            };
-          });
-          res.json({
-            seriesSlug: slug,
-            status: 'completed',
-            discoveredCount: chapters.length,
-            totalPages: typeof parsed.total_pages === 'number' ? parsed.total_pages : 0,
-            publicChapterCount:
-              typeof parsed.public_chapter_count === 'number'
-                ? parsed.public_chapter_count
-                : chapters.length,
-            maxChapters: chapters.length,
-            japaneseTitle: typeof parsed.series_title === 'string' ? parsed.series_title : undefined,
-            coverImageUrl: typeof parsed.cover_image_url === 'string' ? parsed.cover_image_url : undefined,
-            lastEpisodeUrl: typeof parsed.last_episode_url === 'string' ? parsed.last_episode_url : undefined,
-            manifestUrl: `/data/scraped/${slug}/manifest.json`,
-            chapters,
-          });
-          return;
-        } catch {
-          // Try next candidate
-        }
-      }
-    }
-
-    res.json({
-      seriesSlug: slug,
-      status: 'idle',
-      discoveredCount: 0,
-      totalPages: 0,
-      publicChapterCount: 0,
-      maxChapters: 1000,
-      chapters: [],
-    });
+    res.json(status);
   });
 
-  // 7. Upload Local Python Pipeline Output Folder (manifest.json + chapter data.json + WebP panels)
+  // 7. Upload Local Python Pipeline Output Folder (requires sign-in, isolated per user UID)
   const upload = multer({
     storage: multer.memoryStorage(),
     limits: {
@@ -1425,216 +1940,634 @@ async function startServer() {
     },
   });
 
-  app.post('/api/upload/processed', upload.array('files', 250), (req, res) => {
-    const body = (req.body ?? {}) as Record<string, unknown>;
-    const seriesSlug = typeof body.seriesSlug === 'string' ? body.seriesSlug.trim().toLowerCase() : '';
-    const englishTitle =
-      typeof body.englishTitle === 'string' && body.englishTitle.trim()
-        ? body.englishTitle.trim().slice(0, 160)
-        : seriesSlug;
-    const japaneseTitle =
-      typeof body.japaneseTitle === 'string' && body.japaneseTitle.trim()
-        ? body.japaneseTitle.trim().slice(0, 160)
-        : englishTitle;
-    const titleKana =
-      typeof body.titleKana === 'string' && body.titleKana.trim()
-        ? body.titleKana.trim().slice(0, 200)
-        : japaneseTitle;
-    const startUrl =
-      typeof body.startUrl === 'string' && body.startUrl.trim()
-        ? body.startUrl.trim().slice(0, 500)
-        : 'https://tonarinoyj.jp/';
-
-    if (!SLUG_RE.test(seriesSlug)) {
-      res.status(400).json({ error: 'Invalid series slug (use lowercase letters, numbers, and hyphens).' });
-      return;
-    }
-
-    const uploadedFiles = (req.files as Express.Multer.File[] | undefined) ?? [];
-    if (uploadedFiles.length === 0) {
-      res.status(400).json({ error: 'No files were uploaded.' });
-      return;
-    }
-
-    let relativePaths: string[] = [];
-    if (typeof body.relativePaths === 'string') {
-      try {
-        const parsed = JSON.parse(body.relativePaths);
-        if (Array.isArray(parsed)) {
-          relativePaths = parsed.map((p) => String(p));
-        }
-      } catch {
-        relativePaths = [];
+  app.post(
+    '/api/upload/processed',
+    async (req, res, next) => {
+      const verifiedUser = await requireVerifiedUser(
+        req,
+        res,
+        'Sign in with Google to upload processed manga files.'
+      );
+      if (!verifiedUser) return;
+      if (
+        !isAdminUser(verifiedUser, ADMIN_EMAILS) &&
+        !enforceRateLimit(
+          res,
+          `upload:hr:${verifiedUser.uid}`,
+          6,
+          HOUR_MS,
+          'Hourly upload limit reached. Please try again later.'
+        )
+      ) {
+        return;
       }
-    }
+      (req as express.Request & { verifiedUser?: VerifiedFirebaseUser }).verifiedUser = verifiedUser;
+      next();
+    },
+    upload.array('files', 250),
+    (req, res) => {
+      const verifiedUser = (req as express.Request & { verifiedUser?: VerifiedFirebaseUser }).verifiedUser;
+      const safeUid = (verifiedUser?.uid || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
+      if (!safeUid) {
+        res.status(401).json({ code: 'AUTH_REQUIRED', error: 'Sign in with Google to upload files.' });
+        return;
+      }
 
-    const seriesUploadDir = path.resolve(localUploadsBase, seriesSlug);
-    if (!seriesUploadDir.startsWith(localUploadsBase + path.sep)) {
-      res.status(403).json({ error: 'Forbidden destination path.' });
-      return;
-    }
-    fs.mkdirSync(seriesUploadDir, { recursive: true });
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const seriesSlug = typeof body.seriesSlug === 'string' ? body.seriesSlug.trim().toLowerCase() : '';
+      const englishTitle =
+        typeof body.englishTitle === 'string' && body.englishTitle.trim()
+          ? body.englishTitle.trim().slice(0, 160)
+          : seriesSlug;
+      const japaneseTitle =
+        typeof body.japaneseTitle === 'string' && body.japaneseTitle.trim()
+          ? body.japaneseTitle.trim().slice(0, 160)
+          : englishTitle;
+      const titleKana =
+        typeof body.titleKana === 'string' && body.titleKana.trim()
+          ? body.titleKana.trim().slice(0, 200)
+          : japaneseTitle;
+      const startUrl =
+        typeof body.startUrl === 'string' && body.startUrl.trim()
+          ? body.startUrl.trim().slice(0, 500)
+          : 'https://tonarinoyj.jp/';
 
-    const savedImageMap = new Map<string, string>();
-    const parsedChapters: Array<Record<string, unknown>> = [];
-    let firstImageUrl = '';
-    let coverUploadUrl = '';
+      if (!SLUG_RE.test(seriesSlug)) {
+        res.status(400).json({ error: 'Invalid series slug (use lowercase letters, numbers, and hyphens).' });
+        return;
+      }
 
-    for (let i = 0; i < uploadedFiles.length; i += 1) {
-      const file = uploadedFiles[i];
-      const relRaw = (relativePaths[i] || file.originalname || '').replace(/\\/g, '/');
-      const ext = path.extname(relRaw).toLowerCase();
-      if (!ALLOWED_UPLOAD_EXTS.has(ext)) continue;
+      const uploadedFiles = (req.files as Express.Multer.File[] | undefined) ?? [];
+      if (uploadedFiles.length === 0) {
+        res.status(400).json({ error: 'No files were uploaded.' });
+        return;
+      }
 
-      const segments = relRaw
-        .split('/')
-        .map((seg) => seg.replace(/[^a-zA-Z0-9._-]/g, '_'))
-        .filter((seg) => seg && seg !== '.' && seg !== '..');
-
-      if (segments.length === 0) continue;
-
-      const chapterSegIdx = segments.findIndex((s) => /^chapter_\d+/i.test(s));
-      const cleanRel =
-        chapterSegIdx >= 0
-          ? segments.slice(chapterSegIdx).join('/')
-          : segments[segments.length - 1];
-
-      const destPath = path.resolve(seriesUploadDir, cleanRel);
-      if (!destPath.startsWith(seriesUploadDir + path.sep)) continue;
-
-      fs.mkdirSync(path.dirname(destPath), { recursive: true });
-
-      if (ext === '.json') {
+      let relativePaths: string[] = [];
+      if (typeof body.relativePaths === 'string') {
         try {
-          const parsed = JSON.parse(file.buffer.toString('utf-8')) as Record<string, unknown>;
-          if (typeof parsed.chapter_id === 'string' && Array.isArray(parsed.panels)) {
-            parsedChapters.push({ ...parsed, __relPath: cleanRel });
+          const parsed = JSON.parse(body.relativePaths);
+          if (Array.isArray(parsed)) {
+            relativePaths = parsed.map((p) => String(p));
           }
         } catch {
-          // Skip invalid JSON
-        }
-      } else {
-        fs.writeFileSync(destPath, file.buffer);
-        const publicUrl = `/data/uploads/${seriesSlug}/${cleanRel}`;
-        savedImageMap.set(cleanRel, publicUrl);
-        savedImageMap.set(path.basename(cleanRel), publicUrl);
-        if (!firstImageUrl) firstImageUrl = publicUrl;
-        if (/cover/i.test(path.basename(cleanRel))) {
-          coverUploadUrl = publicUrl;
+          relativePaths = [];
         }
       }
-    }
 
-    if (parsedChapters.length === 0) {
-      res.status(400).json({
-        error:
-          'No valid chapter data.json files found in the uploaded folder. Run process.py first, then upload the data/processed/<series_slug> folder.',
-      });
-      return;
-    }
+      const userUploadBase = path.resolve(localUploadsBase, safeUid);
+      const seriesUploadDir = path.resolve(userUploadBase, seriesSlug);
+      if (
+        !userUploadBase.startsWith(localUploadsBase + path.sep) ||
+        !seriesUploadDir.startsWith(userUploadBase + path.sep)
+      ) {
+        res.status(403).json({ error: 'Forbidden destination path.' });
+        return;
+      }
+      fs.mkdirSync(seriesUploadDir, { recursive: true });
 
-    const chapterSummaries: Array<Record<string, unknown>> = [];
-    const fullChapters: Array<Record<string, unknown>> = [];
+      const savedImageMap = new Map<string, string>();
+      const parsedChapters: Array<Record<string, unknown>> = [];
+      let firstImageUrl = '';
+      let coverUploadUrl = '';
 
-    for (let idx = 0; idx < parsedChapters.length; idx += 1) {
-      const ch = parsedChapters[idx];
-      const chapterId = String(ch.chapter_id || `chapter_${String(idx + 1).padStart(4, '0')}`)
-        .replace(/[^a-zA-Z0-9_-]/g, '_')
-        .slice(0, 80);
-      const chapterNumber =
-        typeof ch.chapter_number === 'number' && Number.isFinite(ch.chapter_number)
-          ? ch.chapter_number
-          : idx + 1;
-      const rawPanels = Array.isArray(ch.panels) ? (ch.panels as Array<Record<string, unknown>>) : [];
+      for (let i = 0; i < uploadedFiles.length; i += 1) {
+        const file = uploadedFiles[i];
+        const relRaw = (relativePaths[i] || file.originalname || '').replace(/\\/g, '/');
+        const ext = path.extname(relRaw).toLowerCase();
+        if (!ALLOWED_UPLOAD_EXTS.has(ext)) continue;
 
-      const rewrittenPanels = sortRawPanelsInReadingOrder(
-        rawPanels.map((panel, pIdx) => {
-          const origUrl = String(panel.image_url || '');
-          const baseName = path.basename(origUrl.split('?')[0]);
-          const chapterKey = `${chapterId}/${baseName}`;
-          const resolvedImg =
-            savedImageMap.get(chapterKey) ||
-            savedImageMap.get(baseName) ||
-            (origUrl.startsWith('/data/') || origUrl.startsWith('/src/assets/') || origUrl.startsWith('https://')
-              ? origUrl
-              : firstImageUrl);
-          return {
-            ...panel,
-            panel_id: String(panel.panel_id || `${chapterId}_panel_${String(pIdx + 1).padStart(3, '0')}`),
-            image_url: resolvedImg,
-            dialogues: Array.isArray(panel.dialogues) ? panel.dialogues : [],
-          };
-        })
-      );
+        const segments = relRaw
+          .split('/')
+          .map((seg) => seg.replace(/[^a-zA-Z0-9._-]/g, '_'))
+          .filter((seg) => seg && seg !== '.' && seg !== '..');
 
-      const chapterDir = path.resolve(seriesUploadDir, chapterId);
-      if (!chapterDir.startsWith(seriesUploadDir + path.sep)) continue;
-      fs.mkdirSync(chapterDir, { recursive: true });
+        if (segments.length === 0) continue;
 
-      const cleanChapterData = {
-        chapter_id: chapterId,
-        chapter_number: chapterNumber,
-        title: String(ch.title || `Chapter ${chapterNumber}`).slice(0, 200),
-        title_kana: String(ch.title_kana || ch.title || `Chapter ${chapterNumber}`).slice(0, 250),
-        source_uri: typeof ch.source_uri === 'string' ? ch.source_uri.slice(0, 500) : '',
-        masked_bubbles: Boolean(ch.masked_bubbles),
-        panels: rewrittenPanels,
+        const chapterSegIdx = segments.findIndex((s) => /^chapter_\d+/i.test(s));
+        const cleanRel =
+          chapterSegIdx >= 0
+            ? segments.slice(chapterSegIdx).join('/')
+            : segments[segments.length - 1];
+
+        const destPath = path.resolve(seriesUploadDir, cleanRel);
+        if (!destPath.startsWith(seriesUploadDir + path.sep)) continue;
+
+        fs.mkdirSync(path.dirname(destPath), { recursive: true });
+
+        if (ext === '.json') {
+          try {
+            const parsed = JSON.parse(file.buffer.toString('utf-8')) as Record<string, unknown>;
+            if (typeof parsed.chapter_id === 'string' && Array.isArray(parsed.panels)) {
+              parsedChapters.push({ ...parsed, __relPath: cleanRel });
+            }
+          } catch {
+            // Skip invalid JSON
+          }
+        } else {
+          fs.writeFileSync(destPath, file.buffer);
+          const publicUrl = `/data/uploads/${safeUid}/${seriesSlug}/${cleanRel}`;
+          savedImageMap.set(cleanRel, publicUrl);
+          savedImageMap.set(path.basename(cleanRel), publicUrl);
+          if (!firstImageUrl) firstImageUrl = publicUrl;
+          if (/cover/i.test(path.basename(cleanRel))) {
+            coverUploadUrl = publicUrl;
+          }
+        }
+      }
+
+      if (parsedChapters.length === 0) {
+        res.status(400).json({
+          error:
+            'No valid chapter data.json files found in the uploaded folder. Run process.py first, then upload the data/processed/<series_slug> folder.',
+        });
+        return;
+      }
+
+      const chapterSummaries: Array<Record<string, unknown>> = [];
+      const fullChapters: Array<Record<string, unknown>> = [];
+
+      for (let idx = 0; idx < parsedChapters.length; idx += 1) {
+        const ch = parsedChapters[idx];
+        const chapterId = String(ch.chapter_id || `chapter_${String(idx + 1).padStart(4, '0')}`)
+          .replace(/[^a-zA-Z0-9_-]/g, '_')
+          .slice(0, 80);
+        const chapterNumber =
+          typeof ch.chapter_number === 'number' && Number.isFinite(ch.chapter_number)
+            ? ch.chapter_number
+            : idx + 1;
+        const rawPanels = Array.isArray(ch.panels) ? (ch.panels as Array<Record<string, unknown>>) : [];
+
+        const rewrittenPanels = sortRawPanelsInReadingOrder(
+          rawPanels.map((panel, pIdx) => {
+            const origUrl = String(panel.image_url || '');
+            const baseName = path.basename(origUrl.split('?')[0]);
+            const chapterKey = `${chapterId}/${baseName}`;
+            const resolvedImg =
+              savedImageMap.get(chapterKey) ||
+              savedImageMap.get(baseName) ||
+              (origUrl.startsWith('/data/') || origUrl.startsWith('/src/assets/') || origUrl.startsWith('https://')
+                ? origUrl
+                : firstImageUrl);
+            return {
+              ...panel,
+              panel_id: String(panel.panel_id || `${chapterId}_panel_${String(pIdx + 1).padStart(3, '0')}`),
+              image_url: resolvedImg,
+              dialogues: Array.isArray(panel.dialogues) ? panel.dialogues : [],
+            };
+          })
+        );
+
+        const chapterDir = path.resolve(seriesUploadDir, chapterId);
+        if (!chapterDir.startsWith(seriesUploadDir + path.sep)) continue;
+        fs.mkdirSync(chapterDir, { recursive: true });
+
+        const cleanChapterData = {
+          chapter_id: chapterId,
+          chapter_number: chapterNumber,
+          title: String(ch.title || `Chapter ${chapterNumber}`).slice(0, 200),
+          title_kana: String(ch.title_kana || ch.title || `Chapter ${chapterNumber}`).slice(0, 250),
+          source_uri: typeof ch.source_uri === 'string' ? ch.source_uri.slice(0, 500) : '',
+          masked_bubbles: Boolean(ch.masked_bubbles),
+          panels: rewrittenPanels,
+        };
+
+        fs.writeFileSync(
+          path.join(chapterDir, 'data.json'),
+          JSON.stringify(cleanChapterData, null, 2),
+          'utf-8'
+        );
+
+        const dataUrl = `/data/uploads/${safeUid}/${seriesSlug}/${chapterId}/data.json`;
+        chapterSummaries.push({
+          chapter_id: chapterId,
+          chapter_number: chapterNumber,
+          title: cleanChapterData.title,
+          title_kana: cleanChapterData.title_kana,
+          panel_count: rewrittenPanels.length,
+          data_url: dataUrl,
+          source_uri: cleanChapterData.source_uri,
+          has_spaced_kana: true,
+        });
+        fullChapters.push({ ...cleanChapterData, data_url: dataUrl, has_spaced_kana: true });
+      }
+
+      const sortedSummaries = sortRawChaptersInOrder(chapterSummaries);
+      const sortedFullChapters = sortRawChaptersInOrder(fullChapters);
+
+      const coverImageUrl = coverUploadUrl || firstImageUrl;
+      const manifest = {
+        series_slug: seriesSlug,
+        english_title: englishTitle,
+        series_title: japaneseTitle,
+        series_title_kana: titleKana,
+        cover_image_url: coverImageUrl,
+        source_url: startUrl,
+        generated_at: new Date().toISOString(),
+        chapters: sortedSummaries,
       };
 
       fs.writeFileSync(
-        path.join(chapterDir, 'data.json'),
-        JSON.stringify(cleanChapterData, null, 2),
+        path.join(seriesUploadDir, 'manifest.json'),
+        JSON.stringify(manifest, null, 2),
         'utf-8'
       );
 
-      const dataUrl = `/data/uploads/${seriesSlug}/${chapterId}/data.json`;
-      chapterSummaries.push({
-        chapter_id: chapterId,
-        chapter_number: chapterNumber,
-        title: cleanChapterData.title,
-        title_kana: cleanChapterData.title_kana,
-        panel_count: rewrittenPanels.length,
-        data_url: dataUrl,
-        source_uri: cleanChapterData.source_uri,
-        has_spaced_kana: true,
+      res.json({
+        seriesSlug,
+        manifestUrl: `/data/uploads/${safeUid}/${seriesSlug}/manifest.json`,
+        coverImageUrl,
+        uploadedImageCount: savedImageMap.size / 2,
+        chapterCount: sortedSummaries.length,
+        manifest,
+        chapters: sortedFullChapters,
       });
-      fullChapters.push({ ...cleanChapterData, data_url: dataUrl, has_spaced_kana: true });
     }
+  );
 
-    const sortedSummaries = sortRawChaptersInOrder(chapterSummaries);
-    const sortedFullChapters = sortRawChaptersInOrder(fullChapters);
-
-    const coverImageUrl = coverUploadUrl || firstImageUrl;
-    const manifest = {
-      series_slug: seriesSlug,
-      english_title: englishTitle,
-      series_title: japaneseTitle,
-      series_title_kana: titleKana,
-      cover_image_url: coverImageUrl,
-      source_url: startUrl,
-      generated_at: new Date().toISOString(),
-      chapters: sortedSummaries,
-    };
-
-    fs.writeFileSync(
-      path.join(seriesUploadDir, 'manifest.json'),
-      JSON.stringify(manifest, null, 2),
-      'utf-8'
-    );
-
-    res.json({
-      seriesSlug,
-      manifestUrl: `/data/uploads/${seriesSlug}/manifest.json`,
-      coverImageUrl,
-      uploadedImageCount: savedImageMap.size / 2,
-      chapterCount: sortedSummaries.length,
-      manifest,
-      chapters: sortedFullChapters,
-    });
+  // 7b. Cloud PDF & Raw Manga Image Upload -> Ghostscript Rasterization + Gemini Spaced-Kana OCR
+  //     (No Python required! Requires verified Firebase sign-in + per-user quota.)
+  const cloudOcrUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: {
+      fileSize: MAX_PDF_BYTES,
+      files: MAX_CLOUD_UPLOAD_PAGES,
+    },
   });
 
-  // 8. Live GigaViewer update checker endpoint
+  app.post(
+    '/api/upload/cloud-ocr',
+    async (req, res, next) => {
+      const verifiedUser = await requireVerifiedUser(
+        req,
+        res,
+        'Sign in with Google to upload a PDF or manga pages for cloud AI conversion.'
+      );
+      if (!verifiedUser) return;
+      if (!isAdminUser(verifiedUser, ADMIN_EMAILS)) {
+        if (
+          !enforceRateLimit(
+            res,
+            `cloud-upload:hr:${verifiedUser.uid}`,
+            3,
+            HOUR_MS,
+            'Hourly cloud PDF/image upload limit reached (3 chapters/hour). Please try again later.'
+          ) ||
+          !enforceRateLimit(
+            res,
+            `cloud-upload:day:${verifiedUser.uid}`,
+            10,
+            DAY_MS,
+            'Daily cloud PDF/image upload limit reached (10 chapters/day). Please try again tomorrow.'
+          )
+        ) {
+          return;
+        }
+      }
+      (req as express.Request & { verifiedUser?: VerifiedFirebaseUser }).verifiedUser = verifiedUser;
+      next();
+    },
+    cloudOcrUpload.array('files', MAX_CLOUD_UPLOAD_PAGES),
+    async (req, res) => {
+      const verifiedUser = (req as express.Request & { verifiedUser?: VerifiedFirebaseUser }).verifiedUser;
+      const safeUid = (verifiedUser?.uid || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
+      if (!safeUid) {
+        res.status(401).json({ code: 'AUTH_REQUIRED', error: 'Sign in with Google to upload files.' });
+        return;
+      }
+
+      if (!getGeminiClient()) {
+        res.status(503).json({
+          error: 'Cloud AI OCR is not configured on this server (missing GEMINI_API_KEY).',
+        });
+        return;
+      }
+
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const seriesSlug = typeof body.seriesSlug === 'string' ? body.seriesSlug.trim().toLowerCase() : '';
+      const englishTitle =
+        typeof body.englishTitle === 'string' && body.englishTitle.trim()
+          ? body.englishTitle.trim().slice(0, 160)
+          : '';
+      const japaneseTitle =
+        typeof body.japaneseTitle === 'string' && body.japaneseTitle.trim()
+          ? body.japaneseTitle.trim().slice(0, 160)
+          : englishTitle;
+      const titleKana =
+        typeof body.titleKana === 'string' && body.titleKana.trim()
+          ? body.titleKana.trim().slice(0, 200)
+          : japaneseTitle;
+      const originalAuthor =
+        typeof body.originalAuthor === 'string' ? body.originalAuthor.trim().slice(0, 160) : '';
+      const sourcePublisher =
+        typeof body.sourcePublisher === 'string' ? body.sourcePublisher.trim().slice(0, 160) : '';
+      const rawStartUrl = typeof body.startUrl === 'string' ? body.startUrl.trim() : '';
+      const cleanStartUrl = sanitizeAttributionUrl(rawStartUrl, 500);
+      const chapterNumberRaw = Number(body.chapterNumber);
+      const chapterNumber =
+        Number.isFinite(chapterNumberRaw) && chapterNumberRaw >= 1 && chapterNumberRaw <= 10000
+          ? Math.round(chapterNumberRaw)
+          : 1;
+      const chapterTitle =
+        typeof body.chapterTitle === 'string' && body.chapterTitle.trim()
+          ? body.chapterTitle.trim().slice(0, 200)
+          : `Chapter ${chapterNumber}`;
+
+      if (!englishTitle) {
+        res.status(400).json({ error: 'Please enter the English manga title.' });
+        return;
+      }
+      if (!SLUG_RE.test(seriesSlug)) {
+        res.status(400).json({ error: 'Invalid series slug (use lowercase letters, numbers, and hyphens).' });
+        return;
+      }
+
+      const uploadedFiles = (req.files as Express.Multer.File[] | undefined) ?? [];
+      const classification = classifyCloudUploadFiles(
+        uploadedFiles.map((f) => ({
+          originalname: f.originalname,
+          size: f.size,
+          mimetype: f.mimetype,
+        }))
+      );
+      if (classification.ok === false) {
+        res.status(400).json({ error: classification.error });
+        return;
+      }
+
+      const chapterId = `chapter_${String(chapterNumber).padStart(4, '0')}`;
+      const userUploadBase = path.resolve(localUploadsBase, safeUid);
+      const seriesUploadDir = path.resolve(userUploadBase, seriesSlug);
+      const chapterDir = path.resolve(seriesUploadDir, chapterId);
+      if (
+        !userUploadBase.startsWith(localUploadsBase + path.sep) ||
+        !seriesUploadDir.startsWith(userUploadBase + path.sep) ||
+        !chapterDir.startsWith(seriesUploadDir + path.sep)
+      ) {
+        res.status(403).json({ error: 'Forbidden destination path.' });
+        return;
+      }
+
+      let tempWorkDir: string | null = null;
+      try {
+        const pageWebpBuffers: Buffer[] = [];
+
+        if (classification.mode === 'pdf') {
+          const pdfFile = uploadedFiles[classification.pdfIndex];
+          if (!isValidPdfBuffer(pdfFile.buffer)) {
+            res.status(400).json({
+              error: 'The uploaded file does not appear to be a valid PDF document.',
+            });
+            return;
+          }
+
+          tempWorkDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'kanapanel-pdf-'));
+          const pdfPath = path.join(tempWorkDir, 'input.pdf');
+          const outPattern = path.join(tempWorkDir, 'page_%03d.png');
+          await fs.promises.writeFile(pdfPath, pdfFile.buffer);
+
+          try {
+            // Execute Ghostscript safely without a shell and with -dSAFER sandbox enabled
+            await execFileAsync(
+              '/usr/bin/gs',
+              [
+                '-dSAFER',
+                '-dBATCH',
+                '-dNOPAUSE',
+                '-dQUIET',
+                '-sDEVICE=png16m',
+                '-r150',
+                '-dFirstPage=1',
+                `-dLastPage=${MAX_CLOUD_UPLOAD_PAGES}`,
+                `-sOutputFile=${outPattern}`,
+                pdfPath,
+              ],
+              { timeout: 60_000, maxBuffer: 4 * 1024 * 1024 }
+            );
+          } catch (gsErr) {
+            const gsMsg = gsErr instanceof Error ? gsErr.message : 'PDF rendering failed.';
+            res.status(422).json({
+              error: `Could not rasterize PDF pages on the server. Ensure the PDF is not password-protected or corrupted. (${gsMsg.slice(0, 120)})`,
+            });
+            return;
+          }
+
+          const renderedNames = (await fs.promises.readdir(tempWorkDir))
+            .filter((name) => /^page_\d+\.png$/i.test(name))
+            .sort(naturalCompareFilenames)
+            .slice(0, MAX_CLOUD_UPLOAD_PAGES);
+
+          if (renderedNames.length === 0) {
+            res.status(422).json({
+              error: 'No readable pages were extracted from the PDF.',
+            });
+            return;
+          }
+
+          for (const pngName of renderedNames) {
+            const pngPath = path.resolve(tempWorkDir, pngName);
+            if (!pngPath.startsWith(tempWorkDir + path.sep)) continue;
+            const pngBuf = await fs.promises.readFile(pngPath);
+            const webpBuf = await sharp(pngBuf)
+              .resize({ width: 1400, withoutEnlargement: true })
+              .webp({ quality: 84 })
+              .toBuffer();
+            pageWebpBuffers.push(webpBuf);
+          }
+        } else {
+          for (const idx of classification.imageIndices) {
+            const imgFile = uploadedFiles[idx];
+            const webpBuf = await sharp(imgFile.buffer)
+              .rotate()
+              .resize({ width: 1400, withoutEnlargement: true })
+              .webp({ quality: 84 })
+              .toBuffer();
+            pageWebpBuffers.push(webpBuf);
+          }
+        }
+
+        if (pageWebpBuffers.length === 0) {
+          res.status(400).json({ error: 'No valid manga pages were produced from the upload.' });
+          return;
+        }
+
+        await fs.promises.mkdir(chapterDir, { recursive: true });
+
+        // Persist WebP pages & build batch OCR inputs
+        const pageRecords: Array<{ pageNumber: number; webpBuffer: Buffer; imageUrl: string }> = [];
+        for (let i = 0; i < pageWebpBuffers.length; i += 1) {
+          const pageNumber = i + 1;
+          const fileName = `page_${String(pageNumber).padStart(3, '0')}.webp`;
+          const destFile = path.resolve(chapterDir, fileName);
+          if (!destFile.startsWith(chapterDir + path.sep)) continue;
+          await fs.promises.writeFile(destFile, pageWebpBuffers[i]);
+          pageRecords.push({
+            pageNumber,
+            webpBuffer: pageWebpBuffers[i],
+            imageUrl: `/data/uploads/${safeUid}/${seriesSlug}/${chapterId}/${fileName}`,
+          });
+        }
+
+        // Run Gemini Vision batch OCR (6 pages/batch, concurrency 2)
+        const pagesPerBatch = 6;
+        const batches: Array<typeof pageRecords> = [];
+        for (let i = 0; i < pageRecords.length; i += pagesPerBatch) {
+          batches.push(pageRecords.slice(i, i + pagesPerBatch));
+        }
+
+        const dialogueByPage = new Map<number, CloudDialogueResult[]>();
+        let succeededBatches = 0;
+        const ocrErrors: string[] = [];
+        const batchConcurrency = 2;
+
+        for (let start = 0; start < batches.length; start += batchConcurrency) {
+          const group = batches.slice(start, start + batchConcurrency);
+          await Promise.all(
+            group.map(async (batch) => {
+              try {
+                const map = await ocrMangaPagesBatchWithGemini(
+                  batch.map((p) => ({ pageNumber: p.pageNumber, webpBuffer: p.webpBuffer }))
+                );
+                for (const [pNum, dialogues] of map.entries()) {
+                  dialogueByPage.set(pNum, dialogues);
+                }
+                succeededBatches += 1;
+              } catch (err) {
+                const errMsg = err instanceof Error ? err.message : String(err);
+                ocrErrors.push(errMsg);
+                console.warn(`Cloud upload OCR batch warning ${seriesSlug}/${chapterId}:`, errMsg);
+              }
+            })
+          );
+        }
+
+        if (batches.length > 0 && succeededBatches === 0 && ocrErrors.length > 0) {
+          res.status(502).json({
+            error: `Cloud AI OCR failed while reading pages: ${ocrErrors[ocrErrors.length - 1].slice(0, 180)}`,
+          });
+          return;
+        }
+
+        const panels = pageRecords.map((p) => ({
+          panel_id: `${chapterId}_page_${String(p.pageNumber).padStart(3, '0')}`,
+          page_number: p.pageNumber,
+          panel_index: 1,
+          image_url: p.imageUrl,
+          alt: `${chapterTitle} — Page ${p.pageNumber}`,
+          dialogues: dialogueByPage.get(p.pageNumber) ?? [],
+        }));
+
+        const dataUrl = `/data/uploads/${safeUid}/${seriesSlug}/${chapterId}/data.json`;
+        const cleanChapterData = {
+          chapter_id: chapterId,
+          chapter_number: chapterNumber,
+          title: chapterTitle,
+          title_kana: chapterTitle,
+          source_uri: cleanStartUrl,
+          masked_bubbles: false,
+          cloud_converted: true,
+          panels,
+        };
+
+        await fs.promises.writeFile(
+          path.join(chapterDir, 'data.json'),
+          JSON.stringify(cleanChapterData, null, 2),
+          'utf-8'
+        );
+
+        // Merge with existing manifest if user already uploaded other chapters for this series
+        const manifestPath = path.join(seriesUploadDir, 'manifest.json');
+        let existingSummaries: Array<Record<string, unknown>> = [];
+        let existingCover = '';
+        if (fs.existsSync(manifestPath)) {
+          try {
+            const prev = JSON.parse(await fs.promises.readFile(manifestPath, 'utf-8')) as Record<string, unknown>;
+            if (Array.isArray(prev.chapters)) {
+              existingSummaries = prev.chapters as Array<Record<string, unknown>>;
+            }
+            if (typeof prev.cover_image_url === 'string') {
+              existingCover = prev.cover_image_url;
+            }
+          } catch {
+            // Start fresh manifest
+          }
+        }
+
+        const nextSummary = {
+          chapter_id: chapterId,
+          chapter_number: chapterNumber,
+          title: chapterTitle,
+          title_kana: chapterTitle,
+          panel_count: panels.length,
+          data_url: dataUrl,
+          source_uri: cleanStartUrl,
+          has_spaced_kana: true,
+        };
+
+        const mergedSummaries = sortRawChaptersInOrder([
+          ...existingSummaries.filter((c) => c.chapter_id !== chapterId),
+          nextSummary,
+        ]);
+
+        const coverImageUrl = existingCover || pageRecords[0]?.imageUrl || '';
+        const manifest = {
+          series_slug: seriesSlug,
+          english_title: englishTitle,
+          series_title: japaneseTitle,
+          series_title_kana: titleKana,
+          cover_image_url: coverImageUrl,
+          source_url: cleanStartUrl,
+          original_author: originalAuthor || undefined,
+          source_publisher: sourcePublisher || undefined,
+          generated_at: new Date().toISOString(),
+          chapters: mergedSummaries,
+        };
+
+        await fs.promises.writeFile(manifestPath, JSON.stringify(manifest, null, 2), 'utf-8');
+
+        res.json({
+          seriesSlug,
+          manifestUrl: `/data/uploads/${safeUid}/${seriesSlug}/manifest.json`,
+          coverImageUrl,
+          uploadedImageCount: pageRecords.length,
+          processedPages: pageRecords.length,
+          chapterCount: mergedSummaries.length,
+          manifest,
+          chapters: [{ ...cleanChapterData, data_url: dataUrl, has_spaced_kana: true }],
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Cloud PDF/image processing failed.';
+        res.status(500).json({ error: message });
+      } finally {
+        if (tempWorkDir) {
+          await fs.promises.rm(tempWorkDir, { recursive: true, force: true }).catch(() => {});
+        }
+      }
+    }
+  );
+
+  // 8. Live GigaViewer update checker endpoint (requires sign-in + hourly quota)
   app.post('/api/series/check-updates', async (req, res) => {
+    const verifiedUser = await requireVerifiedUser(
+      req,
+      res,
+      'Sign in with Google to check publishers for new chapters.'
+    );
+    if (!verifiedUser) return;
+
+    if (
+      !isAdminUser(verifiedUser, ADMIN_EMAILS) &&
+      !enforceRateLimit(
+        res,
+        `updates:hr:${verifiedUser.uid}`,
+        20,
+        HOUR_MS,
+        'Hourly update-check limit reached. Please try again later.'
+      )
+    ) {
+      return;
+    }
+
     const body = (req.body ?? {}) as Record<string, unknown>;
     const seriesSlug = typeof body.seriesSlug === 'string' ? body.seriesSlug.trim().toLowerCase() : '';
     const rawUrl =
@@ -1689,7 +2622,7 @@ async function startServer() {
     }
   });
 
-  // 9. Japanese Pronunciation TTS via Gemini 3.8 Flash Lite TTS (v1beta audioAi)
+  // 9. Japanese Pronunciation TTS via Gemini 3.8 Flash Lite TTS (memory + persistent disk cache + coalescing)
   app.post('/api/tts/speak', async (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const rawText = typeof body.text === 'string' ? body.text.trim() : '';
@@ -1702,13 +2635,64 @@ async function startServer() {
       return;
     }
 
-    const cacheKey = `${voice}|${kind}|${rawText}`;
-    const cachedWav = ttsWavCache.get(cacheKey);
+    const cacheKey = normalizeTtsCacheKey(voice, kind, rawText);
+    const diskHash = crypto.createHash('sha256').update(cacheKey).digest('hex');
+    const diskPath = path.resolve(TTS_CACHE_DIR, `${diskHash}.wav`);
+
+    // 1. Memory LRU cache hit
+    const cachedWav = getLruMapEntry(ttsWavCache, cacheKey);
     if (cachedWav) {
       res.setHeader('Content-Type', 'audio/wav');
-      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
+      res.setHeader('X-Cache', 'HIT-MEM');
       res.send(cachedWav);
       return;
+    }
+
+    // 2. Persistent disk cache hit
+    if (diskPath.startsWith(TTS_CACHE_DIR + path.sep) && fs.existsSync(diskPath)) {
+      try {
+        const diskBuf = await fs.promises.readFile(diskPath);
+        if (diskBuf.length > 0) {
+          setLruMapEntry(ttsWavCache, cacheKey, diskBuf, MAX_TTS_CACHE_ITEMS);
+          res.setHeader('Content-Type', 'audio/wav');
+          res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
+          res.setHeader('X-Cache', 'HIT-DISK');
+          res.send(diskBuf);
+          return;
+        }
+      } catch {
+        // Fall through to synthesis
+      }
+    }
+
+    // 3. Cache miss -> Require verified Firebase sign-in & per-user quota BEFORE invoking paid Gemini TTS
+    const verifiedUser = await requireVerifiedUser(
+      req,
+      res,
+      'Sign in with Google to play audio for uncached lines.'
+    );
+    if (!verifiedUser) return;
+
+    if (!isAdminUser(verifiedUser, ADMIN_EMAILS)) {
+      if (
+        !enforceRateLimit(
+          res,
+          `tts:hr:${verifiedUser.uid}`,
+          30,
+          HOUR_MS,
+          'Hourly audio generation limit reached (30 new clips/hour). Cached clips still play freely.'
+        ) ||
+        !enforceRateLimit(
+          res,
+          `tts:day:${verifiedUser.uid}`,
+          100,
+          DAY_MS,
+          'Daily audio generation limit reached (100 new clips/day). Cached clips still play freely.'
+        )
+      ) {
+        return;
+      }
     }
 
     if (!audioAi) {
@@ -1717,52 +2701,55 @@ async function startServer() {
     }
 
     try {
-      const style =
-        kind === 'word'
-          ? 'Clear, articulate native Japanese dictionary pronunciation at a steady pace'
-          : 'Natural, expressive native Japanese manga dialogue reading with clear diction';
+      const wavBuffer = await coalesceInFlight(inFlightTts, cacheKey, async () => {
+        const style =
+          kind === 'word'
+            ? 'Clear, articulate native Japanese dictionary pronunciation at a steady pace'
+            : 'Natural, expressive native Japanese manga dialogue reading with clear diction';
 
-      const interaction = await audioAi.interactions.create({
-        model: 'gemini-3.8-flash-lite-tts',
-        input: [
-          {
-            type: 'text',
-            text: rawText,
-            annotations: [
+        const interaction = await audioAi.interactions.create({
+          model: 'gemini-3.8-flash-lite-tts',
+          input: [
+            {
+              type: 'text',
+              text: rawText,
+              annotations: [
+                {
+                  type: 'speech_metadata',
+                  style,
+                },
+              ],
+            },
+          ],
+          response_format: { type: 'audio' },
+          generation_config: {
+            speech_config: [
               {
-                type: 'speech_metadata',
-                style,
+                language: 'ja-JP',
+                voice,
               },
             ],
           },
-        ],
-        response_format: { type: 'audio' },
-        generation_config: {
-          speech_config: [
-            {
-              language: 'ja-JP',
-              voice,
-            },
-          ],
-        },
-        store: false,
+          store: false,
+        });
+
+        const audioData = interaction.output_audio?.data;
+        if (!audioData) {
+          throw new Error('No audio returned by Japanese voice generator.');
+        }
+
+        const buf = Buffer.from(audioData, 'base64');
+        setLruMapEntry(ttsWavCache, cacheKey, buf, MAX_TTS_CACHE_ITEMS);
+        void fs.promises
+          .mkdir(TTS_CACHE_DIR, { recursive: true })
+          .then(() => fs.promises.writeFile(diskPath, buf))
+          .catch(() => {});
+        return buf;
       });
 
-      const audioData = interaction.output_audio?.data;
-      if (!audioData) {
-        res.status(502).json({ error: 'No audio returned by Japanese voice generator.' });
-        return;
-      }
-
-      const wavBuffer = Buffer.from(audioData, 'base64');
-      if (ttsWavCache.size >= MAX_TTS_CACHE_ITEMS) {
-        const oldestKey = ttsWavCache.keys().next().value;
-        if (oldestKey) ttsWavCache.delete(oldestKey);
-      }
-      ttsWavCache.set(cacheKey, wavBuffer);
-
       res.setHeader('Content-Type', 'audio/wav');
-      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
+      res.setHeader('X-Cache', 'MISS');
       res.send(wavBuffer);
     } catch (err) {
       const message =
@@ -1771,9 +2758,29 @@ async function startServer() {
     }
   });
 
-  // 10. Contextual Japanese Word Translation via Gemini Interactions API (server-side, cached)
-  const wordTranslationCache = new Map<string, { translation: string; kanji: string }>();
-  const MAX_WORD_TRANSLATION_CACHE = 500;
+  // 10a. Batch Word Translation Cache Warm-Up (0 Gemini calls — returns already-cached translations for a chapter)
+  hydrateWordCacheFromDisk();
+  app.post('/api/translate/words/cache-lookup', (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const rawWords = Array.isArray(body.words) ? body.words : [];
+    const hits: Record<string, CachedWordTranslation> = {};
+
+    const maxCount = Math.min(rawWords.length, 250);
+    for (let i = 0; i < maxCount; i += 1) {
+      const w = rawWords[i];
+      if (typeof w !== 'string') continue;
+      const norm = normalizeWordCacheKey(w);
+      if (!norm) continue;
+      const cached = getLruMapEntry(wordTranslationCache, norm);
+      if (cached) {
+        hits[norm] = cached;
+      }
+    }
+
+    res.json({ hits });
+  });
+
+  // 10b. Word Translation via Gemini Interactions API (normalized word-level cache + disk persistence + coalescing)
   const WORD_TRANSLATION_SCHEMA = {
     type: 'object',
     properties: {
@@ -1808,13 +2815,47 @@ async function startServer() {
       return;
     }
 
-    const cacheKey = `${word}|${sentenceJp || sentenceKana}`;
-    const cached = wordTranslationCache.get(cacheKey);
+    // Cache by normalized WORD only so identical words in different sentences/chapters NEVER translate twice
+    const cacheKey = normalizeWordCacheKey(word);
+    if (!cacheKey) {
+      res.status(400).json({ error: 'Please provide a valid Japanese word.' });
+      return;
+    }
+
+    const cached = getLruMapEntry(wordTranslationCache, cacheKey);
     if (cached) {
-      wordTranslationCache.delete(cacheKey);
-      wordTranslationCache.set(cacheKey, cached);
+      res.setHeader('X-Cache', 'HIT');
       res.json(cached);
       return;
+    }
+
+    // Cache miss -> Require verified Firebase sign-in & per-user quota BEFORE invoking paid Gemini translation
+    const verifiedUser = await requireVerifiedUser(
+      req,
+      res,
+      'Sign in with Google to translate uncached words.'
+    );
+    if (!verifiedUser) return;
+
+    if (!isAdminUser(verifiedUser, ADMIN_EMAILS)) {
+      if (
+        !enforceRateLimit(
+          res,
+          `tr:hr:${verifiedUser.uid}`,
+          40,
+          HOUR_MS,
+          'Hourly translation limit reached (40 new words/hour). Cached words remain instant and free.'
+        ) ||
+        !enforceRateLimit(
+          res,
+          `tr:day:${verifiedUser.uid}`,
+          150,
+          DAY_MS,
+          'Daily translation limit reached (150 new words/day). Cached words remain instant and free.'
+        )
+      ) {
+        return;
+      }
     }
 
     const geminiClient = getGeminiClient();
@@ -1823,63 +2864,94 @@ async function startServer() {
       return;
     }
 
-    const contextLines = [
-      `Target word (kana): ${word}`,
-      sentenceJp ? `Original sentence (Japanese): ${sentenceJp}` : '',
-      sentenceKana ? `Sentence (spaced kana): ${sentenceKana}` : '',
-      sentenceTranslation ? `Sentence English meaning: ${sentenceTranslation}` : '',
-    ]
-      .filter(Boolean)
-      .join('\n');
+    try {
+      const result = await coalesceInFlight(inFlightWordTranslations, cacheKey, async () => {
+        const contextLines = [
+          `Target word (kana): ${word}`,
+          sentenceJp ? `Original sentence (Japanese): ${sentenceJp}` : '',
+          sentenceKana ? `Sentence (spaced kana): ${sentenceKana}` : '',
+          sentenceTranslation ? `Sentence English meaning: ${sentenceTranslation}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n');
 
-    const attempts: Array<{ model: string; thinking: 'minimal' | 'low' }> = [
-      { model: 'gemini-3.5-flash-lite', thinking: 'minimal' },
-      { model: 'gemini-4-hydrogen', thinking: 'low' },
-    ];
+        const attempts: Array<{ model: string; thinking: 'minimal' | 'low' }> = [
+          { model: 'gemini-3.5-flash-lite', thinking: 'minimal' },
+          { model: 'gemini-4-hydrogen', thinking: 'low' },
+        ];
 
-    let lastErr: unknown = null;
-    for (const cfg of attempts) {
-      try {
-        const interaction = await geminiClient.interactions.create({
-          model: cfg.model,
-          system_instruction:
-            'You are a concise Japanese-to-English manga dictionary. Given a single Japanese word in kana and its surrounding sentence, return ONLY its accurate contextual English meaning (short dictionary gloss, e.g. "suddenly; all of a sudden" or "older brother") and its standard kanji form in that sentence (or empty string if usually kana-only). Never add instructions or explanations.',
-          input: contextLines,
-          generation_config: { thinking_level: cfg.thinking },
-          response_format: {
-            type: 'text',
-            mime_type: 'application/json',
-            schema: WORD_TRANSLATION_SCHEMA,
-          },
-          store: false,
+        let lastErr: unknown = null;
+        for (const cfg of attempts) {
+          try {
+            const interaction = await geminiClient.interactions.create({
+              model: cfg.model,
+              system_instruction:
+                'You are a concise Japanese-to-English manga dictionary. Given a single Japanese word in kana and its surrounding sentence, return ONLY its accurate contextual English meaning (short dictionary gloss, e.g. "suddenly; all of a sudden" or "older brother") and its standard kanji form in that sentence (or empty string if usually kana-only). Never add instructions or explanations.',
+              input: contextLines,
+              generation_config: { thinking_level: cfg.thinking },
+              response_format: {
+                type: 'text',
+                mime_type: 'application/json',
+                schema: WORD_TRANSLATION_SCHEMA,
+              },
+              store: false,
+            });
+
+            const rawText = interaction.output_text?.trim() || '{}';
+            const parsed = JSON.parse(rawText) as { translation?: string; kanji?: string };
+            const translation =
+              typeof parsed.translation === 'string' ? parsed.translation.trim().slice(0, 160) : '';
+            const kanji = typeof parsed.kanji === 'string' ? parsed.kanji.trim().slice(0, 80) : '';
+
+            if (!translation) {
+              throw new Error('Empty translation returned.');
+            }
+
+            const built: CachedWordTranslation = { translation, kanji };
+            setLruMapEntry(wordTranslationCache, cacheKey, built, MAX_WORD_TRANSLATION_CACHE);
+            scheduleWordCacheDiskFlush();
+            return built;
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+
+        throw lastErr instanceof Error ? lastErr : new Error('Could not translate word right now.');
+      });
+
+      res.setHeader('X-Cache', 'MISS');
+      res.json(result);
+    } catch (err) {
+      res.status(502).json({
+        error: err instanceof Error ? err.message : 'Could not translate word right now.',
+      });
+    }
+  });
+
+  // Clean API error handler (multer limits, malformed JSON) — never leak stack traces
+  app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (res.headersSent) {
+      next(err);
+      return;
+    }
+    if (err && typeof err === 'object' && 'code' in err) {
+      const code = String((err as { code?: unknown }).code || '');
+      if (code === 'LIMIT_FILE_SIZE' || code === 'LIMIT_FILE_COUNT' || code === 'LIMIT_UNEXPECTED_FILE') {
+        res.status(413).json({
+          error: 'Upload exceeds file size or file count limit (max 35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).',
         });
-
-        const rawText = interaction.output_text?.trim() || '{}';
-        const parsed = JSON.parse(rawText) as { translation?: string; kanji?: string };
-        const translation =
-          typeof parsed.translation === 'string' ? parsed.translation.trim().slice(0, 160) : '';
-        const kanji = typeof parsed.kanji === 'string' ? parsed.kanji.trim().slice(0, 80) : '';
-
-        if (!translation) {
-          throw new Error('Empty translation returned.');
-        }
-
-        const result = { translation, kanji };
-        if (wordTranslationCache.size >= MAX_WORD_TRANSLATION_CACHE) {
-          const oldest = wordTranslationCache.keys().next().value;
-          if (oldest) wordTranslationCache.delete(oldest);
-        }
-        wordTranslationCache.set(cacheKey, result);
-        res.json(result);
         return;
-      } catch (err) {
-        lastErr = err;
       }
     }
-
-    res.status(502).json({
-      error: lastErr instanceof Error ? lastErr.message : 'Could not translate word right now.',
-    });
+    if (err instanceof SyntaxError && 'status' in err) {
+      res.status(400).json({ error: 'Invalid JSON request body.' });
+      return;
+    }
+    if (req.path.startsWith('/api/')) {
+      res.status(500).json({ error: 'Internal server error.' });
+      return;
+    }
+    next(err);
   });
 
   const httpServer = http.createServer(app);
@@ -1896,14 +2968,25 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    const distAssetsDir = path.join(distDir, 'assets');
+    app.use('/assets', express.static(distAssetsDir, { maxAge: '1y', immutable: true }));
+    app.use(express.static(distDir, { maxAge: '5m', index: false }));
     app.get('*', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
 
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`KanaPanel server running at http://0.0.0.0:${PORT}`);
+    // Pre-warm default series bootstrap + scrape status cache asynchronously after startup
+    setImmediate(() => {
+      try {
+        resolveBootstrapPayload('one-punch-man');
+      } catch {
+        // Ignore warm-up failures
+      }
+    });
   });
 }
 

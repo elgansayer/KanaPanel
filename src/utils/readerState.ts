@@ -444,6 +444,8 @@ export function validateMangaSeriesInput(input: {
   title?: string;
   titleKana?: string;
   coverImageUrl?: string;
+  originalAuthor?: string;
+  sourcePublisher?: string;
   startUrl: string;
 }): { ok: true; series: SeriesEntry } | { ok: false; error: string } {
   const englishTitle = (input.englishTitle ?? input.title ?? '').trim().slice(0, 160);
@@ -473,6 +475,9 @@ export function validateMangaSeriesInput(input: {
     return { ok: false, error: 'Cover photo URL must start with https:// or /.' };
   }
 
+  const originalAuthor = (input.originalAuthor ?? '').trim().slice(0, 160);
+  const sourcePublisher = (input.sourcePublisher ?? '').trim().slice(0, 160) || host;
+
   const slug = slugifySeriesName(englishTitle || japaneseTitle);
   return {
     ok: true,
@@ -488,6 +493,9 @@ export function validateMangaSeriesInput(input: {
       chapter_count: 0,
       source_type: 'scraped',
       is_custom: true,
+      original_author: originalAuthor || undefined,
+      source_publisher: sourcePublisher,
+      source_attribution: `Sourced from publicly accessible episodes on ${sourcePublisher} (${host}). All rights belong to the original creator${originalAuthor ? ` (${originalAuthor})` : ''} and publisher.`,
     },
   };
 }

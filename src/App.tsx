@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   Bookmark,
@@ -12,24 +12,81 @@ import {
   RefreshCw,
   SlidersHorizontal,
   Terminal,
+  X,
 } from 'lucide-react';
-import { auth, signInWithGoogle, signOutUser } from './firebase';
 import {
+  auth,
+  deleteCurrentAuthUser,
+  getFirebaseAuthHeaders,
+  signInWithGoogle,
+  signOutUser,
+} from './firebase';
+import {
+  checkCloudIslandItemExists,
+  deleteAllUserCloudData,
   deleteCloudBookmark,
   deleteCloudIslandItem,
   ensureUserProfile,
-  loadSharedSeriesChapters,
-  publishChaptersToGallery,
-  publishSeriesToGallery,
+  loadCommunityChapterPanels,
+  loadCommunitySeriesChaptersPage,
+  loadCommunitySeriesPage,
+  loadIslandCounts,
+  loadRecentBookmarksPage,
+  loadSeriesBookmarksPage,
+  loadSeriesProgressDoc,
+  loadUserChapterPanels,
+  loadUserIslandPage,
+  loadUserProgressPage,
+  loadUserSeriesChaptersPage,
+  loadUserSeriesPage,
+  publishCommunitySeriesAndChaptersAtomic,
+  publishUserSeriesAndChaptersAtomic,
+  resetFirestoreClientCache,
   saveSeriesProgressCloud,
   saveUserSettingsCloud,
-  subscribeSharedSeriesGallery,
-  subscribeUserBookmarks,
-  subscribeUserIsland,
-  subscribeUserProgress,
   upsertCloudBookmark,
   upsertCloudIslandItem,
+  type IslandCounts,
+  type PageCursor,
 } from './services/firestoreService';
+import {
+  coalesceInFlight,
+  collectMissingChapterWords,
+  harvestChapterWordGlosses,
+  harvestIslandWordGlosses,
+  normalizeWordCacheKey,
+  type CachedWordTranslation,
+} from './utils/cacheKeys';
+import {
+  bulkSeedWordTranslations,
+  clearProfileCaches,
+  getCachedChapter,
+  getCachedChapterSync,
+  getCachedManifest,
+  getCachedManifestSync,
+  getCachedWordTranslation,
+  hasCachedWordTranslation,
+  loadBootSnapshot,
+  saveBootSnapshot,
+  setCachedChapter,
+  setCachedManifest,
+  setCachedWordTranslation,
+} from './utils/clientCache';
+import {
+  clearProfileStorage,
+  getLastActiveProfileId,
+  GUEST_PROFILE_ID,
+  normalizeProfileId,
+  readScopedStorage,
+  resolveApiUrl,
+  setLastActiveProfileId,
+  writeScopedStorage,
+} from './utils/profileStorage';
+import {
+  hasSettingsChanged,
+  mergePaginatedById,
+  shouldSyncProgressToCloud,
+} from './utils/firestorePlan';
 import type {
   BatchConvertStatus,
   ChapterData,
@@ -53,6 +110,7 @@ import {
   stopJapaneseSpeech,
 } from './utils/japaneseAudio';
 import {
+  lookupWordGloss,
   resolveDialogueRomaji,
   resolveDialogueTranslation,
   type ResolvedWordToken,
@@ -94,22 +152,62 @@ import { AccessibilityControls } from './components/AccessibilityControls';
 import { ChapterDrawer } from './components/ChapterDrawer';
 import { DisplayDrawer } from './components/DisplayDrawer';
 import { InspectionModal, type InspectionTarget } from './components/InspectionModal';
-import { LanguageIslandView } from './components/LanguageIslandView';
-import { MangaGalleryView } from './components/MangaGalleryView';
+import type { FilterMode } from './components/LanguageIslandView';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { PanelLightbox } from './components/PanelLightbox';
 import { PanelStreamItem } from './components/PanelStreamItem';
-import { PipelineGuideView } from './components/PipelineGuideView';
-import {
-  UploadPipelineModal,
-  type UploadedPipelineResult,
-} from './components/UploadPipelineModal';
+import type { AccountLegalTab } from './components/AccountLegalModal';
+import type { UploadedPipelineResult } from './components/UploadPipelineModal';
+
+const AccountLegalModal = lazy(() =>
+  import('./components/AccountLegalModal').then((m) => ({ default: m.AccountLegalModal }))
+);
+const LanguageIslandView = lazy(() =>
+  import('./components/LanguageIslandView').then((m) => ({ default: m.LanguageIslandView }))
+);
+const MangaGalleryView = lazy(() =>
+  import('./components/MangaGalleryView').then((m) => ({ default: m.MangaGalleryView }))
+);
+const PipelineGuideView = lazy(() =>
+  import('./components/PipelineGuideView').then((m) => ({ default: m.PipelineGuideView }))
+);
+const UploadPipelineModal = lazy(() =>
+  import('./components/UploadPipelineModal').then((m) => ({ default: m.UploadPipelineModal }))
+);
+const PanelLightbox = lazy(() =>
+  import('./components/PanelLightbox').then((m) => ({ default: m.PanelLightbox }))
+);
+
+const inFlightChapterFetches = new Map<string, Promise<ChapterData>>();
+const inFlightWordLookups = new Map<string, Promise<CachedWordTranslation>>();
+const prefetchedImageUrls = new Set<string>();
+
+function prefetchChapterImages(chapter: ChapterData, limit = 2): void {
+  if (typeof window === 'undefined') return;
+  const panels = chapter.panels || [];
+  for (let i = 0; i < Math.min(limit, panels.length); i += 1) {
+    const url = panels[i]?.image_url;
+    if (!url || prefetchedImageUrls.has(url)) continue;
+    prefetchedImageUrls.add(url);
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = url;
+  }
+}
 
 type ActiveView = 'reader' | 'gallery' | 'island' | 'pipeline';
 
-function loadInitialSettings(): ReaderSettings {
+const PROFILE_STORAGE_KEYS = [
+  SETTINGS_STORAGE_KEY,
+  PROGRESS_STORAGE_KEY,
+  READ_CHAPTERS_STORAGE_KEY,
+  ISLAND_STORAGE_KEY,
+  BOOKMARKS_STORAGE_KEY,
+  CUSTOM_SERIES_STORAGE_KEY,
+] as const;
+
+function loadInitialSettings(profileId: string): ReaderSettings {
   try {
-    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
+    const raw = readScopedStorage(window.localStorage, SETTINGS_STORAGE_KEY, profileId);
     if (!raw) return { ...DEFAULT_SETTINGS };
     return sanitizeSettings(JSON.parse(raw));
   } catch {
@@ -117,9 +215,9 @@ function loadInitialSettings(): ReaderSettings {
   }
 }
 
-function loadSavedProgress() {
+function loadSavedProgress(profileId: string) {
   try {
-    const raw = window.localStorage.getItem(PROGRESS_STORAGE_KEY);
+    const raw = readScopedStorage(window.localStorage, PROGRESS_STORAGE_KEY, profileId);
     if (!raw) return null;
     return sanitizeProgress(JSON.parse(raw));
   } catch {
@@ -127,9 +225,9 @@ function loadSavedProgress() {
   }
 }
 
-function loadLocalReadMap(): Record<string, SeriesProgressRecord> {
+function loadLocalReadMap(profileId: string): Record<string, SeriesProgressRecord> {
   try {
-    const raw = window.localStorage.getItem(READ_CHAPTERS_STORAGE_KEY);
+    const raw = readScopedStorage(window.localStorage, READ_CHAPTERS_STORAGE_KEY, profileId);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     const out: Record<string, SeriesProgressRecord> = {};
@@ -157,9 +255,9 @@ function loadLocalReadMap(): Record<string, SeriesProgressRecord> {
   }
 }
 
-function loadSavedIsland(): LanguageIslandItem[] {
+function loadSavedIsland(profileId: string): LanguageIslandItem[] {
   try {
-    const raw = window.localStorage.getItem(ISLAND_STORAGE_KEY);
+    const raw = readScopedStorage(window.localStorage, ISLAND_STORAGE_KEY, profileId);
     if (!raw) return [];
     return sanitizeIslandItems(JSON.parse(raw));
   } catch {
@@ -167,9 +265,9 @@ function loadSavedIsland(): LanguageIslandItem[] {
   }
 }
 
-function loadSavedBookmarks(): MangaBookmark[] {
+function loadSavedBookmarks(profileId: string): MangaBookmark[] {
   try {
-    const raw = window.localStorage.getItem(BOOKMARKS_STORAGE_KEY);
+    const raw = readScopedStorage(window.localStorage, BOOKMARKS_STORAGE_KEY, profileId);
     if (!raw) return [];
     return sanitizeBookmarks(JSON.parse(raw));
   } catch {
@@ -177,9 +275,9 @@ function loadSavedBookmarks(): MangaBookmark[] {
   }
 }
 
-function loadCustomSeries(): SeriesEntry[] {
+function loadCustomSeries(profileId: string): SeriesEntry[] {
   try {
-    const raw = window.localStorage.getItem(CUSTOM_SERIES_STORAGE_KEY);
+    const raw = readScopedStorage(window.localStorage, CUSTOM_SERIES_STORAGE_KEY, profileId);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -194,7 +292,19 @@ function loadCustomSeries(): SeriesEntry[] {
 }
 
 export default function App() {
-  const [settings, setSettings] = useState<ReaderSettings>(loadInitialSettings);
+  // Determine initial profile ID synchronously so repeat cold starts load ONLY that profile's snapshot
+  const initialProfileIdRef = useRef<string>(
+    typeof window !== 'undefined' ? getLastActiveProfileId(window.localStorage) : GUEST_PROFILE_ID
+  );
+  const initialBootRef = useRef(loadBootSnapshot(initialProfileIdRef.current));
+  const boot = initialBootRef.current;
+
+  const [activeProfileId, setActiveProfileId] = useState<string>(initialProfileIdRef.current);
+  const hydratedProfileIdRef = useRef<string>(initialProfileIdRef.current);
+
+  const [settings, setSettings] = useState<ReaderSettings>(() =>
+    loadInitialSettings(initialProfileIdRef.current)
+  );
   const [activeView, setActiveView] = useState<ActiveView>('reader');
 
   // Firebase Auth & Cloud Sync State
@@ -202,28 +312,75 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [profileReady, setProfileReady] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<{
+    message: string;
+    requiresAuth?: boolean;
+  } | null>(null);
 
-  const [librarySeries, setLibrarySeries] = useState<SeriesEntry[]>([]);
-  const [sharedSeries, setSharedSeries] = useState<SeriesEntry[]>([]);
-  const [customSeries, setCustomSeries] = useState<SeriesEntry[]>(loadCustomSeries);
-  const [activeSeriesSlug, setActiveSeriesSlug] = useState<string>('');
+  const [librarySeries, setLibrarySeries] = useState<SeriesEntry[]>(
+    () => boot?.library?.series ?? []
+  );
+  const [cloudSeries, setCloudSeries] = useState<SeriesEntry[]>([]);
+  const [cloudSeriesCursor, setCloudSeriesCursor] = useState<PageCursor>(null);
+  const [cloudSeriesHasMore, setCloudSeriesHasMore] = useState(false);
+  const [loadingMoreCloudSeries, setLoadingMoreCloudSeries] = useState(false);
+  const [communitySeries, setCommunitySeries] = useState<SeriesEntry[]>([]);
+  const [communitySeriesCursor, setCommunitySeriesCursor] = useState<PageCursor>(null);
+  const [communitySeriesHasMore, setCommunitySeriesHasMore] = useState(false);
+  const [loadingMoreCommunitySeries, setLoadingMoreCommunitySeries] = useState(false);
+  const [customSeries, setCustomSeries] = useState<SeriesEntry[]>(() =>
+    loadCustomSeries(initialProfileIdRef.current)
+  );
+  const [activeSeriesSlug, setActiveSeriesSlug] = useState<string>(
+    () => boot?.activeSeriesSlug ?? ''
+  );
 
-  const [manifest, setManifest] = useState<SeriesManifest | null>(null);
-  const [sharedChapters, setSharedChapters] = useState<ChapterSummary[]>([]);
-  const [scrapedChapters, setScrapedChapters] = useState<ChapterSummary[]>([]);
-  const [currentChapterId, setCurrentChapterId] = useState<string>('');
-  const [chapterData, setChapterData] = useState<ChapterData | null>(null);
+  const [manifest, setManifest] = useState<SeriesManifest | null>(() => boot?.manifest ?? null);
+  const [cloudChapters, setCloudChapters] = useState<ChapterSummary[]>([]);
+  const [cloudChaptersCursor, setCloudChaptersCursor] = useState<PageCursor>(null);
+  const [cloudChaptersHasMore, setCloudChaptersHasMore] = useState(false);
+  const [loadingMoreCloudChapters, setLoadingMoreCloudChapters] = useState(false);
+  const [scrapedChapters, setScrapedChapters] = useState<ChapterSummary[]>(
+    () => boot?.scrapeStatus?.chapters ?? []
+  );
+  const [currentChapterId, setCurrentChapterId] = useState<string>(
+    () => boot?.chapter?.chapter_id ?? ''
+  );
+  const [chapterData, setChapterData] = useState<ChapterData | null>(() =>
+    boot?.chapter ? normalizeChapterData(boot.chapter) : null
+  );
   const [customChapters, setCustomChapters] = useState<Record<string, ChapterData>>({});
 
-  const [localIslandItems, setLocalIslandItems] = useState<LanguageIslandItem[]>(loadSavedIsland);
+  const [localIslandItems, setLocalIslandItems] = useState<LanguageIslandItem[]>(() =>
+    loadSavedIsland(initialProfileIdRef.current)
+  );
   const [cloudIslandItems, setCloudIslandItems] = useState<LanguageIslandItem[]>([]);
-  const [localBookmarks, setLocalBookmarks] = useState<MangaBookmark[]>(loadSavedBookmarks);
+  const [cloudIslandCounts, setCloudIslandCounts] = useState<IslandCounts | null>(null);
+  const [islandFilter, setIslandFilter] = useState<FilterMode>('all');
+  const [cloudIslandCursor, setCloudIslandCursor] = useState<PageCursor>(null);
+  const [cloudIslandHasMore, setCloudIslandHasMore] = useState(false);
+  const [loadingCloudIsland, setLoadingCloudIsland] = useState(false);
+  const [loadingMoreCloudIsland, setLoadingMoreCloudIsland] = useState(false);
+  const [knownCloudSavedIds, setKnownCloudSavedIds] = useState<Set<string>>(() => new Set());
+
+  const [localBookmarks, setLocalBookmarks] = useState<MangaBookmark[]>(() =>
+    loadSavedBookmarks(initialProfileIdRef.current)
+  );
   const [cloudBookmarks, setCloudBookmarks] = useState<MangaBookmark[]>([]);
-  const [localProgressMap, setLocalProgressMap] =
-    useState<Record<string, SeriesProgressRecord>>(loadLocalReadMap);
+  const [activeBookmarksCursor, setActiveBookmarksCursor] = useState<PageCursor>(null);
+  const [activeBookmarksHasMore, setActiveBookmarksHasMore] = useState(false);
+  const [loadingMoreBookmarks, setLoadingMoreBookmarks] = useState(false);
+
+  const [localProgressMap, setLocalProgressMap] = useState<Record<string, SeriesProgressRecord>>(
+    () => loadLocalReadMap(initialProfileIdRef.current)
+  );
   const [cloudProgressMap, setCloudProgressMap] = useState<Record<string, SeriesProgressRecord>>({});
 
-  const [scrapeJobs, setScrapeJobs] = useState<Record<string, ScrapeJobStatus>>({});
+  const [scrapeJobs, setScrapeJobs] = useState<Record<string, ScrapeJobStatus>>(() =>
+    boot?.activeSeriesSlug && boot?.scrapeStatus
+      ? { [boot.activeSeriesSlug]: boot.scrapeStatus }
+      : {}
+  );
   const [batchConvertState, setBatchConvertState] = useState<BatchConvertStatus>({
     status: 'idle',
     totalSeries: 0,
@@ -236,9 +393,6 @@ export default function App() {
   const [chapterConverting, setChapterConverting] = useState(false);
   const [chapterConvertError, setChapterConvertError] = useState<string | null>(null);
   const [inspectionTarget, setInspectionTarget] = useState<InspectionTarget | null>(null);
-  const wordTranslationCacheRef = useRef<Map<string, { translation: string; kanji: string }>>(
-    new Map()
-  );
   const wordTranslateReqRef = useRef(0);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [loadingSpeechId, setLoadingSpeechId] = useState<string | null>(null);
@@ -249,13 +403,17 @@ export default function App() {
     error: string | null;
   }>({ checking: false, result: null, error: null });
 
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(() => !boot?.chapter);
   const [error, setError] = useState<string | null>(null);
 
   const [isDisplayDrawerOpen, setIsDisplayDrawerOpen] = useState(false);
   const [isChapterDrawerOpen, setIsChapterDrawerOpen] = useState(false);
   const [chapterDrawerTab, setChapterDrawerTab] = useState<'chapters' | 'bookmarks'>('chapters');
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [accountLegalModalState, setAccountLegalModalState] = useState<{
+    open: boolean;
+    tab: AccountLegalTab;
+  }>({ open: false, tab: 'account' });
   const [highlightedPanelId, setHighlightedPanelId] = useState<string | null>(null);
   const [lightboxState, setLightboxState] = useState<{
     panel: PanelData;
@@ -273,19 +431,40 @@ export default function App() {
   const pollTimersRef = useRef<Record<string, number>>({});
   const settingsSyncTimerRef = useRef<number | null>(null);
   const cloudScrollTimerRef = useRef<number | null>(null);
-  const initialSettingsLoadedRef = useRef(false);
+  const lastCloudSettingsRef = useRef<ReaderSettings | null>(null);
+  const lastCloudProgressRef = useRef<Record<string, SeriesProgressRecord>>({});
+  const checkedCloudIslandIdsRef = useRef<Set<string>>(new Set());
+  const loadedProgressSlugsRef = useRef<Set<string>>(new Set());
+  const loadedBookmarkSlugsRef = useRef<Set<string>>(new Set());
+  const galleryCloudLoadedRef = useRef(false);
+  const communityGalleryLoadedRef = useRef(false);
+  const cloudChapterPanelsCacheRef = useRef<Map<string, ChapterData['panels']>>(new Map());
+  const bootstrappedSlugRef = useRef<string | null>(null);
+  const warmedWordChaptersRef = useRef<Set<string>>(new Set());
 
   const islandItems = user && profileReady ? cloudIslandItems : localIslandItems;
   const bookmarks = user && profileReady ? cloudBookmarks : localBookmarks;
   const progressBySeries = user && profileReady ? cloudProgressMap : localProgressMap;
+  const islandBadgeCount =
+    user && profileReady && cloudIslandCounts ? cloudIslandCounts.all : islandItems.length;
 
-  // Merge bundled library, shared Firestore gallery, and local custom series
+  // Merge bundled library, everyone's community uploads, private user-synced cloud series, and local custom series
   const allSeries = useMemo(() => {
     const map = new Map<string, SeriesEntry>();
+    const communityManifestUrls = new Set<string>();
+
     for (const s of librarySeries) {
       map.set(s.series_slug, s);
     }
-    for (const s of sharedSeries) {
+    for (const s of communitySeries) {
+      if (s.manifest_url) communityManifestUrls.add(s.manifest_url);
+      map.set(s.series_slug, { ...s, is_community: true });
+    }
+    for (const s of cloudSeries) {
+      // Skip duplicate private copy if already represented by the uploader's published community entry
+      if (s.manifest_url && communityManifestUrls.has(s.manifest_url) && !map.has(s.series_slug)) {
+        continue;
+      }
       const prev = map.get(s.series_slug);
       if (!prev) {
         map.set(s.series_slug, s);
@@ -297,10 +476,16 @@ export default function App() {
           cover_image_url: s.cover_image_url || prev.cover_image_url,
           manifest_url: prev.manifest_url || s.manifest_url,
           chapter_count: Math.max(prev.chapter_count || 0, s.chapter_count || 0),
+          original_author: s.original_author || prev.original_author,
+          source_publisher: s.source_publisher || prev.source_publisher,
+          source_attribution: s.source_attribution || prev.source_attribution,
         });
       }
     }
     for (const s of customSeries) {
+      if (s.manifest_url && communityManifestUrls.has(s.manifest_url) && !map.has(s.series_slug)) {
+        continue;
+      }
       const prev = map.get(s.series_slug);
       if (!prev) {
         map.set(s.series_slug, s);
@@ -309,11 +494,14 @@ export default function App() {
           ...prev,
           cover_image_url: prev.cover_image_url || s.cover_image_url,
           chapter_count: Math.max(prev.chapter_count || 0, s.chapter_count || 0),
+          original_author: prev.original_author || s.original_author,
+          source_publisher: prev.source_publisher || s.source_publisher,
+          source_attribution: prev.source_attribution || s.source_attribution,
         });
       }
     }
     return Array.from(map.values());
-  }, [librarySeries, sharedSeries, customSeries]);
+  }, [librarySeries, communitySeries, cloudSeries, customSeries]);
 
   const activeSeries = useMemo(
     () => allSeries.find((s) => s.series_slug === activeSeriesSlug) ?? allSeries[0] ?? null,
@@ -325,7 +513,13 @@ export default function App() {
     [activeSeries, progressBySeries]
   );
 
-  const savedItemIds = useMemo(() => new Set(islandItems.map((i) => i.id)), [islandItems]);
+  const savedItemIds = useMemo(() => {
+    const set = new Set(islandItems.map((i) => i.id));
+    if (user && profileReady) {
+      for (const id of knownCloudSavedIds) set.add(id);
+    }
+    return set;
+  }, [islandItems, user, profileReady, knownCloudSavedIds]);
 
   const activeSeriesBookmarks = useMemo(
     () => (activeSeries ? getSeriesBookmarks(bookmarks, activeSeries.series_slug) : []),
@@ -339,24 +533,71 @@ export default function App() {
     [activeSeriesBookmarks]
   );
 
-  // 1. Firebase Auth listener + ensureUserProfile gate
+  // 1. Firebase Auth listener + strict per-profile isolation & ensureUserProfile gate
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (firebaseUser) => {
+      const nextProfileId = normalizeProfileId(firebaseUser?.uid);
+      const profileSwitched = hydratedProfileIdRef.current !== nextProfileId;
+
       setUser(firebaseUser);
       setAuthReady(true);
       setAuthError(null);
-      if (!firebaseUser) {
+      setLastActiveProfileId(window.localStorage, nextProfileId);
+
+      // Clear previous profile's cloud & volatile in-memory state on any sign-out or profile switch
+      if (!firebaseUser || profileSwitched) {
+        resetFirestoreClientCache();
         setProfileReady(false);
         setCloudIslandItems([]);
+        setCloudIslandCounts(null);
+        setCloudIslandCursor(null);
+        setCloudIslandHasMore(false);
+        setKnownCloudSavedIds(new Set());
         setCloudBookmarks([]);
+        setActiveBookmarksCursor(null);
+        setActiveBookmarksHasMore(false);
         setCloudProgressMap({});
+        setCloudSeries([]);
+        setCloudSeriesCursor(null);
+        setCloudSeriesHasMore(false);
+        setCloudChapters([]);
+        setCloudChaptersCursor(null);
+        setCloudChaptersHasMore(false);
+        lastCloudSettingsRef.current = null;
+        lastCloudProgressRef.current = {};
+        checkedCloudIslandIdsRef.current.clear();
+        loadedProgressSlugsRef.current.clear();
+        loadedBookmarkSlugsRef.current.clear();
+        galleryCloudLoadedRef.current = false;
+        cloudChapterPanelsCacheRef.current.clear();
+      }
+
+      if (profileSwitched) {
+        hydratedProfileIdRef.current = nextProfileId;
+        setActiveProfileId(nextProfileId);
+        setCustomChapters({});
+        setSettings(loadInitialSettings(nextProfileId));
+        setLocalIslandItems(loadSavedIsland(nextProfileId));
+        setLocalBookmarks(loadSavedBookmarks(nextProfileId));
+        setLocalProgressMap(loadLocalReadMap(nextProfileId));
+        setCustomSeries(loadCustomSeries(nextProfileId));
+
+        const nextSaved = loadSavedProgress(nextProfileId);
+        if (nextSaved?.seriesSlug) {
+          pendingChapterRestoreRef.current = nextSaved.chapterId;
+          pendingScrollRestoreRef.current = nextSaved.scrollY;
+          setActiveSeriesSlug(nextSaved.seriesSlug);
+        }
+      }
+
+      if (!firebaseUser) {
         return;
       }
 
       setProfileReady(false);
-      void ensureUserProfile(firebaseUser, loadInitialSettings())
+      void ensureUserProfile(firebaseUser, loadInitialSettings(nextProfileId))
         .then((cloudSettings) => {
-          initialSettingsLoadedRef.current = true;
+          lastCloudSettingsRef.current = cloudSettings;
           setSettings(cloudSettings);
           setProfileReady(true);
         })
@@ -368,32 +609,105 @@ export default function App() {
     return unsub;
   }, []);
 
-  // 2. Subscribe to user's private Language Island, Bookmarks & Reading Progress once profile is ready
+  // 2. Fetch lightweight aggregate Language Island counts on sign-in (3 index count queries instead of 250 full docs)
   useEffect(() => {
     if (!authReady || !user || !profileReady) return;
-    const unsubIsland = subscribeUserIsland(user.uid, (items) => {
-      setCloudIslandItems(items);
-    });
-    const unsubBookmarks = subscribeUserBookmarks(user.uid, (items) => {
-      setCloudBookmarks(items);
-    });
-    const unsubProgress = subscribeUserProgress(user.uid, (records) => {
-      setCloudProgressMap(records);
-    });
+    let cancelled = false;
+    void loadIslandCounts(user.uid)
+      .then((counts) => {
+        if (!cancelled) setCloudIslandCounts(counts);
+      })
+      .catch(() => {});
     return () => {
-      unsubIsland();
-      unsubBookmarks();
-      unsubProgress();
+      cancelled = true;
     };
   }, [authReady, user, profileReady]);
 
-  // 3. Subscribe to shared public Manga Gallery in Firestore
+  // 3. Lazy paginated Language Island query — runs ONLY when the user opens Language Island or changes filter
   useEffect(() => {
-    const unsub = subscribeSharedSeriesGallery((items) => {
-      setSharedSeries(items);
-    });
-    return unsub;
-  }, []);
+    if (activeView !== 'island' || !authReady || !user || !profileReady) return;
+    let cancelled = false;
+    setLoadingCloudIsland(true);
+    void loadUserIslandPage(user.uid, { kind: islandFilter })
+      .then((page) => {
+        if (cancelled) return;
+        setCloudIslandItems(page.items);
+        setCloudIslandCursor(page.nextCursor);
+        setCloudIslandHasMore(page.hasMore);
+        setKnownCloudSavedIds((prev) => {
+          const next = new Set(prev);
+          for (const it of page.items) next.add(it.id);
+          return next;
+        });
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingCloudIsland(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeView, islandFilter, authReady, user, profileReady]);
+
+  // 4. Lazy paginated Gallery queries — runs ONLY when the user opens the Manga Gallery view
+  useEffect(() => {
+    if (activeView !== 'gallery' || !authReady || !user || !profileReady || galleryCloudLoadedRef.current) {
+      return;
+    }
+    let cancelled = false;
+    galleryCloudLoadedRef.current = true;
+
+    void Promise.all([
+      loadUserSeriesPage(user.uid),
+      loadUserProgressPage(user.uid),
+      loadRecentBookmarksPage(user.uid),
+    ])
+      .then(([seriesPage, progressPage, bookmarksPage]) => {
+        if (cancelled) return;
+        setCloudSeries(seriesPage.items);
+        setCloudSeriesCursor(seriesPage.nextCursor);
+        setCloudSeriesHasMore(seriesPage.hasMore);
+
+        setCloudProgressMap((prev) => {
+          const next = { ...prev };
+          for (const rec of progressPage.items) {
+            next[rec.seriesSlug] = rec;
+            loadedProgressSlugsRef.current.add(rec.seriesSlug);
+            lastCloudProgressRef.current[rec.seriesSlug] = rec;
+          }
+          return next;
+        });
+
+        setCloudBookmarks((prev) => mergePaginatedById(prev, bookmarksPage.items));
+      })
+      .catch(() => {
+        galleryCloudLoadedRef.current = false;
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeView, authReady, user, profileReady]);
+
+  // 4b. Public Community Gallery query — runs when Gallery opens (or for guests too!) so everyone sees everyone's uploads
+  useEffect(() => {
+    if (activeView !== 'gallery' || communityGalleryLoadedRef.current) return;
+    let cancelled = false;
+    communityGalleryLoadedRef.current = true;
+    void loadCommunitySeriesPage()
+      .then((page) => {
+        if (cancelled) return;
+        setCommunitySeries(page.items);
+        setCommunitySeriesCursor(page.nextCursor);
+        setCommunitySeriesHasMore(page.hasMore);
+      })
+      .catch(() => {
+        communityGalleryLoadedRef.current = false;
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeView]);
 
   // Cleanup scrape polling timers on unmount
   useEffect(() => {
@@ -403,7 +717,7 @@ export default function App() {
     };
   }, []);
 
-  // Persist settings locally & debounce sync to Firestore when signed in
+  // Persist settings scoped to activeProfileId & debounce sync to Firestore when signed in
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', settings.theme);
     const activeTheme = THEME_OPTIONS.find((t) => t.id === settings.theme);
@@ -411,68 +725,189 @@ export default function App() {
     if (metaTheme && activeTheme) {
       metaTheme.setAttribute('content', activeTheme.themeColor);
     }
-    try {
-      window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
-    } catch {
-      // Ignore storage quota errors
+    if (hydratedProfileIdRef.current === activeProfileId) {
+      writeScopedStorage(
+        window.localStorage,
+        SETTINGS_STORAGE_KEY,
+        activeProfileId,
+        JSON.stringify(settings)
+      );
     }
 
     if (user && profileReady) {
-      if (initialSettingsLoadedRef.current) {
-        initialSettingsLoadedRef.current = false;
+      if (!hasSettingsChanged(lastCloudSettingsRef.current, settings)) {
         return;
       }
       if (settingsSyncTimerRef.current !== null) {
         window.clearTimeout(settingsSyncTimerRef.current);
       }
+      const nextSnapshot = { ...settings };
       settingsSyncTimerRef.current = window.setTimeout(() => {
-        void saveUserSettingsCloud(user, settings).catch(() => {});
-      }, 1200);
+        settingsSyncTimerRef.current = null;
+        if (!hasSettingsChanged(lastCloudSettingsRef.current, nextSnapshot)) return;
+        void saveUserSettingsCloud(user, nextSnapshot)
+          .then(() => {
+            lastCloudSettingsRef.current = nextSnapshot;
+          })
+          .catch(() => {});
+      }, 1500);
     }
-  }, [settings, user, profileReady]);
+  }, [settings, user, profileReady, activeProfileId]);
 
-  // Persist guest Language Island locally
+  // Persist profile-scoped Language Island locally
   useEffect(() => {
-    try {
-      window.localStorage.setItem(ISLAND_STORAGE_KEY, JSON.stringify(localIslandItems));
-    } catch {
-      // Ignore storage errors
-    }
-  }, [localIslandItems]);
+    if (hydratedProfileIdRef.current !== activeProfileId) return;
+    writeScopedStorage(
+      window.localStorage,
+      ISLAND_STORAGE_KEY,
+      activeProfileId,
+      JSON.stringify(localIslandItems)
+    );
+  }, [localIslandItems, activeProfileId]);
 
-  // Persist guest per-manga bookmarks locally
+  // Persist profile-scoped per-manga bookmarks locally
   useEffect(() => {
-    try {
-      window.localStorage.setItem(BOOKMARKS_STORAGE_KEY, JSON.stringify(localBookmarks));
-    } catch {
-      // Ignore storage errors
-    }
-  }, [localBookmarks]);
+    if (hydratedProfileIdRef.current !== activeProfileId) return;
+    writeScopedStorage(
+      window.localStorage,
+      BOOKMARKS_STORAGE_KEY,
+      activeProfileId,
+      JSON.stringify(localBookmarks)
+    );
+  }, [localBookmarks, activeProfileId]);
 
-  // Persist guest read chapters map locally
+  // Persist profile-scoped read chapters map locally
   useEffect(() => {
-    try {
-      window.localStorage.setItem(READ_CHAPTERS_STORAGE_KEY, JSON.stringify(localProgressMap));
-    } catch {
-      // Ignore storage errors
-    }
-  }, [localProgressMap]);
+    if (hydratedProfileIdRef.current !== activeProfileId) return;
+    writeScopedStorage(
+      window.localStorage,
+      READ_CHAPTERS_STORAGE_KEY,
+      activeProfileId,
+      JSON.stringify(localProgressMap)
+    );
+  }, [localProgressMap, activeProfileId]);
 
-  // Persist custom manga series locally
+  // Persist profile-scoped custom manga series locally
   useEffect(() => {
-    try {
-      window.localStorage.setItem(CUSTOM_SERIES_STORAGE_KEY, JSON.stringify(customSeries));
-    } catch {
-      // Ignore storage errors
-    }
-  }, [customSeries]);
+    if (hydratedProfileIdRef.current !== activeProfileId) return;
+    writeScopedStorage(
+      window.localStorage,
+      CUSTOM_SERIES_STORAGE_KEY,
+      activeProfileId,
+      JSON.stringify(customSeries)
+    );
+  }, [customSeries, activeProfileId]);
 
-  // Load bundled library.json
+  // Harvest known translations from saved Language Island words into the persistent word cache
+  useEffect(() => {
+    if (islandItems.length > 0) {
+      bulkSeedWordTranslations(harvestIslandWordGlosses(islandItems));
+    }
+  }, [islandItems]);
+
+  // Fast single-request cold-start bootstrap (eliminates 3-hop library -> manifest -> chapter waterfall)
   const fetchLibrary = useCallback(async () => {
-    setLoading(true);
+    const profileId = hydratedProfileIdRef.current;
+    const saved = loadSavedProgress(profileId);
+    const hadInstantBoot = Boolean(initialBootRef.current?.chapter);
+    if (!hadInstantBoot) {
+      setLoading(true);
+    }
     setError(null);
+
     try {
-      const res = await fetch('/data/processed/library.json');
+      const qs = new URLSearchParams();
+      if (saved?.seriesSlug) qs.set('seriesSlug', saved.seriesSlug);
+      if (saved?.chapterId) qs.set('chapterId', saved.chapterId);
+
+      const bootRes = await fetch(
+        resolveApiUrl(`/api/bootstrap${qs.toString() ? `?${qs.toString()}` : ''}`)
+      );
+      if (bootRes.ok) {
+        const payload = (await bootRes.json()) as {
+          library?: LibraryCatalog;
+          activeSeriesSlug?: string;
+          manifest?: SeriesManifest | null;
+          scrapeStatus?: ScrapeJobStatus | null;
+          chapter?: ChapterData | null;
+        };
+
+        const catalog = payload.library;
+        const seriesEntries: SeriesEntry[] = (catalog?.series || []).map((s) => ({
+          ...s,
+          english_title: s.english_title || s.series_title,
+          cover_image_url: s.cover_image_url || '',
+        }));
+        const defaultSlug =
+          catalog?.default_series || seriesEntries[0]?.series_slug || 'one-punch-man';
+
+        if (seriesEntries.length > 0) {
+          setLibrarySeries(seriesEntries);
+        }
+
+        const storedCustom = loadCustomSeries(profileId);
+        const combined = [
+          ...seriesEntries,
+          ...storedCustom.filter((c) => !seriesEntries.some((s) => s.series_slug === c.series_slug)),
+        ];
+
+        const resolvedSlug =
+          saved && combined.some((s) => s.series_slug === saved.seriesSlug)
+            ? saved.seriesSlug
+            : payload.activeSeriesSlug || defaultSlug;
+
+        if (payload.manifest || payload.scrapeStatus) {
+          setCachedManifest(
+            resolvedSlug,
+            payload.manifest ?? null,
+            payload.scrapeStatus ?? null,
+            profileId
+          );
+        }
+
+        if (resolvedSlug === payload.activeSeriesSlug) {
+          bootstrappedSlugRef.current = resolvedSlug;
+          if (payload.manifest) {
+            setManifest(payload.manifest);
+          }
+          if (payload.scrapeStatus && payload.scrapeStatus.chapters?.length > 0) {
+            setScrapedChapters(payload.scrapeStatus.chapters);
+            setScrapeJobs((prev) => ({ ...prev, [resolvedSlug]: payload.scrapeStatus! }));
+          }
+          if (payload.chapter) {
+            const normalized = normalizeChapterData(payload.chapter);
+            setCachedChapter(resolvedSlug, normalized, profileId);
+            bulkSeedWordTranslations(harvestChapterWordGlosses(normalized));
+            setChapterData(normalized);
+            setCurrentChapterId(normalized.chapter_id);
+            setLoading(false);
+            if (saved && saved.seriesSlug === resolvedSlug && saved.chapterId === normalized.chapter_id) {
+              pendingScrollRestoreRef.current = saved.scrollY;
+            }
+          }
+          if (catalog) {
+            saveBootSnapshot(
+              {
+                library: { default_series: defaultSlug, series: seriesEntries },
+                activeSeriesSlug: resolvedSlug,
+                manifest: payload.manifest ?? null,
+                scrapeStatus: payload.scrapeStatus ?? null,
+                chapter: payload.chapter ? normalizeChapterData(payload.chapter) : null,
+              },
+              profileId
+            );
+          }
+        } else if (saved && combined.some((s) => s.series_slug === saved.seriesSlug)) {
+          pendingChapterRestoreRef.current = saved.chapterId;
+          pendingScrollRestoreRef.current = saved.scrollY;
+        }
+
+        setActiveSeriesSlug(resolvedSlug);
+        return;
+      }
+
+      // Fallback to static library.json if bootstrap endpoint is unavailable
+      const res = await fetch(resolveApiUrl('/data/processed/library.json'));
       let seriesEntries: SeriesEntry[] = [];
       let defaultSlug = 'one-punch-man';
 
@@ -503,8 +938,7 @@ export default function App() {
 
       setLibrarySeries(seriesEntries);
 
-      const saved = loadSavedProgress();
-      const storedCustom = loadCustomSeries();
+      const storedCustom = loadCustomSeries(profileId);
       const combined = [
         ...seriesEntries,
         ...storedCustom.filter((c) => !seriesEntries.some((s) => s.series_slug === c.series_slug)),
@@ -518,8 +952,10 @@ export default function App() {
         setActiveSeriesSlug(defaultSlug);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load manga library.');
-      setLoading(false);
+      if (!hadInstantBoot) {
+        setError(err instanceof Error ? err.message : 'Unable to load manga library.');
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -527,37 +963,114 @@ export default function App() {
     void fetchLibrary();
   }, [fetchLibrary]);
 
-  // Load manifest + scraped manifest + Firestore shared chapters whenever activeSeries changes
+  // Load manifest + scraped status + scoped private Firestore chapters/progress/bookmarks for activeSeries
+  // Uses memory + IndexedDB cache immediately (stale-while-revalidate) to eliminate loading spinners.
   useEffect(() => {
     if (!activeSeries) return;
 
+    const slug = activeSeries.series_slug;
+    const isSignedInReady = Boolean(user && profileReady);
+    const alreadyBootstrapped = bootstrappedSlugRef.current === slug;
+
     let cancelled = false;
-    setLoading(true);
     setError(null);
     setUpdateState({ checking: false, result: null, error: null });
+    setCloudChaptersCursor(null);
+    setCloudChaptersHasMore(false);
+    setActiveBookmarksCursor(null);
+    setActiveBookmarksHasMore(false);
+
+    // If bootstrap already loaded manifest + scraped status + chapter for this slug (and user is guest),
+    // skip the redundant network round-trips!
+    if (alreadyBootstrapped && !isSignedInReady) {
+      bootstrappedSlugRef.current = null;
+      return;
+    }
+    if (alreadyBootstrapped) {
+      bootstrappedSlugRef.current = null;
+    }
+
+    const syncCachedManifest = getCachedManifestSync(slug, activeProfileId);
+    if (syncCachedManifest) {
+      if (syncCachedManifest.manifest) setManifest(syncCachedManifest.manifest);
+      if (syncCachedManifest.scrapeStatus?.chapters?.length) {
+        setScrapedChapters(syncCachedManifest.scrapeStatus.chapters);
+        setScrapeJobs((prev) => ({ ...prev, [slug]: syncCachedManifest.scrapeStatus! }));
+      }
+    } else if (!chapterData) {
+      setLoading(true);
+    }
 
     const loadAllSources = async () => {
-      const slug = activeSeries.series_slug;
+      // Hydrate from IndexedDB immediately if available while network revalidates
+      if (!syncCachedManifest) {
+        const idbCached = await getCachedManifest(slug, activeProfileId);
+        if (!cancelled && idbCached) {
+          if (idbCached.manifest) setManifest(idbCached.manifest);
+          if (idbCached.scrapeStatus?.chapters?.length) {
+            setScrapedChapters(idbCached.scrapeStatus.chapters);
+            setScrapeJobs((prev) => ({ ...prev, [slug]: idbCached.scrapeStatus! }));
+          }
+        }
+      }
 
-      const manifestPromise = activeSeries.manifest_url
-        ? fetch(activeSeries.manifest_url)
-            .then((r) => (r.ok ? (r.json() as Promise<SeriesManifest>) : null))
-            .catch(() => null)
-        : Promise.resolve(null);
+      const manifestPromise =
+        alreadyBootstrapped && manifest?.series_slug === slug
+          ? Promise.resolve(manifest)
+          : activeSeries.manifest_url
+          ? fetch(resolveApiUrl(activeSeries.manifest_url))
+              .then((r) => (r.ok ? (r.json() as Promise<SeriesManifest>) : null))
+              .catch(() => null)
+          : Promise.resolve(null);
 
-      const scrapedPromise = fetch(`/api/series/scrape-status/${encodeURIComponent(slug)}`)
-        .then((r) => (r.ok ? (r.json() as Promise<ScrapeJobStatus>) : null))
-        .catch(() => null);
+      const scrapedPromise =
+        alreadyBootstrapped && scrapeJobs[slug]
+          ? Promise.resolve(scrapeJobs[slug])
+          : fetch(resolveApiUrl(`/api/series/scrape-status/${encodeURIComponent(slug)}`))
+              .then((r) => (r.ok ? (r.json() as Promise<ScrapeJobStatus>) : null))
+              .catch(() => null);
 
-      const isInFirestoreGallery = sharedSeries.some((s) => s.series_slug === slug);
-      const sharedPromise = isInFirestoreGallery
-        ? loadSharedSeriesChapters(slug).catch(() => [])
-        : Promise.resolve([]);
+      // Load lightweight paginated chapter summaries (community or private user series)
+      const cloudChaptersPromise = activeSeries.is_community
+        ? loadCommunitySeriesChaptersPage(slug).catch(() => ({
+            items: [] as ChapterSummary[],
+            nextCursor: null as PageCursor,
+            hasMore: false,
+          }))
+        : isSignedInReady && user
+        ? loadUserSeriesChaptersPage(user.uid, slug).catch(() => ({
+            items: [] as ChapterSummary[],
+            nextCursor: null as PageCursor,
+            hasMore: false,
+          }))
+        : Promise.resolve({
+            items: [] as ChapterSummary[],
+            nextCursor: null as PageCursor,
+            hasMore: false,
+          });
 
-      const [manifestData, scrapedData, sharedChs] = await Promise.all([
+      // Single-doc progress read ONLY for the active manga (if not already loaded)
+      const progressPromise =
+        isSignedInReady && user && !loadedProgressSlugsRef.current.has(slug)
+          ? loadSeriesProgressDoc(user.uid, slug).catch(() => null)
+          : Promise.resolve(undefined);
+
+      // Paginated bookmarks read ONLY for the active manga
+      const bookmarksPromise =
+        isSignedInReady && user && !loadedBookmarkSlugsRef.current.has(slug)
+          ? loadSeriesBookmarksPage(user.uid, slug).catch(() => ({
+              items: [] as MangaBookmark[],
+              nextCursor: null as PageCursor,
+              hasMore: false,
+            }))
+          : Promise.resolve(undefined);
+
+      const [manifestData, scrapedData, cloudChPage, progressDoc, bookmarksPage] = await Promise.all([
         manifestPromise,
         scrapedPromise,
-        sharedPromise,
+        cloudChaptersPromise,
+        progressPromise,
+        bookmarksPromise,
       ]);
 
       if (cancelled) return;
@@ -572,8 +1085,28 @@ export default function App() {
         chapters: [],
       };
 
+      setCachedManifest(slug, fallbackManifest, scrapedData, activeProfileId);
       setManifest(fallbackManifest);
-      setSharedChapters(sharedChs);
+      setCloudChapters(cloudChPage.items);
+      setCloudChaptersCursor(cloudChPage.nextCursor);
+      setCloudChaptersHasMore(cloudChPage.hasMore);
+
+      let resolvedCloudLastId = progressBySeries[slug]?.lastChapterId;
+      if (progressDoc !== undefined && isSignedInReady) {
+        loadedProgressSlugsRef.current.add(slug);
+        if (progressDoc) {
+          resolvedCloudLastId = progressDoc.lastChapterId;
+          lastCloudProgressRef.current[slug] = progressDoc;
+          setCloudProgressMap((prev) => ({ ...prev, [slug]: progressDoc }));
+        }
+      }
+
+      if (bookmarksPage !== undefined && isSignedInReady) {
+        loadedBookmarkSlugsRef.current.add(slug);
+        setActiveBookmarksCursor(bookmarksPage.nextCursor);
+        setActiveBookmarksHasMore(bookmarksPage.hasMore);
+        setCloudBookmarks((prev) => mergePaginatedById(prev, bookmarksPage.items));
+      }
 
       if (scrapedData && scrapedData.chapters.length > 0) {
         setScrapedChapters(scrapedData.chapters);
@@ -584,7 +1117,7 @@ export default function App() {
 
       const merged = mergeChaptersLists([
         fallbackManifest.chapters || [],
-        sharedChs,
+        cloudChPage.items,
         scrapedData?.chapters ?? [],
       ]);
 
@@ -595,13 +1128,12 @@ export default function App() {
         return;
       }
 
-      const cloudLastId = progressBySeries[slug]?.lastChapterId;
-      const restoredId = pendingChapterRestoreRef.current || cloudLastId;
+      const restoredId = pendingChapterRestoreRef.current || resolvedCloudLastId;
       pendingChapterRestoreRef.current = null;
 
       if (restoredId && merged.some((c) => c.chapter_id === restoredId)) {
         setCurrentChapterId(restoredId);
-      } else {
+      } else if (!currentChapterId || !merged.some((c) => c.chapter_id === currentChapterId)) {
         setCurrentChapterId(merged[0].chapter_id);
       }
     };
@@ -612,7 +1144,7 @@ export default function App() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeSeries?.series_slug]);
+  }, [activeSeries?.series_slug, user?.uid, profileReady]);
 
   const activeScrapeJob = activeSeries ? scrapeJobs[activeSeries.series_slug] : undefined;
 
@@ -630,18 +1162,51 @@ export default function App() {
 
     return mergeChaptersLists([
       manifest?.chapters ?? [],
-      sharedChapters,
+      cloudChapters,
       activeScrapeJob?.chapters ?? scrapedChapters,
       customList,
     ]);
-  }, [manifest, sharedChapters, activeScrapeJob, scrapedChapters, customChapters]);
+  }, [manifest, cloudChapters, activeScrapeJob, scrapedChapters, customChapters]);
 
-  // Fetch chapter panels whenever currentChapterId changes
+  // Shared coalesced chapter fetcher used by both active chapter loading and background next-chapter prefetch
+  const fetchChapterAndCache = useCallback(
+    async (slug: string, summary: ChapterSummary, profileId: string): Promise<ChapterData> => {
+      const cacheKey = `${profileId}::${slug}::${summary.chapter_id}`;
+      return coalesceInFlight(inFlightChapterFetches, cacheKey, async () => {
+        const rawUrl =
+          summary.data_url ||
+          (summary.source_uri
+            ? `/api/gigaviewer/episode?seriesSlug=${encodeURIComponent(slug)}&url=${encodeURIComponent(summary.source_uri)}&chapterId=${encodeURIComponent(summary.chapter_id)}&chapterNumber=${summary.chapter_number}`
+            : '');
+
+        const fetchUrl = resolveApiUrl(rawUrl);
+        if (!fetchUrl) {
+          throw new Error('Chapter data URL is missing.');
+        }
+
+        const res = await fetch(fetchUrl);
+        if (!res.ok) throw new Error(`Failed to load ${summary.title} (${res.status})`);
+        const data = (await res.json()) as ChapterData;
+        const normalized = normalizeChapterData(data);
+        setCachedChapter(slug, normalized, profileId);
+        bulkSeedWordTranslations(harvestChapterWordGlosses(normalized));
+        return normalized;
+      });
+    },
+    []
+  );
+
+  // Fetch chapter panels on demand whenever currentChapterId changes
+  // Checks Memory LRU -> IndexedDB -> Split Firestore doc -> Coalesced network fetch
   useEffect(() => {
     if (!currentChapterId) return;
 
+    const slug = activeSeries?.series_slug || 'default';
+
     if (customChapters[currentChapterId]) {
-      setChapterData(normalizeChapterData(customChapters[currentChapterId]));
+      const normalized = normalizeChapterData(customChapters[currentChapterId]);
+      setChapterData(normalized);
+      bulkSeedWordTranslations(harvestChapterWordGlosses(normalized));
       setLoading(false);
       setError(null);
       return;
@@ -650,108 +1215,287 @@ export default function App() {
     const summary = allChapterSummaries.find((c) => c.chapter_id === currentChapterId);
     if (!summary) return;
 
-    // If Firestore chapter has inline processed panels, render immediately!
+    // 1. If chapter already has inline panels in memory, render immediately
     if (summary.panels && summary.panels.length > 0) {
-      setChapterData(
-        normalizeChapterData({
-          chapter_id: summary.chapter_id,
-          chapter_number: summary.chapter_number,
-          title: summary.title,
-          title_kana: summary.title_kana,
-          source_uri: summary.source_uri,
-          panels: summary.panels,
-        })
-      );
+      const normalized = normalizeChapterData({
+        chapter_id: summary.chapter_id,
+        chapter_number: summary.chapter_number,
+        title: summary.title,
+        title_kana: summary.title_kana,
+        source_uri: summary.source_uri,
+        panels: summary.panels,
+      });
+      setCachedChapter(slug, normalized, activeProfileId);
+      bulkSeedWordTranslations(harvestChapterWordGlosses(normalized));
+      setChapterData(normalized);
       setLoading(false);
       setError(null);
       return;
     }
 
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-
-    const fetchUrl =
-      summary.data_url ||
-      (summary.source_uri
-        ? `/api/gigaviewer/episode?url=${encodeURIComponent(summary.source_uri)}&chapterId=${encodeURIComponent(summary.chapter_id)}&chapterNumber=${summary.chapter_number}`
-        : '');
-
-    if (!fetchUrl) {
-      setError('Chapter data URL is missing.');
+    // 2. Synchronous in-memory chapter LRU cache hit (0ms — zero spinner!)
+    const syncCached = getCachedChapterSync(slug, summary.chapter_id, activeProfileId);
+    if (syncCached && (!summary.has_spaced_kana || !syncCached.is_live_scraped)) {
+      setChapterData(syncCached);
       setLoading(false);
+      setError(null);
+      if (pendingBookmarkTargetRef.current) {
+        pendingScrollRestoreRef.current = null;
+      } else if (pendingScrollRestoreRef.current !== null) {
+        const targetY = pendingScrollRestoreRef.current;
+        pendingScrollRestoreRef.current = null;
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: targetY, behavior: 'auto' });
+        });
+      }
       return;
     }
 
-    fetch(fetchUrl)
-      .then((res) => {
-        if (!res.ok) throw new Error(`Failed to load ${summary.title} (${res.status})`);
-        return res.json() as Promise<ChapterData>;
-      })
-      .then((data) => {
-        if (cancelled) return;
-        setChapterData(normalizeChapterData(data));
-        setLoading(false);
+    let cancelled = false;
+    setError(null);
 
-        if (pendingBookmarkTargetRef.current) {
-          pendingScrollRestoreRef.current = null;
-        } else if (pendingScrollRestoreRef.current !== null) {
-          const targetY = pendingScrollRestoreRef.current;
-          pendingScrollRestoreRef.current = null;
-          window.requestAnimationFrame(() => {
-            window.scrollTo({ top: targetY, behavior: 'auto' });
+    const applyLoadedChapter = (normalized: ChapterData) => {
+      setChapterData(normalized);
+      setLoading(false);
+      bulkSeedWordTranslations(harvestChapterWordGlosses(normalized));
+      if (librarySeries.length > 0 && activeSeries) {
+        saveBootSnapshot(
+          {
+            library: {
+              default_series: librarySeries[0]?.series_slug || activeSeries.series_slug,
+              series: librarySeries,
+            },
+            activeSeriesSlug: activeSeries.series_slug,
+            manifest,
+            scrapeStatus: activeScrapeJob ?? null,
+            chapter: normalized,
+          },
+          activeProfileId
+        );
+      }
+      if (pendingBookmarkTargetRef.current) {
+        pendingScrollRestoreRef.current = null;
+      } else if (pendingScrollRestoreRef.current !== null) {
+        const targetY = pendingScrollRestoreRef.current;
+        pendingScrollRestoreRef.current = null;
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: targetY, behavior: 'auto' });
+        });
+      }
+    };
+
+    const loadChapterContent = async () => {
+      // 3. Persistent IndexedDB chapter cache hit (survives reloads & restarts, 0 network calls!)
+      const idbCached = await getCachedChapter(slug, summary.chapter_id, activeProfileId);
+      if (cancelled) return;
+      if (idbCached && (!summary.has_spaced_kana || !idbCached.is_live_scraped)) {
+        applyLoadedChapter(normalizeChapterData(idbCached));
+        return;
+      }
+
+      // Only show loading state when we genuinely have to hit the network/Firestore
+      setLoading(true);
+
+      // 4. On-demand single-doc read from split `/chapterPanels/{chapterId}` (community or private)
+      if (summary.has_panels_doc && activeSeries && (activeSeries.is_community || (user && profileReady))) {
+        const cacheKey = `${activeSeries.series_slug}::${summary.chapter_id}`;
+        const cachedPanels = cloudChapterPanelsCacheRef.current.get(cacheKey);
+        const panels =
+          cachedPanels ??
+          (activeSeries.is_community
+            ? await loadCommunityChapterPanels(activeSeries.series_slug, summary.chapter_id).catch(
+                () => null
+              )
+            : user
+            ? await loadUserChapterPanels(user.uid, activeSeries.series_slug, summary.chapter_id).catch(
+                () => null
+              )
+            : null);
+        if (cancelled) return;
+        if (panels && panels.length > 0) {
+          cloudChapterPanelsCacheRef.current.set(cacheKey, panels);
+          const normalized = normalizeChapterData({
+            chapter_id: summary.chapter_id,
+            chapter_number: summary.chapter_number,
+            title: summary.title,
+            title_kana: summary.title_kana,
+            source_uri: summary.source_uri,
+            panels,
           });
+          setCachedChapter(slug, normalized, activeProfileId);
+          applyLoadedChapter(normalized);
+          return;
         }
-      })
-      .catch((err) => {
+      }
+
+      // 5. Coalesced network fetch + cache persistence
+      try {
+        const normalized = await fetchChapterAndCache(slug, summary, activeProfileId);
+        if (cancelled) return;
+        applyLoadedChapter(normalized);
+      } catch (err) {
         if (cancelled) return;
         setError(err instanceof Error ? err.message : 'Unable to load chapter panels.');
         setLoading(false);
-      });
+      }
+    };
+
+    void loadChapterContent();
 
     return () => {
       cancelled = true;
     };
-  }, [currentChapterId, allChapterSummaries, customChapters]);
+  }, [
+    currentChapterId,
+    allChapterSummaries,
+    customChapters,
+    user,
+    profileReady,
+    activeProfileId,
+    activeSeries,
+    fetchChapterAndCache,
+    librarySeries,
+    manifest,
+    activeScrapeJob,
+  ]);
 
-  // Persist reading progress locally & debounce sync to Firestore (>= 2s)
+  // Background idle prefetching:
+  // (a) Warm local word cache from server's persistent dictionary for any unglossed words in this chapter (0 Gemini calls)
+  // (b) Quietly prefetch the NEXT chapter JSON + first 2 panel images so "Next Chapter" opens instantaneously
+  useEffect(() => {
+    if (!chapterData || !activeSeries) return;
+    const slug = activeSeries.series_slug;
+    const chapterKey = `${slug}::${chapterData.chapter_id}`;
+
+    let cancelled = false;
+
+    const runIdleTasks = () => {
+      if (cancelled) return;
+
+      // (a) Single batch server cache lookup for any unglossed words in the active chapter
+      if (!warmedWordChaptersRef.current.has(chapterKey)) {
+        warmedWordChaptersRef.current.add(chapterKey);
+        const missingWords = collectMissingChapterWords(
+          chapterData,
+          (normKey, raw) =>
+            hasCachedWordTranslation(normKey) || Boolean(lookupWordGloss(raw).gloss)
+        );
+        if (missingWords.length > 0) {
+          void fetch(resolveApiUrl('/api/translate/words/cache-lookup'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ words: missingWords }),
+          })
+            .then((r) => (r.ok ? (r.json() as Promise<{ hits?: Record<string, CachedWordTranslation> }>) : null))
+            .then((payload) => {
+              if (!payload?.hits) return;
+              const entries = Object.entries(payload.hits).map(([key, entry]) => ({ key, entry }));
+              if (entries.length > 0) {
+                bulkSeedWordTranslations(entries);
+              }
+            })
+            .catch(() => {});
+        }
+      }
+
+      // (b) Prefetch the next chapter JSON into memory + IndexedDB and warm its first 2 panel images
+      const { next } = getAdjacentChapters(allChapterSummaries, chapterData.chapter_id);
+      if (next && !customChapters[next.chapter_id]) {
+        const existingSync = getCachedChapterSync(slug, next.chapter_id, activeProfileId);
+        if (existingSync) {
+          prefetchChapterImages(existingSync, 2);
+        } else {
+          void getCachedChapter(slug, next.chapter_id, activeProfileId).then((idbHit) => {
+            if (cancelled) return;
+            if (idbHit) {
+              prefetchChapterImages(idbHit, 2);
+              return;
+            }
+            if (next.data_url || next.source_uri) {
+              void fetchChapterAndCache(slug, next, activeProfileId)
+                .then((prefetched) => {
+                  if (!cancelled) prefetchChapterImages(prefetched, 2);
+                })
+                .catch(() => {});
+            }
+          });
+        }
+      }
+    };
+
+    const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number })
+      .requestIdleCallback;
+    const cancelRic = (window as unknown as { cancelIdleCallback?: (id: number) => void })
+      .cancelIdleCallback;
+
+    if (ric) {
+      const handle = ric(runIdleTasks, { timeout: 1500 });
+      return () => {
+        cancelled = true;
+        cancelRic?.(handle);
+      };
+    }
+
+    const timer = window.setTimeout(runIdleTasks, 600);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [chapterData, activeSeries, allChapterSummaries, customChapters, fetchChapterAndCache, activeProfileId]);
+
+  // Persist reading progress per profile & debounce sync to Firestore (>= 3s, skipping no-ops & small jitter)
   const persistProgressRecord = useCallback(
     (seriesSlug: string, nextRecord: SeriesProgressRecord, syncCloudImmediately = false) => {
       setLocalProgressMap((prev) => ({ ...prev, [seriesSlug]: nextRecord }));
-      try {
-        window.localStorage.setItem(
-          PROGRESS_STORAGE_KEY,
-          JSON.stringify({
-            seriesSlug,
-            chapterId: nextRecord.lastChapterId,
-            scrollY: nextRecord.scrollY,
-            readChapters: nextRecord.readChapters,
-            updatedAt: Date.now(),
-          })
-        );
-      } catch {
-        // Ignore storage errors
-      }
+      writeScopedStorage(
+        window.localStorage,
+        PROGRESS_STORAGE_KEY,
+        activeProfileId,
+        JSON.stringify({
+          seriesSlug,
+          chapterId: nextRecord.lastChapterId,
+          scrollY: nextRecord.scrollY,
+          readChapters: nextRecord.readChapters,
+          updatedAt: Date.now(),
+        })
+      );
 
       if (user && profileReady) {
+        setCloudProgressMap((prev) => ({ ...prev, [seriesSlug]: nextRecord }));
+
+        if (!shouldSyncProgressToCloud(lastCloudProgressRef.current[seriesSlug], nextRecord, syncCloudImmediately)) {
+          return;
+        }
+
         if (syncCloudImmediately) {
           if (cloudScrollTimerRef.current !== null) {
             window.clearTimeout(cloudScrollTimerRef.current);
             cloudScrollTimerRef.current = null;
           }
-          void saveSeriesProgressCloud(user.uid, nextRecord).catch(() => {});
+          void saveSeriesProgressCloud(user.uid, nextRecord)
+            .then(() => {
+              lastCloudProgressRef.current[seriesSlug] = nextRecord;
+            })
+            .catch(() => {});
         } else {
           if (cloudScrollTimerRef.current !== null) {
             window.clearTimeout(cloudScrollTimerRef.current);
           }
           cloudScrollTimerRef.current = window.setTimeout(() => {
             cloudScrollTimerRef.current = null;
-            void saveSeriesProgressCloud(user.uid, nextRecord).catch(() => {});
-          }, 2200);
+            if (!shouldSyncProgressToCloud(lastCloudProgressRef.current[seriesSlug], nextRecord, false)) {
+              return;
+            }
+            void saveSeriesProgressCloud(user.uid, nextRecord)
+              .then(() => {
+                lastCloudProgressRef.current[seriesSlug] = nextRecord;
+              })
+              .catch(() => {});
+          }, 3000);
         }
       }
     },
-    [user, profileReady]
+    [user, profileReady, activeProfileId]
   );
 
   // Track scroll position for reading progress
@@ -784,6 +1528,119 @@ export default function App() {
       if (timer !== null) window.clearTimeout(timer);
     };
   }, [activeView, activeSeries, currentChapterId, chapterData, progressBySeries, persistProgressRecord]);
+
+  // Pagination handlers ("Load More" buttons)
+  const handleLoadMoreIsland = useCallback(async () => {
+    if (!user || !profileReady || !cloudIslandCursor || loadingMoreCloudIsland) return;
+    setLoadingMoreCloudIsland(true);
+    try {
+      const page = await loadUserIslandPage(user.uid, {
+        kind: islandFilter,
+        cursor: cloudIslandCursor,
+      });
+      setCloudIslandItems((prev) => mergePaginatedById(prev, page.items));
+      setCloudIslandCursor(page.nextCursor);
+      setCloudIslandHasMore(page.hasMore);
+      setKnownCloudSavedIds((prev) => {
+        const next = new Set(prev);
+        for (const it of page.items) next.add(it.id);
+        return next;
+      });
+    } catch {
+      // Handled by handleFirestoreError
+    } finally {
+      setLoadingMoreCloudIsland(false);
+    }
+  }, [user, profileReady, cloudIslandCursor, loadingMoreCloudIsland, islandFilter]);
+
+  const handleLoadMoreCloudSeries = useCallback(async () => {
+    if (!user || !profileReady || !cloudSeriesCursor || loadingMoreCloudSeries) return;
+    setLoadingMoreCloudSeries(true);
+    try {
+      const page = await loadUserSeriesPage(user.uid, { cursor: cloudSeriesCursor });
+      setCloudSeries((prev) => {
+        const seen = new Set(prev.map((s) => s.series_slug));
+        const next = [...prev];
+        for (const s of page.items) {
+          if (!seen.has(s.series_slug)) {
+            seen.add(s.series_slug);
+            next.push(s);
+          }
+        }
+        return next;
+      });
+      setCloudSeriesCursor(page.nextCursor);
+      setCloudSeriesHasMore(page.hasMore);
+    } catch {
+      // Handled by handleFirestoreError
+    } finally {
+      setLoadingMoreCloudSeries(false);
+    }
+  }, [user, profileReady, cloudSeriesCursor, loadingMoreCloudSeries]);
+
+  const handleLoadMoreCommunitySeries = useCallback(async () => {
+    if (!communitySeriesCursor || loadingMoreCommunitySeries) return;
+    setLoadingMoreCommunitySeries(true);
+    try {
+      const page = await loadCommunitySeriesPage({ cursor: communitySeriesCursor });
+      setCommunitySeries((prev) => {
+        const seen = new Set(prev.map((s) => s.series_slug));
+        const next = [...prev];
+        for (const s of page.items) {
+          if (!seen.has(s.series_slug)) {
+            seen.add(s.series_slug);
+            next.push(s);
+          }
+        }
+        return next;
+      });
+      setCommunitySeriesCursor(page.nextCursor);
+      setCommunitySeriesHasMore(page.hasMore);
+    } catch {
+      // Handled by handleFirestoreError
+    } finally {
+      setLoadingMoreCommunitySeries(false);
+    }
+  }, [communitySeriesCursor, loadingMoreCommunitySeries]);
+
+  const handleLoadMoreCloudChapters = useCallback(async () => {
+    if (!activeSeries || !cloudChaptersCursor || loadingMoreCloudChapters) return;
+    if (!activeSeries.is_community && (!user || !profileReady)) return;
+    setLoadingMoreCloudChapters(true);
+    try {
+      const page = activeSeries.is_community
+        ? await loadCommunitySeriesChaptersPage(activeSeries.series_slug, {
+            cursor: cloudChaptersCursor,
+          })
+        : await loadUserSeriesChaptersPage(user!.uid, activeSeries.series_slug, {
+            cursor: cloudChaptersCursor,
+          });
+      setCloudChapters((prev) => mergeChaptersLists([prev, page.items]));
+      setCloudChaptersCursor(page.nextCursor);
+      setCloudChaptersHasMore(page.hasMore);
+    } catch {
+      // Handled by handleFirestoreError
+    } finally {
+      setLoadingMoreCloudChapters(false);
+    }
+  }, [user, profileReady, activeSeries, cloudChaptersCursor, loadingMoreCloudChapters]);
+
+  const handleLoadMoreBookmarks = useCallback(async () => {
+    if (!user || !profileReady || !activeSeries || !activeBookmarksCursor || loadingMoreBookmarks) return;
+    setLoadingMoreBookmarks(true);
+    try {
+      const page = await loadSeriesBookmarksPage(user.uid, activeSeries.series_slug, {
+        cursor: activeBookmarksCursor,
+      });
+      setCloudBookmarks((prev) => mergePaginatedById(prev, page.items));
+      setActiveBookmarksCursor(page.nextCursor);
+      setActiveBookmarksHasMore(page.hasMore);
+    } catch {
+      // Handled by handleFirestoreError
+    } finally {
+      setLoadingMoreBookmarks(false);
+    }
+  }, [user, profileReady, activeSeries, activeBookmarksCursor, loadingMoreBookmarks]);
 
   const { prev: prevChapter, next: nextChapter } = useMemo(
     () => getAdjacentChapters(allChapterSummaries, currentChapterId),
@@ -849,6 +1706,7 @@ export default function App() {
       const speechText = prepareJapaneseSpeechText(params.kana, params.originalJp);
       if (!speechText) return;
 
+      setActionNotice(null);
       setSpeakingId(null);
       setLoadingSpeechId(params.id);
 
@@ -866,9 +1724,20 @@ export default function App() {
           setLoadingSpeechId((cur) => (cur === params.id ? null : cur));
           setSpeakingId((cur) => (cur === params.id ? null : cur));
         },
-        onError: () => {
+        onAuthRequired: (message) => {
           setLoadingSpeechId((cur) => (cur === params.id ? null : cur));
           setSpeakingId((cur) => (cur === params.id ? null : cur));
+          setActionNotice({ message, requiresAuth: true });
+        },
+        onRateLimited: (message) => {
+          setLoadingSpeechId((cur) => (cur === params.id ? null : cur));
+          setSpeakingId((cur) => (cur === params.id ? null : cur));
+          setActionNotice({ message, requiresAuth: false });
+        },
+        onError: (message) => {
+          setLoadingSpeechId((cur) => (cur === params.id ? null : cur));
+          setSpeakingId((cur) => (cur === params.id ? null : cur));
+          setActionNotice({ message, requiresAuth: false });
         },
       });
     },
@@ -985,7 +1854,8 @@ export default function App() {
 
       if (alreadyBookmarked) {
         if (user && profileReady) {
-          void deleteCloudBookmark(user.uid, id);
+          setCloudBookmarks((prev) => removeBookmark(prev, id));
+          void deleteCloudBookmark(user.uid, id).catch(() => {});
           return;
         }
         setLocalBookmarks((prev) => removeBookmark(prev, id));
@@ -1013,7 +1883,9 @@ export default function App() {
       };
 
       if (user && profileReady) {
-        void upsertCloudBookmark(user.uid, { ...nextRecord, id, savedAt: Date.now() });
+        const savedAt = Date.now();
+        setCloudBookmarks((prev) => upsertBookmark(prev, { ...nextRecord, savedAt }));
+        void upsertCloudBookmark(user.uid, { ...nextRecord, id, savedAt }).catch(() => {});
         return;
       }
 
@@ -1025,7 +1897,8 @@ export default function App() {
   const handleDeleteBookmark = useCallback(
     (id: string) => {
       if (user && profileReady) {
-        void deleteCloudBookmark(user.uid, id);
+        setCloudBookmarks((prev) => removeBookmark(prev, id));
+        void deleteCloudBookmark(user.uid, id).catch(() => {});
         return;
       }
       setLocalBookmarks((prev) => removeBookmark(prev, id));
@@ -1081,9 +1954,10 @@ export default function App() {
     async (series: SeriesEntry) => {
       const slug = series.series_slug;
       try {
-        const res = await fetch('/api/series/auto-scrape', {
+        const authHeaders = await getFirebaseAuthHeaders();
+        const res = await fetch(resolveApiUrl('/api/series/auto-scrape'), {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
           body: JSON.stringify({
             seriesSlug: slug,
             englishTitle: series.english_title,
@@ -1093,6 +1967,10 @@ export default function App() {
         });
         const initial = (await res.json()) as ScrapeJobStatus & { error?: string };
         if (!res.ok) {
+          const errMsg = initial.error || 'Could not start auto-scrape.';
+          if (res.status === 401 || res.status === 429) {
+            setActionNotice({ message: errMsg, requiresAuth: res.status === 401 });
+          }
           setScrapeJobs((prev) => ({
             ...prev,
             [slug]: {
@@ -1100,7 +1978,7 @@ export default function App() {
               status: 'error',
               discoveredCount: 0,
               maxChapters: 350,
-              error: initial.error || 'Could not start auto-scrape.',
+              error: errMsg,
               chapters: [],
             },
           }));
@@ -1115,7 +1993,9 @@ export default function App() {
 
         const poll = async () => {
           try {
-            const statusRes = await fetch(`/api/series/scrape-status/${encodeURIComponent(slug)}`);
+            const statusRes = await fetch(
+              resolveApiUrl(`/api/series/scrape-status/${encodeURIComponent(slug)}`)
+            );
             if (!statusRes.ok) return;
             const statusData = (await statusRes.json()) as ScrapeJobStatus;
             setScrapeJobs((prev) => ({ ...prev, [slug]: statusData }));
@@ -1146,8 +2026,17 @@ export default function App() {
 
               if (user && profileReady && statusData.chapters.length > 0) {
                 try {
-                  await publishSeriesToGallery(user, updatedSeries);
-                  await publishChaptersToGallery(user, slug, statusData.chapters);
+                  const existingChIds = new Set(cloudChapters.map((c) => c.chapter_id));
+                  await publishUserSeriesAndChaptersAtomic(
+                    user.uid,
+                    updatedSeries,
+                    statusData.chapters,
+                    existingChIds
+                  );
+                  setCloudSeries((prev) => [
+                    ...prev.filter((s) => s.series_slug !== slug),
+                    updatedSeries,
+                  ]);
                 } catch {
                   // Non-fatal if user lacks verified email or quota hit
                 }
@@ -1176,15 +2065,16 @@ export default function App() {
         }));
       }
     },
-    [activeSeriesSlug, user, profileReady]
+    [activeSeriesSlug, user, profileReady, cloudChapters]
   );
 
   const handleConvertAllCloud = useCallback(
     async (runCloudOcr = true) => {
       try {
-        const res = await fetch('/api/series/convert-all', {
+        const authHeaders = await getFirebaseAuthHeaders();
+        const res = await fetch(resolveApiUrl('/api/series/convert-all'), {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
           body: JSON.stringify({
             runCloudOcr,
             ocrChaptersPerSeries: runCloudOcr ? 1000 : 0,
@@ -1197,10 +2087,14 @@ export default function App() {
         });
         const initial = (await res.json()) as BatchConvertStatus & { error?: string };
         if (!res.ok) {
+          const errMsg = initial.error || 'Could not start cloud batch conversion.';
+          if (res.status === 401 || res.status === 403) {
+            setActionNotice({ message: errMsg, requiresAuth: res.status === 401 });
+          }
           setBatchConvertState((prev) => ({
             ...prev,
             status: 'error',
-            error: initial.error || 'Could not start cloud batch conversion.',
+            error: errMsg,
           }));
           return;
         }
@@ -1212,7 +2106,7 @@ export default function App() {
 
         const pollBatch = async () => {
           try {
-            const stRes = await fetch('/api/series/convert-all-status');
+            const stRes = await fetch(resolveApiUrl('/api/series/convert-all-status'));
             if (!stRes.ok) return;
             const stData = (await stRes.json()) as BatchConvertStatus;
             setBatchConvertState(stData);
@@ -1270,9 +2164,10 @@ export default function App() {
     setChapterConverting(true);
     setChapterConvertError(null);
     try {
-      const res = await fetch('/api/series/convert-chapter', {
+      const authHeaders = await getFirebaseAuthHeaders();
+      const res = await fetch(resolveApiUrl('/api/series/convert-chapter'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
         body: JSON.stringify({
           seriesSlug: activeSeries.series_slug,
           chapterId: chapterData.chapter_id,
@@ -1282,7 +2177,11 @@ export default function App() {
       });
       const payload = await res.json();
       if (!res.ok) {
-        setChapterConvertError(payload.error || 'Cloud spaced-kana conversion failed.');
+        const errMsg = payload.error || 'Cloud spaced-kana conversion failed.';
+        if (res.status === 401 || res.status === 429) {
+          setActionNotice({ message: errMsg, requiresAuth: res.status === 401 });
+        }
+        setChapterConvertError(errMsg);
         return;
       }
       const converted = normalizeChapterData(payload as ChapterData);
@@ -1290,11 +2189,11 @@ export default function App() {
       setCustomChapters((prev) => ({ ...prev, [converted.chapter_id]: converted }));
       if (user && profileReady) {
         try {
-          await publishSeriesToGallery(user, {
+          const updatedSeries: SeriesEntry = {
             ...activeSeries,
             chapter_count: Math.max(activeSeries.chapter_count, allChapterSummaries.length),
-          });
-          await publishChaptersToGallery(user, activeSeries.series_slug, [
+          };
+          await publishUserSeriesAndChaptersAtomic(user.uid, updatedSeries, [
             {
               chapter_id: converted.chapter_id,
               chapter_number: converted.chapter_number,
@@ -1307,6 +2206,15 @@ export default function App() {
               fullPanels: converted.panels,
             },
           ]);
+          cloudChapterPanelsCacheRef.current.set(
+            `${activeSeries.series_slug}::${converted.chapter_id}`,
+            converted.panels
+          );
+          setCachedChapter(activeSeries.series_slug, converted, activeProfileId);
+          setCloudSeries((prev) => [
+            ...prev.filter((s) => s.series_slug !== activeSeries.series_slug),
+            updatedSeries,
+          ]);
         } catch {
           // Non-fatal
         }
@@ -1316,7 +2224,7 @@ export default function App() {
     } finally {
       setChapterConverting(false);
     }
-  }, [activeSeries, chapterData, user, profileReady, allChapterSummaries.length]);
+  }, [activeSeries, chapterData, user, profileReady, activeProfileId, allChapterSummaries.length]);
 
   const handleAddAndAutoScrape = useCallback(
     async (series: SeriesEntry) => {
@@ -1326,7 +2234,11 @@ export default function App() {
       ]);
       if (user && profileReady) {
         try {
-          await publishSeriesToGallery(user, series);
+          await publishUserSeriesAndChaptersAtomic(user.uid, series, []);
+          setCloudSeries((prev) => [
+            ...prev.filter((s) => s.series_slug !== series.series_slug),
+            series,
+          ]);
         } catch {
           // Will retry after auto-scrape
         }
@@ -1338,38 +2250,77 @@ export default function App() {
 
   const handleUploadComplete = useCallback(
     async (result: UploadedPipelineResult) => {
-      setCustomSeries((prev) => [
-        ...prev.filter((s) => s.series_slug !== result.series.series_slug),
-        result.series,
-      ]);
-
       const nextCustomChapters: Record<string, ChapterData> = {};
       for (const ch of result.chapters) {
         nextCustomChapters[ch.chapter_id] = ch;
       }
       setCustomChapters((prev) => ({ ...prev, ...nextCustomChapters }));
 
+      const publishInputs = result.chapters.map((ch) => ({
+        chapter_id: ch.chapter_id,
+        chapter_number: ch.chapter_number,
+        title: ch.title,
+        title_kana: ch.title_kana,
+        panel_count: ch.panels.length,
+        data_url: ch.data_url,
+        source_uri: ch.source_uri,
+        has_spaced_kana: true,
+        fullPanels: ch.panels,
+      }));
+
+      let finalActiveSlug = result.series.series_slug;
+
       if (user && profileReady) {
-        await publishSeriesToGallery(user, result.series);
-        await publishChaptersToGallery(
-          user,
-          result.series.series_slug,
-          result.chapters.map((ch) => ({
-            chapter_id: ch.chapter_id,
-            chapter_number: ch.chapter_number,
-            title: ch.title,
-            title_kana: ch.title_kana,
-            panel_count: ch.panels.length,
-            data_url: ch.data_url,
-            source_uri: ch.source_uri,
-            has_spaced_kana: true,
-            fullPanels: ch.panels,
-          }))
-        );
+        // Save to user's private profile library
+        await publishUserSeriesAndChaptersAtomic(user.uid, result.series, publishInputs);
+        for (const ch of result.chapters) {
+          cloudChapterPanelsCacheRef.current.set(
+            `${result.series.series_slug}::${ch.chapter_id}`,
+            ch.panels
+          );
+        }
+        setCloudSeries((prev) => [
+          ...prev.filter((s) => s.series_slug !== result.series.series_slug),
+          result.series,
+        ]);
+
+        // Also publish to the public Community Gallery if toggled on
+        if (result.shareToCommunity) {
+          try {
+            const communityEntry = await publishCommunitySeriesAndChaptersAtomic(
+              user,
+              result.series,
+              publishInputs
+            );
+            finalActiveSlug = communityEntry.series_slug;
+            for (const ch of result.chapters) {
+              cloudChapterPanelsCacheRef.current.set(
+                `${communityEntry.series_slug}::${ch.chapter_id}`,
+                ch.panels
+              );
+            }
+            setCommunitySeries((prev) => [
+              communityEntry,
+              ...prev.filter((s) => s.series_slug !== communityEntry.series_slug),
+            ]);
+          } catch (err) {
+            setActionNotice({
+              message:
+                err instanceof Error
+                  ? `Saved to your profile, but community publish failed: ${err.message}`
+                  : 'Saved to your profile, but community publish failed.',
+            });
+          }
+        }
+      } else {
+        setCustomSeries((prev) => [
+          ...prev.filter((s) => s.series_slug !== result.series.series_slug),
+          result.series,
+        ]);
       }
 
-      setActiveSeriesSlug(result.series.series_slug);
-      setManifest(result.manifest);
+      setActiveSeriesSlug(finalActiveSlug);
+      setManifest({ ...result.manifest, series_slug: finalActiveSlug });
       if (result.chapters[0]) {
         setCurrentChapterId(result.chapters[0].chapter_id);
       }
@@ -1391,9 +2342,10 @@ export default function App() {
     if (!activeSeries) return;
     setUpdateState({ checking: true, result: null, error: null });
     try {
-      const res = await fetch('/api/series/check-updates', {
+      const authHeaders = await getFirebaseAuthHeaders();
+      const res = await fetch(resolveApiUrl('/api/series/check-updates'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
         body: JSON.stringify({
           seriesSlug: activeSeries.series_slug,
           startUrl: activeSeries.start_url,
@@ -1403,10 +2355,14 @@ export default function App() {
       });
       const data = await res.json();
       if (!res.ok) {
+        const errMsg = data.error || 'Update check failed.';
+        if (res.status === 401 || res.status === 429) {
+          setActionNotice({ message: errMsg, requiresAuth: res.status === 401 });
+        }
         setUpdateState({
           checking: false,
           result: null,
-          error: data.error || 'Update check failed.',
+          error: errMsg,
         });
         return;
       }
@@ -1442,6 +2398,38 @@ export default function App() {
     }
   }, []);
 
+  const handleOpenAccountLegal = useCallback((tab: AccountLegalTab = 'account') => {
+    setAccountLegalModalState({ open: true, tab });
+  }, []);
+
+  const handleClearLocalProfileData = useCallback(async () => {
+    const profileToClear = activeProfileId;
+    clearProfileStorage(window.localStorage, profileToClear, PROFILE_STORAGE_KEYS);
+    await clearProfileCaches(profileToClear);
+    if (!user) {
+      setSettings({ ...DEFAULT_SETTINGS });
+      setLocalIslandItems([]);
+      setLocalBookmarks([]);
+      setLocalProgressMap({});
+      setCustomSeries([]);
+      setCustomChapters({});
+    }
+  }, [activeProfileId, user]);
+
+  const handleDeleteAccountAndCloudData = useCallback(async () => {
+    if (!user) return;
+    const uid = user.uid;
+    // 1. Delete all user-owned Firestore documents first while still authenticated
+    await deleteAllUserCloudData(uid);
+    // 2. Wipe all device-local profile storage & IndexedDB caches for this UID
+    clearProfileStorage(window.localStorage, uid, PROFILE_STORAGE_KEYS);
+    await clearProfileCaches(uid);
+    // 3. Permanently delete the Firebase Auth account (reauthenticates if session is stale)
+    await deleteCurrentAuthUser();
+    // 4. Switch active profile cleanly to Guest
+    setLastActiveProfileId(window.localStorage, GUEST_PROFILE_ID);
+  }, [user]);
+
   const activeSeriesTitle = activeSeries
     ? !settings.showOriginalJp && activeSeries.series_title_kana
       ? activeSeries.series_title_kana
@@ -1458,47 +2446,114 @@ export default function App() {
 
   const fetchWordTranslation = useCallback(async (target: InspectionTarget) => {
     const reqId = ++wordTranslateReqRef.current;
-    const cacheKey = `${target.kana}|${target.contextSentenceJp || target.contextSentenceKana || ''}`;
+    const normWord = normalizeWordCacheKey(target.kana);
 
-    setInspectionTarget((prev) =>
-      prev && prev.kind === 'word' && prev.kana === target.kana
-        ? { ...prev, translating: true, translationError: undefined }
-        : prev
-    );
-
-    try {
-      const res = await fetch('/api/translate/word', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          word: target.kana,
-          sentenceKana: target.contextSentenceKana || '',
-          sentenceJp: target.contextSentenceJp || '',
-          sentenceTranslation: target.contextSentenceTranslation || '',
-        }),
-      });
-      const data = (await res.json()) as { translation?: string; kanji?: string; error?: string };
-      if (!res.ok || !data.translation) {
-        throw new Error(data.error || 'Could not translate word.');
-      }
-
-      const resolved = {
-        translation: data.translation.trim(),
-        kanji: (data.kanji || '').trim(),
-      };
-      wordTranslationCacheRef.current.set(cacheKey, resolved);
-
-      if (wordTranslateReqRef.current !== reqId) return;
+    // Double-check persistent word-level cache first (sentence-independent: identical words never translate twice)
+    const cachedHit = getCachedWordTranslation(target.kana);
+    if (cachedHit) {
       setInspectionTarget((prev) => {
         if (!prev || prev.kind !== 'word' || prev.kana !== target.kana) return prev;
         return {
           ...prev,
-          translation: resolved.translation,
-          originalJp: resolved.kanji || prev.originalJp,
+          translation: cachedHit.translation,
+          originalJp: cachedHit.kanji || prev.originalJp,
           translating: false,
           translationError: undefined,
         };
       });
+      return;
+    }
+
+    setInspectionTarget((prev) =>
+      prev && prev.kind === 'word' && prev.kana === target.kana
+        ? { ...prev, translating: true, translationError: undefined, translationRequiresAuth: false }
+        : prev
+    );
+
+    try {
+      const authHeaders = await getFirebaseAuthHeaders();
+      const flightKey = `${normWord || target.kana}|${authHeaders.Authorization ? 'auth' : 'guest'}`;
+      type WordLookupOutcome =
+        | { status: 'ok'; data: CachedWordTranslation }
+        | { status: 'auth_required'; message: string }
+        | { status: 'error'; message: string };
+
+      const outcome = await coalesceInFlight(
+        inFlightWordLookups as unknown as Map<string, Promise<WordLookupOutcome>>,
+        flightKey,
+        async (): Promise<WordLookupOutcome> => {
+          const res = await fetch(resolveApiUrl('/api/translate/word'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...authHeaders },
+            body: JSON.stringify({
+              word: target.kana,
+              sentenceKana: target.contextSentenceKana || '',
+              sentenceJp: target.contextSentenceJp || '',
+              sentenceTranslation: target.contextSentenceTranslation || '',
+            }),
+          });
+          const data = (await res.json()) as {
+            translation?: string;
+            kanji?: string;
+            error?: string;
+            code?: string;
+          };
+          if (res.status === 401 || data.code === 'AUTH_REQUIRED') {
+            return {
+              status: 'auth_required',
+              message: data.error || 'Sign in with Google to translate uncached words.',
+            };
+          }
+          if (!res.ok || !data.translation) {
+            return {
+              status: 'error',
+              message: data.error || 'Translation unavailable right now.',
+            };
+          }
+
+          const built: CachedWordTranslation = {
+            translation: data.translation.trim(),
+            kanji: (data.kanji || '').trim(),
+          };
+          setCachedWordTranslation(target.kana, built);
+          return { status: 'ok', data: built };
+        }
+      );
+
+      if (wordTranslateReqRef.current !== reqId) return;
+      if (outcome.status === 'ok') {
+        setInspectionTarget((prev) => {
+          if (!prev || prev.kind !== 'word' || prev.kana !== target.kana) return prev;
+          return {
+            ...prev,
+            translation: outcome.data.translation,
+            originalJp: outcome.data.kanji || prev.originalJp,
+            translating: false,
+            translationError: undefined,
+            translationRequiresAuth: false,
+          };
+        });
+      } else if (outcome.status === 'auth_required') {
+        setInspectionTarget((prev) => {
+          if (!prev || prev.kind !== 'word' || prev.kana !== target.kana) return prev;
+          return {
+            ...prev,
+            translating: false,
+            translationError: outcome.message,
+            translationRequiresAuth: true,
+          };
+        });
+      } else {
+        setInspectionTarget((prev) => {
+          if (!prev || prev.kind !== 'word' || prev.kana !== target.kana) return prev;
+          return {
+            ...prev,
+            translating: false,
+            translationError: outcome.message,
+            translationRequiresAuth: false,
+          };
+        });
+      }
     } catch {
       if (wordTranslateReqRef.current !== reqId) return;
       setInspectionTarget((prev) => {
@@ -1507,17 +2562,57 @@ export default function App() {
           ...prev,
           translating: false,
           translationError: 'Translation unavailable right now.',
+          translationRequiresAuth: false,
         };
       });
     }
   }, []);
 
+  // Automatically clear sign-in notices and retry pending word translation once the user signs in
+  useEffect(() => {
+    if (!user) return;
+    setActionNotice(null);
+    if (inspectionTarget?.kind === 'word' && inspectionTarget.translationRequiresAuth) {
+      void fetchWordTranslation(inspectionTarget);
+    }
+  }, [user, inspectionTarget, fetchWordTranslation]);
+
+  // On-demand single-doc saved check when inspecting a word/sentence (avoids loading all Island docs)
+  const checkIslandSavedOnDemand = useCallback(
+    (kind: 'word' | 'sentence', kana: string) => {
+      if (!user || !profileReady) return;
+      const id = makeIslandItemId(kind, kana);
+      if (savedItemIds.has(id) || checkedCloudIslandIdsRef.current.has(id)) return;
+      checkedCloudIslandIdsRef.current.add(id);
+      void checkCloudIslandItemExists(user.uid, id)
+        .then((existsInCloud) => {
+          if (existsInCloud) {
+            setKnownCloudSavedIds((prev) => {
+              const next = new Set(prev);
+              next.add(id);
+              return next;
+            });
+          }
+        })
+        .catch(() => {});
+    },
+    [user, profileReady, savedItemIds]
+  );
+
   const handleInspectWord = useCallback(
     (token: ResolvedWordToken, dialogue: DialogueEntry) => {
-      const sentenceKey = `${token.kana}|${dialogue.original_jp || dialogue.spaced_kana}`;
-      const cached = wordTranslationCacheRef.current.get(sentenceKey);
+      checkIslandSavedOnDemand('word', token.kana);
+      // Look up by normalized word ONLY (independent of sentence) so identical words never translate twice
+      const cached = getCachedWordTranslation(token.kana);
       const knownTranslation = cached?.translation || token.gloss || '';
       const knownKanji = cached?.kanji || token.surface || token.kana;
+
+      if (!cached && token.gloss) {
+        setCachedWordTranslation(token.kana, {
+          translation: token.gloss,
+          kanji: token.surface || '',
+        });
+      }
 
       const nextTarget: InspectionTarget = {
         kind: 'word',
@@ -1538,11 +2633,12 @@ export default function App() {
         void fetchWordTranslation(nextTarget);
       }
     },
-    [activeSeries, activeSeriesTitle, activeChapterTitle, fetchWordTranslation]
+    [activeSeries, activeSeriesTitle, activeChapterTitle, fetchWordTranslation, checkIslandSavedOnDemand]
   );
 
   const handleInspectSentence = useCallback(
     (dialogue: DialogueEntry) => {
+      checkIslandSavedOnDemand('sentence', dialogue.spaced_kana);
       setInspectionTarget({
         kind: 'sentence',
         kana: dialogue.spaced_kana,
@@ -1553,7 +2649,7 @@ export default function App() {
         chapterTitle: activeChapterTitle,
       });
     },
-    [activeSeries, activeSeriesTitle, activeChapterTitle]
+    [activeSeries, activeSeriesTitle, activeChapterTitle, checkIslandSavedOnDemand]
   );
 
   const handleToggleSaveInspection = useCallback(
@@ -1572,9 +2668,44 @@ export default function App() {
 
       if (user && profileReady) {
         if (alreadySaved) {
-          void deleteCloudIslandItem(user.uid, id);
+          setCloudIslandItems((prev) => removeIslandItem(prev, id));
+          setKnownCloudSavedIds((prev) => {
+            const next = new Set(prev);
+            next.delete(id);
+            return next;
+          });
+          setCloudIslandCounts((prev) =>
+            prev
+              ? {
+                  all: Math.max(0, prev.all - 1),
+                  word: target.kind === 'word' ? Math.max(0, prev.word - 1) : prev.word,
+                  sentence: target.kind === 'sentence' ? Math.max(0, prev.sentence - 1) : prev.sentence,
+                }
+              : prev
+          );
+          void deleteCloudIslandItem(user.uid, id).catch(() => {});
         } else {
-          void upsertCloudIslandItem(user.uid, { ...cleanItem, id, savedAt: Date.now() });
+          const savedAt = Date.now();
+          const nextItem: LanguageIslandItem = { ...cleanItem, id, savedAt };
+          if (islandFilter === 'all' || islandFilter === target.kind) {
+            setCloudIslandItems((prev) => [nextItem, ...prev.filter((it) => it.id !== id)]);
+          }
+          setKnownCloudSavedIds((prev) => {
+            const next = new Set(prev);
+            next.add(id);
+            return next;
+          });
+          checkedCloudIslandIdsRef.current.add(id);
+          setCloudIslandCounts((prev) =>
+            prev
+              ? {
+                  all: prev.all + 1,
+                  word: target.kind === 'word' ? prev.word + 1 : prev.word,
+                  sentence: target.kind === 'sentence' ? prev.sentence + 1 : prev.sentence,
+                }
+              : prev
+          );
+          void upsertCloudIslandItem(user.uid, { ...cleanItem, id, savedAt }).catch(() => {});
         }
         return;
       }
@@ -1586,18 +2717,37 @@ export default function App() {
         return upsertIslandItem(prev, cleanItem);
       });
     },
-    [savedItemIds, user, profileReady]
+    [savedItemIds, user, profileReady, islandFilter]
   );
 
   const handleRemoveIslandItem = useCallback(
     (id: string) => {
       if (user && profileReady) {
-        void deleteCloudIslandItem(user.uid, id);
+        const targetItem = cloudIslandItems.find((it) => it.id === id);
+        setCloudIslandItems((prev) => removeIslandItem(prev, id));
+        setKnownCloudSavedIds((prev) => {
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        });
+        if (targetItem) {
+          setCloudIslandCounts((prev) =>
+            prev
+              ? {
+                  all: Math.max(0, prev.all - 1),
+                  word: targetItem.kind === 'word' ? Math.max(0, prev.word - 1) : prev.word,
+                  sentence:
+                    targetItem.kind === 'sentence' ? Math.max(0, prev.sentence - 1) : prev.sentence,
+                }
+              : prev
+          );
+        }
+        void deleteCloudIslandItem(user.uid, id).catch(() => {});
         return;
       }
       setLocalIslandItems((prev) => removeIslandItem(prev, id));
     },
-    [user, profileReady]
+    [user, profileReady, cloudIslandItems]
   );
 
   const inspectionIsSaved = inspectionTarget
@@ -1618,10 +2768,11 @@ export default function App() {
     >
       {/* Breathable Top Bar: Mobile shows Brand + Account + Display; Desktop shows full top nav */}
       <header
-        className="sticky top-0 z-30 h-14 border-b px-3 sm:px-6 flex items-center justify-between gap-3 sm:gap-6 max-w-full"
+        className="sticky top-0 z-30 min-h-14 border-b px-3 sm:px-6 flex items-center justify-between gap-3 sm:gap-6 max-w-full"
         style={{
           backgroundColor: 'var(--reader-bg)',
           borderColor: 'var(--reader-border)',
+          paddingTop: 'env(safe-area-inset-top, 0px)',
         }}
       >
         {/* Zone 1: Brand Title */}
@@ -1680,7 +2831,7 @@ export default function App() {
               borderBottomColor: activeView === 'island' ? 'var(--reader-accent)' : 'transparent',
             }}
           >
-            {islandItems.length > 0 ? `Island (${islandItems.length})` : 'Island'}
+            {islandBadgeCount > 0 ? `Island (${islandBadgeCount})` : 'Island'}
           </button>
 
           <button
@@ -1757,41 +2908,124 @@ export default function App() {
         </div>
       </header>
 
+      {/* Non-intrusive Action / Sign-In Notice Banner (for uncached audio, OCR, upload, or rate limits) */}
+      {actionNotice && !inspectionTarget && (
+        <div
+          role="status"
+          data-testid="action-notice-banner"
+          className="border-b px-4 sm:px-6 py-3"
+          style={{
+            backgroundColor: 'var(--reader-surface)',
+            borderColor: 'var(--reader-border)',
+          }}
+        >
+          <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs sm:text-sm font-semibold leading-snug">
+              {actionNotice.message}
+            </p>
+            <div className="flex items-center gap-2 shrink-0">
+              {actionNotice.requiresAuth && !user && (
+                <button
+                  type="button"
+                  data-testid="action-notice-signin-btn"
+                  onClick={() => void handleGoogleSignIn()}
+                  className="min-h-[40px] px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
+                  style={{
+                    backgroundColor: 'var(--reader-accent)',
+                    color: 'var(--reader-accent-fg)',
+                  }}
+                >
+                  <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Sign in with Google</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setActionNotice(null)}
+                aria-label="Dismiss notice"
+                className="min-h-[40px] min-w-[40px] rounded-xl border flex items-center justify-center"
+                style={{ borderColor: 'var(--reader-border)' }}
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Main Content (with bottom safe padding for fixed mobile tab bar) */}
       <main className="flex-1 w-full max-w-full min-w-0 pb-20 sm:pb-0">
         {activeView === 'gallery' ? (
-          <MangaGalleryView
-            user={user}
-            authReady={authReady}
-            authError={authError}
-            seriesList={allSeries}
-            activeSeriesSlug={activeSeries?.series_slug ?? ''}
-            progressBySeries={progressBySeries}
-            bookmarks={bookmarks}
-            scrapeJobs={scrapeJobs}
-            batchConvertState={batchConvertState}
-            showOriginalJp={settings.showOriginalJp}
-            onSignIn={() => void handleGoogleSignIn()}
-            onSignOut={() => void handleSignOut()}
-            onSelectSeries={handleSelectSeries}
-            onJumpToBookmark={handleJumpToBookmark}
-            onAddAndAutoScrape={handleAddAndAutoScrape}
-            onAutoScrapeSeries={handleAutoScrapeSeries}
-            onConvertAllCloud={handleConvertAllCloud}
-            onOpenUploadModal={() => setIsUploadModalOpen(true)}
-          />
+          <Suspense
+            fallback={
+              <div className="py-20 text-center text-sm" style={{ color: 'var(--reader-text-muted)' }}>
+                Loading gallery...
+              </div>
+            }
+          >
+            <MangaGalleryView
+              user={user}
+              authReady={authReady}
+              authError={authError}
+              seriesList={allSeries}
+              activeSeriesSlug={activeSeries?.series_slug ?? ''}
+              progressBySeries={progressBySeries}
+              bookmarks={bookmarks}
+              scrapeJobs={scrapeJobs}
+              batchConvertState={batchConvertState}
+              showOriginalJp={settings.showOriginalJp}
+              onSignIn={() => void handleGoogleSignIn()}
+              onSignOut={() => void handleSignOut()}
+              onSelectSeries={handleSelectSeries}
+              onJumpToBookmark={handleJumpToBookmark}
+              onAddAndAutoScrape={handleAddAndAutoScrape}
+              onAutoScrapeSeries={handleAutoScrapeSeries}
+              onConvertAllCloud={handleConvertAllCloud}
+              onOpenUploadModal={() => setIsUploadModalOpen(true)}
+              onOpenAccountLegal={handleOpenAccountLegal}
+              hasMoreCloudSeries={Boolean(user && profileReady && cloudSeriesHasMore)}
+              loadingMoreCloudSeries={loadingMoreCloudSeries}
+              onLoadMoreCloudSeries={() => void handleLoadMoreCloudSeries()}
+              hasMoreCommunitySeries={communitySeriesHasMore}
+              loadingMoreCommunitySeries={loadingMoreCommunitySeries}
+              onLoadMoreCommunitySeries={() => void handleLoadMoreCommunitySeries()}
+            />
+          </Suspense>
         ) : activeView === 'pipeline' ? (
-          <PipelineGuideView onOpenUploadModal={() => setIsUploadModalOpen(true)} />
+          <Suspense
+            fallback={
+              <div className="py-20 text-center text-sm" style={{ color: 'var(--reader-text-muted)' }}>
+                Loading pipeline guide...
+              </div>
+            }
+          >
+            <PipelineGuideView onOpenUploadModal={() => setIsUploadModalOpen(true)} />
+          </Suspense>
         ) : activeView === 'island' ? (
-          <LanguageIslandView
-            items={islandItems}
-            settings={settings}
-            speakingId={speakingId}
-            loadingSpeechId={loadingSpeechId}
-            onSpeakText={handleSpeakJapanese}
-            onRemoveItem={handleRemoveIslandItem}
-            onBackToReader={() => setActiveView('reader')}
-          />
+          <Suspense
+            fallback={
+              <div className="py-20 text-center text-sm" style={{ color: 'var(--reader-text-muted)' }}>
+                Loading Language Island...
+              </div>
+            }
+          >
+            <LanguageIslandView
+              items={islandItems}
+              settings={settings}
+              speakingId={speakingId}
+              loadingSpeechId={loadingSpeechId}
+              serverCounts={user && profileReady ? cloudIslandCounts : null}
+              activeFilter={islandFilter}
+              onFilterChange={setIslandFilter}
+              loadingItems={Boolean(user && profileReady && loadingCloudIsland)}
+              hasMore={Boolean(user && profileReady && cloudIslandHasMore)}
+              loadingMore={loadingMoreCloudIsland}
+              onLoadMore={() => void handleLoadMoreIsland()}
+              onSpeakText={handleSpeakJapanese}
+              onRemoveItem={handleRemoveIslandItem}
+              onBackToReader={() => setActiveView('reader')}
+            />
+          </Suspense>
         ) : (
           <div className="w-full lg:max-w-6xl lg:mx-auto lg:px-6 lg:py-8 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10 items-start">
             {/* Primary Vertical Graphic-Novel Stream */}
@@ -2130,7 +3364,7 @@ export default function App() {
                         color: 'var(--reader-text)',
                       }}
                     >
-                      Upload Python Results
+                      Upload PDF / Python
                     </button>
                   </div>
                 </div>
@@ -2217,6 +3451,7 @@ export default function App() {
                 settings={settings}
                 onChange={setSettings}
                 onPreviewVoice={handlePreviewVoice}
+                onOpenAccountLegal={handleOpenAccountLegal}
               />
             </aside>
           </div>
@@ -2239,7 +3474,7 @@ export default function App() {
             { id: 'gallery', label: 'Gallery', icon: LayoutGrid },
             {
               id: 'island',
-              label: islandItems.length > 0 ? `Island (${islandItems.length})` : 'Island',
+              label: islandBadgeCount > 0 ? `Island (${islandBadgeCount})` : 'Island',
               icon: Bookmark,
             },
             { id: 'pipeline', label: 'Pipeline', icon: Terminal },
@@ -2276,6 +3511,7 @@ export default function App() {
         settings={settings}
         onChange={setSettings}
         onPreviewVoice={handlePreviewVoice}
+        onOpenAccountLegal={handleOpenAccountLegal}
         onClose={() => setIsDisplayDrawerOpen(false)}
       />
 
@@ -2301,15 +3537,30 @@ export default function App() {
         onImportLocalChapter={handleImportLocalChapter}
         onOpenGallery={() => setActiveView('gallery')}
         onOpenUploadModal={() => setIsUploadModalOpen(true)}
+        hasMoreChapters={Boolean(user && profileReady && cloudChaptersHasMore)}
+        loadingMoreChapters={loadingMoreCloudChapters}
+        onLoadMoreChapters={() => void handleLoadMoreCloudChapters()}
+        hasMoreBookmarks={Boolean(user && profileReady && activeBookmarksHasMore)}
+        loadingMoreBookmarks={loadingMoreBookmarks}
+        onLoadMoreBookmarks={() => void handleLoadMoreBookmarks()}
         onClose={() => setIsChapterDrawerOpen(false)}
       />
 
-      <UploadPipelineModal
-        isOpen={isUploadModalOpen}
-        isSignedIn={Boolean(user && profileReady)}
-        onUploadComplete={handleUploadComplete}
-        onClose={() => setIsUploadModalOpen(false)}
-      />
+      {isUploadModalOpen && (
+        <Suspense fallback={null}>
+          <UploadPipelineModal
+            isOpen={isUploadModalOpen}
+            isSignedIn={Boolean(user && profileReady)}
+            onSignIn={() => void handleGoogleSignIn()}
+            onOpenPipelineGuide={() => {
+              setIsUploadModalOpen(false);
+              setActiveView('pipeline');
+            }}
+            onUploadComplete={handleUploadComplete}
+            onClose={() => setIsUploadModalOpen(false)}
+          />
+        </Suspense>
+      )}
 
       <InspectionModal
         target={inspectionTarget}
@@ -2317,21 +3568,46 @@ export default function App() {
         settings={settings}
         speakingId={speakingId}
         loadingSpeechId={loadingSpeechId}
+        speechNotice={actionNotice}
         onSpeakText={handleSpeakJapanese}
         onRetryTranslation={(t) => void fetchWordTranslation(t)}
+        onSignIn={() => void handleGoogleSignIn()}
         onChangeTranslationScale={(nextScale) =>
           setSettings((prev) => ({ ...prev, translationScale: nextScale }))
         }
         onToggleSave={handleToggleSaveInspection}
-        onClose={() => setInspectionTarget(null)}
+        onClose={() => {
+          setInspectionTarget(null);
+          setActionNotice(null);
+        }}
       />
 
-      <PanelLightbox
-        panel={lightboxState?.panel ?? null}
-        panelNumber={lightboxState?.panelNumber ?? 1}
-        settings={settings}
-        onClose={() => setLightboxState(null)}
-      />
+      {lightboxState && (
+        <Suspense fallback={null}>
+          <PanelLightbox
+            panel={lightboxState.panel}
+            panelNumber={lightboxState.panelNumber}
+            settings={settings}
+            onClose={() => setLightboxState(null)}
+          />
+        </Suspense>
+      )}
+
+      {accountLegalModalState.open && (
+        <Suspense fallback={null}>
+          <AccountLegalModal
+            isOpen={accountLegalModalState.open}
+            initialTab={accountLegalModalState.tab}
+            user={user}
+            activeProfileId={activeProfileId}
+            onSignIn={() => void handleGoogleSignIn()}
+            onSignOut={() => void handleSignOut()}
+            onClearLocalProfileData={handleClearLocalProfileData}
+            onDeleteAccountAndCloudData={handleDeleteAccountAndCloudData}
+            onClose={() => setAccountLegalModalState((prev) => ({ ...prev, open: false }))}
+          />
+        </Suspense>
+      )}
 
       <OfflineIndicator />
     </div>

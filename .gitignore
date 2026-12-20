@@ -1,8 +1,40 @@
+# Dependencies
 node_modules/
-build/
+
+# Build output
 dist/
-coverage/
-.DS_Store
+dist-ssr/
+dev-dist/
+
+# Local environment secrets & private keys (never commit credentials)
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*service-account*.json
+*credentials*.json
+
+# Personal AI Studio chat screenshot uploads (not app assets)
+public/assets/aistudio/
+
+# Runtime generated caches, uploads, and scraped data
+data/cache/
+data/uploads/
+data/scraped/
+data/processed/
+public/data/uploads/
+
+# Native build artifacts (generated locally when running Capacitor)
+ios/App/Pods/
+ios/DerivedData/
+android/.gradle/
+android/app/build/
+android/build/
+
+# Logs, editor, OS & test artifacts
 *.log
-.env*
-!.env.example
+.DS_Store
+.playwright-cli/
+.aistudio/
+coverage/

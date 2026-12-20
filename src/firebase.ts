@@ -1,16 +1,43 @@
 import { initializeApp } from 'firebase/app';
 import {
+  deleteUser,
   getAuth,
   GoogleAuthProvider,
+  reauthenticateWithPopup,
   signInWithPopup,
   signOut,
   type User,
 } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import {
+  doc,
+  getDocFromServer,
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  type Firestore,
+} from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+
+function createCachedFirestore(): Firestore {
+  try {
+    return initializeFirestore(
+      app,
+      {
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
+      },
+      firebaseConfig.firestoreDatabaseId
+    );
+  } catch {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+}
+
+export const db = createCachedFirestore();
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
@@ -76,6 +103,33 @@ export async function signOutUser(): Promise<void> {
   await signOut(auth);
 }
 
+export async function getFirebaseAuthHeaders(): Promise<Record<string, string>> {
+  const current = auth.currentUser;
+  if (!current) return {};
+  try {
+    const token = await current.getIdToken();
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function deleteCurrentAuthUser(): Promise<void> {
+  const current = auth.currentUser;
+  if (!current) return;
+  try {
+    await deleteUser(current);
+  } catch (err) {
+    const code = (err as { code?: string })?.code ?? '';
+    if (code === 'auth/requires-recent-login') {
+      await reauthenticateWithPopup(current, googleProvider);
+      await deleteUser(current);
+      return;
+    }
+    throw err;
+  }
+}
+
 async function testConnection(): Promise<void> {
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
@@ -86,4 +140,8 @@ async function testConnection(): Promise<void> {
   }
 }
 
-void testConnection();
+if (typeof window !== 'undefined') {
+  window.setTimeout(() => {
+    void testConnection();
+  }, 2000);
+}

@@ -8,6 +8,7 @@ interface DisplayDrawerProps {
   settings: ReaderSettings;
   onChange: (next: ReaderSettings) => void;
   onPreviewVoice?: (voice: VoiceId, rate: number) => void;
+  onOpenAccountLegal?: (tab?: 'account' | 'privacy' | 'terms') => void;
   onClose: () => void;
 }
 
@@ -16,6 +17,7 @@ export const DisplayDrawer: React.FC<DisplayDrawerProps> = ({
   settings,
   onChange,
   onPreviewVoice,
+  onOpenAccountLegal,
   onClose,
 }) => {
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -89,6 +91,14 @@ export const DisplayDrawer: React.FC<DisplayDrawerProps> = ({
             settings={settings}
             onChange={onChange}
             onPreviewVoice={onPreviewVoice}
+            onOpenAccountLegal={
+              onOpenAccountLegal
+                ? (tab) => {
+                    onClose();
+                    onOpenAccountLegal(tab);
+                  }
+                : undefined
+            }
           />
         </div>
       </div>

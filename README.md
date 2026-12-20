@@ -1,0 +1,46 @@
+# KanaPanel — Accessible Spaced-Kana Manga Reader
+
+KanaPanel is an open-source, accessibility-first Japanese manga reader and study tool built for low-vision readers and Japanese learners. It displays manga panels with large, high-contrast **spaced hiragana/katakana (wakachigaki)** dialogue, tap-to-inspect word translations, Japanese pronunciation audio, per-manga bookmarks, a personal **Language Island** vocabulary deck (with Anki/Renshuu Island Pack export), and a shared **Community Manga Gallery**.
+
+## Key Features
+
+- **Cloud PDF & Raw Image Conversion (No Python Required):** Upload a `.pdf` chapter (up to 35 MB / 40 pages) or raw manga page images (`.png`, `.jpg`, `.webp`) and the Node.js + Google Cloud backend rasterizes pages via Ghostscript (`-dSAFER`) and runs Gemini Vision batch OCR to generate spaced-kana dialogue, romaji, and English translations automatically.
+- **Optional Local Python OCR Pipeline:** Prefer offline GPU panel cropping with Magi v2 + MangaOCR? Run `pipeline/scrape.py` and `pipeline/process.py` on Linux or Google Colab and upload the processed folder directly.
+- **Shared Community Gallery:** Browse official free portals and community uploads with original author credits, source explanations, and direct links to official publishers.
+- **Accessibility-First Reading:** High-contrast themes (Dark HC, Yellow-on-Black, Light HC, Sepia), BIZ UDPGothic / Noto Sans JP typography, adjustable dialogue & translation font scales, and mobile pinch-to-zoom lightbox.
+- **Aggressive Caching & Cost Protection:** Multi-layer memory + IndexedDB + disk caches ensure cached chapters, word translations, and audio clips play instantaneously without repeat API calls. Uncached AI translations, TTS synthesis, and cloud PDF OCR require verified Google sign-in and enforce per-user hourly/daily rate limits.
+
+## Quick Start (Local Development)
+
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Copy `.env.example` to `.env` and set your own environment variables (never commit `.env` or private keys):
+   ```bash
+   cp .env.example .env
+   ```
+   - `GEMINI_API_KEY` — Server-side Gemini API key (never exposed to browser code)
+   - `ADMIN_EMAILS` — Optional comma-separated list of verified admin email addresses
+   - `ALLOWED_ORIGINS` — Optional comma-separated list of additional HTTPS CORS origins
+   - `VITE_GITHUB_REPO_URL` — Optional public GitHub URL shown in the app
+3. Start the full-stack dev server on port 3000:
+   ```bash
+   npm run dev
+   ```
+4. Run unit tests & type checks:
+   ```bash
+   npx tsx --test src/utils/*.test.ts
+   npm run lint
+   npm run build
+   ```
+
+## Security & Public Repository Hygiene
+
+- **Zero private keys in Git:** `.env`, `*.pem`, `*.key`, and service-account JSON files are gitignored. All Gemini API calls execute strictly server-side in `server.ts`.
+- **Firebase Web Config:** `firebase-applet-config.json` contains only Firebase's public client SDK identifiers (`projectId`, `appId`, public Web API key), which are designed to be shipped in browser bundles and are protected by strict Firestore Security Rules (`firestore.rules`) plus server-side RS256 Firebase ID token verification (`src/utils/serverAuthGuard.ts`).
+- **Firestore Security Rules:** User profiles, bookmarks, reading progress, and Language Island decks are strictly owner-isolated under `/users/{userId}/**`. Public community uploads live under `/communitySeries/{seriesId}` with public read access, verified owner-only writes, and zero email PII stored.
+
+## Creator Attribution & Copyright Notice
+
+KanaPanel is an educational accessibility reader. Bundled and scraped series credit their original creators and link directly to official free publisher portals (such as Shueisha's *Tonari no Young Jump* and *Shonen Jump+*). All manga artwork, characters, and story copyrights belong exclusively to their original authors and publishers. Please support original creators via the official source links provided on every series card.

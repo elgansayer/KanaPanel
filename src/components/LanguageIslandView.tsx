@@ -10,6 +10,13 @@ interface LanguageIslandViewProps {
   settings: ReaderSettings;
   speakingId: string | null;
   loadingSpeechId: string | null;
+  serverCounts?: { all: number; word: number; sentence: number } | null;
+  activeFilter?: FilterMode;
+  onFilterChange?: (mode: FilterMode) => void;
+  loadingItems?: boolean;
+  hasMore?: boolean;
+  loadingMore?: boolean;
+  onLoadMore?: () => void;
   onSpeakText: (params: {
     id: string;
     kana: string;
@@ -20,24 +27,39 @@ interface LanguageIslandViewProps {
   onBackToReader: () => void;
 }
 
-type FilterMode = 'all' | 'word' | 'sentence';
+export type FilterMode = 'all' | 'word' | 'sentence';
 
 export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
   items,
   settings,
   speakingId,
   loadingSpeechId,
+  serverCounts = null,
+  activeFilter,
+  onFilterChange,
+  loadingItems = false,
+  hasMore = false,
+  loadingMore = false,
+  onLoadMore,
   onSpeakText,
   onRemoveItem,
   onBackToReader,
 }) => {
-  const [filter, setFilter] = useState<FilterMode>('all');
+  const [localFilter, setLocalFilter] = useState<FilterMode>('all');
+  const filter = activeFilter ?? localFilter;
+  const setFilter = (next: FilterMode) => {
+    setLocalFilter(next);
+    onFilterChange?.(next);
+  };
   const [query, setQuery] = useState('');
   const [quizMode, setQuizMode] = useState(false);
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
   const [exportError, setExportError] = useState<string | null>(null);
 
   const counts = useMemo(() => {
+    if (serverCounts) {
+      return serverCounts;
+    }
     let words = 0;
     let sentences = 0;
     for (const item of items) {
@@ -45,7 +67,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
       else sentences += 1;
     }
     return { all: items.length, words, sentences };
-  }, [items]);
+  }, [items, serverCounts]);
 
   const filteredItems = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -197,8 +219,8 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
           {(
             [
               { id: 'all', label: `All (${counts.all})` },
-              { id: 'word', label: `Words (${counts.words})` },
-              { id: 'sentence', label: `Sentences (${counts.sentences})` },
+              { id: 'word', label: `Words (${'word' in counts ? counts.word : counts.words})` },
+              { id: 'sentence', label: `Sentences (${'sentence' in counts ? counts.sentence : counts.sentences})` },
             ] as { id: FilterMode; label: string }[]
           ).map((tab) => {
             const active = filter === tab.id;
@@ -245,7 +267,19 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
       </div>
 
       {/* Empty State or Saved Cards */}
-      {items.length === 0 ? (
+      {loadingItems && items.length === 0 ? (
+        <div
+          role="status"
+          className="rounded-2xl border p-8 sm:p-10 text-center space-y-2"
+          style={{
+            backgroundColor: 'var(--reader-surface)',
+            borderColor: 'var(--reader-border)',
+            color: 'var(--reader-text-muted)',
+          }}
+        >
+          <p className="text-base font-semibold">Loading your Language Island...</p>
+        </div>
+      ) : items.length === 0 && (serverCounts ? serverCounts.all === 0 : true) ? (
         <div
           className="rounded-2xl border p-8 sm:p-10 text-center space-y-4"
           style={{
@@ -449,6 +483,26 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
               </article>
             );
           })}
+
+          {hasMore && onLoadMore && (
+            <div className="pt-2 flex justify-center">
+              <button
+                type="button"
+                disabled={loadingMore}
+                onClick={onLoadMore}
+                data-testid="island-load-more-btn"
+                className="min-h-[48px] px-6 rounded-xl border text-sm font-bold inline-flex items-center gap-2 disabled:opacity-55"
+                style={{
+                  borderColor: 'var(--reader-border)',
+                  backgroundColor: 'var(--reader-surface)',
+                  color: 'var(--reader-text)',
+                }}
+              >
+                {loadingMore && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+                <span>{loadingMore ? 'Loading more...' : 'Load More Saved Items'}</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

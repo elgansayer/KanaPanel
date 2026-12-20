@@ -1,11 +1,14 @@
-import React, { useState } from 'react';
-import { Check, Copy, Download, FolderUp } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Check, CloudUpload, Copy, Download, ExternalLink, GitBranch } from 'lucide-react';
 import scrapePySource from '../../pipeline/scrape.py?raw';
 import processPySource from '../../pipeline/process.py?raw';
 import requirementsTxtSource from '../../pipeline/requirements.txt?raw';
 import pipelineReadmeSource from '../../pipeline/README.md?raw';
+import { sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
 
 type FileKey = 'readme' | 'requirements' | 'scrape' | 'process';
+
+const DEFAULT_GITHUB_REPO_URL = 'https://github.com/elgansayer/kanapanel';
 
 interface PipelineGuideViewProps {
   onOpenUploadModal?: () => void;
@@ -58,12 +61,17 @@ const PROJECT_TREE = `kanapanel/
 │   ├── raw/                    # Raw descrambled pages from scrape.py
 │   ├── processed/              # Processed spaced-kana chapters from process.py
 │   ├── scraped/                # Live Node.js auto-scraped episode manifests
-│   └── uploads/                # Uploaded Python pipeline folders served to readers
+│   └── uploads/                # Uploaded PDF/image & Python pipeline folders
 └── src/                        # Accessible mobile-first React + TypeScript + Firebase PWA`;
 
 export const PipelineGuideView: React.FC<PipelineGuideViewProps> = ({ onOpenUploadModal }) => {
   const [activeFile, setActiveFile] = useState<FileKey>('readme');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const githubRepoUrl = useMemo(() => {
+    const configured = (import.meta.env?.VITE_GITHUB_REPO_URL as string | undefined) || '';
+    return sanitizeAttributionUrl(configured) || DEFAULT_GITHUB_REPO_URL;
+  }, []);
 
   const selected = PIPELINE_FILES.find((f) => f.id === activeFile) || PIPELINE_FILES[0];
 
@@ -93,17 +101,17 @@ export const PipelineGuideView: React.FC<PipelineGuideViewProps> = ({ onOpenUplo
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-8">
       <section className="space-y-3">
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight" style={{ textWrap: 'balance' }}>
-          Published App &amp; Python OCR Pipeline
+          Cloud PDF Processing &amp; Optional Python OCR Pipeline
         </h1>
         <p className="text-base leading-relaxed max-w-3xl" style={{ color: 'var(--reader-text-muted)' }}>
-          When you click <strong>Publish</strong>, KanaPanel runs on Node.js with a live GigaViewer{' '}
-          <strong>Auto-Scrape</strong> backend so you can crawl and read every descrambled episode directly in the
-          browser. For GPU panel-cropping and Magi v2 + MangaOCR spaced-kana text, run the Python scripts on your Linux
-          computer (or Google Colab GPU) and upload the resulting folder right into the shared Manga Gallery.
+          <strong>No Python required for most manga:</strong> upload a <strong>.pdf</strong> chapter or raw page images
+          directly from the upload dialog and KanaPanel&apos;s Google Cloud backend will rasterize pages and generate
+          spaced-kana dialogue automatically. If you prefer offline GPU panel-cropping and Magi v2 + MangaOCR on your
+          own Linux PC or Google Colab, follow the optional Python pipeline instructions below.
         </p>
 
-        {onOpenUploadModal && (
-          <div className="pt-1">
+        <div className="pt-1 flex flex-wrap items-center gap-2.5">
+          {onOpenUploadModal && (
             <button
               type="button"
               onClick={onOpenUploadModal}
@@ -113,11 +121,27 @@ export const PipelineGuideView: React.FC<PipelineGuideViewProps> = ({ onOpenUplo
                 color: 'var(--reader-accent-fg)',
               }}
             >
-              <FolderUp className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Upload Processed Python Output Folder</span>
+              <CloudUpload className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Upload PDF / Images or Python Folder</span>
             </button>
-          </div>
-        )}
+          )}
+          <a
+            href={githubRepoUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="pipeline-github-link"
+            className="min-h-[48px] px-5 rounded-xl border font-bold text-sm inline-flex items-center gap-2"
+            style={{
+              borderColor: 'var(--reader-border)',
+              backgroundColor: 'var(--reader-surface)',
+              color: 'var(--reader-text)',
+            }}
+          >
+            <GitBranch className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>View Source on GitHub</span>
+            <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+          </a>
+        </div>
       </section>
 
       {/* Quickstart commands */}

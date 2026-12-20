@@ -3,6 +3,7 @@ import {
   Bookmark,
   BookmarkCheck,
   Loader2,
+  LogIn,
   Minus,
   Plus,
   RefreshCw,
@@ -29,6 +30,7 @@ export interface InspectionTarget {
   chapterTitle: string;
   translating?: boolean;
   translationError?: string;
+  translationRequiresAuth?: boolean;
   contextSentenceKana?: string;
   contextSentenceJp?: string;
   contextSentenceTranslation?: string;
@@ -40,6 +42,7 @@ interface InspectionModalProps {
   settings: ReaderSettings;
   speakingId: string | null;
   loadingSpeechId: string | null;
+  speechNotice?: { message: string; requiresAuth?: boolean } | null;
   onSpeakText: (params: {
     id: string;
     kana: string;
@@ -48,6 +51,7 @@ interface InspectionModalProps {
     rateOverride?: number;
   }) => void;
   onRetryTranslation?: (target: InspectionTarget) => void;
+  onSignIn?: () => void;
   onChangeTranslationScale?: (nextScale: number) => void;
   onToggleSave: (target: InspectionTarget) => void;
   onClose: () => void;
@@ -59,8 +63,10 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
   settings,
   speakingId,
   loadingSpeechId,
+  speechNotice,
   onSpeakText,
   onRetryTranslation,
+  onSignIn,
   onChangeTranslationScale,
   onToggleSave,
   onClose,
@@ -309,6 +315,36 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
               );
             })()}
           </div>
+          {speechNotice && (
+            <div
+              role="status"
+              data-testid="inspect-speech-notice"
+              className="mt-2 rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2.5"
+              style={{
+                borderColor: 'var(--reader-border)',
+                backgroundColor: 'var(--reader-bg)',
+              }}
+            >
+              <p className="text-xs sm:text-sm font-semibold leading-snug">
+                {speechNotice.message}
+              </p>
+              {speechNotice.requiresAuth && onSignIn && (
+                <button
+                  type="button"
+                  data-testid="inspect-speech-signin-btn"
+                  onClick={onSignIn}
+                  className="min-h-[40px] px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shrink-0"
+                  style={{
+                    backgroundColor: 'var(--reader-accent)',
+                    color: 'var(--reader-accent-fg)',
+                  }}
+                >
+                  <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Sign in with Google</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Translation (scaled by translationScale, zero redundant labels or instructional filler) */}
@@ -334,6 +370,38 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
             >
               {target.translation}
             </p>
+          ) : target.translationRequiresAuth ? (
+            <div
+              role="status"
+              data-testid="inspect-auth-required"
+              className="rounded-xl border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              style={{
+                borderColor: 'var(--reader-border)',
+                backgroundColor: 'var(--reader-surface)',
+              }}
+            >
+              <p
+                className="font-semibold leading-snug"
+                style={{ fontSize: `${statusSize}px` }}
+              >
+                {target.translationError || 'Sign in with Google to translate uncached words.'}
+              </p>
+              {onSignIn && (
+                <button
+                  type="button"
+                  data-testid="inspect-signin-btn"
+                  onClick={onSignIn}
+                  className="min-h-[44px] px-4 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 shrink-0"
+                  style={{
+                    backgroundColor: 'var(--reader-accent)',
+                    color: 'var(--reader-accent-fg)',
+                  }}
+                >
+                  <LogIn className="w-4 h-4" aria-hidden="true" />
+                  <span>Sign in with Google</span>
+                </button>
+              )}
+            </div>
           ) : target.translationError ? (
             <div className="flex items-center justify-between gap-3 py-1">
               <p

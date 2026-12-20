@@ -1,4 +1,13 @@
 import type { VoiceId } from '../types/reader';
+import {
+  coalesceInFlight,
+  getLruMapEntry,
+  normalizeTtsCacheKey,
+  setLruMapEntry,
+} from './cacheKeys';
+import { getCachedAudioBlob, setCachedAudioBlob } from './clientCache';
+import { resolveApiUrl } from './profileStorage';
+import { getFirebaseAuthHeaders } from '../firebase';
 
 export interface VoiceOption {
   id: VoiceId;
@@ -49,7 +58,7 @@ export function prepareJapaneseSpeechText(kanaOrJp: string, originalJp?: string)
 }
 
 export function buildTtsCacheKey(voice: VoiceId, kind: 'word' | 'sentence', text: string): string {
-  return `${voice}|${kind}|${text}`;
+  return normalizeTtsCacheKey(voice, kind, text);
 }
 
 export interface SpeechPlaybackRequest {
@@ -61,11 +70,31 @@ export interface SpeechPlaybackRequest {
   onStart?: (source: 'cloud' | 'browser') => void;
   onEnd?: () => void;
   onError?: (message: string) => void;
+  onAuthRequired?: (message: string) => void;
+  onRateLimited?: (message: string) => void;
 }
 
+type AudioFetchOutcome =
+  | { status: 'ok'; blobUrl: string }
+  | { status: 'auth_required'; message: string }
+  | { status: 'rate_limited'; message: string }
+  | { status: 'fallback' };
+
+const MAX_CLIENT_AUDIO_URLS = 120;
 const clientAudioUrlCache = new Map<string, string>();
+const inFlightAudioFetches = new Map<string, Promise<AudioFetchOutcome>>();
 let activeAudioEl: HTMLAudioElement | null = null;
 let activeAbortController: AbortController | null = null;
+
+function rememberAudioBlobUrl(cacheKey: string, blob: Blob): string {
+  const existing = getLruMapEntry(clientAudioUrlCache, cacheKey);
+  if (existing) return existing;
+  const blobUrl = URL.createObjectURL(blob);
+  setLruMapEntry(clientAudioUrlCache, cacheKey, blobUrl, MAX_CLIENT_AUDIO_URLS, (_k, oldUrl) => {
+    URL.revokeObjectURL(oldUrl);
+  });
+  return blobUrl;
+}
 
 export function stopJapaneseSpeech(): void {
   if (activeAbortController) {
@@ -165,55 +194,115 @@ export async function playJapaneseSpeech(req: SpeechPlaybackRequest): Promise<vo
   }
 
   const cacheKey = buildTtsCacheKey(req.voice, req.kind, cleanText);
-  const cachedUrl = clientAudioUrlCache.get(cacheKey);
+
+  // 1. Instant in-memory ObjectURL cache hit (0ms)
+  const cachedUrl = getLruMapEntry(clientAudioUrlCache, cacheKey);
   if (cachedUrl) {
     try {
       await playAudioUrl(cachedUrl, req);
       return;
     } catch {
-      // Fall through to browser speech synthesis
+      // Fall through to persistent cache / network
     }
   }
 
-  // Try real studio-grade Japanese cloud TTS first when online
+  // 2. Persistent IndexedDB audio blob cache hit (survives page reloads & restarts, 0 network calls)
+  const idbBlob = await getCachedAudioBlob(cacheKey);
+  if (idbBlob && idbBlob.size > 0) {
+    const blobUrl = rememberAudioBlobUrl(cacheKey, idbBlob);
+    try {
+      await playAudioUrl(blobUrl, req);
+      return;
+    } catch {
+      // Fall through to network / browser speech
+    }
+  }
+
+  // 3. Server cache hit (free for everyone) or authenticated Gemini TTS (signed-in users only)
   const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
   if (isOnline) {
     const controller = new AbortController();
     activeAbortController = controller;
     try {
-      const res = await fetch('/api/tts/speak', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          text: cleanText,
-          voice: req.voice,
-          kind: req.kind,
-        }),
-        signal: controller.signal,
+      const authHeaders = await getFirebaseAuthHeaders();
+      const requestKey = `${cacheKey}|${authHeaders.Authorization ? 'auth' : 'guest'}`;
+      const outcome = await coalesceInFlight(inFlightAudioFetches, requestKey, async (): Promise<AudioFetchOutcome> => {
+        const res = await fetch(resolveApiUrl('/api/tts/speak'), {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...authHeaders,
+          },
+          body: JSON.stringify({
+            text: cleanText,
+            voice: req.voice,
+            kind: req.kind,
+          }),
+          signal: controller.signal,
+        });
+
+        if (res.status === 401) {
+          let message = 'Sign in with Google to play audio for uncached lines.';
+          try {
+            const payload = (await res.json()) as { error?: string };
+            if (payload.error) message = payload.error;
+          } catch {
+            // default message
+          }
+          return { status: 'auth_required', message };
+        }
+
+        if (res.status === 429) {
+          let message = 'Audio generation limit reached. Cached clips still play freely.';
+          try {
+            const payload = (await res.json()) as { error?: string };
+            if (payload.error) message = payload.error;
+          } catch {
+            // default message
+          }
+          return { status: 'rate_limited', message };
+        }
+
+        if (!res.ok || !(res.headers.get('content-type') || '').includes('audio/')) {
+          return { status: 'fallback' };
+        }
+        const wavBlob = await res.blob();
+        if (wavBlob.size === 0) return { status: 'fallback' };
+        setCachedAudioBlob(cacheKey, wavBlob);
+        return { status: 'ok', blobUrl: rememberAudioBlobUrl(cacheKey, wavBlob) };
       });
 
       if (controller.signal.aborted) return;
 
-      if (res.ok && (res.headers.get('content-type') || '').includes('audio/')) {
-        const wavBlob = await res.blob();
-        if (controller.signal.aborted) return;
-        const blobUrl = URL.createObjectURL(wavBlob);
-        if (clientAudioUrlCache.size >= 60) {
-          const oldestKey = clientAudioUrlCache.keys().next().value;
-          if (oldestKey) {
-            const oldUrl = clientAudioUrlCache.get(oldestKey);
-            if (oldUrl) URL.revokeObjectURL(oldUrl);
-            clientAudioUrlCache.delete(oldestKey);
-          }
-        }
-        clientAudioUrlCache.set(cacheKey, blobUrl);
+      if (outcome.status === 'ok') {
         activeAbortController = null;
-        await playAudioUrl(blobUrl, req);
+        await playAudioUrl(outcome.blobUrl, req);
+        return;
+      }
+
+      if (outcome.status === 'auth_required') {
+        activeAbortController = null;
+        if (req.onAuthRequired) {
+          req.onAuthRequired(outcome.message);
+        } else {
+          req.onError?.(outcome.message);
+        }
+        req.onEnd?.();
+        return;
+      }
+
+      if (outcome.status === 'rate_limited') {
+        activeAbortController = null;
+        if (req.onRateLimited) {
+          req.onRateLimited(outcome.message);
+        } else {
+          req.onError?.(outcome.message);
+        }
+        req.onEnd?.();
         return;
       }
     } catch (err) {
       if (controller.signal.aborted) return;
-      // Fall through to native Japanese browser SpeechSynthesis fallback
       void err;
     } finally {
       if (activeAbortController === controller) {
@@ -222,7 +311,7 @@ export async function playJapaneseSpeech(req: SpeechPlaybackRequest): Promise<vo
     }
   }
 
-  // Offline / fallback: native Japanese browser SpeechSynthesis (ja-JP)
+  // Offline / no-cloud-key fallback: native Japanese browser SpeechSynthesis (ja-JP)
   const startedBrowser = playWithBrowserSpeech(req);
   if (!startedBrowser) {
     req.onError?.('Japanese audio playback is unavailable on this browser.');

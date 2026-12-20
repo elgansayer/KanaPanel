@@ -51,6 +51,12 @@ interface ChapterDrawerProps {
   onOpenGallery: () => void;
   onOpenUploadModal: () => void;
   onClose: () => void;
+  hasMoreChapters?: boolean;
+  loadingMoreChapters?: boolean;
+  onLoadMoreChapters?: () => void;
+  hasMoreBookmarks?: boolean;
+  loadingMoreBookmarks?: boolean;
+  onLoadMoreBookmarks?: () => void;
 }
 
 export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
@@ -76,6 +82,12 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
   onOpenGallery,
   onOpenUploadModal,
   onClose,
+  hasMoreChapters = false,
+  loadingMoreChapters = false,
+  onLoadMoreChapters,
+  hasMoreBookmarks = false,
+  loadingMoreBookmarks = false,
+  onLoadMoreBookmarks,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
@@ -476,6 +488,27 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                       </button>
                     </div>
                   ))}
+
+                  {hasMoreBookmarks && onLoadMoreBookmarks && (
+                    <button
+                      type="button"
+                      disabled={loadingMoreBookmarks}
+                      onClick={onLoadMoreBookmarks}
+                      data-testid="bookmarks-load-more-btn"
+                      className="w-full min-h-[44px] px-4 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-2 disabled:opacity-55"
+                      style={{
+                        borderColor: 'var(--reader-border)',
+                        backgroundColor: 'var(--reader-surface)',
+                        color: 'var(--reader-text)',
+                      }}
+                    >
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 ${loadingMoreBookmarks ? 'animate-spin' : ''}`}
+                        aria-hidden="true"
+                      />
+                      <span>{loadingMoreBookmarks ? 'Loading more bookmarks...' : 'Load More Bookmarks'}</span>
+                    </button>
+                  )}
                 </div>
               )}
             </section>
@@ -608,6 +641,27 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                       </div>
                     );
                   })}
+
+                  {hasMoreChapters && onLoadMoreChapters && (
+                    <button
+                      type="button"
+                      disabled={loadingMoreChapters}
+                      onClick={onLoadMoreChapters}
+                      data-testid="chapters-load-more-btn"
+                      className="w-full min-h-[44px] px-4 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-2 disabled:opacity-55"
+                      style={{
+                        borderColor: 'var(--reader-border)',
+                        backgroundColor: 'var(--reader-surface)',
+                        color: 'var(--reader-text)',
+                      }}
+                    >
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 ${loadingMoreChapters ? 'animate-spin' : ''}`}
+                        aria-hidden="true"
+                      />
+                      <span>{loadingMoreChapters ? 'Loading more chapters...' : 'Load More Chapters'}</span>
+                    </button>
+                  )}
                 </div>
               )}
             </section>

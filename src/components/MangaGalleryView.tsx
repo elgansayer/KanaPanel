@@ -4,12 +4,18 @@ import {
   Bookmark,
   BookOpen,
   Cloud,
-  FolderUp,
+  CloudUpload,
+  ExternalLink,
+  GitBranch,
+  Globe,
   LogIn,
   LogOut,
   Plus,
   RefreshCw,
+  Scale,
   Search,
+  Shield,
+  User as UserIcon,
 } from 'lucide-react';
 import type {
   BatchConvertStatus,
@@ -18,7 +24,12 @@ import type {
   SeriesEntry,
   SeriesProgressRecord,
 } from '../types/reader';
-import { getSeriesBookmarks, validateMangaSeriesInput } from '../utils/readerState';
+import { ALLOWED_GIGAVIEWER_HOSTS, getSeriesBookmarks, validateMangaSeriesInput } from '../utils/readerState';
+import { sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
+
+type GalleryTab = 'all' | 'community' | 'portals';
+
+const DEFAULT_GITHUB_REPO_URL = 'https://github.com/elgansayer/kanapanel';
 
 interface MangaGalleryViewProps {
   user: User | null;
@@ -39,6 +50,13 @@ interface MangaGalleryViewProps {
   onAutoScrapeSeries: (series: SeriesEntry) => Promise<void> | void;
   onConvertAllCloud: (runOcr: boolean) => Promise<void> | void;
   onOpenUploadModal: () => void;
+  onOpenAccountLegal?: (tab?: 'account' | 'privacy' | 'terms') => void;
+  hasMoreCloudSeries?: boolean;
+  loadingMoreCloudSeries?: boolean;
+  onLoadMoreCloudSeries?: () => void;
+  hasMoreCommunitySeries?: boolean;
+  loadingMoreCommunitySeries?: boolean;
+  onLoadMoreCommunitySeries?: () => void;
 }
 
 export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
@@ -60,27 +78,57 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   onAutoScrapeSeries,
   onConvertAllCloud,
   onOpenUploadModal,
+  onOpenAccountLegal,
+  hasMoreCloudSeries = false,
+  loadingMoreCloudSeries = false,
+  onLoadMoreCloudSeries,
+  hasMoreCommunitySeries = false,
+  loadingMoreCommunitySeries = false,
+  onLoadMoreCommunitySeries,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [galleryTab, setGalleryTab] = useState<GalleryTab>('all');
   const [showAddForm, setShowAddForm] = useState(false);
   const [englishTitle, setEnglishTitle] = useState('');
   const [japaneseTitle, setJapaneseTitle] = useState('');
+  const [originalAuthor, setOriginalAuthor] = useState('');
+  const [sourcePublisher, setSourcePublisher] = useState('');
   const [startUrl, setStartUrl] = useState('');
   const [coverUrl, setCoverUrl] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const githubRepoUrl = useMemo(() => {
+    const configured = (import.meta.env?.VITE_GITHUB_REPO_URL as string | undefined) || '';
+    return sanitizeAttributionUrl(configured) || DEFAULT_GITHUB_REPO_URL;
+  }, []);
+
+  const communityCount = useMemo(
+    () => seriesList.filter((s) => s.is_community || s.source_type === 'uploaded').length,
+    [seriesList]
+  );
+
   const filteredSeries = useMemo(() => {
+    const byTab =
+      galleryTab === 'community'
+        ? seriesList.filter((s) => s.is_community || s.source_type === 'uploaded')
+        : galleryTab === 'portals'
+        ? seriesList.filter((s) => !s.is_community && s.source_type !== 'uploaded')
+        : seriesList;
+
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return seriesList;
-    return seriesList.filter(
+    if (!q) return byTab;
+    return byTab.filter(
       (s) =>
         s.english_title.toLowerCase().includes(q) ||
         s.series_title.toLowerCase().includes(q) ||
         s.series_title_kana.toLowerCase().includes(q) ||
-        s.source_site.toLowerCase().includes(q)
+        s.source_site.toLowerCase().includes(q) ||
+        (s.original_author ?? '').toLowerCase().includes(q) ||
+        (s.source_publisher ?? '').toLowerCase().includes(q) ||
+        (s.created_by_name ?? '').toLowerCase().includes(q)
     );
-  }, [seriesList, searchQuery]);
+  }, [seriesList, galleryTab, searchQuery]);
 
   const handleSubmitAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -90,6 +138,8 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       title: japaneseTitle || englishTitle,
       titleKana: japaneseTitle || englishTitle,
       coverImageUrl: coverUrl,
+      originalAuthor,
+      sourcePublisher,
       startUrl,
     });
     if (validated.ok === false) {
@@ -102,6 +152,8 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       await onAddAndAutoScrape(validated.series);
       setEnglishTitle('');
       setJapaneseTitle('');
+      setOriginalAuthor('');
+      setSourcePublisher('');
       setStartUrl('');
       setCoverUrl('');
       setShowAddForm(false);
@@ -126,8 +178,8 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
         <div className="space-y-1 min-w-0">
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Manga Gallery</h1>
           <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-            Browse shared mangas, auto-scrape every episode live from GigaViewer publishers, or upload processed Python
-            spaced-kana folders.
+            Browse official free portals and community uploads, upload a PDF or raw pages for Cloud AI spaced-kana
+            conversion, or upload local Python pipeline output.
           </p>
         </div>
 
@@ -187,6 +239,66 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
               <span>Sign in with Google</span>
             </button>
           )}
+
+          {onOpenAccountLegal && (
+            <button
+              type="button"
+              onClick={() => onOpenAccountLegal('account')}
+              data-testid="gallery-account-legal-btn"
+              className="min-h-[44px] px-3.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
+              style={{
+                borderColor: 'var(--reader-border)',
+                backgroundColor: 'var(--reader-bg)',
+                color: 'var(--reader-text)',
+              }}
+            >
+              <Shield className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Profile &amp; Privacy</span>
+            </button>
+          )}
+
+          <a
+            href={githubRepoUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="gallery-github-link"
+            className="min-h-[44px] px-3.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
+            style={{
+              borderColor: 'var(--reader-border)',
+              backgroundColor: 'var(--reader-bg)',
+              color: 'var(--reader-text)',
+            }}
+          >
+            <GitBranch className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>GitHub</span>
+            <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          </a>
+        </div>
+      </section>
+
+      {/* Creator Attribution & Legal Source Notice */}
+      <section
+        aria-label="Original creator credits and source notice"
+        data-testid="gallery-legal-notice"
+        className="rounded-2xl border p-4 flex items-start gap-3 text-xs leading-relaxed"
+        style={{
+          borderColor: 'var(--reader-border)',
+          backgroundColor: 'var(--reader-surface)',
+          color: 'var(--reader-text-muted)',
+        }}
+      >
+        <Scale className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--reader-text)' }} aria-hidden="true" />
+        <div className="space-y-1">
+          <p className="font-bold" style={{ color: 'var(--reader-text)' }}>
+            Creator Attribution &amp; Official Source Transparency
+          </p>
+          <p>
+            KanaPanel is an open-source accessibility and Japanese reading study tool. Every series below credits its
+            original author and documents where episodes were indexed from (such as official free publisher portals
+            like Tonari no Young Jump and Shonen Jump+) or uploaded by community members. All artwork and story rights
+            belong strictly to their original creators and publishers — use the <strong>Official Source</strong> link on
+            each card to read and support creators directly.
+          </p>
         </div>
       </section>
 
@@ -196,7 +308,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
         </p>
       )}
 
-      {/* Search + Add Manga + Upload Python Output Controls */}
+      {/* Search + Upload PDF / Python + Add Manga Controls */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
           <Search
@@ -208,7 +320,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search English or Japanese manga title..."
+            placeholder="Search title, author, publisher, or uploader..."
             aria-label="Search manga gallery"
             className="w-full min-h-[48px] pl-10 pr-4 rounded-xl border text-sm"
             style={{
@@ -222,16 +334,31 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
-            onClick={() => setShowAddForm((v) => !v)}
-            data-testid="toggle-add-manga-btn"
+            onClick={onOpenUploadModal}
+            data-testid="open-upload-pipeline-btn"
             className="min-h-[48px] px-4 rounded-xl font-bold text-sm inline-flex items-center gap-2 whitespace-nowrap"
             style={{
               backgroundColor: 'var(--reader-accent)',
               color: 'var(--reader-accent-fg)',
             }}
           >
+            <CloudUpload className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Upload PDF / Python</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowAddForm((v) => !v)}
+            data-testid="toggle-add-manga-btn"
+            className="min-h-[48px] px-4 rounded-xl border font-bold text-sm inline-flex items-center gap-2 whitespace-nowrap"
+            style={{
+              borderColor: 'var(--reader-border)',
+              backgroundColor: 'var(--reader-surface)',
+              color: 'var(--reader-text)',
+            }}
+          >
             <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>{showAddForm ? 'Cancel Add' : 'Add Manga (Auto-Scrape)'}</span>
+            <span>{showAddForm ? 'Cancel Add' : 'Add Portal URL'}</span>
           </button>
 
           <button
@@ -253,25 +380,45 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
             <span>
               {batchConvertState.status === 'running'
                 ? `Converting (${batchConvertState.totalChaptersDiscovered} ch)...`
-                : 'Cloud Convert All Manga'}
+                : 'Cloud Convert All'}
             </span>
           </button>
-
-          <button
-            type="button"
-            onClick={onOpenUploadModal}
-            data-testid="open-upload-pipeline-btn"
-            className="min-h-[48px] px-4 rounded-xl border font-bold text-sm inline-flex items-center gap-2 whitespace-nowrap"
-            style={{
-              borderColor: 'var(--reader-border)',
-              backgroundColor: 'var(--reader-surface)',
-              color: 'var(--reader-text)',
-            }}
-          >
-            <FolderUp className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Upload Python Results</span>
-          </button>
         </div>
+      </div>
+
+      {/* Gallery Scope Tabs (All / Community Uploads / Official Portals) */}
+      <div
+        role="tablist"
+        aria-label="Filter gallery source"
+        className="flex items-center gap-4 border-b overflow-x-auto"
+        style={{ borderColor: 'var(--reader-border)' }}
+      >
+        {(
+          [
+            { id: 'all', label: `All Manga (${seriesList.length})` },
+            { id: 'community', label: `Community Uploads (${communityCount})` },
+            { id: 'portals', label: `Official Portals (${seriesList.length - communityCount})` },
+          ] as const
+        ).map((tab) => {
+          const active = galleryTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              data-testid={`gallery-filter-${tab.id}`}
+              onClick={() => setGalleryTab(tab.id)}
+              className="min-h-[44px] pb-2.5 text-sm font-bold border-b-2 whitespace-nowrap tabular-nums"
+              style={{
+                borderBottomColor: active ? 'var(--reader-accent)' : 'transparent',
+                color: active ? 'var(--reader-text)' : 'var(--reader-text-muted)',
+              }}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* Live Cloud Batch Conversion Banner */}
@@ -312,11 +459,10 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
           }}
         >
           <div className="space-y-1">
-            <h2 className="text-lg font-bold">Add a Manga &amp; Auto-Scrape All Episodes</h2>
+            <h2 className="text-lg font-bold">Add Official Portal Manga &amp; Auto-Scrape Episodes</h2>
             <p className="text-xs leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
               Enter an Episode 1 URL from Tonari no Young Jump, Shonen Jump+, Comic Days, Kurage Bunch, Sunday Webry, or
-              any supported GigaViewer publisher. Our backend will automatically fetch the cover photo and crawl every
-              public episode.
+              any supported GigaViewer publisher, along with the original creator credit.
             </p>
           </div>
 
@@ -351,6 +497,44 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
                 value={japaneseTitle}
                 onChange={(e) => setJapaneseTitle(e.target.value)}
                 placeholder="e.g. ダンダダン"
+                className="w-full min-h-[44px] px-3.5 rounded-xl border text-sm"
+                style={{
+                  backgroundColor: 'var(--reader-bg)',
+                  borderColor: 'var(--reader-border)',
+                  color: 'var(--reader-text)',
+                }}
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="gallery-author" className="block text-xs font-bold">
+                Original Author / Creator
+              </label>
+              <input
+                id="gallery-author"
+                type="text"
+                value={originalAuthor}
+                onChange={(e) => setOriginalAuthor(e.target.value)}
+                placeholder="e.g. Yukinobu Tatsu"
+                className="w-full min-h-[44px] px-3.5 rounded-xl border text-sm"
+                style={{
+                  backgroundColor: 'var(--reader-bg)',
+                  borderColor: 'var(--reader-border)',
+                  color: 'var(--reader-text)',
+                }}
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="gallery-publisher" className="block text-xs font-bold">
+                Official Publisher / Portal
+              </label>
+              <input
+                id="gallery-publisher"
+                type="text"
+                value={sourcePublisher}
+                onChange={(e) => setSourcePublisher(e.target.value)}
+                placeholder="e.g. Shonen Jump+ (Shueisha)"
                 className="w-full min-h-[44px] px-3.5 rounded-xl border text-sm"
                 style={{
                   backgroundColor: 'var(--reader-bg)',
@@ -421,175 +605,315 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       )}
 
       {/* Visual Manga Cards Grid */}
-      <section aria-label="Shared manga catalog" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        {filteredSeries.map((series) => {
-          const isSelected = series.series_slug === activeSeriesSlug;
-          const job = scrapeJobs[series.series_slug];
-          const isScraping = job?.status === 'running';
-          const effectiveChapterCount = Math.max(
-            series.chapter_count || 0,
-            job?.discoveredCount || 0
-          );
-          const readCount = progressBySeries[series.series_slug]?.readChapters.length ?? 0;
-          const seriesBookmarks = getSeriesBookmarks(bookmarks, series.series_slug);
-          const latestBookmark = seriesBookmarks[0] ?? null;
-          const coverPhoto = job?.coverImageUrl || series.cover_image_url;
-          const jpDisplay =
-            !showOriginalJp && series.series_title_kana
-              ? series.series_title_kana
-              : series.series_title;
-
-          return (
-            <article
-              key={series.series_slug}
-              data-testid={`gallery-card-${series.series_slug}`}
-              className="rounded-2xl border overflow-hidden flex flex-col"
+      {filteredSeries.length === 0 ? (
+        <div
+          className="rounded-2xl border p-8 text-center space-y-3"
+          style={{
+            borderColor: 'var(--reader-border)',
+            backgroundColor: 'var(--reader-surface)',
+          }}
+        >
+          <p className="text-base font-bold">
+            {galleryTab === 'community'
+              ? 'No community uploads yet'
+              : 'No manga matched your search'}
+          </p>
+          <p className="text-xs max-w-md mx-auto leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+            {galleryTab === 'community'
+              ? 'Be the first to upload a PDF chapter or raw manga pages — Cloud AI converts them into spaced-kana and shares them here with creator credits.'
+              : 'Try clearing your search query or upload a PDF chapter directly.'}
+          </p>
+          {galleryTab === 'community' && (
+            <button
+              type="button"
+              onClick={onOpenUploadModal}
+              className="min-h-[44px] px-5 rounded-xl font-bold text-xs inline-flex items-center gap-2"
               style={{
-                borderColor: isSelected ? 'var(--reader-accent)' : 'var(--reader-border)',
-                backgroundColor: 'var(--reader-surface)',
+                backgroundColor: 'var(--reader-accent)',
+                color: 'var(--reader-accent-fg)',
               }}
             >
-              {/* Cover Image */}
-              <div
-                className="relative w-full aspect-[16/10] border-b overflow-hidden flex items-center justify-center"
+              <CloudUpload className="w-4 h-4" aria-hidden="true" />
+              <span>Upload First Community Manga</span>
+            </button>
+          )}
+        </div>
+      ) : (
+        <section aria-label="Manga catalog" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {filteredSeries.map((series) => {
+            const isSelected = series.series_slug === activeSeriesSlug;
+            const job = scrapeJobs[series.series_slug];
+            const isScraping = job?.status === 'running';
+            const effectiveChapterCount = Math.max(
+              series.chapter_count || 0,
+              job?.discoveredCount || 0
+            );
+            const readCount = progressBySeries[series.series_slug]?.readChapters.length ?? 0;
+            const seriesBookmarks = getSeriesBookmarks(bookmarks, series.series_slug);
+            const latestBookmark = seriesBookmarks[0] ?? null;
+            const coverPhoto = job?.coverImageUrl || series.cover_image_url;
+            const jpDisplay =
+              !showOriginalJp && series.series_title_kana
+                ? series.series_title_kana
+                : series.series_title;
+            const safeOfficialUrl = sanitizeAttributionUrl(series.start_url);
+            const canAutoScrape = (() => {
+              if (!safeOfficialUrl || series.source_type === 'uploaded') return false;
+              try {
+                return ALLOWED_GIGAVIEWER_HOSTS.has(new URL(safeOfficialUrl).hostname.toLowerCase());
+              } catch {
+                return false;
+              }
+            })();
+
+            return (
+              <article
+                key={series.series_slug}
+                data-testid={`gallery-card-${series.series_slug}`}
+                className="rounded-2xl border overflow-hidden flex flex-col"
                 style={{
-                  borderColor: 'var(--reader-border)',
-                  backgroundColor: 'var(--reader-bg)',
+                  borderColor: isSelected ? 'var(--reader-accent)' : 'var(--reader-border)',
+                  backgroundColor: 'var(--reader-surface)',
                 }}
               >
-                {coverPhoto ? (
-                  <img
-                    src={coverPhoto}
-                    alt={`${series.english_title} cover`}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="px-6 text-center space-y-1">
-                    <div className="text-xl font-bold">{series.english_title}</div>
-                    <div className="text-sm" lang="ja" style={{ color: 'var(--reader-text-muted)' }}>
-                      {jpDisplay}
+                {/* Cover Image */}
+                <div
+                  className="relative w-full aspect-[16/10] border-b overflow-hidden flex items-center justify-center"
+                  style={{
+                    borderColor: 'var(--reader-border)',
+                    backgroundColor: 'var(--reader-bg)',
+                  }}
+                >
+                  {coverPhoto ? (
+                    <img
+                      src={coverPhoto}
+                      alt={`${series.english_title} cover`}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="px-6 text-center space-y-1">
+                      <div className="text-xl font-bold">{series.english_title}</div>
+                      <div className="text-sm" lang="ja" style={{ color: 'var(--reader-text-muted)' }}>
+                        {jpDisplay}
+                      </div>
                     </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Card Body */}
-              <div className="p-4 flex-1 flex flex-col justify-between gap-4">
-                <div className="space-y-1.5">
-                  <h2 className="text-xl font-bold leading-snug">{series.english_title}</h2>
-                  <p
-                    className="text-sm font-semibold"
-                    lang="ja"
-                    style={{ color: 'var(--reader-text-muted)' }}
-                  >
-                    {jpDisplay}
-                  </p>
-
-                  <div
-                    className="text-xs font-semibold flex flex-wrap items-center gap-x-2 gap-y-1 pt-1 tabular-nums"
-                    style={{ color: 'var(--reader-text-muted)' }}
-                  >
-                    <span>
-                      {effectiveChapterCount > 0 ? `${effectiveChapterCount} ch` : 'Not scraped yet'}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>
-                      {readCount} / {Math.max(effectiveChapterCount, readCount)} read
-                    </span>
-                    {seriesBookmarks.length > 0 && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span>
-                          {seriesBookmarks.length}{' '}
-                          {seriesBookmarks.length === 1 ? 'bookmark' : 'bookmarks'}
-                        </span>
-                      </>
-                    )}
-                    <span aria-hidden="true">·</span>
-                    <span>{series.source_site}</span>
-                  </div>
-
-                  {series.created_by_name && (
-                    <p className="text-xs" style={{ color: 'var(--reader-text-muted)' }}>
-                      Shared by {series.created_by_name}
-                    </p>
-                  )}
-
-                  {job && (job.status === 'running' || job.status === 'error') && (
-                    <p
-                      role="status"
-                      data-testid={`scrape-progress-${series.series_slug}`}
-                      className="text-xs font-bold pt-1 tabular-nums"
-                    >
-                      {job.status === 'running'
-                        ? `Auto-scraping live: ${job.discoveredCount} episode(s)... ${job.latestTitle ?? ''}`
-                        : `Scrape note: ${job.error}`}
-                    </p>
                   )}
                 </div>
 
-                {/* Primary Actions */}
-                <div className="grid grid-cols-1 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onSelectSeries(series.series_slug)}
-                    className="w-full min-h-[48px] px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2"
-                    style={{
-                      backgroundColor: 'var(--reader-accent)',
-                      color: 'var(--reader-accent-fg)',
-                    }}
-                  >
-                    <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>{isSelected ? 'Continue Reading' : 'Open Reader'}</span>
-                  </button>
+                {/* Card Body */}
+                <div className="p-4 flex-1 flex flex-col justify-between gap-4">
+                  <div className="space-y-2">
+                    <div className="space-y-0.5">
+                      <h2 className="text-xl font-bold leading-snug">{series.english_title}</h2>
+                      <p
+                        className="text-sm font-semibold"
+                        lang="ja"
+                        style={{ color: 'var(--reader-text-muted)' }}
+                      >
+                        {jpDisplay}
+                      </p>
+                    </div>
 
-                  {latestBookmark && (
-                    <button
-                      type="button"
-                      onClick={() => onJumpToBookmark(latestBookmark)}
-                      data-testid={`gallery-resume-bookmark-${series.series_slug}`}
-                      className="w-full min-h-[44px] px-4 rounded-xl border font-bold text-xs flex items-center justify-center gap-2"
+                    <div
+                      className="text-xs font-semibold flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums"
+                      style={{ color: 'var(--reader-text-muted)' }}
+                    >
+                      <span>
+                        {effectiveChapterCount > 0 ? `${effectiveChapterCount} ch` : 'Not scraped yet'}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        {readCount} / {Math.max(effectiveChapterCount, readCount)} read
+                      </span>
+                      {seriesBookmarks.length > 0 && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>
+                            {seriesBookmarks.length}{' '}
+                            {seriesBookmarks.length === 1 ? 'bookmark' : 'bookmarks'}
+                          </span>
+                        </>
+                      )}
+                    </div>
+
+                    {/* Creator & Source Attribution Block */}
+                    <div
+                      data-testid={`gallery-attribution-${series.series_slug}`}
+                      className="rounded-xl border p-3 space-y-1 text-xs leading-relaxed"
                       style={{
-                        borderColor: 'var(--reader-accent)',
+                        borderColor: 'var(--reader-border)',
                         backgroundColor: 'var(--reader-bg)',
-                        color: 'var(--reader-text)',
+                        color: 'var(--reader-text-muted)',
                       }}
                     >
-                      <Bookmark className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span className="truncate tabular-nums">
-                        Resume Bookmark (Ch. {latestBookmark.chapterNumber} · Panel {latestBookmark.panelNumber})
-                      </span>
-                    </button>
-                  )}
+                      {series.original_author && (
+                        <div className="flex items-start gap-1.5">
+                          <UserIcon className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                          <span>
+                            <strong style={{ color: 'var(--reader-text)' }}>Author:</strong>{' '}
+                            {series.original_author}
+                          </span>
+                        </div>
+                      )}
 
-                  <button
-                    type="button"
-                    disabled={isScraping}
-                    onClick={() => void onAutoScrapeSeries(series)}
-                    data-testid={`auto-scrape-btn-${series.series_slug}`}
-                    className="w-full min-h-[44px] px-4 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 disabled:opacity-55"
-                    style={{
-                      borderColor: 'var(--reader-border)',
-                      backgroundColor: 'var(--reader-bg)',
-                      color: 'var(--reader-text)',
-                    }}
-                  >
-                    <RefreshCw
-                      className={`w-4 h-4 shrink-0 ${isScraping ? 'animate-spin' : ''}`}
-                      aria-hidden="true"
-                    />
-                    <span>
-                      {isScraping
-                        ? `Scraping (${job.discoveredCount} found)...`
-                        : 'Auto-Scrape All Episodes (Ep. 1 → Latest)'}
-                    </span>
-                  </button>
+                      <div className="flex items-start gap-1.5">
+                        <Globe className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                        <span>
+                          <strong style={{ color: 'var(--reader-text)' }}>Source:</strong>{' '}
+                          {series.source_publisher || series.source_site}
+                        </span>
+                      </div>
+
+                      {series.source_attribution && (
+                        <p className="text-[11px] leading-snug pt-0.5">{series.source_attribution}</p>
+                      )}
+
+                      {series.created_by_name && (
+                        <p className="text-[11px] font-semibold pt-0.5" style={{ color: 'var(--reader-text)' }}>
+                          Community upload by {series.created_by_name}
+                        </p>
+                      )}
+
+                      {safeOfficialUrl && (
+                        <div className="pt-1">
+                          <a
+                            href={safeOfficialUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            data-testid={`official-source-link-${series.series_slug}`}
+                            className="inline-flex items-center gap-1 font-bold underline underline-offset-2"
+                            style={{ color: 'var(--reader-text)' }}
+                          >
+                            <span>Official Source ({series.source_site})</span>
+                            <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          </a>
+                        </div>
+                      )}
+                    </div>
+
+                    {job && (job.status === 'running' || job.status === 'error') && (
+                      <p
+                        role="status"
+                        data-testid={`scrape-progress-${series.series_slug}`}
+                        className="text-xs font-bold pt-1 tabular-nums"
+                      >
+                        {job.status === 'running'
+                          ? `Auto-scraping live: ${job.discoveredCount} episode(s)... ${job.latestTitle ?? ''}`
+                          : `Scrape note: ${job.error}`}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Primary Actions */}
+                  <div className="grid grid-cols-1 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onSelectSeries(series.series_slug)}
+                      className="w-full min-h-[48px] px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2"
+                      style={{
+                        backgroundColor: 'var(--reader-accent)',
+                        color: 'var(--reader-accent-fg)',
+                      }}
+                    >
+                      <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>{isSelected ? 'Continue Reading' : 'Open Reader'}</span>
+                    </button>
+
+                    {latestBookmark && (
+                      <button
+                        type="button"
+                        onClick={() => onJumpToBookmark(latestBookmark)}
+                        data-testid={`gallery-resume-bookmark-${series.series_slug}`}
+                        className="w-full min-h-[44px] px-4 rounded-xl border font-bold text-xs flex items-center justify-center gap-2"
+                        style={{
+                          borderColor: 'var(--reader-accent)',
+                          backgroundColor: 'var(--reader-bg)',
+                          color: 'var(--reader-text)',
+                        }}
+                      >
+                        <Bookmark className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span className="truncate tabular-nums">
+                          Resume Bookmark (Ch. {latestBookmark.chapterNumber} · Panel {latestBookmark.panelNumber})
+                        </span>
+                      </button>
+                    )}
+
+                    {canAutoScrape && (
+                      <button
+                        type="button"
+                        disabled={isScraping}
+                        onClick={() => void onAutoScrapeSeries(series)}
+                        data-testid={`auto-scrape-btn-${series.series_slug}`}
+                        className="w-full min-h-[44px] px-4 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 disabled:opacity-55"
+                        style={{
+                          borderColor: 'var(--reader-border)',
+                          backgroundColor: 'var(--reader-bg)',
+                          color: 'var(--reader-text)',
+                        }}
+                      >
+                        <RefreshCw
+                          className={`w-4 h-4 shrink-0 ${isScraping ? 'animate-spin' : ''}`}
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {isScraping
+                            ? `Scraping (${job.discoveredCount} found)...`
+                            : 'Auto-Scrape All Episodes (Ep. 1 → Latest)'}
+                        </span>
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            </article>
-          );
-        })}
-      </section>
+              </article>
+            );
+          })}
+        </section>
+      )}
+
+      {/* Pagination Buttons */}
+      <div className="pt-2 flex flex-wrap justify-center gap-3">
+        {hasMoreCommunitySeries && onLoadMoreCommunitySeries && (
+          <button
+            type="button"
+            disabled={loadingMoreCommunitySeries}
+            onClick={onLoadMoreCommunitySeries}
+            data-testid="gallery-load-more-community-btn"
+            className="min-h-[48px] px-6 rounded-xl border text-sm font-bold inline-flex items-center gap-2 disabled:opacity-55"
+            style={{
+              borderColor: 'var(--reader-border)',
+              backgroundColor: 'var(--reader-surface)',
+              color: 'var(--reader-text)',
+            }}
+          >
+            <RefreshCw
+              className={`w-4 h-4 ${loadingMoreCommunitySeries ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+            <span>{loadingMoreCommunitySeries ? 'Loading community uploads...' : 'Load More Community Uploads'}</span>
+          </button>
+        )}
+
+        {hasMoreCloudSeries && onLoadMoreCloudSeries && (
+          <button
+            type="button"
+            disabled={loadingMoreCloudSeries}
+            onClick={onLoadMoreCloudSeries}
+            data-testid="gallery-load-more-btn"
+            className="min-h-[48px] px-6 rounded-xl border text-sm font-bold inline-flex items-center gap-2 disabled:opacity-55"
+            style={{
+              borderColor: 'var(--reader-border)',
+              backgroundColor: 'var(--reader-surface)',
+              color: 'var(--reader-text)',
+            }}
+          >
+            <RefreshCw
+              className={`w-4 h-4 ${loadingMoreCloudSeries ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+            <span>{loadingMoreCloudSeries ? 'Loading more manga...' : 'Load More My Synced Manga'}</span>
+          </button>
+        )}
+      </div>
     </div>
   );
 };

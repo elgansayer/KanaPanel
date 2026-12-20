@@ -65,13 +65,55 @@ export default defineConfig(() => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webp,json,woff,woff2}'],
           runtimeCaching: [
             {
-              urlPattern: /\/data\/processed\/.*/i,
+              urlPattern: /\/data\/(processed|scraped|uploads)\/.*/i,
               handler: 'StaleWhileRevalidate',
               options: {
-                cacheName: 'manga-processed-data',
+                cacheName: 'manga-data-cache',
                 expiration: {
-                  maxEntries: 500,
+                  maxEntries: 700,
                   maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /\/api\/gigaviewer\/page.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'manga-descrambled-pages',
+                expiration: {
+                  maxEntries: 400,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /\/api\/gigaviewer\/episode.*/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'manga-episodes-cache',
+                expiration: {
+                  maxEntries: 120,
+                  maxAgeSeconds: 60 * 60 * 24 * 7,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /\/api\/bootstrap.*/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'manga-bootstrap-cache',
+                expiration: {
+                  maxEntries: 20,
+                  maxAgeSeconds: 60 * 60 * 24,
                 },
                 cacheableResponse: {
                   statuses: [0, 200],

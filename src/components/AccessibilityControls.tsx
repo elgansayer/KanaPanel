@@ -1,5 +1,5 @@
 import React from 'react';
-import { Minus, Plus, RotateCcw, Volume2 } from 'lucide-react';
+import { Minus, Plus, RotateCcw, Shield, Volume2 } from 'lucide-react';
 import type {
   FontFamilyId,
   LetterSpacingId,
@@ -26,6 +26,7 @@ interface AccessibilityControlsProps {
   settings: ReaderSettings;
   onChange: (next: ReaderSettings) => void;
   onPreviewVoice?: (voice: VoiceId, rate: number) => void;
+  onOpenAccountLegal?: (tab?: 'account' | 'privacy' | 'terms') => void;
 }
 
 const LINE_HEIGHT_CHOICES: { id: LineHeightId; label: string }[] = [
@@ -44,6 +45,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
   settings,
   onChange,
   onPreviewVoice,
+  onOpenAccountLegal,
 }) => {
   const update = <K extends keyof ReaderSettings>(key: K, value: ReaderSettings[K]) => {
     onChange({ ...settings, [key]: value });
@@ -499,6 +501,23 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
         </button>
 
         <PWAInstallButton />
+
+        {onOpenAccountLegal && (
+          <button
+            type="button"
+            onClick={() => onOpenAccountLegal('account')}
+            data-testid="open-account-legal-btn"
+            className="w-full min-h-[48px] px-4 py-2 rounded-xl border text-sm font-semibold flex items-center justify-center gap-2"
+            style={{
+              borderColor: 'var(--reader-border)',
+              backgroundColor: 'var(--reader-surface-elevated)',
+              color: 'var(--reader-text)',
+            }}
+          >
+            <Shield className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Account, Privacy &amp; Terms</span>
+          </button>
+        )}
 
         <button
           type="button"
