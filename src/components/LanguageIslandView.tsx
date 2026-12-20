@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { BookOpen, Download, Eye, EyeOff, Loader2, Search, Square, Trash2, Volume2 } from 'lucide-react';
 import type { LanguageIslandItem, ReaderSettings } from '../types/reader';
 import { exportLanguageIslandCsv } from '../utils/japaneseLanguage';
+import { stringifyIslandPack, toAnki, toIslandPack } from '../utils/islandPack';
 import { getFontCssFamily, scalePx } from '../utils/readerState';
 
 interface LanguageIslandViewProps {
@@ -34,6 +35,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
   const [query, setQuery] = useState('');
   const [quizMode, setQuizMode] = useState(false);
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const counts = useMemo(() => {
     let words = 0;
@@ -60,18 +62,34 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
     });
   }, [items, filter, query]);
 
-  const handleExportCsv = () => {
-    if (items.length === 0) return;
-    const csv = exportLanguageIslandCsv(items);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const downloadFile = (fileName: string, type: string, content: string) => {
+    const blob = new Blob([content], { type });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'kanapanel-language-island.csv';
+    a.download = fileName;
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+  };
+
+  const handleExportCsv = () => {
+    if (items.length === 0) return;
+    downloadFile('kanapanel-language-island.csv', 'text/csv;charset=utf-8', exportLanguageIslandCsv(items));
+  };
+
+  // Island pack and Anki file: the shared format read by Shima Sanpo and the Renshuu Islands website.
+  const handleExportPack = (format: 'pack' | 'anki') => {
+    if (items.length === 0) return;
+    try {
+      const pack = toIslandPack(items, new Date().toISOString());
+      setExportError(null);
+      if (format === 'pack') downloadFile('kanapanel.island-pack.json', 'application/json', stringifyIslandPack(pack));
+      else downloadFile('kanapanel.anki.txt', 'text/plain;charset=utf-8', toAnki(pack));
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : 'The export could not be made.');
+    }
   };
 
   const toggleReveal = (id: string) => {
@@ -130,8 +148,44 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
             <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Export CSV</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => handleExportPack('anki')}
+            disabled={items.length === 0}
+            className="min-h-[48px] px-4 rounded-xl border text-sm font-bold inline-flex items-center gap-2 disabled:opacity-40 whitespace-nowrap"
+            style={{
+              borderColor: 'var(--reader-border)',
+              backgroundColor: 'var(--reader-surface)',
+              color: 'var(--reader-text)',
+            }}
+          >
+            <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Export for Anki</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleExportPack('pack')}
+            disabled={items.length === 0}
+            className="min-h-[48px] px-4 rounded-xl border text-sm font-bold inline-flex items-center gap-2 disabled:opacity-40 whitespace-nowrap"
+            style={{
+              borderColor: 'var(--reader-border)',
+              backgroundColor: 'var(--reader-surface)',
+              color: 'var(--reader-text)',
+            }}
+          >
+            <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Export island pack</span>
+          </button>
         </div>
       </div>
+
+      {exportError && (
+        <p role="alert" className="text-sm font-semibold" style={{ color: 'var(--reader-text)' }}>
+          {exportError}
+        </p>
+      )}
 
       {/* Filter Tabs + Search */}
       <div className="flex flex-col sm:flex-row gap-3">
