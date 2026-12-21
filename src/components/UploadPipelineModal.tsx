@@ -1,17 +1,26 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   CloudUpload,
+  CreditCard,
   FileText,
   FolderUp,
   Globe,
+  HeartHandshake,
   Images,
+  Infinity as InfinityIcon,
   LogIn,
   Terminal,
   Upload,
   X,
 } from 'lucide-react';
-import type { ChapterData, SeriesEntry, SeriesManifest } from '../types/reader';
+import type {
+  ChapterData,
+  CloudQuotaStatus,
+  CreditPackInfo,
+  SeriesEntry,
+  SeriesManifest,
+} from '../types/reader';
 import { slugifySeriesName } from '../utils/readerState';
 import { resolveApiUrl } from '../utils/profileStorage';
 import { getFirebaseAuthHeaders } from '../firebase';
@@ -26,6 +35,18 @@ export interface UploadedPipelineResult {
 }
 
 type UploadMode = 'cloud-pdf' | 'python-folder';
+
+const DEFAULT_CREDIT_PACKS: CreditPackInfo[] = [
+  { id: 'pack_2', credits: 2, label: '+2 Comics', priceCents: 199, priceDisplay: '$1.99', playSku: 'kanapanel_credits_2' },
+  { id: 'pack_5', credits: 5, label: '+5 Comics', priceCents: 449, priceDisplay: '$4.49', playSku: 'kanapanel_credits_5', popular: true },
+  { id: 'pack_10', credits: 10, label: '+10 Comics', priceCents: 799, priceDisplay: '$7.99', playSku: 'kanapanel_credits_10' },
+  { id: 'pack_20', credits: 20, label: '+20 Comics', priceCents: 1499, priceDisplay: '$14.99', playSku: 'kanapanel_credits_20' },
+];
+
+interface DigitalGoodsService {
+  getDetails: (itemIds: string[]) => Promise<Array<{ itemId: string; price?: { currency: string; value: string } }>>;
+  consume?: (purchaseToken: string) => Promise<void>;
+}
 
 interface UploadPipelineModalProps {
   isOpen: boolean;
@@ -66,9 +87,163 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
+  // Server-authoritative Cloud AI upload quota & top-up packs
+  const [quota, setQuota] = useState<CloudQuotaStatus | null>(null);
+  const [packs, setPacks] = useState<CreditPackInfo[]>(DEFAULT_CREDIT_PACKS);
+  const [billingProviders, setBillingProviders] = useState<{
+    stripeEnabled: boolean;
+    playBillingEnabled: boolean;
+  }>({ stripeEnabled: false, playBillingEnabled: false });
+  const [loadingQuota, setLoadingQuota] = useState(false);
+  const [purchasingPackId, setPurchasingPackId] = useState<string | null>(null);
+  const [billingNotice, setBillingNotice] = useState<string | null>(null);
+
+  const fetchQuota = useCallback(async () => {
+    if (!isSignedIn) {
+      setQuota(null);
+      return;
+    }
+    setLoadingQuota(true);
+    try {
+      const authHeaders = await getFirebaseAuthHeaders();
+      const res = await fetch(resolveApiUrl('/api/upload/quota'), {
+        headers: authHeaders,
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          quota?: CloudQuotaStatus;
+          packs?: CreditPackInfo[];
+          billingProviders?: { stripeEnabled: boolean; playBillingEnabled: boolean };
+        };
+        if (data.quota) setQuota(data.quota);
+        if (Array.isArray(data.packs) && data.packs.length > 0) setPacks(data.packs);
+        if (data.billingProviders) setBillingProviders(data.billingProviders);
+      }
+    } catch {
+      // Keep defaults on transient offline state
+    } finally {
+      setLoadingQuota(false);
+    }
+  }, [isSignedIn]);
+
+  useEffect(() => {
+    if (isOpen && isSignedIn) {
+      void fetchQuota();
+    }
+  }, [isOpen, isSignedIn, fetchQuota]);
+
   if (!isOpen) return null;
 
   const activeFiles = mode === 'cloud-pdf' ? cloudFiles : pythonFiles;
+  const cloudCreditsExhausted =
+    mode === 'cloud-pdf' &&
+    isSignedIn &&
+    quota !== null &&
+    !quota.isUnlimitedAdmin &&
+    quota.totalRemaining <= 0;
+
+  const handlePurchasePack = async (pack: CreditPackInfo) => {
+    setError(null);
+    setBillingNotice(null);
+
+    if (!isSignedIn) {
+      onSignIn?.();
+      return;
+    }
+
+    setPurchasingPackId(pack.id);
+    try {
+      const authHeaders = await getFirebaseAuthHeaders();
+
+      // 1. Android Google Play Store TWA path (Digital Goods API required by Google Play policy)
+      const getDgs = (
+        window as unknown as {
+          getDigitalGoodsService?: (url: string) => Promise<DigitalGoodsService>;
+        }
+      ).getDigitalGoodsService;
+
+      if (typeof getDgs === 'function' && typeof PaymentRequest !== 'undefined') {
+        try {
+          const service = await getDgs('https://play.google.com/billing');
+          const details = await service.getDetails([pack.playSku]);
+          if (details.length > 0) {
+            const paymentReq = new PaymentRequest(
+              [
+                {
+                  supportedMethods: 'https://play.google.com/billing',
+                  data: { sku: pack.playSku },
+                },
+              ],
+              {
+                total: {
+                  label: `KanaPanel ${pack.label}`,
+                  amount: {
+                    currency: details[0].price?.currency || 'USD',
+                    value: details[0].price?.value || (pack.priceCents / 100).toFixed(2),
+                  },
+                },
+              }
+            );
+            const paymentRes = await paymentReq.show();
+            const token = (paymentRes.details as { purchaseToken?: string })?.purchaseToken || '';
+            await paymentRes.complete('success');
+
+            if (token) {
+              const verifyRes = await fetch(resolveApiUrl('/api/billing/play-verify'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', ...authHeaders },
+                body: JSON.stringify({ sku: pack.playSku, purchaseToken: token }),
+              });
+              const verifyData = (await verifyRes.json()) as {
+                ok?: boolean;
+                creditsAdded?: number;
+                quota?: CloudQuotaStatus;
+                error?: string;
+              };
+              if (!verifyRes.ok) {
+                setBillingNotice(verifyData.error || 'Could not verify Google Play purchase.');
+                return;
+              }
+              if (verifyData.quota) setQuota(verifyData.quota);
+              if (service.consume) {
+                await service.consume(token).catch(() => {});
+              }
+              setBillingNotice(
+                `Thank you for helping cover server costs! Added ${pack.credits} Cloud AI uploads to your account.`
+              );
+              return;
+            }
+          }
+        } catch {
+          // Fall through to web checkout when not launched inside a Play-installed TWA
+        }
+      }
+
+      // 2. Web Stripe Checkout path
+      const res = await fetch(resolveApiUrl('/api/billing/create-checkout-session'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
+        body: JSON.stringify({ packId: pack.id }),
+      });
+      const payload = (await res.json()) as { checkoutUrl?: string; error?: string; code?: string };
+      if (!res.ok || !payload.checkoutUrl) {
+        setBillingNotice(
+          payload.error ||
+            'Checkout is not configured on this server yet. You can upload unlimited pre-processed Python comics for free!'
+        );
+        return;
+      }
+
+      // Same-tab navigation (avoids window.open popup blocks inside mobile browsers & PWAs)
+      window.location.assign(payload.checkoutUrl);
+    } catch (err) {
+      setBillingNotice(
+        err instanceof Error ? err.message : 'Unable to start checkout right now. Please try again.'
+      );
+    } finally {
+      setPurchasingPackId(null);
+    }
+  };
 
   const handleCloudFilesSelected = (fileList: FileList | null) => {
     setError(null);
@@ -121,6 +296,13 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     e.preventDefault();
     setError(null);
     setStatusMessage(null);
+
+    if (cloudCreditsExhausted) {
+      setError(
+        'You have used your 2 free Cloud AI comic uploads. Select a credit pack above or switch to Processed Python Folder for unlimited free uploads.'
+      );
+      return;
+    }
 
     const cleanEnglish = englishTitle.trim();
     if (!cleanEnglish) {
@@ -184,6 +366,9 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         body: formData,
       });
       const payload = await res.json();
+      if (payload.quota) {
+        setQuota(payload.quota as CloudQuotaStatus);
+      }
       if (!res.ok) {
         setError(payload.error || 'Upload failed.');
         setUploading(false);
@@ -277,7 +462,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       }}
     >
       <div
-        className="w-full sm:max-w-xl max-h-[92vh] rounded-t-3xl sm:rounded-2xl border flex flex-col overflow-hidden"
+        className="w-full sm:max-w-2xl max-h-[92vh] rounded-t-3xl sm:rounded-2xl border flex flex-col overflow-hidden"
         style={{
           backgroundColor: 'var(--reader-bg)',
           color: 'var(--reader-text)',
@@ -293,7 +478,8 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               Upload Manga to KanaPanel
             </h2>
             <p className="text-xs mt-0.5" style={{ color: 'var(--reader-text-muted)' }}>
-              Upload a PDF or raw manga pages for automatic Cloud AI conversion — or upload local Python output.
+              2 free Cloud AI comic conversions (top up anytime to cover server costs) — or upload unlimited
+              pre-processed Python comics for free.
             </p>
           </div>
           <button
@@ -332,7 +518,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
             }}
           >
             <CloudUpload className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>PDF / Images (Cloud AI)</span>
+            <span>PDF / Images (2 Free AI)</span>
           </button>
 
           <button
@@ -352,36 +538,172 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
             }}
           >
             <FolderUp className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Processed Python Folder</span>
+            <span>Processed Python (Unlimited)</span>
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-4">
-          {mode === 'python-folder' && onOpenPipelineGuide && (
+          {/* Cloud AI Quota + Honest Server-Cost Notice + Credit Packs */}
+          {mode === 'cloud-pdf' ? (
+            <section
+              aria-label="Cloud AI upload allowance and server-cost support packs"
+              data-testid="cloud-ai-cost-notice"
+              className="rounded-2xl border-2 p-4 space-y-3.5"
+              style={{
+                borderColor: 'var(--reader-accent)',
+                backgroundColor: 'var(--reader-surface)',
+              }}
+            >
+              <div className="flex items-start gap-3">
+                <HeartHandshake className="w-6 h-6 shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="space-y-1.5">
+                  <h3 className="text-sm sm:text-base font-bold leading-snug">
+                    Honest Note: Paid Cloud AI Packs Only Cover Server &amp; AI Costs
+                  </h3>
+                  <p className="text-xs sm:text-sm leading-relaxed" style={{ color: 'var(--reader-text)' }}>
+                    I built KanaPanel primarily for my own Japanese reading and lose a lot of money running cloud
+                    servers and AI OCR for everyone. Every account includes{' '}
+                    <strong>2 free Cloud AI comic conversions</strong>. After that, optional credit packs (+2, +5, +10,
+                    or +20 comics) go strictly toward server and AI bills — never profit.
+                  </p>
+                  <p className="text-xs leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+                    Want to upload <strong>unlimited comics completely free</strong>? Run our open-source Python
+                    pipeline on your own computer and upload the processed folder in the{' '}
+                    <button
+                      type="button"
+                      onClick={() => setMode('python-folder')}
+                      className="underline font-bold"
+                      style={{ color: 'var(--reader-text)' }}
+                    >
+                      Processed Python (Unlimited)
+                    </button>{' '}
+                    tab.
+                  </p>
+                </div>
+              </div>
+
+              {/* Live Account Allowance Summary */}
+              <div
+                data-testid="cloud-quota-summary"
+                className="rounded-xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-bold tabular-nums"
+                style={{
+                  borderColor: 'var(--reader-border)',
+                  backgroundColor: 'var(--reader-bg)',
+                }}
+              >
+                {!isSignedIn ? (
+                  <span>Includes 2 free Cloud AI comic uploads after signing in with Google</span>
+                ) : loadingQuota && !quota ? (
+                  <span>Checking your Cloud AI upload balance...</span>
+                ) : quota?.isUnlimitedAdmin ? (
+                  <span>Administrator Account — Unlimited Cloud AI Processing</span>
+                ) : quota ? (
+                  <>
+                    <span>
+                      Cloud AI Allowance: {quota.totalRemaining} upload{quota.totalRemaining === 1 ? '' : 's'} remaining
+                    </span>
+                    <span style={{ color: 'var(--reader-text-muted)' }}>
+                      ({quota.freeRemaining}/{quota.freeLimit} free left · {quota.paidCredits} paid credit
+                      {quota.paidCredits === 1 ? '' : 's'})
+                    </span>
+                  </>
+                ) : (
+                  <span>2 free Cloud AI uploads included</span>
+                )}
+              </div>
+
+              {/* +2 / +5 / +10 / +20 Credit Top-Up Packs */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2 text-xs font-bold">
+                  <span className="inline-flex items-center gap-1.5">
+                    <CreditCard className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Top Up Cloud AI Processing Credits (One-Time Packs)</span>
+                  </span>
+                </div>
+
+                <div
+                  data-testid="credit-packs-grid"
+                  className="grid grid-cols-2 sm:grid-cols-4 gap-2"
+                >
+                  {packs.map((pack) => {
+                    const busy = purchasingPackId === pack.id;
+                    return (
+                      <button
+                        key={pack.id}
+                        type="button"
+                        disabled={uploading || purchasingPackId !== null}
+                        data-testid={`buy-credit-pack-${pack.credits}`}
+                        onClick={() => void handlePurchasePack(pack)}
+                        className="min-h-[64px] p-2.5 rounded-xl border text-left flex flex-col justify-between gap-1 disabled:opacity-55 transition-opacity hover:opacity-90"
+                        style={{
+                          borderColor: pack.popular ? 'var(--reader-accent)' : 'var(--reader-border)',
+                          backgroundColor: 'var(--reader-bg)',
+                          color: 'var(--reader-text)',
+                        }}
+                      >
+                        <div className="text-xs sm:text-sm font-bold leading-tight tabular-nums">
+                          +{pack.credits} Comics
+                        </div>
+                        <div
+                          className="text-xs font-bold tabular-nums"
+                          style={{ color: 'var(--reader-text-muted)' }}
+                        >
+                          {busy ? 'Opening...' : pack.priceDisplay}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {!billingProviders.stripeEnabled && !billingProviders.playBillingEnabled && isSignedIn && (
+                  <p className="text-[11px] leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+                    Note: Card / Google Play checkout activates automatically once Stripe or Google Play Billing keys
+                    are added in server Secrets.
+                  </p>
+                )}
+
+                {billingNotice && (
+                  <p role="status" data-testid="billing-notice" className="text-xs font-bold">
+                    {billingNotice}
+                  </p>
+                )}
+              </div>
+            </section>
+          ) : (
             <div
-              className="rounded-xl border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+              data-testid="unlimited-python-banner"
+              className="rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               style={{
                 borderColor: 'var(--reader-border)',
                 backgroundColor: 'var(--reader-surface)',
               }}
             >
-              <p className="text-xs leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                Want to run the offline Python OCR pipeline on your computer first? Follow the step-by-step setup guide.
-              </p>
-              <button
-                type="button"
-                data-testid="upload-open-pipeline-guide-btn"
-                onClick={() => onOpenPipelineGuide()}
-                className="min-h-[40px] px-3.5 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
-                style={{
-                  borderColor: 'var(--reader-border)',
-                  backgroundColor: 'var(--reader-bg)',
-                  color: 'var(--reader-text)',
-                }}
-              >
-                <Terminal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Python Pipeline Instructions</span>
-              </button>
+              <div className="flex items-start gap-2.5">
+                <InfinityIcon className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="space-y-0.5 text-xs leading-relaxed">
+                  <div className="font-bold text-sm">Unlimited &amp; Free Forever</div>
+                  <p style={{ color: 'var(--reader-text-muted)' }}>
+                    Pre-processed Python manga folders use zero Cloud AI processing credits, so you can upload as many
+                    chapters and series as you want for free.
+                  </p>
+                </div>
+              </div>
+              {onOpenPipelineGuide && (
+                <button
+                  type="button"
+                  data-testid="upload-open-pipeline-guide-btn"
+                  onClick={() => onOpenPipelineGuide()}
+                  className="min-h-[44px] px-3.5 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+                  style={{
+                    borderColor: 'var(--reader-border)',
+                    backgroundColor: 'var(--reader-bg)',
+                    color: 'var(--reader-text)',
+                  }}
+                >
+                  <Terminal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Python Setup Guide</span>
+                </button>
+              )}
             </div>
           )}
 
@@ -563,8 +885,8 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
             >
               <p className="text-xs leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
                 Select a single <strong>.pdf</strong> chapter (max 35 MB, up to {MAX_CLOUD_UPLOAD_PAGES} pages) or up to{' '}
-                {MAX_CLOUD_UPLOAD_PAGES} raw manga page images (<strong>.png, .jpg, .webp</strong>). Our Google Cloud
-                backend extracts pages and generates spaced-kana dialogue, romaji, and English translations automatically.
+                {MAX_CLOUD_UPLOAD_PAGES} raw manga page images (<strong>.png, .jpg, .webp</strong>). Uses 1 Cloud AI
+                upload credit (automatically refunded if processing fails).
               </p>
 
               <input
@@ -720,7 +1042,8 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               </div>
               <p className="leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
                 Shows this upload in the shared Manga Gallery for everyone (with your display name, original creator
-                credit, and source link — your email is never shown). Uncheck to keep private to your profile.
+                credit, and source link — your email is never shown). You can delete your own upload anytime, and
+                community members can report copyright or safety issues.
               </p>
             </div>
           </label>
@@ -736,7 +1059,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               }}
             >
               <p className="text-xs sm:text-sm font-semibold leading-relaxed">
-                Sign in with Google to process PDFs with Cloud AI or share uploads to the gallery.
+                Sign in with Google to use your 2 free Cloud AI uploads or upload unlimited pre-processed Python comics.
               </p>
               {onSignIn && (
                 <button
@@ -770,7 +1093,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
 
           <button
             type="submit"
-            disabled={!isSignedIn || uploading || activeFiles.length === 0}
+            disabled={!isSignedIn || uploading || activeFiles.length === 0 || cloudCreditsExhausted}
             data-testid="upload-submit-btn"
             className="w-full min-h-[52px] rounded-xl font-bold text-base inline-flex items-center justify-center gap-2 disabled:opacity-45"
             style={{
@@ -786,9 +1109,11 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                   : 'Uploading Processed Folder...'
                 : !isSignedIn
                 ? 'Sign in to Upload'
+                : cloudCreditsExhausted
+                ? '0 Cloud AI Credits Left — Pick a Pack Above or Use Python Tab'
                 : mode === 'cloud-pdf'
-                ? 'Convert in Cloud AI & Publish'
-                : 'Upload & Publish'}
+                ? 'Convert in Cloud AI (1 Credit) & Publish'
+                : 'Upload Processed Comic (Free) & Publish'}
             </span>
           </button>
         </form>

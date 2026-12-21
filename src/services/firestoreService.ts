@@ -24,6 +24,9 @@ import { db, handleFirestoreError, OperationType } from '../firebase';
 import type {
   ChapterData,
   ChapterSummary,
+  CommunityReportEntry,
+  CommunityReportReason,
+  CommunityReportStatus,
   LanguageIslandItem,
   MangaBookmark,
   ReaderSettings,
@@ -44,6 +47,7 @@ import {
   sanitizeSettings,
 } from '../utils/readerState';
 import { buildCommunitySeriesId } from '../utils/pdfUploadHelper';
+import { buildCommunityReportId } from '../utils/moderationHelper';
 
 export type PageCursor = QueryDocumentSnapshot<DocumentData> | null;
 
@@ -1507,3 +1511,175 @@ export async function deleteAllUserCloudData(uid: string): Promise<void> {
 
   resetFirestoreClientCache();
 }
+
+// --- 7. Community Moderation, DMCA / Content Reporting & Admin Queue ---
+
+function mapCommunityReportDoc(d: QueryDocumentSnapshot<DocumentData>): CommunityReportEntry {
+  const data = d.data();
+  const createdAt = data.createdAt as { toMillis?: () => number } | undefined;
+  const reasonRaw = String(data.reason ?? 'other');
+  const reason: CommunityReportReason =
+    reasonRaw === 'copyright' ||
+    reasonRaw === 'inappropriate' ||
+    reasonRaw === 'spam' ||
+    reasonRaw === 'wrong-attribution'
+      ? reasonRaw
+      : 'other';
+  const statusRaw = String(data.status ?? 'open');
+  const status: CommunityReportStatus =
+    statusRaw === 'resolved' || statusRaw === 'dismissed' ? statusRaw : 'open';
+  return {
+    reportId: String(data.reportId ?? d.id),
+    seriesId: String(data.seriesId ?? ''),
+    seriesTitle: String(data.seriesTitle ?? data.seriesId ?? ''),
+    reporterId: String(data.reporterId ?? ''),
+    reason,
+    details: String(data.details ?? ''),
+    status,
+    resolutionNote: typeof data.resolutionNote === 'string' ? data.resolutionNote : undefined,
+    createdAtMs: typeof createdAt?.toMillis === 'function' ? createdAt.toMillis() : Date.now(),
+  };
+}
+
+/**
+ * Checks whether the currently signed-in user has an `/admins/{uid}` document.
+ * Non-admins receive `false` (never throws on not-found).
+ */
+export async function checkIsFirestoreAdmin(uid: string): Promise<boolean> {
+  if (!uid || !/^[a-zA-Z0-9_-]{1,128}$/.test(uid)) return false;
+  try {
+    const snap = await getDoc(doc(db, 'admins', uid));
+    return snap.exists();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Deletes a Community Gallery series along with its nested chapters and chapterPanels.
+ * Allowed by Firestore rules for the upload owner OR a verified admin in `/admins/{uid}`.
+ */
+export async function deleteCommunitySeriesAndChapters(seriesId: string): Promise<void> {
+  if (!/^[a-z0-9-]{2,80}$/.test(seriesId)) {
+    throw new Error('Invalid community series ID.');
+  }
+  const chaptersCol = collection(db, 'communitySeries', seriesId, 'chapters');
+  for (;;) {
+    const chSnap = await getDocs(query(chaptersCol, where('visibility', '==', 'public'), limit(100)));
+    if (chSnap.empty) break;
+    const batch = writeBatch(db);
+    for (const chDoc of chSnap.docs) {
+      const chData = chDoc.data();
+      if (chData.hasPanelsDoc === true) {
+        batch.delete(doc(db, 'communitySeries', seriesId, 'chapterPanels', chDoc.id));
+      }
+      batch.delete(chDoc.ref);
+    }
+    try {
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `communitySeries/${seriesId}/chapters`);
+    }
+    if (chSnap.docs.length < 100) break;
+  }
+
+  try {
+    await deleteDoc(doc(db, 'communitySeries', seriesId));
+    knownExistingPaths.delete(`communitySeries/${seriesId}`);
+  } catch (error) {
+    if (!isFirestoreNotFoundError(error)) {
+      handleFirestoreError(error, OperationType.DELETE, `communitySeries/${seriesId}`);
+    }
+  }
+}
+
+export async function submitCommunityReport(params: {
+  reporterUid: string;
+  seriesId: string;
+  seriesTitle: string;
+  reason: CommunityReportReason;
+  details: string;
+}): Promise<CommunityReportEntry> {
+  const reportId = buildCommunityReportId(params.reporterUid, params.seriesId);
+  const path = `communityReports/${reportId}`;
+  const ref = doc(db, 'communityReports', reportId);
+  const cleanTitle = params.seriesTitle.trim().slice(0, 160) || params.seriesId;
+  const cleanDetails = params.details.trim().slice(0, 1000);
+
+  try {
+    await setDoc(ref, {
+      reportId,
+      seriesId: params.seriesId,
+      seriesTitle: cleanTitle,
+      reporterId: params.reporterUid,
+      reason: params.reason,
+      details: cleanDetails,
+      status: 'open',
+      resolutionNote: '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+
+  return {
+    reportId,
+    seriesId: params.seriesId,
+    seriesTitle: cleanTitle,
+    reporterId: params.reporterUid,
+    reason: params.reason,
+    details: cleanDetails,
+    status: 'open',
+    createdAtMs: Date.now(),
+  };
+}
+
+export async function loadOpenCommunityReportsPage(
+  pageSize = 25
+): Promise<CommunityReportEntry[]> {
+  const path = 'communityReports';
+  const colRef = collection(db, 'communityReports');
+  try {
+    const snap = await getDocs(
+      query(
+        colRef,
+        where('status', '==', 'open'),
+        orderBy('createdAt', 'desc'),
+        orderBy(documentId(), 'desc'),
+        limit(pageSize)
+      )
+    );
+    return snap.docs.map(mapCommunityReportDoc);
+  } catch (error) {
+    if (isFirestoreIndexError(error)) {
+      const fallbackSnap = await getDocs(
+        query(colRef, where('status', '==', 'open'), limit(pageSize))
+      );
+      return fallbackSnap.docs
+        .map(mapCommunityReportDoc)
+        .sort((a, b) => b.createdAtMs - a.createdAtMs);
+    }
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function resolveCommunityReport(params: {
+  reportId: string;
+  status: 'resolved' | 'dismissed';
+  resolutionNote: string;
+}): Promise<void> {
+  const cleanId = sanitizeDocId(params.reportId, '');
+  if (!cleanId) return;
+  const path = `communityReports/${cleanId}`;
+  try {
+    await updateDoc(doc(db, 'communityReports', cleanId), {
+      status: params.status,
+      resolutionNote: params.resolutionNote.trim().slice(0, 500),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+

@@ -21,16 +21,20 @@ import {
   signInWithGoogle,
   signOutUser,
 } from './firebase';
+import { formatGoogleSignInError } from './utils/authHelpers';
 import {
   checkCloudIslandItemExists,
+  checkIsFirestoreAdmin,
   deleteAllUserCloudData,
   deleteCloudBookmark,
   deleteCloudIslandItem,
+  deleteCommunitySeriesAndChapters,
   ensureUserProfile,
   loadCommunityChapterPanels,
   loadCommunitySeriesChaptersPage,
   loadCommunitySeriesPage,
   loadIslandCounts,
+  loadOpenCommunityReportsPage,
   loadRecentBookmarksPage,
   loadSeriesBookmarksPage,
   loadSeriesProgressDoc,
@@ -42,8 +46,10 @@ import {
   publishCommunitySeriesAndChaptersAtomic,
   publishUserSeriesAndChaptersAtomic,
   resetFirestoreClientCache,
+  resolveCommunityReport,
   saveSeriesProgressCloud,
   saveUserSettingsCloud,
+  submitCommunityReport,
   upsertCloudBookmark,
   upsertCloudIslandItem,
   type IslandCounts,
@@ -91,6 +97,8 @@ import type {
   BatchConvertStatus,
   ChapterData,
   ChapterSummary,
+  CommunityReportEntry,
+  CommunityReportReason,
   DialogueEntry,
   LanguageIslandItem,
   LibraryCatalog,
@@ -104,6 +112,7 @@ import type {
   SeriesUpdateResult,
   VoiceId,
 } from './types/reader';
+import { isPlayStoreModeFlag } from './utils/moderationHelper';
 import {
   playJapaneseSpeech,
   prepareJapaneseSpeechText,
@@ -175,6 +184,9 @@ const UploadPipelineModal = lazy(() =>
 );
 const PanelLightbox = lazy(() =>
   import('./components/PanelLightbox').then((m) => ({ default: m.PanelLightbox }))
+);
+const ReportContentModal = lazy(() =>
+  import('./components/ReportContentModal').then((m) => ({ default: m.ReportContentModal }))
 );
 
 const inFlightChapterFetches = new Map<string, Promise<ChapterData>>();
@@ -328,6 +340,13 @@ export default function App() {
   const [communitySeriesCursor, setCommunitySeriesCursor] = useState<PageCursor>(null);
   const [communitySeriesHasMore, setCommunitySeriesHasMore] = useState(false);
   const [loadingMoreCommunitySeries, setLoadingMoreCommunitySeries] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [openReports, setOpenReports] = useState<CommunityReportEntry[]>([]);
+  const [reportingSeries, setReportingSeries] = useState<SeriesEntry | null>(null);
+  const playStoreMode = useMemo(
+    () => isPlayStoreModeFlag(import.meta.env?.VITE_PLAY_STORE_MODE),
+    []
+  );
   const [customSeries, setCustomSeries] = useState<SeriesEntry[]>(() =>
     loadCustomSeries(initialProfileIdRef.current)
   );
@@ -591,6 +610,8 @@ export default function App() {
       }
 
       if (!firebaseUser) {
+        setIsAdmin(false);
+        setOpenReports([]);
         return;
       }
 
@@ -600,6 +621,9 @@ export default function App() {
           lastCloudSettingsRef.current = cloudSettings;
           setSettings(cloudSettings);
           setProfileReady(true);
+          void checkIsFirestoreAdmin(firebaseUser.uid)
+            .then((adminFlag) => setIsAdmin(adminFlag))
+            .catch(() => setIsAdmin(false));
         })
         .catch((err) => {
           setAuthError(err instanceof Error ? err.message : 'Unable to initialize cloud profile.');
@@ -608,6 +632,83 @@ export default function App() {
     });
     return unsub;
   }, []);
+
+  // 1b. Handle Stripe Checkout redirect return (?billing=success&session_id=...) and legal deep-links (?open=...)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !authReady) return;
+    const params = new URLSearchParams(window.location.search);
+    const openParam = params.get('open');
+    if (openParam === 'account-deletion' || openParam === 'account') {
+      params.delete('open');
+      const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
+      window.history.replaceState({}, '', nextUrl);
+      setAccountLegalModalState({ open: true, tab: 'account' });
+    } else if (openParam === 'privacy') {
+      params.delete('open');
+      const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
+      window.history.replaceState({}, '', nextUrl);
+      setAccountLegalModalState({ open: true, tab: 'privacy' });
+    } else if (openParam === 'terms') {
+      params.delete('open');
+      const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
+      window.history.replaceState({}, '', nextUrl);
+      setAccountLegalModalState({ open: true, tab: 'terms' });
+    }
+
+    const billingStatus = params.get('billing');
+    const sessionId = params.get('session_id');
+    if (!billingStatus) return;
+
+    if (billingStatus === 'cancelled') {
+      params.delete('billing');
+      params.delete('session_id');
+      const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
+      window.history.replaceState({}, '', nextUrl);
+      setActionNotice({
+        message: 'Checkout cancelled — no charge was made. You can still upload unlimited Python comics for free.',
+      });
+      return;
+    }
+
+    if (billingStatus === 'success' && sessionId && user && profileReady) {
+      params.delete('billing');
+      params.delete('session_id');
+      const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
+      window.history.replaceState({}, '', nextUrl);
+
+      void (async () => {
+        try {
+          const authHeaders = await getFirebaseAuthHeaders();
+          const res = await fetch(resolveApiUrl('/api/billing/verify-session'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...authHeaders },
+            body: JSON.stringify({ sessionId }),
+          });
+          const data = (await res.json()) as {
+            ok?: boolean;
+            creditsAdded?: number;
+            alreadyProcessed?: boolean;
+            error?: string;
+          };
+          if (res.ok && data.ok) {
+            setActionNotice({
+              message: data.alreadyProcessed
+                ? 'Your Cloud AI credit pack is already active on your account. Thank you for helping cover server costs!'
+                : `Thank you for helping cover server costs! Added +${data.creditsAdded ?? 0} Cloud AI comic uploads to your account.`,
+            });
+          } else {
+            setActionNotice({
+              message: data.error || 'Could not confirm your credit pack yet. Refresh shortly.',
+            });
+          }
+        } catch {
+          setActionNotice({
+            message: 'Network error verifying checkout session. Your webhook will still credit your account.',
+          });
+        }
+      })();
+    }
+  }, [authReady, user, profileReady]);
 
   // 2. Fetch lightweight aggregate Language Island counts on sign-in (3 index count queries instead of 250 full docs)
   useEffect(() => {
@@ -708,6 +809,20 @@ export default function App() {
       cancelled = true;
     };
   }, [activeView]);
+
+  // 4c. Admin Moderation Queue — loads open reports ONLY for verified /admins/{uid} moderators
+  useEffect(() => {
+    if (activeView !== 'gallery' || !isAdmin || !user || !profileReady) return;
+    let cancelled = false;
+    void loadOpenCommunityReportsPage()
+      .then((reports) => {
+        if (!cancelled) setOpenReports(reports);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeView, isAdmin, user, profileReady]);
 
   // Cleanup scrape polling timers on unmount
   useEffect(() => {
@@ -1372,8 +1487,8 @@ export default function App() {
     const runIdleTasks = () => {
       if (cancelled) return;
 
-      // (a) Single batch server cache lookup for any unglossed words in the active chapter
-      if (!warmedWordChaptersRef.current.has(chapterKey)) {
+      // (a) Single batch server cache lookup for signed-in users only (login-only translations)
+      if (user && !warmedWordChaptersRef.current.has(chapterKey)) {
         warmedWordChaptersRef.current.add(chapterKey);
         const missingWords = collectMissingChapterWords(
           chapterData,
@@ -1381,12 +1496,16 @@ export default function App() {
             hasCachedWordTranslation(normKey) || Boolean(lookupWordGloss(raw).gloss)
         );
         if (missingWords.length > 0) {
-          void fetch(resolveApiUrl('/api/translate/words/cache-lookup'), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ words: missingWords }),
-          })
-            .then((r) => (r.ok ? (r.json() as Promise<{ hits?: Record<string, CachedWordTranslation> }>) : null))
+          void getFirebaseAuthHeaders()
+            .then((authHeaders) => {
+              if (!authHeaders.Authorization) return null;
+              return fetch(resolveApiUrl('/api/translate/words/cache-lookup'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', ...authHeaders },
+                body: JSON.stringify({ words: missingWords }),
+              });
+            })
+            .then((r) => (r && r.ok ? (r.json() as Promise<{ hits?: Record<string, CachedWordTranslation> }>) : null))
             .then((payload) => {
               if (!payload?.hits) return;
               const entries = Object.entries(payload.hits).map(([key, entry]) => ({ key, entry }));
@@ -2106,7 +2225,10 @@ export default function App() {
 
         const pollBatch = async () => {
           try {
-            const stRes = await fetch(resolveApiUrl('/api/series/convert-all-status'));
+            const pollAuthHeaders = await getFirebaseAuthHeaders();
+            const stRes = await fetch(resolveApiUrl('/api/series/convert-all-status'), {
+              headers: pollAuthHeaders,
+            });
             if (!stRes.ok) return;
             const stData = (await stRes.json()) as BatchConvertStatus;
             setBatchConvertState(stData);
@@ -2384,8 +2506,15 @@ export default function App() {
     setAuthError(null);
     try {
       await signInWithGoogle();
+      setActionNotice(null);
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Google sign-in was cancelled or failed.');
+      const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+      const friendlyMessage = formatGoogleSignInError(err, ua);
+      setAuthError(friendlyMessage);
+      setActionNotice({
+        message: friendlyMessage,
+        requiresAuth: true,
+      });
     }
   }, []);
 
@@ -2430,6 +2559,79 @@ export default function App() {
     setLastActiveProfileId(window.localStorage, GUEST_PROFILE_ID);
   }, [user]);
 
+  const handleDeleteCommunitySeries = useCallback(
+    async (seriesId: string) => {
+      try {
+        await deleteCommunitySeriesAndChapters(seriesId);
+        setCommunitySeries((prev) => prev.filter((s) => s.series_slug !== seriesId));
+        setActionNotice({ message: 'Removed community upload from the gallery.' });
+      } catch (err) {
+        setActionNotice({
+          message:
+            err instanceof Error ? err.message : 'Unable to delete this community upload.',
+        });
+      }
+    },
+    []
+  );
+
+  const handleSubmitCommunityReport = useCallback(
+    async (payload: {
+      seriesId: string;
+      seriesTitle: string;
+      reason: CommunityReportReason;
+      details: string;
+    }) => {
+      if (!user) {
+        throw new Error('Sign in with Google to submit a report.');
+      }
+      const created = await submitCommunityReport({
+        reporterUid: user.uid,
+        seriesId: payload.seriesId,
+        seriesTitle: payload.seriesTitle,
+        reason: payload.reason,
+        details: payload.details,
+      });
+      if (isAdmin) {
+        setOpenReports((prev) => [created, ...prev]);
+      }
+    },
+    [user, isAdmin]
+  );
+
+  const handleResolveModerationReport = useCallback(
+    async (params: {
+      report: CommunityReportEntry;
+      action: 'remove-and-resolve' | 'resolve' | 'dismiss';
+    }) => {
+      const { report, action } = params;
+      if (action === 'remove-and-resolve') {
+        await deleteCommunitySeriesAndChapters(report.seriesId);
+        setCommunitySeries((prev) => prev.filter((s) => s.series_slug !== report.seriesId));
+      }
+      await resolveCommunityReport({
+        reportId: report.reportId,
+        status: action === 'dismiss' ? 'dismissed' : 'resolved',
+        resolutionNote:
+          action === 'remove-and-resolve'
+            ? 'Community upload removed by moderator.'
+            : action === 'dismiss'
+            ? 'Reviewed and dismissed.'
+            : 'Resolved by moderator.',
+      });
+      setOpenReports((prev) => prev.filter((r) => r.reportId !== report.reportId));
+      setActionNotice({
+        message:
+          action === 'remove-and-resolve'
+            ? `Removed "${report.seriesTitle}" and resolved report.`
+            : action === 'dismiss'
+            ? 'Report dismissed.'
+            : 'Report resolved.',
+      });
+    },
+    []
+  );
+
   const activeSeriesTitle = activeSeries
     ? !settings.showOriginalJp && activeSeries.series_title_kana
       ? activeSeries.series_title_kana
@@ -2448,6 +2650,22 @@ export default function App() {
     const reqId = ++wordTranslateReqRef.current;
     const normWord = normalizeWordCacheKey(target.kana);
 
+    const authHeaders = await getFirebaseAuthHeaders();
+    if (!authHeaders.Authorization) {
+      setInspectionTarget((prev) =>
+        prev && prev.kind === 'word' && prev.kana === target.kana
+          ? {
+              ...prev,
+              translating: false,
+              translation: '',
+              translationError: 'Sign in with Google to translate words.',
+              translationRequiresAuth: true,
+            }
+          : prev
+      );
+      return;
+    }
+
     // Double-check persistent word-level cache first (sentence-independent: identical words never translate twice)
     const cachedHit = getCachedWordTranslation(target.kana);
     if (cachedHit) {
@@ -2459,6 +2677,7 @@ export default function App() {
           originalJp: cachedHit.kanji || prev.originalJp,
           translating: false,
           translationError: undefined,
+          translationRequiresAuth: false,
         };
       });
       return;
@@ -2471,8 +2690,7 @@ export default function App() {
     );
 
     try {
-      const authHeaders = await getFirebaseAuthHeaders();
-      const flightKey = `${normWord || target.kana}|${authHeaders.Authorization ? 'auth' : 'guest'}`;
+      const flightKey = `${normWord || target.kana}|auth`;
       type WordLookupOutcome =
         | { status: 'ok'; data: CachedWordTranslation }
         | { status: 'auth_required'; message: string }
@@ -2568,12 +2786,43 @@ export default function App() {
     }
   }, []);
 
-  // Automatically clear sign-in notices and retry pending word translation once the user signs in
+  // Automatically clear sign-in notices and retry/reveal pending translations once the user signs in
   useEffect(() => {
     if (!user) return;
     setActionNotice(null);
-    if (inspectionTarget?.kind === 'word' && inspectionTarget.translationRequiresAuth) {
-      void fetchWordTranslation(inspectionTarget);
+    if (inspectionTarget?.translationRequiresAuth) {
+      if (inspectionTarget.kind === 'word') {
+        const cached = getCachedWordTranslation(inspectionTarget.kana);
+        const dictHit = lookupWordGloss(inspectionTarget.kana);
+        const resolved = cached?.translation || dictHit.gloss || '';
+        if (resolved) {
+          setInspectionTarget((prev) =>
+            prev && prev.kind === 'word' && prev.kana === inspectionTarget.kana
+              ? {
+                  ...prev,
+                  translation: resolved,
+                  originalJp: cached?.kanji || dictHit.kanji || prev.originalJp,
+                  translating: false,
+                  translationError: undefined,
+                  translationRequiresAuth: false,
+                }
+              : prev
+          );
+        } else {
+          void fetchWordTranslation(inspectionTarget);
+        }
+      } else if (inspectionTarget.kind === 'sentence') {
+        setInspectionTarget((prev) =>
+          prev && prev.kind === 'sentence' && prev.kana === inspectionTarget.kana
+            ? {
+                ...prev,
+                translation: prev.contextSentenceTranslation || prev.translation,
+                translationError: undefined,
+                translationRequiresAuth: false,
+              }
+            : prev
+        );
+      }
     }
   }, [user, inspectionTarget, fetchWordTranslation]);
 
@@ -2601,6 +2850,25 @@ export default function App() {
 
   const handleInspectWord = useCallback(
     (token: ResolvedWordToken, dialogue: DialogueEntry) => {
+      if (!user) {
+        setInspectionTarget({
+          kind: 'word',
+          kana: token.kana,
+          originalJp: token.surface || token.kana,
+          romaji: token.romaji,
+          translation: '',
+          seriesTitle: activeSeries?.english_title || activeSeriesTitle,
+          chapterTitle: activeChapterTitle,
+          translating: false,
+          translationError: 'Sign in with Google to translate words.',
+          translationRequiresAuth: true,
+          contextSentenceKana: dialogue.spaced_kana,
+          contextSentenceJp: dialogue.original_jp,
+          contextSentenceTranslation: resolveDialogueTranslation(dialogue),
+        });
+        return;
+      }
+
       checkIslandSavedOnDemand('word', token.kana);
       // Look up by normalized word ONLY (independent of sentence) so identical words never translate twice
       const cached = getCachedWordTranslation(token.kana);
@@ -2633,23 +2901,40 @@ export default function App() {
         void fetchWordTranslation(nextTarget);
       }
     },
-    [activeSeries, activeSeriesTitle, activeChapterTitle, fetchWordTranslation, checkIslandSavedOnDemand]
+    [user, activeSeries, activeSeriesTitle, activeChapterTitle, fetchWordTranslation, checkIslandSavedOnDemand]
   );
 
   const handleInspectSentence = useCallback(
     (dialogue: DialogueEntry) => {
+      const sentenceTranslation = resolveDialogueTranslation(dialogue);
+      if (!user) {
+        setInspectionTarget({
+          kind: 'sentence',
+          kana: dialogue.spaced_kana,
+          originalJp: dialogue.original_jp,
+          romaji: resolveDialogueRomaji(dialogue),
+          translation: '',
+          seriesTitle: activeSeries?.english_title || activeSeriesTitle,
+          chapterTitle: activeChapterTitle,
+          translationError: 'Sign in with Google to view sentence translations.',
+          translationRequiresAuth: true,
+          contextSentenceTranslation: sentenceTranslation,
+        });
+        return;
+      }
+
       checkIslandSavedOnDemand('sentence', dialogue.spaced_kana);
       setInspectionTarget({
         kind: 'sentence',
         kana: dialogue.spaced_kana,
         originalJp: dialogue.original_jp,
         romaji: resolveDialogueRomaji(dialogue),
-        translation: resolveDialogueTranslation(dialogue),
+        translation: sentenceTranslation,
         seriesTitle: activeSeries?.english_title || activeSeriesTitle,
         chapterTitle: activeChapterTitle,
       });
     },
-    [activeSeries, activeSeriesTitle, activeChapterTitle, checkIslandSavedOnDemand]
+    [user, activeSeries, activeSeriesTitle, activeChapterTitle, checkIslandSavedOnDemand]
   );
 
   const handleToggleSaveInspection = useCallback(
@@ -2965,6 +3250,7 @@ export default function App() {
           >
             <MangaGalleryView
               user={user}
+              isAdmin={isAdmin}
               authReady={authReady}
               authError={authError}
               seriesList={allSeries}
@@ -2974,6 +3260,7 @@ export default function App() {
               scrapeJobs={scrapeJobs}
               batchConvertState={batchConvertState}
               showOriginalJp={settings.showOriginalJp}
+              openReports={openReports}
               onSignIn={() => void handleGoogleSignIn()}
               onSignOut={() => void handleSignOut()}
               onSelectSeries={handleSelectSeries}
@@ -2983,6 +3270,9 @@ export default function App() {
               onConvertAllCloud={handleConvertAllCloud}
               onOpenUploadModal={() => setIsUploadModalOpen(true)}
               onOpenAccountLegal={handleOpenAccountLegal}
+              onReportCommunitySeries={(series) => setReportingSeries(series)}
+              onDeleteCommunitySeries={handleDeleteCommunitySeries}
+              onResolveModerationReport={handleResolveModerationReport}
               hasMoreCloudSeries={Boolean(user && profileReady && cloudSeriesHasMore)}
               loadingMoreCloudSeries={loadingMoreCloudSeries}
               onLoadMoreCloudSeries={() => void handleLoadMoreCloudSeries()}
@@ -3138,7 +3428,7 @@ export default function App() {
                     {settings.showOriginalJp ? 'Original JP' : 'Spaced Kana'}
                   </button>
 
-                  {activeSeries && (
+                  {!playStoreMode && activeSeries && activeSeries.source_type !== 'uploaded' && (
                     <button
                       type="button"
                       disabled={activeScrapeJob?.status === 'running'}
@@ -3605,6 +3895,18 @@ export default function App() {
             onClearLocalProfileData={handleClearLocalProfileData}
             onDeleteAccountAndCloudData={handleDeleteAccountAndCloudData}
             onClose={() => setAccountLegalModalState((prev) => ({ ...prev, open: false }))}
+          />
+        </Suspense>
+      )}
+
+      {reportingSeries && (
+        <Suspense fallback={null}>
+          <ReportContentModal
+            series={reportingSeries}
+            isSignedIn={Boolean(user && profileReady)}
+            onSignIn={() => void handleGoogleSignIn()}
+            onSubmitReport={handleSubmitCommunityReport}
+            onClose={() => setReportingSeries(null)}
           />
         </Suspense>
       )}

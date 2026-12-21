@@ -199,3 +199,45 @@ export interface BatchConvertStatus {
     status: string;
   }>;
 }
+
+export type CommunityReportReason =
+  | 'copyright'
+  | 'inappropriate'
+  | 'spam'
+  | 'wrong-attribution'
+  | 'other';
+
+export type CommunityReportStatus = 'open' | 'resolved' | 'dismissed';
+
+export interface CommunityReportEntry {
+  reportId: string;
+  seriesId: string;
+  seriesTitle: string;
+  reporterId: string;
+  reason: CommunityReportReason;
+  details: string;
+  status: CommunityReportStatus;
+  resolutionNote?: string;
+  createdAtMs: number;
+}
+
+export interface CloudQuotaStatus {
+  freeLimit: number;
+  freeUsed: number;
+  freeRemaining: number;
+  paidCredits: number;
+  totalRemaining: number;
+  totalProcessed: number;
+  isUnlimitedAdmin: boolean;
+}
+
+export interface CreditPackInfo {
+  id: 'pack_2' | 'pack_5' | 'pack_10' | 'pack_20';
+  credits: number;
+  label: string;
+  priceCents: number;
+  priceDisplay: string;
+  playSku: string;
+  popular?: boolean;
+}
+

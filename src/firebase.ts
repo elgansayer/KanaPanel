@@ -1,11 +1,19 @@
 import { initializeApp } from 'firebase/app';
 import {
+  browserLocalPersistence,
+  browserPopupRedirectResolver,
+  browserSessionPersistence,
   deleteUser,
   getAuth,
+  getRedirectResult,
   GoogleAuthProvider,
+  indexedDBLocalPersistence,
+  initializeAuth,
   reauthenticateWithPopup,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
+  type Auth,
   type User,
 } from 'firebase/auth';
 import {
@@ -18,8 +26,23 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
+import { resolveFirebaseAuthDomain } from './utils/authHelpers';
 
-const app = initializeApp(firebaseConfig);
+const viteEnv = (import.meta as { env?: Record<string, string | undefined> }).env;
+const resolvedAuthDomain = resolveFirebaseAuthDomain({
+  defaultAuthDomain: firebaseConfig.authDomain,
+  envAuthDomain: viteEnv?.VITE_AUTH_DOMAIN,
+  useSameOriginAuth: viteEnv?.VITE_USE_SAME_ORIGIN_AUTH,
+  currentHost: typeof window !== 'undefined' ? window.location.host : undefined,
+  currentProtocol: typeof window !== 'undefined' ? window.location.protocol : undefined,
+});
+const isSameOriginAuth =
+  typeof window !== 'undefined' && Boolean(window.location.host) && resolvedAuthDomain === window.location.host;
+
+const app = initializeApp({
+  ...firebaseConfig,
+  authDomain: resolvedAuthDomain,
+});
 
 function createCachedFirestore(): Firestore {
   try {
@@ -37,8 +60,22 @@ function createCachedFirestore(): Firestore {
   }
 }
 
+function createResilientAuth(): Auth {
+  if (typeof window === 'undefined') {
+    return getAuth(app);
+  }
+  try {
+    return initializeAuth(app, {
+      persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
+      popupRedirectResolver: browserPopupRedirectResolver,
+    });
+  } catch {
+    return getAuth(app);
+  }
+}
+
 export const db = createCachedFirestore();
-export const auth = getAuth(app);
+export const auth = createResilientAuth();
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
@@ -94,9 +131,40 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
-export async function signInWithGoogle(): Promise<User> {
-  const result = await signInWithPopup(auth, googleProvider);
-  return result.user;
+let activeSignInPromise: Promise<User | null> | null = null;
+
+if (typeof window !== 'undefined') {
+  void getRedirectResult(auth, browserPopupRedirectResolver).catch(() => {
+    // Ignore benign no-pending-redirect states on startup
+  });
+}
+
+export async function signInWithGoogle(): Promise<User | null> {
+  if (activeSignInPromise) {
+    return activeSignInPromise;
+  }
+  activeSignInPromise = (async () => {
+    try {
+      const result = await signInWithPopup(auth, googleProvider, browserPopupRedirectResolver);
+      return result.user;
+    } catch (err) {
+      const code = (err as { code?: string })?.code ?? '';
+      // When same-origin /__/auth proxy is active, redirect sign-in is 100% first-party (no storage partitioning)
+      if (
+        isSameOriginAuth &&
+        (code === 'auth/popup-blocked' ||
+          code === 'auth/operation-not-supported-in-this-environment' ||
+          code === 'auth/web-storage-unsupported')
+      ) {
+        await signInWithRedirect(auth, googleProvider, browserPopupRedirectResolver);
+        return null;
+      }
+      throw err;
+    }
+  })().finally(() => {
+    activeSignInPromise = null;
+  });
+  return activeSignInPromise;
 }
 
 export async function signOutUser(): Promise<void> {

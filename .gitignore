@@ -12,20 +12,24 @@ dev-dist/
 .env.*.local
 *.pem
 *.key
+*.keystore
+*.jks
 *service-account*.json
 *credentials*.json
 
 # Personal AI Studio chat screenshot uploads (not app assets)
 public/assets/aistudio/
 
-# Runtime generated caches, uploads, and scraped data
+# Runtime generated caches, uploads, billing ledger, and scraped data
+data/billing/
 data/cache/
 data/uploads/
 data/scraped/
 data/processed/
 public/data/uploads/
 
-# Native build artifacts (generated locally when running Capacitor)
+# Native build artifacts (generated locally when running Capacitor or Bubblewrap TWA)
+android-twa/
 ios/App/Pods/
 ios/DerivedData/
 android/.gradle/

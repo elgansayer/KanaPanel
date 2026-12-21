@@ -422,18 +422,22 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
               </section>
 
               <section className="space-y-1.5">
-                <h4 className="text-sm font-bold">3. No Ads or Third-Party Tracking</h4>
+                <h4 className="text-sm font-bold">3. Cloud AI Credits &amp; Payment Processing</h4>
                 <p className="text-xs leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                  KanaPanel does not sell personal information, display third-party behavioral advertising, or track
-                  you across other apps or websites.
+                  Every account includes 2 free Cloud AI PDF/image processing uploads, and unlimited pre-processed
+                  Python uploads for free. If you optionally purchase a Cloud AI credit pack (+2, +5, +10, or +20
+                  comics) to help cover server and AI costs, payment is processed exclusively by Google Play Billing
+                  (on Android) or Stripe (on web). KanaPanel never sees or stores your payment card numbers — we only
+                  record a verified transaction ID and your updated credit balance.
                 </p>
               </section>
 
               <section className="space-y-1.5">
-                <h4 className="text-sm font-bold">4. Your Control &amp; Deletion Rights</h4>
+                <h4 className="text-sm font-bold">4. No Ads, No Data Selling &amp; Deletion Rights</h4>
                 <p className="text-xs leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                  You may clear your local device cache or permanently delete your signed-in account and all synced
-                  cloud data at any time from the Profile tab of this dialog.
+                  KanaPanel does not sell personal information, display third-party behavioral advertising, or track
+                  you across other apps or websites. You may clear your local device cache or permanently delete your
+                  signed-in account and all synced cloud data at any time from the Profile tab of this dialog.
                 </p>
               </section>
             </div>
@@ -452,21 +456,32 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
               </section>
 
               <section className="space-y-1.5">
-                <h4 className="text-sm font-bold">2. User-Imported Content, Community Sharing &amp; Creator Credits</h4>
+                <h4 className="text-sm font-bold">2. User-Imported Content, Community Moderation &amp; DMCA</h4>
                 <p className="text-xs leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
                   You are responsible for ensuring you have the right to import, convert, and share any manga PDFs,
-                  images, or URLs you upload. Official portal series credit their original authors and link directly to
-                  official publishers. If you choose to publish an upload to the shared Community Gallery, only your
-                  display name, series metadata, and creator credits are shown (never your email address), and you may
-                  remove your uploads at any time by deleting your account.
+                  images, or files you upload. If you publish an upload to the shared Community Gallery, only your
+                  display name, series metadata, and creator credits are shown (never your email address). You may
+                  delete your own community uploads at any time, and any signed-in reader can submit a Report / DMCA
+                  takedown request directly on a community card for moderator review and removal.
                 </p>
               </section>
 
               <section className="space-y-1.5">
-                <h4 className="text-sm font-bold">3. Service Availability</h4>
+                <h4 className="text-sm font-bold">3. Cloud AI Credits &amp; Refunds on Failed Jobs</h4>
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+                  Pre-processed Python uploads are unlimited and free forever. Cloud AI PDF/image processing includes
+                  2 free comics per account, with optional one-time credit packs strictly to cover server and AI
+                  processing costs. If a Cloud AI conversion fails due to a server or OCR error, your credit is
+                  automatically refunded to your account balance.
+                </p>
+              </section>
+
+              <section className="space-y-1.5">
+                <h4 className="text-sm font-bold">4. Service Availability</h4>
                 <p className="text-xs leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
                   Offline reading of cached chapters and dictionary lookups works locally on your device. Cloud sync,
-                  on-demand AI translations, and studio voice synthesis require an active internet connection.
+                  on-demand AI translations, studio voice synthesis, and Cloud AI PDF conversion require an active
+                  internet connection.
                 </p>
               </section>
             </div>

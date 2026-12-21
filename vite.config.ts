@@ -30,13 +30,15 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'KanaPanel — Accessible Manga Reader',
+          name: 'KanaPanel — Accessible Japanese Manga Reader',
           short_name: 'KanaPanel',
           description:
-            'Accessible vertical hybrid graphic-novel reader with spaced kana dialogue and high-contrast themes.',
+            'Accessible vertical Japanese manga and PDF reader with spaced kana dialogue, high-contrast themes, and vocabulary study tools.',
           theme_color: '#000000',
           background_color: '#000000',
           display: 'standalone',
+          orientation: 'portrait-primary',
+          categories: ['education', 'books'],
           start_url: '/',
           scope: '/',
           icons: [
@@ -62,6 +64,15 @@ export default defineConfig(() => {
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          navigateFallbackDenylist: [
+            /^\/__\/auth/,
+            /^\/__\/firebase/,
+            /^\/api\//,
+            /^\/\.well-known\//,
+            /^\/privacy\/?$/,
+            /^\/terms\/?$/,
+            /^\/account-deletion\/?$/,
+          ],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webp,json,woff,woff2}'],
           runtimeCaching: [
             {
@@ -160,17 +171,27 @@ export default defineConfig(() => {
       {
         name: 'serve-local-processed-data',
         configureServer(server) {
+          const baseDir = path.resolve(__dirname, 'data/processed');
           server.middlewares.use('/data/processed', (req, res, next) => {
             if (!req.url) return next();
-            const cleanRel = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '');
-            if (cleanRel.includes('..')) {
+            let cleanRel = '';
+            try {
+              cleanRel = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '');
+            } catch {
+              res.statusCode = 400;
+              res.end('Bad Request');
+              return;
+            }
+            if (!cleanRel || cleanRel.includes('\0')) return next();
+            const localDiskPath = path.resolve(baseDir, cleanRel);
+            if (!localDiskPath.startsWith(baseDir + path.sep)) {
               res.statusCode = 403;
               res.end('Forbidden');
               return;
             }
-            const localDiskPath = path.resolve(__dirname, 'data/processed', cleanRel);
             if (fs.existsSync(localDiskPath) && fs.statSync(localDiskPath).isFile()) {
               res.setHeader('Content-Type', getContentType(localDiskPath));
+              res.setHeader('X-Content-Type-Options', 'nosniff');
               fs.createReadStream(localDiskPath).pipe(res);
               return;
             }

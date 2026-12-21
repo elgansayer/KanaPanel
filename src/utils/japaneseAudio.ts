@@ -193,6 +193,19 @@ export async function playJapaneseSpeech(req: SpeechPlaybackRequest): Promise<vo
     return;
   }
 
+  // Listen is strictly login-only: verify sign-in before playing cached or generated audio
+  const authHeaders = await getFirebaseAuthHeaders();
+  if (!authHeaders.Authorization) {
+    const authMessage = 'Sign in with Google to listen to Japanese audio.';
+    if (req.onAuthRequired) {
+      req.onAuthRequired(authMessage);
+    } else {
+      req.onError?.(authMessage);
+    }
+    req.onEnd?.();
+    return;
+  }
+
   const cacheKey = buildTtsCacheKey(req.voice, req.kind, cleanText);
 
   // 1. Instant in-memory ObjectURL cache hit (0ms)
@@ -218,14 +231,13 @@ export async function playJapaneseSpeech(req: SpeechPlaybackRequest): Promise<vo
     }
   }
 
-  // 3. Server cache hit (free for everyone) or authenticated Gemini TTS (signed-in users only)
+  // 3. Authenticated server cache hit ($0) or rate-limited Gemini TTS
   const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
   if (isOnline) {
     const controller = new AbortController();
     activeAbortController = controller;
     try {
-      const authHeaders = await getFirebaseAuthHeaders();
-      const requestKey = `${cacheKey}|${authHeaders.Authorization ? 'auth' : 'guest'}`;
+      const requestKey = `${cacheKey}|auth`;
       const outcome = await coalesceInFlight(inFlightAudioFetches, requestKey, async (): Promise<AudioFetchOutcome> => {
         const res = await fetch(resolveApiUrl('/api/tts/speak'), {
           method: 'POST',

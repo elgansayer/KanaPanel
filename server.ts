@@ -46,6 +46,21 @@ import {
   naturalCompareFilenames,
   sanitizeAttributionUrl,
 } from './src/utils/pdfUploadHelper.ts';
+import {
+  renderAccountDeletionHtml,
+  renderPrivacyPolicyHtml,
+  renderTermsOfUseHtml,
+} from './src/utils/legalPages.ts';
+import {
+  buildAndroidAssetLinks,
+  CloudCreditLedger,
+  CREDIT_PACKS,
+  getCreditPackById,
+  getCreditPackByPlaySku,
+  verifyStripeWebhookSignature,
+  type CreditPackId,
+} from './src/utils/cloudCredits.ts';
+import { isPlayStoreModeFlag } from './src/utils/moderationHelper.ts';
 
 const execFileAsync = promisify(execFile);
 
@@ -53,26 +68,68 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
+const PLAY_STORE_MODE = isPlayStoreModeFlag(
+  process.env.PLAY_STORE_MODE || process.env.VITE_PLAY_STORE_MODE
+);
+const MAX_MULTIPART_TOTAL_BYTES = 60 * 1024 * 1024;
+const cloudCreditLedger = new CloudCreditLedger(
+  path.resolve(__dirname, 'data', 'billing', 'cloud_credits.json')
+);
 
-function loadFirebaseProjectId(): string {
-  const fromEnv = (process.env.FIREBASE_PROJECT_ID || '').trim();
-  if (fromEnv) return fromEnv;
+function loadFirebaseConfigValues(): { projectId: string; authDomain: string } {
+  const envProjectId = (process.env.FIREBASE_PROJECT_ID || '').trim();
+  let fileProjectId = '';
+  let fileAuthDomain = '';
   try {
     const cfgPath = path.resolve(__dirname, 'firebase-applet-config.json');
-    const raw = JSON.parse(fs.readFileSync(cfgPath, 'utf-8')) as { projectId?: string };
-    return typeof raw.projectId === 'string' ? raw.projectId.trim() : '';
+    const raw = JSON.parse(fs.readFileSync(cfgPath, 'utf-8')) as {
+      projectId?: string;
+      authDomain?: string;
+    };
+    fileProjectId = typeof raw.projectId === 'string' ? raw.projectId.trim() : '';
+    fileAuthDomain = typeof raw.authDomain === 'string' ? raw.authDomain.trim() : '';
   } catch {
-    return '';
+    // fallback to env only
   }
+  const projectId = envProjectId || fileProjectId;
+  const authDomain = /^[a-z0-9-]+\.firebaseapp\.com$/i.test(fileAuthDomain)
+    ? fileAuthDomain
+    : projectId
+    ? `${projectId}.firebaseapp.com`
+    : '';
+  return { projectId, authDomain };
 }
 
-const FIREBASE_PROJECT_ID = loadFirebaseProjectId();
+const { projectId: FIREBASE_PROJECT_ID, authDomain: FIREBASE_AUTH_DOMAIN } = loadFirebaseConfigValues();
 const ADMIN_EMAILS = parseAdminEmails(process.env.ADMIN_EMAILS);
 const ALLOWED_CORS_ORIGINS = parseAllowedOrigins(process.env.ALLOWED_ORIGINS, process.env.APP_URL);
 const rateLimiter = new SlidingWindowRateLimiter(10_000);
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
+
+function resolveServerBaseOrigin(req: express.Request): string {
+  const configured = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
+  if (configured && /^https?:\/\/[a-z0-9.-]+(?::\d{1,5})?$/i.test(configured)) {
+    return configured;
+  }
+  const rawHost = typeof req.headers.host === 'string' ? req.headers.host.trim() : '';
+  if (rawHost && /^[a-z0-9.-]+(?::\d{1,5})?$/i.test(rawHost)) {
+    const proto = req.protocol === 'https' || req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http';
+    return `${proto}://${rawHost}`;
+  }
+  return `http://localhost:${PORT}`;
+}
+
+function rejectIfPlayStoreMode(res: express.Response): boolean {
+  if (!PLAY_STORE_MODE) return false;
+  res.status(403).json({
+    code: 'PLAY_STORE_BYOC_ONLY',
+    error:
+      'Third-party publisher scraping is disabled in Play Store edition. Upload your own PDFs, images, or processed Python comics instead.',
+  });
+  return true;
+}
 
 function getClientIp(req: express.Request): string {
   return (req.ip || req.socket.remoteAddress || 'unknown').slice(0, 80);
@@ -294,19 +351,32 @@ function getContentType(filePath: string): string {
   return 'application/octet-stream';
 }
 
+const SAFE_STATIC_EXTENSIONS = new Set(['.webp', '.png', '.jpg', '.jpeg', '.json']);
+
 function createSafeStaticMiddleware(baseDir: string): express.RequestHandler {
   const resolvedBase = path.resolve(baseDir);
   return (req, res, next) => {
-    const cleanRel = decodeURIComponent(req.path || '').replace(/^\/+/, '');
+    let cleanRel = '';
+    try {
+      cleanRel = decodeURIComponent(req.path || '').replace(/^\/+/, '');
+    } catch {
+      res.status(400).json({ error: 'Malformed path encoding' });
+      return;
+    }
     if (!cleanRel || cleanRel.includes('\0')) return next();
     const resolved = path.resolve(resolvedBase, cleanRel);
     if (!resolved.startsWith(resolvedBase + path.sep)) {
       res.status(403).json({ error: 'Forbidden path' });
       return;
     }
+    const ext = path.extname(resolved).toLowerCase();
+    if (!SAFE_STATIC_EXTENSIONS.has(ext)) {
+      res.status(403).json({ error: 'Unsupported static file type' });
+      return;
+    }
     if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
-      const ext = path.extname(resolved).toLowerCase();
       res.setHeader('Content-Type', getContentType(resolved));
+      res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'");
       if (ext === '.webp' || ext === '.jpg' || ext === '.jpeg' || ext === '.png') {
         res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
       } else {
@@ -355,22 +425,39 @@ async function fetchGigaViewerJson(url: URL): Promise<Record<string, unknown>> {
   }
 
   // Strategy 2: HTML embedded <script id="episode-json" data-value="..."> (Shonen Jump+, etc.)
+  // Uses redirect: 'manual' and strictly re-validates every redirect Location against the publisher allowlist.
   const controller2 = new AbortController();
   const timeout2 = setTimeout(() => controller2.abort(), 15000);
   try {
-    const htmlRes = await fetch(canonicalUrl, {
-      method: 'GET',
-      redirect: 'follow',
-      signal: controller2.signal,
-      headers: {
-        Accept: 'text/html,application/xhtml+xml',
-        'Accept-Language': 'ja,en-US;q=0.9',
-        Referer: `${url.origin}/`,
-        'User-Agent': USER_AGENT,
-      },
-    });
-    if (!htmlRes.ok) {
-      throw new Error(`Publisher returned HTTP ${htmlRes.status}`);
+    let fetchTarget: URL = new URL(canonicalUrl);
+    let htmlRes: Response | null = null;
+    for (let hop = 0; hop < 3; hop += 1) {
+      htmlRes = await fetch(fetchTarget.toString(), {
+        method: 'GET',
+        redirect: 'manual',
+        signal: controller2.signal,
+        headers: {
+          Accept: 'text/html,application/xhtml+xml',
+          'Accept-Language': 'ja,en-US;q=0.9',
+          Referer: `${fetchTarget.origin}/`,
+          'User-Agent': USER_AGENT,
+        },
+      });
+      if (htmlRes.status >= 300 && htmlRes.status < 400) {
+        const loc = htmlRes.headers.get('location');
+        if (!loc) break;
+        const resolved = new URL(loc, fetchTarget.origin);
+        const validatedHop = validatePublisherUrl(resolved.toString());
+        if (!validatedHop) {
+          throw new Error('Publisher redirected outside the allowlisted domains.');
+        }
+        fetchTarget = validatedHop;
+        continue;
+      }
+      break;
+    }
+    if (!htmlRes || !htmlRes.ok) {
+      throw new Error(`Publisher returned HTTP ${htmlRes?.status ?? 502}`);
     }
     const html = await htmlRes.text();
     const embedded = parseEpisodeJsonFromHtml(html);
@@ -1100,6 +1187,10 @@ async function startServer() {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    if (!req.path.startsWith('/api/')) {
+      // Allow Firebase signInWithPopup to retain window.opener across mobile & desktop browsers
+      res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    }
 
     const reqOrigin = req.headers.origin;
     const allowedOrigin = resolveAllowedCorsOrigin(reqOrigin, ALLOWED_CORS_ORIGINS);
@@ -1118,11 +1209,504 @@ async function startServer() {
     next();
   });
 
+  // Same-origin Firebase Auth proxy (/__/auth/* and /__/firebase/init.json) so storage-partitioned
+  // mobile browsers (Firefox ETP, Safari ITP, Brave Shields, Android PWAs) can keep first-party sessionStorage
+  // once https://<app-host>/__/auth/handler is registered as an Authorized Redirect URI in Google Cloud Console.
+  const MAX_AUTH_PROXY_BODY_BYTES = 64 * 1024;
+  const ALLOWED_AUTH_PROXY_METHODS = new Set(['GET', 'HEAD', 'POST']);
+
+  const proxyFirebaseAuthRequest = async (req: express.Request, res: express.Response) => {
+    if (!ALLOWED_AUTH_PROXY_METHODS.has(req.method.toUpperCase())) {
+      res.status(405).send('Method not allowed.');
+      return;
+    }
+    if (!FIREBASE_AUTH_DOMAIN || !/^[a-z0-9-]+\.firebaseapp\.com$/i.test(FIREBASE_AUTH_DOMAIN)) {
+      res.status(503).send('Firebase auth proxy not configured.');
+      return;
+    }
+    try {
+      const targetUrl = new URL(req.originalUrl, `https://${FIREBASE_AUTH_DOMAIN}`);
+      if (
+        targetUrl.hostname !== FIREBASE_AUTH_DOMAIN ||
+        (!targetUrl.pathname.startsWith('/__/auth/') && targetUrl.pathname !== '/__/firebase/init.json')
+      ) {
+        res.status(400).send('Invalid auth proxy path.');
+        return;
+      }
+
+      const forwardHeaders: Record<string, string> = {};
+      for (const headerName of ['accept', 'accept-language', 'content-type', 'cookie', 'user-agent']) {
+        const val = req.headers[headerName];
+        if (typeof val === 'string' && val) {
+          forwardHeaders[headerName] = val;
+        }
+      }
+
+      let rawBody: Buffer | undefined;
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        const chunks: Buffer[] = [];
+        let totalBytes = 0;
+        for await (const chunk of req) {
+          const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+          totalBytes += buf.length;
+          if (totalBytes > MAX_AUTH_PROXY_BODY_BYTES) {
+            res.status(413).send('Auth payload too large.');
+            return;
+          }
+          chunks.push(buf);
+        }
+        if (chunks.length > 0) {
+          rawBody = Buffer.concat(chunks);
+        }
+      }
+
+      const upstream = await fetch(targetUrl.toString(), {
+        method: req.method,
+        headers: forwardHeaders,
+        body: rawBody ? new Uint8Array(rawBody) : undefined,
+        redirect: 'manual',
+        signal: AbortSignal.timeout(15_000),
+      });
+
+      res.status(upstream.status);
+      upstream.headers.forEach((value, key) => {
+        const lower = key.toLowerCase();
+        if (
+          lower === 'transfer-encoding' ||
+          lower === 'content-encoding' ||
+          lower === 'content-length' ||
+          lower === 'connection' ||
+          lower === 'strict-transport-security'
+        ) {
+          return;
+        }
+        res.setHeader(key, value);
+      });
+      const setCookies =
+        typeof (upstream.headers as unknown as { getSetCookie?: () => string[] }).getSetCookie === 'function'
+          ? (upstream.headers as unknown as { getSetCookie: () => string[] }).getSetCookie()
+          : [];
+      if (setCookies.length > 0) {
+        res.setHeader('set-cookie', setCookies);
+      }
+      res.setHeader('Cache-Control', 'no-store');
+
+      const responseBuffer = Buffer.from(await upstream.arrayBuffer());
+      res.send(responseBuffer);
+    } catch {
+      res.status(502).send('Unable to reach Firebase Auth handler.');
+    }
+  };
+
+  app.all('/__/auth/*', (req, res) => {
+    void proxyFirebaseAuthRequest(req, res);
+  });
+  app.get('/__/firebase/init.json', (req, res) => {
+    try {
+      const cfgPath = path.resolve(__dirname, 'firebase-applet-config.json');
+      const raw = JSON.parse(fs.readFileSync(cfgPath, 'utf-8')) as Record<string, unknown>;
+      const reqHost = typeof req.headers.host === 'string' ? req.headers.host.trim() : '';
+      const validHost = /^[a-z0-9.-]+(?::\d{1,5})?$/i.test(reqHost);
+      const useReqHost = Boolean(
+        validHost &&
+          !/^localhost(?::\d+)?$/i.test(reqHost) &&
+          !/^127\.0\.0\.1(?::\d+)?$/i.test(reqHost)
+      );
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        apiKey: typeof raw.apiKey === 'string' ? raw.apiKey : '',
+        authDomain: useReqHost ? reqHost : FIREBASE_AUTH_DOMAIN,
+        projectId: FIREBASE_PROJECT_ID,
+        storageBucket: typeof raw.storageBucket === 'string' ? raw.storageBucket : '',
+        messagingSenderId: typeof raw.messagingSenderId === 'string' ? raw.messagingSenderId : '',
+        appId: typeof raw.appId === 'string' ? raw.appId : '',
+      });
+    } catch {
+      void proxyFirebaseAuthRequest(req, res);
+    }
+  });
+
+  // Google Play Store Trusted Web Activity (TWA) Digital Asset Links
+  app.get('/.well-known/assetlinks.json', (_req, res) => {
+    const links = buildAndroidAssetLinks(
+      process.env.ANDROID_TWA_PACKAGE_NAME,
+      process.env.ANDROID_TWA_SHA256_CERT_FINGERPRINTS
+    );
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.json(links);
+  });
+
+  // Public Google Play Store legal & compliance URLs (crawler-friendly static HTML)
+  const sendLegalHtml = (res: express.Response, html: string) => {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'");
+    res.status(200).send(html);
+  };
+  app.get('/privacy', (_req, res) => sendLegalHtml(res, renderPrivacyPolicyHtml()));
+  app.get('/terms', (_req, res) => sendLegalHtml(res, renderTermsOfUseHtml()));
+  app.get('/account-deletion', (_req, res) => sendLegalHtml(res, renderAccountDeletionHtml()));
+
+  // Stripe Webhook MUST receive raw request bytes before express.json() parses the body.
+  app.post(
+    '/api/billing/stripe-webhook',
+    express.raw({ type: 'application/json', limit: '256kb' }),
+    (req, res) => {
+      const webhookSecret = (process.env.STRIPE_WEBHOOK_SECRET || '').trim();
+      if (!webhookSecret) {
+        res.status(503).json({ error: 'Stripe webhook is not configured on this server.' });
+        return;
+      }
+
+      const rawBody = Buffer.isBuffer(req.body) ? req.body : Buffer.from('');
+      const sigHeader = req.headers['stripe-signature'];
+      const verification = verifyStripeWebhookSignature(
+        rawBody,
+        typeof sigHeader === 'string' ? sigHeader : undefined,
+        webhookSecret
+      );
+      if (verification.ok === false) {
+        res.status(400).json({ error: verification.reason });
+        return;
+      }
+
+      let event: Record<string, unknown>;
+      try {
+        event = JSON.parse(rawBody.toString('utf-8')) as Record<string, unknown>;
+      } catch {
+        res.status(400).json({ error: 'Invalid webhook JSON payload.' });
+        return;
+      }
+
+      if (event.type === 'checkout.session.completed') {
+        const dataObj = ((event.data as Record<string, unknown> | undefined)?.object ?? {}) as Record<
+          string,
+          unknown
+        >;
+        const sessionId = typeof dataObj.id === 'string' ? dataObj.id : '';
+        const paymentStatus = typeof dataObj.payment_status === 'string' ? dataObj.payment_status : '';
+        const metadata = (dataObj.metadata ?? {}) as Record<string, unknown>;
+        const uid =
+          typeof metadata.uid === 'string'
+            ? metadata.uid
+            : typeof dataObj.client_reference_id === 'string'
+            ? dataObj.client_reference_id
+            : '';
+        const packId = typeof metadata.packId === 'string' ? metadata.packId : '';
+        const pack = getCreditPackById(packId);
+
+        if (paymentStatus === 'paid' && sessionId && uid && pack) {
+          cloudCreditLedger.grantPurchasedCredits({
+            uid,
+            packId: pack.id,
+            paymentRef: sessionId,
+            provider: 'stripe',
+          });
+        }
+      }
+
+      res.json({ received: true });
+    }
+  );
+
   app.use(express.json({ limit: '512kb' }));
 
   app.get('/api/health', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ status: 'ok', timestamp: new Date().toISOString() });
+    res.json({
+      status: 'ok',
+      playStoreMode: PLAY_STORE_MODE,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  // Cloud AI Upload Quota & Server-Cost Credit Pack Billing Endpoints
+  app.get('/api/upload/quota', async (req, res) => {
+    const verifiedUser = await requireVerifiedUser(
+      req,
+      res,
+      'Sign in with Google to view your Cloud AI upload quota.'
+    );
+    if (!verifiedUser) return;
+
+    const userIsAdmin = isAdminUser(verifiedUser, ADMIN_EMAILS);
+    const quota = cloudCreditLedger.getQuota(verifiedUser.uid, userIsAdmin);
+    const stripeEnabled = Boolean((process.env.STRIPE_SECRET_KEY || '').trim());
+    const playBillingEnabled = Boolean(
+      (process.env.GOOGLE_PLAY_PACKAGE_NAME || '').trim() &&
+        (process.env.GOOGLE_PLAY_ACCESS_TOKEN || '').trim()
+    );
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      quota,
+      packs: CREDIT_PACKS.map((p) => ({
+        id: p.id,
+        credits: p.credits,
+        label: p.label,
+        priceCents: p.priceCents,
+        priceDisplay: p.priceDisplay,
+        playSku: p.playSku,
+        popular: Boolean(p.popular),
+      })),
+      billingProviders: {
+        stripeEnabled,
+        playBillingEnabled,
+      },
+      playStoreMode: PLAY_STORE_MODE,
+    });
+  });
+
+  app.post('/api/billing/create-checkout-session', async (req, res) => {
+    const verifiedUser = await requireVerifiedUser(
+      req,
+      res,
+      'Sign in with Google to purchase Cloud AI processing credits.'
+    );
+    if (!verifiedUser) return;
+
+    if (
+      !enforceRateLimit(
+        res,
+        `billing:checkout:${verifiedUser.uid}`,
+        15,
+        HOUR_MS,
+        'Too many checkout attempts. Please wait a moment and try again.'
+      )
+    ) {
+      return;
+    }
+
+    const stripeSecretKey = (process.env.STRIPE_SECRET_KEY || '').trim();
+    if (!stripeSecretKey) {
+      res.status(503).json({
+        code: 'BILLING_NOT_CONFIGURED',
+        error:
+          'Online card checkout is not yet configured on this server (missing STRIPE_SECRET_KEY). You can still upload unlimited pre-processed Python comics for free!',
+      });
+      return;
+    }
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const packId = typeof body.packId === 'string' ? body.packId.trim() : '';
+    const pack = getCreditPackById(packId);
+    if (!pack) {
+      res.status(400).json({ error: 'Please select a valid credit pack (+2, +5, +10, or +20 comics).' });
+      return;
+    }
+
+    const baseOrigin = resolveServerBaseOrigin(req);
+    const params = new URLSearchParams();
+    params.set('mode', 'payment');
+    params.set('client_reference_id', verifiedUser.uid);
+    params.set('success_url', `${baseOrigin}/?billing=success&session_id={CHECKOUT_SESSION_ID}`);
+    params.set('cancel_url', `${baseOrigin}/?billing=cancelled`);
+    params.set('metadata[uid]', verifiedUser.uid);
+    params.set('metadata[packId]', pack.id);
+    params.set('metadata[credits]', String(pack.credits));
+
+    const configuredPriceId = (process.env[pack.stripePriceEnvVar] || '').trim();
+    if (configuredPriceId && /^price_[a-zA-Z0-9]+$/.test(configuredPriceId)) {
+      params.set('line_items[0][price]', configuredPriceId);
+      params.set('line_items[0][quantity]', '1');
+    } else {
+      params.set('line_items[0][price_data][currency]', 'usd');
+      params.set('line_items[0][price_data][unit_amount]', String(pack.priceCents));
+      params.set(
+        'line_items[0][price_data][product_data][name]',
+        `KanaPanel ${pack.label} (Server Cost Support)`
+      );
+      params.set(
+        'line_items[0][price_data][product_data][description]',
+        `Adds ${pack.credits} Cloud AI PDF/image processing uploads to cover server & AI OCR costs.`
+      );
+      params.set('line_items[0][quantity]', '1');
+    }
+
+    try {
+      const stripeRes = await fetch('https://api.stripe.com/v1/checkout/sessions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${stripeSecretKey}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: params.toString(),
+        signal: AbortSignal.timeout(15_000),
+      });
+      const stripeJson = (await stripeRes.json()) as Record<string, unknown>;
+      if (!stripeRes.ok || typeof stripeJson.url !== 'string') {
+        res.status(502).json({
+          error: 'Unable to start Stripe checkout right now. Please try again shortly.',
+        });
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        checkoutUrl: stripeJson.url,
+        sessionId: typeof stripeJson.id === 'string' ? stripeJson.id : '',
+      });
+    } catch {
+      res.status(502).json({ error: 'Unable to contact Stripe checkout service.' });
+    }
+  });
+
+  app.post('/api/billing/verify-session', async (req, res) => {
+    const verifiedUser = await requireVerifiedUser(
+      req,
+      res,
+      'Sign in with Google to verify your credit pack purchase.'
+    );
+    if (!verifiedUser) return;
+
+    const stripeSecretKey = (process.env.STRIPE_SECRET_KEY || '').trim();
+    if (!stripeSecretKey) {
+      res.status(503).json({ error: 'Stripe billing is not configured on this server.' });
+      return;
+    }
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const sessionId = typeof body.sessionId === 'string' ? body.sessionId.trim() : '';
+    if (!/^cs_(test|live)_[a-zA-Z0-9]{10,120}$/.test(sessionId)) {
+      res.status(400).json({ error: 'Invalid Stripe checkout session ID.' });
+      return;
+    }
+
+    try {
+      const stripeRes = await fetch(
+        `https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`,
+        {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${stripeSecretKey}` },
+          signal: AbortSignal.timeout(15_000),
+        }
+      );
+      if (!stripeRes.ok) {
+        res.status(402).json({ error: 'Could not verify payment session.' });
+        return;
+      }
+      const session = (await stripeRes.json()) as Record<string, unknown>;
+      const metadata = (session.metadata ?? {}) as Record<string, unknown>;
+      const sessionUid =
+        typeof metadata.uid === 'string'
+          ? metadata.uid
+          : typeof session.client_reference_id === 'string'
+          ? session.client_reference_id
+          : '';
+      const packId = typeof metadata.packId === 'string' ? metadata.packId : '';
+      const paymentStatus = typeof session.payment_status === 'string' ? session.payment_status : '';
+
+      if (sessionUid !== verifiedUser.uid) {
+        res.status(403).json({ error: 'This checkout session belongs to a different account.' });
+        return;
+      }
+      if (paymentStatus !== 'paid') {
+        res.status(402).json({ error: 'Payment has not completed yet.' });
+        return;
+      }
+
+      const pack = getCreditPackById(packId);
+      if (!pack) {
+        res.status(400).json({ error: 'Unknown credit pack in payment metadata.' });
+        return;
+      }
+
+      const userIsAdmin = isAdminUser(verifiedUser, ADMIN_EMAILS);
+      const granted = cloudCreditLedger.grantPurchasedCredits({
+        uid: verifiedUser.uid,
+        packId: pack.id,
+        paymentRef: sessionId,
+        provider: 'stripe',
+        isAdmin: userIsAdmin,
+      });
+      if (granted.ok === false) {
+        res.status(400).json({ error: granted.error });
+        return;
+      }
+
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        ok: true,
+        alreadyProcessed: granted.alreadyProcessed,
+        creditsAdded: granted.creditsAdded,
+        packLabel: pack.label,
+        quota: granted.quota,
+      });
+    } catch {
+      res.status(502).json({ error: 'Unable to verify payment with Stripe right now.' });
+    }
+  });
+
+  // Google Play Billing verification endpoint (for Android TWA Digital Goods API purchases)
+  app.post('/api/billing/play-verify', async (req, res) => {
+    const verifiedUser = await requireVerifiedUser(
+      req,
+      res,
+      'Sign in with Google to verify your Google Play purchase.'
+    );
+    if (!verifiedUser) return;
+
+    const packageName = (process.env.GOOGLE_PLAY_PACKAGE_NAME || '').trim();
+    const accessToken = (process.env.GOOGLE_PLAY_ACCESS_TOKEN || '').trim();
+    if (!packageName || !accessToken) {
+      res.status(503).json({
+        code: 'PLAY_BILLING_NOT_CONFIGURED',
+        error: 'Google Play Billing server verification is not configured yet.',
+      });
+      return;
+    }
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const sku = typeof body.sku === 'string' ? body.sku.trim() : '';
+    const purchaseToken = typeof body.purchaseToken === 'string' ? body.purchaseToken.trim() : '';
+    const pack = getCreditPackByPlaySku(sku);
+    if (!pack || !/^[a-zA-Z0-9._-]{16,400}$/.test(purchaseToken)) {
+      res.status(400).json({ error: 'Invalid Google Play product SKU or purchase token.' });
+      return;
+    }
+
+    try {
+      const verifyUrl = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(packageName)}/purchases/products/${encodeURIComponent(sku)}/tokens/${encodeURIComponent(purchaseToken)}`;
+      const playRes = await fetch(verifyUrl, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!playRes.ok) {
+        res.status(402).json({ error: 'Google Play could not verify this purchase token.' });
+        return;
+      }
+      const playData = (await playRes.json()) as Record<string, unknown>;
+      // purchaseState === 0 means Purchased in Google Play Developer API
+      if (playData.purchaseState !== 0) {
+        res.status(402).json({ error: 'Google Play purchase is pending or cancelled.' });
+        return;
+      }
+
+      const userIsAdmin = isAdminUser(verifiedUser, ADMIN_EMAILS);
+      const granted = cloudCreditLedger.grantPurchasedCredits({
+        uid: verifiedUser.uid,
+        packId: pack.id as CreditPackId,
+        paymentRef: purchaseToken,
+        provider: 'google-play',
+        isAdmin: userIsAdmin,
+      });
+      if (granted.ok === false) {
+        res.status(400).json({ error: granted.error });
+        return;
+      }
+
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        ok: true,
+        alreadyProcessed: granted.alreadyProcessed,
+        creditsAdded: granted.creditsAdded,
+        packLabel: pack.label,
+        quota: granted.quota,
+      });
+    } catch {
+      res.status(502).json({ error: 'Unable to contact Google Play verification service.' });
+    }
   });
 
   const localProcessedBase = path.resolve(__dirname, 'data', 'processed');
@@ -1345,6 +1929,7 @@ async function startServer() {
 
   // 1. Live GigaViewer image proxy & 4x4 tile descrambler (strict CDN host allowlist + IP rate limit)
   app.get('/api/gigaviewer/page', async (req, res) => {
+    if (rejectIfPlayStoreMode(res)) return;
     if (
       !enforceRateLimit(
         res,
@@ -1379,6 +1964,7 @@ async function startServer() {
 
   // 2. Live On-Demand GigaViewer Episode Loader (returns cached spaced-kana or disk/memory cached live episode)
   app.get('/api/gigaviewer/episode', async (req, res) => {
+    if (rejectIfPlayStoreMode(res)) return;
     if (
       !enforceRateLimit(
         res,
@@ -1542,8 +2128,16 @@ async function startServer() {
     }
   });
 
-  // 3. Cloud Backend Chapter Spaced-Kana OCR Converter (cached free; uncached requires sign-in + quota)
+  // 3. Cloud Backend Chapter Spaced-Kana OCR Converter (login-only; cached hits do not consume quota)
   app.post('/api/series/convert-chapter', async (req, res) => {
+    if (rejectIfPlayStoreMode(res)) return;
+    const verifiedUser = await requireVerifiedUser(
+      req,
+      res,
+      'Sign in with Google to convert chapters with Cloud OCR.'
+    );
+    if (!verifiedUser) return;
+
     const body = (req.body ?? {}) as Record<string, unknown>;
     const seriesSlug = typeof body.seriesSlug === 'string' ? body.seriesSlug.trim().toLowerCase() : '';
     const chapterId = typeof body.chapterId === 'string' ? body.chapterId.trim() : '';
@@ -1562,7 +2156,16 @@ async function startServer() {
       return;
     }
 
-    // Serve already-processed cached chapter for free without calling Gemini
+    const userIsAdmin = isAdminUser(verifiedUser, ADMIN_EMAILS);
+    if (force && !userIsAdmin) {
+      res.status(403).json({
+        code: 'FORBIDDEN',
+        error: 'Only administrators can force re-conversion of already cached chapters.',
+      });
+      return;
+    }
+
+    // Serve already-processed cached chapter without calling Gemini or consuming quota
     if (!force) {
       const cachedPath = findCachedProcessedChapterPath(
         seriesSlug,
@@ -1580,22 +2183,6 @@ async function startServer() {
           // Fall through to authenticated conversion
         }
       }
-    }
-
-    const verifiedUser = await requireVerifiedUser(
-      req,
-      res,
-      'Sign in with Google to convert uncached chapters with Cloud OCR.'
-    );
-    if (!verifiedUser) return;
-
-    const userIsAdmin = isAdminUser(verifiedUser, ADMIN_EMAILS);
-    if (force && !userIsAdmin) {
-      res.status(403).json({
-        code: 'FORBIDDEN',
-        error: 'Only administrators can force re-conversion of already cached chapters.',
-      });
-      return;
     }
 
     if (!userIsAdmin) {
@@ -1645,6 +2232,7 @@ async function startServer() {
 
   // 4. Backend Auto-Scrape Crawler (requires sign-in + hourly quota)
   app.post('/api/series/auto-scrape', async (req, res) => {
+    if (rejectIfPlayStoreMode(res)) return;
     const verifiedUser = await requireVerifiedUser(
       req,
       res,
@@ -1724,6 +2312,7 @@ async function startServer() {
 
   // 5. Cloud Batch Convert All Manga (Admin-only to prevent public API quota drain)
   app.post('/api/series/convert-all', async (req, res) => {
+    if (rejectIfPlayStoreMode(res)) return;
     const verifiedUser = await requireVerifiedUser(
       req,
       res,
@@ -1886,7 +2475,20 @@ async function startServer() {
     res.status(202).json(batchConvertState);
   });
 
-  app.get('/api/series/convert-all-status', (_req, res) => {
+  app.get('/api/series/convert-all-status', async (req, res) => {
+    const verifiedUser = await requireVerifiedUser(
+      req,
+      res,
+      'Sign in with an administrator account to view batch conversion status.'
+    );
+    if (!verifiedUser) return;
+    if (!isAdminUser(verifiedUser, ADMIN_EMAILS)) {
+      res.status(403).json({
+        code: 'FORBIDDEN',
+        error: 'Only administrators can view server-wide batch conversion status.',
+      });
+      return;
+    }
     if (batchConvertState.status !== 'running') {
       res.json(batchConvertState);
       return;
@@ -1931,7 +2533,7 @@ async function startServer() {
     res.json(status);
   });
 
-  // 7. Upload Local Python Pipeline Output Folder (requires sign-in, isolated per user UID)
+  // 7. Upload Local Python Pipeline Output Folder (UNLIMITED & FREE for signed-in users; 0 AI credits used)
   const upload = multer({
     storage: multer.memoryStorage(),
     limits: {
@@ -1949,14 +2551,15 @@ async function startServer() {
         'Sign in with Google to upload processed manga files.'
       );
       if (!verifiedUser) return;
+      // Generous anti-DoS burst cap only — pre-processed Python comics are unlimited & free!
       if (
         !isAdminUser(verifiedUser, ADMIN_EMAILS) &&
         !enforceRateLimit(
           res,
           `upload:hr:${verifiedUser.uid}`,
-          6,
+          60,
           HOUR_MS,
-          'Hourly upload limit reached. Please try again later.'
+          'Upload burst limit reached (60 uploads/hour). Please pause briefly and continue.'
         )
       ) {
         return;
@@ -1987,10 +2590,8 @@ async function startServer() {
         typeof body.titleKana === 'string' && body.titleKana.trim()
           ? body.titleKana.trim().slice(0, 200)
           : japaneseTitle;
-      const startUrl =
-        typeof body.startUrl === 'string' && body.startUrl.trim()
-          ? body.startUrl.trim().slice(0, 500)
-          : 'https://tonarinoyj.jp/';
+      const rawStartUrl = typeof body.startUrl === 'string' ? body.startUrl.trim() : '';
+      const startUrl = sanitizeAttributionUrl(rawStartUrl, 500);
 
       if (!SLUG_RE.test(seriesSlug)) {
         res.status(400).json({ error: 'Invalid series slug (use lowercase letters, numbers, and hyphens).' });
@@ -2000,6 +2601,13 @@ async function startServer() {
       const uploadedFiles = (req.files as Express.Multer.File[] | undefined) ?? [];
       if (uploadedFiles.length === 0) {
         res.status(400).json({ error: 'No files were uploaded.' });
+        return;
+      }
+      const totalBytes = uploadedFiles.reduce((sum, f) => sum + (f.size || 0), 0);
+      if (totalBytes > MAX_MULTIPART_TOTAL_BYTES) {
+        res.status(413).json({
+          error: 'Total upload size exceeds 60 MB per batch. Upload chapters in smaller batches.',
+        });
         return;
       }
 
@@ -2103,12 +2711,18 @@ async function startServer() {
             const origUrl = String(panel.image_url || '');
             const baseName = path.basename(origUrl.split('?')[0]);
             const chapterKey = `${chapterId}/${baseName}`;
+            const safeOrigUrl =
+              origUrl.length <= 1000 &&
+              !/[\r\n]/.test(origUrl) &&
+              (origUrl.startsWith('/data/') ||
+                origUrl.startsWith('/src/assets/') ||
+                Boolean(sanitizeAttributionUrl(origUrl, 1000)))
+                ? origUrl
+                : firstImageUrl;
             const resolvedImg =
               savedImageMap.get(chapterKey) ||
               savedImageMap.get(baseName) ||
-              (origUrl.startsWith('/data/') || origUrl.startsWith('/src/assets/') || origUrl.startsWith('https://')
-                ? origUrl
-                : firstImageUrl);
+              safeOrigUrl;
             return {
               ...panel,
               panel_id: String(panel.panel_id || `${chapterId}_panel_${String(pIdx + 1).padStart(3, '0')}`),
@@ -2186,7 +2800,7 @@ async function startServer() {
   );
 
   // 7b. Cloud PDF & Raw Manga Image Upload -> Ghostscript Rasterization + Gemini Spaced-Kana OCR
-  //     (No Python required! Requires verified Firebase sign-in + per-user quota.)
+  //     Strictly enforces 2 free Cloud AI comics per user + server-verified paid credit packs (+2/+5/+10/+20).
   const cloudOcrUpload = multer({
     storage: multer.memoryStorage(),
     limits: {
@@ -2209,16 +2823,9 @@ async function startServer() {
           !enforceRateLimit(
             res,
             `cloud-upload:hr:${verifiedUser.uid}`,
-            3,
-            HOUR_MS,
-            'Hourly cloud PDF/image upload limit reached (3 chapters/hour). Please try again later.'
-          ) ||
-          !enforceRateLimit(
-            res,
-            `cloud-upload:day:${verifiedUser.uid}`,
             10,
-            DAY_MS,
-            'Daily cloud PDF/image upload limit reached (10 chapters/day). Please try again tomorrow.'
+            HOUR_MS,
+            'Hourly cloud AI processing burst limit reached. Please pause briefly and try again.'
           )
         ) {
           return;
@@ -2231,7 +2838,7 @@ async function startServer() {
     async (req, res) => {
       const verifiedUser = (req as express.Request & { verifiedUser?: VerifiedFirebaseUser }).verifiedUser;
       const safeUid = (verifiedUser?.uid || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
-      if (!safeUid) {
+      if (!verifiedUser || !safeUid) {
         res.status(401).json({ code: 'AUTH_REQUIRED', error: 'Sign in with Google to upload files.' });
         return;
       }
@@ -2283,6 +2890,14 @@ async function startServer() {
       }
 
       const uploadedFiles = (req.files as Express.Multer.File[] | undefined) ?? [];
+      const totalBytes = uploadedFiles.reduce((sum, f) => sum + (f.size || 0), 0);
+      if (totalBytes > MAX_MULTIPART_TOTAL_BYTES) {
+        res.status(413).json({
+          error: 'Total upload size exceeds 60 MB. Please split large manga files into smaller chapters.',
+        });
+        return;
+      }
+
       const classification = classifyCloudUploadFiles(
         uploadedFiles.map((f) => ({
           originalname: f.originalname,
@@ -2293,6 +2908,16 @@ async function startServer() {
       if (classification.ok === false) {
         res.status(400).json({ error: classification.error });
         return;
+      }
+
+      if (classification.mode === 'pdf') {
+        const pdfFile = uploadedFiles[classification.pdfIndex];
+        if (!isValidPdfBuffer(pdfFile.buffer)) {
+          res.status(400).json({
+            error: 'The uploaded file does not appear to be a valid PDF document.',
+          });
+          return;
+        }
       }
 
       const chapterId = `chapter_${String(chapterNumber).padStart(4, '0')}`;
@@ -2308,19 +2933,32 @@ async function startServer() {
         return;
       }
 
+      // Enforce 2 free Cloud AI comics + server-verified paid credit packs BEFORE running OCR!
+      const userIsAdmin = isAdminUser(verifiedUser, ADMIN_EMAILS);
+      const reservation = cloudCreditLedger.reserveCredit(verifiedUser.uid, userIsAdmin);
+      if (reservation.ok === false) {
+        res.status(402).json({
+          code: 'CLOUD_CREDITS_EXHAUSTED',
+          error:
+            'You have used your 2 free Cloud AI comic uploads. Add a credit pack (+2, +5, +10, or +20 comics) to cover server & AI costs — or upload unlimited pre-processed Python comics for free.',
+          quota: reservation.quota,
+        });
+        return;
+      }
+
+      let creditRefunded = false;
+      const refundReservedCreditOnce = () => {
+        if (creditRefunded) return;
+        creditRefunded = true;
+        cloudCreditLedger.refundCredit(verifiedUser.uid, reservation.source, userIsAdmin);
+      };
+
       let tempWorkDir: string | null = null;
       try {
         const pageWebpBuffers: Buffer[] = [];
 
         if (classification.mode === 'pdf') {
           const pdfFile = uploadedFiles[classification.pdfIndex];
-          if (!isValidPdfBuffer(pdfFile.buffer)) {
-            res.status(400).json({
-              error: 'The uploaded file does not appear to be a valid PDF document.',
-            });
-            return;
-          }
-
           tempWorkDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'kanapanel-pdf-'));
           const pdfPath = path.join(tempWorkDir, 'input.pdf');
           const outPattern = path.join(tempWorkDir, 'page_%03d.png');
@@ -2345,9 +2983,11 @@ async function startServer() {
               { timeout: 60_000, maxBuffer: 4 * 1024 * 1024 }
             );
           } catch (gsErr) {
+            refundReservedCreditOnce();
             const gsMsg = gsErr instanceof Error ? gsErr.message : 'PDF rendering failed.';
             res.status(422).json({
               error: `Could not rasterize PDF pages on the server. Ensure the PDF is not password-protected or corrupted. (${gsMsg.slice(0, 120)})`,
+              quota: cloudCreditLedger.getQuota(verifiedUser.uid, userIsAdmin),
             });
             return;
           }
@@ -2358,8 +2998,10 @@ async function startServer() {
             .slice(0, MAX_CLOUD_UPLOAD_PAGES);
 
           if (renderedNames.length === 0) {
+            refundReservedCreditOnce();
             res.status(422).json({
               error: 'No readable pages were extracted from the PDF.',
+              quota: cloudCreditLedger.getQuota(verifiedUser.uid, userIsAdmin),
             });
             return;
           }
@@ -2387,7 +3029,11 @@ async function startServer() {
         }
 
         if (pageWebpBuffers.length === 0) {
-          res.status(400).json({ error: 'No valid manga pages were produced from the upload.' });
+          refundReservedCreditOnce();
+          res.status(400).json({
+            error: 'No valid manga pages were produced from the upload.',
+            quota: cloudCreditLedger.getQuota(verifiedUser.uid, userIsAdmin),
+          });
           return;
         }
 
@@ -2442,8 +3088,10 @@ async function startServer() {
         }
 
         if (batches.length > 0 && succeededBatches === 0 && ocrErrors.length > 0) {
+          refundReservedCreditOnce();
           res.status(502).json({
-            error: `Cloud AI OCR failed while reading pages: ${ocrErrors[ocrErrors.length - 1].slice(0, 180)}`,
+            error: `Cloud AI OCR failed while reading pages (your credit was automatically refunded): ${ocrErrors[ocrErrors.length - 1].slice(0, 160)}`,
+            quota: cloudCreditLedger.getQuota(verifiedUser.uid, userIsAdmin),
           });
           return;
         }
@@ -2534,10 +3182,15 @@ async function startServer() {
           chapterCount: mergedSummaries.length,
           manifest,
           chapters: [{ ...cleanChapterData, data_url: dataUrl, has_spaced_kana: true }],
+          quota: cloudCreditLedger.getQuota(verifiedUser.uid, userIsAdmin),
         });
       } catch (err) {
+        refundReservedCreditOnce();
         const message = err instanceof Error ? err.message : 'Cloud PDF/image processing failed.';
-        res.status(500).json({ error: message });
+        res.status(500).json({
+          error: `${message} (Your upload credit was automatically refunded.)`,
+          quota: cloudCreditLedger.getQuota(verifiedUser.uid, userIsAdmin),
+        });
       } finally {
         if (tempWorkDir) {
           await fs.promises.rm(tempWorkDir, { recursive: true, force: true }).catch(() => {});
@@ -2548,6 +3201,7 @@ async function startServer() {
 
   // 8. Live GigaViewer update checker endpoint (requires sign-in + hourly quota)
   app.post('/api/series/check-updates', async (req, res) => {
+    if (rejectIfPlayStoreMode(res)) return;
     const verifiedUser = await requireVerifiedUser(
       req,
       res,
@@ -2622,8 +3276,15 @@ async function startServer() {
     }
   });
 
-  // 9. Japanese Pronunciation TTS via Gemini 3.8 Flash Lite TTS (memory + persistent disk cache + coalescing)
+  // 9. Japanese Pronunciation TTS via Gemini 3.8 Flash Lite TTS (strictly login-only; cached hits do not consume quota)
   app.post('/api/tts/speak', async (req, res) => {
+    const verifiedUser = await requireVerifiedUser(
+      req,
+      res,
+      'Sign in with Google to listen to Japanese audio.'
+    );
+    if (!verifiedUser) return;
+
     const body = (req.body ?? {}) as Record<string, unknown>;
     const rawText = typeof body.text === 'string' ? body.text.trim() : '';
     const requestedVoice = typeof body.voice === 'string' ? body.voice.trim() : 'Kore';
@@ -2639,24 +3300,24 @@ async function startServer() {
     const diskHash = crypto.createHash('sha256').update(cacheKey).digest('hex');
     const diskPath = path.resolve(TTS_CACHE_DIR, `${diskHash}.wav`);
 
-    // 1. Memory LRU cache hit
+    // 1. Memory LRU cache hit (no Gemini cost, no quota consumed)
     const cachedWav = getLruMapEntry(ttsWavCache, cacheKey);
     if (cachedWav) {
       res.setHeader('Content-Type', 'audio/wav');
-      res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
+      res.setHeader('Cache-Control', 'private, max-age=2592000');
       res.setHeader('X-Cache', 'HIT-MEM');
       res.send(cachedWav);
       return;
     }
 
-    // 2. Persistent disk cache hit
+    // 2. Persistent disk cache hit (no Gemini cost, no quota consumed)
     if (diskPath.startsWith(TTS_CACHE_DIR + path.sep) && fs.existsSync(diskPath)) {
       try {
         const diskBuf = await fs.promises.readFile(diskPath);
         if (diskBuf.length > 0) {
           setLruMapEntry(ttsWavCache, cacheKey, diskBuf, MAX_TTS_CACHE_ITEMS);
           res.setHeader('Content-Type', 'audio/wav');
-          res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
+          res.setHeader('Cache-Control', 'private, max-age=2592000');
           res.setHeader('X-Cache', 'HIT-DISK');
           res.send(diskBuf);
           return;
@@ -2666,14 +3327,7 @@ async function startServer() {
       }
     }
 
-    // 3. Cache miss -> Require verified Firebase sign-in & per-user quota BEFORE invoking paid Gemini TTS
-    const verifiedUser = await requireVerifiedUser(
-      req,
-      res,
-      'Sign in with Google to play audio for uncached lines.'
-    );
-    if (!verifiedUser) return;
-
+    // 3. Cache miss -> Enforce per-user quota BEFORE invoking paid Gemini TTS
     if (!isAdminUser(verifiedUser, ADMIN_EMAILS)) {
       if (
         !enforceRateLimit(
@@ -2748,7 +3402,7 @@ async function startServer() {
       });
 
       res.setHeader('Content-Type', 'audio/wav');
-      res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
+      res.setHeader('Cache-Control', 'private, max-age=2592000');
       res.setHeader('X-Cache', 'MISS');
       res.send(wavBuffer);
     } catch (err) {
@@ -2758,9 +3412,16 @@ async function startServer() {
     }
   });
 
-  // 10a. Batch Word Translation Cache Warm-Up (0 Gemini calls — returns already-cached translations for a chapter)
+  // 10a. Batch Word Translation Cache Warm-Up (login-only; 0 Gemini calls — returns already-cached translations)
   hydrateWordCacheFromDisk();
-  app.post('/api/translate/words/cache-lookup', (req, res) => {
+  app.post('/api/translate/words/cache-lookup', async (req, res) => {
+    const verifiedUser = await requireVerifiedUser(
+      req,
+      res,
+      'Sign in with Google to look up word translations.'
+    );
+    if (!verifiedUser) return;
+
     const body = (req.body ?? {}) as Record<string, unknown>;
     const rawWords = Array.isArray(body.words) ? body.words : [];
     const hits: Record<string, CachedWordTranslation> = {};
@@ -2780,7 +3441,7 @@ async function startServer() {
     res.json({ hits });
   });
 
-  // 10b. Word Translation via Gemini Interactions API (normalized word-level cache + disk persistence + coalescing)
+  // 10b. Word Translation via Gemini Interactions API (strictly login-only; cached hits do not consume quota)
   const WORD_TRANSLATION_SCHEMA = {
     type: 'object',
     properties: {
@@ -2799,6 +3460,13 @@ async function startServer() {
   };
 
   app.post('/api/translate/word', async (req, res) => {
+    const verifiedUser = await requireVerifiedUser(
+      req,
+      res,
+      'Sign in with Google to translate words.'
+    );
+    if (!verifiedUser) return;
+
     const body = (req.body ?? {}) as Record<string, unknown>;
     const word = typeof body.word === 'string' ? body.word.trim() : '';
     const sentenceKana =
@@ -2829,14 +3497,7 @@ async function startServer() {
       return;
     }
 
-    // Cache miss -> Require verified Firebase sign-in & per-user quota BEFORE invoking paid Gemini translation
-    const verifiedUser = await requireVerifiedUser(
-      req,
-      res,
-      'Sign in with Google to translate uncached words.'
-    );
-    if (!verifiedUser) return;
-
+    // Cache miss -> Enforce per-user quota BEFORE invoking paid Gemini translation
     if (!isAdminUser(verifiedUser, ADMIN_EMAILS)) {
       if (
         !enforceRateLimit(

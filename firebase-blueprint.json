@@ -533,6 +533,38 @@
         "chapterId", "ownerId", "seriesId", "panelCount", "panels", "visibility",
         "createdAt", "updatedAt"
       ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Console-provisioned moderator/admin marker document (zero PII; writable only from Firebase Console).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "createdAt"]
+    },
+    "CommunityReport": {
+      "title": "CommunityReport",
+      "description": "User-submitted copyright/DMCA or content moderation report for a community-shared manga upload.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seriesId": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-z0-9-]+$" },
+        "seriesTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reason": { "type": "string", "enum": ["copyright", "inappropriate", "broken", "other"] },
+        "details": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["open", "reviewed", "resolved", "dismissed"] },
+        "resolutionNote": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "seriesId", "seriesTitle", "reporterId", "reason",
+        "details", "status", "resolutionNote", "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -575,6 +607,14 @@
     "/communitySeries/{seriesId}/chapterPanels/{chapterId}": {
       "schema": { "$ref": "#/entities/CommunityChapterPanels" },
       "description": "On-demand processed panel payloads for a community-shared chapter."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Console-provisioned admin role markers for community gallery moderation."
+    },
+    "/communityReports/{reportId}": {
+      "schema": { "$ref": "#/entities/CommunityReport" },
+      "description": "Copyright/DMCA and moderation reports submitted by verified users for admin review."
     }
   }
 }

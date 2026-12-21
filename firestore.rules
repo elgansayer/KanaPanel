@@ -20,6 +20,11 @@ service cloud.firestore {
       return isVerifiedUser() && request.auth.uid == userId;
     }
 
+    function isAdmin() {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -304,7 +309,68 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    // --- Collection: /communitySeries/{seriesId} (Public Read Gallery, Verified Owner Write) ---
+    function isValidCommunityReport(data, reportId) {
+      return data.keys().hasAll([
+          'id', 'seriesId', 'seriesTitle', 'reporterId', 'reason',
+          'details', 'status', 'resolutionNote', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'seriesId', 'seriesTitle', 'reporterId', 'reason',
+          'details', 'status', 'resolutionNote', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == reportId && isValidId(data.id)
+        && data.seriesId is string && isValidSlug(data.seriesId)
+        && data.seriesTitle is string && data.seriesTitle.size() >= 1 && data.seriesTitle.size() <= 160
+        && data.reporterId is string && isValidId(data.reporterId)
+        && data.reason is string && data.reason in ['copyright', 'inappropriate', 'broken', 'other']
+        && data.details is string && data.details.size() <= 500
+        && data.status is string && data.status in ['open', 'reviewed', 'resolved', 'dismissed']
+        && data.resolutionNote is string && data.resolutionNote.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: /admins/{userId} (Console-Provisioned Only; Owner Can Check Own Status) ---
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // --- Collection: /communityReports/{reportId} (DMCA & Content Moderation Queue) ---
+    match /communityReports/{reportId} {
+      allow get: if isValidId(reportId)
+        && (isAdmin() || (isVerifiedUser() && (resource == null || resource.data.reporterId == request.auth.uid)));
+      allow list: if isAdmin()
+        || (isVerifiedUser() && resource.data.reporterId == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidCommunityReport(incoming(), reportId)
+        && incoming().reporterId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().resolutionNote == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/communitySeries/$(incoming().seriesId));
+
+      allow update: if isAdmin()
+        && isValidId(reportId)
+        && isValidCommunityReport(incoming(), reportId)
+        && incoming().id == existing().id
+        && incoming().seriesId == existing().seriesId
+        && incoming().seriesTitle == existing().seriesTitle
+        && incoming().reporterId == existing().reporterId
+        && incoming().reason == existing().reason
+        && incoming().details == existing().details
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resolutionNote', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(reportId);
+    }
+
+    // --- Collection: /communitySeries/{seriesId} (Public Read Gallery, Verified Owner Write, Owner/Admin Delete) ---
     match /communitySeries/{seriesId} {
       allow get: if isValidSlug(seriesId)
         && (resource == null || resource.data.visibility == 'public');
@@ -332,9 +398,8 @@ service cloud.firestore {
           'manifestUrl', 'chapterCount', 'sourceType', 'updatedAt'
         ]);
 
-      allow delete: if isVerifiedUser()
-        && isValidSlug(seriesId)
-        && existing().ownerId == request.auth.uid;
+      allow delete: if isValidSlug(seriesId)
+        && (isAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid));
 
       // Subcollection: /communitySeries/{seriesId}/chapters/{chapterId}
       match /chapters/{chapterId} {
@@ -369,10 +434,9 @@ service cloud.firestore {
           && existsAfter(/databases/$(database)/documents/communitySeries/$(seriesId))
           && getAfter(/databases/$(database)/documents/communitySeries/$(seriesId)).data.ownerId == request.auth.uid;
 
-        allow delete: if isVerifiedUser()
-          && isValidSlug(seriesId)
+        allow delete: if isValidSlug(seriesId)
           && isValidId(chapterId)
-          && existing().ownerId == request.auth.uid;
+          && (isAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid));
       }
 
       // Subcollection: /communitySeries/{seriesId}/chapterPanels/{chapterId}
@@ -407,10 +471,9 @@ service cloud.firestore {
           && existsAfter(/databases/$(database)/documents/communitySeries/$(seriesId)/chapters/$(chapterId))
           && getAfter(/databases/$(database)/documents/communitySeries/$(seriesId)).data.ownerId == request.auth.uid;
 
-        allow delete: if isVerifiedUser()
-          && isValidSlug(seriesId)
+        allow delete: if isValidSlug(seriesId)
           && isValidId(chapterId)
-          && existing().ownerId == request.auth.uid;
+          && (isAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid));
       }
     }
 
