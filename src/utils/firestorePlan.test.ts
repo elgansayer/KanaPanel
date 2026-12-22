@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   canStorePanelsDoc,
+  chunkUniqueIds,
   hasSettingsChanged,
   isFirestoreIndexError,
   isFirestoreNotFoundError,
+  isFirestorePermissionDeniedError,
   mergePaginatedById,
   planSeriesPublishBatches,
   shouldSyncProgressToCloud,
@@ -19,7 +21,7 @@ function makeChapter(num: number, withPanels = false): PublishChapterInput {
     title: `Chapter ${num}`,
     title_kana: `だい${num}わ`,
     panel_count: withPanels ? 2 : 0,
-    data_url: `/data/processed/opm/chapter_${num}/data.json`,
+    data_url: `/data/processed/sample-series/chapter_${num}/data.json`,
     has_spaced_kana: withPanels,
     fullPanels: withPanels
       ? [
@@ -33,7 +35,7 @@ function makeChapter(num: number, withPanels = false): PublishChapterInput {
 test('planSeriesPublishBatches puts parent series in batch 0 and co-locates chapterPanels with chapterSummary', () => {
   const chapters = [makeChapter(1, true), makeChapter(2, true), makeChapter(3, false), makeChapter(4, true)];
   const batches = planSeriesPublishBatches({
-    seriesSlug: 'one-punch-man',
+    seriesSlug: 'sample-series',
     chapters,
     maxOpsPerBatch: 4,
   });
@@ -58,7 +60,7 @@ test('planSeriesPublishBatches puts parent series in batch 0 and co-locates chap
 
 test('planSeriesPublishBatches deduplicates duplicate chapter IDs', () => {
   const batches = planSeriesPublishBatches({
-    seriesSlug: 'one-punch-man',
+    seriesSlug: 'sample-series',
     chapters: [makeChapter(1, false), makeChapter(1, true)],
   });
   assert.equal(batches.length, 1);
@@ -107,7 +109,7 @@ test('hasSettingsChanged detects identical vs modified settings accurately', () 
 
 test('shouldSyncProgressToCloud skips tiny scroll jitter and no-op writes', () => {
   const prev = {
-    seriesSlug: 'one-punch-man',
+    seriesSlug: 'sample-series',
     lastChapterId: 'chapter_0001',
     scrollY: 500,
     readChapters: ['chapter_0001'],
@@ -157,9 +159,26 @@ test('mergePaginatedById appends new pages without duplicating existing IDs', ()
   ]);
 });
 
-test('Firestore error classifiers detect index and not-found errors without matching permission errors', () => {
+test('Firestore error classifiers detect index, not-found, and permission-denied errors accurately', () => {
   assert.equal(isFirestoreIndexError({ code: 'failed-precondition', message: 'The query requires an index' }), true);
   assert.equal(isFirestoreIndexError({ code: 'permission-denied', message: 'Missing permissions' }), false);
   assert.equal(isFirestoreNotFoundError({ code: 'not-found', message: 'No document to update' }), true);
   assert.equal(isFirestoreNotFoundError({ code: 'permission-denied', message: 'Missing permissions' }), false);
+  assert.equal(
+    isFirestorePermissionDeniedError({ code: 'permission-denied', message: 'Missing or insufficient permissions' }),
+    true
+  );
+  assert.equal(isFirestorePermissionDeniedError({ code: 'not-found', message: 'No document to update' }), false);
 });
+
+test('chunkUniqueIds deduplicates IDs and respects Firestore 30-item in-query ceiling', () => {
+  const ids = Array.from({ length: 65 }, (_, i) => `ch_${i}`);
+  ids.push('ch_0', 'ch_1', '');
+  const chunks = chunkUniqueIds(ids);
+  assert.equal(chunks.length, 3);
+  assert.equal(chunks[0].length, 30);
+  assert.equal(chunks[1].length, 30);
+  assert.equal(chunks[2].length, 5);
+  assert.deepEqual(chunkUniqueIds(['a', 'a', 'b'], 100), [['a', 'b']]);
+});
+

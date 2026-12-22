@@ -132,7 +132,7 @@ test('harvestIslandWordGlosses harvests only translated word entries', () => {
       originalJp: '怪人',
       romaji: 'kaijin',
       translation: 'monster',
-      seriesTitle: 'OPM',
+      seriesTitle: 'Sample Manga',
       chapterTitle: 'Ch 1',
       savedAt: 1,
     },
@@ -143,7 +143,7 @@ test('harvestIslandWordGlosses harvests only translated word entries', () => {
       originalJp: '俺はヒーローだ',
       romaji: 'ore wa hero da',
       translation: 'I am a hero',
-      seriesTitle: 'OPM',
+      seriesTitle: 'Sample Manga',
       chapterTitle: 'Ch 1',
       savedAt: 2,
     },
@@ -164,5 +164,5 @@ test('serializeBoundedWordCache keeps only the most recent entries up to maxEntr
 
   const serialized = serializeBoundedWordCache(map.entries(), 2);
   assert.deepEqual(Object.keys(serialized), ['w2', 'w3']);
-  assert.equal(buildChapterCacheKey('One-Punch-Man', 'chapter_0001'), 'one-punch-man::chapter_0001');
+  assert.equal(buildChapterCacheKey('Sample-Series', 'chapter_0001'), 'sample-series::chapter_0001');
 });

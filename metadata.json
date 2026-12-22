@@ -1,6 +1,6 @@
 {
   "name": "KanaPanel — Accessible Hybrid Manga Reader",
-  "description": "Mobile-first accessible hybrid graphic-novel reader and Linux Python conversion pipeline for One-Punch Man with spaced kana dialogue, high-contrast themes, and tap-to-zoom panels.",
+  "description": "Mobile-first accessible hybrid graphic-novel reader and Linux Python conversion pipeline for Japanese manga with spaced kana dialogue, high-contrast themes, and tap-to-zoom panels.",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

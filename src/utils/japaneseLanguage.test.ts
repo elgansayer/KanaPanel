@@ -18,7 +18,7 @@ test('kanaTokenToRomaji converts hiragana, katakana, digraphs, gemination, and p
   assert.equal(kanaTokenToRomaji('を'), 'o');
   assert.equal(kanaTokenToRomaji('ちきゅう'), 'chikyuu');
   assert.equal(kanaTokenToRomaji('ヒーロー'), 'hiiroo');
-  assert.equal(kanaTokenToRomaji('ワンパン'), 'wanpan');
+  assert.equal(kanaTokenToRomaji('パンチ'), 'panchi');
   assert.equal(kanaTokenToRomaji('くそっ'), 'kuso');
   assert.equal(kanaTokenToRomaji('やった'), 'yatta');
   assert.equal(kanaTokenToRomaji('スーパー'), 'suupaa');
@@ -52,8 +52,8 @@ test('resolveDialogueTokens preserves word glosses and skips punctuation for glo
 
 test('normalizeSpacedKana heals split verb conjugations, screams, small kana, prolonged marks, and punctuation spacing', () => {
   assert.equal(
-    normalizeSpacedKana('また ワンパン で おわ っ ち ま っ た'),
-    'また ワンパン で おわっちまった'
+    normalizeSpacedKana('また いちげき で おわ っ ち ま っ た'),
+    'また いちげき で おわっちまった'
   );
   assert.equal(
     normalizeSpacedKana('くそったれ え え え え え え え え え え え え'),
@@ -100,11 +100,11 @@ test('shouldInsertSpaceBetweenTokens avoids stray spaces before closing punctuat
   assert.equal(shouldInsertSpaceBetweenTokens('(', 'わらい'), false);
   assert.equal(shouldInsertSpaceBetweenTokens('わらい', ')'), false);
   assert.equal(shouldInsertSpaceBetweenTokens('！', 'つぎ'), true);
-  assert.equal(shouldInsertSpaceBetweenTokens('ワンパン', 'で'), true);
+  assert.equal(shouldInsertSpaceBetweenTokens('パンチ', 'で'), true);
 });
 
 test('segmentOriginalJpTokens produces clean word segments for Show Kanji highlighting', () => {
-  const segs = segmentOriginalJpTokens('またワンパンで終わっちまった！');
+  const segs = segmentOriginalJpTokens('また一撃で終わっちまった！');
   assert.ok(segs.length >= 4);
   assert.equal(segs[segs.length - 1].text, '！');
   assert.equal(segs[segs.length - 1].isPunctuation, true);
@@ -129,8 +129,8 @@ test('exportLanguageIslandCsv produces valid escaped UTF-8 CSV', () => {
       originalJp: '地球',
       romaji: 'chikyuu',
       translation: 'the Earth',
-      seriesTitle: 'ワンパンマン',
-      chapterTitle: '第1話 一撃',
+      seriesTitle: 'サンプル作品',
+      chapterTitle: '第1話 始まり',
     },
   ]);
   assert.ok(csv.includes('Type,Spaced Kana,Original Japanese,Romaji,Translation,Series,Chapter'));

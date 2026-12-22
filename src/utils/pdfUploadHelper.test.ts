@@ -70,8 +70,8 @@ test('sanitizeAttributionUrl only allows https URLs', () => {
 });
 
 test('buildCommunitySeriesId produces valid deterministic Firestore slug', () => {
-  const id = buildCommunitySeriesId('UserUid_987654321', 'One-Punch Man!!');
+  const id = buildCommunitySeriesId('UserUid_987654321', 'Sample Manga!!');
   assert.match(id, /^[a-z0-9-]{2,80}$/);
-  assert.equal(id, 'one-punch-man-userui');
-  assert.equal(buildCommunitySeriesId('UserUid_987654321', 'One-Punch Man!!'), id);
+  assert.equal(id, 'sample-manga-userui');
+  assert.equal(buildCommunitySeriesId('UserUid_987654321', 'Sample Manga!!'), id);
 });

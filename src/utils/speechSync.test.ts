@@ -118,13 +118,13 @@ test('computeWordSyncTimings anchors multi-clause Japanese sentences directly to
 test('mapCharIndexToTokenIndex maps browser SpeechSynthesis boundary offsets cleanly', () => {
   const tokens: SyncTokenInput[] = [
     { text: 'また', isPunctuation: false },
-    { text: 'ワンパン', isPunctuation: false },
+    { text: 'いちげき', isPunctuation: false },
     { text: 'で', isPunctuation: false },
     { text: 'おわっちまった', isPunctuation: false },
     { text: '！', isPunctuation: true },
   ];
   assert.equal(mapCharIndexToTokenIndex(tokens, 0), 0); // また (0..1)
-  assert.equal(mapCharIndexToTokenIndex(tokens, 2), 1); // ワンパン (2..5)
+  assert.equal(mapCharIndexToTokenIndex(tokens, 2), 1); // いちげき (2..5)
   assert.equal(mapCharIndexToTokenIndex(tokens, 6), 2); // で (6)
   assert.equal(mapCharIndexToTokenIndex(tokens, 7), 3); // おわっちまった (7..13)
   assert.equal(mapCharIndexToTokenIndex(tokens, 14), 3); // ！ holds last spoken word

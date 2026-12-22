@@ -28,54 +28,54 @@ test('mergeChaptersLists never lets tiny demo stubs override real full publisher
   const demoStub: ChapterSummary = {
     chapter_id: 'chapter_0002',
     chapter_number: 2,
-    title: '第2話 孤独のサイボーグ',
+    title: '第2話 試練',
     panel_count: 2,
-    data_url: '/data/processed/chapter_0002/data.json',
+    data_url: '/data/processed/sample-series/demo_0002/data.json',
     has_spaced_kana: true,
   };
   const realScraped: ChapterSummary = {
     chapter_id: 'chapter_0002',
     chapter_number: 2,
-    title: '[第2話] ワンパンマン',
+    title: '[第2話] サンプル作品',
     panel_count: 16,
     data_url: '/api/gigaviewer/episode?chapterId=chapter_0002',
-    source_uri: 'https://tonarinoyj.jp/episode/13932016480028985382',
+    source_uri: 'https://tonarinoyj.jp/episode/10000000000000000002',
     has_spaced_kana: false,
   };
   const realConverted: ChapterSummary = {
     ...realScraped,
-    data_url: '/data/processed/one-punch-man/chapter_0002/data.json',
+    data_url: '/data/processed/sample-series/chapter_0002/data.json',
     has_spaced_kana: true,
   };
 
   const mergedScrapedOverDemo = mergeChaptersLists([[demoStub], [realScraped]]);
   assert.equal(mergedScrapedOverDemo.length, 1);
   assert.equal(mergedScrapedOverDemo[0].panel_count, 16);
-  assert.equal(mergedScrapedOverDemo[0].title, '[第2話] ワンパンマン');
+  assert.equal(mergedScrapedOverDemo[0].title, '[第2話] サンプル作品');
 
   const mergedConvertedOverScraped = mergeChaptersLists([[realScraped], [realConverted]]);
   assert.equal(mergedConvertedOverScraped.length, 1);
   assert.equal(mergedConvertedOverScraped[0].has_spaced_kana, true);
-  assert.equal(mergedConvertedOverScraped[0].data_url, '/data/processed/one-punch-man/chapter_0002/data.json');
+  assert.equal(mergedConvertedOverScraped[0].data_url, '/data/processed/sample-series/chapter_0002/data.json');
 });
 
 test('mergeChaptersLists deduplicates identical source_uri even with differing chapter_ids', () => {
   const a: ChapterSummary = {
     chapter_id: 'chapter_0003',
     chapter_number: 3,
-    title: '[第3話] ワンパンマン',
+    title: '[第3話] サンプル作品',
     panel_count: 22,
     data_url: '/api/gigaviewer/episode?chapterId=chapter_0003',
-    source_uri: 'https://tonarinoyj.jp/episode/13932016480028985381/',
+    source_uri: 'https://tonarinoyj.jp/episode/10000000000000000003/',
     has_spaced_kana: false,
   };
   const b: ChapterSummary = {
     chapter_id: 'ch_3_cloud',
     chapter_number: 3,
-    title: '[第3話] ワンパンマン',
+    title: '[第3話] サンプル作品',
     panel_count: 22,
-    data_url: '/data/processed/one-punch-man/chapter_0003/data.json',
-    source_uri: 'https://tonarinoyj.jp/episode/13932016480028985381',
+    data_url: '/data/processed/sample-series/chapter_0003/data.json',
+    source_uri: 'https://tonarinoyj.jp/episode/10000000000000000003',
     has_spaced_kana: true,
   };
 
@@ -102,7 +102,7 @@ test('sortPanelsInReadingOrder strictly orders panels by page_number then panel_
   const normalized = normalizeChapterData({
     chapter_id: 'chapter_0003',
     chapter_number: 3,
-    title: '[第3話] ワンパンマン',
+    title: '[第3話] サンプル作品',
     panels: scrambled,
   });
   assert.deepEqual(
@@ -112,9 +112,9 @@ test('sortPanelsInReadingOrder strictly orders panels by page_number then panel_
 });
 
 test('parseEpisodeNumberFromTitle and formatChapterOrderLabel handle real episode numbers and publisher gaps', () => {
-  assert.equal(parseEpisodeNumberFromTitle('[第15話] ワンパンマン'), 15);
-  assert.equal(parseEpisodeNumberFromTitle('[年賀イラスト] ワンパンマン'), null);
-  assert.equal(formatChapterOrderLabel({ chapter_number: 3, title: '[第3話] ワンパンマン' }), 'Ep. 3');
-  assert.equal(formatChapterOrderLabel({ chapter_number: 6, title: '[第15話] ワンパンマン' }), 'Ep. 15 (#6)');
-  assert.equal(formatChapterOrderLabel({ chapter_number: 192, title: '[年賀状] ワンパンマン' }), 'Extra #192');
+  assert.equal(parseEpisodeNumberFromTitle('[第15話] サンプル作品'), 15);
+  assert.equal(parseEpisodeNumberFromTitle('[年賀イラスト] サンプル作品'), null);
+  assert.equal(formatChapterOrderLabel({ chapter_number: 3, title: '[第3話] サンプル作品' }), 'Ep. 3');
+  assert.equal(formatChapterOrderLabel({ chapter_number: 6, title: '[第15話] サンプル作品' }), 'Ep. 15 (#6)');
+  assert.equal(formatChapterOrderLabel({ chapter_number: 192, title: '[年賀状] サンプル作品' }), 'Extra #192');
 });

@@ -232,7 +232,7 @@ export function sanitizeProgress(raw: unknown): ReadingProgress | null {
   const seriesSlug =
     typeof obj.seriesSlug === 'string' && obj.seriesSlug.trim()
       ? obj.seriesSlug.trim()
-      : 'one-punch-man';
+      : '';
   const scrollY =
     typeof obj.scrollY === 'number' && Number.isFinite(obj.scrollY) && obj.scrollY >= 0
       ? Math.min(1000000, Math.round(obj.scrollY))

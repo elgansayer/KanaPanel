@@ -12,8 +12,8 @@ export function extractTrailingNumber(value: string | undefined): number {
 }
 
 /**
- * Extracts the real Japanese episode number from publisher titles like "[第15話] ワンパンマン" or "第290話".
- * Returns null for special illustrations / bonus chapters (e.g. "[年賀イラスト]", "[怪獣百景]").
+ * Extracts the real Japanese episode number from publisher titles like "[第15話] サンプル作品" or "第290話".
+ * Returns null for special illustrations / bonus chapters (e.g. "[年賀イラスト]", "[番外編]").
  */
 export function parseEpisodeNumberFromTitle(title: string | undefined): number | null {
   if (!title) return null;
@@ -24,7 +24,7 @@ export function parseEpisodeNumberFromTitle(title: string | undefined): number |
 }
 
 /**
- * Formats a clear, honest chapter badge label so publisher gaps (like OPM jumping from Ep. 5 to Ep. 15)
+ * Formats a clear, honest chapter badge label so publisher gaps (like a series jumping from Ep. 5 to Ep. 15)
  * never contradict the Japanese title.
  */
 export function formatChapterOrderLabel(ch: Pick<ChapterSummary, 'chapter_number' | 'title'>): string {

@@ -21,7 +21,7 @@ This repository is prepared for native iOS (App Store) and Android (Google Play)
 
 ### 1. Content & Copyright Compliance (Apple Guideline 5.2.2 — CRITICAL)
 Apple and Google will reject apps that bundle copyrighted manga or scrape third-party publishers without written licensing:
-- Remove bundled copyrighted sample chapters (e.g. One-Punch Man, Kaiju No. 8) or replace them with **public-domain / original / licensed** Japanese manga chapters.
+- Remove any bundled copyrighted sample chapters or replace them with **public-domain / original / licensed** Japanese manga chapters.
 - Disable or gate live third-party publisher scraping in the store build, positioning KanaPanel as a **Bring-Your-Own-Content (BYO) accessible manga & Japanese reader** (using the local JSON/folder import & upload workflow).
 
 ### 2. Sign in with Apple (Apple Guideline 4.8 — Required for iOS)

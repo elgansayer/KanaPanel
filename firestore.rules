@@ -119,7 +119,14 @@ service cloud.firestore {
         && data.lastChapterId is string && data.lastChapterId.size() <= 128
         && data.scrollY is number && data.scrollY >= 0 && data.scrollY <= 1000000
         && data.readChapters is list && data.readChapters.size() <= 500
-        && (data.readChapters.size() == 0 || (data.readChapters[0] is string && data.readChapters[0].size() <= 128))
+        && (
+          data.readChapters.size() == 0
+          || (
+            data.readChapters[0] is string && data.readChapters[0].size() <= 128
+            && data.readChapters[data.readChapters.size() - 1] is string
+            && data.readChapters[data.readChapters.size() - 1].size() <= 128
+          )
+        )
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -222,6 +229,7 @@ service cloud.firestore {
         && data.panels is list && data.panels.size() >= 1 && data.panels.size() <= 150
         && data.panelCount is number && data.panelCount == data.panels.size()
         && data.panels[0] is map
+        && data.panels[data.panels.size() - 1] is map
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -304,6 +312,7 @@ service cloud.firestore {
         && data.panels is list && data.panels.size() >= 1 && data.panels.size() <= 150
         && data.panelCount is number && data.panelCount == data.panels.size()
         && data.panels[0] is map
+        && data.panels[data.panels.size() - 1] is map
         && data.visibility == 'public'
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -322,10 +331,10 @@ service cloud.firestore {
         && data.seriesId is string && isValidSlug(data.seriesId)
         && data.seriesTitle is string && data.seriesTitle.size() >= 1 && data.seriesTitle.size() <= 160
         && data.reporterId is string && isValidId(data.reporterId)
-        && data.reason is string && data.reason in ['copyright', 'inappropriate', 'broken', 'other']
-        && data.details is string && data.details.size() <= 500
+        && data.reason is string && data.reason in ['copyright', 'inappropriate', 'spam', 'wrong-attribution', 'broken', 'other']
+        && data.details is string && data.details.size() <= 1000
         && data.status is string && data.status in ['open', 'reviewed', 'resolved', 'dismissed']
-        && data.resolutionNote is string && data.resolutionNote.size() <= 300
+        && data.resolutionNote is string && data.resolutionNote.size() <= 500
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -357,6 +366,7 @@ service cloud.firestore {
       allow update: if isAdmin()
         && isValidId(reportId)
         && isValidCommunityReport(incoming(), reportId)
+        && !(existing().status in ['resolved', 'dismissed'])
         && incoming().id == existing().id
         && incoming().seriesId == existing().seriesId
         && incoming().seriesTitle == existing().seriesTitle
@@ -399,7 +409,7 @@ service cloud.firestore {
         ]);
 
       allow delete: if isValidSlug(seriesId)
-        && (isAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid));
+        && (isAdmin() || (isVerifiedUser() && resource != null && existing().ownerId == request.auth.uid));
 
       // Subcollection: /communitySeries/{seriesId}/chapters/{chapterId}
       match /chapters/{chapterId} {
@@ -436,7 +446,7 @@ service cloud.firestore {
 
         allow delete: if isValidSlug(seriesId)
           && isValidId(chapterId)
-          && (isAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid));
+          && (isAdmin() || (isVerifiedUser() && resource != null && existing().ownerId == request.auth.uid));
       }
 
       // Subcollection: /communitySeries/{seriesId}/chapterPanels/{chapterId}
@@ -473,7 +483,20 @@ service cloud.firestore {
 
         allow delete: if isValidSlug(seriesId)
           && isValidId(chapterId)
-          && (isAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid));
+          && (
+            isAdmin()
+            || (
+              isVerifiedUser()
+              && (
+                (resource != null && existing().ownerId == request.auth.uid)
+                || (
+                  resource == null
+                  && exists(/databases/$(database)/documents/communitySeries/$(seriesId))
+                  && get(/databases/$(database)/documents/communitySeries/$(seriesId)).data.ownerId == request.auth.uid
+                )
+              )
+            )
+          );
       }
     }
 
@@ -498,7 +521,8 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'settings', 'updatedAt']);
 
-      allow delete: if isValidId(userId) && isOwner(userId) && existing().uid == request.auth.uid;
+      allow delete: if isValidId(userId) && isOwner(userId)
+        && (resource == null || existing().uid == request.auth.uid);
 
       // Subcollection: /users/{userId}/island/{itemId}
       match /island/{itemId} {
@@ -526,11 +550,10 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'kana', 'originalJp', 'romaji', 'translation', 'seriesTitle', 'chapterTitle', 'savedAt', 'updatedAt'
-          ])
-          && exists(/databases/$(database)/documents/users/$(userId));
+          ]);
 
         allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId)
-          && existing().ownerId == request.auth.uid;
+          && (resource == null || existing().ownerId == request.auth.uid);
       }
 
       // Subcollection: /users/{userId}/progress/{seriesSlug}
@@ -558,11 +581,10 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'lastChapterId', 'scrollY', 'readChapters', 'updatedAt'
-          ])
-          && exists(/databases/$(database)/documents/users/$(userId));
+          ]);
 
         allow delete: if isValidId(userId) && isValidSlug(seriesSlug) && isOwner(userId)
-          && existing().ownerId == request.auth.uid;
+          && (resource == null || existing().ownerId == request.auth.uid);
       }
 
       // Subcollection: /users/{userId}/bookmarks/{bookmarkId}
@@ -593,11 +615,10 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'seriesTitle', 'chapterNumber', 'chapterTitle', 'panelNumber', 'pageNumber', 'snippet', 'savedAt', 'updatedAt'
-          ])
-          && exists(/databases/$(database)/documents/users/$(userId));
+          ]);
 
         allow delete: if isValidId(userId) && isValidId(bookmarkId) && isOwner(userId)
-          && existing().ownerId == request.auth.uid;
+          && (resource == null || existing().ownerId == request.auth.uid);
       }
 
       // Subcollection: /users/{userId}/series/{seriesSlug} (Private User-Synced Manga)
@@ -627,11 +648,10 @@ service cloud.firestore {
             'englishTitle', 'japaneseTitle', 'titleKana', 'coverImageUrl',
             'lastEpisodeUrl', 'manifestUrl', 'chapterCount', 'sourceType',
             'originalAuthor', 'sourcePublisher', 'sourceAttribution', 'updatedAt'
-          ])
-          && exists(/databases/$(database)/documents/users/$(userId));
+          ]);
 
         allow delete: if isValidId(userId) && isValidSlug(seriesSlug) && isOwner(userId)
-          && existing().ownerId == request.auth.uid;
+          && (resource == null || existing().ownerId == request.auth.uid);
 
         // Subcollection: /users/{userId}/series/{seriesSlug}/chapters/{chapterId} (Lightweight Metadata Only)
         match /chapters/{chapterId} {
@@ -667,7 +687,7 @@ service cloud.firestore {
             && existsAfter(/databases/$(database)/documents/users/$(userId)/series/$(seriesSlug));
 
           allow delete: if isValidId(userId) && isValidSlug(seriesSlug) && isValidId(chapterId) && isOwner(userId)
-            && existing().ownerId == request.auth.uid;
+            && (resource == null || existing().ownerId == request.auth.uid);
         }
 
         // Subcollection: /users/{userId}/series/{seriesSlug}/chapterPanels/{chapterId} (On-Demand Heavy Payloads)
@@ -702,7 +722,7 @@ service cloud.firestore {
             && existsAfter(/databases/$(database)/documents/users/$(userId)/series/$(seriesSlug)/chapters/$(chapterId));
 
           allow delete: if isValidId(userId) && isValidSlug(seriesSlug) && isValidId(chapterId) && isOwner(userId)
-            && existing().ownerId == request.auth.uid;
+            && (resource == null || existing().ownerId == request.auth.uid);
         }
       }
     }

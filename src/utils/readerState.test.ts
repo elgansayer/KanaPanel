@@ -120,8 +120,8 @@ test('upsertIslandItem deduplicates and removeIslandItem deletes cleanly', () =>
     originalJp: '地球',
     romaji: 'chikyuu',
     translation: 'the Earth',
-    seriesTitle: 'One-Punch Man',
-    chapterTitle: '第1話 一撃',
+    seriesTitle: 'Sample Manga',
+    chapterTitle: '第1話 始まり',
   });
   assert.equal(list1.length, 1);
   assert.match(list1[0].id, /^[a-zA-Z0-9_-]+$/);
@@ -132,8 +132,8 @@ test('upsertIslandItem deduplicates and removeIslandItem deletes cleanly', () =>
     originalJp: '地球',
     romaji: 'chikyuu',
     translation: 'Earth',
-    seriesTitle: 'One-Punch Man',
-    chapterTitle: '第1話 一撃',
+    seriesTitle: 'Sample Manga',
+    chapterTitle: '第1話 始まり',
   });
   assert.equal(list2.length, 1);
   assert.equal(list2[0].translation, 'Earth');
@@ -204,20 +204,20 @@ test('clampZoom and computePinchDistance calculate lightbox zoom accurately', ()
 
 test('bookmarks isolate cleanly per manga, deduplicate by panel, and sanitize safely', () => {
   const b1 = upsertBookmark([], {
-    seriesSlug: 'one-punch-man',
-    seriesTitle: 'One-Punch Man',
+    seriesSlug: 'sample-series',
+    seriesTitle: 'Sample Manga',
     chapterId: 'chapter_0001',
     chapterNumber: 1,
-    chapterTitle: '第1話 一撃',
+    chapterTitle: '第1話 始まり',
     panelId: 'ch1_p07',
     panelNumber: 7,
     pageNumber: 7,
-    snippet: 'おれ は しゅみ で ヒーロー を やっている もの だ',
+    snippet: 'あした から ほんき を だす',
     savedAt: 1000,
   });
   assert.equal(b1.length, 1);
   assert.match(b1[0].id, /^[a-zA-Z0-9_-]{1,128}$/);
-  assert.equal(b1[0].id, makeBookmarkId('one-punch-man', 'chapter_0001', 'ch1_p07'));
+  assert.equal(b1[0].id, makeBookmarkId('sample-series', 'chapter_0001', 'ch1_p07'));
 
   // Add second bookmark on another manga
   const b2 = upsertBookmark(b1, {
@@ -233,35 +233,35 @@ test('bookmarks isolate cleanly per manga, deduplicate by panel, and sanitize sa
     savedAt: 2000,
   });
   assert.equal(b2.length, 2);
-  assert.equal(getSeriesBookmarks(b2, 'one-punch-man').length, 1);
+  assert.equal(getSeriesBookmarks(b2, 'sample-series').length, 1);
   assert.equal(getSeriesBookmarks(b2, 'kaiju-no-8').length, 1);
   assert.equal(getSeriesBookmarks(b2, 'dandadan').length, 0);
 
-  // Add another bookmark on OPM in a later chapter (newest first)
+  // Add another bookmark on sample-series in a later chapter (newest first)
   const b3 = upsertBookmark(b2, {
-    seriesSlug: 'one-punch-man',
-    seriesTitle: 'One-Punch Man',
+    seriesSlug: 'sample-series',
+    seriesTitle: 'Sample Manga',
     chapterId: 'chapter_0002',
     chapterNumber: 2,
-    chapterTitle: '第2話 蟹と就活',
+    chapterTitle: '第2話 出会い',
     panelId: 'ch2_p03',
     panelNumber: 3,
     pageNumber: 3,
     snippet: 'おまえ だれ だ',
     savedAt: 3000,
   });
-  const opmList = getSeriesBookmarks(b3, 'one-punch-man');
-  assert.equal(opmList.length, 2);
-  assert.equal(opmList[0].panelId, 'ch2_p03');
-  assert.equal(opmList[1].panelId, 'ch1_p07');
+  const sampleList = getSeriesBookmarks(b3, 'sample-series');
+  assert.equal(sampleList.length, 2);
+  assert.equal(sampleList[0].panelId, 'ch2_p03');
+  assert.equal(sampleList[1].panelId, 'ch1_p07');
 
   // Re-upserting same panel updates without duplicating
   const b4 = upsertBookmark(b3, {
-    seriesSlug: 'one-punch-man',
-    seriesTitle: 'One-Punch Man',
+    seriesSlug: 'sample-series',
+    seriesTitle: 'Sample Manga',
     chapterId: 'chapter_0001',
     chapterNumber: 1,
-    chapterTitle: '第1話 一撃',
+    chapterTitle: '第1話 始まり',
     panelId: 'ch1_p07',
     panelNumber: 7,
     pageNumber: 7,
@@ -269,7 +269,7 @@ test('bookmarks isolate cleanly per manga, deduplicate by panel, and sanitize sa
     savedAt: 4000,
   });
   assert.equal(b4.length, 3);
-  assert.equal(getSeriesBookmarks(b4, 'one-punch-man')[0].snippet, 'updated snippet');
+  assert.equal(getSeriesBookmarks(b4, 'sample-series')[0].snippet, 'updated snippet');
 
   // Remove deletes only target bookmark
   const b5 = removeBookmark(b4, b4[0].id);
@@ -281,7 +281,7 @@ test('bookmarks isolate cleanly per manga, deduplicate by panel, and sanitize sa
     null,
     { seriesSlug: '../bad', chapterId: 'c1', panelId: 'p1' },
     {
-      seriesSlug: 'one-punch-man',
+      seriesSlug: 'sample-series',
       chapterId: 'chapter_0001',
       panelId: 'p01',
       chapterNumber: 1,
@@ -291,5 +291,5 @@ test('bookmarks isolate cleanly per manga, deduplicate by panel, and sanitize sa
     },
   ]);
   assert.equal(sanitized.length, 1);
-  assert.equal(sanitized[0].seriesSlug, 'one-punch-man');
+  assert.equal(sanitized[0].seriesSlug, 'sample-series');
 });

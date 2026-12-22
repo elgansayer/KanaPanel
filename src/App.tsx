@@ -342,7 +342,11 @@ export default function App() {
   const [communitySeriesHasMore, setCommunitySeriesHasMore] = useState(false);
   const [loadingMoreCommunitySeries, setLoadingMoreCommunitySeries] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const adminCheckedUidRef = useRef<string | null>(null);
   const [openReports, setOpenReports] = useState<CommunityReportEntry[]>([]);
+  const [openReportsCursor, setOpenReportsCursor] = useState<PageCursor>(null);
+  const [openReportsHasMore, setOpenReportsHasMore] = useState(false);
+  const [loadingMoreReports, setLoadingMoreReports] = useState(false);
   const [reportingSeries, setReportingSeries] = useState<SeriesEntry | null>(null);
   const playStoreMode = useMemo(
     () => isPlayStoreModeFlag(import.meta.env?.VITE_PLAY_STORE_MODE),
@@ -612,20 +616,22 @@ export default function App() {
       }
 
       if (!firebaseUser) {
+        adminCheckedUidRef.current = null;
         setIsAdmin(false);
         setOpenReports([]);
+        setOpenReportsCursor(null);
+        setOpenReportsHasMore(false);
         return;
       }
 
+      adminCheckedUidRef.current = null;
+      setIsAdmin(false);
       setProfileReady(false);
       void ensureUserProfile(firebaseUser, loadInitialSettings(nextProfileId))
         .then((cloudSettings) => {
           lastCloudSettingsRef.current = cloudSettings;
           setSettings(cloudSettings);
           setProfileReady(true);
-          void checkIsFirestoreAdmin(firebaseUser.uid)
-            .then((adminFlag) => setIsAdmin(adminFlag))
-            .catch(() => setIsAdmin(false));
         })
         .catch((err) => {
           setAuthError(err instanceof Error ? err.message : 'Unable to initialize cloud profile.');
@@ -812,13 +818,33 @@ export default function App() {
     };
   }, [activeView]);
 
-  // 4c. Admin Moderation Queue — loads open reports ONLY for verified /admins/{uid} moderators
+  // 4c. Lazy Admin Check + Paginated Moderation Queue — runs ONLY when Gallery opens (saves 1 read on reader-only sessions)
+  useEffect(() => {
+    if (activeView !== 'gallery' || !user || !profileReady) return;
+    if (adminCheckedUidRef.current === user.uid) return;
+    let cancelled = false;
+    adminCheckedUidRef.current = user.uid;
+    void checkIsFirestoreAdmin(user.uid)
+      .then((adminFlag) => {
+        if (!cancelled) setIsAdmin(adminFlag);
+      })
+      .catch(() => {
+        if (!cancelled) setIsAdmin(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeView, user, profileReady]);
+
   useEffect(() => {
     if (activeView !== 'gallery' || !isAdmin || !user || !profileReady) return;
     let cancelled = false;
     void loadOpenCommunityReportsPage()
-      .then((reports) => {
-        if (!cancelled) setOpenReports(reports);
+      .then((page) => {
+        if (cancelled) return;
+        setOpenReports(page.items);
+        setOpenReportsCursor(page.nextCursor);
+        setOpenReportsHasMore(page.hasMore);
       })
       .catch(() => {});
     return () => {
@@ -956,7 +982,7 @@ export default function App() {
           cover_image_url: s.cover_image_url || '',
         }));
         const defaultSlug =
-          catalog?.default_series || seriesEntries[0]?.series_slug || 'one-punch-man';
+          catalog?.default_series || seriesEntries[0]?.series_slug || '';
 
         if (seriesEntries.length > 0) {
           setLibrarySeries(seriesEntries);
@@ -1026,7 +1052,7 @@ export default function App() {
       // Fallback to static library.json if bootstrap endpoint is unavailable
       const res = await fetch(resolveApiUrl('/data/processed/library.json'));
       let seriesEntries: SeriesEntry[] = [];
-      let defaultSlug = 'one-punch-man';
+      let defaultSlug = '';
 
       if (res.ok) {
         const catalog = (await res.json()) as LibraryCatalog;
@@ -1035,22 +1061,7 @@ export default function App() {
           english_title: s.english_title || s.series_title,
           cover_image_url: s.cover_image_url || '',
         }));
-        defaultSlug = catalog.default_series || seriesEntries[0]?.series_slug || 'one-punch-man';
-      } else {
-        seriesEntries = [
-          {
-            series_slug: 'one-punch-man',
-            english_title: 'One-Punch Man',
-            series_title: 'ワンパンマン',
-            series_title_kana: 'ワンパンマン',
-            cover_image_url: '/src/assets/images/panel_ch1_01_1797338643173.jpg',
-            source_site: 'tonarinoyj.jp',
-            start_url: 'https://tonarinoyj.jp/episode/13932016480028985383',
-            manifest_url: '/data/processed/manifest.json',
-            chapter_count: 2,
-            source_type: 'bundled',
-          },
-        ];
+        defaultSlug = catalog.default_series || seriesEntries[0]?.series_slug || '';
       }
 
       setLibrarySeries(seriesEntries);
@@ -1762,6 +1773,31 @@ export default function App() {
       setLoadingMoreBookmarks(false);
     }
   }, [user, profileReady, activeSeries, activeBookmarksCursor, loadingMoreBookmarks]);
+
+  const handleLoadMoreReports = useCallback(async () => {
+    if (!isAdmin || !user || !profileReady || !openReportsCursor || loadingMoreReports) return;
+    setLoadingMoreReports(true);
+    try {
+      const page = await loadOpenCommunityReportsPage({ cursor: openReportsCursor });
+      setOpenReports((prev) => {
+        const seen = new Set(prev.map((r) => r.reportId));
+        const next = [...prev];
+        for (const r of page.items) {
+          if (!seen.has(r.reportId)) {
+            seen.add(r.reportId);
+            next.push(r);
+          }
+        }
+        return next;
+      });
+      setOpenReportsCursor(page.nextCursor);
+      setOpenReportsHasMore(page.hasMore);
+    } catch {
+      // Handled by handleFirestoreError
+    } finally {
+      setLoadingMoreReports(false);
+    }
+  }, [isAdmin, user, profileReady, openReportsCursor, loadingMoreReports]);
 
   const { prev: prevChapter, next: nextChapter } = useMemo(
     () => getAdjacentChapters(allChapterSummaries, currentChapterId),
@@ -2619,19 +2655,20 @@ export default function App() {
     }) => {
       const { report, action } = params;
       if (action === 'remove-and-resolve') {
-        await deleteCommunitySeriesAndChapters(report.seriesId);
+        await deleteCommunitySeriesAndChapters(report.seriesId, {
+          reportId: report.reportId,
+          status: 'resolved',
+          resolutionNote: 'Community upload removed by moderator.',
+        });
         setCommunitySeries((prev) => prev.filter((s) => s.series_slug !== report.seriesId));
+      } else {
+        await resolveCommunityReport({
+          reportId: report.reportId,
+          status: action === 'dismiss' ? 'dismissed' : 'resolved',
+          resolutionNote:
+            action === 'dismiss' ? 'Reviewed and dismissed.' : 'Resolved by moderator.',
+        });
       }
-      await resolveCommunityReport({
-        reportId: report.reportId,
-        status: action === 'dismiss' ? 'dismissed' : 'resolved',
-        resolutionNote:
-          action === 'remove-and-resolve'
-            ? 'Community upload removed by moderator.'
-            : action === 'dismiss'
-            ? 'Reviewed and dismissed.'
-            : 'Resolved by moderator.',
-      });
       setOpenReports((prev) => prev.filter((r) => r.reportId !== report.reportId));
       setActionNotice({
         message:
@@ -2649,7 +2686,7 @@ export default function App() {
     ? !settings.showOriginalJp && activeSeries.series_title_kana
       ? activeSeries.series_title_kana
       : activeSeries.series_title
-    : 'ワンパンマン';
+    : '';
 
   const activeChapterTitle = chapterData
     ? !settings.showOriginalJp && chapterData.title_kana
@@ -3292,6 +3329,9 @@ export default function App() {
               hasMoreCommunitySeries={communitySeriesHasMore}
               loadingMoreCommunitySeries={loadingMoreCommunitySeries}
               onLoadMoreCommunitySeries={() => void handleLoadMoreCommunitySeries()}
+              hasMoreReports={Boolean(isAdmin && user && profileReady && openReportsHasMore)}
+              loadingMoreReports={loadingMoreReports}
+              onLoadMoreReports={() => void handleLoadMoreReports()}
             />
           </Suspense>
         ) : activeView === 'pipeline' ? (
@@ -3343,9 +3383,13 @@ export default function App() {
                     className="text-xs font-semibold flex flex-wrap items-center gap-2 tabular-nums"
                     style={{ color: 'var(--reader-text-muted)' }}
                   >
-                    <span>{activeSeries?.english_title || 'One-Punch Man'}</span>
-                    <span aria-hidden="true">·</span>
-                    <span lang="ja">{activeSeriesTitle}</span>
+                    <span>{activeSeries?.english_title || 'Manga Library'}</span>
+                    {activeSeriesTitle && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span lang="ja">{activeSeriesTitle}</span>
+                      </>
+                    )}
                     <span aria-hidden="true">·</span>
                     <span>
                       {chapterData
@@ -3845,7 +3889,9 @@ export default function App() {
         onImportLocalChapter={handleImportLocalChapter}
         onOpenGallery={() => setActiveView('gallery')}
         onOpenUploadModal={() => setIsUploadModalOpen(true)}
-        hasMoreChapters={Boolean(user && profileReady && cloudChaptersHasMore)}
+        hasMoreChapters={Boolean(
+          (activeSeries?.is_community || (user && profileReady)) && cloudChaptersHasMore
+        )}
         loadingMoreChapters={loadingMoreCloudChapters}
         onLoadMoreChapters={() => void handleLoadMoreCloudChapters()}
         hasMoreBookmarks={Boolean(user && profileReady && activeBookmarksHasMore)}

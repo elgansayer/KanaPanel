@@ -152,3 +152,34 @@ export function isFirestoreNotFoundError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String((error as { message?: unknown }).message ?? '');
   return code === 'not-found' || message.toLowerCase().includes('no document to update');
 }
+
+export function isFirestorePermissionDeniedError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const code = (error as { code?: unknown }).code;
+  const message = error instanceof Error ? error.message : String((error as { message?: unknown }).message ?? '');
+  return code === 'permission-denied' || message.toLowerCase().includes('missing or insufficient permissions');
+}
+
+export const MAX_IN_QUERY_IDS = 30;
+
+/**
+ * Splits a list of unique document IDs into bounded chunks suitable for Firestore
+ * `where(documentId(), 'in', chunk)` queries (max 30 values per `in` clause).
+ */
+export function chunkUniqueIds(ids: readonly string[], chunkSize = MAX_IN_QUERY_IDS): string[][] {
+  const safeSize = Math.max(1, Math.min(MAX_IN_QUERY_IDS, Math.floor(chunkSize)));
+  const unique: string[] = [];
+  const seen = new Set<string>();
+  for (const id of ids) {
+    if (id && !seen.has(id)) {
+      seen.add(id);
+      unique.push(id);
+    }
+  }
+  const chunks: string[][] = [];
+  for (let i = 0; i < unique.length; i += safeSize) {
+    chunks.push(unique.slice(i, i + safeSize));
+  }
+  return chunks;
+}
+

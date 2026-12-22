@@ -19,16 +19,16 @@ pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
 pip install -r pipeline/requirements.txt
 ```
 
-## 3. Convert ALL One-Punch Man Chapters (Episode 1 -> Latest)
+## 3. Convert All Chapters of a Series (Episode 1 -> Latest)
 
 ```bash
 # Test Chapter 1 first (--limit 1):
-python pipeline/scrape.py --series-slug one-punch-man --limit 1
-python pipeline/process.py --series-slug one-punch-man --limit 1 --mask-bubbles
+python pipeline/scrape.py --series-slug my-manga --start-url "https://<publisher-host>/episode/<EPISODE_ID>" --limit 1
+python pipeline/process.py --series-slug my-manga --limit 1 --mask-bubbles
 
 # Convert EVERY episode from Episode 1 to the latest release (resumable):
-python pipeline/scrape.py --series-slug one-punch-man --delay 2.5
-python pipeline/process.py --series-slug one-punch-man --mask-bubbles
+python pipeline/scrape.py --series-slug my-manga --start-url "https://<publisher-host>/episode/<EPISODE_ID>" --delay 2.5
+python pipeline/process.py --series-slug my-manga --mask-bubbles
 ```
 
 ## 4. Fetch Only Latest New Chapters (`--update`)
@@ -36,8 +36,8 @@ python pipeline/process.py --series-slug one-punch-man --mask-bubbles
 Whenever a new chapter drops, run `--update` (or tap **Fetch Latest** inside the web reader):
 
 ```bash
-python pipeline/scrape.py --series-slug one-punch-man --update
-python pipeline/process.py --series-slug one-punch-man --mask-bubbles
+python pipeline/scrape.py --series-slug my-manga --update
+python pipeline/process.py --series-slug my-manga --mask-bubbles
 ```
 
 ## 5. Add Any Other GigaViewer Manga

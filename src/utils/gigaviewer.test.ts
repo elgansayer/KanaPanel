@@ -48,14 +48,14 @@ test('computeDescrambleTiles generates 16 4x4 transposed tiles with multiple-of-
 });
 
 test('validatePublisherUrl and validateCdnImageUrl enforce strict SSRF allowlists', () => {
-  assert.ok(validatePublisherUrl('https://tonarinoyj.jp/episode/13932016480028985383'));
-  assert.ok(validatePublisherUrl('https://shonenjumpplus.com/episode/13933686331674116047'));
-  assert.equal(validatePublisherUrl('http://tonarinoyj.jp/episode/13932016480028985383'), null);
+  assert.ok(validatePublisherUrl('https://tonarinoyj.jp/episode/10000000000000000001'));
+  assert.ok(validatePublisherUrl('https://shonenjumpplus.com/episode/10000000000000000002'));
+  assert.equal(validatePublisherUrl('http://tonarinoyj.jp/episode/10000000000000000001'), null);
   assert.equal(validatePublisherUrl('https://169.254.169.254/latest/meta-data'), null);
   assert.equal(validatePublisherUrl('https://evil.example.com/episode/1'), null);
 
   assert.ok(
-    validateCdnImageUrl('https://cdn-img.tonarinoyj.jp/public/page/2/13932016480029106231-abc')
+    validateCdnImageUrl('https://cdn-img.tonarinoyj.jp/public/page/2/10000000000000000009-abc')
   );
   assert.ok(
     validateCdnImageUrl('https://cdn-scissors.gigaviewer.com/image/scale/abc/thumb')
@@ -65,11 +65,11 @@ test('validatePublisherUrl and validateCdnImageUrl enforce strict SSRF allowlist
 });
 
 test('toEpisodeJsonUrl appends .json cleanly without duplication', () => {
-  const u1 = new URL('https://tonarinoyj.jp/episode/13932016480028985383/');
-  assert.equal(toEpisodeJsonUrl(u1), 'https://tonarinoyj.jp/episode/13932016480028985383.json');
+  const u1 = new URL('https://tonarinoyj.jp/episode/10000000000000000001/');
+  assert.equal(toEpisodeJsonUrl(u1), 'https://tonarinoyj.jp/episode/10000000000000000001.json');
 
-  const u2 = new URL('https://tonarinoyj.jp/episode/13932016480028985383.json');
-  assert.equal(toEpisodeJsonUrl(u2), 'https://tonarinoyj.jp/episode/13932016480028985383.json');
+  const u2 = new URL('https://tonarinoyj.jp/episode/10000000000000000001.json');
+  assert.equal(toEpisodeJsonUrl(u2), 'https://tonarinoyj.jp/episode/10000000000000000001.json');
 });
 
 test('makeFirestoreSafeId produces deterministic ASCII IDs matching Firestore isValidId', () => {

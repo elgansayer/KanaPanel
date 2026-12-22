@@ -2,28 +2,25 @@
 """
 scrape.py — Multi-Manga Resumable GigaViewer Chapter Scraper & Incremental Updater.
 
-Supports Tonari no Young Jump (One-Punch Man), Shonen Jump+ (Kaiju No. 8, Dandadan,
-Spy x Family), Comic Days, Kurage Bunch, Sunday Webry, and other GigaViewer publishers.
+Supports Tonari no Young Jump, Shonen Jump+, Comic Days, Kurage Bunch, Sunday Webry,
+and other GigaViewer publishers.
 
 Starts at Episode 1 and follows the entire `next_uri` chain through the latest chapter
 by default (`--limit 0`). Supports `--update` to jump straight to the last downloaded
 episode and fetch only newly published chapters.
 
 Usage:
-    # Scrape EVERY One-Punch Man episode from Episode 1 to latest:
-    python pipeline/scrape.py --series-slug one-punch-man
-
-    # Check & fetch only the latest new One-Punch Man episodes:
-    python pipeline/scrape.py --series-slug one-punch-man --update
-
-    # Scrape another manga (e.g. Shonen Jump+):
+    # Scrape EVERY episode from Episode 1 to latest:
     python pipeline/scrape.py \\
-      --series-slug kaiju-no-8 \\
-      --series-title "怪獣8号" \\
-      --start-url "https://shonenjumpplus.com/episode/13933686331674116047"
+      --series-slug my-manga \\
+      --series-title "サンプル作品" \\
+      --start-url "https://<publisher-host>/episode/<EPISODE_ID>"
+
+    # Check & fetch only the latest new episodes:
+    python pipeline/scrape.py --series-slug my-manga --update
 
     # Quick test on Chapter 1 only:
-    python pipeline/scrape.py --series-slug one-punch-man --limit 1
+    python pipeline/scrape.py --series-slug my-manga --start-url "https://<publisher-host>/episode/<EPISODE_ID>" --limit 1
 """
 
 from __future__ import annotations
@@ -46,9 +43,9 @@ from PIL import Image
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
-DEFAULT_SERIES_SLUG = "one-punch-man"
-DEFAULT_SERIES_TITLE = "ワンパンマン"
-DEFAULT_START_URL = "https://tonarinoyj.jp/episode/13932016480028985383"
+DEFAULT_SERIES_SLUG = "my-manga"
+DEFAULT_SERIES_TITLE = "My Manga"
+DEFAULT_START_URL = ""
 DEFAULT_OUTPUT_DIR = Path("data/raw")
 DEFAULT_LOG_FILE = Path("data/scrape.log")
 GIGAVIEWER_DIVIDE_NUM = 4
@@ -326,9 +323,9 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Multi-manga resumable GigaViewer scraper (Episode 1 -> latest) with --update incremental sync."
     )
-    parser.add_argument("--series-slug", default=DEFAULT_SERIES_SLUG, help="URL-safe series folder name (default: one-punch-man).")
+    parser.add_argument("--series-slug", default=DEFAULT_SERIES_SLUG, help="URL-safe series folder name (default: my-manga).")
     parser.add_argument("--series-title", default=DEFAULT_SERIES_TITLE, help="Display title for the manga series.")
-    parser.add_argument("--start-url", default=DEFAULT_START_URL, help="Episode 1 URL on a supported GigaViewer site.")
+    parser.add_argument("--start-url", default=DEFAULT_START_URL, help="Episode 1 URL on a supported GigaViewer site (required on first run).")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR, help="Root raw data folder (default: data/raw).")
     parser.add_argument(
         "--update",
@@ -348,11 +345,18 @@ def main() -> int:
     args = parse_args()
     logger = setup_logging(args.log_file, args.verbose)
     series_slug = validate_series_slug(args.series_slug)
-    start_url = validate_episode_url(args.start_url)
-
     series_dir = args.output_dir / series_slug
     series_dir.mkdir(parents=True, exist_ok=True)
     state_path = series_dir / "series_state.json"
+
+    raw_start_url = args.start_url.strip()
+    if not raw_start_url and state_path.exists():
+        saved_state = json.loads(state_path.read_text(encoding="utf-8"))
+        raw_start_url = str(saved_state.get("start_url") or "").strip()
+    if not raw_start_url:
+        logger.error("Missing --start-url. Provide the Episode 1 URL for this series.")
+        return 1
+    start_url = validate_episode_url(raw_start_url)
 
     parsed_start = urlparse(start_url)
     session = build_session(referer=f"{parsed_start.scheme}://{parsed_start.hostname}/")

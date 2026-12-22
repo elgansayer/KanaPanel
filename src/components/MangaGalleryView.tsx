@@ -71,6 +71,9 @@ interface MangaGalleryViewProps {
   hasMoreCommunitySeries?: boolean;
   loadingMoreCommunitySeries?: boolean;
   onLoadMoreCommunitySeries?: () => void;
+  hasMoreReports?: boolean;
+  loadingMoreReports?: boolean;
+  onLoadMoreReports?: () => void;
 }
 
 export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
@@ -104,6 +107,9 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   hasMoreCommunitySeries = false,
   loadingMoreCommunitySeries = false,
   onLoadMoreCommunitySeries,
+  hasMoreReports = false,
+  loadingMoreReports = false,
+  onLoadMoreReports,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [galleryTab, setGalleryTab] = useState<GalleryTab>('all');
@@ -515,6 +521,22 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
                   </div>
                 );
               })}
+              {hasMoreReports && onLoadMoreReports && (
+                <div className="pt-1 flex justify-center">
+                  <button
+                    type="button"
+                    disabled={loadingMoreReports}
+                    onClick={onLoadMoreReports}
+                    className="min-h-[40px] px-4 rounded-xl border text-xs font-bold disabled:opacity-50"
+                    style={{
+                      borderColor: 'var(--reader-border)',
+                      color: 'var(--reader-text)',
+                    }}
+                  >
+                    {loadingMoreReports ? 'Loading reports...' : 'Load More Reports'}
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </section>

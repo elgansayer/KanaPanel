@@ -39,7 +39,7 @@ const PIPELINE_FILES: {
     id: 'scrape',
     label: 'scrape.py',
     filename: 'pipeline/scrape.py',
-    description: 'Resumable Tonari no Young Jump scraper & 4x4 GigaViewer tile descrambler following next_uri.',
+    description: 'Resumable GigaViewer scraper & 4x4 tile descrambler following next_uri across supported portals.',
     content: scrapePySource,
   },
   {
@@ -161,7 +161,7 @@ export const PipelineGuideView: React.FC<PipelineGuideViewProps> = ({ onOpenUplo
             type="button"
             onClick={() =>
               void handleCopy(
-                `python3 -m venv .venv && source .venv/bin/activate\npip install -r pipeline/requirements.txt\npython pipeline/scrape.py --series-slug one-punch-man --start-url "https://tonarinoyj.jp/episode/13932016480028985383" --update\npython pipeline/process.py --series-slug one-punch-man --mask-bubbles --translate`,
+                `python3 -m venv .venv && source .venv/bin/activate\npip install -r pipeline/requirements.txt\npython pipeline/scrape.py --series-slug my-manga --start-url "https://<publisher-host>/episode/<EPISODE_ID>" --update\npython pipeline/process.py --series-slug my-manga --mask-bubbles --translate`,
                 'quickstart'
               )
             }
@@ -199,13 +199,13 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121  # or /cpu
 pip install -r pipeline/requirements.txt
 
-# 2. Scrape & convert EVERY One-Punch Man episode (or incremental --update)
-python pipeline/scrape.py --series-slug one-punch-man \\
-  --start-url "https://tonarinoyj.jp/episode/13932016480028985383" --update
-python pipeline/process.py --series-slug one-punch-man --mask-bubbles --translate
+# 2. Scrape & convert EVERY episode of your manga (or incremental --update)
+python pipeline/scrape.py --series-slug my-manga \\
+  --start-url "https://<publisher-host>/episode/<EPISODE_ID>" --update
+python pipeline/process.py --series-slug my-manga --mask-bubbles --translate
 
-# 3. Upload the generated data/processed/one-punch-man/ folder
-#    using "Upload Python Results" in the Manga Gallery to publish to everyone!`}
+# 3. Upload the generated data/processed/my-manga/ folder
+#    using "Upload Processed Comic" in the Manga Gallery!`}
         </pre>
       </section>
 

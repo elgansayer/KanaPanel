@@ -34,8 +34,10 @@ import type {
   SeriesProgressRecord,
 } from '../types/reader';
 import {
+  chunkUniqueIds,
   isFirestoreIndexError,
   isFirestoreNotFoundError,
+  isFirestorePermissionDeniedError,
   planSeriesPublishBatches,
   sanitizeDocId,
   type PublishChapterInput,
@@ -65,10 +67,11 @@ export interface IslandCounts {
 
 export const ISLAND_PAGE_SIZE = 25;
 export const BOOKMARKS_PAGE_SIZE = 25;
-export const GALLERY_BOOKMARKS_PAGE_SIZE = 50;
+export const GALLERY_BOOKMARKS_PAGE_SIZE = 24;
 export const PROGRESS_PAGE_SIZE = 24;
 export const SERIES_PAGE_SIZE = 24;
 export const CHAPTERS_PAGE_SIZE = 50;
+export const REPORTS_PAGE_SIZE = 25;
 
 // In-memory tracker of known existing document paths for the signed-in user,
 // avoiding redundant pre-write getDoc reads on repeated saves.
@@ -197,15 +200,19 @@ function mapChapterSummaryDoc(d: QueryDocumentSnapshot<DocumentData>): ChapterSu
 /**
  * Helper to upsert a single document while preserving immutable `createdAt`:
  * - If we already know the doc exists, go straight to `updateDoc` (0 extra read!).
- * - On `not-found`, fall back seamlessly to `setDoc`.
+ * - When `preferCreate` is true and the path isn't cached as existing (e.g., new island
+ *   words or bookmarks), try `setDoc` first to save a failed `updateDoc` round-trip,
+ *   falling back cleanly to `updateDoc` if the doc already existed from an earlier session.
+ * - Otherwise try `updateDoc` and fall back to `setDoc` on `not-found`.
  */
 async function smartUpsertDoc(params: {
   path: string;
   ref: ReturnType<typeof doc>;
   createPayload: Record<string, unknown>;
   updatePayload: Record<string, unknown>;
+  preferCreate?: boolean;
 }): Promise<void> {
-  const { path, ref, createPayload, updatePayload } = params;
+  const { path, ref, createPayload, updatePayload, preferCreate = false } = params;
   if (knownExistingPaths.has(path)) {
     try {
       await updateDoc(ref, updatePayload);
@@ -215,6 +222,27 @@ async function smartUpsertDoc(params: {
         handleFirestoreError(err, OperationType.UPDATE, path);
       }
       knownExistingPaths.delete(path);
+    }
+  }
+
+  if (preferCreate) {
+    try {
+      await setDoc(ref, createPayload);
+      knownExistingPaths.add(path);
+      return;
+    } catch (createErr) {
+      // If the doc already exists from a previous session, `setDoc` triggers the `update`
+      // security rule which rejects overwriting immutable `createdAt` with permission-denied.
+      if (!isFirestorePermissionDeniedError(createErr)) {
+        handleFirestoreError(createErr, OperationType.CREATE, path);
+      }
+      try {
+        await updateDoc(ref, updatePayload);
+        knownExistingPaths.add(path);
+        return;
+      } catch (updateErr) {
+        handleFirestoreError(updateErr, OperationType.UPDATE, path);
+      }
     }
   }
 
@@ -232,6 +260,60 @@ async function smartUpsertDoc(params: {
       handleFirestoreError(createErr, OperationType.CREATE, path);
     }
   }
+}
+
+/**
+ * Resolves which chapter summaries (and their paired `chapterPanels` docs via `hasPanelsDoc`)
+ * already exist in Firestore using batched `where(documentId(), 'in', chunk)` queries (30 IDs/query)
+ * instead of N+1 `getDoc` round-trips.
+ */
+async function fetchExistingChapterStates(params: {
+  chaptersCol: ReturnType<typeof collection>;
+  scopeConstraint: QueryConstraint;
+  basePath: string;
+  chapterIds: readonly string[];
+}): Promise<{ existingChapters: Set<string>; existingPanels: Set<string> }> {
+  const existingChapters = new Set<string>();
+  const existingPanels = new Set<string>();
+  const chunks = chunkUniqueIds(params.chapterIds);
+  if (chunks.length === 0) {
+    return { existingChapters, existingPanels };
+  }
+
+  await Promise.all(
+    chunks.map(async (chunk) => {
+      try {
+        const snap = await getDocs(
+          query(params.chaptersCol, params.scopeConstraint, where(documentId(), 'in', chunk))
+        );
+        for (const d of snap.docs) {
+          existingChapters.add(d.id);
+          knownExistingPaths.add(`${params.basePath}/chapters/${d.id}`);
+          if (d.data().hasPanelsDoc === true) {
+            existingPanels.add(d.id);
+            knownExistingPaths.add(`${params.basePath}/chapterPanels/${d.id}`);
+          }
+        }
+      } catch {
+        // Fallback to bounded parallel getDoc checks if a query precondition fails
+        await Promise.all(
+          chunk.map(async (chId) => {
+            const snap = await getDoc(doc(params.chaptersCol, chId)).catch(() => null);
+            if (snap?.exists()) {
+              existingChapters.add(chId);
+              knownExistingPaths.add(`${params.basePath}/chapters/${chId}`);
+              if (snap.data().hasPanelsDoc === true) {
+                existingPanels.add(chId);
+                knownExistingPaths.add(`${params.basePath}/chapterPanels/${chId}`);
+              }
+            }
+          })
+        );
+      }
+    })
+  );
+
+  return { existingChapters, existingPanels };
 }
 
 // --- 1. User Profile & Synced Settings ---
@@ -289,15 +371,18 @@ export async function loadIslandCounts(uid: string): Promise<IslandCounts> {
   const path = `users/${uid}/island`;
   const colRef = collection(db, 'users', uid, 'island');
   try {
-    const [allSnap, wordSnap, sentenceSnap] = await Promise.all([
-      getCountFromServer(query(colRef, where('ownerId', '==', uid))),
+    // Firestore rules enforce `kind in ['word', 'sentence']`, so `all === word + sentence`
+    // (2 aggregate queries instead of 3, cutting count query overhead by 33%).
+    const [wordSnap, sentenceSnap] = await Promise.all([
       getCountFromServer(query(colRef, where('ownerId', '==', uid), where('kind', '==', 'word'))),
       getCountFromServer(query(colRef, where('ownerId', '==', uid), where('kind', '==', 'sentence'))),
     ]);
+    const word = wordSnap.data().count;
+    const sentence = sentenceSnap.data().count;
     return {
-      all: allSnap.data().count,
-      word: wordSnap.data().count,
-      sentence: sentenceSnap.data().count,
+      all: word + sentence,
+      word,
+      sentence,
     };
   } catch (error) {
     if (isFirestoreIndexError(error)) {
@@ -413,6 +498,7 @@ export async function upsertCloudIslandItem(
   await smartUpsertDoc({
     path,
     ref,
+    preferCreate: true,
     updatePayload: {
       kana: normalized.kana,
       originalJp: normalized.originalJp,
@@ -697,6 +783,7 @@ export async function upsertCloudBookmark(
   await smartUpsertDoc({
     path,
     ref,
+    preferCreate: true,
     updatePayload: {
       seriesTitle: normalized.seriesTitle,
       chapterNumber: normalized.chapterNumber,
@@ -912,36 +999,36 @@ export async function publishUserSeriesAndChaptersAtomic(
     Math.min(5000, Math.max(0, Math.round(series.chapter_count || chapters.length || 0)))
   );
 
-  // For single-chapter or small batch updates, confirm whether target chapter/panels docs already exist
-  // so we never violate createdAt immutability on re-conversion or re-upload.
+  // Only check existing chapters/panels when updating an already-existing series.
+  // Brand-new series have 0 child docs (guaranteed by parent-child security rules),
+  // and existing series use batched `in` queries (30 IDs/query) instead of N+1 getDoc calls.
   const confirmedExistingChapters = new Set<string>(existingChapterIds);
   const confirmedExistingPanels = new Set<string>();
-  if (chapters.length > 0 && chapters.length <= 10) {
-    await Promise.all(
-      chapters.map(async (ch) => {
-        const chId = sanitizeDocId(ch.chapter_id, `chapter_${ch.chapter_number}`);
-        const chPath = `users/${uid}/series/${slug}/chapters/${chId}`;
-        if (knownExistingPaths.has(chPath)) {
-          confirmedExistingChapters.add(chId);
-        } else if (!confirmedExistingChapters.has(chId)) {
-          const chSnap = await getDoc(doc(db, 'users', uid, 'series', slug, 'chapters', chId)).catch(() => null);
-          if (chSnap?.exists()) {
-            confirmedExistingChapters.add(chId);
-            knownExistingPaths.add(chPath);
-          }
-        }
-        const panelsPath = `users/${uid}/series/${slug}/chapterPanels/${chId}`;
-        if (knownExistingPaths.has(panelsPath)) {
-          confirmedExistingPanels.add(chId);
-        } else if (ch.fullPanels || ch.panels) {
-          const pSnap = await getDoc(doc(db, 'users', uid, 'series', slug, 'chapterPanels', chId)).catch(() => null);
-          if (pSnap?.exists()) {
-            confirmedExistingPanels.add(chId);
-            knownExistingPaths.add(panelsPath);
-          }
-        }
-      })
-    );
+  if (seriesExists && chapters.length > 0) {
+    const idsToCheck: string[] = [];
+    for (const ch of chapters) {
+      const chId = sanitizeDocId(ch.chapter_id, `chapter_${ch.chapter_number}`);
+      const chPath = `users/${uid}/series/${slug}/chapters/${chId}`;
+      const panelsPath = `users/${uid}/series/${slug}/chapterPanels/${chId}`;
+      const chCached = knownExistingPaths.has(chPath);
+      const panelsCached = knownExistingPaths.has(panelsPath);
+      if (chCached) confirmedExistingChapters.add(chId);
+      if (panelsCached) confirmedExistingPanels.add(chId);
+      const needsPanelsCheck = Boolean(ch.fullPanels || ch.panels) && !panelsCached;
+      if (!chCached || needsPanelsCheck) {
+        idsToCheck.push(chId);
+      }
+    }
+    if (idsToCheck.length > 0) {
+      const state = await fetchExistingChapterStates({
+        chaptersCol: collection(db, 'users', uid, 'series', slug, 'chapters'),
+        scopeConstraint: where('ownerId', '==', uid),
+        basePath: `users/${uid}/series/${slug}`,
+        chapterIds: idsToCheck,
+      });
+      for (const id of state.existingChapters) confirmedExistingChapters.add(id);
+      for (const id of state.existingPanels) confirmedExistingPanels.add(id);
+    }
   }
 
   const batches = planSeriesPublishBatches({ seriesSlug: slug, chapters });
@@ -1225,32 +1312,31 @@ export async function publishCommunitySeriesAndChaptersAtomic(
 
   const confirmedExistingChapters = new Set<string>();
   const confirmedExistingPanels = new Set<string>();
-  if (chapters.length > 0 && chapters.length <= 10) {
-    await Promise.all(
-      chapters.map(async (ch) => {
-        const chId = sanitizeDocId(ch.chapter_id, `chapter_${ch.chapter_number}`);
-        const chPath = `communitySeries/${communityId}/chapters/${chId}`;
-        if (knownExistingPaths.has(chPath)) {
-          confirmedExistingChapters.add(chId);
-        } else {
-          const chSnap = await getDoc(doc(db, 'communitySeries', communityId, 'chapters', chId)).catch(() => null);
-          if (chSnap?.exists()) {
-            confirmedExistingChapters.add(chId);
-            knownExistingPaths.add(chPath);
-          }
-        }
-        const panelsPath = `communitySeries/${communityId}/chapterPanels/${chId}`;
-        if (knownExistingPaths.has(panelsPath)) {
-          confirmedExistingPanels.add(chId);
-        } else if (ch.fullPanels || ch.panels) {
-          const pSnap = await getDoc(doc(db, 'communitySeries', communityId, 'chapterPanels', chId)).catch(() => null);
-          if (pSnap?.exists()) {
-            confirmedExistingPanels.add(chId);
-            knownExistingPaths.add(panelsPath);
-          }
-        }
-      })
-    );
+  if (seriesExists && chapters.length > 0) {
+    const idsToCheck: string[] = [];
+    for (const ch of chapters) {
+      const chId = sanitizeDocId(ch.chapter_id, `chapter_${ch.chapter_number}`);
+      const chPath = `communitySeries/${communityId}/chapters/${chId}`;
+      const panelsPath = `communitySeries/${communityId}/chapterPanels/${chId}`;
+      const chCached = knownExistingPaths.has(chPath);
+      const panelsCached = knownExistingPaths.has(panelsPath);
+      if (chCached) confirmedExistingChapters.add(chId);
+      if (panelsCached) confirmedExistingPanels.add(chId);
+      const needsPanelsCheck = Boolean(ch.fullPanels || ch.panels) && !panelsCached;
+      if (!chCached || needsPanelsCheck) {
+        idsToCheck.push(chId);
+      }
+    }
+    if (idsToCheck.length > 0) {
+      const state = await fetchExistingChapterStates({
+        chaptersCol: collection(db, 'communitySeries', communityId, 'chapters'),
+        scopeConstraint: where('visibility', '==', 'public'),
+        basePath: `communitySeries/${communityId}`,
+        chapterIds: idsToCheck,
+      });
+      for (const id of state.existingChapters) confirmedExistingChapters.add(id);
+      for (const id of state.existingPanels) confirmedExistingPanels.add(id);
+    }
   }
 
   const cleanAuthor = (series.original_author ?? '').trim().slice(0, 160);
@@ -1432,7 +1518,8 @@ export async function deleteAllUserCloudData(uid: string): Promise<void> {
   await deleteCollectionInBatches(uid, `users/${uid}/progress`, collection(db, 'users', uid, 'progress'));
   await deleteCollectionInBatches(uid, `users/${uid}/bookmarks`, collection(db, 'users', uid, 'bookmarks'));
 
-  // 2. Delete each user series along with its nested `chapters` and split `chapterPanels`
+  // 2. Delete each user series along with its nested `chapters` and split `chapterPanels`.
+  // Co-locates the parent series delete inside the final chapter batch (saving 1 write round-trip per series).
   const seriesCol = collection(db, 'users', uid, 'series');
   for (;;) {
     const seriesSnap = await getDocs(query(seriesCol, where('ownerId', '==', uid), limit(50)));
@@ -1441,9 +1528,15 @@ export async function deleteAllUserCloudData(uid: string): Promise<void> {
     for (const sDoc of seriesSnap.docs) {
       const slug = sDoc.id;
       const chaptersCol = collection(db, 'users', uid, 'series', slug, 'chapters');
+      const CHAPTER_DELETE_PAGE = 150;
+      let parentDeleted = false;
+
       for (;;) {
-        const chSnap = await getDocs(query(chaptersCol, where('ownerId', '==', uid), limit(100)));
-        if (chSnap.empty) break;
+        const chSnap = await getDocs(
+          query(chaptersCol, where('ownerId', '==', uid), limit(CHAPTER_DELETE_PAGE))
+        );
+        const isLastChapterPage = chSnap.docs.length < CHAPTER_DELETE_PAGE;
+        if (chSnap.empty && parentDeleted) break;
 
         const batch = writeBatch(db);
         for (const chDoc of chSnap.docs) {
@@ -1453,50 +1546,39 @@ export async function deleteAllUserCloudData(uid: string): Promise<void> {
           }
           batch.delete(chDoc.ref);
         }
+        if (isLastChapterPage) {
+          batch.delete(sDoc.ref);
+          parentDeleted = true;
+        }
         try {
           await batch.commit();
         } catch (error) {
-          handleFirestoreError(error, OperationType.DELETE, `users/${uid}/series/${slug}/chapters`);
+          handleFirestoreError(error, OperationType.DELETE, `users/${uid}/series/${slug}`);
         }
-        if (chSnap.docs.length < 100) break;
-      }
-
-      try {
-        await deleteDoc(sDoc.ref);
-      } catch (error) {
-        handleFirestoreError(error, OperationType.DELETE, `users/${uid}/series/${slug}`);
+        if (isLastChapterPage) break;
       }
     }
 
     if (seriesSnap.docs.length < 50) break;
   }
 
-  // 2b. Delete community gallery series uploaded by this user
+  // 2b. Delete ALL community gallery series uploaded by this user (fully paginated loop)
   try {
     const commCol = collection(db, 'communitySeries');
-    const commSnap = await getDocs(
-      query(commCol, where('visibility', '==', 'public'), where('ownerId', '==', uid), limit(50))
-    );
-    for (const cDoc of commSnap.docs) {
-      const cid = cDoc.id;
-      const chSnap = await getDocs(
-        query(collection(db, 'communitySeries', cid, 'chapters'), where('visibility', '==', 'public'), limit(100))
+    for (;;) {
+      const commSnap = await getDocs(
+        query(commCol, where('visibility', '==', 'public'), where('ownerId', '==', uid), limit(50))
       );
-      if (!chSnap.empty) {
-        const batch = writeBatch(db);
-        for (const chDoc of chSnap.docs) {
-          const chData = chDoc.data();
-          if (chData.hasPanelsDoc === true) {
-            batch.delete(doc(db, 'communitySeries', cid, 'chapterPanels', chDoc.id));
-          }
-          batch.delete(chDoc.ref);
-        }
-        await batch.commit();
+      if (commSnap.empty) break;
+      for (const cDoc of commSnap.docs) {
+        await deleteCommunitySeriesAndChapters(cDoc.id);
       }
-      await deleteDoc(cDoc.ref);
+      if (commSnap.docs.length < 50) break;
     }
-  } catch {
-    // Non-blocking if composite index for ownerId+visibility is not deployed yet
+  } catch (err) {
+    if (!isFirestoreIndexError(err)) {
+      console.warn('[Firestore] Partial community cleanup during account deletion:', err);
+    }
   }
 
   // 3. Delete root user profile document last
@@ -1529,7 +1611,7 @@ function mapCommunityReportDoc(d: QueryDocumentSnapshot<DocumentData>): Communit
   const status: CommunityReportStatus =
     statusRaw === 'resolved' || statusRaw === 'dismissed' ? statusRaw : 'open';
   return {
-    reportId: String(data.reportId ?? d.id),
+    reportId: String(data.id ?? data.reportId ?? d.id),
     seriesId: String(data.seriesId ?? ''),
     seriesTitle: String(data.seriesTitle ?? data.seriesId ?? ''),
     reporterId: String(data.reporterId ?? ''),
@@ -1556,39 +1638,65 @@ export async function checkIsFirestoreAdmin(uid: string): Promise<boolean> {
 }
 
 /**
- * Deletes a Community Gallery series along with its nested chapters and chapterPanels.
- * Allowed by Firestore rules for the upload owner OR a verified admin in `/admins/{uid}`.
+ * Deletes a Community Gallery series along with its nested chapters and chapterPanels
+ * in bounded `writeBatch` commits, co-locating the parent series delete (and optional
+ * moderation report resolution) in the final atomic batch.
  */
-export async function deleteCommunitySeriesAndChapters(seriesId: string): Promise<void> {
+export async function deleteCommunitySeriesAndChapters(
+  seriesId: string,
+  alsoResolveReport?: {
+    reportId: string;
+    status: 'resolved' | 'dismissed';
+    resolutionNote: string;
+  }
+): Promise<void> {
   if (!/^[a-z0-9-]{2,80}$/.test(seriesId)) {
     throw new Error('Invalid community series ID.');
   }
   const chaptersCol = collection(db, 'communitySeries', seriesId, 'chapters');
+  const seriesRef = doc(db, 'communitySeries', seriesId);
+  const CHAPTER_DELETE_PAGE = 150;
+  const cleanReportId = alsoResolveReport ? sanitizeDocId(alsoResolveReport.reportId, '') : '';
+
   for (;;) {
-    const chSnap = await getDocs(query(chaptersCol, where('visibility', '==', 'public'), limit(100)));
-    if (chSnap.empty) break;
+    const chSnap = await getDocs(
+      query(chaptersCol, where('visibility', '==', 'public'), limit(CHAPTER_DELETE_PAGE))
+    );
+    const isLastPage = chSnap.docs.length < CHAPTER_DELETE_PAGE;
     const batch = writeBatch(db);
+
     for (const chDoc of chSnap.docs) {
       const chData = chDoc.data();
       if (chData.hasPanelsDoc === true) {
         batch.delete(doc(db, 'communitySeries', seriesId, 'chapterPanels', chDoc.id));
+        knownExistingPaths.delete(`communitySeries/${seriesId}/chapterPanels/${chDoc.id}`);
       }
       batch.delete(chDoc.ref);
+      knownExistingPaths.delete(`communitySeries/${seriesId}/chapters/${chDoc.id}`);
     }
+
+    if (isLastPage) {
+      batch.delete(seriesRef);
+      if (alsoResolveReport && cleanReportId) {
+        batch.update(doc(db, 'communityReports', cleanReportId), {
+          status: alsoResolveReport.status,
+          resolutionNote: alsoResolveReport.resolutionNote.trim().slice(0, 500),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+
     try {
       await batch.commit();
     } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `communitySeries/${seriesId}/chapters`);
+      if (!isFirestoreNotFoundError(error)) {
+        handleFirestoreError(error, OperationType.DELETE, `communitySeries/${seriesId}`);
+      }
     }
-    if (chSnap.docs.length < 100) break;
-  }
 
-  try {
-    await deleteDoc(doc(db, 'communitySeries', seriesId));
-    knownExistingPaths.delete(`communitySeries/${seriesId}`);
-  } catch (error) {
-    if (!isFirestoreNotFoundError(error)) {
-      handleFirestoreError(error, OperationType.DELETE, `communitySeries/${seriesId}`);
+    if (isLastPage) {
+      knownExistingPaths.delete(`communitySeries/${seriesId}`);
+      break;
     }
   }
 }
@@ -1608,7 +1716,7 @@ export async function submitCommunityReport(params: {
 
   try {
     await setDoc(ref, {
-      reportId,
+      id: reportId,
       seriesId: params.seriesId,
       seriesTitle: cleanTitle,
       reporterId: params.reporterUid,
@@ -1636,29 +1744,42 @@ export async function submitCommunityReport(params: {
 }
 
 export async function loadOpenCommunityReportsPage(
-  pageSize = 25
-): Promise<CommunityReportEntry[]> {
+  options: { pageSize?: number; cursor?: PageCursor } = {}
+): Promise<PaginatedResult<CommunityReportEntry>> {
   const path = 'communityReports';
+  const pageSize = options.pageSize ?? REPORTS_PAGE_SIZE;
   const colRef = collection(db, 'communityReports');
+  const constraints: QueryConstraint[] = [
+    where('status', '==', 'open'),
+    orderBy('createdAt', 'desc'),
+    orderBy(documentId(), 'desc'),
+  ];
+  if (options.cursor) {
+    constraints.push(startAfter(options.cursor));
+  }
+  constraints.push(limit(pageSize + 1));
+
   try {
-    const snap = await getDocs(
-      query(
-        colRef,
-        where('status', '==', 'open'),
-        orderBy('createdAt', 'desc'),
-        orderBy(documentId(), 'desc'),
-        limit(pageSize)
-      )
-    );
-    return snap.docs.map(mapCommunityReportDoc);
+    const snap = await getDocs(query(colRef, ...constraints));
+    const hasMore = snap.docs.length > pageSize;
+    const pageDocs = hasMore ? snap.docs.slice(0, pageSize) : snap.docs;
+    return {
+      items: pageDocs.map(mapCommunityReportDoc),
+      nextCursor: hasMore ? pageDocs[pageDocs.length - 1] ?? null : null,
+      hasMore,
+    };
   } catch (error) {
     if (isFirestoreIndexError(error)) {
       const fallbackSnap = await getDocs(
         query(colRef, where('status', '==', 'open'), limit(pageSize))
       );
-      return fallbackSnap.docs
-        .map(mapCommunityReportDoc)
-        .sort((a, b) => b.createdAtMs - a.createdAtMs);
+      return {
+        items: fallbackSnap.docs
+          .map(mapCommunityReportDoc)
+          .sort((a, b) => b.createdAtMs - a.createdAtMs),
+        nextCursor: null,
+        hasMore: false,
+      };
     }
     handleFirestoreError(error, OperationType.LIST, path);
   }

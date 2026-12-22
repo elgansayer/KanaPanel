@@ -19,11 +19,11 @@ Each dialogue item includes:
   - `translation_en` (populated when `--translate` is passed and `deep-translator` is installed)
 
 Usage:
-    # Process all chapters of One-Punch Man with masked bubbles:
-    python pipeline/process.py --series-slug one-punch-man --mask-bubbles
+    # Process all chapters of a manga with masked bubbles:
+    python pipeline/process.py --series-slug my-manga --mask-bubbles
 
-    # Process another manga (e.g. Kaiju No. 8) with automatic English translations:
-    python pipeline/process.py --series-slug kaiju-no-8 --mask-bubbles --translate
+    # Process with automatic English translations:
+    python pipeline/process.py --series-slug my-manga --mask-bubbles --translate
 """
 
 from __future__ import annotations
@@ -608,7 +608,7 @@ def write_series_manifest_and_library(
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Multi-manga Magi v2 + MangaOCR + Spaced-Kana + Romaji pipeline.")
-    parser.add_argument("--series-slug", default="one-punch-man", help="Series folder slug under data/raw/ and data/processed/.")
+    parser.add_argument("--series-slug", default="my-manga", help="Series folder slug under data/raw/ and data/processed/.")
     parser.add_argument("--series-title", default="", help="Override series display title.")
     parser.add_argument("--raw-dir", type=Path, default=DEFAULT_RAW_DIR, help="Root raw directory.")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUT_DIR, help="Root processed directory.")
@@ -647,8 +647,8 @@ def main() -> int:
     state_file = raw_series_dir / "series_state.json"
     state = json.loads(state_file.read_text(encoding="utf-8")) if state_file.exists() else {}
     series_title = args.series_title or state.get("series_title") or series_slug
-    source_url = state.get("start_url", "https://tonarinoyj.jp/episode/13932016480028985383")
-    source_site = state.get("source_site", "tonarinoyj.jp")
+    source_url = state.get("start_url", "")
+    source_site = state.get("source_site", "")
 
     analyzer = JapaneseAnalyzer(enable_translate=args.translate, logger=logger)
     runner = MagiV2AndOCRRunner(device=args.device, logger=logger)

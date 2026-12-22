@@ -89,7 +89,7 @@ export const OFFLINE_WORD_GLOSS: Record<string, { kanji?: string; gloss: string 
   なんだ: { gloss: 'what is it' },
   なんだか: { gloss: 'somehow / a bit' },
 
-  // One-Punch Man Ch 1 & 2 vocabulary
+  // Common manga & action vocabulary
   にんげん: { kanji: '人間', gloss: 'humans / mankind' },
   おれ: { kanji: '俺', gloss: 'I / me (rough masculine)' },
   ちきゅう: { kanji: '地球', gloss: 'the Earth' },
@@ -107,7 +107,6 @@ export const OFFLINE_WORD_GLOSS: Record<string, { kanji?: string; gloss: string 
   しゅみ: { kanji: '趣味', gloss: 'hobby' },
   ヒーロー: { gloss: 'hero' },
   やっている: { gloss: 'doing / being (ongoing)' },
-  ワンパン: { gloss: 'one punch' },
   おわって: { kanji: '終わって', gloss: 'ending / finishing' },
   しまった: { gloss: 'ended up (regretfully)' },
   くそっ: { gloss: 'damn it! / crap!' },

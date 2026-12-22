@@ -1828,20 +1828,32 @@ async function startServer() {
       path.join(localProcessedBase, 'library.json'),
       path.join(publicProcessedBase, 'library.json'),
     ]) ?? {
-      default_series: 'one-punch-man',
+      default_series: '',
       series: [],
     };
 
     const seriesList = Array.isArray(library.series)
       ? (library.series as Array<Record<string, unknown>>)
       : [];
+    const firstValidSlug = seriesList.find(
+      (s) => typeof s.series_slug === 'string' && SLUG_RE.test(s.series_slug)
+    )?.series_slug as string | undefined;
     const defaultSlug =
       typeof library.default_series === 'string' && SLUG_RE.test(library.default_series)
         ? library.default_series
-        : 'one-punch-man';
+        : firstValidSlug || '';
 
     const activeSlug =
       requestedSlug && SLUG_RE.test(requestedSlug) ? requestedSlug : defaultSlug;
+    if (!activeSlug) {
+      return {
+        library,
+        activeSeriesSlug: '',
+        manifest: null,
+        scrapeStatus: null,
+        chapter: null,
+      };
+    }
     const activeSeriesEntry = seriesList.find((s) => s.series_slug === activeSlug) ?? null;
 
     const scrapeStatus = resolveScrapeStatusForSlug(activeSlug);
@@ -3645,7 +3657,7 @@ async function startServer() {
     // Pre-warm default series bootstrap + scrape status cache asynchronously after startup
     setImmediate(() => {
       try {
-        resolveBootstrapPayload('one-punch-man');
+        resolveBootstrapPayload();
       } catch {
         // Ignore warm-up failures
       }
