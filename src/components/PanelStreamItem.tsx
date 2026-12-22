@@ -15,8 +15,11 @@ import {
   resolveDialogueRomaji,
   resolveDialogueTokens,
   resolveDialogueTranslation,
+  segmentOriginalJpTokens,
+  shouldInsertSpaceBetweenTokens,
   type ResolvedWordToken,
 } from '../utils/japaneseLanguage';
+import type { SyncTokenInput } from '../utils/speechSync';
 import {
   getFontCssFamily,
   LETTER_SPACING_VALUES,
@@ -34,12 +37,14 @@ interface PanelStreamItemProps {
   isBookmarked: boolean;
   isHighlighted?: boolean;
   speakingId: string | null;
+  activeWordIndex?: number | null;
   loadingSpeechId: string | null;
   onSpeakText: (params: {
     id: string;
     kana: string;
     originalJp?: string;
     kind: 'word' | 'sentence';
+    syncTokens?: SyncTokenInput[];
   }) => void;
   onToggleBookmark: (panel: PanelData, panelNumber: number) => void;
   onZoomPanel: (panel: PanelData, panelNumber: number) => void;
@@ -56,6 +61,7 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
   isBookmarked,
   isHighlighted = false,
   speakingId,
+  activeWordIndex = null,
   loadingSpeechId,
   onSpeakText,
   onToggleBookmark,
@@ -240,12 +246,19 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
           <div className="space-y-7 min-w-0">
             {panel.dialogues.map((line, index) => {
               const tokens = resolveDialogueTokens(line);
+              const originalJpTokens = settings.showOriginalJp
+                ? segmentOriginalJpTokens(line.original_jp)
+                : [];
+              const syncTokens: SyncTokenInput[] = settings.showOriginalJp
+                ? originalJpTokens
+                : tokens.map((t) => ({ text: t.kana, isPunctuation: t.isPunctuation }));
               const romajiText = resolveDialogueRomaji(line);
               const translationText = resolveDialogueTranslation(line);
               const sentenceSaved = savedItemIds.has(makeIslandItemId('sentence', line.spaced_kana));
               const speechKey = `panel-${panel.panel_id}-d-${index}`;
               const isPlayingHere = speakingId === speechKey;
               const isLoadingHere = loadingSpeechId === speechKey;
+              const spokenWordIdx = isPlayingHere ? activeWordIndex : null;
 
               return (
                 <div key={`${panel.panel_id}-d-${index}`} className="space-y-3 min-w-0 max-w-full">
@@ -270,6 +283,7 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                             kana: line.spaced_kana,
                             originalJp: line.original_jp,
                             kind: 'sentence',
+                            syncTokens,
                           })
                         }
                         aria-label={
@@ -353,13 +367,50 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                         color: 'var(--reader-text)',
                       }}
                     >
-                      <button
-                        type="button"
-                        onClick={() => onInspectSentence(line)}
-                        className="reader-word-btn hover:underline underline-offset-4 decoration-2 cursor-pointer"
-                      >
-                        {line.original_jp}
-                      </button>
+                      {originalJpTokens.length > 0 ? (
+                        originalJpTokens.map((seg, segIdx) => {
+                          const isActiveWord = !seg.isPunctuation && spokenWordIdx === segIdx;
+                          const isSpokenPast =
+                            !seg.isPunctuation &&
+                            spokenWordIdx !== null &&
+                            segIdx < spokenWordIdx;
+                          return seg.isPunctuation ? (
+                            <span key={`${panel.panel_id}-d-${index}-orig-${segIdx}`}>
+                              {seg.text}
+                            </span>
+                          ) : (
+                            <button
+                              key={`${panel.panel_id}-d-${index}-orig-${segIdx}`}
+                              type="button"
+                              onClick={() => onInspectSentence(line)}
+                              data-spoken-active={isActiveWord ? 'true' : undefined}
+                              className="reader-word-btn rounded transition-colors duration-100 hover:underline underline-offset-4 decoration-2 cursor-pointer"
+                              style={{
+                                backgroundColor: isActiveWord ? 'var(--reader-accent)' : undefined,
+                                color: isActiveWord ? 'var(--reader-accent-fg)' : undefined,
+                                boxShadow: isActiveWord
+                                  ? '0 0 0 3px var(--reader-accent)'
+                                  : undefined,
+                                textDecorationLine:
+                                  !isActiveWord && isSpokenPast ? 'underline' : undefined,
+                                textDecorationColor:
+                                  !isActiveWord && isSpokenPast ? 'var(--reader-accent)' : undefined,
+                                textUnderlineOffset: '6px',
+                              }}
+                            >
+                              {seg.text}
+                            </button>
+                          );
+                        })
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => onInspectSentence(line)}
+                          className="reader-word-btn hover:underline underline-offset-4 decoration-2 cursor-pointer"
+                        >
+                          {line.original_jp}
+                        </button>
+                      )}
                     </p>
                   ) : (
                     <p
@@ -378,6 +429,16 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                         const wordSaved =
                           !tok.isPunctuation &&
                           savedItemIds.has(makeIslandItemId('word', tok.kana));
+                        const isActiveWord = !tok.isPunctuation && spokenWordIdx === tokIdx;
+                        const isSpokenPast =
+                          !tok.isPunctuation &&
+                          spokenWordIdx !== null &&
+                          tokIdx < spokenWordIdx;
+                        const nextTok = tokens[tokIdx + 1];
+                        const addSpaceAfter =
+                          Boolean(nextTok) &&
+                          shouldInsertSpaceBetweenTokens(tok.kana, nextTok.kana);
+
                         return (
                           <React.Fragment key={`${panel.panel_id}-d-${index}-t-${tokIdx}`}>
                             {tok.isPunctuation ? (
@@ -387,10 +448,29 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                                 type="button"
                                 onClick={() => onInspectWord(tok, line)}
                                 aria-label={`Translate word ${tok.kana}`}
-                                className="reader-word-btn rounded px-0.5 -mx-0.5 transition-colors hover:underline underline-offset-4 decoration-2 cursor-pointer"
+                                data-spoken-active={isActiveWord ? 'true' : undefined}
+                                className="reader-word-btn rounded px-0.5 -mx-0.5 transition-colors duration-100 hover:underline underline-offset-4 decoration-2 cursor-pointer"
                                 style={{
-                                  textDecorationLine: wordSaved ? 'underline' : undefined,
-                                  textDecorationStyle: wordSaved ? 'dotted' : undefined,
+                                  backgroundColor: isActiveWord
+                                    ? 'var(--reader-accent)'
+                                    : undefined,
+                                  color: isActiveWord ? 'var(--reader-accent-fg)' : undefined,
+                                  boxShadow: isActiveWord
+                                    ? '0 0 0 3px var(--reader-accent)'
+                                    : undefined,
+                                  textDecorationLine: isActiveWord
+                                    ? undefined
+                                    : isSpokenPast || wordSaved
+                                      ? 'underline'
+                                      : undefined,
+                                  textDecorationStyle:
+                                    !isActiveWord && !isSpokenPast && wordSaved
+                                      ? 'dotted'
+                                      : undefined,
+                                  textDecorationColor:
+                                    !isActiveWord && isSpokenPast
+                                      ? 'var(--reader-accent)'
+                                      : undefined,
                                   textUnderlineOffset: '6px',
                                 }}
                               >
@@ -403,7 +483,7 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                                 )}
                               </button>
                             )}
-                            {tokIdx < tokens.length - 1 ? ' ' : ''}
+                            {addSpaceAfter ? ' ' : ''}
                           </React.Fragment>
                         );
                       })}

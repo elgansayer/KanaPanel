@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { PanelData, ReaderSettings } from '../types/reader';
+import { formatSpacedKanaTokens, resolveDialogueTokens } from '../utils/japaneseLanguage';
 import {
   clampZoom,
   computePinchDistance,
@@ -257,7 +258,9 @@ export const PanelLightbox: React.FC<PanelLightboxProps> = ({
                   style={{ fontFamily: getFontCssFamily(settings.fontFamily) }}
                 >
                   {settings.showSpeakerLabels && d.speaker_id ? `${d.speaker_id}: ` : ''}
-                  {settings.showOriginalJp ? d.original_jp : d.spaced_kana}
+                  {settings.showOriginalJp
+                    ? d.original_jp
+                    : formatSpacedKanaTokens(resolveDialogueTokens(d))}
                 </p>
               ))}
             </div>

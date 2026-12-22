@@ -118,6 +118,7 @@ import {
   prepareJapaneseSpeechText,
   stopJapaneseSpeech,
 } from './utils/japaneseAudio';
+import type { SyncTokenInput } from './utils/speechSync';
 import {
   lookupWordGloss,
   resolveDialogueRomaji,
@@ -414,6 +415,7 @@ export default function App() {
   const [inspectionTarget, setInspectionTarget] = useState<InspectionTarget | null>(null);
   const wordTranslateReqRef = useRef(0);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const [speakingWordIndex, setSpeakingWordIndex] = useState<number | null>(null);
   const [loadingSpeechId, setLoadingSpeechId] = useState<string | null>(null);
 
   const [updateState, setUpdateState] = useState<{
@@ -1812,12 +1814,14 @@ export default function App() {
       kana: string;
       originalJp?: string;
       kind: 'word' | 'sentence';
+      syncTokens?: SyncTokenInput[];
       voiceOverride?: VoiceId;
       rateOverride?: number;
     }) => {
       if (speakingId === params.id || loadingSpeechId === params.id) {
         stopJapaneseSpeech();
         setSpeakingId(null);
+        setSpeakingWordIndex(null);
         setLoadingSpeechId(null);
         return;
       }
@@ -1827,6 +1831,7 @@ export default function App() {
 
       setActionNotice(null);
       setSpeakingId(null);
+      setSpeakingWordIndex(null);
       setLoadingSpeechId(params.id);
 
       void playJapaneseSpeech({
@@ -1835,27 +1840,35 @@ export default function App() {
         voice: params.voiceOverride ?? settings.ttsVoice,
         rate: params.rateOverride ?? settings.ttsRate,
         kind: params.kind,
+        syncTokens: params.syncTokens,
         onStart: () => {
           setLoadingSpeechId((cur) => (cur === params.id ? null : cur));
           setSpeakingId(params.id);
         },
+        onWordIndexChange: (tokenIdx) => {
+          setSpeakingWordIndex(tokenIdx);
+        },
         onEnd: () => {
           setLoadingSpeechId((cur) => (cur === params.id ? null : cur));
           setSpeakingId((cur) => (cur === params.id ? null : cur));
+          setSpeakingWordIndex(null);
         },
         onAuthRequired: (message) => {
           setLoadingSpeechId((cur) => (cur === params.id ? null : cur));
           setSpeakingId((cur) => (cur === params.id ? null : cur));
+          setSpeakingWordIndex(null);
           setActionNotice({ message, requiresAuth: true });
         },
         onRateLimited: (message) => {
           setLoadingSpeechId((cur) => (cur === params.id ? null : cur));
           setSpeakingId((cur) => (cur === params.id ? null : cur));
+          setSpeakingWordIndex(null);
           setActionNotice({ message, requiresAuth: false });
         },
         onError: (message) => {
           setLoadingSpeechId((cur) => (cur === params.id ? null : cur));
           setSpeakingId((cur) => (cur === params.id ? null : cur));
+          setSpeakingWordIndex(null);
           setActionNotice({ message, requiresAuth: false });
         },
       });
@@ -3605,6 +3618,11 @@ export default function App() {
                       isBookmarked={bookmarkedPanelKeys.has(`${chapterData.chapter_id}::${panel.panel_id}`)}
                       isHighlighted={highlightedPanelId === panel.panel_id}
                       speakingId={speakingId}
+                      activeWordIndex={
+                        speakingId && speakingId.startsWith(`panel-${panel.panel_id}-`)
+                          ? speakingWordIndex
+                          : null
+                      }
                       loadingSpeechId={loadingSpeechId}
                       onSpeakText={handleSpeakJapanese}
                       onToggleBookmark={handleTogglePanelBookmark}

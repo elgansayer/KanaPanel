@@ -277,7 +277,363 @@ export const OFFLINE_WORD_GLOSS: Record<string, { kanji?: string; gloss: string 
   だめ: { gloss: 'no good / useless / stop' },
 };
 
-const PUNCT_ONLY_RE = /^[。、！？…・,.!?\-ー「」『』（）()]+$/;
+const PUNCT_ONLY_RE = /^[。、！？…・,.!?:;「」『』（）()\[\]｛｝【】〈〉《》]+$/;
+const CLOSING_OR_TRAILING_PUNCT_RE = /^[。、！？…・,.!?:;」』）)\]｝】〉》]+$/;
+const OPENING_PUNCT_RE = /^[「『（(\[｛【〈《]+$/;
+const LEADING_ATTACH_KANA_RE = /^[っッぁぃぅぇぉゃゅょゎァィゥェォャュョヮー〜～―]/;
+const ELONGATION_ONLY_RE = /^[ー〜～―]+$/;
+const SINGLE_REPEATABLE_KANA_RE = /^[あいうえおぁぃぅぇぉアイウエオァィゥェォんンっッー〜～―]$/;
+const HIRAGANA_ONLY_RE = /^[\u3041-\u3096ー〜～]+$/;
+
+const STANDALONE_PARTICLES = new Set([
+  'は', 'が', 'を', 'に', 'へ', 'で', 'と', 'も', 'の', 'や', 'か',
+  'ね', 'よ', 'ぞ', 'ぜ', 'さ', 'わ', 'な', 'から', 'まで', 'より',
+  'けど', 'けれど', 'けれども', 'ので', 'のに', 'でも', 'なら',
+  'って', 'だけ', 'しか', 'ほど', 'ばかり', 'とか', 'など', 'こそ',
+]);
+
+// Bound verbal/adjectival suffixes that MeCab/UniDic or LLMs frequently over-split
+const BOUND_CONJUGATION_SUFFIXES = new Set([
+  'て', 'た', 'たら', 'たり',
+  'ます', 'ました', 'ません', 'ませんでした', 'ましょう',
+  'ない', 'なく', 'なくて', 'なかった', 'なきゃ', 'なければ', 'ず', 'ずに',
+  'たい', 'たく', 'たかった', 'たがる',
+  'れる', 'れた', 'れて', 'れない', 'られる', 'られた', 'られて', 'られない',
+  'せる', 'せた', 'せて', 'させる', 'させた', 'させて',
+  'ちゃう', 'ちゃった', 'ちゃって', 'ちまう', 'ちまった', 'ちまって',
+  'じゃう', 'じゃった', 'じゃって',
+  'てる', 'てた', 'てて', 'てます', 'てない',
+  'ば', 'すぎ', 'すぎて', 'すぎた', 'すぎる',
+  'やすく', 'やすい', 'にくい', 'ながら',
+]);
+
+const TE_CONTINUATION_AUXILIARIES = new Set([
+  'い', 'いる', 'いた', 'いて', 'います', 'いました', 'いません', 'いない', 'いなかった',
+]);
+
+const SOKUON_CONTINUATIONS = new Set([
+  'た', 'て', 'たら', 'たり', 'ち', 'ちゃ', 'ちゃっ', 'ちゃった', 'ちゃって',
+  'ちゃう', 'ちまっ', 'ちまった', 'ちまって', 'ちまう',
+  'てい', 'てる', 'てた', 'てます', 'とく', 'といた',
+]);
+
+function lastVowelClass(text: string): string {
+  for (let i = text.length - 1; i >= 0; i -= 1) {
+    const ch = katakanaToHiragana(text[i]);
+    if ('あかがさざただなはばぱまやらわぁゃ'.includes(ch)) return 'a';
+    if ('いきぎしじちぢにひびぴみりぃ'.includes(ch)) return 'i';
+    if ('うくぐすずつづぬふぶぷむゆるぅゅ'.includes(ch)) return 'u';
+    if ('えけげせぜてでねへべぺめれぇ'.includes(ch)) return 'e';
+    if ('おこごそぞとどのほぼぽもよろをぉょ'.includes(ch)) return 'o';
+    if (ch === 'ー' || ch === '〜' || ch === '～') continue;
+    break;
+  }
+  return '';
+}
+
+interface RawMergeToken {
+  surface: string;
+  kana: string;
+  romaji?: string;
+  gloss?: string;
+}
+
+function splitMixedTrailingPunctuation(items: RawMergeToken[]): RawMergeToken[] {
+  const out: RawMergeToken[] = [];
+  for (const item of items) {
+    const kana = item.kana.trim();
+    if (!kana) continue;
+    // Split leading elongation mark fused with trailing punctuation, e.g. "〜？" -> "〜" + "？"
+    const fusedElongPunct = kana.match(/^([ー〜～―]+)([。、！？…・,.!?:;」』）)\]｝】〉》]+)$/);
+    if (fusedElongPunct) {
+      out.push({ surface: fusedElongPunct[1], kana: fusedElongPunct[1] });
+      out.push({ surface: fusedElongPunct[2], kana: fusedElongPunct[2] });
+      continue;
+    }
+    out.push({ ...item, kana, surface: (item.surface || kana).trim() });
+  }
+  return out;
+}
+
+function mergeTwoTokens(a: RawMergeToken, b: RawMergeToken): RawMergeToken {
+  return {
+    surface: `${a.surface}${b.surface}`,
+    kana: `${a.kana}${b.kana}`,
+    // Clear cached romaji/gloss so it recomputes accurately for the merged word
+    romaji: undefined,
+    gloss: undefined,
+  };
+}
+
+/**
+ * Heals over-split Japanese wakachigaki tokens produced by MeCab/UniDic or OCR:
+ * - Re-attaches isolated small kana (っ/ぁ/ぃ/ぅ/ぇ/ぉ/ゃ/ゅ/ょ) and prolonged marks (ー/〜/―――)
+ * - Collapses single-character scream runs (くそったれ え え え -> くそったれえええ)
+ * - Re-joins split verb/adjective conjugations (つづい て い ます -> つづいています,
+ *   おわ っ ち ま っ た -> おわっちまった, だっ た -> だった, おとさ れ た -> おとされた)
+ * while strictly keeping standalone grammatical particles (は/が/を/に/で/と/も/の...) separate.
+ */
+export function normalizeSpacedKanaTokens(rawItems: RawMergeToken[]): RawMergeToken[] {
+  const input = splitMixedTrailingPunctuation(rawItems);
+  if (input.length <= 1) return input;
+
+  // Pass 1: Collapse runs of 2+ identical single-kana tokens (e.g. あ あ あ あ -> ああああ)
+  const pass1: RawMergeToken[] = [];
+  for (let i = 0; i < input.length; i += 1) {
+    const cur = input[i];
+    if (SINGLE_REPEATABLE_KANA_RE.test(cur.kana)) {
+      let end = i + 1;
+      while (end < input.length && input[end].kana === cur.kana) {
+        end += 1;
+      }
+      if (end - i >= 2) {
+        let combined = cur;
+        for (let k = i + 1; k < end; k += 1) {
+          combined = mergeTwoTokens(combined, input[k]);
+        }
+        pass1.push(combined);
+        i = end - 1;
+        continue;
+      }
+    }
+    pass1.push(cur);
+  }
+
+  // Pass 2: Attach leading small kana, prolonged sound marks, and elongated scream tails
+  const pass2: RawMergeToken[] = [];
+  for (let i = 0; i < pass1.length; i += 1) {
+    const cur = pass1[i];
+    const prev = pass2[pass2.length - 1];
+
+    if (prev && !PUNCT_ONLY_RE.test(prev.kana)) {
+      // Leading small kana (っ, ぁああ) or elongation bars (ー, 〜, ―――)
+      if (LEADING_ATTACH_KANA_RE.test(cur.kana) || ELONGATION_ONLY_RE.test(cur.kana)) {
+        pass2[pass2.length - 1] = mergeTwoTokens(prev, cur);
+        continue;
+      }
+      // Elongated scream vowel run matching previous token's final vowel (e.g. くそったれ + ええええ, は + ああああ)
+      if (
+        cur.kana.length >= 2 &&
+        /^(.)\1+$/.test(cur.kana) &&
+        SINGLE_REPEATABLE_KANA_RE.test(cur.kana[0]) &&
+        lastVowelClass(prev.kana) !== '' &&
+        lastVowelClass(prev.kana) === lastVowelClass(cur.kana[0])
+      ) {
+        pass2[pass2.length - 1] = mergeTwoTokens(prev, cur);
+        continue;
+      }
+    }
+
+    pass2.push(cur);
+  }
+
+  // Pass 3: Re-join broken sokuon/prolonged continuations & verb/adjective auxiliary splits
+  // Run up to 3 lightweight passes so chains like おわっ + ち + まっ + た or つづい + て + い + ます fold cleanly
+  let current = pass2;
+  for (let round = 0; round < 3; round += 1) {
+    const nextList: RawMergeToken[] = [];
+    let mergedAny = false;
+
+    for (let i = 0; i < current.length; i += 1) {
+      const cur = current[i];
+      const prev = nextList[nextList.length - 1];
+      const prevPrev = nextList.length >= 2 ? nextList[nextList.length - 2] : undefined;
+
+      if (!prev || PUNCT_ONLY_RE.test(prev.kana) || PUNCT_ONLY_RE.test(cur.kana)) {
+        nextList.push(cur);
+        continue;
+      }
+
+      const prevEndsSokuon = /[っッ]$/.test(prev.kana);
+      const prevEndsElong = /[ー〜～―]$/.test(prev.kana);
+      const curIsElongatedScream = cur.kana.length >= 4 && /(.)\1{2,}/.test(cur.kana);
+
+      // 3a. Broken gemination inside a word (だっ + た, なっ + て, おわっ + ち, まっ + た, ぐっ + はああああ)
+      if (
+        prevEndsSokuon &&
+        (SOKUON_CONTINUATIONS.has(cur.kana) ||
+          BOUND_CONJUGATION_SUFFIXES.has(cur.kana) ||
+          (curIsElongatedScream && HIRAGANA_ONLY_RE.test(cur.kana)))
+      ) {
+        nextList[nextList.length - 1] = mergeTwoTokens(prev, cur);
+        mergedAny = true;
+        continue;
+      }
+
+      // 3b. Broken prolonged-bar word like どー + で + も -> どーでも (only short どー/そー/こー/あー + で)
+      if (prevEndsElong && /^(ど|そ|こ|あ|も)ー$/.test(prev.kana) && (cur.kana === 'で' || cur.kana === 'でも')) {
+        nextList[nextList.length - 1] = mergeTwoTokens(prev, cur);
+        mergedAny = true;
+        continue;
+      }
+      if (/^(ど|そ|こ|あ)ーで$/.test(prev.kana) && cur.kana === 'も') {
+        nextList[nextList.length - 1] = mergeTwoTokens(prev, cur);
+        mergedAny = true;
+        continue;
+      }
+
+      // 3c. Split passive/causative/chi-matta morphemes:
+      //  - ち / 〜っち + まった/まって/まう -> ちまった / 〜っちまった
+      if (
+        (prev.kana === 'ち' || prev.kana.endsWith('っち')) &&
+        (cur.kana === 'まった' || cur.kana === 'まって' || cur.kana === 'まう' || cur.kana === 'まっ')
+      ) {
+        nextList[nextList.length - 1] = mergeTwoTokens(prev, cur);
+        mergedAny = true;
+        continue;
+      }
+      //  - passive stem れ + た/て/る/ない/ます -> れた/れて/れる/れない/れます
+      if (prev.kana === 'れ' && (cur.kana === 'た' || cur.kana === 'て' || cur.kana === 'る' || cur.kana === 'ない' || cur.kana === 'ます')) {
+        nextList[nextList.length - 1] = mergeTwoTokens(prev, cur);
+        mergedAny = true;
+        continue;
+      }
+      //  - causative stem さ + せ/せた/せて/せる -> させ/させた/させて/させる
+      if (prev.kana === 'さ' && (cur.kana === 'せ' || cur.kana === 'せた' || cur.kana === 'せて' || cur.kana === 'せる')) {
+        nextList[nextList.length - 1] = mergeTwoTokens(prev, cur);
+        mergedAny = true;
+        continue;
+      }
+      //  - explanatory ん + だ/だった/です/だろ -> んだ/んだった/んです/んだろ
+      if (prev.kana === 'ん' && (cur.kana === 'だ' || cur.kana === 'だった' || cur.kana === 'です' || cur.kana === 'だろ' || cur.kana === 'だろう')) {
+        nextList[nextList.length - 1] = mergeTwoTokens(prev, cur);
+        mergedAny = true;
+        continue;
+      }
+
+      // 3d. Verb 出る/する stems (で + た -> でた, し + て -> して) when NOT acting as case particle after a noun
+      if (
+        (prev.kana === 'で' || prev.kana === 'し') &&
+        (cur.kana === 'た' || cur.kana === 'て' || cur.kana === 'ない' || cur.kana === 'ます' || cur.kana === 'ました') &&
+        (!prevPrev || STANDALONE_PARTICLES.has(prevPrev.kana) || PUNCT_ONLY_RE.test(prevPrev.kana))
+      ) {
+        nextList[nextList.length - 1] = mergeTwoTokens(prev, cur);
+        mergedAny = true;
+        continue;
+      }
+
+      // 3e. Progressive 〜て / 〜で + い/いる/いた/いて/います/いない
+      if (
+        prev.kana.length >= 2 &&
+        /[てで]$/.test(prev.kana) &&
+        !STANDALONE_PARTICLES.has(prev.kana) &&
+        TE_CONTINUATION_AUXILIARIES.has(cur.kana)
+      ) {
+        nextList[nextList.length - 1] = mergeTwoTokens(prev, cur);
+        mergedAny = true;
+        continue;
+      }
+
+      // 3f. General bound verbal/adjectival suffixes (て, た, ます, ない, たい, れた, させ, すぎて, なきゃ, ば...)
+      if (
+        !STANDALONE_PARTICLES.has(prev.kana) &&
+        (BOUND_CONJUGATION_SUFFIXES.has(cur.kana) || cur.kana === 'させ') &&
+        // Avoid merging onto single-char Latin letters or digits (e.g. "a" + "し")
+        !/^[A-Za-z0-9]+$/.test(prev.kana)
+      ) {
+        nextList[nextList.length - 1] = mergeTwoTokens(prev, cur);
+        mergedAny = true;
+        continue;
+      }
+
+      // 3g. 〜なくて + も -> 〜なくても (common concessive form)
+      if (prev.kana.endsWith('なくて') && cur.kana === 'も') {
+        nextList[nextList.length - 1] = mergeTwoTokens(prev, cur);
+        mergedAny = true;
+        continue;
+      }
+
+      nextList.push(cur);
+    }
+
+    current = nextList;
+    if (!mergedAny) break;
+  }
+
+  return current;
+}
+
+/**
+ * Determines whether a visual space should appear between two adjacent tokens.
+ * Prevents stray spaces before closing/sentence punctuation (！, ？, 。, 、, …, ）, 」)
+ * and after opening quotes/brackets (「, 『, （, ().
+ */
+export function shouldInsertSpaceBetweenTokens(currentKana: string, nextKana: string): boolean {
+  if (!currentKana || !nextKana) return false;
+  if (OPENING_PUNCT_RE.test(currentKana)) return false;
+  if (CLOSING_OR_TRAILING_PUNCT_RE.test(nextKana)) return false;
+  return true;
+}
+
+/**
+ * Formats an array of tokens into clean spaced-kana display text with proper Japanese punctuation spacing.
+ */
+export function formatSpacedKanaTokens(tokens: ReadonlyArray<{ kana: string }>): string {
+  let out = '';
+  for (let i = 0; i < tokens.length; i += 1) {
+    const tok = tokens[i].kana;
+    if (!tok) continue;
+    if (i > 0 && shouldInsertSpaceBetweenTokens(tokens[i - 1].kana, tok)) {
+      out += ' ';
+    }
+    out += tok;
+  }
+  return out.trim();
+}
+
+/**
+ * Normalizes a raw spaced_kana string by healing broken morphemes/screams and fixing punctuation spacing.
+ */
+export function normalizeSpacedKana(rawSpacedKana: string): string {
+  const parts = rawSpacedKana.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '';
+  const healed = normalizeSpacedKanaTokens(parts.map((p) => ({ surface: p, kana: p })));
+  return formatSpacedKanaTokens(healed);
+}
+
+/**
+ * Segments original Japanese (kanji + kana) text into clean word tokens for Show Kanji mode
+ * so synchronized audio highlighting works smoothly in both Spaced Kana and Show Kanji views.
+ */
+export function segmentOriginalJpTokens(originalJp: string): Array<{ text: string; isPunctuation: boolean }> {
+  const trimmed = (originalJp || '').trim();
+  if (!trimmed) return [];
+
+  if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) {
+    try {
+      const SegmenterCtor = (Intl as unknown as {
+        Segmenter: new (locale: string, opts: { granularity: 'word' }) => {
+          segment: (input: string) => Iterable<{ segment: string; isWordLike?: boolean }>;
+        };
+      }).Segmenter;
+      const segmenter = new SegmenterCtor('ja', { granularity: 'word' });
+      const raw: Array<{ text: string; isPunctuation: boolean }> = [];
+      for (const seg of segmenter.segment(trimmed)) {
+        const piece = seg.segment;
+        if (!piece || /^\s+$/.test(piece)) continue;
+        const isPunct = PUNCT_ONLY_RE.test(piece);
+        // Attach isolated small kana or elongation bars onto previous word
+        if (
+          raw.length > 0 &&
+          !raw[raw.length - 1].isPunctuation &&
+          (LEADING_ATTACH_KANA_RE.test(piece) || ELONGATION_ONLY_RE.test(piece))
+        ) {
+          raw[raw.length - 1].text += piece;
+          continue;
+        }
+        raw.push({ text: piece, isPunctuation: isPunct });
+      }
+      if (raw.length > 0) return raw;
+    } catch {
+      // Fallback below
+    }
+  }
+
+  return trimmed
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((text) => ({ text, isPunctuation: PUNCT_ONLY_RE.test(text) }));
+}
 
 export function katakanaToHiragana(input: string): string {
   let out = '';
@@ -321,7 +677,7 @@ export function kanaTokenToRomaji(token: string): string {
     }
 
     // Long vowel bar ー: repeat previous vowel if present
-    if (ch === 'ー') {
+    if (ch === 'ー' || ch === '〜' || ch === '～') {
       const lastChar = result[result.length - 1];
       if (lastChar && 'aeiou'.includes(lastChar)) {
         result += lastChar;
@@ -368,7 +724,8 @@ export function kanaTokenToRomaji(token: string): string {
 
 export function kanaToRomaji(spacedKana: string): string {
   const parts = spacedKana.trim().split(/\s+/).filter(Boolean);
-  const converted = parts.map((part) => kanaTokenToRomaji(part));
+  const healed = normalizeSpacedKanaTokens(parts.map((part) => ({ surface: part, kana: part })));
+  const converted = healed.map((tok) => kanaTokenToRomaji(tok.kana));
   return converted
     .join(' ')
     .replace(/\s+([.,!?])/g, '$1')
@@ -415,30 +772,34 @@ export function hasKnownWordTranslation(translation: string | undefined): boolea
 }
 
 export function resolveDialogueTokens(dialogue: DialogueEntry): ResolvedWordToken[] {
-  if (dialogue.tokens && dialogue.tokens.length > 0) {
-    return dialogue.tokens.map((tok: WordToken) => {
-      const punct = isPunctuationToken(tok.kana || tok.surface);
-      const romaji = tok.romaji || kanaTokenToRomaji(tok.kana || tok.surface);
-      const fallback = lookupWordGloss(tok.kana, tok.surface);
-      return {
-        surface: tok.surface || fallback.kanji,
-        kana: tok.kana,
-        romaji,
-        gloss: tok.gloss || fallback.gloss,
-        isPunctuation: punct,
-      };
-    });
-  }
+  const rawTokens: RawMergeToken[] =
+    dialogue.tokens && dialogue.tokens.length > 0
+      ? dialogue.tokens.map((tok: WordToken) => ({
+          surface: tok.surface || tok.kana,
+          kana: tok.kana || tok.surface,
+          romaji: tok.romaji,
+          gloss: tok.gloss,
+        }))
+      : dialogue.spaced_kana
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean)
+          .map((part) => ({
+            surface: part,
+            kana: part,
+          }));
 
-  const parts = dialogue.spaced_kana.trim().split(/\s+/).filter(Boolean);
-  return parts.map((part) => {
-    const punct = isPunctuationToken(part);
-    const lookup = lookupWordGloss(part);
+  const healed = normalizeSpacedKanaTokens(rawTokens);
+
+  return healed.map((tok) => {
+    const punct = isPunctuationToken(tok.kana || tok.surface);
+    const lookup = lookupWordGloss(tok.kana, tok.surface !== tok.kana ? tok.surface : undefined);
+    const romaji = tok.romaji || kanaTokenToRomaji(tok.kana || tok.surface);
     return {
-      surface: lookup.kanji,
-      kana: part,
-      romaji: kanaTokenToRomaji(part),
-      gloss: punct ? '' : lookup.gloss,
+      surface: tok.surface !== tok.kana ? tok.surface : lookup.kanji,
+      kana: tok.kana,
+      romaji,
+      gloss: punct ? '' : tok.gloss || lookup.gloss,
       isPunctuation: punct,
     };
   });

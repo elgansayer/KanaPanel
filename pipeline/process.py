@@ -110,23 +110,97 @@ class JapaneseAnalyzer:
             return "".join(p.get("hepburn", p.get("orig", "")) for p in parts)
         return ""
 
+    def _merge_broken_tokens(self, tokens: List[Dict[str, str]]) -> List[Dict[str, str]]:
+        if len(tokens) <= 1:
+            return tokens
+
+        standalone_particles = {
+            "は", "が", "を", "に", "へ", "で", "と", "も", "の", "や", "か",
+            "ね", "よ", "ぞ", "ぜ", "さ", "わ", "な", "から", "まで", "より",
+            "けど", "けれど", "ので", "のに", "でも", "なら", "って",
+        }
+        bound_suffixes = {
+            "て", "た", "たら", "たり", "ます", "ました", "ません", "ませんでした", "ましょう",
+            "ない", "なく", "なくて", "なかった", "なきゃ", "なければ", "ず", "ずに",
+            "たい", "たく", "たかった", "れる", "れた", "れて", "れない",
+            "られる", "られた", "られて", "せる", "せた", "せて", "させる", "させた", "させて",
+            "ちゃう", "ちゃった", "ちゃって", "ちまう", "ちまった", "ちまって",
+            "てる", "てた", "てて", "てます", "ば", "すぎ", "すぎて", "すぎた", "すぎる",
+        }
+        te_aux = {"い", "いる", "いた", "いて", "います", "いました", "いません", "いない", "いなかった"}
+        lead_attach_re = re.compile(r"^[っッぁぃぅぇぉゃゅょゎァィゥェォャュョヮー〜～―]")
+        single_rep_re = re.compile(r"^[あいうえおぁぃぅぇぉアイウエオァィゥェォんンっッー〜～―]$")
+
+        # 1. Collapse repeated single-kana runs (e.g. え え え -> えええ)
+        collapsed: List[Dict[str, str]] = []
+        i = 0
+        while i < len(tokens):
+            cur = tokens[i]
+            if single_rep_re.match(cur["kana"]):
+                j = i + 1
+                while j < len(tokens) and tokens[j]["kana"] == cur["kana"]:
+                    j += 1
+                if j - i >= 2:
+                    surf = "".join(t["surface"] for t in tokens[i:j])
+                    kana = "".join(t["kana"] for t in tokens[i:j])
+                    collapsed.append({"surface": surf, "kana": kana, "romaji": self._to_romaji(kana)})
+                    i = j
+                    continue
+            collapsed.append(cur)
+            i += 1
+
+        # 2. Merge leading small kana, elongation marks, and split conjugations
+        merged = collapsed
+        for _ in range(3):
+            out: List[Dict[str, str]] = []
+            changed = False
+            for tok in merged:
+                if not out or PUNCT_RE.match(out[-1]["kana"]) or PUNCT_RE.match(tok["kana"]):
+                    out.append(tok)
+                    continue
+                prev = out[-1]
+                should_merge = False
+                if lead_attach_re.match(tok["kana"]):
+                    should_merge = True
+                elif prev["kana"].endswith(("っ", "ッ")) and tok["kana"] in (bound_suffixes | {"ち", "ちゃ", "ちゃっ", "ちまっ"}):
+                    should_merge = True
+                elif (prev["kana"] == "ち" or prev["kana"].endswith("っち")) and tok["kana"] in {"まった", "まって", "まう", "まっ"}:
+                    should_merge = True
+                elif prev["kana"] == "れ" and tok["kana"] in {"た", "て", "る", "ない", "ます"}:
+                    should_merge = True
+                elif prev["kana"] == "さ" and tok["kana"] in {"せ", "せた", "せて", "せる"}:
+                    should_merge = True
+                elif len(prev["kana"]) >= 2 and prev["kana"].endswith(("て", "で")) and prev["kana"] not in standalone_particles and tok["kana"] in te_aux:
+                    should_merge = True
+                elif prev["kana"] not in standalone_particles and tok["kana"] in bound_suffixes:
+                    should_merge = True
+
+                if should_merge:
+                    new_surface = prev["surface"] + tok["surface"]
+                    new_kana = prev["kana"] + tok["kana"]
+                    out[-1] = {"surface": new_surface, "kana": new_kana, "romaji": self._to_romaji(new_kana)}
+                    changed = True
+                else:
+                    out.append(tok)
+            merged = out
+            if not changed:
+                break
+        return merged
+
     def analyze(self, text: str) -> Dict[str, Any]:
         cleaned = re.sub(r"\s+", "", text or "").strip()
         if not cleaned:
             return {"spaced_kana": "", "romaji": "", "tokens": [], "translation_en": ""}
 
-        kana_parts: List[str] = []
-        romaji_parts: List[str] = []
-        tokens: List[Dict[str, str]] = []
+        raw_tokens: List[Dict[str, str]] = []
 
         for word in self.tagger(cleaned):
             surface = word.surface
             if not surface:
                 continue
 
-            if PUNCT_RE.match(surface):
-                kana_parts.append(surface)
-                tokens.append({"surface": surface, "kana": surface, "romaji": surface})
+            if PUNCT_RE.match(surface) and not re.match(r"^[ー〜～―]+$", surface):
+                raw_tokens.append({"surface": surface, "kana": surface, "romaji": surface})
                 continue
 
             if KATAKANA_ONLY_RE.match(surface):
@@ -138,12 +212,23 @@ class JapaneseAnalyzer:
                 kana_tok = surface
 
             rom = self._to_romaji(kana_tok)
-            kana_parts.append(kana_tok)
-            if rom:
-                romaji_parts.append(rom)
-            tokens.append({"surface": surface, "kana": kana_tok, "romaji": rom})
+            raw_tokens.append({"surface": surface, "kana": kana_tok, "romaji": rom})
 
-        spaced_kana = re.sub(r"\s{2,}", " ", " ".join(kana_parts)).strip()
+        tokens = self._merge_broken_tokens(raw_tokens)
+
+        closing_punct_re = re.compile(r"^[。、！？…・,.!?:;」』）)\]]+$")
+        opening_punct_re = re.compile(r"^[「『（(\[]+$")
+        spaced_chunks: List[str] = []
+        romaji_parts: List[str] = []
+        for idx, tok in enumerate(tokens):
+            k = tok["kana"]
+            if idx > 0 and not opening_punct_re.match(tokens[idx - 1]["kana"]) and not closing_punct_re.match(k):
+                spaced_chunks.append(" ")
+            spaced_chunks.append(k)
+            if tok.get("romaji"):
+                romaji_parts.append(tok["romaji"])
+
+        spaced_kana = re.sub(r"\s{2,}", " ", "".join(spaced_chunks)).strip()
         romaji = " ".join(romaji_parts).strip()
 
         translation_en = ""

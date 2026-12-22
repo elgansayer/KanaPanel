@@ -8,6 +8,16 @@ import {
 import { getCachedAudioBlob, setCachedAudioBlob } from './clientCache';
 import { resolveApiUrl } from './profileStorage';
 import { getFirebaseAuthHeaders } from '../firebase';
+import {
+  computeWordSyncTimings,
+  countTokenMorae,
+  detectWavSpeechBounds,
+  findActiveTokenIndex,
+  mapCharIndexToTokenIndex,
+  type SyncTokenInput,
+  type WavSpeechBounds,
+  type WordTimingSegment,
+} from './speechSync';
 
 export interface VoiceOption {
   id: VoiceId;
@@ -67,7 +77,9 @@ export interface SpeechPlaybackRequest {
   voice: VoiceId;
   rate: number;
   kind: 'word' | 'sentence';
+  syncTokens?: SyncTokenInput[];
   onStart?: (source: 'cloud' | 'browser') => void;
+  onWordIndexChange?: (tokenIndex: number | null) => void;
   onEnd?: () => void;
   onError?: (message: string) => void;
   onAuthRequired?: (message: string) => void;
@@ -75,28 +87,60 @@ export interface SpeechPlaybackRequest {
 }
 
 type AudioFetchOutcome =
-  | { status: 'ok'; blobUrl: string }
+  | { status: 'ok'; blobUrl: string; bounds: WavSpeechBounds | null }
   | { status: 'auth_required'; message: string }
   | { status: 'rate_limited'; message: string }
   | { status: 'fallback' };
 
 const MAX_CLIENT_AUDIO_URLS = 120;
 const clientAudioUrlCache = new Map<string, string>();
+const clientAudioBoundsCache = new Map<string, WavSpeechBounds | null>();
 const inFlightAudioFetches = new Map<string, Promise<AudioFetchOutcome>>();
 let activeAudioEl: HTMLAudioElement | null = null;
 let activeAbortController: AbortController | null = null;
+let activeSyncRafId: number | null = null;
+let activeBrowserFallbackTimer: number | null = null;
 
-function rememberAudioBlobUrl(cacheKey: string, blob: Blob): string {
-  const existing = getLruMapEntry(clientAudioUrlCache, cacheKey);
-  if (existing) return existing;
-  const blobUrl = URL.createObjectURL(blob);
-  setLruMapEntry(clientAudioUrlCache, cacheKey, blobUrl, MAX_CLIENT_AUDIO_URLS, (_k, oldUrl) => {
-    URL.revokeObjectURL(oldUrl);
-  });
-  return blobUrl;
+function stopActiveWordSync(): void {
+  if (activeSyncRafId !== null && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(activeSyncRafId);
+    activeSyncRafId = null;
+  }
+  if (activeBrowserFallbackTimer !== null) {
+    clearInterval(activeBrowserFallbackTimer);
+    activeBrowserFallbackTimer = null;
+  }
+}
+
+async function rememberAudioBlobWithBounds(
+  cacheKey: string,
+  blob: Blob
+): Promise<{ blobUrl: string; bounds: WavSpeechBounds | null }> {
+  let blobUrl = getLruMapEntry(clientAudioUrlCache, cacheKey);
+  if (!blobUrl) {
+    blobUrl = URL.createObjectURL(blob);
+    setLruMapEntry(clientAudioUrlCache, cacheKey, blobUrl, MAX_CLIENT_AUDIO_URLS, (oldKey, oldUrl) => {
+      URL.revokeObjectURL(oldUrl);
+      clientAudioBoundsCache.delete(oldKey);
+    });
+  }
+
+  let bounds = clientAudioBoundsCache.get(cacheKey);
+  if (bounds === undefined) {
+    try {
+      const arrayBuf = await blob.arrayBuffer();
+      bounds = detectWavSpeechBounds(arrayBuf);
+    } catch {
+      bounds = null;
+    }
+    setLruMapEntry(clientAudioBoundsCache, cacheKey, bounds, MAX_CLIENT_AUDIO_URLS);
+  }
+
+  return { blobUrl, bounds };
 }
 
 export function stopJapaneseSpeech(): void {
+  stopActiveWordSync();
   if (activeAbortController) {
     activeAbortController.abort();
     activeAbortController = null;
@@ -138,16 +182,68 @@ function playWithBrowserSpeech(req: SpeechPlaybackRequest): boolean {
     return false;
   }
   try {
+    const rate = sanitizeSpeechRate(req.rate);
     const utterance = new SpeechSynthesisUtterance(req.text);
     utterance.lang = 'ja-JP';
-    utterance.rate = sanitizeSpeechRate(req.rate);
+    utterance.rate = rate;
     const chosen = pickBrowserJapaneseVoice(req.voice);
     if (chosen) {
       utterance.voice = chosen;
     }
-    utterance.onstart = () => req.onStart?.('browser');
-    utterance.onend = () => req.onEnd?.();
-    utterance.onerror = () => req.onEnd?.();
+
+    const syncTokens = req.syncTokens && req.syncTokens.length > 0 ? req.syncTokens : null;
+    let sawBoundary = false;
+    let lastReportedIdx: number | null = null;
+    const reportIdx = (idx: number | null) => {
+      if (idx !== lastReportedIdx) {
+        lastReportedIdx = idx;
+        req.onWordIndexChange?.(idx);
+      }
+    };
+
+    const startFallbackTimer = () => {
+      if (!syncTokens || !req.onWordIndexChange) return;
+      stopActiveWordSync();
+      const totalMorae = syncTokens.reduce((sum, t) => sum + countTokenMorae(t.text, t.isPunctuation), 0);
+      const estDurationSec = Math.max(0.45, totalMorae / (6.3 * rate));
+      const timings = computeWordSyncTimings(syncTokens, estDurationSec, null);
+      const startedAt = performance.now();
+      activeBrowserFallbackTimer = window.setInterval(() => {
+        if (sawBoundary) {
+          stopActiveWordSync();
+          return;
+        }
+        const elapsedSec = (performance.now() - startedAt) / 1000;
+        const idx = findActiveTokenIndex(timings, elapsedSec);
+        reportIdx(idx >= 0 ? idx : null);
+      }, 45);
+    };
+
+    if (syncTokens && req.onWordIndexChange) {
+      utterance.onboundary = (ev: SpeechSynthesisEvent) => {
+        if (typeof ev.charIndex === 'number' && ev.charIndex >= 0) {
+          sawBoundary = true;
+          stopActiveWordSync();
+          const idx = mapCharIndexToTokenIndex(syncTokens, ev.charIndex);
+          reportIdx(idx >= 0 ? idx : null);
+        }
+      };
+    }
+
+    utterance.onstart = () => {
+      req.onStart?.('browser');
+      startFallbackTimer();
+    };
+    utterance.onend = () => {
+      stopActiveWordSync();
+      reportIdx(null);
+      req.onEnd?.();
+    };
+    utterance.onerror = () => {
+      stopActiveWordSync();
+      reportIdx(null);
+      req.onEnd?.();
+    };
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
     // Notify immediately in case headless/mobile browsers delay onstart
@@ -158,17 +254,74 @@ function playWithBrowserSpeech(req: SpeechPlaybackRequest): boolean {
   }
 }
 
-function playAudioUrl(url: string, req: SpeechPlaybackRequest): Promise<void> {
+function playAudioUrl(
+  url: string,
+  req: SpeechPlaybackRequest,
+  wavBounds: WavSpeechBounds | null
+): Promise<void> {
   return new Promise((resolve, reject) => {
     const audio = new Audio(url);
     audio.playbackRate = sanitizeSpeechRate(req.rate);
     activeAudioEl = audio;
+
+    const syncTokens = req.syncTokens && req.syncTokens.length > 0 ? req.syncTokens : null;
+    let timings: WordTimingSegment[] | null = null;
+    let lastReportedIdx: number | null = null;
+
+    const reportIdx = (idx: number | null) => {
+      if (idx !== lastReportedIdx) {
+        lastReportedIdx = idx;
+        req.onWordIndexChange?.(idx);
+      }
+    };
+
+    const ensureTimings = (): WordTimingSegment[] | null => {
+      if (timings) return timings;
+      if (!syncTokens) return null;
+      const dur =
+        Number.isFinite(audio.duration) && audio.duration > 0
+          ? audio.duration
+          : wavBounds?.durationSec ?? 0;
+      if (dur > 0) {
+        timings = computeWordSyncTimings(syncTokens, dur, wavBounds);
+      }
+      return timings;
+    };
+
+    const startSyncLoop = () => {
+      if (!syncTokens || !req.onWordIndexChange || typeof requestAnimationFrame !== 'function') {
+        return;
+      }
+      stopActiveWordSync();
+      const tick = () => {
+        if (activeAudioEl !== audio || audio.paused || audio.ended) {
+          activeSyncRafId = null;
+          return;
+        }
+        const computed = ensureTimings();
+        if (computed) {
+          const idx = findActiveTokenIndex(computed, audio.currentTime);
+          reportIdx(idx >= 0 ? idx : null);
+        }
+        activeSyncRafId = requestAnimationFrame(tick);
+      };
+      activeSyncRafId = requestAnimationFrame(tick);
+    };
+
+    audio.onloadedmetadata = () => {
+      ensureTimings();
+    };
+
     audio.onended = () => {
+      stopActiveWordSync();
+      reportIdx(null);
       if (activeAudioEl === audio) activeAudioEl = null;
       req.onEnd?.();
       resolve();
     };
     audio.onerror = () => {
+      stopActiveWordSync();
+      reportIdx(null);
       if (activeAudioEl === audio) activeAudioEl = null;
       reject(new Error('Audio element playback failed.'));
     };
@@ -176,8 +329,11 @@ function playAudioUrl(url: string, req: SpeechPlaybackRequest): Promise<void> {
       .play()
       .then(() => {
         req.onStart?.('cloud');
+        startSyncLoop();
       })
       .catch((err) => {
+        stopActiveWordSync();
+        reportIdx(null);
         if (activeAudioEl === audio) activeAudioEl = null;
         reject(err);
       });
@@ -189,6 +345,7 @@ export async function playJapaneseSpeech(req: SpeechPlaybackRequest): Promise<vo
 
   const cleanText = req.text.trim();
   if (!cleanText) {
+    req.onWordIndexChange?.(null);
     req.onEnd?.();
     return;
   }
@@ -202,6 +359,7 @@ export async function playJapaneseSpeech(req: SpeechPlaybackRequest): Promise<vo
     } else {
       req.onError?.(authMessage);
     }
+    req.onWordIndexChange?.(null);
     req.onEnd?.();
     return;
   }
@@ -212,7 +370,8 @@ export async function playJapaneseSpeech(req: SpeechPlaybackRequest): Promise<vo
   const cachedUrl = getLruMapEntry(clientAudioUrlCache, cacheKey);
   if (cachedUrl) {
     try {
-      await playAudioUrl(cachedUrl, req);
+      const cachedBounds = clientAudioBoundsCache.get(cacheKey) ?? null;
+      await playAudioUrl(cachedUrl, req, cachedBounds);
       return;
     } catch {
       // Fall through to persistent cache / network
@@ -222,9 +381,9 @@ export async function playJapaneseSpeech(req: SpeechPlaybackRequest): Promise<vo
   // 2. Persistent IndexedDB audio blob cache hit (survives page reloads & restarts, 0 network calls)
   const idbBlob = await getCachedAudioBlob(cacheKey);
   if (idbBlob && idbBlob.size > 0) {
-    const blobUrl = rememberAudioBlobUrl(cacheKey, idbBlob);
+    const { blobUrl, bounds } = await rememberAudioBlobWithBounds(cacheKey, idbBlob);
     try {
-      await playAudioUrl(blobUrl, req);
+      await playAudioUrl(blobUrl, req, bounds);
       return;
     } catch {
       // Fall through to network / browser speech
@@ -281,14 +440,15 @@ export async function playJapaneseSpeech(req: SpeechPlaybackRequest): Promise<vo
         const wavBlob = await res.blob();
         if (wavBlob.size === 0) return { status: 'fallback' };
         setCachedAudioBlob(cacheKey, wavBlob);
-        return { status: 'ok', blobUrl: rememberAudioBlobUrl(cacheKey, wavBlob) };
+        const { blobUrl, bounds } = await rememberAudioBlobWithBounds(cacheKey, wavBlob);
+        return { status: 'ok', blobUrl, bounds };
       });
 
       if (controller.signal.aborted) return;
 
       if (outcome.status === 'ok') {
         activeAbortController = null;
-        await playAudioUrl(outcome.blobUrl, req);
+        await playAudioUrl(outcome.blobUrl, req, outcome.bounds);
         return;
       }
 

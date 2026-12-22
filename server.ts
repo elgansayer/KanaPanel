@@ -51,6 +51,7 @@ import {
   renderPrivacyPolicyHtml,
   renderTermsOfUseHtml,
 } from './src/utils/legalPages.ts';
+import { normalizeSpacedKana } from './src/utils/japaneseLanguage.ts';
 import {
   buildAndroidAssetLinks,
   CloudCreditLedger,
@@ -800,7 +801,8 @@ async function ocrMangaPagesBatchWithGemini(
           'You are an expert Japanese manga OCR and accessibility converter for visually impaired readers. ' +
           'Transcribe all dialogue speech bubbles and narration boxes on each labeled manga page in strict Japanese manga reading order (right-to-left, top-to-bottom). ' +
           'Skip tiny background sound effects unless meaningful. ' +
-          'In spaced_kana, convert EVERY kanji into hiragana while KEEPING existing katakana words in katakana (e.g. ステロイド stays ステロイド, ヒーロー stays ヒーロー), and separate words/particles with spaces (wakachigaki) — NEVER leave any kanji inside spaced_kana. ' +
+          'In spaced_kana, convert EVERY kanji into hiragana while KEEPING existing katakana words in katakana (e.g. ステロイド stays ステロイド, ヒーロー stays ヒーロー), and separate whole words and particles with single spaces (wakachigaki) — NEVER leave any kanji inside spaced_kana. ' +
+          'Keep conjugated verbs and adjectives together as one word (e.g. つづいています, おわっちまった, だった, おとされた — NEVER split off て/た/ます/ない/っ/ー/〜 or split repeated scream vowels like あああ into separate spaces), and do not put spaces before punctuation (。、！？…). ' +
           'If a page has no spoken dialogue (e.g., silent action spread or cover art), return an empty dialogues array for that page_number.',
         input: inputParts,
         generation_config: {
@@ -847,7 +849,7 @@ async function ocrMangaPagesBatchWithGemini(
           .filter((d) => d && typeof d.spaced_kana === 'string' && d.spaced_kana.trim().length > 0)
           .map((d, i) => ({
             speaker_id: String(d.speaker_id || `Speaker ${i + 1}`).slice(0, 40),
-            spaced_kana: String(d.spaced_kana).trim(),
+            spaced_kana: normalizeSpacedKana(String(d.spaced_kana).trim()),
             original_jp: String(d.original_jp || d.spaced_kana).trim(),
             romaji: String(d.romaji || '').trim(),
             translation_en: String(d.translation_en || '').trim(),
