@@ -438,7 +438,27 @@ try {
   await app.getByTestId('account-btn').waitFor();
   await app.waitForTimeout(1500);
   await counter(app, '8 / 8');
-  step('the phone app shows the comics in the account, at the same place, and opens them at once');
+  // The place from another device arrives while the reader is touching the comic: it is only offered
+  await phone.getByTestId('panel-lab-prev-btn').click();
+  await counter(phone, '6 / 8');
+  await phone.waitForTimeout(4500);
+  for (const port of [9099, 8085]) {
+    await app.route(`http://127.0.0.1:${port}/**`, (route) => setTimeout(() => route.continue().catch(() => {}), 1200));
+  }
+  await app.reload();
+  await counter(app, '8 / 8');
+  await touchPicture(app);
+  await app.getByTestId('action-notice-go-btn').waitFor({ timeout: 25_000 });
+  await app.getByText('You last read panel 6 on another device.').waitFor();
+  await counter(app, '8 / 8');
+  await shot(app, 'app-offer');
+  await app.getByTestId('action-notice-go-btn').click();
+  await counter(app, '6 / 8');
+  for (const port of [9099, 8085]) await app.unroute(`http://127.0.0.1:${port}/**`);
+  await phone.getByTestId('panel-lab-next-btn').click();
+  await counter(phone, '7 / 8');
+  await phone.keyboard.press('Escape');
+  step('the phone app opens the account\'s comics at once, at the same place, and does not move while it is touched');
 
   // --- The free conversion is used up ---
   const api = (tab, path, body, headers = {}) =>
@@ -554,6 +574,9 @@ try {
   assert.ok((await box(phone, 'panel-focus-lab')).y < 220, 'the panel is on the first screen with large text');
   await phone.getByTestId('panel-lab-menu-btn').click();
   await fits('menu');
+  await phone.getByTestId('panel-lab-display').click();
+  await phone.getByRole('dialog').getByText('Text Size').waitFor();
+  await fits('text-options');
   await phone.keyboard.press('Escape');
   await phone.getByTestId('chapter-more-btn').click();
   await fits('chapter-more');

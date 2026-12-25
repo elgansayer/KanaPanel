@@ -318,7 +318,7 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
               {(showBubbleHints || isSelected) && !plain && (
                 <span
                   aria-hidden="true"
-                  className="absolute -top-2.5 -right-2.5 w-[2.2em] h-[2.2em] rounded-full text-[11px] font-extrabold tabular-nums flex items-center justify-center shadow-md"
+                  className="absolute -top-2.5 -right-2.5 w-[3.9ch] h-[3.9ch] rounded-full text-[11px] font-extrabold tabular-nums flex items-center justify-center shadow-md"
                   style={{
                     backgroundColor: isSelected ? 'var(--reader-accent)' : 'var(--reader-surface)',
                     color: isSelected ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
@@ -872,7 +872,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
       className={`min-w-0 flex ${sideways && textOpen ? 'flex-row' : 'flex-col'} ${
         fullScreen
           ? 'fixed inset-0 z-40'
-          : 'relative w-full scroll-mt-14 min-h-[360px] h-[calc(100dvh-3.5rem-env(safe-area-inset-top,0px)-var(--tab-bar-height,56px))]'
+          : 'relative w-full scroll-mt-[calc(3.5rem+env(safe-area-inset-top,0px))] min-h-[360px] h-[calc(100dvh-3.5rem-env(safe-area-inset-top,0px)-var(--tab-bar-height,56px))]'
       }`}
       style={{
         backgroundColor: 'var(--reader-panel-bg)',

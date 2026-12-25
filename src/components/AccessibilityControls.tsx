@@ -93,7 +93,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
         </button>
 
         {/* Romaji & Translation toggles (hidden by default) */}
-        <div className="grid grid-cols-2 gap-2.5 mt-2.5">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15ch),1fr))] gap-2.5 mt-2.5">
           <button
             type="button"
             role="switch"
@@ -279,7 +279,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
         >
           High-Contrast Theme
         </h3>
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15ch),1fr))] gap-2.5">
           {THEME_OPTIONS.map((t) => {
             const active = settings.theme === t.id;
             return (
@@ -314,7 +314,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
         >
           Line Height
         </h3>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10ch),1fr))] gap-2">
           {LINE_HEIGHT_CHOICES.map((opt) => {
             const active = settings.lineHeight === opt.id;
             return (
@@ -346,7 +346,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
         >
           Letter Spacing
         </h3>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10ch),1fr))] gap-2">
           {LETTER_SPACING_CHOICES.map((opt) => {
             const active = settings.letterSpacing === opt.id;
             return (
@@ -433,7 +433,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15ch),1fr))] gap-2">
           {VOICE_OPTIONS.map((v) => {
             const active = settings.ttsVoice === v.id;
             return (
@@ -460,7 +460,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
           })}
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10ch),1fr))] gap-2">
           {SPEECH_RATE_OPTIONS.map((opt) => {
             const active = Math.abs(settings.ttsRate - opt.value) < 0.05;
             return (
@@ -492,7 +492,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
         >
           Panel Lab: Next Panel
         </h3>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15ch),1fr))] gap-2">
           {(['left', 'right'] as const).map((direction) => {
             const selected = settings.panelSwipeNext === direction;
             return (

@@ -418,6 +418,8 @@ export default function App() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<{
     message: string;
+    /** A place that the notice offers to open. */
+    goTo?: SeriesProgressRecord;
     requiresAuth?: boolean;
   } | null>(null);
 
@@ -599,6 +601,45 @@ export default function App() {
   const islandItems = user && profileReady ? cloudIslandItems : localIslandItems;
   const bookmarks = user && profileReady ? cloudBookmarks : localBookmarks;
   const progressBySeries = user && profileReady ? cloudProgressMap : localProgressMap;
+
+  // The place from another device may arrive seconds after the comic opened. If the reader is already
+  // touching the comic, it must not move away under their fingers, so the place is only offered.
+  const touchedComicRef = useRef('');
+  const localProgressRef = useRef(localProgressMap);
+  localProgressRef.current = localProgressMap;
+  const offeredPlaceRef = useRef('');
+  useEffect(() => {
+    if (activeView !== 'reader') return;
+    const note = (e: Event) => {
+      if (e.target instanceof Element && e.target.closest('main')) touchedComicRef.current = activeSeriesSlug;
+    };
+    window.addEventListener('pointerdown', note, true);
+    window.addEventListener('keydown', note, true);
+    return () => {
+      touchedComicRef.current = '';
+      window.removeEventListener('pointerdown', note, true);
+      window.removeEventListener('keydown', note, true);
+    };
+  }, [activeView, activeSeriesSlug]);
+  const placeFromAccount = useCallback((profileId: string, cloud: SeriesProgressRecord): SeriesProgressRecord => {
+    const place = newestPlace(profileId, cloud);
+    const here = localProgressRef.current[cloud.seriesSlug];
+    if (place !== cloud || touchedComicRef.current !== cloud.seriesSlug || !here?.lastChapterId) return place;
+    if (here.lastChapterId === cloud.lastChapterId && here.panelId === cloud.panelId) return place;
+    const offer = `${cloud.seriesSlug}::${cloud.lastChapterId}::${cloud.panelId}`;
+    if (cloud.panelId && offeredPlaceRef.current !== offer) {
+      offeredPlaceRef.current = offer;
+      const where = here.lastChapterId === cloud.lastChapterId ? `panel ${cloud.panelNumber}` : 'another chapter';
+      setActionNotice({ message: `You last read ${where} on another device.`, goTo: cloud });
+    }
+    return {
+      ...cloud,
+      lastChapterId: here.lastChapterId,
+      scrollY: here.scrollY,
+      panelId: here.panelId,
+      panelNumber: here.panelNumber,
+    };
+  }, []);
   const islandBadgeCount =
     user && profileReady && cloudIslandCounts ? cloudIslandCounts.all : islandItems.length;
 
@@ -945,10 +986,11 @@ export default function App() {
         setCloudSeriesCursor(seriesPage.nextCursor);
         setCloudSeriesHasMore(seriesPage.hasMore);
 
+        const places = progressPage.items.map((rec) => placeFromAccount(user.uid, rec));
         setCloudProgressMap((prev) => {
           const next = { ...prev };
+          for (const place of places) next[place.seriesSlug] = place;
           for (const rec of progressPage.items) {
-            next[rec.seriesSlug] = newestPlace(user.uid, rec);
             loadedProgressSlugsRef.current.add(rec.seriesSlug);
             lastCloudProgressRef.current[rec.seriesSlug] = rec;
           }
@@ -1293,7 +1335,7 @@ export default function App() {
   // There, a notice lies over the picture, so it goes away by itself.
   useEffect(() => {
     if (!labCoversScreen || !actionNotice) return;
-    const timer = window.setTimeout(() => setActionNotice(null), 8000);
+    const timer = window.setTimeout(() => setActionNotice(null), actionNotice.goTo ? 20_000 : 8000);
     return () => window.clearTimeout(timer);
   }, [actionNotice, labCoversScreen]);
 
@@ -1472,7 +1514,7 @@ export default function App() {
       setCloudChaptersHasMore(cloudChPage.hasMore);
 
       const inAccount = isSignedInReady ? lastCloudProgressRef.current[slug] : undefined;
-      let resolvedCloudLastId = (inAccount ? newestPlace(activeProfileId, inAccount) : progressBySeries[slug])
+      let resolvedCloudLastId = (inAccount ? placeFromAccount(activeProfileId, inAccount) : progressBySeries[slug])
         ?.lastChapterId;
       if (progressDoc !== undefined && isSignedInReady) {
         loadedProgressSlugsRef.current.add(slug);
@@ -1481,7 +1523,7 @@ export default function App() {
           // This device may have read on without a connection, or another device may have read further
           const here = loadSavedProgress(activeProfileId);
           const local = here?.seriesSlug === slug ? here : null;
-          const place = newestPlace(activeProfileId, progressDoc);
+          const place = placeFromAccount(activeProfileId, progressDoc);
           resolvedCloudLastId = place.lastChapterId;
           setCloudProgressMap((prev) => ({ ...prev, [slug]: place }));
           const samePlace = local?.chapterId === place.lastChapterId && local.panelId === place.panelId;
@@ -3861,13 +3903,33 @@ export default function App() {
           style={{
             backgroundColor: 'var(--reader-surface)',
             borderColor: 'var(--reader-border)',
+            paddingTop: labCoversScreen ? 'calc(0.75rem + env(safe-area-inset-top, 0px))' : undefined,
           }}
         >
           <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs sm:text-sm font-semibold leading-snug">
+            <p className="text-sm font-semibold leading-snug">
               {actionNotice.message}
             </p>
             <div className="flex items-center gap-2 shrink-0">
+              {actionNotice.goTo && (
+                <button
+                  type="button"
+                  data-testid="action-notice-go-btn"
+                  onClick={() => {
+                    const place = actionNotice.goTo!;
+                    setActionNotice(null);
+                    handleJumpToBookmark({
+                      seriesSlug: place.seriesSlug,
+                      chapterId: place.lastChapterId,
+                      panelId: place.panelId ?? '',
+                    });
+                  }}
+                  className="min-h-[48px] px-4 rounded-xl text-sm font-bold whitespace-nowrap"
+                  style={{ backgroundColor: 'var(--reader-accent)', color: 'var(--reader-accent-fg)' }}
+                >
+                  Go there
+                </button>
+              )}
               {actionNotice.requiresAuth && !user && (
                 <button
                   type="button"

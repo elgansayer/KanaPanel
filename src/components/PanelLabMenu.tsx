@@ -52,8 +52,8 @@ export const PanelLabMenu: React.FC<PanelLabMenuProps> = ({ items, fontSize, onF
           </div>
       }
     >
-        {/* Two columns, or one when the text is very large */}
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10.5em),1fr))] gap-2 text-sm">
+        {/* Two columns, or one when the text is very large. Android's text size changes ch but not em or rem. */}
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20ch),1fr))] gap-2 text-sm">
           {items.map(({ icon: Icon, label, on, testId, disabled, onSelect }) => (
             <button
               key={testId}
