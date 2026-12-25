@@ -44,6 +44,7 @@ import {
   loadSeriesBookmarksPage,
   loadSeriesProgressDoc,
   loadUserChapterPanels,
+  type StoredChapterPanels,
   loadUserIslandPage,
   loadUserProgressPage,
   loadUserSeriesChaptersPage,
@@ -95,6 +96,7 @@ import {
   writeScopedStorage,
 } from './utils/profileStorage';
 import {
+  canStorePanelsDoc,
   hasSettingsChanged,
   mergePaginatedById,
   shouldSyncProgressToCloud,
@@ -138,6 +140,7 @@ import {
 import {
   formatChapterOrderLabel,
   mergeChaptersLists,
+  isNewerChapter,
   normalizeChapterData,
 } from './utils/ordering';
 import {
@@ -212,6 +215,17 @@ const PanelFocusLab = lazy(() =>
 
 const inFlightChapterFetches = new Map<string, Promise<ChapterData>>();
 const inFlightWordLookups = new Map<string, Promise<CachedWordTranslation>>();
+function chapterFetchUrl(slug: string, summary: ChapterSummary): string {
+  return resolveApiUrl(
+    summary.data_url ||
+      (summary.source_uri
+        ? `/api/gigaviewer/episode?seriesSlug=${encodeURIComponent(slug)}&url=${encodeURIComponent(summary.source_uri)}&chapterId=${encodeURIComponent(summary.chapter_id)}&chapterNumber=${summary.chapter_number}`
+        : '')
+  );
+}
+
+const CHAPTER_SYNC_INTERVAL_MS = 60_000;
+
 const prefetchedImageUrls = new Set<string>();
 
 function prefetchChapterImages(chapter: ChapterData, limit = 2): void {
@@ -532,7 +546,7 @@ export default function App() {
   const loadedBookmarkSlugsRef = useRef<Set<string>>(new Set());
   const galleryCloudLoadedRef = useRef(false);
   const communityGalleryLoadedRef = useRef(false);
-  const cloudChapterPanelsCacheRef = useRef<Map<string, ChapterData['panels']>>(new Map());
+  const cloudChapterPanelsCacheRef = useRef<Map<string, StoredChapterPanels>>(new Map());
   const bootstrappedSlugRef = useRef<string | null>(null);
   const warmedWordChaptersRef = useRef<Set<string>>(new Set());
 
@@ -1394,18 +1408,46 @@ export default function App() {
     ]);
   }, [activeSeries?.series_slug, manifest, cloudChapterList, activeScrapeJob, customChapters]);
 
+  /** Newest copy of a chapter held by the account, the community or the server; null when none is dated. */
+  const loadLatestChapter = useCallback(
+    async (series: SeriesEntry, summary: ChapterSummary): Promise<ChapterData | null> => {
+      const { series_slug: slug, is_community: isCommunity } = series;
+      const base = {
+        chapter_id: summary.chapter_id,
+        chapter_number: summary.chapter_number,
+        title: summary.title,
+        title_kana: summary.title_kana,
+        source_uri: summary.source_uri,
+      };
+      const fromCloud = async (): Promise<ChapterData | null> => {
+        if (!summary.has_panels_doc) return null;
+        const stored = isCommunity
+          ? await loadCommunityChapterPanels(slug, summary.chapter_id)
+          : user
+            ? await loadUserChapterPanels(user.uid, slug, summary.chapter_id)
+            : null;
+        return stored && { ...base, panels: stored.panels, updated_at: stored.updatedAt };
+      };
+      const fromServer = async (): Promise<ChapterData | null> => {
+        const url = chapterFetchUrl(slug, summary);
+        if (!url) return null;
+        const res = await fetch(url, { cache: 'no-cache' });
+        return res.ok ? ((await res.json()) as ChapterData) : null;
+      };
+      const copies = await Promise.all([fromCloud().catch(() => null), fromServer().catch(() => null)]);
+      const dated = copies.filter((c): c is ChapterData => Boolean(c?.updated_at && Array.isArray(c.panels) && c.panels.length));
+      dated.sort((a, b) => (b.updated_at ?? 0) - (a.updated_at ?? 0));
+      return dated[0] ? normalizeChapterData(dated[0]) : null;
+    },
+    [user]
+  );
+
   // Shared coalesced chapter fetcher used by both active chapter loading and background next-chapter prefetch
   const fetchChapterAndCache = useCallback(
     async (slug: string, summary: ChapterSummary, profileId: string): Promise<ChapterData> => {
       const cacheKey = `${profileId}::${slug}::${summary.chapter_id}`;
       return coalesceInFlight(inFlightChapterFetches, cacheKey, async () => {
-        const rawUrl =
-          summary.data_url ||
-          (summary.source_uri
-            ? `/api/gigaviewer/episode?seriesSlug=${encodeURIComponent(slug)}&url=${encodeURIComponent(summary.source_uri)}&chapterId=${encodeURIComponent(summary.chapter_id)}&chapterNumber=${summary.chapter_number}`
-            : '');
-
-        const fetchUrl = resolveApiUrl(rawUrl);
+        const fetchUrl = chapterFetchUrl(slug, summary);
         if (!fetchUrl) {
           throw new Error('Chapter data URL is missing.');
         }
@@ -1525,9 +1567,8 @@ export default function App() {
       // 4. On-demand single-doc read from split `/chapterPanels/{chapterId}` (community or private)
       if (summary.has_panels_doc && activeSeries && (activeSeries.is_community || (user && profileReady))) {
         const cacheKey = `${activeSeries.series_slug}::${summary.chapter_id}`;
-        const cachedPanels = cloudChapterPanelsCacheRef.current.get(cacheKey);
-        const panels =
-          cachedPanels ??
+        const stored =
+          cloudChapterPanelsCacheRef.current.get(cacheKey) ??
           (activeSeries.is_community
             ? await loadCommunityChapterPanels(activeSeries.series_slug, summary.chapter_id).catch(
                 () => null
@@ -1538,15 +1579,16 @@ export default function App() {
               )
             : null);
         if (cancelled) return;
-        if (panels && panels.length > 0) {
-          cloudChapterPanelsCacheRef.current.set(cacheKey, panels);
+        if (stored && stored.panels.length > 0) {
+          cloudChapterPanelsCacheRef.current.set(cacheKey, stored);
           const normalized = normalizeChapterData({
             chapter_id: summary.chapter_id,
             chapter_number: summary.chapter_number,
             title: summary.title,
             title_kana: summary.title_kana,
             source_uri: summary.source_uri,
-            panels,
+            updated_at: stored.updatedAt,
+            panels: stored.panels,
           });
           setCachedChapter(slug, normalized, activeProfileId);
           applyLoadedChapter(normalized);
@@ -1584,6 +1626,49 @@ export default function App() {
     manifest,
     activeScrapeJob,
   ]);
+
+  // Cached chapters open at once; this then replaces them if another device or the server has a newer copy.
+  const chapterDataRef = useRef(chapterData);
+  chapterDataRef.current = chapterData;
+  const chapterSyncedAtRef = useRef(new Map<string, number>());
+  const openChapterId = chapterData?.chapter_id;
+  useEffect(() => {
+    if (!activeSeries || !openChapterId || openChapterId !== currentChapterId || (user && !profileReady)) return;
+    const slug = activeSeries.series_slug;
+    const summary = allChapterSummaries.find((c) => c.chapter_id === openChapterId);
+    if (!summary || (!summary.has_panels_doc && !chapterFetchUrl(slug, summary))) return;
+
+    let cancelled = false;
+    const sync = async () => {
+      const key = `${activeProfileId}::${slug}::${openChapterId}::${Boolean(summary.has_panels_doc)}`;
+      const last = chapterSyncedAtRef.current.get(key) ?? 0;
+      if (document.hidden || !navigator.onLine || Date.now() - last < CHAPTER_SYNC_INTERVAL_MS) return;
+      chapterSyncedAtRef.current.set(key, Date.now());
+      const latest = await loadLatestChapter(activeSeries, summary);
+      const open = chapterDataRef.current;
+      if (cancelled) {
+        // The answer was not used, so the next run must ask again.
+        chapterSyncedAtRef.current.delete(key);
+        return;
+      }
+      if (!latest || open?.chapter_id !== openChapterId || !isNewerChapter(latest, open)) return;
+      setChapterData(latest);
+      setCachedChapter(slug, latest, activeProfileId);
+      cloudChapterPanelsCacheRef.current.set(`${slug}::${openChapterId}`, { panels: latest.panels, updatedAt: latest.updated_at ?? 0 });
+      setCustomChaptersBySeries((prev) =>
+        prev[slug]?.[openChapterId] ? { ...prev, [slug]: { ...prev[slug], [openChapterId]: latest } } : prev
+      );
+    };
+    void sync();
+    const onReturn = () => void sync();
+    document.addEventListener('visibilitychange', onReturn);
+    window.addEventListener('online', onReturn);
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', onReturn);
+      window.removeEventListener('online', onReturn);
+    };
+  }, [activeSeries, activeProfileId, allChapterSummaries, currentChapterId, loadLatestChapter, openChapterId, profileReady, user]);
 
   // Background idle prefetching:
   // (a) Warm local word cache from server's persistent dictionary for any unglossed words in this chapter (0 Gemini calls)
@@ -2430,6 +2515,46 @@ export default function App() {
     [allSeries, fetchLibrary]
   );
 
+  /** Saves a chapter to the signed-in account so other devices get it. Returns false if that failed. */
+  const saveChapterToAccount = useCallback(
+    async (chapter: ChapterData, dataUrl: string): Promise<boolean> => {
+      if (!activeSeries || activeSeries.is_community || !user || !profileReady) return true;
+      if (!dataUrl && !canStorePanelsDoc(chapter.panels)) return false;
+      const updatedSeries: SeriesEntry = {
+        ...activeSeries,
+        chapter_count: Math.max(activeSeries.chapter_count, allChapterSummaries.length),
+      };
+      try {
+        await publishUserSeriesAndChaptersAtomic(user.uid, updatedSeries, [
+          {
+            chapter_id: chapter.chapter_id,
+            chapter_number: chapter.chapter_number,
+            title: chapter.title,
+            title_kana: chapter.title_kana,
+            panel_count: chapter.panels.length,
+            data_url: dataUrl,
+            source_uri: chapter.source_uri,
+            has_spaced_kana: chapter.panels.some((p) => p.dialogues.length > 0),
+            fullPanels: chapter.panels,
+          },
+        ]);
+      } catch (err) {
+        console.warn('Could not save the chapter to the account:', err);
+        return false;
+      }
+      cloudChapterPanelsCacheRef.current.set(`${activeSeries.series_slug}::${chapter.chapter_id}`, {
+        panels: chapter.panels,
+        updatedAt: chapter.updated_at ?? 0,
+      });
+      setCloudSeries((prev) => [
+        ...prev.filter((s) => s.series_slug !== activeSeries.series_slug),
+        updatedSeries,
+      ]);
+      return true;
+    },
+    [activeSeries, allChapterSummaries.length, profileReady, user]
+  );
+
   const handleConvertCurrentChapterCloud = useCallback(async () => {
     if (!activeSeries || !chapterData?.source_uri) return;
     setChapterConverting(true);
@@ -2458,44 +2583,17 @@ export default function App() {
       const converted = normalizeChapterData(payload as ChapterData);
       setChapterData(converted);
       addCustomChapters(activeSeries.series_slug, [converted]);
-      if (user && profileReady) {
-        try {
-          const updatedSeries: SeriesEntry = {
-            ...activeSeries,
-            chapter_count: Math.max(activeSeries.chapter_count, allChapterSummaries.length),
-          };
-          await publishUserSeriesAndChaptersAtomic(user.uid, updatedSeries, [
-            {
-              chapter_id: converted.chapter_id,
-              chapter_number: converted.chapter_number,
-              title: converted.title,
-              title_kana: converted.title_kana,
-              panel_count: converted.panels.length,
-              data_url: `/data/processed/${activeSeries.series_slug}/${converted.chapter_id}/data.json`,
-              source_uri: converted.source_uri,
-              has_spaced_kana: true,
-              fullPanels: converted.panels,
-            },
-          ]);
-          cloudChapterPanelsCacheRef.current.set(
-            `${activeSeries.series_slug}::${converted.chapter_id}`,
-            converted.panels
-          );
-          setCachedChapter(activeSeries.series_slug, converted, activeProfileId);
-          setCloudSeries((prev) => [
-            ...prev.filter((s) => s.series_slug !== activeSeries.series_slug),
-            updatedSeries,
-          ]);
-        } catch {
-          // Non-fatal
-        }
-      }
+      setCachedChapter(activeSeries.series_slug, converted, activeProfileId);
+      await saveChapterToAccount(
+        converted,
+        `/data/processed/${activeSeries.series_slug}/${converted.chapter_id}/data.json`
+      );
     } catch (err) {
       setChapterConvertError(err instanceof Error ? err.message : 'Cloud conversion failed.');
     } finally {
       setChapterConverting(false);
     }
-  }, [activeSeries, chapterData, user, profileReady, activeProfileId, allChapterSummaries.length]);
+  }, [activeSeries, chapterData, activeProfileId, addCustomChapters, saveChapterToAccount]);
 
   useEffect(() => {
     setSplitError(null);
@@ -2523,6 +2621,7 @@ export default function App() {
         panels?: PanelData[];
         panelSplitMode?: ChapterData['panel_split_mode'];
         aiFailedPages?: number;
+        updatedAt?: number;
         error?: string;
       };
       if (!res.ok) {
@@ -2541,6 +2640,7 @@ export default function App() {
         ...chapterData,
         panels: payload.panels,
         panel_split_mode: payload.panelSplitMode ?? chapterData.panel_split_mode,
+        updated_at: payload.updatedAt,
       });
       if (payload.aiFailedPages) {
         setSplitError(`Text on ${payload.aiFailedPages} page(s) could not be read. Try again in a few minutes.`);
@@ -2548,12 +2648,16 @@ export default function App() {
       setChapterData(nextChapter);
       addCustomChapters(slug, [nextChapter]);
       setCachedChapter(slug, nextChapter, activeProfileId);
+      const dataUrl = allChapterSummaries.find((c) => c.chapter_id === nextChapter.chapter_id)?.data_url ?? '';
+      if (!(await saveChapterToAccount(nextChapter, dataUrl))) {
+        setSplitError('Panels are cut on this device, but could not be saved to your account.');
+      }
     } catch (err) {
       setSplitError(err instanceof Error ? err.message : 'Panel splitting request failed.');
     } finally {
       setSplittingPanels(false);
     }
-  }, [chapterData, user, activeSeries, activeSeriesSlug, activeProfileId]);
+  }, [chapterData, user, activeSeries, activeSeriesSlug, activeProfileId, allChapterSummaries, addCustomChapters, saveChapterToAccount]);
 
   const handleReadFromLink = useCallback(
     async (url: string, englishTitle: string) => {
@@ -2641,7 +2745,7 @@ export default function App() {
         for (const ch of result.chapters) {
           cloudChapterPanelsCacheRef.current.set(
             `${result.series.series_slug}::${ch.chapter_id}`,
-            ch.panels
+            { panels: ch.panels, updatedAt: ch.updated_at ?? 0 }
           );
         }
         setCloudSeries((prev) => [
@@ -2661,7 +2765,7 @@ export default function App() {
             for (const ch of result.chapters) {
               cloudChapterPanelsCacheRef.current.set(
                 `${communityEntry.series_slug}::${ch.chapter_id}`,
-                ch.panels
+                { panels: ch.panels, updatedAt: ch.updated_at ?? 0 }
               );
             }
             setCommunitySeries((prev) => [

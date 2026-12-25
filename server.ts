@@ -1163,6 +1163,7 @@ async function convertSingleChapterCloud(params: {
   }
 
   let anyAiSplit = false;
+  const revision = Date.now().toString(36);
   for (const entry of pageEntries) {
     const pageBuffer = descrambled.get(entry.pageNumber);
     if (!pageBuffer) {
@@ -1189,7 +1190,8 @@ async function convertSingleChapterCloud(params: {
       fallbackImageUrl: entry.imageUrl,
       destDir: chapterDir,
       destUrlPrefix: `/data/processed/${seriesSlug}/${chapterId}`,
-      filePrefix: `page_${String(entry.pageNumber).padStart(3, '0')}`,
+      // Browsers keep panel images, so a new conversion needs new names.
+      filePrefix: `page_${String(entry.pageNumber).padStart(3, '0')}_${revision}`,
     });
     if (sliced.splitMode === 'ai') anyAiSplit = true;
     pagePanelGroups[entry.idx] = sliced.panels;
@@ -1206,6 +1208,7 @@ async function convertSingleChapterCloud(params: {
     is_live_scraped: false,
     cloud_converted: true,
     panel_split_mode: anyAiSplit ? 'ai' : 'gutter',
+    updated_at: Date.now(),
     panels: cleanPanels,
   };
 
@@ -3408,6 +3411,7 @@ async function startServer() {
           masked_bubbles: false,
           cloud_converted: true,
           panel_split_mode: anyAiSplit ? 'ai' : 'gutter',
+          updated_at: Date.now(),
           panels,
         };
 
@@ -3732,6 +3736,7 @@ async function startServer() {
         originalCount: rawPanels.length,
         panelCount: sortedPanels.length,
         aiFailedPages,
+        updatedAt: Date.now(),
       };
 
       // A partial result is not cached, so trying again can finish it.

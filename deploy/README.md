@@ -21,14 +21,28 @@ different addresses and people can no longer delete their old ones.
 
 ## Release a new version
 
-The server is short of memory, so build elsewhere and copy the image:
+Once per computer, put the server's address in `~/.config/kanapanel/deploy.env`:
 
 ```bash
-tag=$(git rev-parse --short HEAD)
-docker build -t kanapanel-web:$tag .
-docker save kanapanel-web:$tag | gzip | ssh SERVER 'gunzip | docker load'
-ssh SERVER "cd ~/website-ops/kanapanel-web && echo KANAPANEL_TAG=$tag > .env && docker compose up -d"
-curl -fsS https://kanapanel.com/api/health
+KANAPANEL_SSH=user@host
 ```
 
-To go back, put the earlier tag in `.env` and run `docker compose up -d` again.
+You also need Docker, SSH access to the server, and `gcloud auth login` with access to the Firebase project. Then:
+
+```bash
+npm run deploy
+```
+
+It releases the commit you are on, which must be pushed to `main` with nothing uncommitted. It runs
+`.factory/verify.sh`, publishes `firestore.rules` if they changed, builds the image here because the server is
+short of memory, copies it over and restarts the app. If the app does not become healthy, the earlier version is
+started again.
+
+`npm run deploy:rules` publishes only the Firestore rules.
+
+To go back by hand, put the earlier tag in `.env` on the server and run `docker compose up -d`.
+
+## Change the Gemini key
+
+Put the new key in `.env` in the project folder as `GEMINI_API_KEY=...`, then run `npm run deploy:key`. It checks
+the key with Google, puts it on the server and restarts the app. Local development reads the same `.env`.

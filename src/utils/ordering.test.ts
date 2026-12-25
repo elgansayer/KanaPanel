@@ -4,6 +4,7 @@ import {
   compareChapters,
   formatChapterOrderLabel,
   mergeChaptersLists,
+  isNewerChapter,
   normalizeChapterData,
   parseEpisodeNumberFromTitle,
   sortPanelsInReadingOrder,
@@ -117,4 +118,15 @@ test('parseEpisodeNumberFromTitle and formatChapterOrderLabel handle real episod
   assert.equal(formatChapterOrderLabel({ chapter_number: 3, title: '[第3話] サンプル作品' }), 'Ep. 3');
   assert.equal(formatChapterOrderLabel({ chapter_number: 6, title: '[第15話] サンプル作品' }), 'Ep. 15 (#6)');
   assert.equal(formatChapterOrderLabel({ chapter_number: 192, title: '[年賀状] サンプル作品' }), 'Extra #192');
+});
+
+test('isNewerChapter accepts only later copies with different content', () => {
+  const chapter = (image_url: string, updated_at?: number) => ({
+    chapter_id: 'c1', chapter_number: 1, title: 't', updated_at,
+    panels: [{ panel_id: 'p1', image_url, dialogues: [] }],
+  });
+  assert.equal(isNewerChapter(chapter('/new.webp', 2), chapter('/old.webp')), true);
+  assert.equal(isNewerChapter(chapter('/old.webp', 2), chapter('/old.webp', 1)), false);
+  assert.equal(isNewerChapter(chapter('/raw.webp'), chapter('/cut.webp')), false, 'raw pages never replace a cut');
+  assert.equal(isNewerChapter(chapter('/old.webp', 1), chapter('/new.webp', 2)), false);
 });

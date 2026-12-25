@@ -44,6 +44,8 @@ export interface ChapterData {
   is_live_scraped?: boolean;
   requires_purchase?: boolean;
   panel_split_mode?: 'ai' | 'gutter' | 'python' | 'none';
+  /** When the server or the account last changed the panels, in ms. The newest copy wins. */
+  updated_at?: number;
   panels: PanelData[];
 }
 
@@ -118,7 +120,7 @@ export interface ReaderSettings {
   showSpeakerLabels: boolean;
   showRomaji: boolean;
   showTranslation: boolean;
-  /** Swipe direction that opens the next panel. Kept on this device, not synced. */
+  /** Swipe direction that opens the next panel. */
   panelSwipeNext: 'left' | 'right';
   ttsVoice: VoiceId;
   ttsRate: number;

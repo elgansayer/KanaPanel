@@ -111,6 +111,16 @@ export function normalizeChapterData(chapter: ChapterData): ChapterData {
   };
 }
 
+/** Whether `remote` is a newer copy of `local` whose panels, text or bubble positions really differ. */
+export function isNewerChapter(remote: ChapterData, local: ChapterData): boolean {
+  if ((remote.updated_at ?? 0) <= (local.updated_at ?? 0)) return false;
+  const content = (chapter: ChapterData) =>
+    JSON.stringify(
+      chapter.panels.map((p) => [p.image_url, p.dialogues.map((d) => [d.original_jp, d.spaced_kana, d.bbox ?? null])])
+    );
+  return content(remote) !== content(local);
+}
+
 function normalizeSourceUri(uri: string | undefined): string {
   if (!uri) return '';
   return uri.trim().replace(/\/+$/, '').toLowerCase();

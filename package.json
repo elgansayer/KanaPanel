@@ -13,6 +13,9 @@
     "test": "tsx --test src/utils/*.test.ts src/native/*.test.ts",
     "build:mobile": "vite build --mode mobile",
     "sync:mobile": "npm run build:mobile && cap sync",
+    "deploy": "bash scripts/deploy.sh",
+    "deploy:rules": "bash scripts/deploy-rules.sh",
+    "deploy:key": "bash scripts/deploy-key.sh",
     "android:build-twa": "bash scripts/build-play-store-aab.sh",
     "android:install": "bash scripts/install-adb.sh"
   },

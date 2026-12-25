@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Releases the current commit to kanapanel.com. See deploy/README.md.
+set -euo pipefail
+. "$(dirname "$0")/deploy-common.sh"
+load_server
+
+[ -z "$(git status --porcelain)" ] || fail "commit your changes first"
+git fetch -q origin main
+git merge-base --is-ancestor HEAD origin/main || fail "push this commit to main first"
+[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || fail "main has newer commits; pull first"
+tag="$(git rev-parse --short HEAD)"
+
+echo "== check =="
+./.factory/verify.sh
+echo "== build image $tag =="
+docker build -q -t "kanapanel-web:$tag" .
+echo "== copy image =="
+docker save "kanapanel-web:$tag" | gzip -1 | remote 'gunzip | docker load'
+echo "== firestore rules =="
+bash scripts/deploy-rules.sh
+echo "== restart =="
+previous="$(remote "sed -n 's/^KANAPANEL_TAG=//p' $REMOTE_DIR/.env")"
+remote "cp -p $REMOTE_DIR/compose.yaml $REMOTE_DIR/compose.yaml.previous && cat > $REMOTE_DIR/compose.yaml" < deploy/compose.yaml
+remote "echo KANAPANEL_TAG=$tag > $REMOTE_DIR/.env"
+if ! start_app; then
+  echo "deploy: $tag is not healthy, going back to $previous" >&2
+  remote "cd $REMOTE_DIR && docker compose logs app --tail 30; mv compose.yaml.previous compose.yaml && echo KANAPANEL_TAG=$previous > .env"
+  start_app || fail "$previous did not start either"
+  fail "released nothing; $previous is running"
+fi
+curl -fsS --retry 5 --retry-all-errors "$SITE_URL/api/health"
+echo
+echo "Released $tag (before: $previous)"

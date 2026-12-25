@@ -57,7 +57,7 @@ service cloud.firestore {
         && s.keys().hasOnly([
           'fontSize', 'translationScale', 'lineHeight', 'letterSpacing', 'fontFamily',
           'theme', 'showOriginalJp', 'showSpeakerLabels', 'showRomaji', 'showTranslation',
-          'ttsVoice', 'ttsRate'
+          'ttsVoice', 'ttsRate', 'panelSwipeNext'
         ])
         && s.fontSize is number && s.fontSize >= 18 && s.fontSize <= 56
         && (!('translationScale' in s) || (s.translationScale is number && s.translationScale >= 0.8 && s.translationScale <= 2.0))
@@ -70,6 +70,7 @@ service cloud.firestore {
         && s.showRomaji is bool
         && s.showTranslation is bool
         && (!('ttsVoice' in s) || (s.ttsVoice is string && s.ttsVoice.size() <= 32 && s.ttsVoice in ['Kore', 'Zephyr', 'Puck', 'Charon', 'Fenrir']))
+        && (!('panelSwipeNext' in s) || (s.panelSwipeNext is string && s.panelSwipeNext in ['left', 'right']))
         && (!('ttsRate' in s) || (s.ttsRate is number && s.ttsRate >= 0.6 && s.ttsRate <= 1.5));
     }
 

@@ -13,6 +13,7 @@ import {
   serverTimestamp,
   setDoc,
   startAfter,
+  Timestamp,
   updateDoc,
   where,
   writeBatch,
@@ -321,12 +322,6 @@ async function fetchExistingChapterStates(params: {
 
 // --- 1. User Profile & Synced Settings ---
 
-/** Settings as firestore.rules accepts them: without the ones that stay on the device. */
-function toCloudSettings(settings: ReaderSettings): Omit<ReaderSettings, 'panelSwipeNext'> {
-  const { panelSwipeNext: _deviceOnly, ...cloud } = sanitizeSettings(settings);
-  return cloud;
-}
-
 export async function ensureUserProfile(
   user: User,
   localSettings: ReaderSettings
@@ -338,14 +333,15 @@ export async function ensureUserProfile(
     if (snap.exists()) {
       knownExistingPaths.add(path);
       const data = snap.data();
-      return sanitizeSettings({ ...data.settings, panelSwipeNext: localSettings.panelSwipeNext });
+      // Accounts saved by an older version have no swipe direction, so this device's choice stays.
+      return sanitizeSettings({ panelSwipeNext: localSettings.panelSwipeNext, ...data.settings });
     }
     const cleanSettings = sanitizeSettings(localSettings);
     await setDoc(ref, {
       uid: user.uid,
       displayName: (user.displayName ?? 'Reader').slice(0, 100),
       photoURL: safeUrl(user.photoURL ?? '', 500),
-      settings: toCloudSettings(cleanSettings),
+      settings: cleanSettings,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -366,7 +362,7 @@ export async function saveUserSettingsCloud(
     await updateDoc(ref, {
       displayName: (user.displayName ?? 'Reader').slice(0, 100),
       photoURL: safeUrl(user.photoURL ?? '', 500),
-      settings: toCloudSettings(settings),
+      settings: sanitizeSettings(settings),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -943,11 +939,22 @@ export async function loadUserSeriesChaptersPage(
   }
 }
 
+export interface StoredChapterPanels {
+  panels: ChapterData['panels'];
+  updatedAt: number;
+}
+
+function toStoredPanels(data: Record<string, unknown>): StoredChapterPanels | null {
+  if (!Array.isArray(data.panels)) return null;
+  const updatedAt = data.updatedAt instanceof Timestamp ? data.updatedAt.toMillis() : 0;
+  return { panels: data.panels as ChapterData['panels'], updatedAt };
+}
+
 export async function loadUserChapterPanels(
   uid: string,
   seriesSlug: string,
   chapterId: string
-): Promise<ChapterData['panels'] | null> {
+): Promise<StoredChapterPanels | null> {
   if (!/^[a-z0-9-]{2,80}$/.test(seriesSlug)) return null;
   const cleanId = sanitizeDocId(chapterId, '');
   if (!cleanId) return null;
@@ -957,7 +964,7 @@ export async function loadUserChapterPanels(
     if (!snap.exists()) return null;
     knownExistingPaths.add(path);
     const data = snap.data();
-    return Array.isArray(data.panels) ? (data.panels as ChapterData['panels']) : null;
+    return toStoredPanels(data);
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, path);
   }
@@ -1274,7 +1281,7 @@ export async function loadCommunitySeriesChaptersPage(
 export async function loadCommunityChapterPanels(
   seriesId: string,
   chapterId: string
-): Promise<ChapterData['panels'] | null> {
+): Promise<StoredChapterPanels | null> {
   if (!/^[a-z0-9-]{2,80}$/.test(seriesId)) return null;
   const cleanId = sanitizeDocId(chapterId, '');
   if (!cleanId) return null;
@@ -1283,7 +1290,7 @@ export async function loadCommunityChapterPanels(
     const snap = await getDoc(doc(db, 'communitySeries', seriesId, 'chapterPanels', cleanId));
     if (!snap.exists()) return null;
     const data = snap.data();
-    return Array.isArray(data.panels) ? (data.panels as ChapterData['panels']) : null;
+    return toStoredPanels(data);
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, path);
   }
