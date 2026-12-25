@@ -3,7 +3,7 @@ import { isPlayStoreModeFlag } from '../utils/moderationHelper';
 /**
  * True in the App Store / Google Play edition (`npm run build:mobile`).
  *
- * The store edition reads only comics the user adds plus one bundled original sample. It has no
+ * The store edition reads only comics the user adds. It ships no comics and has no
  * publisher scraping, no community gallery, no Python pipeline guide and no purchases.
  */
 export const STORE_BUILD = isPlayStoreModeFlag(

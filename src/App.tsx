@@ -15,6 +15,8 @@ import {
   Terminal,
   X,
 } from 'lucide-react';
+import { EmptyLibrary } from './components/EmptyLibrary';
+import type { UploadMode } from './components/UploadPipelineModal';
 import {
   auth,
   deleteCurrentAuthUser,
@@ -365,6 +367,8 @@ export default function App() {
     requiresAuth?: boolean;
   } | null>(null);
 
+  // False until the first library request ends, so an empty list is not mistaken for "no comics"
+  const [libraryReady, setLibraryReady] = useState(false);
   const [librarySeries, setLibrarySeries] = useState<SeriesEntry[]>(
     () => boot?.library?.series ?? []
   );
@@ -479,6 +483,11 @@ export default function App() {
   const [isChapterDrawerOpen, setIsChapterDrawerOpen] = useState(false);
   const [chapterDrawerTab, setChapterDrawerTab] = useState<'chapters' | 'bookmarks'>('chapters');
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [uploadMode, setUploadMode] = useState<UploadMode>('cloud-pdf');
+  const openUploadModal = useCallback((mode: UploadMode = 'cloud-pdf') => {
+    setUploadMode(mode);
+    setIsUploadModalOpen(true);
+  }, []);
   const [accountLegalModalState, setAccountLegalModalState] = useState<{
     open: boolean;
     tab: AccountLegalTab;
@@ -574,7 +583,11 @@ export default function App() {
   }, [librarySeries, communitySeries, cloudSeries, customSeries]);
 
   const activeSeries = useMemo(
-    () => allSeries.find((s) => s.series_slug === activeSeriesSlug) ?? allSeries[0] ?? null,
+    () =>
+      allSeries.find((s) => s.series_slug === activeSeriesSlug) ??
+      // Never open another reader's shared comic unasked
+      allSeries.find((s) => !s.is_community) ??
+      null,
     [allSeries, activeSeriesSlug]
   );
 
@@ -1033,9 +1046,7 @@ export default function App() {
         const defaultSlug =
           catalog?.default_series || seriesEntries[0]?.series_slug || '';
 
-        if (seriesEntries.length > 0) {
-          setLibrarySeries(seriesEntries);
-        }
+        setLibrarySeries(seriesEntries);
 
         const storedCustom = loadCustomSeries(profileId);
         const combined = [
@@ -1098,13 +1109,11 @@ export default function App() {
       }
 
       // Fallback to static library.json if bootstrap endpoint is unavailable
-      const res = await fetch(
-        resolveApiUrl(STORE_BUILD ? '/bundled/library.json' : '/data/processed/library.json')
-      );
+      const res = STORE_BUILD ? null : await fetch(resolveApiUrl('/data/processed/library.json'));
       let seriesEntries: SeriesEntry[] = [];
       let defaultSlug = '';
 
-      if (res.ok) {
+      if (res?.ok) {
         const catalog = (await res.json()) as LibraryCatalog;
         seriesEntries = (catalog.series || []).map((s) => ({
           ...s,
@@ -1134,6 +1143,8 @@ export default function App() {
         setError(err instanceof Error ? err.message : 'Unable to load manga library.');
         setLoading(false);
       }
+    } finally {
+      setLibraryReady(true);
     }
   }, []);
 
@@ -1154,6 +1165,16 @@ export default function App() {
       }),
     [activeView]
   );
+
+  // With no comics left, drop whatever an earlier visit or a deleted comic left on screen
+  const hasActiveSeries = Boolean(activeSeries);
+  useEffect(() => {
+    if (!libraryReady || hasActiveSeries) return;
+    setManifest(null);
+    setChapterData(null);
+    setCurrentChapterId('');
+    setLoading(false);
+  }, [libraryReady, hasActiveSeries]);
 
   // Load manifest + scraped status + scoped private Firestore chapters/progress/bookmarks for activeSeries
   // Uses memory + IndexedDB cache immediately (stale-while-revalidate) to eliminate loading spinners.
@@ -3526,7 +3547,7 @@ export default function App() {
                 activeSeriesSlug={activeSeries?.series_slug ?? ''}
                 onSignIn={() => void handleGoogleSignIn()}
                 onOpenAccount={() => handleOpenAccountLegal('account')}
-                onAddComic={() => setIsUploadModalOpen(true)}
+                onAddComic={() => openUploadModal()}
                 onSelectSeries={handleSelectSeries}
                 onDeleteComic={handleDeleteComic}
               />
@@ -3552,7 +3573,7 @@ export default function App() {
               onDeleteOwnSeries={handleDeleteOwnSeries}
               onAutoScrapeSeries={handleAutoScrapeSeries}
               onConvertAllCloud={handleConvertAllCloud}
-              onOpenUploadModal={() => setIsUploadModalOpen(true)}
+              onOpenUploadModal={() => openUploadModal()}
               onOpenAccountLegal={handleOpenAccountLegal}
               onReportCommunitySeries={(series) => setReportingSeries(series)}
               onDeleteCommunitySeries={handleDeleteCommunitySeries}
@@ -3577,7 +3598,7 @@ export default function App() {
               </div>
             }
           >
-            <PipelineGuideView onOpenUploadModal={() => setIsUploadModalOpen(true)} />
+            <PipelineGuideView onOpenUploadModal={() => openUploadModal()} />
           </Suspense>
         ) : activeView === 'island' ? (
           <Suspense
@@ -3604,6 +3625,12 @@ export default function App() {
               onBackToReader={() => setActiveView('reader')}
             />
           </Suspense>
+        ) : !activeSeries && !chapterData && !loading && !error ? (
+          <EmptyLibrary
+            onReadLink={STORE_BUILD ? undefined : () => setActiveView('gallery')}
+            onUploadPages={() => openUploadModal()}
+            onUploadProcessed={STORE_BUILD ? undefined : () => openUploadModal('python-folder')}
+          />
         ) : (
           <div className="w-full lg:max-w-6xl lg:mx-auto lg:px-6 lg:py-8 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10 items-start">
             {/* Primary Vertical Graphic-Novel Stream */}
@@ -4052,7 +4079,7 @@ export default function App() {
                     )}
                     <button
                       type="button"
-                      onClick={() => setIsUploadModalOpen(true)}
+                      onClick={() => openUploadModal()}
                       className="min-h-[48px] px-5 rounded-xl border font-bold text-sm"
                       style={{
                         borderColor: 'var(--reader-border)',
@@ -4233,7 +4260,7 @@ export default function App() {
         onDeleteBookmark={handleDeleteBookmark}
         onImportLocalChapter={handleImportLocalChapter}
         onOpenGallery={() => setActiveView('gallery')}
-        onOpenUploadModal={() => setIsUploadModalOpen(true)}
+        onOpenUploadModal={() => openUploadModal()}
         hasMoreChapters={Boolean(
           (activeSeries?.is_community || (user && profileReady)) && cloudChaptersHasMore
         )}
@@ -4261,6 +4288,7 @@ export default function App() {
         <Suspense fallback={null}>
           <UploadPipelineModal
             isOpen={isUploadModalOpen}
+            initialMode={uploadMode}
             isSignedIn={Boolean(user && profileReady)}
             onSignIn={() => void handleGoogleSignIn()}
             onOpenPipelineGuide={() => {

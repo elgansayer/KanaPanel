@@ -53,4 +53,4 @@ See [deploy/README.md](deploy/README.md) for the server that runs <https://kanap
 
 ## Creator Attribution & Copyright Notice
 
-The bundled sample, *The Cat on a Rainy Day* (雨の日のねこ), is original to KanaPanel. Comics opened from a link show the author and publisher and link to the original page; they are not listed in the Community Gallery. All artwork, characters and stories belong to their authors and publishers. Please support them through the source link on each comic.
+KanaPanel ships no comics. Readers add their own: a publisher link, a PDF or images, or a folder made with the Python pipeline. Comics opened from a link show the author and publisher and link to the original page; they are not listed in the Community Gallery. All artwork, characters and stories belong to their authors and publishers. Please support them through the source link on each comic.

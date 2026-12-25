@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the bundled sample comic "Ame no Hi no Neko" (original work, no source material).
+"""Draws the store-graphics sample comic "Ame no Hi no Neko" (original work, no source material).
 
     python3 make_sample.py OUT_DIR     # writes panel_1.svg ... panel_5.svg
 """

@@ -3,8 +3,6 @@
  * `/device/...`, not as absolute paths, because iOS moves the app container on every update.
  */
 export const DEVICE_PREFIX = '/device/';
-/** Files shipped inside the app bundle; never requested from the backend. */
-export const BUNDLED_PREFIX = '/bundled/';
 
 let deviceBase = '';
 
@@ -13,9 +11,8 @@ export function setDeviceBase(base: string): void {
   deviceBase = base.replace(/\/+$/, '');
 }
 
-/** Resolves `/device/` and `/bundled/` URLs. Returns null for every other URL. */
+/** Resolves `/device/` URLs. Returns null for every other URL. */
 export function resolveAppFileUrl(url: string): string | null {
-  if (url.startsWith(BUNDLED_PREFIX)) return url;
   if (!url.startsWith(DEVICE_PREFIX)) return null;
   const rest = url.slice(DEVICE_PREFIX.length);
   if (!deviceBase || rest.split('/').includes('..')) return '';

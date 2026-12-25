@@ -679,14 +679,18 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
             backgroundColor: 'var(--reader-surface)',
           }}
         >
-          <p className="text-base font-bold">
+          <p className="text-xl font-bold">
             {galleryTab === 'community'
               ? 'No community uploads yet'
+              : seriesList.length === 0
+              ? 'No comics yet'
               : 'No manga matched your search'}
           </p>
-          <p className="text-xs max-w-md mx-auto leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+          <p className="text-base max-w-md mx-auto leading-relaxed">
             {galleryTab === 'community'
               ? 'Be the first to upload a PDF chapter or raw manga pages — Cloud AI converts them into spaced-kana and shares them here with creator credits.'
+              : seriesList.length === 0
+              ? 'Paste an episode link above, or upload a PDF, page images or a processed manga folder.'
               : 'Try clearing your search query or upload a PDF chapter directly.'}
           </p>
           {galleryTab === 'community' && (

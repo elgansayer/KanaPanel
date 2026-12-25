@@ -21,7 +21,6 @@ const API = 'https://api.example.com';
 
 test('app files never go to the backend; device files follow the current folder', () => {
   setDeviceBase('https://localhost/_capacitor_file_/files/comics/');
-  assert.equal(resolveApiUrl('/bundled/library.json', API), '/bundled/library.json');
   assert.equal(
     resolveApiUrl('/device/guest/a/manifest.json', API),
     'https://localhost/_capacitor_file_/files/comics/guest/a/manifest.json'
@@ -69,13 +68,9 @@ test('AI reports carry the reported text', () => {
   assert.match(url.searchParams.get('body') ?? '', /ねこ & いぬ/);
 });
 
-test('the bundled sample is complete, valid and the only bundled comic', () => {
-  const root = path.resolve('mobile/public');
-  const read = (p: string) => JSON.parse(fs.readFileSync(path.join(root, p), 'utf8'));
-  const library = read('/bundled/library.json');
-  assert.equal(library.series.length, 1);
-  const manifest = read(library.series[0].manifest_url);
-  const chapter = read(manifest.chapters[0].data_url) as ChapterData;
-  assert.equal(validateChapterJson(chapter).ok, true);
-  for (const panel of chapter.panels) assert.ok(fs.existsSync(path.join(root, panel.image_url)), panel.image_url);
+test('no comics ship with the website or the app', () => {
+  const library = JSON.parse(fs.readFileSync(path.resolve('public/data/processed/library.json'), 'utf8'));
+  assert.deepEqual(library, { default_series: '', series: [] });
+  assert.deepEqual(fs.readdirSync(path.resolve('public/data/processed')), ['library.json']);
+  assert.equal(fs.existsSync(path.resolve('mobile/public')), false);
 });

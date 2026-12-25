@@ -34,7 +34,7 @@ export interface UploadedPipelineResult {
   shareToCommunity: boolean;
 }
 
-type UploadMode = 'cloud-pdf' | 'python-folder';
+export type UploadMode = 'cloud-pdf' | 'python-folder';
 
 const DEFAULT_CREDIT_PACKS: CreditPackInfo[] = [
   { id: 'pack_2', credits: 2, label: '+2 Comics', priceCents: 199, priceDisplay: '$1.99', playSku: 'kanapanel_credits_2' },
@@ -50,6 +50,7 @@ interface DigitalGoodsService {
 
 interface UploadPipelineModalProps {
   isOpen: boolean;
+  initialMode?: UploadMode;
   isSignedIn: boolean;
   onSignIn?: () => void;
   onOpenPipelineGuide?: () => void;
@@ -59,6 +60,7 @@ interface UploadPipelineModalProps {
 
 export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   isOpen,
+  initialMode = 'cloud-pdf',
   isSignedIn,
   onSignIn,
   onOpenPipelineGuide,
@@ -70,7 +72,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   const folderInputRef = useRef<HTMLInputElement | null>(null);
   const filesInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [mode, setMode] = useState<UploadMode>('cloud-pdf');
+  const [mode, setMode] = useState<UploadMode>(initialMode);
   const [englishTitle, setEnglishTitle] = useState('');
   const [japaneseTitle, setJapaneseTitle] = useState('');
   const [seriesSlug, setSeriesSlug] = useState('');

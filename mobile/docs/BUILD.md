@@ -6,10 +6,10 @@ The application ID on both stores is `app.kanapanel.reader`.
 `vite build --mode mobile` makes the **store edition**. It reads the public settings in
 `.env.mobile` and differs from the website in these ways:
 
-- It leaves out the bundled publisher comics, publisher downloads, the community gallery, the
+- It leaves out publisher downloads, the community gallery, the
   pipeline guide and all purchases. Vite replaces those components with stubs, so their code is
   not in the bundle.
-- It ships one original sample comic (`mobile/public/bundled/`), drawn by `mobile/art/make_sample.py`.
+- It ships no comics. `mobile/art/make_sample.py` draws original art for the store graphics only.
 - Comics a reader adds are copied to the app's private storage (`src/native/comicStore.ts`).
 - Google sign-in uses the system account picker, and speech can use the device's own voice.
 - Fonts are inside the app; it makes no request to Google Fonts.
