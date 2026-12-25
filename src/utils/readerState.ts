@@ -44,6 +44,7 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   showTranslation: false,
   panelSwipeNext: 'left',
   panelZoomToBubble: false,
+  panelKeepControls: false,
   ttsVoice: 'Kore',
   ttsRate: 1.0,
 };
@@ -189,6 +190,7 @@ export function sanitizeSettings(raw: unknown): ReaderSettings {
       typeof obj.showTranslation === 'boolean' ? obj.showTranslation : DEFAULT_SETTINGS.showTranslation,
     panelSwipeNext: obj.panelSwipeNext === 'right' ? 'right' : 'left',
     panelZoomToBubble: obj.panelZoomToBubble === true,
+    panelKeepControls: obj.panelKeepControls === true,
     ttsVoice: sanitizeVoiceId(obj.ttsVoice),
     ttsRate: sanitizeSpeechRate(obj.ttsRate),
   };

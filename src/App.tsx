@@ -498,6 +498,7 @@ export default function App() {
   }, [readerViewMode]);
   const [splittingPanels, setSplittingPanels] = useState(false);
   const [conversionProgress, setConversionProgress] = useState<ConversionProgress>(NO_PROGRESS);
+  const [labFullScreen, setLabFullScreen] = useState(false);
   /** Panel that Panel Lab should open next. Only a bookmark sets this. */
   const [labJump, setLabJump] = useState<{ panelId: string } | null>(null);
   const [splitError, setSplitError] = useState<string | null>(null);
@@ -1201,14 +1202,30 @@ export default function App() {
     applySystemBars(settings.theme);
   }, [settings.theme]);
 
+  /** Nothing else can be seen or used while Panel Lab covers the screen. */
+  const labCoversScreen =
+    labFullScreen && activeView === 'reader' && readerViewMode === 'panel-lab' && !loading && !error && chapterData !== null;
+
+  // There, a notice lies over the picture, so it goes away by itself.
+  useEffect(() => {
+    if (!labCoversScreen || !actionNotice) return;
+    const timer = window.setTimeout(() => setActionNotice(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [actionNotice, labCoversScreen]);
+
   useEffect(
     () =>
       onNativeBack(() => {
+        if (labCoversScreen) {
+          // Panel Lab closes its text first, then leaves full screen
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+          return true;
+        }
         if (activeView === 'reader') return false;
         setActiveView('reader');
         return true;
       }),
-    [activeView]
+    [activeView, labCoversScreen]
   );
 
   // With no comics left, drop whatever an earlier visit or a deleted comic left on screen
@@ -3572,6 +3589,7 @@ export default function App() {
     >
       {/* Breathable Top Bar: Mobile shows Brand + Account + Display; Desktop shows full top nav */}
       <header
+        inert={labCoversScreen}
         className="sticky top-0 z-30 min-h-14 border-b px-3 sm:px-6 flex flex-wrap items-center justify-between gap-x-3 sm:gap-x-6 max-w-full"
         style={{
           backgroundColor: 'var(--reader-bg)',
@@ -3717,7 +3735,7 @@ export default function App() {
         <div
           role="status"
           data-testid="action-notice-banner"
-          className="border-b px-4 sm:px-6 py-3"
+          className={`border-b px-4 sm:px-6 py-3 ${labCoversScreen ? 'fixed top-0 inset-x-0 z-50' : ''}`}
           style={{
             backgroundColor: 'var(--reader-surface)',
             borderColor: 'var(--reader-border)',
@@ -3866,6 +3884,7 @@ export default function App() {
             <div className="w-full min-w-0">
               {/* Chapter Title & Quick Controls Bar */}
               <div
+                inert={labCoversScreen}
                 className="px-4 sm:px-6 py-5 border-b space-y-4"
                 style={{ borderColor: 'var(--reader-border)' }}
               >
@@ -4231,9 +4250,17 @@ export default function App() {
                     jumpTo={labJump}
                     onJumped={() => setLabJump(null)}
                     onPanelShown={handlePanelShown}
-                    onToggleBubbleZoom={() =>
-                      setSettings((prev) => ({ ...prev, panelZoomToBubble: !prev.panelZoomToBubble }))
-                    }
+                    onSettingsChange={(change) => setSettings((prev) => ({ ...prev, ...change }))}
+                    fullScreen={labFullScreen}
+                    onFullScreenChange={setLabFullScreen}
+                    onOpenChapters={() => {
+                      setChapterDrawerTab('chapters');
+                      setIsChapterDrawerOpen(true);
+                    }}
+                    onOpenStream={() => {
+                      setLabFullScreen(false);
+                      setReaderViewMode('stream');
+                    }}
                     isSignedIn={Boolean(user)}
                     onRequestSplitPanels={() => void handleSplitCurrentChapterPanels()}
                     onSpeakText={handleSpeakJapanese}
@@ -4401,6 +4428,7 @@ export default function App() {
             {/* Desktop Sticky Accessibility Controls Sidebar */}
             <aside
               aria-label="Reading display settings"
+              inert={labCoversScreen}
               className="hidden lg:block sticky top-20 rounded-2xl border p-5 max-h-[calc(100vh-6rem)] overflow-y-auto"
               style={{
                 borderColor: 'var(--reader-border)',
@@ -4422,6 +4450,7 @@ export default function App() {
       {/* Fixed Thumb-Zone Mobile Bottom Tab Bar (< 640px) */}
       <nav
         ref={trackTabBarHeight}
+        inert={labCoversScreen}
         aria-label="Mobile navigation"
         className="sm:hidden fixed bottom-0 inset-x-0 z-30 border-t grid grid-flow-col auto-cols-fr"
         style={{

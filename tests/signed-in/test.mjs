@@ -93,8 +93,8 @@ const shot = async (tab, name) => {
   if (shots) await tab.screenshot({ path: `${shots}/${String(++shotNumber).padStart(2, '0')}-${name}.png` });
 };
 const problems = [];
-async function openDevice(viewport) {
-  const context = await browser.newContext({ viewport, serviceWorkers: 'block' });
+async function openDevice(viewport, options = {}) {
+  const context = await browser.newContext({ viewport, serviceWorkers: 'block', ...options });
   context.setDefaultTimeout(10_000);
   const tab = await context.newPage();
   tab.on('pageerror', (err) => problems.push(err.message));
@@ -104,6 +104,34 @@ async function openDevice(viewport) {
 }
 const counter = (tab, text) =>
   tab.getByTestId('panel-lab-counter').filter({ hasText: text }).waitFor({ timeout: 20_000 });
+
+// --- Panel Lab, used with real touches ---
+const lab = (tab) => tab.getByTestId('panel-focus-lab');
+const dockHidden = (tab, hidden) =>
+  tab.locator(`[data-testid="panel-lab-bottom-dock"][data-hidden="${hidden}"]`).waitFor({ state: 'attached' });
+const dialogueText = (tab) => tab.getByTestId('panel-lab-dialogue-text');
+const box = (tab, testId) => tab.getByTestId(testId).boundingBox();
+/** Moves a finger across the middle of the picture. Without a distance it is a tap. */
+async function touchPicture(tab, dx = 0, dy = 0, times = 1) {
+  const stage = await box(tab, 'panel-lab-swipe-stage');
+  const x = stage.x + stage.width / 2 - dx / 2;
+  const y = stage.y + stage.height / 2 - dy / 2;
+  const cdp = await tab.context().newCDPSession(tab);
+  const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  for (let n = 0; n < times; n += 1) {
+    await send('touchStart', [{ x, y }]);
+    if (dx || dy) for (let i = 1; i <= 6; i += 1) await send('touchMove', [{ x: x + (dx * i) / 6, y: y + (dy * i) / 6 }]);
+    await send('touchEnd', []);
+  }
+  await cdp.detach();
+}
+async function chooseInMenu(tab, testId) {
+  await tab.getByTestId('panel-lab-menu-btn').click();
+  await tab.getByTestId(testId).click();
+  const close = tab.getByRole('button', { name: 'Close menu' });
+  if (await close.count()) await close.click();
+  await tab.getByTestId('panel-lab-menu').waitFor({ state: 'detached' });
+}
 
 try {
   for (let i = 0; ; i += 1) {
@@ -148,7 +176,7 @@ try {
   assert.equal(community.status, 403, 'the community gallery must need a sign-in');
   step(`signed out: ${closed.length} addresses and the community gallery are closed`);
 
-  const phone = await openDevice({ width: 390, height: 844 });
+  const phone = await openDevice({ width: 390, height: 844 }, { hasTouch: true, isMobile: true });
   await phone.getByTestId('gate-sign-in').waitFor();
   assert.equal(await phone.getByRole('navigation', { name: 'Primary navigation' }).count(), 0);
   await shot(phone, 'signed-out');
@@ -166,23 +194,98 @@ try {
   assert.ok(geminiKeys.every((key) => key === 'server-test-key-000000000000'));
   step('signed in: pages are cut with AI, with progress and a notice');
 
-  await phone.getByTestId('panel-bubble-hotspot-1-1').click();
-  await phone.getByTestId('panel-lab-dialogue-text').filter({ hasText: 'ねこ' }).waitFor();
-  await phone.getByTestId('panel-lab-bubble-zoom-toggle').click();
+  await shot(phone, 'before-reading');
+  await phone.getByTestId('panel-bubble-hotspot-1-1').tap();
+  await dialogueText(phone).filter({ hasText: 'ねこ' }).waitFor();
+  assert.equal(await lab(phone).getAttribute('data-full-screen'), 'true', 'reading fills the screen');
+  await phone.waitForTimeout(300);
+  await shot(phone, 'text');
+  const withText = await box(phone, 'panel-lab-swipe-stage');
+  assert.ok(withText.height > 560, `the picture keeps most of the screen beside the text, not ${withText.height}px`);
+  await phone.getByTestId('panel-lab-menu-btn').tap();
+  await shot(phone, 'menu');
+  await phone.getByRole('button', { name: 'Close menu' }).tap();
+  await chooseInMenu(phone, 'panel-lab-bubble-zoom-toggle');
   const canvas = phone.getByTestId('panel-canvas-1');
   await phone.waitForFunction((el) => /scale\([1-4]/.test(el.style.transform), await canvas.elementHandle());
   await phone.waitForTimeout(300);
-  const bubble = await phone.getByTestId('panel-bubble-hotspot-1-1').boundingBox();
-  const stage = await phone.getByTestId('panel-lab-swipe-stage').boundingBox();
+  const bubble = await box(phone, 'panel-bubble-hotspot-1-1');
+  const stage = await box(phone, 'panel-lab-swipe-stage');
   assert.ok(Math.abs(bubble.x + bubble.width / 2 - (stage.x + stage.width / 2)) < 12, 'the open bubble is centred');
-  const dock = await phone.getByTestId('panel-lab-bottom-dock').boundingBox();
-  assert.ok(bubble.y > 56 && bubble.y + bubble.height < dock.y, 'the open bubble is not covered');
+  const dock = await box(phone, 'panel-lab-bottom-dock');
+  assert.ok(bubble.y >= 0 && bubble.y + bubble.height <= dock.y, 'the open bubble is not covered');
   await shot(phone, 'bubble-zoom');
-  step('tapping a bubble shows its text and enlarges it');
+  step('tapping a bubble fills the screen, shows its text and enlarges it');
+
+  // --- Gestures and fading controls ---
+  await touchPicture(phone, 0, 200);
+  await dialogueText(phone).waitFor({ state: 'detached' });
+  const alone = await box(phone, 'panel-lab-swipe-stage');
+  assert.equal(alone.height, 844, 'without text the picture has the whole screen');
+  await dockHidden(phone, false);
+  await shot(phone, 'controls');
+  await dockHidden(phone, true);
+  await phone.waitForTimeout(350);
+  await shot(phone, 'controls-faded');
+  await touchPicture(phone);
+  await dockHidden(phone, false);
+  await touchPicture(phone);
+  await dockHidden(phone, true);
+  await touchPicture(phone, 0, -200);
+  await dialogueText(phone).waitFor();
+  await touchPicture(phone, 0, 200);
+  await dialogueText(phone).waitFor({ state: 'detached' });
+  await phone.getByTestId('action-notice-banner').waitFor({ state: 'detached' });
+  await touchPicture(phone, -200);
+  await counter(phone, '2 / 8');
+  await touchPicture(phone, 200);
+  await counter(phone, '1 / 8');
+  await touchPicture(phone, 0, 0, 2);
+  await phone.waitForTimeout(500);
+  const filled = await canvas.boundingBox();
+  assert.ok(filled.width >= 389 && filled.height >= 843, `two taps fill the screen, not ${filled.width}x${filled.height}`);
+  await shot(phone, 'filled');
+  await touchPicture(phone, 0, 0, 2);
+  await phone.waitForTimeout(500);
+  assert.ok((await canvas.boundingBox()).width <= 390);
+  step('swipes and taps move, show the text, show the controls and fill the screen; the controls fade');
+
+  // --- Sideways, and controls that stay ---
+  await phone.setViewportSize({ width: 844, height: 390 });
+  await phone.waitForTimeout(500);
+  await touchPicture(phone, 0, -200);
+  await dialogueText(phone).waitFor();
+  await phone.waitForTimeout(300);
+  await shot(phone, 'sideways');
+  const beside = await box(phone, 'panel-lab-bottom-dock');
+  const picture = await box(phone, 'panel-lab-swipe-stage');
+  assert.ok(beside.x >= picture.x + picture.width - 1 && picture.height === 390, 'sideways the text is beside the picture');
+  for (const [width, height] of [[844, 390], [667, 375], [390, 844], [360, 740], [320, 640]]) {
+    await phone.setViewportSize({ width, height });
+    await phone.waitForTimeout(150);
+    const next = await box(phone, 'panel-lab-next-btn');
+    assert.ok(next.x + next.width <= width && next.y + next.height <= height, `Next fits on ${width}x${height}`);
+  }
+  await shot(phone, 'narrow');
+  await phone.setViewportSize({ width: 390, height: 844 });
+  await chooseInMenu(phone, 'panel-lab-keep-controls');
+  await phone.keyboard.press('Escape');
+  await dialogueText(phone).waitFor({ state: 'detached' });
+  assert.equal(await lab(phone).getAttribute('data-full-screen'), 'true', 'Escape closes the text first');
+  await phone.waitForTimeout(5600);
+  await dockHidden(phone, false);
+  await phone.keyboard.press('Escape');
+  await phone.locator('[data-testid="panel-focus-lab"][data-full-screen="false"]').waitFor();
+  step('sideways the text is beside the picture, and the controls can stay visible');
 
   // --- Automatic bookmark ---
-  for (let i = 2; i <= 5; i += 1) await phone.getByTestId('panel-lab-next-btn').click();
-  await counter(phone, '5 / 8');
+  // Next reads on: this panel's bubble first, then the next panel with its text.
+  await phone.getByTestId('panel-lab-text-toggle-btn').tap();
+  for (let i = 2; i <= 5; i += 1) {
+    await phone.getByTestId('panel-lab-next-btn').tap();
+    await counter(phone, `${i} / 8`);
+  }
+  await dialogueText(phone).filter({ hasText: 'ねこ' }).waitFor();
   await phone.waitForTimeout(4500);
   await phone.reload();
   await counter(phone, '5 / 8');
@@ -192,12 +295,28 @@ try {
   await desktop.getByTestId('gate-sign-in').click();
   await desktop.getByTestId('reader-mode-panel-lab').click();
   await counter(desktop, '5 / 8');
-  assert.equal(await desktop.getByTestId('panel-lab-bubble-zoom-toggle').getAttribute('aria-pressed'), 'true');
   await shot(desktop, 'second-device');
+  await desktop.getByTestId('panel-lab-menu-btn').click();
+  for (const id of ['panel-lab-bubble-zoom-toggle', 'panel-lab-keep-controls']) {
+    assert.equal(await desktop.getByTestId(id).getAttribute('aria-pressed'), 'true', id);
+  }
+  await shot(desktop, 'second-device-menu');
+  await desktop.keyboard.press('Escape');
   step('a second device gets the cut panels, the place and the settings');
 
   await desktop.getByTestId('panel-lab-next-btn').click();
+  await dialogueText(desktop).waitFor();
+  await shot(desktop, 'desktop-text');
+  await desktop.keyboard.press('Space');
+  await counter(desktop, '6 / 8');
+  await chooseInMenu(desktop, 'panel-lab-mode-scroll');
   await desktop.getByTestId('panel-lab-next-btn').click();
+  await counter(desktop, '7 / 8');
+  await desktop.waitForTimeout(1300);
+  const seventh = await desktop.getByTestId('panel-canvas-7').boundingBox();
+  const scroller = await box(desktop, 'panel-lab-scroll-stage');
+  assert.ok(Math.abs(seventh.y + seventh.height / 2 - (scroller.y + scroller.height / 2)) < 12, 'Next scrolls to the panel');
+  await shot(desktop, 'scroll-mode');
   await counter(desktop, '7 / 8');
   await desktop.waitForTimeout(4500);
   await phone.reload();

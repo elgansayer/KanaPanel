@@ -48,7 +48,7 @@
   "isChromeOSOnly": false,
   "isMetaQuest": false,
   "minSdkVersion": 21,
-  "orientation": "portrait-primary",
+  "orientation": "any",
   "fingerprints": [],
   "additionalTrustedOrigins": []
 }

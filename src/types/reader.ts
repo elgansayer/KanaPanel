@@ -124,6 +124,8 @@ export interface ReaderSettings {
   panelSwipeNext: 'left' | 'right';
   /** Panel Lab enlarges the speech bubble whose text is open. */
   panelZoomToBubble: boolean;
+  /** Panel Lab's controls do not fade away in full screen. */
+  panelKeepControls: boolean;
   ttsVoice: VoiceId;
   ttsRate: number;
 }

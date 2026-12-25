@@ -100,6 +100,7 @@ export function hasSettingsChanged(prev: ReaderSettings | null, next: ReaderSett
     prev.showTranslation !== next.showTranslation ||
     prev.panelSwipeNext !== next.panelSwipeNext ||
     prev.panelZoomToBubble !== next.panelZoomToBubble ||
+    prev.panelKeepControls !== next.panelKeepControls ||
     prev.ttsVoice !== next.ttsVoice ||
     prev.ttsRate !== next.ttsRate
   );

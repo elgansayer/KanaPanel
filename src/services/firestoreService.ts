@@ -340,6 +340,7 @@ export async function ensureUserProfile(
       return sanitizeSettings({
         panelSwipeNext: localSettings.panelSwipeNext,
         panelZoomToBubble: localSettings.panelZoomToBubble,
+        panelKeepControls: localSettings.panelKeepControls,
         ...data.settings,
       });
     }
