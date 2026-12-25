@@ -1,5 +1,5 @@
 import { formatVersionError } from './src/utils/processedComic';
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import { GoogleGenAI } from '@google/genai';
 import { execFile } from 'child_process';
 import crypto from 'crypto';
@@ -36,6 +36,7 @@ import {
   assignDialoguesToDetectedPanels,
   box2dToPixelRect,
   detectPanelBoxesFromGrayscale,
+  findWholePageIndexes,
   mapPageBubbleToPanelBox,
   normalizeBox2d,
   sortMangaPanelBoxesRtl,
@@ -85,6 +86,9 @@ const execFileAsync = promisify(execFile);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+// The project's .env wins over keys exported by the shell, which may belong to other projects.
+dotenv.config({ override: true, quiet: true });
+
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 const PLAY_STORE_MODE = isPlayStoreModeFlag(
@@ -729,13 +733,9 @@ interface CloudDialogueResult {
   bbox?: NormalizedBox2D;
 }
 
-interface CloudPanelDetection {
-  panel_bbox?: NormalizedBox2D;
-  dialogues: CloudDialogueResult[];
-}
-
 interface CloudPageOcrResult {
-  panels: CloudPanelDetection[];
+  panelBoxes: NormalizedBox2D[];
+  /** Page-space bubble boxes. */
   dialogues: CloudDialogueResult[];
 }
 
@@ -766,60 +766,38 @@ const DIALOGUE_ITEM_SCHEMA = {
     box_2d: {
       type: 'array',
       description:
-        'Normalized [ymin, xmin, ymax, xmax] integer bounding box (0 to 1000) of this speech bubble on the FULL page image.',
+        'Normalized [ymin, xmin, ymax, xmax] integer bounding box (0 to 1000) around the text of this bubble on the page.',
       items: { type: 'integer' },
     },
   },
-  required: ['speaker_id', 'original_jp', 'spaced_kana', 'romaji', 'translation_en'],
+  required: ['speaker_id', 'original_jp', 'spaced_kana', 'romaji', 'translation_en', 'box_2d'],
 };
 
-const BATCH_OCR_SCHEMA = {
+const PAGE_OCR_SCHEMA = {
   type: 'object',
   properties: {
-    pages: {
+    panels: {
       type: 'array',
-      description: 'Panel-cut and OCR results for each manga page provided in the input.',
+      description: 'Every panel on the page. A page with one picture has one panel.',
       items: {
         type: 'object',
         properties: {
-          page_number: {
-            type: 'integer',
-            description: 'The exact 1-based page_number labeled before each image.',
-          },
-          panels: {
+          box_2d: {
             type: 'array',
-            description:
-              'Each distinct comic panel frame on this page in strict Japanese manga reading order (top-to-bottom rows, right-to-left columns). For a single-panel full splash page, return 1 panel with box_2d [0, 0, 1000, 1000].',
-            items: {
-              type: 'object',
-              properties: {
-                box_2d: {
-                  type: 'array',
-                  description:
-                    'Normalized [ymin, xmin, ymax, xmax] integer bounding box (0 to 1000) tightly framing this manga panel on the full page.',
-                  items: { type: 'integer' },
-                },
-                dialogues: {
-                  type: 'array',
-                  description:
-                    'Ordered array of Japanese speech bubbles / narration boxes inside THIS panel in strict Japanese reading order (right-to-left, top-to-bottom). Empty array if silent panel.',
-                  items: DIALOGUE_ITEM_SCHEMA,
-                },
-              },
-              required: ['box_2d', 'dialogues'],
-            },
-          },
-          dialogues: {
-            type: 'array',
-            description: 'Fallback flat dialogue array if panels cannot be separated.',
-            items: DIALOGUE_ITEM_SCHEMA,
+            description: '[ymin, xmin, ymax, xmax] of the panel border, 0 to 1000.',
+            items: { type: 'integer' },
           },
         },
-        required: ['page_number', 'panels'],
+        required: ['box_2d'],
       },
     },
+    dialogues: {
+      type: 'array',
+      description: 'Every speech bubble and caption, in Japanese reading order. Empty if the page has no text.',
+      items: DIALOGUE_ITEM_SCHEMA,
+    },
   },
-  required: ['pages'],
+  required: ['panels', 'dialogues'],
 };
 
 function sanitizeCloudDialogueItem(raw: Record<string, unknown>, idx: number): CloudDialogueResult | null {
@@ -839,11 +817,11 @@ function sanitizeCloudDialogueItem(raw: Record<string, unknown>, idx: number): C
 async function detectPanelsByGutterSharp(pageBuffer: Buffer): Promise<NormalizedBox2D[]> {
   try {
     const { data, info } = await sharp(pageBuffer)
-      .resize({ width: 420, withoutEnlargement: true })
+      .resize({ width: 480, withoutEnlargement: true })
       .grayscale()
       .raw()
       .toBuffer({ resolveWithObject: true });
-    return detectPanelBoxesFromGrayscale(new Uint8Array(data), info.width, info.height, 9);
+    return detectPanelBoxesFromGrayscale(new Uint8Array(data), info.width, info.height);
   } catch {
     return [[0, 0, 1000, 1000]];
   }
@@ -856,6 +834,8 @@ async function slicePageIntoCroppedPanels(params: {
   chapterTitle: string;
   aiResult?: CloudPageOcrResult;
   existingDialogues?: DialogueEntry[];
+  /** The page still needs AI text, so its panels keep a link to the whole page. */
+  textPending?: boolean;
   fallbackImageUrl: string;
   destDir: string;
   destUrlPrefix: string;
@@ -868,6 +848,7 @@ async function slicePageIntoCroppedPanels(params: {
     chapterTitle,
     aiResult,
     existingDialogues = [],
+    textPending = false,
     fallbackImageUrl,
     destDir,
     destUrlPrefix,
@@ -878,75 +859,37 @@ async function slicePageIntoCroppedPanels(params: {
   const imgW = meta.width || 0;
   const imgH = meta.height || 0;
 
-  // 1. Collect valid AI-detected panels if present
-  const aiPanelsValid = (aiResult?.panels ?? [])
-    .map((p) => {
-      const box = normalizeBox2d(p.panel_bbox, 80);
-      return box ? { box, dialogues: p.dialogues } : null;
-    })
-    .filter((p): p is { box: NormalizedBox2D; dialogues: CloudDialogueResult[] } => p !== null);
+  const aiBoxes = (aiResult?.panelBoxes ?? []).map((box) => ({ box }));
+  const boxes =
+    aiBoxes.length > 0
+      ? sortMangaPanelBoxesRtl(aiBoxes).map((item) => item.box)
+      : await detectPanelsByGutterSharp(pageBuffer);
+  const dialogues: DialogueEntry[] = aiResult ? aiResult.dialogues : existingDialogues;
+  const pending = textPending ? { uncut_image_url: fallbackImageUrl } : {};
 
-  let chosenBoxes: Array<{ box: NormalizedBox2D; dialogues: DialogueEntry[] }> = [];
-  let splitMode: 'ai' | 'gutter' | 'none' = 'none';
-
-  if (aiPanelsValid.length >= 2) {
-    const ordered = sortMangaPanelBoxesRtl(aiPanelsValid);
-    chosenBoxes = ordered.map((item) => ({
-      box: item.box,
-      dialogues: item.dialogues.map((d) => {
-        const mapped = d.bbox ? mapPageBubbleToPanelBox(d.bbox, item.box) : null;
-        return {
-          speaker_id: d.speaker_id,
-          spaced_kana: d.spaced_kana,
-          original_jp: d.original_jp,
-          ...(d.romaji ? { romaji: d.romaji } : {}),
-          ...(d.translation_en ? { translation_en: d.translation_en } : {}),
-          ...(mapped ? { bbox: mapped } : {}),
-        };
-      }),
-    }));
-    splitMode = 'ai';
-  } else {
-    // Try fast local gutter detection if AI returned 0 or 1 full-page frame (or when running without AI)
-    const gutterBoxes = await detectPanelsByGutterSharp(pageBuffer);
-    const flatDialogues: DialogueEntry[] =
-      aiPanelsValid.length === 1 && aiPanelsValid[0].dialogues.length > 0
-        ? aiPanelsValid[0].dialogues
-        : aiResult && aiResult.dialogues.length > 0
-          ? aiResult.dialogues
-          : existingDialogues;
-
-    if (gutterBoxes.length >= 2) {
-      const distributed = assignDialoguesToDetectedPanels(flatDialogues, gutterBoxes);
-      chosenBoxes = gutterBoxes.map((box, idx) => ({
-        box,
-        dialogues: distributed[idx] ?? [],
-      }));
-      splitMode = aiResult ? 'ai' : 'gutter';
-    } else {
-      // Single-panel splash / already cropped panel — preserve bubble boxes cleanly!
-      const singleBox: NormalizedBox2D = aiPanelsValid[0]?.box ?? [0, 0, 1000, 1000];
-      const remappedDialogues = flatDialogues.map((d) => {
-        const mapped = d.bbox ? mapPageBubbleToPanelBox(d.bbox, singleBox) ?? d.bbox : undefined;
-        return mapped ? { ...d, bbox: mapped } : d;
-      });
-      return {
-        splitMode: aiResult ? 'ai' : 'none',
-        panels: [
-          {
-            panel_id: `${chapterId}_page_${String(pageNumber).padStart(3, '0')}_p01`,
-            page_number: pageNumber,
-            panel_index: 1,
-            image_url: fallbackImageUrl,
-            alt: `${chapterTitle} — Page ${pageNumber}`,
-            is_panel_cut: true,
-            panel_bbox: singleBox,
-            dialogues: remappedDialogues,
-          },
-        ],
-      };
-    }
+  if (boxes.length < 2) {
+    // The whole page is the panel and is shown uncropped, so page-space bubble boxes already fit it.
+    return {
+      splitMode: aiResult ? 'ai' : 'none',
+      panels: [
+        {
+          panel_id: `${chapterId}_page_${String(pageNumber).padStart(3, '0')}_p01`,
+          page_number: pageNumber,
+          panel_index: 1,
+          image_url: fallbackImageUrl,
+          alt: `${chapterTitle} — Page ${pageNumber}`,
+          is_panel_cut: true,
+          panel_bbox: [0, 0, 1000, 1000],
+          dialogues,
+          ...pending,
+        },
+      ],
+    };
   }
+
+  const splitMode = aiBoxes.length > 0 ? 'ai' : 'gutter';
+  const assigned = assignDialoguesToDetectedPanels(dialogues, boxes);
+  const chosenBoxes = boxes.map((box, idx) => ({ box, dialogues: assigned[idx] ?? [] }));
 
   // Physically crop each detected panel into a crisp standalone WebP using Sharp
   if (imgW < 40 || imgH < 40) {
@@ -989,6 +932,7 @@ async function slicePageIntoCroppedPanels(params: {
         is_panel_cut: true,
         panel_bbox: item.box,
         dialogues: item.dialogues,
+        ...pending,
       });
     } catch (cropErr) {
       console.warn(`Panel crop warning ${chapterId} p${pageNumber}#${panelIndex}:`, cropErr);
@@ -1001,6 +945,7 @@ async function slicePageIntoCroppedPanels(params: {
         is_panel_cut: false,
         panel_bbox: item.box,
         dialogues: item.dialogues,
+        ...pending,
       });
     }
   }
@@ -1008,39 +953,31 @@ async function slicePageIntoCroppedPanels(params: {
   return { panels: croppedPanels, splitMode };
 }
 
-async function ocrMangaPagesBatchWithGemini(
-  batch: Array<{ pageNumber: number; webpBuffer: Buffer }>
-): Promise<Map<number, CloudPageOcrResult>> {
+/** Reads one page. Several pages in one request made the model misplace panels and bubbles. */
+async function ocrMangaPageWithGemini(pageBuffer: Buffer): Promise<CloudPageOcrResult> {
   const geminiClient = getGeminiClient();
   if (!geminiClient) {
     throw new Error('Server GEMINI_API_KEY is not configured for cloud OCR conversion.');
   }
 
+  const jpegBuf = await sharp(pageBuffer)
+    .resize({ width: 1000, withoutEnlargement: true })
+    .jpeg({ quality: 88 })
+    .toBuffer();
   const inputParts: Array<
     | { type: 'text'; text: string }
     | { type: 'image'; mime_type: 'image/jpeg'; data: string }
-  > = [];
-
-  for (const item of batch) {
-    const jpegBuf = await sharp(item.webpBuffer)
-      .resize({ width: 920, withoutEnlargement: true })
-      .jpeg({ quality: 80 })
-      .toBuffer();
-    inputParts.push({ type: 'text', text: `--- Page ${item.pageNumber} ---` });
-    inputParts.push({
-      type: 'image',
-      mime_type: 'image/jpeg',
-      data: jpegBuf.toString('base64'),
-    });
-  }
-
-  inputParts.push({
-    type: 'text',
-    text:
-      `For each labeled manga page (${batch.map((b) => b.pageNumber).join(', ')}): ` +
-      '1) Detect every distinct comic panel frame with tight [ymin, xmin, ymax, xmax] box_2d coordinates (0..1000) in Japanese reading order (top-to-bottom rows, right-to-left columns). ' +
-      '2) Inside each panel, extract every speech bubble / narration box in Japanese reading order with its [ymin, xmin, ymax, xmax] box_2d (0..1000 on the full page), original_jp, spaced_kana (pure hiragana/katakana with single spaces between words, ZERO kanji), romaji, and translation_en.',
-  });
+  > = [
+    { type: 'image', mime_type: 'image/jpeg', data: jpegBuf.toString('base64') },
+    {
+      type: 'text',
+      text:
+        'This is one Japanese manga page. Detect every panel (frame) and return its box_2d around the panel border. ' +
+        'Two pictures separated by a border line or a gutter are two panels, even when the line is thin, slanted, or the gutter is black. ' +
+        'Panels may run off the page edge. A page with one picture is one panel. ' +
+        'Then detect every speech bubble and caption, and return the box_2d around its text with its transcription, reading, romaji and translation.',
+    },
+  ];
 
   const modelsToTry: Array<{ model: string; thinking: 'minimal' | 'low' }> = [
     { model: 'gemini-helium', thinking: 'minimal' },
@@ -1058,12 +995,10 @@ async function ocrMangaPagesBatchWithGemini(
         model: cfg.model,
         system_instruction:
           'You are an expert Japanese manga panel-segmentation, OCR, and accessibility engine for visually impaired readers. ' +
-          'For each page, segment EVERY individual manga panel frame accurately using normalized [ymin, xmin, ymax, xmax] (0 to 1000) coordinates in Japanese manga reading order (top-to-bottom, right-to-left). ' +
-          'Inside each panel, transcribe all dialogue speech bubbles and narration boxes in strict Japanese reading order and return each bubble\'s tight [ymin, xmin, ymax, xmax] (0 to 1000) box_2d relative to the FULL page image. ' +
+          'All boxes are [ymin, xmin, ymax, xmax], 0 to 1000, relative to the page image. List dialogue in Japanese reading order. ' +
           'Skip tiny background sound effects unless meaningful. ' +
           'In spaced_kana, convert EVERY kanji into hiragana while KEEPING existing katakana words in katakana (e.g. ステロイド stays ステロイド, ヒーロー stays ヒーロー), and separate whole words and particles with single spaces (wakachigaki) — NEVER leave any kanji inside spaced_kana. ' +
-          'Keep conjugated verbs and adjectives together as one word (e.g. つづいています, おわっちまった, だった, おとされた — NEVER split off て/た/ます/ない/っ/ー/〜 or split repeated scream vowels like あああ into separate spaces), and do not put spaces before punctuation (。、！？…). ' +
-          'If a panel has no spoken dialogue, still include the panel box_2d with an empty dialogues array.',
+          'Keep conjugated verbs and adjectives together as one word (e.g. つづいています, おわっちまった, だった, おとされた — NEVER split off て/た/ます/ない/っ/ー/〜 or split repeated scream vowels like あああ into separate spaces), and do not put spaces before punctuation (。、！？…).',
         input: inputParts,
         generation_config: {
           thinking_level: cfg.thinking,
@@ -1071,7 +1006,7 @@ async function ocrMangaPagesBatchWithGemini(
         response_format: {
           type: 'text',
           mime_type: 'application/json',
-          schema: BATCH_OCR_SCHEMA,
+          schema: PAGE_OCR_SCHEMA,
         },
         store: false,
       });
@@ -1094,47 +1029,48 @@ async function ocrMangaPagesBatchWithGemini(
     throw lastErr instanceof Error ? lastErr : new Error('Cloud OCR failed after retries.');
   }
 
-  const rawText = interaction.output_text?.trim() || '{"pages":[]}';
-  const parsed = JSON.parse(rawText) as {
-    pages?: Array<{
-      page_number?: number;
-      panels?: Array<{ box_2d?: unknown; dialogues?: Array<Record<string, unknown>> }>;
-      dialogues?: Array<Record<string, unknown>>;
-    }>;
+  const parsed = JSON.parse(interaction.output_text?.trim() || '{}') as {
+    panels?: Array<{ box_2d?: unknown }>;
+    dialogues?: Array<Record<string, unknown>>;
   };
-  const resultMap = new Map<number, CloudPageOcrResult>();
-  if (!Array.isArray(parsed.pages)) return resultMap;
-
-  for (const pageEntry of parsed.pages) {
-    const pNum = Number(pageEntry?.page_number);
-    if (!Number.isFinite(pNum)) continue;
-
-    const parsedPanels: CloudPanelDetection[] = Array.isArray(pageEntry.panels)
-      ? pageEntry.panels
-          .map((rawPanel) => {
-            const panelBox = normalizeBox2d(rawPanel?.box_2d, 70) ?? undefined;
-            const dList = Array.isArray(rawPanel?.dialogues)
-              ? rawPanel.dialogues
-                  .map((d, i) => sanitizeCloudDialogueItem(d, i))
-                  .filter((d): d is CloudDialogueResult => d !== null)
-              : [];
-            return { panel_bbox: panelBox, dialogues: dList };
-          })
-          .filter((p) => Boolean(p.panel_bbox) || p.dialogues.length > 0)
-      : [];
-
-    const fallbackDialogues: CloudDialogueResult[] = Array.isArray(pageEntry.dialogues)
-      ? pageEntry.dialogues
-          .map((d, i) => sanitizeCloudDialogueItem(d, i))
-          .filter((d): d is CloudDialogueResult => d !== null)
-      : parsedPanels.flatMap((p) => p.dialogues);
-
-    resultMap.set(pNum, {
-      panels: parsedPanels,
-      dialogues: fallbackDialogues,
-    });
+  if (!Array.isArray(parsed.panels) || !Array.isArray(parsed.dialogues)) {
+    throw new Error('Cloud OCR returned an incomplete page.');
   }
-  return resultMap;
+  return {
+    panelBoxes: parsed.panels
+      .map((panel) => normalizeBox2d(panel?.box_2d, 50))
+      .filter((box): box is NormalizedBox2D => box !== null),
+    dialogues: parsed.dialogues
+      .map((d, i) => sanitizeCloudDialogueItem(d, i))
+      .filter((d): d is CloudDialogueResult => d !== null),
+  };
+}
+
+const OCR_PAGE_CONCURRENCY = 4;
+
+/** Reads pages in parallel, trying each twice. A page missing from `results` could not be read. */
+async function ocrMangaPages<K>(
+  pages: Array<{ key: K; buffer: Buffer }>,
+  label: string
+): Promise<{ results: Map<K, CloudPageOcrResult>; lastError: string | null }> {
+  const results = new Map<K, CloudPageOcrResult>();
+  let lastError: string | null = null;
+  const queue = [...pages];
+  const worker = async () => {
+    for (let page = queue.shift(); page; page = queue.shift()) {
+      for (let attempt = 0; attempt < 2 && !results.has(page.key); attempt += 1) {
+        try {
+          results.set(page.key, await ocrMangaPageWithGemini(page.buffer));
+        } catch (err) {
+          const body = err && typeof err === 'object' && 'body' in err ? String(err.body || '') : '';
+          lastError = `${err instanceof Error ? err.message : String(err)}${body ? ` — ${body.slice(0, 300)}` : ''}`;
+          console.warn(`OCR warning ${label} page ${String(page.key)}:`, lastError);
+        }
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: OCR_PAGE_CONCURRENCY }, worker));
+  return { results, lastError };
 }
 
 async function convertSingleChapterCloud(params: {
@@ -1190,7 +1126,7 @@ async function convertSingleChapterCloud(params: {
     };
   }
 
-  // Descramble pages, run Gemini panel+bubble OCR in 4-page batches, and physically crop panels
+  // Descramble pages, read them with Gemini, and physically crop panels
   const pagePanelGroups: Array<Array<Record<string, unknown>>> = new Array(mainPages.length);
   const pageEntries = mainPages
     .map((p, idx) => {
@@ -1206,83 +1142,57 @@ async function convertSingleChapterCloud(params: {
     })
     .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
 
-  const pagesPerBatch = 4;
-  const batches: Array<typeof pageEntries> = [];
-  for (let i = 0; i < pageEntries.length; i += pagesPerBatch) {
-    batches.push(pageEntries.slice(i, i + pagesPerBatch));
+  const label = `${seriesSlug}/${chapterId}`;
+  const descrambled = new Map<number, Buffer>();
+  await Promise.all(
+    pageEntries.map(async (entry) => {
+      try {
+        descrambled.set(entry.pageNumber, await descramblePageToWebp(entry.validSrc, scrambleMode));
+      } catch (err) {
+        console.warn(`Descramble warning ${label} page ${entry.pageNumber}:`, err);
+      }
+    })
+  );
+
+  const { results: ocrByPage, lastError } = await ocrMangaPages(
+    Array.from(descrambled, ([key, buffer]) => ({ key, buffer })),
+    label
+  );
+  if (descrambled.size > 0 && ocrByPage.size === 0) {
+    throw new Error(`Cloud Gemini OCR failed: ${lastError}`);
   }
 
-  let succeededBatches = 0;
-  let lastOcrError: string | null = null;
   let anyAiSplit = false;
-  const batchConcurrency = 2;
-  const destUrlPrefix = `/data/processed/${seriesSlug}/${chapterId}`;
-
-  for (let start = 0; start < batches.length; start += batchConcurrency) {
-    const group = batches.slice(start, start + batchConcurrency);
-    await Promise.all(
-      group.map(async (batch) => {
-        const descrambled = new Map<number, Buffer>();
-        const ocrInputs: Array<{ pageNumber: number; webpBuffer: Buffer }> = [];
-        for (const entry of batch) {
-          try {
-            const webpBuffer = await descramblePageToWebp(entry.validSrc, scrambleMode);
-            descrambled.set(entry.pageNumber, webpBuffer);
-            ocrInputs.push({ pageNumber: entry.pageNumber, webpBuffer });
-          } catch (err) {
-            console.warn(`Descramble warning ${seriesSlug}/${chapterId} page ${entry.pageNumber}:`, err);
-          }
-        }
-
-        let ocrMap = new Map<number, CloudPageOcrResult>();
-        if (ocrInputs.length > 0) {
-          try {
-            ocrMap = await ocrMangaPagesBatchWithGemini(ocrInputs);
-            succeededBatches += 1;
-          } catch (err) {
-            const errBody =
-              err && typeof err === 'object' && 'body' in err ? String((err as { body?: unknown }).body || '') : '';
-            lastOcrError = `${err instanceof Error ? err.message : String(err)}${errBody ? ` — ${errBody.slice(0, 300)}` : ''}`;
-            console.warn(`OCR batch warning ${seriesSlug}/${chapterId}:`, lastOcrError);
-          }
-        }
-
-        for (const entry of batch) {
-          const pageBuf = descrambled.get(entry.pageNumber);
-          const aiPage = ocrMap.get(entry.pageNumber);
-          if (pageBuf) {
-            const sliced = await slicePageIntoCroppedPanels({
-              pageBuffer: pageBuf,
-              pageNumber: entry.pageNumber,
-              chapterId,
-              chapterTitle: title,
-              aiResult: aiPage,
-              fallbackImageUrl: entry.imageUrl,
-              destDir: chapterDir,
-              destUrlPrefix,
-              filePrefix: `page_${String(entry.pageNumber).padStart(3, '0')}`,
-            });
-            if (sliced.splitMode === 'ai') anyAiSplit = true;
-            pagePanelGroups[entry.idx] = sliced.panels;
-          } else {
-            pagePanelGroups[entry.idx] = [
-              {
-                panel_id: `${chapterId}_page_${String(entry.pageNumber).padStart(3, '0')}`,
-                page_number: entry.pageNumber,
-                panel_index: 1,
-                image_url: entry.imageUrl,
-                alt: `${title} — Page ${entry.pageNumber}`,
-                dialogues: aiPage?.dialogues ?? [],
-              },
-            ];
-          }
-        }
-      })
-    );
-  }
-
-  if (batches.length > 0 && succeededBatches === 0 && lastOcrError) {
-    throw new Error(`Cloud Gemini OCR failed: ${lastOcrError}`);
+  for (const entry of pageEntries) {
+    const pageBuffer = descrambled.get(entry.pageNumber);
+    if (!pageBuffer) {
+      pagePanelGroups[entry.idx] = [
+        {
+          panel_id: `${chapterId}_page_${String(entry.pageNumber).padStart(3, '0')}`,
+          page_number: entry.pageNumber,
+          panel_index: 1,
+          image_url: entry.imageUrl,
+          alt: `${title} — Page ${entry.pageNumber}`,
+          dialogues: [],
+        },
+      ];
+      continue;
+    }
+    const aiResult = ocrByPage.get(entry.pageNumber);
+    const sliced = await slicePageIntoCroppedPanels({
+      pageBuffer,
+      pageNumber: entry.pageNumber,
+      chapterId,
+      chapterTitle: title,
+      aiResult,
+      textPending: !aiResult,
+      fallbackImageUrl: entry.imageUrl,
+      destDir: chapterDir,
+      destUrlPrefix: `/data/processed/${seriesSlug}/${chapterId}`,
+      filePrefix: `page_${String(entry.pageNumber).padStart(3, '0')}`,
+    });
+    if (sliced.splitMode === 'ai') anyAiSplit = true;
+    pagePanelGroups[entry.idx] = sliced.panels;
   }
 
   const cleanPanels = sortRawPanelsInReadingOrder(pagePanelGroups.flat().filter(Boolean));
@@ -3452,43 +3362,14 @@ async function startServer() {
           });
         }
 
-        // Run Gemini Vision batch panel-cut + OCR (4 pages/batch, concurrency 2)
-        const pagesPerBatch = 4;
-        const batches: Array<typeof pageRecords> = [];
-        for (let i = 0; i < pageRecords.length; i += pagesPerBatch) {
-          batches.push(pageRecords.slice(i, i + pagesPerBatch));
-        }
-
-        const ocrByPage = new Map<number, CloudPageOcrResult>();
-        let succeededBatches = 0;
-        const ocrErrors: string[] = [];
-        const batchConcurrency = 2;
-
-        for (let start = 0; start < batches.length; start += batchConcurrency) {
-          const group = batches.slice(start, start + batchConcurrency);
-          await Promise.all(
-            group.map(async (batch) => {
-              try {
-                const map = await ocrMangaPagesBatchWithGemini(
-                  batch.map((p) => ({ pageNumber: p.pageNumber, webpBuffer: p.webpBuffer }))
-                );
-                for (const [pNum, pageRes] of map.entries()) {
-                  ocrByPage.set(pNum, pageRes);
-                }
-                succeededBatches += 1;
-              } catch (err) {
-                const errMsg = err instanceof Error ? err.message : String(err);
-                ocrErrors.push(errMsg);
-                console.warn(`Cloud upload OCR batch warning ${seriesSlug}/${chapterId}:`, errMsg);
-              }
-            })
-          );
-        }
-
-        if (batches.length > 0 && succeededBatches === 0 && ocrErrors.length > 0) {
+        const { results: ocrByPage, lastError } = await ocrMangaPages(
+          pageRecords.map((p) => ({ key: p.pageNumber, buffer: p.webpBuffer })),
+          `${seriesSlug}/${chapterId}`
+        );
+        if (pageRecords.length > 0 && ocrByPage.size === 0) {
           refundReservedCreditOnce();
           res.status(502).json({
-            error: `Cloud AI OCR failed while reading pages (your credit was automatically refunded): ${ocrErrors[ocrErrors.length - 1].slice(0, 160)}`,
+            error: `Cloud AI OCR failed while reading pages (your credit was automatically refunded): ${(lastError ?? 'no answer').slice(0, 160)}`,
             quota: cloudCreditLedger.getQuota(verifiedUser.uid, userIsAdmin),
           });
           return;
@@ -3505,6 +3386,7 @@ async function startServer() {
             chapterId,
             chapterTitle,
             aiResult: ocrByPage.get(p.pageNumber),
+            textPending: !ocrByPage.has(p.pageNumber),
             fallbackImageUrl: p.imageUrl,
             destDir: chapterDir,
             destUrlPrefix: uploadUrlPrefix,
@@ -3661,8 +3543,8 @@ async function startServer() {
         : chapterId;
     const requestedAi = body.useAi !== false;
 
-    if (rawPanels.length === 0 || rawPanels.length > 80) {
-      res.status(400).json({ error: 'Provide between 1 and 80 panels to split.' });
+    if (rawPanels.length === 0 || rawPanels.length > 600) {
+      res.status(400).json({ error: 'Provide between 1 and 600 panels to split.' });
       return;
     }
 
@@ -3697,11 +3579,11 @@ async function startServer() {
       .createHash('sha256')
       .update(
         JSON.stringify({
-          v: 1,
+          v: 2,
           seriesSlug,
           chapterId,
           useAi,
-          urls: rawPanels.map((p) => String(p.image_url || '')),
+          urls: rawPanels.map((p) => [String(p.image_url || ''), String(p.uncut_image_url || '')]),
         })
       )
       .digest('hex')
@@ -3729,8 +3611,8 @@ async function startServer() {
       if (cleanUrl.startsWith('/api/gigaviewer/page?')) {
         try {
           const u = new URL(cleanUrl, 'http://localhost');
-          const rawSrc = u.searchParams.get('url') || '';
-          const scramble = u.searchParams.get('scramble') === 'baku' ? 'baku' : 'none';
+          const rawSrc = u.searchParams.get('src') || '';
+          const scramble = u.searchParams.get('scramble') === 'none' ? 'none' : 'baku';
           const validSrc = validateCdnImageUrl(rawSrc);
           if (!validSrc) return null;
           return await descramblePageToWebp(validSrc, scramble);
@@ -3760,46 +3642,53 @@ async function startServer() {
     };
 
     try {
-      const pageInputs: Array<{
-        pageNumber: number;
-        imageUrl: string;
-        alt: string;
-        existingDialogues: DialogueEntry[];
-        buffer: Buffer | null;
-      }> = [];
-
-      for (let i = 0; i < rawPanels.length; i += 1) {
-        const p = rawPanels[i];
-        const imageUrl = typeof p.image_url === 'string' ? p.image_url : '';
-        const pageNumber =
-          typeof p.page_number === 'number' && Number.isFinite(p.page_number) ? p.page_number : i + 1;
-        const alt = typeof p.alt === 'string' ? p.alt : `${chapterTitle} — Page ${pageNumber}`;
-        const existingDialogues = Array.isArray(p.dialogues)
-          ? (p.dialogues as DialogueEntry[])
-          : [];
-        const buffer = await loadSafePanelBuffer(imageUrl);
-        pageInputs.push({ pageNumber, imageUrl, alt, existingDialogues, buffer });
-      }
-
-      const aiByPage = new Map<number, CloudPageOcrResult>();
-      if (useAi) {
-        const validInputs = pageInputs
-          .filter((item): item is typeof item & { buffer: Buffer } => Boolean(item.buffer))
-          .map((item) => ({ pageNumber: item.pageNumber, webpBuffer: item.buffer }));
-
-        const pagesPerBatch = 4;
-        for (let i = 0; i < validInputs.length; i += pagesPerBatch) {
-          const batch = validInputs.slice(i, i + pagesPerBatch);
-          try {
-            const batchMap = await ocrMangaPagesBatchWithGemini(batch);
-            for (const [pNum, resPage] of batchMap.entries()) {
-              aiByPage.set(pNum, resPage);
-            }
-          } catch (err) {
-            console.warn(`On-demand AI split warning ${seriesSlug}/${chapterId}:`, err);
-          }
+      // Work on whole pages only. Panels that are already cut pass through, except that a page still
+      // waiting for its text is read again from the original page and replaces its old panels.
+      const wholePages = findWholePageIndexes(rawPanels);
+      const pageInputs: Array<{ pageNumber: number; imageUrl: string; replaces: number[]; buffer: Buffer | null }> = [];
+      const pendingByUrl = new Map<string, (typeof pageInputs)[number]>();
+      rawPanels.forEach((p, i) => {
+        const uncutUrl = useAi && typeof p.uncut_image_url === 'string' ? p.uncut_image_url : '';
+        const known = uncutUrl ? pendingByUrl.get(uncutUrl) : undefined;
+        if (known) {
+          known.replaces.push(i);
+          return;
         }
+        if (!uncutUrl && !wholePages.has(i)) return;
+        const input = {
+          pageNumber: typeof p.page_number === 'number' && Number.isFinite(p.page_number) ? p.page_number : i + 1,
+          imageUrl: uncutUrl || String(p.image_url || ''),
+          replaces: [i],
+          buffer: null,
+        };
+        pageInputs.push(input);
+        if (uncutUrl) pendingByUrl.set(uncutUrl, input);
+      });
+      if (pageInputs.length > 80) {
+        res.status(400).json({ error: 'Provide at most 80 pages to split.' });
+        return;
       }
+
+      await Promise.all(
+        pageInputs.map(async (item) => {
+          item.buffer = await loadSafePanelBuffer(item.imageUrl).catch(() => null);
+        })
+      );
+      const loaded = pageInputs.filter((item): item is typeof item & { buffer: Buffer } => item.buffer !== null);
+      if (pageInputs.length > 0 && loaded.length === 0) {
+        res.status(502).json({ error: 'The page images could not be loaded. Please try again.' });
+        return;
+      }
+
+      const aiByPage = useAi
+        ? (
+            await ocrMangaPages(
+              loaded.map((item) => ({ key: item.imageUrl, buffer: item.buffer })),
+              `${seriesSlug}/${chapterId}`
+            )
+          ).results
+        : new Map<string, CloudPageOcrResult>();
+      const aiFailedPages = useAi ? loaded.filter((item) => !aiByPage.has(item.imageUrl)).length : 0;
 
       const panelDestDir = sourceLocation
         ? path.dirname(splitCachePath)
@@ -3807,30 +3696,28 @@ async function startServer() {
       const panelUrlPrefix = sourceLocation
         ? `${uploadStore.urlOf(sourceLocation)}/splits/${cacheFingerprint}`
         : `/data/cache/panels/${cacheFingerprint}`;
-      const outputPanels: Array<Record<string, unknown>> = [];
+      const replaced = new Set(loaded.flatMap((item) => item.replaces));
+      const outputPanels = rawPanels.filter((_, i) => !replaced.has(i));
       let usedAiAny = false;
       let usedGutterAny = false;
 
-      for (let i = 0; i < pageInputs.length; i += 1) {
-        const item = pageInputs[i];
-        if (!item.buffer) {
-          outputPanels.push({
-            ...rawPanels[i],
-            panel_index: i + 1,
-          });
-          continue;
-        }
+      for (const item of loaded) {
+        const aiResult = aiByPage.get(item.imageUrl);
+        const original = rawPanels[item.replaces[0]];
+        const existingDialogues =
+          !original.uncut_image_url && Array.isArray(original.dialogues) ? (original.dialogues as DialogueEntry[]) : [];
         const sliced = await slicePageIntoCroppedPanels({
           pageBuffer: item.buffer,
           pageNumber: item.pageNumber,
           chapterId,
           chapterTitle,
-          aiResult: aiByPage.get(item.pageNumber),
-          existingDialogues: item.existingDialogues,
+          aiResult,
+          existingDialogues,
+          textPending: !aiResult && existingDialogues.length === 0,
           fallbackImageUrl: item.imageUrl,
           destDir: panelDestDir,
           destUrlPrefix: panelUrlPrefix,
-          filePrefix: `pg_${String(i + 1).padStart(3, '0')}`,
+          filePrefix: `pg_${String(item.replaces[0] + 1).padStart(3, '0')}`,
         });
         if (sliced.splitMode === 'ai') usedAiAny = true;
         if (sliced.splitMode === 'gutter') usedGutterAny = true;
@@ -3844,10 +3731,14 @@ async function startServer() {
         panelSplitMode: splitMode,
         originalCount: rawPanels.length,
         panelCount: sortedPanels.length,
+        aiFailedPages,
       };
 
-      await fs.promises.mkdir(path.dirname(splitCachePath), { recursive: true });
-      await fs.promises.writeFile(splitCachePath, JSON.stringify(responsePayload, null, 2), 'utf-8');
+      // A partial result is not cached, so trying again can finish it.
+      if (loaded.length === pageInputs.length && aiFailedPages === 0) {
+        await fs.promises.mkdir(path.dirname(splitCachePath), { recursive: true });
+        await fs.promises.writeFile(splitCachePath, JSON.stringify(responsePayload, null, 2), 'utf-8');
+      }
 
       res.json({ ...responsePayload, cached: false });
     } catch (err) {

@@ -42,6 +42,7 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   showSpeakerLabels: true,
   showRomaji: false,
   showTranslation: false,
+  panelSwipeNext: 'left',
   ttsVoice: 'Kore',
   ttsRate: 1.0,
 };
@@ -185,6 +186,7 @@ export function sanitizeSettings(raw: unknown): ReaderSettings {
     showRomaji: typeof obj.showRomaji === 'boolean' ? obj.showRomaji : DEFAULT_SETTINGS.showRomaji,
     showTranslation:
       typeof obj.showTranslation === 'boolean' ? obj.showTranslation : DEFAULT_SETTINGS.showTranslation,
+    panelSwipeNext: obj.panelSwipeNext === 'right' ? 'right' : 'left',
     ttsVoice: sanitizeVoiceId(obj.ttsVoice),
     ttsRate: sanitizeSpeechRate(obj.ttsRate),
   };

@@ -29,7 +29,7 @@ import {
   shouldInsertSpaceBetweenTokens,
   type ResolvedWordToken,
 } from '../utils/japaneseLanguage';
-import { chapterCanBePanelSplit, resolveBubbleHotspots } from '../utils/panelSplitter';
+import { pendingPanelWork, resolveBubbleHotspots } from '../utils/panelSplitter';
 import type { SyncTokenInput } from '../utils/speechSync';
 import {
   getFontCssFamily,
@@ -79,7 +79,6 @@ interface InteractivePanelCanvasProps {
   compactStage?: boolean;
   onSelectBubble: (dialogueIndex: number) => void;
   onToggleFirstBubble: () => void;
-  onZoomPanel: (panel: PanelData, panelNumber: number) => void;
 }
 
 const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
@@ -91,7 +90,6 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
   compactStage = false,
   onSelectBubble,
   onToggleFirstBubble,
-  onZoomPanel,
 }) => {
   const [imageError, setImageError] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
@@ -217,27 +215,6 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
               </button>
             );
           })}
-
-        {/* Subtle zoom affordance in top-left corner so it never collides with bottom controls */}
-        {imageLoaded && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onZoomPanel(panel, panelNumber);
-            }}
-            aria-label={`Zoom panel ${panelNumber}`}
-            className="absolute top-2.5 left-2.5 min-h-[40px] min-w-[40px] px-2.5 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 backdrop-blur-md transition-opacity opacity-85 hover:opacity-100"
-            style={{
-              backgroundColor: 'rgba(15, 23, 42, 0.72)',
-              borderColor: 'rgba(255, 255, 255, 0.22)',
-              color: '#ffffff',
-            }}
-          >
-            <ZoomIn className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className="hidden sm:inline">Zoom</span>
-          </button>
-        )}
       </div>
     </div>
   );
@@ -275,6 +252,8 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   const [dragOffsetX, setDragOffsetX] = useState(0);
 
   const dragStartRef = useRef<{ x: number; y: number; active: boolean } | null>(null);
+  // A swipe may start on a bubble; its release must not also count as a tap.
+  const draggedRef = useRef(false);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const scrollCardRefs = useRef<Array<HTMLDivElement | null>>([]);
 
@@ -293,7 +272,9 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
       ? activeDialogues[selectedDialogueIndex]
       : null;
 
-  const canSplitMore = useMemo(() => chapterCanBePanelSplit(panels), [panels]);
+  const panelWork = useMemo(() => pendingPanelWork(panels, isSignedIn), [panels, isSignedIn]);
+  // +1 when swiping left opens the next panel, -1 when swiping right does (Japanese page order).
+  const leftStep = settings.panelSwipeNext === 'right' ? -1 : 1;
 
   const goToPanel = useCallback(
     (nextIndex: number) => {
@@ -327,15 +308,15 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
         setSelectedDialogueIndex(null);
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
-        goToPanel(safeIndex + 1);
+        goToPanel(safeIndex + leftStep);
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        goToPanel(safeIndex - 1);
+        goToPanel(safeIndex - leftStep);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [goToPanel, safeIndex, selectedDialogueIndex]);
+  }, [goToPanel, leftStep, safeIndex, selectedDialogueIndex]);
 
   // Track active panel automatically while vertical snap-scrolling
   useEffect(() => {
@@ -373,7 +354,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (navMode !== 'swipe') return;
-    if ((e.target as HTMLElement)?.closest('button')) return;
+    draggedRef.current = false;
     dragStartRef.current = { x: e.clientX, y: e.clientY, active: true };
     setDragOffsetX(0);
   };
@@ -383,6 +364,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     const dx = e.clientX - dragStartRef.current.x;
     const dy = e.clientY - dragStartRef.current.y;
     if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 8) {
+      draggedRef.current = true;
       setDragOffsetX(Math.max(-140, Math.min(140, dx)));
     }
   };
@@ -392,11 +374,8 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     const finalDx = dragOffsetX;
     dragStartRef.current = null;
     setDragOffsetX(0);
-    if (finalDx <= -52 && safeIndex < totalPanels - 1) {
-      goToPanel(safeIndex + 1);
-    } else if (finalDx >= 52 && safeIndex > 0) {
-      goToPanel(safeIndex - 1);
-    }
+    if (finalDx <= -52) goToPanel(safeIndex + leftStep);
+    else if (finalDx >= 52) goToPanel(safeIndex - leftStep);
   };
 
   const handleToggleTextDock = () => {
@@ -407,6 +386,14 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
       setSelectedDialogueIndex(0);
     }
   };
+
+  const labSectionRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 640 && labSectionRef.current) {
+      labSectionRef.current.scrollIntoView({ behavior: 'auto', block: 'start' });
+    }
+  }, []);
 
   const fontFamily = getFontCssFamily(settings.fontFamily);
   const lineHeight = LINE_HEIGHT_VALUES[settings.lineHeight];
@@ -442,14 +429,6 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   const activeRomaji = activeDialogue ? resolveDialogueRomaji(activeDialogue) : '';
   const activeTranslation = activeDialogue ? resolveDialogueTranslation(activeDialogue) : '';
 
-  const labSectionRef = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined' && window.innerWidth < 640 && labSectionRef.current) {
-      labSectionRef.current.scrollIntoView({ behavior: 'auto', block: 'start' });
-    }
-  }, []);
-
   return (
     <section
       ref={labSectionRef}
@@ -459,7 +438,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     >
       {/* Compact Panel Lab Mode Toolbar */}
       <div
-        className="px-4 sm:px-6 py-3 border-b flex flex-wrap items-center justify-between gap-2.5"
+        className="px-3 sm:px-6 py-2 sm:py-3 border-b flex flex-wrap items-center justify-between gap-2"
         style={{
           borderColor: 'var(--reader-border)',
           backgroundColor: 'var(--reader-surface)',
@@ -523,13 +502,13 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
             ) : (
               <EyeOff className="w-4 h-4 shrink-0" aria-hidden="true" />
             )}
-            <span>Bubble Hints</span>
+            <span className="sr-only sm:not-sr-only">Bubble Hints</span>
           </button>
         </div>
 
         {/* Backend Panel Splitter button when pages haven't been cut yet */}
         <div className="flex items-center gap-2">
-          {STORE_BUILD ? null : canSplitMore ? (
+          {STORE_BUILD ? null : panelWork ? (
             <button
               type="button"
               disabled={splittingPanels}
@@ -549,15 +528,15 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
               )}
               <span>
                 {splittingPanels
-                  ? 'Cutting panels...'
-                  : isSignedIn
-                    ? 'Cut Panels (AI)'
+                  ? 'Working...'
+                  : panelWork === 'read-text'
+                    ? 'Read Missing Text'
                     : 'Cut Panels'}
               </span>
             </button>
           ) : (
             <span
-              className="text-xs font-semibold tabular-nums"
+              className="hidden sm:inline text-xs font-semibold tabular-nums"
               style={{ color: 'var(--reader-text-muted)' }}
             >
               {chapter.panel_split_mode === 'ai'
@@ -592,7 +571,12 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerEnd}
           onPointerCancel={handlePointerEnd}
-          className="relative w-full px-3 sm:px-6 py-5 sm:py-6 flex flex-col items-center justify-center min-h-[46vh] touch-pan-y overflow-hidden"
+          onClickCapture={(e) => {
+            if (!draggedRef.current) return;
+            draggedRef.current = false;
+            e.stopPropagation();
+          }}
+          className="relative w-full px-2 sm:px-6 py-2 sm:py-6 flex flex-col items-center justify-center min-h-[46vh] touch-pan-y overflow-hidden"
           style={{ backgroundColor: 'var(--reader-panel-bg)' }}
         >
           <div
@@ -610,7 +594,6 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
               compactStage={selectedDialogueIndex !== null}
               onSelectBubble={(idx) => setSelectedDialogueIndex(idx)}
               onToggleFirstBubble={handleToggleTextDock}
-              onZoomPanel={onZoomPanel}
             />
           </div>
 
@@ -692,7 +675,6 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                       idx === safeIndex && prev !== null ? null : 0
                     );
                   }}
-                  onZoomPanel={onZoomPanel}
                 />
               </div>
             );
@@ -985,7 +967,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
 
         {/* Compact Always-Available Bottom Bar: Prev / Progress / Text Button / Next */}
         <div className="px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
+          <div className={`flex items-center gap-1.5 ${leftStep < 0 ? 'flex-row-reverse' : ''}`}>
             <button
               type="button"
               data-testid="panel-lab-prev-btn"
@@ -1002,8 +984,9 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                 color: 'var(--reader-text)',
               }}
             >
-              <ChevronLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {leftStep > 0 && <ChevronLeft className="w-4 h-4 shrink-0" aria-hidden="true" />}
               <span className="hidden sm:inline">{safeIndex > 0 ? 'Prev' : 'Prev Ch.'}</span>
+              {leftStep < 0 && <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />}
             </button>
 
             <button
@@ -1022,10 +1005,11 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                 color: 'var(--reader-text)',
               }}
             >
+              {leftStep < 0 && <ChevronLeft className="w-4 h-4 shrink-0" aria-hidden="true" />}
               <span className="hidden sm:inline">
                 {safeIndex < totalPanels - 1 ? 'Next' : 'Next Ch.'}
               </span>
-              <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {leftStep > 0 && <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />}
             </button>
           </div>
 
@@ -1039,10 +1023,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
               {safeIndex + 1} / {totalPanels}
             </span>
             {activePanel.page_number !== undefined && (
-              <>
-                <span aria-hidden="true"> · </span>
-                <span>P.{activePanel.page_number}</span>
-              </>
+              <span className="hidden sm:inline"> · P.{activePanel.page_number}</span>
             )}
           </div>
 
@@ -1070,8 +1051,23 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                   ? 'No Text'
                   : selectedDialogueIndex !== null
                     ? `Text ${selectedDialogueIndex + 1}/${activeDialogues.length}`
-                    : `Show Text (${activeDialogues.length})`}
+                    : `Text (${activeDialogues.length})`}
               </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="panel-lab-zoom-btn"
+              onClick={() => onZoomPanel(activePanel, safeIndex + 1)}
+              aria-label={`Zoom panel ${safeIndex + 1}`}
+              className="min-h-[44px] min-w-[44px] rounded-xl border inline-flex items-center justify-center"
+              style={{
+                borderColor: 'var(--reader-border)',
+                backgroundColor: 'var(--reader-bg)',
+                color: 'var(--reader-text)',
+              }}
+            >
+              <ZoomIn className="w-4 h-4" aria-hidden="true" />
             </button>
 
             <button

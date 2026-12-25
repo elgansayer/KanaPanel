@@ -3,14 +3,15 @@ import assert from 'node:assert/strict';
 import {
   assignDialoguesToDetectedPanels,
   box2dToPixelRect,
-  chapterCanBePanelSplit,
   detectPanelBoxesFromGrayscale,
+  findWholePageIndexes,
   mapPageBubbleToPanelBox,
   normalizeBox2d,
+  pendingPanelWork,
   resolveBubbleHotspots,
   sortMangaPanelBoxesRtl,
 } from './panelSplitter';
-import type { DialogueEntry, NormalizedBox2D } from '../types/reader';
+import type { DialogueEntry, NormalizedBox2D, PanelData } from '../types/reader';
 
 test('normalizeBox2d validates, orders swapped edges, and clamps to 0..1000', () => {
   assert.deepEqual(normalizeBox2d([100, 200, 450, 700]), [100, 200, 450, 700]);
@@ -136,33 +137,56 @@ test('resolveBubbleHotspots converts exact boxes and creates fallback touch anch
   assert.ok(spots[1].widthPct >= 10 && spots[1].heightPct >= 10);
 });
 
-test('chapterCanBePanelSplit detects uncut pages vs already panel-cut chapters', () => {
-  assert.equal(
-    chapterCanBePanelSplit([
-      {
-        panel_id: 'ch1_page_001',
-        page_number: 1,
-        panel_index: 1,
-        image_url: '/p1.webp',
-        dialogues: [{ speaker_id: 'S1', spaced_kana: 'あ', original_jp: 'あ' }],
-      },
-    ]),
-    true
-  );
+test('detectPanelBoxesFromGrayscale cuts along a slanted frame line that has no gutter', () => {
+  const width = 240;
+  const height = 320;
+  const pixels = new Uint8Array(width * height);
+  for (let y = 0; y < height; y += 1) {
+    const line = 110 + Math.round((y / height) * 16);
+    for (let x = 0; x < width; x += 1) pixels[y * width + x] = x < line ? 60 : 180;
+  }
+  const boxes = detectPanelBoxesFromGrayscale(pixels, width, height);
+  assert.equal(boxes.length, 2);
+  assert.ok(boxes[0][1] > 400 && boxes[0][3] === 1000, 'right panel is read first');
+  assert.ok(boxes[1][1] === 0 && boxes[1][3] < 600);
+});
 
-  assert.equal(
-    chapterCanBePanelSplit([
-      {
-        panel_id: 'ch1_p01',
-        page_number: 1,
-        panel_index: 1,
-        image_url: '/p1.webp',
-        is_panel_cut: true,
-        dialogues: [
-          { speaker_id: 'S1', spaced_kana: 'あ', original_jp: 'あ', bbox: [100, 100, 300, 300] },
-        ],
-      },
-    ]),
-    false
-  );
+test('detectPanelBoxesFromGrayscale does not cut empty background inside a panel', () => {
+  const width = 240;
+  const height = 320;
+  const pixels = new Uint8Array(width * height).fill(255);
+  const disc = (cx: number, cy: number, radius: number) => {
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) if ((x - cx) ** 2 + (y - cy) ** 2 < radius ** 2) pixels[y * width + x] = 40;
+    }
+  };
+  disc(120, 80, 60);
+  disc(120, 240, 60);
+  assert.deepEqual(detectPanelBoxesFromGrayscale(pixels, width, height), [[0, 0, 1000, 1000]]);
+});
+
+test('assignDialoguesToDetectedPanels puts a gutter bubble in the nearest panel and unplaced lines after their neighbour', () => {
+  const boxes: NormalizedBox2D[] = [
+    [0, 0, 450, 1000],
+    [550, 0, 1000, 1000],
+  ];
+  const line = (text: string, bbox?: NormalizedBox2D): DialogueEntry => ({
+    speaker_id: 'S', spaced_kana: text, original_jp: text, bbox,
+  });
+  const out = assignDialoguesToDetectedPanels([line('a', [500, 100, 540, 200]), line('b')], boxes);
+  assert.deepEqual(out.map((panel) => panel.map((d) => d.spaced_kana)), [[], ['a', 'b']]);
+});
+
+test('whole pages are cut, pieces of a page are left alone, and missing text is offered only with AI', () => {
+  const panel = (page_number: number, extra: Partial<PanelData> = {}): PanelData => ({
+    panel_id: `p${page_number}`, page_number, image_url: '/p.webp', dialogues: [], ...extra,
+  });
+  const mixed = [panel(1), panel(2, { is_panel_cut: true }), panel(3), panel(3)];
+  assert.deepEqual([...findWholePageIndexes(mixed)], [0]);
+  assert.equal(pendingPanelWork(mixed, false), 'cut');
+
+  const cut = [panel(1, { is_panel_cut: true, uncut_image_url: '/page.webp' })];
+  assert.equal(pendingPanelWork(cut, true), 'read-text');
+  assert.equal(pendingPanelWork(cut, false), null);
+  assert.equal(pendingPanelWork([panel(1, { is_panel_cut: true })], true), null);
 });

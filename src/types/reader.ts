@@ -30,6 +30,8 @@ export interface PanelData {
   panel_bbox?: NormalizedBox2D;
   /** True when image_url is already an individual cropped manga panel. */
   is_panel_cut?: boolean;
+  /** The whole page this came from, set while its text could not be read yet so it can be tried again. */
+  uncut_image_url?: string;
 }
 
 export interface ChapterData {
@@ -116,6 +118,8 @@ export interface ReaderSettings {
   showSpeakerLabels: boolean;
   showRomaji: boolean;
   showTranslation: boolean;
+  /** Swipe direction that opens the next panel. Kept on this device, not synced. */
+  panelSwipeNext: 'left' | 'right';
   ttsVoice: VoiceId;
   ttsRate: number;
 }

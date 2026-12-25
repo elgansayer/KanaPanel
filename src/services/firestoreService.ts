@@ -321,6 +321,12 @@ async function fetchExistingChapterStates(params: {
 
 // --- 1. User Profile & Synced Settings ---
 
+/** Settings as firestore.rules accepts them: without the ones that stay on the device. */
+function toCloudSettings(settings: ReaderSettings): Omit<ReaderSettings, 'panelSwipeNext'> {
+  const { panelSwipeNext: _deviceOnly, ...cloud } = sanitizeSettings(settings);
+  return cloud;
+}
+
 export async function ensureUserProfile(
   user: User,
   localSettings: ReaderSettings
@@ -332,14 +338,14 @@ export async function ensureUserProfile(
     if (snap.exists()) {
       knownExistingPaths.add(path);
       const data = snap.data();
-      return sanitizeSettings(data.settings);
+      return sanitizeSettings({ ...data.settings, panelSwipeNext: localSettings.panelSwipeNext });
     }
     const cleanSettings = sanitizeSettings(localSettings);
     await setDoc(ref, {
       uid: user.uid,
       displayName: (user.displayName ?? 'Reader').slice(0, 100),
       photoURL: safeUrl(user.photoURL ?? '', 500),
-      settings: cleanSettings,
+      settings: toCloudSettings(cleanSettings),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -360,7 +366,7 @@ export async function saveUserSettingsCloud(
     await updateDoc(ref, {
       displayName: (user.displayName ?? 'Reader').slice(0, 100),
       photoURL: safeUrl(user.photoURL ?? '', 500),
-      settings: sanitizeSettings(settings),
+      settings: toCloudSettings(settings),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {

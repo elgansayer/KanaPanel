@@ -230,6 +230,8 @@ function prefetchChapterImages(chapter: ChapterData, limit = 2): void {
 type ActiveView = 'reader' | 'gallery' | 'island' | 'pipeline';
 type ReaderViewMode = 'stream' | 'panel-lab';
 
+const READER_VIEW_STORAGE_KEY = 'kanapanel.reader_view.v1';
+
 const PROFILE_STORAGE_KEYS = [
   SETTINGS_STORAGE_KEY,
   PROGRESS_STORAGE_KEY,
@@ -461,7 +463,20 @@ export default function App() {
   });
   const [chapterConverting, setChapterConverting] = useState(false);
   const [chapterConvertError, setChapterConvertError] = useState<string | null>(null);
-  const [readerViewMode, setReaderViewMode] = useState<ReaderViewMode>('stream');
+  const [readerViewMode, setReaderViewMode] = useState<ReaderViewMode>(() => {
+    try {
+      return window.localStorage.getItem(READER_VIEW_STORAGE_KEY) === 'panel-lab' ? 'panel-lab' : 'stream';
+    } catch {
+      return 'stream';
+    }
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(READER_VIEW_STORAGE_KEY, readerViewMode);
+    } catch {
+      // Storage is blocked, so the view resets on reload
+    }
+  }, [readerViewMode]);
   const [splittingPanels, setSplittingPanels] = useState(false);
   const [splitError, setSplitError] = useState<string | null>(null);
   const [inspectionTarget, setInspectionTarget] = useState<InspectionTarget | null>(null);
@@ -2507,6 +2522,7 @@ export default function App() {
       const payload = (await res.json()) as {
         panels?: PanelData[];
         panelSplitMode?: ChapterData['panel_split_mode'];
+        aiFailedPages?: number;
         error?: string;
       };
       if (!res.ok) {
@@ -2526,6 +2542,9 @@ export default function App() {
         panels: payload.panels,
         panel_split_mode: payload.panelSplitMode ?? chapterData.panel_split_mode,
       });
+      if (payload.aiFailedPages) {
+        setSplitError(`Text on ${payload.aiFailedPages} page(s) could not be read. Try again in a few minutes.`);
+      }
       setChapterData(nextChapter);
       addCustomChapters(slug, [nextChapter]);
       setCachedChapter(slug, nextChapter, activeProfileId);

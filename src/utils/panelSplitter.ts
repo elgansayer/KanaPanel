@@ -19,6 +19,16 @@ export interface ResolvedBubbleHotspot {
   centerYPct: number;
 }
 
+/** Gray-level step that counts as an edge when looking for frame lines. */
+const EDGE_CONTRAST = 60;
+/** Share of a frame line that must sit on an edge, overall and in its weakest quarter. */
+const MIN_FRAME_EDGE = 0.94;
+const MIN_QUARTER_EDGE = 0.85;
+/** Share of the line beside a blank gutter that must sit on an edge. */
+const MIN_GUTTER_EDGE = 0.5;
+/** How far a slanted frame line may drift, as a share of its length. */
+const MAX_SLANT = 0.12;
+
 /**
  * Validates and clamps a 2D bounding box `[ymin, xmin, ymax, xmax]` in 0..1000 space.
  */
@@ -46,6 +56,10 @@ export function boxIntersectionArea(a: NormalizedBox2D, b: NormalizedBox2D): num
   const ix1 = Math.min(a[3], b[3]);
   if (iy1 <= iy0 || ix1 <= ix0) return 0;
   return (iy1 - iy0) * (ix1 - ix0);
+}
+
+function boxGap(a: NormalizedBox2D, b: NormalizedBox2D): number {
+  return Math.max(0, a[0] - b[2], b[0] - a[2]) + Math.max(0, a[1] - b[3], b[1] - a[3]);
 }
 
 /**
@@ -184,189 +198,206 @@ export function sortMangaPanelBoxesRtl<T extends { box: NormalizedBox2D }>(items
 }
 
 /**
- * Pure-TypeScript algorithmic manga gutter detector operating on 1-channel grayscale pixels.
- * Detects white or black gutters recursively via X-Y projection profiles and returns
- * normalized `[ymin, xmin, ymax, xmax]` (0..1000) panel boxes in Japanese RTL reading order.
+ * Finds panel boxes in a grayscale page without AI, in Japanese reading order.
+ *
+ * A page is cut in two along the best separator, then each half is cut again. A separator crosses the
+ * whole region and is either a blank gutter or a frame line: a straight edge, possibly slanted, that
+ * artwork rarely imitates over its full length. Boxes are `[ymin, xmin, ymax, xmax]` in 0..1000.
  */
 export function detectPanelBoxesFromGrayscale(
   pixels: Uint8Array,
   width: number,
   height: number,
-  maxPanels = 9
+  maxPanels = 12
 ): NormalizedBox2D[] {
-  if (width < 40 || height < 40 || pixels.length < width * height) {
-    return [[0, 0, 1000, 1000]];
-  }
+  const fullPage: NormalizedBox2D[] = [[0, 0, 1000, 1000]];
+  if (width < 40 || height < 40 || pixels.length < width * height) return fullPage;
 
-  // Estimate gutter polarity (white vs dark) from page border pixels
-  let brightBorder = 0;
-  let darkBorder = 0;
-  let totalBorder = 0;
+  // The commonest border shade tells whether gutters are white or black.
+  let bright = 0;
+  let dark = 0;
+  let border = 0;
+  const countBorder = (v: number) => {
+    border += 1;
+    if (v >= 232) bright += 1;
+    else if (v <= 28) dark += 1;
+  };
   for (let x = 0; x < width; x += 2) {
-    const topPx = pixels[x];
-    const botPx = pixels[(height - 1) * width + x];
-    for (const v of [topPx, botPx]) {
-      totalBorder += 1;
-      if (v >= 232) brightBorder += 1;
-      else if (v <= 28) darkBorder += 1;
-    }
+    countBorder(pixels[x]);
+    countBorder(pixels[(height - 1) * width + x]);
   }
   for (let y = 0; y < height; y += 2) {
-    const leftPx = pixels[y * width];
-    const rightPx = pixels[y * width + (width - 1)];
-    for (const v of [leftPx, rightPx]) {
-      totalBorder += 1;
-      if (v >= 232) brightBorder += 1;
-      else if (v <= 28) darkBorder += 1;
-    }
+    countBorder(pixels[y * width]);
+    countBorder(pixels[y * width + width - 1]);
   }
-
-  const isDarkBg = darkBorder > brightBorder && darkBorder / Math.max(1, totalBorder) > 0.55;
-  const isGutterPixel = (v: number): boolean => (isDarkBg ? v <= 34 : v >= 232);
-
-  const isRowGutter = (y: number, x0: number, x1: number, threshold = 0.94): boolean => {
-    const span = x1 - x0;
-    if (span <= 0) return true;
-    let gutterCount = 0;
-    for (let x = x0; x < x1; x += 1) {
-      if (isGutterPixel(pixels[y * width + x])) gutterCount += 1;
-    }
-    return gutterCount / span >= threshold;
-  };
-
-  const isColGutter = (x: number, y0: number, y1: number, threshold = 0.94): boolean => {
-    const span = y1 - y0;
-    if (span <= 0) return true;
-    let gutterCount = 0;
-    for (let y = y0; y < y1; y += 1) {
-      if (isGutterPixel(pixels[y * width + x])) gutterCount += 1;
-    }
-    return gutterCount / span >= threshold;
-  };
+  const darkGutters = dark > bright && dark / border > 0.55;
 
   type Rect = { x0: number; y0: number; x1: number; y1: number };
+  type Axis = 'row' | 'col';
+  type Cut = { axis: Axis; from: number; to: number; score: number };
+
+  // `line` runs across the cut direction and `pos` along the separator.
+  const offset = (axis: Axis, line: number, pos: number) =>
+    axis === 'row' ? line * width + pos : pos * width + line;
+  const isGutterPixel = (i: number) => (darkGutters ? pixels[i] <= 34 : pixels[i] >= 232);
+
+  const gutterShare = (axis: Axis, line: number, p0: number, p1: number): number => {
+    let hits = 0;
+    for (let p = p0; p < p1; p += 1) if (isGutterPixel(offset(axis, line, p))) hits += 1;
+    return hits / Math.max(1, p1 - p0);
+  };
+
+  const buildEdges = (axis: Axis): Uint8Array => {
+    const step = axis === 'row' ? width : 1;
+    const lines = axis === 'row' ? height : width;
+    const length = axis === 'row' ? width : height;
+    const edges = new Uint8Array(width * height);
+    for (let line = 1; line < lines - 1; line += 1) {
+      for (let p = 0; p < length; p += 1) {
+        const i = offset(axis, line, p);
+        if (Math.abs(pixels[i + step] - pixels[i - step]) >= EDGE_CONTRAST) edges[i] = 1;
+      }
+    }
+    return edges;
+  };
+  const edgeMaps = { row: buildEdges('row'), col: buildEdges('col') };
+
+  /**
+   * Share of a line, drifting by `slant`, that sits on an edge. Returns 0 as soon as a quarter falls
+   * below `minQuarter`, or the whole line can no longer reach `minTotal`.
+   */
+  const edgeScore = (
+    axis: Axis,
+    line: number,
+    slant: number,
+    p0: number,
+    p1: number,
+    minTotal: number,
+    minQuarter: number
+  ): number => {
+    const edges = edgeMaps[axis];
+    const lines = axis === 'row' ? height : width;
+    const span = p1 - p0;
+    let total = 0;
+    for (let quarter = 0; quarter < 4; quarter += 1) {
+      const from = p0 + Math.floor((span * quarter) / 4);
+      const to = p0 + Math.floor((span * (quarter + 1)) / 4);
+      let hits = 0;
+      for (let p = from; p < to; p += 1) {
+        const at = Math.round(line + slant * ((p - p0) / span - 0.5));
+        if (at < 1 || at >= lines - 1) continue;
+        if (edges[offset(axis, at, p)] || edges[offset(axis, at - 1, p)] || edges[offset(axis, at + 1, p)]) {
+          hits += 1;
+        }
+      }
+      total += hits;
+      if (hits < minQuarter * (to - from) || total + (p1 - to) < minTotal * span) return 0;
+    }
+    return total / span;
+  };
+
+  const maxSlantOf = (span: number) => Math.round(span * MAX_SLANT);
+  const slantStepOf = (span: number) => Math.max(2, Math.round(span / 150));
+
+  const frameEdgeNear = (axis: Axis, line: number, p0: number, p1: number): number => {
+    const reach = Math.max(3, Math.round((axis === 'row' ? height : width) * 0.02));
+    const maxSlant = maxSlantOf(p1 - p0);
+    let best = 0;
+    for (let at = line - reach; at <= line + reach; at += 1) {
+      for (let slant = -maxSlant; slant <= maxSlant; slant += slantStepOf(p1 - p0)) {
+        best = Math.max(best, edgeScore(axis, at, slant, p0, p1, MIN_GUTTER_EDGE, 0));
+      }
+    }
+    return best;
+  };
+
+  const minSize = { row: Math.max(24, Math.floor(height * 0.09)), col: Math.max(24, Math.floor(width * 0.14)) };
+  const minGutter = { row: Math.max(3, Math.floor(height * 0.008)), col: Math.max(3, Math.floor(width * 0.008)) };
 
   const trimMargins = (r: Rect): Rect => {
     let { x0, y0, x1, y1 } = r;
-    const minW = Math.max(12, Math.floor(width * 0.08));
-    const minH = Math.max(12, Math.floor(height * 0.08));
-    while (y0 < y1 - minH && isRowGutter(y0, x0, x1, 0.96)) y0 += 1;
-    while (y1 - 1 > y0 + minH && isRowGutter(y1 - 1, x0, x1, 0.96)) y1 -= 1;
-    while (x0 < x1 - minW && isColGutter(x0, y0, y1, 0.96)) x0 += 1;
-    while (x1 - 1 > x0 + minW && isColGutter(x1 - 1, y0, y1, 0.96)) x1 -= 1;
+    while (y1 - y0 > minSize.row && gutterShare('row', y0, x0, x1) >= 0.96) y0 += 1;
+    while (y1 - y0 > minSize.row && gutterShare('row', y1 - 1, x0, x1) >= 0.96) y1 -= 1;
+    while (x1 - x0 > minSize.col && gutterShare('col', x0, y0, y1) >= 0.96) x0 += 1;
+    while (x1 - x0 > minSize.col && gutterShare('col', x1 - 1, y0, y1) >= 0.96) x1 -= 1;
     return { x0, y0, x1, y1 };
   };
 
-  const minPanelW = Math.max(24, Math.floor(width * 0.16));
-  const minPanelH = Math.max(24, Math.floor(height * 0.13));
-  const minGutterH = Math.max(3, Math.floor(height * 0.008));
-  const minGutterW = Math.max(3, Math.floor(width * 0.008));
+  const bestCut = (axis: Axis, r: Rect): Cut | null => {
+    const [start, end, p0, p1] = axis === 'row' ? [r.y0, r.y1, r.x0, r.x1] : [r.x0, r.x1, r.y0, r.y1];
+    const first = start + minSize[axis];
+    const last = end - minSize[axis];
+    if (last <= first) return null;
+    let best: Cut | null = null;
 
-  const findBestGutterSplits = (
-    start: number,
-    end: number,
-    minRun: number,
-    minSeg: number,
-    checkFn: (idx: number) => boolean
-  ): Array<[number, number]> => {
-    const runs: Array<[number, number]> = [];
     let runStart = -1;
-    for (let i = start; i < end; i += 1) {
-      if (checkFn(i)) {
-        if (runStart === -1) runStart = i;
-      } else if (runStart !== -1) {
-        if (i - runStart >= minRun && runStart > start && i < end) {
-          runs.push([runStart, i]);
+    for (let line = first; line <= last; line += 1) {
+      if (line < last && gutterShare(axis, line, p0, p1) >= 0.94) {
+        if (runStart < 0) runStart = line;
+      } else if (runStart >= 0) {
+        const run = line - runStart;
+        // A blank gutter beats any frame line and the widest one wins. A gap with no frame edge beside
+        // it is only empty background inside a panel.
+        const score = 1 + run / (end - start);
+        if (
+          run >= minGutter[axis] &&
+          (!best || score > best.score) &&
+          Math.max(frameEdgeNear(axis, runStart, p0, p1), frameEdgeNear(axis, line, p0, p1)) >= MIN_GUTTER_EDGE
+        ) {
+          best = { axis, from: runStart, to: line, score };
         }
         runStart = -1;
       }
     }
-    if (runs.length === 0) return [];
+    if (best) return best;
 
-    // Build non-gutter segments separated by valid gutters
-    const segments: Array<[number, number]> = [];
-    let segStart = start;
-    for (const [gStart, gEnd] of runs) {
-      if (gStart - segStart >= minSeg && end - gEnd >= minSeg) {
-        segments.push([segStart, gStart]);
-        segStart = gEnd;
+    const maxSlant = maxSlantOf(p1 - p0);
+    const slantStep = slantStepOf(p1 - p0);
+    for (let line = first; line < last; line += 1) {
+      for (let slant = -maxSlant; slant <= maxSlant; slant += slantStep) {
+        const score = edgeScore(axis, line, slant, p0, p1, MIN_FRAME_EDGE, MIN_QUARTER_EDGE);
+        if (score > (best?.score ?? 0)) {
+          const half = Math.abs(slant) / 2;
+          best = { axis, from: Math.round(line + half), to: Math.round(line - half), score };
+        }
       }
     }
-    if (segments.length === 0) return [];
-    segments.push([segStart, end]);
-    return segments;
+    return best;
   };
 
   const results: Rect[] = [];
-
-  const splitRecursive = (rawRect: Rect, depth: number) => {
-    const rect = trimMargins(rawRect);
-    const w = rect.x1 - rect.x0;
-    const h = rect.y1 - rect.y0;
-    if (depth >= 4 || results.length >= maxPanels || (w < minPanelW * 2 && h < minPanelH * 2)) {
-      results.push(rect);
+  let panelCount = 1;
+  const split = (raw: Rect): void => {
+    const r = trimMargins(raw);
+    const row = panelCount < maxPanels ? bestCut('row', r) : null;
+    const col = panelCount < maxPanels ? bestCut('col', r) : null;
+    const cut = row && col ? (row.score >= col.score ? row : col) : row ?? col;
+    if (!cut) {
+      results.push(r);
       return;
     }
-
-    // Prefer horizontal cuts first (manga rows), then vertical cuts (columns inside a row)
-    const hSegments =
-      h >= minPanelH * 2
-        ? findBestGutterSplits(rect.y0, rect.y1, minGutterH, minPanelH, (y) =>
-            isRowGutter(y, rect.x0, rect.x1, 0.94)
-          )
-        : [];
-
-    if (hSegments.length > 1) {
-      for (const [sy0, sy1] of hSegments) {
-        splitRecursive({ x0: rect.x0, y0: sy0, x1: rect.x1, y1: sy1 }, depth + 1);
-      }
-      return;
+    panelCount += 1;
+    // `from` can pass `to` on a slanted line, so both crops keep the whole wedge.
+    if (cut.axis === 'row') {
+      split({ ...r, y1: cut.from });
+      split({ ...r, y0: cut.to });
+    } else {
+      split({ ...r, x0: cut.to });
+      split({ ...r, x1: cut.from });
     }
-
-    const vSegments =
-      w >= minPanelW * 2
-        ? findBestGutterSplits(rect.x0, rect.x1, minGutterW, minPanelW, (x) =>
-            isColGutter(x, rect.y0, rect.y1, 0.94)
-          )
-        : [];
-
-    if (vSegments.length > 1) {
-      // Visit right-to-left for manga reading order
-      for (let i = vSegments.length - 1; i >= 0; i -= 1) {
-        const [sx0, sx1] = vSegments[i];
-        splitRecursive({ x0: sx0, y0: rect.y0, x1: sx1, y1: rect.y1 }, depth + 1);
-      }
-      return;
-    }
-
-    results.push(rect);
   };
+  split({ x0: 0, y0: 0, x1: width, y1: height });
 
-  splitRecursive({ x0: 0, y0: 0, x1: width, y1: height }, 0);
-
-  if (results.length <= 1) {
-    return [[0, 0, 1000, 1000]];
-  }
-
-  const normalized = results
+  const boxes = results
     .map((r) =>
       normalizeBox2d(
-        [
-          Math.round((r.y0 / height) * 1000),
-          Math.round((r.x0 / width) * 1000),
-          Math.round((r.y1 / height) * 1000),
-          Math.round((r.x1 / width) * 1000),
-        ],
-        80
+        [(r.y0 / height) * 1000, (r.x0 / width) * 1000, (r.y1 / height) * 1000, (r.x1 / width) * 1000],
+        60
       )
     )
     .filter((b): b is NormalizedBox2D => b !== null);
-
-  if (normalized.length <= 1) {
-    return [[0, 0, 1000, 1000]];
-  }
-
-  return sortMangaPanelBoxesRtl(normalized.map((box) => ({ box }))).map((item) => item.box);
+  // Cuts are made strongest first, which is not always reading order.
+  return boxes.length > 1 ? sortMangaPanelBoxesRtl(boxes.map((box) => ({ box }))).map((item) => item.box) : fullPage;
 }
 
 /**
@@ -383,21 +414,25 @@ export function assignDialoguesToDetectedPanels(
 
   const hasAnyBbox = dialogues.some((d) => Boolean(normalizeBox2d(d.bbox, 10)));
   if (hasAnyBbox) {
+    let lastIdx = 0;
     for (const d of dialogues) {
       const cleanBox = normalizeBox2d(d.bbox, 10);
       if (!cleanBox) {
-        buckets[0].push(d);
+        // No position, so it stays with the line read just before it.
+        buckets[lastIdx].push(d);
         continue;
       }
       let bestIdx = 0;
-      let bestOverlap = -1;
+      let bestScore = -Infinity;
       for (let i = 0; i < panelBoxes.length; i += 1) {
-        const ov = boxIntersectionArea(cleanBox, panelBoxes[i]);
-        if (ov > bestOverlap) {
-          bestOverlap = ov;
+        // A bubble in the gutter overlaps nothing, so the nearest panel wins.
+        const score = boxIntersectionArea(cleanBox, panelBoxes[i]) || -boxGap(cleanBox, panelBoxes[i]);
+        if (score > bestScore) {
+          bestScore = score;
           bestIdx = i;
         }
       }
+      lastIdx = bestIdx;
       const mapped = mapPageBubbleToPanelBox(cleanBox, panelBoxes[bestIdx]);
       buckets[bestIdx].push(mapped ? { ...d, bbox: mapped } : { ...d, bbox: undefined });
     }
@@ -466,15 +501,21 @@ export function resolveBubbleHotspots(dialogues: DialogueEntry[]): ResolvedBubbl
 }
 
 /**
- * Checks whether a chapter likely consists of uncut full pages (or panels missing speech-bubble boxes)
- * that would benefit from running the backend panel & bubble splitter.
+ * Finds the entries that are whole, uncut pages. Entries sharing a page number are already pieces of
+ * that page, even in older chapters that do not say so, and cutting them again would damage them.
  */
-export function chapterCanBePanelSplit(panels: PanelData[]): boolean {
-  if (!Array.isArray(panels) || panels.length === 0) return false;
-  const anyExplicitCut = panels.some((p) => p.is_panel_cut === true);
-  const allHaveBubbleBoxes = panels.every((p) =>
-    p.dialogues.length === 0 || p.dialogues.every((d) => Boolean(normalizeBox2d(d.bbox, 10)))
-  );
-  if (anyExplicitCut && allHaveBubbleBoxes) return false;
-  return true;
+export function findWholePageIndexes(panels: Array<{ page_number?: unknown; is_panel_cut?: unknown }>): Set<number> {
+  const perPage = new Map<unknown, number>();
+  for (const p of panels) perPage.set(p.page_number, (perPage.get(p.page_number) ?? 0) + 1);
+  const found = new Set<number>();
+  panels.forEach((p, i) => {
+    if (p.is_panel_cut !== true && (p.page_number === undefined || perPage.get(p.page_number) === 1)) found.add(i);
+  });
+  return found;
+}
+
+/** What the panel cutter could still do for a chapter. Reading missing text needs AI. */
+export function pendingPanelWork(panels: PanelData[], canUseAi: boolean): 'cut' | 'read-text' | null {
+  if (findWholePageIndexes(panels).size > 0) return 'cut';
+  return canUseAi && panels.some((p) => p.uncut_image_url) ? 'read-text' : null;
 }

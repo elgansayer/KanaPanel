@@ -483,7 +483,40 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
         </div>
       </section>
 
-      {/* 7. Speaker Labels & Reset */}
+      {/* 7. Panel Lab swipe direction */}
+      <section aria-labelledby="ctrl-swipe-heading">
+        <h3
+          id="ctrl-swipe-heading"
+          className="text-sm font-bold mb-2.5"
+          style={{ color: 'var(--reader-text)' }}
+        >
+          Panel Lab: Next Panel
+        </h3>
+        <div className="grid grid-cols-2 gap-2">
+          {(['left', 'right'] as const).map((direction) => {
+            const selected = settings.panelSwipeNext === direction;
+            return (
+              <button
+                key={direction}
+                type="button"
+                aria-pressed={selected}
+                data-testid={`panel-swipe-next-${direction}`}
+                onClick={() => update('panelSwipeNext', direction)}
+                className="min-h-[48px] px-3 rounded-xl border text-sm font-bold"
+                style={{
+                  borderColor: selected ? 'var(--reader-accent)' : 'var(--reader-border)',
+                  backgroundColor: selected ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
+                  color: selected ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
+                }}
+              >
+                {direction === 'left' ? 'Swipe left' : 'Swipe right (manga)'}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 8. Speaker Labels & Reset */}
       <section className="space-y-3 pt-2 border-t" style={{ borderColor: 'var(--reader-border)' }}>
         <button
           type="button"

@@ -76,6 +76,8 @@ test('sanitizeSettings preserves romaji and translation toggles and falls back s
   assert.equal(fallback.fontSize, MAX_FONT_SIZE);
   assert.equal(fallback.theme, DEFAULT_SETTINGS.theme);
   assert.equal(fallback.showRomaji, false);
+  assert.equal(fallback.panelSwipeNext, 'left');
+  assert.equal(sanitizeSettings({ panelSwipeNext: 'right' }).panelSwipeNext, 'right');
 });
 
 test('sanitizeProgress preserves seriesSlug and readChapters and handles malformed payloads', () => {
