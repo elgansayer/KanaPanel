@@ -231,7 +231,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                 }}
                 className="text-xs font-bold underline min-h-[32px] px-1"
               >
-                {STORE_BUILD ? 'My comics' : 'Open Full Gallery'}
+                My comics
               </button>
             </div>
 

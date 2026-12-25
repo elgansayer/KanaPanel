@@ -50,11 +50,15 @@ const chapters = [1, 2].map((n) => {
   fs.writeFileSync(`${base}/${id}/data.json`, JSON.stringify({ ...chapter, source_uri: '', panels }));
   return { ...chapter, panel_count: 2, data_url: dataUrl, has_spaced_kana: true };
 });
-const names = { series_slug: SLUG, english_title: 'Test Comic', series_title: 'テスト', series_title_kana: 'テスト', cover_image_url: '' };
+const names = { series_slug: SLUG, english_title: 'Test Comic', series_title: 'テスト', series_title_kana: 'テスト', cover_image_url: `/${base}/chapter_0001/page_001.webp` };
 fs.writeFileSync(`${base}/manifest.json`, JSON.stringify({ ...names, source_url: '', chapters }));
 fs.writeFileSync(
   'data/processed/library.json',
-  JSON.stringify({ default_series: SLUG, series: [{ ...names, source_site: 'test', start_url: '', manifest_url: `/${base}/manifest.json`, chapter_count: 2 }] })
+  JSON.stringify({ default_series: SLUG, series: [{ ...names, source_site: 'test', start_url: '', manifest_url: `/${base}/manifest.json`, chapter_count: 2 },
+    ...['A second comic with quite a long name that needs several lines', 'Third'].map((title, i) => ({
+      ...names, series_slug: `other-${i}`, english_title: title, original_author: 'Author Name', source_site: 'test', start_url: '', manifest_url: '', chapter_count: 105 * i,
+    })),
+  ] })
 );
 
 // --- Pretend Gemini: finds the four frames and one bubble in the first ---
@@ -127,12 +131,15 @@ async function touchPicture(tab, dx = 0, dy = 0, times = 1) {
   const x = stage.x + stage.width / 2 - dx / 2;
   const y = stage.y + stage.height / 2 - dy / 2;
   const cdp = await tab.context().newCDPSession(tab);
-  const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  // Sent without waiting for each answer, or a busy computer would turn two quick taps into two slow ones
+  const sent = [];
+  const send = (type, touchPoints) => sent.push(cdp.send('Input.dispatchTouchEvent', { type, touchPoints }));
   for (let n = 0; n < times; n += 1) {
-    await send('touchStart', [{ x, y }]);
-    if (dx || dy) for (let i = 1; i <= 6; i += 1) await send('touchMove', [{ x: x + (dx * i) / 6, y: y + (dy * i) / 6 }]);
-    await send('touchEnd', []);
+    send('touchStart', [{ x, y }]);
+    if (dx || dy) for (let i = 1; i <= 6; i += 1) send('touchMove', [{ x: x + (dx * i) / 6, y: y + (dy * i) / 6 }]);
+    send('touchEnd', []);
   }
+  await Promise.all(sent);
   await cdp.detach();
 }
 async function chooseInMenu(tab, testId) {
@@ -348,6 +355,7 @@ try {
   await app.getByRole('button', { name: 'My comics' }).last().click();
   await app.getByText('Test Comic').waitFor();
   await app.getByText('In your account').waitFor();
+  await app.waitForFunction(() => [...document.querySelectorAll('main img')].some((el) => el.naturalWidth > 0));
   await shot(app, 'app-my-comics');
   await app.getByRole('button', { name: /Test Comic/ }).click();
   await app.getByTestId('reader-mode-panel-lab').click();
@@ -401,9 +409,27 @@ try {
   await shot(phone, 'bookmarks');
   await phone.getByTestId('auto-bookmark-btn').click();
   await counter(phone, '7 / 8');
-  await phone.getByRole('button', { name: 'Gallery' }).last().click();
-  await phone.waitForTimeout(600);
-  await shot(phone, 'gallery');
+  await phone.getByRole('button', { name: 'My comics' }).last().click();
+  await phone.getByTestId('continue-reading').getByText('Chapter 1 · Panel 7').waitFor();
+  await shot(phone, 'my-comics');
+  if (shots) await phone.screenshot({ path: `${shots}/my-comics-full.png`, fullPage: true });
+  assert.ok((await box(phone, 'continue-reading')).y < 160, 'the comic comes first');
+  assert.ok((await phone.getByLabel('Episode link').boundingBox()).y < 600, 'adding from a link needs no scrolling');
+  assert.equal(await phone.getByText('Sign out').count(), 0, 'the account is only behind the account button');
+  await phone.getByTestId('continue-reading-btn').click();
+  await counter(phone, '7 / 8');
+  await phone.getByRole('button', { name: 'My comics' }).last().click();
+  await phone.getByTestId(`comic-more-${SLUG}`).click();
+  await shot(phone, 'comic-details');
+  await phone.keyboard.press('Escape');
+  await phone.getByTestId('comic-details').waitFor({ state: 'detached' });
+  await phone.getByTestId('account-btn').click();
+  await phone.getByRole('button', { name: 'Sign out' }).waitFor();
+  await shot(phone, 'account');
+  await phone.keyboard.press('Escape');
+  await desktop.getByRole('button', { name: 'My comics' }).first().click();
+  await desktop.getByTestId('continue-reading').waitFor();
+  await shot(desktop, 'desktop-my-comics');
   await phone.getByTestId('open-upload-pipeline-btn').click();
   await phone.getByText('0 AI conversions left').waitFor();
   await phone.getByText('Use my own Gemini key').click();

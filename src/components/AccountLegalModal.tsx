@@ -4,9 +4,11 @@ import {
   AlertTriangle,
   Cloud,
   FileText,
+  GitBranch,
   LogIn,
   LogOut,
   Shield,
+  Terminal,
   Trash2,
   UserCircle2,
   X,
@@ -26,6 +28,8 @@ interface AccountLegalModalProps {
   onSignOut: () => void;
   onClearLocalProfileData: () => Promise<void> | void;
   onDeleteAccountAndCloudData: () => Promise<void>;
+  /** Absent in the phone app, which has no pipeline guide. */
+  onOpenPipelineGuide?: () => void;
   onClose: () => void;
 }
 
@@ -38,6 +42,7 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
   onSignOut,
   onClearLocalProfileData,
   onDeleteAccountAndCloudData,
+  onOpenPipelineGuide,
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<AccountLegalTab>(initialTab);
@@ -150,7 +155,7 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
           style={{ borderColor: 'var(--reader-border)' }}
         >
           <h2 id="account-legal-modal-title" className="text-lg font-bold">
-            Account, Privacy &amp; Terms
+            Account
           </h2>
           <button
             ref={closeBtnRef}
@@ -214,32 +219,28 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                   backgroundColor: 'var(--reader-surface)',
                 }}
               >
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  {user?.photoURL && (
+                    <img
+                      src={user.photoURL}
+                      alt=""
+                      referrerPolicy="no-referrer"
+                      className="w-14 h-14 rounded-full object-cover shrink-0"
+                    />
+                  )}
                   <div className="min-w-0">
-                    <div className="text-base font-bold truncate">
-                      {user ? user.displayName || 'Signed-In Profile' : 'Guest Profile (Local Only)'}
-                    </div>
-                    <div
-                      className="text-xs truncate mt-0.5"
-                      style={{ color: 'var(--reader-text-muted)' }}
-                    >
-                      {user ? user.email || `Profile ID: ${activeProfileId}` : 'Saved only on this device'}
+                    <div className="text-lg font-bold break-words">{user ? user.displayName || 'Signed in' : 'Not signed in'}</div>
+                    <div className="text-sm break-words" style={{ color: 'var(--reader-text-muted)' }}>
+                      {user ? user.email || `Profile ID: ${activeProfileId}` : 'Everything is saved only on this device'}
                     </div>
                   </div>
-                  <span
-                    className="text-xs font-bold inline-flex items-center gap-1 shrink-0"
-                    style={{ color: 'var(--reader-text-muted)' }}
-                  >
-                    <Cloud className="w-4 h-4" aria-hidden="true" />
-                    <span>{user ? 'Private Cloud Sync' : 'Offline Profile'}</span>
-                  </span>
                 </div>
-
-                <p className="text-xs leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                  Each profile keeps its own isolated display preferences, reading history, per-manga bookmarks,
-                  Language Island vocabulary, and uploaded manga. Switching profiles or signing out never shares
-                  personal data across accounts on this device.
-                </p>
+                {user && (
+                  <p className="text-sm leading-relaxed inline-flex items-center gap-2" style={{ color: 'var(--reader-text-muted)' }}>
+                    <Cloud className="w-5 h-5 shrink-0" aria-hidden="true" />
+                    Your place, bookmarks, saved words and settings are kept in your account.
+                  </p>
+                )}
 
                 <div className="flex flex-wrap gap-2.5 pt-1">
                   {user ? (
@@ -256,7 +257,7 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                       }}
                     >
                       <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>Sign Out to Guest</span>
+                      <span>Sign out</span>
                     </button>
                   ) : (
                     <button
@@ -286,10 +287,35 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                     }}
                   >
                     <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>{clearingLocal ? 'Clearing...' : STORE_BUILD ? 'Clear this device (deletes comics)' : 'Clear Local Profile Cache'}</span>
+                    <span>{clearingLocal ? 'Clearing...' : STORE_BUILD ? 'Clear this device (deletes comics)' : 'Clear this device'}</span>
                   </button>
                 </div>
               </div>
+
+              {onOpenPipelineGuide && (
+                <nav aria-label="Help" className="grid sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    data-testid="open-pipeline-guide"
+                    onClick={onOpenPipelineGuide}
+                    className="min-h-[52px] px-4 rounded-xl border text-base font-bold inline-flex items-center gap-2.5 text-left"
+                    style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
+                  >
+                    <Terminal className="w-5 h-5 shrink-0" aria-hidden="true" />
+                    Make comics on a computer
+                  </button>
+                  <a
+                    href="https://github.com/elgansayer/KanaPanel"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[52px] px-4 rounded-xl border text-base font-bold inline-flex items-center gap-2.5"
+                    style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
+                  >
+                    <GitBranch className="w-5 h-5 shrink-0" aria-hidden="true" />
+                    Source code on GitHub
+                  </a>
+                </nav>
+              )}
 
               {/* Permanent Account & Cloud Data Deletion (App Store Requirement 5.1.1(v)) */}
               {user && (
@@ -441,7 +467,7 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
               <section className="space-y-1.5">
                 <h4 className="text-sm font-bold">Uploaded and Linked Comics</h4>
                 <p className="text-xs leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                  Comics you upload are kept on our server at unpublished addresses until you delete them in the gallery
+                  Comics you upload are kept on our server at unpublished addresses until you delete them in My comics
                   or delete your account. Pages fetched from a publisher link are cached without your account details.
                   Read the <a href="/privacy" className="underline">full privacy policy</a>.
                 </p>

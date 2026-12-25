@@ -335,6 +335,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   /** Panel that the scroll view is moving to by itself. */
   const scrollingToRef = useRef<number | null>(null);
   const tapTimerRef = useRef<number | null>(null);
+  const lastTapAtRef = useRef(-Infinity);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const dockRef = useRef<HTMLDivElement | null>(null);
 
@@ -497,10 +498,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
 
   const onKeyDownRef = useRef<(e: KeyboardEvent) => void>(() => {});
   onKeyDownRef.current = (e) => {
-    if (menuOpen) {
-      if (e.key === 'Escape') setMenuOpen(false);
-      return;
-    }
+    if (menuOpen) return;
     // Another window is open on top and handles its own keys.
     if (document.querySelector('[role="dialog"]')) return;
     const target = e.target instanceof HTMLElement ? e.target : null;
@@ -667,10 +665,13 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   }, [fullScreen, hasPanels]);
 
   /** One tap on the picture shows or hides what covers it; two taps fill the screen with it. */
-  const handleArtTap = () => {
-    if (tapTimerRef.current !== null) {
-      window.clearTimeout(tapTimerRef.current);
-      tapTimerRef.current = null;
+  const handleArtTap = (e: React.MouseEvent) => {
+    // The time of the touch itself: a busy phone may only get round to handling it later
+    const isSecondTap = e.timeStamp - lastTapAtRef.current < DOUBLE_TAP_MS;
+    lastTapAtRef.current = isSecondTap ? -Infinity : e.timeStamp;
+    if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
+    tapTimerRef.current = null;
+    if (isSecondTap) {
       if (navMode === 'swipe') setFilled((on) => !on);
       return;
     }

@@ -14,7 +14,7 @@ import {
   RefreshCw,
   Scissors,
   SlidersHorizontal,
-  Terminal,
+  UserRound,
   X,
 } from 'lucide-react';
 import { EmptyLibrary } from './components/EmptyLibrary';
@@ -1237,6 +1237,9 @@ export default function App() {
   useEffect(() => {
     applySystemBars(settings.theme);
   }, [settings.theme]);
+
+  /** Wide screens show the display settings beside the comic, so the button for them would be a second copy. */
+  const displaySettingsOnPage = activeView === 'reader' && Boolean(activeSeries || chapterData);
 
   /** Nothing else can be seen or used while Panel Lab covers the screen. */
   const labCoversScreen =
@@ -3138,7 +3141,7 @@ export default function App() {
           await deleteUploadedComicFiles(removed.manifest_url);
         }
         setCommunitySeries((prev) => prev.filter((s) => s.series_slug !== seriesId));
-        setActionNotice({ message: 'Removed community upload from the gallery.' });
+        setActionNotice({ message: 'The shared comic was removed.' });
       } catch (err) {
         setActionNotice({
           message:
@@ -3680,7 +3683,7 @@ export default function App() {
               borderBottomColor: activeView === 'gallery' ? 'var(--reader-accent)' : 'transparent',
             }}
           >
-            {STORE_BUILD ? 'My comics' : 'Gallery'}
+            My comics
           </button>
 
           <button
@@ -3696,50 +3699,30 @@ export default function App() {
           >
             {islandBadgeCount > 0 ? `Island (${islandBadgeCount})` : 'Island'}
           </button>
-
-          {!STORE_BUILD && (<button
-            type="button"
-            onClick={() => setActiveView('pipeline')}
-            aria-current={activeView === 'pipeline' ? 'page' : undefined}
-            className={`min-h-[44px] whitespace-nowrap shrink-0 border-b-2 transition-colors ${
-              activeView === 'pipeline' ? 'opacity-100' : 'opacity-75 hover:opacity-100 border-transparent'
-            }`}
-            style={{
-              borderBottomColor: activeView === 'pipeline' ? 'var(--reader-accent)' : 'transparent',
-            }}
-          >
-            Pipeline
-          </button>)}
         </nav>
 
         {/* Zone 3: Account + Display Action */}
         <div className="flex flex-wrap items-center gap-2 max-w-full">
           {user ? (
             <button
+              key="account"
               type="button"
-              onClick={() => setActiveView('gallery')}
-              aria-label={`Signed in as ${user.displayName || 'user'}`}
-              className="min-h-[44px] min-w-[44px] px-2 sm:px-2.5 rounded-xl border flex items-center justify-center gap-1.5 shrink-0"
-              style={{
-                borderColor: 'var(--reader-border)',
-                backgroundColor: 'var(--reader-surface)',
-              }}
+              data-testid="account-btn"
+              onClick={() => handleOpenAccountLegal('account')}
+              aria-label={`Account: ${user.displayName || user.email || 'signed in'}`}
+              aria-haspopup="dialog"
+              className="min-h-[48px] min-w-[48px] rounded-full border-2 overflow-hidden flex items-center justify-center shrink-0"
+              style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
             >
               {user.photoURL ? (
-                <img
-                  src={user.photoURL}
-                  alt=""
-                  className="w-6 h-6 rounded-full object-cover shrink-0"
-                />
+                <img src={user.photoURL} alt="" referrerPolicy="no-referrer" className="w-11 h-11 object-cover" />
               ) : (
-                <span className="text-xs font-bold">{(user.displayName || 'U').slice(0, 1)}</span>
+                <UserRound className="w-6 h-6" aria-hidden="true" />
               )}
-              <span className="hidden md:inline text-xs font-bold truncate max-w-[90px]">
-                {user.displayName?.split(' ')[0] || 'Account'}
-              </span>
             </button>
           ) : (
             <button
+              key="sign-in"
               type="button"
               onClick={() => void handleGoogleSignIn()}
               aria-label="Sign in with Google"
@@ -3759,13 +3742,12 @@ export default function App() {
             type="button"
             onClick={() => setIsDisplayDrawerOpen(true)}
             aria-label="Open display and accessibility controls"
-            className="min-h-[44px] px-3 sm:px-3.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-opacity hover:opacity-90"
-            style={{
-              backgroundColor: 'var(--reader-accent)',
-              color: 'var(--reader-accent-fg)',
-            }}
+            className={`min-h-[48px] px-3.5 rounded-xl border-2 text-sm font-bold flex items-center gap-2 whitespace-nowrap shrink-0 ${
+              displaySettingsOnPage ? 'lg:hidden' : ''
+            }`}
+            style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
           >
-            <SlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <SlidersHorizontal className="w-5 h-5 shrink-0" aria-hidden="true" />
             <span>Display</span>
           </button>
         </div>
@@ -3834,7 +3816,6 @@ export default function App() {
                 seriesList={allSeries}
                 activeSeriesSlug={activeSeries?.series_slug ?? ''}
                 onSignIn={() => void handleGoogleSignIn()}
-                onOpenAccount={() => handleOpenAccountLegal('account')}
                 onAddComic={() => openUploadModal()}
                 onSelectSeries={handleSelectSeries}
                 onDeleteComic={handleDeleteComic}
@@ -3843,18 +3824,22 @@ export default function App() {
             <MangaGalleryView
               user={user}
               isAdmin={isAdmin}
-              authReady={authReady}
-              authError={authError}
               seriesList={allSeries}
               activeSeriesSlug={activeSeries?.series_slug ?? ''}
+              activePlace={
+                autoBookmark &&
+                [
+                  allChapterSummaries.find((c) => c.chapter_id === autoBookmark.chapterId)?.title,
+                  `Panel ${autoBookmark.panelNumber}`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+              }
               progressBySeries={progressBySeries}
               bookmarks={bookmarks}
               scrapeJobs={scrapeJobs}
               batchConvertState={batchConvertState}
-              showOriginalJp={settings.showOriginalJp}
               openReports={openReports}
-              onSignIn={() => void handleGoogleSignIn()}
-              onSignOut={() => void handleSignOut()}
               onSelectSeries={handleSelectSeries}
               onJumpToBookmark={handleJumpToBookmark}
               onReadFromLink={handleReadFromLink}
@@ -3862,7 +3847,6 @@ export default function App() {
               onAutoScrapeSeries={handleAutoScrapeSeries}
               onConvertAllCloud={handleConvertAllCloud}
               onOpenUploadModal={() => openUploadModal()}
-              onOpenAccountLegal={handleOpenAccountLegal}
               onReportCommunitySeries={(series) => setReportingSeries(series)}
               onDeleteCommunitySeries={handleDeleteCommunitySeries}
               onResolveModerationReport={handleResolveModerationReport}
@@ -4465,7 +4449,7 @@ export default function App() {
                     }}
                   >
                     <BookOpen className="w-5 h-5 shrink-0" aria-hidden="true" />
-                    <span>{STORE_BUILD ? 'My comics' : 'Browse Manga Gallery'}</span>
+                    <span>My comics</span>
                   </button>
                 </nav>
               )}
@@ -4508,15 +4492,14 @@ export default function App() {
         {(
           [
             { id: 'reader', label: 'Reader', icon: BookOpen },
-            { id: 'gallery', label: STORE_BUILD ? 'My comics' : 'Gallery', icon: LayoutGrid },
+            { id: 'gallery', label: 'My comics', icon: LayoutGrid },
             {
               id: 'island',
               label: islandBadgeCount > 0 ? `Island (${islandBadgeCount})` : 'Island',
               icon: Bookmark,
             },
-            { id: 'pipeline', label: 'Pipeline', icon: Terminal },
           ] as const
-        ).filter((tab) => !(STORE_BUILD && tab.id === 'pipeline')).map((tab) => {
+        ).map((tab) => {
           const Icon = tab.icon;
           const active = activeView === tab.id;
           return (
@@ -4661,6 +4644,14 @@ export default function App() {
             onSignOut={() => void handleSignOut()}
             onClearLocalProfileData={handleClearLocalProfileData}
             onDeleteAccountAndCloudData={handleDeleteAccountAndCloudData}
+            onOpenPipelineGuide={
+              STORE_BUILD
+                ? undefined
+                : () => {
+                    setAccountLegalModalState((prev) => ({ ...prev, open: false }));
+                    setActiveView('pipeline');
+                  }
+            }
             onClose={() => setAccountLegalModalState((prev) => ({ ...prev, open: false }))}
           />
         </Suspense>

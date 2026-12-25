@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import type { User } from 'firebase/auth';
-import { LogIn, Plus, Trash2, UserCircle2 } from 'lucide-react';
+import { LogIn, Plus, Trash2 } from 'lucide-react';
 import type { SeriesEntry } from '../types/reader';
 import { DEVICE_PREFIX, resolveMediaUrl } from './devicePaths';
 
@@ -11,7 +11,6 @@ interface StoreLibraryViewProps {
   seriesList: SeriesEntry[];
   activeSeriesSlug: string;
   onSignIn: () => void;
-  onOpenAccount: () => void;
   onAddComic: () => void;
   onSelectSeries: (slug: string) => void;
   onDeleteComic: (slug: string) => Promise<void>;
@@ -24,7 +23,6 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   seriesList,
   activeSeriesSlug,
   onSignIn,
-  onOpenAccount,
   onAddComic,
   onSelectSeries,
   onDeleteComic,
@@ -62,20 +60,17 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
           <Plus className="w-5 h-5" aria-hidden="true" />
           Add a comic
         </button>
-        <button
-          type="button"
-          disabled={!authReady}
-          onClick={user ? onOpenAccount : onSignIn}
-          className="min-h-[52px] px-4 rounded-xl border font-bold text-base inline-flex items-center justify-center gap-2 disabled:opacity-60"
-          style={outline}
-        >
-          {user ? (
-            <UserCircle2 className="w-5 h-5" aria-hidden="true" />
-          ) : (
+        {authReady && !user && (
+          <button
+            type="button"
+            onClick={onSignIn}
+            className="min-h-[52px] px-4 rounded-xl border font-bold text-base inline-flex items-center justify-center gap-2"
+            style={outline}
+          >
             <LogIn className="w-5 h-5" aria-hidden="true" />
-          )}
-          {user ? 'Account and privacy' : 'Sign in with Google'}
-        </button>
+            Sign in with Google
+          </button>
+        )}
       </div>
 
       {(authError || error) && (

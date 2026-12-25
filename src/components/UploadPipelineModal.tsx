@@ -460,7 +460,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
 
       setStatusMessage(
         shareToCommunity
-          ? `Ready! Publishing ${payload.chapterCount} chapter(s) to your profile and the Community Gallery...`
+          ? `Ready! Publishing ${payload.chapterCount} chapter(s) to your comics and to other readers...`
           : `Ready! Saving ${payload.chapterCount} chapter(s) to your private profile...`
       );
 
@@ -1092,10 +1092,10 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
             <div className="space-y-0.5 text-xs">
               <div className="font-bold flex items-center gap-1.5">
                 <Globe className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Share in Community Gallery</span>
+                <span>Share with other readers</span>
               </div>
               <p className="leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                Shows this upload in the shared Manga Gallery for everyone (with your display name, original creator
+                Shows this comic to every reader (with your display name, original creator
                 credit, and source link — your email is never shown). You can delete your own upload anytime, and
                 community members can report copyright or safety issues.
               </p>

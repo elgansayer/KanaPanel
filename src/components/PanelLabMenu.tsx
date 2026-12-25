@@ -1,5 +1,6 @@
-import React, { useEffect, useRef } from 'react';
-import { X, type LucideIcon } from 'lucide-react';
+import React from 'react';
+import type { LucideIcon } from 'lucide-react';
+import { Sheet } from './Sheet';
 
 export interface PanelLabMenuItem {
   icon: LucideIcon;
@@ -20,37 +21,14 @@ interface PanelLabMenuProps {
 
 /** Everything Panel Lab can do that is not needed on every panel. */
 export const PanelLabMenu: React.FC<PanelLabMenuProps> = ({ items, fontSize, onFontSize, onClose }) => {
-  const closeRef = useRef<HTMLButtonElement | null>(null);
-  useEffect(() => {
-    const before = document.activeElement;
-    closeRef.current?.focus({ preventScroll: true });
-    return () => {
-      if (before instanceof HTMLElement) before.focus({ preventScroll: true });
-    };
-  }, []);
-
   const box = { borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' };
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Panel Lab menu"
-      data-testid="panel-lab-menu"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
-        className="w-full sm:max-w-lg max-h-[88dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border p-4 space-y-3"
-        style={{
-          backgroundColor: 'var(--reader-bg)',
-          color: 'var(--reader-text)',
-          borderColor: 'var(--reader-border)',
-          paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))',
-        }}
-      >
-        <div className="flex items-center justify-between gap-3">
+    <Sheet
+      label="Panel Lab menu"
+      closeLabel="Close menu"
+      testId="panel-lab-menu"
+      onClose={onClose}
+      heading={
           <div role="group" aria-label="Text size" className="flex items-center gap-2">
             <button
               type="button"
@@ -72,17 +50,8 @@ export const PanelLabMenu: React.FC<PanelLabMenuProps> = ({ items, fontSize, onF
               A+
             </button>
           </div>
-          <button
-            ref={closeRef}
-            type="button"
-            aria-label="Close menu"
-            onClick={onClose}
-            className="min-h-[52px] min-w-[52px] rounded-xl border flex items-center justify-center"
-            style={box}
-          >
-            <X className="w-5 h-5" aria-hidden="true" />
-          </button>
-        </div>
+      }
+    >
         <div className="grid grid-cols-2 gap-2">
           {items.map(({ icon: Icon, label, on, testId, disabled, onSelect }) => (
             <button
@@ -111,7 +80,6 @@ export const PanelLabMenu: React.FC<PanelLabMenuProps> = ({ items, fontSize, onF
             </button>
           ))}
         </div>
-      </div>
-    </div>
+    </Sheet>
   );
 };
