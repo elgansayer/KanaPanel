@@ -1,16 +1,13 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Bookmark,
   BookmarkCheck,
   Flag,
   Loader2,
   LogIn,
-  Minus,
-  Plus,
   RefreshCw,
   Square,
   Volume2,
-  X,
 } from 'lucide-react';
 import type { ReaderSettings } from '../types/reader';
 import { buildAiReportMailto, STORE_BUILD } from '../native/storeBuild';
@@ -24,6 +21,7 @@ import {
 } from '../utils/readerState';
 import { useMakers } from '../utils/makers';
 import { makerLabel, usesKanaPanelVoices } from './MakerChoice';
+import { Sheet } from './Sheet';
 
 export interface InspectionTarget {
   kind: 'word' | 'sentence';
@@ -77,20 +75,16 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
 }) => {
   const makers = useMakers();
   const voiceName = usesKanaPanelVoices(makers) ? settings.ttsVoice : makerLabel('voice', makers);
-  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const [savedNote, setSavedNote] = useState('');
 
   useEffect(() => {
-    if (!target) return;
-    closeBtnRef.current?.focus();
+    if (!savedNote) return;
+    const timer = window.setTimeout(() => setSavedNote(''), 2500);
+    return () => window.clearTimeout(timer);
+  }, [savedNote]);
+  useEffect(() => setSavedNote(''), [target?.kind, target?.kana, speechNotice]);
 
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [target, onClose]);
-
-  // Two fingers change the text size, as with the buttons at the top
+  // Two fingers change the text size, as in Options
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const pinchedScaleRef = useRef<number | null>(null);
   usePinch(
@@ -111,9 +105,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
 
   if (!target) return null;
 
-  const headingText = target.kind === 'word' ? 'Word Translation' : 'Sentence Translation';
   const scale = clampTranslationScale(settings.translationScale);
-  const scalePercent = Math.round(scale * 100);
   const kanaSize = scalePx(target.kind === 'word' ? 28 : 22, scale, 18, 56);
   const kanjiSize = scalePx(18, scale, 14, 38);
   const romajiSize = scalePx(16, scale, 13, 34);
@@ -123,177 +115,45 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
   const speechId = `inspect-${target.kind}-${target.kana}`;
   const playing = speakingId === speechId;
   const loading = loadingSpeechId === speechId;
+  const listenLabel = loading ? 'Loading the voice' : playing ? 'Stop' : `Listen (${voiceName})`;
+  // Only KanaPanel's own AI is ours to correct
+  const canReport = STORE_BUILD && Boolean(target.translation) && makers.translation === 'kanapanel';
+  const canTranslateAgain =
+    Boolean(target.translation) && !target.translating && makers.translation !== 'kanapanel' && onRetryTranslation;
+
+  const iconButton = 'min-h-[52px] min-w-[52px] rounded-xl border flex items-center justify-center shrink-0';
+  const plain = {
+    borderColor: 'var(--reader-border)',
+    backgroundColor: 'var(--reader-surface)',
+    color: 'var(--reader-text)',
+  };
+  const accent = {
+    borderColor: 'var(--reader-accent)',
+    backgroundColor: 'var(--reader-accent)',
+    color: 'var(--reader-accent-fg)',
+  };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="inspection-modal-title"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 p-0 sm:p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
-        ref={sheetRef}
-        className="w-full sm:max-w-lg max-h-[90dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border p-4 sm:p-5 space-y-3.5"
-        style={{
-          backgroundColor: 'var(--reader-bg)',
-          color: 'var(--reader-text)',
-          borderColor: 'var(--reader-border)',
-          paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))',
-        }}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="inspection-modal-title" className="text-base font-bold truncate">
-            {headingText}
-          </h2>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            {onChangeTranslationScale && (
-              <div
-                className="inline-flex items-center rounded-xl border overflow-hidden"
-                style={{
-                  borderColor: 'var(--reader-border)',
-                  backgroundColor: 'var(--reader-surface)',
-                }}
-              >
-                <button
-                  type="button"
-                  data-testid="popup-scale-decrease-btn"
-                  aria-label="Decrease popup text size"
-                  disabled={scale <= MIN_TRANSLATION_SCALE}
-                  onClick={() => onChangeTranslationScale(clampTranslationScale(scale - 0.1))}
-                  className="min-h-[44px] min-w-[40px] flex items-center justify-center disabled:opacity-35"
-                >
-                  <Minus className="w-4 h-4" aria-hidden="true" />
-                </button>
-                <span
-                  data-testid="popup-scale-value"
-                  className="px-1.5 text-xs font-bold tabular-nums select-none"
-                  style={{ color: 'var(--reader-text-muted)' }}
-                >
-                  {scalePercent}%
-                </span>
-                <button
-                  type="button"
-                  data-testid="popup-scale-increase-btn"
-                  aria-label="Increase popup text size"
-                  disabled={scale >= MAX_TRANSLATION_SCALE}
-                  onClick={() => onChangeTranslationScale(clampTranslationScale(scale + 0.1))}
-                  className="min-h-[44px] min-w-[40px] flex items-center justify-center disabled:opacity-35"
-                >
-                  <Plus className="w-4 h-4" aria-hidden="true" />
-                </button>
-              </div>
-            )}
-
-            <button
-              ref={closeBtnRef}
-              type="button"
-              onClick={onClose}
-              aria-label="Close translation popup"
-              className="min-h-[44px] min-w-[44px] rounded-xl border flex items-center justify-center shrink-0"
-              style={{ borderColor: 'var(--reader-border)' }}
-            >
-              <X className="w-5 h-5" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-
-        {/* Selected Japanese Kana, Kanji, Romaji & Audio */}
-        <div
-          className="rounded-xl border p-3.5 sm:p-4 space-y-2"
-          style={{
-            backgroundColor: 'var(--reader-surface)',
-            borderColor: 'var(--reader-border)',
-          }}
-        >
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <p
-              lang="ja"
-              data-testid="inspect-kana"
-              className="reader-dialogue font-bold leading-snug"
-              style={{
-                fontFamily: getFontCssFamily(settings.fontFamily),
-                fontSize: `${kanaSize}px`,
-              }}
-            >
-              {target.kana}
-            </p>
-
-            {target.originalJp && target.originalJp !== target.kana && (
-              <p
-                lang="ja"
-                data-testid="inspect-kanji"
-                className="reader-dialogue font-semibold leading-snug"
-                style={{
-                  color: 'var(--reader-text-muted)',
-                  fontFamily: getFontCssFamily(settings.fontFamily),
-                  fontSize: `${kanjiSize}px`,
-                }}
-              >
-                {target.originalJp}
+    <Sheet
+      label={target.kind === 'word' ? 'Word translation' : 'Sentence translation'}
+      closeLabel="Close"
+      testId="inspection-window"
+      panelRef={sheetRef}
+      onClose={onClose}
+      footer={
+        <div className="relative shrink-0 border-t px-4 py-2 space-y-2" style={{ borderColor: 'var(--reader-border)' }}>
+          <div role="status" className="absolute bottom-full inset-x-4 mb-2 flex justify-center pointer-events-none">
+            {savedNote && (
+              <p data-testid="inspect-saved-note" className="px-4 py-2.5 rounded-xl text-base font-bold shadow-lg" style={accent}>
+                {savedNote}
               </p>
             )}
-          </div>
-
-          {target.romaji && (
-            <p
-              data-testid="inspect-romaji"
-              className="reader-dialogue font-semibold tracking-wide leading-snug"
-              style={{
-                color: 'var(--reader-text-muted)',
-                fontSize: `${romajiSize}px`,
-              }}
-            >
-              {target.romaji}
-            </p>
-          )}
-
-          {/* Pronunciation Playback Controls */}
-          <div className="pt-1">
-            <button
-              type="button"
-              data-testid="inspect-listen-btn"
-              onClick={() =>
-                onSpeakText({
-                  id: speechId,
-                  kana: target.kana,
-                  originalJp: target.originalJp,
-                  kind: target.kind,
-                })
-              }
-              className="min-h-[44px] px-3.5 rounded-xl border text-sm font-bold inline-flex items-center gap-2 transition-opacity hover:opacity-90"
-              style={{
-                borderColor: playing || loading ? 'var(--reader-accent)' : 'var(--reader-border)',
-                backgroundColor: playing || loading ? 'var(--reader-accent)' : 'var(--reader-bg)',
-                color: playing || loading ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
-              }}
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="w-4 h-4 shrink-0 animate-spin" aria-hidden="true" />
-                  <span>Loading...</span>
-                </>
-              ) : playing ? (
-                <>
-                  <Square className="w-4 h-4 shrink-0 fill-current" aria-hidden="true" />
-                  <span>Stop</span>
-                </>
-              ) : (
-                <>
-                  <Volume2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Listen ({voiceName})</span>
-                </>
-              )}
-            </button>
           </div>
           {speechNotice && (
             <div
               role="status"
               data-testid="inspect-speech-notice"
-              className="mt-2 rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2.5"
+              className="rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2.5"
               style={{
                 borderColor: 'var(--reader-border)',
                 backgroundColor: 'var(--reader-bg)',
@@ -319,153 +179,204 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
               )}
             </div>
           )}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              data-testid="inspect-listen-btn"
+              aria-label={listenLabel}
+              onClick={() =>
+                onSpeakText({
+                  id: speechId,
+                  kana: target.kana,
+                  originalJp: target.originalJp,
+                  kind: target.kind,
+                })
+              }
+              className={iconButton}
+              style={playing || loading ? accent : plain}
+            >
+              {loading ? (
+                <Loader2 className="w-6 h-6 animate-spin" aria-hidden="true" />
+              ) : playing ? (
+                <Square className="w-6 h-6 fill-current" aria-hidden="true" />
+              ) : (
+                <Volume2 className="w-6 h-6" aria-hidden="true" />
+              )}
+            </button>
+            {canTranslateAgain && (
+              <button
+                type="button"
+                data-testid="inspect-translate-again"
+                aria-label={`Translate again (${makerLabel('translation', makers)})`}
+                onClick={() => onRetryTranslation(target)}
+                className={iconButton}
+                style={plain}
+              >
+                <RefreshCw className="w-6 h-6" aria-hidden="true" />
+              </button>
+            )}
+            {canReport && (
+              <a
+                data-testid="inspect-report"
+                aria-label="Report this translation"
+                href={buildAiReportMailto({
+                  kana: target.kana,
+                  original: target.originalJp,
+                  translation: target.translation,
+                })}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={iconButton}
+                style={plain}
+              >
+                <Flag className="w-6 h-6" aria-hidden="true" />
+              </a>
+            )}
+            <button
+              type="button"
+              data-testid="inspect-save-btn"
+              onClick={() => {
+                onToggleSave(target);
+                setSavedNote(isSaved ? 'Removed from island' : 'Saved to island');
+              }}
+              className="ml-auto min-h-[52px] px-4 rounded-xl border text-base font-bold inline-flex items-center gap-2"
+              style={isSaved ? plain : accent}
+            >
+              {isSaved ? (
+                <BookmarkCheck className="w-6 h-6 shrink-0" aria-hidden="true" />
+              ) : (
+                <Bookmark className="w-6 h-6 shrink-0" aria-hidden="true" />
+              )}
+              {isSaved ? 'Saved' : 'Save'}
+            </button>
+          </div>
         </div>
+      }
+    >
+      <div className="space-y-1.5">
+        <p
+          lang="ja"
+          data-testid="inspect-kana"
+          className="reader-dialogue font-bold leading-snug"
+          style={{
+            fontFamily: getFontCssFamily(settings.fontFamily),
+            fontSize: `${kanaSize}px`,
+          }}
+        >
+          {target.kana}
+        </p>
+        {target.originalJp && target.originalJp !== target.kana && (
+          <p
+            lang="ja"
+            data-testid="inspect-kanji"
+            className="reader-dialogue font-semibold leading-snug"
+            style={{
+              color: 'var(--reader-text-muted)',
+              fontFamily: getFontCssFamily(settings.fontFamily),
+              fontSize: `${kanjiSize}px`,
+            }}
+          >
+            {target.originalJp}
+          </p>
+        )}
+        {target.romaji && (
+          <p
+            data-testid="inspect-romaji"
+            className="reader-dialogue font-semibold tracking-wide leading-snug"
+            style={{
+              color: 'var(--reader-text-muted)',
+              fontSize: `${romajiSize}px`,
+            }}
+          >
+            {target.romaji}
+          </p>
+        )}
+      </div>
 
-        {/* Translation (scaled by translationScale, zero redundant labels or instructional filler) */}
-        <div className="px-0.5">
-          {target.translating ? (
-            <div
-              role="status"
-              data-testid="inspect-translation-loading"
-              className="flex items-center gap-2 py-1 font-semibold"
+      <div>
+        {target.translating ? (
+          <div
+            role="status"
+            data-testid="inspect-translation-loading"
+            className="flex items-center gap-2 py-1 font-semibold"
+            style={{
+              color: 'var(--reader-text-muted)',
+              fontSize: `${statusSize}px`,
+            }}
+          >
+            <Loader2 className="w-4 h-4 shrink-0 animate-spin" aria-hidden="true" />
+            <span>Translating...</span>
+          </div>
+        ) : target.translation ? (
+          <p
+            data-testid="inspect-translation"
+            className="reader-dialogue font-bold leading-snug"
+            style={{ fontSize: `${translationSize}px` }}
+          >
+            {target.translation}
+          </p>
+        ) : target.translationRequiresAuth ? (
+          <div
+            role="status"
+            data-testid="inspect-auth-required"
+            className="rounded-xl border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            style={{
+              borderColor: 'var(--reader-border)',
+              backgroundColor: 'var(--reader-surface)',
+            }}
+          >
+            <p
+              className="font-semibold leading-snug"
+              style={{ fontSize: `${statusSize}px` }}
+            >
+              {target.translationError || 'Sign in with Google to translate uncached words.'}
+            </p>
+            {onSignIn && (
+              <button
+                type="button"
+                data-testid="inspect-signin-btn"
+                onClick={onSignIn}
+                className="min-h-[44px] px-4 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 shrink-0"
+                style={{
+                  backgroundColor: 'var(--reader-accent)',
+                  color: 'var(--reader-accent-fg)',
+                }}
+              >
+                <LogIn className="w-4 h-4" aria-hidden="true" />
+                <span>Sign in with Google</span>
+              </button>
+            )}
+          </div>
+        ) : target.translationError ? (
+          <div className="flex items-center justify-between gap-3 py-1">
+            <p
+              className="font-medium"
               style={{
                 color: 'var(--reader-text-muted)',
                 fontSize: `${statusSize}px`,
               }}
             >
-              <Loader2 className="w-4 h-4 shrink-0 animate-spin" aria-hidden="true" />
-              <span>Translating...</span>
-            </div>
-          ) : target.translation ? (
-            <p
-              data-testid="inspect-translation"
-              className="reader-dialogue font-bold leading-snug"
-              style={{ fontSize: `${translationSize}px` }}
-            >
-              {target.translation}
+              {target.translationError}
             </p>
-          ) : target.translationRequiresAuth ? (
-            <div
-              role="status"
-              data-testid="inspect-auth-required"
-              className="rounded-xl border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              style={{
-                borderColor: 'var(--reader-border)',
-                backgroundColor: 'var(--reader-surface)',
-              }}
-            >
-              <p
-                className="font-semibold leading-snug"
-                style={{ fontSize: `${statusSize}px` }}
-              >
-                {target.translationError || 'Sign in with Google to translate uncached words.'}
-              </p>
-              {onSignIn && (
-                <button
-                  type="button"
-                  data-testid="inspect-signin-btn"
-                  onClick={onSignIn}
-                  className="min-h-[44px] px-4 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 shrink-0"
-                  style={{
-                    backgroundColor: 'var(--reader-accent)',
-                    color: 'var(--reader-accent-fg)',
-                  }}
-                >
-                  <LogIn className="w-4 h-4" aria-hidden="true" />
-                  <span>Sign in with Google</span>
-                </button>
-              )}
-            </div>
-          ) : target.translationError ? (
-            <div className="flex items-center justify-between gap-3 py-1">
-              <p
-                className="font-medium"
-                style={{
-                  color: 'var(--reader-text-muted)',
-                  fontSize: `${statusSize}px`,
-                }}
-              >
-                {target.translationError}
-              </p>
-              {onRetryTranslation && (
-                <button
-                  type="button"
-                  onClick={() => onRetryTranslation(target)}
-                  className="min-h-[40px] px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 shrink-0"
-                  style={{ borderColor: 'var(--reader-border)' }}
-                >
-                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Retry</span>
-                </button>
-              )}
-            </div>
-          ) : null}
-          {target.translation && !target.translating && makers.translation !== 'kanapanel' && onRetryTranslation && (
-            <div className="space-y-2 pt-2">
-              {target.translationError && (
-                <p role="status" className="font-medium" style={{ fontSize: `${statusSize}px` }}>
-                  {target.translationError}
-                </p>
-              )}
+            {onRetryTranslation && (
               <button
                 type="button"
-                data-testid="inspect-translate-again"
                 onClick={() => onRetryTranslation(target)}
-                className="min-h-[44px] px-3.5 rounded-xl border text-sm font-bold inline-flex items-center gap-1.5"
+                className="min-h-[40px] px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 shrink-0"
                 style={{ borderColor: 'var(--reader-border)' }}
               >
-                <RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Translate with {makerLabel('translation', makers)}</span>
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Retry</span>
               </button>
-            </div>
-          )}
-        </div>
-
-        {STORE_BUILD && target.translation && (
-          <a
-            href={buildAiReportMailto({
-              kana: target.kana,
-              original: target.originalJp,
-              translation: target.translation,
-            })}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="min-h-[48px] px-4 rounded-xl border text-sm font-bold inline-flex items-center gap-2"
-            style={{ borderColor: 'var(--reader-text-muted)' }}
-          >
-            <Flag className="w-4 h-4 shrink-0" aria-hidden="true" />
-            Report this AI result
-          </a>
-        )}
-
-        {/* Save to Language Island CTA */}
-        <div className="pt-1">
-          <button
-            type="button"
-            onClick={() => onToggleSave(target)}
-            className="w-full min-h-[50px] px-4 py-3 rounded-xl font-bold text-base flex items-center justify-center gap-2 transition-opacity hover:opacity-90"
-            style={{
-              backgroundColor: isSaved ? 'var(--reader-surface-elevated)' : 'var(--reader-accent)',
-              color: isSaved ? 'var(--reader-text)' : 'var(--reader-accent-fg)',
-              border: isSaved ? '1px solid var(--reader-border)' : 'none',
-            }}
-          >
-            {isSaved ? (
-              <>
-                <BookmarkCheck className="w-5 h-5 shrink-0" aria-hidden="true" />
-                <span>Saved in Language Island</span>
-              </>
-            ) : (
-              <>
-                <Bookmark className="w-5 h-5 shrink-0" aria-hidden="true" />
-                <span>
-                  Save {target.kind === 'word' ? 'Word' : 'Sentence'} to Language Island
-                </span>
-              </>
             )}
-          </button>
-        </div>
+          </div>
+        ) : null}
+        {target.translation && !target.translating && target.translationError && (
+          <p role="status" className="pt-2 font-medium" style={{ fontSize: `${statusSize}px` }}>
+            {target.translationError}
+          </p>
+        )}
       </div>
-    </div>
+    </Sheet>
   );
 };

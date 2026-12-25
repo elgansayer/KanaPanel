@@ -75,6 +75,8 @@ text with AI", which passes it to Google and does not keep it.
 
 ## AI
 
-- Every AI result has a **Report** button that opens a prefilled email to the contact address.
+- A translation has a **Report** button (a flag) that opens a prefilled email to the contact address.
+  It is hidden when the reader chose their phone, their own key or their own server to translate, because
+  we do not make those results.
 - Labelled as AI-made in the store listing: the icon, the feature graphic, and the four screenshots
   that show the example comic (`1_read`, `2_panel-lab`, `3_word`, `5_my-comics`).

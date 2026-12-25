@@ -55,8 +55,8 @@ export const StoreTermsText: React.FC = () => (
     </Section>
     <Section title="AI results">
       <p>
-        AI can misread or mistranslate. Use the Report button under a result to tell us about an offensive or wrong
-        one.
+        AI can misread or mistranslate. Use the Report button (a flag) under a translation to tell us about an
+        offensive or wrong one.
       </p>
     </Section>
     <Section title="AI allowance">

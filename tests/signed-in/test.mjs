@@ -781,11 +781,11 @@ try {
   await phone.getByTestId('panel-bubble-hotspot-1-1').click();
   const translateAgain = async (name, expected) => {
     await phone.getByTestId('panel-lab-dialogue-text').getByRole('button').first().click();
-    await phone.getByTestId('inspect-translate-again').getByText(`Translate with ${name}`).click();
+    await phone.getByRole('button', { name: `Translate again (${name})`, exact: true }).click();
     await phone.getByTestId('inspect-translation').getByText(expected).waitFor();
   };
   await translateAgain('Google Gemini', 'cat from Google');
-  await phone.getByTestId('inspect-listen-btn').getByText('Listen (My computer)').waitFor();
+  await phone.getByRole('button', { name: 'Listen (My computer)', exact: true }).waitFor();
   assert.deepEqual(chosen('google'), []);
   googleRefuses = true;
   await phone.getByTestId('inspect-translate-again').click();
@@ -793,6 +793,47 @@ try {
   assert.equal(await phone.getByTestId('inspect-translation').textContent(), 'cat from Google', 'the known translation stays');
   assert.deepEqual(chosen('google'), [], 'a refused key does not send the text to anyone else');
   await shot(phone, 'translate-again');
+  assert.equal(await phone.getByTestId('inspect-report').count(), 0, 'nothing to report to us about another company');
+
+  const saveButton = phone.getByTestId('inspect-save-btn');
+  assert.equal(await saveButton.textContent(), 'Save');
+  await saveButton.click();
+  await phone.getByTestId('inspect-saved-note').getByText('Saved to island').waitFor();
+  assert.ok((await phone.getByTestId('inspect-saved-note').boundingBox()).height < 80, 'the popup keeps one line with large text');
+  const buttons = await phone.getByTestId('inspection-window').locator('[data-testid^="inspect-"]:is(button, a)').all();
+  const tops = await Promise.all(buttons.map(async (b) => Math.round((await b.boundingBox()).y)));
+  assert.equal(new Set(tops).size, 1, 'the buttons keep one row with large text');
+  assert.equal(await saveButton.textContent(), 'Saved');
+  await shot(phone, 'saved-note');
+  await saveButton.click();
+  await phone.getByTestId('inspect-saved-note').getByText('Removed from island').waitFor();
+  assert.equal(await saveButton.textContent(), 'Save');
+
+  // A held finger names the button and does not press it
+  const tooltip = phone.getByTestId('tooltip');
+  const closeButton = phone.getByTestId('inspection-window').getByRole('button', { name: 'Close', exact: true });
+  const corner = await closeButton.boundingBox();
+  const touches = await phone.context().newCDPSession(phone);
+  await touches.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: corner.x + 20, y: corner.y + 20 }] });
+  await tooltip.getByText('Close', { exact: true }).waitFor();
+  await touches.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await shot(phone, 'tooltip');
+  await tooltip.waitFor({ state: 'detached' });
+  await phone.getByTestId('inspect-listen-btn').hover();
+  await tooltip.getByText('Listen (My computer)', { exact: true }).waitFor();
+  await closeButton.click();
+  await phone.getByTestId('inspection-window').waitFor({ state: 'detached' });
+  assert.equal(await tooltip.count(), 0, 'pressing a button hides its name');
+  const translate = phone.getByTestId('panel-lab-translate-btn');
+  const place = await translate.boundingBox();
+  await touches.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: place.x + 20, y: place.y + 20 }] });
+  await tooltip.getByText('Translate or save', { exact: true }).waitFor();
+  await touches.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await phone.waitForTimeout(300);
+  assert.equal(await phone.getByTestId('inspection-window').count(), 0, 'holding a button does not press it');
+  await translate.tap();
+  await phone.getByTestId('inspection-window').waitFor();
+  await shot(phone, 'sentence');
   await phone.keyboard.press('Escape');
 
   for (const [service, label] of [['openai', 'OpenAI'], ['claude', 'Claude (Anthropic)'], ['openrouter', 'OpenRouter'], ['mistral', 'Mistral'], ['deepseek', 'DeepSeek'], ['groq', 'Groq'], ['xai', 'xAI (Grok)']]) {
@@ -836,6 +877,19 @@ try {
   await phone.keyboard.press('Escape');
   await phone.keyboard.press('Escape');
   step('the reader chooses who makes the voice and the translation, and only that maker gets the text');
+
+  // KanaPanel's own translation can be reported from the phone app
+  const appBubble = app.getByTestId('panel-bubble-hotspot-1-1');
+  for (let i = 0; i < 12 && !(await appBubble.isVisible()); i++) {
+    await app.getByTestId('panel-lab-prev-btn').click();
+    await app.waitForTimeout(150);
+  }
+  if (!(await dialogueText(app).count())) await appBubble.click();
+  await app.getByTestId('panel-lab-translate-btn').click();
+  await app.getByRole('link', { name: 'Report this translation' }).waitFor();
+  await shot(app, 'app-sentence');
+  await app.keyboard.press('Escape');
+  step('only KanaPanel\'s own translation has a report button');
 
   const readerCookies = await phone.context().cookies();
   assert.ok(readerCookies.find((c) => c.name === 'kanapanel_session')?.httpOnly);

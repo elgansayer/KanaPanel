@@ -183,6 +183,7 @@ import {
 import { AccessibilityControls, type OptionsPage } from './components/AccessibilityControls';
 import { ChapterDrawer } from './components/ChapterDrawer';
 import { DisplayDrawer } from './components/DisplayDrawer';
+import { Tooltips } from './components/Tooltips';
 import { InspectionModal, type InspectionTarget } from './components/InspectionModal';
 import { MakerError, translateWith } from './utils/makerClient';
 import { loadMakers, pickId } from './utils/makers';
@@ -3690,7 +3691,16 @@ export default function App() {
                 }
               : prev
           );
-          void upsertCloudIslandItem(user.uid, { ...cleanItem, id, savedAt }).catch(() => {});
+          void upsertCloudIslandItem(user.uid, { ...cleanItem, id, savedAt }).catch(() => {
+            setCloudIslandItems((prev) => removeIslandItem(prev, id));
+            setKnownCloudSavedIds((prev) => new Set([...prev].filter((known) => known !== id)));
+            setCloudIslandCounts((prev) =>
+              prev
+                ? { ...prev, all: Math.max(0, prev.all - 1), [target.kind]: Math.max(0, prev[target.kind] - 1) }
+                : prev
+            );
+            setActionNotice({ message: `Could not save ${target.kana}. Try again.` });
+          });
         }
         return;
       }
@@ -4591,6 +4601,7 @@ export default function App() {
       )}
 
       <OfflineIndicator />
+      <Tooltips />
     </div>
   );
 }
