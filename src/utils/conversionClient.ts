@@ -1,5 +1,5 @@
 import { getFirebaseAuthHeaders } from '../firebase';
-import { ownKeyHeaders } from './ownGeminiKey';
+import { ownKeyHeaders } from './ownKeys';
 import { resolveApiUrl } from './profileStorage';
 
 export interface ConversionProgress {

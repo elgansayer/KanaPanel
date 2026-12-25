@@ -11,7 +11,7 @@ import { getCachedAudioBlob, setCachedAudioBlob } from './clientCache';
 import { resolveApiUrl } from './profileStorage';
 import { getFirebaseAuthHeaders } from '../firebase';
 import { DEFAULT_VOICE_URL, MakerError, speakWithLocalServer, speakWithOwnKey } from './makerClient';
-import { loadMakers } from './makers';
+import { loadMakers, pickId } from './makers';
 import {
   computeWordSyncTimings,
   countTokenMorae,
@@ -358,13 +358,15 @@ function playAudioUrl(
 
 /** Speaks with the maker the reader chose instead of KanaPanel. A failure is shown, not hidden by another voice. */
 async function playWithChosenMaker(req: SpeechPlaybackRequest, maker: 'own' | 'local', text: string): Promise<void> {
-  const { voiceUrl, voiceSpeaker } = loadMakers();
-  const address = voiceUrl || DEFAULT_VOICE_URL;
-  // The reader's own key gives the same voices as KanaPanel, so the saved sounds are shared
+  const makers = loadMakers();
+  const address = makers.voiceUrl || DEFAULT_VOICE_URL;
+  const pickKey = pickId(makers, 'voice');
+  const pick = makers.picks[pickKey]?.id ?? '';
+  // The reader's own Gemini key gives the same voices as KanaPanel, so the saved sounds are shared
   const cacheKey =
-    maker === 'own'
+    maker === 'own' && makers.voiceService === 'gemini'
       ? buildTtsCacheKey(req.voice, req.kind, text)
-      : `local|${address}|${voiceSpeaker}|${normalizeTtsCacheKey(req.voice, req.kind, text)}`;
+      : `${pickKey}|${maker === 'local' ? address : ''}|${pick}|${normalizeTtsCacheKey(req.voice, req.kind, text)}`;
   const controller = new AbortController();
   activeAbortController = controller;
   try {
@@ -373,7 +375,7 @@ async function playWithChosenMaker(req: SpeechPlaybackRequest, maker: 'own' | 'l
       blob =
         maker === 'own'
           ? await speakWithOwnKey(text, req.voice, req.kind, controller.signal)
-          : await speakWithLocalServer(text, address, voiceSpeaker, controller.signal);
+          : await speakWithLocalServer(text, address, pick, controller.signal);
       setCachedAudioBlob(cacheKey, blob);
     }
     if (controller.signal.aborted) return;
@@ -502,7 +504,7 @@ export async function playJapaneseSpeech(req: SpeechPlaybackRequest): Promise<vo
           } catch {
             // default message
           }
-          return { status: 'rate_limited', message: `${message} You can choose another voice in the display options.` };
+          return { status: 'rate_limited', message: `${message} You can choose another voice in the options.` };
         }
 
         if (!res.ok || !(res.headers.get('content-type') || '').includes('audio/')) {

@@ -1,10 +1,11 @@
 import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import type { ReaderSettings, VoiceId } from '../types/reader';
-import { AccessibilityControls } from './AccessibilityControls';
+import { AccessibilityControls, type OptionsPage } from './AccessibilityControls';
 
 interface DisplayDrawerProps {
   isOpen: boolean;
+  startPage?: OptionsPage;
   settings: ReaderSettings;
   onChange: (next: ReaderSettings) => void;
   onPreviewVoice?: (voice: VoiceId, rate: number) => void;
@@ -15,6 +16,7 @@ interface DisplayDrawerProps {
 
 export const DisplayDrawer: React.FC<DisplayDrawerProps> = ({
   isOpen,
+  startPage,
   settings,
   onChange,
   onPreviewVoice,
@@ -74,13 +76,13 @@ export const DisplayDrawer: React.FC<DisplayDrawerProps> = ({
           style={{ borderColor: 'var(--reader-border)' }}
         >
           <h2 id="display-drawer-title" className="text-lg font-bold">
-            Display &amp; Accessibility
+            Options
           </h2>
           <button
             ref={closeBtnRef}
             type="button"
             onClick={onClose}
-            aria-label="Close display settings"
+            aria-label="Close options"
             className="min-h-[48px] min-w-[48px] rounded-xl border flex items-center justify-center shrink-0"
             style={{ borderColor: 'var(--reader-border)' }}
           >
@@ -90,6 +92,8 @@ export const DisplayDrawer: React.FC<DisplayDrawerProps> = ({
 
         <div className="flex-1 overflow-y-auto px-5 py-5">
           <AccessibilityControls
+            inWindow
+            startPage={startPage}
             settings={settings}
             onChange={onChange}
             onPreviewVoice={onPreviewVoice}

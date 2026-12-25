@@ -52,11 +52,25 @@ Signed-in readers can also open the readable chapters saved to their own account
 app downloads those pages and sends nothing extra, so no data type is added. The app still cannot add
 a comic from a publisher link.
 
-Readers can choose who makes the voice and the translation: KanaPanel, the device's own voice, Google
-with their own Gemini key, or a server at an address they enter. With the last two, the app sends the
+### From version 1.0.2: before uploading it, add these to the Data safety form
+
+`com.google.mlkit:translate` and `com.google.mlkit:genai-prompt` send Google diagnostics, never the
+text. Google lists them at <https://developers.google.com/ml-kit/android-data-disclosure>.
+
+| Data type | Purpose |
+|---|---|
+| Diagnostics, and other app performance data | Analytics |
+| Device or other IDs (an installation number) | Analytics |
+
+They are collected, not shared, and encrypted in transit. They cannot be turned off, so answer
+"required".
+
+Readers can choose who makes the voice and the translation: KanaPanel, the phone itself, a company
+with the reader's own key (Google, OpenAI, Anthropic, OpenRouter, Mistral, DeepSeek, Groq, xAI,
+ElevenLabs, Microsoft), or a server at an address they enter. With the last two, the app sends the
 looked-up text straight there and not to KanaPanel. The reader chooses this and the options say where
-the text goes, so it is a user-initiated transfer and "Shared: No" stays correct. The key and the
-address stay on the device and are never collected. The key reaches our server only with "Read the
+the text goes, so it is a user-initiated transfer and "Shared: No" stays correct. Keys and addresses
+stay on the device and are never collected. Only a Gemini key reaches our server, only with "Read the
 text with AI", which passes it to Google and does not keep it.
 
 ## AI

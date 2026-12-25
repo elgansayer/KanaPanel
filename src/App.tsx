@@ -180,12 +180,12 @@ import {
   upsertIslandItem,
   validateMangaSeriesInput,
 } from './utils/readerState';
-import { AccessibilityControls } from './components/AccessibilityControls';
+import { AccessibilityControls, type OptionsPage } from './components/AccessibilityControls';
 import { ChapterDrawer } from './components/ChapterDrawer';
 import { DisplayDrawer } from './components/DisplayDrawer';
 import { InspectionModal, type InspectionTarget } from './components/InspectionModal';
 import { MakerError, translateWith } from './utils/makerClient';
-import { loadMakers } from './utils/makers';
+import { loadMakers, pickId } from './utils/makers';
 import type { FilterMode } from './components/LanguageIslandView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PanelStream } from './components/PanelStream';
@@ -557,7 +557,8 @@ export default function App() {
   const [loading, setLoading] = useState<boolean>(() => !boot?.chapter);
   const [error, setError] = useState<string | null>(null);
 
-  const [isDisplayDrawerOpen, setIsDisplayDrawerOpen] = useState(false);
+  /** The options window, and the page it opens with. */
+  const [optionsOpen, setOptionsOpen] = useState<OptionsPage | 'menu' | null>(null);
   const [isChapterDrawerOpen, setIsChapterDrawerOpen] = useState(false);
   const [chapterDrawerTab, setChapterDrawerTab] = useState<'chapters' | 'bookmarks'>('chapters');
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
@@ -2357,7 +2358,7 @@ export default function App() {
       // A test of another maker starts at once instead of stopping the one before it
       const makers = loadMakers();
       handleSpeakJapanese({
-        id: `preview-${makers.voice}-${makers.voiceSpeaker}-${voice}`,
+        id: `preview-${pickId(makers, 'voice')}-${makers.voice}-${makers.picks[pickId(makers, 'voice')]?.id}-${voice}`,
         kana: 'こんにちは！ いっしょ に まんが を よみましょう。',
         originalJp: 'こんにちは！一緒に漫画を読みましょう。',
         kind: 'sentence',
@@ -3405,11 +3406,12 @@ export default function App() {
         show({ translating: true });
         const built = await coalesceInFlight(
           inFlightWordLookups,
-          `${maker}|${target.kind}|${target.kana}`,
+          `${maker}|${pickId(loadMakers(), 'translation')}|${target.kind}|${target.kana}`,
           () =>
             translateWith(maker, {
               kind: target.kind,
               text: target.kana,
+              written: target.originalJp,
               sentenceKana: target.contextSentenceKana,
               sentenceJp: target.kind === 'word' ? target.contextSentenceJp : target.originalJp,
               sentenceTranslation: target.contextSentenceTranslation,
@@ -3858,15 +3860,15 @@ export default function App() {
 
           <button
             type="button"
-            onClick={() => setIsDisplayDrawerOpen(true)}
-            aria-label="Open display and accessibility controls"
+            onClick={() => setOptionsOpen('menu')}
+            aria-label="Options"
             className={`min-h-[48px] min-w-[48px] px-3 rounded-xl border-2 text-sm font-bold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 ${
               displaySettingsOnPage ? 'lg:hidden' : ''
             }`}
             style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
           >
             <SlidersHorizontal className="w-5 h-5 shrink-0" aria-hidden="true" />
-            <span className="hidden sm:inline">Display</span>
+            <span className="hidden sm:inline">Options</span>
           </button>
         </div>
       </header>
@@ -4208,7 +4210,7 @@ export default function App() {
                       setChapterDrawerTab('chapters');
                       setIsChapterDrawerOpen(true);
                     }}
-                    onOpenDisplay={() => setIsDisplayDrawerOpen(true)}
+                    onOpenDisplay={() => setOptionsOpen('text')}
                     onOpenStream={() => {
                       setLabFullScreen(false);
                       setReaderViewMode('stream');
@@ -4379,7 +4381,7 @@ export default function App() {
 
             {/* Desktop Sticky Accessibility Controls Sidebar */}
             <aside
-              aria-label="Reading display settings"
+              aria-label="Options beside the comic"
               inert={labCoversScreen}
               className="hidden lg:block sticky top-20 rounded-2xl border p-5 max-h-[calc(100vh-6rem)] overflow-y-auto"
               style={{
@@ -4387,7 +4389,7 @@ export default function App() {
                 backgroundColor: 'var(--reader-surface)',
               }}
             >
-              <h2 className="text-base font-bold mb-5">Display &amp; Accessibility</h2>
+              <h2 className="text-base font-bold mb-5">Options</h2>
               <AccessibilityControls
                 settings={settings}
                 onChange={setSettings}
@@ -4449,13 +4451,14 @@ export default function App() {
 
       {/* Modals & Drawers */}
       <DisplayDrawer
-        isOpen={isDisplayDrawerOpen}
+        isOpen={optionsOpen !== null}
+        startPage={optionsOpen && optionsOpen !== 'menu' ? optionsOpen : undefined}
         settings={settings}
         onChange={setSettings}
         onPreviewVoice={handlePreviewVoice}
         voiceNotice={actionNotice?.message}
         onOpenAccountLegal={handleOpenAccountLegal}
-        onClose={() => setIsDisplayDrawerOpen(false)}
+        onClose={() => setOptionsOpen(null)}
       />
 
       <ChapterDrawer

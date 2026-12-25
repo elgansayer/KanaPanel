@@ -3,6 +3,8 @@ export interface TranslationRequest {
   /** One word in kana, or a whole sentence. */
   text: string;
   kind: 'word' | 'sentence';
+  /** The word with its kanji, if known. Simple translators often do not know a word in kana. */
+  written?: string;
   sentenceKana?: string;
   sentenceJp?: string;
   sentenceTranslation?: string;
@@ -29,7 +31,11 @@ export const TRANSLATION_SCHEMA = {
     },
   },
   required: ['translation', 'kanji'],
+  additionalProperties: false,
 };
+
+/** For services that promise JSON but do not take a schema. */
+export const JSON_INSTRUCTION = 'Answer only with JSON in this form: {"translation": "...", "kanji": "..."}';
 
 export function buildTranslationPrompt(req: TranslationRequest): { instruction: string; input: string } {
   if (req.kind === 'sentence') {

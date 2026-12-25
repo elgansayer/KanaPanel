@@ -23,8 +23,8 @@ import { slugifySeriesName } from '../utils/readerState';
 import { resolveApiUrl } from '../utils/profileStorage';
 import { getFirebaseAuthHeaders } from '../firebase';
 import { notifyInBackground, runConversion, type ConversionProgress } from '../utils/conversionClient';
-import { useOwnGeminiKey } from '../utils/ownGeminiKey';
-import { OwnGeminiKey } from './OwnGeminiKey';
+import { useOwnKey } from '../utils/ownKeys';
+import { OwnKey } from './OwnKey';
 import { ConversionProgressBar } from './ConversionProgressBar';
 import { unzipComic, readProcessedComic } from '../utils/processedComic';
 import { MAX_CLOUD_UPLOAD_PAGES, sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
@@ -103,7 +103,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     playBillingEnabled: boolean;
   }>({ stripeEnabled: false, playBillingEnabled: false });
   const [progress, setProgress] = useState<ConversionProgress>({ done: 0, total: 0 });
-  const ownKey = useOwnGeminiKey();
+  const ownKey = useOwnKey('gemini');
   const [loadingQuota, setLoadingQuota] = useState(false);
   const [purchasingPackId, setPurchasingPackId] = useState<string | null>(null);
   const [billingNotice, setBillingNotice] = useState<string | null>(null);
@@ -642,14 +642,14 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               )}
 
               {ownKey ? (
-                <OwnGeminiKey disabled={uploading} />
+                <OwnKey id="gemini" disabled={uploading} />
               ) : (
                 <details data-testid="own-key-section">
                   <summary className="min-h-[44px] flex items-center text-sm font-bold underline underline-offset-4 cursor-pointer">
                     Use my own Gemini key
                   </summary>
                   <div className="pt-1">
-                    <OwnGeminiKey />
+                    <OwnKey id="gemini" />
                   </div>
                 </details>
               )}

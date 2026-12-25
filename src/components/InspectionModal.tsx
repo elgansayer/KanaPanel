@@ -24,7 +24,7 @@ import {
   scalePx,
 } from '../utils/readerState';
 import { useMakers } from '../utils/makers';
-import { makerLabel } from './MakerChoice';
+import { makerLabel, usesKanaPanelVoices } from './MakerChoice';
 
 export interface InspectionTarget {
   kind: 'word' | 'sentence';
@@ -78,8 +78,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
   onClose,
 }) => {
   const makers = useMakers();
-  const voiceName =
-    makers.voice === 'device' || makers.voice === 'local' ? makerLabel('voice', makers.voice) : settings.ttsVoice;
+  const voiceName = usesKanaPanelVoices(makers) ? settings.ttsVoice : makerLabel('voice', makers);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -473,7 +472,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
                 style={{ borderColor: 'var(--reader-border)' }}
               >
                 <RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Translate with {makerLabel('translation', makers.translation)}</span>
+                <span>Translate with {makerLabel('translation', makers)}</span>
               </button>
             </div>
           )}

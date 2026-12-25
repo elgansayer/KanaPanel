@@ -1,9 +1,11 @@
 import React, { useId, useState } from 'react';
-import { isGeminiKeyShape, saveOwnGeminiKey, useOwnGeminiKey } from '../utils/ownGeminiKey';
+import { isKeyShape, saveOwnKey, useOwnKey } from '../utils/ownKeys';
+import { SERVICES, type KeyId } from '../utils/services';
 
-/** Adds or removes the reader's own Gemini key, which comics, voices and translations share. */
-export const OwnGeminiKey: React.FC<{ disabled?: boolean }> = ({ disabled }) => {
-  const ownKey = useOwnGeminiKey();
+/** Adds or removes the reader's own key for one company. Comics, voices and translations share it. */
+export const OwnKey: React.FC<{ id: Exclude<KeyId, 'server'>; disabled?: boolean }> = ({ id, disabled }) => {
+  const ownKey = useOwnKey(id);
+  const { label, keyUrl, hint } = SERVICES[id];
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
   const inputId = useId();
@@ -14,11 +16,11 @@ export const OwnGeminiKey: React.FC<{ disabled?: boolean }> = ({ disabled }) => 
         type="button"
         data-testid="own-key-remove"
         disabled={disabled}
-        onClick={() => saveOwnGeminiKey('')}
+        onClick={() => saveOwnKey(id, '')}
         className="min-h-[44px] px-4 rounded-xl border text-sm font-bold"
         style={{ borderColor: 'var(--reader-text-muted)', backgroundColor: 'var(--reader-bg)' }}
       >
-        Remove my key
+        Remove my {label} key
       </button>
     );
   }
@@ -26,21 +28,17 @@ export const OwnGeminiKey: React.FC<{ disabled?: boolean }> = ({ disabled }) => 
   return (
     <div className="space-y-3">
       <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-        One key works for comics, voices and translations. It stays on this device, and signing out removes it.
-        Voices and translations go straight to Google. To convert a comic, the key is sent to KanaPanel, which passes
-        it to Google without saving it. Make a separate key for KanaPanel in{' '}
-        <a
-          href="https://aistudio.google.com/apikey"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="underline font-bold"
-        >
-          Google AI Studio
+        {id === 'gemini'
+          ? 'One key works for comics, voices and translations. Voices and translations go straight to Google. To convert a comic, the key is sent to KanaPanel, which passes it to Google without saving it. '
+          : `The text and your key go straight from this device to ${label}, not to KanaPanel. `}
+        The key stays on this device, and signing out removes it. {hint ? `${hint} ` : ''}
+        <a href={keyUrl} target="_blank" rel="noopener noreferrer" className="underline font-bold">
+          Make a separate key for KanaPanel
         </a>{' '}
         and set a spending limit, so you can delete it at any time.
       </p>
       <label htmlFor={inputId} className="block text-sm font-bold">
-        Gemini API key
+        {id === 'gemini' ? 'Gemini' : label} API key
       </label>
       <div className="flex flex-wrap gap-2">
         <input
@@ -61,11 +59,11 @@ export const OwnGeminiKey: React.FC<{ disabled?: boolean }> = ({ disabled }) => 
           type="button"
           data-testid="own-key-save"
           onClick={() => {
-            if (!isGeminiKeyShape(draft)) {
-              setError('This does not look like a Gemini key. Copy the whole key and try again.');
+            if (!isKeyShape(id, draft)) {
+              setError(`This does not look like a ${label} key. Copy the whole key and try again.`);
               return;
             }
-            saveOwnGeminiKey(draft);
+            saveOwnKey(id, draft);
             setDraft('');
             setError(null);
           }}

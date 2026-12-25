@@ -118,6 +118,12 @@ async function openDevice(viewport, options = {}, prepare = async () => site) {
 }
 /** The display options are on the page twice: beside the comic on wide screens, and in this window. */
 const inWindow = (tab, testId) => tab.getByRole('dialog').getByTestId(testId);
+/** Opens one page of the options window, from the menu or from another page. */
+async function openPage(tab, page) {
+  await inWindow(tab, 'options-back').or(inWindow(tab, 'options-text')).waitFor();
+  if (await inWindow(tab, 'options-back').count()) await inWindow(tab, 'options-back').click();
+  await inWindow(tab, `options-${page}`).click();
+}
 async function until(check, what) {
   for (let i = 0; i < 100; i++) {
     if (check()) return;
@@ -485,9 +491,11 @@ try {
   await counter(app, '8 / 8');
   await touchPicture(app);
   // A setting changed before the account answers is kept
-  await app.getByRole('button', { name: 'Open display and accessibility controls' }).or(app.getByTestId('panel-lab-display')).last().click();
+  await app.getByRole('button', { name: 'Options', exact: true }).or(app.getByTestId('panel-lab-display')).last().click();
+  await openPage(app, 'text');
   const romaji = app.getByRole('switch', { name: /Romaji/ });
   await romaji.click();
+  await app.keyboard.press('Escape');
   await app.keyboard.press('Escape');
   await app.getByTestId('action-notice-go-btn').waitFor({ timeout: 25_000 });
   await app.getByText('You last read panel 6 on another device.').waitFor();
@@ -620,9 +628,15 @@ try {
   await phone.getByTestId('panel-lab-menu-btn').click();
   await fits('menu');
   await phone.keyboard.press('Escape');
-  await phone.getByRole('button', { name: 'Open display and accessibility controls' }).click();
+  await phone.getByRole('button', { name: 'Options', exact: true }).click();
+  await fits('options');
+  await openPage(phone, 'text');
   await phone.getByRole('dialog').getByText('Text Size').waitFor();
   await fits('text-options');
+  for (const page of ['colours', 'panels', 'voice']) {
+    await openPage(phone, page);
+    await fits(`options-${page}`);
+  }
   const speed = phone.getByRole('dialog').getByRole('slider', { name: 'Voice Speed' });
   await speed.fill('85');
   await phone.getByRole('button', { name: 'Slower voice' }).click();
@@ -632,11 +646,14 @@ try {
   await inWindow(phone, 'voice-maker-local').click();
   await inWindow(phone, 'voice-maker-local').scrollIntoViewIfNeeded();
   await fits('voice-makers');
-  await inWindow(phone, 'translation-maker-own').click();
-  await inWindow(phone, 'translation-maker-own').scrollIntoViewIfNeeded();
-  await fits('translation-makers');
   await inWindow(phone, 'voice-maker-kanapanel').click();
+  await openPage(phone, 'translation');
+  await inWindow(phone, 'translation-maker-own').click();
+  await inWindow(phone, 'translation-service').scrollIntoViewIfNeeded();
+  await fits('translation-makers');
   await inWindow(phone, 'translation-maker-kanapanel').click();
+  await phone.keyboard.press('Escape');
+  await inWindow(phone, 'options-text').waitFor();
   await phone.keyboard.press('Escape');
   await phone.getByTestId('chapter-more-btn').click();
   await fits('chapter-more');
@@ -701,61 +718,122 @@ try {
     if (/\/api\/(tts|translate)/.test(req.url())) sentTo.push({ who: 'kanapanel', path: new URL(req.url()).pathname });
   });
   const chosen = (name) => sentTo.splice(0).filter((s) => s.who !== name);
-  const options = () => phone.getByRole('button', { name: 'Open display and accessibility controls' }).click();
+  // One pretend company for each kind of interface
+  const companies = {
+    'api.openai.com': 'openai', 'api.elevenlabs.io': 'eleven', 'japaneast.tts.speech.microsoft.com': 'azure',
+    'api.anthropic.com': 'claude', 'openrouter.ai': 'openrouter', 'api.mistral.ai': 'mistral', 'api.deepseek.com': 'deepseek',
+    'api.groq.com': 'groq', 'api.x.ai': 'xai',
+  };
+  await phone.route((url) => url.hostname in companies, async (route) => {
+    const url = new URL(route.request().url());
+    const who = companies[url.hostname];
+    const headers = route.request().headers();
+    const key = headers['x-api-key'] ?? headers['xi-api-key'] ?? headers['ocp-apim-subscription-key'] ?? headers.authorization?.replace('Bearer ', '');
+    sentTo.push({ who, key, path: url.pathname, body: route.request().postData() });
+    const answer = JSON.stringify({ translation: `cat from ${who}`, kanji: '猫' });
+    if (/speech|cognitiveservices\/v1$/.test(url.pathname)) return route.fulfill({ headers: cors, contentType: 'audio/mpeg', body: wav });
+    const replies = [
+      [/voices\/list/, [{ ShortName: 'en-US-A', DisplayName: 'A', Locale: 'en-US', Gender: 'Male' }, { ShortName: 'ja-JP-NanamiNeural', DisplayName: 'Nanami', Locale: 'ja-JP', Gender: 'Female' }]],
+      [/v2\/voices/, { voices: [{ voice_id: 'v1', name: 'Hana' }] }],
+      [/models/, { data: [{ id: 'text-embedding-9', display_name: 'x' }, { id: 'claude-haiku-test', display_name: 'Haiku' }, { id: 'gpt-5.4-mini' }] }],
+      [/messages/, { content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: answer }] }],
+      [/chat\/completions/, { choices: [{ message: { content: answer } }] }],
+    ];
+    await route.fulfill({ headers: cors, json: replies.find(([path]) => path.test(url.pathname))[1] });
+  });
   await phone.getByTestId('continue-reading-btn').click();
   await counter(phone, '1 / 8');
-  await options();
+  await phone.getByRole('button', { name: 'Options', exact: true }).click();
+  await shot(phone, 'options');
+  await openPage(phone, 'voice');
   await inWindow(phone, 'voice-maker-own').click();
-  await inWindow(phone, 'translation-maker-own').click();
   await inWindow(phone, 'preview-voice-btn').click();
   await until(() => sentTo.length > 0, 'the sound is asked from Google');
   assert.equal(sentTo[0].key, ownKey);
   assert.deepEqual(chosen('google'), [], 'with the own key only Google gets the text');
+  for (const [service, label, voice] of [['openai', 'OpenAI', 'marin'], ['eleven', 'ElevenLabs', 'v1'], ['azure', 'Microsoft Azure', 'ja-JP-NanamiNeural']]) {
+    await inWindow(phone, 'voice-service').selectOption(service);
+    if (service === 'azure') await phone.getByRole('dialog').getByLabel('Azure region').fill('japaneast');
+    await phone.getByRole('dialog').getByLabel(`${label} API key`).fill(`${service}-${ownKey}`);
+    await inWindow(phone, 'own-key-save').click();
+    await inWindow(phone, 'voice-status').getByText('Connected.').waitFor();
+    assert.equal(await inWindow(phone, 'voice-pick').inputValue(), voice);
+    assert.equal(await inWindow(phone, 'voice-option-Kore').count(), 0, 'other companies have their own voices');
+    await inWindow(phone, 'preview-voice-btn').click();
+    await until(() => sentTo.some((s) => s.body?.includes('漫画')), `${service} speaks`);
+    assert.ok(sentTo.every((s) => s.key === `${service}-${ownKey}`), 'each company gets only its own key');
+    assert.deepEqual(chosen(service), []);
+  }
+  await shot(phone, 'voice-company');
   await inWindow(phone, 'voice-maker-local').click();
-  assert.equal(await inWindow(phone, 'voice-option-Kore').count(), 0, 'the own server has its own voices');
-  await inWindow(phone, 'local-voice-connect').click();
-  await inWindow(phone, 'local-voice-status').getByText('Connected.').waitFor();
-  await phone.getByRole('dialog').getByLabel('Voice', { exact: true }).selectOption('7');
+  await inWindow(phone, 'voice-connect').click();
+  await inWindow(phone, 'voice-status').getByText('Connected.').waitFor();
+  await inWindow(phone, 'voice-pick').selectOption('7');
   await inWindow(phone, 'preview-voice-btn').click();
   await until(() => sentTo.some((s) => s.path === '/synthesis'), 'the own server speaks');
   assert.equal(sentTo.find((s) => s.path === '/synthesis').speaker, '7');
   assert.deepEqual(chosen('voicevox'), []);
-  await shot(phone, 'voice-local');
+  await openPage(phone, 'translation');
+  await inWindow(phone, 'translation-maker-own').click();
+  await phone.keyboard.press('Escape');
   await phone.keyboard.press('Escape');
 
   await phone.getByTestId('panel-bubble-hotspot-1-1').click();
-  await phone.getByTestId('panel-lab-dialogue-text').getByRole('button').first().click();
+  const translateAgain = async (name, expected) => {
+    await phone.getByTestId('panel-lab-dialogue-text').getByRole('button').first().click();
+    await phone.getByTestId('inspect-translate-again').getByText(`Translate with ${name}`).click();
+    await phone.getByTestId('inspect-translation').getByText(expected).waitFor();
+  };
+  await translateAgain('Google Gemini', 'cat from Google');
   await phone.getByTestId('inspect-listen-btn').getByText('Listen (My computer)').waitFor();
-  await phone.getByTestId('inspect-translate-again').getByText('Translate with My Gemini key').click();
-  await phone.getByTestId('inspect-translation').getByText('cat from Google').waitFor();
   assert.deepEqual(chosen('google'), []);
   googleRefuses = true;
   await phone.getByTestId('inspect-translate-again').click();
-  await phone.getByText('Google refused your Gemini key.').waitFor();
+  await phone.getByText('Google Gemini refused your key.').waitFor();
   assert.equal(await phone.getByTestId('inspect-translation').textContent(), 'cat from Google', 'the known translation stays');
   assert.deepEqual(chosen('google'), [], 'a refused key does not send the text to anyone else');
   await shot(phone, 'translate-again');
   await phone.keyboard.press('Escape');
 
+  for (const [service, label] of [['openai', 'OpenAI'], ['claude', 'Claude (Anthropic)'], ['openrouter', 'OpenRouter'], ['mistral', 'Mistral'], ['deepseek', 'DeepSeek'], ['groq', 'Groq'], ['xai', 'xAI (Grok)']]) {
+    await phone.getByTestId('panel-lab-display').click();
+    await openPage(phone, 'translation');
+    await inWindow(phone, 'translation-service').selectOption(service);
+    if (service !== 'openai') {
+      await phone.getByRole('dialog').getByLabel(`${label} API key`).fill(`${service}-${ownKey}`);
+      await inWindow(phone, 'own-key-save').click();
+    }
+    await inWindow(phone, 'translation-status').getByText('Connected.').waitFor();
+    assert.equal(await inWindow(phone, 'translation-pick').inputValue(), service === 'claude' ? 'claude-haiku-test' : 'gpt-5.4-mini');
+    await phone.keyboard.press('Escape');
+    await phone.keyboard.press('Escape');
+    await translateAgain(label, `cat from ${service}`);
+    assert.ok(sentTo.every((s) => s.key === `${service}-${ownKey}`), 'each company gets only its own key');
+    assert.deepEqual(chosen(service), []);
+    await phone.keyboard.press('Escape');
+  }
+
   await phone.getByTestId('panel-lab-display').click();
+  await openPage(phone, 'translation');
+  await shot(phone, 'translation-company');
   await inWindow(phone, 'translation-maker-local').click();
-  await inWindow(phone, 'local-model-connect').click();
-  await inWindow(phone, 'local-model-status').getByText('Connected.').waitFor();
-  assert.equal(await phone.getByRole('dialog').getByLabel('Model', { exact: true }).inputValue(), 'small-model');
-  await inWindow(phone, 'translation-maker-local').scrollIntoViewIfNeeded();
-  await shot(phone, 'translation-local');
-  await phone.getByRole('dialog').getByLabel('Model server address').fill('http://192.168.1.5:11434');
-  await inWindow(phone, 'local-model-connect').click();
-  await inWindow(phone, 'local-model-status').getByText(/https for another one/).waitFor();
+  await inWindow(phone, 'translation-connect').click();
+  await inWindow(phone, 'translation-status').getByText('Connected.').waitFor();
+  assert.equal(await inWindow(phone, 'translation-pick').inputValue(), 'small-model');
+  await phone.getByRole('dialog').getByLabel('AI server address').fill('http://192.168.1.5:11434');
+  await inWindow(phone, 'translation-connect').click();
+  await inWindow(phone, 'translation-status').getByText(/https for another one/).waitFor();
   await phone.keyboard.press('Escape');
-  await phone.getByTestId('panel-lab-dialogue-text').getByRole('button').first().click();
-  await phone.getByTestId('inspect-translate-again').click();
-  await phone.getByTestId('inspect-translation').getByText('cat from my computer').waitFor();
+  await phone.keyboard.press('Escape');
+  await translateAgain('My own AI', 'cat from my computer');
   assert.deepEqual(chosen('ollama'), []);
   await phone.keyboard.press('Escape');
   await phone.getByTestId('panel-lab-display').click();
+  await openPage(phone, 'voice');
   await inWindow(phone, 'voice-maker-kanapanel').click();
+  await openPage(phone, 'translation');
   await inWindow(phone, 'translation-maker-kanapanel').click();
+  await phone.keyboard.press('Escape');
   await phone.keyboard.press('Escape');
   step('the reader chooses who makes the voice and the translation, and only that maker gets the text');
 

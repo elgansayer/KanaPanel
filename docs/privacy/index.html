@@ -38,11 +38,12 @@ li{margin:.5rem 0}
 <p>Our server may keep translations and audio so that it does not have to make them again. Those copies are stored by their text and are not linked to your account. We also store how many AI conversions your account has used.</p>
 <p>Please do not send pages that contain private information.</p>
 <h2>Choosing who makes the voice and the translation</h2>
-<p>In the display options you can choose someone other than KanaPanel. The text then does not go through our server. Your choice stays on your device.</p>
+<p>In the options you can choose someone other than KanaPanel. The text then does not go through our server. Your choice stays on your device.</p>
 <ul>
-<li><strong>This device.</strong> The app reads text aloud with the speech engine installed on your device. It also does this when cloud audio is not available. That engine has its own privacy policy.</li>
-<li><strong>Your own Gemini key.</strong> The app sends the text and your key straight to Google, which handles them under its Gemini API terms and bills you. The key is kept on your device, and is removed when you sign out. If you also use "Read the text with AI", the key is sent to our server with your comic pages and passed to Google. We do not save or log it.</li>
-<li><strong>Your own computer.</strong> The app sends the text only to the address you enter, for a program such as VOICEVOX or Ollama that you run.</li>
+<li><strong>This phone, for the voice.</strong> The app reads text aloud with the speech engine installed on your device. It also does this when cloud audio is not available. That engine has its own privacy policy.</li>
+<li><strong>This phone, for the translation.</strong> The app translates with the AI built into your phone (Gemini Nano), or with Google's offline translator (ML Kit), which it downloads when you ask for it. The text stays on your phone. These two parts are made by Google. They send Google technical information, such as the phone model, the app version, an installation number, speed and errors, but not your text. See <a href="https://developers.google.com/ml-kit/terms">Google's ML Kit terms</a>.</li>
+<li><strong>Your own key.</strong> The app sends the text and your key straight to the company you choose: Google, OpenAI, Anthropic, OpenRouter, Mistral, DeepSeek, Groq, xAI, ElevenLabs or Microsoft. That company handles them under its own terms and bills you. Keys are kept on your device, and are removed when you sign out. If you also use "Read the text with AI", your Gemini key is sent to our server with your comic pages and passed to Google. We do not save or log it.</li>
+<li><strong>Your own computer or AI server.</strong> The app sends the text, and a key if you enter one, only to the address you enter.</li>
 </ul>
 <h2>Reporting an AI result</h2>
 <p>The Report button opens an email to us in your own email app, containing the text you are reporting. Nothing is sent until you send that email.</p>

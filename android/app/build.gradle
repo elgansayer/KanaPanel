@@ -25,6 +25,8 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
         versionName appVersion
+        // 32-bit Intel phones no longer exist, and the offline translator adds 17 MB for each kind of processor
+        ndk { abiFilters "arm64-v8a", "armeabi-v7a", "x86_64" }
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -61,6 +63,9 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    // The phone's own AI and offline translator, used by PhoneAiPlugin
+    implementation 'com.google.mlkit:genai-prompt:1.0.0'
+    implementation 'com.google.mlkit:translate:17.0.3'
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

@@ -3,7 +3,7 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import { LogIn } from 'lucide-react';
 import { auth, getFirebaseAuthHeaders, signInWithGoogle, signOutUser } from '../firebase';
 import { formatGoogleSignInError } from '../utils/authHelpers';
-import { saveOwnGeminiKey } from '../utils/ownGeminiKey';
+import { clearOwnKeys } from '../utils/ownKeys';
 import { resolveApiUrl } from '../utils/profileStorage';
 
 /** `uid:time` of the last session cookie, so a returning reader does not wait for a new one. */
@@ -35,7 +35,7 @@ async function startSession(user: User): Promise<string | null> {
 async function endSession(): Promise<void> {
   if (!window.localStorage.getItem(SESSION_STORAGE_KEY)) return;
   window.localStorage.removeItem(SESSION_STORAGE_KEY);
-  saveOwnGeminiKey('');
+  clearOwnKeys();
   await fetch(resolveApiUrl('/api/session'), { method: 'DELETE' }).catch(() => {});
   if ('caches' in window) {
     const names = await caches.keys();

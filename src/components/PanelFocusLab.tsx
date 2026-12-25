@@ -1038,7 +1038,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
           <button
             type="button"
             data-testid="panel-lab-display"
-            aria-label="Text and display options"
+            aria-label="Text options"
             aria-haspopup="dialog"
             onClick={onOpenDisplay}
             className={`${iconButton} absolute shadow-lg ${

@@ -34,7 +34,7 @@ import firebaseConfig from '../firebase-applet-config.json';
 import { clearNativeGoogleSession, getNativeGoogleCredential } from './native/nativeAuth';
 import { isNativeApp } from './native/platform';
 import { resolveFirebaseAuthDomain } from './utils/authHelpers';
-import { saveOwnGeminiKey } from './utils/ownGeminiKey';
+import { clearOwnKeys } from './utils/ownKeys';
 
 const viteEnv = (import.meta as { env?: Record<string, string | undefined> }).env;
 const resolvedAuthDomain = resolveFirebaseAuthDomain({
@@ -194,7 +194,7 @@ export async function signInWithGoogle(): Promise<User | null> {
 }
 
 export async function signOutUser(): Promise<void> {
-  saveOwnGeminiKey('');
+  clearOwnKeys();
   await signOut(auth);
   if (isNativeApp) await clearNativeGoogleSession();
 }
@@ -213,7 +213,7 @@ export async function getFirebaseAuthHeaders(): Promise<Record<string, string>> 
 export async function deleteCurrentAuthUser(): Promise<void> {
   const current = auth.currentUser;
   if (!current) return;
-  saveOwnGeminiKey('');
+  clearOwnKeys();
   try {
     await deleteUser(current);
   } catch (err) {

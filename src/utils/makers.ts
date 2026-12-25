@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { TRANSLATION_SERVICES, VOICE_SERVICES, type Pick, type TranslationService, type VoiceService } from './services';
 
 /**
  * Who makes the voice and who makes the translation. Kept on this device only, because a local
@@ -9,12 +10,16 @@ export type Maker = 'kanapanel' | 'own' | 'device' | 'local';
 export interface MakerSettings {
   voice: Maker;
   translation: Maker;
+  /** Whose key is used when the maker is `own`. */
+  voiceService: VoiceService;
+  translationService: TranslationService;
   /** VOICEVOX or AivisSpeech, which share one interface. */
   voiceUrl: string;
-  voiceSpeaker: string;
   /** Ollama, LM Studio or any other server with the OpenAI chat interface. */
   aiUrl: string;
-  aiModel: string;
+  azureRegion: string;
+  /** The voice or model chosen at each maker, by `pickId`. */
+  picks: Record<string, Pick>;
 }
 
 const STORAGE_KEY = 'kanapanel.makers.v1';
@@ -25,14 +30,27 @@ export function sanitizeMakers(raw: unknown): MakerSettings {
   const from = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const maker = (value: unknown) => (MAKERS.includes(value as Maker) ? (value as Maker) : 'kanapanel');
   const text = (value: unknown) => (typeof value === 'string' ? value.trim().slice(0, 300) : '');
+  const picks: Record<string, Pick> = {};
+  for (const [key, value] of Object.entries((from.picks ?? {}) as Record<string, Partial<Pick> | null>).slice(0, 30)) {
+    const id = text(value?.id);
+    if (id) picks[key] = { id, label: text(value?.label) || id };
+  }
   return {
     voice: maker(from.voice),
     translation: maker(from.translation),
+    voiceService: VOICE_SERVICES.find((s) => s === from.voiceService) ?? 'gemini',
+    translationService: TRANSLATION_SERVICES.find((s) => s === from.translationService) ?? 'gemini',
     voiceUrl: text(from.voiceUrl),
-    voiceSpeaker: text(from.voiceSpeaker),
     aiUrl: text(from.aiUrl),
-    aiModel: text(from.aiModel),
+    azureRegion: /^[a-z0-9-]{1,40}$/.test(text(from.azureRegion)) ? text(from.azureRegion) : '',
+    picks,
   };
+}
+
+/** Where the chosen voice or model of the current maker is kept. */
+export function pickId(makers: MakerSettings, kind: 'voice' | 'translation'): string {
+  const service = kind === 'voice' ? makers.voiceService : makers.translationService;
+  return `${kind}:${makers[kind] === 'local' ? 'local' : service}`;
 }
 
 let lastRaw: string | null | undefined;
@@ -77,6 +95,11 @@ export function subscribeToMakers(onChange: () => void): () => void {
     window.removeEventListener(CHANGED, onChange);
     window.removeEventListener('storage', onChange);
   };
+}
+
+export function savePick(id: string, pick: Pick | null): void {
+  const { [id]: _, ...others } = loadMakers().picks;
+  saveMakers({ picks: pick ? { ...others, [id]: pick } : others });
 }
 
 export function useMakers(): MakerSettings {
