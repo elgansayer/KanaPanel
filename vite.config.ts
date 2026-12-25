@@ -2,7 +2,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 function getContentType(filePath: string): string {
@@ -14,7 +14,59 @@ function getContentType(filePath: string): string {
   return 'application/octet-stream';
 }
 
-export default defineConfig(() => {
+const WEB_ONLY_SCREENS = new Set([
+  'MangaGalleryView',
+  'PipelineGuideView',
+  'UploadPipelineModal',
+  'ReportContentModal',
+]);
+
+/**
+ * Store edition (`vite build --mode mobile`): ships its own fonts, has no service worker, and takes
+ * public files from mobile/public, so no web sample or scraped data can reach the app bundle.
+ */
+function mobilePlugins(): Plugin[] {
+  return [
+    {
+      // Web-only screens (publisher scraping, community gallery, purchases) are left out of the app.
+      name: 'mobile-without-web-screens',
+      enforce: 'pre',
+      load(id) {
+        const name = /\/src\/components\/(\w+)\.tsx$/.exec(id)?.[1];
+        return name && WEB_ONLY_SCREENS.has(name) ? `export const ${name} = () => null;` : null;
+      },
+    },
+    {
+      name: 'mobile-html',
+      transformIndexHtml: {
+        order: 'pre',
+        handler: (html) => html
+          .replace('<html lang="ja">', '<html lang="en">')
+          .replace(/<noscript>[\s\S]*?<\/noscript>/, '')
+          .replace(/<link\b[^>]*?(?:fonts\.(?:googleapis|gstatic)\.com|apple-touch-icon|icon\.svg)[^>]*>/g, '')
+          .replace('/src/main.tsx', '/src/native/main.ts'),
+      },
+    },
+    {
+      name: 'mobile-woff2-only',
+      enforce: 'pre',
+      transform(code, id) {
+        if (!id.includes('/@fontsource/') || !id.endsWith('.css')) return null;
+        return code.replace(/,\s*url\([^)]*\.woff\)\s*format\((['"])woff\1\)/g, '');
+      },
+    },
+  ];
+}
+
+export default defineConfig(({ mode }) => {
+  if (mode === 'mobile') {
+    return {
+      plugins: [react(), tailwindcss(), ...mobilePlugins()],
+      publicDir: 'mobile/public',
+      build: { outDir: 'dist-mobile', emptyOutDir: true },
+      resolve: { alias: { '@': path.resolve(__dirname, '.') } },
+    };
+  }
   return {
     plugins: [
       react(),

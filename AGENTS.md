@@ -6,7 +6,7 @@ KanaPanel is an open-source, accessibility-first Japanese manga reader and study
 
 The project defines three checks in `package.json`:
 
-- `npm test` — unit tests (`tsx --test src/utils/*.test.ts`)
+- `npm test` — unit tests (`tsx --test src/utils/*.test.ts src/native/*.test.ts`)
 - `npm run lint` — TypeScript type check (`tsc --noEmit`)
 - `npm run build` — production Vite build
 
@@ -15,3 +15,10 @@ The project defines three checks in `package.json`:
 ```bash
 ./.factory/verify.sh
 ```
+
+## Android and iOS apps
+
+`npm run sync:mobile` builds the store edition and copies it into `android/` and `ios/`. Read
+`mobile/docs/BUILD.md` before changing `src/native/`, `android/`, `ios/` or `vite.config.ts`. If you
+add a permission, SDK or network call, also update `docs/privacy/index.html` and the Play answers in
+`mobile/docs/PLAY-CONSOLE-ANSWERS.md`.

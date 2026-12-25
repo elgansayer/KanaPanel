@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { BookOpen, Download, Eye, EyeOff, Loader2, Search, Square, Trash2, Volume2 } from 'lucide-react';
 import type { LanguageIslandItem, ReaderSettings } from '../types/reader';
+import { isNativeApp, shareTextFile } from '../native/platform';
 import { exportLanguageIslandCsv } from '../utils/japaneseLanguage';
 import { stringifyIslandPack, toAnki, toIslandPack } from '../utils/islandPack';
 import { getFontCssFamily, scalePx } from '../utils/readerState';
@@ -85,6 +86,10 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
   }, [items, filter, query]);
 
   const downloadFile = (fileName: string, type: string, content: string) => {
+    if (isNativeApp) {
+      void shareTextFile(fileName, content).catch(() => setExportError('The export could not be shared.'));
+      return;
+    }
     const blob = new Blob([content], { type });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

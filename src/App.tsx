@@ -113,7 +113,10 @@ import type {
   SeriesUpdateResult,
   VoiceId,
 } from './types/reader';
-import { isPlayStoreModeFlag } from './utils/moderationHelper';
+import { deleteComic, deleteProfileComics, type SavedComic } from './native/comicStore';
+import { resolveMediaUrl } from './native/devicePaths';
+import { applySystemBars, isNativeApp, onNativeBack } from './native/platform';
+import { STORE_BUILD } from './native/storeBuild';
 import {
   playJapaneseSpeech,
   prepareJapaneseSpeechText,
@@ -190,6 +193,12 @@ const PanelLightbox = lazy(() =>
 const ReportContentModal = lazy(() =>
   import('./components/ReportContentModal').then((m) => ({ default: m.ReportContentModal }))
 );
+const StoreLibraryView = lazy(() =>
+  import('./native/StoreLibraryView').then((m) => ({ default: m.StoreLibraryView }))
+);
+const AddComicModal = lazy(() =>
+  import('./native/AddComicModal').then((m) => ({ default: m.AddComicModal }))
+);
 const PanelFocusLab = lazy(() =>
   import('./components/PanelFocusLab').then((m) => ({ default: m.PanelFocusLab }))
 );
@@ -207,7 +216,7 @@ function prefetchChapterImages(chapter: ChapterData, limit = 2): void {
     prefetchedImageUrls.add(url);
     const img = new Image();
     img.decoding = 'async';
-    img.src = url;
+    img.src = resolveMediaUrl(url);
   }
 }
 
@@ -309,6 +318,20 @@ function loadCustomSeries(profileId: string): SeriesEntry[] {
   }
 }
 
+/**
+ * Publishes the tab bar's real height, which grows with the system text size and the
+ * gesture bar, so controls pinned above it are never covered.
+ */
+function trackTabBarHeight(bar: HTMLElement | null) {
+  if (!bar) return;
+  const publish = () =>
+    document.documentElement.style.setProperty('--tab-bar-height', `${bar.offsetHeight}px`);
+  const observer = new ResizeObserver(publish);
+  observer.observe(bar, { box: 'border-box' }); // The gesture-bar inset is padding.
+  publish();
+  return () => observer.disconnect();
+}
+
 export default function App() {
   // Determine initial profile ID synchronously so repeat cold starts load ONLY that profile's snapshot
   const initialProfileIdRef = useRef<string>(
@@ -353,10 +376,6 @@ export default function App() {
   const [openReportsHasMore, setOpenReportsHasMore] = useState(false);
   const [loadingMoreReports, setLoadingMoreReports] = useState(false);
   const [reportingSeries, setReportingSeries] = useState<SeriesEntry | null>(null);
-  const playStoreMode = useMemo(
-    () => isPlayStoreModeFlag(import.meta.env?.VITE_PLAY_STORE_MODE),
-    []
-  );
   const [customSeries, setCustomSeries] = useState<SeriesEntry[]>(() =>
     loadCustomSeries(initialProfileIdRef.current)
   );
@@ -775,7 +794,9 @@ export default function App() {
     galleryCloudLoadedRef.current = true;
 
     void Promise.all([
-      loadUserSeriesPage(user.uid),
+      STORE_BUILD
+        ? Promise.resolve({ items: [] as SeriesEntry[], nextCursor: null as PageCursor, hasMore: false })
+        : loadUserSeriesPage(user.uid),
       loadUserProgressPage(user.uid),
       loadRecentBookmarksPage(user.uid),
     ])
@@ -808,7 +829,7 @@ export default function App() {
 
   // 4b. Public Community Gallery query — runs when Gallery opens (or for guests too!) so everyone sees everyone's uploads
   useEffect(() => {
-    if (activeView !== 'gallery' || communityGalleryLoadedRef.current) return;
+    if (STORE_BUILD || activeView !== 'gallery' || communityGalleryLoadedRef.current) return;
     let cancelled = false;
     communityGalleryLoadedRef.current = true;
     void loadCommunitySeriesPage()
@@ -828,7 +849,7 @@ export default function App() {
 
   // 4c. Lazy Admin Check + Paginated Moderation Queue — runs ONLY when Gallery opens (saves 1 read on reader-only sessions)
   useEffect(() => {
-    if (activeView !== 'gallery' || !user || !profileReady) return;
+    if (STORE_BUILD || activeView !== 'gallery' || !user || !profileReady) return;
     if (adminCheckedUidRef.current === user.uid) return;
     let cancelled = false;
     adminCheckedUidRef.current = user.uid;
@@ -971,10 +992,10 @@ export default function App() {
       if (saved?.seriesSlug) qs.set('seriesSlug', saved.seriesSlug);
       if (saved?.chapterId) qs.set('chapterId', saved.chapterId);
 
-      const bootRes = await fetch(
-        resolveApiUrl(`/api/bootstrap${qs.toString() ? `?${qs.toString()}` : ''}`)
-      );
-      if (bootRes.ok) {
+      const bootRes = STORE_BUILD
+        ? null
+        : await fetch(resolveApiUrl(`/api/bootstrap${qs.toString() ? `?${qs.toString()}` : ''}`));
+      if (bootRes?.ok) {
         const payload = (await bootRes.json()) as {
           library?: LibraryCatalog;
           activeSeriesSlug?: string;
@@ -1058,7 +1079,9 @@ export default function App() {
       }
 
       // Fallback to static library.json if bootstrap endpoint is unavailable
-      const res = await fetch(resolveApiUrl('/data/processed/library.json'));
+      const res = await fetch(
+        resolveApiUrl(STORE_BUILD ? '/bundled/library.json' : '/data/processed/library.json')
+      );
       let seriesEntries: SeriesEntry[] = [];
       let defaultSlug = '';
 
@@ -1098,6 +1121,20 @@ export default function App() {
   useEffect(() => {
     void fetchLibrary();
   }, [fetchLibrary]);
+
+  useEffect(() => {
+    applySystemBars(settings.theme);
+  }, [settings.theme]);
+
+  useEffect(
+    () =>
+      onNativeBack(() => {
+        if (activeView === 'reader') return false;
+        setActiveView('reader');
+        return true;
+      }),
+    [activeView]
+  );
 
   // Load manifest + scraped status + scoped private Firestore chapters/progress/bookmarks for activeSeries
   // Uses memory + IndexedDB cache immediately (stale-while-revalidate) to eliminate loading spinners.
@@ -1160,7 +1197,9 @@ export default function App() {
           : Promise.resolve(null);
 
       const scrapedPromise =
-        alreadyBootstrapped && scrapeJobs[slug]
+        STORE_BUILD
+          ? Promise.resolve(null)
+          : alreadyBootstrapped && scrapeJobs[slug]
           ? Promise.resolve(scrapeJobs[slug])
           : fetch(resolveApiUrl(`/api/series/scrape-status/${encodeURIComponent(slug)}`))
               .then((r) => (r.ok ? (r.json() as Promise<ScrapeJobStatus>) : null))
@@ -2563,6 +2602,31 @@ export default function App() {
     [user, profileReady]
   );
 
+  const handleComicSaved = useCallback(
+    ({ series, manifest: savedManifest, chapter }: SavedComic) => {
+      setCustomSeries((prev) => [...prev.filter((s) => s.series_slug !== series.series_slug), series]);
+      setCachedManifest(series.series_slug, savedManifest, null, activeProfileId);
+      setCachedChapter(series.series_slug, chapter, activeProfileId);
+      pendingChapterRestoreRef.current = chapter.chapter_id;
+      setActiveSeriesSlug(series.series_slug);
+      setManifest(savedManifest);
+      setCurrentChapterId(chapter.chapter_id);
+      setIsUploadModalOpen(false);
+      setActiveView('reader');
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    },
+    [activeProfileId]
+  );
+
+  const handleDeleteComic = useCallback(
+    async (slug: string) => {
+      await deleteComic(activeProfileId, slug);
+      setCustomSeries((prev) => prev.filter((s) => s.series_slug !== slug));
+      setActiveSeriesSlug((cur) => (cur === slug ? librarySeries[0]?.series_slug ?? '' : cur));
+    },
+    [activeProfileId, librarySeries]
+  );
+
   const handleImportLocalChapter = useCallback((imported: ChapterData) => {
     setCustomChapters((prev) => ({ ...prev, [imported.chapter_id]: imported }));
     pendingScrollRestoreRef.current = null;
@@ -2646,13 +2710,14 @@ export default function App() {
     const profileToClear = activeProfileId;
     clearProfileStorage(window.localStorage, profileToClear, PROFILE_STORAGE_KEYS);
     await clearProfileCaches(profileToClear);
+    if (isNativeApp) await deleteProfileComics(profileToClear);
+    setCustomSeries([]);
+    setCustomChapters({});
     if (!user) {
       setSettings({ ...DEFAULT_SETTINGS });
       setLocalIslandItems([]);
       setLocalBookmarks([]);
       setLocalProgressMap({});
-      setCustomSeries([]);
-      setCustomChapters({});
     }
   }, [activeProfileId, user]);
 
@@ -2664,6 +2729,7 @@ export default function App() {
     // 2. Wipe all device-local profile storage & IndexedDB caches for this UID
     clearProfileStorage(window.localStorage, uid, PROFILE_STORAGE_KEYS);
     await clearProfileCaches(uid);
+    if (isNativeApp) await deleteProfileComics(uid);
     // 3. Permanently delete the Firebase Auth account (reauthenticates if session is stale)
     await deleteCurrentAuthUser();
     // 4. Switch active profile cleanly to Guest
@@ -2962,7 +3028,7 @@ export default function App() {
 
   const handleInspectWord = useCallback(
     (token: ResolvedWordToken, dialogue: DialogueEntry) => {
-      if (!user) {
+      if (!user && !STORE_BUILD) {
         setInspectionTarget({
           kind: 'word',
           kana: token.kana,
@@ -3019,7 +3085,7 @@ export default function App() {
   const handleInspectSentence = useCallback(
     (dialogue: DialogueEntry) => {
       const sentenceTranslation = resolveDialogueTranslation(dialogue);
-      if (!user) {
+      if (!user && !STORE_BUILD) {
         setInspectionTarget({
           kind: 'sentence',
           kana: dialogue.spaced_kana,
@@ -3165,7 +3231,7 @@ export default function App() {
     >
       {/* Breathable Top Bar: Mobile shows Brand + Account + Display; Desktop shows full top nav */}
       <header
-        className="sticky top-0 z-30 min-h-14 border-b px-3 sm:px-6 flex items-center justify-between gap-3 sm:gap-6 max-w-full"
+        className="sticky top-0 z-30 min-h-14 border-b px-3 sm:px-6 flex flex-wrap items-center justify-between gap-x-3 sm:gap-x-6 max-w-full"
         style={{
           backgroundColor: 'var(--reader-bg)',
           borderColor: 'var(--reader-border)',
@@ -3214,7 +3280,7 @@ export default function App() {
               borderBottomColor: activeView === 'gallery' ? 'var(--reader-accent)' : 'transparent',
             }}
           >
-            Gallery
+            {STORE_BUILD ? 'My comics' : 'Gallery'}
           </button>
 
           <button
@@ -3231,7 +3297,7 @@ export default function App() {
             {islandBadgeCount > 0 ? `Island (${islandBadgeCount})` : 'Island'}
           </button>
 
-          <button
+          {!STORE_BUILD && (<button
             type="button"
             onClick={() => setActiveView('pipeline')}
             aria-current={activeView === 'pipeline' ? 'page' : undefined}
@@ -3243,11 +3309,11 @@ export default function App() {
             }}
           >
             Pipeline
-          </button>
+          </button>)}
         </nav>
 
         {/* Zone 3: Account + Display Action */}
-        <div className="shrink-0 flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-w-full">
           {user ? (
             <button
               type="button"
@@ -3360,6 +3426,20 @@ export default function App() {
               </div>
             }
           >
+            {STORE_BUILD ? (
+              <StoreLibraryView
+                user={user}
+                authReady={authReady}
+                authError={authError}
+                seriesList={allSeries}
+                activeSeriesSlug={activeSeries?.series_slug ?? ''}
+                onSignIn={() => void handleGoogleSignIn()}
+                onOpenAccount={() => handleOpenAccountLegal('account')}
+                onAddComic={() => setIsUploadModalOpen(true)}
+                onSelectSeries={handleSelectSeries}
+                onDeleteComic={handleDeleteComic}
+              />
+            ) : (
             <MangaGalleryView
               user={user}
               isAdmin={isAdmin}
@@ -3395,6 +3475,7 @@ export default function App() {
               loadingMoreReports={loadingMoreReports}
               onLoadMoreReports={() => void handleLoadMoreReports()}
             />
+            )}
           </Suspense>
         ) : activeView === 'pipeline' ? (
           <Suspense
@@ -3547,7 +3628,7 @@ export default function App() {
                     {settings.showOriginalJp ? 'Original JP' : 'Spaced Kana'}
                   </button>
 
-                  {!playStoreMode && activeSeries && activeSeries.source_type !== 'uploaded' && (
+                  {!STORE_BUILD && activeSeries && activeSeries.source_type !== 'uploaded' && (
                     <button
                       type="button"
                       disabled={activeScrapeJob?.status === 'running'}
@@ -3837,14 +3918,17 @@ export default function App() {
                   }}
                 >
                   <p className="text-lg font-bold">
-                    Ready to fetch {activeSeries?.english_title || activeSeriesTitle}
+                    {STORE_BUILD
+                      ? 'Nothing to read here yet'
+                      : `Ready to fetch ${activeSeries?.english_title || activeSeriesTitle}`}
                   </p>
                   <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                    Start the live backend auto-scraper to pull every public episode directly, or upload processed
-                    Python spaced-kana output from your computer.
+                    {STORE_BUILD
+                      ? 'Add page images or a PDF to start reading.'
+                      : 'Start the live backend auto-scraper to pull every public episode directly, or upload processed Python spaced-kana output from your computer.'}
                   </p>
                   <div className="flex flex-wrap gap-2.5">
-                    {activeSeries && (
+                    {!STORE_BUILD && activeSeries && (
                       <button
                         type="button"
                         onClick={() => void handleAutoScrapeSeries(activeSeries)}
@@ -3868,7 +3952,7 @@ export default function App() {
                         color: 'var(--reader-text)',
                       }}
                     >
-                      Upload PDF / Python
+                      {STORE_BUILD ? 'Add a comic' : 'Upload PDF / Python'}
                     </button>
                   </div>
                 </div>
@@ -3935,7 +4019,7 @@ export default function App() {
                     }}
                   >
                     <BookOpen className="w-5 h-5 shrink-0" aria-hidden="true" />
-                    <span>Browse Manga Gallery</span>
+                    <span>{STORE_BUILD ? 'My comics' : 'Browse Manga Gallery'}</span>
                   </button>
                 </nav>
               )}
@@ -3964,8 +4048,9 @@ export default function App() {
 
       {/* Fixed Thumb-Zone Mobile Bottom Tab Bar (< 640px) */}
       <nav
+        ref={trackTabBarHeight}
         aria-label="Mobile navigation"
-        className="sm:hidden fixed bottom-0 inset-x-0 z-30 border-t grid grid-cols-4"
+        className="sm:hidden fixed bottom-0 inset-x-0 z-30 border-t grid grid-flow-col auto-cols-fr"
         style={{
           backgroundColor: 'var(--reader-bg)',
           borderColor: 'var(--reader-border)',
@@ -3975,7 +4060,7 @@ export default function App() {
         {(
           [
             { id: 'reader', label: 'Reader', icon: BookOpen },
-            { id: 'gallery', label: 'Gallery', icon: LayoutGrid },
+            { id: 'gallery', label: STORE_BUILD ? 'My comics' : 'Gallery', icon: LayoutGrid },
             {
               id: 'island',
               label: islandBadgeCount > 0 ? `Island (${islandBadgeCount})` : 'Island',
@@ -3983,7 +4068,7 @@ export default function App() {
             },
             { id: 'pipeline', label: 'Pipeline', icon: Terminal },
           ] as const
-        ).map((tab) => {
+        ).filter((tab) => !(STORE_BUILD && tab.id === 'pipeline')).map((tab) => {
           const Icon = tab.icon;
           const active = activeView === tab.id;
           return (
@@ -3993,7 +4078,7 @@ export default function App() {
               onClick={() => setActiveView(tab.id)}
               aria-current={active ? 'page' : undefined}
               className={`min-h-[56px] py-1.5 px-1 flex flex-col items-center justify-center gap-1 border-t-2 transition-opacity ${
-                active ? 'opacity-100' : 'opacity-65'
+                active ? 'opacity-100' : 'opacity-85'
               }`}
               style={{
                 borderTopColor: active ? 'var(--reader-accent)' : 'transparent',
@@ -4001,7 +4086,7 @@ export default function App() {
               }}
             >
               <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
-              <span className="text-[11px] font-bold leading-none truncate max-w-full">
+              <span className="text-[11px] font-bold leading-tight text-center max-w-full">
                 {tab.label}
               </span>
             </button>
@@ -4052,7 +4137,19 @@ export default function App() {
         onClose={() => setIsChapterDrawerOpen(false)}
       />
 
-      {isUploadModalOpen && (
+      {isUploadModalOpen && STORE_BUILD && (
+        <Suspense fallback={null}>
+          <AddComicModal
+            profileId={activeProfileId}
+            isSignedIn={Boolean(user && profileReady)}
+            onSignIn={() => void handleGoogleSignIn()}
+            onSaved={handleComicSaved}
+            onClose={() => setIsUploadModalOpen(false)}
+          />
+        </Suspense>
+      )}
+
+      {isUploadModalOpen && !STORE_BUILD && (
         <Suspense fallback={null}>
           <UploadPipelineModal
             isOpen={isUploadModalOpen}

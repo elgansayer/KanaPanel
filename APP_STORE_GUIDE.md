@@ -1,3 +1,5 @@
+> **Out of date.** This describes the earlier website wrapper (TWA). The store apps are now built as described in [mobile/docs/BUILD.md](mobile/docs/BUILD.md).
+
 # KanaPanel — App Store & Google Play Publishing Checklist
 
 This repository is prepared for native iOS (App Store) and Android (Google Play) packaging with Capacitor, strict per-profile isolation, in-app account deletion, and in-app Privacy Policy & Terms.

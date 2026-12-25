@@ -20,6 +20,7 @@ import {
   MIN_TRANSLATION_SCALE,
   THEME_OPTIONS,
 } from '../utils/readerState';
+import { STORE_BUILD } from '../native/storeBuild';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface AccessibilityControlsProps {
@@ -500,7 +501,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
           <span>{settings.showSpeakerLabels ? 'On' : 'Off'}</span>
         </button>
 
-        <PWAInstallButton />
+        {!STORE_BUILD && <PWAInstallButton />}
 
         {onOpenAccountLegal && (
           <button

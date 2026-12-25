@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "298739680186",
+    "project_id": "neptune-bomberman",
+    "storage_bucket": "neptune-bomberman.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:298739680186:android:7a893671945f67bf855383",
+        "android_client_info": {
+          "package_name": "app.kanapanel.reader"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "298739680186-jetr34idpln0pisacbfpd1i3bt7j1ish.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.kanapanel.reader",
+            "certificate_hash": "933e884dd634497f62d94fa0249125b91b19ae76"
+          }
+        },
+        {
+          "client_id": "298739680186-ei5i0jq0ge3hr4i92j8d1jfmro028uuk.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCd3RmupWrB7vVC7UT7HB6TRwU8xhEhcx8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "298739680186-ei5i0jq0ge3hr4i92j8d1jfmro028uuk.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "298739680186-48bc3adhcfar64daf2vthi8hka9qbt02.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "app.kanapanel.reader"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

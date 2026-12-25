@@ -1,3 +1,5 @@
+> **Out of date.** This describes the earlier website wrapper (TWA). The store apps are now built as described in [mobile/docs/BUILD.md](mobile/docs/BUILD.md).
+
 # Google Play Console — Ready-to-Paste Store Listing & Compliance Answers
 
 Copy and paste these exact values into **Google Play Console** when creating the **KanaPanel** app listing.

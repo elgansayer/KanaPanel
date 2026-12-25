@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import type { ChapterData } from '../types/reader';
+import { resolveApiUrl } from '../utils/profileStorage';
+import { validateChapterJson } from '../utils/readerState';
+import {
+  buildPlainChapter,
+  buildSeriesEntry,
+  comicFolder,
+  mergeChapterIntoManifest,
+  rewritePanelImages,
+  sortPages,
+} from './comicImport';
+import { resolveMediaUrl, setDeviceBase } from './devicePaths';
+import { buildAiReportMailto } from './storeBuild';
+
+const meta = { slug: 'my-comic', title: 'My Comic', author: '', chapterNumber: 2 };
+const API = 'https://api.example.com';
+
+test('app files never go to the backend; device files follow the current folder', () => {
+  setDeviceBase('https://localhost/_capacitor_file_/files/comics/');
+  assert.equal(resolveApiUrl('/bundled/library.json', API), '/bundled/library.json');
+  assert.equal(
+    resolveApiUrl('/device/guest/a/manifest.json', API),
+    'https://localhost/_capacitor_file_/files/comics/guest/a/manifest.json'
+  );
+  assert.equal(resolveMediaUrl('/device/guest/a/p.png'), 'https://localhost/_capacitor_file_/files/comics/guest/a/p.png');
+  assert.equal(resolveMediaUrl('/device/../../secret'), '');
+  assert.equal(resolveApiUrl('/api/tts/speak', API), `${API}/api/tts/speak`);
+  assert.equal(resolveMediaUrl('/data/uploads/x.webp'), '/data/uploads/x.webp');
+});
+
+test('comic folders cannot leave the profile folder', () => {
+  assert.equal(comicFolder('../x', 'a/b'), '___x/a_b');
+});
+
+test('pages sort naturally and make a readable chapter', () => {
+  const names = sortPages([{ name: 'p10.png' }, { name: 'p2.png' }]).map((f) => f.name);
+  assert.deepEqual(names, ['p2.png', 'p10.png']);
+  const chapter = buildPlainChapter(meta, ['/device/a', '/device/b']);
+  assert.equal(chapter.chapter_id, 'chapter_0002');
+  assert.deepEqual(chapter.panels.map((p) => p.page_number), [1, 2]);
+});
+
+test('adding chapters keeps earlier ones, in order, and replaces a repeat', () => {
+  const second = mergeChapterIntoManifest(null, meta, buildPlainChapter(meta, ['/device/2']), '/device/2.json');
+  const firstMeta = { ...meta, chapterNumber: 1 };
+  const both = mergeChapterIntoManifest(second, firstMeta, buildPlainChapter(firstMeta, ['/device/1']), '/device/1.json');
+  assert.deepEqual(both.chapters.map((c) => c.chapter_number), [1, 2]);
+  assert.equal(both.cover_image_url, '/device/2');
+  const again = mergeChapterIntoManifest(both, meta, buildPlainChapter(meta, ['/device/x', '/device/y']), '/device/2.json');
+  assert.deepEqual(again.chapters.map((c) => c.panel_count), [1, 2]);
+  const entry = buildSeriesEntry('guest', meta, again);
+  assert.equal(entry.manifest_url, '/device/guest/my-comic/manifest.json');
+});
+
+test('a converted chapter is rejected unless every image was saved', () => {
+  const chapter = buildPlainChapter(meta, ['/data/1', '/data/2']);
+  assert.throws(() => rewritePanelImages(chapter, new Map([['/data/1', '/device/1']])));
+  const ok = rewritePanelImages(chapter, new Map([['/data/1', '/device/1'], ['/data/2', '/device/2']]));
+  assert.deepEqual(ok.panels.map((p) => p.image_url), ['/device/1', '/device/2']);
+});
+
+test('AI reports carry the reported text', () => {
+  const url = new URL(buildAiReportMailto({ kana: 'ねこ & いぬ', original: '猫', translation: 'cat' }));
+  assert.equal(url.protocol, 'mailto:');
+  assert.match(url.searchParams.get('body') ?? '', /ねこ & いぬ/);
+});
+
+test('the bundled sample is complete, valid and the only bundled comic', () => {
+  const root = path.resolve('mobile/public');
+  const read = (p: string) => JSON.parse(fs.readFileSync(path.join(root, p), 'utf8'));
+  const library = read('/bundled/library.json');
+  assert.equal(library.series.length, 1);
+  const manifest = read(library.series[0].manifest_url);
+  const chapter = read(manifest.chapters[0].data_url) as ChapterData;
+  assert.equal(validateChapterJson(chapter).ok, true);
+  for (const panel of chapter.panels) assert.ok(fs.existsSync(path.join(root, panel.image_url)), panel.image_url);
+});

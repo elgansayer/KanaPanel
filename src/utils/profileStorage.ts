@@ -1,3 +1,4 @@
+import { resolveAppFileUrl } from '../native/devicePaths';
 /**
  * Per-profile client storage isolation and native/web API URL resolution.
  * Ensures Guest and each signed-in user UID have completely isolated local
@@ -168,6 +169,9 @@ export function sanitizeApiBaseUrl(rawBase?: string | null): string {
 export function resolveApiUrl(path: string, explicitBase?: string): string {
   const trimmed = path.trim();
   if (!trimmed) return '';
+
+  const appFile = resolveAppFileUrl(trimmed);
+  if (appFile !== null) return appFile;
 
   // Reject protocol-relative URLs like //evil.com
   if (trimmed.startsWith('//')) {

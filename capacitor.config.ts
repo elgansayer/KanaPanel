@@ -1,29 +1,21 @@
-/**
- * Capacitor configuration for packaging KanaPanel for the Apple App Store (iOS)
- * and Google Play Store (Android).
- *
- * Before running `npx cap sync`:
- * 1. Set `VITE_API_BASE_URL=https://<your-deployed-backend-domain>` in your build env.
- * 2. Run `npm run build` so `dist/` contains the production bundle.
- * 3. Install `@capacitor/core`, `@capacitor/cli`, `@capacitor/ios`, `@capacitor/android` locally.
- */
-const config = {
-  appId: 'com.kanapanel.reader',
+import type { CapacitorConfig } from '@capacitor/cli';
+
+/** Native Android and iOS shell around the store edition. See mobile/docs/BUILD.md. */
+const config: CapacitorConfig = {
+  appId: 'app.kanapanel.reader',
   appName: 'KanaPanel',
-  webDir: 'dist',
-  server: {
-    androidScheme: 'https',
-    iosScheme: 'capacitor',
+  webDir: 'dist-mobile',
+  ios: { contentInset: 'never', allowsLinkPreview: false },
+  experimental: {
+    ios: {
+      spm: {
+        swiftToolsVersion: '6.1',
+        packageTraits: { '@capacitor-firebase/authentication': ['Google'] },
+      },
+    },
   },
-  ios: {
-    contentInset: 'automatic',
-    allowsLinkPreview: false,
-    scrollEnabled: true,
-  },
-  android: {
-    allowMixedContent: false,
-    captureInput: true,
-    webContentsDebuggingEnabled: false,
+  plugins: {
+    FirebaseAuthentication: { skipNativeAuth: true, providers: ['google.com'] },
   },
 };
 

@@ -1,3 +1,5 @@
+import { speakOnDevice, stopDeviceSpeech } from '../native/deviceSpeech';
+import { isNativeApp } from '../native/platform';
 import type { VoiceId } from '../types/reader';
 import {
   coalesceInFlight,
@@ -140,6 +142,7 @@ async function rememberAudioBlobWithBounds(
 }
 
 export function stopJapaneseSpeech(): void {
+  if (isNativeApp) stopDeviceSpeech();
   stopActiveWordSync();
   if (activeAbortController) {
     activeAbortController.abort();
@@ -254,6 +257,16 @@ function playWithBrowserSpeech(req: SpeechPlaybackRequest): boolean {
   }
 }
 
+async function playWithDeviceVoice(req: SpeechPlaybackRequest): Promise<void> {
+  req.onStart?.('browser');
+  try {
+    await speakOnDevice(req.text, sanitizeSpeechRate(req.rate));
+  } catch (err) {
+    req.onError?.(err instanceof Error ? err.message : 'Japanese audio is unavailable on this phone.');
+  }
+  req.onEnd?.();
+}
+
 function playAudioUrl(
   url: string,
   req: SpeechPlaybackRequest,
@@ -353,6 +366,10 @@ export async function playJapaneseSpeech(req: SpeechPlaybackRequest): Promise<vo
   // Listen is strictly login-only: verify sign-in before playing cached or generated audio
   const authHeaders = await getFirebaseAuthHeaders();
   if (!authHeaders.Authorization) {
+    if (isNativeApp) {
+      await playWithDeviceVoice(req);
+      return;
+    }
     const authMessage = 'Sign in with Google to listen to Japanese audio.';
     if (req.onAuthRequired) {
       req.onAuthRequired(authMessage);
@@ -484,6 +501,10 @@ export async function playJapaneseSpeech(req: SpeechPlaybackRequest): Promise<vo
   }
 
   // Offline / no-cloud-key fallback: native Japanese browser SpeechSynthesis (ja-JP)
+  if (isNativeApp) {
+    await playWithDeviceVoice(req);
+    return;
+  }
   const startedBrowser = playWithBrowserSpeech(req);
   if (!startedBrowser) {
     req.onError?.('Japanese audio playback is unavailable on this browser.');

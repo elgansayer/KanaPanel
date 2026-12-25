@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { PanelData, ReaderSettings } from '../types/reader';
+import { resolveMediaUrl } from '../native/devicePaths';
 import { formatSpacedKanaTokens, resolveDialogueTokens } from '../utils/japaneseLanguage';
 import {
   clampZoom,
@@ -221,7 +222,7 @@ export const PanelLightbox: React.FC<PanelLightboxProps> = ({
         onDoubleClick={handleDoubleClick}
       >
         <img
-          src={panel.image_url}
+          src={resolveMediaUrl(panel.image_url)}
           alt={panel.alt || `Manga panel ${panelNumber}`}
           draggable={false}
           referrerPolicy="no-referrer"

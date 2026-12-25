@@ -11,6 +11,7 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import type { DialogueEntry, PanelData, ReaderSettings } from '../types/reader';
+import { resolveMediaUrl } from '../native/devicePaths';
 import {
   resolveDialogueRomaji,
   resolveDialogueTokens,
@@ -157,7 +158,7 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
             )}
 
             <img
-              src={effectiveImageSrc}
+              src={resolveMediaUrl(effectiveImageSrc)}
               alt={panel.alt || `Manga panel ${panelNumber}`}
               loading={panelNumber <= 4 ? 'eager' : 'lazy'}
               decoding="async"
@@ -239,8 +240,8 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
         </div>
 
         {panel.dialogues.length === 0 ? (
-          <p className="text-base italic" style={{ color: 'var(--reader-text-muted)' }}>
-            (Silent panel — no spoken dialogue)
+          <p className="text-base" style={{ color: 'var(--reader-text-muted)' }}>
+            No text to read for this panel.
           </p>
         ) : (
           <div className="space-y-7 min-w-0">

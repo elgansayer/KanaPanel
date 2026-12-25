@@ -1,0 +1,55 @@
+# Building the Android and iOS apps
+
+The apps are the same React code as the website, inside a [Capacitor](https://capacitorjs.com) shell.
+The application ID on both stores is `app.kanapanel.reader`.
+
+`vite build --mode mobile` makes the **store edition**. It reads the public settings in
+`.env.mobile` and differs from the website in these ways:
+
+- It leaves out the bundled publisher comics, publisher downloads, the community gallery, the
+  pipeline guide and all purchases. Vite replaces those components with stubs, so their code is
+  not in the bundle.
+- It ships one original sample comic (`mobile/public/bundled/`), drawn by `mobile/art/make_sample.py`.
+- Comics a reader adds are copied to the app's private storage (`src/native/comicStore.ts`).
+- Google sign-in uses the system account picker, and speech can use the device's own voice.
+- Fonts are inside the app; it makes no request to Google Fonts.
+
+## Android
+
+Needs Node, JDK 21 and the Android SDK (platform 37). Put `sdk.dir=...` in `android/local.properties`.
+
+```bash
+npm install --legacy-peer-deps --no-package-lock
+npm run sync:mobile
+cd android && ./gradlew bundleRelease lintVitalRelease
+```
+
+The result is `android/app/build/outputs/bundle/release/app-release.aab`. It is signed with the
+upload key described by `~/.config/kanapanel/upload-key.properties`. **Never commit that folder, and
+keep a backup of it.**
+
+To install that exact bundle on an emulator or phone:
+
+```bash
+bash mobile/tools/install-bundle.sh SERIAL
+```
+
+The version comes from `package.json`. The version code is `major*10000 + minor*100 + patch`, so
+1.0.0 is 10000. Raise the version before every upload; Google Play refuses a code it has seen.
+
+## iOS
+
+Needs a Mac with Xcode. The project uses Swift Package Manager.
+
+```bash
+npm install --legacy-peer-deps --no-package-lock
+npm run sync:mobile
+npx cap open ios
+```
+
+`.github/workflows/ios.yml` compiles the app for the simulator, without signing, on every pull
+request that touches it. Before an App Store release you still need:
+
+1. An Apple Developer Program membership, a signing team and an App Store Connect record.
+2. **Sign in with Apple** beside Google sign-in, or no sign-in at all (App Review guideline 4.8).
+3. A test on a real iPhone. The app has not been run on iOS yet.

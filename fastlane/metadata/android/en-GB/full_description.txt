@@ -1,0 +1,34 @@
+KanaPanel makes Japanese comics easier to read. It is built first for people with low vision, and for anyone learning Japanese.
+
+READ COMFORTABLY
+• Large panels, one after another, with zoom
+• High-contrast themes: white on black, yellow on black, black on white and sepia
+• Text size, line spacing, letter spacing and font controls
+• Works with your phone's large text setting
+
+UNDERSTAND THE JAPANESE
+• Speech bubbles as clear text under the panel
+• Spaced kana, so you can see where each word starts and ends
+• Show kanji, romaji or translation only when you want them
+• Tap a word to see its meaning
+• Hear Japanese read aloud with your phone's own voice
+
+KEEP WHAT YOU LEARN
+• Save words and sentences to your Language Island
+• Test yourself with the study quiz
+• Export your words as CSV or for Anki
+
+BRING YOUR OWN COMICS
+• Add page images from your phone. They stay on your phone and work offline
+• A short original sample comic is included, so you can try everything first
+• Optional: let AI find the panels, read the Japanese and translate it. This needs a free Google sign-in and has a small allowance for each account. AI can make mistakes, and every result has a Report button
+
+PRIVATE BY DEFAULT
+• No account needed to read
+• No ads, no analytics and no purchases
+• Sign in only if you want to sync or use the online AI features
+• Delete your account and its data in the app at any time
+
+KanaPanel does not include or download published manga. Only add comics you own or have permission to use.
+
+KanaPanel is open source: https://github.com/elgansayer/KanaPanel

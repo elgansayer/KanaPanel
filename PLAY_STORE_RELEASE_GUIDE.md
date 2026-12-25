@@ -1,3 +1,5 @@
+> **Out of date.** This describes the earlier website wrapper (TWA). The store apps are now built as described in [mobile/docs/BUILD.md](mobile/docs/BUILD.md).
+
 # KanaPanel — Google Play Store Release Checklist (TWA / Android)
 
 Everything in the KanaPanel codebase is pre-configured for Google Play Store submission:
