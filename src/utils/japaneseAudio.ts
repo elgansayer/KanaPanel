@@ -36,11 +36,12 @@ export const VOICE_OPTIONS: VoiceOption[] = [
   { id: 'Fenrir', label: 'Fenrir', description: 'Bold hero male voice', genderHint: 'male' },
 ];
 
-export const SPEECH_RATE_OPTIONS: { value: number; label: string }[] = [
-  { value: 0.75, label: '0.75× Slow' },
-  { value: 1.0, label: '1× Normal' },
-  { value: 1.2, label: '1.2× Fast' },
-];
+// `firestore.rules` refuses a `ttsRate` outside these limits.
+export const MIN_SPEECH_RATE = 0.6;
+export const MAX_SPEECH_RATE = 1.5;
+
+/** The speed of the "Slow" button beside a word or sentence. */
+export const SLOW_SPEECH_RATE = 0.7;
 
 const VALID_VOICE_IDS = new Set<VoiceId>(['Kore', 'Zephyr', 'Puck', 'Charon', 'Fenrir']);
 
@@ -50,7 +51,7 @@ export function sanitizeVoiceId(raw: unknown): VoiceId {
 
 export function sanitizeSpeechRate(raw: unknown): number {
   if (typeof raw !== 'number' || !Number.isFinite(raw)) return 1.0;
-  return Math.min(1.5, Math.max(0.6, Math.round(raw * 100) / 100));
+  return Math.min(MAX_SPEECH_RATE, Math.max(MIN_SPEECH_RATE, Math.round(raw * 100) / 100));
 }
 
 /**

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { ReaderSettings } from '../types/reader';
 import { buildAiReportMailto, STORE_BUILD } from '../native/storeBuild';
+import { SLOW_SPEECH_RATE } from '../utils/japaneseAudio';
 import { usePinch } from '../utils/usePinch';
 import {
   clampTranslationScale,
@@ -295,45 +296,48 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
                     )}
                   </button>
 
-                  <button
-                    type="button"
-                    data-testid="inspect-listen-slow-btn"
-                    onClick={() =>
-                      onSpeakText({
-                        id: slowKey,
-                        kana: target.kana,
-                        originalJp: target.originalJp,
-                        kind: target.kind,
-                        rateOverride: 0.72,
-                      })
-                    }
-                    className="min-h-[44px] px-3.5 rounded-xl border text-sm font-bold inline-flex items-center gap-1.5 transition-opacity hover:opacity-90"
-                    style={{
-                      borderColor:
-                        playingSlow || loadingSlow ? 'var(--reader-accent)' : 'var(--reader-border)',
-                      backgroundColor:
-                        playingSlow || loadingSlow ? 'var(--reader-accent)' : 'var(--reader-bg)',
-                      color:
-                        playingSlow || loadingSlow ? 'var(--reader-accent-fg)' : 'var(--reader-text-muted)',
-                    }}
-                  >
-                    {loadingSlow ? (
-                      <>
-                        <Loader2 className="w-4 h-4 shrink-0 animate-spin" aria-hidden="true" />
-                        <span>Loading...</span>
-                      </>
-                    ) : playingSlow ? (
-                      <>
-                        <Square className="w-4 h-4 shrink-0 fill-current" aria-hidden="true" />
-                        <span>Stop</span>
-                      </>
-                    ) : (
-                      <>
-                        <Volume2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span>Slow 0.7×</span>
-                      </>
-                    )}
-                  </button>
+                  {/* Not slower than the reader's own speed, so it would do nothing. */}
+                  {settings.ttsRate > SLOW_SPEECH_RATE && (
+                    <button
+                      type="button"
+                      data-testid="inspect-listen-slow-btn"
+                      onClick={() =>
+                        onSpeakText({
+                          id: slowKey,
+                          kana: target.kana,
+                          originalJp: target.originalJp,
+                          kind: target.kind,
+                          rateOverride: SLOW_SPEECH_RATE,
+                        })
+                      }
+                      className="min-h-[44px] px-3.5 rounded-xl border text-sm font-bold inline-flex items-center gap-1.5 transition-opacity hover:opacity-90"
+                      style={{
+                        borderColor:
+                          playingSlow || loadingSlow ? 'var(--reader-accent)' : 'var(--reader-border)',
+                        backgroundColor:
+                          playingSlow || loadingSlow ? 'var(--reader-accent)' : 'var(--reader-bg)',
+                        color:
+                          playingSlow || loadingSlow ? 'var(--reader-accent-fg)' : 'var(--reader-text-muted)',
+                      }}
+                    >
+                      {loadingSlow ? (
+                        <>
+                          <Loader2 className="w-4 h-4 shrink-0 animate-spin" aria-hidden="true" />
+                          <span>Loading...</span>
+                        </>
+                      ) : playingSlow ? (
+                        <>
+                          <Square className="w-4 h-4 shrink-0 fill-current" aria-hidden="true" />
+                          <span>Stop</span>
+                        </>
+                      ) : (
+                        <>
+                          <Volume2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>Slow {SLOW_SPEECH_RATE}×</span>
+                        </>
+                      )}
+                    </button>
+                  )}
                 </>
               );
             })()}

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { Minus, Plus, RotateCcw, Shield, Volume2 } from 'lucide-react';
 import type {
   FontFamilyId,
@@ -8,7 +8,7 @@ import type {
   ThemeId,
   VoiceId,
 } from '../types/reader';
-import { SPEECH_RATE_OPTIONS, VOICE_OPTIONS } from '../utils/japaneseAudio';
+import { MAX_SPEECH_RATE, MIN_SPEECH_RATE, sanitizeSpeechRate, VOICE_OPTIONS } from '../utils/japaneseAudio';
 import {
   clampFontSize,
   clampTranslationScale,
@@ -41,6 +41,103 @@ const LETTER_SPACING_CHOICES: { id: LetterSpacingId; label: string }[] = [
   { id: 'wide', label: 'Wide' },
   { id: 'wider', label: 'Extra Wide' },
 ];
+
+interface SliderControlProps {
+  valueTestId: string;
+  label: string;
+  valueText: string;
+  decreaseLabel: string;
+  increaseLabel: string;
+  min: number;
+  max: number;
+  step: number;
+  /** How far one press of the minus or plus button moves the value. */
+  buttonStep: number;
+  value: number;
+  onChange: (value: number) => void;
+}
+
+/** A labelled slider with large minus and plus buttons. */
+const SliderControl: React.FC<SliderControlProps> = ({
+  valueTestId,
+  label,
+  valueText,
+  decreaseLabel,
+  increaseLabel,
+  min,
+  max,
+  step,
+  buttonStep,
+  value,
+  onChange,
+}) => {
+  // These controls can be on the page twice (sidebar and drawer), so a fixed id would name only one.
+  const sliderId = useId();
+  const buttonClass =
+    'min-h-[48px] min-w-[48px] rounded-xl border flex items-center justify-center disabled:opacity-40 shrink-0';
+  const buttonStyle = {
+    borderColor: 'var(--reader-border)',
+    backgroundColor: 'var(--reader-surface-elevated)',
+    color: 'var(--reader-text)',
+  };
+
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <label
+          htmlFor={sliderId}
+          className="text-sm font-bold"
+          style={{ color: 'var(--reader-text-muted)' }}
+        >
+          {label}
+        </label>
+        <span
+          data-testid={valueTestId}
+          className="text-base font-bold tabular-nums"
+          style={{ color: 'var(--reader-text)' }}
+        >
+          {valueText}
+        </span>
+      </div>
+
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          aria-label={decreaseLabel}
+          disabled={value <= min}
+          onClick={() => onChange(value - buttonStep)}
+          className={buttonClass}
+          style={buttonStyle}
+        >
+          <Minus className="w-5 h-5" aria-hidden="true" />
+        </button>
+
+        <input
+          id={sliderId}
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          aria-valuetext={valueText}
+          onChange={(e) => onChange(Number(e.target.value))}
+          className="flex-1 min-w-0 h-10 cursor-pointer accent-current"
+        />
+
+        <button
+          type="button"
+          aria-label={increaseLabel}
+          disabled={value >= max}
+          onClick={() => onChange(value + buttonStep)}
+          className={buttonClass}
+          style={buttonStyle}
+        >
+          <Plus className="w-5 h-5" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+};
 
 export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
   settings,
@@ -137,138 +234,34 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
       </section>
 
       {/* 2. Font Size Slider (18px - 56px) */}
-      <section aria-labelledby="ctrl-fontsize-heading">
-        <div className="flex items-center justify-between mb-3">
-          <label
-            id="ctrl-fontsize-heading"
-            htmlFor="reader-font-size-slider"
-            className="text-sm font-bold"
-            style={{ color: 'var(--reader-text-muted)' }}
-          >
-            Text Size
-          </label>
-          <span
-            data-testid="font-size-value"
-            className="text-base font-bold tabular-nums"
-            style={{ color: 'var(--reader-text)' }}
-          >
-            {settings.fontSize}px
-          </span>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            aria-label="Decrease text size"
-            disabled={settings.fontSize <= MIN_FONT_SIZE}
-            onClick={() => update('fontSize', clampFontSize(settings.fontSize - 2))}
-            className="min-h-[48px] min-w-[48px] rounded-xl border flex items-center justify-center disabled:opacity-40 shrink-0"
-            style={{
-              borderColor: 'var(--reader-border)',
-              backgroundColor: 'var(--reader-surface-elevated)',
-              color: 'var(--reader-text)',
-            }}
-          >
-            <Minus className="w-5 h-5" aria-hidden="true" />
-          </button>
-
-          <input
-            id="reader-font-size-slider"
-            type="range"
-            min={MIN_FONT_SIZE}
-            max={MAX_FONT_SIZE}
-            step={1}
-            value={settings.fontSize}
-            onChange={(e) => update('fontSize', clampFontSize(Number(e.target.value)))}
-            className="flex-1 h-10 cursor-pointer accent-current"
-          />
-
-          <button
-            type="button"
-            aria-label="Increase text size"
-            disabled={settings.fontSize >= MAX_FONT_SIZE}
-            onClick={() => update('fontSize', clampFontSize(settings.fontSize + 2))}
-            className="min-h-[48px] min-w-[48px] rounded-xl border flex items-center justify-center disabled:opacity-40 shrink-0"
-            style={{
-              borderColor: 'var(--reader-border)',
-              backgroundColor: 'var(--reader-surface-elevated)',
-              color: 'var(--reader-text)',
-            }}
-          >
-            <Plus className="w-5 h-5" aria-hidden="true" />
-          </button>
-        </div>
-      </section>
+      <SliderControl
+        valueTestId="font-size-value"
+        label="Text Size"
+        valueText={`${settings.fontSize}px`}
+        decreaseLabel="Decrease text size"
+        increaseLabel="Increase text size"
+        min={MIN_FONT_SIZE}
+        max={MAX_FONT_SIZE}
+        step={1}
+        buttonStep={2}
+        value={settings.fontSize}
+        onChange={(size) => update('fontSize', clampFontSize(size))}
+      />
 
       {/* 2b. Translation & Popup Font Scale (80% - 200%) */}
-      <section aria-labelledby="ctrl-translationscale-heading">
-        <div className="flex items-center justify-between mb-3">
-          <label
-            id="ctrl-translationscale-heading"
-            htmlFor="reader-translation-scale-slider"
-            className="text-sm font-bold"
-            style={{ color: 'var(--reader-text-muted)' }}
-          >
-            Translation &amp; Popup Size
-          </label>
-          <span
-            data-testid="translation-scale-value"
-            className="text-base font-bold tabular-nums"
-            style={{ color: 'var(--reader-text)' }}
-          >
-            {Math.round(settings.translationScale * 100)}%
-          </span>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            aria-label="Decrease translation text size"
-            disabled={settings.translationScale <= MIN_TRANSLATION_SCALE}
-            onClick={() =>
-              update('translationScale', clampTranslationScale(settings.translationScale - 0.1))
-            }
-            className="min-h-[48px] min-w-[48px] rounded-xl border flex items-center justify-center disabled:opacity-40 shrink-0"
-            style={{
-              borderColor: 'var(--reader-border)',
-              backgroundColor: 'var(--reader-surface-elevated)',
-              color: 'var(--reader-text)',
-            }}
-          >
-            <Minus className="w-5 h-5" aria-hidden="true" />
-          </button>
-
-          <input
-            id="reader-translation-scale-slider"
-            type="range"
-            min={Math.round(MIN_TRANSLATION_SCALE * 100)}
-            max={Math.round(MAX_TRANSLATION_SCALE * 100)}
-            step={5}
-            value={Math.round(settings.translationScale * 100)}
-            onChange={(e) =>
-              update('translationScale', clampTranslationScale(Number(e.target.value) / 100))
-            }
-            className="flex-1 h-10 cursor-pointer accent-current"
-          />
-
-          <button
-            type="button"
-            aria-label="Increase translation text size"
-            disabled={settings.translationScale >= MAX_TRANSLATION_SCALE}
-            onClick={() =>
-              update('translationScale', clampTranslationScale(settings.translationScale + 0.1))
-            }
-            className="min-h-[48px] min-w-[48px] rounded-xl border flex items-center justify-center disabled:opacity-40 shrink-0"
-            style={{
-              borderColor: 'var(--reader-border)',
-              backgroundColor: 'var(--reader-surface-elevated)',
-              color: 'var(--reader-text)',
-            }}
-          >
-            <Plus className="w-5 h-5" aria-hidden="true" />
-          </button>
-        </div>
-      </section>
+      <SliderControl
+        valueTestId="translation-scale-value"
+        label="Translation & Popup Size"
+        valueText={`${Math.round(settings.translationScale * 100)}%`}
+        decreaseLabel="Decrease translation text size"
+        increaseLabel="Increase translation text size"
+        min={Math.round(MIN_TRANSLATION_SCALE * 100)}
+        max={Math.round(MAX_TRANSLATION_SCALE * 100)}
+        step={5}
+        buttonStep={10}
+        value={Math.round(settings.translationScale * 100)}
+        onChange={(percent) => update('translationScale', clampTranslationScale(percent / 100))}
+      />
 
       {/* 3. High-Contrast Themes */}
       <section aria-labelledby="ctrl-theme-heading">
@@ -460,27 +453,19 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
           })}
         </div>
 
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10ch),1fr))] gap-2">
-          {SPEECH_RATE_OPTIONS.map((opt) => {
-            const active = Math.abs(settings.ttsRate - opt.value) < 0.05;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                aria-pressed={active}
-                onClick={() => update('ttsRate', opt.value)}
-                className="min-h-[44px] px-2 rounded-xl border text-xs font-bold whitespace-nowrap"
-                style={{
-                  borderColor: active ? 'var(--reader-accent)' : 'var(--reader-border)',
-                  backgroundColor: active ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
-                  color: active ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
-                }}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
+        <SliderControl
+          valueTestId="voice-speed-value"
+          label="Voice Speed"
+          valueText={`${settings.ttsRate.toFixed(2)}×`}
+          decreaseLabel="Slower voice"
+          increaseLabel="Faster voice"
+          min={Math.round(MIN_SPEECH_RATE * 100)}
+          max={Math.round(MAX_SPEECH_RATE * 100)}
+          step={5}
+          buttonStep={5}
+          value={Math.round(settings.ttsRate * 100)}
+          onChange={(percent) => update('ttsRate', sanitizeSpeechRate(percent / 100))}
+        />
       </section>
 
       {/* 7. Panel Lab swipe direction */}

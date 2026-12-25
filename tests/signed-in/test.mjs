@@ -614,6 +614,12 @@ try {
   await phone.getByRole('button', { name: 'Open display and accessibility controls' }).click();
   await phone.getByRole('dialog').getByText('Text Size').waitFor();
   await fits('text-options');
+  const speed = phone.getByRole('dialog').getByRole('slider', { name: 'Voice Speed' });
+  await speed.fill('85');
+  await phone.getByRole('button', { name: 'Slower voice' }).click();
+  assert.equal(await phone.getByRole('dialog').getByTestId('voice-speed-value').textContent(), '0.80×');
+  await speed.scrollIntoViewIfNeeded();
+  await fits('voice-speed');
   await phone.keyboard.press('Escape');
   await phone.getByTestId('chapter-more-btn').click();
   await fits('chapter-more');

@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   buildTtsCacheKey,
   prepareJapaneseSpeechText,
+  MAX_SPEECH_RATE,
+  MIN_SPEECH_RATE,
   sanitizeSpeechRate,
   sanitizeVoiceId,
   VOICE_OPTIONS,
@@ -25,9 +28,14 @@ test('sanitizeVoiceId and sanitizeSpeechRate guard bounds and invalid values', (
   assert.equal(sanitizeVoiceId('Puck'), 'Puck');
   assert.equal(sanitizeVoiceId('InvalidVoice'), 'Kore');
   assert.equal(sanitizeSpeechRate(0.75), 0.75);
-  assert.equal(sanitizeSpeechRate(3.5), 1.5);
-  assert.equal(sanitizeSpeechRate(0.1), 0.6);
+  assert.equal(sanitizeSpeechRate(3.5), MAX_SPEECH_RATE);
+  assert.equal(sanitizeSpeechRate(0.1), MIN_SPEECH_RATE);
   assert.equal(sanitizeSpeechRate('fast'), 1.0);
+});
+
+test('the voice speed limits are the ones firestore.rules accepts', () => {
+  const rules = readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8');
+  assert.ok(rules.includes(`s.ttsRate >= ${MIN_SPEECH_RATE} && s.ttsRate <= ${MAX_SPEECH_RATE}`));
 });
 
 test('buildTtsCacheKey differentiates voice, kind, and text cleanly', () => {
