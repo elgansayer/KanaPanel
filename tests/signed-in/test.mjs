@@ -369,7 +369,25 @@ try {
   assert.equal((await fetch(`${site}/api/upload/quota?session=${imageToken}`)).status, 401, 'the image token opens only images');
   assert.equal((await fetch(`${site}/data/processed/library.json?session=${imageToken}`)).status, 401);
   assert.equal((await fetch(`${site}/data/processed/library.json?x=.webp?&session=${imageToken}`)).status, 401);
-  step('the phone app shows the comics in the account, at the same place');
+  // Started again on a slow connection: the account does not answer, and the comic is there anyway
+  await app.waitForTimeout(1500);
+  for (const port of [9099, 8085]) await app.route(`http://127.0.0.1:${port}/**`, () => {});
+  await app.reload();
+  const startedAt = Date.now();
+  await app.getByTestId('panel-canvas-7').locator('img').waitFor({ timeout: 5000 });
+  console.log(`the comic opened in ${Date.now() - startedAt} ms without the account`);
+  await counter(app, '7 / 8');
+  await app.getByTestId('panel-lab-next-btn').click();
+  await counter(app, '8 / 8');
+  assert.equal(await app.getByRole('button', { name: /^Sign in/i }).count(), 0, 'a signed-in reader is not asked to sign in');
+  await app.unroute('http://127.0.0.1:9099/**');
+  await app.unroute('http://127.0.0.1:8085/**');
+  // Back online: the account still says panel 7, but the reader went on here
+  await app.reload();
+  await app.getByTestId('account-btn').waitFor();
+  await app.waitForTimeout(1500);
+  await counter(app, '8 / 8');
+  step('the phone app shows the comics in the account, at the same place, and opens them at once');
 
   // --- The free conversion is used up ---
   const api = (tab, path, body, headers = {}) =>

@@ -27,6 +27,7 @@ import {
   initializeFirestore,
   persistentLocalCache,
   persistentMultipleTabManager,
+  persistentSingleTabManager,
   type Firestore,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
@@ -56,7 +57,10 @@ function createCachedFirestore(): Firestore {
       app,
       {
         localCache: persistentLocalCache({
-          tabManager: persistentMultipleTabManager(),
+          // The app has one page. Sharing between tabs makes each start wait 4 s for the closed one's lock.
+          tabManager: isNativeApp
+            ? persistentSingleTabManager({ forceOwnership: true })
+            : persistentMultipleTabManager(),
         }),
       },
       firebaseConfig.firestoreDatabaseId
