@@ -29,7 +29,7 @@ Copy and paste these exact values into **Google Play Console** when creating the
 
   BRING YOUR OWN COMICS & OPEN-SOURCE PIPELINE
   • Upload Unlimited Pre-Processed Python Comics for Free: Run our free open-source Python pipeline on your computer and upload unlimited processed comics.
-  • Cloud AI PDF & Image Processing: Every account includes 2 free Cloud AI comic conversions (automatically refunded if processing fails). Optional one-time top-up packs (+2, +5, +10, or +20 comics) are available strictly to cover out-of-pocket cloud server and AI OCR bills.
+  • Cloud AI PDF & Image Processing: Every account includes 1 free Cloud AI comic conversion (automatically refunded if processing fails). Optional one-time top-up packs (+2, +5, +10, or +20 comics) are available strictly to cover out-of-pocket cloud server and AI OCR bills.
   • Community Safety & Attribution: Credit original creators and report or delete community uploads directly in-app.
 
   KanaPanel is open-source, ad-free, and built for accessible Japanese study.

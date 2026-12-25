@@ -430,7 +430,7 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
               <section className="space-y-1.5">
                 <h4 className="text-sm font-bold">3. Cloud AI Credits &amp; Payment Processing</h4>
                 <p className="text-xs leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                  Every account includes 2 free Cloud AI PDF/image processing uploads, and unlimited pre-processed
+                  Every account includes 1 free Cloud AI conversion, and unlimited pre-processed
                   Python uploads for free. If you optionally purchase a Cloud AI credit pack (+2, +5, +10, or +20
                   comics) to help cover server and AI costs, payment is processed exclusively by Google Play Billing
                   (on Android) or Stripe (on web). KanaPanel never sees or stores your payment card numbers — we only
@@ -485,7 +485,7 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                 <h4 className="text-sm font-bold">3. Cloud AI Credits &amp; Refunds on Failed Jobs</h4>
                 <p className="text-xs leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
                   Pre-processed Python uploads are unlimited and free forever. Cloud AI PDF/image processing includes
-                  2 free comics per account, with optional one-time credit packs strictly to cover server and AI
+                  1 free conversion per account, with optional one-time credit packs strictly to cover server and AI
                   processing costs. If a Cloud AI conversion fails due to a server or OCR error, your credit is
                   automatically refunded to your account balance.
                 </p>

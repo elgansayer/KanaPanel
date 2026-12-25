@@ -514,6 +514,22 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
             );
           })}
         </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={settings.panelZoomToBubble}
+          data-testid="panel-zoom-to-bubble"
+          onClick={() => update('panelZoomToBubble', !settings.panelZoomToBubble)}
+          className="mt-2 w-full min-h-[48px] px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-left text-sm font-semibold"
+          style={{
+            borderColor: 'var(--reader-border)',
+            backgroundColor: 'var(--reader-surface-elevated)',
+            color: 'var(--reader-text)',
+          }}
+        >
+          <span>Panel Lab: enlarge the bubble you tap</span>
+          <span>{settings.panelZoomToBubble ? 'On' : 'Off'}</span>
+        </button>
       </section>
 
       {/* 8. Speaker Labels & Reset */}

@@ -1,6 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import {
   browserLocalPersistence,
+  connectAuthEmulator,
   browserPopupRedirectResolver,
   browserSessionPersistence,
   deleteUser,
@@ -19,6 +20,7 @@ import {
   type User,
 } from 'firebase/auth';
 import {
+  connectFirestoreEmulator,
   doc,
   getDocFromServer,
   getFirestore,
@@ -83,6 +85,13 @@ export const db = createCachedFirestore();
 export const auth = createResilientAuth();
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+// Only `npm run test:signed-in` sets this. It never talks to the real project.
+const usesEmulators = import.meta.env?.VITE_FIREBASE_EMULATORS === 'true';
+if (usesEmulators) {
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+  connectFirestoreEmulator(db, '127.0.0.1', 8085);
+}
 
 export enum OperationType {
   CREATE = 'create',
@@ -150,6 +159,10 @@ export async function signInWithGoogle(): Promise<User | null> {
   }
   activeSignInPromise = (async () => {
     try {
+      if (usesEmulators) {
+        const reader = JSON.stringify({ sub: 'test-reader', email: 'reader@example.com', email_verified: true });
+        return (await signInWithCredential(auth, GoogleAuthProvider.credential(reader))).user;
+      }
       if (isNativeApp) {
         return (await signInWithCredential(auth, await getNativeGoogleCredential())).user;
       }

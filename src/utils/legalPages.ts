@@ -122,11 +122,12 @@ export function renderPrivacyPolicyHtml(): string {
 
     <h2>1. Information We Collect</h2>
     <ul>
-      <li><strong>Google Account Information (Optional Sign-In):</strong> When you sign in with Google via Firebase Authentication, we receive your Firebase User ID (UID), display name, verified email address, and profile photo URL. Your email address is never displayed publicly in the Community Gallery.</li>
+      <li><strong>Google Account Information (Sign-In):</strong> The website works only for signed-in readers. When you sign in with Google via Firebase Authentication, we receive your Firebase User ID (UID), display name, verified email address, and profile photo URL. Your email address is never displayed publicly in the Community Gallery.</li>
       <li><strong>Reading &amp; Study Data:</strong> Reading progress, bookmarks, display accessibility preferences (font size, theme, voice speed), and saved Language Island vocabulary/sentence cards are stored privately under your account in Google Cloud Firestore.</li>
-      <li><strong>Uploaded Comics &amp; Community Metadata:</strong> When you upload a PDF, raw comic pages, or pre-processed Python folder, files are processed on our server and kept there, at long unguessable web addresses that we do not publish, until you delete the comic or your account. Anyone who has an exact address can open that file. If you opt into "Share in Community Gallery", the title, creator attribution, source link, your public display name, and processed panels become visible to other readers.</li>
+      <li><strong>Uploaded Comics &amp; Community Metadata:</strong> When you upload a PDF, raw comic pages, or pre-processed Python folder, files are processed on our server and kept there, at long unguessable web addresses that we do not publish, until you delete the comic or your account. Any signed-in reader who has an exact address can open that file. If you opt into "Share in Community Gallery", the title, creator attribution, source link, your public display name, and processed panels become visible to other readers.</li>
       <li><strong>Comics Read From a Link:</strong> When you paste a publisher link, our server fetches that episode, credits its author and publisher, and saves the link in your library. The fetched and converted pages are cached on our server without your account details, and other readers who paste the same link may receive the same copy. We do not list them publicly.</li>
-      <li><strong>Cloud AI Processing Allowance &amp; Purchases:</strong> We track your Cloud AI comic processing credit balance (2 free comics + optional one-time top-up packs) and verified Stripe or Google Play purchase transaction IDs to fulfill credits and prevent duplicate billing. Payment card numbers are handled exclusively by Stripe or Google Play and are never seen or stored by KanaPanel.</li>
+      <li><strong>Cloud AI Processing Allowance &amp; Purchases:</strong> We track your Cloud AI comic processing credit balance (1 free conversion + optional one-time top-up packs) and verified Stripe or Google Play purchase transaction IDs to fulfill credits and prevent duplicate billing. Payment card numbers are handled exclusively by Stripe or Google Play and are never seen or stored by KanaPanel.</li>
+      <li><strong>Your Own Gemini Key (Optional):</strong> If you use your own Google Gemini key, it is kept in your browser and removed when you sign out. It is sent to our server only with the comics you convert, passed on to Google, and never saved or logged by us.</li>
     </ul>
 
     <h2>2. How We Use Information</h2>
@@ -182,7 +183,7 @@ export function renderTermsOfUseHtml(): string {
     <h2>5. Cloud AI Credits &amp; Unlimited Local Processing</h2>
     <ul>
       <li>Pre-processed Python manga folders can be uploaded <strong>unlimited times for free</strong> (subject only to fair anti-abuse rate limits).</li>
-      <li>Each verified account includes <strong>2 free Cloud AI comic conversions</strong>. Optional one-time credit packs (+2, +5, +10, or +20 comics) are offered strictly to help cover out-of-pocket cloud server and AI OCR costs.</li>
+      <li>Each verified account includes <strong>1 free Cloud AI conversion</strong> (one chapter). You can also use your own Google Gemini key, which Google bills to you directly. Optional one-time credit packs (+2, +5, +10, or +20 comics) are offered strictly to help cover out-of-pocket cloud server and AI OCR costs.</li>
       <li>If Cloud AI OCR fails to process a comic due to a server error, your reserved credit is automatically refunded to your balance.</li>
       <li>Google Play purchases are subject to Google Play's billing and refund policies; web Stripe purchases follow applicable consumer refund laws.</li>
     </ul>

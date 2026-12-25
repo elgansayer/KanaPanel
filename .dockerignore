@@ -13,6 +13,7 @@ mobile
 fastlane
 deploy
 scripts
+tests
 *.log
 *.jks
 *.keystore

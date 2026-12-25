@@ -99,6 +99,7 @@ export function hasSettingsChanged(prev: ReaderSettings | null, next: ReaderSett
     prev.showRomaji !== next.showRomaji ||
     prev.showTranslation !== next.showTranslation ||
     prev.panelSwipeNext !== next.panelSwipeNext ||
+    prev.panelZoomToBubble !== next.panelZoomToBubble ||
     prev.ttsVoice !== next.ttsVoice ||
     prev.ttsRate !== next.ttsRate
   );
@@ -111,6 +112,7 @@ export function shouldSyncProgressToCloud(
 ): boolean {
   if (!prev) return true;
   if (prev.lastChapterId !== next.lastChapterId) return true;
+  if ((prev.panelId ?? '') !== (next.panelId ?? '')) return true;
   if (prev.readChapters.length !== next.readChapters.length) return true;
   for (let i = 0; i < next.readChapters.length; i += 1) {
     if (prev.readChapters[i] !== next.readChapters[i]) return true;

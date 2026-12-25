@@ -1,0 +1,282 @@
+// Run with `npm run test:signed-in`.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import { chromium } from 'playwright-core';
+import sharp from 'sharp';
+
+const PORT = 3055;
+const GEMINI_PORT = 3056;
+const site = `http://127.0.0.1:${PORT}`;
+const SLUG = 'test-comic';
+const { projectId, firestoreDatabaseId } = JSON.parse(fs.readFileSync('firebase-applet-config.json', 'utf8'));
+const step = (text) => console.log(`ok - ${text}`);
+
+// --- A comic with two chapters of two pages, four panels each ---
+const W = 800;
+const H = 1200;
+const frames = [
+  [430, 40, 330, 530],
+  [40, 40, 350, 530],
+  [430, 620, 330, 540],
+  [40, 620, 350, 540],
+];
+const page = await sharp(
+  Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect width="100%" height="100%" fill="#fff"/>${frames
+      .map(([x, y, w, h], i) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#${'bcd9'[i].repeat(3)}" stroke="#000" stroke-width="6"/>`)
+      .join('')}</svg>`
+  )
+)
+  .webp()
+  .toBuffer();
+const base = `data/processed/${SLUG}`;
+const chapters = [1, 2].map((n) => {
+  const id = `chapter_000${n}`;
+  fs.mkdirSync(`${base}/${id}`, { recursive: true });
+  const panels = [1, 2].map((p) => {
+    fs.writeFileSync(`${base}/${id}/page_00${p}.webp`, page);
+    return {
+      panel_id: `${id}_page_00${p}`,
+      page_number: p,
+      panel_index: 1,
+      image_url: `/${base}/${id}/page_00${p}.webp`,
+      dialogues: [],
+    };
+  });
+  const chapter = { chapter_id: id, chapter_number: n, title: `Chapter ${n}`, title_kana: `Chapter ${n}` };
+  const dataUrl = `/${base}/${id}/data.json`;
+  fs.writeFileSync(`${base}/${id}/data.json`, JSON.stringify({ ...chapter, source_uri: '', panels }));
+  return { ...chapter, panel_count: 2, data_url: dataUrl, has_spaced_kana: true };
+});
+const names = { series_slug: SLUG, english_title: 'Test Comic', series_title: 'テスト', series_title_kana: 'テスト', cover_image_url: '' };
+fs.writeFileSync(`${base}/manifest.json`, JSON.stringify({ ...names, source_url: '', chapters }));
+fs.writeFileSync(
+  'data/processed/library.json',
+  JSON.stringify({ default_series: SLUG, series: [{ ...names, source_site: 'test', start_url: '', manifest_url: `/${base}/manifest.json`, chapter_count: 2 }] })
+);
+
+// --- Pretend Gemini: finds the four frames and one bubble in the first ---
+const geminiKeys = [];
+const gemini = http.createServer((req, res) => {
+  req.resume();
+  geminiKeys.push(req.headers['x-goog-api-key']);
+  const box = ([x, y, w, h]) => [(y / H) * 1000, (x / W) * 1000, ((y + h) / H) * 1000, ((x + w) / W) * 1000].map(Math.round);
+  const text = JSON.stringify({
+    panels: frames.map((f) => ({ box_2d: box(f) })),
+    dialogues: [
+      { speaker_id: 'A', original_jp: '猫です。', spaced_kana: 'ねこ です。', romaji: 'neko desu', translation: 'It is a cat.', box_2d: [80, 780, 140, 860] },
+    ],
+  });
+  setTimeout(() => {
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ id: 'test', status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'text', text }] }] }));
+  }, 1800);
+});
+await new Promise((resolve) => gemini.listen(GEMINI_PORT, '127.0.0.1', resolve));
+
+// Must be in .env, which the server prefers over its environment.
+fs.writeFileSync('.env', `GEMINI_API_KEY=server-test-key-000000000000\nGOOGLE_GEMINI_BASE_URL=http://127.0.0.1:${GEMINI_PORT}\n`);
+const server = spawn('npx', ['tsx', 'server.ts'], {
+  env: { ...process.env, PORT: String(PORT), NODE_ENV: 'development', DISABLE_HMR: 'true', FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099', VITE_FIREBASE_EMULATORS: 'true' },
+  stdio: ['ignore', 'pipe', 'pipe'],
+  detached: true,
+});
+let serverLog = '';
+for (const stream of [server.stdout, server.stderr]) stream.on('data', (d) => (serverLog += d));
+
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' });
+const shots = process.env.SCREENSHOTS;
+let shotNumber = 0;
+const shot = async (tab, name) => {
+  if (shots) await tab.screenshot({ path: `${shots}/${String(++shotNumber).padStart(2, '0')}-${name}.png` });
+};
+const problems = [];
+async function openDevice(viewport) {
+  const context = await browser.newContext({ viewport, serviceWorkers: 'block' });
+  context.setDefaultTimeout(10_000);
+  const tab = await context.newPage();
+  tab.on('pageerror', (err) => problems.push(err.message));
+  tab.on('console', (msg) => msg.type() === 'error' && problems.push(msg.text()));
+  await tab.goto(site);
+  return tab;
+}
+const counter = (tab, text) =>
+  tab.getByTestId('panel-lab-counter').filter({ hasText: text }).waitFor({ timeout: 20_000 });
+
+try {
+  for (let i = 0; ; i += 1) {
+    if (await fetch(`${site}/api/health`).then((r) => r.ok, () => false)) break;
+    assert.ok(i < 60, `the server did not start:\n${serverLog}`);
+    await new Promise((r) => setTimeout(r, 500));
+  }
+
+  // --- Signed out ---
+  const image = `/${base}/chapter_0001/page_001.webp`;
+  const closed = [
+    ['GET', '/api/bootstrap'],
+    ['GET', '/data/processed/library.json'],
+    ['GET', image],
+    ['GET', '/data/scraped/x/manifest.json'],
+    ['GET', '/data/uploads/x/y/data.json'],
+    ['GET', '/data/cache/panels/x/y.webp'],
+    ['GET', '/api/gigaviewer/page?src=x'],
+    ['GET', '/api/gigaviewer/episode?url=x'],
+    ['GET', `/api/series/scrape-status/${SLUG}`],
+    ['GET', '/api/conversion-progress/x'],
+    ['GET', '/api/upload/quota'],
+    ['GET', '/api/anything-else'],
+    ['POST', '/api/session'],
+    ['POST', '/api/panels/split-chapter'],
+    ['POST', '/api/series/convert-chapter'],
+    ['POST', '/api/series/lookup'],
+    ['POST', '/api/upload/cloud-ocr'],
+    ['POST', '/api/upload/processed'],
+    ['POST', '/api/tts/speak'],
+    ['POST', '/api/translate/word'],
+    ['POST', '/api/translate/words/cache-lookup'],
+    ['DELETE', '/api/uploads'],
+  ];
+  for (const [method, path] of closed) {
+    const res = await fetch(site + path, { method, headers: { Cookie: 'kanapanel_session=a.9999999999999.b' } });
+    assert.equal(res.status, 401, `${method} ${path} must need a sign-in`);
+  }
+  const community = await fetch(
+    `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/communitySeries/some-comic`
+  );
+  assert.equal(community.status, 403, 'the community gallery must need a sign-in');
+  step(`signed out: ${closed.length} addresses and the community gallery are closed`);
+
+  const phone = await openDevice({ width: 390, height: 844 });
+  await phone.getByTestId('gate-sign-in').waitFor();
+  assert.equal(await phone.getByRole('navigation', { name: 'Primary navigation' }).count(), 0);
+  await shot(phone, 'signed-out');
+  step('signed out: only the sign-in page is shown');
+
+  // --- Sign in, cut with the free AI conversion ---
+  await phone.getByTestId('gate-sign-in').click();
+  await phone.getByTestId('reader-mode-panel-lab').click();
+  await counter(phone, '1 / 2');
+  await phone.getByTestId('split-chapter-panels-btn').click();
+  await phone.getByText('Read 0 of 2 pages').waitFor();
+  await shot(phone, 'progress');
+  await counter(phone, '1 / 8');
+  await phone.getByTestId('action-notice-banner').getByText('Panels are ready').waitFor();
+  assert.ok(geminiKeys.every((key) => key === 'server-test-key-000000000000'));
+  step('signed in: pages are cut with AI, with progress and a notice');
+
+  await phone.getByTestId('panel-bubble-hotspot-1-1').click();
+  await phone.getByTestId('panel-lab-dialogue-text').filter({ hasText: 'ねこ' }).waitFor();
+  await phone.getByTestId('panel-lab-bubble-zoom-toggle').click();
+  const canvas = phone.getByTestId('panel-canvas-1');
+  await phone.waitForFunction((el) => /scale\([1-4]/.test(el.style.transform), await canvas.elementHandle());
+  await phone.waitForTimeout(300);
+  const bubble = await phone.getByTestId('panel-bubble-hotspot-1-1').boundingBox();
+  const stage = await phone.getByTestId('panel-lab-swipe-stage').boundingBox();
+  assert.ok(Math.abs(bubble.x + bubble.width / 2 - (stage.x + stage.width / 2)) < 12, 'the open bubble is centred');
+  const dock = await phone.getByTestId('panel-lab-bottom-dock').boundingBox();
+  assert.ok(bubble.y > 56 && bubble.y + bubble.height < dock.y, 'the open bubble is not covered');
+  await shot(phone, 'bubble-zoom');
+  step('tapping a bubble shows its text and enlarges it');
+
+  // --- Automatic bookmark ---
+  for (let i = 2; i <= 5; i += 1) await phone.getByTestId('panel-lab-next-btn').click();
+  await counter(phone, '5 / 8');
+  await phone.waitForTimeout(4500);
+  await phone.reload();
+  await counter(phone, '5 / 8');
+  step('reloading opens the same panel');
+
+  const desktop = await openDevice({ width: 1280, height: 800 });
+  await desktop.getByTestId('gate-sign-in').click();
+  await desktop.getByTestId('reader-mode-panel-lab').click();
+  await counter(desktop, '5 / 8');
+  assert.equal(await desktop.getByTestId('panel-lab-bubble-zoom-toggle').getAttribute('aria-pressed'), 'true');
+  await shot(desktop, 'second-device');
+  step('a second device gets the cut panels, the place and the settings');
+
+  await desktop.getByTestId('panel-lab-next-btn').click();
+  await desktop.getByTestId('panel-lab-next-btn').click();
+  await counter(desktop, '7 / 8');
+  await desktop.waitForTimeout(4500);
+  await phone.reload();
+  await counter(phone, '7 / 8');
+  step('the first device continues where the second one stopped');
+
+  // --- The free conversion is used up ---
+  const api = (tab, path, body, headers = {}) =>
+    tab.evaluate(
+      async ([url, json, extra]) => {
+        const { getFirebaseAuthHeaders } = await import('/src/firebase.ts');
+        const res = await fetch(url, {
+          method: json ? 'POST' : 'GET',
+          headers: { 'Content-Type': 'application/json', ...(await getFirebaseAuthHeaders()), ...extra },
+          body: json ? JSON.stringify(json) : undefined,
+        });
+        return { status: res.status, body: await res.json() };
+      },
+      [path, body, headers]
+    );
+  const second = JSON.parse(fs.readFileSync(`${base}/chapter_0002/data.json`, 'utf8'));
+  const cut = { seriesSlug: SLUG, chapterId: 'chapter_0002', chapterTitle: 'Chapter 2', panels: second.panels, useAi: true };
+  assert.equal((await api(phone, '/api/upload/quota')).body.quota.totalRemaining, 0);
+  const calls = geminiKeys.length;
+  const withoutCredit = await api(phone, '/api/panels/split-chapter', cut);
+  assert.equal(withoutCredit.body.panelSplitMode, 'gutter');
+  assert.match(withoutCredit.body.notice, /free AI conversion/);
+  assert.equal(geminiKeys.length, calls, 'no AI is used without a credit');
+  const ownKey = 'reader-own-key-1111111111111';
+  const withKey = await api(phone, '/api/panels/split-chapter', cut, { 'X-Gemini-Key': ownKey });
+  assert.equal(withKey.body.panelSplitMode, 'ai');
+  assert.deepEqual([...new Set(geminiKeys.slice(calls))], [ownKey]);
+  const leaked = spawn('grep', ['-rl', ownKey, 'data']);
+  assert.equal(await new Promise((r) => leaked.on('close', r)), 1, 'the own key must not be written to disk');
+  assert.ok(!serverLog.includes(ownKey), 'the own key must not be logged');
+  step('one free conversion, then cutting without AI, or with the reader\'s own key, which is not kept');
+
+  // --- Automatic bookmark in the list, and the upload window ---
+  await phone.getByRole('button', { name: /^Chapters/ }).click();
+  await phone.getByTestId('drawer-bookmarks-tab').click();
+  await phone.getByTestId('auto-bookmark-btn').getByText('Chapter 1 · Panel 7').waitFor();
+  await shot(phone, 'bookmarks');
+  await phone.getByTestId('auto-bookmark-btn').click();
+  await counter(phone, '7 / 8');
+  await phone.getByRole('button', { name: 'Gallery' }).last().click();
+  await phone.waitForTimeout(600);
+  await shot(phone, 'gallery');
+  await phone.getByTestId('open-upload-pipeline-btn').click();
+  await phone.getByText('0 AI conversions left').waitFor();
+  await phone.getByText('Use my own Gemini key').click();
+  await shot(phone, 'upload');
+  await phone.getByLabel('Gemini API key').fill(ownKey);
+  await phone.getByTestId('own-key-save').click();
+  await phone.getByText('Using your own Gemini key').waitFor();
+  await phone.keyboard.press('Escape');
+  step('the bookmark list and the upload window work');
+
+  const readerCookies = await phone.context().cookies();
+  assert.ok(readerCookies.find((c) => c.name === 'kanapanel_session')?.httpOnly);
+  assert.equal(await phone.evaluate((url) => fetch(url).then((r) => r.status), image), 200);
+
+  // --- Sign out ---
+  await phone.evaluate(async () => (await import('/src/firebase.ts')).signOutUser());
+  await phone.getByTestId('gate-sign-in').waitFor();
+  await phone.waitForFunction(() => !localStorage.getItem('kanapanel.session.v1'));
+  await phone.waitForFunction((url) => fetch(url, { cache: 'no-store' }).then((r) => r.status === 401), image);
+  assert.equal(await phone.evaluate(() => JSON.stringify(localStorage).includes('reader-own-key')), false);
+  step('signing out closes the comics and removes the own key');
+
+  const unexpected = problems.filter((p) => !/401|Failed to load resource|WebSocket|fonts\.g/.test(p));
+  assert.deepEqual(unexpected, []);
+  step('no errors in the browser');
+} catch (err) {
+  console.error(serverLog.slice(-3000), problems.slice(-10));
+  for (const context of browser.contexts()) for (const tab of context.pages()) await shot(tab, 'failure');
+  throw err;
+} finally {
+  await browser.close();
+  gemini.close();
+  gemini.closeAllConnections();
+  process.kill(-server.pid);
+}

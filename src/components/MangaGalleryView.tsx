@@ -287,31 +287,6 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
         </div>
       </section>
 
-      {/* Creator Attribution & Legal Source Notice */}
-      <section
-        aria-label="Original creator credits and source notice"
-        data-testid="gallery-legal-notice"
-        className="rounded-2xl border p-4 flex items-start gap-3 text-xs leading-relaxed"
-        style={{
-          borderColor: 'var(--reader-border)',
-          backgroundColor: 'var(--reader-surface)',
-          color: 'var(--reader-text-muted)',
-        }}
-      >
-        <Scale className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--reader-text)' }} aria-hidden="true" />
-        <div className="space-y-1">
-          <p className="font-bold" style={{ color: 'var(--reader-text)' }}>
-            Creator Attribution &amp; Official Source Transparency
-          </p>
-          <p>
-            KanaPanel is an open-source accessibility and Japanese reading study tool. Every series below credits its
-            original author, where known, and links to the page it came from. All artwork and story rights belong to
-            their original creators and publishers. Please use the <strong>Official Source</strong> link on each card
-            to read and support creators directly.
-          </p>
-        </div>
-      </section>
-
       {authError && (
         <p role="alert" className="text-sm font-bold px-1">
           {authError}
@@ -353,7 +328,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
             }}
           >
             <CloudUpload className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Upload PDF / Python</span>
+            <span>Add a comic</span>
           </button>
 
           {!playStoreMode && (
@@ -1151,6 +1126,31 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
           </button>
         )}
       </div>
+
+      {/* Creator Attribution & Legal Source Notice */}
+      <section
+        aria-label="Original creator credits and source notice"
+        data-testid="gallery-legal-notice"
+        className="rounded-2xl border p-4 flex items-start gap-3 text-xs leading-relaxed"
+        style={{
+          borderColor: 'var(--reader-border)',
+          backgroundColor: 'var(--reader-surface)',
+          color: 'var(--reader-text-muted)',
+        }}
+      >
+        <Scale className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--reader-text)' }} aria-hidden="true" />
+        <div className="space-y-1">
+          <p className="font-bold" style={{ color: 'var(--reader-text)' }}>
+            Creator Attribution &amp; Official Source Transparency
+          </p>
+          <p>
+            KanaPanel is an open-source accessibility and Japanese reading study tool. Every series below credits its
+            original author, where known, and links to the page it came from. All artwork and story rights belong to
+            their original creators and publishers. Please use the <strong>Official Source</strong> link on each card
+            to read and support creators directly.
+          </p>
+        </div>
+      </section>
     </div>
   );
 };

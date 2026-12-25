@@ -1,0 +1,159 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { LogIn } from 'lucide-react';
+import { auth, getFirebaseAuthHeaders, signInWithGoogle, signOutUser } from '../firebase';
+import { formatGoogleSignInError } from '../utils/authHelpers';
+import { saveOwnGeminiKey } from '../utils/ownGeminiKey';
+import { resolveApiUrl } from '../utils/profileStorage';
+
+/** `uid:time` of the last session cookie, so a returning reader does not wait for a new one. */
+const SESSION_STORAGE_KEY = 'kanapanel.session.v1';
+const RENEW_AFTER_MS = 12 * 60 * 60 * 1000;
+const TRUST_FOR_MS = 5 * 24 * 60 * 60 * 1000;
+
+function sessionAgeMs(uid: string): number {
+  const [savedUid, savedAt] = (window.localStorage.getItem(SESSION_STORAGE_KEY) ?? '').split(':');
+  return savedUid === uid ? Date.now() - Number(savedAt) : Infinity;
+}
+
+/** Gets the cookie that lets this browser load comic images. Returns why the server refused, if it did. */
+async function startSession(user: User): Promise<string | null> {
+  let res: Response;
+  try {
+    res = await fetch(resolveApiUrl('/api/session'), { method: 'POST', headers: await getFirebaseAuthHeaders() });
+  } catch {
+    return null; // Offline: comics saved on this device still open
+  }
+  if (res.ok) {
+    window.localStorage.setItem(SESSION_STORAGE_KEY, `${user.uid}:${Date.now()}`);
+    return null;
+  }
+  return res.status === 401 ? 'Your sign-in has expired. Please sign in again.' : null;
+}
+
+/** Removes what the last reader left in this browser that a signed-out visitor could still open. */
+async function endSession(): Promise<void> {
+  if (!window.localStorage.getItem(SESSION_STORAGE_KEY)) return;
+  window.localStorage.removeItem(SESSION_STORAGE_KEY);
+  saveOwnGeminiKey('');
+  await fetch(resolveApiUrl('/api/session'), { method: 'DELETE' }).catch(() => {});
+  if ('caches' in window) {
+    const names = await caches.keys();
+    await Promise.all(names.filter((name) => name.startsWith('manga-')).map((name) => caches.delete(name)));
+  }
+}
+
+/** The website works only for signed-in readers. Everyone else sees this page. */
+export const SignInGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [state, setState] = useState<'checking' | 'signed-out' | 'signed-in'>('checking');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const userRef = useRef<User | null>(null);
+
+  useEffect(
+    () =>
+      onAuthStateChanged(auth, async (user) => {
+        userRef.current = user;
+        if (!user) {
+          setState('signed-out');
+          await endSession().catch(() => {});
+          return;
+        }
+        setError(null);
+        if (sessionAgeMs(user.uid) < TRUST_FOR_MS) setState('signed-in');
+        const refused = await startSession(user);
+        if (userRef.current !== user) return;
+        if (refused) {
+          await signOutUser().catch(() => {});
+          setError(refused);
+          return;
+        }
+        setState('signed-in');
+      }),
+    []
+  );
+
+  useEffect(() => {
+    const renew = () => {
+      const user = userRef.current;
+      if (user && !document.hidden && sessionAgeMs(user.uid) > RENEW_AFTER_MS) void startSession(user);
+    };
+    document.addEventListener('visibilitychange', renew);
+    window.addEventListener('online', renew);
+    const timer = window.setInterval(renew, 60 * 60 * 1000);
+    return () => {
+      document.removeEventListener('visibilitychange', renew);
+      window.removeEventListener('online', renew);
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  const signIn = useCallback(async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      setError(formatGoogleSignInError(err, navigator.userAgent));
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  if (state === 'signed-in') return <>{children}</>;
+
+  return (
+    <div
+      className="min-h-dvh flex flex-col px-5 sm:px-8"
+      style={{ backgroundColor: 'var(--reader-bg)', color: 'var(--reader-text)' }}
+    >
+      <main className="flex-1 w-full max-w-xl mx-auto flex flex-col justify-center gap-7 py-10" lang="en">
+        <div className="space-y-4">
+          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight">KanaPanel</h1>
+          <p className="text-xl leading-relaxed">
+            Read Japanese manga one panel at a time, with large, clear text and the words spaced out.
+          </p>
+        </div>
+        {state === 'checking' ? (
+          <p role="status" className="text-lg font-semibold min-h-[64px]">
+            Opening...
+          </p>
+        ) : (
+          <div className="space-y-4">
+            <button
+              type="button"
+              data-testid="gate-sign-in"
+              disabled={busy}
+              onClick={() => void signIn()}
+              className="w-full min-h-[64px] px-6 rounded-2xl text-lg font-bold inline-flex items-center justify-center gap-3 disabled:opacity-60"
+              style={{ backgroundColor: 'var(--reader-accent)', color: 'var(--reader-accent-fg)' }}
+            >
+              <LogIn className="w-6 h-6 shrink-0" aria-hidden="true" />
+              <span>{busy ? 'Waiting for Google...' : 'Sign in with Google'}</span>
+            </button>
+            {error && (
+              <p role="alert" className="text-base font-bold leading-relaxed">
+                {error}
+              </p>
+            )}
+            <p className="text-base leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+              Your comics, place and settings are saved to your account.
+            </p>
+          </div>
+        )}
+      </main>
+      <nav aria-label="Legal and help" className="w-full max-w-xl mx-auto pb-6 flex flex-wrap gap-x-6" lang="en">
+        {[
+          ['Privacy', '/privacy'],
+          ['Terms', '/terms'],
+          ['Delete account', '/account-deletion'],
+          ['Support', '/support'],
+        ].map(([label, href]) => (
+          <a key={href} href={href} className="min-h-[44px] inline-flex items-center text-base font-semibold underline underline-offset-4">
+            {label}
+          </a>
+        ))}
+      </nav>
+    </div>
+  );
+};

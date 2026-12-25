@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Tests the site as a signed-in reader, with a local Firebase and a pretend Gemini. Nothing leaves
+# this computer and no real account is used. Needs Java 21+ and Google Chrome.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+run="$HOME/.cache/kanapanel-signed-in-test"
+rm -rf "$run"
+mkdir -p "$run"
+trap 'rm -rf "$run"' EXIT
+
+# A copy, because the server keeps its data next to its code.
+git ls-files -co --exclude-standard | while IFS= read -r f; do [ -f "$f" ] && printf '%s\n' "$f"; done \
+  | grep -Ev '^(android|ios|mobile|fastlane|pipeline)/' | tar -cf - -T - | tar -xf - -C "$run"
+ln -s "$PWD/node_modules" "$run/node_modules"
+command cp "$run/tests/signed-in/firebase.json" "$run/firebase.json"
+cd "$run"
+project="$(node -p 'require("./firebase-applet-config.json").projectId')"
+npx -y firebase-tools@16.0.1 emulators:exec --config firebase.json --project "$project" --only auth,firestore \
+  "node tests/signed-in/test.mjs"

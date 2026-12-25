@@ -35,6 +35,9 @@ interface ChapterDrawerProps {
   currentChapterId: string;
   readChapters: string[];
   bookmarks: MangaBookmark[];
+  /** Saved without asking: the panel last read in this comic. */
+  autoBookmark: { chapterId: string; panelNumber: number } | null;
+  onOpenAutoBookmark: () => void;
   showOriginalJp: boolean;
   scrapeJob?: ScrapeJobStatus;
   updateState: {
@@ -70,6 +73,8 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
   currentChapterId,
   readChapters,
   bookmarks,
+  autoBookmark,
+  onOpenAutoBookmark,
   showOriginalJp,
   scrapeJob,
   updateState,
@@ -431,6 +436,28 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                 {activeSeries ? `${activeSeries.english_title} Bookmarks` : 'Saved Bookmarks'} ({bookmarks.length})
               </h3>
 
+              {autoBookmark && (
+                <button
+                  type="button"
+                  data-testid="auto-bookmark-btn"
+                  onClick={() => {
+                    onOpenAutoBookmark();
+                    onClose();
+                  }}
+                  className="w-full min-h-[56px] px-4 py-2 rounded-xl border-2 text-left flex items-center justify-between gap-3"
+                  style={{ borderColor: 'var(--reader-accent)', backgroundColor: 'var(--reader-surface)' }}
+                >
+                  <span>
+                    <span className="block text-sm font-bold">Continue where you stopped</span>
+                    <span className="block text-xs tabular-nums" style={{ color: 'var(--reader-text-muted)' }}>
+                      {chapters.find((c) => c.chapter_id === autoBookmark.chapterId)?.title ?? 'Chapter'} · Panel{' '}
+                      {autoBookmark.panelNumber}
+                    </span>
+                  </span>
+                  <Bookmark className="w-5 h-5 shrink-0" aria-hidden="true" />
+                </button>
+              )}
+
               {bookmarks.length === 0 ? (
                 <div
                   className="rounded-xl border p-4 text-sm"
@@ -440,7 +467,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                     color: 'var(--reader-text-muted)',
                   }}
                 >
-                  No bookmarks saved for {activeSeries?.english_title ?? 'this manga'} yet. Tap Bookmark on any panel while reading to save your exact spot.
+                  No bookmarks saved for {activeSeries?.english_title ?? 'this manga'} yet. Your place is saved by itself. Bookmark a panel to come back to it later.
                 </div>
               ) : (
                 <div className="space-y-2" data-testid="drawer-bookmarks-list">

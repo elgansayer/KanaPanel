@@ -43,6 +43,7 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   showRomaji: false,
   showTranslation: false,
   panelSwipeNext: 'left',
+  panelZoomToBubble: false,
   ttsVoice: 'Kore',
   ttsRate: 1.0,
 };
@@ -187,6 +188,7 @@ export function sanitizeSettings(raw: unknown): ReaderSettings {
     showTranslation:
       typeof obj.showTranslation === 'boolean' ? obj.showTranslation : DEFAULT_SETTINGS.showTranslation,
     panelSwipeNext: obj.panelSwipeNext === 'right' ? 'right' : 'left',
+    panelZoomToBubble: obj.panelZoomToBubble === true,
     ttsVoice: sanitizeVoiceId(obj.ttsVoice),
     ttsRate: sanitizeSpeechRate(obj.ttsRate),
   };
@@ -242,7 +244,21 @@ export function sanitizeProgress(raw: unknown): ReadingProgress | null {
   const updatedAt =
     typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) ? obj.updatedAt : Date.now();
   const readChapters = sanitizeReadChapters(obj.readChapters);
-  return { seriesSlug, chapterId: obj.chapterId.trim().slice(0, 128), scrollY, readChapters, updatedAt };
+  return {
+    seriesSlug,
+    chapterId: obj.chapterId.trim().slice(0, 128),
+    scrollY,
+    ...sanitizePanelPlace(obj),
+    readChapters,
+    updatedAt,
+  };
+}
+
+/** The panel part of a saved place; empty when it is missing or damaged. */
+export function sanitizePanelPlace(obj: Record<string, unknown>): { panelId?: string; panelNumber?: number } {
+  if (typeof obj.panelId !== 'string' || !obj.panelId || obj.panelId.length > 128) return {};
+  const n = obj.panelNumber;
+  return { panelId: obj.panelId, panelNumber: typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 5000 ? n : 1 };
 }
 
 export function sanitizeIslandItems(raw: unknown): LanguageIslandItem[] {

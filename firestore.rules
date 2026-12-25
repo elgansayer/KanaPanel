@@ -57,7 +57,7 @@ service cloud.firestore {
         && s.keys().hasOnly([
           'fontSize', 'translationScale', 'lineHeight', 'letterSpacing', 'fontFamily',
           'theme', 'showOriginalJp', 'showSpeakerLabels', 'showRomaji', 'showTranslation',
-          'ttsVoice', 'ttsRate', 'panelSwipeNext'
+          'ttsVoice', 'ttsRate', 'panelSwipeNext', 'panelZoomToBubble'
         ])
         && s.fontSize is number && s.fontSize >= 18 && s.fontSize <= 56
         && (!('translationScale' in s) || (s.translationScale is number && s.translationScale >= 0.8 && s.translationScale <= 2.0))
@@ -71,6 +71,7 @@ service cloud.firestore {
         && s.showTranslation is bool
         && (!('ttsVoice' in s) || (s.ttsVoice is string && s.ttsVoice.size() <= 32 && s.ttsVoice in ['Kore', 'Zephyr', 'Puck', 'Charon', 'Fenrir']))
         && (!('panelSwipeNext' in s) || (s.panelSwipeNext is string && s.panelSwipeNext in ['left', 'right']))
+        && (!('panelZoomToBubble' in s) || s.panelZoomToBubble is bool)
         && (!('ttsRate' in s) || (s.ttsRate is number && s.ttsRate >= 0.6 && s.ttsRate <= 1.5));
     }
 
@@ -113,8 +114,11 @@ service cloud.firestore {
           'seriesSlug', 'ownerId', 'lastChapterId', 'scrollY', 'readChapters', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'seriesSlug', 'ownerId', 'lastChapterId', 'scrollY', 'readChapters', 'createdAt', 'updatedAt'
+          'seriesSlug', 'ownerId', 'lastChapterId', 'scrollY', 'readChapters', 'createdAt', 'updatedAt',
+          'panelId', 'panelNumber'
         ])
+        && (!('panelId' in data) || (data.panelId is string && data.panelId.size() <= 128))
+        && (!('panelNumber' in data) || (data.panelNumber is int && data.panelNumber >= 1 && data.panelNumber <= 5000))
         && data.seriesSlug is string && data.seriesSlug == seriesSlug && isValidSlug(data.seriesSlug)
         && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
         && data.lastChapterId is string && data.lastChapterId.size() <= 128
@@ -381,11 +385,11 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(reportId);
     }
 
-    // --- Collection: /communitySeries/{seriesId} (Public Read Gallery, Verified Owner Write, Owner/Admin Delete) ---
+    // --- Collection: /communitySeries/{seriesId} (Signed-in Read Gallery, Verified Owner Write, Owner/Admin Delete) ---
     match /communitySeries/{seriesId} {
-      allow get: if isValidSlug(seriesId)
+      allow get: if isSignedIn() && isValidSlug(seriesId)
         && (resource == null || resource.data.visibility == 'public');
-      allow list: if resource.data.visibility == 'public';
+      allow list: if isSignedIn() && resource.data.visibility == 'public';
 
       allow create: if isVerifiedUser()
         && isValidSlug(seriesId)
@@ -414,9 +418,9 @@ service cloud.firestore {
 
       // Subcollection: /communitySeries/{seriesId}/chapters/{chapterId}
       match /chapters/{chapterId} {
-        allow get: if isValidSlug(seriesId) && isValidId(chapterId)
+        allow get: if isSignedIn() && isValidSlug(seriesId) && isValidId(chapterId)
           && (resource == null || resource.data.visibility == 'public');
-        allow list: if isValidSlug(seriesId) && resource.data.visibility == 'public';
+        allow list: if isSignedIn() && isValidSlug(seriesId) && resource.data.visibility == 'public';
 
         allow create: if isVerifiedUser()
           && isValidSlug(seriesId)
@@ -452,7 +456,7 @@ service cloud.firestore {
 
       // Subcollection: /communitySeries/{seriesId}/chapterPanels/{chapterId}
       match /chapterPanels/{chapterId} {
-        allow get: if isValidSlug(seriesId) && isValidId(chapterId)
+        allow get: if isSignedIn() && isValidSlug(seriesId) && isValidId(chapterId)
           && (resource == null || resource.data.visibility == 'public');
         allow list: if false;
 
@@ -581,7 +585,7 @@ service cloud.firestore {
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'lastChapterId', 'scrollY', 'readChapters', 'updatedAt'
+            'lastChapterId', 'scrollY', 'readChapters', 'updatedAt', 'panelId', 'panelNumber'
           ]);
 
         allow delete: if isValidId(userId) && isValidSlug(seriesSlug) && isOwner(userId)

@@ -519,3 +519,15 @@ export function pendingPanelWork(panels: PanelData[], canUseAi: boolean): 'cut' 
   if (findWholePageIndexes(panels).size > 0) return 'cut';
   return canUseAi && panels.some((p) => p.uncut_image_url) ? 'read-text' : null;
 }
+
+/**
+ * Finds a saved panel in a chapter. After pages are cut again the panel IDs change, so the first
+ * panel of the same page is the next best place. Returns -1 when the page is gone too.
+ */
+export function findPanelIndex(panels: ReadonlyArray<{ panel_id: string }>, panelId: string | undefined): number {
+  if (!panelId) return -1;
+  const exact = panels.findIndex((p) => p.panel_id === panelId);
+  if (exact >= 0) return exact;
+  const page = /^.*page_\d+/.exec(panelId)?.[0];
+  return page ? panels.findIndex((p) => p.panel_id === page || p.panel_id.startsWith(`${page}_`)) : -1;
+}

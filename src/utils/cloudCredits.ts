@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 
-export const FREE_CLOUD_OCR_LIMIT = 2;
+export const FREE_CLOUD_OCR_LIMIT = 1;
 
 export type CreditPackId = 'pack_2' | 'pack_5' | 'pack_10' | 'pack_20';
 
@@ -70,6 +70,8 @@ export interface UserCloudCreditRecord {
   paidCredits: number;
   totalProcessed: number;
   updatedAt: string;
+  /** Free retries left for chapters that were paid for, by `series/chapter`. */
+  chapterRetries?: Record<string, number>;
 }
 
 export interface CloudQuotaSnapshot {
@@ -97,8 +99,13 @@ interface PersistedLedgerFile {
   >;
 }
 
+/** `retry`: the chapter was already paid for and is read again to fill in pages that failed. */
+export type CreditSource = 'admin' | 'free' | 'paid' | 'retry';
+const FREE_RETRIES_PER_CHAPTER = 3;
+const MAX_REMEMBERED_CHAPTERS = 200;
+
 export type CreditReserveOutcome =
-  | { ok: true; source: 'admin' | 'free' | 'paid'; quota: CloudQuotaSnapshot }
+  | { ok: true; source: CreditSource; quota: CloudQuotaSnapshot }
   | { ok: false; quota: CloudQuotaSnapshot };
 
 export type CreditGrantOutcome =
@@ -107,7 +114,7 @@ export type CreditGrantOutcome =
 
 /**
  * Server-authoritative ledger enforcing:
- * - 2 free Cloud AI comic processing uploads per verified user UID
+ * - 1 free Cloud AI comic conversion per verified user UID
  * - Paid credit top-up packs (+2, +5, +10, +20) verified strictly server-side
  * - Idempotent payment ref tracking so duplicate Stripe webhooks / Play verifications never double-credit
  * - Atomic disk persistence with mode 0o600
@@ -164,6 +171,7 @@ export class CloudCreditLedger {
         paidCredits: Math.max(0, Math.floor(existing.paidCredits || 0)),
         totalProcessed: Math.max(0, Math.floor(existing.totalProcessed || 0)),
         updatedAt: existing.updatedAt || new Date().toISOString(),
+        chapterRetries: { ...existing.chapterRetries },
       };
     }
     return {
@@ -193,8 +201,37 @@ export class CloudCreditLedger {
     return this.toSnapshot(rec, isAdmin);
   }
 
-  reserveCredit(uid: string, isAdmin = false): CreditReserveOutcome {
+  /** Takes a credit for a chapter, or uses one of the free retries of a chapter already paid for. */
+  reserveChapter(uid: string, chapterKey: string, isAdmin = false): CreditReserveOutcome {
     const rec = this.ensureRecord(uid);
+    const retries = rec.chapterRetries?.[chapterKey] ?? 0;
+    if (isAdmin || retries < 1) return this.reserveCredit(uid, isAdmin, chapterKey);
+    this.setRetries(rec, chapterKey, retries - 1);
+    this.state.users[uid] = rec;
+    this.persistToDisk();
+    return { ok: true, source: 'retry', quota: this.toSnapshot(rec, false) };
+  }
+
+  refundChapter(uid: string, chapterKey: string, source: CreditSource, isAdmin = false): CloudQuotaSnapshot {
+    const rec = this.ensureRecord(uid);
+    this.setRetries(rec, chapterKey, source === 'retry' ? (rec.chapterRetries?.[chapterKey] ?? 0) + 1 : 0);
+    this.state.users[uid] = rec;
+    if (source !== 'retry') return this.refundCredit(uid, source, isAdmin);
+    this.persistToDisk();
+    return this.toSnapshot(rec, isAdmin);
+  }
+
+  private setRetries(rec: UserCloudCreditRecord, chapterKey: string, retries: number): void {
+    const others = Object.entries(rec.chapterRetries ?? {}).filter(([key]) => key !== chapterKey);
+    if (retries > 0) others.push([chapterKey, retries]);
+    rec.chapterRetries = Object.fromEntries(others.slice(-MAX_REMEMBERED_CHAPTERS));
+  }
+
+  reserveCredit(uid: string, isAdmin = false, chapterKey?: string): CreditReserveOutcome {
+    const rec = this.ensureRecord(uid);
+    if (chapterKey && !isAdmin && this.toSnapshot(rec, false).totalRemaining > 0) {
+      this.setRetries(rec, chapterKey, FREE_RETRIES_PER_CHAPTER);
+    }
     if (isAdmin) {
       rec.totalProcessed += 1;
       rec.updatedAt = new Date().toISOString();
@@ -224,7 +261,7 @@ export class CloudCreditLedger {
     return { ok: false, quota: this.toSnapshot(rec, false) };
   }
 
-  refundCredit(uid: string, source: 'admin' | 'free' | 'paid', isAdmin = false): CloudQuotaSnapshot {
+  refundCredit(uid: string, source: Exclude<CreditSource, 'retry'>, isAdmin = false): CloudQuotaSnapshot {
     const rec = this.ensureRecord(uid);
     rec.totalProcessed = Math.max(0, rec.totalProcessed - 1);
     if (source === 'free') {

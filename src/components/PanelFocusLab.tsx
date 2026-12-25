@@ -13,6 +13,7 @@ import {
   Loader2,
   MessageSquareText,
   Rows3,
+  ScanSearch,
   Scissors,
   Square,
   Volume2,
@@ -29,7 +30,9 @@ import {
   shouldInsertSpaceBetweenTokens,
   type ResolvedWordToken,
 } from '../utils/japaneseLanguage';
-import { pendingPanelWork, resolveBubbleHotspots } from '../utils/panelSplitter';
+import type { ConversionProgress } from '../utils/conversionClient';
+import { ConversionProgressBar } from './ConversionProgressBar';
+import { findPanelIndex, pendingPanelWork, resolveBubbleHotspots } from '../utils/panelSplitter';
 import type { SyncTokenInput } from '../utils/speechSync';
 import {
   getFontCssFamily,
@@ -50,8 +53,16 @@ interface PanelFocusLabProps {
   speakingWordIndex: number | null;
   loadingSpeechId: string | null;
   splittingPanels: boolean;
+  splitProgress: ConversionProgress;
   splitError: string | null;
   isSignedIn: boolean;
+  /** Where reading stopped in this chapter. Followed until the reader moves. */
+  savedPanelId?: string;
+  /** A bookmark to open now. `onJumped` clears it, so opening Panel Lab again does not repeat it. */
+  jumpTo: { panelId: string } | null;
+  onJumped: () => void;
+  onPanelShown: (panel: PanelData, panelNumber: number) => void;
+  onToggleBubbleZoom: () => void;
   onRequestSplitPanels: () => void;
   onSpeakText: (params: {
     id: string;
@@ -77,6 +88,7 @@ interface InteractivePanelCanvasProps {
   activeDialogueIndex: number | null;
   showBubbleHints: boolean;
   compactStage?: boolean;
+  zoomToBubble: boolean;
   onSelectBubble: (dialogueIndex: number) => void;
   onToggleFirstBubble: () => void;
 }
@@ -88,6 +100,7 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
   activeDialogueIndex,
   showBubbleHints,
   compactStage = false,
+  zoomToBubble,
   onSelectBubble,
   onToggleFirstBubble,
 }) => {
@@ -107,6 +120,17 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
 
   const hotspots = useMemo(() => resolveBubbleHotspots(panel.dialogues), [panel.dialogues]);
 
+  // Bring the open bubble to the middle, as large as fits. Guessed positions are not worth enlarging.
+  const zoomSpot =
+    zoomToBubble && imageLoaded && activeDialogueIndex !== null ? hotspots[activeDialogueIndex] : undefined;
+  const zoomScale = zoomSpot?.hasExactBox
+    ? Math.min(4, Math.max(1.5, Math.min(85 / zoomSpot.widthPct, 85 / zoomSpot.heightPct)))
+    : 1;
+  const zoomTransform =
+    zoomSpot && zoomScale > 1
+      ? `translate(${(50 - zoomSpot.centerXPct) * zoomScale}%, ${(50 - zoomSpot.centerYPct) * zoomScale}%) scale(${zoomScale})`
+      : undefined;
+
   if (imageError) {
     return (
       <div
@@ -125,11 +149,15 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
 
   return (
     <div
-      className="relative flex items-center justify-center w-full select-none"
+      className={`relative flex items-center justify-center w-full select-none ${zoomTransform ? 'overflow-hidden rounded-lg' : ''}`}
       style={{ backgroundColor: 'var(--reader-panel-bg)' }}
     >
       {/* Shrink-wrapped container so percentage bubble boxes align pixel-perfectly with the image */}
-      <div className="relative inline-block max-w-full leading-none">
+      <div
+        data-testid={`panel-canvas-${panelNumber}`}
+        className="relative inline-block max-w-full leading-none transition-transform duration-200 motion-reduce:transition-none"
+        style={{ transform: zoomTransform }}
+      >
         {!imageLoaded && (
           <div
             aria-hidden="true"
@@ -186,20 +214,25 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
                   left: `${spot.leftPct}%`,
                   width: `${spot.widthPct}%`,
                   height: `${spot.heightPct}%`,
-                  border: isSelected
+                  // Enlarged, the marks would grow too and cover the text being read
+                  border: zoomTransform
+                    ? `${isSelected ? 3 / zoomScale : 0}px solid var(--reader-accent)`
+                    : isSelected
                     ? '3px solid var(--reader-accent)'
                     : showBubbleHints
                       ? '2px dashed var(--reader-accent)'
                       : '2px solid transparent',
-                  backgroundColor: isSelected
+                  backgroundColor: zoomTransform
+                    ? 'transparent'
+                    : isSelected
                     ? 'rgba(255, 214, 10, 0.24)'
                     : showBubbleHints
                       ? 'rgba(15, 23, 42, 0.16)'
                       : 'transparent',
-                  boxShadow: isSelected ? '0 0 0 3px rgba(0, 0, 0, 0.45)' : undefined,
+                  boxShadow: isSelected && !zoomTransform ? '0 0 0 3px rgba(0, 0, 0, 0.45)' : undefined,
                 }}
               >
-                {(showBubbleHints || isSelected) && (
+                {(showBubbleHints || isSelected) && !zoomTransform && (
                   <span
                     aria-hidden="true"
                     className="absolute -top-2.5 -right-2.5 w-6 h-6 rounded-full text-[11px] font-extrabold tabular-nums flex items-center justify-center shadow-md"
@@ -229,8 +262,14 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   speakingWordIndex,
   loadingSpeechId,
   splittingPanels,
+  splitProgress,
   splitError,
   isSignedIn,
+  savedPanelId,
+  jumpTo,
+  onJumped,
+  onPanelShown,
+  onToggleBubbleZoom,
   onRequestSplitPanels,
   onSpeakText,
   onToggleBookmark,
@@ -257,12 +296,81 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const scrollCardRefs = useRef<Array<HTMLDivElement | null>>([]);
 
-  // Reset panel index and hide text dock whenever chapter changes
+  // The saved place may arrive from the account after the chapter opens. It is followed only until
+  // the reader moves, because after that the reader's own movement is the saved place.
+  const movedRef = useRef(false);
+  const lastPanelIdRef = useRef<string | undefined>(undefined);
+  const openedRef = useRef<{ chapterId: string; total: number } | null>(null);
+
+  const showScrollCard = useCallback((index: number) => {
+    const root = scrollContainerRef.current;
+    const card = scrollCardRefs.current[index];
+    if (root && card) root.scrollTop += card.getBoundingClientRect().top - root.getBoundingClientRect().top;
+  }, []);
+
   useEffect(() => {
-    setActiveIndex(0);
+    const opened = openedRef.current;
+    const sameChapter = opened?.chapterId === chapter.chapter_id;
+    if (sameChapter && opened.total === totalPanels && (movedRef.current || !savedPanelId)) return;
+    openedRef.current = { chapterId: chapter.chapter_id, total: totalPanels };
+    if (!sameChapter) movedRef.current = false;
+    const index = Math.max(0, findPanelIndex(panels, movedRef.current ? lastPanelIdRef.current : savedPanelId));
+    setActiveIndex(index);
     setSelectedDialogueIndex(null);
     setDragOffsetX(0);
-  }, [chapter.chapter_id, totalPanels]);
+    showScrollCard(index);
+  }, [chapter.chapter_id, panels, savedPanelId, showScrollCard, totalPanels]);
+
+  const labSectionRef = useRef<HTMLElement | null>(null);
+
+  /** Moves the chapter heading out of the way once the reader starts using the panels. */
+  const makeRoomForPanel = useCallback(() => {
+    const lab = labSectionRef.current;
+    if (lab && lab.getBoundingClientRect().top > 80) lab.scrollIntoView({ behavior: 'auto', block: 'start' });
+  }, []);
+
+  /** Every move by the reader goes through here, so the place is always saved. */
+  const moveTo = useCallback(
+    (index: number) => {
+      movedRef.current = true;
+      makeRoomForPanel();
+      setActiveIndex(index);
+      const panel = panels[index];
+      if (!panel) return;
+      lastPanelIdRef.current = panel.panel_id;
+      onPanelShown(panel, index + 1);
+    },
+    [makeRoomForPanel, onPanelShown, panels]
+  );
+
+  useEffect(() => {
+    if (!jumpTo) return;
+    onJumped();
+    const index = findPanelIndex(panels, jumpTo.panelId);
+    if (index < 0) return;
+    moveTo(index);
+    setSelectedDialogueIndex(null);
+    showScrollCard(index);
+  }, [jumpTo, moveTo, onJumped, panels, showScrollCard]);
+
+  useEffect(() => {
+    if (navMode === 'scroll') showScrollCard(activeIndex);
+    // Opens the scroll view at the current panel; later scrolling is the reader's.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navMode]);
+
+  // Have the next panels ready before the reader gets to them.
+  useEffect(() => {
+    for (const panel of panels.slice(activeIndex + 1, activeIndex + 3)) {
+      const img = new Image();
+      img.referrerPolicy = 'no-referrer';
+      img.src = resolveMediaUrl(panel.image_url);
+    }
+  }, [activeIndex, panels]);
+
+  useEffect(() => {
+    if (selectedDialogueIndex !== null) makeRoomForPanel();
+  }, [makeRoomForPanel, selectedDialogueIndex]);
 
   const safeIndex = Math.max(0, Math.min(Math.max(0, totalPanels - 1), activeIndex));
   const activePanel: PanelData | undefined = panels[safeIndex];
@@ -280,7 +388,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     (nextIndex: number) => {
       const clamped = Math.max(0, Math.min(totalPanels - 1, nextIndex));
       if (clamped !== safeIndex) {
-        setActiveIndex(clamped);
+        moveTo(clamped);
         // Hide bottom text dock on panel change (spoiler-free until tapped)
         setSelectedDialogueIndex(null);
       }
@@ -288,7 +396,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
         scrollCardRefs.current[clamped]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     },
-    [navMode, safeIndex, totalPanels]
+    [moveTo, navMode, safeIndex, totalPanels]
   );
 
   // Keyboard shortcuts for desktop swipe navigation + Escape to close bottom dock
@@ -339,7 +447,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
           }
         }
         if (bestIdx >= 0 && bestIdx !== safeIndex) {
-          setActiveIndex(bestIdx);
+          moveTo(bestIdx);
           setSelectedDialogueIndex(null);
         }
       },
@@ -350,7 +458,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
       if (node) observer.observe(node);
     });
     return () => observer.disconnect();
-  }, [navMode, safeIndex, totalPanels]);
+  }, [moveTo, navMode, safeIndex, totalPanels]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (navMode !== 'swipe') return;
@@ -386,8 +494,6 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
       setSelectedDialogueIndex(0);
     }
   };
-
-  const labSectionRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.innerWidth < 640 && labSectionRef.current) {
@@ -504,6 +610,22 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
             )}
             <span className="sr-only sm:not-sr-only">Bubble Hints</span>
           </button>
+
+          <button
+            type="button"
+            data-testid="panel-lab-bubble-zoom-toggle"
+            aria-pressed={settings.panelZoomToBubble}
+            onClick={onToggleBubbleZoom}
+            className="min-h-[44px] px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
+            style={{
+              borderColor: settings.panelZoomToBubble ? 'var(--reader-accent)' : 'var(--reader-border)',
+              backgroundColor: settings.panelZoomToBubble ? 'var(--reader-accent)' : 'var(--reader-bg)',
+              color: settings.panelZoomToBubble ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
+            }}
+          >
+            <ScanSearch className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="sr-only sm:not-sr-only">Enlarge Bubble</span>
+          </button>
         </div>
 
         {/* Backend Panel Splitter button when pages haven't been cut yet */}
@@ -549,6 +671,12 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
         </div>
       </div>
 
+      {splittingPanels && (
+        <div className="px-4 sm:px-6 py-3 border-b" style={{ borderColor: 'var(--reader-border)' }}>
+          <ConversionProgressBar progress={splitProgress} />
+        </div>
+      )}
+
       {splitError && (
         <div
           role="alert"
@@ -592,6 +720,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
               activeDialogueIndex={selectedDialogueIndex}
               showBubbleHints={showBubbleHints}
               compactStage={selectedDialogueIndex !== null}
+              zoomToBubble={settings.panelZoomToBubble}
               onSelectBubble={(idx) => setSelectedDialogueIndex(idx)}
               onToggleFirstBubble={handleToggleTextDock}
             />
@@ -642,7 +771,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        setActiveIndex(idx);
+                        moveTo(idx);
                         setSelectedDialogueIndex(0);
                       }}
                       className="min-h-[36px] px-2.5 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5"
@@ -665,12 +794,13 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                   activeDialogueIndex={isCurrent ? selectedDialogueIndex : null}
                   showBubbleHints={showBubbleHints}
                   compactStage={selectedDialogueIndex !== null}
+                  zoomToBubble={settings.panelZoomToBubble}
                   onSelectBubble={(dIdx) => {
-                    setActiveIndex(idx);
+                    moveTo(idx);
                     setSelectedDialogueIndex(dIdx);
                   }}
                   onToggleFirstBubble={() => {
-                    setActiveIndex(idx);
+                    moveTo(idx);
                     setSelectedDialogueIndex((prev) =>
                       idx === safeIndex && prev !== null ? null : 0
                     );

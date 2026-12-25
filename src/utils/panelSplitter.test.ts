@@ -4,6 +4,7 @@ import {
   assignDialoguesToDetectedPanels,
   box2dToPixelRect,
   detectPanelBoxesFromGrayscale,
+  findPanelIndex,
   findWholePageIndexes,
   mapPageBubbleToPanelBox,
   normalizeBox2d,
@@ -189,4 +190,13 @@ test('whole pages are cut, pieces of a page are left alone, and missing text is 
   assert.equal(pendingPanelWork(cut, true), 'read-text');
   assert.equal(pendingPanelWork(cut, false), null);
   assert.equal(pendingPanelWork([panel(1, { is_panel_cut: true })], true), null);
+});
+
+test('findPanelIndex keeps the place when pages are cut again', () => {
+  const panels = ['c_page_001_p01', 'c_page_002_p01', 'c_page_002_p02'].map((panel_id) => ({ panel_id }));
+  assert.equal(findPanelIndex(panels, 'c_page_002_p02'), 2);
+  assert.equal(findPanelIndex(panels, 'c_page_002'), 1);
+  assert.equal(findPanelIndex(panels, 'c_page_002_p09'), 1);
+  assert.equal(findPanelIndex(panels, 'c_page_00'), -1);
+  assert.equal(findPanelIndex(panels, undefined), -1);
 });

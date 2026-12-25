@@ -1,3 +1,5 @@
+import { ConversionProgressBar } from './components/ConversionProgressBar';
+import { notifyInBackground, runConversion, type ConversionProgress } from './utils/conversionClient';
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
@@ -163,6 +165,7 @@ import {
   sanitizeBookmarks,
   sanitizeIslandItems,
   sanitizeProgress,
+  sanitizePanelPlace,
   sanitizeReadChapters,
   sanitizeSettings,
   SETTINGS_STORAGE_KEY,
@@ -244,6 +247,7 @@ function prefetchChapterImages(chapter: ChapterData, limit = 2): void {
 type ActiveView = 'reader' | 'gallery' | 'island' | 'pipeline';
 type ReaderViewMode = 'stream' | 'panel-lab';
 
+const NO_PROGRESS: ConversionProgress = { done: 0, total: 0 };
 const READER_VIEW_STORAGE_KEY = 'kanapanel.reader_view.v1';
 
 const PROFILE_STORAGE_KEYS = [
@@ -296,6 +300,7 @@ function loadLocalReadMap(profileId: string): Record<string, SeriesProgressRecor
           lastChapterId: typeof rec.lastChapterId === 'string' ? rec.lastChapterId : '',
           scrollY: typeof rec.scrollY === 'number' ? rec.scrollY : 0,
           readChapters: sanitizeReadChapters(rec.readChapters),
+          ...sanitizePanelPlace(rec),
         };
       }
     }
@@ -492,6 +497,9 @@ export default function App() {
     }
   }, [readerViewMode]);
   const [splittingPanels, setSplittingPanels] = useState(false);
+  const [conversionProgress, setConversionProgress] = useState<ConversionProgress>(NO_PROGRESS);
+  /** Panel that Panel Lab should open next. Only a bookmark sets this. */
+  const [labJump, setLabJump] = useState<{ panelId: string } | null>(null);
   const [splitError, setSplitError] = useState<string | null>(null);
   const [inspectionTarget, setInspectionTarget] = useState<InspectionTarget | null>(null);
   const wordTranslateReqRef = useRef(0);
@@ -639,6 +647,14 @@ export default function App() {
     () => (activeSeries ? getSeriesBookmarks(bookmarks, activeSeries.series_slug) : []),
     [bookmarks, activeSeries]
   );
+
+  /** Where reading stopped in the open comic. */
+  const autoBookmark = useMemo(() => {
+    const place = activeSeries ? progressBySeries[activeSeries.series_slug] : undefined;
+    return place?.lastChapterId && place.panelId
+      ? { chapterId: place.lastChapterId, panelId: place.panelId, panelNumber: place.panelNumber ?? 1 }
+      : null;
+  }, [activeSeries, progressBySeries]);
 
   const latestActiveBookmark = activeSeriesBookmarks[0] ?? null;
 
@@ -1337,9 +1353,35 @@ export default function App() {
       if (progressDoc !== undefined && isSignedInReady) {
         loadedProgressSlugsRef.current.add(slug);
         if (progressDoc) {
-          resolvedCloudLastId = progressDoc.lastChapterId;
           lastCloudProgressRef.current[slug] = progressDoc;
-          setCloudProgressMap((prev) => ({ ...prev, [slug]: progressDoc }));
+          // This device may have read on without a connection, or another device may have read further
+          const here = loadSavedProgress(activeProfileId);
+          const local = here?.seriesSlug === slug ? here : null;
+          const place =
+            local && local.updatedAt > (progressDoc.updatedAt ?? 0)
+              ? {
+                  ...progressDoc,
+                  lastChapterId: local.chapterId,
+                  scrollY: local.scrollY,
+                  panelId: local.panelId,
+                  panelNumber: local.panelNumber,
+                }
+              : progressDoc;
+          resolvedCloudLastId = place.lastChapterId;
+          setCloudProgressMap((prev) => ({ ...prev, [slug]: place }));
+          const samePlace = local?.chapterId === place.lastChapterId && local.panelId === place.panelId;
+          if (!pendingBookmarkTargetRef.current && place === progressDoc && !samePlace) {
+            if (!pendingChapterRestoreRef.current || pendingChapterRestoreRef.current === local?.chapterId) {
+              pendingChapterRestoreRef.current = place.lastChapterId;
+              if (place.panelId) {
+                pendingBookmarkTargetRef.current = {
+                  seriesSlug: slug,
+                  chapterId: place.lastChapterId,
+                  panelId: place.panelId,
+                };
+              }
+            }
+          }
         }
       }
 
@@ -1758,6 +1800,18 @@ export default function App() {
     };
   }, [chapterData, activeSeries, allChapterSummaries, customChapters, fetchChapterAndCache, activeProfileId]);
 
+  // Leaving the page must not lose the place that is waiting to be saved to the account
+  const savePendingPlaceRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    const saveNow = () => {
+      if (!document.hidden || !savePendingPlaceRef.current) return;
+      if (cloudScrollTimerRef.current !== null) window.clearTimeout(cloudScrollTimerRef.current);
+      savePendingPlaceRef.current();
+    };
+    document.addEventListener('visibilitychange', saveNow);
+    return () => document.removeEventListener('visibilitychange', saveNow);
+  }, []);
+
   // Persist reading progress per profile & debounce sync to Firestore (>= 3s, skipping no-ops & small jitter)
   const persistProgressRecord = useCallback(
     (seriesSlug: string, nextRecord: SeriesProgressRecord, syncCloudImmediately = false) => {
@@ -1770,6 +1824,8 @@ export default function App() {
           seriesSlug,
           chapterId: nextRecord.lastChapterId,
           scrollY: nextRecord.scrollY,
+          panelId: nextRecord.panelId,
+          panelNumber: nextRecord.panelNumber,
           readChapters: nextRecord.readChapters,
           updatedAt: Date.now(),
         })
@@ -1787,6 +1843,7 @@ export default function App() {
             window.clearTimeout(cloudScrollTimerRef.current);
             cloudScrollTimerRef.current = null;
           }
+          savePendingPlaceRef.current = null;
           void saveSeriesProgressCloud(user.uid, nextRecord)
             .then(() => {
               lastCloudProgressRef.current[seriesSlug] = nextRecord;
@@ -1796,8 +1853,9 @@ export default function App() {
           if (cloudScrollTimerRef.current !== null) {
             window.clearTimeout(cloudScrollTimerRef.current);
           }
-          cloudScrollTimerRef.current = window.setTimeout(() => {
+          const savePlace = () => {
             cloudScrollTimerRef.current = null;
+            savePendingPlaceRef.current = null;
             if (!shouldSyncProgressToCloud(lastCloudProgressRef.current[seriesSlug], nextRecord, false)) {
               return;
             }
@@ -1806,7 +1864,9 @@ export default function App() {
                 lastCloudProgressRef.current[seriesSlug] = nextRecord;
               })
               .catch(() => {});
-          }, 3000);
+          };
+          savePendingPlaceRef.current = savePlace;
+          cloudScrollTimerRef.current = window.setTimeout(savePlace, 3000);
         }
       }
     },
@@ -1815,7 +1875,9 @@ export default function App() {
 
   // Track scroll position for reading progress
   useEffect(() => {
-    if (activeView !== 'reader' || !activeSeries || !currentChapterId || !chapterData) return;
+    // Panel Lab reports its own panel
+    if (activeView !== 'reader' || readerViewMode === 'panel-lab') return;
+    if (!activeSeries || !currentChapterId || !chapterData) return;
 
     const slug = activeSeries.series_slug;
     let timer: number | null = null;
@@ -1824,6 +1886,9 @@ export default function App() {
       timer = window.setTimeout(() => {
         timer = null;
         const currentRead = progressBySeries[slug]?.readChapters ?? [];
+        const shown = Array.from(document.querySelectorAll<HTMLElement>('article[data-panel-id]')).findIndex(
+          (el) => el.getBoundingClientRect().bottom > window.innerHeight / 3
+        );
         persistProgressRecord(
           slug,
           {
@@ -1831,6 +1896,8 @@ export default function App() {
             lastChapterId: currentChapterId,
             scrollY: Math.round(window.scrollY),
             readChapters: currentRead,
+            panelId: chapterData.panels[shown]?.panel_id,
+            panelNumber: shown + 1,
           },
           false
         );
@@ -1842,7 +1909,25 @@ export default function App() {
       window.removeEventListener('scroll', onScroll);
       if (timer !== null) window.clearTimeout(timer);
     };
-  }, [activeView, activeSeries, currentChapterId, chapterData, progressBySeries, persistProgressRecord]);
+  }, [activeView, readerViewMode, activeSeries, currentChapterId, chapterData, progressBySeries, persistProgressRecord]);
+
+  /** Automatic bookmark while reading in Panel Lab. */
+  const handlePanelShown = useCallback(
+    (panel: PanelData, panelNumber: number) => {
+      if (!activeSeries || !chapterData) return;
+      const slug = activeSeries.series_slug;
+      const saved = progressBySeries[slug];
+      persistProgressRecord(slug, {
+        seriesSlug: slug,
+        lastChapterId: chapterData.chapter_id,
+        scrollY: saved?.lastChapterId === chapterData.chapter_id ? saved.scrollY : 0,
+        readChapters: saved?.readChapters ?? [],
+        panelId: panel.panel_id,
+        panelNumber,
+      });
+    },
+    [activeSeries, chapterData, progressBySeries, persistProgressRecord]
+  );
 
   // Pagination handlers ("Load More" buttons)
   const handleLoadMoreIsland = useCallback(async () => {
@@ -2000,6 +2085,7 @@ export default function App() {
       persistProgressRecord(
         slug,
         {
+          ...existing,
           seriesSlug: slug,
           lastChapterId: existing?.lastChapterId || currentChapterId || chapterId,
           scrollY: existing?.scrollY ?? 0,
@@ -2114,6 +2200,10 @@ export default function App() {
   );
 
   const scrollToPanelId = useCallback((panelId: string) => {
+    if (readerViewMode === 'panel-lab') {
+      setLabJump({ panelId });
+      return;
+    }
     const escaped =
       typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
         ? CSS.escape(panelId)
@@ -2130,7 +2220,7 @@ export default function App() {
       setHighlightedPanelId((cur) => (cur === panelId ? null : cur));
       highlightTimerRef.current = null;
     }, 2400);
-  }, []);
+  }, [readerViewMode]);
 
   // Automatically jump to a pending bookmark panel once the target series + chapter finishes rendering
   useEffect(() => {
@@ -2262,7 +2352,7 @@ export default function App() {
   );
 
   const handleJumpToBookmark = useCallback(
-    (bookmark: MangaBookmark) => {
+    (bookmark: Pick<MangaBookmark, 'seriesSlug' | 'chapterId' | 'panelId'>) => {
       stopJapaneseSpeech();
       setSpeakingId(null);
       setLoadingSpeechId(null);
@@ -2555,22 +2645,29 @@ export default function App() {
     [activeSeries, allChapterSummaries.length, profileReady, user]
   );
 
+  /** Tells the reader that a conversion ended, outside KanaPanel if it is in the background. */
+  const announce = useCallback(async (title: string, body: string) => {
+    if (!(await notifyInBackground(title, body))) setActionNotice({ message: `${title}. ${body}` });
+  }, []);
+
   const handleConvertCurrentChapterCloud = useCallback(async () => {
     if (!activeSeries || !chapterData?.source_uri) return;
     setChapterConverting(true);
     setChapterConvertError(null);
     try {
-      const authHeaders = await getFirebaseAuthHeaders();
-      const res = await fetch(resolveApiUrl('/api/series/convert-chapter'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...authHeaders },
-        body: JSON.stringify({
-          seriesSlug: activeSeries.series_slug,
-          chapterId: chapterData.chapter_id,
-          chapterNumber: chapterData.chapter_number,
-          episodeUrl: chapterData.source_uri,
-        }),
-      });
+      const res = await runConversion(
+        '/api/series/convert-chapter',
+        {
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            seriesSlug: activeSeries.series_slug,
+            chapterId: chapterData.chapter_id,
+            chapterNumber: chapterData.chapter_number,
+            episodeUrl: chapterData.source_uri,
+          }),
+        },
+        setConversionProgress
+      );
       const payload = await res.json();
       if (!res.ok) {
         const errMsg = payload.error || 'Cloud spaced-kana conversion failed.';
@@ -2578,10 +2675,12 @@ export default function App() {
           setActionNotice({ message: errMsg, requiresAuth: res.status === 401 });
         }
         setChapterConvertError(errMsg);
+        void notifyInBackground('Conversion stopped', errMsg);
         return;
       }
       const converted = normalizeChapterData(payload as ChapterData);
       setChapterData(converted);
+      void announce('Ready to read', `${converted.title} is converted.`);
       addCustomChapters(activeSeries.series_slug, [converted]);
       setCachedChapter(activeSeries.series_slug, converted, activeProfileId);
       await saveChapterToAccount(
@@ -2593,7 +2692,7 @@ export default function App() {
     } finally {
       setChapterConverting(false);
     }
-  }, [activeSeries, chapterData, activeProfileId, addCustomChapters, saveChapterToAccount]);
+  }, [activeSeries, chapterData, activeProfileId, addCustomChapters, announce, saveChapterToAccount]);
 
   useEffect(() => {
     setSplitError(null);
@@ -2604,24 +2703,28 @@ export default function App() {
     setSplittingPanels(true);
     setSplitError(null);
     try {
-      const authHeaders = user ? await getFirebaseAuthHeaders() : {};
       const slug = activeSeries?.series_slug || activeSeriesSlug || 'chapter';
-      const res = await fetch(resolveApiUrl('/api/panels/split-chapter'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...authHeaders },
-        body: JSON.stringify({
-          seriesSlug: slug,
-          chapterId: chapterData.chapter_id,
-          chapterTitle: chapterData.title,
-          panels: chapterData.panels,
-          useAi: Boolean(user),
-        }),
-      });
+      const res = await runConversion(
+        '/api/panels/split-chapter',
+        {
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            seriesSlug: slug,
+            chapterId: chapterData.chapter_id,
+            chapterTitle: chapterData.title,
+            panels: chapterData.panels,
+            useAi: Boolean(user),
+          }),
+        },
+        setConversionProgress
+      );
       const payload = (await res.json()) as {
         panels?: PanelData[];
         panelSplitMode?: ChapterData['panel_split_mode'];
         aiFailedPages?: number;
         updatedAt?: number;
+        /** Why the pages were cut without AI, if they were. */
+        notice?: string;
         error?: string;
       };
       if (!res.ok) {
@@ -2642,10 +2745,13 @@ export default function App() {
         panel_split_mode: payload.panelSplitMode ?? chapterData.panel_split_mode,
         updated_at: payload.updatedAt,
       });
-      if (payload.aiFailedPages) {
+      if (payload.notice) {
+        setSplitError(payload.notice);
+      } else if (payload.aiFailedPages) {
         setSplitError(`Text on ${payload.aiFailedPages} page(s) could not be read. Try again in a few minutes.`);
       }
       setChapterData(nextChapter);
+      void announce('Panels are ready', `${nextChapter.title}: ${nextChapter.panels.length} panels.`);
       addCustomChapters(slug, [nextChapter]);
       setCachedChapter(slug, nextChapter, activeProfileId);
       const dataUrl = allChapterSummaries.find((c) => c.chapter_id === nextChapter.chapter_id)?.data_url ?? '';
@@ -2657,7 +2763,7 @@ export default function App() {
     } finally {
       setSplittingPanels(false);
     }
-  }, [chapterData, user, activeSeries, activeSeriesSlug, activeProfileId, allChapterSummaries, addCustomChapters, saveChapterToAccount]);
+  }, [chapterData, user, activeSeries, activeSeriesSlug, activeProfileId, allChapterSummaries, addCustomChapters, announce, saveChapterToAccount]);
 
   const handleReadFromLink = useCallback(
     async (url: string, englishTitle: string) => {
@@ -4036,10 +4142,11 @@ export default function App() {
                       />
                       <span>
                         {chapterConverting
-                          ? 'Converting all pages to Spaced Kana in Cloud...'
-                          : 'Convert Chapter to Spaced Kana (Cloud)'}
+                          ? 'Converting...'
+                          : 'Convert Chapter to Spaced Kana'}
                       </span>
                     </button>
+                    {chapterConverting && <ConversionProgressBar progress={conversionProgress} />}
                     {chapterConvertError && (
                       <p role="alert" className="text-xs font-bold">
                         {chapterConvertError}
@@ -4118,7 +4225,15 @@ export default function App() {
                     speakingWordIndex={speakingWordIndex}
                     loadingSpeechId={loadingSpeechId}
                     splittingPanels={splittingPanels}
+                    splitProgress={conversionProgress}
                     splitError={splitError}
+                    savedPanelId={autoBookmark?.chapterId === chapterData.chapter_id ? autoBookmark.panelId : undefined}
+                    jumpTo={labJump}
+                    onJumped={() => setLabJump(null)}
+                    onPanelShown={handlePanelShown}
+                    onToggleBubbleZoom={() =>
+                      setSettings((prev) => ({ ...prev, panelZoomToBubble: !prev.panelZoomToBubble }))
+                    }
                     isSignedIn={Boolean(user)}
                     onRequestSplitPanels={() => void handleSplitCurrentChapterPanels()}
                     onSpeakText={handleSpeakJapanese}
@@ -4371,6 +4486,10 @@ export default function App() {
         currentChapterId={currentChapterId}
         readChapters={activeReadChapters}
         bookmarks={activeSeriesBookmarks}
+        autoBookmark={autoBookmark}
+        onOpenAutoBookmark={() => {
+          if (activeSeries && autoBookmark) handleJumpToBookmark({ ...autoBookmark, seriesSlug: activeSeries.series_slug });
+        }}
         showOriginalJp={settings.showOriginalJp}
         scrapeJob={activeScrapeJob}
         updateState={updateState}

@@ -16,6 +16,13 @@ The project defines three checks in `package.json`:
 ./.factory/verify.sh
 ```
 
+`npm run test:signed-in` tests sign-in, account sync and AI conversion in a real browser, with a local
+Firebase emulator and a pretend Gemini. It needs Java 21+ and Google Chrome. Run it after changing
+sign-in, `firestore.rules`, saving to the account, credits or Panel Lab.
+
+The website works only for signed-in readers. In `server.ts`, every `/api` and `/data` route after the
+"needs a signed-in user" line is closed to visitors, so add new routes below it.
+
 ## Android and iOS apps
 
 `npm run sync:mobile` builds the store edition and copies it into `android/` and `ios/`. Read

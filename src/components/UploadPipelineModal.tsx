@@ -2,11 +2,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   CloudUpload,
-  CreditCard,
   FileText,
   FolderUp,
   Globe,
-  HeartHandshake,
   Images,
   Infinity as InfinityIcon,
   LogIn,
@@ -24,6 +22,9 @@ import type {
 import { slugifySeriesName } from '../utils/readerState';
 import { resolveApiUrl } from '../utils/profileStorage';
 import { getFirebaseAuthHeaders } from '../firebase';
+import { notifyInBackground, runConversion, type ConversionProgress } from '../utils/conversionClient';
+import { isGeminiKeyShape, loadOwnGeminiKey, saveOwnGeminiKey } from '../utils/ownGeminiKey';
+import { ConversionProgressBar } from './ConversionProgressBar';
 import { unzipComic, readProcessedComic } from '../utils/processedComic';
 import { MAX_CLOUD_UPLOAD_PAGES, sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
 
@@ -100,6 +101,10 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     stripeEnabled: boolean;
     playBillingEnabled: boolean;
   }>({ stripeEnabled: false, playBillingEnabled: false });
+  const [progress, setProgress] = useState<ConversionProgress>({ done: 0, total: 0 });
+  const [ownKey, setOwnKey] = useState(loadOwnGeminiKey);
+  const [keyDraft, setKeyDraft] = useState('');
+  const [keyError, setKeyError] = useState<string | null>(null);
   const [loadingQuota, setLoadingQuota] = useState(false);
   const [purchasingPackId, setPurchasingPackId] = useState<string | null>(null);
   const [billingNotice, setBillingNotice] = useState<string | null>(null);
@@ -138,12 +143,22 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     }
   }, [isOpen, isSignedIn, fetchQuota]);
 
+  useEffect(() => {
+    if (!isOpen || uploading) return;
+    const closeOnEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [isOpen, onClose, uploading]);
+
   if (!isOpen) return null;
 
   const activeFiles = mode === 'cloud-pdf' ? cloudFiles : pythonFiles;
   const cloudCreditsExhausted =
     mode === 'cloud-pdf' &&
     isSignedIn &&
+    !ownKey &&
     quota !== null &&
     !quota.isUnlimitedAdmin &&
     quota.totalRemaining <= 0;
@@ -326,7 +341,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
 
     if (cloudCreditsExhausted) {
       setError(
-        'You have used your 2 free Cloud AI comic uploads. Select a credit pack above or switch to Processed Python Folder for unlimited free uploads.'
+        'You have used your free AI conversion. Add credits or your own Gemini key above, or upload a comic you processed yourself.'
       );
       return;
     }
@@ -383,18 +398,21 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       }
 
       const endpoint = mode === 'cloud-pdf' ? '/api/upload/cloud-ocr' : '/api/upload/processed';
-      const authHeaders = await getFirebaseAuthHeaders();
-      const res = await fetch(resolveApiUrl(endpoint), {
-        method: 'POST',
-        headers: authHeaders,
-        body: formData,
-      });
+      const res =
+        mode === 'cloud-pdf'
+          ? await runConversion(endpoint, { body: formData }, setProgress)
+          : await fetch(resolveApiUrl(endpoint), {
+              method: 'POST',
+              headers: await getFirebaseAuthHeaders(),
+              body: formData,
+            });
       const payload = await res.json();
       if (payload.quota) {
         setQuota(payload.quota as CloudQuotaStatus);
       }
       if (!res.ok) {
         setError(payload.error || 'Upload failed.');
+        if (mode === 'cloud-pdf') void notifyInBackground('Conversion stopped', payload.error || 'Upload failed.');
         setUploading(false);
         return;
       }
@@ -454,6 +472,8 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         shareToCommunity,
       });
 
+      if (mode === 'cloud-pdf') void notifyInBackground('Ready to read', `${cleanEnglish} is converted.`);
+
       setCloudFiles([]);
       setPythonFiles([]);
       setEnglishTitle('');
@@ -502,8 +522,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               Upload Manga to KanaPanel
             </h2>
             <p className="text-xs mt-0.5" style={{ color: 'var(--reader-text-muted)' }}>
-              2 free Cloud AI comic conversions (top up anytime to cover server costs) — or upload unlimited
-              pre-processed Python comics for free.
+              Let AI read your pages, or add a comic you already processed.
             </p>
           </div>
           <button
@@ -542,7 +561,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
             }}
           >
             <CloudUpload className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>PDF / Images (2 Free AI)</span>
+            <span>PDF or images</span>
           </button>
 
           <button
@@ -562,136 +581,146 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
             }}
           >
             <FolderUp className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Processed Python (Unlimited)</span>
+            <span>Processed comic (free)</span>
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-4">
-          {/* Cloud AI Quota + Honest Server-Cost Notice + Credit Packs */}
+          {/* What an AI conversion costs, and the ways to pay for it */}
           {mode === 'cloud-pdf' ? (
             <section
-              aria-label="Cloud AI upload allowance and server-cost support packs"
+              aria-label="AI conversions"
               data-testid="cloud-ai-cost-notice"
-              className="rounded-2xl border-2 p-4 space-y-3.5"
-              style={{
-                borderColor: 'var(--reader-accent)',
-                backgroundColor: 'var(--reader-surface)',
-              }}
+              className="rounded-2xl border p-4 space-y-4"
+              style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
             >
-              <div className="flex items-start gap-3">
-                <HeartHandshake className="w-6 h-6 shrink-0 mt-0.5" aria-hidden="true" />
-                <div className="space-y-1.5">
-                  <h3 className="text-sm sm:text-base font-bold leading-snug">
-                    Honest Note: Paid Cloud AI Packs Only Cover Server &amp; AI Costs
-                  </h3>
-                  <p className="text-xs sm:text-sm leading-relaxed" style={{ color: 'var(--reader-text)' }}>
-                    I built KanaPanel primarily for my own Japanese reading and lose a lot of money running cloud
-                    servers and AI OCR for everyone. Every account includes{' '}
-                    <strong>2 free Cloud AI comic conversions</strong>. After that, optional credit packs (+2, +5, +10,
-                    or +20 comics) go strictly toward server and AI bills — never profit.
-                  </p>
-                  <p className="text-xs leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                    Want to upload <strong>unlimited comics completely free</strong>? Run our open-source Python
-                    pipeline on your own computer and upload the processed folder in the{' '}
-                    <button
-                      type="button"
-                      onClick={() => setMode('python-folder')}
-                      className="underline font-bold"
-                      style={{ color: 'var(--reader-text)' }}
-                    >
-                      Processed Python (Unlimited)
-                    </button>{' '}
-                    tab.
-                  </p>
-                </div>
+              <div data-testid="cloud-quota-summary" className="space-y-1">
+                <h3 className="text-base font-bold tabular-nums">
+                  {ownKey
+                    ? 'Using your own Gemini key'
+                    : quota?.isUnlimitedAdmin
+                      ? 'Administrator: unlimited AI conversions'
+                      : quota
+                        ? `${quota.totalRemaining} AI conversion${quota.totalRemaining === 1 ? '' : 's'} left`
+                        : loadingQuota
+                          ? 'Checking your AI conversions...'
+                          : 'Your first AI conversion is free'}
+                </h3>
+                <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+                  {ownKey
+                    ? 'Google bills your key directly. KanaPanel credits are not used.'
+                    : 'One conversion is one chapter of up to 40 pages. The first is free. If it fails, you get it back.'}
+                </p>
               </div>
 
-              {/* Live Account Allowance Summary */}
-              <div
-                data-testid="cloud-quota-summary"
-                className="rounded-xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-bold tabular-nums"
-                style={{
-                  borderColor: 'var(--reader-border)',
-                  backgroundColor: 'var(--reader-bg)',
-                }}
-              >
-                {!isSignedIn ? (
-                  <span>Includes 2 free Cloud AI comic uploads after signing in with Google</span>
-                ) : loadingQuota && !quota ? (
-                  <span>Checking your Cloud AI upload balance...</span>
-                ) : quota?.isUnlimitedAdmin ? (
-                  <span>Administrator Account — Unlimited Cloud AI Processing</span>
-                ) : quota ? (
-                  <>
-                    <span>
-                      Cloud AI Allowance: {quota.totalRemaining} upload{quota.totalRemaining === 1 ? '' : 's'} remaining
-                    </span>
-                    <span style={{ color: 'var(--reader-text-muted)' }}>
-                      ({quota.freeRemaining}/{quota.freeLimit} free left · {quota.paidCredits} paid credit
-                      {quota.paidCredits === 1 ? '' : 's'})
-                    </span>
-                  </>
-                ) : (
-                  <span>2 free Cloud AI uploads included</span>
-                )}
-              </div>
-
-              {/* +2 / +5 / +10 / +20 Credit Top-Up Packs */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2 text-xs font-bold">
-                  <span className="inline-flex items-center gap-1.5">
-                    <CreditCard className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>Top Up Cloud AI Processing Credits (One-Time Packs)</span>
-                  </span>
-                </div>
-
-                <div
-                  data-testid="credit-packs-grid"
-                  className="grid grid-cols-2 sm:grid-cols-4 gap-2"
-                >
-                  {packs.map((pack) => {
-                    const busy = purchasingPackId === pack.id;
-                    return (
+              {!ownKey && (billingProviders.stripeEnabled || billingProviders.playBillingEnabled) && (
+                <div className="space-y-2">
+                  <h4 className="text-sm font-bold">Add conversions</h4>
+                  <div data-testid="credit-packs-grid" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {packs.map((pack) => (
                       <button
                         key={pack.id}
                         type="button"
                         disabled={uploading || purchasingPackId !== null}
                         data-testid={`buy-credit-pack-${pack.credits}`}
                         onClick={() => void handlePurchasePack(pack)}
-                        className="min-h-[64px] p-2.5 rounded-xl border text-left flex flex-col justify-between gap-1 disabled:opacity-55 transition-opacity hover:opacity-90"
+                        className="min-h-[64px] p-2.5 rounded-xl border text-left disabled:opacity-55"
+                        style={{ borderColor: 'var(--reader-text-muted)', backgroundColor: 'var(--reader-bg)' }}
+                      >
+                        <span className="block text-sm font-bold tabular-nums">+{pack.credits} chapters</span>
+                        <span className="block text-sm tabular-nums" style={{ color: 'var(--reader-text-muted)' }}>
+                          {purchasingPackId === pack.id ? 'Opening...' : pack.priceDisplay}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  {billingNotice && (
+                    <p role="status" data-testid="billing-notice" className="text-sm font-bold">
+                      {billingNotice}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {ownKey ? (
+                <button
+                  type="button"
+                  data-testid="own-key-remove"
+                  disabled={uploading}
+                  onClick={() => {
+                    saveOwnGeminiKey('');
+                    setOwnKey('');
+                  }}
+                  className="min-h-[44px] px-4 rounded-xl border text-sm font-bold"
+                  style={{ borderColor: 'var(--reader-text-muted)', backgroundColor: 'var(--reader-bg)' }}
+                >
+                  Remove my key
+                </button>
+              ) : (
+                <details data-testid="own-key-section">
+                  <summary className="min-h-[44px] flex items-center text-sm font-bold underline underline-offset-4 cursor-pointer">
+                    Use my own Gemini key
+                  </summary>
+                  <div className="space-y-3 pt-1">
+                    <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+                      The key stays in this browser. It is sent to KanaPanel only while a comic is being converted, and
+                      the server passes it to Google without saving it. Signing out removes it. Make a separate key for
+                      KanaPanel in{' '}
+                      <a
+                        href="https://aistudio.google.com/apikey"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline font-bold"
+                      >
+                        Google AI Studio
+                      </a>{' '}
+                      and set a spending limit, so you can delete it at any time.
+                    </p>
+                    <label htmlFor="own-gemini-key" className="block text-sm font-bold">
+                      Gemini API key
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      <input
+                        id="own-gemini-key"
+                        type="password"
+                        autoComplete="off"
+                        spellCheck={false}
+                        value={keyDraft}
+                        onChange={(e) => setKeyDraft(e.target.value)}
+                        className="flex-1 min-w-[200px] min-h-[48px] px-3 rounded-xl border text-base"
                         style={{
-                          borderColor: pack.popular ? 'var(--reader-accent)' : 'var(--reader-border)',
                           backgroundColor: 'var(--reader-bg)',
+                          borderColor: 'var(--reader-text-muted)',
                           color: 'var(--reader-text)',
                         }}
+                      />
+                      <button
+                        type="button"
+                        data-testid="own-key-save"
+                        onClick={() => {
+                          if (!isGeminiKeyShape(keyDraft)) {
+                            setKeyError('This does not look like a Gemini key. Copy the whole key and try again.');
+                            return;
+                          }
+                          saveOwnGeminiKey(keyDraft);
+                          setOwnKey(loadOwnGeminiKey());
+                          setKeyDraft('');
+                          setKeyError(null);
+                        }}
+                        className="min-h-[48px] px-5 rounded-xl text-sm font-bold"
+                        style={{ backgroundColor: 'var(--reader-accent)', color: 'var(--reader-accent-fg)' }}
                       >
-                        <div className="text-xs sm:text-sm font-bold leading-tight tabular-nums">
-                          +{pack.credits} Comics
-                        </div>
-                        <div
-                          className="text-xs font-bold tabular-nums"
-                          style={{ color: 'var(--reader-text-muted)' }}
-                        >
-                          {busy ? 'Opening...' : pack.priceDisplay}
-                        </div>
+                        Use this key
                       </button>
-                    );
-                  })}
-                </div>
-
-                {!billingProviders.stripeEnabled && !billingProviders.playBillingEnabled && isSignedIn && (
-                  <p className="text-[11px] leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                    Note: Card / Google Play checkout activates automatically once Stripe or Google Play Billing keys
-                    are added in server Secrets.
-                  </p>
-                )}
-
-                {billingNotice && (
-                  <p role="status" data-testid="billing-notice" className="text-xs font-bold">
-                    {billingNotice}
-                  </p>
-                )}
-              </div>
+                    </div>
+                    {keyError && (
+                      <p role="alert" className="text-sm font-bold">
+                        {keyError}
+                      </p>
+                    )}
+                  </div>
+                </details>
+              )}
             </section>
           ) : (
             <div
@@ -1084,7 +1113,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               }}
             >
               <p className="text-xs sm:text-sm font-semibold leading-relaxed">
-                Sign in with Google to use your 2 free Cloud AI uploads or upload unlimited pre-processed Python comics.
+                Sign in with Google to add comics.
               </p>
               {onSignIn && (
                 <button
@@ -1110,6 +1139,10 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
             </p>
           )}
 
+          {uploading && mode === 'cloud-pdf' && (
+            <ConversionProgressBar progress={progress} startingLabel="Uploading and preparing pages..." />
+          )}
+
           {statusMessage && (
             <p role="status" className="text-xs font-bold">
               {statusMessage}
@@ -1130,15 +1163,17 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
             <span>
               {uploading
                 ? mode === 'cloud-pdf'
-                  ? 'Processing PDF / Pages in Cloud AI...'
+                  ? 'Converting...'
                   : 'Uploading Processed Folder...'
                 : !isSignedIn
                 ? 'Sign in to Upload'
                 : cloudCreditsExhausted
-                ? '0 Cloud AI Credits Left — Pick a Pack Above or Use Python Tab'
+                ? 'No AI conversions left'
                 : mode === 'cloud-pdf'
-                ? 'Convert in Cloud AI (1 Credit) & Publish'
-                : 'Upload Processed Comic (Free) & Publish'}
+                ? ownKey
+                  ? 'Convert with my key'
+                  : 'Convert (uses 1 conversion)'
+                : 'Add comic (free)'}
             </span>
           </button>
         </form>

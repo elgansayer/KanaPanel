@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import type { ChapterData, SeriesEntry, SeriesManifest } from '../types/reader';
 import type { ProcessedComic } from '../utils/processedComic';
+import { getFirebaseAuthHeaders } from '../firebase';
 import { resolveApiUrl } from '../utils/profileStorage';
 import {
   buildPlainChapter,
@@ -111,7 +112,7 @@ export async function saveConvertedComic(
   const saved = new Map<string, string>();
   const remote = [...new Set(converted.panels.map((p) => p.image_url))];
   for (const [i, url] of remote.entries()) {
-    const res = await fetch(resolveApiUrl(url));
+    const res = await fetch(resolveApiUrl(url), { headers: await getFirebaseAuthHeaders() });
     if (!res.ok) throw new Error(`Could not download page ${i + 1} (${res.status}).`);
     const name = `page_${String(i + 1).padStart(3, '0')}.${extensionOf(url)}`;
     saved.set(url, await saveImage(folder, name, await res.blob()));

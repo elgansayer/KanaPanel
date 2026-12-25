@@ -1,0 +1,35 @@
+import React from 'react';
+import type { ConversionProgress } from '../utils/conversionClient';
+
+/** Pages read so far. Before the first page is counted, the bar only says that work has started. */
+export const ConversionProgressBar: React.FC<{ progress: ConversionProgress; startingLabel?: string }> = ({
+  progress: { done, total },
+  startingLabel = 'Preparing pages...',
+}) => {
+  const label =
+    total === 0 ? startingLabel : done < total ? `Read ${done} of ${total} pages` : 'Cutting panels...';
+  return (
+    <div className="space-y-2" data-testid="conversion-progress">
+      <p role="status" className="text-sm font-bold tabular-nums">
+        {label}
+      </p>
+      <div
+        role="progressbar"
+        aria-label="Pages read"
+        aria-valuemin={0}
+        aria-valuemax={total || 1}
+        aria-valuenow={total ? done : undefined}
+        className="h-3 rounded-full border overflow-hidden"
+        style={{ borderColor: 'var(--reader-text-muted)', backgroundColor: 'var(--reader-bg)' }}
+      >
+        <div
+          className="h-full transition-[width] duration-300 motion-reduce:transition-none"
+          style={{ width: `${total ? (done / total) * 100 : 0}%`, backgroundColor: 'var(--reader-accent)' }}
+        />
+      </div>
+      <p className="text-xs" style={{ color: 'var(--reader-text-muted)' }}>
+        You can use another tab. KanaPanel can notify you when it is ready.
+      </p>
+    </div>
+  );
+};

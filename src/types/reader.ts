@@ -122,6 +122,8 @@ export interface ReaderSettings {
   showTranslation: boolean;
   /** Swipe direction that opens the next panel. */
   panelSwipeNext: 'left' | 'right';
+  /** Panel Lab enlarges the speech bubble whose text is open. */
+  panelZoomToBubble: boolean;
   ttsVoice: VoiceId;
   ttsRate: number;
 }
@@ -130,6 +132,8 @@ export interface ReadingProgress {
   seriesSlug: string;
   chapterId: string;
   scrollY: number;
+  panelId?: string;
+  panelNumber?: number;
   readChapters: string[];
   updatedAt: number;
 }
@@ -139,6 +143,11 @@ export interface SeriesProgressRecord {
   lastChapterId: string;
   scrollY: number;
   readChapters: string[];
+  /** Automatic bookmark: the panel last on screen in `lastChapterId`. */
+  panelId?: string;
+  panelNumber?: number;
+  /** When the account's copy was saved. */
+  updatedAt?: number;
 }
 
 export interface LanguageIslandItem {

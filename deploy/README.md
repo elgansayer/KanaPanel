@@ -16,7 +16,7 @@ Everything is in `~/website-ops/kanapanel-web/`:
 | `tunnel.env` | `TUNNEL_TOKEN` (mode 600) |
 | `data/` | Uploaded comics, conversion counts, caches and the upload secret. Owned by user ID 1000 |
 
-Never commit the two secret files. Back up `data/`. If `data/private/upload-secret` is lost, new uploads get
+Never commit the two secret files. `data/` is backed up every night, see below. If `data/private/upload-secret` is lost, new uploads get
 different addresses and people can no longer delete their old ones.
 
 ## Release a new version
@@ -46,3 +46,13 @@ To go back by hand, put the earlier tag in `.env` on the server and run `docker 
 
 Put the new key in `.env` in the project folder as `GEMINI_API_KEY=...`, then run `npm run deploy:key`. It checks
 the key with Google, puts it on the server and restarts the app. Local development reads the same `.env`.
+
+## Backups
+
+`npm run backup` copies `data/` from the server to `~/kanapanel-backups/` on this computer and keeps the newest 30.
+`npm run backup -- --install` also does it every night at 03:30, or at the next start if the computer was off. Set
+`KANAPANEL_BACKUP_DIR` to use another folder. The backup holds the upload secret, so keep it private. It does not
+hold what is in Firestore: accounts, reading places, bookmarks, saved words and saved panels.
+
+To restore, stop the app on the server (`docker compose stop app`), move the damaged `data/` away, unpack a backup in
+`~/website-ops/kanapanel-web/` with `tar -xzf`, and run `docker compose up -d`.

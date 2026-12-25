@@ -20,42 +20,22 @@ function makeTempLedgerPath(): { dir: string; file: string } {
 }
 
 describe('CloudCreditLedger', () => {
-  it('grants exactly 2 free Cloud AI uploads and blocks the 3rd until credits are purchased', () => {
+  it('grants 1 free Cloud AI conversion and blocks the 2nd until credits are purchased', () => {
     const { dir, file } = makeTempLedgerPath();
     try {
       const ledger = new CloudCreditLedger(file);
-      assert.equal(FREE_CLOUD_OCR_LIMIT, 2);
-
-      const initial = ledger.getQuota('user_abc');
-      assert.equal(initial.freeRemaining, 2);
-      assert.equal(initial.paidCredits, 0);
-      assert.equal(initial.totalRemaining, 2);
+      assert.equal(FREE_CLOUD_OCR_LIMIT, 1);
+      assert.equal(ledger.getQuota('user_abc').totalRemaining, 1);
 
       const first = ledger.reserveCredit('user_abc');
-      assert.equal(first.ok, true);
-      if (first.ok) {
-        assert.equal(first.source, 'free');
-        assert.equal(first.quota.freeRemaining, 1);
-        assert.equal(first.quota.totalRemaining, 1);
-      }
-
-      const second = ledger.reserveCredit('user_abc');
-      assert.equal(second.ok, true);
-      if (second.ok) {
-        assert.equal(second.source, 'free');
-        assert.equal(second.quota.freeRemaining, 0);
-        assert.equal(second.quota.totalRemaining, 0);
-      }
-
-      // 3rd upload MUST be rejected server-side
-      const third = ledger.reserveCredit('user_abc');
-      assert.equal(third.ok, false);
-      assert.equal(third.quota.totalRemaining, 0);
+      assert.equal(first.ok && first.source, 'free');
+      assert.equal(first.quota.totalRemaining, 0);
+      assert.equal(ledger.reserveCredit('user_abc').ok, false);
 
       // Reload from disk to confirm persistence
       const reloaded = new CloudCreditLedger(file);
       assert.equal(reloaded.getQuota('user_abc').totalRemaining, 0);
-      assert.equal(reloaded.getQuota('user_abc').freeUsed, 2);
+      assert.equal(reloaded.getQuota('user_abc').freeUsed, 1);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -67,20 +47,19 @@ describe('CloudCreditLedger', () => {
       const ledger = new CloudCreditLedger(file);
       const r1 = ledger.reserveCredit('user_refund');
       assert.equal(r1.ok, true);
-      assert.equal(ledger.getQuota('user_refund').freeRemaining, 1);
+      assert.equal(ledger.getQuota('user_refund').freeRemaining, 0);
 
       const afterRefund = ledger.refundCredit('user_refund', 'free');
-      assert.equal(afterRefund.freeRemaining, 2);
+      assert.equal(afterRefund.freeRemaining, 1);
       assert.equal(afterRefund.totalProcessed, 0);
 
-      // Grant +2 paid pack, exhaust free 2, use 1 paid, refund 1 paid
+      // Grant +2 paid pack, exhaust the free one, use 1 paid, refund 1 paid
       ledger.grantPurchasedCredits({
         uid: 'user_refund',
         packId: 'pack_2',
         paymentRef: 'cs_test_1',
         provider: 'stripe',
       });
-      ledger.reserveCredit('user_refund');
       ledger.reserveCredit('user_refund');
       const paidUse = ledger.reserveCredit('user_refund');
       assert.equal(paidUse.ok, true);
@@ -90,6 +69,25 @@ describe('CloudCreditLedger', () => {
       }
       const paidRefund = ledger.refundCredit('user_refund', 'paid');
       assert.equal(paidRefund.paidCredits, 2);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('charges a chapter once and allows three free retries of it', () => {
+    const { dir, file } = makeTempLedgerPath();
+    try {
+      const ledger = new CloudCreditLedger(file);
+      const source = (key: string) => {
+        const outcome = ledger.reserveChapter('reader', key);
+        return outcome.ok ? outcome.source : 'refused';
+      };
+      assert.deepEqual([source('a/1'), source('a/1'), source('b/1')], ['free', 'retry', 'refused']);
+      ledger.refundChapter('reader', 'a/1', 'retry');
+      assert.deepEqual(Array.from({ length: 4 }, () => source('a/1')), ['retry', 'retry', 'retry', 'refused']);
+      ledger.refundChapter('reader', 'a/1', 'free');
+      assert.equal(source('b/1'), 'free', 'a refunded chapter gives its credit back');
+      assert.equal(source('a/1'), 'refused', 'and loses its retries');
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -115,7 +113,7 @@ describe('CloudCreditLedger', () => {
         assert.equal(g1.alreadyProcessed, false);
         assert.equal(g1.creditsAdded, 5);
         assert.equal(g1.quota.paidCredits, 5);
-        assert.equal(g1.quota.totalRemaining, 7);
+        assert.equal(g1.quota.totalRemaining, 6);
       }
 
       // Duplicate webhook with identical session ID must NOT grant again

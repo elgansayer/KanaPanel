@@ -46,6 +46,7 @@ import {
 import {
   makeBookmarkId,
   makeIslandItemId,
+  sanitizePanelPlace,
   sanitizeReadChapters,
   sanitizeSettings,
 } from '../utils/readerState';
@@ -137,6 +138,8 @@ function mapProgressDoc(d: QueryDocumentSnapshot<DocumentData> | { id: string; d
     lastChapterId: String(data.lastChapterId ?? ''),
     scrollY: typeof data.scrollY === 'number' ? data.scrollY : 0,
     readChapters: sanitizeReadChapters(data.readChapters),
+    ...sanitizePanelPlace(data),
+    updatedAt: typeof data.updatedAt?.toMillis === 'function' ? data.updatedAt.toMillis() : undefined,
   };
 }
 
@@ -333,8 +336,12 @@ export async function ensureUserProfile(
     if (snap.exists()) {
       knownExistingPaths.add(path);
       const data = snap.data();
-      // Accounts saved by an older version have no swipe direction, so this device's choice stays.
-      return sanitizeSettings({ panelSwipeNext: localSettings.panelSwipeNext, ...data.settings });
+      // Accounts saved by an older version have no Panel Lab settings, so this device's choice stays.
+      return sanitizeSettings({
+        panelSwipeNext: localSettings.panelSwipeNext,
+        panelZoomToBubble: localSettings.panelZoomToBubble,
+        ...data.settings,
+      });
     }
     const cleanSettings = sanitizeSettings(localSettings);
     await setDoc(ref, {
@@ -627,14 +634,18 @@ export async function saveSeriesProgressCloud(
   const cleanRead = sanitizeReadChapters(record.readChapters);
   const cleanScroll = Math.max(0, Math.min(1000000, Math.round(record.scrollY || 0)));
   const cleanChapterId = (record.lastChapterId || '').slice(0, 128);
+  const place = { panelId: '', panelNumber: 1, ...sanitizePanelPlace({ ...record }) };
 
   await smartUpsertDoc({
     path,
     ref,
+    // The rules refuse an update of a missing document, so a new comic must be created first.
+    preferCreate: true,
     updatePayload: {
       lastChapterId: cleanChapterId,
       scrollY: cleanScroll,
       readChapters: cleanRead,
+      ...place,
       updatedAt: serverTimestamp(),
     },
     createPayload: {
@@ -643,6 +654,7 @@ export async function saveSeriesProgressCloud(
       lastChapterId: cleanChapterId,
       scrollY: cleanScroll,
       readChapters: cleanRead,
+      ...place,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     },

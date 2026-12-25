@@ -14,6 +14,8 @@ export interface TokenVerificationResult {
 
 export interface TokenVerificationFailure {
   ok: false;
+  /** Google could not be reached, so the token may still be good. */
+  unavailable?: boolean;
   reason: string;
 }
 
@@ -347,6 +349,15 @@ export async function verifyFirebaseIdTokenHeader(
   authorizationHeader: string | undefined,
   projectId: string
 ): Promise<VerifyTokenOutcome> {
+  // The Firebase emulator used by `npm run test:signed-in` issues unsigned tokens.
+  if (process.env.FIREBASE_AUTH_EMULATOR_HOST && process.env.NODE_ENV !== 'production') {
+    const payload = decodeBase64UrlJson(/^Bearer [^.]+\.([^.]+)\.$/.exec(authorizationHeader ?? '')?.[1] ?? '');
+    if (payload?.aud === projectId && typeof payload.sub === 'string') {
+      const email = typeof payload.email === 'string' ? payload.email.toLowerCase() : '';
+      return { ok: true, user: { uid: payload.sub, email, emailVerified: true, signInProvider: 'google.com' } };
+    }
+  }
+
   const token = extractBearerToken(authorizationHeader);
   if (!token) {
     return { ok: false, reason: 'Sign in with Google to use this feature.' };
@@ -363,6 +374,6 @@ export async function verifyFirebaseIdTokenHeader(
     const refreshedCerts = await fetchGoogleFirebaseCerts(true);
     return verifyFirebaseJwtWithCerts(token, { projectId, certs: refreshedCerts });
   } catch {
-    return { ok: false, reason: 'Could not verify authentication right now. Please try again.' };
+    return { ok: false, unavailable: true, reason: 'Could not verify authentication right now. Please try again.' };
   }
 }

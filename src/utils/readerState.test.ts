@@ -77,6 +77,8 @@ test('sanitizeSettings preserves romaji and translation toggles and falls back s
   assert.equal(fallback.theme, DEFAULT_SETTINGS.theme);
   assert.equal(fallback.showRomaji, false);
   assert.equal(fallback.panelSwipeNext, 'left');
+  assert.equal(fallback.panelZoomToBubble, false);
+  assert.equal(sanitizeSettings({ panelZoomToBubble: true }).panelZoomToBubble, true);
   assert.equal(sanitizeSettings({ panelSwipeNext: 'right' }).panelSwipeNext, 'right');
 });
 
