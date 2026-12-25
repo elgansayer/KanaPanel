@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import type { ReaderSettings } from '../types/reader';
 import { buildAiReportMailto, STORE_BUILD } from '../native/storeBuild';
-import { SLOW_SPEECH_RATE } from '../utils/japaneseAudio';
 import { usePinch } from '../utils/usePinch';
 import {
   clampTranslationScale,
@@ -54,7 +53,6 @@ interface InspectionModalProps {
     kana: string;
     originalJp?: string;
     kind: 'word' | 'sentence';
-    rateOverride?: number;
   }) => void;
   onRetryTranslation?: (target: InspectionTarget) => void;
   onSignIn?: () => void;
@@ -121,6 +119,10 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
   const romajiSize = scalePx(16, scale, 13, 34);
   const translationSize = scalePx(22, scale, 16, 48);
   const statusSize = scalePx(17, scale, 14, 34);
+
+  const speechId = `inspect-${target.kind}-${target.kana}`;
+  const playing = speakingId === speechId;
+  const loading = loadingSpeechId === speechId;
 
   return (
     <div
@@ -250,101 +252,42 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
           )}
 
           {/* Pronunciation Playback Controls */}
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            {(() => {
-              const normalKey = `inspect-normal-${target.kind}-${target.kana}`;
-              const slowKey = `inspect-slow-${target.kind}-${target.kana}`;
-              const playingNormal = speakingId === normalKey;
-              const loadingNormal = loadingSpeechId === normalKey;
-              const playingSlow = speakingId === slowKey;
-              const loadingSlow = loadingSpeechId === slowKey;
-
-              return (
+          <div className="pt-1">
+            <button
+              type="button"
+              data-testid="inspect-listen-btn"
+              onClick={() =>
+                onSpeakText({
+                  id: speechId,
+                  kana: target.kana,
+                  originalJp: target.originalJp,
+                  kind: target.kind,
+                })
+              }
+              className="min-h-[44px] px-3.5 rounded-xl border text-sm font-bold inline-flex items-center gap-2 transition-opacity hover:opacity-90"
+              style={{
+                borderColor: playing || loading ? 'var(--reader-accent)' : 'var(--reader-border)',
+                backgroundColor: playing || loading ? 'var(--reader-accent)' : 'var(--reader-bg)',
+                color: playing || loading ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
+              }}
+            >
+              {loading ? (
                 <>
-                  <button
-                    type="button"
-                    data-testid="inspect-listen-btn"
-                    onClick={() =>
-                      onSpeakText({
-                        id: normalKey,
-                        kana: target.kana,
-                        originalJp: target.originalJp,
-                        kind: target.kind,
-                      })
-                    }
-                    className="min-h-[44px] px-3.5 rounded-xl border text-sm font-bold inline-flex items-center gap-2 transition-opacity hover:opacity-90"
-                    style={{
-                      borderColor:
-                        playingNormal || loadingNormal ? 'var(--reader-accent)' : 'var(--reader-border)',
-                      backgroundColor:
-                        playingNormal || loadingNormal ? 'var(--reader-accent)' : 'var(--reader-bg)',
-                      color:
-                        playingNormal || loadingNormal ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
-                    }}
-                  >
-                    {loadingNormal ? (
-                      <>
-                        <Loader2 className="w-4 h-4 shrink-0 animate-spin" aria-hidden="true" />
-                        <span>Loading...</span>
-                      </>
-                    ) : playingNormal ? (
-                      <>
-                        <Square className="w-4 h-4 shrink-0 fill-current" aria-hidden="true" />
-                        <span>Stop</span>
-                      </>
-                    ) : (
-                      <>
-                        <Volume2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span>Listen ({voiceName})</span>
-                      </>
-                    )}
-                  </button>
-
-                  {/* Not slower than the reader's own speed, so it would do nothing. */}
-                  {settings.ttsRate > SLOW_SPEECH_RATE && (
-                    <button
-                      type="button"
-                      data-testid="inspect-listen-slow-btn"
-                      onClick={() =>
-                        onSpeakText({
-                          id: slowKey,
-                          kana: target.kana,
-                          originalJp: target.originalJp,
-                          kind: target.kind,
-                          rateOverride: SLOW_SPEECH_RATE,
-                        })
-                      }
-                      className="min-h-[44px] px-3.5 rounded-xl border text-sm font-bold inline-flex items-center gap-1.5 transition-opacity hover:opacity-90"
-                      style={{
-                        borderColor:
-                          playingSlow || loadingSlow ? 'var(--reader-accent)' : 'var(--reader-border)',
-                        backgroundColor:
-                          playingSlow || loadingSlow ? 'var(--reader-accent)' : 'var(--reader-bg)',
-                        color:
-                          playingSlow || loadingSlow ? 'var(--reader-accent-fg)' : 'var(--reader-text-muted)',
-                      }}
-                    >
-                      {loadingSlow ? (
-                        <>
-                          <Loader2 className="w-4 h-4 shrink-0 animate-spin" aria-hidden="true" />
-                          <span>Loading...</span>
-                        </>
-                      ) : playingSlow ? (
-                        <>
-                          <Square className="w-4 h-4 shrink-0 fill-current" aria-hidden="true" />
-                          <span>Stop</span>
-                        </>
-                      ) : (
-                        <>
-                          <Volume2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                          <span>Slow {SLOW_SPEECH_RATE}×</span>
-                        </>
-                      )}
-                    </button>
-                  )}
+                  <Loader2 className="w-4 h-4 shrink-0 animate-spin" aria-hidden="true" />
+                  <span>Loading...</span>
                 </>
-              );
-            })()}
+              ) : playing ? (
+                <>
+                  <Square className="w-4 h-4 shrink-0 fill-current" aria-hidden="true" />
+                  <span>Stop</span>
+                </>
+              ) : (
+                <>
+                  <Volume2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Listen ({voiceName})</span>
+                </>
+              )}
+            </button>
           </div>
           {speechNotice && (
             <div

@@ -42,9 +42,6 @@ export const VOICE_OPTIONS: VoiceOption[] = [
 export const MIN_SPEECH_RATE = 0.6;
 export const MAX_SPEECH_RATE = 1.5;
 
-/** The speed of the "Slow" button beside a word or sentence. */
-export const SLOW_SPEECH_RATE = 0.7;
-
 const VALID_VOICE_IDS = new Set<VoiceId>(['Kore', 'Zephyr', 'Puck', 'Charon', 'Fenrir']);
 
 export function sanitizeVoiceId(raw: unknown): VoiceId {
