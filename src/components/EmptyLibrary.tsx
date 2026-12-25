@@ -2,10 +2,10 @@ import React from 'react';
 import { FileText, FolderUp, Link2, type LucideIcon } from 'lucide-react';
 
 interface EmptyLibraryProps {
-  /** Absent in the store edition, which does not read publisher links or processed folders. */
+  /** Absent in the store edition, which does not read publisher links. */
   onReadLink?: () => void;
   onUploadPages: () => void;
-  onUploadProcessed?: () => void;
+  onUploadProcessed: () => void;
 }
 
 /** First screen when the reader has no comics. KanaPanel ships none of its own. */
@@ -25,8 +25,8 @@ export const EmptyLibrary: React.FC<EmptyLibraryProps> = ({ onReadLink, onUpload
     },
     {
       icon: FolderUp,
-      title: 'Upload processed manga',
-      text: 'Use a folder you already made with the KanaPanel pipeline.',
+      title: 'Add processed manga',
+      text: 'Open a comic already made with the KanaPanel pipeline.',
       onClick: onUploadProcessed,
     },
   ];

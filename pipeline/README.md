@@ -31,6 +31,14 @@ python pipeline/scrape.py --series-slug my-manga --start-url "https://<publisher
 python pipeline/process.py --series-slug my-manga --mask-bubbles
 ```
 
+## Add the Result to KanaPanel
+
+`process.py` writes `data/processed/<series_slug>.kanapanel.zip`. Choose that one file in the app
+(**Add a comic**, then **Add processed manga**) or on the website. Use `--author "Name"` to credit the author.
+
+`manifest.json` and every `data.json` hold a `format_version`, now 1. KanaPanel opens files up to the
+version it knows, treats files with no number as version 1, and asks for an update when a file is newer.
+
 ## 4. Fetch Only Latest New Chapters (`--update`)
 
 Whenever a new chapter drops, run `--update` (or tap **Fetch Latest** inside the web reader):

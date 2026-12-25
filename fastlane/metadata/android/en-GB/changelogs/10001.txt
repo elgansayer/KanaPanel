@@ -1,0 +1,4 @@
+• Add comics already processed with the KanaPanel pipeline: choose the .kanapanel.zip file
+• The sample comic is gone. The first screen now helps you add your own
+• Pages read by AI are deleted from the server once saved on your phone
+Please tell us what is hard to read or does not work.

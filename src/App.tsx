@@ -3629,7 +3629,7 @@ export default function App() {
           <EmptyLibrary
             onReadLink={STORE_BUILD ? undefined : () => setActiveView('gallery')}
             onUploadPages={() => openUploadModal()}
-            onUploadProcessed={STORE_BUILD ? undefined : () => openUploadModal('python-folder')}
+            onUploadProcessed={() => openUploadModal('python-folder')}
           />
         ) : (
           <div className="w-full lg:max-w-6xl lg:mx-auto lg:px-6 lg:py-8 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10 items-start">
@@ -4275,6 +4275,7 @@ export default function App() {
       {isUploadModalOpen && STORE_BUILD && (
         <Suspense fallback={null}>
           <AddComicModal
+            initialMethod={uploadMode === 'python-folder' ? 'processed' : 'plain'}
             profileId={activeProfileId}
             isSignedIn={Boolean(user && profileReady)}
             onSignIn={() => void handleGoogleSignIn()}

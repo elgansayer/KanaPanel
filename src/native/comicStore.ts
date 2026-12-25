@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import type { ChapterData, SeriesEntry, SeriesManifest } from '../types/reader';
+import type { ProcessedComic } from '../utils/processedComic';
 import { resolveApiUrl } from '../utils/profileStorage';
 import {
   buildPlainChapter,
@@ -116,6 +117,27 @@ export async function saveConvertedComic(
     saved.set(url, await saveImage(folder, name, await res.blob()));
   }
   return saveChapter(profileId, meta, rewritePanelImages(converted, saved));
+}
+
+/** Saves an already processed comic. Nothing leaves the device. Opens at the first added chapter. */
+export async function saveProcessedComic(
+  profileId: string,
+  meta: ComicMeta,
+  comic: ProcessedComic
+): Promise<SavedComic> {
+  const results: SavedComic[] = [];
+  for (const chapter of comic.chapters) {
+    const folder = `${comicFolder(profileId, meta.slug)}/${safeSegment(chapter.chapter_id)}`;
+    const saved = new Map<string, string>();
+    for (const path of new Set(chapter.panels.map((p) => p.image_url))) {
+      const bytes = comic.images.get(path);
+      if (!bytes) throw new Error('A page image is missing.');
+      const name = `page_${String(saved.size + 1).padStart(3, '0')}.${extensionOf(path)}`;
+      saved.set(path, await saveImage(folder, name, new Blob([bytes])));
+    }
+    results.push(await saveChapter(profileId, meta, rewritePanelImages(chapter, saved)));
+  }
+  return { ...results[results.length - 1], chapter: results[0].chapter };
 }
 
 async function removeFolder(rel: string): Promise<void> {

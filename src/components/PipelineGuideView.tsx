@@ -204,8 +204,8 @@ python pipeline/scrape.py --series-slug my-manga \\
   --start-url "https://<publisher-host>/episode/<EPISODE_ID>" --update
 python pipeline/process.py --series-slug my-manga --mask-bubbles --translate
 
-# 3. Upload the generated data/processed/my-manga/ folder
-#    using "Upload Processed Comic" in the Manga Gallery!`}
+# 3. Add data/processed/my-manga.kanapanel.zip to KanaPanel,
+#    on the website or in the app`}
         </pre>
       </section>
 

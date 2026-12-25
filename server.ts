@@ -1,3 +1,4 @@
+import { formatVersionError } from './src/utils/processedComic';
 import 'dotenv/config';
 import { GoogleGenAI } from '@google/genai';
 import { execFile } from 'child_process';
@@ -3005,6 +3006,21 @@ async function startServer() {
           }
         } catch {
           relativePaths = [];
+        }
+      }
+
+      for (const file of uploadedFiles) {
+        if (!/\.json$/i.test(file.originalname)) continue;
+        let json: unknown = null;
+        try {
+          json = JSON.parse(file.buffer.toString('utf-8'));
+        } catch {
+          continue; // Invalid JSON is skipped below.
+        }
+        const versionError = formatVersionError(json);
+        if (versionError) {
+          res.status(400).json({ error: versionError });
+          return;
         }
       }
 

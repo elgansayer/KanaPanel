@@ -24,6 +24,7 @@ import type {
 import { slugifySeriesName } from '../utils/readerState';
 import { resolveApiUrl } from '../utils/profileStorage';
 import { getFirebaseAuthHeaders } from '../firebase';
+import { unzipComic, readProcessedComic } from '../utils/processedComic';
 import { MAX_CLOUD_UPLOAD_PAGES, sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
 
 export interface UploadedPipelineResult {
@@ -58,6 +59,9 @@ interface UploadPipelineModalProps {
   onClose: () => void;
 }
 
+/** The form is taller than a phone screen, so bring a new error to the reader. */
+const showError = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'center' });
+
 export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   isOpen,
   initialMode = 'cloud-pdf',
@@ -84,7 +88,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   const [shareToCommunity, setShareToCommunity] = useState(true);
 
   const [cloudFiles, setCloudFiles] = useState<File[]>([]);
-  const [pythonFiles, setPythonFiles] = useState<File[]>([]);
+  const [pythonFiles, setPythonFiles] = useState<Array<{ file: File; path: string }>>([]);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -270,14 +274,35 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     }
   };
 
-  const handlePythonFilesSelected = (fileList: FileList | null) => {
+  const handlePythonFilesSelected = async (fileList: FileList | null) => {
     setError(null);
     setStatusMessage(null);
     if (!fileList || fileList.length === 0) return;
-    const allowed = Array.from(fileList).filter((f) => /\.(json|webp|jpg|jpeg|png)$/i.test(f.name));
+    const picked = Array.from(fileList);
+    const zip = picked.find((f) => /\.zip$/i.test(f.name));
+    if (zip) {
+      setPythonFiles([]);
+      try {
+        const entries = await unzipComic(zip);
+        const comic = readProcessedComic(entries);
+        setPythonFiles(
+          entries.map(({ path, bytes }) => ({ file: new File([bytes], path.split('/').pop() ?? path), path }))
+        );
+        setEnglishTitle((prev) => prev || comic.title);
+        setSeriesSlug((prev) => prev || comic.slug);
+        setOriginalAuthor((prev) => prev || comic.author);
+        setStartUrl((prev) => prev || comic.sourceUrl);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'The comic file could not be opened.');
+      }
+      return;
+    }
+    const allowed = picked
+      .filter((f) => /\.(json|webp|jpg|jpeg|png)$/i.test(f.name))
+      .map((file) => ({ file, path: file.webkitRelativePath || file.name }));
     setPythonFiles(allowed);
 
-    const firstRel = (allowed[0] as File & { webkitRelativePath?: string })?.webkitRelativePath || '';
+    const firstRel = allowed[0]?.file.webkitRelativePath || '';
     if (firstRel && !seriesSlug) {
       const topFolder = firstRel.split('/')[0];
       if (topFolder && !/^chapter_/i.test(topFolder)) {
@@ -351,11 +376,8 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
           formData.append('files', file, file.name);
         }
       } else {
-        const relPaths = pythonFiles.map(
-          (f) => (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name
-        );
-        formData.append('relativePaths', JSON.stringify(relPaths));
-        for (const file of pythonFiles) {
+        formData.append('relativePaths', JSON.stringify(pythonFiles.map((f) => f.path)));
+        for (const { file } of pythonFiles) {
           formData.append('files', file, file.name);
         }
       }
@@ -958,7 +980,8 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               }}
             >
               <p className="text-xs leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                Select the processed folder containing <code className="font-mono-code">chapter_XXXX/data.json</code>{' '}
+                Select the <code className="font-mono-code">.kanapanel.zip</code> file made by the pipeline, or the
+                processed folder containing <code className="font-mono-code">chapter_XXXX/data.json</code>{' '}
                 and <code className="font-mono-code">panel_XXX.webp</code> images (or select multiple files directly).
               </p>
 
@@ -967,7 +990,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 type="file"
                 multiple
                 {...({ webkitdirectory: '' } as React.InputHTMLAttributes<HTMLInputElement>)}
-                onChange={(e) => handlePythonFilesSelected(e.target.files)}
+                onChange={(e) => void handlePythonFilesSelected(e.target.files)}
                 className="hidden"
                 aria-label="Select processed manga folder"
               />
@@ -975,10 +998,10 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 ref={filesInputRef}
                 type="file"
                 multiple
-                accept=".json,.webp,.jpg,.jpeg,.png"
-                onChange={(e) => handlePythonFilesSelected(e.target.files)}
+                accept=".zip,.json,.webp,.jpg,.jpeg,.png"
+                onChange={(e) => void handlePythonFilesSelected(e.target.files)}
                 className="hidden"
-                aria-label="Select processed JSON and image files"
+                aria-label="Select a comic .zip, or processed JSON and image files"
               />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1007,15 +1030,15 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                   }}
                 >
                   <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Select Files</span>
+                  <span>Select .zip or Files</span>
                 </button>
               </div>
 
               {pythonFiles.length > 0 && (
                 <p className="text-xs font-bold tabular-nums">
                   Ready to upload: {pythonFiles.length} file(s) (
-                  {pythonFiles.filter((f) => f.name.endsWith('.json')).length} JSON,{' '}
-                  {pythonFiles.filter((f) => !f.name.endsWith('.json')).length} images)
+                  {pythonFiles.filter((f) => f.path.endsWith('.json')).length} JSON,{' '}
+                  {pythonFiles.filter((f) => !f.path.endsWith('.json')).length} images)
                 </p>
               )}
             </div>
@@ -1082,7 +1105,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
           )}
 
           {error && (
-            <p role="alert" className="text-xs font-bold">
+            <p key={error} ref={showError} role="alert" className="text-xs font-bold">
               {error}
             </p>
           )}

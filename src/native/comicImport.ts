@@ -7,6 +7,8 @@ export interface ComicMeta {
   title: string;
   author: string;
   chapterNumber: number;
+  /** Where a processed comic came from. */
+  sourceUrl?: string;
 }
 
 export function safeSegment(value: string): string {
@@ -88,7 +90,7 @@ export function buildSeriesEntry(profileId: string, meta: ComicMeta, manifest: S
     series_title_kana: meta.title,
     cover_image_url: manifest.cover_image_url ?? '',
     source_site: 'On this device',
-    start_url: '',
+    start_url: meta.sourceUrl ?? '',
     manifest_url: `${DEVICE_PREFIX}${comicFolder(profileId, meta.slug)}/manifest.json`,
     chapter_count: manifest.chapters.length,
     source_type: 'uploaded',
