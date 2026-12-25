@@ -116,6 +116,15 @@ async function openDevice(viewport, options = {}, prepare = async () => site) {
   await tab.goto(await prepare(context));
   return tab;
 }
+/** The display options are on the page twice: beside the comic on wide screens, and in this window. */
+const inWindow = (tab, testId) => tab.getByRole('dialog').getByTestId(testId);
+async function until(check, what) {
+  for (let i = 0; i < 100; i++) {
+    if (check()) return;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.fail(what);
+}
 const counter = (tab, text) =>
   tab.getByTestId('panel-lab-counter').filter({ hasText: text.replaceAll(' ', '') }).waitFor({ timeout: 20_000 });
 
@@ -620,6 +629,14 @@ try {
   assert.equal(await phone.getByRole('dialog').getByTestId('voice-speed-value').textContent(), '0.80×');
   await speed.scrollIntoViewIfNeeded();
   await fits('voice-speed');
+  await inWindow(phone, 'voice-maker-local').click();
+  await inWindow(phone, 'voice-maker-local').scrollIntoViewIfNeeded();
+  await fits('voice-makers');
+  await inWindow(phone, 'translation-maker-own').click();
+  await inWindow(phone, 'translation-maker-own').scrollIntoViewIfNeeded();
+  await fits('translation-makers');
+  await inWindow(phone, 'voice-maker-kanapanel').click();
+  await inWindow(phone, 'translation-maker-kanapanel').click();
   await phone.keyboard.press('Escape');
   await phone.getByTestId('chapter-more-btn').click();
   await fits('chapter-more');
@@ -645,6 +662,102 @@ try {
   await phone.getByText('Using your own Gemini key').waitFor();
   await phone.keyboard.press('Escape');
   step('the bookmark list and the upload window work');
+
+  // --- Who makes the voice and the translation ---
+  const wav = Buffer.alloc(44 + 24000);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(36 + 24000, 4);
+  wav.write('WAVEfmt ', 8);
+  [16, 1 | (1 << 16), 24000, 48000, 2 | (16 << 16)].forEach((n, i) => wav.writeUInt32LE(n >>> 0, 16 + 4 * i));
+  wav.write('data', 36);
+  wav.writeUInt32LE(24000, 40);
+  const sentTo = [];
+  const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
+  let googleRefuses = false;
+  await phone.route(/generativelanguage\.googleapis\.com/, async (route) => {
+    const body = route.request().postDataJSON();
+    sentTo.push({ who: 'google', key: route.request().headers()['x-goog-api-key'], body });
+    if (googleRefuses) return route.fulfill({ status: 400, headers: cors, body: '{"error":{"details":[{"reason":"API_KEY_INVALID"}]}}' });
+    const content = body.response_format.type === 'audio'
+      ? { type: 'audio', mime_type: 'audio/wav', data: wav.toString('base64') }
+      : { type: 'text', text: '{"translation":"cat from Google","kanji":"猫"}' };
+    await route.fulfill({ headers: cors, json: { steps: [{ type: 'model_output', content: [content] }] } });
+  });
+  await phone.route('http://127.0.0.1:50021/**', async (route) => {
+    const url = new URL(route.request().url());
+    sentTo.push({ who: 'voicevox', path: url.pathname, speaker: url.searchParams.get('speaker') });
+    if (url.pathname === '/synthesis') return route.fulfill({ headers: cors, contentType: 'audio/wav', body: wav });
+    await route.fulfill({ headers: cors, json: url.pathname === '/speakers'
+      ? [{ name: 'Metan', styles: [{ id: 2, name: 'Normal' }, { id: 7, name: 'Calm' }] }] : { speedScale: 1 } });
+  });
+  await phone.route('http://127.0.0.1:11434/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    sentTo.push({ who: 'ollama', path, body: route.request().postDataJSON() });
+    await route.fulfill({ headers: cors, json: path === '/v1/models'
+      ? { data: [{ id: 'nomic-embed-text' }, { id: 'small-model' }] }
+      : { choices: [{ message: { content: '{"translation":"cat from my computer","kanji":"猫"}' } }] } });
+  });
+  phone.on('request', (req) => {
+    if (/\/api\/(tts|translate)/.test(req.url())) sentTo.push({ who: 'kanapanel', path: new URL(req.url()).pathname });
+  });
+  const chosen = (name) => sentTo.splice(0).filter((s) => s.who !== name);
+  const options = () => phone.getByRole('button', { name: 'Open display and accessibility controls' }).click();
+  await phone.getByTestId('continue-reading-btn').click();
+  await counter(phone, '1 / 8');
+  await options();
+  await inWindow(phone, 'voice-maker-own').click();
+  await inWindow(phone, 'translation-maker-own').click();
+  await inWindow(phone, 'preview-voice-btn').click();
+  await until(() => sentTo.length > 0, 'the sound is asked from Google');
+  assert.equal(sentTo[0].key, ownKey);
+  assert.deepEqual(chosen('google'), [], 'with the own key only Google gets the text');
+  await inWindow(phone, 'voice-maker-local').click();
+  assert.equal(await inWindow(phone, 'voice-option-Kore').count(), 0, 'the own server has its own voices');
+  await inWindow(phone, 'local-voice-connect').click();
+  await inWindow(phone, 'local-voice-status').getByText('Connected.').waitFor();
+  await phone.getByRole('dialog').getByLabel('Voice', { exact: true }).selectOption('7');
+  await inWindow(phone, 'preview-voice-btn').click();
+  await until(() => sentTo.some((s) => s.path === '/synthesis'), 'the own server speaks');
+  assert.equal(sentTo.find((s) => s.path === '/synthesis').speaker, '7');
+  assert.deepEqual(chosen('voicevox'), []);
+  await shot(phone, 'voice-local');
+  await phone.keyboard.press('Escape');
+
+  await phone.getByTestId('panel-bubble-hotspot-1-1').click();
+  await phone.getByTestId('panel-lab-dialogue-text').getByRole('button').first().click();
+  await phone.getByTestId('inspect-listen-btn').getByText('Listen (My computer)').waitFor();
+  await phone.getByTestId('inspect-translate-again').getByText('Translate with My Gemini key').click();
+  await phone.getByTestId('inspect-translation').getByText('cat from Google').waitFor();
+  assert.deepEqual(chosen('google'), []);
+  googleRefuses = true;
+  await phone.getByTestId('inspect-translate-again').click();
+  await phone.getByText('Google refused your Gemini key.').waitFor();
+  assert.equal(await phone.getByTestId('inspect-translation').textContent(), 'cat from Google', 'the known translation stays');
+  assert.deepEqual(chosen('google'), [], 'a refused key does not send the text to anyone else');
+  await shot(phone, 'translate-again');
+  await phone.keyboard.press('Escape');
+
+  await phone.getByTestId('panel-lab-display').click();
+  await inWindow(phone, 'translation-maker-local').click();
+  await inWindow(phone, 'local-model-connect').click();
+  await inWindow(phone, 'local-model-status').getByText('Connected.').waitFor();
+  assert.equal(await phone.getByRole('dialog').getByLabel('Model', { exact: true }).inputValue(), 'small-model');
+  await inWindow(phone, 'translation-maker-local').scrollIntoViewIfNeeded();
+  await shot(phone, 'translation-local');
+  await phone.getByRole('dialog').getByLabel('Model server address').fill('http://192.168.1.5:11434');
+  await inWindow(phone, 'local-model-connect').click();
+  await inWindow(phone, 'local-model-status').getByText(/https for another one/).waitFor();
+  await phone.keyboard.press('Escape');
+  await phone.getByTestId('panel-lab-dialogue-text').getByRole('button').first().click();
+  await phone.getByTestId('inspect-translate-again').click();
+  await phone.getByTestId('inspect-translation').getByText('cat from my computer').waitFor();
+  assert.deepEqual(chosen('ollama'), []);
+  await phone.keyboard.press('Escape');
+  await phone.getByTestId('panel-lab-display').click();
+  await inWindow(phone, 'voice-maker-kanapanel').click();
+  await inWindow(phone, 'translation-maker-kanapanel').click();
+  await phone.keyboard.press('Escape');
+  step('the reader chooses who makes the voice and the translation, and only that maker gets the text');
 
   const readerCookies = await phone.context().cookies();
   assert.ok(readerCookies.find((c) => c.name === 'kanapanel_session')?.httpOnly);

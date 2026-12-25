@@ -66,6 +66,7 @@ import {
   renderTermsOfUseHtml,
 } from './src/utils/legalPages.ts';
 import { normalizeSpacedKana } from './src/utils/japaneseLanguage.ts';
+import { buildTranslationPrompt, parseTranslationReply, TRANSLATION_SCHEMA } from './src/utils/wordTranslation.ts';
 import {
   buildAndroidAssetLinks,
   CloudCreditLedger,
@@ -4163,23 +4164,6 @@ async function startServer() {
   });
 
   // 10b. Word Translation via Gemini Interactions API (strictly login-only; cached hits do not consume quota)
-  const WORD_TRANSLATION_SCHEMA = {
-    type: 'object',
-    properties: {
-      translation: {
-        type: 'string',
-        description:
-          'Concise, natural English translation of the specific Japanese word as used in the sentence (e.g. "suddenly; all of a sudden"). Max 10 words, no extra commentary.',
-      },
-      kanji: {
-        type: 'string',
-        description:
-          'Standard Japanese kanji/surface form matching the word in context (e.g. "突如"), or empty string if normally written only in kana.',
-      },
-    },
-    required: ['translation', 'kanji'],
-  };
-
   app.post('/api/translate/word', async (req, res) => {
     const verifiedUser = await requireVerifiedUser(
       req,
@@ -4248,14 +4232,13 @@ async function startServer() {
 
     try {
       const result = await coalesceInFlight(inFlightWordTranslations, cacheKey, async () => {
-        const contextLines = [
-          `Target word (kana): ${word}`,
-          sentenceJp ? `Original sentence (Japanese): ${sentenceJp}` : '',
-          sentenceKana ? `Sentence (spaced kana): ${sentenceKana}` : '',
-          sentenceTranslation ? `Sentence English meaning: ${sentenceTranslation}` : '',
-        ]
-          .filter(Boolean)
-          .join('\n');
+        const { instruction, input } = buildTranslationPrompt({
+          kind: 'word',
+          text: word,
+          sentenceKana,
+          sentenceJp,
+          sentenceTranslation,
+        });
 
         const attempts: Array<{ model: string; thinking: 'minimal' | 'low' }> = [
           { model: 'gemini-3.5-flash-lite', thinking: 'minimal' },
@@ -4267,29 +4250,18 @@ async function startServer() {
           try {
             const interaction = await geminiClient.interactions.create({
               model: cfg.model,
-              system_instruction:
-                'You are a concise Japanese-to-English manga dictionary. Given a single Japanese word in kana and its surrounding sentence, return ONLY its accurate contextual English meaning (short dictionary gloss, e.g. "suddenly; all of a sudden" or "older brother") and its standard kanji form in that sentence (or empty string if usually kana-only). Never add instructions or explanations.',
-              input: contextLines,
+              system_instruction: instruction,
+              input,
               generation_config: { thinking_level: cfg.thinking },
               response_format: {
                 type: 'text',
                 mime_type: 'application/json',
-                schema: WORD_TRANSLATION_SCHEMA,
+                schema: TRANSLATION_SCHEMA,
               },
               store: false,
             });
 
-            const rawText = interaction.output_text?.trim() || '{}';
-            const parsed = JSON.parse(rawText) as { translation?: string; kanji?: string };
-            const translation =
-              typeof parsed.translation === 'string' ? parsed.translation.trim().slice(0, 160) : '';
-            const kanji = typeof parsed.kanji === 'string' ? parsed.kanji.trim().slice(0, 80) : '';
-
-            if (!translation) {
-              throw new Error('Empty translation returned.');
-            }
-
-            const built: CachedWordTranslation = { translation, kanji };
+            const built: CachedWordTranslation = parseTranslationReply(interaction.output_text ?? '', 'word');
             setLruMapEntry(wordTranslationCache, cacheKey, built, MAX_WORD_TRANSLATION_CACHE);
             scheduleWordCacheDiskFlush();
             return built;

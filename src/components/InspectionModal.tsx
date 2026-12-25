@@ -23,6 +23,8 @@ import {
   MIN_TRANSLATION_SCALE,
   scalePx,
 } from '../utils/readerState';
+import { useMakers } from '../utils/makers';
+import { makerLabel } from './MakerChoice';
 
 export interface InspectionTarget {
   kind: 'word' | 'sentence';
@@ -75,6 +77,9 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
   onToggleSave,
   onClose,
 }) => {
+  const makers = useMakers();
+  const voiceName =
+    makers.voice === 'device' || makers.voice === 'local' ? makerLabel('voice', makers.voice) : settings.ttsVoice;
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -291,7 +296,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
                     ) : (
                       <>
                         <Volume2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span>Listen ({settings.ttsVoice})</span>
+                        <span>Listen ({voiceName})</span>
                       </>
                     )}
                   </button>
@@ -453,6 +458,25 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
               )}
             </div>
           ) : null}
+          {target.translation && !target.translating && makers.translation !== 'kanapanel' && onRetryTranslation && (
+            <div className="space-y-2 pt-2">
+              {target.translationError && (
+                <p role="status" className="font-medium" style={{ fontSize: `${statusSize}px` }}>
+                  {target.translationError}
+                </p>
+              )}
+              <button
+                type="button"
+                data-testid="inspect-translate-again"
+                onClick={() => onRetryTranslation(target)}
+                className="min-h-[44px] px-3.5 rounded-xl border text-sm font-bold inline-flex items-center gap-1.5"
+                style={{ borderColor: 'var(--reader-border)' }}
+              >
+                <RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Translate with {makerLabel('translation', makers.translation)}</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {STORE_BUILD && target.translation && (

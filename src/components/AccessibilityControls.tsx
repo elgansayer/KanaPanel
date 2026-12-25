@@ -21,12 +21,16 @@ import {
   THEME_OPTIONS,
 } from '../utils/readerState';
 import { STORE_BUILD } from '../native/storeBuild';
+import { MakerChoice } from './MakerChoice';
 import { PWAInstallButton } from './PWAInstallButton';
+import { useMakers } from '../utils/makers';
 
 interface AccessibilityControlsProps {
   settings: ReaderSettings;
   onChange: (next: ReaderSettings) => void;
   onPreviewVoice?: (voice: VoiceId, rate: number) => void;
+  /** Why the last sound could not be played, where the page behind is covered. */
+  voiceNotice?: string;
   onOpenAccountLegal?: (tab?: 'account' | 'privacy' | 'terms') => void;
 }
 
@@ -143,8 +147,10 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
   settings,
   onChange,
   onPreviewVoice,
+  voiceNotice,
   onOpenAccountLegal,
 }) => {
+  const voiceMaker = useMakers().voice;
   const update = <K extends keyof ReaderSettings>(key: K, value: ReaderSettings[K]) => {
     onChange({ ...settings, [key]: value });
   };
@@ -426,32 +432,42 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
           )}
         </div>
 
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15ch),1fr))] gap-2">
-          {VOICE_OPTIONS.map((v) => {
-            const active = settings.ttsVoice === v.id;
-            return (
-              <button
-                key={v.id}
-                type="button"
-                aria-pressed={active}
-                data-testid={`voice-option-${v.id}`}
-                onClick={() => {
-                  update('ttsVoice', v.id);
-                  onPreviewVoice?.(v.id, settings.ttsRate);
-                }}
-                className="min-h-[52px] px-3 py-2 rounded-xl border text-left flex flex-col justify-center"
-                style={{
-                  borderColor: active ? 'var(--reader-accent)' : 'var(--reader-border)',
-                  backgroundColor: active ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
-                  color: active ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
-                }}
-              >
-                <span className="text-sm font-bold leading-tight">{v.label}</span>
-                <span className="text-[11px] opacity-85 leading-tight mt-0.5">{v.description}</span>
-              </button>
-            );
-          })}
-        </div>
+        {voiceNotice && (
+          <p role="status" data-testid="voice-notice" className="text-sm font-bold break-words">
+            {voiceNotice}
+          </p>
+        )}
+        <MakerChoice kind="voice" />
+
+        {/* The device and the reader's own server have voices of their own */}
+        {(voiceMaker === 'kanapanel' || voiceMaker === 'own') && (
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15ch),1fr))] gap-2">
+            {VOICE_OPTIONS.map((v) => {
+              const active = settings.ttsVoice === v.id;
+              return (
+                <button
+                  key={v.id}
+                  type="button"
+                  aria-pressed={active}
+                  data-testid={`voice-option-${v.id}`}
+                  onClick={() => {
+                    update('ttsVoice', v.id);
+                    onPreviewVoice?.(v.id, settings.ttsRate);
+                  }}
+                  className="min-h-[52px] px-3 py-2 rounded-xl border text-left flex flex-col justify-center"
+                  style={{
+                    borderColor: active ? 'var(--reader-accent)' : 'var(--reader-border)',
+                    backgroundColor: active ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
+                    color: active ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
+                  }}
+                >
+                  <span className="text-sm font-bold leading-tight">{v.label}</span>
+                  <span className="text-[11px] opacity-85 leading-tight mt-0.5">{v.description}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         <SliderControl
           valueTestId="voice-speed-value"
@@ -466,6 +482,17 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
           value={Math.round(settings.ttsRate * 100)}
           onChange={(percent) => update('ttsRate', sanitizeSpeechRate(percent / 100))}
         />
+      </section>
+
+      <section aria-labelledby="ctrl-translation-heading" className="space-y-3">
+        <h3
+          id="ctrl-translation-heading"
+          className="text-sm font-bold"
+          style={{ color: 'var(--reader-text-muted)' }}
+        >
+          Who translates
+        </h3>
+        <MakerChoice kind="translation" />
       </section>
 
       {/* 7. Panel Lab swipe direction */}

@@ -184,6 +184,8 @@ import { AccessibilityControls } from './components/AccessibilityControls';
 import { ChapterDrawer } from './components/ChapterDrawer';
 import { DisplayDrawer } from './components/DisplayDrawer';
 import { InspectionModal, type InspectionTarget } from './components/InspectionModal';
+import { MakerError, translateWith } from './utils/makerClient';
+import { loadMakers } from './utils/makers';
 import type { FilterMode } from './components/LanguageIslandView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PanelStream } from './components/PanelStream';
@@ -1891,7 +1893,7 @@ export default function App() {
       if (cancelled) return;
 
       // (a) Single batch server cache lookup for signed-in users only (login-only translations)
-      if (user && !warmedWordChaptersRef.current.has(chapterKey)) {
+      if (user && loadMakers().translation === 'kanapanel' && !warmedWordChaptersRef.current.has(chapterKey)) {
         warmedWordChaptersRef.current.add(chapterKey);
         const missingWords = collectMissingChapterWords(
           chapterData,
@@ -2352,8 +2354,10 @@ export default function App() {
 
   const handlePreviewVoice = useCallback(
     (voice: VoiceId, rate: number) => {
+      // A test of another maker starts at once instead of stopping the one before it
+      const makers = loadMakers();
       handleSpeakJapanese({
-        id: `preview-${voice}`,
+        id: `preview-${makers.voice}-${makers.voiceSpeaker}-${voice}`,
         kana: 'こんにちは！ いっしょ に まんが を よみましょう。',
         originalJp: 'こんにちは！一緒に漫画を読みましょう。',
         kind: 'sentence',
@@ -3371,51 +3375,58 @@ export default function App() {
     ? activeSeries.english_title
     : 'Loading chapter...';
 
-  const fetchWordTranslation = useCallback(async (target: InspectionTarget) => {
+  /**
+   * Translates the open word or sentence with the maker the reader chose. `again` asks that maker even
+   * if a translation is already known.
+   */
+  const fetchTranslation = useCallback(async (target: InspectionTarget, again = false) => {
     const reqId = ++wordTranslateReqRef.current;
-    const normWord = normalizeWordCacheKey(target.kana);
-
-    const authHeaders = await getFirebaseAuthHeaders();
-    if (!authHeaders.Authorization) {
+    const show = (change: Partial<InspectionTarget>) => {
+      if (wordTranslateReqRef.current !== reqId) return;
       setInspectionTarget((prev) =>
-        prev && prev.kind === 'word' && prev.kana === target.kana
-          ? {
-              ...prev,
-              translating: false,
-              translation: '',
-              translationError: 'Sign in with Google to translate words.',
-              translationRequiresAuth: true,
-            }
+        prev && prev.kind === target.kind && prev.kana === target.kana
+          ? { ...prev, translating: false, translationError: undefined, translationRequiresAuth: false, ...change }
           : prev
       );
-      return;
-    }
+    };
+    const showResult = (found: CachedWordTranslation) =>
+      show({ translation: found.translation, originalJp: found.kanji || target.originalJp });
 
-    // Double-check persistent word-level cache first (sentence-independent: identical words never translate twice)
-    const cachedHit = getCachedWordTranslation(target.kana);
+    // Identical words never translate twice, whatever sentence they are in
+    const cachedHit = target.kind === 'word' && !again ? getCachedWordTranslation(target.kana) : null;
     if (cachedHit) {
-      setInspectionTarget((prev) => {
-        if (!prev || prev.kind !== 'word' || prev.kana !== target.kana) return prev;
-        return {
-          ...prev,
-          translation: cachedHit.translation,
-          originalJp: cachedHit.kanji || prev.originalJp,
-          translating: false,
-          translationError: undefined,
-          translationRequiresAuth: false,
-        };
-      });
+      showResult(cachedHit);
       return;
     }
 
-    setInspectionTarget((prev) =>
-      prev && prev.kind === 'word' && prev.kana === target.kana
-        ? { ...prev, translating: true, translationError: undefined, translationRequiresAuth: false }
-        : prev
-    );
-
+    const maker = loadMakers().translation;
     try {
-      const flightKey = `${normWord || target.kana}|auth`;
+      if (maker !== 'kanapanel') {
+        show({ translating: true });
+        const built = await coalesceInFlight(
+          inFlightWordLookups,
+          `${maker}|${target.kind}|${target.kana}`,
+          () =>
+            translateWith(maker, {
+              kind: target.kind,
+              text: target.kana,
+              sentenceKana: target.contextSentenceKana,
+              sentenceJp: target.kind === 'word' ? target.contextSentenceJp : target.originalJp,
+              sentenceTranslation: target.contextSentenceTranslation,
+            })
+        );
+        if (target.kind === 'word') setCachedWordTranslation(target.kana, built);
+        showResult(built);
+        return;
+      }
+
+      const authHeaders = await getFirebaseAuthHeaders();
+      if (!authHeaders.Authorization) {
+        show({ translation: '', translationError: 'Sign in with Google to translate words.', translationRequiresAuth: true });
+        return;
+      }
+      show({ translating: true });
+      const flightKey = `${normalizeWordCacheKey(target.kana) || target.kana}|auth`;
       type WordLookupOutcome =
         | { status: 'ok'; data: CachedWordTranslation }
         | { status: 'auth_required'; message: string }
@@ -3463,51 +3474,10 @@ export default function App() {
         }
       );
 
-      if (wordTranslateReqRef.current !== reqId) return;
-      if (outcome.status === 'ok') {
-        setInspectionTarget((prev) => {
-          if (!prev || prev.kind !== 'word' || prev.kana !== target.kana) return prev;
-          return {
-            ...prev,
-            translation: outcome.data.translation,
-            originalJp: outcome.data.kanji || prev.originalJp,
-            translating: false,
-            translationError: undefined,
-            translationRequiresAuth: false,
-          };
-        });
-      } else if (outcome.status === 'auth_required') {
-        setInspectionTarget((prev) => {
-          if (!prev || prev.kind !== 'word' || prev.kana !== target.kana) return prev;
-          return {
-            ...prev,
-            translating: false,
-            translationError: outcome.message,
-            translationRequiresAuth: true,
-          };
-        });
-      } else {
-        setInspectionTarget((prev) => {
-          if (!prev || prev.kind !== 'word' || prev.kana !== target.kana) return prev;
-          return {
-            ...prev,
-            translating: false,
-            translationError: outcome.message,
-            translationRequiresAuth: false,
-          };
-        });
-      }
-    } catch {
-      if (wordTranslateReqRef.current !== reqId) return;
-      setInspectionTarget((prev) => {
-        if (!prev || prev.kind !== 'word' || prev.kana !== target.kana) return prev;
-        return {
-          ...prev,
-          translating: false,
-          translationError: 'Translation unavailable right now.',
-          translationRequiresAuth: false,
-        };
-      });
+      if (outcome.status === 'ok') showResult(outcome.data);
+      else show({ translationError: outcome.message, translationRequiresAuth: outcome.status === 'auth_required' });
+    } catch (err) {
+      show({ translationError: err instanceof MakerError ? err.message : 'Translation unavailable right now.' });
     }
   }, []);
 
@@ -3534,7 +3504,7 @@ export default function App() {
               : prev
           );
         } else {
-          void fetchWordTranslation(inspectionTarget);
+          void fetchTranslation(inspectionTarget);
         }
       } else if (inspectionTarget.kind === 'sentence') {
         setInspectionTarget((prev) =>
@@ -3549,7 +3519,7 @@ export default function App() {
         );
       }
     }
-  }, [user, inspectionTarget, fetchWordTranslation]);
+  }, [user, inspectionTarget, fetchTranslation]);
 
   // On-demand single-doc saved check when inspecting a word/sentence (avoids loading all Island docs)
   const checkIslandSavedOnDemand = useCallback(
@@ -3623,10 +3593,10 @@ export default function App() {
 
       setInspectionTarget(nextTarget);
       if (!knownTranslation) {
-        void fetchWordTranslation(nextTarget);
+        void fetchTranslation(nextTarget);
       }
     },
-    [user, activeSeries, activeSeriesTitle, activeChapterTitle, fetchWordTranslation, checkIslandSavedOnDemand]
+    [user, activeSeries, activeSeriesTitle, activeChapterTitle, fetchTranslation, checkIslandSavedOnDemand]
   );
 
   const handleInspectSentence = useCallback(
@@ -3649,7 +3619,7 @@ export default function App() {
       }
 
       checkIslandSavedOnDemand('sentence', dialogue.spaced_kana);
-      setInspectionTarget({
+      const nextTarget: InspectionTarget = {
         kind: 'sentence',
         kana: dialogue.spaced_kana,
         originalJp: dialogue.original_jp,
@@ -3657,9 +3627,12 @@ export default function App() {
         translation: sentenceTranslation,
         seriesTitle: activeSeries?.english_title || activeSeriesTitle,
         chapterTitle: activeChapterTitle,
-      });
+      };
+      setInspectionTarget(nextTarget);
+      // Comics normally come with their sentences translated. KanaPanel's server translates only words.
+      if (!sentenceTranslation && loadMakers().translation !== 'kanapanel') void fetchTranslation(nextTarget);
     },
-    [user, activeSeries, activeSeriesTitle, activeChapterTitle, checkIslandSavedOnDemand]
+    [user, activeSeries, activeSeriesTitle, activeChapterTitle, fetchTranslation, checkIslandSavedOnDemand]
   );
 
   const handleToggleSaveInspection = useCallback(
@@ -4480,6 +4453,7 @@ export default function App() {
         settings={settings}
         onChange={setSettings}
         onPreviewVoice={handlePreviewVoice}
+        voiceNotice={actionNotice?.message}
         onOpenAccountLegal={handleOpenAccountLegal}
         onClose={() => setIsDisplayDrawerOpen(false)}
       />
@@ -4554,7 +4528,7 @@ export default function App() {
         loadingSpeechId={loadingSpeechId}
         speechNotice={actionNotice}
         onSpeakText={handleSpeakJapanese}
-        onRetryTranslation={(t) => void fetchWordTranslation(t)}
+        onRetryTranslation={(t) => void fetchTranslation(t, true)}
         onSignIn={() => void handleGoogleSignIn()}
         onChangeTranslationScale={(nextScale) =>
           setSettings((prev) => ({ ...prev, translationScale: nextScale }))

@@ -23,7 +23,8 @@ import { slugifySeriesName } from '../utils/readerState';
 import { resolveApiUrl } from '../utils/profileStorage';
 import { getFirebaseAuthHeaders } from '../firebase';
 import { notifyInBackground, runConversion, type ConversionProgress } from '../utils/conversionClient';
-import { isGeminiKeyShape, loadOwnGeminiKey, saveOwnGeminiKey } from '../utils/ownGeminiKey';
+import { useOwnGeminiKey } from '../utils/ownGeminiKey';
+import { OwnGeminiKey } from './OwnGeminiKey';
 import { ConversionProgressBar } from './ConversionProgressBar';
 import { unzipComic, readProcessedComic } from '../utils/processedComic';
 import { MAX_CLOUD_UPLOAD_PAGES, sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
@@ -102,9 +103,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     playBillingEnabled: boolean;
   }>({ stripeEnabled: false, playBillingEnabled: false });
   const [progress, setProgress] = useState<ConversionProgress>({ done: 0, total: 0 });
-  const [ownKey, setOwnKey] = useState(loadOwnGeminiKey);
-  const [keyDraft, setKeyDraft] = useState('');
-  const [keyError, setKeyError] = useState<string | null>(null);
+  const ownKey = useOwnGeminiKey();
   const [loadingQuota, setLoadingQuota] = useState(false);
   const [purchasingPackId, setPurchasingPackId] = useState<string | null>(null);
   const [billingNotice, setBillingNotice] = useState<string | null>(null);
@@ -643,81 +642,14 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               )}
 
               {ownKey ? (
-                <button
-                  type="button"
-                  data-testid="own-key-remove"
-                  disabled={uploading}
-                  onClick={() => {
-                    saveOwnGeminiKey('');
-                    setOwnKey('');
-                  }}
-                  className="min-h-[44px] px-4 rounded-xl border text-sm font-bold"
-                  style={{ borderColor: 'var(--reader-text-muted)', backgroundColor: 'var(--reader-bg)' }}
-                >
-                  Remove my key
-                </button>
+                <OwnGeminiKey disabled={uploading} />
               ) : (
                 <details data-testid="own-key-section">
                   <summary className="min-h-[44px] flex items-center text-sm font-bold underline underline-offset-4 cursor-pointer">
                     Use my own Gemini key
                   </summary>
-                  <div className="space-y-3 pt-1">
-                    <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                      The key stays in this browser. It is sent to KanaPanel only while a comic is being converted, and
-                      the server passes it to Google without saving it. Signing out removes it. Make a separate key for
-                      KanaPanel in{' '}
-                      <a
-                        href="https://aistudio.google.com/apikey"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="underline font-bold"
-                      >
-                        Google AI Studio
-                      </a>{' '}
-                      and set a spending limit, so you can delete it at any time.
-                    </p>
-                    <label htmlFor="own-gemini-key" className="block text-sm font-bold">
-                      Gemini API key
-                    </label>
-                    <div className="flex flex-wrap gap-2">
-                      <input
-                        id="own-gemini-key"
-                        type="password"
-                        autoComplete="off"
-                        spellCheck={false}
-                        value={keyDraft}
-                        onChange={(e) => setKeyDraft(e.target.value)}
-                        className="flex-1 min-w-[200px] min-h-[48px] px-3 rounded-xl border text-base"
-                        style={{
-                          backgroundColor: 'var(--reader-bg)',
-                          borderColor: 'var(--reader-text-muted)',
-                          color: 'var(--reader-text)',
-                        }}
-                      />
-                      <button
-                        type="button"
-                        data-testid="own-key-save"
-                        onClick={() => {
-                          if (!isGeminiKeyShape(keyDraft)) {
-                            setKeyError('This does not look like a Gemini key. Copy the whole key and try again.');
-                            return;
-                          }
-                          saveOwnGeminiKey(keyDraft);
-                          setOwnKey(loadOwnGeminiKey());
-                          setKeyDraft('');
-                          setKeyError(null);
-                        }}
-                        className="min-h-[48px] px-5 rounded-xl text-sm font-bold"
-                        style={{ backgroundColor: 'var(--reader-accent)', color: 'var(--reader-accent-fg)' }}
-                      >
-                        Use this key
-                      </button>
-                    </div>
-                    {keyError && (
-                      <p role="alert" className="text-sm font-bold">
-                        {keyError}
-                      </p>
-                    )}
+                  <div className="pt-1">
+                    <OwnGeminiKey />
                   </div>
                 </details>
               )}

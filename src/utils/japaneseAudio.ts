@@ -10,6 +10,8 @@ import {
 import { getCachedAudioBlob, setCachedAudioBlob } from './clientCache';
 import { resolveApiUrl } from './profileStorage';
 import { getFirebaseAuthHeaders } from '../firebase';
+import { DEFAULT_VOICE_URL, MakerError, speakWithLocalServer, speakWithOwnKey } from './makerClient';
+import { loadMakers } from './makers';
 import {
   computeWordSyncTimings,
   countTokenMorae,
@@ -354,6 +356,47 @@ function playAudioUrl(
   });
 }
 
+/** Speaks with the maker the reader chose instead of KanaPanel. A failure is shown, not hidden by another voice. */
+async function playWithChosenMaker(req: SpeechPlaybackRequest, maker: 'own' | 'local', text: string): Promise<void> {
+  const { voiceUrl, voiceSpeaker } = loadMakers();
+  const address = voiceUrl || DEFAULT_VOICE_URL;
+  // The reader's own key gives the same voices as KanaPanel, so the saved sounds are shared
+  const cacheKey =
+    maker === 'own'
+      ? buildTtsCacheKey(req.voice, req.kind, text)
+      : `local|${address}|${voiceSpeaker}|${normalizeTtsCacheKey(req.voice, req.kind, text)}`;
+  const controller = new AbortController();
+  activeAbortController = controller;
+  try {
+    let blob = await getCachedAudioBlob(cacheKey);
+    if (!blob || blob.size === 0) {
+      blob =
+        maker === 'own'
+          ? await speakWithOwnKey(text, req.voice, req.kind, controller.signal)
+          : await speakWithLocalServer(text, address, voiceSpeaker, controller.signal);
+      setCachedAudioBlob(cacheKey, blob);
+    }
+    if (controller.signal.aborted) return;
+    const { blobUrl, bounds } = await rememberAudioBlobWithBounds(cacheKey, blob);
+    await playAudioUrl(blobUrl, req, bounds);
+  } catch (err) {
+    if (controller.signal.aborted) return;
+    req.onError?.(err instanceof MakerError ? err.message : 'This sound could not be played. Please try again.');
+    req.onEnd?.();
+  } finally {
+    if (activeAbortController === controller) activeAbortController = null;
+  }
+}
+
+async function playWithInstalledVoice(req: SpeechPlaybackRequest): Promise<void> {
+  if (isNativeApp) {
+    await playWithDeviceVoice(req);
+  } else if (!playWithBrowserSpeech(req)) {
+    req.onError?.('Japanese audio playback is unavailable on this browser.');
+    req.onEnd?.();
+  }
+}
+
 export async function playJapaneseSpeech(req: SpeechPlaybackRequest): Promise<void> {
   stopJapaneseSpeech();
 
@@ -364,7 +407,17 @@ export async function playJapaneseSpeech(req: SpeechPlaybackRequest): Promise<vo
     return;
   }
 
-  // Listen is strictly login-only: verify sign-in before playing cached or generated audio
+  const maker = loadMakers().voice;
+  if (maker === 'device') {
+    await playWithInstalledVoice(req);
+    return;
+  }
+  if (maker !== 'kanapanel') {
+    await playWithChosenMaker(req, maker, cleanText);
+    return;
+  }
+
+  // KanaPanel's voice is strictly login-only: verify sign-in before playing cached or generated audio
   const authHeaders = await getFirebaseAuthHeaders();
   if (!authHeaders.Authorization) {
     if (isNativeApp) {
@@ -449,7 +502,7 @@ export async function playJapaneseSpeech(req: SpeechPlaybackRequest): Promise<vo
           } catch {
             // default message
           }
-          return { status: 'rate_limited', message };
+          return { status: 'rate_limited', message: `${message} You can choose another voice in the display options.` };
         }
 
         if (!res.ok || !(res.headers.get('content-type') || '').includes('audio/')) {
@@ -502,13 +555,5 @@ export async function playJapaneseSpeech(req: SpeechPlaybackRequest): Promise<vo
   }
 
   // Offline / no-cloud-key fallback: native Japanese browser SpeechSynthesis (ja-JP)
-  if (isNativeApp) {
-    await playWithDeviceVoice(req);
-    return;
-  }
-  const startedBrowser = playWithBrowserSpeech(req);
-  if (!startedBrowser) {
-    req.onError?.('Japanese audio playback is unavailable on this browser.');
-    req.onEnd?.();
-  }
+  await playWithInstalledVoice(req);
 }

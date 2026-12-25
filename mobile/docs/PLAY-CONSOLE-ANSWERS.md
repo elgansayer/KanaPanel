@@ -52,6 +52,13 @@ Signed-in readers can also open the readable chapters saved to their own account
 app downloads those pages and sends nothing extra, so no data type is added. The app still cannot add
 a comic from a publisher link.
 
+Readers can choose who makes the voice and the translation: KanaPanel, the device's own voice, Google
+with their own Gemini key, or a server at an address they enter. With the last two, the app sends the
+looked-up text straight there and not to KanaPanel. The reader chooses this and the options say where
+the text goes, so it is a user-initiated transfer and "Shared: No" stays correct. The key and the
+address stay on the device and are never collected. The key reaches our server only with "Read the
+text with AI", which passes it to Google and does not keep it.
+
 ## AI
 
 - Every AI result has a **Report** button that opens a prefilled email to the contact address.

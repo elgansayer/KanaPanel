@@ -1,6 +1,10 @@
+import { useSyncExternalStore } from 'react';
+import { announceMakerChange, subscribeToMakers } from './makers';
+
 /**
- * The reader's own Gemini key. It stays in this browser and is sent only with the requests that
- * convert a comic. It is not saved to the account, and signing out removes it.
+ * The reader's own Gemini key. It stays in this browser. KanaPanel's server gets it only with the
+ * requests that convert a comic; voices and translations send it straight to Google. It is not saved
+ * to the account, and signing out removes it.
  */
 const STORAGE_KEY = 'kanapanel.own_gemini_key.v1';
 const KEY_RE = /^[A-Za-z0-9._-]{20,200}$/;
@@ -25,6 +29,11 @@ export function saveOwnGeminiKey(key: string): void {
   } catch {
     // Storage is blocked: the key cannot be kept
   }
+  announceMakerChange();
+}
+
+export function useOwnGeminiKey(): string {
+  return useSyncExternalStore(subscribeToMakers, loadOwnGeminiKey);
 }
 
 export function ownKeyHeaders(): Record<string, string> {
