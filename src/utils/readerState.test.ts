@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  pinchTextSize,
+  textSizeToSettings,
+  translationPx,
   clampFontSize,
   clampTranslationScale,
   clampZoom,
@@ -298,4 +301,17 @@ test('bookmarks isolate cleanly per manga, deduplicate by panel, and sanitize sa
   ]);
   assert.equal(sanitized.length, 1);
   assert.equal(sanitized[0].seriesSlug, 'sample-series');
+});
+
+test('a pinch makes the Japanese text and its translation grow together from any size', () => {
+  const start = { fontSize: 18, translationScale: 0.8 };
+  const size = pinchTextSize({ japanese: start.fontSize, translation: translationPx(start) }, 2);
+  const next = textSizeToSettings(size);
+  assert.equal(next.fontSize, 36);
+  assert.equal(translationPx(next), 28);
+  // Many small movements add up, although the settings are rounded
+  let slow = { japanese: 20, translation: 20 };
+  for (let i = 0; i < 100; i += 1) slow = pinchTextSize(slow, 1.005);
+  assert.equal(textSizeToSettings(slow).fontSize, 33);
+  assert.equal(textSizeToSettings(pinchTextSize(slow, 100)).fontSize, 56);
 });

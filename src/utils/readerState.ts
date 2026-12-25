@@ -162,6 +162,39 @@ export function clampZoom(zoom: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(zoom * 100) / 100));
 }
 
+/** Size of the translation under the Japanese text, before `translationScale`. */
+export function translationBasePx(fontSize: number): number {
+  return Math.max(17, Math.round(fontSize * 0.64));
+}
+
+const MIN_TRANSLATION_PX = 14;
+const MAX_TRANSLATION_PX = 52;
+
+/** Size of the translation under the Japanese text. */
+export function translationPx(settings: Pick<ReaderSettings, 'fontSize' | 'translationScale'>): number {
+  return scalePx(translationBasePx(settings.fontSize), settings.translationScale, MIN_TRANSLATION_PX, MAX_TRANSLATION_PX);
+}
+
+/** Exact sizes during a pinch. The settings are rounded, which would swallow small movements. */
+export interface TextSize {
+  japanese: number;
+  translation: number;
+}
+
+/** Makes the Japanese text and its translation larger or smaller together. */
+export function pinchTextSize(size: TextSize, factor: number): TextSize {
+  const within = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+  return {
+    japanese: within(size.japanese * factor, MIN_FONT_SIZE, MAX_FONT_SIZE),
+    translation: within(size.translation * factor, MIN_TRANSLATION_PX, MAX_TRANSLATION_PX),
+  };
+}
+
+export function textSizeToSettings(size: TextSize): Pick<ReaderSettings, 'fontSize' | 'translationScale'> {
+  const fontSize = clampFontSize(size.japanese);
+  return { fontSize, translationScale: clampTranslationScale(size.translation / translationBasePx(fontSize)) };
+}
+
 export function sanitizeSettings(raw: unknown): ReaderSettings {
   if (!raw || typeof raw !== 'object') {
     return { ...DEFAULT_SETTINGS };

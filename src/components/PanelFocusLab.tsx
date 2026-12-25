@@ -52,6 +52,10 @@ import {
   LINE_HEIGHT_VALUES,
   makeIslandItemId,
   scalePx,
+  pinchTextSize,
+  textSizeToSettings,
+  translationPx,
+  type TextSize,
 } from '../utils/readerState';
 
 export type PanelLabNavigationMode = 'swipe' | 'scroll';
@@ -318,7 +322,7 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
               {(showBubbleHints || isSelected) && !plain && (
                 <span
                   aria-hidden="true"
-                  className="absolute -top-2.5 -right-2.5 w-[3.9ch] h-[3.9ch] rounded-full text-[11px] font-extrabold tabular-nums flex items-center justify-center shadow-md"
+                  className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/2 w-[2.8ch] h-[2.8ch] rounded-full text-[11px] font-extrabold tabular-nums flex items-center justify-center shadow-md"
                   style={{
                     backgroundColor: isSelected ? 'var(--reader-accent)' : 'var(--reader-surface)',
                     color: isSelected ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
@@ -772,6 +776,27 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   const textDragRef = useRef<number | null>(null);
   const textRef = useRef<HTMLDivElement | null>(null);
 
+  // Two fingers on the text make it larger. Saved when they lift, because saving draws the whole app again.
+  const [pinchedText, setPinchedText] = useState<TextSize | null>(null);
+  const pinchedTextRef = useRef<TextSize | null>(null);
+  const textSettings = pinchedText ? textSizeToSettings(pinchedText) : settings;
+  usePinch(
+    textRef,
+    {
+      onPinch: (factor) => {
+        const from = pinchedTextRef.current ?? { japanese: settings.fontSize, translation: translationPx(settings) };
+        pinchedTextRef.current = pinchTextSize(from, factor);
+        setPinchedText(pinchedTextRef.current);
+      },
+      onPinchEnd: () => {
+        if (pinchedTextRef.current) onSettingsChange(textSizeToSettings(pinchedTextRef.current));
+        pinchedTextRef.current = null;
+        setPinchedText(null);
+      },
+    },
+    hasPanels
+  );
+
   useEffect(() => {
     if (typeof window !== 'undefined' && window.innerWidth < 640 && labSectionRef.current) {
       labSectionRef.current.scrollIntoView({ behavior: 'auto', block: 'start' });
@@ -828,7 +853,6 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   const nextEnds = !nextIsBubble && isLastPanel;
 
   const menuItems: PanelLabMenuItem[] = [
-    { icon: ALargeSmall, label: 'Text and display', testId: 'panel-lab-display', onSelect: onOpenDisplay },
     { icon: Columns2, label: 'Swipe', testId: 'panel-lab-mode-swipe', on: navMode === 'swipe', onSelect: () => setNavMode('swipe') },
     { icon: Rows3, label: 'Scroll', testId: 'panel-lab-mode-scroll', on: navMode === 'scroll', onSelect: () => setNavMode('scroll') },
     { icon: Maximize, label: 'Full screen', testId: 'panel-lab-full-screen', on: fullScreen, onSelect: () => setFullScreen(!fullScreen) },
@@ -999,8 +1023,8 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
           if (e.target.matches(':focus-visible')) showControls();
         }}
         className={`border-t z-30 transition-opacity duration-300 motion-reduce:transition-none ${
-          controlsFloat ? 'absolute bottom-0 inset-x-0 touch-none' : 'shrink-0'
-        } ${fullScreen ? '' : 'sticky bottom-[var(--tab-bar-height,56px)]'} ${
+          controlsFloat ? 'absolute bottom-0 inset-x-0 touch-none' : fullScreen ? 'relative shrink-0' : 'sticky bottom-[var(--tab-bar-height,56px)] shrink-0'
+        } ${
           sideways && textOpen ? 'w-[44%] min-w-[360px] border-l flex flex-col' : ''
         } ${controlsHidden ? 'opacity-0 pointer-events-none' : ''}`}
         style={{
@@ -1009,18 +1033,35 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
           paddingBottom: fullScreen ? 'env(safe-area-inset-bottom, 0px)' : undefined,
         }}
       >
+        {/* Outside full screen the same options are in the top bar */}
+        {fullScreen && (
+          <button
+            type="button"
+            data-testid="panel-lab-display"
+            aria-label="Text and display options"
+            aria-haspopup="dialog"
+            onClick={onOpenDisplay}
+            className={`${iconButton} absolute shadow-lg ${
+              sideways && textOpen ? 'right-full bottom-2 mr-2' : 'right-2 bottom-full mb-2'
+            }`}
+            style={plainStyle}
+          >
+            <ALargeSmall className="w-6 h-6" aria-hidden="true" />
+          </button>
+        )}
         <div
           ref={textRef}
           aria-live="polite"
           onTouchStart={(e) => {
-            textDragRef.current = textRef.current?.scrollTop === 0 ? e.touches[0].clientY : null;
+            const oneFinger = e.touches.length === 1;
+            textDragRef.current = oneFinger && textRef.current?.scrollTop === 0 ? e.touches[0].clientY : null;
           }}
           onTouchEnd={(e) => {
             const start = textDragRef.current;
             textDragRef.current = null;
             if (textOpen && start !== null && e.changedTouches[0].clientY - start > SWIPE_PX) closeText();
           }}
-          className={`overflow-y-auto overscroll-contain ${
+          className={`overflow-y-auto overscroll-contain touch-pan-y ${
             sideways && textOpen ? 'flex-1 min-h-0' : fullScreen ? 'max-h-[50dvh]' : 'max-h-[38dvh]'
           }`}
           style={{ backgroundColor: 'var(--reader-bg)' }}
@@ -1045,7 +1086,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                 data-testid="panel-lab-dialogue-text"
                 className="reader-dialogue font-normal w-full min-w-0 max-w-full"
                 style={{
-                  fontSize: `${settings.fontSize}px`,
+                  fontSize: `${textSettings.fontSize}px`,
                   lineHeight,
                   letterSpacing,
                   fontFamily,
@@ -1090,7 +1131,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                 data-testid="panel-lab-dialogue-text"
                 className="reader-dialogue font-normal w-full min-w-0 max-w-full"
                 style={{
-                  fontSize: `${settings.fontSize}px`,
+                  fontSize: `${textSettings.fontSize}px`,
                   lineHeight,
                   letterSpacing,
                   fontFamily,
@@ -1150,8 +1191,8 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                 style={{
                   color: 'var(--reader-text-muted)',
                   fontSize: `${scalePx(
-                    Math.max(15, Math.round(settings.fontSize * 0.56)),
-                    settings.translationScale,
+                    Math.max(15, Math.round(textSettings.fontSize * 0.56)),
+                    textSettings.translationScale,
                     13,
                     44
                   )}px`,
@@ -1167,12 +1208,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                 className="reader-dialogue font-semibold"
                 style={{
                   color: 'var(--reader-text)',
-                  fontSize: `${scalePx(
-                    Math.max(17, Math.round(settings.fontSize * 0.64)),
-                    settings.translationScale,
-                    14,
-                    52
-                  )}px`,
+                  fontSize: `${translationPx(textSettings)}px`,
                   lineHeight: 1.55,
                 }}
               >

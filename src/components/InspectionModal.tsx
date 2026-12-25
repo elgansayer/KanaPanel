@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { ReaderSettings } from '../types/reader';
 import { buildAiReportMailto, STORE_BUILD } from '../native/storeBuild';
+import { usePinch } from '../utils/usePinch';
 import {
   clampTranslationScale,
   getFontCssFamily,
@@ -86,6 +87,25 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [target, onClose]);
 
+  // Two fingers change the text size, as with the buttons at the top
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const pinchedScaleRef = useRef<number | null>(null);
+  usePinch(
+    sheetRef,
+    {
+      onPinch: (factor) => {
+        const scale = (pinchedScaleRef.current ?? settings.translationScale) * factor;
+        pinchedScaleRef.current = Math.min(MAX_TRANSLATION_SCALE, Math.max(MIN_TRANSLATION_SCALE, scale));
+        const next = clampTranslationScale(pinchedScaleRef.current);
+        if (next !== settings.translationScale) onChangeTranslationScale?.(next);
+      },
+      onPinchEnd: () => {
+        pinchedScaleRef.current = null;
+      },
+    },
+    target !== null
+  );
+
   if (!target) return null;
 
   const headingText = target.kind === 'word' ? 'Word Translation' : 'Sentence Translation';
@@ -108,6 +128,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
       }}
     >
       <div
+        ref={sheetRef}
         className="w-full sm:max-w-lg max-h-[90dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border p-4 sm:p-5 space-y-3.5"
         style={{
           backgroundColor: 'var(--reader-bg)',

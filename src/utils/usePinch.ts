@@ -14,9 +14,10 @@ const middle = (a: Touch, b: Touch) => ({
 
 /**
  * Two fingers anywhere on the element, or a trackpad pinch. Listens directly, because React listens
- * passively and the browser would then scroll or tap with the same fingers.
+ * passively and the browser would then scroll or tap with the same fingers. `isShown` tells whether
+ * the element is on the page, for components that sometimes leave it out.
  */
-export function usePinch(ref: RefObject<HTMLElement | null>, handlers: PinchHandlers): void {
+export function usePinch(ref: RefObject<HTMLElement | null>, handlers: PinchHandlers, isShown = true): void {
   const latest = useRef(handlers);
   latest.current = handlers;
 
@@ -65,5 +66,5 @@ export function usePinch(ref: RefObject<HTMLElement | null>, handlers: PinchHand
       el.removeEventListener('touchcancel', onEnd);
       el.removeEventListener('wheel', onWheel);
     };
-  }, [ref]);
+  }, [ref, isShown]);
 }

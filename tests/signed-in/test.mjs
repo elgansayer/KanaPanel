@@ -70,7 +70,7 @@ const gemini = http.createServer((req, res) => {
   const text = JSON.stringify({
     panels: frames.map((f) => ({ box_2d: box(f) })),
     dialogues: [
-      { speaker_id: 'A', original_jp: '猫です。', spaced_kana: 'ねこ です。', romaji: 'neko desu', translation: 'It is a cat.', box_2d: [80, 780, 140, 860] },
+      { speaker_id: 'A', original_jp: '猫です。', spaced_kana: 'ねこ です。', romaji: 'neko desu', translation_en: 'It is a cat.', box_2d: [80, 780, 140, 860] },
     ],
   });
   setTimeout(() => {
@@ -143,13 +143,13 @@ async function touchPicture(tab, dx = 0, dy = 0, times = 1) {
   await cdp.detach();
 }
 /** Two fingers around `at` that move from one distance to another. */
-async function pinch(tab, at, from, to) {
+async function pinch(tab, at, from, to, together = false) {
   const cdp = await tab.context().newCDPSession(tab);
   const fingers = (distance) => [
     { x: at.x - distance / 2, y: at.y, id: 0 },
     { x: at.x + distance / 2, y: at.y, id: 1 },
   ];
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(from).slice(0, 1) });
+  if (!together) await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(from).slice(0, 1) });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(from) });
   for (let i = 1; i <= 8; i += 1) {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(from + ((to - from) * i) / 8) });
@@ -241,13 +241,32 @@ try {
   assert.ok(withText.height > 560, `the picture keeps most of the screen beside the text, not ${withText.height}px`);
   await phone.getByTestId('panel-lab-menu-btn').tap();
   await shot(phone, 'menu');
+  await phone.getByRole('button', { name: 'Close menu' }).tap();
   await phone.getByTestId('panel-lab-display').tap();
   await phone.getByRole('dialog').getByText('Text Size').waitFor();
   await phone.waitForTimeout(300);
   await shot(phone, 'text-options');
+  await phone.getByRole('switch', { name: /Translations/ }).tap();
   await phone.keyboard.press('Escape');
   await phone.getByText('Text Size').waitFor({ state: 'hidden' });
   await dialogueText(phone).waitFor();
+  // Two fingers on the text: the Japanese and the translation grow together, and the size is saved
+  const sizes = () => phone.getByTestId('panel-lab-text-sheet').locator('.reader-dialogue').evaluateAll((all) => all.map((el) => parseFloat(getComputedStyle(el).fontSize)));
+  const small = await sizes();
+  assert.equal(small.length, 2, 'the text and its translation are shown');
+  const sheet = await box(phone, 'panel-lab-text-sheet');
+  await pinch(phone, { x: 195, y: sheet.y + sheet.height / 2 }, 100, 150);
+  const large = await sizes();
+  assert.ok(large.every((size, i) => Math.abs(size / small[i] - 1.5) < 0.12), `text grows with two fingers: ${small} to ${large}`);
+  await phone.waitForTimeout(400);
+  assert.equal(await phone.getByRole('dialog').count(), 0, 'and opens no word');
+  await shot(phone, 'text-pinched');
+  const grown = await box(phone, 'panel-lab-text-sheet');
+  await pinch(phone, { x: 195, y: grown.y + 60 }, 150, 100);
+  assert.ok((await sizes()).every((size, i) => Math.abs(size - small[i]) <= 1.5), 'and shrinks again');
+  await phone.getByTestId('panel-lab-display').tap();
+  await phone.getByRole('switch', { name: /Translations/ }).tap();
+  await phone.keyboard.press('Escape');
   await chooseInMenu(phone, 'panel-lab-bubble-zoom-toggle');
   const canvas = phone.getByTestId('panel-canvas-1');
   await phone.waitForFunction((el) => /scale\([1-4]/.test(el.style.transform), await canvas.elementHandle());
@@ -311,6 +330,14 @@ try {
   await phone.waitForTimeout(400);
   await pinch(phone, { x: 195, y: 400 }, 160, 30);
   assert.ok(Math.abs((await canvas.boundingBox()).width - wholePanel.width) < 2, 'pinching in shows it whole again');
+  // The same with both fingers landing at the same moment, and again back in
+  await pinch(phone, { x: 195, y: 400 }, 60, 170, true);
+  assert.ok((await canvas.boundingBox()).width > wholePanel.width * 2.5);
+  await phone.waitForTimeout(500);
+  await pinch(phone, { x: 195, y: 400 }, 200, 40, true);
+  assert.ok(Math.abs((await canvas.boundingBox()).width - wholePanel.width) < 2, 'both fingers at once also shrink it');
+  await phone.waitForTimeout(500);
+  assert.equal(await dialogueText(phone).count(), 0);
   await touchPicture(phone, -200);
   await counter(phone, '2 / 8');
   await touchPicture(phone, 200);
@@ -574,7 +601,8 @@ try {
   assert.ok((await box(phone, 'panel-focus-lab')).y < 220, 'the panel is on the first screen with large text');
   await phone.getByTestId('panel-lab-menu-btn').click();
   await fits('menu');
-  await phone.getByTestId('panel-lab-display').click();
+  await phone.keyboard.press('Escape');
+  await phone.getByRole('button', { name: 'Open display and accessibility controls' }).click();
   await phone.getByRole('dialog').getByText('Text Size').waitFor();
   await fits('text-options');
   await phone.keyboard.press('Escape');
