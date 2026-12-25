@@ -85,6 +85,7 @@ import { pruneReplacedPanels, pruneUnownedCuts } from './src/utils/panelCleanup.
 import {
   createSessionToken,
   readSessionCookie,
+  readSessionToken,
   SESSION_COOKIE,
   SESSION_MAX_AGE_MS,
 } from './src/utils/sessionCookie.ts';
@@ -1690,10 +1691,14 @@ async function startServer() {
   // --- Everything below needs a signed-in user ---
   const uploadSecret = loadOrCreateUploadSecret(path.resolve(__dirname, 'data', 'private', 'upload-secret'));
 
+  const fromPhoneApp = (req: express.Request) =>
+    ['https://localhost', 'capacitor://localhost'].includes(req.headers.origin ?? '');
+
   app.post('/api/session', async (req, res) => {
     const user = await requireVerifiedUser(req, res, 'Sign in with Google to use KanaPanel.');
     if (!user) return;
-    res.cookie(SESSION_COOKIE, createSessionToken(user.uid, uploadSecret), {
+    const token = createSessionToken(user.uid, uploadSecret);
+    res.cookie(SESSION_COOKIE, token, {
       httpOnly: true,
       sameSite: 'lax',
       secure: IS_PROD,
@@ -1701,7 +1706,7 @@ async function startServer() {
       path: '/',
     });
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ ok: true });
+    res.json(fromPhoneApp(req) ? { ok: true, imageToken: token } : { ok: true });
   });
 
   app.delete('/api/session', (_req, res) => {
@@ -1712,9 +1717,13 @@ async function startServer() {
   app.use(['/api', '/data'], async (req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
     const reading = req.method === 'GET' || req.method === 'HEAD';
-    const cookieUid = reading ? readSessionCookie(req.headers.cookie, uploadSecret) : null;
-    if (cookieUid) {
-      res.locals.uid = cookieUid;
+    const isImage = /^\/(?:api\/gigaviewer\/page\?|data\/[^?]+\.(?:webp|png|jpe?g)\?)/i.test(req.originalUrl);
+    const readerUid = reading
+      ? (readSessionCookie(req.headers.cookie, uploadSecret) ??
+        (isImage ? readSessionToken(req.query.session, uploadSecret) : null))
+      : null;
+    if (readerUid) {
+      res.locals.uid = readerUid;
       next();
       return;
     }
@@ -1723,7 +1732,7 @@ async function startServer() {
     if (
       reading &&
       req.originalUrl.startsWith('/data/uploads/') &&
-      ['https://localhost', 'capacitor://localhost'].includes(req.headers.origin ?? '')
+      fromPhoneApp(req)
     ) {
       next();
       return;

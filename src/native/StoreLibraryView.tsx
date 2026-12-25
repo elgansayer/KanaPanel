@@ -85,7 +85,10 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
       )}
 
       {seriesList.length === 0 && (
-        <p className="text-lg leading-relaxed">No comics yet. Choose “Add a comic” to use your own PDF or page images.</p>
+        <p className="text-lg leading-relaxed">
+          No comics yet. Choose “Add a comic” to use your own PDF or page images.
+          {!user && ' Sign in to open the comics saved in your account.'}
+        </p>
       )}
 
       <ul className="space-y-3">
@@ -123,8 +126,8 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
                   <span className="block text-sm mt-1" style={{ color: 'var(--reader-text-muted)' }}>
                     {[
                       series.original_author,
-                      `${series.chapter_count} chapter${series.chapter_count === 1 ? '' : 's'}`,
-                      onDevice && 'On this device',
+                      onDevice && `${series.chapter_count} chapter${series.chapter_count === 1 ? '' : 's'}`,
+                      onDevice ? 'On this device' : 'In your account',
                     ]
                       .filter(Boolean)
                       .join(' · ')}

@@ -45,6 +45,10 @@ All rows are collected, not shared, not ephemeral and optional.
 Version 1.0.1 and later delete the server copy of AI-read pages once they are saved on the device, and
 account deletion removes anything left. Version 1.0.0 used temporary server storage instead.
 
+Signed-in readers can also open the readable chapters saved to their own account on the website. The
+app downloads those pages and sends nothing extra, so no data type is added. The app still cannot add
+a comic from a publisher link.
+
 ## AI
 
 - Every AI result has a **Report** button that opens a prefilled email to the contact address.

@@ -952,6 +952,26 @@ export async function loadUserSeriesChaptersPage(
   }
 }
 
+/** The phone app shows only chapters that are already made readable, however far into the comic they are. */
+export async function loadUserReadableChapters(uid: string, seriesSlug: string): Promise<ChapterSummary[]> {
+  if (!/^[a-z0-9-]{2,80}$/.test(seriesSlug)) return [];
+  const path = `users/${uid}/series/${seriesSlug}/chapters`;
+  try {
+    const snap = await getDocs(
+      query(
+        collection(db, 'users', uid, 'series', seriesSlug, 'chapters'),
+        where('ownerId', '==', uid),
+        where('hasPanelsDoc', '==', true),
+        limit(500)
+      )
+    );
+    for (const d of snap.docs) knownExistingPaths.add(`${path}/${d.id}`);
+    return snap.docs.map(mapChapterSummaryDoc).sort((a, b) => a.chapter_number - b.chapter_number);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
 export interface StoredChapterPanels {
   panels: ChapterData['panels'];
   updatedAt: number;

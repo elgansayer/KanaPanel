@@ -49,6 +49,7 @@ import {
   type StoredChapterPanels,
   loadUserIslandPage,
   loadUserProgressPage,
+  loadUserReadableChapters,
   loadUserSeriesChaptersPage,
   loadUserSeriesPage,
   publishCommunitySeriesAndChaptersAtomic,
@@ -123,7 +124,8 @@ import type {
   VoiceId,
 } from './types/reader';
 import { deleteComic, deleteProfileComics, type SavedComic } from './native/comicStore';
-import { resolveMediaUrl } from './native/devicePaths';
+import { DEVICE_PREFIX, resolveMediaUrl } from './native/devicePaths';
+import { endImageSession, startImageSession } from './native/imageSession';
 import { applySystemBars, isNativeApp, onNativeBack } from './native/platform';
 import { STORE_BUILD } from './native/storeBuild';
 import { deleteAllUploadedComicFiles, deleteUploadedComicFiles } from './utils/uploadedFiles';
@@ -554,6 +556,10 @@ export default function App() {
   const loadedProgressSlugsRef = useRef<Set<string>>(new Set());
   const loadedBookmarkSlugsRef = useRef<Set<string>>(new Set());
   const galleryCloudLoadedRef = useRef(false);
+  /** The account's comics have been asked for, so an empty list means there are none. */
+  const [cloudLibraryChecked, setCloudLibraryChecked] = useState(false);
+  /** Goes up when the reader comes back to the app, to look for comics added on another device. */
+  const [libraryVisit, setLibraryVisit] = useState(0);
   const communityGalleryLoadedRef = useRef(false);
   const cloudChapterPanelsCacheRef = useRef<Map<string, StoredChapterPanels>>(new Map());
   const bootstrappedSlugRef = useRef<string | null>(null);
@@ -609,6 +615,8 @@ export default function App() {
       } else {
         map.set(s.series_slug, {
           ...prev,
+          // A copy saved on this phone also opens without a connection
+          manifest_url: s.manifest_url.startsWith(DEVICE_PREFIX) ? s.manifest_url : prev.manifest_url,
           cover_image_url: prev.cover_image_url || s.cover_image_url,
           chapter_count: Math.max(prev.chapter_count || 0, s.chapter_count || 0),
           original_author: prev.original_author || s.original_author,
@@ -700,6 +708,7 @@ export default function App() {
         loadedProgressSlugsRef.current.clear();
         loadedBookmarkSlugsRef.current.clear();
         galleryCloudLoadedRef.current = false;
+        setCloudLibraryChecked(false);
         cloudChapterPanelsCacheRef.current.clear();
       }
 
@@ -864,18 +873,40 @@ export default function App() {
     };
   }, [activeView, islandFilter, authReady, user, profileReady]);
 
-  // 4. Lazy paginated Gallery queries — runs ONLY when the user opens the Manga Gallery view
   useEffect(() => {
-    if (activeView !== 'gallery' || !authReady || !user || !profileReady || galleryCloudLoadedRef.current) {
+    if (STORE_BUILD && authReady && !user) endImageSession();
+  }, [authReady, user]);
+
+  useEffect(() => {
+    let hiddenAt = Date.now();
+    const onChange = () => {
+      if (document.hidden) hiddenAt = Date.now();
+      else if (Date.now() - hiddenAt > 30_000) {
+        galleryCloudLoadedRef.current = false;
+        setLibraryVisit((n) => n + 1);
+      }
+    };
+    document.addEventListener('visibilitychange', onChange);
+    return () => document.removeEventListener('visibilitychange', onChange);
+  }, []);
+
+  // 4. Account comics: read when the library opens, or at once when there is nothing else to read.
+  // The phone app has no other list of them, so it always asks.
+  const needsCloudLibrary = activeView === 'gallery' || (libraryReady && (STORE_BUILD || !activeSeries));
+  useEffect(() => {
+    if (!needsCloudLibrary || !authReady || !user || !profileReady || galleryCloudLoadedRef.current) {
       return;
     }
     let cancelled = false;
+    let done = false;
     galleryCloudLoadedRef.current = true;
 
     void Promise.all([
-      STORE_BUILD
-        ? Promise.resolve({ items: [] as SeriesEntry[], nextCursor: null as PageCursor, hasMore: false })
-        : loadUserSeriesPage(user.uid),
+      // Without permission to load images the comics would open empty
+      Promise.resolve(!STORE_BUILD || startImageSession(user)).then((ready) => {
+        if (!ready) throw new Error('Images in the account cannot be loaded now.');
+        return loadUserSeriesPage(user.uid);
+      }),
       loadUserProgressPage(user.uid),
       loadRecentBookmarksPage(user.uid),
     ])
@@ -899,12 +930,17 @@ export default function App() {
       })
       .catch(() => {
         galleryCloudLoadedRef.current = false;
+      })
+      .finally(() => {
+        done = true;
+        if (!cancelled) setCloudLibraryChecked(true);
       });
 
     return () => {
       cancelled = true;
+      if (!done) galleryCloudLoadedRef.current = false;
     };
-  }, [activeView, authReady, user, profileReady]);
+  }, [needsCloudLibrary, libraryVisit, authReady, user, profileReady]);
 
   // 4b. Public Community Gallery query — runs when Gallery opens (or for guests too!) so everyone sees everyone's uploads
   useEffect(() => {
@@ -1290,7 +1326,7 @@ export default function App() {
       const manifestPromise =
         alreadyBootstrapped && manifest?.series_slug === slug
           ? Promise.resolve(manifest)
-          : activeSeries.manifest_url
+          : activeSeries.manifest_url && (!STORE_BUILD || activeSeries.manifest_url.startsWith(DEVICE_PREFIX))
           ? fetch(resolveApiUrl(activeSeries.manifest_url))
               .then((r) => (r.ok ? (r.json() as Promise<SeriesManifest>) : null))
               .catch(() => null)
@@ -1312,6 +1348,10 @@ export default function App() {
             nextCursor: null as PageCursor,
             hasMore: false,
           }))
+        : isSignedInReady && user && STORE_BUILD
+        ? loadUserReadableChapters(user.uid, slug)
+            .catch(() => [] as ChapterSummary[])
+            .then((items) => ({ items, nextCursor: null as PageCursor, hasMore: false }))
         : isSignedInReady && user
         ? loadUserSeriesChaptersPage(user.uid, slug).catch(() => ({
             items: [] as ChapterSummary[],
@@ -1488,6 +1528,7 @@ export default function App() {
         return stored && { ...base, panels: stored.panels, updated_at: stored.updatedAt };
       };
       const fromServer = async (): Promise<ChapterData | null> => {
+        if (STORE_BUILD) return null;
         const url = chapterFetchUrl(slug, summary);
         if (!url) return null;
         const res = await fetch(url, { cache: 'no-cache' });
@@ -3872,8 +3913,13 @@ export default function App() {
               onBackToReader={() => setActiveView('reader')}
             />
           </Suspense>
+        ) : !activeSeries && !chapterData && !error && (!authReady || (user && !cloudLibraryChecked)) ? (
+          <p role="status" className="py-20 text-center text-lg font-semibold">
+            Opening your comics...
+          </p>
         ) : !activeSeries && !chapterData && !loading && !error ? (
           <EmptyLibrary
+            onSignIn={STORE_BUILD && !user ? () => void handleGoogleSignIn() : undefined}
             onReadLink={STORE_BUILD ? undefined : () => setActiveView('gallery')}
             onUploadPages={() => openUploadModal()}
             onUploadProcessed={() => openUploadModal('python-folder')}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { test } from 'node:test';
-import { createSessionToken, readSessionCookie, SESSION_COOKIE, SESSION_MAX_AGE_MS } from './sessionCookie.ts';
+import { createSessionToken, readSessionCookie, readSessionToken, SESSION_COOKIE, SESSION_MAX_AGE_MS } from './sessionCookie.ts';
 
 const secret = crypto.randomBytes(32);
 const cookie = (token: string) => `other=1; ${SESSION_COOKIE}=${token}; last=2`;
@@ -20,4 +20,11 @@ test('missing, altered and foreign cookies are refused', () => {
   assert.equal(readSessionCookie(cookie(`${uid}.${Number(expires) + 1}.${signature}`), secret), null);
   assert.equal(readSessionCookie(cookie(`${Buffer.from('admin').toString('base64url')}.${expires}.${signature}`), secret), null);
   assert.equal(readSessionCookie(cookie(token), crypto.randomBytes(32)), null);
+});
+
+test('an image address with several tokens or none is refused', () => {
+  const token = createSessionToken('user-1', secret, 1000);
+  assert.equal(readSessionToken(token, secret, 2000), 'user-1');
+  assert.equal(readSessionToken([token, token], secret, 2000), null);
+  assert.equal(readSessionToken(undefined, secret, 2000), null);
 });

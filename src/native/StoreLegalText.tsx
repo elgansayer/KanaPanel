@@ -23,7 +23,8 @@ export const StorePrivacyText: React.FC = () => (
     <Section title="When you sign in with Google">
       <p>
         We receive your name, email address, profile photo and account ID. Your settings, reading progress, bookmarks
-        and saved words sync to your private account. Comics stay on this device.
+        and saved words sync to your private account. Comics you
+        add here stay on this device. Comics already in your account can be read here too.
       </p>
     </Section>
     <Section title="AI features">

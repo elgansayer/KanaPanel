@@ -83,23 +83,33 @@ const server = spawn('npx', ['tsx', 'server.ts'], {
   stdio: ['ignore', 'pipe', 'pipe'],
   detached: true,
 });
+// The phone app, which runs on its own origin and has no sign-in cookie.
+const appBuild = spawn('npx', ['vite', 'build', '--mode', 'mobile', '--logLevel', 'error'], {
+  env: { ...process.env, VITE_API_BASE_URL: site, VITE_FIREBASE_EMULATORS: 'true' },
+  stdio: 'inherit',
+});
+const appBuilt = new Promise((resolve) => appBuild.on('close', resolve));
 let serverLog = '';
 for (const stream of [server.stdout, server.stderr]) stream.on('data', (d) => (serverLog += d));
 
-const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' });
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME ?? '/usr/bin/google-chrome',
+  // The phone app's page may not otherwise reach the test server on this computer
+  args: ['--disable-features=LocalNetworkAccessChecks'],
+});
 const shots = process.env.SCREENSHOTS;
 let shotNumber = 0;
 const shot = async (tab, name) => {
   if (shots) await tab.screenshot({ path: `${shots}/${String(++shotNumber).padStart(2, '0')}-${name}.png` });
 };
 const problems = [];
-async function openDevice(viewport, options = {}) {
+async function openDevice(viewport, options = {}, prepare = async () => site) {
   const context = await browser.newContext({ viewport, serviceWorkers: 'block', ...options });
   context.setDefaultTimeout(10_000);
   const tab = await context.newPage();
   tab.on('pageerror', (err) => problems.push(err.message));
   tab.on('console', (msg) => msg.type() === 'error' && problems.push(msg.text()));
-  await tab.goto(site);
+  await tab.goto(await prepare(context));
   return tab;
 }
 const counter = (tab, text) =>
@@ -322,6 +332,36 @@ try {
   await phone.reload();
   await counter(phone, '7 / 8');
   step('the first device continues where the second one stopped');
+
+  // --- The phone app ---
+  assert.equal(await appBuilt, 0, 'the phone app must build');
+  const app = await openDevice({ width: 390, height: 844 }, { hasTouch: true, isMobile: true }, async (context) => {
+    await context.route('https://localhost/**', (route) => {
+      const file = `dist-mobile${new URL(route.request().url()).pathname.replace(/\/$/, '/index.html')}`;
+      return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: '' });
+    });
+    return 'https://localhost/';
+  });
+  await shot(app, 'app-signed-out');
+  await app.getByRole('button', { name: /^Sign in with Google/ }).first().click();
+  await app.getByTestId('chapter-title').getByText('Chapter 1').waitFor();
+  await app.getByRole('button', { name: 'My comics' }).last().click();
+  await app.getByText('Test Comic').waitFor();
+  await app.getByText('In your account').waitFor();
+  await shot(app, 'app-my-comics');
+  await app.getByRole('button', { name: /Test Comic/ }).click();
+  await app.getByTestId('reader-mode-panel-lab').click();
+  await counter(app, '7 / 8');
+  const appImage = app.getByTestId('panel-canvas-7').locator('img');
+  await app.waitForFunction((el) => el.naturalWidth > 0, await appImage.elementHandle());
+  assert.match(await appImage.getAttribute('src'), new RegExp(`^${site}/data/.+session=`));
+  await shot(app, 'app-panel');
+  assert.equal((await fetch((await appImage.getAttribute('src')).replace(/session=.*/, 'session=a.9999999999999.b'))).status, 401);
+  const imageToken = (await appImage.getAttribute('src')).split('session=')[1];
+  assert.equal((await fetch(`${site}/api/upload/quota?session=${imageToken}`)).status, 401, 'the image token opens only images');
+  assert.equal((await fetch(`${site}/data/processed/library.json?session=${imageToken}`)).status, 401);
+  assert.equal((await fetch(`${site}/data/processed/library.json?x=.webp?&session=${imageToken}`)).status, 401);
+  step('the phone app shows the comics in the account, at the same place');
 
   // --- The free conversion is used up ---
   const api = (tab, path, body, headers = {}) =>

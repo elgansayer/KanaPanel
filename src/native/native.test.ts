@@ -13,7 +13,7 @@ import {
   rewritePanelImages,
   sortPages,
 } from './comicImport';
-import { resolveMediaUrl, setDeviceBase } from './devicePaths';
+import { resolveMediaUrl, setDeviceBase, setImageServer } from './devicePaths';
 import { buildAiReportMailto } from './storeBuild';
 
 const meta = { slug: 'my-comic', title: 'My Comic', author: '', chapterNumber: 2 };
@@ -29,6 +29,16 @@ test('app files never go to the backend; device files follow the current folder'
   assert.equal(resolveMediaUrl('/device/../../secret'), '');
   assert.equal(resolveApiUrl('/api/tts/speak', API), `${API}/api/tts/speak`);
   assert.equal(resolveMediaUrl('/data/uploads/x.webp'), '/data/uploads/x.webp');
+});
+
+test('images in the account carry the token, and only to our server', () => {
+  setImageServer({ base: API, token: 'a.1.b' });
+  assert.equal(resolveMediaUrl('/data/x/p.webp'), `${API}/data/x/p.webp?session=a.1.b`);
+  assert.equal(resolveMediaUrl('/api/gigaviewer/page?src=y'), `${API}/api/gigaviewer/page?src=y&session=a.1.b`);
+  assert.equal(resolveMediaUrl('https://example.com/p.webp'), 'https://example.com/p.webp');
+  assert.equal(resolveMediaUrl('/device/guest/p.png').includes('session'), false);
+  setImageServer(null);
+  assert.equal(resolveMediaUrl('/data/x/p.webp'), '/data/x/p.webp');
 });
 
 test('comic folders cannot leave the profile folder', () => {

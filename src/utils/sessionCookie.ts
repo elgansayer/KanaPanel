@@ -4,6 +4,9 @@ import crypto from 'node:crypto';
  * Images are loaded by <img>, which cannot send an Authorization header. After sign-in the browser
  * swaps its Firebase token for this signed cookie. It only ever allows reading: every request that
  * changes something still needs the Firebase token.
+ *
+ * The phone app runs on its own origin, where browsers block this cookie, so it puts the same token
+ * in the address of each image instead.
  */
 export const SESSION_COOKIE = 'kanapanel_session';
 export const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -27,7 +30,13 @@ export function readSessionCookie(
     .map((part) => part.trim())
     .find((part) => part.startsWith(`${SESSION_COOKIE}=`))
     ?.slice(SESSION_COOKIE.length + 1);
-  const [uid, expires, signature, ...rest] = (token ?? '').split('.');
+  return readSessionToken(token, secret, now);
+}
+
+/** Returns the signed-in user's ID, or null for a missing, expired or altered token. */
+export function readSessionToken(token: unknown, secret: Buffer, now = Date.now()): string | null {
+  if (typeof token !== 'string') return null;
+  const [uid, expires, signature, ...rest] = token.split('.');
   if (!uid || !expires || !signature || rest.length > 0) return null;
   const expected = Buffer.from(sign(`${uid}.${expires}`, secret));
   const given = Buffer.from(signature);

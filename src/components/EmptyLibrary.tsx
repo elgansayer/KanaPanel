@@ -1,7 +1,9 @@
 import React from 'react';
-import { FileText, FolderUp, Link2, type LucideIcon } from 'lucide-react';
+import { FileText, FolderUp, Link2, LogIn, type LucideIcon } from 'lucide-react';
 
 interface EmptyLibraryProps {
+  /** Present in the phone app while signed out. */
+  onSignIn?: () => void;
   /** Absent in the store edition, which does not read publisher links. */
   onReadLink?: () => void;
   onUploadPages: () => void;
@@ -9,8 +11,14 @@ interface EmptyLibraryProps {
 }
 
 /** First screen when the reader has no comics. KanaPanel ships none of its own. */
-export const EmptyLibrary: React.FC<EmptyLibraryProps> = ({ onReadLink, onUploadPages, onUploadProcessed }) => {
+export const EmptyLibrary: React.FC<EmptyLibraryProps> = ({ onSignIn, onReadLink, onUploadPages, onUploadProcessed }) => {
   const choices: Array<{ icon: LucideIcon; title: string; text: string; onClick?: () => void }> = [
+    {
+      icon: LogIn,
+      title: 'Sign in with Google',
+      text: 'Open the comics saved in your account.',
+      onClick: onSignIn,
+    },
     {
       icon: Link2,
       title: 'Read from a link',
