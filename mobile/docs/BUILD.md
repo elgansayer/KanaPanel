@@ -36,6 +36,7 @@ bash mobile/tools/install-bundle.sh SERIAL
 
 The version comes from `package.json`. The version code is `major*10000 + minor*100 + patch`, so
 1.0.0 is 10000. Raise the version before every upload; Google Play refuses a code it has seen.
+Uploading is described in [PLAY-STORE.md](PLAY-STORE.md).
 
 ## iOS
 

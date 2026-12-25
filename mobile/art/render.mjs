@@ -18,7 +18,11 @@ execFileSync('python3', [at('mobile/art/make_sample.py'), tmp]);
 const sample = at('mobile/public/bundled/ame-no-hi-no-neko');
 fs.mkdirSync(sample, { recursive: true });
 for (let i = 1; i <= 5; i += 1) {
-  await sharp(path.join(tmp, `panel_${i}.svg`)).webp({ quality: 88 }).toFile(path.join(sample, `panel_${i}.webp`));
+  // Ink art: 16 greys, stored losslessly, is sharper and four times smaller than lossy WebP.
+  const { data, info } = await sharp(path.join(tmp, `panel_${i}.svg`))
+    .flatten({ background: '#fff' }).greyscale().raw().toBuffer({ resolveWithObject: true });
+  await sharp(data.map((v) => Math.round(v / 17) * 17), { raw: info })
+    .webp({ lossless: true, effort: 6 }).toFile(path.join(sample, `panel_${i}.webp`));
 }
 
 // 2. Icon: the sample's cat saying "あ". `art` is drawn in a 512 box.
@@ -60,10 +64,11 @@ if (fs.existsSync(path.dirname(iosIcon))) {
 // 3. Store graphics
 const store = at('fastlane/metadata/android/en-GB/images');
 await save(svg(placed(1.15), YELLOW), 512, 512, path.join(store, 'icon.png'));
-const panel = (n) => `data:image/webp;base64,${fs.readFileSync(path.join(sample, `panel_${n}.webp`)).toString('base64')}`;
+// PNG, because the SVG renderer silently draws nothing for an embedded WebP.
+const panel = (await sharp(path.join(sample, 'panel_2.webp')).png().toBuffer()).toString('base64');
 const feature = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 500" width="1024" height="500">
 <rect width="1024" height="500" fill="#000"/>
-<g transform="rotate(4 830 250)"><image href="${panel(2)}" x="640" y="60" width="350" height="385"/><rect x="640" y="60" width="350" height="385" fill="none" stroke="${YELLOW}" stroke-width="8"/></g>
+<g transform="rotate(4 830 250)"><image href="data:image/png;base64,${panel}" x="640" y="60" width="350" height="385"/><rect x="640" y="60" width="350" height="385" fill="none" stroke="${YELLOW}" stroke-width="8"/></g>
 <text x="56" y="150" font-family="Noto Sans" font-weight="800" font-size="76" fill="#fff">KanaPanel</text>
 <text x="56" y="262" font-family="Noto Sans CJK JP" font-weight="700" font-size="56" fill="${YELLOW}">にゃあ　ねこ　よむ</text>
 <text x="56" y="346" font-family="Noto Sans" font-weight="600" font-size="34" fill="#fff">Read comics in large,</text>
