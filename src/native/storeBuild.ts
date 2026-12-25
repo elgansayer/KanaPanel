@@ -11,8 +11,8 @@ export const STORE_BUILD = isPlayStoreModeFlag(
 );
 
 export const SUPPORT_EMAIL = 'elgan.sayer@gmail.com';
-export const HOSTED_PRIVACY_URL = 'https://elgansayer.github.io/KanaPanel/privacy/';
-export const HOSTED_DELETION_URL = 'https://elgansayer.github.io/KanaPanel/account-deletion/';
+export const HOSTED_PRIVACY_URL = 'https://kanapanel.com/app/privacy/';
+export const HOSTED_DELETION_URL = 'https://kanapanel.com/app/account-deletion/';
 
 /** Prefilled email that reports an AI translation or AI-read line to the developer. */
 export function buildAiReportMailto(input: { kana: string; original: string; translation: string }): string {

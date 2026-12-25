@@ -302,8 +302,8 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                   />
                   <span className="truncate">
                     {isScraping
-                      ? `Scraping (${scrapeJob?.discoveredCount ?? 0})...`
-                      : 'Auto-Scrape All'}
+                      ? `Loading (${scrapeJob?.discoveredCount ?? 0})...`
+                      : 'Refresh episodes'}
                   </span>
                 </button>
 
@@ -328,7 +328,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
 
               {scrapeJob?.status === 'error' && scrapeJob.error && (
                 <p role="alert" className="text-xs font-bold">
-                  Scrape error: {scrapeJob.error}
+                  Could not load episodes: {scrapeJob.error}
                 </p>
               )}
 
@@ -589,7 +589,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                 >
                   <p>
                     {chapters.length === 0
-                      ? 'No chapters loaded yet. Click Auto-Scrape All above or upload a processed Python folder.'
+                      ? 'No chapters loaded yet. Choose Refresh episodes above, or upload a comic.'
                       : 'No chapters match this filter.'}
                   </p>
                 </div>

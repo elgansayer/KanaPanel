@@ -91,6 +91,47 @@ export function parseEpisodeJsonFromHtml(html: string): Record<string, unknown> 
   }
 }
 
+/** Publisher names shown in credits, by host. */
+export const PUBLISHER_NAMES: Record<string, string> = {
+  'tonarinoyj.jp': 'Tonari no Young Jump (Shueisha)',
+  'shonenjumpplus.com': 'Shonen Jump+ (Shueisha)',
+  'comic-days.com': 'Comic Days (Kodansha)',
+  'kuragebunch.com': 'Kurage Bunch (Shinchosha)',
+  'sunday-webry.com': 'Sunday Webry (Shogakukan)',
+  'comic-action.com': 'Web Action (Futabasha)',
+  'comic-gardo.com': 'Comic Gardo (Overlap)',
+  'viewer.heros-web.com': "Comiplex (Hero's)",
+  'pocket.shonenmagazine.com': 'Magazine Pocket (Kodansha)',
+  'comic-zenon.com': 'Comic Zenon (Coamix)',
+  'magcomi.com': 'MAGCOMI (Mag Garden)',
+};
+
+/** Creator names printed on a GigaViewer episode page, or an empty string. */
+export function parseEpisodeAuthorFromHtml(html: string): string {
+  const match =
+    html.match(/class=["'][^"']*\bauthor-name\b[^"']*["'][^>]*>([^<]+)</i) ||
+    html.match(/class=["'][^"']*\bseries-header-author\b[^"']*["'][^>]*>([^<]+)</i);
+  return (match?.[1] ?? '')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 160);
+}
+
+/** One stable series slug per episode link, so two different links can never share saved chapters. */
+export function seriesSlugForEpisodeUrl(url: URL): string {
+  const episode = url.pathname.split('/').filter(Boolean).pop()?.replace(/\.json$/, '') ?? '';
+  return `${url.hostname}-${episode}`
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+}
+
 /**
  * GigaViewer 'baku' tile scramble reverses a 4x4 grid transpose where each tile
  * has dimensions floor(dim / (divideNum * multiple)) * multiple.

@@ -445,6 +445,23 @@ export function setCachedManifest(
   void idbPut(STORE_MANIFESTS, key, record, MAX_IDB_MANIFESTS);
 }
 
+/** Removes one series, with its chapters, from this profile's caches on the device. */
+export async function clearSeriesCaches(seriesSlug: string, profileId: string): Promise<void> {
+  const manifestKey = scopedManifestKey(profileId, seriesSlug);
+  manifestMemoryCache.delete(manifestKey);
+  const chapterPrefix = scopedChapterKey(profileId, seriesSlug, '');
+  for (const key of Array.from(chapterMemoryCache.keys())) {
+    if (key.startsWith(chapterPrefix)) chapterMemoryCache.delete(key);
+  }
+  if (typeof window !== 'undefined') {
+    removeScopedStorage(window.localStorage, BOOT_SNAPSHOT_STORAGE_KEY, normalizeProfileId(profileId));
+  }
+  await Promise.all([
+    idbDeleteByPrefix(STORE_CHAPTERS, chapterPrefix),
+    idbDeleteByPrefix(STORE_MANIFESTS, manifestKey),
+  ]);
+}
+
 /**
  * Purges all cached boot snapshots, chapter payloads, and series manifests
  * belonging to a specific profile from memory, localStorage, and IndexedDB.

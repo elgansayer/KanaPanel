@@ -152,7 +152,7 @@ test('validateMangaSeriesInput accepts English titles, cover photos, and allowli
   });
   assert.equal(valid.ok, true);
   if (valid.ok) {
-    assert.equal(valid.series.series_slug, 'dandadan');
+    assert.equal(valid.series.series_slug, 'shonenjumpplus-com-3269632237310729754');
     assert.equal(valid.series.english_title, 'Dandadan');
     assert.equal(valid.series.cover_image_url, 'https://cdn-scissors.gigaviewer.com/thumb.jpg');
     assert.equal(valid.series.source_site, 'shonenjumpplus.com');

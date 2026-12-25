@@ -65,6 +65,9 @@ export interface IslandCounts {
   sentence: number;
 }
 
+/** Stored when an upload has no source link, because the database rules require an https address. */
+const NO_SOURCE_URL = 'https://kanapanel.com/';
+
 export const ISLAND_PAGE_SIZE = 25;
 export const BOOKMARKS_PAGE_SIZE = 25;
 export const GALLERY_BOOKMARKS_PAGE_SIZE = 24;
@@ -144,8 +147,8 @@ function mapUserSeriesDoc(d: QueryDocumentSnapshot<DocumentData>): SeriesEntry {
     series_title: String(data.japaneseTitle ?? data.englishTitle ?? d.id),
     series_title_kana: String(data.titleKana ?? data.japaneseTitle ?? d.id),
     cover_image_url: String(data.coverImageUrl ?? ''),
-    source_site: String(data.sourceSite ?? 'tonarinoyj.jp'),
-    start_url: String(data.startUrl ?? ''),
+    source_site: String(data.sourceSite ?? ''),
+    start_url: data.startUrl === NO_SOURCE_URL ? '' : String(data.startUrl ?? ''),
     last_episode_url: String(data.lastEpisodeUrl ?? ''),
     manifest_url: String(data.manifestUrl ?? ''),
     chapter_count: typeof data.chapterCount === 'number' ? data.chapterCount : 0,
@@ -993,7 +996,7 @@ export async function publishUserSeriesAndChaptersAtomic(
 
   const startUrl = series.start_url.startsWith('https://')
     ? series.start_url.slice(0, 500)
-    : 'https://tonarinoyj.jp/';
+    : NO_SOURCE_URL;
   const nextCount = Math.max(
     prevChapterCount,
     Math.min(5000, Math.max(0, Math.round(series.chapter_count || chapters.length || 0)))
@@ -1065,7 +1068,7 @@ export async function publishUserSeriesAndChaptersAtomic(
             japaneseTitle: (series.series_title || series.english_title).slice(0, 160),
             titleKana: (series.series_title_kana || series.series_title || series.english_title).slice(0, 200),
             coverImageUrl: safeUrl(series.cover_image_url, 1000),
-            sourceSite: (series.source_site || 'tonarinoyj.jp').slice(0, 120),
+            sourceSite: (series.source_site || 'Personal upload').slice(0, 120),
             startUrl,
             lastEpisodeUrl: safeUrl(series.last_episode_url, 500),
             manifestUrl: safeUrl(series.manifest_url, 500),
@@ -1204,6 +1207,13 @@ export async function loadCommunitySeriesPage(
     }
     handleFirestoreError(error, OperationType.LIST, path);
   }
+}
+
+/** Address of a shared comic's files, or an empty string if the entry is already gone. */
+export async function loadCommunityManifestUrl(seriesId: string): Promise<string> {
+  if (!/^[a-z0-9-]{2,80}$/.test(seriesId)) return '';
+  const snap = await getDoc(doc(db, 'communitySeries', seriesId));
+  return String(snap.data()?.manifestUrl ?? '');
 }
 
 export async function loadCommunitySeriesChaptersPage(
@@ -1506,7 +1516,70 @@ async function deleteCollectionInBatches(
 
 /**
  * Permanently deletes every Firestore document owned by `uid` under `/users/{uid}/**`
- * and `/communitySeries/**` owned by `uid`, followed by the root `/users/{uid}` profile document.
+ * and `/communitySeries/** Deletes one private series with its chapters and panels, in bounded batches. */
+async function deleteUserSeriesDocs(uid: string, slug: string): Promise<void> {
+  const chaptersCol = collection(db, 'users', uid, 'series', slug, 'chapters');
+  const CHAPTER_DELETE_PAGE = 150;
+  let parentDeleted = false;
+
+  for (;;) {
+    const chSnap = await getDocs(
+      query(chaptersCol, where('ownerId', '==', uid), limit(CHAPTER_DELETE_PAGE))
+    );
+    const isLastChapterPage = chSnap.docs.length < CHAPTER_DELETE_PAGE;
+    if (chSnap.empty && parentDeleted) break;
+
+    const batch = writeBatch(db);
+    for (const chDoc of chSnap.docs) {
+      const chData = chDoc.data();
+      if (chData.hasPanelsDoc === true) {
+        batch.delete(doc(db, 'users', uid, 'series', slug, 'chapterPanels', chDoc.id));
+      }
+      batch.delete(chDoc.ref);
+    }
+    if (isLastChapterPage) {
+      batch.delete(doc(db, 'users', uid, 'series', slug));
+      parentDeleted = true;
+    }
+    try {
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `users/${uid}/series/${slug}`);
+    }
+    if (isLastChapterPage) break;
+  }
+}
+
+/** Deletes a series from the user's library, along with any community copy made from the same files. */
+export async function deleteUserSeriesAndShares(
+  uid: string,
+  series: Pick<SeriesEntry, 'series_slug' | 'manifest_url'>
+): Promise<string[]> {
+  const removedCommunityIds: string[] = [];
+  if (series.manifest_url) {
+    const shares = await getDocs(
+      query(
+        collection(db, 'communitySeries'),
+        where('visibility', '==', 'public'),
+        where('ownerId', '==', uid),
+        limit(500)
+      )
+    );
+    for (const share of shares.docs) {
+      if (share.data().manifestUrl !== series.manifest_url) continue;
+      await deleteCommunitySeriesAndChapters(share.id);
+      removedCommunityIds.push(share.id);
+    }
+  }
+  await deleteUserSeriesDocs(uid, series.series_slug);
+  const path = `users/${uid}/series/${series.series_slug}`;
+  for (const known of knownExistingPaths) {
+    if (known === path || known.startsWith(`${path}/`)) knownExistingPaths.delete(known);
+  }
+  return removedCommunityIds;
+}
+
+/**` owned by `uid`, followed by the root `/users/{uid}` profile document.
  */
 export async function deleteAllUserCloudData(uid: string): Promise<void> {
   if (!uid || !/^[a-zA-Z0-9_-]{1,128}$/.test(uid)) {
@@ -1526,37 +1599,7 @@ export async function deleteAllUserCloudData(uid: string): Promise<void> {
     if (seriesSnap.empty) break;
 
     for (const sDoc of seriesSnap.docs) {
-      const slug = sDoc.id;
-      const chaptersCol = collection(db, 'users', uid, 'series', slug, 'chapters');
-      const CHAPTER_DELETE_PAGE = 150;
-      let parentDeleted = false;
-
-      for (;;) {
-        const chSnap = await getDocs(
-          query(chaptersCol, where('ownerId', '==', uid), limit(CHAPTER_DELETE_PAGE))
-        );
-        const isLastChapterPage = chSnap.docs.length < CHAPTER_DELETE_PAGE;
-        if (chSnap.empty && parentDeleted) break;
-
-        const batch = writeBatch(db);
-        for (const chDoc of chSnap.docs) {
-          const chData = chDoc.data();
-          if (chData.hasPanelsDoc === true) {
-            batch.delete(doc(db, 'users', uid, 'series', slug, 'chapterPanels', chDoc.id));
-          }
-          batch.delete(chDoc.ref);
-        }
-        if (isLastChapterPage) {
-          batch.delete(sDoc.ref);
-          parentDeleted = true;
-        }
-        try {
-          await batch.commit();
-        } catch (error) {
-          handleFirestoreError(error, OperationType.DELETE, `users/${uid}/series/${slug}`);
-        }
-        if (isLastChapterPage) break;
-      }
+      await deleteUserSeriesDocs(uid, sDoc.id);
     }
 
     if (seriesSnap.docs.length < 50) break;

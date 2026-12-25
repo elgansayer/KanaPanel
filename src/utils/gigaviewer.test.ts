@@ -3,7 +3,9 @@ import test from 'node:test';
 import {
   computeDescrambleTiles,
   makeFirestoreSafeId,
+  parseEpisodeAuthorFromHtml,
   parseEpisodeJsonFromHtml,
+  seriesSlugForEpisodeUrl,
   toEpisodeJsonUrl,
   validateCdnImageUrl,
   validatePublisherUrl,
@@ -80,4 +82,17 @@ test('makeFirestoreSafeId produces deterministic ASCII IDs matching Firestore is
   assert.notEqual(id1, id3);
   assert.match(id1, /^[a-zA-Z0-9_-]{1,128}$/);
   assert.match(id3, /^[a-zA-Z0-9_-]{1,128}$/);
+});
+
+test('parseEpisodeAuthorFromHtml reads the creator credit', () => {
+  assert.equal(parseEpisodeAuthorFromHtml('<p class="author-name">A &amp; B,\n 山田</p>'), 'A & B, 山田');
+  assert.equal(parseEpisodeAuthorFromHtml('<h2 class="series-header-author">山田\n</h2>'), '山田');
+  assert.equal(parseEpisodeAuthorFromHtml('<p>No credit</p>'), '');
+});
+
+test('seriesSlugForEpisodeUrl is stable and unique per episode link', () => {
+  const slug = seriesSlugForEpisodeUrl(new URL('https://tonarinoyj.jp/episode/13932016480028985383?from=x'));
+  assert.equal(slug, 'tonarinoyj-jp-13932016480028985383');
+  assert.match(slug, /^[a-z0-9-]{2,60}$/);
+  assert.notEqual(slug, seriesSlugForEpisodeUrl(new URL('https://tonarinoyj.jp/episode/13932016480028985382')));
 });

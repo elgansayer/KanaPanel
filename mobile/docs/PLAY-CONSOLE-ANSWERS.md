@@ -7,7 +7,7 @@ code. Check it again whenever a network call, permission, SDK or online feature 
 
 | Section | Answer |
 |---|---|
-| Privacy policy | <https://elgansayer.github.io/KanaPanel/privacy/> (source: `docs/privacy/`) |
+| Privacy policy | <https://kanapanel.com/app/privacy/> (source: `docs/privacy/`) |
 | Ads | No |
 | Sign-in details | **Not saved.** Needs a test Google account from the owner. See below. |
 | Target audience | **Locked until sign-in details are saved.** Planned: 13–15, 16–17, 18 and over. Not for children. |
@@ -16,7 +16,7 @@ code. Check it again whenever a network call, permission, SDK or online feature 
 | Government, financial features, health | No / none |
 | Advertising ID | No |
 | Category | Education |
-| Contact | elgan.sayer@gmail.com, <https://elgansayer.github.io/KanaPanel/> |
+| Contact | elgan.sayer@gmail.com, <https://kanapanel.com/app/> |
 
 ### Sign-in details
 
@@ -28,7 +28,7 @@ test Google account that has no two-step verification. Never write its password 
 ## Data safety
 
 Collects data: **Yes**. Shares data: **No**. Encrypted in transit: **Yes**. Account creation: OAuth.
-Deletion page: <https://elgansayer.github.io/KanaPanel/account-deletion/>.
+Deletion page: <https://kanapanel.com/app/account-deletion/>.
 
 All rows are collected, not shared, not ephemeral and optional.
 
@@ -42,8 +42,8 @@ All rows are collected, not shared, not ephemeral and optional.
 
 "Shared: No" relies on Google Cloud, Firebase and Gemini acting as service providers for the app.
 
-Pages sent for AI reading stay in the server's temporary storage, at unpublished addresses, until
-the server restarts. The privacy policy says so. A delete endpoint would let it promise more.
+Version 1.0.1 and later delete the server copy of AI-read pages once they are saved on the device, and
+account deletion removes anything left. Version 1.0.0 used temporary server storage instead.
 
 ## AI
 

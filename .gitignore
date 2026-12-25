@@ -25,9 +25,11 @@ public/assets/aistudio/
 data/billing/
 data/cache/
 data/uploads/
+data/private/
 data/scraped/
 data/processed/
 public/data/uploads/
+data/private/
 
 # Native build artifacts (generated locally when running Capacitor or Bubblewrap TWA)
 android-twa/

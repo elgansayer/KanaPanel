@@ -3,6 +3,7 @@ import { ImagePlus, LogIn, X } from 'lucide-react';
 import { getFirebaseAuthHeaders } from '../firebase';
 import type { ChapterData } from '../types/reader';
 import { MAX_CLOUD_UPLOAD_PAGES } from '../utils/pdfUploadHelper';
+import { deleteUploadedComicFiles } from '../utils/uploadedFiles';
 import { resolveApiUrl } from '../utils/profileStorage';
 import { slugifySeriesName } from '../utils/readerState';
 import { isPageImage, sortPages, type ComicMeta } from './comicImport';
@@ -98,7 +99,8 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
       throw new Error('AI reading takes up to 30 MB at a time. Add fewer pages.');
     }
     const form = new FormData();
-    form.append('seriesSlug', meta.slug);
+    // Kept apart from website uploads with the same title, because this copy is deleted below.
+    form.append('seriesSlug', `app-${meta.slug}`.slice(0, 60).replace(/-+$/, ''));
     form.append('englishTitle', meta.title);
     form.append('originalAuthor', meta.author);
     form.append('chapterNumber', String(meta.chapterNumber));
@@ -109,7 +111,12 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
       headers: await getFirebaseAuthHeaders(),
       body: form,
     });
-    const payload = (await res.json()) as { chapters?: ChapterData[]; error?: string; code?: string };
+    const payload = (await res.json()) as {
+      chapters?: ChapterData[];
+      manifestUrl?: string;
+      error?: string;
+      code?: string;
+    };
     if (!res.ok || !payload.chapters?.[0]) {
       throw new Error(
         res.status === 402
@@ -117,7 +124,12 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
           : payload.error || 'The comic could not be converted.'
       );
     }
-    return saveConvertedComic(profileId, meta, payload.chapters[0]);
+    try {
+      return await saveConvertedComic(profileId, meta, payload.chapters[0]);
+    } finally {
+      // The comic lives on this device. If this fails, deleting the account still removes the server copy.
+      await deleteUploadedComicFiles(payload.manifestUrl ?? '').catch(() => {});
+    }
   };
 
   const submit = async (e: React.FormEvent) => {
