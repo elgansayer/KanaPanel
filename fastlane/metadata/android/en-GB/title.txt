@@ -1,0 +1,1 @@
+KanaPanel: Kana Manga Reader
