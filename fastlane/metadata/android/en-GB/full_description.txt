@@ -20,6 +20,7 @@ KEEP WHAT YOU LEARN
 
 BRING YOUR OWN COMICS
 • Add page images from your phone. They stay on your phone and work offline
+• Open comics already processed with the KanaPanel pipeline, free and offline
 • No comics are included. You choose what to read
 • Optional: let AI find the panels, read the Japanese and translate it. This needs a free Google sign-in and has a small allowance for each account. AI can make mistakes, and every result has a Report button
 

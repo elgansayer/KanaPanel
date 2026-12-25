@@ -9,6 +9,7 @@ Processes raw manga pages from `data/raw/<series_slug>/chapter_XXXX/page_XXX.jpg
   - `data/processed/<series_slug>/manifest.json`
   - `data/processed/<series_slug>/chapter_XXXX/data.json`
   - `data/processed/<series_slug>/chapter_XXXX/panel_XXX.webp`
+  - `data/processed/<series_slug>.kanapanel.zip` (all chapters in one file, for the website and the app)
 
 Each dialogue item includes:
   - `speaker_id`
@@ -33,6 +34,7 @@ import json
 import logging
 import re
 import sys
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -42,6 +44,9 @@ import numpy as np
 from fugashi import Tagger
 from PIL import Image, ImageDraw
 from tqdm import tqdm
+
+# Must match PROCESSED_FORMAT_VERSION in src/utils/processedComic.ts.
+FORMAT_VERSION = 1
 
 DEFAULT_RAW_DIR = Path("data/raw")
 DEFAULT_OUT_DIR = Path("data/processed")
@@ -540,6 +545,7 @@ def process_chapter(
                 )
 
     chapter_payload = {
+        "format_version": FORMAT_VERSION,
         "chapter_id": chapter_id,
         "chapter_number": chapter_number,
         "title": title,
@@ -568,6 +574,7 @@ def write_series_manifest_and_library(
     series_title_kana: str,
     source_url: str,
     source_site: str,
+    author: str,
 ) -> Path:
     series_dir = out_root / series_slug
     chapters: List[Dict[str, Any]] = []
@@ -587,9 +594,11 @@ def write_series_manifest_and_library(
 
     chapters.sort(key=lambda c: (c["chapter_number"], c["chapter_id"]))
     manifest = {
+        "format_version": FORMAT_VERSION,
         "series_slug": series_slug,
         "series_title": series_title,
         "series_title_kana": series_title_kana,
+        "original_author": author,
         "source_url": source_url,
         "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "chapters": chapters,
@@ -619,10 +628,25 @@ def write_series_manifest_and_library(
     return manifest_path
 
 
+def write_comic_zip(series_dir: Path) -> Path:
+    """Packs one series into a single file that the KanaPanel website and app can open."""
+    zip_path = series_dir.parent / f"{series_dir.name}.kanapanel.zip"
+    part_path = zip_path.with_suffix(".part")
+    # Stored, not compressed: WebP images do not get smaller.
+    with zipfile.ZipFile(part_path, "w", zipfile.ZIP_STORED) as archive:
+        archive.write(series_dir / "manifest.json", f"{series_dir.name}/manifest.json")
+        for data_file in sorted(series_dir.glob("chapter_*/data.json")):
+            for item in [data_file, *sorted(data_file.parent.glob("panel_*.webp"))]:
+                archive.write(item, item.relative_to(series_dir.parent).as_posix())
+    part_path.replace(zip_path)
+    return zip_path
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Multi-manga Magi v2 + MangaOCR + Spaced-Kana + Romaji pipeline.")
     parser.add_argument("--series-slug", default="my-manga", help="Series folder slug under data/raw/ and data/processed/.")
     parser.add_argument("--series-title", default="", help="Override series display title.")
+    parser.add_argument("--author", default="", help="Original author, shown as the credit in KanaPanel.")
     parser.add_argument("--raw-dir", type=Path, default=DEFAULT_RAW_DIR, help="Root raw directory.")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUT_DIR, help="Root processed directory.")
     parser.add_argument("--mask-bubbles", action="store_true", help="Fill speech bubble boxes with solid white.")
@@ -690,8 +714,10 @@ def main() -> int:
         series_title_kana=title_kana,
         source_url=source_url,
         source_site=source_site,
+        author=args.author.strip(),
     )
     logger.info("Updated series manifest & multi-manga library: %s", manifest_path.resolve())
+    logger.info("Comic file for KanaPanel: %s", write_comic_zip(series_out_dir).resolve())
     return 0
 
 

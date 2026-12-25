@@ -3,15 +3,17 @@ import { ImagePlus, LogIn, X } from 'lucide-react';
 import { getFirebaseAuthHeaders } from '../firebase';
 import type { ChapterData } from '../types/reader';
 import { MAX_CLOUD_UPLOAD_PAGES } from '../utils/pdfUploadHelper';
+import { readProcessedComic, unzipComic, type ProcessedComic } from '../utils/processedComic';
 import { deleteUploadedComicFiles } from '../utils/uploadedFiles';
 import { resolveApiUrl } from '../utils/profileStorage';
 import { slugifySeriesName } from '../utils/readerState';
 import { isPageImage, sortPages, type ComicMeta } from './comicImport';
-import { savePlainComic, saveConvertedComic, type SavedComic } from './comicStore';
+import { savePlainComic, saveConvertedComic, saveProcessedComic, type SavedComic } from './comicStore';
 
-type Method = 'ai' | 'plain';
+type Method = 'ai' | 'plain' | 'processed';
 
 interface AddComicModalProps {
+  initialMethod: Method;
   profileId: string;
   isSignedIn: boolean;
   onSignIn: () => void;
@@ -27,7 +29,11 @@ const fieldStyle: React.CSSProperties = {
   color: 'var(--reader-text)',
 };
 
+/** The form is taller than a phone screen, so bring a new error to the reader. */
+const showError = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'center' });
+
 export const AddComicModal: React.FC<AddComicModalProps> = ({
+  initialMethod,
   profileId,
   isSignedIn,
   onSignIn,
@@ -35,8 +41,9 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
   onClose,
 }) => {
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const [method, setMethod] = useState<Method>('plain');
+  const [method, setMethod] = useState<Method>(initialMethod);
   const [files, setFiles] = useState<File[]>([]);
+  const [processed, setProcessed] = useState<ProcessedComic | null>(null);
   const [title, setTitle] = useState('');
   const [author, setAuthor] = useState('');
   const [chapter, setChapter] = useState('1');
@@ -73,9 +80,28 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     };
   }, [isSignedIn]);
 
+  const pickProcessed = async (file: File) => {
+    setProcessed(null);
+    setBusy(true);
+    try {
+      const comic = readProcessedComic(await unzipComic(file));
+      setProcessed(comic);
+      setTitle(comic.title);
+      setAuthor(comic.author);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'The comic file could not be opened.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const pickFiles = (list: FileList | null) => {
     setError(null);
     if (!list || list.length === 0) return;
+    if (method === 'processed') {
+      void pickProcessed(list[0]);
+      return;
+    }
     const picked = Array.from(list);
     const pdfs = picked.filter((f) => /\.pdf$/i.test(f.name));
     const images = picked.filter((f) => isPageImage(f.name));
@@ -137,20 +163,30 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     setError(null);
     const cleanTitle = title.trim().slice(0, 160);
     const chapterNumber = Number(chapter);
-    if (files.length === 0) return setError('Choose the pages first.');
+    if (method === 'processed' ? !processed : files.length === 0) {
+      return setError(method === 'processed' ? 'Choose the comic file first.' : 'Choose the pages first.');
+    }
     if (!cleanTitle) return setError('Enter a title.');
-    if (!Number.isInteger(chapterNumber) || chapterNumber < 1 || chapterNumber > 9999) {
+    if (method !== 'processed' && (!Number.isInteger(chapterNumber) || chapterNumber < 1 || chapterNumber > 9999)) {
       return setError('Enter a chapter number from 1 to 9999.');
     }
     const meta: ComicMeta = {
-      slug: slugifySeriesName(cleanTitle),
+      // The file's own slug, so adding a newer file updates the same comic.
+      slug: slugifySeriesName((method === 'processed' && processed?.slug) || cleanTitle),
       title: cleanTitle,
       author: author.trim().slice(0, 160),
       chapterNumber,
+      sourceUrl: method === 'processed' ? processed?.sourceUrl : undefined,
     };
     setBusy(true);
     try {
-      onSaved(method === 'ai' ? await convert(meta) : await savePlainComic(profileId, meta, files));
+      onSaved(
+        method === 'processed' && processed
+          ? await saveProcessedComic(profileId, meta, processed)
+          : method === 'ai'
+          ? await convert(meta)
+          : await savePlainComic(profileId, meta, files)
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'The comic could not be added.');
     } finally {
@@ -209,6 +245,12 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
                 detail:
                   'Adds spaced kana and translation. Your pages are sent to the KanaPanel server and to Google Gemini. Needs Google sign-in; each account has a small free allowance.',
               },
+              {
+                id: 'processed',
+                label: 'Add processed manga',
+                detail:
+                  'Free, works offline. Choose the .kanapanel.zip file made by the KanaPanel pipeline. It stays on this device.',
+              },
             ] as const
           ).map((option) => (
             <label
@@ -226,6 +268,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
                 onChange={() => {
                   setMethod(option.id);
                   setFiles([]);
+                  setProcessed(null);
                   setError(null);
                 }}
                 className="mt-1 w-5 h-5 shrink-0"
@@ -260,13 +303,20 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
             <input
               ref={inputRef}
               type="file"
-              multiple
+              multiple={method !== 'processed'}
               // Listing PDF opens the file browser on Android. An image-only list opens the photo picker,
               // which hides downloads and replaces the file names that set the page order.
-              accept="application/pdf,image/png,image/jpeg,image/webp"
-              onChange={(e) => pickFiles(e.target.files)}
+              accept={
+                method === 'processed'
+                  ? '.zip,application/zip,application/x-zip-compressed,application/octet-stream'
+                  : 'application/pdf,image/png,image/jpeg,image/webp'
+              }
+              onChange={(e) => {
+                pickFiles(e.target.files);
+                e.target.value = ''; // Lets the same file be chosen again after an error.
+              }}
               className="hidden"
-              aria-label="Comic pages"
+              aria-label={method === 'processed' ? 'Processed comic file' : 'Comic pages'}
             />
             <button
               type="button"
@@ -276,7 +326,11 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
               style={fieldStyle}
             >
               <ImagePlus className="w-5 h-5" aria-hidden="true" />
-              {files.length === 0
+              {method === 'processed'
+                ? processed
+                  ? `${processed.chapters.length} chapter${processed.chapters.length === 1 ? '' : 's'} found`
+                  : 'Choose a .kanapanel.zip file'
+                : files.length === 0
                 ? method === 'ai'
                   ? 'Choose a PDF or images'
                   : 'Choose page images'
@@ -293,7 +347,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
                 style={fieldStyle}
               />
             </label>
-            <div className="grid grid-cols-[1fr_7rem] gap-3">
+            <div className={method === 'processed' ? '' : 'grid grid-cols-[1fr_7rem] gap-3'}>
               <label className="block space-y-1.5">
                 <span className="text-base font-bold">Author (optional)</span>
                 <input
@@ -304,17 +358,19 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
                   style={fieldStyle}
                 />
               </label>
-              <label className="block space-y-1.5">
-                <span className="text-base font-bold">Chapter</span>
-                <input
-                  value={chapter}
-                  onChange={(e) => setChapter(e.target.value)}
-                  inputMode="numeric"
-                  disabled={busy}
-                  className="w-full min-h-[52px] px-4 rounded-xl border text-base"
-                  style={fieldStyle}
-                />
-              </label>
+              {method !== 'processed' && (
+                <label className="block space-y-1.5">
+                  <span className="text-base font-bold">Chapter</span>
+                  <input
+                    value={chapter}
+                    onChange={(e) => setChapter(e.target.value)}
+                    inputMode="numeric"
+                    disabled={busy}
+                    className="w-full min-h-[52px] px-4 rounded-xl border text-base"
+                    style={fieldStyle}
+                  />
+                </label>
+              )}
             </div>
             <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
               Only add comics you own or have permission to use.
@@ -336,7 +392,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
           </p>
         )}
         {error && (
-          <p role="alert" className="text-base font-bold">
+          <p key={error} ref={showError} role="alert" className="text-base font-bold">
             {error}
           </p>
         )}
