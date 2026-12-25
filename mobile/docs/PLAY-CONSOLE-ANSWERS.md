@@ -32,6 +32,9 @@ Deletion page: <https://kanapanel.com/app/account-deletion/>.
 
 All rows are collected, not shared, not ephemeral and optional.
 
+Opening a comic from the account can ask the server to cut its pages into panels. This sends the
+addresses of pages that the server already has, so it adds no data type.
+
 | Data type | Purpose |
 |---|---|
 | Name, email address, user IDs | App functionality, account management |

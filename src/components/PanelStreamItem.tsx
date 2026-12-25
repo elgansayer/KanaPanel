@@ -133,60 +133,65 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
             </button>
           </div>
         ) : (
-          <button
-            type="button"
-            onClick={() => onZoomPanel(panel, panelNumber)}
-            aria-label={`Zoom panel ${panelNumber} of ${totalPanels}`}
-            className={`group relative block w-full text-left cursor-zoom-in focus-visible:outline-offset-[-3px] ${
-              !imageLoaded ? 'min-h-[260px] sm:min-h-[380px]' : ''
-            }`}
-          >
-            {!imageLoaded && (
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center"
-                style={{
-                  backgroundColor: 'var(--reader-panel-bg)',
-                  color: 'var(--reader-text-muted)',
-                }}
-              >
-                <Loader2 className="w-6 h-6 animate-spin opacity-80" />
-                <span className="text-xs font-semibold tabular-nums">
-                  Loading Page {panel.page_number ?? panelNumber}...
-                </span>
-              </div>
-            )}
-
-            <img
-              src={resolveMediaUrl(effectiveImageSrc)}
-              alt={panel.alt || `Manga panel ${panelNumber}`}
-              loading={panelNumber <= 4 ? 'eager' : 'lazy'}
-              decoding="async"
-              referrerPolicy="no-referrer"
-              onLoad={() => setImageLoaded(true)}
-              onError={() => {
-                setImageLoaded(false);
-                setImageError(true);
-              }}
-              className={`w-full max-w-full h-auto block select-none transition-opacity duration-200 ${
-                imageLoaded ? 'opacity-100' : 'opacity-0'
+          // Right to left, so an enlarged page starts at its right side like the comic does
+          <div data-page-slide dir="rtl" className="overflow-x-auto [touch-action:pan-x_pan-y]">
+            <button
+              type="button"
+              dir="ltr"
+              onClick={() => onZoomPanel(panel, panelNumber)}
+              aria-label={`Zoom panel ${panelNumber} of ${totalPanels}`}
+              style={{ width: 'calc(var(--page-zoom, 1) * 100%)' }}
+              className={`group relative block text-left cursor-zoom-in focus-visible:outline-offset-[-3px] ${
+                !imageLoaded ? 'min-h-[260px] sm:min-h-[380px]' : ''
               }`}
-            />
+            >
+              {!imageLoaded && (
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center"
+                  style={{
+                    backgroundColor: 'var(--reader-panel-bg)',
+                    color: 'var(--reader-text-muted)',
+                  }}
+                >
+                  <Loader2 className="w-6 h-6 animate-spin opacity-80" />
+                  <span className="text-xs font-semibold tabular-nums">
+                    Loading Page {panel.page_number ?? panelNumber}...
+                  </span>
+                </div>
+              )}
 
-            {imageLoaded && (
-              <span
-                aria-hidden="true"
-                className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-visible:opacity-100 transition-opacity shadow-sm"
-                style={{
-                  backgroundColor: 'var(--reader-accent)',
-                  color: 'var(--reader-accent-fg)',
+              <img
+                src={resolveMediaUrl(effectiveImageSrc)}
+                alt={panel.alt || `Manga panel ${panelNumber}`}
+                loading={panelNumber <= 4 ? 'eager' : 'lazy'}
+                decoding="async"
+                referrerPolicy="no-referrer"
+                onLoad={() => setImageLoaded(true)}
+                onError={() => {
+                  setImageLoaded(false);
+                  setImageError(true);
                 }}
-              >
-                <ZoomIn className="w-4 h-4 shrink-0" />
-                <span>Zoom</span>
-              </span>
-            )}
-          </button>
+                className={`w-full max-w-full h-auto block select-none transition-opacity duration-200 ${
+                  imageLoaded ? 'opacity-100' : 'opacity-0'
+                }`}
+              />
+
+              {imageLoaded && (
+                <span
+                  aria-hidden="true"
+                  className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-visible:opacity-100 transition-opacity shadow-sm"
+                  style={{
+                    backgroundColor: 'var(--reader-accent)',
+                    color: 'var(--reader-accent-fg)',
+                  }}
+                >
+                  <ZoomIn className="w-4 h-4 shrink-0" />
+                  <span>Zoom</span>
+                </span>
+              )}
+            </button>
+          </div>
         )}
       </div>
 

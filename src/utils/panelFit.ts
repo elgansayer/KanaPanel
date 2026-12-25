@@ -6,6 +6,8 @@ export interface Size {
 /** Small crops may grow, but beyond this they only get blurry. */
 const MAX_ENLARGE = 3;
 const MAX_BUBBLE_ZOOM = 5;
+/** With two fingers, times the size of the whole panel. */
+export const MAX_PINCH_ZOOM = 8;
 /** Share of the room an enlarged bubble may take, so its edge stays in view. */
 const BUBBLE_ROOM = 0.85;
 

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   Bookmark,
   BookmarkCheck,
@@ -37,7 +38,8 @@ import {
   type ResolvedWordToken,
 } from '../utils/japaneseLanguage';
 import type { ConversionProgress } from '../utils/conversionClient';
-import { bubbleZoom, fitPanel, type Size } from '../utils/panelFit';
+import { bubbleZoom, fitPanel, MAX_PINCH_ZOOM, type Size } from '../utils/panelFit';
+import { usePinch } from '../utils/usePinch';
 import { ConversionProgressBar } from './ConversionProgressBar';
 import { PanelLabMenu, type PanelLabMenuItem } from './PanelLabMenu';
 import { findPanelIndex, pendingPanelWork, resolveBubbleHotspots } from '../utils/panelSplitter';
@@ -126,10 +128,17 @@ interface InteractivePanelCanvasProps {
   zoomToBubble: boolean;
   /** Space the panel may use. */
   room: Size;
-  /** Cover the room and let the reader slide across the panel. */
-  fill?: boolean;
-  onSelectBubble: (dialogueIndex: number) => void;
+  zoom: PanelZoom;
+  onZoom: (zoom: PanelZoom) => void;
+  onPinchEnd: () => void;
+  onSelectBubble: (dialogueIndex: number, e: React.MouseEvent) => void;
 }
+
+/**
+ * How the reader enlarged a panel: null shows it whole, "fill" covers the room, and a number is the
+ * size chosen with two fingers, in screen pixels per picture pixel. The reader slides across the rest.
+ */
+type PanelZoom = 'fill' | number | null;
 
 const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
   panel,
@@ -139,7 +148,9 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
   showBubbleHints,
   zoomToBubble,
   room,
-  fill = false,
+  zoom,
+  onZoom,
+  onPinchEnd,
   onSelectBubble,
 }) => {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
@@ -157,13 +168,25 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
   useLayoutEffect(noteLoaded, [noteLoaded]);
 
   const image = loaded?.url === panel.image_url ? loaded.image : null;
-  const hotspots = useMemo(() => resolveBubbleHotspots(panel.dialogues), [panel.dialogues]);
+  // Marks at guessed positions would cover the art and take taps meant for it.
+  const hotspots = useMemo(
+    () => resolveBubbleHotspots(panel.dialogues).filter((spot) => spot.hasExactBox),
+    [panel.dialogues]
+  );
 
-  // Bring the open bubble to the middle, as large as fits. Guessed positions are not worth enlarging.
-  const openSpot = zoomToBubble && activeDialogueIndex !== null ? hotspots[activeDialogueIndex] : undefined;
-  const zoomSpot = openSpot?.hasExactBox ? openSpot : undefined;
-  const filling = fill && !zoomSpot;
-  const size = image ? fitPanel(image, room, filling) : null;
+  // Bring the open bubble to the middle, as large as fits. A size chosen with the fingers is kept.
+  const openSpot = hotspots.find((spot) => spot.dialogueIndex === activeDialogueIndex);
+  const pinched = typeof zoom === 'number';
+  const zoomSpot = zoomToBubble && !pinched ? openSpot : undefined;
+  const sliding = pinched || (zoom === 'fill' && !zoomSpot);
+  const whole = image ? fitPanel(image, room, false) : null;
+  const wholeScale = image && whole ? whole.width / image.width : 1;
+  const size =
+    image && pinched
+      ? { width: Math.round(image.width * zoom), height: Math.round(image.height * zoom) }
+      : image && sliding
+        ? fitPanel(image, room, true)
+        : whole;
   const zoomScale = size && zoomSpot ? bubbleZoom(zoomSpot, size, room) : 1;
   const zoomTransform =
     zoomSpot && size
@@ -171,30 +194,62 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
       : undefined;
 
   // Japanese pages start at the top right.
+  const filling = sliding && !pinched;
   useLayoutEffect(() => {
     if (filling && slideRef.current) slideRef.current.scrollTo(slideRef.current.scrollWidth, 0);
   }, [filling, panel.image_url, size?.width]);
 
-  if (failedUrl === panel.image_url) {
-    return (
-      <div
-        className="flex flex-col items-center justify-center gap-3 p-6 text-center"
-        style={{ color: 'var(--reader-text-muted)' }}
-      >
-        <ImageOff className="w-8 h-8" aria-hidden="true" />
-        <p className="text-base font-medium">Panel {panelNumber} image could not load.</p>
-      </div>
-    );
-  }
+  usePinch(slideRef, {
+    onPinch: (factor, x, y) => {
+      const slide = slideRef.current;
+      const before = imgRef.current?.getBoundingClientRect();
+      if (!slide || !image || !before?.width) return;
+      const next = Math.min(wholeScale * MAX_PINCH_ZOOM, Math.max(wholeScale, (before.width / image.width) * factor));
+      flushSync(() => onZoom(next));
+      // Keep the same spot of the picture under the fingers
+      const after = imgRef.current!.getBoundingClientRect();
+      slide.scrollLeft += after.left + ((x - before.left) / before.width) * after.width - x;
+      slide.scrollTop += after.top + ((y - before.top) / before.height) * after.height - y;
+    },
+    onPinchEnd: () => {
+      if (pinched && zoom <= wholeScale * 1.05) onZoom(null);
+      onPinchEnd();
+    },
+  });
+
+  // With a size chosen by hand, slide to the bubble whose text is open if it is out of sight.
+  useEffect(() => {
+    const slide = slideRef.current;
+    if (!pinched || !openSpot || !slide || !size) return;
+    const x = (size.width * openSpot.centerXPct) / 100;
+    const y = (size.height * openSpot.centerYPct) / 100;
+    const inSight =
+      x > slide.scrollLeft &&
+      x < slide.scrollLeft + room.width &&
+      y > slide.scrollTop &&
+      y < slide.scrollTop + room.height;
+    if (!inSight) slide.scrollTo(x - room.width / 2, y - room.height / 2);
+    // Only when another bubble opens or the room changes, not while the reader slides or pinches
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openSpot, room.width, room.height]);
 
   return (
     <div
       ref={slideRef}
       // "clip", because an enlarged panel makes a "hidden" box scrollable, and it would take swipes for itself.
-      className={`flex select-none ${filling ? 'overflow-auto' : 'overflow-clip'}`}
+      className={`flex select-none ${sliding ? 'overflow-auto overscroll-contain [touch-action:pan-x_pan-y]' : 'overflow-clip'}`}
       style={{ width: room.width, height: room.height }}
     >
-      {!image && (
+      {failedUrl === panel.image_url && (
+        <div
+          className="m-auto flex flex-col items-center gap-3 p-6 text-center"
+          style={{ color: 'var(--reader-text-muted)' }}
+        >
+          <ImageOff className="w-8 h-8" aria-hidden="true" />
+          <p className="text-base font-medium">Panel {panelNumber} image could not load.</p>
+        </div>
+      )}
+      {!image && failedUrl !== panel.image_url && (
         <div
           className="m-auto flex flex-col items-center gap-2 text-sm font-semibold"
           style={{ color: 'var(--reader-text-muted)' }}
@@ -205,7 +260,7 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
       )}
       <div
         data-testid={`panel-canvas-${panelNumber}`}
-        className={`relative shrink-0 m-auto transition-transform duration-200 motion-reduce:transition-none ${image ? '' : 'hidden'}`}
+        className={`relative shrink-0 m-auto ${pinched ? '' : 'transition-transform duration-200 motion-reduce:transition-none'} ${image ? '' : 'hidden'}`}
         style={{ width: size?.width, height: size?.height, transform: zoomTransform }}
       >
         <img
@@ -234,7 +289,7 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
               aria-pressed={isSelected}
               onClick={(e) => {
                 e.stopPropagation();
-                onSelectBubble(spot.dialogueIndex);
+                onSelectBubble(spot.dialogueIndex, e);
               }}
               className="absolute min-h-[44px] min-w-[44px] rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
               style={{
@@ -260,7 +315,7 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
               {(showBubbleHints || isSelected) && !plain && (
                 <span
                   aria-hidden="true"
-                  className="absolute -top-2.5 -right-2.5 w-6 h-6 rounded-full text-[11px] font-extrabold tabular-nums flex items-center justify-center shadow-md"
+                  className="absolute -top-2.5 -right-2.5 w-[2.2em] h-[2.2em] rounded-full text-[11px] font-extrabold tabular-nums flex items-center justify-center shadow-md"
                   style={{
                     backgroundColor: isSelected ? 'var(--reader-accent)' : 'var(--reader-surface)',
                     color: isSelected ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
@@ -318,7 +373,8 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   const [selectedDialogueIndex, setSelectedDialogueIndex] = useState<number | null>(null);
   const [showBubbleHints, setShowBubbleHints] = useState(true);
   const [dragOffsetX, setDragOffsetX] = useState(0);
-  const [filled, setFilled] = useState(false);
+  /** Only for the panel it was made for, so the next panel starts whole. */
+  const [zoomed, setZoomed] = useState<{ panelId: string; zoom: PanelZoom } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [controlsShown, setControlsShown] = useState(true);
   /** Counts uses of the controls, so each one gives them their full time again. */
@@ -367,7 +423,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     setActiveIndex(index);
     setSelectedDialogueIndex(null);
     setDragOffsetX(0);
-    setFilled(false);
+    setZoomed(null);
     textClosedRef.current = false;
     showScrollCard(index);
   }, [chapter.chapter_id, panels, savedPanelId, showScrollCard, totalPanels]);
@@ -385,7 +441,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     (index: number) => {
       movedRef.current = true;
       textClosedRef.current = false;
-      setFilled(false);
+      setZoomed(null);
       setActiveIndex(index);
       const panel = panels[index];
       if (!panel) return;
@@ -427,6 +483,9 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     selectedDialogueIndex !== null && activeDialogues[selectedDialogueIndex]
       ? activeDialogues[selectedDialogueIndex]
       : null;
+
+  const zoomOf = (panel: PanelData): PanelZoom => (zoomed?.panelId === panel.panel_id ? zoomed.zoom : null);
+  const isZoomed = activePanel ? zoomOf(activePanel) !== null : false;
 
   const panelWork = useMemo(() => pendingPanelWork(panels, isSignedIn), [panels, isSignedIn]);
   // +1 when swiping left opens the next panel, -1 when swiping right does (Japanese page order).
@@ -612,9 +671,16 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   }, [moveTo, navMode, safeIndex, totalPanels]);
 
   const handlePointerDown = (e: React.PointerEvent) => {
+    if (!e.isPrimary) {
+      // A second finger: this is a pinch, not a swipe or a tap
+      dragStartRef.current = null;
+      draggedRef.current = true;
+      setDragOffsetX(0);
+      return;
+    }
     draggedRef.current = false;
-    // A filled panel is moved by sliding, so swipes must not change the panel.
-    dragStartRef.current = navMode === 'swipe' && !filled ? { x: e.clientX, y: e.clientY } : null;
+    // An enlarged panel is moved by sliding, so swipes must not change the panel.
+    dragStartRef.current = navMode === 'swipe' && !isZoomed ? { x: e.clientX, y: e.clientY } : null;
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
@@ -664,19 +730,25 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     return () => section.removeEventListener('touchmove', onTouchMove);
   }, [fullScreen, hasPanels]);
 
-  /** One tap on the picture shows or hides what covers it; two taps fill the screen with it. */
-  const handleArtTap = (e: React.MouseEvent) => {
+  /**
+   * One tap on a bubble shows its text, and elsewhere shows or hides what covers the picture. Two taps
+   * anywhere fill the screen with it, or show it whole again.
+   */
+  const handleArtTap = (e: React.MouseEvent, panel: PanelData, openBubble?: () => void) => {
+    // A keyboard or a screen reader does not tap twice
+    if (openBubble && e.detail === 0) return openBubble();
     // The time of the touch itself: a busy phone may only get round to handling it later
     const isSecondTap = e.timeStamp - lastTapAtRef.current < DOUBLE_TAP_MS;
     lastTapAtRef.current = isSecondTap ? -Infinity : e.timeStamp;
     if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
     tapTimerRef.current = null;
     if (isSecondTap) {
-      if (navMode === 'swipe') setFilled((on) => !on);
+      setZoomed(zoomOf(panel) === null ? { panelId: panel.panel_id, zoom: 'fill' } : null);
       return;
     }
     tapTimerRef.current = window.setTimeout(() => {
       tapTimerRef.current = null;
+      if (openBubble) return openBubble();
       const bubblesUnknown = activeDialogues.length > 0 && activeDialogues.every((d) => !d.bbox);
       if (textOpen) closeText();
       else if (bubblesUnknown) openText(0);
@@ -780,7 +852,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     { icon: SkipBack, label: 'Previous chapter', testId: 'panel-lab-prev-chapter', disabled: !hasPrevChapter, onSelect: onPrevChapter },
     { icon: SkipForward, label: 'Next chapter', testId: 'panel-lab-next-chapter', disabled: !hasNextChapter, onSelect: onNextChapter },
     { icon: BookOpen, label: 'Chapters and bookmarks', testId: 'panel-lab-chapters', onSelect: onOpenChapters },
-    { icon: GalleryVertical, label: 'Whole pages (Stream)', testId: 'panel-lab-stream', onSelect: onOpenStream },
+    { icon: GalleryVertical, label: 'Scroll with text', testId: 'panel-lab-stream', onSelect: onOpenStream },
     ...(!STORE_BUILD && panelWork && fullScreen
       ? [{ icon: Scissors, label: cutLabel, testId: 'panel-lab-cut', disabled: splittingPanels, onSelect: onRequestSplitPanels }]
       : []),
@@ -846,9 +918,9 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                 draggedRef.current = false;
                 e.stopPropagation();
               }}
-              onClick={handleArtTap}
+              onClick={(e) => handleArtTap(e, activePanel)}
               className={`absolute inset-0 flex items-center justify-center ${
-                filled ? 'touch-manipulation' : fullScreen ? 'touch-none' : 'touch-pan-y'
+                isZoomed ? '[touch-action:pan-x_pan-y]' : fullScreen ? 'touch-none' : 'touch-pan-y'
               }`}
             >
               <div
@@ -863,8 +935,10 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                   showBubbleHints={showBubbleHints}
                   zoomToBubble={settings.panelZoomToBubble}
                   room={room}
-                  fill={filled}
-                  onSelectBubble={openText}
+                  zoom={zoomOf(activePanel)}
+                  onZoom={(zoom) => setZoomed(zoom === null ? null : { panelId: activePanel.panel_id, zoom })}
+                  onPinchEnd={startReading}
+                  onSelectBubble={(dIdx, e) => handleArtTap(e, activePanel, () => openText(dIdx))}
                 />
               </div>
             </div>
@@ -872,7 +946,6 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
             <div
               ref={scrollContainerRef}
               data-testid="panel-lab-scroll-stage"
-              onClick={handleArtTap}
               className="absolute inset-0 overflow-y-auto overscroll-contain snap-y snap-mandatory"
             >
               {panels.map((panel, idx) => (
@@ -882,6 +955,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                     scrollCardRefs.current[idx] = el;
                   }}
                   data-panel-idx={idx}
+                  onClick={(e) => handleArtTap(e, panel)}
                   className="snap-start flex items-center justify-center"
                   style={{ height: room.height }}
                 >
@@ -893,10 +967,15 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                     showBubbleHints={showBubbleHints}
                     zoomToBubble={settings.panelZoomToBubble}
                     room={room}
-                    onSelectBubble={(dIdx) => {
-                      moveTo(idx);
-                      openText(dIdx);
-                    }}
+                    zoom={zoomOf(panel)}
+                    onZoom={(zoom) => setZoomed(zoom === null ? null : { panelId: panel.panel_id, zoom })}
+                    onPinchEnd={startReading}
+                    onSelectBubble={(dIdx, e) =>
+                      handleArtTap(e, panel, () => {
+                        if (idx !== safeIndex) moveTo(idx);
+                        openText(dIdx);
+                      })
+                    }
                   />
                 </div>
               ))}
@@ -1109,7 +1188,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
 
         {showHint && controlsFloat && (
           <p className="px-4 pt-2.5 text-sm font-semibold text-center">
-            Tap the picture for controls. Swipe up for text.
+            Pinch to zoom. Tap for controls. Swipe up for text.
           </p>
         )}
 

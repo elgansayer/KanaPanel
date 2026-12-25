@@ -39,7 +39,7 @@ function toBase64(blob: Blob): Promise<string> {
   });
 }
 
-async function saveImage(folder: string, name: string, blob: Blob): Promise<string> {
+export async function saveImage(folder: string, name: string, blob: Blob): Promise<string> {
   const rel = `${folder}/${name}`;
   await Filesystem.writeFile({
     directory: Directory.Data,
@@ -85,6 +85,21 @@ async function saveChapter(profileId: string, meta: ComicMeta, chapter: ChapterD
   );
   await writeJson(`${folder}/manifest.json`, manifest);
   return { series: buildSeriesEntry(profileId, meta, manifest), manifest, chapter };
+}
+
+/** Saves a changed chapter over its old copy. */
+export async function replaceChapter(chapter: ChapterData, dataUrl: string): Promise<void> {
+  const dataRel = dataUrl.slice(DEVICE_PREFIX.length);
+  await writeJson(dataRel, chapter);
+  const folder = dataRel.split('/').slice(0, 2).join('/');
+  const manifest = await readManifest(folder);
+  if (!manifest) return;
+  await writeJson(`${folder}/manifest.json`, {
+    ...manifest,
+    chapters: manifest.chapters.map((c) =>
+      c.chapter_id === chapter.chapter_id ? { ...c, panel_count: chapter.panels.length } : c
+    ),
+  });
 }
 
 function extensionOf(name: string): string {

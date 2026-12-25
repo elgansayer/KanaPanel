@@ -11,7 +11,7 @@ type FileKey = 'readme' | 'requirements' | 'scrape' | 'process';
 const DEFAULT_GITHUB_REPO_URL = 'https://github.com/elgansayer/KanaPanel';
 
 interface PipelineGuideViewProps {
-  onOpenUploadModal?: () => void;
+  onOpenMyComics: () => void;
 }
 
 const PIPELINE_FILES: {
@@ -64,7 +64,7 @@ const PROJECT_TREE = `kanapanel/
 │   └── uploads/                # Uploaded PDF/image & Python pipeline folders
 └── src/                        # Accessible mobile-first React + TypeScript + Firebase PWA`;
 
-export const PipelineGuideView: React.FC<PipelineGuideViewProps> = ({ onOpenUploadModal }) => {
+export const PipelineGuideView: React.FC<PipelineGuideViewProps> = ({ onOpenMyComics }) => {
   const [activeFile, setActiveFile] = useState<FileKey>('readme');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -111,10 +111,9 @@ export const PipelineGuideView: React.FC<PipelineGuideViewProps> = ({ onOpenUplo
         </p>
 
         <div className="pt-1 flex flex-wrap items-center gap-2.5">
-          {onOpenUploadModal && (
             <button
               type="button"
-              onClick={onOpenUploadModal}
+              onClick={onOpenMyComics}
               className="min-h-[48px] px-5 rounded-xl font-bold text-sm inline-flex items-center gap-2"
               style={{
                 backgroundColor: 'var(--reader-accent)',
@@ -122,9 +121,8 @@ export const PipelineGuideView: React.FC<PipelineGuideViewProps> = ({ onOpenUplo
               }}
             >
               <CloudUpload className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Upload PDF / Images or Python Folder</span>
+              <span>Add a comic in My comics</span>
             </button>
-          )}
           <a
             href={githubRepoUrl}
             target="_blank"

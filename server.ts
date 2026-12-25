@@ -3678,7 +3678,6 @@ async function startServer() {
       typeof body.chapterTitle === 'string' && body.chapterTitle.trim()
         ? body.chapterTitle.trim().slice(0, 200)
         : chapterId;
-    const requestedAi = body.useAi !== false;
 
     if (rawPanels.length === 0 || rawPanels.length > 600) {
       res.status(400).json({ error: 'Provide between 1 and 600 panels to split.' });
@@ -3687,13 +3686,19 @@ async function startServer() {
 
     const run = trackConversion(req, res);
     const userIsAdmin = isAdminUser(verifiedUser, ADMIN_EMAILS);
+    // The cut that starts by itself never uses up a conversion. Chapters read before panels were cut
+    // have text without positions, which only a new reading can place, so the owner's are read again.
+    const auto = body.auto === true;
+    const requestedAi = auto
+      ? userIsAdmin && rawPanels.some((p) => Array.isArray(p.dialogues) && p.dialogues.length > 0)
+      : body.useAi !== false;
     let useAi = requestedAi && getGeminiClient(run.readerKey) !== null;
     if (
       !userIsAdmin &&
       !enforceRateLimit(
         res,
-        `panel-split:hr:${verifiedUser.uid}`,
-        15,
+        `panel-split${auto ? '-auto' : ''}:hr:${verifiedUser.uid}`,
+        auto ? 60 : 15,
         HOUR_MS,
         'Hourly panel-cutting limit reached. Please try again shortly.'
       )

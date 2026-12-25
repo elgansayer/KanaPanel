@@ -84,7 +84,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
     </button>
   );
   const layouts = [
-    { on: !panelLab, Icon: GalleryVertical, label: 'Whole pages', testId: 'reader-mode-stream', choose: () => onPanelLab(false) },
+    { on: !panelLab, Icon: GalleryVertical, label: 'Scroll', testId: 'reader-mode-stream', choose: () => onPanelLab(false) },
     { on: panelLab, Icon: Scissors, label: 'Panel Lab', testId: 'reader-mode-panel-lab', choose: () => onPanelLab(true) },
   ];
   const other = panelLab ? layouts[0] : layouts[1];

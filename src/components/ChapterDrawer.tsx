@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bookmark,
   BookOpen,
@@ -6,15 +6,12 @@ import {
   CheckCircle2,
   Circle,
   Copy,
-  FolderUp,
   RefreshCw,
   Search,
   Trash2,
-  Upload,
   X,
 } from 'lucide-react';
 import type {
-  ChapterData,
   ChapterSummary,
   MangaBookmark,
   ScrapeJobStatus,
@@ -22,14 +19,11 @@ import type {
   SeriesUpdateResult,
 } from '../types/reader';
 import { formatChapterOrderLabel } from '../utils/ordering';
-import { resolveMediaUrl } from '../native/devicePaths';
 import { STORE_BUILD } from '../native/storeBuild';
-import { validateChapterJson } from '../utils/readerState';
 
 interface ChapterDrawerProps {
   isOpen: boolean;
   initialTab?: 'chapters' | 'bookmarks';
-  seriesList: SeriesEntry[];
   activeSeries: SeriesEntry | null;
   chapters: ChapterSummary[];
   currentChapterId: string;
@@ -45,16 +39,12 @@ interface ChapterDrawerProps {
     result: SeriesUpdateResult | null;
     error: string | null;
   };
-  onSelectSeries: (seriesSlug: string) => void;
   onAutoScrapeSeries: (series: SeriesEntry) => void;
   onCheckUpdates: () => void;
   onSelectChapter: (chapterId: string) => void;
   onToggleChapterRead: (chapterId: string) => void;
   onJumpToBookmark: (bookmark: MangaBookmark) => void;
   onDeleteBookmark: (id: string) => void;
-  onImportLocalChapter: (chapter: ChapterData) => void;
-  onOpenGallery: () => void;
-  onOpenUploadModal: () => void;
   onClose: () => void;
   hasMoreChapters?: boolean;
   loadingMoreChapters?: boolean;
@@ -67,7 +57,6 @@ interface ChapterDrawerProps {
 export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
   isOpen,
   initialTab = 'chapters',
-  seriesList,
   activeSeries,
   chapters,
   currentChapterId,
@@ -78,16 +67,12 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
   showOriginalJp,
   scrapeJob,
   updateState,
-  onSelectSeries,
   onAutoScrapeSeries,
   onCheckUpdates,
   onSelectChapter,
   onToggleChapterRead,
   onJumpToBookmark,
   onDeleteBookmark,
-  onImportLocalChapter,
-  onOpenGallery,
-  onOpenUploadModal,
   onClose,
   hasMoreChapters = false,
   loadingMoreChapters = false,
@@ -96,8 +81,6 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
   loadingMoreBookmarks = false,
   onLoadMoreBookmarks,
 }) => {
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [importError, setImportError] = useState<string | null>(null);
   const [chapterQuery, setChapterQuery] = useState('');
   const [readFilter, setReadFilter] = useState<'all' | 'unread' | 'read'>('all');
   const [drawerTab, setDrawerTab] = useState<'chapters' | 'bookmarks'>(initialTab);
@@ -140,30 +123,6 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
   if (!isOpen) return null;
 
   const isScraping = scrapeJob?.status === 'running';
-
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    setImportError(null);
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    try {
-      const text = await file.text();
-      const parsed = JSON.parse(text);
-      const result = validateChapterJson(parsed);
-      if (result.ok === false) {
-        setImportError(result.error);
-        return;
-      }
-      onImportLocalChapter(result.data);
-      onClose();
-    } catch {
-      setImportError('Could not parse JSON file. Select a chapter data.json created by process.py.');
-    } finally {
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
-    }
-  };
 
   const handleCopyCommand = async (cmd: string) => {
     try {
@@ -217,54 +176,6 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
         </div>
 
         <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4">
-          {/* Quick Series Switcher Strip */}
-          <section aria-label="Switch manga series" className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-bold" style={{ color: 'var(--reader-text-muted)' }}>
-                {STORE_BUILD ? 'Comics' : 'Manga Series'} ({seriesList.length})
-              </h3>
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenGallery();
-                }}
-                className="text-xs font-bold underline min-h-[32px] px-1"
-              >
-                My comics
-              </button>
-            </div>
-
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {seriesList.map((series) => {
-                const isSelected = activeSeries?.series_slug === series.series_slug;
-                return (
-                  <button
-                    key={series.series_slug}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => onSelectSeries(series.series_slug)}
-                    className="min-h-[44px] px-3 py-1.5 rounded-xl border text-left shrink-0 flex items-center gap-2"
-                    style={{
-                      borderColor: isSelected ? 'var(--reader-accent)' : 'var(--reader-border)',
-                      backgroundColor: isSelected ? 'var(--reader-accent)' : 'var(--reader-surface)',
-                      color: isSelected ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
-                    }}
-                  >
-                    {series.cover_image_url && (
-                      <img
-                        src={resolveMediaUrl(series.cover_image_url)}
-                        alt=""
-                        className="w-6 h-6 rounded-md object-cover shrink-0"
-                      />
-                    )}
-                    <span className="text-xs font-bold whitespace-nowrap">{series.english_title}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
           {/* Compact Auto-Scrape & Update Bar */}
           {!STORE_BUILD && activeSeries && (
             <section
@@ -703,64 +614,6 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                 </div>
               )}
             </section>
-          )}
-        </div>
-
-        <div
-          className="px-3.5 sm:px-5 py-3 border-t space-y-2 shrink-0"
-          style={{
-            borderColor: 'var(--reader-border)',
-            backgroundColor: 'var(--reader-surface)',
-            paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))',
-          }}
-        >
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,application/json"
-            onChange={(e) => {
-              void handleFileUpload(e);
-            }}
-            className="hidden"
-            aria-label="Import local chapter data.json"
-          />
-
-          <div className={STORE_BUILD ? 'grid gap-2' : 'grid grid-cols-2 gap-2'}>
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onOpenUploadModal();
-              }}
-              className="min-h-[44px] px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5"
-              style={{
-                backgroundColor: 'var(--reader-accent)',
-                color: 'var(--reader-accent-fg)',
-              }}
-            >
-              <FolderUp className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">{STORE_BUILD ? 'Add a comic' : 'Upload Folder'}</span>
-            </button>
-
-            {!STORE_BUILD && (<button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="min-h-[44px] px-3 rounded-xl border font-semibold text-xs flex items-center justify-center gap-1.5"
-              style={{
-                borderColor: 'var(--reader-border)',
-                backgroundColor: 'var(--reader-bg)',
-                color: 'var(--reader-text)',
-              }}
-            >
-              <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">Load data.json</span>
-            </button>)}
-          </div>
-
-          {importError && (
-            <p role="alert" className="text-xs font-semibold">
-              {importError}
-            </p>
           )}
         </div>
       </div>

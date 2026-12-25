@@ -16,9 +16,11 @@ const POLL_MS = 1000;
 export async function runConversion(
   path: string,
   init: { headers?: Record<string, string>; body: BodyInit },
-  onProgress: (progress: ConversionProgress) => void
+  onProgress: (progress: ConversionProgress) => void,
+  /** False for work that the reader did not start, which must not ask for anything. */
+  mayAskToNotify = true
 ): Promise<Response> {
-  if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+  if (mayAskToNotify && typeof Notification !== 'undefined' && Notification.permission === 'default') {
     void Promise.resolve(Notification.requestPermission()).catch(() => {});
   }
   const jobId = crypto.randomUUID();

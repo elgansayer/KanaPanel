@@ -124,6 +124,7 @@ import type {
   SeriesUpdateResult,
   VoiceId,
 } from './types/reader';
+import { findWholePageIndexes } from './utils/panelSplitter';
 import { deleteComic, deleteProfileComics, type SavedComic } from './native/comicStore';
 import { DEVICE_PREFIX, resolveMediaUrl } from './native/devicePaths';
 import { endImageSession, restoreImageSession, startImageSession } from './native/imageSession';
@@ -184,6 +185,7 @@ import { DisplayDrawer } from './components/DisplayDrawer';
 import { InspectionModal, type InspectionTarget } from './components/InspectionModal';
 import type { FilterMode } from './components/LanguageIslandView';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { PanelStream } from './components/PanelStream';
 import { PanelStreamItem } from './components/PanelStreamItem';
 import type { AccountLegalTab } from './components/AccountLegalModal';
 import type { UploadedPipelineResult } from './components/UploadPipelineModal';
@@ -2815,12 +2817,48 @@ export default function App() {
     setSplitError(null);
   }, [activeSeriesSlug, currentChapterId]);
 
-  const handleSplitCurrentChapterPanels = useCallback(async () => {
+  /** The chapter on screen, for work that ends after the reader may have opened another one. */
+  const openChapterRef = useRef('');
+  openChapterRef.current = `${activeSeries?.series_slug || activeSeriesSlug || 'chapter'}::${currentChapterId}`;
+
+  /** Chapters whose automatic cut was started. */
+  const autoCutRef = useRef(new Set<string>());
+
+  /** `auto` is the cut that runs by itself when a chapter opens. It never uses up a conversion. */
+  const handleSplitCurrentChapterPanels = useCallback(async (auto = false) => {
     if (!chapterData || chapterData.panels.length === 0) return;
+    const slug = activeSeries?.series_slug || activeSeriesSlug || 'chapter';
+    const isOpen = () => openChapterRef.current === `${slug}::${chapterData.chapter_id}`;
+    const savedDataUrl = allChapterSummaries.find((c) => c.chapter_id === chapterData.chapter_id)?.data_url ?? '';
     setSplittingPanels(true);
     setSplitError(null);
     try {
-      const slug = activeSeries?.series_slug || activeSeriesSlug || 'chapter';
+      if (STORE_BUILD && savedDataUrl.startsWith(DEVICE_PREFIX)) {
+        const { cutDeviceChapter } = await import('./native/cutPages');
+        const cut = await cutDeviceChapter(chapterData, savedDataUrl, (done, total) => setConversionProgress({ done, total }));
+        if (isOpen()) setChapterData(cut);
+        setCachedChapter(slug, cut, activeProfileId);
+        return;
+      }
+      let source = chapterData;
+      if (auto && user && !activeSeries?.is_community) {
+        // The account may hold a better copy that has not arrived yet, which must not be replaced
+        let stored: Awaited<ReturnType<typeof loadUserChapterPanels>>;
+        try {
+          stored = await loadUserChapterPanels(user.uid, slug, chapterData.chapter_id);
+        } catch {
+          autoCutRef.current.delete(`${slug}::${chapterData.chapter_id}`); // No connection: cut it another time
+          return;
+        }
+        if (stored && stored.panels.length > 0) {
+          source = normalizeChapterData({ ...chapterData, panels: stored.panels, updated_at: stored.updatedAt });
+          if (findWholePageIndexes(source.panels).size === 0) {
+            if (isOpen()) setChapterData(source);
+            setCachedChapter(slug, source, activeProfileId);
+            return;
+          }
+        }
+      }
       const res = await runConversion(
         '/api/panels/split-chapter',
         {
@@ -2829,11 +2867,13 @@ export default function App() {
             seriesSlug: slug,
             chapterId: chapterData.chapter_id,
             chapterTitle: chapterData.title,
-            panels: chapterData.panels,
+            panels: source.panels,
             useAi: Boolean(user),
+            auto,
           }),
         },
-        setConversionProgress
+        setConversionProgress,
+        !auto
       );
       const payload = (await res.json()) as {
         panels?: PanelData[];
@@ -2847,9 +2887,9 @@ export default function App() {
       if (!res.ok) {
         const errMsg = payload.error || 'Could not cut manga pages into panels.';
         if (res.status === 401 || res.status === 429) {
-          setActionNotice({ message: errMsg, requiresAuth: res.status === 401 });
+          if (!auto) setActionNotice({ message: errMsg, requiresAuth: res.status === 401 });
         }
-        setSplitError(errMsg);
+        if (isOpen()) setSplitError(errMsg);
         return;
       }
       if (!Array.isArray(payload.panels) || payload.panels.length === 0) {
@@ -2857,30 +2897,41 @@ export default function App() {
         return;
       }
       const nextChapter = normalizeChapterData({
-        ...chapterData,
+        ...source,
         panels: payload.panels,
-        panel_split_mode: payload.panelSplitMode ?? chapterData.panel_split_mode,
+        panel_split_mode: payload.panelSplitMode ?? source.panel_split_mode,
         updated_at: payload.updatedAt,
       });
-      if (payload.notice) {
+      if (!isOpen()) {
+        // The reader went on to another chapter; the panels are only saved
+      } else if (payload.notice) {
         setSplitError(payload.notice);
       } else if (payload.aiFailedPages) {
         setSplitError(`Text on ${payload.aiFailedPages} page(s) could not be read. Try again in a few minutes.`);
       }
-      setChapterData(nextChapter);
-      void announce('Panels are ready', `${nextChapter.title}: ${nextChapter.panels.length} panels.`);
+      if (isOpen()) setChapterData(nextChapter);
+      if (!auto) void announce('Panels are ready', `${nextChapter.title}: ${nextChapter.panels.length} panels.`);
       addCustomChapters(slug, [nextChapter]);
       setCachedChapter(slug, nextChapter, activeProfileId);
-      const dataUrl = allChapterSummaries.find((c) => c.chapter_id === nextChapter.chapter_id)?.data_url ?? '';
-      if (!(await saveChapterToAccount(nextChapter, dataUrl))) {
+      if (!(await saveChapterToAccount(nextChapter, savedDataUrl)) && isOpen()) {
         setSplitError('Panels are cut on this device, but could not be saved to your account.');
       }
     } catch (err) {
-      setSplitError(err instanceof Error ? err.message : 'Panel splitting request failed.');
+      if (isOpen()) setSplitError(err instanceof Error ? err.message : 'Panel splitting request failed.');
     } finally {
       setSplittingPanels(false);
     }
   }, [chapterData, user, activeSeries, activeSeriesSlug, activeProfileId, allChapterSummaries, addCustomChapters, announce, saveChapterToAccount]);
+
+  // Whole pages are too small to read on a phone, so they are cut as soon as a chapter opens
+  useEffect(() => {
+    if (!chapterData || chapterData.chapter_id !== currentChapterId || splittingPanels || chapterConverting) return;
+    const onDevice = chapterData.panels[0]?.image_url.startsWith(DEVICE_PREFIX);
+    if (!onDevice && !(user && profileReady)) return;
+    if (autoCutRef.current.has(openChapterRef.current) || findWholePageIndexes(chapterData.panels).size === 0) return;
+    autoCutRef.current.add(openChapterRef.current);
+    void handleSplitCurrentChapterPanels(true);
+  }, [chapterData, currentChapterId, splittingPanels, chapterConverting, user, profileReady, handleSplitCurrentChapterPanels]);
 
   const handleReadFromLink = useCallback(
     async (url: string, englishTitle: string) => {
@@ -3047,14 +3098,6 @@ export default function App() {
     },
     [activeProfileId, librarySeries]
   );
-
-  const handleImportLocalChapter = useCallback((imported: ChapterData) => {
-    addCustomChapters(activeSeries?.series_slug ?? '', [imported]);
-    pendingScrollRestoreRef.current = null;
-    setActiveView('reader');
-    setCurrentChapterId(imported.chapter_id);
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [activeSeries?.series_slug, addCustomChapters]);
 
   const handleCheckUpdates = useCallback(async () => {
     if (!activeSeries) return;
@@ -3926,7 +3969,7 @@ export default function App() {
               </div>
             }
           >
-            <PipelineGuideView onOpenUploadModal={() => openUploadModal()} />
+            <PipelineGuideView onOpenMyComics={() => setActiveView('gallery')} />
           </Suspense>
         ) : activeView === 'island' ? (
           <Suspense
@@ -3960,9 +4003,7 @@ export default function App() {
         ) : !activeSeries && !chapterData && !loading && !error ? (
           <EmptyLibrary
             onSignIn={STORE_BUILD && !user ? () => void handleGoogleSignIn() : undefined}
-            onReadLink={STORE_BUILD ? undefined : () => setActiveView('gallery')}
-            onUploadPages={() => openUploadModal()}
-            onUploadProcessed={() => openUploadModal('python-folder')}
+            onOpenMyComics={() => setActiveView('gallery')}
           />
         ) : (
           <div className="w-full lg:max-w-6xl lg:mx-auto lg:px-6 lg:py-8 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10 items-start">
@@ -4154,7 +4195,7 @@ export default function App() {
                   />
                 </Suspense>
               ) : chapterData ? (
-                <div data-testid="panel-stream" className="w-full space-y-8 sm:space-y-10">
+                <PanelStream>
                   {chapterData.panels.map((panel, index) => (
                     <PanelStreamItem
                       key={panel.panel_id}
@@ -4179,7 +4220,7 @@ export default function App() {
                       onInspectSentence={handleInspectSentence}
                     />
                   ))}
-                </div>
+                </PanelStream>
               ) : (
                 <div
                   className="mx-4 sm:mx-6 my-8 p-6 rounded-2xl border space-y-4"
@@ -4195,8 +4236,8 @@ export default function App() {
                   </p>
                   <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
                     {STORE_BUILD
-                      ? 'Add page images or a PDF to start reading.'
-                      : 'Load the free episodes from the publisher, or upload your own PDF or page images.'}
+                      ? 'Add page images or a PDF in My comics to start reading.'
+                      : 'Load the free episodes from the publisher, or add your own pages in My comics.'}
                   </p>
                   <div className="flex flex-wrap gap-2.5">
                     {!STORE_BUILD && activeSeries && (
@@ -4215,7 +4256,7 @@ export default function App() {
                     )}
                     <button
                       type="button"
-                      onClick={() => openUploadModal()}
+                      onClick={() => setActiveView('gallery')}
                       className="min-h-[48px] px-5 rounded-xl border font-bold text-sm"
                       style={{
                         borderColor: 'var(--reader-border)',
@@ -4223,7 +4264,7 @@ export default function App() {
                         color: 'var(--reader-text)',
                       }}
                     >
-                      {STORE_BUILD ? 'Add a comic' : 'Upload PDF / Python'}
+                      My comics
                     </button>
                   </div>
                 </div>
@@ -4379,7 +4420,6 @@ export default function App() {
       <ChapterDrawer
         isOpen={isChapterDrawerOpen}
         initialTab={chapterDrawerTab}
-        seriesList={allSeries}
         activeSeries={activeSeries}
         chapters={allChapterSummaries}
         currentChapterId={currentChapterId}
@@ -4392,16 +4432,12 @@ export default function App() {
         showOriginalJp={settings.showOriginalJp}
         scrapeJob={activeScrapeJob}
         updateState={updateState}
-        onSelectSeries={handleSelectSeries}
         onAutoScrapeSeries={(s) => void handleAutoScrapeSeries(s)}
         onCheckUpdates={() => void handleCheckUpdates()}
         onSelectChapter={(id) => handleSelectChapter(id)}
         onToggleChapterRead={handleToggleChapterRead}
         onJumpToBookmark={handleJumpToBookmark}
         onDeleteBookmark={handleDeleteBookmark}
-        onImportLocalChapter={handleImportLocalChapter}
-        onOpenGallery={() => setActiveView('gallery')}
-        onOpenUploadModal={() => openUploadModal()}
         hasMoreChapters={Boolean(
           (activeSeries?.is_community || (user && profileReady)) && cloudChaptersHasMore
         )}

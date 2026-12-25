@@ -1,17 +1,14 @@
 import React from 'react';
-import { FileText, FolderUp, Link2, LogIn, type LucideIcon } from 'lucide-react';
+import { LibraryBig, LogIn, type LucideIcon } from 'lucide-react';
 
 interface EmptyLibraryProps {
   /** Present in the phone app while signed out. */
   onSignIn?: () => void;
-  /** Absent in the store edition, which does not read publisher links. */
-  onReadLink?: () => void;
-  onUploadPages: () => void;
-  onUploadProcessed: () => void;
+  onOpenMyComics: () => void;
 }
 
 /** First screen when the reader has no comics. KanaPanel ships none of its own. */
-export const EmptyLibrary: React.FC<EmptyLibraryProps> = ({ onSignIn, onReadLink, onUploadPages, onUploadProcessed }) => {
+export const EmptyLibrary: React.FC<EmptyLibraryProps> = ({ onSignIn, onOpenMyComics }) => {
   const choices: Array<{ icon: LucideIcon; title: string; text: string; onClick?: () => void }> = [
     {
       icon: LogIn,
@@ -20,22 +17,10 @@ export const EmptyLibrary: React.FC<EmptyLibraryProps> = ({ onSignIn, onReadLink
       onClick: onSignIn,
     },
     {
-      icon: Link2,
-      title: 'Read from a link',
-      text: 'Paste a free episode link. The author and publisher are credited.',
-      onClick: onReadLink,
-    },
-    {
-      icon: FileText,
-      title: 'Add a PDF or images',
-      text: 'Use pages from a comic you own.',
-      onClick: onUploadPages,
-    },
-    {
-      icon: FolderUp,
-      title: 'Add processed manga',
-      text: 'Open a comic already made with the KanaPanel pipeline.',
-      onClick: onUploadProcessed,
+      icon: LibraryBig,
+      title: 'My comics',
+      text: 'Add a comic there, then read it here.',
+      onClick: onOpenMyComics,
     },
   ];
 
@@ -47,7 +32,7 @@ export const EmptyLibrary: React.FC<EmptyLibraryProps> = ({ onSignIn, onReadLink
     >
       <div className="space-y-2">
         <h1 id="empty-library-heading" className="text-3xl font-bold">
-          Add your first comic
+          No comics yet
         </h1>
         <p className="text-lg leading-relaxed">KanaPanel does not come with comics. You choose what to read.</p>
       </div>

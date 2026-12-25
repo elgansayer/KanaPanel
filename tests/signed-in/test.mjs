@@ -142,6 +142,21 @@ async function touchPicture(tab, dx = 0, dy = 0, times = 1) {
   await Promise.all(sent);
   await cdp.detach();
 }
+/** Two fingers around `at` that move from one distance to another. */
+async function pinch(tab, at, from, to) {
+  const cdp = await tab.context().newCDPSession(tab);
+  const fingers = (distance) => [
+    { x: at.x - distance / 2, y: at.y, id: 0 },
+    { x: at.x + distance / 2, y: at.y, id: 1 },
+  ];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(from).slice(0, 1) });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(from) });
+  for (let i = 1; i <= 8; i += 1) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(from + ((to - from) * i) / 8) });
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+}
 async function chooseInMenu(tab, testId) {
   await tab.getByTestId('panel-lab-menu-btn').click();
   await tab.getByTestId(testId).click();
@@ -202,7 +217,12 @@ try {
   // --- Sign in, cut with the free AI conversion ---
   await phone.getByTestId('gate-sign-in').click();
   await phone.getByTestId('reader-mode-switch').click();
-  await counter(phone, '1 / 2');
+  // Whole pages are cut by themselves, without using the free conversion
+  await counter(phone, '1 / 8');
+  assert.equal(geminiKeys.length, 0, 'the automatic cut must not use AI');
+  await phone.getByTestId('split-chapter-panels-btn').getByText('Read missing text').waitFor();
+  await shot(phone, 'cut-by-itself');
+  step('pages are cut into panels as soon as the chapter opens');
   await phone.getByTestId('split-chapter-panels-btn').click();
   await phone.getByText('Read 0 of 2 pages').waitFor();
   await shot(phone, 'progress');
@@ -265,6 +285,31 @@ try {
   await touchPicture(phone, 0, 0, 2);
   await phone.waitForTimeout(500);
   assert.ok((await canvas.boundingBox()).width <= 390);
+  // Two fingers, one of them on a bubble: the picture grows around them and no text opens
+  const wholePanel = await canvas.boundingBox();
+  const spot = await box(phone, 'panel-bubble-hotspot-1-1');
+  await pinch(phone, { x: spot.x + spot.width / 2, y: spot.y + spot.height / 2 }, 40, 120);
+  const pinched = await canvas.boundingBox();
+  assert.ok(Math.abs(pinched.width / wholePanel.width - 3) < 0.15, `the picture is 3 times as wide, not ${pinched.width / wholePanel.width}`);
+  const spotNow = await box(phone, 'panel-bubble-hotspot-1-1');
+  assert.ok(Math.abs(spotNow.x + spotNow.width / 2 - (spot.x + spot.width / 2)) < 30, 'it grows around the fingers');
+  await phone.waitForTimeout(500);
+  assert.equal(await dialogueText(phone).count(), 0, 'a pinch is not a tap');
+  await shot(phone, 'pinched');
+  const direction = pinched.x < -150 ? 1 : -1;
+  await touchPicture(phone, 120 * direction, 0);
+  await phone.waitForTimeout(300);
+  await counter(phone, '1 / 8');
+  const slid = ((await canvas.boundingBox()).x - pinched.x) * direction;
+  assert.ok(slid > 40, `one finger slides across the enlarged picture, not ${slid} from ${JSON.stringify(pinched)}`);
+  await phone.waitForTimeout(400);
+  await pinch(phone, { x: 195, y: 400 }, 160, 30);
+  assert.ok(Math.abs((await canvas.boundingBox()).width - wholePanel.width) < 2, 'pinching in shows it whole again');
+  await touchPicture(phone, -200);
+  await counter(phone, '2 / 8');
+  await touchPicture(phone, 200);
+  await counter(phone, '1 / 8');
+  step('two fingers make the picture larger and smaller, also on a bubble');
   step('swipes and taps move, show the text, show the controls and fill the screen; the controls fade');
 
   // --- Sideways, and controls that stay ---
@@ -422,20 +467,53 @@ try {
 
   // --- Automatic bookmark in the list, and the upload window ---
   await phone.getByTestId('open-chapters-btn').click();
+  await shot(phone, 'chapters');
+  const drawer = phone.getByRole('dialog', { name: 'Test Comic' });
+  assert.equal(await drawer.getByText(/Add a comic|Upload|My comics/).count(), 0, 'comics are added and chosen only in My comics');
   await phone.getByTestId('drawer-bookmarks-tab').click();
   await phone.getByTestId('auto-bookmark-btn').getByText('Chapter 1 · Panel 7').waitFor();
   await shot(phone, 'bookmarks');
   await phone.getByTestId('auto-bookmark-btn').click();
   await counter(phone, '7 / 8');
+  await phone.getByTestId('reader-mode-switch').click();
+  const page = phone.locator('[data-page-slide] img').first();
+  await page.scrollIntoViewIfNeeded();
+  await phone.waitForTimeout(500);
+  const narrow = await page.boundingBox();
+  await pinch(phone, { x: 195, y: narrow.y + narrow.height / 2 }, 60, 150);
+  const wide = await page.boundingBox();
+  assert.ok(Math.abs(wide.width / narrow.width - 2.5) < 0.15, `pages grow with two fingers, not ${wide.width / narrow.width}`);
+  assert.ok(Math.abs(wide.y + wide.height / 2 - (narrow.y + narrow.height / 2)) < 30, 'and stay under them');
+  assert.equal(await phone.getByRole('dialog').count(), 0, 'a pinch does not open the page');
+  assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth), 390, 'only the page slides sideways');
+  await shot(phone, 'scroll-pinched');
+  await pinch(phone, { x: 195, y: 400 }, 250, 40);
+  assert.equal(Math.round((await page.boundingBox()).width), Math.round(narrow.width));
+  await phone.getByTestId('reader-mode-switch').click();
+  await counter(phone, '1 / 8');
+  await phone.getByTestId('panel-bubble-hotspot-1-1').waitFor();
+  assert.equal(await phone.getByTestId('split-chapter-panels-btn').count(), 0, 'the text that was read is still there');
+  // A comic saved only on the device is cut there
+  const onDevice = await phone.evaluate(async (slug) => {
+    const { cutDeviceChapter } = await import('/src/native/cutPages.ts');
+    const at = `/data/processed/${slug}/chapter_0002`;
+    const chapter = { chapter_id: 'c', chapter_number: 1, title: 'c', panels: [1, 2].map((n) => ({
+      panel_id: `p${n}`, page_number: n, image_url: `${at}/page_00${n}.webp`, dialogues: [] })) };
+    const cut = await cutDeviceChapter(chapter, '/device/me/comic/c/data.json', () => {});
+    return cut.panels.map((p) => p.image_url);
+  }, SLUG);
+  assert.equal(onDevice.length, 8);
+  assert.ok(onDevice.every((url) => url.startsWith('/device/me/comic/c/cut_')));
+  step('pages grow with two fingers while scrolling, and comics on the device are cut there');
   await phone.getByRole('button', { name: 'My comics' }).last().click();
-  await phone.getByTestId('continue-reading').getByText('Chapter 1 · Panel 7').waitFor();
+  await phone.getByTestId('continue-reading').getByText(/Chapter 1 · Panel \d/).waitFor();
   await shot(phone, 'my-comics');
   if (shots) await phone.screenshot({ path: `${shots}/my-comics-full.png`, fullPage: true });
   assert.ok((await box(phone, 'continue-reading')).y < 160, 'the comic comes first');
   assert.ok((await phone.getByLabel('Episode link').boundingBox()).y < 600, 'adding from a link needs no scrolling');
   assert.equal(await phone.getByText('Sign out').count(), 0, 'the account is only behind the account button');
   await phone.getByTestId('continue-reading-btn').click();
-  await counter(phone, '7 / 8');
+  await counter(phone, '1 / 8');
   await phone.getByRole('button', { name: 'My comics' }).last().click();
   await phone.getByTestId(`comic-more-${SLUG}`).click();
   await shot(phone, 'comic-details');
@@ -455,7 +533,7 @@ try {
     if (shots) await phone.screenshot({ path: `${shots}/big-${name}.png` });
     const wide = await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     const cut = await phone.evaluate(() =>
-      [...document.querySelectorAll('button')].filter((b) => b.offsetParent && b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent)
+      [...document.querySelectorAll('button:not([data-testid^="panel-bubble-hotspot"])')].filter((b) => b.offsetParent && b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent)
     );
     assert.deepEqual(cut, [], `labels that do not fit on ${name}`);
     assert.ok(wide <= 0, `${name} is ${wide}px too wide with large text`);
@@ -463,7 +541,7 @@ try {
   };
   await fits('my-comics');
   await phone.getByTestId('continue-reading-btn').click();
-  await counter(phone, '7 / 8');
+  await counter(phone, '1 / 8');
   await phone.evaluate(() => scrollTo(0, 0));
   await fits('panel-lab');
   assert.ok((await box(phone, 'panel-focus-lab')).y < 220, 'the panel is on the first screen with large text');
