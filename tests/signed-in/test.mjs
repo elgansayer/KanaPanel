@@ -117,7 +117,7 @@ async function openDevice(viewport, options = {}, prepare = async () => site) {
   return tab;
 }
 const counter = (tab, text) =>
-  tab.getByTestId('panel-lab-counter').filter({ hasText: text }).waitFor({ timeout: 20_000 });
+  tab.getByTestId('panel-lab-counter').filter({ hasText: text.replaceAll(' ', '') }).waitFor({ timeout: 20_000 });
 
 // --- Panel Lab, used with real touches ---
 const lab = (tab) => tab.getByTestId('panel-focus-lab');
@@ -241,7 +241,13 @@ try {
   assert.ok(withText.height > 560, `the picture keeps most of the screen beside the text, not ${withText.height}px`);
   await phone.getByTestId('panel-lab-menu-btn').tap();
   await shot(phone, 'menu');
-  await phone.getByRole('button', { name: 'Close menu' }).tap();
+  await phone.getByTestId('panel-lab-display').tap();
+  await phone.getByRole('dialog').getByText('Text Size').waitFor();
+  await phone.waitForTimeout(300);
+  await shot(phone, 'text-options');
+  await phone.keyboard.press('Escape');
+  await phone.getByText('Text Size').waitFor({ state: 'hidden' });
+  await dialogueText(phone).waitFor();
   await chooseInMenu(phone, 'panel-lab-bubble-zoom-toggle');
   const canvas = phone.getByTestId('panel-canvas-1');
   await phone.waitForFunction((el) => /scale\([1-4]/.test(el.style.transform), await canvas.elementHandle());
@@ -544,6 +550,7 @@ try {
   await counter(phone, '1 / 8');
   await phone.evaluate(() => scrollTo(0, 0));
   await fits('panel-lab');
+  assert.ok((await box(phone, 'panel-lab-bottom-dock')).height < 80, 'the controls keep one row with large text');
   assert.ok((await box(phone, 'panel-focus-lab')).y < 220, 'the panel is on the first screen with large text');
   await phone.getByTestId('panel-lab-menu-btn').click();
   await fits('menu');

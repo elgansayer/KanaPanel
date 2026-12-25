@@ -4169,6 +4169,7 @@ export default function App() {
                       setChapterDrawerTab('chapters');
                       setIsChapterDrawerOpen(true);
                     }}
+                    onOpenDisplay={() => setIsDisplayDrawerOpen(true)}
                     onOpenStream={() => {
                       setLabFullScreen(false);
                       setReaderViewMode('stream');

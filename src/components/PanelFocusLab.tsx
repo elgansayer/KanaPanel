@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
+  ALargeSmall,
   Bookmark,
   BookmarkCheck,
   BookOpen,
@@ -78,6 +79,8 @@ interface PanelFocusLabProps {
   fullScreen: boolean;
   onFullScreenChange: (fullScreen: boolean) => void;
   onOpenChapters: () => void;
+  /** Text size, script, translations and colours. The top bar is out of reach in full screen. */
+  onOpenDisplay: () => void;
   onOpenStream: () => void;
   onRequestSplitPanels: () => void;
   onSpeakText: (params: {
@@ -353,6 +356,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   fullScreen,
   onFullScreenChange,
   onOpenChapters,
+  onOpenDisplay,
   onOpenStream,
   onRequestSplitPanels,
   onSpeakText,
@@ -824,6 +828,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   const nextEnds = !nextIsBubble && isLastPanel;
 
   const menuItems: PanelLabMenuItem[] = [
+    { icon: ALargeSmall, label: 'Text and display', testId: 'panel-lab-display', onSelect: onOpenDisplay },
     { icon: Columns2, label: 'Swipe', testId: 'panel-lab-mode-swipe', on: navMode === 'swipe', onSelect: () => setNavMode('swipe') },
     { icon: Rows3, label: 'Scroll', testId: 'panel-lab-mode-scroll', on: navMode === 'scroll', onSelect: () => setNavMode('scroll') },
     { icon: Maximize, label: 'Full screen', testId: 'panel-lab-full-screen', on: fullScreen, onSelect: () => setFullScreen(!fullScreen) },
@@ -1257,11 +1262,10 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
 
           <div
             data-testid="panel-lab-counter"
-            className={textOpen ? 'sr-only' : 'px-1 text-sm font-bold tabular-nums whitespace-nowrap'}
+            className={textOpen ? 'sr-only' : 'text-sm font-bold tabular-nums tracking-tight whitespace-nowrap'}
           >
-            {safeIndex + 1} / {totalPanels}
+            {safeIndex + 1}/{totalPanels}
           </div>
-          {!textOpen && <div className="flex-1" />}
 
           {!textOpen && activeDialogues.length > 0 && (
             <button
@@ -1269,7 +1273,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
               data-testid="panel-lab-text-toggle-btn"
               aria-label={`Show text (${activeDialogues.length})`}
               onClick={() => openText(0)}
-              className={iconButton}
+              className={`${iconButton} ml-auto`}
               style={plainStyle}
             >
               <MessageSquareText className="w-5 h-5" aria-hidden="true" />
@@ -1278,7 +1282,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
 
           {/* The pair follows the swipe direction */}
           <div
-            className={`flex items-center justify-end gap-1 ${textOpen ? 'flex-1 min-w-[128px]' : ''} ${leftStep < 0 ? 'flex-row-reverse' : ''}`}
+            className={`flex items-center justify-end gap-1 ${textOpen ? 'flex-1 min-w-[128px]' : activeDialogues.length > 0 ? '' : 'ml-auto'} ${leftStep < 0 ? 'flex-row-reverse' : ''}`}
           >
             <button
               type="button"
