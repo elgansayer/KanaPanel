@@ -84,6 +84,10 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
         </p>
       )}
 
+      {seriesList.length === 0 && (
+        <p className="text-lg leading-relaxed">No comics yet. Choose “Add a comic” to use your own PDF or page images.</p>
+      )}
+
       <ul className="space-y-3">
         {seriesList.map((series) => {
           const onDevice = series.manifest_url.startsWith(DEVICE_PREFIX);
@@ -120,7 +124,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
                     {[
                       series.original_author,
                       `${series.chapter_count} chapter${series.chapter_count === 1 ? '' : 's'}`,
-                      onDevice ? 'On this device' : 'Sample',
+                      onDevice && 'On this device',
                     ]
                       .filter(Boolean)
                       .join(' · ')}

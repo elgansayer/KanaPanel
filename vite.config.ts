@@ -22,8 +22,8 @@ const WEB_ONLY_SCREENS = new Set([
 ]);
 
 /**
- * Store edition (`vite build --mode mobile`): ships its own fonts, has no service worker, and takes
- * public files from mobile/public, so no web sample or scraped data can reach the app bundle.
+ * Store edition (`vite build --mode mobile`): ships its own fonts, has no service worker, and
+ * copies no public files, so no web data can reach the app bundle.
  */
 function mobilePlugins(): Plugin[] {
   return [
@@ -62,7 +62,7 @@ export default defineConfig(({ mode }) => {
   if (mode === 'mobile') {
     return {
       plugins: [react(), tailwindcss(), ...mobilePlugins()],
-      publicDir: 'mobile/public',
+      publicDir: false,
       build: { outDir: 'dist-mobile', emptyOutDir: true },
       resolve: { alias: { '@': path.resolve(__dirname, '.') } },
     };
@@ -221,7 +221,7 @@ export default defineConfig(({ mode }) => {
         },
       }),
       // Serve locally processed pipeline output from ./data/processed if present,
-      // falling back cleanly to bundled ./public/data/processed sample chapters.
+      // falling back to ./public/data/processed.
       {
         name: 'serve-local-processed-data',
         configureServer(server) {

@@ -1,4 +1,4 @@
-// Renders the sample comic, launcher icons and store graphics. Run: node mobile/art/render.mjs
+// Renders launcher icons and store graphics. Run: node mobile/art/render.mjs
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -12,11 +12,10 @@ const save = async (svg, w, h, file) => {
   await sharp(Buffer.from(svg), { density: 192 }).resize(w, h).png().toFile(file);
 };
 
-// 1. Sample comic
+// 1. Sample art, used only in the store graphics
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kanapanel-art-'));
 execFileSync('python3', [at('mobile/art/make_sample.py'), tmp]);
-const sample = at('mobile/public/bundled/ame-no-hi-no-neko');
-fs.mkdirSync(sample, { recursive: true });
+const sample = tmp;
 for (let i = 1; i <= 5; i += 1) {
   // Ink art: 16 greys, stored losslessly, is sharper and four times smaller than lossy WebP.
   const { data, info } = await sharp(path.join(tmp, `panel_${i}.svg`))
