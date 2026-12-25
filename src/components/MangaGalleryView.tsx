@@ -620,7 +620,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
           [
             { id: 'all', label: `All Manga (${seriesList.length})` },
             { id: 'community', label: `Community Uploads (${communityCount})` },
-            { id: 'portals', label: `From links (${seriesList.length - communityCount})` },
+            { id: 'portals', label: `My library (${seriesList.length - communityCount})` },
           ] as const
         ).map((tab) => {
           const active = galleryTab === tab.id;
