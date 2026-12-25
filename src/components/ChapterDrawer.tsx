@@ -202,7 +202,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
               {activeSeries ? activeSeries.english_title : 'Chapters'}
             </h2>
             <p className="text-xs truncate mt-0.5" style={{ color: 'var(--reader-text-muted)' }}>
-              {activeSeries ? `${activeSeries.series_title} · ${readChapters.length}/${chapters.length} read` : 'Select a chapter'}
+              {activeSeries ? `${activeSeries.series_title} · ${chapters.filter((ch) => readChapters.includes(ch.chapter_id)).length}/${chapters.length} read` : 'Select a chapter'}
             </p>
           </div>
           <button
