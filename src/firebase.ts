@@ -9,7 +9,9 @@ import {
   GoogleAuthProvider,
   indexedDBLocalPersistence,
   initializeAuth,
+  reauthenticateWithCredential,
   reauthenticateWithPopup,
+  signInWithCredential,
   signInWithPopup,
   signInWithRedirect,
   signOut,
@@ -26,6 +28,8 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
+import { clearNativeGoogleSession, getNativeGoogleCredential } from './native/nativeAuth';
+import { isNativeApp } from './native/platform';
 import { resolveFirebaseAuthDomain } from './utils/authHelpers';
 
 const viteEnv = (import.meta as { env?: Record<string, string | undefined> }).env;
@@ -67,7 +71,8 @@ function createResilientAuth(): Auth {
   try {
     return initializeAuth(app, {
       persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
-      popupRedirectResolver: browserPopupRedirectResolver,
+      // The resolver loads Google's web sign-in script, which cannot work inside a web view.
+      popupRedirectResolver: isNativeApp ? undefined : browserPopupRedirectResolver,
     });
   } catch {
     return getAuth(app);
@@ -133,7 +138,7 @@ export function handleFirestoreError(
 
 let activeSignInPromise: Promise<User | null> | null = null;
 
-if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined' && !isNativeApp) {
   void getRedirectResult(auth, browserPopupRedirectResolver).catch(() => {
     // Ignore benign no-pending-redirect states on startup
   });
@@ -145,6 +150,9 @@ export async function signInWithGoogle(): Promise<User | null> {
   }
   activeSignInPromise = (async () => {
     try {
+      if (isNativeApp) {
+        return (await signInWithCredential(auth, await getNativeGoogleCredential())).user;
+      }
       const result = await signInWithPopup(auth, googleProvider, browserPopupRedirectResolver);
       return result.user;
     } catch (err) {
@@ -169,6 +177,7 @@ export async function signInWithGoogle(): Promise<User | null> {
 
 export async function signOutUser(): Promise<void> {
   await signOut(auth);
+  if (isNativeApp) await clearNativeGoogleSession();
 }
 
 export async function getFirebaseAuthHeaders(): Promise<Record<string, string>> {
@@ -190,7 +199,11 @@ export async function deleteCurrentAuthUser(): Promise<void> {
   } catch (err) {
     const code = (err as { code?: string })?.code ?? '';
     if (code === 'auth/requires-recent-login') {
-      await reauthenticateWithPopup(current, googleProvider);
+      if (isNativeApp) {
+        await reauthenticateWithCredential(current, await getNativeGoogleCredential());
+      } else {
+        await reauthenticateWithPopup(current, googleProvider);
+      }
       await deleteUser(current);
       return;
     }

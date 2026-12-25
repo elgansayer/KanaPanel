@@ -1,0 +1,70 @@
+import React from 'react';
+import { HOSTED_DELETION_URL, HOSTED_PRIVACY_URL, SUPPORT_EMAIL } from './storeBuild';
+
+const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
+  <section className="space-y-1.5">
+    <h4 className="text-base font-bold">{title}</h4>
+    <div className="text-sm leading-relaxed space-y-1.5">{children}</div>
+  </section>
+);
+
+const Link: React.FC<{ href: string; children: React.ReactNode }> = ({ href, children }) => (
+  <a href={href} target="_blank" rel="noopener noreferrer" className="underline font-bold">
+    {children}
+  </a>
+);
+
+export const StorePrivacyText: React.FC = () => (
+  <div className="space-y-4" role="tabpanel" aria-label="Privacy policy">
+    <h3 className="text-lg font-bold">Privacy</h3>
+    <Section title="Without an account">
+      <p>Your comics, settings, bookmarks and saved words stay on this device.</p>
+    </Section>
+    <Section title="When you sign in with Google">
+      <p>
+        We receive your name, email address, profile photo and account ID. Your settings, reading progress, bookmarks
+        and saved words sync to your private account. Comics stay on this device.
+      </p>
+    </Section>
+    <Section title="AI features">
+      <p>
+        When you ask for a translation, cloud audio or AI reading, that text or those pages go to the KanaPanel server
+        and to Google Gemini. The server keeps temporary copies of AI-read pages; it does not publish them.
+      </p>
+    </Section>
+    <Section title="No ads, no selling">
+      <p>KanaPanel has no ads, no analytics and no purchases, and never sells your data.</p>
+    </Section>
+    <p className="text-sm">
+      <Link href={HOSTED_PRIVACY_URL}>Read the full privacy policy</Link>
+      {' · '}
+      <Link href={HOSTED_DELETION_URL}>Delete your account</Link>
+    </p>
+    <p className="text-sm">
+      Questions: <Link href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</Link>
+    </p>
+  </div>
+);
+
+export const StoreTermsText: React.FC = () => (
+  <div className="space-y-4" role="tabpanel" aria-label="Terms of use">
+    <h3 className="text-lg font-bold">Terms of use</h3>
+    <Section title="Your comics">
+      <p>Only add comics you own or have permission to use. They are never shared with other people.</p>
+    </Section>
+    <Section title="AI results">
+      <p>
+        AI can misread or mistranslate. Use the Report button under a result to tell us about an offensive or wrong
+        one.
+      </p>
+    </Section>
+    <Section title="AI allowance">
+      <p>
+        Each account can convert a small number of comics with AI for free. A failed conversion does not count.
+      </p>
+    </Section>
+    <Section title="Availability">
+      <p>KanaPanel is an independent open-source project, provided as is.</p>
+    </Section>
+  </div>
+);

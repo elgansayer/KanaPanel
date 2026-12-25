@@ -12,6 +12,9 @@ import {
   X,
 } from 'lucide-react';
 
+import { StorePrivacyText, StoreTermsText } from '../native/StoreLegalText';
+import { STORE_BUILD } from '../native/storeBuild';
+
 export type AccountLegalTab = 'account' | 'privacy' | 'terms';
 
 interface AccountLegalModalProps {
@@ -283,7 +286,7 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                     }}
                   >
                     <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>{clearingLocal ? 'Clearing...' : 'Clear Local Profile Cache'}</span>
+                    <span>{clearingLocal ? 'Clearing...' : STORE_BUILD ? 'Clear this device (deletes comics)' : 'Clear Local Profile Cache'}</span>
                   </button>
                 </div>
               </div>
@@ -394,7 +397,10 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
             </div>
           )}
 
-          {activeTab === 'privacy' && (
+          {STORE_BUILD && activeTab === 'privacy' && <StorePrivacyText />}
+          {STORE_BUILD && activeTab === 'terms' && <StoreTermsText />}
+
+          {!STORE_BUILD && activeTab === 'privacy' && (
             <div className="space-y-4" role="tabpanel" aria-label="Privacy policy">
               <h3 className="text-base font-bold">KanaPanel Privacy Policy</h3>
               <p className="text-xs" style={{ color: 'var(--reader-text-muted)' }}>
@@ -443,7 +449,7 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
             </div>
           )}
 
-          {activeTab === 'terms' && (
+          {!STORE_BUILD && activeTab === 'terms' && (
             <div className="space-y-4" role="tabpanel" aria-label="Terms of service">
               <h3 className="text-base font-bold">Terms of Use &amp; Content Notice</h3>
 

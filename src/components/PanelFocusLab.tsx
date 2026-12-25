@@ -19,6 +19,8 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import type { ChapterData, DialogueEntry, PanelData, ReaderSettings } from '../types/reader';
+import { resolveMediaUrl } from '../native/devicePaths';
+import { STORE_BUILD } from '../native/storeBuild';
 import {
   resolveDialogueRomaji,
   resolveDialogueTokens,
@@ -145,7 +147,7 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
 
         <img
           ref={imgRef}
-          src={panel.image_url}
+          src={resolveMediaUrl(panel.image_url)}
           alt={panel.alt || `Manga panel ${panelNumber} of ${totalPanels}`}
           draggable={false}
           referrerPolicy="no-referrer"
@@ -527,7 +529,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
 
         {/* Backend Panel Splitter button when pages haven't been cut yet */}
         <div className="flex items-center gap-2">
-          {canSplitMore ? (
+          {STORE_BUILD ? null : canSplitMore ? (
             <button
               type="button"
               disabled={splittingPanels}
@@ -620,7 +622,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
             >
               {activeDialogues.length > 0
                 ? 'Swipe or use arrows to move between panels · Tap any numbered bubble or the Text button below to read'
-                : 'Silent panel · Swipe or use arrows for the next panel'}
+                : 'No text to read for this panel · Swipe or use arrows for the next panel'}
             </p>
           )}
         </div>
@@ -701,7 +703,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
       {/* Sticky Bottom Text Dock & Panel Controls */}
       <div
         data-testid="panel-lab-bottom-dock"
-        className="sticky bottom-[56px] sm:bottom-0 z-30 border-t shadow-lg"
+        className="sticky bottom-[var(--tab-bar-height,56px)] sm:bottom-0 z-30 border-t shadow-lg"
         style={{
           borderColor: 'var(--reader-border)',
           backgroundColor: 'var(--reader-surface)',

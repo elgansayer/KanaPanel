@@ -22,6 +22,8 @@ import type {
   SeriesUpdateResult,
 } from '../types/reader';
 import { formatChapterOrderLabel } from '../utils/ordering';
+import { resolveMediaUrl } from '../native/devicePaths';
+import { STORE_BUILD } from '../native/storeBuild';
 import { validateChapterJson } from '../utils/readerState';
 
 interface ChapterDrawerProps {
@@ -121,6 +123,15 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
     });
   }, [chapters, chapterQuery, readFilter, readSet]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const isScraping = scrapeJob?.status === 'running';
@@ -205,7 +216,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
           <section aria-label="Switch manga series" className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-bold" style={{ color: 'var(--reader-text-muted)' }}>
-                Manga Series ({seriesList.length})
+                {STORE_BUILD ? 'Comics' : 'Manga Series'} ({seriesList.length})
               </h3>
               <button
                 type="button"
@@ -215,7 +226,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                 }}
                 className="text-xs font-bold underline min-h-[32px] px-1"
               >
-                Open Full Gallery
+                {STORE_BUILD ? 'My comics' : 'Open Full Gallery'}
               </button>
             </div>
 
@@ -237,7 +248,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                   >
                     {series.cover_image_url && (
                       <img
-                        src={series.cover_image_url}
+                        src={resolveMediaUrl(series.cover_image_url)}
                         alt=""
                         className="w-6 h-6 rounded-md object-cover shrink-0"
                       />
@@ -250,7 +261,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
           </section>
 
           {/* Compact Auto-Scrape & Update Bar */}
-          {activeSeries && (
+          {!STORE_BUILD && activeSeries && (
             <section
               aria-labelledby="update-series-heading"
               className="rounded-xl border p-3 space-y-2.5"
@@ -687,7 +698,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
             aria-label="Import local chapter data.json"
           />
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className={STORE_BUILD ? 'grid gap-2' : 'grid grid-cols-2 gap-2'}>
             <button
               type="button"
               onClick={() => {
@@ -701,10 +712,10 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
               }}
             >
               <FolderUp className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">Upload Folder</span>
+              <span className="truncate">{STORE_BUILD ? 'Add a comic' : 'Upload Folder'}</span>
             </button>
 
-            <button
+            {!STORE_BUILD && (<button
               type="button"
               onClick={() => fileInputRef.current?.click()}
               className="min-h-[44px] px-3 rounded-xl border font-semibold text-xs flex items-center justify-center gap-1.5"
@@ -716,7 +727,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
             >
               <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span className="truncate">Load data.json</span>
-            </button>
+            </button>)}
           </div>
 
           {importError && (

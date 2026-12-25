@@ -1,0 +1,27 @@
+name: iOS build
+
+on:
+  pull_request:
+    paths: ['ios/**', 'src/**', 'package.json', 'vite.config.ts', 'capacitor.config.ts', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-audit --no-fund --legacy-peer-deps --no-package-lock
+      - run: npm run sync:mobile
+      - name: Compile for the simulator
+        working-directory: ios/App
+        run: >
+          xcodebuild build -project App.xcodeproj -scheme App
+          -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO

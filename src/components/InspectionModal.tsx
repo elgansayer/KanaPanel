@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import {
   Bookmark,
   BookmarkCheck,
+  Flag,
   Loader2,
   LogIn,
   Minus,
@@ -12,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ReaderSettings } from '../types/reader';
+import { buildAiReportMailto, STORE_BUILD } from '../native/storeBuild';
 import {
   clampTranslationScale,
   getFontCssFamily,
@@ -427,6 +429,23 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
             </div>
           ) : null}
         </div>
+
+        {STORE_BUILD && target.translation && (
+          <a
+            href={buildAiReportMailto({
+              kana: target.kana,
+              original: target.originalJp,
+              translation: target.translation,
+            })}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="min-h-[48px] px-4 rounded-xl border text-sm font-bold inline-flex items-center gap-2"
+            style={{ borderColor: 'var(--reader-text-muted)' }}
+          >
+            <Flag className="w-4 h-4 shrink-0" aria-hidden="true" />
+            Report this AI result
+          </a>
+        )}
 
         {/* Save to Language Island CTA */}
         <div className="pt-1">

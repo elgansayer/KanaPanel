@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">KanaPanel</string>
+    <string name="title_activity_main">KanaPanel</string>
+    <string name="package_name">app.kanapanel.reader</string>
+    <string name="custom_url_scheme">app.kanapanel.reader</string>
+</resources>
