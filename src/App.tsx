@@ -10,6 +10,7 @@ import {
   LayoutGrid,
   LogIn,
   RefreshCw,
+  Scissors,
   SlidersHorizontal,
   Terminal,
   X,
@@ -189,6 +190,9 @@ const PanelLightbox = lazy(() =>
 const ReportContentModal = lazy(() =>
   import('./components/ReportContentModal').then((m) => ({ default: m.ReportContentModal }))
 );
+const PanelFocusLab = lazy(() =>
+  import('./components/PanelFocusLab').then((m) => ({ default: m.PanelFocusLab }))
+);
 
 const inFlightChapterFetches = new Map<string, Promise<ChapterData>>();
 const inFlightWordLookups = new Map<string, Promise<CachedWordTranslation>>();
@@ -208,6 +212,7 @@ function prefetchChapterImages(chapter: ChapterData, limit = 2): void {
 }
 
 type ActiveView = 'reader' | 'gallery' | 'island' | 'pipeline';
+type ReaderViewMode = 'stream' | 'panel-lab';
 
 const PROFILE_STORAGE_KEYS = [
   SETTINGS_STORAGE_KEY,
@@ -416,6 +421,9 @@ export default function App() {
   });
   const [chapterConverting, setChapterConverting] = useState(false);
   const [chapterConvertError, setChapterConvertError] = useState<string | null>(null);
+  const [readerViewMode, setReaderViewMode] = useState<ReaderViewMode>('stream');
+  const [splittingPanels, setSplittingPanels] = useState(false);
+  const [splitError, setSplitError] = useState<string | null>(null);
   const [inspectionTarget, setInspectionTarget] = useState<InspectionTarget | null>(null);
   const wordTranslateReqRef = useRef(0);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
@@ -2397,6 +2405,60 @@ export default function App() {
     }
   }, [activeSeries, chapterData, user, profileReady, activeProfileId, allChapterSummaries.length]);
 
+  useEffect(() => {
+    setSplitError(null);
+  }, [activeSeriesSlug, currentChapterId]);
+
+  const handleSplitCurrentChapterPanels = useCallback(async () => {
+    if (!chapterData || chapterData.panels.length === 0) return;
+    setSplittingPanels(true);
+    setSplitError(null);
+    try {
+      const authHeaders = user ? await getFirebaseAuthHeaders() : {};
+      const slug = activeSeries?.series_slug || activeSeriesSlug || 'chapter';
+      const res = await fetch(resolveApiUrl('/api/panels/split-chapter'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
+        body: JSON.stringify({
+          seriesSlug: slug,
+          chapterId: chapterData.chapter_id,
+          chapterTitle: chapterData.title,
+          panels: chapterData.panels,
+          useAi: Boolean(user),
+        }),
+      });
+      const payload = (await res.json()) as {
+        panels?: PanelData[];
+        panelSplitMode?: ChapterData['panel_split_mode'];
+        error?: string;
+      };
+      if (!res.ok) {
+        const errMsg = payload.error || 'Could not cut manga pages into panels.';
+        if (res.status === 401 || res.status === 429) {
+          setActionNotice({ message: errMsg, requiresAuth: res.status === 401 });
+        }
+        setSplitError(errMsg);
+        return;
+      }
+      if (!Array.isArray(payload.panels) || payload.panels.length === 0) {
+        setSplitError('No panels were returned for this chapter.');
+        return;
+      }
+      const nextChapter = normalizeChapterData({
+        ...chapterData,
+        panels: payload.panels,
+        panel_split_mode: payload.panelSplitMode ?? chapterData.panel_split_mode,
+      });
+      setChapterData(nextChapter);
+      setCustomChapters((prev) => ({ ...prev, [nextChapter.chapter_id]: nextChapter }));
+      setCachedChapter(slug, nextChapter, activeProfileId);
+    } catch (err) {
+      setSplitError(err instanceof Error ? err.message : 'Panel splitting request failed.');
+    } finally {
+      setSplittingPanels(false);
+    }
+  }, [chapterData, user, activeSeries, activeSeriesSlug, activeProfileId]);
+
   const handleAddAndAutoScrape = useCallback(
     async (series: SeriesEntry) => {
       setCustomSeries((prev) => [
@@ -3511,6 +3573,53 @@ export default function App() {
                       </span>
                     </button>
                   )}
+
+                  {/* Isolated Reader Mode Toggle: Classic Vertical Stream vs Experimental Panel Lab */}
+                  <div
+                    role="group"
+                    aria-label="Reader layout mode"
+                    className="col-span-2 sm:col-span-1 inline-flex items-center p-1 rounded-xl border min-h-[48px]"
+                    style={{
+                      borderColor: 'var(--reader-border)',
+                      backgroundColor: 'var(--reader-surface)',
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setReaderViewMode('stream')}
+                      aria-pressed={readerViewMode === 'stream'}
+                      data-testid="reader-mode-stream"
+                      className="flex-1 sm:flex-none min-h-[40px] px-3 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition-colors"
+                      style={{
+                        backgroundColor:
+                          readerViewMode === 'stream' ? 'var(--reader-accent)' : 'transparent',
+                        color:
+                          readerViewMode === 'stream'
+                            ? 'var(--reader-accent-fg)'
+                            : 'var(--reader-text)',
+                      }}
+                    >
+                      Stream
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setReaderViewMode('panel-lab')}
+                      aria-pressed={readerViewMode === 'panel-lab'}
+                      data-testid="reader-mode-panel-lab"
+                      className="flex-1 sm:flex-none min-h-[40px] px-3 rounded-lg text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+                      style={{
+                        backgroundColor:
+                          readerViewMode === 'panel-lab' ? 'var(--reader-accent)' : 'transparent',
+                        color:
+                          readerViewMode === 'panel-lab'
+                            ? 'var(--reader-accent-fg)'
+                            : 'var(--reader-text)',
+                      }}
+                    >
+                      <Scissors className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Panel Lab</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Per-Manga Resume Bookmark Bar (visible whenever active manga has saved bookmarks) */}
@@ -3649,6 +3758,49 @@ export default function App() {
                     cannot be downloaded publicly. Select another free/public chapter from Chapters.
                   </p>
                 </div>
+              ) : chapterData && readerViewMode === 'panel-lab' ? (
+                <Suspense
+                  fallback={
+                    <div
+                      role="status"
+                      className="px-6 py-16 text-center text-sm font-semibold"
+                      style={{ color: 'var(--reader-text-muted)' }}
+                    >
+                      Loading Panel Lab...
+                    </div>
+                  }
+                >
+                  <PanelFocusLab
+                    chapter={chapterData}
+                    settings={settings}
+                    savedItemIds={savedItemIds}
+                    bookmarkedPanelKeys={bookmarkedPanelKeys}
+                    speakingId={speakingId}
+                    speakingWordIndex={speakingWordIndex}
+                    loadingSpeechId={loadingSpeechId}
+                    splittingPanels={splittingPanels}
+                    splitError={splitError}
+                    isSignedIn={Boolean(user)}
+                    onRequestSplitPanels={() => void handleSplitCurrentChapterPanels()}
+                    onSpeakText={handleSpeakJapanese}
+                    onToggleBookmark={handleTogglePanelBookmark}
+                    onZoomPanel={(p, num) => setLightboxState({ panel: p, panelNumber: num })}
+                    onInspectWord={handleInspectWord}
+                    onInspectSentence={handleInspectSentence}
+                    hasPrevChapter={Boolean(prevChapter)}
+                    hasNextChapter={Boolean(nextChapter)}
+                    onPrevChapter={() => {
+                      if (prevChapter) handleSelectChapter(prevChapter.chapter_id);
+                    }}
+                    onNextChapter={() => {
+                      if (nextChapter) {
+                        handleSelectChapter(nextChapter.chapter_id, currentChapterId);
+                      } else if (currentChapterId) {
+                        handleMarkChapterRead(currentChapterId);
+                      }
+                    }}
+                  />
+                </Suspense>
               ) : chapterData ? (
                 <div data-testid="panel-stream" className="w-full space-y-8 sm:space-y-10">
                   {chapterData.panels.map((panel, index) => (
@@ -3722,8 +3874,8 @@ export default function App() {
                 </div>
               )}
 
-              {/* Large Touch-Target Chapter Footer Navigation */}
-              {chapterData && (
+              {/* Large Touch-Target Chapter Footer Navigation (Stream mode only; Panel Lab has its own bottom bar) */}
+              {chapterData && readerViewMode === 'stream' && (
                 <nav aria-label="Chapter navigation" className="px-4 sm:px-6 py-10 space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <button

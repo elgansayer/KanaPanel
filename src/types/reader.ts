@@ -5,6 +5,9 @@ export interface WordToken {
   gloss?: string;
 }
 
+/** Normalized 2D bounding box `[ymin, xmin, ymax, xmax]` in 0..1000 coordinate space. */
+export type NormalizedBox2D = [number, number, number, number];
+
 export interface DialogueEntry {
   speaker_id: string;
   spaced_kana: string;
@@ -12,6 +15,8 @@ export interface DialogueEntry {
   romaji?: string;
   translation_en?: string;
   tokens?: WordToken[];
+  /** Panel-relative normalized `[ymin, xmin, ymax, xmax]` (0..1000) for tappable speech-bubble overlays. */
+  bbox?: NormalizedBox2D;
 }
 
 export interface PanelData {
@@ -21,6 +26,10 @@ export interface PanelData {
   image_url: string;
   alt?: string;
   dialogues: DialogueEntry[];
+  /** Original full-page normalized `[ymin, xmin, ymax, xmax]` (0..1000) if cropped from a page. */
+  panel_bbox?: NormalizedBox2D;
+  /** True when image_url is already an individual cropped manga panel. */
+  is_panel_cut?: boolean;
 }
 
 export interface ChapterData {
@@ -32,6 +41,7 @@ export interface ChapterData {
   masked_bubbles?: boolean;
   is_live_scraped?: boolean;
   requires_purchase?: boolean;
+  panel_split_mode?: 'ai' | 'gutter' | 'python' | 'none';
   panels: PanelData[];
 }
 

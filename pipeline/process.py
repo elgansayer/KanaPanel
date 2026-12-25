@@ -486,6 +486,11 @@ def process_chapter(
                     if not original_jp:
                         continue
 
+                    rel_x1 = max(0, tx1 - px1)
+                    rel_y1 = max(0, ty1 - py1)
+                    rel_x2 = min(panel_crop.width, tx2 - px1)
+                    rel_y2 = min(panel_crop.height, ty2 - py1)
+
                     analyzed = analyzer.analyze(original_jp)
                     entry: Dict[str, Any] = {
                         "speaker_id": text_to_speaker.get(t_idx, "Narration"),
@@ -493,20 +498,20 @@ def process_chapter(
                         "original_jp": original_jp,
                         "tokens": analyzed["tokens"],
                     }
+                    if panel_crop.width > 0 and panel_crop.height > 0 and rel_x2 > rel_x1 and rel_y2 > rel_y1:
+                        entry["bbox"] = [
+                            int(round((rel_y1 / panel_crop.height) * 1000)),
+                            int(round((rel_x1 / panel_crop.width) * 1000)),
+                            int(round((rel_y2 / panel_crop.height) * 1000)),
+                            int(round((rel_x2 / panel_crop.width) * 1000)),
+                        ]
                     if analyzed["romaji"]:
                         entry["romaji"] = analyzed["romaji"]
                     if analyzed["translation_en"]:
                         entry["translation_en"] = analyzed["translation_en"]
                     dialogues.append(entry)
 
-                    mask_rects.append(
-                        (
-                            max(0, tx1 - px1),
-                            max(0, ty1 - py1),
-                            min(panel_crop.width, tx2 - px1),
-                            min(panel_crop.height, ty2 - py1),
-                        )
-                    )
+                    mask_rects.append((rel_x1, rel_y1, rel_x2, rel_y2))
 
                 if mask_bubbles and mask_rects:
                     draw = ImageDraw.Draw(panel_crop)
@@ -523,6 +528,13 @@ def process_chapter(
                         "page_number": page_num,
                         "panel_index": panel_counter,
                         "image_url": f"{url_prefix}/{panel_filename}",
+                        "is_panel_cut": True,
+                        "panel_bbox": [
+                            int(round((py1 / max(1, img_h)) * 1000)),
+                            int(round((px1 / max(1, img_w)) * 1000)),
+                            int(round((py2 / max(1, img_h)) * 1000)),
+                            int(round((px2 / max(1, img_w)) * 1000)),
+                        ],
                         "dialogues": dialogues,
                     }
                 )
@@ -534,6 +546,7 @@ def process_chapter(
         "title_kana": title_kana,
         "source_uri": raw_meta.get("source_uri", ""),
         "masked_bubbles": mask_bubbles,
+        "panel_split_mode": "python",
         "panels": panels_output,
     }
     out_data_path.write_text(json.dumps(chapter_payload, ensure_ascii=False, indent=2), encoding="utf-8")
