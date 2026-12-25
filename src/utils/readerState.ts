@@ -11,7 +11,7 @@ import type {
   SeriesEntry,
   ThemeId,
 } from '../types/reader';
-import { ALLOWED_GIGAVIEWER_HOSTS, makeFirestoreSafeId } from './gigaviewer';
+import { ALLOWED_GIGAVIEWER_HOSTS, makeFirestoreSafeId, seriesSlugForEpisodeUrl } from './gigaviewer';
 import { sanitizeSpeechRate, sanitizeVoiceId } from './japaneseAudio';
 
 export { ALLOWED_GIGAVIEWER_HOSTS };
@@ -478,7 +478,7 @@ export function validateMangaSeriesInput(input: {
   const originalAuthor = (input.originalAuthor ?? '').trim().slice(0, 160);
   const sourcePublisher = (input.sourcePublisher ?? '').trim().slice(0, 160) || host;
 
-  const slug = slugifySeriesName(englishTitle || japaneseTitle);
+  const slug = seriesSlugForEpisodeUrl(parsed);
   return {
     ok: true,
     series: {
@@ -495,7 +495,7 @@ export function validateMangaSeriesInput(input: {
       is_custom: true,
       original_author: originalAuthor || undefined,
       source_publisher: sourcePublisher,
-      source_attribution: `Sourced from publicly accessible episodes on ${sourcePublisher} (${host}). All rights belong to the original creator${originalAuthor ? ` (${originalAuthor})` : ''} and publisher.`,
+      source_attribution: `Read from a link to ${sourcePublisher} (${host}). All rights belong to the original creator${originalAuthor ? ` (${originalAuthor})` : ''} and publisher.`,
     },
   };
 }

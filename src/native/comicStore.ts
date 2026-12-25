@@ -100,7 +100,7 @@ export async function savePlainComic(profileId: string, meta: ComicMeta, files: 
   return saveChapter(profileId, meta, buildPlainChapter(meta, urls));
 }
 
-/** Downloads the converted pages, because the server only keeps them for a short time. */
+/** Downloads the converted pages, because the app deletes them from the server afterwards. */
 export async function saveConvertedComic(
   profileId: string,
   meta: ComicMeta,

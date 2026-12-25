@@ -12,7 +12,7 @@ import {
   Globe,
   LogIn,
   LogOut,
-  Plus,
+  Link2,
   RefreshCw,
   Scale,
   Search,
@@ -29,7 +29,8 @@ import type {
   SeriesEntry,
   SeriesProgressRecord,
 } from '../types/reader';
-import { ALLOWED_GIGAVIEWER_HOSTS, getSeriesBookmarks, validateMangaSeriesInput } from '../utils/readerState';
+import { ALLOWED_GIGAVIEWER_HOSTS, getSeriesBookmarks } from '../utils/readerState';
+import { PUBLISHER_NAMES } from '../utils/gigaviewer';
 import { sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
 import { canDeleteCommunitySeries, isPlayStoreModeFlag } from '../utils/moderationHelper';
 
@@ -54,7 +55,8 @@ interface MangaGalleryViewProps {
   onSignOut: () => void;
   onSelectSeries: (seriesSlug: string) => void;
   onJumpToBookmark: (bookmark: MangaBookmark) => void;
-  onAddAndAutoScrape: (series: SeriesEntry) => Promise<void> | void;
+  onReadFromLink: (url: string, englishTitle: string) => Promise<void>;
+  onDeleteOwnSeries: (series: SeriesEntry) => Promise<void>;
   onAutoScrapeSeries: (series: SeriesEntry) => Promise<void> | void;
   onConvertAllCloud: (runOcr: boolean) => Promise<void> | void;
   onOpenUploadModal: () => void;
@@ -93,7 +95,8 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   onSignOut,
   onSelectSeries,
   onJumpToBookmark,
-  onAddAndAutoScrape,
+  onReadFromLink,
+  onDeleteOwnSeries,
   onAutoScrapeSeries,
   onConvertAllCloud,
   onOpenUploadModal,
@@ -113,13 +116,9 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [galleryTab, setGalleryTab] = useState<GalleryTab>('all');
-  const [showAddForm, setShowAddForm] = useState(false);
+  const [showAddForm, setShowAddForm] = useState(true);
   const [englishTitle, setEnglishTitle] = useState('');
-  const [japaneseTitle, setJapaneseTitle] = useState('');
-  const [originalAuthor, setOriginalAuthor] = useState('');
-  const [sourcePublisher, setSourcePublisher] = useState('');
   const [startUrl, setStartUrl] = useState('');
-  const [coverUrl, setCoverUrl] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [confirmDeleteSlug, setConfirmDeleteSlug] = useState<string | null>(null);
@@ -163,35 +162,14 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
     );
   }, [seriesList, galleryTab, searchQuery]);
 
-  const handleSubmitAdd = async (e: React.FormEvent) => {
+  const handleSubmitLink = async (e: React.FormEvent) => {
     e.preventDefault();
     setAddError(null);
-    const validated = validateMangaSeriesInput({
-      englishTitle,
-      title: japaneseTitle || englishTitle,
-      titleKana: japaneseTitle || englishTitle,
-      coverImageUrl: coverUrl,
-      originalAuthor,
-      sourcePublisher,
-      startUrl,
-    });
-    if (validated.ok === false) {
-      setAddError(validated.error);
-      return;
-    }
-
     setSubmitting(true);
     try {
-      await onAddAndAutoScrape(validated.series);
-      setEnglishTitle('');
-      setJapaneseTitle('');
-      setOriginalAuthor('');
-      setSourcePublisher('');
-      setStartUrl('');
-      setCoverUrl('');
-      setShowAddForm(false);
+      await onReadFromLink(startUrl.trim(), englishTitle.trim());
     } catch (err) {
-      setAddError(err instanceof Error ? err.message : 'Unable to add manga.');
+      setAddError(err instanceof Error ? err.message : 'This link could not be opened.');
     } finally {
       setSubmitting(false);
     }
@@ -211,8 +189,8 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
         <div className="space-y-1 min-w-0">
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Manga Gallery</h1>
           <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-            Browse official free portals and community uploads, upload a PDF or raw pages for Cloud AI spaced-kana
-            conversion, or upload local Python pipeline output.
+            Paste a link to a free episode, or upload your own PDF or page images. KanaPanel turns the text into
+            large spaced kana you can read, tap and listen to.
           </p>
         </div>
 
@@ -327,10 +305,9 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
           </p>
           <p>
             KanaPanel is an open-source accessibility and Japanese reading study tool. Every series below credits its
-            original author and documents where episodes were indexed from (such as official free publisher portals
-            like Tonari no Young Jump and Shonen Jump+) or uploaded by community members. All artwork and story rights
-            belong strictly to their original creators and publishers — use the <strong>Official Source</strong> link on
-            each card to read and support creators directly.
+            original author, where known, and links to the page it came from. All artwork and story rights belong to
+            their original creators and publishers. Please use the <strong>Official Source</strong> link on each card
+            to read and support creators directly.
           </p>
         </div>
       </section>
@@ -383,6 +360,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
             <>
               <button
                 type="button"
+                aria-expanded={showAddForm}
                 onClick={() => setShowAddForm((v) => !v)}
                 data-testid="toggle-add-manga-btn"
                 className="min-h-[48px] px-4 rounded-xl border font-bold text-sm inline-flex items-center gap-2 whitespace-nowrap"
@@ -392,10 +370,11 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
                   color: 'var(--reader-text)',
                 }}
               >
-                <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{showAddForm ? 'Cancel Add' : 'Add Portal URL'}</span>
+                <Link2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{showAddForm ? 'Hide link box' : 'Read from a link'}</span>
               </button>
 
+              {isAdmin && (
               <button
                 type="button"
                 disabled={batchConvertState.status === 'running'}
@@ -418,10 +397,98 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
                     : 'Cloud Convert All'}
                 </span>
               </button>
+              )}
             </>
           )}
         </div>
       </div>
+
+      {/* Read a free episode from a publisher link */}
+      {!playStoreMode && showAddForm && (
+        <form
+          onSubmit={handleSubmitLink}
+          data-testid="read-link-form"
+          aria-labelledby="read-link-heading"
+          className="rounded-2xl border-2 p-5 space-y-4"
+          style={{
+            borderColor: 'var(--reader-accent)',
+            backgroundColor: 'var(--reader-surface)',
+          }}
+        >
+          <div className="space-y-1.5">
+            <h2 id="read-link-heading" className="text-xl font-bold">
+              Read from a link
+            </h2>
+            <p className="text-base leading-relaxed">
+              Paste the address of a free episode. The author and publisher are credited, with a link to the original.
+            </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="gallery-link" className="block text-base font-bold">
+              Episode link
+            </label>
+            <input
+              id="gallery-link"
+              type="url"
+              required
+              value={startUrl}
+              onChange={(e) => setStartUrl(e.target.value)}
+              placeholder="https://tonarinoyj.jp/episode/..."
+              aria-describedby="gallery-link-sites"
+              aria-invalid={Boolean(addError)}
+              className="w-full min-h-[52px] px-4 rounded-xl border-2 text-base"
+              style={{
+                backgroundColor: 'var(--reader-bg)',
+                borderColor: 'var(--reader-border)',
+                color: 'var(--reader-text)',
+              }}
+            />
+            <p id="gallery-link-sites" className="text-sm leading-relaxed">
+              Works with {Object.values(PUBLISHER_NAMES).map((name) => name.replace(/ \(.*/, '')).join(', ')}.
+            </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="gallery-en-title" className="block text-base font-bold">
+              English name (optional)
+            </label>
+            <input
+              id="gallery-en-title"
+              type="text"
+              maxLength={160}
+              value={englishTitle}
+              onChange={(e) => setEnglishTitle(e.target.value)}
+              className="w-full min-h-[52px] px-4 rounded-xl border-2 text-base"
+              style={{
+                backgroundColor: 'var(--reader-bg)',
+                borderColor: 'var(--reader-border)',
+                color: 'var(--reader-text)',
+              }}
+            />
+          </div>
+
+          {addError && (
+            <p role="alert" className="text-base font-bold">
+              {addError}
+            </p>
+          )}
+
+          <button
+            type={user ? 'submit' : 'button'}
+            onClick={user ? undefined : onSignIn}
+            disabled={submitting || !authReady}
+            data-testid="read-link-submit"
+            className="min-h-[52px] px-6 rounded-xl font-bold text-base disabled:opacity-50"
+            style={{
+              backgroundColor: 'var(--reader-accent)',
+              color: 'var(--reader-accent-fg)',
+            }}
+          >
+            {!user ? 'Sign in with Google to read a link' : submitting ? 'Opening link...' : 'Make it readable'}
+          </button>
+        </form>
+      )}
 
       {/* Admin Moderation Queue (visible only to verified /admins/{uid} moderators) */}
       {isAdmin && (
@@ -542,7 +609,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
         </section>
       )}
 
-      {/* Gallery Scope Tabs (All / Community Uploads / Official Portals) */}
+      {/* Gallery Scope Tabs (All / Community Uploads / From links) */}
       <div
         role="tablist"
         aria-label="Filter gallery source"
@@ -553,7 +620,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
           [
             { id: 'all', label: `All Manga (${seriesList.length})` },
             { id: 'community', label: `Community Uploads (${communityCount})` },
-            { id: 'portals', label: `Official Portals (${seriesList.length - communityCount})` },
+            { id: 'portals', label: `From links (${seriesList.length - communityCount})` },
           ] as const
         ).map((tab) => {
           const active = galleryTab === tab.id;
@@ -601,163 +668,6 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
             )}
           </div>
         </section>
-      )}
-
-      {/* Add Manga + Instant Backend Auto-Scrape Form */}
-      {showAddForm && (
-        <form
-          onSubmit={handleSubmitAdd}
-          data-testid="add-manga-form"
-          className="rounded-2xl border p-5 space-y-4"
-          style={{
-            borderColor: 'var(--reader-border)',
-            backgroundColor: 'var(--reader-surface)',
-          }}
-        >
-          <div className="space-y-1">
-            <h2 className="text-lg font-bold">Add Official Portal Manga &amp; Auto-Scrape Episodes</h2>
-            <p className="text-xs leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-              Enter an Episode 1 URL from Tonari no Young Jump, Shonen Jump+, Comic Days, Kurage Bunch, Sunday Webry, or
-              any supported GigaViewer publisher, along with the original creator credit.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div className="space-y-1">
-              <label htmlFor="gallery-en-title" className="block text-xs font-bold">
-                English Name *
-              </label>
-              <input
-                id="gallery-en-title"
-                type="text"
-                required
-                value={englishTitle}
-                onChange={(e) => setEnglishTitle(e.target.value)}
-                placeholder="e.g. Dandadan"
-                className="w-full min-h-[44px] px-3.5 rounded-xl border text-sm"
-                style={{
-                  backgroundColor: 'var(--reader-bg)',
-                  borderColor: 'var(--reader-border)',
-                  color: 'var(--reader-text)',
-                }}
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor="gallery-jp-title" className="block text-xs font-bold">
-                Japanese Title (auto-detected if blank)
-              </label>
-              <input
-                id="gallery-jp-title"
-                type="text"
-                value={japaneseTitle}
-                onChange={(e) => setJapaneseTitle(e.target.value)}
-                placeholder="e.g. ダンダダン"
-                className="w-full min-h-[44px] px-3.5 rounded-xl border text-sm"
-                style={{
-                  backgroundColor: 'var(--reader-bg)',
-                  borderColor: 'var(--reader-border)',
-                  color: 'var(--reader-text)',
-                }}
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor="gallery-author" className="block text-xs font-bold">
-                Original Author / Creator
-              </label>
-              <input
-                id="gallery-author"
-                type="text"
-                value={originalAuthor}
-                onChange={(e) => setOriginalAuthor(e.target.value)}
-                placeholder="e.g. Yukinobu Tatsu"
-                className="w-full min-h-[44px] px-3.5 rounded-xl border text-sm"
-                style={{
-                  backgroundColor: 'var(--reader-bg)',
-                  borderColor: 'var(--reader-border)',
-                  color: 'var(--reader-text)',
-                }}
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor="gallery-publisher" className="block text-xs font-bold">
-                Official Publisher / Portal
-              </label>
-              <input
-                id="gallery-publisher"
-                type="text"
-                value={sourcePublisher}
-                onChange={(e) => setSourcePublisher(e.target.value)}
-                placeholder="e.g. Shonen Jump+ (Shueisha)"
-                className="w-full min-h-[44px] px-3.5 rounded-xl border text-sm"
-                style={{
-                  backgroundColor: 'var(--reader-bg)',
-                  borderColor: 'var(--reader-border)',
-                  color: 'var(--reader-text)',
-                }}
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor="gallery-start-url" className="block text-xs font-bold">
-                Episode 1 URL *
-              </label>
-              <input
-                id="gallery-start-url"
-                type="url"
-                required
-                value={startUrl}
-                onChange={(e) => setStartUrl(e.target.value)}
-                placeholder="https://shonenjumpplus.com/episode/..."
-                className="w-full min-h-[44px] px-3.5 rounded-xl border text-sm"
-                style={{
-                  backgroundColor: 'var(--reader-bg)',
-                  borderColor: 'var(--reader-border)',
-                  color: 'var(--reader-text)',
-                }}
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor="gallery-cover-url" className="block text-xs font-bold">
-                Cover Photo URL (optional — auto-fetched from publisher)
-              </label>
-              <input
-                id="gallery-cover-url"
-                type="url"
-                value={coverUrl}
-                onChange={(e) => setCoverUrl(e.target.value)}
-                placeholder="https://..."
-                className="w-full min-h-[44px] px-3.5 rounded-xl border text-sm"
-                style={{
-                  backgroundColor: 'var(--reader-bg)',
-                  borderColor: 'var(--reader-border)',
-                  color: 'var(--reader-text)',
-                }}
-              />
-            </div>
-          </div>
-
-          {addError && (
-            <p role="alert" className="text-xs font-bold">
-              {addError}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="min-h-[48px] px-6 rounded-xl font-bold text-sm disabled:opacity-50"
-            style={{
-              backgroundColor: 'var(--reader-accent)',
-              color: 'var(--reader-accent-fg)',
-            }}
-          >
-            {submitting ? 'Starting Auto-Scrape...' : 'Add & Auto-Scrape Now'}
-          </button>
-        </form>
       )}
 
       {/* Visual Manga Cards Grid */}
@@ -821,6 +731,11 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
                 return false;
               }
             })();
+
+            const isOwnSeries =
+              !series.is_community &&
+              series.source_type !== 'bundled' &&
+              (series.is_custom || Boolean(user && series.created_by_uid === user.uid));
 
             return (
               <article
@@ -1017,6 +932,76 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
                             : 'Auto-Scrape All Episodes (Ep. 1 → Latest)'}
                         </span>
                       </button>
+                    )}
+
+                    {isOwnSeries && confirmDeleteSlug !== series.series_slug && (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteSlug(series.series_slug)}
+                        data-testid={`delete-own-btn-${series.series_slug}`}
+                        className="w-full min-h-[48px] px-4 rounded-xl border font-bold text-sm flex items-center justify-center gap-2"
+                        style={{
+                          borderColor: 'var(--reader-border)',
+                          backgroundColor: 'var(--reader-bg)',
+                          color: 'var(--reader-text)',
+                        }}
+                      >
+                        <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>Delete comic</span>
+                      </button>
+                    )}
+
+                    {isOwnSeries && confirmDeleteSlug === series.series_slug && (
+                      <div
+                        role="group"
+                        aria-label={`Confirm deletion of ${series.english_title}`}
+                        className="rounded-xl border-2 p-3 space-y-3 text-sm"
+                        style={{
+                          borderColor: 'var(--reader-accent)',
+                          backgroundColor: 'var(--reader-bg)',
+                        }}
+                      >
+                        <p className="font-bold">
+                          Delete this comic from your library? Pages you uploaded are deleted from our server, along with any
+                          community copy. This cannot be undone.
+                        </p>
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            disabled={deletingSlug === series.series_slug}
+                            data-testid={`confirm-delete-own-btn-${series.series_slug}`}
+                            onClick={async () => {
+                              setDeletingSlug(series.series_slug);
+                              try {
+                                await onDeleteOwnSeries(series);
+                                setConfirmDeleteSlug(null);
+                              } finally {
+                                setDeletingSlug(null);
+                              }
+                            }}
+                            className="min-h-[48px] px-3 rounded-xl font-bold disabled:opacity-50"
+                            style={{
+                              backgroundColor: 'var(--reader-accent)',
+                              color: 'var(--reader-accent-fg)',
+                            }}
+                          >
+                            {deletingSlug === series.series_slug ? 'Deleting...' : 'Delete'}
+                          </button>
+                          <button
+                            type="button"
+                            autoFocus
+                            disabled={deletingSlug === series.series_slug}
+                            onClick={() => setConfirmDeleteSlug(null)}
+                            className="min-h-[48px] px-3 rounded-xl border font-bold"
+                            style={{
+                              borderColor: 'var(--reader-border)',
+                              color: 'var(--reader-text)',
+                            }}
+                          >
+                            Keep
+                          </button>
+                        </div>
+                      </div>
                     )}
 
                     {/* Community Moderation Controls (Report / DMCA + Owner/Admin Delete with inline confirmation) */}

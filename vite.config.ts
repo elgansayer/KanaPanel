@@ -124,6 +124,8 @@ export default defineConfig(({ mode }) => {
             /^\/privacy\/?$/,
             /^\/terms\/?$/,
             /^\/account-deletion\/?$/,
+            /^\/support\/?$/,
+            /^\/app(\/|$)/,
           ],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webp,json,woff,woff2}'],
           runtimeCaching: [

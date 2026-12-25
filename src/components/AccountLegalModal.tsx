@@ -439,6 +439,15 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
               </section>
 
               <section className="space-y-1.5">
+                <h4 className="text-sm font-bold">Uploaded and Linked Comics</h4>
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+                  Comics you upload are kept on our server at unpublished addresses until you delete them in the gallery
+                  or delete your account. Pages fetched from a publisher link are cached without your account details.
+                  Read the <a href="/privacy" className="underline">full privacy policy</a>.
+                </p>
+              </section>
+
+              <section className="space-y-1.5">
                 <h4 className="text-sm font-bold">4. No Ads, No Data Selling &amp; Deletion Rights</h4>
                 <p className="text-xs leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
                   KanaPanel does not sell personal information, display third-party behavioral advertising, or track

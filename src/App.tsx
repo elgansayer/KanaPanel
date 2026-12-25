@@ -30,9 +30,11 @@ import {
   deleteCloudBookmark,
   deleteCloudIslandItem,
   deleteCommunitySeriesAndChapters,
+  deleteUserSeriesAndShares,
   ensureUserProfile,
   loadCommunityChapterPanels,
   loadCommunitySeriesChaptersPage,
+  loadCommunityManifestUrl,
   loadCommunitySeriesPage,
   loadIslandCounts,
   loadOpenCommunityReportsPage,
@@ -67,6 +69,7 @@ import {
 import {
   bulkSeedWordTranslations,
   clearProfileCaches,
+  clearSeriesCaches,
   getCachedChapter,
   getCachedChapterSync,
   getCachedManifest,
@@ -117,6 +120,7 @@ import { deleteComic, deleteProfileComics, type SavedComic } from './native/comi
 import { resolveMediaUrl } from './native/devicePaths';
 import { applySystemBars, isNativeApp, onNativeBack } from './native/platform';
 import { STORE_BUILD } from './native/storeBuild';
+import { deleteAllUploadedComicFiles, deleteUploadedComicFiles } from './utils/uploadedFiles';
 import {
   playJapaneseSpeech,
   prepareJapaneseSpeechText,
@@ -161,6 +165,7 @@ import {
   toggleChapterRead,
   upsertBookmark,
   upsertIslandItem,
+  validateMangaSeriesInput,
 } from './utils/readerState';
 import { AccessibilityControls } from './components/AccessibilityControls';
 import { ChapterDrawer } from './components/ChapterDrawer';
@@ -332,6 +337,8 @@ function trackTabBarHeight(bar: HTMLElement | null) {
   return () => observer.disconnect();
 }
 
+const NO_CHAPTERS: Record<string, ChapterData> = {};
+
 export default function App() {
   // Determine initial profile ID synchronously so repeat cold starts load ONLY that profile's snapshot
   const initialProfileIdRef = useRef<string>(
@@ -384,20 +391,30 @@ export default function App() {
   );
 
   const [manifest, setManifest] = useState<SeriesManifest | null>(() => boot?.manifest ?? null);
-  const [cloudChapters, setCloudChapters] = useState<ChapterSummary[]>([]);
+  // Tagged with the series they belong to, so a series switch never shows another comic's chapters
+  const [cloudChapterList, setCloudChapterList] = useState<{ slug: string; items: ChapterSummary[] }>({
+    slug: '',
+    items: [],
+  });
   const [cloudChaptersCursor, setCloudChaptersCursor] = useState<PageCursor>(null);
   const [cloudChaptersHasMore, setCloudChaptersHasMore] = useState(false);
   const [loadingMoreCloudChapters, setLoadingMoreCloudChapters] = useState(false);
-  const [scrapedChapters, setScrapedChapters] = useState<ChapterSummary[]>(
-    () => boot?.scrapeStatus?.chapters ?? []
-  );
   const [currentChapterId, setCurrentChapterId] = useState<string>(
     () => boot?.chapter?.chapter_id ?? ''
   );
   const [chapterData, setChapterData] = useState<ChapterData | null>(() =>
     boot?.chapter ? normalizeChapterData(boot.chapter) : null
   );
-  const [customChapters, setCustomChapters] = useState<Record<string, ChapterData>>({});
+  // Chapters converted, uploaded or imported in this session, by series slug and then chapter ID
+  const [customChaptersBySeries, setCustomChaptersBySeries] = useState<
+    Record<string, Record<string, ChapterData>>
+  >({});
+  const addCustomChapters = useCallback((slug: string, chapters: ChapterData[]) => {
+    setCustomChaptersBySeries((prev) => ({
+      ...prev,
+      [slug]: { ...prev[slug], ...Object.fromEntries(chapters.map((c) => [c.chapter_id, c])) },
+    }));
+  }, []);
 
   const [localIslandItems, setLocalIslandItems] = useState<LanguageIslandItem[]>(() =>
     loadSavedIsland(initialProfileIdRef.current)
@@ -474,6 +491,7 @@ export default function App() {
 
   const pendingScrollRestoreRef = useRef<number | null>(null);
   const pendingChapterRestoreRef = useRef<string | null>(null);
+  const linkToConvertRef = useRef<string | null>(null);
   const pendingBookmarkTargetRef = useRef<{
     seriesSlug: string;
     chapterId: string;
@@ -560,6 +578,8 @@ export default function App() {
     [allSeries, activeSeriesSlug]
   );
 
+  const customChapters = customChaptersBySeries[activeSeries?.series_slug ?? ''] ?? NO_CHAPTERS;
+
   const activeReadChapters = useMemo(
     () => (activeSeries ? progressBySeries[activeSeries.series_slug]?.readChapters ?? [] : []),
     [activeSeries, progressBySeries]
@@ -612,7 +632,7 @@ export default function App() {
         setCloudSeries([]);
         setCloudSeriesCursor(null);
         setCloudSeriesHasMore(false);
-        setCloudChapters([]);
+        setCloudChapterList({ slug: '', items: [] });
         setCloudChaptersCursor(null);
         setCloudChaptersHasMore(false);
         lastCloudSettingsRef.current = null;
@@ -627,7 +647,7 @@ export default function App() {
       if (profileSwitched) {
         hydratedProfileIdRef.current = nextProfileId;
         setActiveProfileId(nextProfileId);
-        setCustomChapters({});
+        setCustomChaptersBySeries({});
         setSettings(loadInitialSettings(nextProfileId));
         setLocalIslandItems(loadSavedIsland(nextProfileId));
         setLocalBookmarks(loadSavedBookmarks(nextProfileId));
@@ -1043,7 +1063,6 @@ export default function App() {
             setManifest(payload.manifest);
           }
           if (payload.scrapeStatus && payload.scrapeStatus.chapters?.length > 0) {
-            setScrapedChapters(payload.scrapeStatus.chapters);
             setScrapeJobs((prev) => ({ ...prev, [resolvedSlug]: payload.scrapeStatus! }));
           }
           if (payload.chapter) {
@@ -1165,9 +1184,8 @@ export default function App() {
 
     const syncCachedManifest = getCachedManifestSync(slug, activeProfileId);
     if (syncCachedManifest) {
-      if (syncCachedManifest.manifest) setManifest(syncCachedManifest.manifest);
+      if (syncCachedManifest.manifest) setManifest({ ...syncCachedManifest.manifest, series_slug: slug });
       if (syncCachedManifest.scrapeStatus?.chapters?.length) {
-        setScrapedChapters(syncCachedManifest.scrapeStatus.chapters);
         setScrapeJobs((prev) => ({ ...prev, [slug]: syncCachedManifest.scrapeStatus! }));
       }
     } else if (!chapterData) {
@@ -1179,9 +1197,8 @@ export default function App() {
       if (!syncCachedManifest) {
         const idbCached = await getCachedManifest(slug, activeProfileId);
         if (!cancelled && idbCached) {
-          if (idbCached.manifest) setManifest(idbCached.manifest);
+          if (idbCached.manifest) setManifest({ ...idbCached.manifest, series_slug: slug });
           if (idbCached.scrapeStatus?.chapters?.length) {
-            setScrapedChapters(idbCached.scrapeStatus.chapters);
             setScrapeJobs((prev) => ({ ...prev, [slug]: idbCached.scrapeStatus! }));
           }
         }
@@ -1250,7 +1267,7 @@ export default function App() {
 
       if (cancelled) return;
 
-      const fallbackManifest: SeriesManifest = manifestData ?? {
+      const fallbackManifest: SeriesManifest = manifestData ? { ...manifestData, series_slug: slug } : {
         series_slug: slug,
         english_title: activeSeries.english_title,
         series_title: activeSeries.series_title,
@@ -1262,7 +1279,7 @@ export default function App() {
 
       setCachedManifest(slug, fallbackManifest, scrapedData, activeProfileId);
       setManifest(fallbackManifest);
-      setCloudChapters(cloudChPage.items);
+      setCloudChapterList({ slug, items: cloudChPage.items });
       setCloudChaptersCursor(cloudChPage.nextCursor);
       setCloudChaptersHasMore(cloudChPage.hasMore);
 
@@ -1284,10 +1301,7 @@ export default function App() {
       }
 
       if (scrapedData && scrapedData.chapters.length > 0) {
-        setScrapedChapters(scrapedData.chapters);
         setScrapeJobs((prev) => ({ ...prev, [slug]: scrapedData }));
-      } else {
-        setScrapedChapters([]);
       }
 
       const merged = mergeChaptersLists([
@@ -1335,13 +1349,14 @@ export default function App() {
       has_spaced_kana: !c.is_live_scraped,
     }));
 
+    const slug = activeSeries?.series_slug;
     return mergeChaptersLists([
-      manifest?.chapters ?? [],
-      cloudChapters,
-      activeScrapeJob?.chapters ?? scrapedChapters,
+      manifest && manifest.series_slug === slug ? manifest.chapters : [],
+      cloudChapterList.slug === slug ? cloudChapterList.items : [],
+      activeScrapeJob?.chapters ?? [],
       customList,
     ]);
-  }, [manifest, cloudChapters, activeScrapeJob, scrapedChapters, customChapters]);
+  }, [activeSeries?.series_slug, manifest, cloudChapterList, activeScrapeJob, customChapters]);
 
   // Shared coalesced chapter fetcher used by both active chapter loading and background next-chapter prefetch
   const fetchChapterAndCache = useCallback(
@@ -1441,7 +1456,7 @@ export default function App() {
               series: librarySeries,
             },
             activeSeriesSlug: activeSeries.series_slug,
-            manifest,
+            manifest: manifest?.series_slug === activeSeries.series_slug ? manifest : null,
             scrapeStatus: activeScrapeJob ?? null,
             chapter: normalized,
           },
@@ -1794,7 +1809,11 @@ export default function App() {
         : await loadUserSeriesChaptersPage(user!.uid, activeSeries.series_slug, {
             cursor: cloudChaptersCursor,
           });
-      setCloudChapters((prev) => mergeChaptersLists([prev, page.items]));
+      setCloudChapterList((prev) =>
+        prev.slug === activeSeries.series_slug
+          ? { ...prev, items: mergeChaptersLists([prev.items, page.items]) }
+          : prev
+      );
       setCloudChaptersCursor(page.nextCursor);
       setCloudChaptersHasMore(page.hasMore);
     } catch {
@@ -2215,10 +2234,6 @@ export default function App() {
             const statusData = (await statusRes.json()) as ScrapeJobStatus;
             setScrapeJobs((prev) => ({ ...prev, [slug]: statusData }));
 
-            if (statusData.chapters.length > 0 && activeSeriesSlug === slug) {
-              setScrapedChapters(statusData.chapters);
-            }
-
             if (statusData.status !== 'running') {
               window.clearInterval(pollTimersRef.current[slug]);
               delete pollTimersRef.current[slug];
@@ -2241,7 +2256,9 @@ export default function App() {
 
               if (user && profileReady && statusData.chapters.length > 0) {
                 try {
-                  const existingChIds = new Set(cloudChapters.map((c) => c.chapter_id));
+                  const existingChIds = new Set(
+                    cloudChapterList.slug === slug ? cloudChapterList.items.map((c) => c.chapter_id) : []
+                  );
                   await publishUserSeriesAndChaptersAtomic(
                     user.uid,
                     updatedSeries,
@@ -2280,7 +2297,7 @@ export default function App() {
         }));
       }
     },
-    [activeSeriesSlug, user, profileReady, cloudChapters]
+    [user, profileReady, cloudChapterList]
   );
 
   const handleConvertAllCloud = useCallback(
@@ -2404,7 +2421,7 @@ export default function App() {
       }
       const converted = normalizeChapterData(payload as ChapterData);
       setChapterData(converted);
-      setCustomChapters((prev) => ({ ...prev, [converted.chapter_id]: converted }));
+      addCustomChapters(activeSeries.series_slug, [converted]);
       if (user && profileReady) {
         try {
           const updatedSeries: SeriesEntry = {
@@ -2489,7 +2506,7 @@ export default function App() {
         panel_split_mode: payload.panelSplitMode ?? chapterData.panel_split_mode,
       });
       setChapterData(nextChapter);
-      setCustomChapters((prev) => ({ ...prev, [nextChapter.chapter_id]: nextChapter }));
+      addCustomChapters(slug, [nextChapter]);
       setCachedChapter(slug, nextChapter, activeProfileId);
     } catch (err) {
       setSplitError(err instanceof Error ? err.message : 'Panel splitting request failed.');
@@ -2498,36 +2515,72 @@ export default function App() {
     }
   }, [chapterData, user, activeSeries, activeSeriesSlug, activeProfileId]);
 
-  const handleAddAndAutoScrape = useCallback(
-    async (series: SeriesEntry) => {
-      setCustomSeries((prev) => [
-        ...prev.filter((s) => s.series_slug !== series.series_slug),
-        series,
-      ]);
+  const handleReadFromLink = useCallback(
+    async (url: string, englishTitle: string) => {
+      const res = await fetch(resolveApiUrl('/api/series/lookup'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await getFirebaseAuthHeaders()) },
+        body: JSON.stringify({ url }),
+      });
+      const found = (await res.json()) as {
+        title?: string;
+        author?: string;
+        publisher?: string;
+        coverImageUrl?: string;
+        error?: string;
+      };
+      if (!res.ok) throw new Error(found.error || 'This link could not be opened.');
+      const validated = validateMangaSeriesInput({
+        englishTitle: englishTitle || found.title,
+        title: found.title,
+        coverImageUrl: found.coverImageUrl,
+        originalAuthor: found.author,
+        sourcePublisher: found.publisher,
+        startUrl: url,
+      });
+      if (validated.ok === false) throw new Error(validated.error);
+      const { series } = validated;
+
+      setCustomSeries((prev) => [...prev.filter((s) => s.series_slug !== series.series_slug), series]);
       if (user && profileReady) {
         try {
           await publishUserSeriesAndChaptersAtomic(user.uid, series, []);
           setCloudSeries((prev) => [
             ...prev.filter((s) => s.series_slug !== series.series_slug),
-            series,
+            { ...series, created_by_uid: user.uid },
           ]);
         } catch {
-          // Will retry after auto-scrape
+          // Saved again when the episode list is ready
         }
       }
+      linkToConvertRef.current = series.series_slug;
       await handleAutoScrapeSeries(series);
+      setChapterData(null);
+      setLoading(true);
+      handleSelectSeries(series.series_slug);
     },
-    [user, profileReady, handleAutoScrapeSeries]
+    [user, profileReady, handleAutoScrapeSeries, handleSelectSeries]
   );
+
+  // A new link opens on its first episode as soon as that is found, and is then made readable.
+  useEffect(() => {
+    const slug = activeSeries?.series_slug;
+    if (!slug || linkToConvertRef.current !== slug) return;
+    const first = allChapterSummaries[0];
+    if (!first) return;
+    if (currentChapterId !== first.chapter_id) {
+      setCurrentChapterId(first.chapter_id);
+      return;
+    }
+    if (!chapterData || chapterData.source_uri !== first.source_uri) return;
+    linkToConvertRef.current = null;
+    if (chapterData.is_live_scraped && !chapterData.requires_purchase) {
+      void handleConvertCurrentChapterCloud();
+    }
+  }, [activeSeries, allChapterSummaries, currentChapterId, chapterData, handleConvertCurrentChapterCloud]);
 
   const handleUploadComplete = useCallback(
     async (result: UploadedPipelineResult) => {
-      const nextCustomChapters: Record<string, ChapterData> = {};
-      for (const ch of result.chapters) {
-        nextCustomChapters[ch.chapter_id] = ch;
-      }
-      setCustomChapters((prev) => ({ ...prev, ...nextCustomChapters }));
-
       const publishInputs = result.chapters.map((ch) => ({
         chapter_id: ch.chapter_id,
         chapter_number: ch.chapter_number,
@@ -2591,6 +2644,7 @@ export default function App() {
         ]);
       }
 
+      addCustomChapters(finalActiveSlug, result.chapters);
       setActiveSeriesSlug(finalActiveSlug);
       setManifest({ ...result.manifest, series_slug: finalActiveSlug });
       if (result.chapters[0]) {
@@ -2628,12 +2682,12 @@ export default function App() {
   );
 
   const handleImportLocalChapter = useCallback((imported: ChapterData) => {
-    setCustomChapters((prev) => ({ ...prev, [imported.chapter_id]: imported }));
+    addCustomChapters(activeSeries?.series_slug ?? '', [imported]);
     pendingScrollRestoreRef.current = null;
     setActiveView('reader');
     setCurrentChapterId(imported.chapter_id);
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
+  }, [activeSeries?.series_slug, addCustomChapters]);
 
   const handleCheckUpdates = useCallback(async () => {
     if (!activeSeries) return;
@@ -2712,7 +2766,7 @@ export default function App() {
     await clearProfileCaches(profileToClear);
     if (isNativeApp) await deleteProfileComics(profileToClear);
     setCustomSeries([]);
-    setCustomChapters({});
+    setCustomChaptersBySeries({});
     if (!user) {
       setSettings({ ...DEFAULT_SETTINGS });
       setLocalIslandItems([]);
@@ -2724,7 +2778,8 @@ export default function App() {
   const handleDeleteAccountAndCloudData = useCallback(async () => {
     if (!user) return;
     const uid = user.uid;
-    // 1. Delete all user-owned Firestore documents first while still authenticated
+    // 1. Delete uploaded comics and all user-owned Firestore documents while still authenticated
+    await deleteAllUploadedComicFiles();
     await deleteAllUserCloudData(uid);
     // 2. Wipe all device-local profile storage & IndexedDB caches for this UID
     clearProfileStorage(window.localStorage, uid, PROFILE_STORAGE_KEYS);
@@ -2736,10 +2791,44 @@ export default function App() {
     setLastActiveProfileId(window.localStorage, GUEST_PROFILE_ID);
   }, [user]);
 
+  const handleDeleteOwnSeries = useCallback(
+    async (series: SeriesEntry) => {
+      const slug = series.series_slug;
+      try {
+        if (user) {
+          await deleteUploadedComicFiles(series.manifest_url);
+          const removedShares = await deleteUserSeriesAndShares(user.uid, series);
+          setCommunitySeries((prev) => prev.filter((s) => !removedShares.includes(s.series_slug)));
+        }
+        window.clearInterval(pollTimersRef.current[slug]);
+        delete pollTimersRef.current[slug];
+        setCloudSeries((prev) => prev.filter((s) => s.series_slug !== slug));
+        setCustomSeries((prev) => prev.filter((s) => s.series_slug !== slug));
+        setCustomChaptersBySeries(({ [slug]: _removed, ...rest }) => rest);
+        for (const key of cloudChapterPanelsCacheRef.current.keys()) {
+          if (key.startsWith(`${slug}::`)) cloudChapterPanelsCacheRef.current.delete(key);
+        }
+        await clearSeriesCaches(slug, activeProfileId);
+        setActiveSeriesSlug((cur) => (cur === slug ? librarySeries[0]?.series_slug ?? '' : cur));
+        setActionNotice({ message: `Deleted ${series.english_title}.` });
+      } catch (err) {
+        setActionNotice({
+          message: err instanceof Error ? err.message : 'This comic could not be deleted. Please try again.',
+        });
+      }
+    },
+    [user, activeProfileId, librarySeries]
+  );
+
   const handleDeleteCommunitySeries = useCallback(
     async (seriesId: string) => {
       try {
+        const removed = communitySeries.find((s) => s.series_slug === seriesId);
         await deleteCommunitySeriesAndChapters(seriesId);
+        // An uploader keeps their private copy; a moderator removes the files too.
+        if (removed && removed.created_by_uid !== user?.uid) {
+          await deleteUploadedComicFiles(removed.manifest_url);
+        }
         setCommunitySeries((prev) => prev.filter((s) => s.series_slug !== seriesId));
         setActionNotice({ message: 'Removed community upload from the gallery.' });
       } catch (err) {
@@ -2749,7 +2838,7 @@ export default function App() {
         });
       }
     },
-    []
+    [communitySeries, user]
   );
 
   const handleSubmitCommunityReport = useCallback(
@@ -2783,6 +2872,8 @@ export default function App() {
     }) => {
       const { report, action } = params;
       if (action === 'remove-and-resolve') {
+        const manifestUrl = await loadCommunityManifestUrl(report.seriesId);
+        await deleteUploadedComicFiles(manifestUrl);
         await deleteCommunitySeriesAndChapters(report.seriesId, {
           reportId: report.reportId,
           status: 'resolved',
@@ -3457,7 +3548,8 @@ export default function App() {
               onSignOut={() => void handleSignOut()}
               onSelectSeries={handleSelectSeries}
               onJumpToBookmark={handleJumpToBookmark}
-              onAddAndAutoScrape={handleAddAndAutoScrape}
+              onReadFromLink={handleReadFromLink}
+              onDeleteOwnSeries={handleDeleteOwnSeries}
               onAutoScrapeSeries={handleAutoScrapeSeries}
               onConvertAllCloud={handleConvertAllCloud}
               onOpenUploadModal={() => setIsUploadModalOpen(true)}
@@ -3557,6 +3649,22 @@ export default function App() {
                   >
                     {activeChapterTitle}
                   </h1>
+                  {activeSeries && (activeSeries.original_author || activeSeries.source_type === 'scraped') && (
+                    <p data-testid="reader-credit" className="text-base font-semibold leading-relaxed">
+                      {activeSeries.original_author && <>By {activeSeries.original_author}. </>}
+                      {activeSeries.source_type === 'scraped' &&
+                        (chapterData?.source_uri || activeSeries.start_url).startsWith('https://') && (
+                          <a
+                            href={chapterData?.source_uri || activeSeries.start_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="underline underline-offset-4"
+                          >
+                            Read the original on {activeSeries.source_publisher || activeSeries.source_site}
+                          </a>
+                        )}
+                    </p>
+                  )}
                 </div>
 
                 {/* Large touch-friendly inline quick controls (clean 2-col grid on mobile) */}
@@ -3649,8 +3757,8 @@ export default function App() {
                       />
                       <span className="truncate">
                         {activeScrapeJob?.status === 'running'
-                          ? `Scraping (${activeScrapeJob.discoveredCount})...`
-                          : 'Auto-Scrape All'}
+                          ? `Loading (${activeScrapeJob.discoveredCount})...`
+                          : 'Refresh episodes'}
                       </span>
                     </button>
                   )}
@@ -3754,7 +3862,7 @@ export default function App() {
 
                 {activeScrapeJob && activeScrapeJob.status === 'running' && (
                   <p role="status" className="text-xs font-bold tabular-nums">
-                    Crawling {activeSeries?.english_title}: {activeScrapeJob.discoveredCount} episode(s) discovered so
+                    Loading {activeSeries?.english_title}: {activeScrapeJob.discoveredCount} episode(s) found so
                     far ({activeScrapeJob.latestTitle})...
                   </p>
                 )}
@@ -3925,7 +4033,7 @@ export default function App() {
                   <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
                     {STORE_BUILD
                       ? 'Add page images or a PDF to start reading.'
-                      : 'Start the live backend auto-scraper to pull every public episode directly, or upload processed Python spaced-kana output from your computer.'}
+                      : 'Load the free episodes from the publisher, or upload your own PDF or page images.'}
                   </p>
                   <div className="flex flex-wrap gap-2.5">
                     {!STORE_BUILD && activeSeries && (
@@ -3939,7 +4047,7 @@ export default function App() {
                         }}
                       >
                         <RefreshCw className="w-4 h-4" aria-hidden="true" />
-                        <span>Auto-Scrape All Episodes</span>
+                        <span>Load episodes</span>
                       </button>
                     )}
                     <button

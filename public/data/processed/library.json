@@ -1,20 +1,18 @@
 {
-  "default_series": "kaiju-no-8",
+  "default_series": "ame-no-hi-no-neko",
   "series": [
     {
-      "series_slug": "kaiju-no-8",
-      "english_title": "Kaiju No. 8",
-      "series_title": "怪獣8号",
-      "series_title_kana": "かいじゅう 8 ごう",
-      "cover_image_url": "/src/assets/images/panel_s2_ch1_01_1797339563947.jpg",
-      "source_site": "shonenjumpplus.com",
-      "start_url": "https://shonenjumpplus.com/episode/13933686331674116123",
-      "manifest_url": "/data/scraped/kaiju-no-8/manifest.json",
-      "chapter_count": 48,
+      "series_slug": "ame-no-hi-no-neko",
+      "english_title": "The Cat on a Rainy Day",
+      "series_title": "雨の日のねこ",
+      "series_title_kana": "あめ の ひ の ねこ",
+      "cover_image_url": "/data/processed/ame-no-hi-no-neko/chapter_0001/panel_2.webp",
+      "source_site": "KanaPanel original",
+      "start_url": "",
+      "manifest_url": "/data/processed/ame-no-hi-no-neko/manifest.json",
+      "chapter_count": 1,
       "source_type": "bundled",
-      "original_author": "Naoya Matsumoto",
-      "source_publisher": "Shonen Jump+ (Shueisha)",
-      "source_attribution": "Indexed from publicly free episodes on Shueisha's official Shonen Jump+ portal (shonenjumpplus.com). All artwork and story rights belong to Naoya Matsumoto and Shueisha."
+      "original_author": "KanaPanel"
     }
   ]
 }

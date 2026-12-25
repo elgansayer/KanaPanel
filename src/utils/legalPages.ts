@@ -96,6 +96,7 @@ function renderLegalLayout(title: string, subtitle: string, bodyHtml: string): s
         <a href="/privacy">Privacy Policy</a>
         <a href="/terms">Terms of Use &amp; DMCA</a>
         <a href="/account-deletion">Account &amp; Data Deletion</a>
+        <a href="/support">Support</a>
       </nav>
       <h1>${title}</h1>
       <p class="subtitle">${subtitle}</p>
@@ -113,7 +114,7 @@ function renderLegalLayout(title: string, subtitle: string, bodyHtml: string): s
 export function renderPrivacyPolicyHtml(): string {
   return renderLegalLayout(
     'Privacy Policy',
-    'Last updated: December 2026 · Effective for KanaPanel Web and Android (Google Play) apps.',
+    'Last updated: December 2026 · For the KanaPanel website at kanapanel.com.',
     `
     <section class="card">
       <strong>Summary:</strong> KanaPanel is an open-source Japanese accessibility and reading study tool. We collect only the minimum account and study data needed to sync your reading progress, vocabulary cards, and comic uploads. We never sell personal data and never display ads.
@@ -123,7 +124,8 @@ export function renderPrivacyPolicyHtml(): string {
     <ul>
       <li><strong>Google Account Information (Optional Sign-In):</strong> When you sign in with Google via Firebase Authentication, we receive your Firebase User ID (UID), display name, verified email address, and profile photo URL. Your email address is never displayed publicly in the Community Gallery.</li>
       <li><strong>Reading &amp; Study Data:</strong> Reading progress, bookmarks, display accessibility preferences (font size, theme, voice speed), and saved Language Island vocabulary/sentence cards are stored privately under your account in Google Cloud Firestore.</li>
-      <li><strong>Uploaded Comics &amp; Community Metadata:</strong> When you upload a PDF, raw comic pages, or pre-processed Python folder, files are processed on our server. If you opt into "Share in Community Gallery", the title, creator attribution, source link, your public display name, and processed panels become visible to other readers.</li>
+      <li><strong>Uploaded Comics &amp; Community Metadata:</strong> When you upload a PDF, raw comic pages, or pre-processed Python folder, files are processed on our server and kept there, at long unguessable web addresses that we do not publish, until you delete the comic or your account. Anyone who has an exact address can open that file. If you opt into "Share in Community Gallery", the title, creator attribution, source link, your public display name, and processed panels become visible to other readers.</li>
+      <li><strong>Comics Read From a Link:</strong> When you paste a publisher link, our server fetches that episode, credits its author and publisher, and saves the link in your library. The fetched and converted pages are cached on our server without your account details, and other readers who paste the same link may receive the same copy. We do not list them publicly.</li>
       <li><strong>Cloud AI Processing Allowance &amp; Purchases:</strong> We track your Cloud AI comic processing credit balance (2 free comics + optional one-time top-up packs) and verified Stripe or Google Play purchase transaction IDs to fulfill credits and prevent duplicate billing. Payment card numbers are handled exclusively by Stripe or Google Play and are never seen or stored by KanaPanel.</li>
     </ul>
 
@@ -142,14 +144,16 @@ export function renderPrivacyPolicyHtml(): string {
       <li>We do <strong>not</strong> sell, rent, or broker user data to advertisers or third-party data brokers.</li>
     </ul>
 
+    <p>Our server runs on rented hosting, and Cloudflare carries traffic between your browser and the server.</p>
+
     <h2>4. Data Security &amp; Retention</h2>
-    <p>All traffic is encrypted in transit over HTTPS/TLS. Private user collections in Firestore are locked to the authenticated owner's verified UID. You may delete individual community uploads or permanently delete your entire account and associated data at any time.</p>
+    <p>All traffic is encrypted in transit over HTTPS/TLS. Private user collections in Firestore are locked to the authenticated owner's verified UID. You may delete individual comics with the <strong>Delete comic</strong> button in the gallery, which removes the uploaded files from our server, or permanently delete your entire account and associated data at any time.</p>
 
     <h2>5. Your Rights &amp; Account Deletion</h2>
     <p>You can delete your account and all synced personal data directly inside KanaPanel under <strong>Profile &amp; Privacy → Delete My Account</strong>, or follow our <a href="/account-deletion">Account &amp; Data Deletion guide</a>.</p>
 
     <h2>6. Contact &amp; Takedown Requests</h2>
-    <p>For privacy questions, data inquiries, or copyright/DMCA takedown requests, please use the in-app <strong>Report / DMCA</strong> button on any Community Gallery entry or open an issue on the <a href="https://github.com/elgansayer/KanaPanel/issues" rel="noopener noreferrer">KanaPanel GitHub repository</a>.</p>
+    <p>For privacy questions, data inquiries, or copyright/DMCA takedown requests, please use the in-app <strong>Report / DMCA</strong> button on any Community Gallery entry, email <a href="mailto:elgan.sayer@gmail.com">elgan.sayer@gmail.com</a>, or open an issue on the <a href="https://github.com/elgansayer/KanaPanel/issues" rel="noopener noreferrer">KanaPanel GitHub repository</a>.</p>
     `
   );
 }
@@ -169,10 +173,13 @@ export function renderTermsOfUseHtml(): string {
       <li>Do not upload illegal, harmful, explicit, or unauthorized copyrighted material to the shared Community Gallery.</li>
     </ul>
 
-    <h2>3. Moderation &amp; DMCA Takedown Policy</h2>
+    <h2>3. Reading From a Publisher Link</h2>
+    <p>You can paste a link to an episode that a supported publisher offers free of charge, for your own accessible reading and study. KanaPanel names the author and publisher and links to the original page. It does not open paid episodes and does not add linked comics to the Community Gallery. Rights holders can ask us to block a title at the contact address in the <a href="/privacy">Privacy Policy</a>.</p>
+
+    <h2>4. Moderation &amp; DMCA Takedown Policy</h2>
     <p>Every Community Gallery entry includes a <strong>Report / DMCA</strong> action. Creators can delete their own uploads at any time, and administrators review and remove reported or infringing content promptly.</p>
 
-    <h2>4. Cloud AI Credits &amp; Unlimited Local Processing</h2>
+    <h2>5. Cloud AI Credits &amp; Unlimited Local Processing</h2>
     <ul>
       <li>Pre-processed Python manga folders can be uploaded <strong>unlimited times for free</strong> (subject only to fair anti-abuse rate limits).</li>
       <li>Each verified account includes <strong>2 free Cloud AI comic conversions</strong>. Optional one-time credit packs (+2, +5, +10, or +20 comics) are offered strictly to help cover out-of-pocket cloud server and AI OCR costs.</li>
@@ -180,7 +187,7 @@ export function renderTermsOfUseHtml(): string {
       <li>Google Play purchases are subject to Google Play's billing and refund policies; web Stripe purchases follow applicable consumer refund laws.</li>
     </ul>
 
-    <h2>5. Service Availability</h2>
+    <h2>6. Service Availability</h2>
     <p>KanaPanel is maintained as an independent open-source project and is provided "as is" without warranties of uninterrupted uptime.</p>
     `
   );
@@ -208,12 +215,37 @@ export function renderAccountDeletionHtml(): string {
     <ul>
       <li>Your Firebase Authentication account record for KanaPanel.</li>
       <li>Your Firestore profile (<code>/users/{uid}</code>), display preferences, reading progress, bookmarks, Language Island vocabulary/sentence cards, and private synced series.</li>
-      <li>Any Community Gallery series and chapters uploaded under your account.</li>
+      <li>Every comic file you uploaded, and any Community Gallery series made from them.</li>
       <li>Cached reading data stored in your browser's local storage / IndexedDB on the current device.</li>
     </ul>
 
     <h2>Data Retained for Legal &amp; Accounting Compliance</h2>
-    <p>If you purchased an optional Cloud AI credit pack, Stripe or Google Play retains minimal billing receipts as required by tax and financial regulations. No personal reading history or uploaded comics are retained after account deletion.</p>
+    <p>If you purchased an optional Cloud AI credit pack, Stripe or Google Play retains minimal billing receipts as required by tax and financial regulations. We also keep the number of free Cloud AI conversions used, stored by account ID, so that deleting an account does not reset it. No reading history or uploaded comics are kept.</p>
+    `
+  );
+}
+
+export function renderSupportHtml(): string {
+  return renderLegalLayout(
+    'Support',
+    'Get help with the KanaPanel website and apps.',
+    `
+    <section class="card">
+      <p>Email <a href="mailto:elgan.sayer@gmail.com">elgan.sayer@gmail.com</a>. Say which device you use and what happened.</p>
+      <p>You can also <a href="https://github.com/elgansayer/KanaPanel/issues" rel="noopener noreferrer">report a problem on GitHub</a>. GitHub reports are public.</p>
+    </section>
+
+    <h2>Read from a link</h2>
+    <p>Open the <strong>Gallery</strong>, sign in, paste the address of a free episode and choose <strong>Make it readable</strong>. Reading the text can take a minute or two.</p>
+
+    <h2>Upload your own comic</h2>
+    <p>In the <strong>Gallery</strong>, choose the upload button and pick a PDF or page images.</p>
+
+    <h2>Delete a comic</h2>
+    <p>In the <strong>Gallery</strong>, choose <strong>Delete comic</strong> on its card.</p>
+
+    <h2>Phone apps</h2>
+    <p>Read the <a href="/app/privacy/">app privacy policy</a> or <a href="/app/account-deletion/">delete an app account</a>.</p>
     `
   );
 }

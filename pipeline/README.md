@@ -46,11 +46,11 @@ Works with Tonari no Young Jump, Shonen Jump+, Comic Days, Kurage Bunch, Sunday 
 
 ```bash
 python pipeline/scrape.py \
-  --series-slug kaiju-no-8 \
-  --series-title "怪獣8号" \
-  --start-url "https://shonenjumpplus.com/episode/13933686331674116047"
+  --series-slug my-manga-2 \
+  --series-title "作品名" \
+  --start-url "https://<publisher-host>/episode/<EPISODE_ID>"
 
-python pipeline/process.py --series-slug kaiju-no-8 --mask-bubbles --translate
+python pipeline/process.py --series-slug my-manga-2 --mask-bubbles --translate
 ```
 
 ## 6. Preview on Your Phone Over Local Wi-Fi

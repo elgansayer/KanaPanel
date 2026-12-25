@@ -1,0 +1,29 @@
+# Runs https://kanapanel.com. See README.md in this folder.
+name: kanapanel
+services:
+  app:
+    image: kanapanel-web:${KANAPANEL_TAG:?set in .env}
+    restart: unless-stopped
+    env_file: app.env
+    volumes:
+      - ./data:/app/data
+    mem_limit: 768m
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m
+    logging: &logging
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+  tunnel:
+    image: cloudflare/cloudflared:2025.11.1
+    command: tunnel --no-autoupdate run
+    restart: unless-stopped
+    env_file: tunnel.env
+    depends_on: [app]
+    mem_limit: 128m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging: *logging

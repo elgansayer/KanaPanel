@@ -29,7 +29,7 @@ export const StorePrivacyText: React.FC = () => (
     <Section title="AI features">
       <p>
         When you ask for a translation, cloud audio or AI reading, that text or those pages go to the KanaPanel server
-        and to Google Gemini. The server keeps temporary copies of AI-read pages; it does not publish them.
+        and to Google Gemini. AI-read pages are saved to this device, then deleted from the server.
       </p>
     </Section>
     <Section title="No ads, no selling">

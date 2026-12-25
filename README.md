@@ -4,9 +4,10 @@ KanaPanel is an open-source, accessibility-first Japanese manga reader and study
 
 ## Key Features
 
+- **Read From a Link:** Paste a link to a free episode on a supported publisher site (such as `https://tonarinoyj.jp/episode/...`). KanaPanel fetches the pages, converts the text to spaced kana, names the author and publisher, and links to the original page.
 - **Cloud PDF & Raw Image Conversion (No Python Required):** Upload a `.pdf` chapter (up to 35 MB / 40 pages) or raw manga page images (`.png`, `.jpg`, `.webp`) and the Node.js + Google Cloud backend rasterizes pages via Ghostscript (`-dSAFER`) and runs Gemini Vision batch OCR to generate spaced-kana dialogue, romaji, and English translations automatically.
 - **Optional Local Python OCR Pipeline:** Prefer offline GPU panel cropping with Magi v2 + MangaOCR? Run `pipeline/scrape.py` and `pipeline/process.py` on Linux or Google Colab and upload the processed folder directly.
-- **Shared Community Gallery:** Browse official free portals and community uploads with original author credits, source explanations, and direct links to official publishers.
+- **Shared Community Gallery:** Browse community uploads with original author credits, source explanations, and direct links to official publishers.
 - **Accessibility-First Reading:** High-contrast themes (Dark HC, Yellow-on-Black, Light HC, Sepia), BIZ UDPGothic / Noto Sans JP typography, adjustable dialogue & translation font scales, and mobile pinch-to-zoom lightbox.
 - **Aggressive Caching & Cost Protection:** Multi-layer memory + IndexedDB + disk caches ensure cached chapters, word translations, and audio clips play instantaneously without repeat API calls. Uncached AI translations, TTS synthesis, and cloud PDF OCR require verified Google sign-in and enforce per-user hourly/daily rate limits.
 
@@ -40,6 +41,10 @@ KanaPanel is an open-source, accessibility-first Japanese manga reader and study
 The store edition is built from this code with Capacitor. See [mobile/docs/BUILD.md](mobile/docs/BUILD.md) to build it and
 [mobile/docs/PLAY-STORE.md](mobile/docs/PLAY-STORE.md) for the Google Play release record.
 
+## Hosting the website
+
+See [deploy/README.md](deploy/README.md) for the server that runs <https://kanapanel.com>.
+
 ## Security & Public Repository Hygiene
 
 - **Zero private keys in Git:** `.env`, `*.pem`, `*.key`, and service-account JSON files are gitignored. All Gemini API calls execute strictly server-side in `server.ts`.
@@ -48,4 +53,4 @@ The store edition is built from this code with Capacitor. See [mobile/docs/BUILD
 
 ## Creator Attribution & Copyright Notice
 
-KanaPanel is an educational accessibility reader. Bundled and scraped series credit their original creators and link directly to official free publisher portals (such as Shueisha's *Tonari no Young Jump* and *Shonen Jump+*). All manga artwork, characters, and story copyrights belong exclusively to their original authors and publishers. Please support original creators via the official source links provided on every series card.
+The bundled sample, *The Cat on a Rainy Day* (雨の日のねこ), is original to KanaPanel. Comics opened from a link show the author and publisher and link to the original page; they are not listed in the Community Gallery. All artwork, characters and stories belong to their authors and publishers. Please support them through the source link on each comic.

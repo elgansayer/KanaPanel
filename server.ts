@@ -14,7 +14,9 @@ import { promisify } from 'util';
 import { createServer as createViteServer } from 'vite';
 import {
   computeDescrambleTiles,
+  parseEpisodeAuthorFromHtml,
   parseEpisodeJsonFromHtml,
+  PUBLISHER_NAMES,
   toEpisodeJsonUrl,
   validateCdnImageUrl,
   validatePublisherUrl,
@@ -57,6 +59,7 @@ import {
 } from './src/utils/pdfUploadHelper.ts';
 import {
   renderAccountDeletionHtml,
+  renderSupportHtml,
   renderPrivacyPolicyHtml,
   renderTermsOfUseHtml,
 } from './src/utils/legalPages.ts';
@@ -71,6 +74,11 @@ import {
   type CreditPackId,
 } from './src/utils/cloudCredits.ts';
 import { isPlayStoreModeFlag } from './src/utils/moderationHelper.ts';
+import {
+  createUploadStore,
+  loadOrCreateUploadSecret,
+  parseUploadUrl,
+} from './src/utils/uploadStore.ts';
 
 const execFileAsync = promisify(execFile);
 
@@ -363,7 +371,11 @@ function getContentType(filePath: string): string {
 
 const SAFE_STATIC_EXTENSIONS = new Set(['.webp', '.png', '.jpg', '.jpeg', '.json']);
 
-function createSafeStaticMiddleware(baseDir: string): express.RequestHandler {
+function createSafeStaticMiddleware(
+  baseDir: string,
+  // User uploads must not be kept by shared caches (such as a CDN), or deleting them would not work.
+  options: { userContent?: boolean } = {}
+): express.RequestHandler {
   const resolvedBase = path.resolve(baseDir);
   return (req, res, next) => {
     let cleanRel = '';
@@ -387,7 +399,11 @@ function createSafeStaticMiddleware(baseDir: string): express.RequestHandler {
     if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
       res.setHeader('Content-Type', getContentType(resolved));
       res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'");
-      if (ext === '.webp' || ext === '.jpg' || ext === '.jpeg' || ext === '.png') {
+      if (options.userContent) {
+        res.setHeader('Cache-Control', 'private, max-age=3600');
+        res.setHeader('X-Robots-Tag', 'noindex, noimageindex');
+        res.setHeader('Referrer-Policy', 'no-referrer');
+      } else if (ext === '.webp' || ext === '.jpg' || ext === '.jpeg' || ext === '.png') {
         res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
       } else {
         res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=86400');
@@ -403,8 +419,36 @@ function buildProxiedImageUrl(src: string, scramble: 'baku' | 'none'): string {
   return `/api/gigaviewer/page?src=${encodeURIComponent(src)}&scramble=${scramble}`;
 }
 
+/** Fetches a publisher page, re-validating every redirect against the publisher allowlist. */
+async function fetchPublisherHtml(url: URL): Promise<string> {
+  const signal = AbortSignal.timeout(15000);
+  let fetchTarget = new URL(`${url.origin}${url.pathname}`.replace(/\/+$/, ''));
+  for (let hop = 0; hop < 3; hop += 1) {
+    const htmlRes = await fetch(fetchTarget.toString(), {
+      method: 'GET',
+      redirect: 'manual',
+      signal,
+      headers: {
+        Accept: 'text/html,application/xhtml+xml',
+        'Accept-Language': 'ja,en-US;q=0.9',
+        Referer: `${fetchTarget.origin}/`,
+        'User-Agent': USER_AGENT,
+      },
+    });
+    const location = htmlRes.status >= 300 && htmlRes.status < 400 ? htmlRes.headers.get('location') : null;
+    if (location) {
+      const validatedHop = validatePublisherUrl(new URL(location, fetchTarget.origin).toString());
+      if (!validatedHop) throw new Error('Publisher redirected outside the allowlisted domains.');
+      fetchTarget = validatedHop;
+      continue;
+    }
+    if (!htmlRes.ok) throw new Error(`Publisher returned HTTP ${htmlRes.status}`);
+    return htmlRes.text();
+  }
+  throw new Error('Publisher redirected too many times.');
+}
+
 async function fetchGigaViewerJson(url: URL): Promise<Record<string, unknown>> {
-  const canonicalUrl = `${url.origin}${url.pathname}`.replace(/\/+$/, '');
   const targetJsonUrl = toEpisodeJsonUrl(url);
 
   // Strategy 1: Direct .json endpoint (fast on Tonari no Young Jump, etc.)
@@ -435,49 +479,11 @@ async function fetchGigaViewerJson(url: URL): Promise<Record<string, unknown>> {
   }
 
   // Strategy 2: HTML embedded <script id="episode-json" data-value="..."> (Shonen Jump+, etc.)
-  // Uses redirect: 'manual' and strictly re-validates every redirect Location against the publisher allowlist.
-  const controller2 = new AbortController();
-  const timeout2 = setTimeout(() => controller2.abort(), 15000);
-  try {
-    let fetchTarget: URL = new URL(canonicalUrl);
-    let htmlRes: Response | null = null;
-    for (let hop = 0; hop < 3; hop += 1) {
-      htmlRes = await fetch(fetchTarget.toString(), {
-        method: 'GET',
-        redirect: 'manual',
-        signal: controller2.signal,
-        headers: {
-          Accept: 'text/html,application/xhtml+xml',
-          'Accept-Language': 'ja,en-US;q=0.9',
-          Referer: `${fetchTarget.origin}/`,
-          'User-Agent': USER_AGENT,
-        },
-      });
-      if (htmlRes.status >= 300 && htmlRes.status < 400) {
-        const loc = htmlRes.headers.get('location');
-        if (!loc) break;
-        const resolved = new URL(loc, fetchTarget.origin);
-        const validatedHop = validatePublisherUrl(resolved.toString());
-        if (!validatedHop) {
-          throw new Error('Publisher redirected outside the allowlisted domains.');
-        }
-        fetchTarget = validatedHop;
-        continue;
-      }
-      break;
-    }
-    if (!htmlRes || !htmlRes.ok) {
-      throw new Error(`Publisher returned HTTP ${htmlRes?.status ?? 502}`);
-    }
-    const html = await htmlRes.text();
-    const embedded = parseEpisodeJsonFromHtml(html);
-    if (!embedded) {
-      throw new Error('Could not locate GigaViewer episode-json metadata on page.');
-    }
-    return embedded;
-  } finally {
-    clearTimeout(timeout2);
+  const embedded = parseEpisodeJsonFromHtml(await fetchPublisherHtml(url));
+  if (!embedded) {
+    throw new Error('Could not locate GigaViewer episode-json metadata on page.');
   }
+  return embedded;
 }
 
 const PAGE_CACHE_DIR = path.resolve(__dirname, 'data', 'cache', 'pages');
@@ -507,6 +513,22 @@ function withImageConcurrencyLimit<T>(task: () => Promise<T>): Promise<T> {
       imageDecodeQueue.push(run);
     }
   });
+}
+
+const LINK_CACHE_MAX_AGE_MS = 14 * DAY_MS;
+
+/** Removes publisher pages and episode data nobody has fetched again for two weeks. */
+async function pruneLinkCaches(): Promise<void> {
+  for (const dir of [PAGE_CACHE_DIR, EPISODE_CACHE_DIR]) {
+    const names = await fs.promises.readdir(dir).catch(() => [] as string[]);
+    for (const name of names) {
+      const file = path.join(dir, name);
+      const stat = await fs.promises.stat(file).catch(() => null);
+      if (stat?.isFile() && Date.now() - stat.mtimeMs > LINK_CACHE_MAX_AGE_MS) {
+        await fs.promises.rm(file, { force: true });
+      }
+    }
+  }
 }
 
 function setDescrambledCache(cacheKey: string, buf: Buffer): void {
@@ -1440,7 +1462,7 @@ async function runAutoScrapeJob(params: {
       index += 1;
 
       // Polite short delay between episode metadata fetches
-      await new Promise((r) => setTimeout(r, 45));
+      await new Promise((r) => setTimeout(r, 300));
     }
 
     persistScrapedManifest(baseScrapedDir, publicScrapedDir, slug, englishTitle, startUrl.toString(), job);
@@ -1478,7 +1500,7 @@ async function startServer() {
     if (allowedOrigin) {
       res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
       res.setHeader('Vary', 'Origin');
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
       res.setHeader('Access-Control-Max-Age', '600');
     }
@@ -1628,6 +1650,9 @@ async function startServer() {
   app.get('/privacy', (_req, res) => sendLegalHtml(res, renderPrivacyPolicyHtml()));
   app.get('/terms', (_req, res) => sendLegalHtml(res, renderTermsOfUseHtml()));
   app.get('/account-deletion', (_req, res) => sendLegalHtml(res, renderAccountDeletionHtml()));
+  app.get('/support', (_req, res) => sendLegalHtml(res, renderSupportHtml()));
+  // Policy pages for the phone apps (also published from docs/ by GitHub Pages)
+  app.use('/app', express.static(path.resolve(__dirname, 'docs'), { maxAge: '1h' }));
 
   // Stripe Webhook MUST receive raw request bytes before express.json() parses the body.
   app.post(
@@ -1995,15 +2020,24 @@ async function startServer() {
   const localScrapedBase = path.resolve(__dirname, 'data', 'scraped');
   const publicScrapedBase = path.resolve(__dirname, 'public', 'data', 'scraped');
   const localUploadsBase = path.resolve(__dirname, 'data', 'uploads');
+  const uploadStore = createUploadStore(
+    localUploadsBase,
+    loadOrCreateUploadSecret(path.resolve(__dirname, 'data', 'private', 'upload-secret'))
+  );
   const localPanelCacheBase = path.resolve(__dirname, 'data', 'cache', 'panels');
   const localPanelSplitCacheBase = path.resolve(__dirname, 'data', 'cache', 'panel-splits');
 
-  app.use('/data/processed', createSafeStaticMiddleware(localProcessedBase));
+  app.use('/data/processed', createSafeStaticMiddleware(localProcessedBase, { userContent: true }));
   app.use('/data/processed', createSafeStaticMiddleware(publicProcessedBase));
-  app.use('/data/scraped', createSafeStaticMiddleware(localScrapedBase));
-  app.use('/data/scraped', createSafeStaticMiddleware(publicScrapedBase));
-  app.use('/data/uploads', createSafeStaticMiddleware(localUploadsBase));
-  app.use('/data/cache/panels', createSafeStaticMiddleware(localPanelCacheBase));
+  app.use('/data/scraped', createSafeStaticMiddleware(localScrapedBase, { userContent: true }));
+  app.use('/data/scraped', createSafeStaticMiddleware(publicScrapedBase, { userContent: true }));
+  app.use('/data/uploads', createSafeStaticMiddleware(localUploadsBase, { userContent: true }));
+  app.use('/data/cache/panels', createSafeStaticMiddleware(localPanelCacheBase, { userContent: true }));
+
+  // A missing or deleted comic file is a 404, not the app's start page.
+  app.use('/data', (_req, res) => {
+    res.status(404).json({ error: 'File not found.' });
+  });
 
   // 0. Fast Single-Request Cold-Start Bootstrap (eliminates 3-hop library -> manifest -> chapter waterfall)
   const resolveScrapeStatusForSlug = (slug: string): Record<string, unknown> => {
@@ -2249,7 +2283,8 @@ async function startServer() {
     try {
       const webpOut = await descramblePageToWebp(validCdnUrl, scramble);
       res.setHeader('Content-Type', 'image/webp');
-      res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+      res.setHeader('Cache-Control', 'private, max-age=604800, immutable');
+      res.setHeader('X-Robots-Tag', 'noindex, noimageindex');
       res.send(webpOut);
     } catch (err) {
       res.status(502).json({
@@ -2523,6 +2558,61 @@ async function startServer() {
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Cloud chapter conversion failed.';
       res.status(502).json({ error: message });
+    }
+  });
+
+  // 3b. Look up the title and creator credit behind a pasted publisher link
+  app.post('/api/series/lookup', async (req, res) => {
+    if (rejectIfPlayStoreMode(res)) return;
+    const verifiedUser = await requireVerifiedUser(req, res, 'Sign in with Google to read from a link.');
+    if (!verifiedUser) return;
+    if (
+      !isAdminUser(verifiedUser, ADMIN_EMAILS) &&
+      !enforceRateLimit(
+        res,
+        `lookup:hr:${verifiedUser.uid}`,
+        30,
+        HOUR_MS,
+        'Too many links in the last hour. Please try again later.'
+      )
+    ) {
+      return;
+    }
+    const episodeUrl = validatePublisherUrl(String((req.body as Record<string, unknown> | undefined)?.url ?? ''));
+    if (!episodeUrl) {
+      res.status(400).json({
+        error: `This link is not from a supported site. Supported: ${Object.keys(PUBLISHER_NAMES).join(', ')}.`,
+      });
+      return;
+    }
+    try {
+      const html = await fetchPublisherHtml(episodeUrl);
+      const payload = parseEpisodeJsonFromHtml(html);
+      if (!payload) throw new Error('No comic was found at this link.');
+      const readable = (payload.readableProduct ?? payload) as Record<string, unknown>;
+      const series = (readable.series ?? {}) as Record<string, unknown>;
+      const cover = typeof series.thumbnailUri === 'string' ? validateCdnImageUrl(series.thumbnailUri) : null;
+      const pages = ((readable.pageStructure ?? {}) as Record<string, unknown>).pages;
+      const readablePages = Array.isArray(pages)
+        ? pages.filter((p) => p?.type === 'main' || p?.type === 'image').length
+        : 0;
+      if (readablePages === 0) {
+        res.status(422).json({
+          error: 'This episode is not free to read on the publisher site, so it cannot be opened here.',
+        });
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        title: String(series.title || readable.title || '').trim().slice(0, 160),
+        author: parseEpisodeAuthorFromHtml(html),
+        publisher: PUBLISHER_NAMES[episodeUrl.hostname.toLowerCase()] ?? episodeUrl.hostname,
+        coverImageUrl: cover ? buildProxiedImageUrl(cover.toString(), 'none') : '',
+      });
+    } catch (err) {
+      res.status(502).json({
+        error: err instanceof Error ? err.message : 'The publisher site could not be reached.',
+      });
     }
   });
 
@@ -2864,10 +2954,9 @@ async function startServer() {
       next();
     },
     upload.array('files', 250),
-    (req, res) => {
+    async (req, res) => {
       const verifiedUser = (req as express.Request & { verifiedUser?: VerifiedFirebaseUser }).verifiedUser;
-      const safeUid = (verifiedUser?.uid || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
-      if (!safeUid) {
+      if (!verifiedUser) {
         res.status(401).json({ code: 'AUTH_REQUIRED', error: 'Sign in with Google to upload files.' });
         return;
       }
@@ -2919,15 +3008,15 @@ async function startServer() {
         }
       }
 
-      const userUploadBase = path.resolve(localUploadsBase, safeUid);
-      const seriesUploadDir = path.resolve(userUploadBase, seriesSlug);
-      if (
-        !userUploadBase.startsWith(localUploadsBase + path.sep) ||
-        !seriesUploadDir.startsWith(userUploadBase + path.sep)
-      ) {
-        res.status(403).json({ error: 'Forbidden destination path.' });
+      const refusal = await uploadStore.refusalFor(verifiedUser.uid, totalBytes);
+      if (refusal) {
+        res.status(507).json({ error: refusal });
         return;
       }
+
+      const uploadLocation = uploadStore.locate(verifiedUser.uid, seriesSlug);
+      const seriesUploadDir = uploadStore.dirOf(uploadLocation);
+      const seriesUploadUrl = uploadStore.urlOf(uploadLocation);
       fs.mkdirSync(seriesUploadDir, { recursive: true });
 
       const savedImageMap = new Map<string, string>();
@@ -2970,7 +3059,7 @@ async function startServer() {
           }
         } else {
           fs.writeFileSync(destPath, file.buffer);
-          const publicUrl = `/data/uploads/${safeUid}/${seriesSlug}/${cleanRel}`;
+          const publicUrl = `${seriesUploadUrl}/${cleanRel}`;
           savedImageMap.set(cleanRel, publicUrl);
           savedImageMap.set(path.basename(cleanRel), publicUrl);
           if (!firstImageUrl) firstImageUrl = publicUrl;
@@ -3011,7 +3100,6 @@ async function startServer() {
               origUrl.length <= 1000 &&
               !/[\r\n]/.test(origUrl) &&
               (origUrl.startsWith('/data/') ||
-                origUrl.startsWith('/src/assets/') ||
                 Boolean(sanitizeAttributionUrl(origUrl, 1000)))
                 ? origUrl
                 : firstImageUrl;
@@ -3048,7 +3136,7 @@ async function startServer() {
           'utf-8'
         );
 
-        const dataUrl = `/data/uploads/${safeUid}/${seriesSlug}/${chapterId}/data.json`;
+        const dataUrl = `${seriesUploadUrl}/${chapterId}/data.json`;
         chapterSummaries.push({
           chapter_id: chapterId,
           chapter_number: chapterNumber,
@@ -3085,7 +3173,7 @@ async function startServer() {
 
       res.json({
         seriesSlug,
-        manifestUrl: `/data/uploads/${safeUid}/${seriesSlug}/manifest.json`,
+        manifestUrl: `${seriesUploadUrl}/manifest.json`,
         coverImageUrl,
         uploadedImageCount: savedImageMap.size / 2,
         chapterCount: sortedSummaries.length,
@@ -3133,8 +3221,7 @@ async function startServer() {
     cloudOcrUpload.array('files', MAX_CLOUD_UPLOAD_PAGES),
     async (req, res) => {
       const verifiedUser = (req as express.Request & { verifiedUser?: VerifiedFirebaseUser }).verifiedUser;
-      const safeUid = (verifiedUser?.uid || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
-      if (!verifiedUser || !safeUid) {
+      if (!verifiedUser) {
         res.status(401).json({ code: 'AUTH_REQUIRED', error: 'Sign in with Google to upload files.' });
         return;
       }
@@ -3217,15 +3304,14 @@ async function startServer() {
       }
 
       const chapterId = `chapter_${String(chapterNumber).padStart(4, '0')}`;
-      const userUploadBase = path.resolve(localUploadsBase, safeUid);
-      const seriesUploadDir = path.resolve(userUploadBase, seriesSlug);
-      const chapterDir = path.resolve(seriesUploadDir, chapterId);
-      if (
-        !userUploadBase.startsWith(localUploadsBase + path.sep) ||
-        !seriesUploadDir.startsWith(userUploadBase + path.sep) ||
-        !chapterDir.startsWith(seriesUploadDir + path.sep)
-      ) {
-        res.status(403).json({ error: 'Forbidden destination path.' });
+      const uploadLocation = uploadStore.locate(verifiedUser.uid, seriesSlug);
+      const seriesUploadDir = uploadStore.dirOf(uploadLocation);
+      const seriesUploadUrl = uploadStore.urlOf(uploadLocation);
+      const chapterDir = path.join(seriesUploadDir, chapterId);
+
+      const refusal = await uploadStore.refusalFor(verifiedUser.uid, totalBytes);
+      if (refusal) {
+        res.status(507).json({ error: refusal });
         return;
       }
 
@@ -3346,7 +3432,7 @@ async function startServer() {
           pageRecords.push({
             pageNumber,
             webpBuffer: pageWebpBuffers[i],
-            imageUrl: `/data/uploads/${safeUid}/${seriesSlug}/${chapterId}/${fileName}`,
+            imageUrl: `${seriesUploadUrl}/${chapterId}/${fileName}`,
           });
         }
 
@@ -3392,7 +3478,7 @@ async function startServer() {
           return;
         }
 
-        const uploadUrlPrefix = `/data/uploads/${safeUid}/${seriesSlug}/${chapterId}`;
+        const uploadUrlPrefix = `${seriesUploadUrl}/${chapterId}`;
         const slicedPanels: Array<Record<string, unknown>> = [];
         let anyAiSplit = false;
 
@@ -3414,7 +3500,7 @@ async function startServer() {
 
         const panels = sortRawPanelsInReadingOrder(slicedPanels);
 
-        const dataUrl = `/data/uploads/${safeUid}/${seriesSlug}/${chapterId}/data.json`;
+        const dataUrl = `${seriesUploadUrl}/${chapterId}/data.json`;
         const cleanChapterData = {
           chapter_id: chapterId,
           chapter_number: chapterNumber,
@@ -3485,7 +3571,7 @@ async function startServer() {
 
         res.json({
           seriesSlug,
-          manifestUrl: `/data/uploads/${safeUid}/${seriesSlug}/manifest.json`,
+          manifestUrl: `${seriesUploadUrl}/manifest.json`,
           coverImageUrl,
           uploadedImageCount: pageRecords.length,
           processedPages: pageRecords.length,
@@ -3509,7 +3595,39 @@ async function startServer() {
     }
   );
 
-  // 7b. On-Demand Backend Manga Panel Splitter (AI Vision + Sharp Gutter Fallback)
+  // 7c. Delete uploaded comics: one series (owner or admin), or everything the signed-in user uploaded
+  app.delete('/api/uploads/:userKey/:seriesKey', async (req, res) => {
+    const verifiedUser = await requireVerifiedUser(req, res, 'Sign in with Google to delete this comic.');
+    if (!verifiedUser) return;
+    const location = parseUploadUrl(`/data/uploads/${req.params.userKey}/${req.params.seriesKey}`);
+    if (!location) {
+      res.status(400).json({ error: 'Invalid upload address.' });
+      return;
+    }
+    if (!uploadStore.ownsLocation(verifiedUser.uid, location) && !isAdminUser(verifiedUser, ADMIN_EMAILS)) {
+      res.status(403).json({ error: 'You can only delete comics you uploaded.' });
+      return;
+    }
+    try {
+      await uploadStore.deleteSeries(location);
+      res.json({ ok: true });
+    } catch {
+      res.status(500).json({ error: 'The files could not be deleted. Please try again.' });
+    }
+  });
+
+  app.delete('/api/uploads', async (req, res) => {
+    const verifiedUser = await requireVerifiedUser(req, res, 'Sign in with Google to delete your comics.');
+    if (!verifiedUser) return;
+    try {
+      await uploadStore.deleteUser(verifiedUser.uid);
+      res.json({ ok: true });
+    } catch {
+      res.status(500).json({ error: 'Your files could not be deleted. Please try again.' });
+    }
+  });
+
+  // 7d. On-Demand Backend Manga Panel Splitter (AI Vision + Sharp Gutter Fallback)
   app.post('/api/panels/split-chapter', async (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const rawPanels = Array.isArray(body.panels) ? (body.panels as Array<Record<string, unknown>>) : [];
@@ -3573,7 +3691,11 @@ async function startServer() {
       .digest('hex')
       .slice(0, 32);
 
-    const splitCachePath = path.join(localPanelSplitCacheBase, `${cacheFingerprint}.json`);
+    // Panels cut from an uploaded comic are kept inside its folder, so deleting the comic deletes them.
+    const sourceLocation = uploadStore.commonLocation(rawPanels.map((p) => String(p.image_url || '')));
+    const splitCachePath = sourceLocation
+      ? path.join(uploadStore.dirOf(sourceLocation), 'splits', cacheFingerprint, 'result.json')
+      : path.join(localPanelSplitCacheBase, `${cacheFingerprint}.json`);
     if (fs.existsSync(splitCachePath)) {
       try {
         const cached = JSON.parse(await fs.promises.readFile(splitCachePath, 'utf-8')) as Record<string, unknown>;
@@ -3583,8 +3705,6 @@ async function startServer() {
         // Recompute on corrupt cache
       }
     }
-
-    const srcAssetsBase = path.resolve(__dirname, 'src', 'assets', 'images');
 
     const loadSafePanelBuffer = async (imageUrl: string): Promise<Buffer | null> => {
       const cleanUrl = imageUrl.trim();
@@ -3607,7 +3727,6 @@ async function startServer() {
         { prefix: '/data/processed/', bases: [localProcessedBase, publicProcessedBase] },
         { prefix: '/data/uploads/', bases: [localUploadsBase] },
         { prefix: '/data/cache/panels/', bases: [localPanelCacheBase] },
-        { prefix: '/src/assets/images/', bases: [srcAssetsBase] },
       ];
 
       for (const group of candidates) {
@@ -3666,8 +3785,12 @@ async function startServer() {
         }
       }
 
-      const panelDestDir = path.join(localPanelCacheBase, cacheFingerprint);
-      const panelUrlPrefix = `/data/cache/panels/${cacheFingerprint}`;
+      const panelDestDir = sourceLocation
+        ? path.dirname(splitCachePath)
+        : path.join(localPanelCacheBase, cacheFingerprint);
+      const panelUrlPrefix = sourceLocation
+        ? `${uploadStore.urlOf(sourceLocation)}/splits/${cacheFingerprint}`
+        : `/data/cache/panels/${cacheFingerprint}`;
       const outputPanels: Array<Record<string, unknown>> = [];
       let usedAiAny = false;
       let usedGutterAny = false;
@@ -3707,7 +3830,7 @@ async function startServer() {
         panelCount: sortedPanels.length,
       };
 
-      await fs.promises.mkdir(localPanelSplitCacheBase, { recursive: true });
+      await fs.promises.mkdir(path.dirname(splitCachePath), { recursive: true });
       await fs.promises.writeFile(splitCachePath, JSON.stringify(responsePayload, null, 2), 'utf-8');
 
       res.json({ ...responsePayload, cached: false });
@@ -4158,6 +4281,8 @@ async function startServer() {
 
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`KanaPanel server running at http://0.0.0.0:${PORT}`);
+    void pruneLinkCaches().catch(() => {});
+    setInterval(() => void pruneLinkCaches().catch(() => {}), DAY_MS).unref();
     // Pre-warm default series bootstrap + scrape status cache asynchronously after startup
     setImmediate(() => {
       try {
