@@ -8,25 +8,18 @@
 | Account type | Personal: 12 testers opted in for 14 days in a row before production |
 | Console | <https://play.google.com/console/u/1/developers/5016002663460834813/app/4972255091551073103/app-dashboard> |
 | Internal test | <https://play.google.com/apps/internaltest/4700935305817789270> (only the owner's two addresses) |
-| Testers' group | `kanapanel-testers@googlegroups.com`, planned address, **not created yet** |
+| Testers' group | <https://groups.google.com/g/kanapanel-testers> (anyone can join) |
 
 ## State on 25 December 2026
 
 **Nothing has been sent to Google for review.**
 
-- [x] 1.0.0 (10000) is live on the internal testing track.
-- [x] Store listing, content rating, privacy policy, ads, health, financial, government and
-  advertising ID answers are saved. See [PLAY-CONSOLE-ANSWERS.md](PLAY-CONSOLE-ANSWERS.md).
-- [x] Closed test (Alpha): all countries saved, 1.0.0 (10000) saved as a draft release.
-- [ ] **Owner:** test Google account in *Sign-in details*. This unlocks target audience, which
-  unlocks the final Save of data safety. Setup is 8 of 11 tasks until then.
-- [ ] **Owner:** the CAPTCHA that creates the Google Group. Settings: anyone on the web can find it,
-  anyone can join, only owners can view conversations, post and see members. Then add the group's
-  address under *Closed testing > Testers*.
-- [ ] After those two: open the closed test's draft release, press *Next*, then *Save*. It joins the
-  list in *Publishing overview*. Saving does not send it.
-- [ ] **Owner:** *Publishing overview > Send app for review*, when ready.
-- [ ] 12 real testers for 14 days, then apply for production.
+- [x] 1.0.1 (10001) is live on the internal testing track.
+- [x] Store listing and all app content answers are saved, including sign-in details, target audience
+  and data safety. See [PLAY-CONSOLE-ANSWERS.md](PLAY-CONSOLE-ANSWERS.md).
+- [x] Closed test (Alpha): all countries, the testers' group and 1.0.1 (10001) are saved.
+- [ ] **Owner:** *Publishing overview > Send app for review*, when ready. This starts the closed test.
+- [ ] 12 real testers join the group, opt in and stay for 14 days in a row. Then apply for production.
 
 ## Publishing a version
 
@@ -42,8 +35,8 @@
 25 December 2026 the API answered "Changes are sent for review automatically. The query parameter
 changesNotSentForReview must not be set", so an API upload can send everything that is waiting.
 
-The bundle on Play has SHA-256
-`50f7475ed6fb1469343f0ca8c64e6c61abe0e1d0d75a6c37b209069077429193`. A copy is in
+The 1.0.1 bundle on Play has SHA-256
+`026ca8dd00b212cbfe62ab1056be056739460746be0301445a03c32c0851285d`. A copy is in
 `~/.config/kanapanel/`.
 
 ## Signing
@@ -77,3 +70,8 @@ speech and 200% text on earlier builds of the same version.
 Not tested: Google sign-in, AI reading, cloud translation and audio, account deletion in the app, PDF
 import, every theme, TalkBack, Android 8, a physical phone, sending a report email, and iOS beyond a
 simulator build.
+
+## Tested on 1.0.1 (10001)
+
+The exact bundle on an Android 17 emulator: the empty first screen, adding a processed comic, restart,
+offline reading, adding the same file twice, and refusing a file with a newer format version.

@@ -9,14 +9,14 @@ code. Check it again whenever a network call, permission, SDK or online feature 
 |---|---|
 | Privacy policy | <https://kanapanel.com/app/privacy/> (source: `docs/privacy/`) |
 | Ads | No |
-| Sign-in details | **Not saved.** Needs a test Google account from the owner. See below. |
-| Target audience | **Locked until sign-in details are saved.** Planned: 13–15, 16–17, 18 and over. Not for children. |
+| Sign-in details | Saved by the owner with a test Google account. See below. |
+| Target audience | 13–15, 16–17, 18 and over. Not for children. |
 | Content rating | All other app types. Online content: Yes (AI output). Educational: Yes. Everything else: No. |
-| Data safety | Filled in and saved as a draft. The final Save is locked until target audience is done. |
+| Data safety | Saved. Details below. |
 | Government, financial features, health | No / none |
 | Advertising ID | No |
 | Category | Education |
-| Contact | elgan.sayer@gmail.com, <https://kanapanel.com/app/> |
+| Contact | elgan.sayer@gmail.com, <https://elgansayer.github.io/KanaPanel/> (same pages as <https://kanapanel.com/app/>) |
 
 ### Sign-in details
 
@@ -49,4 +49,4 @@ account deletion removes anything left. Version 1.0.0 used temporary server stor
 
 - Every AI result has a **Report** button that opens a prefilled email to the contact address.
 - Labelled as AI-made in the store listing: the icon, the feature graphic, and the four screenshots
-  that show the sample comic (`1_read`, `2_panel-lab`, `3_word`, `5_my-comics`).
+  that show the example comic (`1_read`, `2_panel-lab`, `3_word`, `5_my-comics`).
