@@ -201,7 +201,7 @@ try {
 
   // --- Sign in, cut with the free AI conversion ---
   await phone.getByTestId('gate-sign-in').click();
-  await phone.getByTestId('reader-mode-panel-lab').click();
+  await phone.getByTestId('reader-mode-switch').click();
   await counter(phone, '1 / 2');
   await phone.getByTestId('split-chapter-panels-btn').click();
   await phone.getByText('Read 0 of 2 pages').waitFor();
@@ -358,7 +358,7 @@ try {
   await app.waitForFunction(() => [...document.querySelectorAll('main img')].some((el) => el.naturalWidth > 0));
   await shot(app, 'app-my-comics');
   await app.getByRole('button', { name: /Test Comic/ }).click();
-  await app.getByTestId('reader-mode-panel-lab').click();
+  await app.getByTestId('reader-mode-switch').click();
   await counter(app, '7 / 8');
   const appImage = app.getByTestId('panel-canvas-7').locator('img');
   await app.waitForFunction((el) => el.naturalWidth > 0, await appImage.elementHandle());
@@ -403,7 +403,7 @@ try {
   step('one free conversion, then cutting without AI, or with the reader\'s own key, which is not kept');
 
   // --- Automatic bookmark in the list, and the upload window ---
-  await phone.getByRole('button', { name: /^Chapters/ }).click();
+  await phone.getByTestId('open-chapters-btn').click();
   await phone.getByTestId('drawer-bookmarks-tab').click();
   await phone.getByTestId('auto-bookmark-btn').getByText('Chapter 1 · Panel 7').waitFor();
   await shot(phone, 'bookmarks');
@@ -427,6 +427,43 @@ try {
   await phone.getByRole('button', { name: 'Sign out' }).waitFor();
   await shot(phone, 'account');
   await phone.keyboard.press('Escape');
+  // --- Very large system text, as on a phone set to 200% ---
+  await phone.addStyleTag({
+    content: `:root{--text-xs:1.5rem;--text-sm:1.75rem;--text-base:2rem;--text-lg:2.25rem;--text-xl:2.5rem;--text-2xl:3rem;--text-3xl:3.75rem}
+      .text-\\[11px\\]{font-size:22px}`,
+  });
+  const fits = async (name) => {
+    await phone.waitForTimeout(200);
+    if (shots) await phone.screenshot({ path: `${shots}/big-${name}.png` });
+    const wide = await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    const cut = await phone.evaluate(() =>
+      [...document.querySelectorAll('button')].filter((b) => b.offsetParent && b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent)
+    );
+    assert.deepEqual(cut, [], `labels that do not fit on ${name}`);
+    assert.ok(wide <= 0, `${name} is ${wide}px too wide with large text`);
+    assert.ok((await phone.locator('header').first().boundingBox()).height <= 60, `the top bar keeps one row on ${name}`);
+  };
+  await fits('my-comics');
+  await phone.getByTestId('continue-reading-btn').click();
+  await counter(phone, '7 / 8');
+  await phone.evaluate(() => scrollTo(0, 0));
+  await fits('panel-lab');
+  assert.ok((await box(phone, 'panel-focus-lab')).y < 220, 'the panel is on the first screen with large text');
+  await phone.getByTestId('panel-lab-menu-btn').click();
+  await fits('menu');
+  await phone.keyboard.press('Escape');
+  await phone.getByTestId('chapter-more-btn').click();
+  await fits('chapter-more');
+  await phone.keyboard.press('Escape');
+  await phone.getByTestId('account-btn').click();
+  await fits('account');
+  await phone.keyboard.press('Escape');
+  await phone.getByTestId('reader-mode-switch').click();
+  await fits('whole-pages');
+  await phone.getByTestId('reader-mode-switch').click();
+  await phone.getByRole('button', { name: 'My comics' }).last().click();
+  step('with text at 200% every page fits and the comic is on the first screen');
+
   await desktop.getByRole('button', { name: 'My comics' }).first().click();
   await desktop.getByTestId('continue-reading').waitFor();
   await shot(desktop, 'desktop-my-comics');

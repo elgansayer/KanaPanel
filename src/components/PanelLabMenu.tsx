@@ -52,7 +52,8 @@ export const PanelLabMenu: React.FC<PanelLabMenuProps> = ({ items, fontSize, onF
           </div>
       }
     >
-        <div className="grid grid-cols-2 gap-2">
+        {/* Two columns, or one when the text is very large */}
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10.5em),1fr))] gap-2 text-sm">
           {items.map(({ icon: Icon, label, on, testId, disabled, onSelect }) => (
             <button
               key={testId}
@@ -76,7 +77,7 @@ export const PanelLabMenu: React.FC<PanelLabMenuProps> = ({ items, fontSize, onF
               }
             >
               <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
-              <span className="min-w-0">{label}</span>
+              <span className="min-w-0 break-words">{label}</span>
             </button>
           ))}
         </div>

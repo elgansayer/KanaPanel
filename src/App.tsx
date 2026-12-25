@@ -1,3 +1,4 @@
+import { ChapterBar } from './components/ChapterBar';
 import { ConversionProgressBar } from './components/ConversionProgressBar';
 import { notifyInBackground, runConversion, type ConversionProgress } from './utils/conversionClient';
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -665,8 +666,6 @@ export default function App() {
       : null;
   }, [activeSeries, progressBySeries]);
 
-  const latestActiveBookmark = activeSeriesBookmarks[0] ?? null;
-
   const bookmarkedPanelKeys = useMemo(
     () => new Set(activeSeriesBookmarks.map((bm) => `${bm.chapterId}::${bm.panelId}`)),
     [activeSeriesBookmarks]
@@ -1237,6 +1236,12 @@ export default function App() {
   useEffect(() => {
     applySystemBars(settings.theme);
   }, [settings.theme]);
+
+  const originalUrl = activeSeries?.source_type === 'scraped' ? chapterData?.source_uri || activeSeries.start_url : '';
+  const chapterOriginal =
+    activeSeries && originalUrl.startsWith('https://')
+      ? { url: originalUrl, publisher: activeSeries.source_publisher || activeSeries.source_site }
+      : undefined;
 
   /** Wide screens show the display settings beside the comic, so the button for them would be a second copy. */
   const displaySettingsOnPage = activeView === 'reader' && Boolean(activeSeries || chapterData);
@@ -3634,7 +3639,7 @@ export default function App() {
       {/* Breathable Top Bar: Mobile shows Brand + Account + Display; Desktop shows full top nav */}
       <header
         inert={labCoversScreen}
-        className="sticky top-0 z-30 min-h-14 border-b px-3 sm:px-6 flex flex-wrap items-center justify-between gap-x-3 sm:gap-x-6 max-w-full"
+        className="sticky top-0 z-30 min-h-14 border-b px-3 sm:px-6 flex items-center justify-between gap-x-3 sm:gap-x-6 max-w-full"
         style={{
           backgroundColor: 'var(--reader-bg)',
           borderColor: 'var(--reader-border)',
@@ -3648,9 +3653,9 @@ export default function App() {
             setActiveView('reader');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          className="text-base sm:text-lg font-bold tracking-tight whitespace-nowrap shrink-0 text-left min-h-[44px] flex items-center"
+          className="text-base sm:text-lg font-bold tracking-tight min-w-0 text-left min-h-[44px]"
         >
-          KanaPanel
+          <span className="block truncate">KanaPanel</span>
         </button>
 
         {/* Zone 2: Desktop single-line text navigation links (Mobile uses dedicated thumb-zone bottom bar) */}
@@ -3702,7 +3707,7 @@ export default function App() {
         </nav>
 
         {/* Zone 3: Account + Display Action */}
-        <div className="flex flex-wrap items-center gap-2 max-w-full">
+        <div className="flex items-center gap-2 shrink-0">
           {user ? (
             <button
               key="account"
@@ -3742,13 +3747,13 @@ export default function App() {
             type="button"
             onClick={() => setIsDisplayDrawerOpen(true)}
             aria-label="Open display and accessibility controls"
-            className={`min-h-[48px] px-3.5 rounded-xl border-2 text-sm font-bold flex items-center gap-2 whitespace-nowrap shrink-0 ${
+            className={`min-h-[48px] min-w-[48px] px-3 rounded-xl border-2 text-sm font-bold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 ${
               displaySettingsOnPage ? 'lg:hidden' : ''
             }`}
             style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
           >
             <SlidersHorizontal className="w-5 h-5 shrink-0" aria-hidden="true" />
-            <span>Display</span>
+            <span className="hidden sm:inline">Display</span>
           </button>
         </div>
       </header>
@@ -3915,255 +3920,40 @@ export default function App() {
               {/* Chapter Title & Quick Controls Bar */}
               <div
                 inert={labCoversScreen}
-                className="px-4 sm:px-6 py-5 border-b space-y-4"
+                className="px-3 sm:px-6 py-2 sm:py-4 border-b space-y-3"
                 style={{ borderColor: 'var(--reader-border)' }}
               >
-                <div className="space-y-1">
-                  <div
-                    className="text-xs font-semibold flex flex-wrap items-center gap-2 tabular-nums"
-                    style={{ color: 'var(--reader-text-muted)' }}
-                  >
-                    <span>{activeSeries?.english_title || 'Manga Library'}</span>
-                    {activeSeriesTitle && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span lang="ja">{activeSeriesTitle}</span>
-                      </>
-                    )}
-                    <span aria-hidden="true">·</span>
-                    <span>
-                      {chapterData
-                        ? `${chapterData.panels.length} ${chapterData.is_live_scraped ? 'pages' : 'panels'}`
-                        : `${allChapterSummaries.length} ch`}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>
-                      {activeReadChapters.length}/{allChapterSummaries.length} read
-                    </span>
-                  </div>
-
-                  <h1
-                    lang="ja"
-                    data-testid="chapter-title"
-                    className="reader-dialogue text-2xl sm:text-3xl font-bold leading-snug"
-                    style={{
-                      textWrap: 'balance',
-                      fontFamily: getFontCssFamily(settings.fontFamily),
-                      letterSpacing: LETTER_SPACING_VALUES[settings.letterSpacing],
-                    }}
-                  >
-                    {activeChapterTitle}
-                  </h1>
-                  {activeSeries && (activeSeries.original_author || activeSeries.source_type === 'scraped') && (
-                    <p data-testid="reader-credit" className="text-base font-semibold leading-relaxed">
-                      {activeSeries.original_author && <>By {activeSeries.original_author}. </>}
-                      {activeSeries.source_type === 'scraped' &&
-                        (chapterData?.source_uri || activeSeries.start_url).startsWith('https://') && (
-                          <a
-                            href={chapterData?.source_uri || activeSeries.start_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="underline underline-offset-4"
-                          >
-                            Read the original on {activeSeries.source_publisher || activeSeries.source_site}
-                          </a>
-                        )}
-                    </p>
-                  )}
-                </div>
-
-                {/* Large touch-friendly inline quick controls (clean 2-col grid on mobile) */}
-                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setChapterDrawerTab('chapters');
-                      setIsChapterDrawerOpen(true);
-                    }}
-                    className="min-h-[48px] px-3 sm:px-4 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap"
-                    style={{
-                      borderColor: 'var(--reader-border)',
-                      backgroundColor: 'var(--reader-surface)',
-                      color: 'var(--reader-text)',
-                    }}
-                  >
-                    <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span className="truncate">Chapters ({allChapterSummaries.length})</span>
-                  </button>
-
-                  {currentChapterId && (
-                    <button
-                      type="button"
-                      onClick={() => handleToggleChapterRead(currentChapterId)}
-                      aria-pressed={currentChapterIsRead}
-                      data-testid="toggle-chapter-read-btn"
-                      className="min-h-[48px] px-3 sm:px-4 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap"
-                      style={{
-                        borderColor: currentChapterIsRead
-                          ? 'var(--reader-accent)'
-                          : 'var(--reader-border)',
-                        backgroundColor: currentChapterIsRead
-                          ? 'var(--reader-accent)'
-                          : 'var(--reader-surface)',
-                        color: currentChapterIsRead
-                          ? 'var(--reader-accent-fg)'
-                          : 'var(--reader-text)',
-                      }}
-                    >
-                      {currentChapterIsRead ? (
-                        <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      ) : (
-                        <Circle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      )}
-                      <span>{currentChapterIsRead ? 'Read' : 'Mark Read'}</span>
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSettings((prev) => ({
-                        ...prev,
-                        showOriginalJp: !prev.showOriginalJp,
-                      }))
-                    }
-                    className="min-h-[48px] px-3 sm:px-4 rounded-xl border text-xs sm:text-sm font-bold whitespace-nowrap"
-                    style={{
-                      borderColor: 'var(--reader-border)',
-                      backgroundColor: settings.showOriginalJp
-                        ? 'var(--reader-accent)'
-                        : 'var(--reader-surface)',
-                      color: settings.showOriginalJp
-                        ? 'var(--reader-accent-fg)'
-                        : 'var(--reader-text)',
-                    }}
-                  >
-                    {settings.showOriginalJp ? 'Original JP' : 'Spaced Kana'}
-                  </button>
-
-                  {!STORE_BUILD && activeSeries && activeSeries.source_type !== 'uploaded' && (
-                    <button
-                      type="button"
-                      disabled={activeScrapeJob?.status === 'running'}
-                      onClick={() => void handleAutoScrapeSeries(activeSeries)}
-                      data-testid="reader-auto-scrape-btn"
-                      className="min-h-[48px] px-3 sm:px-4 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-55"
-                      style={{
-                        borderColor: 'var(--reader-border)',
-                        backgroundColor: 'var(--reader-surface)',
-                        color: 'var(--reader-text)',
-                      }}
-                    >
-                      <RefreshCw
-                        className={`w-4 h-4 shrink-0 ${
-                          activeScrapeJob?.status === 'running' ? 'animate-spin' : ''
-                        }`}
-                        aria-hidden="true"
-                      />
-                      <span className="truncate">
-                        {activeScrapeJob?.status === 'running'
-                          ? `Loading (${activeScrapeJob.discoveredCount})...`
-                          : 'Refresh episodes'}
-                      </span>
-                    </button>
-                  )}
-
-                  {/* Isolated Reader Mode Toggle: Classic Vertical Stream vs Experimental Panel Lab */}
-                  <div
-                    role="group"
-                    aria-label="Reader layout mode"
-                    className="col-span-2 sm:col-span-1 inline-flex items-center p-1 rounded-xl border min-h-[48px]"
-                    style={{
-                      borderColor: 'var(--reader-border)',
-                      backgroundColor: 'var(--reader-surface)',
-                    }}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setReaderViewMode('stream')}
-                      aria-pressed={readerViewMode === 'stream'}
-                      data-testid="reader-mode-stream"
-                      className="flex-1 sm:flex-none min-h-[40px] px-3 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition-colors"
-                      style={{
-                        backgroundColor:
-                          readerViewMode === 'stream' ? 'var(--reader-accent)' : 'transparent',
-                        color:
-                          readerViewMode === 'stream'
-                            ? 'var(--reader-accent-fg)'
-                            : 'var(--reader-text)',
-                      }}
-                    >
-                      Stream
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setReaderViewMode('panel-lab')}
-                      aria-pressed={readerViewMode === 'panel-lab'}
-                      data-testid="reader-mode-panel-lab"
-                      className="flex-1 sm:flex-none min-h-[40px] px-3 rounded-lg text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
-                      style={{
-                        backgroundColor:
-                          readerViewMode === 'panel-lab' ? 'var(--reader-accent)' : 'transparent',
-                        color:
-                          readerViewMode === 'panel-lab'
-                            ? 'var(--reader-accent-fg)'
-                            : 'var(--reader-text)',
-                      }}
-                    >
-                      <Scissors className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>Panel Lab</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Per-Manga Resume Bookmark Bar (visible whenever active manga has saved bookmarks) */}
-                {latestActiveBookmark && (
-                  <div
-                    data-testid="resume-bookmark-bar"
-                    className="rounded-xl border px-3 py-2 flex flex-wrap items-center justify-between gap-2"
-                    style={{
-                      borderColor: 'var(--reader-border)',
-                      backgroundColor: 'var(--reader-surface)',
-                    }}
-                  >
-                    <div className="flex items-center gap-2 min-w-0 text-xs font-bold tabular-nums">
-                      <Bookmark className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span className="truncate">
-                        Bookmark: Ch. {latestActiveBookmark.chapterNumber} · Panel {latestActiveBookmark.panelNumber}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleJumpToBookmark(latestActiveBookmark)}
-                        data-testid="resume-bookmark-jump-btn"
-                        className="min-h-[44px] px-3.5 rounded-lg text-xs font-bold whitespace-nowrap"
-                        style={{
-                          backgroundColor: 'var(--reader-accent)',
-                          color: 'var(--reader-accent-fg)',
-                        }}
-                      >
-                        Jump
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setChapterDrawerTab('bookmarks');
-                          setIsChapterDrawerOpen(true);
-                        }}
-                        data-testid="open-bookmarks-drawer-btn"
-                        className="min-h-[44px] px-3 rounded-lg border text-xs font-bold whitespace-nowrap tabular-nums"
-                        style={{
-                          borderColor: 'var(--reader-border)',
-                          backgroundColor: 'var(--reader-bg)',
-                          color: 'var(--reader-text)',
-                        }}
-                      >
-                        All ({activeSeriesBookmarks.length})
-                      </button>
-                    </div>
-                  </div>
-                )}
+                <ChapterBar
+                  seriesTitle={activeSeries?.english_title || 'My comics'}
+                  chapterTitle={activeChapterTitle}
+                  chapterTitleStyle={{
+                    fontFamily: getFontCssFamily(settings.fontFamily),
+                    letterSpacing: LETTER_SPACING_VALUES[settings.letterSpacing],
+                  }}
+                  author={activeSeries?.original_author}
+                  original={chapterOriginal}
+                  panelLab={readerViewMode === 'panel-lab'}
+                  onPanelLab={(on) => setReaderViewMode(on ? 'panel-lab' : 'stream')}
+                  chapterRead={currentChapterIsRead}
+                  onToggleRead={currentChapterId ? () => handleToggleChapterRead(currentChapterId) : undefined}
+                  showsOriginalJp={settings.showOriginalJp}
+                  onToggleOriginalJp={() => setSettings((prev) => ({ ...prev, showOriginalJp: !prev.showOriginalJp }))}
+                  bookmarkCount={activeSeriesBookmarks.length}
+                  onOpenBookmarks={() => {
+                    setChapterDrawerTab('bookmarks');
+                    setIsChapterDrawerOpen(true);
+                  }}
+                  onOpenChapters={() => {
+                    setChapterDrawerTab('chapters');
+                    setIsChapterDrawerOpen(true);
+                  }}
+                  onFindChapters={
+                    !STORE_BUILD && activeSeries && activeSeries.source_type !== 'uploaded'
+                      ? () => void handleAutoScrapeSeries(activeSeries)
+                      : undefined
+                  }
+                  findingChapters={activeScrapeJob?.status === 'running'}
+                />
 
                 {activeScrapeJob && activeScrapeJob.status === 'running' && (
                   <p role="status" className="text-xs font-bold tabular-nums">
