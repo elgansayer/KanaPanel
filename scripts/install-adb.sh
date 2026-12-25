@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Install a built KanaPanel Android APK onto a connected device over adb.
+# Build (when no APK path is given) and install KanaPanel onto a connected Android device over adb.
 #
 # Usage:
-#   bash scripts/install-adb.sh [path/to/app.apk] [--launch] [--serial <id>]
 #   npm run android:install
-#   npm run android:install -- path/to/app.apk --launch
+#   npm run android:install -- [--serial <id>] [--no-launch] [path/to/app.apk]
+#   bash scripts/install-adb.sh [--serial <id>] [--no-launch] [path/to/app.apk]
 #
-# If no APK path is given, the script searches common build outputs:
-#   1. android-twa/app-release-signed.apk       (Bubblewrap TWA build)
-#   2. android/app/build/outputs/apk/debug/app-debug.apk     (Capacitor debug)
-#   3. android/app/build/outputs/apk/release/app-release.apk (Capacitor release)
+# With no APK path, runs `npm run sync:mobile` and `android/gradlew assembleDebug`,
+# then installs android/app/build/outputs/apk/debug/app-debug.apk and launches it.
 
 APK_PATH=""
-LAUNCH=0
+LAUNCH=1
 SERIAL="${ANDROID_SERIAL:-}"
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "${REPO_ROOT}"
 
 usage() {
-  sed -n '3,14p' "$0" | sed 's/^# \?//'
+  sed -n '3,12p' "$0" | sed 's/^# \?//'
 }
 
 while [ $# -gt 0 ]; do
@@ -29,6 +29,10 @@ while [ $# -gt 0 ]; do
       ;;
     --launch)
       LAUNCH=1
+      shift
+      ;;
+    --no-launch)
+      LAUNCH=0
       shift
       ;;
     -s|--serial)
@@ -50,30 +54,15 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+if [ -z "${ANDROID_HOME:-}" ] && [ -d "${HOME}/.local/opt/android-sdk" ]; then
+  export ANDROID_HOME="${HOME}/.local/opt/android-sdk"
+  export ANDROID_SDK_ROOT="${ANDROID_HOME}"
+  export PATH="${ANDROID_HOME}/platform-tools:${PATH}"
+fi
+
 if ! command -v adb >/dev/null 2>&1; then
   echo "Error: adb is not installed or not in PATH." >&2
   echo "Install Android platform-tools and retry." >&2
-  exit 1
-fi
-
-if [ -z "${APK_PATH}" ]; then
-  for candidate in \
-    "android-twa/app-release-signed.apk" \
-    "android/app/build/outputs/apk/debug/app-debug.apk" \
-    "android/app/build/outputs/apk/release/app-release.apk"; do
-    if [ -f "${candidate}" ]; then
-      APK_PATH="${candidate}"
-      break
-    fi
-  done
-fi
-
-if [ -z "${APK_PATH}" ] || [ ! -f "${APK_PATH}" ]; then
-  echo "Error: no APK found." >&2
-  echo "" >&2
-  echo "Build one first:" >&2
-  echo "  - Bubblewrap TWA: npm run android:build-twa  (produces android-twa/app-release-signed.apk)" >&2
-  echo "  - Or pass an explicit path: npm run android:install -- path/to/app.apk" >&2
   exit 1
 fi
 
@@ -82,9 +71,6 @@ if [ -n "${SERIAL}" ]; then
   ADB_ARGS=(-s "${SERIAL}")
 fi
 
-echo "=== KanaPanel adb installer ==="
-echo "APK: ${APK_PATH}"
-
 DEVICE_COUNT="$(adb "${ADB_ARGS[@]}" devices | awk 'NR>1 && $2=="device" {count++} END {print count+0}')"
 if [ "${DEVICE_COUNT}" -eq 0 ]; then
   echo "Error: no authorized Android device detected by adb." >&2
@@ -92,20 +78,25 @@ if [ "${DEVICE_COUNT}" -eq 0 ]; then
   exit 1
 fi
 
-echo "Installing on device..."
+if [ -z "${APK_PATH}" ]; then
+  echo "=== Building KanaPanel debug APK ==="
+  npm run sync:mobile
+  (cd android && ./gradlew assembleDebug)
+  APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
+fi
+
+if [ ! -f "${APK_PATH}" ]; then
+  echo "Error: APK not found at ${APK_PATH}" >&2
+  exit 1
+fi
+
+echo "=== Installing KanaPanel over adb ==="
+echo "APK: ${APK_PATH}"
 adb "${ADB_ARGS[@]}" install -r "${APK_PATH}"
 
 if [ "${LAUNCH}" -eq 1 ]; then
-  case "${APK_PATH}" in
-    android-twa/*|*/android-twa/*)
-      PKG="app.kanapanel.reader"
-      ;;
-    *)
-      PKG="com.kanapanel.reader"
-      ;;
-  esac
-  echo "Launching ${PKG}..."
-  adb "${ADB_ARGS[@]}" shell monkey -p "${PKG}" -c android.intent.category.LAUNCHER 1 >/dev/null
+  echo "Launching app.kanapanel.reader..."
+  adb "${ADB_ARGS[@]}" shell am start -n app.kanapanel.reader/.MainActivity >/dev/null
 fi
 
 echo "Done."
