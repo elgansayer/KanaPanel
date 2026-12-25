@@ -106,6 +106,15 @@ export function hasSettingsChanged(prev: ReaderSettings | null, next: ReaderSett
   );
 }
 
+/**
+ * The account's settings, with what the reader changed on this device since `before`. The account may
+ * answer seconds after the comic opened, and must not undo a change made in the meantime.
+ */
+export function keepRecentSettings(before: ReaderSettings, now: ReaderSettings, account: ReaderSettings): ReaderSettings {
+  const changed = Object.entries(now).filter(([key, value]) => value !== before[key as keyof ReaderSettings]);
+  return { ...account, ...Object.fromEntries(changed) };
+}
+
 export function shouldSyncProgressToCloud(
   prev: SeriesProgressRecord | null | undefined,
   next: SeriesProgressRecord,

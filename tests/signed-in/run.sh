@@ -4,6 +4,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 run="$HOME/.cache/kanapanel-signed-in-test"
+# The folder and the ports are shared, so a second run waits for the first one to end.
+exec 9>"$run.lock"
+flock -n 9 || { echo "Another signed-in test is running. Waiting for it to end..."; flock 9; }
 rm -rf "$run"
 mkdir -p "$run"
 trap 'rm -rf "$run"' EXIT

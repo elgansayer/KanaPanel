@@ -475,6 +475,11 @@ try {
   await app.reload();
   await counter(app, '8 / 8');
   await touchPicture(app);
+  // A setting changed before the account answers is kept
+  await app.getByRole('button', { name: 'Open display and accessibility controls' }).or(app.getByTestId('panel-lab-display')).last().click();
+  const romaji = app.getByRole('switch', { name: /Romaji/ });
+  await romaji.click();
+  await app.keyboard.press('Escape');
   await app.getByTestId('action-notice-go-btn').waitFor({ timeout: 25_000 });
   await app.getByText('You last read panel 6 on another device.').waitFor();
   await counter(app, '8 / 8');
@@ -482,6 +487,10 @@ try {
   await app.getByTestId('action-notice-go-btn').click();
   await counter(app, '6 / 8');
   for (const port of [9099, 8085]) await app.unroute(`http://127.0.0.1:${port}/**`);
+  await app.getByTestId('panel-lab-display').click();
+  assert.equal(await romaji.getAttribute('aria-checked'), 'true', 'the account must not undo a setting just changed');
+  await romaji.click();
+  await app.keyboard.press('Escape');
   await phone.getByTestId('panel-lab-next-btn').click();
   await counter(phone, '7 / 8');
   await phone.keyboard.press('Escape');

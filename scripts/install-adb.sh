@@ -78,6 +78,21 @@ if [ "${DEVICE_COUNT}" -eq 0 ]; then
   exit 1
 fi
 
+# A phone connected by cable and by Wi-Fi is listed twice. Use the cable, unless these are two phones.
+if [ -z "${SERIAL}" ] && [ "${DEVICE_COUNT}" -gt 1 ]; then
+  CONNECTED="$(adb devices | awk 'NR>1 && $2=="device" {print $1}')"
+  PHONES="$(for d in ${CONNECTED}; do adb -s "$d" shell getprop ro.serialno </dev/null | tr -d '\r'; done | sort -u | wc -l)"
+  if [ "${PHONES}" -ne 1 ]; then
+    echo "Error: more than one device is connected. Choose one with --serial <id>:" >&2
+    echo "${CONNECTED}" >&2
+    exit 1
+  fi
+  SERIAL="$(echo "${CONNECTED}" | grep -v ':' | head -n 1 || true)"
+  SERIAL="${SERIAL:-$(echo "${CONNECTED}" | head -n 1)}"
+  ADB_ARGS=(-s "${SERIAL}")
+  echo "One phone, connected more than once. Using ${SERIAL}."
+fi
+
 if [ -z "${APK_PATH}" ]; then
   echo "=== Building KanaPanel debug APK ==="
   npm run sync:mobile

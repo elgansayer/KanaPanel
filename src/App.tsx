@@ -102,6 +102,7 @@ import {
 import {
   canStorePanelsDoc,
   hasSettingsChanged,
+  keepRecentSettings,
   mergePaginatedById,
   shouldSyncProgressToCloud,
 } from './utils/firestorePlan';
@@ -409,6 +410,8 @@ export default function App() {
   const [settings, setSettings] = useState<ReaderSettings>(() =>
     loadInitialSettings(initialProfileIdRef.current)
   );
+  /** As they were when this profile opened, to tell what the reader changed before the account answered. */
+  const settingsAtOpenRef = useRef(settings);
   const [activeView, setActiveView] = useState<ActiveView>('reader');
 
   // Firebase Auth & Cloud Sync State
@@ -786,7 +789,8 @@ export default function App() {
         hydratedProfileIdRef.current = nextProfileId;
         setActiveProfileId(nextProfileId);
         setCustomChaptersBySeries({});
-        setSettings(loadInitialSettings(nextProfileId));
+        settingsAtOpenRef.current = loadInitialSettings(nextProfileId);
+        setSettings(settingsAtOpenRef.current);
         setLocalIslandItems(loadSavedIsland(nextProfileId));
         setLocalBookmarks(loadSavedBookmarks(nextProfileId));
         setLocalProgressMap(loadLocalReadMap(nextProfileId));
@@ -815,7 +819,7 @@ export default function App() {
       void ensureUserProfile(firebaseUser, loadInitialSettings(nextProfileId))
         .then((cloudSettings) => {
           lastCloudSettingsRef.current = cloudSettings;
-          setSettings(cloudSettings);
+          setSettings((now) => keepRecentSettings(settingsAtOpenRef.current, now, cloudSettings));
           setProfileReady(true);
         })
         .catch((err) => {
@@ -3960,7 +3964,7 @@ export default function App() {
       )}
 
       {/* Main Content (with bottom safe padding for fixed mobile tab bar) */}
-      <main className="flex-1 w-full max-w-full min-w-0 pb-20 sm:pb-0">
+      <main className="flex-1 w-full max-w-full min-w-0 pb-[max(5rem,var(--tab-bar-height,0px))] sm:pb-0">
         {activeView === 'gallery' ? (
           <Suspense
             fallback={

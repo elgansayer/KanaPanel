@@ -5,6 +5,7 @@ import {
   chunkUniqueIds,
   hasSettingsChanged,
   isFirestoreIndexError,
+  keepRecentSettings,
   isFirestoreNotFoundError,
   isFirestorePermissionDeniedError,
   mergePaginatedById,
@@ -183,3 +184,11 @@ test('chunkUniqueIds deduplicates IDs and respects Firestore 30-item in-query ce
   assert.deepEqual(chunkUniqueIds(['a', 'a', 'b'], 100), [['a', 'b']]);
 });
 
+
+test('settings changed before the account answers are kept, the rest comes from the account', () => {
+  const before = { ...DEFAULT_SETTINGS };
+  const now = { ...before, showTranslation: !before.showTranslation };
+  const account = { ...before, fontSize: 40, showTranslation: before.showTranslation };
+  assert.deepEqual(keepRecentSettings(before, now, account), { ...account, showTranslation: now.showTranslation });
+  assert.deepEqual(keepRecentSettings(before, before, account), account);
+});
