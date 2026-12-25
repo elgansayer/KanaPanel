@@ -43,6 +43,10 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // Android only updates an app signed with the same key, and Google sign-in only knows this one.
+            if (uploadKeyFile.exists()) signingConfig signingConfigs.upload
+        }
         release {
             signingConfig signingConfigs.findByName('upload')
             minifyEnabled true
