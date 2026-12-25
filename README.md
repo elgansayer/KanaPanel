@@ -35,6 +35,11 @@ KanaPanel is an open-source, accessibility-first Japanese manga reader and study
    npm run build
    ```
 
+## Android and iOS apps
+
+The store edition is built from this code with Capacitor. See [mobile/docs/BUILD.md](mobile/docs/BUILD.md) to build it and
+[mobile/docs/PLAY-STORE.md](mobile/docs/PLAY-STORE.md) for the Google Play release record.
+
 ## Security & Public Repository Hygiene
 
 - **Zero private keys in Git:** `.env`, `*.pem`, `*.key`, and service-account JSON files are gitignored. All Gemini API calls execute strictly server-side in `server.ts`.
