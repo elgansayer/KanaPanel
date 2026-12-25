@@ -4,7 +4,7 @@ set -euo pipefail
 . "$(dirname "$0")/deploy-common.sh"
 load_server
 [ -f .env ] || fail "there is no .env in the project folder"
-key="$(node -e 'process.stdout.write((require("dotenv").parse(require("fs").readFileSync(".env")).GEMINI_API_KEY || "").trim())')"
+key="$(node -e 'process.stdout.write((require("util").parseEnv(require("fs").readFileSync(".env", "utf8")).GEMINI_API_KEY || "").trim())')"
 [ -n "$key" ] || fail "GEMINI_API_KEY is not set in .env"
 
 # The key goes through stdin, so it never appears in a process list.
