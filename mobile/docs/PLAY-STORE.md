@@ -14,15 +14,11 @@
 
 **Nothing has been sent to Google for review.**
 
-- [x] 1.0.1 (10001) is live on the internal testing track.
-- [x] Closed test (Alpha): all countries, the testers' group and 1.0.1 (10001) are saved.
+- [x] 1.1.0 (10100) is live on the internal testing track.
+- [x] Closed test (Alpha): all countries, the testers' group and 1.1.0 (10100) are saved.
 - [x] For 1.1.0, saved in the console: target audience 18 and over, data safety with the diagnostics of
   ML Kit, and the new store text and pictures. See [PLAY-CONSOLE-ANSWERS.md](PLAY-CONSOLE-ANSWERS.md).
-- [x] The 1.1.0 (10100) bundle is built, signed and tested.
-- [ ] **Owner:** upload `~/.config/kanapanel/kanapanel-1.1.0-10100.aab` to internal testing, and put it
-  in the closed test in place of 1.0.1.
-- [ ] **Owner:** *Store settings > Store listing contact details*: change the website to
-  <https://kanapanel.com/>. That form publishes at once, without a draft.
+- [x] The website in *Store settings > Store listing contact details* is <https://kanapanel.com/>.
 - [ ] **Owner:** *Publishing overview > Submit changes for review*, when ready. This starts the closed test.
 - [ ] 12 real testers join the group, opt in and stay for 14 days in a row. Then apply for production.
 
@@ -46,8 +42,8 @@ changesNotSentForReview must not be set", so an API upload can send everything t
 
 | Bundle | SHA-256 |
 |---|---|
-| 1.0.1 (10001), on Play | `026ca8dd00b212cbfe62ab1056be056739460746be0301445a03c32c0851285d` |
-| 1.1.0 (10100), not uploaded yet | `44b54c24125d1a1ab1b0fa3a6affda485550857b7ae3dfdd7ad6c4870c98277c` |
+| 1.0.1 (10001) | `026ca8dd00b212cbfe62ab1056be056739460746be0301445a03c32c0851285d` |
+| 1.1.0 (10100), on Play | `44b54c24125d1a1ab1b0fa3a6affda485550857b7ae3dfdd7ad6c4870c98277c` |
 
 Copies are in `~/.config/kanapanel/`.
 
