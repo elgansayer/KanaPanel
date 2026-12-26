@@ -1,88 +1,60 @@
 import React, { useState } from 'react';
-import type { User } from 'firebase/auth';
-import { LogIn, Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
+import { ConfirmButton } from '../components/ConfirmButton';
 import type { SeriesEntry } from '../types/reader';
 import { DEVICE_PREFIX, resolveMediaUrl } from './devicePaths';
 
 interface StoreLibraryViewProps {
-  user: User | null;
-  authReady: boolean;
-  authError: string | null;
+  signedOut: boolean;
   seriesList: SeriesEntry[];
   activeSeriesSlug: string;
-  onSignIn: () => void;
   onAddComic: () => void;
   onSelectSeries: (slug: string) => void;
   onDeleteComic: (slug: string) => Promise<void>;
 }
 
 export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
-  user,
-  authReady,
-  authError,
+  signedOut,
   seriesList,
   activeSeriesSlug,
-  onSignIn,
   onAddComic,
   onSelectSeries,
   onDeleteComic,
 }) => {
-  const [confirming, setConfirming] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const remove = async (slug: string) => {
     setError(null);
     try {
       await onDeleteComic(slug);
-      setConfirming(null);
     } catch {
       setError('The comic could not be deleted. Please try again.');
     }
-  };
-
-  const outline: React.CSSProperties = {
-    borderColor: 'var(--reader-text-muted)',
-    backgroundColor: 'var(--reader-surface)',
-    color: 'var(--reader-text)',
   };
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-5">
       <h1 className="text-2xl sm:text-3xl font-bold">My comics</h1>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <button
-          type="button"
-          onClick={onAddComic}
-          className="min-h-[52px] px-4 rounded-xl font-bold text-base inline-flex items-center justify-center gap-2"
-          style={{ backgroundColor: 'var(--reader-accent)', color: 'var(--reader-accent-fg)' }}
-        >
-          <Plus className="w-5 h-5" aria-hidden="true" />
-          Add a comic
-        </button>
-        {authReady && !user && (
-          <button
-            type="button"
-            onClick={onSignIn}
-            className="min-h-[52px] px-4 rounded-xl border font-bold text-base inline-flex items-center justify-center gap-2"
-            style={outline}
-          >
-            <LogIn className="w-5 h-5" aria-hidden="true" />
-            Sign in with Google
-          </button>
-        )}
-      </div>
+      <button
+        type="button"
+        onClick={onAddComic}
+        className="w-full sm:w-auto min-h-[56px] px-6 rounded-xl font-bold text-lg inline-flex items-center justify-center gap-2"
+        style={{ backgroundColor: 'var(--reader-accent)', color: 'var(--reader-accent-fg)' }}
+      >
+        <Plus className="w-6 h-6 shrink-0" aria-hidden="true" />
+        Add a comic
+      </button>
 
-      {(authError || error) && (
+      {error && (
         <p role="alert" className="text-base font-bold">
-          {authError || error}
+          {error}
         </p>
       )}
 
       {seriesList.length === 0 && (
         <p className="text-lg leading-relaxed">
-          No comics yet. Choose “Add a comic” to use your own PDF or page images.
-          {!user && ' Sign in to open the comics saved in your account.'}
+          No comics yet.{signedOut && ' Comics in your account? Sign in at the top.'}
         </p>
       )}
 
@@ -130,39 +102,17 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
                 </span>
               </button>
 
-              {onDevice &&
-                (confirming === series.series_slug ? (
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="text-base font-bold w-full">Delete this comic from this device?</span>
-                    <button
-                      type="button"
-                      onClick={() => void remove(series.series_slug)}
-                      className="min-h-[48px] px-5 rounded-xl font-bold text-base"
-                      style={{ backgroundColor: 'var(--reader-accent)', color: 'var(--reader-accent-fg)' }}
-                    >
-                      Delete
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirming(null)}
-                      className="min-h-[48px] px-5 rounded-xl border font-bold text-base"
-                      style={outline}
-                    >
-                      Keep
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setConfirming(series.series_slug)}
-                    aria-label={`Delete ${series.english_title}`}
-                    className="min-h-[48px] px-4 rounded-xl border font-bold text-base inline-flex items-center gap-2"
-                    style={outline}
-                  >
-                    <Trash2 className="w-5 h-5" aria-hidden="true" />
-                    Delete
-                  </button>
-                ))}
+              {onDevice && (
+                <ConfirmButton
+                  icon={Trash2}
+                  label="Delete"
+                  name={`Delete ${series.english_title}`}
+                  question="Delete this comic from this device?"
+                  yes="Delete"
+                  testId={`delete-comic-${series.series_slug}`}
+                  onConfirm={() => void remove(series.series_slug)}
+                />
+              )}
             </li>
           );
         })}

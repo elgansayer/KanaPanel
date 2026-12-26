@@ -2,6 +2,7 @@ import { ChapterBar } from './components/ChapterBar';
 import { ConversionProgressBar } from './components/ConversionProgressBar';
 import { notifyInBackground, runConversion, type ConversionProgress } from './utils/conversionClient';
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   Bookmark,
@@ -183,6 +184,7 @@ import {
 import { AccessibilityControls, type OptionsPage } from './components/AccessibilityControls';
 import { ChapterDrawer } from './components/ChapterDrawer';
 import { DisplayDrawer } from './components/DisplayDrawer';
+import { NOTICE_ID } from './components/Sheet';
 import { Tooltips } from './components/Tooltips';
 import { InspectionModal, type InspectionTarget } from './components/InspectionModal';
 import { MakerError, translateWith } from './utils/makerClient';
@@ -1340,12 +1342,20 @@ export default function App() {
   const labCoversScreen =
     labFullScreen && activeView === 'reader' && readerViewMode === 'panel-lab' && !loading && !error && chapterData !== null;
 
-  // There, a notice lies over the picture, so it goes away by itself.
+  // The translation window shows it by itself, next to its Listen button
+  const notice: typeof actionNotice = inspectionTarget ? null : (actionNotice ?? (authError ? { message: authError } : null));
+  const dismissNotice = () => {
+    setActionNotice(null);
+    setAuthError(null);
+  };
+  // A notice lies over whatever is open, so it goes away by itself. Longer when it offers something.
+  const noticeMs = notice?.goTo || notice?.requiresAuth ? 20_000 : 10_000;
+  const noticeText = notice?.message;
   useEffect(() => {
-    if (!labCoversScreen || !actionNotice) return;
-    const timer = window.setTimeout(() => setActionNotice(null), actionNotice.goTo ? 20_000 : 8000);
+    if (!noticeText) return;
+    const timer = window.setTimeout(dismissNotice, noticeMs);
     return () => window.clearTimeout(timer);
-  }, [actionNotice, labCoversScreen]);
+  }, [actionNotice, noticeText, noticeMs]);
 
   useEffect(
     () =>
@@ -3778,7 +3788,7 @@ export default function App() {
             setActiveView('reader');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          className="text-base sm:text-lg font-bold tracking-tight min-w-0 text-left min-h-[44px]"
+          className="text-base sm:text-lg font-bold tracking-tight min-w-0 text-left min-h-[48px]"
         >
           <span className="block truncate">KanaPanel</span>
         </button>
@@ -3792,7 +3802,7 @@ export default function App() {
             type="button"
             onClick={() => setActiveView('reader')}
             aria-current={activeView === 'reader' ? 'page' : undefined}
-            className={`min-h-[44px] whitespace-nowrap shrink-0 border-b-2 transition-colors ${
+            className={`min-h-[48px] whitespace-nowrap shrink-0 border-b-2 transition-colors ${
               activeView === 'reader' ? 'opacity-100' : 'opacity-75 hover:opacity-100 border-transparent'
             }`}
             style={{
@@ -3806,7 +3816,7 @@ export default function App() {
             type="button"
             onClick={() => setActiveView('gallery')}
             aria-current={activeView === 'gallery' ? 'page' : undefined}
-            className={`min-h-[44px] whitespace-nowrap shrink-0 border-b-2 transition-colors ${
+            className={`min-h-[48px] whitespace-nowrap shrink-0 border-b-2 transition-colors ${
               activeView === 'gallery' ? 'opacity-100' : 'opacity-75 hover:opacity-100 border-transparent'
             }`}
             style={{
@@ -3820,7 +3830,7 @@ export default function App() {
             type="button"
             onClick={() => setActiveView('island')}
             aria-current={activeView === 'island' ? 'page' : undefined}
-            className={`min-h-[44px] whitespace-nowrap shrink-0 border-b-2 transition-colors tabular-nums ${
+            className={`min-h-[48px] whitespace-nowrap shrink-0 border-b-2 transition-colors tabular-nums ${
               activeView === 'island' ? 'opacity-100' : 'opacity-75 hover:opacity-100 border-transparent'
             }`}
             style={{
@@ -3856,7 +3866,7 @@ export default function App() {
               type="button"
               onClick={() => void handleGoogleSignIn()}
               aria-label="Sign in with Google"
-              className="min-h-[44px] px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="min-h-[48px] px-3 rounded-xl border text-sm font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
               style={{
                 borderColor: 'var(--reader-border)',
                 backgroundColor: 'var(--reader-surface)',
@@ -3864,7 +3874,7 @@ export default function App() {
               }}
             >
               <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Sign In</span>
+              <span>Sign in</span>
             </button>
           )}
 
@@ -3883,69 +3893,69 @@ export default function App() {
         </div>
       </header>
 
-      {/* Non-intrusive Action / Sign-In Notice Banner (for uncached audio, OCR, upload, or rate limits) */}
-      {actionNotice && !inspectionTarget && (
-        <div
-          role="status"
-          data-testid="action-notice-banner"
-          className={`border-b px-4 sm:px-6 py-3 ${labCoversScreen ? 'fixed top-0 inset-x-0 z-50' : ''}`}
-          style={{
-            backgroundColor: 'var(--reader-surface)',
-            borderColor: 'var(--reader-border)',
-            paddingTop: labCoversScreen ? 'calc(0.75rem + env(safe-area-inset-top, 0px))' : undefined,
-          }}
-        >
-          <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm font-semibold leading-snug">
-              {actionNotice.message}
-            </p>
-            <div className="flex items-center gap-2 shrink-0">
-              {actionNotice.goTo && (
+      {/* Above every window and in reach while scrolling. Beside an open window's close button, not over it. */}
+      {createPortal(
+        <div id={NOTICE_ID} role="status">
+          {notice && (
+            <div
+              data-testid="action-notice-banner"
+              className={`fixed z-[60] inset-x-2 [body:has([role=dialog])_&]:right-[76px] [body:has([role=dialog])_&]:top-2 rounded-2xl border-2 p-3 shadow-lg sm:max-w-xl sm:mx-auto ${
+                labCoversScreen ? 'top-2' : 'top-16'
+              }`}
+              style={{
+                backgroundColor: 'var(--reader-surface)',
+                borderColor: 'var(--reader-text)',
+                color: 'var(--reader-text)',
+                marginTop: 'env(safe-area-inset-top, 0px)',
+              }}
+            >
+              <div className="flex items-start gap-2">
+                <p className="flex-1 min-w-0 self-center text-base font-bold leading-snug break-words">{notice.message}</p>
+                <button
+                  type="button"
+                  onClick={dismissNotice}
+                  aria-label="Close message"
+                  className="min-h-[48px] min-w-[48px] rounded-xl border flex items-center justify-center shrink-0"
+                  style={{ borderColor: 'var(--reader-border)' }}
+                >
+                  <X className="w-5 h-5" aria-hidden="true" />
+                </button>
+              </div>
+              {notice.goTo && (
                 <button
                   type="button"
                   data-testid="action-notice-go-btn"
                   onClick={() => {
-                    const place = actionNotice.goTo!;
-                    setActionNotice(null);
+                    const place = notice.goTo!;
+                    dismissNotice();
                     handleJumpToBookmark({
                       seriesSlug: place.seriesSlug,
                       chapterId: place.lastChapterId,
                       panelId: place.panelId ?? '',
                     });
                   }}
-                  className="min-h-[48px] px-4 rounded-xl text-sm font-bold whitespace-nowrap"
+                  className="mt-2 min-h-[48px] px-4 rounded-xl text-base font-bold whitespace-nowrap"
                   style={{ backgroundColor: 'var(--reader-accent)', color: 'var(--reader-accent-fg)' }}
                 >
                   Go there
                 </button>
               )}
-              {actionNotice.requiresAuth && !user && (
+              {notice.requiresAuth && !user && (
                 <button
                   type="button"
                   data-testid="action-notice-signin-btn"
                   onClick={() => void handleGoogleSignIn()}
-                  className="min-h-[40px] px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
-                  style={{
-                    backgroundColor: 'var(--reader-accent)',
-                    color: 'var(--reader-accent-fg)',
-                  }}
+                  className="mt-2 min-h-[48px] px-4 rounded-xl text-base font-bold inline-flex items-center gap-2 whitespace-nowrap"
+                  style={{ backgroundColor: 'var(--reader-accent)', color: 'var(--reader-accent-fg)' }}
                 >
-                  <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Sign in with Google</span>
+                  <LogIn className="w-5 h-5 shrink-0" aria-hidden="true" />
+                  Sign in
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => setActionNotice(null)}
-                aria-label="Dismiss notice"
-                className="min-h-[40px] min-w-[40px] rounded-xl border flex items-center justify-center"
-                style={{ borderColor: 'var(--reader-border)' }}
-              >
-                <X className="w-4 h-4" aria-hidden="true" />
-              </button>
             </div>
-          </div>
-        </div>
+          )}
+        </div>,
+        document.body
       )}
 
       {/* Main Content (with bottom safe padding for fixed mobile tab bar) */}
@@ -3960,12 +3970,9 @@ export default function App() {
           >
             {STORE_BUILD ? (
               <StoreLibraryView
-                user={user}
-                authReady={authReady}
-                authError={authError}
+                signedOut={authReady && !user}
                 seriesList={allSeries}
                 activeSeriesSlug={activeSeries?.series_slug ?? ''}
-                onSignIn={() => void handleGoogleSignIn()}
                 onAddComic={() => openUploadModal()}
                 onSelectSeries={handleSelectSeries}
                 onDeleteComic={handleDeleteComic}
@@ -4053,8 +4060,12 @@ export default function App() {
           </p>
         ) : !activeSeries && !chapterData && !loading && !error ? (
           <EmptyLibrary
-            onSignIn={STORE_BUILD && !user ? () => void handleGoogleSignIn() : undefined}
-            onOpenMyComics={() => setActiveView('gallery')}
+            signedOut={!user}
+            onAddComic={() => {
+              // On the website, links and files are added at the top of My comics
+              if (STORE_BUILD) openUploadModal();
+              else setActiveView('gallery');
+            }}
           />
         ) : (
           <div className="w-full lg:max-w-6xl lg:mx-auto lg:px-6 lg:py-8 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10 items-start">
@@ -4099,8 +4110,8 @@ export default function App() {
                 />
 
                 {activeScrapeJob && activeScrapeJob.status === 'running' && (
-                  <p role="status" className="text-xs font-bold tabular-nums">
-                    Loading {activeSeries?.english_title}: {activeScrapeJob.discoveredCount} episode(s) found so
+                  <p role="status" className="text-sm font-bold tabular-nums">
+                    Loading {activeSeries?.english_title}: {activeScrapeJob.discoveredCount} chapters found so
                     far ({activeScrapeJob.latestTitle})...
                   </p>
                 )}
@@ -4125,12 +4136,12 @@ export default function App() {
                       <span>
                         {chapterConverting
                           ? 'Converting...'
-                          : 'Convert Chapter to Spaced Kana'}
+                          : 'Read with AI'}
                       </span>
                     </button>
                     {chapterConverting && <ConversionProgressBar progress={conversionProgress} />}
                     {chapterConvertError && (
-                      <p role="alert" className="text-xs font-bold">
+                      <p role="alert" className="text-sm font-bold">
                         {chapterConvertError}
                       </p>
                     )}
@@ -4180,10 +4191,9 @@ export default function App() {
                     backgroundColor: 'var(--reader-surface)',
                   }}
                 >
-                  <p className="text-lg font-bold">Publisher Locked Chapter</p>
+                  <p className="text-lg font-bold">Locked by the publisher</p>
                   <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                    This episode requires a publisher pass/coin unlock on {activeSeries?.source_site}, so its pages
-                    cannot be downloaded publicly. Select another free/public chapter from Chapters.
+                    You can read this chapter only on {activeSeries?.source_site}. Choose another one from Chapters.
                   </p>
                 </div>
               ) : chapterData && readerViewMode === 'panel-lab' ? (
@@ -4284,12 +4294,12 @@ export default function App() {
                   <p className="text-lg font-bold">
                     {STORE_BUILD
                       ? 'Nothing to read here yet'
-                      : `Ready to fetch ${activeSeries?.english_title || activeSeriesTitle}`}
+                      : 'No chapters yet'}
                   </p>
                   <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
                     {STORE_BUILD
                       ? 'Add page images or a PDF in My comics to start reading.'
-                      : 'Load the free episodes from the publisher, or add your own pages in My comics.'}
+                      : 'Look for the free chapters on the publisher’s site, or add your own pages in My comics.'}
                   </p>
                   <div className="flex flex-wrap gap-2.5">
                     {!STORE_BUILD && activeSeries && (
@@ -4303,7 +4313,7 @@ export default function App() {
                         }}
                       >
                         <RefreshCw className="w-4 h-4" aria-hidden="true" />
-                        <span>Load episodes</span>
+                        <span>Look for chapters</span>
                       </button>
                     )}
                     <button
@@ -4341,7 +4351,7 @@ export default function App() {
                       <span className="truncate">
                         {prevChapter
                           ? `Previous: ${formatChapterOrderLabel(prevChapter)}`
-                          : 'Previous Chapter'}
+                          : 'Previous chapter'}
                       </span>
                     </button>
 
@@ -4366,7 +4376,7 @@ export default function App() {
                       <span className="truncate">
                         {nextChapter
                           ? `Next: ${formatChapterOrderLabel(nextChapter)}`
-                          : 'End of Chapters'}
+                          : 'Last chapter'}
                       </span>
                       <ChevronRight className="w-5 h-5 shrink-0" aria-hidden="true" />
                     </button>
@@ -4425,13 +4435,10 @@ export default function App() {
       >
         {(
           [
-            { id: 'reader', label: 'Reader', icon: BookOpen },
-            { id: 'gallery', label: 'My comics', icon: LayoutGrid },
-            {
-              id: 'island',
-              label: islandBadgeCount > 0 ? `Island (${islandBadgeCount})` : 'Island',
-              icon: Bookmark,
-            },
+            { id: 'reader', label: 'Reader', name: 'Reader', icon: BookOpen },
+            // The short word keeps one line with very large text
+            { id: 'gallery', label: 'Comics', name: 'My comics', icon: LayoutGrid },
+            { id: 'island', label: 'Island', name: islandBadgeCount > 0 ? `Island, ${islandBadgeCount} saved` : 'Island', icon: Bookmark },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -4441,6 +4448,7 @@ export default function App() {
               key={tab.id}
               type="button"
               onClick={() => setActiveView(tab.id)}
+              aria-label={tab.name}
               aria-current={active ? 'page' : undefined}
               className={`min-h-[56px] py-1.5 px-1 flex flex-col items-center justify-center gap-1 border-t-2 transition-opacity ${
                 active ? 'opacity-100' : 'opacity-85'
@@ -4451,7 +4459,7 @@ export default function App() {
               }}
             >
               <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
-              <span className="text-[11px] font-bold leading-tight text-center max-w-full">
+              <span className="text-sm font-bold leading-tight">
                 {tab.label}
               </span>
             </button>
@@ -4466,7 +4474,6 @@ export default function App() {
         settings={settings}
         onChange={setSettings}
         onPreviewVoice={handlePreviewVoice}
-        voiceNotice={actionNotice?.message}
         onOpenAccountLegal={handleOpenAccountLegal}
         onClose={() => setOptionsOpen(null)}
       />
@@ -4519,7 +4526,6 @@ export default function App() {
       {isUploadModalOpen && !STORE_BUILD && (
         <Suspense fallback={null}>
           <UploadPipelineModal
-            isOpen={isUploadModalOpen}
             initialMode={uploadMode}
             isSignedIn={Boolean(user && profileReady)}
             onSignIn={() => void handleGoogleSignIn()}
@@ -4567,7 +4573,6 @@ export default function App() {
       {accountLegalModalState.open && (
         <Suspense fallback={null}>
           <AccountLegalModal
-            isOpen={accountLegalModalState.open}
             initialTab={accountLegalModalState.tab}
             user={user}
             activeProfileId={activeProfileId}
