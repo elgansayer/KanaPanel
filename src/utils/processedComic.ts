@@ -1,5 +1,6 @@
 import { unzipSync } from 'fflate';
 import type { ChapterData } from '../types/reader';
+import { hasSoundPanelFields, isSoundDialogue } from './chapterShape';
 import { sanitizeAttributionUrl } from './pdfUploadHelper';
 
 /**
@@ -78,15 +79,6 @@ function parseJson(entry: ComicFileEntry): Record<string, unknown> {
   throw new Error(`${entry.path} is damaged.`);
 }
 
-function isDialogue(value: unknown): boolean {
-  const d = value as Record<string, unknown> | null;
-  return (
-    typeof d?.spaced_kana === 'string' &&
-    typeof d.original_jp === 'string' &&
-    (d.tokens === undefined || Array.isArray(d.tokens))
-  );
-}
-
 /** Checks a whole processed comic before anything is saved. */
 export function readProcessedComic(entries: ComicFileEntry[]): ProcessedComic {
   const byPath = new Map(entries.map((e) => [e.path, e.bytes]));
@@ -120,9 +112,10 @@ export function readProcessedComic(entries: ComicFileEntry[]): ProcessedComic {
       const path = folder + file;
       const data = COMIC_FILE.test(file) && !/\.json$/i.test(file) ? byPath.get(path) : undefined;
       if (!data) throw new Error(`An image is missing: ${folder}${file || `panel ${i + 1}`}.`);
-      if (!Array.isArray(panel?.dialogues) || !panel.dialogues.every(isDialogue)) {
+      if (!Array.isArray(panel?.dialogues) || !panel.dialogues.every(isSoundDialogue)) {
         throw new Error(`Panel ${i + 1} in ${entry.path} has damaged text.`);
       }
+      if (!hasSoundPanelFields(panel)) throw new Error(`Panel ${i + 1} in ${entry.path} is damaged.`);
       images.set(path, data);
       return {
         ...panel,

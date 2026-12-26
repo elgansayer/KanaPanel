@@ -1,4 +1,5 @@
 import type { ChapterData, ChapterSummary, SeriesEntry, SeriesManifest } from '../types/reader';
+import { makeFirestoreSafeId } from '../utils/gigaviewer';
 import { ALLOWED_RAW_IMAGE_EXTS, naturalCompareFilenames } from '../utils/pdfUploadHelper';
 import { DEVICE_PREFIX } from './devicePaths';
 
@@ -9,6 +10,27 @@ export interface ComicMeta {
   chapterNumber: number;
   /** Where a processed comic came from. */
   sourceUrl?: string;
+}
+
+/** The list of chapters in a comic's folder. It also keeps what the app's list of comics shows. */
+export interface ComicManifest extends SeriesManifest {
+  original_author?: string;
+}
+
+/** Titles that differ only in letter case, letter width or spaces are the same comic. */
+export function comicTitleKey(title: string): string {
+  return title.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Folder name of a comic on this device; the same title always gives the same name. Letters that cannot
+ * be in the name are kept apart by a hash, or "鬼滅の刃 10" and "進撃の巨人 10" would both be "10".
+ */
+export function comicSlug(title: string): string {
+  const key = comicTitleKey(title);
+  const ascii = key.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
+  if (ascii.length >= 2 && !/[^\x00-\x7f]/.test(key)) return ascii;
+  return makeFirestoreSafeId(ascii.slice(0, 24).replace(/-+$/, '') || 'manga', key).replace('_', '-');
 }
 
 export function safeSegment(value: string): string {
@@ -53,11 +75,11 @@ export function buildPlainChapter(meta: ComicMeta, pageUrls: string[]): ChapterD
 
 /** Adds the chapter to the comic's manifest, replacing an earlier copy of the same chapter. */
 export function mergeChapterIntoManifest(
-  previous: SeriesManifest | null,
+  previous: ComicManifest | null,
   meta: ComicMeta,
   chapter: ChapterData,
   dataUrl: string
-): SeriesManifest {
+): ComicManifest {
   const summary: ChapterSummary = {
     chapter_id: chapter.chapter_id,
     chapter_number: chapter.chapter_number,
@@ -77,12 +99,14 @@ export function mergeChapterIntoManifest(
     series_title: meta.title,
     series_title_kana: meta.title,
     cover_image_url: previous?.cover_image_url || chapter.panels[0]?.image_url || '',
+    original_author: meta.author || previous?.original_author,
+    source_url: meta.sourceUrl || previous?.source_url,
     generated_at: new Date().toISOString(),
     chapters,
   };
 }
 
-export function buildSeriesEntry(profileId: string, meta: ComicMeta, manifest: SeriesManifest): SeriesEntry {
+export function buildSeriesEntry(profileId: string, meta: ComicMeta, manifest: ComicManifest): SeriesEntry {
   return {
     series_slug: meta.slug,
     english_title: meta.title,
@@ -90,12 +114,34 @@ export function buildSeriesEntry(profileId: string, meta: ComicMeta, manifest: S
     series_title_kana: meta.title,
     cover_image_url: manifest.cover_image_url ?? '',
     source_site: 'On this device',
-    start_url: meta.sourceUrl ?? '',
+    start_url: meta.sourceUrl || manifest.source_url || '',
     manifest_url: `${DEVICE_PREFIX}${comicFolder(profileId, meta.slug)}/manifest.json`,
     chapter_count: manifest.chapters.length,
     source_type: 'uploaded',
     is_custom: true,
-    original_author: meta.author || undefined,
+    original_author: meta.author || manifest.original_author,
+  };
+}
+
+/** The number to offer for the next chapter of a comic. */
+export function nextChapterNumber(chapters: { chapter_number: number }[]): number {
+  return Math.min(9999, chapters.reduce((max, c) => Math.max(max, Math.floor(c.chapter_number)), 0) + 1);
+}
+
+/**
+ * A chapter's pictures are always beside its `data.json`. Their saved addresses may be old, because a
+ * comic moves into the account when the reader signs in.
+ */
+export function imagesBeside(dataUrl: string, chapter: ChapterData): ChapterData {
+  if (!dataUrl.startsWith(DEVICE_PREFIX) || !Array.isArray(chapter.panels)) return chapter;
+  const folder = dataUrl.slice(0, dataUrl.lastIndexOf('/') + 1);
+  return {
+    ...chapter,
+    panels: chapter.panels.map((p) =>
+      typeof p?.image_url === 'string' && p.image_url.startsWith(DEVICE_PREFIX)
+        ? { ...p, image_url: folder + p.image_url.slice(p.image_url.lastIndexOf('/') + 1) }
+        : p
+    ),
   };
 }
 

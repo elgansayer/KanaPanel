@@ -7,7 +7,7 @@ import {
   setLruMapEntry,
   type CachedWordTranslation,
 } from './cacheKeys';
-
+import { normalizeChapterData } from './ordering';
 import {
   GUEST_PROFILE_ID,
   normalizeProfileId,
@@ -379,8 +379,9 @@ export async function getCachedChapter(
   const mem = getLruMapEntry(chapterMemoryCache, key);
   if (mem) return mem;
 
-  const fromDb = await idbGet<ChapterData>(STORE_CHAPTERS, key);
-  if (fromDb) {
+  const stored = await idbGet<ChapterData>(STORE_CHAPTERS, key);
+  if (stored) {
+    const fromDb = normalizeChapterData(stored);
     setLruMapEntry(chapterMemoryCache, key, fromDb, MAX_MEMORY_CHAPTERS);
     return fromDb;
   }

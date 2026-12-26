@@ -24,7 +24,7 @@ export const BOOKMARKS_STORAGE_KEY = 'kanapanel.bookmarks.v1';
 export const CUSTOM_SERIES_STORAGE_KEY = 'kanapanel.custom_series.v1';
 
 export const MIN_FONT_SIZE = 18;
-export const MAX_FONT_SIZE = 56;
+export const MAX_FONT_SIZE = 96;
 export const MIN_TRANSLATION_SCALE = 0.8;
 export const MAX_TRANSLATION_SCALE = 2.0;
 export const MIN_ZOOM = 1;

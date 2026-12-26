@@ -1,0 +1,77 @@
+import type { DialogueEntry, NormalizedBox2D, PanelData } from '../types/reader';
+
+/** Checks of comic data that came from a file or from this device, which can be damaged or made by hand. */
+type Raw = Record<string, unknown>;
+
+const isObject = (value: unknown): value is Raw => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const isText = (value: unknown): value is string => typeof value === 'string';
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const isBox = (value: unknown): value is NormalizedBox2D =>
+  Array.isArray(value) && value.length === 4 && value.every(isNumber);
+/** A missing field is fine, a field of another type is not. */
+const absentOr = (value: unknown, check: (value: unknown) => boolean) => value == null || check(value);
+
+function isSoundToken(token: unknown): boolean {
+  return (
+    isObject(token) &&
+    [token.surface, token.kana, token.romaji, token.gloss].every((v) => absentOr(v, isText)) &&
+    Boolean(token.surface || token.kana || (isText(token.surface) && isText(token.kana)))
+  );
+}
+
+export function isSoundDialogue(line: unknown): line is DialogueEntry {
+  return (
+    isObject(line) &&
+    isText(line.spaced_kana) &&
+    isText(line.original_jp) &&
+    [line.speaker_id, line.romaji, line.translation_en].every((v) => absentOr(v, isText)) &&
+    absentOr(line.tokens, (tokens) => Array.isArray(tokens) && tokens.every(isSoundToken)) &&
+    absentOr(line.bbox, isBox)
+  );
+}
+
+/** Everything of a panel except its picture and its lines. */
+export function hasSoundPanelFields(panel: Raw): boolean {
+  return (
+    [panel.panel_id, panel.alt, panel.uncut_image_url].every((v) => absentOr(v, isText)) &&
+    [panel.page_number, panel.panel_index].every((v) => absentOr(v, isNumber)) &&
+    absentOr(panel.panel_bbox, isBox) &&
+    absentOr(panel.is_panel_cut, (v) => typeof v === 'boolean')
+  );
+}
+
+function repairDialogue(line: unknown): DialogueEntry | null {
+  if (isSoundDialogue(line)) return line;
+  if (!isObject(line) || !(isText(line.spaced_kana) || isText(line.original_jp))) return null;
+  const text = (value: unknown) => (isText(value) ? value : undefined);
+  return {
+    speaker_id: text(line.speaker_id) ?? '',
+    spaced_kana: text(line.spaced_kana) ?? text(line.original_jp) ?? '',
+    original_jp: text(line.original_jp) ?? text(line.spaced_kana) ?? '',
+    romaji: text(line.romaji),
+    translation_en: text(line.translation_en),
+    tokens: Array.isArray(line.tokens) && line.tokens.every(isSoundToken) ? line.tokens : undefined,
+    bbox: isBox(line.bbox) ? line.bbox : undefined,
+  };
+}
+
+/**
+ * Panels that can be shown without an error. One damaged line in a stored chapter must not keep the
+ * reader out of the whole app, so what is damaged is left out.
+ */
+export function repairPanels(panels: unknown, chapterId: string): PanelData[] {
+  if (!Array.isArray(panels)) return [];
+  return panels.flatMap((panel: unknown, i) => {
+    if (!isObject(panel) || !isText(panel.image_url)) return [];
+    const lines = Array.isArray(panel.dialogues) ? panel.dialogues : [];
+    const sound = hasSoundPanelFields(panel);
+    return [
+      {
+        ...(sound ? panel : { is_panel_cut: panel.is_panel_cut === true || undefined }),
+        image_url: panel.image_url,
+        panel_id: isText(panel.panel_id) && panel.panel_id ? panel.panel_id : `${chapterId}_p${String(i + 1).padStart(3, '0')}`,
+        dialogues: lines.map(repairDialogue).filter((line) => line !== null),
+      },
+    ];
+  });
+}

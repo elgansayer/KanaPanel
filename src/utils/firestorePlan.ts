@@ -200,3 +200,64 @@ export function chunkUniqueIds(ids: readonly string[], chunkSize = MAX_IN_QUERY_
   return chunks;
 }
 
+
+/**
+ * Creates or updates documents in the order the reader made the changes. Without a connection no
+ * write is answered until the reader is online again, so the next write must not wait for that answer.
+ */
+export class UpsertQueue {
+  /** Counts the writes of each path, so that an old write can tell that a newer one follows it. */
+  private readonly turns = new Map<string, number>();
+
+  /** `existing` holds the paths whose document exists, or will exist once the queued writes are sent. */
+  constructor(private readonly existing: Set<string>) {}
+
+  private nextTurn(path: string): number {
+    const turn = (this.turns.get(path) ?? 0) + 1;
+    this.turns.set(path, turn);
+    return turn;
+  }
+
+  /** Call this when a delete is queued: the next save must create the document again. */
+  deleted(path: string): void {
+    this.nextTurn(path);
+    this.existing.delete(path);
+  }
+
+  async upsert(
+    path: string,
+    write: { create: () => Promise<void>; update: () => Promise<void> },
+    preferCreate: boolean
+  ): Promise<void> {
+    const turn = this.nextTurn(path);
+    const isLatest = () => this.turns.get(path) === turn;
+    const create = () => {
+      this.existing.add(path);
+      return write.create();
+    };
+
+    if (preferCreate && !this.existing.has(path)) {
+      try {
+        return await create();
+      } catch (err) {
+        // The rules refuse to create a document that an earlier session already made.
+        if (!isFirestorePermissionDeniedError(err)) {
+          if (isLatest()) this.existing.delete(path);
+          throw err;
+        }
+      }
+      // A newer write is already queued as an update. Sending this one after it would roll it back.
+      if (!isLatest()) return;
+    }
+
+    try {
+      await write.update();
+      if (isLatest()) this.existing.add(path);
+    } catch (err) {
+      if (!isLatest()) return;
+      this.existing.delete(path);
+      if (!isFirestoreNotFoundError(err)) throw err;
+      await create();
+    }
+  }
+}

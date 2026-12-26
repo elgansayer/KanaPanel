@@ -39,9 +39,9 @@ import {
   chunkUniqueIds,
   isFirestoreIndexError,
   isFirestoreNotFoundError,
-  isFirestorePermissionDeniedError,
   planSeriesPublishBatches,
   sanitizeDocId,
+  UpsertQueue,
   type PublishChapterInput,
 } from '../utils/firestorePlan';
 import {
@@ -82,6 +82,7 @@ export const REPORTS_PAGE_SIZE = 25;
 // In-memory tracker of known existing document paths for the signed-in user,
 // avoiding redundant pre-write getDoc reads on repeated saves.
 const knownExistingPaths = new Set<string>();
+const upserts = new UpsertQueue(knownExistingPaths);
 
 export function resetFirestoreClientCache(): void {
   knownExistingPaths.clear();
@@ -221,52 +222,14 @@ async function smartUpsertDoc(params: {
   preferCreate?: boolean;
 }): Promise<void> {
   const { path, ref, createPayload, updatePayload, preferCreate = false } = params;
-  if (knownExistingPaths.has(path)) {
-    try {
-      await updateDoc(ref, updatePayload);
-      return;
-    } catch (err) {
-      if (!isFirestoreNotFoundError(err)) {
-        handleFirestoreError(err, OperationType.UPDATE, path);
-      }
-      knownExistingPaths.delete(path);
-    }
-  }
-
-  if (preferCreate) {
-    try {
-      await setDoc(ref, createPayload);
-      knownExistingPaths.add(path);
-      return;
-    } catch (createErr) {
-      // If the doc already exists from a previous session, `setDoc` triggers the `update`
-      // security rule which rejects overwriting immutable `createdAt` with permission-denied.
-      if (!isFirestorePermissionDeniedError(createErr)) {
-        handleFirestoreError(createErr, OperationType.CREATE, path);
-      }
-      try {
-        await updateDoc(ref, updatePayload);
-        knownExistingPaths.add(path);
-        return;
-      } catch (updateErr) {
-        handleFirestoreError(updateErr, OperationType.UPDATE, path);
-      }
-    }
-  }
-
   try {
-    await updateDoc(ref, updatePayload);
-    knownExistingPaths.add(path);
+    await upserts.upsert(
+      path,
+      { create: () => setDoc(ref, createPayload), update: () => updateDoc(ref, updatePayload) },
+      preferCreate
+    );
   } catch (err) {
-    if (!isFirestoreNotFoundError(err)) {
-      handleFirestoreError(err, OperationType.UPDATE, path);
-    }
-    try {
-      await setDoc(ref, createPayload);
-      knownExistingPaths.add(path);
-    } catch (createErr) {
-      handleFirestoreError(createErr, OperationType.CREATE, path);
-    }
+    handleFirestoreError(err, OperationType.WRITE, path);
   }
 }
 
@@ -551,8 +514,8 @@ export async function deleteCloudIslandItem(uid: string, id: string): Promise<vo
   if (!cleanId) return;
   const path = `users/${uid}/island/${cleanId}`;
   try {
+    upserts.deleted(path);
     await deleteDoc(doc(db, 'users', uid, 'island', cleanId));
-    knownExistingPaths.delete(path);
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -843,8 +806,8 @@ export async function deleteCloudBookmark(uid: string, id: string): Promise<void
   if (!cleanId) return;
   const path = `users/${uid}/bookmarks/${cleanId}`;
   try {
+    upserts.deleted(path);
     await deleteDoc(doc(db, 'users', uid, 'bookmarks', cleanId));
-    knownExistingPaths.delete(path);
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -1637,12 +1600,24 @@ export async function deleteAllUserCloudData(uid: string): Promise<void> {
     throw new Error('Invalid user profile ID.');
   }
 
-  // 1. Delete flat user subcollections
+  // 1. Shared comics first: everyone sees them, so a failure must stop the deletion and be shown.
+  const commCol = collection(db, 'communitySeries');
+  for (;;) {
+    const commSnap = await getDocs(
+      query(commCol, where('visibility', '==', 'public'), where('ownerId', '==', uid), limit(50))
+    );
+    for (const cDoc of commSnap.docs) {
+      await deleteCommunitySeriesAndChapters(cDoc.id);
+    }
+    if (commSnap.docs.length < 50) break;
+  }
+
+  // 2. Delete flat user subcollections
   await deleteCollectionInBatches(uid, `users/${uid}/island`, collection(db, 'users', uid, 'island'));
   await deleteCollectionInBatches(uid, `users/${uid}/progress`, collection(db, 'users', uid, 'progress'));
   await deleteCollectionInBatches(uid, `users/${uid}/bookmarks`, collection(db, 'users', uid, 'bookmarks'));
 
-  // 2. Delete each user series along with its nested `chapters` and split `chapterPanels`.
+  // 3. Delete each user series along with its nested `chapters` and split `chapterPanels`.
   // Co-locates the parent series delete inside the final chapter batch (saving 1 write round-trip per series).
   const seriesCol = collection(db, 'users', uid, 'series');
   for (;;) {
@@ -1656,28 +1631,9 @@ export async function deleteAllUserCloudData(uid: string): Promise<void> {
     if (seriesSnap.docs.length < 50) break;
   }
 
-  // 2b. Delete ALL community gallery series uploaded by this user (fully paginated loop)
-  try {
-    const commCol = collection(db, 'communitySeries');
-    for (;;) {
-      const commSnap = await getDocs(
-        query(commCol, where('visibility', '==', 'public'), where('ownerId', '==', uid), limit(50))
-      );
-      if (commSnap.empty) break;
-      for (const cDoc of commSnap.docs) {
-        await deleteCommunitySeriesAndChapters(cDoc.id);
-      }
-      if (commSnap.docs.length < 50) break;
-    }
-  } catch (err) {
-    if (!isFirestoreIndexError(err)) {
-      console.warn('[Firestore] Partial community cleanup during account deletion:', err);
-    }
-  }
-
   await deleteAiReportsOf(uid);
 
-  // 3. Delete root user profile document last
+  // 4. Delete root user profile document last
   const profilePath = `users/${uid}`;
   try {
     await deleteDoc(doc(db, 'users', uid));

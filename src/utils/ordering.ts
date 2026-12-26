@@ -1,4 +1,5 @@
 import type { ChapterData, ChapterSummary, PanelData } from '../types/reader';
+import { repairPanels } from './chapterShape';
 
 /**
  * Extracts a numeric index from chapter/panel IDs like "chapter_0015" or "ch0001_p003".
@@ -102,12 +103,15 @@ export function sortPanelsInReadingOrder(panels: PanelData[]): PanelData[] {
 }
 
 /**
- * Normalizes a loaded ChapterData object to guarantee panels are strictly ordered by page & panel index.
+ * Normalizes a loaded ChapterData object: panels are strictly ordered by page & panel index, and every
+ * field that is shown has the right type.
  */
 export function normalizeChapterData(chapter: ChapterData): ChapterData {
   return {
     ...chapter,
-    panels: sortPanelsInReadingOrder(chapter.panels),
+    ...(typeof chapter.title !== 'string' && { title: `Chapter ${extractTrailingNumber(chapter.chapter_id)}` }),
+    ...(typeof chapter.title_kana !== 'string' && { title_kana: undefined }),
+    panels: sortPanelsInReadingOrder(repairPanels(chapter.panels, chapter.chapter_id)),
   };
 }
 

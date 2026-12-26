@@ -3,6 +3,8 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import test from 'node:test';
 import { strToU8, zipSync } from 'fflate';
+import { resolveDialogueTokens, resolveDialogueTranslation } from './japaneseLanguage';
+import { normalizeChapterData } from './ordering';
 import { formatVersionError, PROCESSED_FORMAT_VERSION, readProcessedComic, unzipComic } from './processedComic';
 
 const chapter = (n: number, extra: object = {}) => ({
@@ -57,4 +59,40 @@ test('process.py writes the version this reader supports', () => {
   const source = fs.readFileSync('pipeline/process.py', 'utf8');
   assert.equal(Number(/^FORMAT_VERSION = (\d+)$/m.exec(source)?.[1]), PROCESSED_FORMAT_VERSION);
   execFileSync('python3', ['-c', 'import ast,sys; ast.parse(open(sys.argv[1]).read())', 'pipeline/process.py']);
+});
+
+const line = { speaker_id: 'A', spaced_kana: 'ねこ だ', original_jp: '猫だ' };
+const BAD_LINES = [
+  { ...line, tokens: [null] },
+  { ...line, tokens: [{}] },
+  { ...line, tokens: 'ねこ' },
+  { ...line, romaji: 5 },
+  { ...line, translation_en: { en: 'cat' } },
+  { ...line, speaker_id: ['A'] },
+  { ...line, bbox: [1, 2, 3] },
+  { ...line, bbox: { x: 1 } },
+];
+
+test('lines and panels with fields of the wrong type are refused, missing ones are fine', async () => {
+  const withPanel = (panel: object) => read(files({ panels: [{ image_url: 'panel_001.webp', dialogues: [line], ...panel }] }));
+  for (const bad of BAD_LINES) {
+    await assert.rejects(withPanel({ dialogues: [line, bad] }), /damaged text/, JSON.stringify(bad));
+  }
+  for (const bad of [{ page_number: '1' }, { panel_bbox: [0, 0] }, { alt: {} }, { panel_id: 7 }]) {
+    await assert.rejects(withPanel(bad), /is damaged/, JSON.stringify(bad));
+  }
+  const sound = { ...line, tokens: [{ surface: '猫', kana: 'ねこ' }, { surface: 'だ', kana: 'だ', gloss: null }], bbox: null, romaji: null };
+  assert.equal((await withPanel({ dialogues: [sound], page_number: 1 })).chapters[0].panels[0].dialogues.length, 1);
+});
+
+test('a damaged chapter that is already stored opens without its damaged parts', () => {
+  const stored = { ...chapter(1), title: null, panels: [null, 'x', { image_url: '/a.webp', alt: 4, dialogues: [null, ...BAD_LINES] }, { image_url: '/b.webp' }] };
+  const opened = normalizeChapterData(stored as never);
+  assert.deepEqual([opened.title, opened.panels.length], ['Chapter 1', 2]);
+  assert.equal(opened.panels[0].dialogues.length, BAD_LINES.length);
+  for (const d of opened.panels[0].dialogues) {
+    assert.deepEqual(resolveDialogueTokens(d).map((t) => t.kana), ['ねこ', 'だ']);
+    assert.equal(resolveDialogueTranslation(d), '');
+    assert.equal(typeof d.speaker_id, 'string');
+  }
 });

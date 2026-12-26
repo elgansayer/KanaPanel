@@ -7,9 +7,31 @@ import { MAX_CLOUD_UPLOAD_PAGES } from '../utils/pdfUploadHelper';
 import { readProcessedComic, unzipComic, type ProcessedComic } from '../utils/processedComic';
 import { deleteUploadedComicFiles } from '../utils/uploadedFiles';
 import { resolveApiUrl } from '../utils/profileStorage';
-import { slugifySeriesName } from '../utils/readerState';
-import { isPageImage, sortPages, type ComicMeta } from './comicImport';
-import { savePlainComic, saveConvertedComic, saveProcessedComic, type SavedComic } from './comicStore';
+import { ownKeyHeaders, useOwnKey } from '../utils/ownKeys';
+import {
+  chapterIdFor,
+  comicSlug,
+  comicTitleKey,
+  isPageImage,
+  nextChapterNumber,
+  sortPages,
+  type ComicManifest,
+  type ComicMeta,
+} from './comicImport';
+import {
+  findDeviceComics,
+  PagesGoneError,
+  savePlainComic,
+  saveConvertedComic,
+  saveProcessedComic,
+  type SavedComic,
+} from './comicStore';
+import {
+  conversionId,
+  forgetUnsavedConversion,
+  keepUnsavedConversion,
+  loadUnsavedConversions,
+} from './unsavedConversions';
 
 type Method = 'ai' | 'plain' | 'processed';
 
@@ -30,6 +52,16 @@ const fieldStyle: React.CSSProperties = {
   color: 'var(--reader-text)',
 };
 
+type DeviceComics = Map<string, ComicManifest>;
+
+/** The folder a comic belongs in. Comics added by older versions keep the folder they have. */
+function folderFor(comics: DeviceComics, title: string, fileSlug = ''): string {
+  if (fileSlug) return comicSlug(fileSlug); // The file's own slug, so adding a newer file updates the same comic
+  const key = comicTitleKey(title);
+  for (const [slug, comic] of comics) if (comicTitleKey(comic.series_title) === key) return slug;
+  return comicSlug(title);
+}
+
 /** The form is taller than a phone screen, so bring a new message to the reader. */
 const showMessage = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'center' });
 
@@ -47,11 +79,35 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
   const [processed, setProcessed] = useState<ProcessedComic | null>(null);
   const [title, setTitle] = useState('');
   const [author, setAuthor] = useState('');
-  const [chapter, setChapter] = useState('1');
+  /** Null until the reader types a number: then the next free one is used. */
+  const [typedChapter, setChapter] = useState<string | null>(null);
+  const [comics, setComics] = useState<DeviceComics>(() => new Map());
+  /** Chapters that would be replaced, for the title and number that were in the form. */
+  const [conflict, setConflict] = useState<{ form: string; chapters: number[] } | null>(null);
   const [remaining, setRemaining] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pdfNote, setPdfNote] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void findDeviceComics(profileId)
+      .then((found) => {
+        if (!cancelled) setComics(found.manifests);
+      })
+      .catch(() => {
+        // Only the offered number depends on this. It is checked again before anything is saved.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [profileId]);
+
+  const freeChapter = nextChapterNumber(
+    comics.get(folderFor(comics, title, method === 'processed' ? processed?.slug : ''))?.chapters ?? []
+  );
+  const chapter = typedChapter ?? String(freeChapter);
+  const form = `${method}|${title}|${chapter}|${processed?.slug ?? ''}`;
 
   useEffect(() => {
     if (!isSignedIn) {
@@ -109,7 +165,10 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     setFiles(pdfs.length > 0 ? pdfs : sortPages(images));
   };
 
-  const convert = async (meta: ComicMeta): Promise<SavedComic> => {
+  /** Asks the server to read the pages, unless it did so before and only saving them failed. */
+  const readWithAi = async (meta: ComicMeta, id: string) => {
+    const made = loadUnsavedConversions(profileId).find((c) => c.id === id);
+    if (made) return made;
     const total = files.reduce((sum, f) => sum + f.size, 0);
     if (files.length > MAX_CLOUD_UPLOAD_PAGES) {
       throw new Error(`AI reading takes up to ${MAX_CLOUD_UPLOAD_PAGES} pages at a time.`);
@@ -127,7 +186,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     for (const file of files) form.append('files', file, file.name);
     const res = await fetch(resolveApiUrl('/api/upload/cloud-ocr'), {
       method: 'POST',
-      headers: await getFirebaseAuthHeaders(),
+      headers: { ...(await getFirebaseAuthHeaders()), ...ownKeyHeaders() },
       body: form,
     });
     const payload = (await res.json()) as {
@@ -143,19 +202,48 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
           : payload.error || 'The comic could not be converted.'
       );
     }
-    try {
-      return await saveConvertedComic(profileId, meta, payload.chapters[0]);
-    } finally {
-      // The comic lives on this device. If this fails, deleting the account still removes the server copy.
-      await deleteUploadedComicFiles(payload.manifestUrl ?? '').catch(() => {});
-    }
+    const conversion = { id, chapter: payload.chapters[0], manifestUrl: payload.manifestUrl ?? '' };
+    keepUnsavedConversion(profileId, conversion);
+    return conversion;
   };
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const convert = async (meta: ComicMeta): Promise<SavedComic> => {
+    const id = conversionId(files);
+    const { chapter: read, manifestUrl } = await readWithAi(meta, id);
+    let saved: SavedComic;
+    try {
+      const name = `Chapter ${meta.chapterNumber}`;
+      saved = await saveConvertedComic(profileId, meta, {
+        ...read,
+        // The reader may have changed the number since the pages were read
+        chapter_id: chapterIdFor(meta.chapterNumber),
+        chapter_number: meta.chapterNumber,
+        title: name,
+        title_kana: name,
+      });
+    } catch (err) {
+      console.error('The converted comic was not saved:', err);
+      if (err instanceof PagesGoneError) {
+        forgetUnsavedConversion(profileId, id);
+        throw new Error('The finished pages are no longer on the server. Add the comic again to read them again.');
+      }
+      throw new Error(
+        'AI has read the pages, but they could not be saved on this phone. Check your connection and free space, then try again with the same files. It will not use another conversion.'
+      );
+    }
+    forgetUnsavedConversion(profileId, id);
+    // The comic lives on this device now. If this fails, deleting the account still removes the server copy.
+    if (!loadUnsavedConversions(profileId).some((c) => c.manifestUrl === manifestUrl)) {
+      await deleteUploadedComicFiles(manifestUrl).catch(() => {});
+    }
+    return saved;
+  };
+
+  const add = async (choice: { replace?: boolean; chapterNumber?: number } = {}) => {
     setError(null);
+    setConflict(null);
     const cleanTitle = title.trim().slice(0, 160);
-    const chapterNumber = Number(chapter);
+    const chapterNumber = choice.chapterNumber ?? Number(chapter);
     if (method === 'processed' ? !processed : files.length === 0) {
       return setError(method === 'processed' ? 'Choose the comic file first.' : 'Choose the pages first.');
     }
@@ -163,16 +251,23 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     if (method !== 'processed' && (!Number.isInteger(chapterNumber) || chapterNumber < 1 || chapterNumber > 9999)) {
       return setError('Enter a chapter number from 1 to 9999.');
     }
-    const meta: ComicMeta = {
-      // The file's own slug, so adding a newer file updates the same comic.
-      slug: slugifySeriesName((method === 'processed' && processed?.slug) || cleanTitle),
-      title: cleanTitle,
-      author: author.trim().slice(0, 160),
-      chapterNumber,
-      sourceUrl: method === 'processed' ? processed?.sourceUrl : undefined,
-    };
     setBusy(true);
     try {
+      const { manifests } = await findDeviceComics(profileId);
+      setComics(manifests);
+      const meta: ComicMeta = {
+        slug: folderFor(manifests, cleanTitle, method === 'processed' ? processed?.slug : ''),
+        title: cleanTitle,
+        author: author.trim().slice(0, 160),
+        chapterNumber,
+        sourceUrl: method === 'processed' ? processed?.sourceUrl : undefined,
+      };
+      const adding = method === 'processed' ? processed!.chapters.map((c) => c.chapter_id) : [chapterIdFor(chapterNumber)];
+      const taken = (manifests.get(meta.slug)?.chapters ?? []).filter((c) => adding.includes(c.chapter_id));
+      if (taken.length > 0 && !choice.replace) {
+        setConflict({ form, chapters: taken.map((c) => c.chapter_number) });
+        return;
+      }
       onSaved(
         method === 'processed' && processed
           ? await saveProcessedComic(profileId, meta, processed)
@@ -187,8 +282,20 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     }
   };
 
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void add();
+  };
+
   const needsSignIn = method === 'ai' && !isSignedIn;
-  const noneLeft = method === 'ai' && remaining !== null && remaining <= 0;
+  const hasOwnKey = useOwnKey('gemini') !== '';
+  const noneLeft =
+    method === 'ai' &&
+    remaining !== null &&
+    remaining <= 0 &&
+    !hasOwnKey &&
+    // Pages that were read but not saved need no other conversion
+    loadUnsavedConversions(profileId).length === 0;
 
   return (
     <Sheet bar form label="Add a comic" testId="add-comic" busy={busy} onClose={onClose}>
@@ -248,7 +355,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
               A PDF needs AI, so “Read with AI” is now chosen.
             </p>
           )}
-          {method === 'ai' && remaining !== null && Number.isFinite(remaining) && (
+          {method === 'ai' && !hasOwnKey && remaining !== null && Number.isFinite(remaining) && (
             <p role="status" className="text-base font-bold">
               AI conversions left: {remaining}
             </p>
@@ -355,6 +462,33 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
           <p role="status" className="text-base font-bold">
             You have used your free AI conversions. You can still add page images without AI.
           </p>
+        )}
+        {conflict?.form === form && !busy && (
+          <div ref={showMessage} role="alert" className="space-y-3 text-base font-bold">
+            <p>
+              {conflict.chapters.length === 1
+                ? `This comic already has chapter ${conflict.chapters[0]}.`
+                : `This comic already has ${conflict.chapters.length} of these chapters.`}
+            </p>
+            {method !== 'processed' && (
+              <button
+                type="button"
+                onClick={() => void add({ chapterNumber: freeChapter })}
+                className="w-full min-h-[52px] px-4 rounded-xl border-2"
+                style={fieldStyle}
+              >
+                Add as chapter {freeChapter}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void add({ replace: true })}
+              className="w-full min-h-[52px] px-4 rounded-xl border-2"
+              style={fieldStyle}
+            >
+              {conflict.chapters.length === 1 ? `Replace chapter ${conflict.chapters[0]}` : 'Replace these chapters'}
+            </button>
+          </div>
         )}
         {error && (
           <p key={error} ref={showMessage} role="alert" className="text-base font-bold">

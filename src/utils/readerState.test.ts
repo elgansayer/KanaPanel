@@ -35,11 +35,11 @@ test('default settings keep romaji and translations hidden by default', () => {
   assert.equal(DEFAULT_SETTINGS.showOriginalJp, false);
 });
 
-test('clampFontSize respects 18px to 56px bounds', () => {
+test('clampFontSize respects 18px to 96px bounds', () => {
   assert.equal(clampFontSize(10), MIN_FONT_SIZE);
   assert.equal(clampFontSize(18), 18);
   assert.equal(clampFontSize(34.6), 35);
-  assert.equal(clampFontSize(80), MAX_FONT_SIZE);
+  assert.equal(clampFontSize(120), MAX_FONT_SIZE);
   assert.equal(clampFontSize(Number.NaN), DEFAULT_SETTINGS.fontSize);
 });
 
@@ -316,5 +316,5 @@ test('a pinch makes the Japanese text and its translation grow together from any
   let slow = { japanese: 20, translation: 20 };
   for (let i = 0; i < 100; i += 1) slow = pinchTextSize(slow, 1.005);
   assert.equal(textSizeToSettings(slow).fontSize, 33);
-  assert.equal(textSizeToSettings(pinchTextSize(slow, 100)).fontSize, 56);
+  assert.equal(textSizeToSettings(pinchTextSize(slow, 100)).fontSize, 96);
 });

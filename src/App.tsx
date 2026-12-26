@@ -23,6 +23,7 @@ import { EmptyLibrary } from './components/EmptyLibrary';
 import type { UploadMode } from './components/UploadPipelineModal';
 import {
   auth,
+  confirmWithGoogle,
   deleteCurrentAuthUser,
   getFirebaseAuthHeaders,
   signInWithGoogle,
@@ -97,6 +98,7 @@ import {
   normalizeProfileId,
   readScopedStorage,
   resolveApiUrl,
+  scopedStorageKey,
   setLastActiveProfileId,
   writeScopedStorage,
 } from './utils/profileStorage';
@@ -127,11 +129,21 @@ import type {
   VoiceId,
 } from './types/reader';
 import { findWholePageIndexes } from './utils/panelSplitter';
-import { deleteComic, deleteProfileComics, type SavedComic } from './native/comicStore';
+import { imagesBeside } from './native/comicImport';
+import {
+  deleteComic,
+  deleteProfileComics,
+  findDeviceComics,
+  moveGuestComics,
+  type SavedComic,
+} from './native/comicStore';
 import { DEVICE_PREFIX, resolveMediaUrl } from './native/devicePaths';
 import { endImageSession, restoreImageSession, startImageSession } from './native/imageSession';
 import { applySystemBars, isNativeApp, onNativeBack } from './native/platform';
+import { withFoundComics } from './native/profileComics';
 import { STORE_BUILD } from './native/storeBuild';
+import { forgetAllUnsavedConversions, UNSAVED_CONVERSIONS_KEY } from './native/unsavedConversions';
+import { hasProfileData, mergeGuestProfile, mergePlace, type ProfileData } from './utils/guestProfile';
 import { deleteAllUploadedComicFiles, deleteUploadedComicFiles } from './utils/uploadedFiles';
 import {
   playJapaneseSpeech,
@@ -188,7 +200,8 @@ import { NOTICE_ID } from './components/Sheet';
 import { Tooltips } from './components/Tooltips';
 import { InspectionModal, type InspectionTarget } from './components/InspectionModal';
 import { MakerError, translateWith } from './utils/makerClient';
-import { loadMakers, pickId } from './utils/makers';
+import { clearMakers, loadMakers, pickId } from './utils/makers';
+import { clearOwnKeys } from './utils/ownKeys';
 import type { FilterMode } from './components/LanguageIslandView';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { PanelStream } from './components/PanelStream';
@@ -264,6 +277,9 @@ const READER_VIEW_STORAGE_KEY = 'kanapanel.reader_view.v1';
 /** The phone app's copy of the account's list of comics, so that it opens at once. */
 const ACCOUNT_SERIES_STORAGE_KEY = 'kanapanel.account_series.v1';
 
+/** Places a guest read to, which wait to be added to the account. */
+const PLACES_TO_UPLOAD_STORAGE_KEY = 'kanapanel.places_to_upload.v1';
+
 const PROFILE_STORAGE_KEYS = [
   SETTINGS_STORAGE_KEY,
   PROGRESS_STORAGE_KEY,
@@ -272,6 +288,8 @@ const PROFILE_STORAGE_KEYS = [
   BOOKMARKS_STORAGE_KEY,
   CUSTOM_SERIES_STORAGE_KEY,
   ACCOUNT_SERIES_STORAGE_KEY,
+  PLACES_TO_UPLOAD_STORAGE_KEY,
+  UNSAVED_CONVERSIONS_KEY,
 ] as const;
 
 function loadInitialSettings(profileId: string): ReaderSettings {
@@ -307,9 +325,9 @@ function newestPlace(profileId: string, cloud: SeriesProgressRecord): SeriesProg
   };
 }
 
-function loadLocalReadMap(profileId: string): Record<string, SeriesProgressRecord> {
+function loadLocalReadMap(profileId: string, key = READ_CHAPTERS_STORAGE_KEY): Record<string, SeriesProgressRecord> {
   try {
-    const raw = readScopedStorage(window.localStorage, READ_CHAPTERS_STORAGE_KEY, profileId);
+    const raw = readScopedStorage(window.localStorage, key, profileId);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     const out: Record<string, SeriesProgressRecord> = {};
@@ -329,6 +347,7 @@ function loadLocalReadMap(profileId: string): Record<string, SeriesProgressRecor
           scrollY: typeof rec.scrollY === 'number' ? rec.scrollY : 0,
           readChapters: sanitizeReadChapters(rec.readChapters),
           ...sanitizePanelPlace(rec),
+          ...(typeof rec.updatedAt === 'number' && { updatedAt: rec.updatedAt }),
         };
       }
     }
@@ -385,6 +404,92 @@ function loadCustomSeries(profileId: string): SeriesEntry[] {
   }
 }
 
+function loadProfileData(profileId: string): ProfileData {
+  const places = loadLocalReadMap(profileId);
+  const lastPlace = loadSavedProgress(profileId);
+  const last = lastPlace && places[lastPlace.seriesSlug];
+  if (last) last.updatedAt ??= lastPlace.updatedAt;
+  return {
+    words: loadSavedIsland(profileId),
+    bookmarks: loadSavedBookmarks(profileId),
+    places,
+    lastPlace,
+    comics: loadCustomSeries(profileId),
+  };
+}
+
+const PROFILE_DATA_KEYS = [
+  ISLAND_STORAGE_KEY,
+  BOOKMARKS_STORAGE_KEY,
+  READ_CHAPTERS_STORAGE_KEY,
+  PROGRESS_STORAGE_KEY,
+  CUSTOM_SERIES_STORAGE_KEY,
+] as const;
+
+/**
+ * Moves what a guest of the phone app made into the account that signs in. The guest's copy goes last, so
+ * if the app closes in between, the next start does it again with the same result. Returns whether there
+ * was anything to move.
+ */
+function moveGuestProfile(profileId: string): boolean {
+  const storage = window.localStorage;
+  const save = (key: string, value: unknown) => storage.setItem(scopedStorageKey(key, profileId), JSON.stringify(value));
+  const guest = loadProfileData(GUEST_PROFILE_ID);
+  try {
+    // A new account starts with the text size and colours that the reader already chose
+    if (readScopedStorage(storage, SETTINGS_STORAGE_KEY, profileId) === null) {
+      save(SETTINGS_STORAGE_KEY, loadInitialSettings(GUEST_PROFILE_ID));
+    }
+    if (!hasProfileData(guest)) return false;
+    const inAccountFolder = (url: string) => url.replace(`${DEVICE_PREFIX}${GUEST_PROFILE_ID}/`, `${DEVICE_PREFIX}${profileId}/`);
+    guest.comics = guest.comics.map((s) => ({
+      ...s,
+      manifest_url: inAccountFolder(s.manifest_url),
+      cover_image_url: inAccountFolder(s.cover_image_url),
+    }));
+    const merged = mergeGuestProfile(loadProfileData(profileId), guest);
+    save(ISLAND_STORAGE_KEY, merged.words);
+    save(BOOKMARKS_STORAGE_KEY, merged.bookmarks);
+    save(READ_CHAPTERS_STORAGE_KEY, merged.places);
+    if (merged.lastPlace) save(PROGRESS_STORAGE_KEY, merged.lastPlace);
+    save(CUSTOM_SERIES_STORAGE_KEY, merged.comics);
+    const waiting = loadLocalReadMap(profileId, PLACES_TO_UPLOAD_STORAGE_KEY);
+    for (const [slug, place] of Object.entries(guest.places)) waiting[slug] = mergePlace(waiting[slug], place);
+    save(PLACES_TO_UPLOAD_STORAGE_KEY, waiting);
+  } catch (err) {
+    console.error('The guest profile could not be moved:', err); // Storage is full: the guest's copy stays
+    return false;
+  }
+  clearProfileStorage(storage, GUEST_PROFILE_ID, PROFILE_DATA_KEYS);
+  return true;
+}
+
+/**
+ * Adds the places a guest read to, to the account. Returns how they are now. Firestore keeps a write until
+ * there is a connection, so this does not wait for one.
+ */
+async function uploadGuestPlaces(uid: string): Promise<Record<string, SeriesProgressRecord>> {
+  const waiting = loadLocalReadMap(uid, PLACES_TO_UPLOAD_STORAGE_KEY);
+  const places: Record<string, SeriesProgressRecord> = {};
+  await Promise.all(
+    Object.entries(waiting).map(async ([slug, place]) => {
+      places[slug] = place;
+      try {
+        places[slug] = mergePlace(await loadSeriesProgressDoc(uid, slug), place);
+      } catch {
+        return; // Tried again at the next start
+      }
+      void saveSeriesProgressCloud(uid, places[slug])
+        .then(() => {
+          const { [slug]: _done, ...rest } = loadLocalReadMap(uid, PLACES_TO_UPLOAD_STORAGE_KEY);
+          writeScopedStorage(window.localStorage, PLACES_TO_UPLOAD_STORAGE_KEY, uid, JSON.stringify(rest));
+        })
+        .catch(() => {});
+    })
+  );
+  return places;
+}
+
 /**
  * Publishes the tab bar's real height, which grows with the system text size and the
  * gesture bar, so controls pinned above it are never covered.
@@ -426,6 +531,10 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [profileReady, setProfileReady] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  /** Goes up when the reader comes back to the app or the connection does, to try again what failed. */
+  const [comebacks, setComebacks] = useState(0);
+  const connectingUidRef = useRef('');
+  const guestMovedRef = useRef(false);
   const [actionNotice, setActionNotice] = useState<{
     message: string;
     /** A place that the notice offers to open. */
@@ -475,6 +584,8 @@ export default function App() {
   const [chapterData, setChapterData] = useState<ChapterData | null>(() =>
     boot?.chapter ? normalizeChapterData(boot.chapter) : null
   );
+  /** The comic that `chapterData` belongs to. The last chapter stays on screen while another comic opens. */
+  const [chapterDataSlug, setChapterDataSlug] = useState(() => boot?.activeSeriesSlug ?? '');
   // Chapters converted, uploaded or imported in this session, by series slug and then chapter ID
   const [customChaptersBySeries, setCustomChaptersBySeries] = useState<
     Record<string, Record<string, ChapterData>>
@@ -755,9 +866,18 @@ export default function App() {
 
   // 1. Firebase Auth listener + strict per-profile isolation & ensureUserProfile gate
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (firebaseUser) => {
+    const openProfile = (firebaseUser: User | null, movedComics: string[] = []) => {
       const nextProfileId = normalizeProfileId(firebaseUser?.uid);
       const profileSwitched = hydratedProfileIdRef.current !== nextProfileId;
+      const guestMoved =
+        STORE_BUILD && firebaseUser !== null && (moveGuestProfile(nextProfileId) || movedComics.length > 0);
+      if (guestMoved) {
+        guestMovedRef.current = true;
+        // The open chapter shows files that are no longer in the guest's folder
+        setManifest(null);
+        setChapterData(null);
+        autoCutRef.current.clear();
+      }
 
       setUser(firebaseUser);
       setAuthReady(true);
@@ -793,10 +913,11 @@ export default function App() {
         cloudChapterPanelsCacheRef.current.clear();
       }
 
-      if (profileSwitched) {
+      if (profileSwitched || guestMoved) {
         hydratedProfileIdRef.current = nextProfileId;
         setActiveProfileId(nextProfileId);
         setCustomChaptersBySeries({});
+        savedUntranslatedRef.current.clear();
         settingsAtOpenRef.current = loadInitialSettings(nextProfileId);
         setSettings(settingsAtOpenRef.current);
         setLocalIslandItems(loadSavedIsland(nextProfileId));
@@ -812,6 +933,15 @@ export default function App() {
         }
       }
 
+      if (isNativeApp) {
+        // The files are the truth. The saved list of comics can be lost or old.
+        void findDeviceComics(nextProfileId)
+          .then((found) => {
+            if (hydratedProfileIdRef.current === nextProfileId) setCustomSeries((prev) => withFoundComics(prev, found));
+          })
+          .catch((err) => console.error('The comics on this phone could not be listed:', err));
+      }
+
       if (!firebaseUser) {
         adminCheckedUidRef.current = null;
         setIsAdmin(false);
@@ -824,21 +954,117 @@ export default function App() {
       adminCheckedUidRef.current = null;
       setIsAdmin(false);
       setProfileReady(false);
-      void ensureUserProfile(firebaseUser, loadInitialSettings(nextProfileId))
-        .then((cloudSettings) => {
-          lastCloudSettingsRef.current = cloudSettings;
-          setSettings((now) => keepRecentSettings(settingsAtOpenRef.current, now, cloudSettings));
-          setProfileReady(true);
+    };
+
+    let events = 0;
+    const unsub = onAuthStateChanged(auth, (firebaseUser) => {
+      const event = ++events;
+      if (!isNativeApp || !firebaseUser) {
+        openProfile(firebaseUser);
+        return;
+      }
+      // The guest's files move first, so that the account opens with them in place
+      const profileId = normalizeProfileId(firebaseUser.uid);
+      void moveGuestComics(profileId)
+        .then(async (slugs) => {
+          for (const slug of slugs) await clearSeriesCaches(slug, profileId);
+          return slugs;
         })
-        .catch((err) => {
-          setAuthError(err instanceof Error ? err.message : 'Unable to initialize cloud profile.');
-          setProfileReady(false);
+        .catch(() => [])
+        .then((slugs) => {
+          if (event === events) openProfile(firebaseUser, slugs);
         });
     });
-    return unsub;
+    return () => {
+      events = -1;
+      unsub();
+    };
   }, []);
 
-  // 1b. Handle Stripe Checkout redirect return (?billing=success&session_id=...) and legal deep-links (?open=...)
+  useEffect(() => {
+    const onReturn = () => {
+      if (!document.hidden) setComebacks((n) => n + 1);
+    };
+    document.addEventListener('visibilitychange', onReturn);
+    window.addEventListener('online', onReturn);
+    return () => {
+      document.removeEventListener('visibilitychange', onReturn);
+      window.removeEventListener('online', onReturn);
+    };
+  }, []);
+
+  // 1a. Open the account. Without a connection this fails, so it is tried again.
+  useEffect(() => {
+    if (!user || profileReady || connectingUidRef.current === user.uid) return;
+    const { uid } = user;
+    const profileId = normalizeProfileId(uid);
+    const isCurrent = () => auth.currentUser?.uid === uid && hydratedProfileIdRef.current === profileId;
+    connectingUidRef.current = uid;
+    void (async () => {
+      try {
+        const cloudSettings = await ensureUserProfile(user, loadInitialSettings(profileId));
+        const places = await uploadGuestPlaces(uid);
+        if (!isCurrent()) return;
+        lastCloudSettingsRef.current = cloudSettings;
+        setSettings((now) => keepRecentSettings(settingsAtOpenRef.current, now, cloudSettings));
+        setCloudProgressMap((prev) => ({ ...prev, ...places }));
+        setAuthError(null);
+        setProfileReady(true);
+        if (guestMovedRef.current) {
+          guestMovedRef.current = false;
+          setActionNotice({ message: 'Your comics and words on this phone are now in your account.' });
+        }
+      } catch (err) {
+        if (!isCurrent()) return;
+        setAuthError(err instanceof Error ? err.message : 'Unable to initialize cloud profile.');
+        window.setTimeout(() => setComebacks((n) => n + 1), 30_000);
+      } finally {
+        if (connectingUidRef.current === uid) connectingUidRef.current = '';
+      }
+    })();
+  }, [user, profileReady, comebacks]);
+
+  // 1b. Words and bookmarks that were saved before the account was open are kept on this device until now
+  useEffect(() => {
+    if (!user || !profileReady) return;
+    const { uid } = user;
+    const profileId = normalizeProfileId(uid);
+    const words = loadSavedIsland(profileId);
+    const marks = loadSavedBookmarks(profileId);
+    if (words.length === 0 && marks.length === 0) return;
+    const isCurrent = () => hydratedProfileIdRef.current === profileId;
+    const show = () => {
+      setCloudIslandItems((prev) => mergePaginatedById(prev, words));
+      setKnownCloudSavedIds((prev) => new Set([...prev, ...words.map((w) => w.id)]));
+      setCloudBookmarks((prev) => mergePaginatedById(prev, marks));
+    };
+    show();
+    void (async () => {
+      for (const word of words) {
+        try {
+          if (!(await checkCloudIslandItemExists(uid, word.id))) await upsertCloudIslandItem(uid, word);
+        } catch {
+          continue; // Stays on this device for the next try
+        }
+        if (!isCurrent()) return;
+        setLocalIslandItems((prev) => removeIslandItem(prev, word.id));
+      }
+      for (const mark of marks) {
+        try {
+          await upsertCloudBookmark(uid, mark);
+        } catch {
+          continue;
+        }
+        if (!isCurrent()) return;
+        setLocalBookmarks((prev) => removeBookmark(prev, mark.id));
+      }
+      if (words.length === 0) return;
+      const counts = await loadIslandCounts(uid);
+      if (isCurrent()) setCloudIslandCounts(counts);
+    })().catch(() => {});
+  }, [user, profileReady, comebacks]);
+
+  // 1c. Handle Stripe Checkout redirect return (?billing=success&session_id=...) and legal deep-links (?open=...)
   useEffect(() => {
     if (typeof window === 'undefined' || !authReady) return;
     const params = new URLSearchParams(window.location.search);
@@ -1256,6 +1482,7 @@ export default function App() {
             setCachedChapter(resolvedSlug, normalized, profileId);
             bulkSeedWordTranslations(harvestChapterWordGlosses(normalized));
             setChapterData(normalized);
+            setChapterDataSlug(resolvedSlug);
             setCurrentChapterId(normalized.chapter_id);
             setLoading(false);
             if (saved && saved.seriesSlug === resolvedSlug && saved.chapterId === normalized.chapter_id) {
@@ -1679,7 +1906,7 @@ export default function App() {
 
         const res = await fetch(fetchUrl);
         if (!res.ok) throw new Error(`Failed to load ${summary.title} (${res.status})`);
-        const data = (await res.json()) as ChapterData;
+        const data = imagesBeside(summary.data_url, (await res.json()) as ChapterData);
         const normalized = normalizeChapterData(data);
         setCachedChapter(slug, normalized, profileId);
         bulkSeedWordTranslations(harvestChapterWordGlosses(normalized));
@@ -1695,10 +1922,14 @@ export default function App() {
     if (!currentChapterId) return;
 
     const slug = activeSeries?.series_slug || 'default';
+    const showChapter = (chapter: ChapterData) => {
+      setChapterData(chapter);
+      setChapterDataSlug(slug);
+    };
 
     if (customChapters[currentChapterId]) {
       const normalized = normalizeChapterData(customChapters[currentChapterId]);
-      setChapterData(normalized);
+      showChapter(normalized);
       bulkSeedWordTranslations(harvestChapterWordGlosses(normalized));
       setLoading(false);
       setError(null);
@@ -1720,7 +1951,7 @@ export default function App() {
       });
       setCachedChapter(slug, normalized, activeProfileId);
       bulkSeedWordTranslations(harvestChapterWordGlosses(normalized));
-      setChapterData(normalized);
+      showChapter(normalized);
       setLoading(false);
       setError(null);
       return;
@@ -1729,7 +1960,7 @@ export default function App() {
     // 2. Synchronous in-memory chapter LRU cache hit (0ms — zero spinner!)
     const syncCached = getCachedChapterSync(slug, summary.chapter_id, activeProfileId);
     if (syncCached && (!summary.has_spaced_kana || !syncCached.is_live_scraped)) {
-      setChapterData(syncCached);
+      showChapter(syncCached);
       setLoading(false);
       setError(null);
       if (pendingBookmarkTargetRef.current) {
@@ -1748,7 +1979,7 @@ export default function App() {
     setError(null);
 
     const applyLoadedChapter = (normalized: ChapterData) => {
-      setChapterData(normalized);
+      showChapter(normalized);
       setLoading(false);
       bulkSeedWordTranslations(harvestChapterWordGlosses(normalized));
       if (librarySeries.length > 0 && activeSeries) {
@@ -2001,7 +2232,8 @@ export default function App() {
   // Persist reading progress per profile & debounce sync to Firestore (>= 3s, skipping no-ops & small jitter)
   const persistProgressRecord = useCallback(
     (seriesSlug: string, nextRecord: SeriesProgressRecord, syncCloudImmediately = false) => {
-      setLocalProgressMap((prev) => ({ ...prev, [seriesSlug]: nextRecord }));
+      const now = Date.now();
+      setLocalProgressMap((prev) => ({ ...prev, [seriesSlug]: { ...nextRecord, updatedAt: now } }));
       writeScopedStorage(
         window.localStorage,
         PROGRESS_STORAGE_KEY,
@@ -2013,7 +2245,7 @@ export default function App() {
           panelId: nextRecord.panelId,
           panelNumber: nextRecord.panelNumber,
           readChapters: nextRecord.readChapters,
-          updatedAt: Date.now(),
+          updatedAt: now,
         })
       );
 
@@ -2066,6 +2298,8 @@ export default function App() {
     if (!activeSeries || !currentChapterId || !chapterData) return;
 
     const slug = activeSeries.series_slug;
+    // While another comic or chapter opens, the old one is still on screen. Its place is not the new one's.
+    if (chapterDataSlug !== slug || chapterData.chapter_id !== currentChapterId) return;
     let timer: number | null = null;
     const onScroll = () => {
       if (timer !== null) return;
@@ -2095,12 +2329,12 @@ export default function App() {
       window.removeEventListener('scroll', onScroll);
       if (timer !== null) window.clearTimeout(timer);
     };
-  }, [activeView, readerViewMode, activeSeries, currentChapterId, chapterData, progressBySeries, persistProgressRecord]);
+  }, [activeView, readerViewMode, activeSeries, currentChapterId, chapterData, chapterDataSlug, progressBySeries, persistProgressRecord]);
 
   /** Automatic bookmark while reading in Panel Lab. */
   const handlePanelShown = useCallback(
     (panel: PanelData, panelNumber: number) => {
-      if (!activeSeries || !chapterData) return;
+      if (!activeSeries || !chapterData || chapterDataSlug !== activeSeries.series_slug) return;
       const slug = activeSeries.series_slug;
       const saved = progressBySeries[slug];
       persistProgressRecord(slug, {
@@ -2112,7 +2346,7 @@ export default function App() {
         panelNumber,
       });
     },
-    [activeSeries, chapterData, progressBySeries, persistProgressRecord]
+    [activeSeries, chapterData, chapterDataSlug, progressBySeries, persistProgressRecord]
   );
 
   // Pagination handlers ("Load More" buttons)
@@ -2489,7 +2723,6 @@ export default function App() {
         if (user && profileReady) {
           setCloudBookmarks((prev) => removeBookmark(prev, id));
           void deleteCloudBookmark(user.uid, id).catch(() => {});
-          return;
         }
         setLocalBookmarks((prev) => removeBookmark(prev, id));
         return;
@@ -2532,7 +2765,6 @@ export default function App() {
       if (user && profileReady) {
         setCloudBookmarks((prev) => removeBookmark(prev, id));
         void deleteCloudBookmark(user.uid, id).catch(() => {});
-        return;
       }
       setLocalBookmarks((prev) => removeBookmark(prev, id));
     },
@@ -2995,12 +3227,13 @@ export default function App() {
   // Whole pages are too small to read on a phone, so they are cut as soon as a chapter opens
   useEffect(() => {
     if (!chapterData || chapterData.chapter_id !== currentChapterId || splittingPanels || chapterConverting) return;
+    if (chapterDataSlug !== (activeSeries?.series_slug || 'default')) return; // Still the comic that was open before
     const onDevice = chapterData.panels[0]?.image_url.startsWith(DEVICE_PREFIX);
     if (!onDevice && !(user && profileReady)) return;
     if (autoCutRef.current.has(openChapterRef.current) || findWholePageIndexes(chapterData.panels).size === 0) return;
     autoCutRef.current.add(openChapterRef.current);
     void handleSplitCurrentChapterPanels(true);
-  }, [chapterData, currentChapterId, splittingPanels, chapterConverting, user, profileReady, handleSplitCurrentChapterPanels]);
+  }, [chapterData, chapterDataSlug, activeSeries, currentChapterId, splittingPanels, chapterConverting, user, profileReady, handleSplitCurrentChapterPanels]);
 
   const handleReadFromLink = useCallback(
     async (url: string, englishTitle: string) => {
@@ -3146,8 +3379,11 @@ export default function App() {
   const handleComicSaved = useCallback(
     ({ series, manifest: savedManifest, chapter }: SavedComic) => {
       setCustomSeries((prev) => [...prev.filter((s) => s.series_slug !== series.series_slug), series]);
+      // Replaced chapters must not open from their old copies
+      void clearSeriesCaches(series.series_slug, activeProfileId);
+      for (const key of autoCutRef.current) if (key.startsWith(`${series.series_slug}::`)) autoCutRef.current.delete(key);
       setCachedManifest(series.series_slug, savedManifest, null, activeProfileId);
-      setCachedChapter(series.series_slug, chapter, activeProfileId);
+      setCachedChapter(series.series_slug, normalizeChapterData(chapter), activeProfileId);
       pendingChapterRestoreRef.current = chapter.chapter_id;
       setActiveSeriesSlug(series.series_slug);
       setManifest(savedManifest);
@@ -3162,6 +3398,7 @@ export default function App() {
   const handleDeleteComic = useCallback(
     async (slug: string) => {
       await deleteComic(activeProfileId, slug);
+      await clearSeriesCaches(slug, activeProfileId);
       setCustomSeries((prev) => prev.filter((s) => s.series_slug !== slug));
       setActiveSeriesSlug((cur) => (cur === slug ? librarySeries[0]?.series_slug ?? '' : cur));
     },
@@ -3242,14 +3479,17 @@ export default function App() {
   const handleClearLocalProfileData = useCallback(async () => {
     const profileToClear = activeProfileId;
     clearProfileStorage(window.localStorage, profileToClear, PROFILE_STORAGE_KEYS);
+    forgetAllUnsavedConversions(profileToClear);
+    clearOwnKeys();
+    clearMakers();
     await clearProfileCaches(profileToClear);
     if (isNativeApp) await deleteProfileComics(profileToClear);
     setCustomSeries([]);
     setCustomChaptersBySeries({});
+    setLocalIslandItems([]);
+    setLocalBookmarks([]);
     if (!user) {
       setSettings({ ...DEFAULT_SETTINGS });
-      setLocalIslandItems([]);
-      setLocalBookmarks([]);
       setLocalProgressMap({});
     }
   }, [activeProfileId, user]);
@@ -3257,16 +3497,31 @@ export default function App() {
   const handleDeleteAccountAndCloudData = useCallback(async () => {
     if (!user) return;
     const uid = user.uid;
-    // 1. Delete uploaded comics and all user-owned Firestore documents while still authenticated
-    await deleteAllUploadedComicFiles();
-    await deleteAllUserCloudData(uid);
-    // 2. Wipe all device-local profile storage & IndexedDB caches for this UID
+    // 1. Google must confirm the reader first. If that fails after the data is gone, an empty account stays.
+    try {
+      await confirmWithGoogle();
+    } catch {
+      throw new Error('Google could not confirm that it is you. Nothing was deleted. Please try again.');
+    }
+    // A reading place that still waits to be saved would come back after the deletion
+    if (cloudScrollTimerRef.current !== null) window.clearTimeout(cloudScrollTimerRef.current);
+    cloudScrollTimerRef.current = null;
+    savePendingPlaceRef.current = null;
+    // 2. Delete uploaded comics and all user-owned Firestore documents while still authenticated
+    try {
+      await deleteAllUploadedComicFiles();
+      await deleteAllUserCloudData(uid);
+    } catch (err) {
+      console.error('Account deletion stopped:', err);
+      throw new Error('Some of your data could not be deleted, so your account is still there. Check your connection and try again.');
+    }
+    // 3. Wipe all device-local profile storage & IndexedDB caches for this UID
     clearProfileStorage(window.localStorage, uid, PROFILE_STORAGE_KEYS);
     await clearProfileCaches(uid);
     if (isNativeApp) await deleteProfileComics(uid);
-    // 3. Permanently delete the Firebase Auth account (reauthenticates if session is stale)
+    // 4. Permanently delete the Firebase Auth account
     await deleteCurrentAuthUser();
-    // 4. Switch active profile cleanly to Guest
+    // 5. Switch active profile cleanly to Guest
     setLastActiveProfileId(window.localStorage, GUEST_PROFILE_ID);
   }, [user]);
 
@@ -3394,6 +3649,21 @@ export default function App() {
     ? activeSeries.english_title
     : 'Loading chapter...';
 
+  /** Words and sentences that were saved before their translation arrived, by ID. */
+  const savedUntranslatedRef = useRef(new Map<string, LanguageIslandItem>());
+  const completeSavedItemRef = useRef<(id: string, found: CachedWordTranslation) => void>(() => {});
+  completeSavedItemRef.current = (id, found) => {
+    const saved = savedUntranslatedRef.current.get(id);
+    if (!saved || !found.translation) return;
+    savedUntranslatedRef.current.delete(id);
+    const item = { ...saved, translation: found.translation, originalJp: found.kanji || saved.originalJp };
+    const complete = (prev: LanguageIslandItem[]) => prev.map((it) => (it.id === id ? item : it));
+    setLocalIslandItems(complete);
+    if (!user || !profileReady) return;
+    setCloudIslandItems(complete);
+    void upsertCloudIslandItem(user.uid, item).catch(() => {});
+  };
+
   /**
    * Translates the open word or sentence with the maker the reader chose. `again` asks that maker even
    * if a translation is already known.
@@ -3408,12 +3678,14 @@ export default function App() {
           : prev
       );
     };
-    const showResult = (found: CachedWordTranslation) =>
+    const showResult = (found: CachedWordTranslation) => {
+      completeSavedItemRef.current(makeIslandItemId(target.kind, target.kana), found);
       show({
         translation: found.translation,
         originalJp: found.kanji || target.originalJp,
         googleTranslate: found.googleTranslate,
       });
+    };
 
     // Identical words never translate twice, whatever sentence they are in
     const cachedHit = target.kind === 'word' && !again ? getCachedWordTranslation(target.kana) : null;
@@ -3672,6 +3944,8 @@ export default function App() {
         seriesTitle: target.seriesTitle,
         chapterTitle: target.chapterTitle,
       };
+      if (alreadySaved || cleanItem.translation) savedUntranslatedRef.current.delete(id);
+      else savedUntranslatedRef.current.set(id, { ...cleanItem, id, savedAt: Date.now() });
 
       if (user && profileReady) {
         if (alreadySaved) {
@@ -3691,6 +3965,7 @@ export default function App() {
               : prev
           );
           void deleteCloudIslandItem(user.uid, id).catch(() => {});
+          setLocalIslandItems((prev) => removeIslandItem(prev, id)); // It may still wait to be uploaded
         } else {
           const savedAt = Date.now();
           const nextItem: LanguageIslandItem = { ...cleanItem, id, savedAt };
@@ -3738,6 +4013,7 @@ export default function App() {
 
   const handleRemoveIslandItem = useCallback(
     (id: string) => {
+      savedUntranslatedRef.current.delete(id);
       if (user && profileReady) {
         const targetItem = cloudIslandItems.find((it) => it.id === id);
         setCloudIslandItems((prev) => removeIslandItem(prev, id));
@@ -3759,7 +4035,6 @@ export default function App() {
           );
         }
         void deleteCloudIslandItem(user.uid, id).catch(() => {});
-        return;
       }
       setLocalIslandItems((prev) => removeIslandItem(prev, id));
     },

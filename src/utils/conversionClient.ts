@@ -17,10 +17,10 @@ export async function runConversion(
   path: string,
   init: { headers?: Record<string, string>; body: BodyInit },
   onProgress: (progress: ConversionProgress) => void,
-  /** False for work that the reader did not start, which must not ask for anything. */
-  mayAskToNotify = true
+  /** False for the cut that starts by itself. It uses no AI, so it gets no key, and it asks for nothing. */
+  startedByReader = true
 ): Promise<Response> {
-  if (mayAskToNotify && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+  if (startedByReader && typeof Notification !== 'undefined' && Notification.permission === 'default') {
     void Promise.resolve(Notification.requestPermission()).catch(() => {});
   }
   const jobId = crypto.randomUUID();
@@ -44,7 +44,7 @@ export async function runConversion(
   try {
     return await fetch(resolveApiUrl(path), {
       method: 'POST',
-      headers: { ...init.headers, ...auth, ...ownKeyHeaders(), 'X-Job-Id': jobId },
+      headers: { ...init.headers, ...auth, ...(startedByReader ? ownKeyHeaders() : {}), 'X-Job-Id': jobId },
       body: init.body,
     });
   } finally {

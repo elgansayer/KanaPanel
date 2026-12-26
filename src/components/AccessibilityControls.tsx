@@ -240,7 +240,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
 
       {page === 'text' && (
         <>
-          {/* 2. Font Size Slider (18px - 56px) */}
+          {/* 2. Text size */}
           <SliderControl
             valueTestId="font-size-value"
             label="Text size"
