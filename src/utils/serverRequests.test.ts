@@ -1,0 +1,185 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import net, { type AddressInfo } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { after, before, test } from 'node:test';
+import express from 'express';
+import multer from 'multer';
+import sharp from 'sharp';
+import { forwardAsyncErrors, sendError } from './asyncRoutes.ts';
+import { cappedMemoryStorage } from './uploadLimits.ts';
+
+const { projectId } = JSON.parse(fs.readFileSync('firebase-applet-config.json', 'utf8')) as { projectId: string };
+
+// The server keeps its data next to its code, so it runs from a copy.
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kanapanel-server-'));
+let site = '';
+let log = '';
+let server: ReturnType<typeof spawn>;
+
+// Pretend Gemini: finds one panel with one bubble, unless the page has the `unreadable` shade of grey.
+let pagesRead = 0;
+let unreadable = -1;
+const gemini = http.createServer(async (req, res) => {
+  let body = '';
+  for await (const chunk of req) body += chunk;
+  res.setHeader('Content-Type', 'application/json');
+  const image = Buffer.from(/"data":\s*"([^"]+)"/.exec(body)?.[1] ?? '', 'base64');
+  const [{ mean }] = (await sharp(image).stats()).channels;
+  if (Math.abs(mean - unreadable) < 5) {
+    res.statusCode = 400;
+    res.end('{"error":{"message":"no"}}');
+    return;
+  }
+  pagesRead += 1;
+  const text = JSON.stringify({
+    panels: [{ box_2d: [0, 0, 1000, 1000] }],
+    dialogues: [{ speaker_id: 'A', original_jp: '猫', spaced_kana: 'ねこ', romaji: 'neko', translation_en: 'cat', box_2d: [100, 100, 200, 200] }],
+  });
+  res.end(JSON.stringify({ id: 'x', status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'text', text }] }] }));
+});
+
+before(async () => {
+  for (const name of ['server.ts', 'src', 'public', 'index.html', 'vite.config.ts', 'tsconfig.json', 'package.json', 'firebase-applet-config.json']) {
+    fs.cpSync(name, path.join(dir, name), { recursive: true });
+  }
+  fs.symlinkSync(path.resolve('node_modules'), path.join(dir, 'node_modules'));
+  await new Promise<void>((resolve) => gemini.listen(0, '127.0.0.1', resolve));
+  const probe = net.createServer();
+  await new Promise<void>((resolve) => probe.listen(0, '127.0.0.1', resolve));
+  const { port } = probe.address() as AddressInfo;
+  await new Promise((resolve) => probe.close(resolve));
+  site = `http://127.0.0.1:${port}`;
+  server = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], {
+    cwd: dir,
+    // The pretend sign-in of the Firebase emulator is accepted, but no emulator is needed.
+    env: {
+      ...process.env,
+      PORT: String(port),
+      NODE_ENV: 'test',
+      DISABLE_HMR: 'true',
+      GEMINI_API_KEY: 'server-test-key-000000000000',
+      GOOGLE_GEMINI_BASE_URL: `http://127.0.0.1:${(gemini.address() as AddressInfo).port}`,
+      FIREBASE_AUTH_EMULATOR_HOST: 'unused',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  for (const stream of [server.stdout, server.stderr]) stream?.on('data', (d) => (log += d));
+  for (let i = 0; !(await fetch(`${site}/api/health`).then((r) => r.ok, () => false)); i += 1) {
+    assert.ok(i < 300 && server.exitCode === null, `the server did not start:\n${log}`);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+});
+
+after(() => {
+  server?.kill('SIGKILL');
+  gemini.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+const signedIn = (googleId = '1') => {
+  const claims = { aud: projectId, sub: `uid-${googleId}`, firebase: { sign_in_provider: 'google.com', identities: { 'google.com': [googleId] } } };
+  return { Authorization: `Bearer e30.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.` };
+};
+const post = async (route: string, body: unknown, googleId?: string) => {
+  const isForm = body instanceof FormData;
+  const res = await fetch(site + route, {
+    method: 'POST',
+    headers: { ...signedIn(googleId), ...(isForm ? {} : { 'Content-Type': 'application/json' }) },
+    body: isForm ? body : JSON.stringify(body),
+  });
+  return { status: res.status, body: (await res.json()) as Record<string, any> };
+};
+const upload = (files: Array<[string, unknown]>, googleId?: string) => {
+  const form = new FormData();
+  form.append('seriesSlug', 'my-comic');
+  for (const [name, data] of files) {
+    form.append('files', new Blob([Buffer.isBuffer(data) ? new Uint8Array(data) : JSON.stringify(data)]), name);
+  }
+  return post('/api/upload/processed', form, googleId);
+};
+
+test('requests that used to end the server are refused', async () => {
+  assert.deepEqual(await post('/api/panels/split-chapter', { panels: [null] }), {
+    status: 400,
+    body: { error: 'Every panel must be an object.' },
+  });
+  const chapter = (panels: unknown[]) => ({ chapter_id: 'chapter_0001', panels });
+  assert.equal((await upload([['data.json', chapter([null])]])).status, 400);
+  assert.equal((await upload([['data.json', chapter(Array(2001).fill({}))]])).status, 400);
+  assert.equal((await upload([[`${'a'.repeat(300)}.json`, chapter([{}])]])).status, 400);
+  assert.equal((await upload([['data.json', chapter([{ image_url: 'https://example.com/a.webp' }])]])).status, 200);
+  assert.equal((await fetch(`${site}/api/health`)).status, 200, `the server ended:\n${log}`);
+});
+
+test('an account of anything but Google is refused', async () => {
+  const headers = { Authorization: signedIn().Authorization.replace(/\.[^.]+\./, `.${Buffer.from(JSON.stringify({ aud: projectId, sub: 'x', firebase: { sign_in_provider: 'password' } })).toString('base64url')}.`) };
+  assert.equal((await fetch(`${site}/api/upload/quota`, { headers })).status, 401);
+  assert.equal((await fetch(`${site}/api/upload/quota`, { headers: signedIn() })).status, 200);
+  assert.equal(fs.statSync(path.join(dir, 'data/billing/account-secret')).mode & 0o777, 0o600);
+});
+
+test('one credit reads a chapter once, and only its unread pages again', async () => {
+  const pages = await Promise.all(
+    [250, 200, 150].map((grey) =>
+      sharp({ create: { width: 300, height: 400, channels: 3, background: { r: grey, g: grey, b: grey } } }).webp().toBuffer()
+    )
+  );
+  const names = pages.map((_, i) => `page_${i + 1}.webp`);
+  const data = { chapter_id: 'chapter_0001', panels: names.map((name, i) => ({ image_url: name, page_number: i + 1 })) };
+  const saved = await upload([['data.json', data], ...names.map((name, i): [string, unknown] => [name, pages[i]])], 'reader');
+  assert.equal(saved.status, 200);
+  const cut = (panels: unknown[], googleId = 'reader', chapterId = 'chapter_0001') =>
+    post('/api/panels/split-chapter', { seriesSlug: 'my-comic', chapterId, panels, useAi: true }, googleId);
+  const panels = saved.body.chapters[0].panels as Array<{ image_url: string }>;
+
+  unreadable = 200;
+  const first = await cut(panels.slice(0, 2));
+  assert.deepEqual([first.status, first.body.aiFailedPages, first.body.notice, pagesRead], [200, 1, undefined, 1]);
+  // The same chapter name does not make other pages free
+  const other = await cut(panels.slice(2));
+  assert.match(other.body.notice, /free AI conversion/);
+  assert.equal(pagesRead, 1);
+
+  unreadable = -1;
+  const again = await cut(first.body.panels);
+  assert.deepEqual([again.body.aiFailedPages, again.body.notice, pagesRead], [0, undefined, 2], 'only the unread page is read');
+  assert.ok(again.body.panels.every((p: { dialogues: unknown[] }) => p.dialogues.length === 1));
+  assert.match((await cut(first.body.panels, 'reader', 'chapter_0002')).body.notice, /free AI conversion/);
+
+  // Someone else who opens this comic never writes into its folder, and does not get this reader's result
+  const [, , , userKey] = panels[0].image_url.split('/');
+  const stranger = await cut(panels.slice(0, 2), 'stranger');
+  assert.deepEqual([stranger.body.cached, stranger.body.aiFailedPages], [false, 0]);
+  const folders = fs.readdirSync(path.join(dir, 'data/cache/panels'));
+  assert.ok(folders.length === 1 && folders[0] !== userKey);
+});
+
+test('a failing route answers 500 without the reason, and uploads are limited while they arrive', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const app = express();
+  forwardAsyncErrors(app);
+  app.get('/fails', async () => {
+    throw new Error('secret reason');
+  });
+  app.post('/upload', multer({ storage: cappedMemoryStorage(1000) }).array('files'), async (req, res) => {
+    res.json((req.files as Express.Multer.File[]).map((f) => f.buffer.length));
+  });
+  app.use(sendError);
+  const local = app.listen(0, '127.0.0.1');
+  t.after(() => local.close());
+  await new Promise((resolve) => local.once('listening', resolve));
+  const base = `http://127.0.0.1:${(local.address() as AddressInfo).port}`;
+  const failed = await fetch(`${base}/fails`);
+  assert.deepEqual([failed.status, await failed.json()], [500, { error: 'Internal server error.' }]);
+  const send = (sizes: number[]) => {
+    const form = new FormData();
+    for (const size of sizes) form.append('files', new Blob(['x'.repeat(size)]), 'a.webp');
+    return fetch(`${base}/upload`, { method: 'POST', body: form });
+  };
+  assert.deepEqual(await (await send([400, 600])).json(), [400, 600]);
+  assert.equal((await send([400, 601])).status, 413);
+});

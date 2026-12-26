@@ -4,8 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import {
-  createUploadStore,
-  loadOrCreateUploadSecret,
+  createUploadStore as createStore,
+  loadOrCreateSecret,
   MAX_USER_UPLOAD_BYTES,
   parseUploadUrl,
 } from './uploadStore.ts';
@@ -15,6 +15,8 @@ function tempDir(t: { after: (fn: () => void) => void }): string {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
+
+const createUploadStore = (dir: string, secret: Buffer) => createStore(path.join(dir, 'uploads'), secret, path.join(dir, 'cuts'));
 
 test('upload addresses are stable, differ per user and series, and reveal neither', (t) => {
   const dir = tempDir(t);
@@ -77,17 +79,36 @@ test('commonLocation needs every page to come from one stored series', (t) => {
   assert.equal(store.commonLocation([]), null);
 });
 
+test('cut panels are kept per user, count as their storage, and are deleted with them', async (t) => {
+  const dir = tempDir(t);
+  const store = createUploadStore(dir, Buffer.alloc(32, 1));
+  const id = 'a'.repeat(32);
+  const [mine, other] = [store.cutsOf('me', id), store.cutsOf('other', id)];
+  assert.notEqual(mine.url, other.url);
+  assert.match(mine.url, /^\/data\/cache\/panels\/[\w-]{32}\/a{32}$/);
+  assert.throws(() => store.cutsOf('me', '../x'));
+  for (const { dir: cuts } of [mine, other]) {
+    fs.mkdirSync(cuts, { recursive: true });
+    fs.writeFileSync(path.join(cuts, 'p.webp'), 'x');
+  }
+  fs.truncateSync(path.join(mine.dir, 'p.webp'), MAX_USER_UPLOAD_BYTES);
+  assert.match((await store.refusalFor('me', 1)) ?? '', /storage is full/);
+  assert.doesNotMatch((await store.refusalFor('other', 1)) ?? '', /storage is full/);
+  await store.deleteUser('me');
+  assert.deepEqual([mine, other].map((c) => fs.existsSync(c.dir)), [false, true]);
+});
+
 test('storage limit is enforced per user', async (t) => {
   const store = createUploadStore(tempDir(t), Buffer.alloc(32, 1));
   assert.match((await store.refusalFor('a', MAX_USER_UPLOAD_BYTES + 1)) ?? '', /storage is full/);
 });
 
-test('upload secret is created once, kept private, and never silently replaced', (t) => {
+test('a secret is created once, kept private, and never silently replaced', (t) => {
   const file = path.join(tempDir(t), 'private', 'upload-secret');
-  const first = loadOrCreateUploadSecret(file);
+  const first = loadOrCreateSecret(file);
   assert.equal(first.length, 32);
-  assert.deepEqual(loadOrCreateUploadSecret(file), first);
+  assert.deepEqual(loadOrCreateSecret(file), first);
   assert.equal(fs.statSync(file).mode & 0o777, 0o600);
   fs.writeFileSync(file, 'damaged');
-  assert.throws(() => loadOrCreateUploadSecret(file), /damaged/);
+  assert.throws(() => loadOrCreateSecret(file), /damaged/);
 });

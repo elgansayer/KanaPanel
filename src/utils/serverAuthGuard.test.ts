@@ -51,7 +51,7 @@ test('verifyFirebaseJwtWithCerts accepts a valid RS256 Firebase ID token', () =>
       exp: now + 3600,
       email: 'Alice@Example.com',
       email_verified: true,
-      firebase: { sign_in_provider: 'google.com' },
+      firebase: { sign_in_provider: 'google.com', identities: { 'google.com': ['1234567890'] } },
     }
   );
 
@@ -66,7 +66,7 @@ test('verifyFirebaseJwtWithCerts accepts a valid RS256 Firebase ID token', () =>
     assert.equal(result.user.uid, 'uid-alice-123');
     assert.equal(result.user.email, 'alice@example.com');
     assert.equal(result.user.emailVerified, true);
-    assert.equal(result.user.signInProvider, 'google.com');
+    assert.equal(result.user.googleId, '1234567890');
   }
 });
 
@@ -82,7 +82,7 @@ test('verifyFirebaseJwtWithCerts rejects alg=none, tampered payload, expired tok
     exp: now + 300,
     email: 'user@example.com',
     email_verified: true,
-    firebase: { sign_in_provider: 'google.com' },
+    firebase: { sign_in_provider: 'google.com', identities: { 'google.com': ['1234567890'] } },
   };
 
   // alg=none attack
@@ -104,12 +104,17 @@ test('verifyFirebaseJwtWithCerts rejects alg=none, tampered payload, expired tok
   const wrongAud = signTestJwt({ alg: 'RS256', kid: 'kid-1' }, { ...basePayload, aud: 'other-project' });
   assert.equal(verifyFirebaseJwtWithCerts(wrongAud, { projectId: 'neptune-bomberman', certs, nowSec: now }).ok, false);
 
-  // Anonymous user rejected for paid routes
-  const anon = signTestJwt(
-    { alg: 'RS256', kid: 'kid-1' },
-    { ...basePayload, firebase: { sign_in_provider: 'anonymous' } }
-  );
-  assert.equal(verifyFirebaseJwtWithCerts(anon, { projectId: 'neptune-bomberman', certs, nowSec: now }).ok, false);
+  // Only Google accounts are accepted
+  for (const firebase of [
+    { sign_in_provider: 'anonymous' },
+    { sign_in_provider: 'password', identities: { 'google.com': ['1'] } },
+    { sign_in_provider: 'google.com' },
+    { sign_in_provider: 'google.com', identities: { 'google.com': [] } },
+    null,
+  ]) {
+    const other = signTestJwt({ alg: 'RS256', kid: 'kid-1' }, { ...basePayload, firebase });
+    assert.equal(verifyFirebaseJwtWithCerts(other, { projectId: 'neptune-bomberman', certs, nowSec: now }).ok, false);
+  }
 });
 
 test('SlidingWindowRateLimiter enforces limits and recovers after window expires', () => {
@@ -135,21 +140,21 @@ test('admin email check and strict CORS allowlist reject wildcards and unverifie
   const admins = parseAdminEmails('ops@kanapanel.app', 'admin@example.com');
   assert.equal(
     isAdminUser(
-      { uid: '1', email: 'admin@example.com', emailVerified: true, signInProvider: 'google.com' },
+      { uid: '1', email: 'admin@example.com', emailVerified: true, googleId: '1' },
       admins
     ),
     true
   );
   assert.equal(
     isAdminUser(
-      { uid: '1', email: 'admin@example.com', emailVerified: false, signInProvider: 'google.com' },
+      { uid: '1', email: 'admin@example.com', emailVerified: false, googleId: '1' },
       admins
     ),
     false
   );
   assert.equal(
     isAdminUser(
-      { uid: '2', email: 'guest@example.com', emailVerified: true, signInProvider: 'google.com' },
+      { uid: '2', email: 'guest@example.com', emailVerified: true, googleId: '1' },
       admins
     ),
     false
