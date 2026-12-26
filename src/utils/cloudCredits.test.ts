@@ -7,6 +7,7 @@ import { describe, it } from 'node:test';
 import {
   buildAndroidAssetLinks,
   CloudCreditLedger,
+  creditAccountId,
   CREDIT_PACKS,
   FREE_CLOUD_OCR_LIMIT,
   getCreditPackById,
@@ -74,20 +75,75 @@ describe('CloudCreditLedger', () => {
     }
   });
 
-  it('charges a chapter once and allows three free retries of it', () => {
+  it('gives free tries only for the exact pages a paid conversion could not read', () => {
     const { dir, file } = makeTempLedgerPath();
     try {
       const ledger = new CloudCreditLedger(file);
-      const source = (key: string) => {
-        const outcome = ledger.reserveChapter('reader', key);
+      const source = (pages: string[]) => {
+        const outcome = ledger.reservePages('reader', pages);
         return outcome.ok ? outcome.source : 'refused';
       };
-      assert.deepEqual([source('a/1'), source('a/1'), source('b/1')], ['free', 'retry', 'refused']);
-      ledger.refundChapter('reader', 'a/1', 'retry');
-      assert.deepEqual(Array.from({ length: 4 }, () => source('a/1')), ['retry', 'retry', 'retry', 'refused']);
-      ledger.refundChapter('reader', 'a/1', 'free');
-      assert.equal(source('b/1'), 'free', 'a refunded chapter gives its credit back');
-      assert.equal(source('a/1'), 'refused', 'and loses its retries');
+      assert.equal(source(['/a', '/b', '/c']), 'free');
+      assert.equal(source(['/b']), 'refused', 'nothing is free while the conversion still runs');
+      ledger.settlePages('reader', 'free', ['/a', '/b', '/c'], ['/b', '/c']);
+      assert.equal(source(['/a', '/b', '/c']), 'refused', 'pages that were read are not free again');
+      assert.equal(source(['/other']), 'refused');
+
+      assert.equal(new CloudCreditLedger(file).reservePages('reader', ['/b', '/c']).ok, true, 'kept on disk');
+      assert.equal(source(['/b', '/c']), 'retry');
+      ledger.settlePages('reader', 'retry', ['/b', '/c'], ['/c']);
+      assert.equal(source(['/b']), 'refused', 'a page read on the second try is done');
+      assert.deepEqual([source(['/c']), source(['/c']), source(['/c'])], ['retry', 'retry', 'refused']);
+      ledger.refundPages('reader', 'retry', ['/c']);
+      assert.equal(source(['/c']), 'retry', 'a try that read nothing is given back');
+      ledger.settlePages('reader', 'retry', ['/c'], ['/c']);
+      assert.equal(source(['/c']), 'refused', 'a failed try does not give new ones');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('gives a failed conversion its credit back, without free tries', () => {
+    const { dir, file } = makeTempLedgerPath();
+    try {
+      const ledger = new CloudCreditLedger(file);
+      for (let i = 0; i < 5; i += 1) {
+        const outcome = ledger.reservePages('reader', ['/a']);
+        assert.equal(outcome.ok && outcome.source, 'free');
+        ledger.refundPages('reader', 'free', ['/a']);
+      }
+      assert.equal(ledger.getQuota('reader').totalRemaining, 1);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps one free conversion and all paid credits when an account is deleted and made again', () => {
+    const { dir, file } = makeTempLedgerPath();
+    try {
+      const secret = crypto.randomBytes(32);
+      const account = creditAccountId('google-1', secret);
+      assert.equal(account, creditAccountId('google-1', secret));
+      assert.notEqual(account, creditAccountId('google-2', secret));
+      assert.ok(!account.includes('google-1'));
+
+      const ledger = new CloudCreditLedger(file);
+      ledger.reserveCredit('old-uid');
+      ledger.grantPurchasedCredits({ uid: 'old-uid', packId: 'pack_5', paymentRef: 'cs_1', provider: 'stripe' });
+      ledger.adoptRecord('old-uid', account);
+      assert.equal(ledger.getQuota(account).freeRemaining, 0);
+      assert.equal(ledger.getQuota(account).paidCredits, 5);
+
+      ledger.adoptRecord('new-uid', account);
+      assert.equal(ledger.getQuota(account).totalRemaining, 5, 'a new user ID brings nothing new');
+      // Stripe reports a purchase by user ID, and may do so twice
+      for (let i = 0; i < 2; i += 1) {
+        ledger.grantPurchasedCredits({ uid: 'new-uid', packId: 'pack_2', paymentRef: 'cs_2', provider: 'stripe' });
+        ledger.adoptRecord('new-uid', account);
+      }
+      const saved = new CloudCreditLedger(file).getQuota(account);
+      assert.deepEqual([saved.freeRemaining, saved.paidCredits], [0, 7]);
+      assert.ok(!fs.readFileSync(file, 'utf-8').includes('"old-uid": {\n      "freeUsed"'));
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

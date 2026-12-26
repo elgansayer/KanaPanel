@@ -18,6 +18,7 @@ import {
   parseEpisodeAuthorFromHtml,
   parseEpisodeJsonFromHtml,
   PUBLISHER_NAMES,
+  seriesSlugForEpisodeUrl,
   toEpisodeJsonUrl,
   validateCdnImageUrl,
   validatePublisherUrl,
@@ -71,6 +72,7 @@ import { buildTranslationPrompt, parseTranslationReply, TRANSLATION_SCHEMA } fro
 import {
   buildAndroidAssetLinks,
   CloudCreditLedger,
+  creditAccountId,
   CREDIT_PACKS,
   getCreditPackById,
   getCreditPackByPlaySku,
@@ -80,16 +82,30 @@ import {
 import { isPlayStoreModeFlag } from './src/utils/moderationHelper.ts';
 import {
   createUploadStore,
-  loadOrCreateUploadSecret,
+  loadOrCreateSecret,
   parseUploadUrl,
 } from './src/utils/uploadStore.ts';
 import { pruneReplacedPanels, pruneUnownedCuts } from './src/utils/panelCleanup.ts';
+import { forwardAsyncErrors, sendError } from './src/utils/asyncRoutes.ts';
+import { allListingsBelongTo } from './src/utils/communityListings.ts';
+import { readConvertedChapter, slugForEpisode } from './src/utils/convertedChapters.ts';
+import { DiskCache } from './src/utils/diskCache.ts';
+import {
+  cappedMemoryStorage,
+  isPathTooLong,
+  MAX_DATA_JSON_BYTES,
+  MAX_DATA_JSON_TOTAL_BYTES,
+  panelsError,
+  refuseLargeUpload,
+} from './src/utils/uploadLimits.ts';
+import { WorkSlots } from './src/utils/workSlots.ts';
 import {
   createSessionToken,
   readSessionCookie,
   readSessionToken,
   SESSION_COOKIE,
   SESSION_MAX_AGE_MS,
+  withoutSessionCookie,
 } from './src/utils/sessionCookie.ts';
 
 const execFileAsync = promisify(execFile);
@@ -104,21 +120,30 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 const PLAY_STORE_MODE = isPlayStoreModeFlag(
   process.env.PLAY_STORE_MODE || process.env.VITE_PLAY_STORE_MODE
 );
-const MAX_MULTIPART_TOTAL_BYTES = 60 * 1024 * 1024;
-const cloudCreditLedger = new CloudCreditLedger(
-  path.resolve(__dirname, 'data', 'billing', 'cloud_credits.json')
-);
+const BILLING_DIR = path.resolve(__dirname, 'data', 'billing');
+const cloudCreditLedger = new CloudCreditLedger(path.join(BILLING_DIR, 'cloud_credits.json'));
+// Without this file nobody's credits can be found again. It is part of the nightly backup.
+const creditAccountSecret = loadOrCreateSecret(path.join(BILLING_DIR, 'account-secret'));
 
-function loadFirebaseConfigValues(): { projectId: string; authDomain: string } {
+/** Opening a picture takes memory for every pixel, however small its file is. */
+const MAX_IMAGE_PIXELS = 64_000_000;
+const openImage = (input: Buffer) => sharp(input, { limitInputPixels: MAX_IMAGE_PIXELS });
+/** Page images one request may hold in memory. Pages beyond it stay uncut and can be cut next time. */
+const MAX_SPLIT_BYTES = 100 * 1024 * 1024;
+
+function loadFirebaseConfigValues(): { projectId: string; authDomain: string; databaseId: string } {
   const envProjectId = (process.env.FIREBASE_PROJECT_ID || '').trim();
   let fileProjectId = '';
   let fileAuthDomain = '';
+  let databaseId = '(default)';
   try {
     const cfgPath = path.resolve(__dirname, 'firebase-applet-config.json');
     const raw = JSON.parse(fs.readFileSync(cfgPath, 'utf-8')) as {
       projectId?: string;
       authDomain?: string;
+      firestoreDatabaseId?: string;
     };
+    databaseId = raw.firestoreDatabaseId || databaseId;
     fileProjectId = typeof raw.projectId === 'string' ? raw.projectId.trim() : '';
     fileAuthDomain = typeof raw.authDomain === 'string' ? raw.authDomain.trim() : '';
   } catch {
@@ -130,10 +155,14 @@ function loadFirebaseConfigValues(): { projectId: string; authDomain: string } {
     : projectId
     ? `${projectId}.firebaseapp.com`
     : '';
-  return { projectId, authDomain };
+  return { projectId, authDomain, databaseId };
 }
 
-const { projectId: FIREBASE_PROJECT_ID, authDomain: FIREBASE_AUTH_DOMAIN } = loadFirebaseConfigValues();
+const {
+  projectId: FIREBASE_PROJECT_ID,
+  authDomain: FIREBASE_AUTH_DOMAIN,
+  databaseId: FIRESTORE_DATABASE_ID,
+} = loadFirebaseConfigValues();
 const ADMIN_EMAILS = parseAdminEmails(process.env.ADMIN_EMAILS);
 const ALLOWED_CORS_ORIGINS = parseAllowedOrigins(process.env.ALLOWED_ORIGINS, process.env.APP_URL);
 const rateLimiter = new SlidingWindowRateLimiter(10_000);
@@ -168,11 +197,16 @@ function getClientIp(req: express.Request): string {
   return (req.ip || req.socket.remoteAddress || 'unknown').slice(0, 80);
 }
 
+interface SignedInUser extends VerifiedFirebaseUser {
+  /** Whose credits and limits apply. Stays the same when someone deletes their account and returns. */
+  accountId: string;
+}
+
 async function requireVerifiedUser(
   req: express.Request,
   res: express.Response,
   authRequiredMessage: string
-): Promise<VerifiedFirebaseUser | null> {
+): Promise<SignedInUser | null> {
   const outcome = await verifyFirebaseIdTokenHeader(
     req.headers.authorization,
     FIREBASE_PROJECT_ID
@@ -188,7 +222,9 @@ async function requireVerifiedUser(
     });
     return null;
   }
-  return outcome.user;
+  const accountId = creditAccountId(outcome.user.googleId, creditAccountSecret);
+  cloudCreditLedger.adoptRecord(outcome.user.uid, accountId);
+  return { ...outcome.user, accountId };
 }
 
 function enforceRateLimit(
@@ -235,7 +271,8 @@ const ALLOWED_TTS_VOICES = new Set(['Kore', 'Zephyr', 'Puck', 'Charon', 'Fenrir'
 const TTS_CACHE_DIR = path.resolve(__dirname, 'data', 'cache', 'tts');
 const ttsWavCache = new Map<string, Buffer>();
 const inFlightTts = new Map<string, Promise<Buffer>>();
-const MAX_TTS_CACHE_ITEMS = 300;
+/** Up to 3 MB each. The rest is read from disk. */
+const MAX_TTS_CACHE_ITEMS = 50;
 
 const WORD_CACHE_DIR = path.resolve(__dirname, 'data', 'cache', 'translations');
 const WORD_CACHE_FILE = path.join(WORD_CACHE_DIR, 'words.json');
@@ -431,7 +468,8 @@ function createSafeStaticMiddleware(
       res.setHeader('Cache-Control', 'private, max-age=3600');
       res.setHeader('X-Robots-Tag', 'noindex, noimageindex');
       res.setHeader('Referrer-Policy', 'no-referrer');
-      fs.createReadStream(resolved).pipe(res);
+      // The file can be deleted at this moment. An error that nobody handles would end the process.
+      fs.createReadStream(resolved).on('error', () => res.destroy()).pipe(res);
       return;
     }
     next();
@@ -539,26 +577,21 @@ function withImageConcurrencyLimit<T>(task: () => Promise<T>): Promise<T> {
 }
 
 const LINK_CACHE_MAX_AGE_MS = 14 * DAY_MS;
+/** Everything here can be fetched or made again. Cut panels are not here: saved comics point at them. */
+const diskCache = new DiskCache(
+  [
+    { dir: PAGE_CACHE_DIR, maxAgeMs: LINK_CACHE_MAX_AGE_MS },
+    { dir: EPISODE_CACHE_DIR, maxAgeMs: LINK_CACHE_MAX_AGE_MS },
+    { dir: TTS_CACHE_DIR },
+  ],
+  2 * 1024 * 1024 * 1024
+);
 
 async function pruneStoredPanels(): Promise<void> {
   const data = path.resolve(__dirname, 'data');
   const replaced = await pruneReplacedPanels(path.join(data, 'processed'));
   const unowned = await pruneUnownedCuts(path.join(data, 'cache', 'panel-splits'), path.join(data, 'cache', 'panels'));
   if (replaced || unowned) console.log(`Cleanup: removed ${replaced} replaced panel(s) and ${unowned} unowned cut(s).`);
-}
-
-/** Removes publisher pages and episode data nobody has fetched again for two weeks. */
-async function pruneLinkCaches(): Promise<void> {
-  for (const dir of [PAGE_CACHE_DIR, EPISODE_CACHE_DIR]) {
-    const names = await fs.promises.readdir(dir).catch(() => [] as string[]);
-    for (const name of names) {
-      const file = path.join(dir, name);
-      const stat = await fs.promises.stat(file).catch(() => null);
-      if (stat?.isFile() && Date.now() - stat.mtimeMs > LINK_CACHE_MAX_AGE_MS) {
-        await fs.promises.rm(file, { force: true });
-      }
-    }
-  }
 }
 
 function setDescrambledCache(cacheKey: string, buf: Buffer): void {
@@ -700,19 +733,19 @@ async function descramblePageToWebp(
 
       let outBuffer: Buffer;
       if (scramble === 'none') {
-        outBuffer = await sharp(rawBuffer).webp({ quality: 84 }).toBuffer();
+        outBuffer = await openImage(rawBuffer).webp({ quality: 84 }).toBuffer();
       } else {
-        const meta = await sharp(rawBuffer).metadata();
+        const meta = await openImage(rawBuffer).metadata();
         const width = meta.width ?? 0;
         const height = meta.height ?? 0;
         const tiles = computeDescrambleTiles(width, height, 4, 8);
 
         if (tiles.length === 0) {
-          outBuffer = await sharp(rawBuffer).webp({ quality: 84 }).toBuffer();
+          outBuffer = await openImage(rawBuffer).webp({ quality: 84 }).toBuffer();
         } else {
           const composites = await Promise.all(
             tiles.map(async (tile) => ({
-              input: await sharp(rawBuffer)
+              input: await openImage(rawBuffer)
                 .extract({
                   left: tile.srcLeft,
                   top: tile.srcTop,
@@ -724,7 +757,7 @@ async function descramblePageToWebp(
               top: tile.dstTop,
             }))
           );
-          outBuffer = await sharp(rawBuffer).composite(composites).webp({ quality: 84 }).toBuffer();
+          outBuffer = await openImage(rawBuffer).composite(composites).webp({ quality: 84 }).toBuffer();
         }
       }
 
@@ -732,6 +765,7 @@ async function descramblePageToWebp(
       try {
         await fs.promises.mkdir(PAGE_CACHE_DIR, { recursive: true });
         await fs.promises.writeFile(diskPath, outBuffer);
+        diskCache.written(outBuffer.length);
       } catch {
         // Ignore read-only disk cache environments
       }
@@ -841,7 +875,7 @@ function sanitizeCloudDialogueItem(raw: Record<string, unknown>, idx: number): C
 
 async function detectPanelsByGutterSharp(pageBuffer: Buffer): Promise<NormalizedBox2D[]> {
   try {
-    const { data, info } = await sharp(pageBuffer)
+    const { data, info } = await openImage(pageBuffer)
       .resize({ width: 480, withoutEnlargement: true })
       .grayscale()
       .raw()
@@ -880,7 +914,7 @@ async function slicePageIntoCroppedPanels(params: {
     filePrefix,
   } = params;
 
-  const meta = await sharp(pageBuffer).metadata();
+  const meta = await openImage(pageBuffer).metadata();
   const imgW = meta.width || 0;
   const imgH = meta.height || 0;
 
@@ -946,7 +980,7 @@ async function slicePageIntoCroppedPanels(params: {
     if (!cropPath.startsWith(path.resolve(destDir) + path.sep)) continue;
 
     try {
-      const cropBuf = await sharp(pageBuffer).extract(rect).webp({ quality: 86 }).toBuffer();
+      const cropBuf = await openImage(pageBuffer).extract(rect).webp({ quality: 86 }).toBuffer();
       await fs.promises.writeFile(cropPath, cropBuf);
       croppedPanels.push({
         panel_id: `${chapterId}_page_${String(pageNumber).padStart(3, '0')}_p${String(panelIndex).padStart(2, '0')}`,
@@ -985,7 +1019,7 @@ async function ocrMangaPageWithGemini(pageBuffer: Buffer, readerKey: string | nu
     throw new Error('Server GEMINI_API_KEY is not configured for cloud OCR conversion.');
   }
 
-  const jpegBuf = await sharp(pageBuffer)
+  const jpegBuf = await openImage(pageBuffer)
     .resize({ width: 1000, withoutEnlargement: true })
     .jpeg({ quality: 88 })
     .toBuffer();
@@ -1127,7 +1161,11 @@ async function convertSingleChapterCloud(params: {
   localProcessedBase: string;
   force?: boolean;
   run?: OcrRun;
-}): Promise<Record<string, unknown>> {
+}): Promise<{
+  chapter: Record<string, unknown>;
+  /** Addresses of the pages whose text could not be read. */
+  failedPages: string[];
+}> {
   const { seriesSlug, chapterId, chapterNumber, episodeUrl, localProcessedBase, force, run } = params;
   const chapterDir = path.resolve(localProcessedBase, seriesSlug, chapterId);
   if (!chapterDir.startsWith(path.resolve(localProcessedBase) + path.sep)) {
@@ -1135,10 +1173,8 @@ async function convertSingleChapterCloud(params: {
   }
   const cachePath = path.join(chapterDir, 'data.json');
 
-  if (!force && fs.existsSync(cachePath)) {
-    const cached = JSON.parse(fs.readFileSync(cachePath, 'utf-8')) as Record<string, unknown>;
-    return cached;
-  }
+  const saved = force ? null : readConvertedChapter([localProcessedBase], [seriesSlug], chapterId, episodeUrl);
+  if (saved) return { chapter: saved, failedPages: [] };
 
   const payload = await fetchGigaViewerJson(episodeUrl);
   const readable = (payload.readableProduct ?? payload) as Record<string, unknown>;
@@ -1162,14 +1198,17 @@ async function convertSingleChapterCloud(params: {
 
   if (!isPublic && mainPages.length === 0) {
     return {
-      chapter_id: chapterId,
-      chapter_number: chapterNumber,
-      title,
-      title_kana: title,
-      source_uri: `${episodeUrl.origin}${episodeUrl.pathname}`,
-      is_live_scraped: true,
-      requires_purchase: true,
-      panels: [],
+      chapter: {
+        chapter_id: chapterId,
+        chapter_number: chapterNumber,
+        title,
+        title_kana: title,
+        source_uri: `${episodeUrl.origin}${episodeUrl.pathname}`,
+        is_live_scraped: true,
+        requires_purchase: true,
+        panels: [],
+      },
+      failedPages: [],
     };
   }
 
@@ -1206,6 +1245,9 @@ async function convertSingleChapterCloud(params: {
     label,
     run
   );
+  if (pageEntries.length > 0 && descrambled.size === 0) {
+    throw new Error('The pages could not be loaded from the publisher. Please try again.');
+  }
   if (descrambled.size > 0 && ocrByPage.size === 0) {
     throw new Error(lastError === READER_KEY_REFUSED ? lastError : `Cloud Gemini OCR failed: ${lastError}`);
   }
@@ -1263,7 +1305,10 @@ async function convertSingleChapterCloud(params: {
   fs.mkdirSync(chapterDir, { recursive: true });
   fs.writeFileSync(cachePath, JSON.stringify(chapterResult, null, 2), 'utf-8');
   invalidateScrapedStatusCache(seriesSlug);
-  return chapterResult;
+  return {
+    chapter: chapterResult,
+    failedPages: pageEntries.filter((entry) => !ocrByPage.has(entry.pageNumber)).map((entry) => entry.imageUrl),
+  };
 }
 
 function persistScrapedManifest(
@@ -1377,9 +1422,8 @@ async function runAutoScrapeJob(params: {
       );
 
       const chapterId = `chapter_${String(index).padStart(4, '0')}`;
-      const hasCachedOcr = Boolean(
-        findCachedProcessedChapterPath(slug, chapterId, localProcessedBase, publicProcessedBase)
-      );
+      const hasCachedOcr =
+        readConvertedChapter([localProcessedBase, publicProcessedBase], [slug], chapterId, currentUrl) !== null;
 
       job.chapters.push({
         chapter_id: chapterId,
@@ -1444,6 +1488,7 @@ async function runAutoScrapeJob(params: {
 
 async function startServer() {
   const app = express();
+  forwardAsyncErrors(app);
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
 
@@ -1501,7 +1546,9 @@ async function startServer() {
 
       const forwardHeaders: Record<string, string> = {};
       for (const headerName of ['accept', 'accept-language', 'content-type', 'cookie', 'user-agent']) {
-        const val = req.headers[headerName];
+        const sent = req.headers[headerName];
+        // Google has no use for the cookie that opens this reader's comics.
+        const val = headerName === 'cookie' && typeof sent === 'string' ? withoutSessionCookie(sent) : sent;
         if (typeof val === 'string' && val) {
           forwardHeaders[headerName] = val;
         }
@@ -1718,7 +1765,7 @@ async function startServer() {
 
   // Cloud AI Upload Quota & Server-Cost Credit Pack Billing Endpoints
   // --- Everything below needs a signed-in user ---
-  const uploadSecret = loadOrCreateUploadSecret(path.resolve(__dirname, 'data', 'private', 'upload-secret'));
+  const uploadSecret = loadOrCreateSecret(path.resolve(__dirname, 'data', 'private', 'upload-secret'));
 
   const fromPhoneApp = (req: express.Request) =>
     ['https://localhost', 'capacitor://localhost'].includes(req.headers.origin ?? '');
@@ -1786,6 +1833,38 @@ async function startServer() {
     return { readerKey, onProgress: (done, total) => conversionJobs.set(key, { done, total }) };
   };
 
+  // Uploads and conversions hold whole comics in memory, which is enough for two at a time.
+  const workSlots = new WorkSlots(2, 15_000);
+  /** Runs a route, with `receive` reading its files first, when one of the places is free. */
+  const inWorkSlot =
+    (
+      work: (req: express.Request, res: express.Response) => Promise<void>,
+      receive?: express.RequestHandler
+    ): express.RequestHandler =>
+    async (req, res) => {
+      const release = await workSlots.take(String(res.locals.uid));
+      if (!release) {
+        res.setHeader('Retry-After', '30');
+        res.status(503).json({
+          code: 'SERVER_BUSY',
+          error: 'The server is busy with other comics. Please try again in a minute.',
+          retryAfterSec: 30,
+        });
+        return;
+      }
+      try {
+        if (receive) {
+          await new Promise<void>((resolve, reject) => {
+            receive(req, res, (err?: unknown) => (err ? reject(err) : resolve()));
+          });
+        }
+        // Kept until the work ends, even if the reader leaves before that.
+        await work(req, res);
+      } finally {
+        release();
+      }
+    };
+
   app.get('/api/conversion-progress/:jobId', (req, res) => {
     res.json(conversionJobs.get(`${res.locals.uid}:${req.params.jobId}`) ?? { done: 0, total: 0 });
   });
@@ -1799,7 +1878,7 @@ async function startServer() {
     if (!verifiedUser) return;
 
     const userIsAdmin = isAdminUser(verifiedUser, ADMIN_EMAILS);
-    const quota = cloudCreditLedger.getQuota(verifiedUser.uid, userIsAdmin);
+    const quota = cloudCreditLedger.getQuota(verifiedUser.accountId, userIsAdmin);
     const stripeEnabled = Boolean((process.env.STRIPE_SECRET_KEY || '').trim());
     const playBillingEnabled = Boolean(
       (process.env.GOOGLE_PLAY_PACKAGE_NAME || '').trim() &&
@@ -1837,7 +1916,7 @@ async function startServer() {
     if (
       !enforceRateLimit(
         res,
-        `billing:checkout:${verifiedUser.uid}`,
+        `billing:checkout:${verifiedUser.accountId}`,
         15,
         HOUR_MS,
         'Too many checkout attempts. Please wait a moment and try again.'
@@ -1981,7 +2060,7 @@ async function startServer() {
 
       const userIsAdmin = isAdminUser(verifiedUser, ADMIN_EMAILS);
       const granted = cloudCreditLedger.grantPurchasedCredits({
-        uid: verifiedUser.uid,
+        uid: verifiedUser.accountId,
         packId: pack.id,
         paymentRef: sessionId,
         provider: 'stripe',
@@ -2053,7 +2132,7 @@ async function startServer() {
 
       const userIsAdmin = isAdminUser(verifiedUser, ADMIN_EMAILS);
       const granted = cloudCreditLedger.grantPurchasedCredits({
-        uid: verifiedUser.uid,
+        uid: verifiedUser.accountId,
         packId: pack.id as CreditPackId,
         paymentRef: purchaseToken,
         provider: 'google-play',
@@ -2082,12 +2161,9 @@ async function startServer() {
   const localScrapedBase = path.resolve(__dirname, 'data', 'scraped');
   const publicScrapedBase = path.resolve(__dirname, 'public', 'data', 'scraped');
   const localUploadsBase = path.resolve(__dirname, 'data', 'uploads');
-  const uploadStore = createUploadStore(
-    localUploadsBase,
-    uploadSecret
-  );
   const localPanelCacheBase = path.resolve(__dirname, 'data', 'cache', 'panels');
-  const localPanelSplitCacheBase = path.resolve(__dirname, 'data', 'cache', 'panel-splits');
+  const uploadStore = createUploadStore(localUploadsBase, uploadSecret, localPanelCacheBase);
+  const convertedBases = [localProcessedBase, publicProcessedBase];
 
   app.use('/data/processed', createSafeStaticMiddleware(localProcessedBase));
   app.use('/data/processed', createSafeStaticMiddleware(publicProcessedBase));
@@ -2381,34 +2457,25 @@ async function startServer() {
         : 'chapter_0001';
     const chapterNumber = Math.max(1, Math.min(10000, Number(req.query.chapterNumber) || 1));
 
-    // Serve cached cloud-converted spaced-kana chapter if already processed (local or bundled public)
-    if (seriesSlug) {
-      const cachedPath = findCachedProcessedChapterPath(
-        seriesSlug,
-        chapterId,
-        localProcessedBase,
-        publicProcessedBase
-      );
-      if (cachedPath) {
-        try {
-          const cached = JSON.parse(fs.readFileSync(cachedPath, 'utf-8')) as Record<string, unknown>;
-          if (Array.isArray(cached.panels)) {
-            cached.panels = sortRawPanelsInReadingOrder(
-              cached.panels as Array<Record<string, unknown>>
-            );
-          }
-          res.setHeader('Cache-Control', 'private, max-age=600, stale-while-revalidate=86400');
-          res.json(cached);
-          return;
-        } catch {
-          // Fall through to live fetch
-        }
-      }
-    }
-
     const validUrl = validatePublisherUrl(rawUrl);
     if (!validUrl) {
       res.status(400).json({ error: 'Invalid or unsupported GigaViewer episode URL.' });
+      return;
+    }
+
+    // Serve the converted chapter if there is one
+    const converted = readConvertedChapter(
+      convertedBases,
+      [seriesSlug, seriesSlugForEpisodeUrl(validUrl)].filter(Boolean),
+      chapterId,
+      validUrl
+    );
+    if (converted) {
+      if (Array.isArray(converted.panels)) {
+        converted.panels = sortRawPanelsInReadingOrder(converted.panels as Array<Record<string, unknown>>);
+      }
+      res.setHeader('Cache-Control', 'private, max-age=600, stale-while-revalidate=86400');
+      res.json(converted);
       return;
     }
 
@@ -2507,6 +2574,7 @@ async function startServer() {
         void fs.promises
           .mkdir(EPISODE_CACHE_DIR, { recursive: true })
           .then(() => fs.promises.writeFile(epDiskPath, JSON.stringify(built), 'utf-8'))
+          .then(() => diskCache.written(JSON.stringify(built).length))
           .catch(() => {});
 
         return built;
@@ -2522,7 +2590,7 @@ async function startServer() {
   });
 
   // 3. Cloud Backend Chapter Spaced-Kana OCR Converter (login-only; cached hits do not consume quota)
-  app.post('/api/series/convert-chapter', async (req, res) => {
+  app.post('/api/series/convert-chapter', inWorkSlot(async (req, res) => {
     if (rejectIfPlayStoreMode(res)) return;
     const verifiedUser = await requireVerifiedUser(
       req,
@@ -2532,13 +2600,13 @@ async function startServer() {
     if (!verifiedUser) return;
 
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const seriesSlug = typeof body.seriesSlug === 'string' ? body.seriesSlug.trim().toLowerCase() : '';
+    const requestedSlug = typeof body.seriesSlug === 'string' ? body.seriesSlug.trim().toLowerCase() : '';
     const chapterId = typeof body.chapterId === 'string' ? body.chapterId.trim() : '';
     const chapterNumber = Math.max(1, Math.min(10000, Number(body.chapterNumber) || 1));
     const rawEpisodeUrl = typeof body.episodeUrl === 'string' ? body.episodeUrl.trim() : '';
     const force = Boolean(body.force);
 
-    if (!SLUG_RE.test(seriesSlug) || !CHAPTER_ID_RE.test(chapterId)) {
+    if (!SLUG_RE.test(requestedSlug) || !CHAPTER_ID_RE.test(chapterId)) {
       res.status(400).json({ error: 'Invalid seriesSlug or chapterId.' });
       return;
     }
@@ -2548,6 +2616,7 @@ async function startServer() {
       res.status(400).json({ error: 'Valid allowlisted GigaViewer episodeUrl is required.' });
       return;
     }
+    const seriesSlug = slugForEpisode(localScrapedBase, requestedSlug, chapterId, validEpisodeUrl);
 
     const userIsAdmin = isAdminUser(verifiedUser, ADMIN_EMAILS);
     if (force && !userIsAdmin) {
@@ -2560,21 +2629,11 @@ async function startServer() {
 
     // Serve already-processed cached chapter without calling Gemini or consuming quota
     if (!force) {
-      const cachedPath = findCachedProcessedChapterPath(
-        seriesSlug,
-        chapterId,
-        localProcessedBase,
-        publicProcessedBase
-      );
-      if (cachedPath) {
-        try {
-          const cached = JSON.parse(fs.readFileSync(cachedPath, 'utf-8')) as Record<string, unknown>;
-          res.setHeader('X-Cache', 'HIT');
-          res.json(cached);
-          return;
-        } catch {
-          // Fall through to authenticated conversion
-        }
+      const cached = readConvertedChapter(convertedBases, [requestedSlug, seriesSlug], chapterId, validEpisodeUrl);
+      if (cached) {
+        res.setHeader('X-Cache', 'HIT');
+        res.json(cached);
+        return;
       }
     }
 
@@ -2582,14 +2641,14 @@ async function startServer() {
       if (
         !enforceRateLimit(
           res,
-          `ocr:hr:${verifiedUser.uid}`,
+          `ocr:hr:${verifiedUser.accountId}`,
           3,
           HOUR_MS,
           'Hourly Cloud OCR limit reached (3 chapters/hour). Please try again later.'
         ) ||
         !enforceRateLimit(
           res,
-          `ocr:day:${verifiedUser.uid}`,
+          `ocr:day:${verifiedUser.accountId}`,
           10,
           DAY_MS,
           'Daily Cloud OCR limit reached (10 chapters/day). Please try again tomorrow.'
@@ -2607,18 +2666,18 @@ async function startServer() {
       return;
     }
 
-    const chapterKey = `${seriesSlug}/${chapterId}`;
-    const reservation = run.readerKey ? null : cloudCreditLedger.reserveChapter(verifiedUser.uid, chapterKey, userIsAdmin);
+    const { accountId } = verifiedUser;
+    const reservation = run.readerKey ? null : cloudCreditLedger.reserveCredit(accountId, userIsAdmin);
     if (reservation?.ok === false) {
       res.status(402).json({ code: 'CLOUD_CREDITS_EXHAUSTED', error: CREDITS_USED_UP, quota: reservation.quota });
       return;
     }
     const refund = () => {
-      if (reservation?.ok) cloudCreditLedger.refundChapter(verifiedUser.uid, chapterKey, reservation.source, userIsAdmin);
+      if (reservation?.ok) cloudCreditLedger.refundPages(accountId, reservation.source, [], userIsAdmin);
     };
 
     try {
-      const converted = await convertSingleChapterCloud({
+      const { chapter, failedPages } = await convertSingleChapterCloud({
         seriesSlug,
         chapterId,
         chapterNumber,
@@ -2627,15 +2686,16 @@ async function startServer() {
         force,
         run,
       });
-      if (converted.requires_purchase) refund();
+      if (chapter.requires_purchase) refund();
+      else if (reservation?.ok) cloudCreditLedger.settlePages(accountId, reservation.source, [], failedPages);
       res.setHeader('X-Cache', 'MISS');
-      res.json(converted);
+      res.json(chapter);
     } catch (err) {
       refund();
       const message = err instanceof Error ? err.message : 'Cloud chapter conversion failed.';
       res.status(502).json({ error: message });
     }
-  });
+  }));
 
   // 3b. Look up the title and creator credit behind a pasted publisher link
   app.post('/api/series/lookup', async (req, res) => {
@@ -2646,7 +2706,7 @@ async function startServer() {
       !isAdminUser(verifiedUser, ADMIN_EMAILS) &&
       !enforceRateLimit(
         res,
-        `lookup:hr:${verifiedUser.uid}`,
+        `lookup:hr:${verifiedUser.accountId}`,
         30,
         HOUR_MS,
         'Too many links in the last hour. Please try again later.'
@@ -2706,7 +2766,7 @@ async function startServer() {
       !isAdminUser(verifiedUser, ADMIN_EMAILS) &&
       !enforceRateLimit(
         res,
-        `scrape:hr:${verifiedUser.uid}`,
+        `scrape:hr:${verifiedUser.accountId}`,
         10,
         HOUR_MS,
         'Hourly auto-scrape limit reached. Please try again later.'
@@ -2716,22 +2776,12 @@ async function startServer() {
     }
 
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const seriesSlug = typeof body.seriesSlug === 'string' ? body.seriesSlug.trim().toLowerCase() : '';
-    const englishTitle =
-      typeof body.englishTitle === 'string' && body.englishTitle.trim()
-        ? body.englishTitle.trim().slice(0, 160)
-        : seriesSlug;
     const rawStartUrl = typeof body.startUrl === 'string' ? body.startUrl.trim() : '';
     const requestedMax = Number(body.maxChapters);
     const maxChapters =
       Number.isFinite(requestedMax) && requestedMax >= 1
         ? Math.min(1000, Math.round(requestedMax))
         : 1000;
-
-    if (!SLUG_RE.test(seriesSlug)) {
-      res.status(400).json({ error: 'Invalid seriesSlug format.' });
-      return;
-    }
 
     const parsedStartUrl = validatePublisherUrl(rawStartUrl);
     if (!parsedStartUrl) {
@@ -2740,6 +2790,13 @@ async function startServer() {
       });
       return;
     }
+
+    // The list is shared by everyone who reads this link, so its name comes from the link.
+    const seriesSlug = seriesSlugForEpisodeUrl(parsedStartUrl);
+    const englishTitle =
+      typeof body.englishTitle === 'string' && body.englishTitle.trim()
+        ? body.englishTitle.trim().slice(0, 160)
+        : seriesSlug;
 
     const existing = activeScrapeJobs.get(seriesSlug);
     if (existing && existing.status === 'running') {
@@ -2997,10 +3054,11 @@ async function startServer() {
 
   // 7. Upload Local Python Pipeline Output Folder (UNLIMITED & FREE for signed-in users; 0 AI credits used)
   const upload = multer({
-    storage: multer.memoryStorage(),
+    storage: cappedMemoryStorage(),
     limits: {
       fileSize: 12 * 1024 * 1024,
       files: 250,
+      fields: 30,
     },
   });
 
@@ -3018,7 +3076,7 @@ async function startServer() {
         !isAdminUser(verifiedUser, ADMIN_EMAILS) &&
         !enforceRateLimit(
           res,
-          `upload:hr:${verifiedUser.uid}`,
+          `upload:hr:${verifiedUser.accountId}`,
           60,
           HOUR_MS,
           'Upload burst limit reached (60 uploads/hour). Please pause briefly and continue.'
@@ -3026,12 +3084,12 @@ async function startServer() {
       ) {
         return;
       }
-      (req as express.Request & { verifiedUser?: VerifiedFirebaseUser }).verifiedUser = verifiedUser;
+      (req as express.Request & { verifiedUser?: SignedInUser }).verifiedUser = verifiedUser;
       next();
     },
-    upload.array('files', 250),
-    async (req, res) => {
-      const verifiedUser = (req as express.Request & { verifiedUser?: VerifiedFirebaseUser }).verifiedUser;
+    refuseLargeUpload,
+    inWorkSlot(async (req, res) => {
+      const verifiedUser = (req as express.Request & { verifiedUser?: SignedInUser }).verifiedUser;
       if (!verifiedUser) {
         res.status(401).json({ code: 'AUTH_REQUIRED', error: 'Sign in with Google to upload files.' });
         return;
@@ -3065,12 +3123,6 @@ async function startServer() {
         return;
       }
       const totalBytes = uploadedFiles.reduce((sum, f) => sum + (f.size || 0), 0);
-      if (totalBytes > MAX_MULTIPART_TOTAL_BYTES) {
-        res.status(413).json({
-          error: 'Total upload size exceeds 60 MB per batch. Upload chapters in smaller batches.',
-        });
-        return;
-      }
 
       let relativePaths: string[] = [];
       if (typeof body.relativePaths === 'string') {
@@ -3084,19 +3136,45 @@ async function startServer() {
         }
       }
 
-      for (const file of uploadedFiles) {
-        if (!/\.json$/i.test(file.originalname)) continue;
-        let json: unknown = null;
-        try {
-          json = JSON.parse(file.buffer.toString('utf-8'));
-        } catch {
-          continue; // Invalid JSON is skipped below.
-        }
-        const versionError = formatVersionError(json);
-        if (versionError) {
-          res.status(400).json({ error: versionError });
+      const relativePathOf = (i: number) =>
+        (relativePaths[i] || uploadedFiles[i].originalname || '').replace(/\\/g, '/');
+      const segmentsOf = (relativePath: string) =>
+        relativePath
+          .split('/')
+          .map((seg) => seg.replace(/[^a-zA-Z0-9._-]/g, '_'))
+          .filter((seg) => seg && seg !== '.' && seg !== '..');
+
+      // Everything is checked before anything is saved.
+      const isJson = (i: number) => path.extname(relativePathOf(i)).toLowerCase() === '.json';
+      const jsonFiles = uploadedFiles.filter((_, i) => isJson(i));
+      if (
+        jsonFiles.some((f) => f.size > MAX_DATA_JSON_BYTES) ||
+        jsonFiles.reduce((sum, f) => sum + f.size, 0) > MAX_DATA_JSON_TOTAL_BYTES
+      ) {
+        res.status(413).json({ error: 'A chapter\'s data.json can be at most 5 MB, and all of them together 20 MB.' });
+        return;
+      }
+      const chapterFiles = new Map<number, Record<string, unknown>>();
+      for (let i = 0; i < uploadedFiles.length; i += 1) {
+        if (isPathTooLong(segmentsOf(relativePathOf(i)))) {
+          res.status(400).json({ error: 'A file or folder name is too long.' });
           return;
         }
+        if (!isJson(i)) continue;
+        let json: unknown = null;
+        try {
+          json = JSON.parse(uploadedFiles[i].buffer.toString('utf-8'));
+        } catch {
+          continue; // Files that are not JSON are skipped.
+        }
+        const { chapter_id: id, panels } = (json ?? {}) as Record<string, unknown>;
+        const isChapter = typeof id === 'string' && Array.isArray(panels);
+        const problem = formatVersionError(json) ?? (isChapter ? panelsError(panels) : null);
+        if (problem) {
+          res.status(400).json({ error: problem });
+          return;
+        }
+        if (isChapter) chapterFiles.set(i, json as Record<string, unknown>);
       }
 
       const refusal = await uploadStore.refusalFor(verifiedUser.uid, totalBytes);
@@ -3117,15 +3195,11 @@ async function startServer() {
 
       for (let i = 0; i < uploadedFiles.length; i += 1) {
         const file = uploadedFiles[i];
-        const relRaw = (relativePaths[i] || file.originalname || '').replace(/\\/g, '/');
+        const relRaw = relativePathOf(i);
         const ext = path.extname(relRaw).toLowerCase();
         if (!ALLOWED_UPLOAD_EXTS.has(ext)) continue;
 
-        const segments = relRaw
-          .split('/')
-          .map((seg) => seg.replace(/[^a-zA-Z0-9._-]/g, '_'))
-          .filter((seg) => seg && seg !== '.' && seg !== '..');
-
+        const segments = segmentsOf(relRaw);
         if (segments.length === 0) continue;
 
         const chapterSegIdx = segments.findIndex((s) => /^chapter_\d+/i.test(s));
@@ -3140,14 +3214,8 @@ async function startServer() {
         fs.mkdirSync(path.dirname(destPath), { recursive: true });
 
         if (ext === '.json') {
-          try {
-            const parsed = JSON.parse(file.buffer.toString('utf-8')) as Record<string, unknown>;
-            if (typeof parsed.chapter_id === 'string' && Array.isArray(parsed.panels)) {
-              parsedChapters.push({ ...parsed, __relPath: cleanRel });
-            }
-          } catch {
-            // Skip invalid JSON
-          }
+          const parsed = chapterFiles.get(i);
+          if (parsed) parsedChapters.push({ ...parsed, __relPath: cleanRel });
         } else {
           fs.writeFileSync(destPath, file.buffer);
           const publicUrl = `${seriesUploadUrl}/${cleanRel}`;
@@ -3271,16 +3339,17 @@ async function startServer() {
         manifest,
         chapters: sortedFullChapters,
       });
-    }
+    }, upload.array('files', 250))
   );
 
   // 7b. Cloud PDF & Raw Manga Image Upload -> Ghostscript Rasterization + Gemini Spaced-Kana OCR
   //     Strictly enforces the free Cloud AI comic per user + server-verified paid credit packs (+2/+5/+10/+20).
   const cloudOcrUpload = multer({
-    storage: multer.memoryStorage(),
+    storage: cappedMemoryStorage(),
     limits: {
       fileSize: MAX_PDF_BYTES,
       files: MAX_CLOUD_UPLOAD_PAGES,
+      fields: 30,
     },
   });
 
@@ -3297,7 +3366,7 @@ async function startServer() {
         if (
           !enforceRateLimit(
             res,
-            `cloud-upload:hr:${verifiedUser.uid}`,
+            `cloud-upload:hr:${verifiedUser.accountId}`,
             10,
             HOUR_MS,
             'Hourly cloud AI processing burst limit reached. Please pause briefly and try again.'
@@ -3306,12 +3375,12 @@ async function startServer() {
           return;
         }
       }
-      (req as express.Request & { verifiedUser?: VerifiedFirebaseUser }).verifiedUser = verifiedUser;
+      (req as express.Request & { verifiedUser?: SignedInUser }).verifiedUser = verifiedUser;
       next();
     },
-    cloudOcrUpload.array('files', MAX_CLOUD_UPLOAD_PAGES),
-    async (req, res) => {
-      const verifiedUser = (req as express.Request & { verifiedUser?: VerifiedFirebaseUser }).verifiedUser;
+    refuseLargeUpload,
+    inWorkSlot(async (req, res) => {
+      const verifiedUser = (req as express.Request & { verifiedUser?: SignedInUser }).verifiedUser;
       if (!verifiedUser) {
         res.status(401).json({ code: 'AUTH_REQUIRED', error: 'Sign in with Google to upload files.' });
         return;
@@ -3366,12 +3435,6 @@ async function startServer() {
 
       const uploadedFiles = (req.files as Express.Multer.File[] | undefined) ?? [];
       const totalBytes = uploadedFiles.reduce((sum, f) => sum + (f.size || 0), 0);
-      if (totalBytes > MAX_MULTIPART_TOTAL_BYTES) {
-        res.status(413).json({
-          error: 'Total upload size exceeds 60 MB. Please split large manga files into smaller chapters.',
-        });
-        return;
-      }
 
       const classification = classifyCloudUploadFiles(
         uploadedFiles.map((f) => ({
@@ -3409,8 +3472,8 @@ async function startServer() {
 
       // One credit per comic, taken before any AI work and returned if it fails. Own keys need none.
       const userIsAdmin = isAdminUser(verifiedUser, ADMIN_EMAILS);
-      const chapterKey = `${seriesSlug}/${chapterId}`;
-      const reservation = run.readerKey ? null : cloudCreditLedger.reserveCredit(verifiedUser.uid, userIsAdmin, chapterKey);
+      const { accountId } = verifiedUser;
+      const reservation = run.readerKey ? null : cloudCreditLedger.reserveCredit(accountId, userIsAdmin);
       if (reservation?.ok === false) {
         res.status(402).json({ code: 'CLOUD_CREDITS_EXHAUSTED', error: CREDITS_USED_UP, quota: reservation.quota });
         return;
@@ -3420,7 +3483,7 @@ async function startServer() {
       const refundReservedCreditOnce = () => {
         if (creditRefunded || !reservation?.ok) return;
         creditRefunded = true;
-        cloudCreditLedger.refundChapter(verifiedUser.uid, chapterKey, reservation.source, userIsAdmin);
+        cloudCreditLedger.refundPages(accountId, reservation.source, [], userIsAdmin);
       };
 
       let tempWorkDir: string | null = null;
@@ -3431,7 +3494,7 @@ async function startServer() {
           const pdfFile = uploadedFiles[classification.pdfIndex];
           tempWorkDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'kanapanel-pdf-'));
           const pdfPath = path.join(tempWorkDir, 'input.pdf');
-          const outPattern = path.join(tempWorkDir, 'page_%03d.png');
+          const outPattern = path.join(tempWorkDir, 'page_%03d.jpg');
           await fs.promises.writeFile(pdfPath, pdfFile.buffer);
 
           try {
@@ -3443,7 +3506,9 @@ async function startServer() {
                 '-dBATCH',
                 '-dNOPAUSE',
                 '-dQUIET',
-                '-sDEVICE=png16m',
+                // PNG pages were several times larger, and /tmp is part of the server's memory.
+                '-sDEVICE=jpeg',
+                '-dJPEGQ=95',
                 '-r150',
                 '-dFirstPage=1',
                 `-dLastPage=${MAX_CLOUD_UPLOAD_PAGES}`,
@@ -3457,13 +3522,13 @@ async function startServer() {
             const gsMsg = gsErr instanceof Error ? gsErr.message : 'PDF rendering failed.';
             res.status(422).json({
               error: `Could not rasterize PDF pages on the server. Ensure the PDF is not password-protected or corrupted. (${gsMsg.slice(0, 120)})`,
-              quota: cloudCreditLedger.getQuota(verifiedUser.uid, userIsAdmin),
+              quota: cloudCreditLedger.getQuota(verifiedUser.accountId, userIsAdmin),
             });
             return;
           }
 
           const renderedNames = (await fs.promises.readdir(tempWorkDir))
-            .filter((name) => /^page_\d+\.png$/i.test(name))
+            .filter((name) => /^page_\d+\.jpg$/i.test(name))
             .sort(naturalCompareFilenames)
             .slice(0, MAX_CLOUD_UPLOAD_PAGES);
 
@@ -3471,16 +3536,16 @@ async function startServer() {
             refundReservedCreditOnce();
             res.status(422).json({
               error: 'No readable pages were extracted from the PDF.',
-              quota: cloudCreditLedger.getQuota(verifiedUser.uid, userIsAdmin),
+              quota: cloudCreditLedger.getQuota(verifiedUser.accountId, userIsAdmin),
             });
             return;
           }
 
-          for (const pngName of renderedNames) {
-            const pngPath = path.resolve(tempWorkDir, pngName);
-            if (!pngPath.startsWith(tempWorkDir + path.sep)) continue;
-            const pngBuf = await fs.promises.readFile(pngPath);
-            const webpBuf = await sharp(pngBuf)
+          for (const pageName of renderedNames) {
+            const pagePath = path.resolve(tempWorkDir, pageName);
+            if (!pagePath.startsWith(tempWorkDir + path.sep)) continue;
+            const pageBuf = await fs.promises.readFile(pagePath);
+            const webpBuf = await openImage(pageBuf)
               .resize({ width: 1400, withoutEnlargement: true })
               .webp({ quality: 84 })
               .toBuffer();
@@ -3489,7 +3554,7 @@ async function startServer() {
         } else {
           for (const idx of classification.imageIndices) {
             const imgFile = uploadedFiles[idx];
-            const webpBuf = await sharp(imgFile.buffer)
+            const webpBuf = await openImage(imgFile.buffer)
               .rotate()
               .resize({ width: 1400, withoutEnlargement: true })
               .webp({ quality: 84 })
@@ -3502,7 +3567,7 @@ async function startServer() {
           refundReservedCreditOnce();
           res.status(400).json({
             error: 'No valid manga pages were produced from the upload.',
-            quota: cloudCreditLedger.getQuota(verifiedUser.uid, userIsAdmin),
+            quota: cloudCreditLedger.getQuota(verifiedUser.accountId, userIsAdmin),
           });
           return;
         }
@@ -3533,7 +3598,7 @@ async function startServer() {
           refundReservedCreditOnce();
           res.status(502).json({
             error: `Cloud AI OCR failed while reading pages (your credit was automatically refunded): ${(lastError ?? 'no answer').slice(0, 160)}`,
-            quota: cloudCreditLedger.getQuota(verifiedUser.uid, userIsAdmin),
+            quota: cloudCreditLedger.getQuota(verifiedUser.accountId, userIsAdmin),
           });
           return;
         }
@@ -3631,6 +3696,10 @@ async function startServer() {
 
         await fs.promises.writeFile(manifestPath, JSON.stringify(manifest, null, 2), 'utf-8');
 
+        if (reservation?.ok) {
+          const failedPages = pageRecords.filter((p) => !ocrByPage.has(p.pageNumber)).map((p) => p.imageUrl);
+          cloudCreditLedger.settlePages(accountId, reservation.source, [], failedPages);
+        }
         res.json({
           seriesSlug,
           manifestUrl: `${seriesUploadUrl}/manifest.json`,
@@ -3640,21 +3709,21 @@ async function startServer() {
           chapterCount: mergedSummaries.length,
           manifest,
           chapters: [{ ...cleanChapterData, data_url: dataUrl, has_spaced_kana: true }],
-          quota: cloudCreditLedger.getQuota(verifiedUser.uid, userIsAdmin),
+          quota: cloudCreditLedger.getQuota(verifiedUser.accountId, userIsAdmin),
         });
       } catch (err) {
         refundReservedCreditOnce();
         const message = err instanceof Error ? err.message : 'Cloud PDF/image processing failed.';
         res.status(500).json({
           error: `${message} (Your upload credit was automatically refunded.)`,
-          quota: cloudCreditLedger.getQuota(verifiedUser.uid, userIsAdmin),
+          quota: cloudCreditLedger.getQuota(verifiedUser.accountId, userIsAdmin),
         });
       } finally {
         if (tempWorkDir) {
           await fs.promises.rm(tempWorkDir, { recursive: true, force: true }).catch(() => {});
         }
       }
-    }
+    }, cloudOcrUpload.array('files', MAX_CLOUD_UPLOAD_PAGES))
   );
 
   // 7c. Delete uploaded comics: one series (owner or admin), or everything the signed-in user uploaded
@@ -3666,9 +3735,33 @@ async function startServer() {
       res.status(400).json({ error: 'Invalid upload address.' });
       return;
     }
-    if (!uploadStore.ownsLocation(verifiedUser.uid, location) && !isAdminUser(verifiedUser, ADMIN_EMAILS)) {
+    const isOwner = uploadStore.ownsLocation(verifiedUser.uid, location);
+    if (!isOwner && !isAdminUser(verifiedUser, ADMIN_EMAILS)) {
       res.status(403).json({ error: 'You can only delete comics you uploaded.' });
       return;
+    }
+    if (!isOwner) {
+      // An administrator is removing a reported comic, which may name files of someone else.
+      let ownFiles: boolean;
+      try {
+        ownFiles = await allListingsBelongTo(
+          `${uploadStore.urlOf(location)}/manifest.json`,
+          (uid) => uid !== '' && uploadStore.ownsLocation(uid, location),
+          {
+            projectId: FIREBASE_PROJECT_ID,
+            databaseId: FIRESTORE_DATABASE_ID,
+            authorization: req.headers.authorization ?? '',
+          }
+        );
+      } catch (err) {
+        console.warn('Could not check who owns a reported comic:', err);
+        res.status(502).json({ error: 'The owner of the files could not be checked. Please try again.' });
+        return;
+      }
+      if (!ownFiles) {
+        res.json({ ok: true, filesKept: true });
+        return;
+      }
     }
     try {
       await uploadStore.deleteSeries(location);
@@ -3690,7 +3783,7 @@ async function startServer() {
   });
 
   // 7d. On-Demand Backend Manga Panel Splitter (AI Vision + Sharp Gutter Fallback)
-  app.post('/api/panels/split-chapter', async (req, res) => {
+  app.post('/api/panels/split-chapter', inWorkSlot(async (req, res) => {
     const verifiedUser = await requireVerifiedUser(req, res, 'Sign in with Google to cut pages into panels.');
     if (!verifiedUser) return;
     const body = (req.body ?? {}) as Record<string, unknown>;
@@ -3708,8 +3801,9 @@ async function startServer() {
         ? body.chapterTitle.trim().slice(0, 200)
         : chapterId;
 
-    if (rawPanels.length === 0 || rawPanels.length > 600) {
-      res.status(400).json({ error: 'Provide between 1 and 600 panels to split.' });
+    const problem = rawPanels.length === 0 ? 'Provide the panels to split.' : panelsError(rawPanels, 600);
+    if (problem) {
+      res.status(400).json({ error: problem });
       return;
     }
 
@@ -3726,7 +3820,7 @@ async function startServer() {
       !userIsAdmin &&
       !enforceRateLimit(
         res,
-        `panel-split${auto ? '-auto' : ''}:hr:${verifiedUser.uid}`,
+        `panel-split${auto ? '-auto' : ''}:hr:${verifiedUser.accountId}`,
         auto ? 60 : 15,
         HOUR_MS,
         'Hourly panel-cutting limit reached. Please try again shortly.'
@@ -3735,57 +3829,88 @@ async function startServer() {
       return;
     }
 
-    const fingerprintFor = (withAi: boolean) =>
-      crypto
+    // Work on whole pages only. Panels that are already cut pass through, except that a page still
+    // waiting for its text is read again from the original page and replaces its old panels.
+    interface PageInput {
+      pageNumber: number;
+      imageUrl: string;
+      replaces: number[];
+      buffer: Buffer | null;
+    }
+    const pagesToCut = (withAi: boolean): PageInput[] => {
+      const wholePages = findWholePageIndexes(rawPanels);
+      const pages: PageInput[] = [];
+      const pendingByUrl = new Map<string, PageInput>();
+      rawPanels.forEach((p, i) => {
+        const uncutUrl = withAi && typeof p.uncut_image_url === 'string' ? p.uncut_image_url : '';
+        const known = uncutUrl ? pendingByUrl.get(uncutUrl) : undefined;
+        if (known) {
+          known.replaces.push(i);
+          return;
+        }
+        if (!uncutUrl && !wholePages.has(i)) return;
+        const input = {
+          pageNumber: typeof p.page_number === 'number' && Number.isFinite(p.page_number) ? p.page_number : i + 1,
+          imageUrl: uncutUrl || String(p.image_url || ''),
+          replaces: [i],
+          buffer: null,
+        };
+        pages.push(input);
+        if (uncutUrl) pendingByUrl.set(uncutUrl, input);
+      });
+      return pages;
+    };
+
+    // Panels cut from the reader's own upload are kept inside its folder, so deleting the comic deletes
+    // them. All others go to the reader's own folder of cuts, never into the comic of someone else.
+    const commonLocation = uploadStore.commonLocation(rawPanels.map((p) => String(p.image_url || '')));
+    const sourceLocation =
+      commonLocation && uploadStore.ownsLocation(verifiedUser.uid, commonLocation) ? commonLocation : null;
+    const cutsFor = (withAi: boolean): { dir: string; url: string } => {
+      const id = crypto
         .createHash('sha256')
-        .update(
-          JSON.stringify({
-            v: 2,
-            seriesSlug,
-            chapterId,
-            useAi: withAi,
-            urls: rawPanels.map((p) => [String(p.image_url || ''), String(p.uncut_image_url || '')]),
-          })
-        )
+        .update(JSON.stringify({ v: 3, uid: verifiedUser.uid, seriesSlug, chapterId, chapterTitle, useAi: withAi, rawPanels }))
         .digest('hex')
         .slice(0, 32);
-
-    // Panels cut from an uploaded comic are kept inside its folder, so deleting the comic deletes them.
-    const sourceLocation = uploadStore.commonLocation(rawPanels.map((p) => String(p.image_url || '')));
-    const cachePathFor = (fingerprint: string) =>
-      sourceLocation
-        ? path.join(uploadStore.dirOf(sourceLocation), 'splits', fingerprint, 'result.json')
-        : path.join(localPanelSplitCacheBase, `${fingerprint}.json`);
-    const readCachedSplit = async (fingerprint: string): Promise<Record<string, unknown> | null> => {
+      return sourceLocation
+        ? {
+            dir: path.join(uploadStore.dirOf(sourceLocation), 'splits', id),
+            url: `${uploadStore.urlOf(sourceLocation)}/splits/${id}`,
+          }
+        : uploadStore.cutsOf(verifiedUser.uid, id);
+    };
+    const readCachedSplit = async (dir: string): Promise<Record<string, unknown> | null> => {
       try {
-        const cached = JSON.parse(await fs.promises.readFile(cachePathFor(fingerprint), 'utf-8')) as Record<string, unknown>;
-        if (cached.owned) return cached;
-        // Cut before accounts were required. This account now uses the images, so keep them.
-        const owned = { ...cached, owned: true };
-        await fs.promises.writeFile(cachePathFor(fingerprint), JSON.stringify(owned, null, 2), 'utf-8');
-        return owned;
+        return JSON.parse(await fs.promises.readFile(path.join(dir, 'result.json'), 'utf-8')) as Record<string, unknown>;
       } catch {
         return null; // Missing or damaged: cut again
       }
     };
 
-    let cacheFingerprint = fingerprintFor(useAi);
-    let cachedSplit = await readCachedSplit(cacheFingerprint);
+    let cuts = cutsFor(useAi);
+    let cachedSplit = await readCachedSplit(cuts.dir);
+    let pageInputs = pagesToCut(useAi);
+    if (!cachedSplit && pageInputs.length > 80) {
+      res.status(400).json({ error: 'Provide at most 80 pages to split.' });
+      return;
+    }
 
     // AI reading costs one credit per chapter. Without one, the pages are still cut, but without AI.
-    const chapterKey = `${seriesSlug}/${chapterId}`;
-    let reservation: ReturnType<typeof cloudCreditLedger.reserveChapter> | null = null;
-    if (!cachedSplit && useAi && !run.readerKey) {
-      reservation = cloudCreditLedger.reserveChapter(verifiedUser.uid, chapterKey, userIsAdmin);
+    const { accountId } = verifiedUser;
+    const pageUrls = pageInputs.map((item) => item.imageUrl);
+    let reservation: ReturnType<typeof cloudCreditLedger.reservePages> | null = null;
+    if (!cachedSplit && useAi && pageInputs.length > 0 && !run.readerKey) {
+      reservation = cloudCreditLedger.reservePages(accountId, pageUrls, userIsAdmin);
       if (reservation.ok === false) {
         useAi = false;
-        cacheFingerprint = fingerprintFor(false);
-        cachedSplit = await readCachedSplit(cacheFingerprint);
+        pageInputs = pagesToCut(false);
+        cuts = cutsFor(false);
+        cachedSplit = await readCachedSplit(cuts.dir);
       }
     }
     const refund = () => {
       if (reservation?.ok) {
-        cloudCreditLedger.refundChapter(verifiedUser.uid, chapterKey, reservation.source, userIsAdmin);
+        cloudCreditLedger.refundPages(accountId, reservation.source, pageUrls, userIsAdmin);
         reservation = null;
       }
     };
@@ -3794,8 +3919,8 @@ async function startServer() {
       res.json({ ...cachedSplit, cached: true, notice });
       return;
     }
-    const splitCachePath = cachePathFor(cacheFingerprint);
 
+    let heldBytes = 0;
     const loadSafePanelBuffer = async (imageUrl: string): Promise<Buffer | null> => {
       const cleanUrl = imageUrl.trim();
       if (!cleanUrl) return null;
@@ -3826,7 +3951,8 @@ async function startServer() {
         for (const base of group.bases) {
           const resolved = path.resolve(base, rel);
           if (resolved.startsWith(base + path.sep) && fs.existsSync(resolved)) {
-            return await fs.promises.readFile(resolved);
+            heldBytes += (await fs.promises.stat(resolved)).size;
+            return heldBytes > MAX_SPLIT_BYTES ? null : await fs.promises.readFile(resolved);
           }
         }
       }
@@ -3834,37 +3960,16 @@ async function startServer() {
     };
 
     try {
-      // Work on whole pages only. Panels that are already cut pass through, except that a page still
-      // waiting for its text is read again from the original page and replaces its old panels.
-      const wholePages = findWholePageIndexes(rawPanels);
-      const pageInputs: Array<{ pageNumber: number; imageUrl: string; replaces: number[]; buffer: Buffer | null }> = [];
-      const pendingByUrl = new Map<string, (typeof pageInputs)[number]>();
-      rawPanels.forEach((p, i) => {
-        const uncutUrl = useAi && typeof p.uncut_image_url === 'string' ? p.uncut_image_url : '';
-        const known = uncutUrl ? pendingByUrl.get(uncutUrl) : undefined;
-        if (known) {
-          known.replaces.push(i);
-          return;
-        }
-        if (!uncutUrl && !wholePages.has(i)) return;
-        const input = {
-          pageNumber: typeof p.page_number === 'number' && Number.isFinite(p.page_number) ? p.page_number : i + 1,
-          imageUrl: uncutUrl || String(p.image_url || ''),
-          replaces: [i],
-          buffer: null,
-        };
-        pageInputs.push(input);
-        if (uncutUrl) pendingByUrl.set(uncutUrl, input);
-      });
-      if (pageInputs.length > 80) {
-        refund();
-        res.status(400).json({ error: 'Provide at most 80 pages to split.' });
-        return;
-      }
-
       await Promise.all(
         pageInputs.map(async (item) => {
-          item.buffer = await loadSafePanelBuffer(item.imageUrl).catch(() => null);
+          try {
+            const buffer = await loadSafePanelBuffer(item.imageUrl);
+            // A damaged image must be found before the AI is paid for reading the others.
+            if (buffer) await openImage(buffer).metadata();
+            item.buffer = buffer;
+          } catch {
+            item.buffer = null;
+          }
         })
       );
       const loaded = pageInputs.filter((item): item is typeof item & { buffer: Buffer } => item.buffer !== null);
@@ -3873,11 +3978,21 @@ async function startServer() {
         res.status(502).json({ error: 'The page images could not be loaded. Please try again.' });
         return;
       }
+      // The panels of a page take about as much room as the page.
+      const refusal =
+        loaded.length > 0
+          ? await uploadStore.refusalFor(verifiedUser.uid, loaded.reduce((sum, item) => sum + item.buffer.length, 0))
+          : null;
+      if (refusal) {
+        refund();
+        res.status(507).json({ error: refusal });
+        return;
+      }
 
       const ocr = useAi
         ? await ocrMangaPages(
             loaded.map((item) => ({ key: item.imageUrl, buffer: item.buffer })),
-            chapterKey,
+            `${seriesSlug}/${chapterId}`,
             run
           )
         : { results: new Map<string, CloudPageOcrResult>(), lastError: null };
@@ -3888,13 +4003,6 @@ async function startServer() {
         return;
       }
       const aiFailedPages = useAi ? loaded.filter((item) => !aiByPage.has(item.imageUrl)).length : 0;
-
-      const panelDestDir = sourceLocation
-        ? path.dirname(splitCachePath)
-        : path.join(localPanelCacheBase, cacheFingerprint);
-      const panelUrlPrefix = sourceLocation
-        ? `${uploadStore.urlOf(sourceLocation)}/splits/${cacheFingerprint}`
-        : `/data/cache/panels/${cacheFingerprint}`;
       const replaced = new Set(loaded.flatMap((item) => item.replaces));
       const outputPanels = rawPanels.filter((_, i) => !replaced.has(i));
       let usedAiAny = false;
@@ -3914,8 +4022,8 @@ async function startServer() {
           existingDialogues,
           textPending: !aiResult && existingDialogues.length === 0,
           fallbackImageUrl: item.imageUrl,
-          destDir: panelDestDir,
-          destUrlPrefix: panelUrlPrefix,
+          destDir: cuts.dir,
+          destUrlPrefix: cuts.url,
           filePrefix: `pg_${String(item.replaces[0] + 1).padStart(3, '0')}`,
         });
         if (sliced.splitMode === 'ai') usedAiAny = true;
@@ -3932,13 +4040,16 @@ async function startServer() {
         panelCount: sortedPanels.length,
         aiFailedPages,
         updatedAt: Date.now(),
-        owned: true,
       };
 
       // A partial result is not cached, so trying again can finish it.
-      if (loaded.length === pageInputs.length && aiFailedPages === 0) {
-        await fs.promises.mkdir(path.dirname(splitCachePath), { recursive: true });
-        await fs.promises.writeFile(splitCachePath, JSON.stringify(responsePayload, null, 2), 'utf-8');
+      if (loaded.length > 0 && loaded.length === pageInputs.length && aiFailedPages === 0) {
+        await fs.promises.mkdir(cuts.dir, { recursive: true });
+        await fs.promises.writeFile(path.join(cuts.dir, 'result.json'), JSON.stringify(responsePayload), 'utf-8');
+      }
+      if (reservation?.ok) {
+        const failedPages = pageUrls.filter((url) => !aiByPage.has(url));
+        cloudCreditLedger.settlePages(accountId, reservation.source, pageUrls, failedPages);
       }
 
       res.json({ ...responsePayload, cached: false, notice });
@@ -3947,7 +4058,7 @@ async function startServer() {
       const msg = err instanceof Error ? err.message : 'Failed to split chapter into panels.';
       res.status(500).json({ error: msg });
     }
-  });
+  }));
 
   // 8. Live GigaViewer update checker endpoint (requires sign-in + hourly quota)
   app.post('/api/series/check-updates', async (req, res) => {
@@ -3963,7 +4074,7 @@ async function startServer() {
       !isAdminUser(verifiedUser, ADMIN_EMAILS) &&
       !enforceRateLimit(
         res,
-        `updates:hr:${verifiedUser.uid}`,
+        `updates:hr:${verifiedUser.accountId}`,
         20,
         HOUR_MS,
         'Hourly update-check limit reached. Please try again later.'
@@ -4082,14 +4193,14 @@ async function startServer() {
       if (
         !enforceRateLimit(
           res,
-          `tts:hr:${verifiedUser.uid}`,
+          `tts:hr:${verifiedUser.accountId}`,
           30,
           HOUR_MS,
           'Hourly audio generation limit reached (30 new clips/hour). Cached clips still play freely.'
         ) ||
         !enforceRateLimit(
           res,
-          `tts:day:${verifiedUser.uid}`,
+          `tts:day:${verifiedUser.accountId}`,
           100,
           DAY_MS,
           'Daily audio generation limit reached (100 new clips/day). Cached clips still play freely.'
@@ -4147,6 +4258,7 @@ async function startServer() {
         void fs.promises
           .mkdir(TTS_CACHE_DIR, { recursive: true })
           .then(() => fs.promises.writeFile(diskPath, buf))
+          .then(() => diskCache.written(buf.length))
           .catch(() => {});
         return buf;
       });
@@ -4235,14 +4347,14 @@ async function startServer() {
       if (
         !enforceRateLimit(
           res,
-          `tr:hr:${verifiedUser.uid}`,
+          `tr:hr:${verifiedUser.accountId}`,
           40,
           HOUR_MS,
           'Hourly translation limit reached (40 new words/hour). Cached words remain instant and free.'
         ) ||
         !enforceRateLimit(
           res,
-          `tr:day:${verifiedUser.uid}`,
+          `tr:day:${verifiedUser.accountId}`,
           150,
           DAY_MS,
           'Daily translation limit reached (150 new words/day). Cached words remain instant and free.'
@@ -4310,32 +4422,6 @@ async function startServer() {
     }
   });
 
-  // Clean API error handler (multer limits, malformed JSON) — never leak stack traces
-  app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
-    if (res.headersSent) {
-      next(err);
-      return;
-    }
-    if (err && typeof err === 'object' && 'code' in err) {
-      const code = String((err as { code?: unknown }).code || '');
-      if (code === 'LIMIT_FILE_SIZE' || code === 'LIMIT_FILE_COUNT' || code === 'LIMIT_UNEXPECTED_FILE') {
-        res.status(413).json({
-          error: 'Upload exceeds file size or file count limit (max 35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).',
-        });
-        return;
-      }
-    }
-    if (err instanceof SyntaxError && 'status' in err) {
-      res.status(400).json({ error: 'Invalid JSON request body.' });
-      return;
-    }
-    if (req.path.startsWith('/api/')) {
-      res.status(500).json({ error: 'Internal server error.' });
-      return;
-    }
-    next(err);
-  });
-
   const httpServer = http.createServer(app);
 
   if (!IS_PROD) {
@@ -4362,10 +4448,13 @@ async function startServer() {
     });
   }
 
+  app.use(sendError);
+
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`KanaPanel server running at http://0.0.0.0:${PORT}`);
     const runCleanup = () => {
-      pruneLinkCaches()
+      diskCache
+        .prune()
         .then(pruneStoredPanels)
         .catch((err) => console.warn('Cleanup failed:', err));
     };

@@ -70,8 +70,8 @@ export interface UserCloudCreditRecord {
   paidCredits: number;
   totalProcessed: number;
   updatedAt: string;
-  /** Free retries left for chapters that were paid for, by `series/chapter`. */
-  chapterRetries?: Record<string, number>;
+  /** Free tries left for pages that a paid conversion could not read, by a hash of their address. */
+  pageRetries?: Record<string, number>;
 }
 
 export interface CloudQuotaSnapshot {
@@ -99,10 +99,24 @@ interface PersistedLedgerFile {
   >;
 }
 
-/** `retry`: the chapter was already paid for and is read again to fill in pages that failed. */
+/** `retry`: a paid conversion could not read these pages, so they are read again for free. */
 export type CreditSource = 'admin' | 'free' | 'paid' | 'retry';
-const FREE_RETRIES_PER_CHAPTER = 3;
-const MAX_REMEMBERED_CHAPTERS = 200;
+const FREE_RETRIES_PER_PAGE = 3;
+const MAX_REMEMBERED_PAGES = 1000;
+
+const pageHashes = (addresses: string[]) => [
+  ...new Set(addresses.map((address) => crypto.createHash('sha256').update(address).digest('base64url').slice(0, 22))),
+];
+
+/**
+ * The name of a reader in the ledger: a keyed hash of their Google account ID. Their Firebase user ID
+ * would not do, because it changes when they delete their KanaPanel account and sign in again, which
+ * gave them a new free conversion.
+ */
+export function creditAccountId(googleId: string, secret: Buffer): string {
+  if (!googleId) throw new Error('A Google account ID is required.');
+  return `g_${crypto.createHmac('sha256', secret).update(`credits:${googleId}`).digest('base64url')}`;
+}
 
 export type CreditReserveOutcome =
   | { ok: true; source: CreditSource; quota: CloudQuotaSnapshot }
@@ -114,7 +128,7 @@ export type CreditGrantOutcome =
 
 /**
  * Server-authoritative ledger enforcing:
- * - 1 free Cloud AI comic conversion per verified user UID
+ * - 1 free Cloud AI comic conversion per Google account (see `creditAccountId`)
  * - Paid credit top-up packs (+2, +5, +10, +20) verified strictly server-side
  * - Idempotent payment ref tracking so duplicate Stripe webhooks / Play verifications never double-credit
  * - Atomic disk persistence with mode 0o600
@@ -171,7 +185,7 @@ export class CloudCreditLedger {
         paidCredits: Math.max(0, Math.floor(existing.paidCredits || 0)),
         totalProcessed: Math.max(0, Math.floor(existing.totalProcessed || 0)),
         updatedAt: existing.updatedAt || new Date().toISOString(),
-        chapterRetries: { ...existing.chapterRetries },
+        pageRetries: { ...existing.pageRetries },
       };
     }
     return {
@@ -201,37 +215,68 @@ export class CloudCreditLedger {
     return this.toSnapshot(rec, isAdmin);
   }
 
-  /** Takes a credit for a chapter, or uses one of the free retries of a chapter already paid for. */
-  reserveChapter(uid: string, chapterKey: string, isAdmin = false): CreditReserveOutcome {
-    const rec = this.ensureRecord(uid);
-    const retries = rec.chapterRetries?.[chapterKey] ?? 0;
-    if (isAdmin || retries < 1) return this.reserveCredit(uid, isAdmin, chapterKey);
-    this.setRetries(rec, chapterKey, retries - 1);
-    this.state.users[uid] = rec;
+  /**
+   * Moves what is stored under a Firebase user ID to the reader's Google account: records from before
+   * December 2026, and purchases that Stripe reported by user ID.
+   */
+  adoptRecord(uid: string, accountId: string): void {
+    if (uid === accountId || !Object.hasOwn(this.state.users, uid)) return;
+    const from = this.ensureRecord(uid);
+    const to = this.ensureRecord(accountId);
+    this.state.users[accountId] = {
+      freeUsed: Math.max(from.freeUsed, to.freeUsed),
+      paidCredits: from.paidCredits + to.paidCredits,
+      totalProcessed: from.totalProcessed + to.totalProcessed,
+      updatedAt: new Date().toISOString(),
+      pageRetries: { ...from.pageRetries, ...to.pageRetries },
+    };
+    delete this.state.users[uid];
     this.persistToDisk();
+  }
+
+  /** Takes a credit for reading these pages, or a free try if every one of them still has one. */
+  reservePages(uid: string, pages: string[], isAdmin = false): CreditReserveOutcome {
+    const rec = this.ensureRecord(uid);
+    const retries = rec.pageRetries ?? {};
+    const hashes = pageHashes(pages);
+    if (isAdmin || hashes.length === 0 || !hashes.every((hash) => retries[hash] > 0)) {
+      return this.reserveCredit(uid, isAdmin);
+    }
+    for (const hash of hashes) retries[hash] -= 1;
+    this.saveRetries(uid, rec, retries);
     return { ok: true, source: 'retry', quota: this.toSnapshot(rec, false) };
   }
 
-  refundChapter(uid: string, chapterKey: string, source: CreditSource, isAdmin = false): CloudQuotaSnapshot {
+  /** Records which pages a conversion could not read. Only a credit gives free tries, a try does not. */
+  settlePages(uid: string, source: CreditSource, pages: string[], failedPages: string[]): void {
+    if (source === 'admin') return;
     const rec = this.ensureRecord(uid);
-    this.setRetries(rec, chapterKey, source === 'retry' ? (rec.chapterRetries?.[chapterKey] ?? 0) + 1 : 0);
-    this.state.users[uid] = rec;
+    const failed = pageHashes(failedPages);
+    const done = pageHashes(pages).filter((hash) => !failed.includes(hash));
+    const retries = Object.fromEntries(Object.entries(rec.pageRetries ?? {}).filter(([hash]) => !done.includes(hash)));
+    if (source !== 'retry') for (const hash of failed) retries[hash] = FREE_RETRIES_PER_PAGE;
+    this.saveRetries(uid, rec, retries);
+  }
+
+  /** Gives back what `reservePages` took, for a conversion that read nothing. */
+  refundPages(uid: string, source: CreditSource, pages: string[], isAdmin = false): CloudQuotaSnapshot {
     if (source !== 'retry') return this.refundCredit(uid, source, isAdmin);
-    this.persistToDisk();
+    const rec = this.ensureRecord(uid);
+    const retries = rec.pageRetries ?? {};
+    for (const hash of pageHashes(pages)) retries[hash] = (retries[hash] ?? 0) + 1;
+    this.saveRetries(uid, rec, retries);
     return this.toSnapshot(rec, isAdmin);
   }
 
-  private setRetries(rec: UserCloudCreditRecord, chapterKey: string, retries: number): void {
-    const others = Object.entries(rec.chapterRetries ?? {}).filter(([key]) => key !== chapterKey);
-    if (retries > 0) others.push([chapterKey, retries]);
-    rec.chapterRetries = Object.fromEntries(others.slice(-MAX_REMEMBERED_CHAPTERS));
+  private saveRetries(uid: string, rec: UserCloudCreditRecord, retries: Record<string, number>): void {
+    const left = Object.entries(retries).filter(([, tries]) => tries > 0);
+    rec.pageRetries = Object.fromEntries(left.slice(-MAX_REMEMBERED_PAGES));
+    this.state.users[uid] = rec;
+    this.persistToDisk();
   }
 
-  reserveCredit(uid: string, isAdmin = false, chapterKey?: string): CreditReserveOutcome {
+  reserveCredit(uid: string, isAdmin = false): CreditReserveOutcome {
     const rec = this.ensureRecord(uid);
-    if (chapterKey && !isAdmin && this.toSnapshot(rec, false).totalRemaining > 0) {
-      this.setRetries(rec, chapterKey, FREE_RETRIES_PER_CHAPTER);
-    }
     if (isAdmin) {
       rec.totalProcessed += 1;
       rec.updatedAt = new Date().toISOString();

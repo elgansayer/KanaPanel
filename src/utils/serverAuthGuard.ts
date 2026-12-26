@@ -2,9 +2,10 @@ import crypto from 'crypto';
 
 export interface VerifiedFirebaseUser {
   uid: string;
+  /** Google's own ID for the account. Unlike `uid`, it stays the same when the account here is deleted. */
+  googleId: string;
   email: string;
   emailVerified: boolean;
-  signInProvider: string;
 }
 
 export interface TokenVerificationResult {
@@ -26,7 +27,6 @@ export interface JwtVerificationOptions {
   certs: Record<string, string>;
   nowSec?: number;
   clockSkewSec?: number;
-  allowAnonymous?: boolean;
 }
 
 function decodeBase64UrlJson(segment: string): Record<string, unknown> | null {
@@ -39,6 +39,17 @@ function decodeBase64UrlJson(segment: string): Record<string, unknown> | null {
   } catch {
     return null;
   }
+}
+
+/** The Google account that signed in, or null when the token is for any other way of signing in. */
+function googleIdOf(payload: Record<string, unknown>): string | null {
+  const { sign_in_provider: provider, identities } = (payload.firebase ?? {}) as {
+    sign_in_provider?: unknown;
+    identities?: Record<string, unknown>;
+  };
+  const ids = identities?.['google.com'];
+  const id: unknown = Array.isArray(ids) ? ids[0] : null;
+  return provider === 'google.com' && typeof id === 'string' && id ? id : null;
 }
 
 export function extractBearerToken(authorizationHeader: string | undefined | null): string | null {
@@ -57,7 +68,7 @@ export function verifyFirebaseJwtWithCerts(
   token: string,
   options: JwtVerificationOptions
 ): VerifyTokenOutcome {
-  const { projectId, certs, nowSec = Math.floor(Date.now() / 1000), clockSkewSec = 10, allowAnonymous = false } = options;
+  const { projectId, certs, nowSec = Math.floor(Date.now() / 1000), clockSkewSec = 10 } = options;
 
   if (!token || typeof token !== 'string') {
     return { ok: false, reason: 'Missing authentication token.' };
@@ -134,15 +145,9 @@ export function verifyFirebaseJwtWithCerts(
     return { ok: false, reason: 'Token auth_time timestamp is invalid.' };
   }
 
-  const firebaseClaim =
-    payload.firebase && typeof payload.firebase === 'object' && !Array.isArray(payload.firebase)
-      ? (payload.firebase as Record<string, unknown>)
-      : {};
-  const signInProvider =
-    typeof firebaseClaim.sign_in_provider === 'string' ? firebaseClaim.sign_in_provider : '';
-
-  if (!allowAnonymous && signInProvider === 'anonymous') {
-    return { ok: false, reason: 'Anonymous sessions cannot invoke paid cloud features.' };
+  const googleId = googleIdOf(payload);
+  if (!googleId) {
+    return { ok: false, reason: 'Sign in with Google to use this feature.' };
   }
 
   const email = typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : '';
@@ -152,9 +157,9 @@ export function verifyFirebaseJwtWithCerts(
     ok: true,
     user: {
       uid: sub,
+      googleId,
       email,
       emailVerified,
-      signInProvider,
     },
   };
 }
@@ -352,9 +357,10 @@ export async function verifyFirebaseIdTokenHeader(
   // The Firebase emulator used by `npm run test:signed-in` issues unsigned tokens.
   if (process.env.FIREBASE_AUTH_EMULATOR_HOST && process.env.NODE_ENV !== 'production') {
     const payload = decodeBase64UrlJson(/^Bearer [^.]+\.([^.]+)\.$/.exec(authorizationHeader ?? '')?.[1] ?? '');
-    if (payload?.aud === projectId && typeof payload.sub === 'string') {
+    const googleId = payload && googleIdOf(payload);
+    if (googleId && payload.aud === projectId && typeof payload.sub === 'string') {
       const email = typeof payload.email === 'string' ? payload.email.toLowerCase() : '';
-      return { ok: true, user: { uid: payload.sub, email, emailVerified: true, signInProvider: 'google.com' } };
+      return { ok: true, user: { uid: payload.sub, googleId, email, emailVerified: true } };
     }
   }
 

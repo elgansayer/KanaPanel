@@ -36,6 +36,7 @@ export async function pruneReplacedPanels(processedBase: string, now = Date.now(
 /**
  * Deletes panels cut by visitors who were not signed in, which was possible until December 2026.
  * No account refers to them. Cuts made by an account are marked `owned`; older account cuts used AI.
+ * Cuts made since then are in a folder per user (see uploadStore.ts), which this does not touch.
  */
 export async function pruneUnownedCuts(splitsBase: string, panelsBase: string, now = Date.now()): Promise<number> {
   let removed = 0;

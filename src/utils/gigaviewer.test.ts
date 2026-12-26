@@ -63,6 +63,12 @@ test('validatePublisherUrl and validateCdnImageUrl enforce strict SSRF allowlist
     validateCdnImageUrl('https://cdn-scissors.gigaviewer.com/image/scale/abc/thumb')
   );
   assert.equal(validateCdnImageUrl('https://localhost:3000/secret.png'), null);
+  assert.equal(validateCdnImageUrl('https://cdn-img.tonarinoyj.jp:8443/page.jpg'), null);
+  assert.equal(
+    validateCdnImageUrl('https://a:b@cdn-img.tonarinoyj.jp/page.jpg?1696#x')?.toString(),
+    'https://cdn-img.tonarinoyj.jp/page.jpg',
+    'one image has one address, so it is fetched and kept once'
+  );
   assert.equal(validateCdnImageUrl('http://cdn-img.tonarinoyj.jp/page.jpg'), null);
 });
 
