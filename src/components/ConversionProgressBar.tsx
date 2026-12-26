@@ -27,7 +27,7 @@ export const ConversionProgressBar: React.FC<{ progress: ConversionProgress; sta
           style={{ width: `${total ? (done / total) * 100 : 0}%`, backgroundColor: 'var(--reader-accent)' }}
         />
       </div>
-      <p className="text-xs" style={{ color: 'var(--reader-text-muted)' }}>
+      <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
         You can use another tab. KanaPanel can notify you when it is ready.
       </p>
     </div>

@@ -149,7 +149,7 @@ export const SignInGate: React.FC<{ children: React.ReactNode }> = ({ children }
           ['Delete account', '/account-deletion'],
           ['Support', '/support'],
         ].map(([label, href]) => (
-          <a key={href} href={href} className="min-h-[44px] inline-flex items-center text-base font-semibold underline underline-offset-4">
+          <a key={href} href={href} className="min-h-[48px] inline-flex items-center text-base font-semibold underline underline-offset-4">
             {label}
           </a>
         ))}

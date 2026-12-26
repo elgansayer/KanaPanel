@@ -225,7 +225,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
               className="w-full min-h-[52px] pl-11 pr-4 rounded-xl border-2 text-base"
               style={{
                 backgroundColor: 'var(--reader-surface)',
-                borderColor: 'var(--reader-border)',
+                borderColor: 'var(--reader-text-muted)',
                 color: 'var(--reader-text)',
               }}
             />

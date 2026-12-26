@@ -118,7 +118,7 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
         {onFindChapters &&
           action(
             RefreshCw,
-            findingChapters ? 'Looking for chapters...' : 'Look for all chapters',
+            findingChapters ? 'Looking for chapters...' : 'Look for chapters',
             `auto-scrape-btn-${slug}`,
             () => {
               onFindChapters();
@@ -126,7 +126,7 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
             },
             findingChapters
           )}
-        {onReport && action(Flag, 'Report / DMCA', `report-community-btn-${slug}`, onReport)}
+        {onReport && action(Flag, 'Report', `report-community-btn-${slug}`, onReport)}
         {onDelete && !confirming && action(Trash2, 'Delete comic', `delete-comic-btn-${slug}`, () => setConfirming(true))}
       </div>
 

@@ -56,8 +56,8 @@ export const AddComicBar: React.FC<AddComicBarProps> = ({ onReadFromLink, onOpen
             required
             value={url}
             onChange={(e) => setUrl(e.target.value)}
-            placeholder="Paste an episode link"
-            aria-label="Episode link"
+            placeholder="Paste a chapter link"
+            aria-label="Chapter link"
             aria-describedby="gallery-link-sites"
             aria-invalid={Boolean(error)}
             className={field}
@@ -112,10 +112,10 @@ export const AddComicBar: React.FC<AddComicBarProps> = ({ onReadFromLink, onOpen
         Upload a PDF or images
       </button>
       <details id="gallery-link-sites" className="text-base leading-relaxed sm:flex-1">
-        <summary className="min-h-[44px] inline-flex items-center font-semibold underline underline-offset-4 cursor-pointer">
+        <summary className="min-h-[48px] inline-flex items-center font-semibold underline underline-offset-4 cursor-pointer">
           Which links work?
         </summary>
-        <p>Free episodes on {SITES}. The author and publisher are credited, with a link to the original page.</p>
+        <p>Free chapters on {SITES}. The author and publisher are credited, with a link to the original page.</p>
       </details>
       </div>
     </section>
