@@ -21,7 +21,7 @@ code. Check it again whenever a network call, permission, SDK or online feature 
 ### Sign-in details
 
 Everything except three online features works without an account: reading, adding comics, saved
-words, device speech and display settings. "Read the text with AI", sentence translation and cloud
+words, device speech and display settings. "Read with AI", sentence translation and cloud
 audio need a Google sign-in. Google's reviewers cannot use their own accounts, so the form needs a
 test Google account that has no two-step verification. Never write its password in this repository.
 

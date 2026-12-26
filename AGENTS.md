@@ -20,7 +20,11 @@ The project defines three checks in `package.json`:
 Firebase emulator and a pretend Gemini. It needs Java 21+ and Google Chrome. Run it after changing
 sign-in, `firestore.rules`, saving to the account, credits or Panel Lab.
 
-The website works only for signed-in readers. In `server.ts`, every `/api` and `/data` route after the
+`npm run test:android` uses the real app in Android 15 and 17 emulators. `npm run store:pictures` and
+`npm run store:video` make the Google Play pictures and the videos the same way. Run them after changing how
+the app looks. All use KanaPanel's own comic from `mobile/store/sample-comic.mjs`; never show somebody else's.
+
+The front page is `site/` and the reader is at `/app`. The website works only for signed-in readers. In `server.ts`, every `/api` and `/data` route after the
 "needs a signed-in user" line is closed to visitors, so add new routes below it.
 
 ## Android and iOS apps

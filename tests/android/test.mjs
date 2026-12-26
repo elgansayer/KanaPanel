@@ -56,7 +56,7 @@ try {
 
   await nav('My comics').click();
   await page.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
-  await page.getByRole('dialog').getByText('Add processed manga').click();
+  await page.getByRole('dialog').getByText('Processed comic', { exact: true }).click();
   await page.getByLabel('Processed comic file').setInputFiles({
     name: 'broken.kanapanel.zip', mimeType: 'application/zip', buffer: Buffer.from('this is not a zip file'),
   });

@@ -43,7 +43,8 @@ The store edition is built from this code with Capacitor. See [mobile/docs/BUILD
 
 ## Hosting the website
 
-See [deploy/README.md](deploy/README.md) for the server that runs <https://kanapanel.com>.
+The front page is in `site/` and the reader is at `/app`. See [deploy/README.md](deploy/README.md) for the
+server that runs <https://kanapanel.com>.
 
 ## Security & Public Repository Hygiene
 

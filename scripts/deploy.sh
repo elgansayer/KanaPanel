@@ -29,5 +29,8 @@ if ! start_app; then
   fail "released nothing; $previous is running"
 fi
 curl -fsS --retry 5 --retry-all-errors "$SITE_URL/api/health"
+for page in / /app /app/privacy/ /site/app.mp4; do
+  curl -fsS -o /dev/null "$SITE_URL$page" || fail "$SITE_URL$page does not open"
+done
 echo
 echo "Released $tag (before: $previous)"
