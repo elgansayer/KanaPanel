@@ -36,6 +36,9 @@ KanaPanel is an open-source, accessibility-first Japanese manga reader and study
    npm run build
    ```
 
+To try a conversion, upload [`examples/rainy-day-cat.pdf`](examples/rainy-day-cat.pdf): two pages of KanaPanel's own
+comic, "The Cat on a Rainy Day". `node mobile/store/sample-comic.mjs examples/rainy-day-cat.pdf` draws it again.
+
 ## Android and iOS apps
 
 The store edition is built from this code with Capacitor. See [mobile/docs/BUILD.md](mobile/docs/BUILD.md) to build it and

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draws the store-graphics sample comic "Ame no Hi no Neko" (original work, no source material).
 
-    python3 make_sample.py OUT_DIR     # writes panel_1.svg ... panel_5.svg
+    python3 make_sample.py OUT_DIR     # writes panel_1.svg ... panel_5.svg, page_1.svg and page_2.svg
 """
 import pathlib
 import random
@@ -134,6 +134,9 @@ def page(body):
             f'<rect x="7" y="7" width="{W-14}" height="{H-14}" fill="none" stroke="{INK}" stroke-width="14"/></svg>')
 
 
+CARRY = '<path d="M-116 110Q0 190 116 110" fill="none" stroke-width="44"/><path d="M-112 112Q0 186 112 112" fill="none" stroke="#fff" stroke-width="30"/>'
+
+
 def panels():
     hand = '<circle cx="118" cy="120" r="26" fill="#fff"/>'
     yield page(town(700) + rain(170) + coat(590, 690, 1.0, hand) + umbrella(708, 440, 1.0, 380) + face(590, 570, 1.0, "up")
@@ -147,9 +150,8 @@ def panels():
                + f'<g stroke="{INK}" stroke-width="7" stroke-linejoin="round"><path d="M250 1010C230 850 290 740 390 730C500 740 540 860 540 1010Z" fill="url(#t1)"/><path d="M470 800Q560 770 612 742" fill="none" stroke-width="46" stroke-linecap="round"/><path d="M470 800Q560 770 606 744" fill="none" stroke="#fff" stroke-width="32" stroke-linecap="round"/><path d="M250 990h130v44H240q-8-30 10-44ZM410 990h130q18 14 10 44H410Z" fill="{INK}"/></g>'
                + face(390, 620, 1.0, "calm")
                + bubble(180, 250, 140, 200, ["寒い", "でしょう？"], 56, ((230, 410), (180, 430), (290, 500))))
-    carry = '<path d="M-116 110Q0 190 116 110" fill="none" stroke-width="44"/><path d="M-112 112Q0 186 112 112" fill="none" stroke="#fff" stroke-width="30"/>'
     yield page(town(620) + rain(130, skip=lambda x, y: 300 < x < 960 and y > 300) + umbrella(745, 330, 1.05, 420) + coat(610, 670, 1.1)
-               + cat(560, 690, 0.62, "happy") + f'<g transform="translate(610 690) scale(1.1)" stroke="{INK}" stroke-linecap="round">{carry}</g>'
+               + cat(560, 690, 0.62, "happy") + f'<g transform="translate(610 690) scale(1.1)" stroke="{INK}" stroke-linecap="round">{CARRY}</g>'
                + face(610, 540, 1.0, "happy")
                + bubble(190, 300, 145, 240, ["いっしょに", "帰ろう！"], 58, ((270, 490), (215, 520), (440, 590))))
     window = (f'<rect width="{W}" height="{H}" fill="url(#t3)"/><g stroke="{INK}" stroke-width="10"><rect x="420" y="90" width="500" height="430" fill="#fff"/></g>')
@@ -162,8 +164,51 @@ def panels():
                + bubble(205, 330, 145, 230, ["おやすみ、", "ねこちゃん。"], 54))
 
 
+def home():
+    """The girl comes in through the front door. Only the printed pages have this panel."""
+    return page(f'<rect width="{W}" height="830" fill="url(#t1)"/><rect y="830" width="{W}" height="270" fill="#fff"/><path d="M0 830H{W}" stroke="{INK}" stroke-width="8"/>'
+                + f'<g stroke="{INK}" stroke-width="8"><rect x="390" y="120" width="450" height="710" fill="#fff"/><rect x="430" y="160" width="370" height="670" fill="url(#t2)"/><path d="M615 160V830" stroke-width="10"/></g>'
+                + f'<ellipse cx="610" cy="1046" rx="250" ry="34" fill="url(#t2)" stroke="{INK}" stroke-width="6"/>'
+                + coat(610, 670, 1.0) + cat(560, 690, 0.6, "happy")
+                + f'<g transform="translate(610 690)" stroke="{INK}" stroke-linecap="round">{CARRY}</g>'
+                + face(610, 550, 1.0, "happy")
+                + bubble(190, 300, 125, 220, ["ただいま！"], 62, ((265, 460), (215, 500), (440, 580))))
+
+
+def pages(drawn):
+    """Two printed pages, read right to left. Each has one wide panel and two half-width ones."""
+    rain_falls, meow, cold, together, good_night = drawn
+    width, height, margin, gutter = 1400, 2100, 50, 30
+    wide = width - 2 * margin
+    half = (wide - gutter) / 2
+    half_height = half * H / W
+    wide_height = height - 2 * margin - gutter - half_height
+    right = margin + half + gutter
+
+    def place(svg, x, y, w, h, top=0):
+        """Puts a panel on the page, cut to `h` from `top`, and draws its frame again."""
+        line = 14 * w / W
+        inner = svg.replace(f'viewBox="0 0 {W} {H}" width="{W}" height="{H}"',
+                            f'x="{x}" y="{y}" width="{w}" height="{h}" viewBox="0 {top} {W} {h * W / w}"')
+        return (inner + f'<rect x="{x + line / 2}" y="{y + line / 2}" width="{w - line}" height="{h - line}" '
+                f'fill="none" stroke="{INK}" stroke-width="{line}"/>')
+
+    def sheet(body):
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}">'
+                f'<rect width="{width}" height="{height}" fill="#fff"/>{body}</svg>')
+
+    low = margin + wide_height + gutter
+    yield sheet(place(rain_falls, margin, margin, wide, wide_height, 10)
+                + place(meow, right, low, half, half_height) + place(cold, margin, low, half, half_height))
+    low = margin + half_height + gutter
+    yield sheet(place(together, right, margin, half, half_height) + place(home(), margin, margin, half, half_height)
+                + place(good_night, margin, low, wide, wide_height, 62))
+
+
 if __name__ == "__main__":
     out = pathlib.Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
-    for number, svg in enumerate(panels(), 1):
-        (out / f"panel_{number}.svg").write_text(svg, encoding="utf-8")
+    drawn = list(panels())
+    for name, svgs in (("panel", drawn), ("page", pages(drawn))):
+        for number, svg in enumerate(svgs, 1):
+            (out / f"{name}_{number}.svg").write_text(svg, encoding="utf-8")

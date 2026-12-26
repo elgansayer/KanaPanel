@@ -12,7 +12,8 @@ The application ID on both stores is `app.kanapanel.reader`.
 - It does not show comics that a reader added on the website from a publisher's link. Their own comics
   from the account do open.
 - It ships no comics. `mobile/store/sample-comic.mjs` makes KanaPanel's own comic for the store pictures,
-  the front page and tests.
+  the front page and tests. The same script makes `examples/rainy-day-cat.pdf`, its printed pages, to try the
+  conversion with. Neither the app nor the website contains it.
 - Comics a reader adds are copied to the app's private storage (`src/native/comicStore.ts`).
 - Google sign-in uses the system account picker, and speech can use the device's own voice.
 - Fonts are inside the app; it makes no request to Google Fonts.

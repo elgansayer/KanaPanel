@@ -1,10 +1,12 @@
 // "The Cat on a Rainy Day", KanaPanel's own sample comic. The store pictures, the video, the landing
 // page and the phone test all use it, so none of them shows somebody else's work.
-//   node mobile/store/sample-comic.mjs OUT.kanapanel.zip
+//   node mobile/store/sample-comic.mjs OUT.kanapanel.zip             the comic, ready to read
+//   node mobile/store/sample-comic.mjs examples/rainy-day-cat.pdf    its pages, to try the conversion with
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { deflateSync } from 'node:zlib';
 import { zipSync } from 'fflate';
 import sharp from 'sharp';
 
@@ -40,21 +42,57 @@ export const PANELS = [
   },
 ];
 
-/** Ink art: 16 greys, stored losslessly, is sharper and four times smaller than lossy WebP. */
-export async function drawPanels() {
+/** Draws every picture whose name starts with `kind` in 16 greys and gives each one to `save`. */
+async function drawInk(kind, save) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kanapanel-art-'));
   try {
     execFileSync('python3', [path.join(import.meta.dirname, '../art/make_sample.py'), dir]);
     const drawn = [];
-    for (const i of PANELS.keys()) {
-      const { data, info } = await sharp(path.join(dir, `panel_${i + 1}.svg`))
+    for (const name of fs.readdirSync(dir).filter((file) => file.startsWith(kind)).sort()) {
+      const { data, info } = await sharp(path.join(dir, name))
         .flatten({ background: '#fff' }).greyscale().raw().toBuffer({ resolveWithObject: true });
-      drawn.push(await sharp(data.map((v) => Math.round(v / 17) * 17), { raw: info }).webp({ lossless: true, effort: 6 }).toBuffer());
+      drawn.push(await save(sharp(data.map((v) => Math.round(v / 17) * 17), { raw: info })));
     }
     return drawn;
   } finally {
     fs.rmSync(dir, { recursive: true });
   }
+}
+
+/** Ink art: 16 greys, stored losslessly, is sharper and four times smaller than lossy WebP. */
+export const drawPanels = () => drawInk('panel', (image) => image.webp({ lossless: true, effort: 6 }).toBuffer());
+
+/** The printed pages. At 150 dots per inch the server reads them at exactly the size they were drawn. */
+export async function samplePdf() {
+  const pages = await drawInk('page', async (image) => {
+    const { data, info } = await image.toColourspace('b-w').raw().toBuffer({ resolveWithObject: true });
+    return { width: info.width, height: info.height, ink: deflateSync(data, { level: 9 }) };
+  });
+  const points = (pixels) => (pixels * 72) / 150;
+  const stream = (entries, data) => [`<< ${entries} /Length ${data.length} >>\nstream\n`, data, '\nendstream'];
+  const objects = [
+    ['<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /Direction /R2L >> >>'],
+    [`<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${4 + i * 3} 0 R`).join(' ')}] >>`],
+    [`<< /Title (${TITLE}) /Author (KanaPanel) >>`],
+    ...pages.flatMap(({ width, height, ink }, i) => [
+      [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${points(width)} ${points(height)}] ` +
+        `/Contents ${5 + i * 3} 0 R /Resources << /XObject << /Page ${6 + i * 3} 0 R >> >> >>`],
+      stream('', Buffer.from(`${points(width)} 0 0 ${points(height)} 0 0 cm /Page Do`)),
+      stream(`/Type /XObject /Subtype /Image /Width ${width} /Height ${height} ` +
+        '/ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode', ink),
+    ]),
+  ];
+  const parts = [Buffer.from('%PDF-1.4\n')];
+  const size = () => parts.reduce((sum, part) => sum + part.length, 0);
+  const offsets = objects.map((object, i) => {
+    const offset = size();
+    parts.push(...[`${i + 1} 0 obj\n`, ...object, '\nendobj\n'].map((part) => Buffer.from(part)));
+    return offset;
+  });
+  const table = offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('');
+  parts.push(Buffer.from(`xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${table}` +
+    `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${size()}\n%%EOF\n`));
+  return Buffer.concat(parts);
 }
 
 /** The comic as the file the KanaPanel pipeline makes. */
@@ -88,6 +126,6 @@ export async function sampleComicZip() {
 
 if (process.argv[1] === import.meta.filename) {
   const out = process.argv[2] ?? 'rainy-day-cat.kanapanel.zip';
-  fs.writeFileSync(out, await sampleComicZip());
+  fs.writeFileSync(out, await (out.endsWith('.pdf') ? samplePdf() : sampleComicZip()));
   console.log(out);
 }

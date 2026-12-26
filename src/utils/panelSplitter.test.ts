@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { inflateSync } from 'node:zlib';
 import {
   assignDialoguesToDetectedPanels,
   box2dToPixelRect,
@@ -199,4 +201,21 @@ test('findPanelIndex keeps the place when pages are cut again', () => {
   assert.equal(findPanelIndex(panels, 'c_page_002_p09'), 1);
   assert.equal(findPanelIndex(panels, 'c_page_00'), -1);
   assert.equal(findPanelIndex(panels, undefined), -1);
+});
+
+test('the example PDF is cut into its six panels, right to left', () => {
+  const pdf = fs.readFileSync('examples/rainy-day-cat.pdf');
+  const pictures = [...pdf.toString('latin1').matchAll(/\/Width (\d+) \/Height (\d+) .*?\/Length (\d+) >>\nstream\n/g)];
+  const pages = pictures.map((match) => {
+    const [width, height, length] = match.slice(1).map(Number);
+    const start = match.index + match[0].length;
+    return detectPanelBoxesFromGrayscale(inflateSync(pdf.subarray(start, start + length)), width, height);
+  });
+  const places = pages.map((boxes) =>
+    boxes.map(([top, left, , right]) => `${top < 200 ? 'top' : 'bottom'} ${right - left > 700 ? 'wide' : left > 400 ? 'right' : 'left'}`)
+  );
+  assert.deepEqual(places, [
+    ['top wide', 'bottom right', 'bottom left'],
+    ['top right', 'top left', 'bottom wide'],
+  ]);
 });
