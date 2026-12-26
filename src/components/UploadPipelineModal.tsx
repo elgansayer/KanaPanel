@@ -638,14 +638,9 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                   type="button"
                   data-testid="upload-open-pipeline-guide-btn"
                   onClick={() => onOpenPipelineGuide()}
-                  className="min-h-[48px] px-3.5 rounded-xl border text-sm font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
-                  style={{
-                    borderColor: 'var(--reader-border)',
-                    backgroundColor: 'var(--reader-bg)',
-                    color: 'var(--reader-text)',
-                  }}
+                  className="button whitespace-nowrap shrink-0"
                 >
-                  <Terminal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <Terminal aria-hidden="true" />
                   <span>How to make one</span>
                 </button>
               )}
@@ -854,14 +849,9 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                   type="button"
                   data-testid="select-pdf-btn"
                   onClick={() => pdfInputRef.current?.click()}
-                  className="min-h-[48px] px-4 rounded-xl border text-sm font-bold flex items-center justify-center gap-2"
-                  style={{
-                    borderColor: 'var(--reader-border)',
-                    backgroundColor: 'var(--reader-bg)',
-                    color: 'var(--reader-text)',
-                  }}
+                  className="button"
                 >
-                  <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <FileText aria-hidden="true" />
                   <span>Choose a PDF</span>
                 </button>
 
@@ -869,14 +859,9 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                   type="button"
                   data-testid="select-raw-images-btn"
                   onClick={() => imagesInputRef.current?.click()}
-                  className="min-h-[48px] px-4 rounded-xl border text-sm font-bold flex items-center justify-center gap-2"
-                  style={{
-                    borderColor: 'var(--reader-border)',
-                    backgroundColor: 'var(--reader-bg)',
-                    color: 'var(--reader-text)',
-                  }}
+                  className="button"
                 >
-                  <Images className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <Images aria-hidden="true" />
                   <span>Choose images</span>
                 </button>
               </div>
@@ -926,28 +911,18 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 <button
                   type="button"
                   onClick={() => folderInputRef.current?.click()}
-                  className="min-h-[48px] px-4 rounded-xl border text-sm font-bold flex items-center justify-center gap-2"
-                  style={{
-                    borderColor: 'var(--reader-border)',
-                    backgroundColor: 'var(--reader-bg)',
-                    color: 'var(--reader-text)',
-                  }}
+                  className="button"
                 >
-                  <FolderUp className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <FolderUp aria-hidden="true" />
                   <span>Choose a folder</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => filesInputRef.current?.click()}
-                  className="min-h-[48px] px-4 rounded-xl border text-sm font-bold flex items-center justify-center gap-2"
-                  style={{
-                    borderColor: 'var(--reader-border)',
-                    backgroundColor: 'var(--reader-bg)',
-                    color: 'var(--reader-text)',
-                  }}
+                  className="button"
                 >
-                  <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <Upload aria-hidden="true" />
                   <span>Choose a .zip or files</span>
                 </button>
               </div>
@@ -1009,13 +984,9 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                   type="button"
                   data-testid="upload-signin-btn"
                   onClick={onSignIn}
-                  className="min-h-[48px] px-4 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-1.5 shrink-0"
-                  style={{
-                    backgroundColor: 'var(--reader-accent)',
-                    color: 'var(--reader-accent-fg)',
-                  }}
+                  className="button button-main shrink-0"
                 >
-                  <LogIn className="w-4 h-4" aria-hidden="true" />
+                  <LogIn aria-hidden="true" />
                   <span>Sign in with Google</span>
                 </button>
               )}
@@ -1042,13 +1013,9 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
             type="submit"
             disabled={!isSignedIn || uploading || activeFiles.length === 0 || cloudCreditsExhausted}
             data-testid="upload-submit-btn"
-            className="w-full min-h-[52px] rounded-xl font-bold text-base inline-flex items-center justify-center gap-2 disabled:opacity-45"
-            style={{
-              backgroundColor: 'var(--reader-accent)',
-              color: 'var(--reader-accent-fg)',
-            }}
+            className="button button-main w-full min-h-[52px]"
           >
-            <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <BookOpen aria-hidden="true" />
             <span>
               {uploading
                 ? mode === 'cloud-pdf'

@@ -132,7 +132,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Language Island</h1>
         <button
@@ -142,12 +142,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
             setRevealedIds({});
           }}
           aria-pressed={quizMode}
-          className="min-h-[48px] px-4 rounded-xl border text-base font-bold inline-flex items-center gap-2 shrink-0"
-          style={{
-            borderColor: 'var(--reader-border)',
-            backgroundColor: quizMode ? 'var(--reader-accent)' : 'var(--reader-surface)',
-            color: quizMode ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
-          }}
+          className={`button shrink-0 ${quizMode ? 'button-main' : ''}`}
         >
           {quizMode ? (
             <EyeOff className="w-5 h-5 shrink-0" aria-hidden="true" />
@@ -225,8 +220,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
             data-testid="island-export-btn"
             aria-haspopup="dialog"
             onClick={() => setExporting(true)}
-            className="self-start min-h-[48px] px-4 rounded-xl border text-base font-bold inline-flex items-center gap-2 shrink-0"
-            style={rowStyle}
+            className="button self-start shrink-0"
           >
             <Download className="w-5 h-5 shrink-0" aria-hidden="true" />
             Export
@@ -290,11 +284,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
           <button
             type="button"
             onClick={onBackToReader}
-            className="min-h-[52px] px-6 rounded-xl font-bold text-base inline-flex items-center gap-2"
-            style={{
-              backgroundColor: 'var(--reader-accent)',
-              color: 'var(--reader-accent-fg)',
-            }}
+            className="button button-main"
           >
             <BookOpen className="w-5 h-5" aria-hidden="true" />
             <span>Read</span>
@@ -312,7 +302,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
           Nothing matches.
         </div>
       ) : (
-        <div data-testid="island-list" className="space-y-4">
+        <div data-testid="island-list" className="grid gap-4 lg:grid-cols-2 items-start">
           {filteredItems.map((item) => {
             const hideAnswer = quizMode && !revealedIds[item.id];
             return (
@@ -391,7 +381,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                       className="min-h-[48px] min-w-[48px] rounded-xl border flex items-center justify-center shrink-0 hover:opacity-80"
                       style={{
                         borderColor: 'var(--reader-border)',
-                        color: 'var(--reader-text-muted)',
+                        color: 'var(--reader-text)',
                       }}
                     >
                       <Trash2 className="w-5 h-5" aria-hidden="true" />
@@ -428,12 +418,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                   <button
                     type="button"
                     onClick={() => toggleReveal(item.id)}
-                    className="min-h-[48px] px-4 rounded-xl border text-sm font-bold"
-                    style={{
-                      borderColor: 'var(--reader-border)',
-                      backgroundColor: 'var(--reader-bg)',
-                      color: 'var(--reader-text)',
-                    }}
+                    className="button"
                   >
                     Show answer
                   </button>
@@ -465,18 +450,13 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
           })}
 
           {hasMore && onLoadMore && (
-            <div className="pt-2 flex justify-center">
+            <div className="pt-2 flex justify-center lg:col-span-2">
               <button
                 type="button"
                 disabled={loadingMore}
                 onClick={onLoadMore}
                 data-testid="island-load-more-btn"
-                className="min-h-[48px] px-6 rounded-xl border text-sm font-bold inline-flex items-center gap-2 disabled:opacity-55"
-                style={{
-                  borderColor: 'var(--reader-border)',
-                  backgroundColor: 'var(--reader-surface)',
-                  color: 'var(--reader-text)',
-                }}
+                className="button"
               >
                 {loadingMore && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
                 <span>{loadingMore ? 'Loading more...' : 'Show more'}</span>

@@ -2,13 +2,9 @@ import React, { useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   AlertTriangle,
-  Cloud,
   FileText,
-  GitBranch,
   LogIn,
-  LogOut,
   Shield,
-  Terminal,
   Trash2,
   UserCircle2,
 } from 'lucide-react';
@@ -25,11 +21,8 @@ interface AccountLegalModalProps {
   user: User | null;
   activeProfileId: string;
   onSignIn: () => void;
-  onSignOut: () => void;
   onClearLocalProfileData: () => Promise<void> | void;
   onDeleteAccountAndCloudData: () => Promise<void>;
-  /** Absent in the phone app, which has no pipeline guide. */
-  onOpenPipelineGuide?: () => void;
   onClose: () => void;
 }
 
@@ -41,10 +34,8 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
   user,
   activeProfileId,
   onSignIn,
-  onSignOut,
   onClearLocalProfileData,
   onDeleteAccountAndCloudData,
-  onOpenPipelineGuide,
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<AccountLegalTab>(initialTab);
@@ -156,42 +147,11 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                     </div>
                   </div>
                 </div>
-                {user && (
-                  <p className="text-sm leading-relaxed inline-flex items-center gap-2" style={{ color: 'var(--reader-text-muted)' }}>
-                    <Cloud className="w-5 h-5 shrink-0" aria-hidden="true" />
-                    Your place, bookmarks, saved words and settings are kept in your account.
-                  </p>
-                )}
-
                 <div className="flex flex-wrap gap-2.5 pt-1">
-                  {user ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onSignOut();
-                      }}
-                      className="min-h-[48px] px-4 rounded-xl border text-sm font-bold inline-flex items-center gap-2"
-                      style={{
-                        borderColor: 'var(--reader-border)',
-                        backgroundColor: 'var(--reader-bg)',
-                        color: 'var(--reader-text)',
-                      }}
-                    >
-                      <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>Sign out</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={onSignIn}
-                      className="min-h-[48px] px-4 rounded-xl text-sm font-bold inline-flex items-center gap-2"
-                      style={{
-                        backgroundColor: 'var(--reader-accent)',
-                        color: 'var(--reader-accent-fg)',
-                      }}
-                    >
-                      <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>Sign in with Google</span>
+                  {!user && (
+                    <button type="button" onClick={onSignIn} className="button button-main">
+                      <LogIn aria-hidden="true" />
+                      Sign in with Google
                     </button>
                   )}
 
@@ -214,31 +174,6 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                 </p>
               </div>
 
-              {onOpenPipelineGuide && (
-                <nav aria-label="Help" className="grid sm:grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    data-testid="open-pipeline-guide"
-                    onClick={onOpenPipelineGuide}
-                    className="min-h-[52px] px-4 rounded-xl border text-base font-bold inline-flex items-center gap-2.5 text-left"
-                    style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
-                  >
-                    <Terminal className="w-5 h-5 shrink-0" aria-hidden="true" />
-                    Make comics on a computer
-                  </button>
-                  <a
-                    href="https://github.com/elgansayer/KanaPanel"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="min-h-[52px] px-4 rounded-xl border text-base font-bold inline-flex items-center gap-2.5"
-                    style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
-                  >
-                    <GitBranch className="w-5 h-5 shrink-0" aria-hidden="true" />
-                    Source code on GitHub
-                  </a>
-                </nav>
-              )}
-
               {/* Permanent Account & Cloud Data Deletion (App Store Requirement 5.1.1(v)) */}
               {user && (
                 <div
@@ -251,11 +186,10 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                   <div className="flex items-start gap-2.5">
                     <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
                     <div className="space-y-1">
-                      <h3 className="text-sm font-bold">Delete Account &amp; All Cloud Data</h3>
+                      <h3 className="text-base font-bold">Delete my account</h3>
                       <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                        Permanently removes your KanaPanel account, display settings, reading progress,
-                        bookmarks, Language Island cards, and private uploaded comics from our servers and this device.
-                        This action cannot be undone.
+                        This deletes your account, settings, reading places, bookmarks, Language Island words and the
+                        comics you uploaded, from our servers and from this device. It cannot be undone.
                       </p>
                     </div>
                   </div>
@@ -268,15 +202,10 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                         setErrorMessage(null);
                       }}
                       data-testid="start-delete-account-btn"
-                      className="min-h-[48px] px-4 rounded-xl border text-sm font-bold inline-flex items-center gap-2"
-                      style={{
-                        borderColor: 'var(--reader-border)',
-                        backgroundColor: 'var(--reader-bg)',
-                        color: 'var(--reader-text)',
-                      }}
+                      className="button"
                     >
-                      <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>Delete My Account</span>
+                      <Trash2 aria-hidden="true" />
+                      Delete my account
                     </button>
                   ) : (
                     <form onSubmit={handleConfirmDeleteAccount} className="space-y-3 pt-1">
@@ -302,13 +231,9 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                           type="submit"
                           disabled={deleting}
                           data-testid="confirm-delete-account-btn"
-                          className="min-h-[48px] px-4 rounded-xl font-bold text-sm disabled:opacity-50"
-                          style={{
-                            backgroundColor: 'var(--reader-accent)',
-                            color: 'var(--reader-accent-fg)',
-                          }}
+                          className="button button-main"
                         >
-                          {deleting ? 'Deleting Account...' : 'Permanently Delete Account'}
+                          {deleting ? 'Deleting...' : 'Delete my account forever'}
                         </button>
                         <button
                           type="button"
@@ -317,12 +242,7 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                             setShowDeleteConfirm(false);
                             setConfirmDeleteText('');
                           }}
-                          className="min-h-[48px] px-4 rounded-xl border font-bold text-sm"
-                          style={{
-                            borderColor: 'var(--reader-border)',
-                            backgroundColor: 'var(--reader-bg)',
-                            color: 'var(--reader-text)',
-                          }}
+                          className="button"
                         >
                           Cancel
                         </button>

@@ -158,14 +158,10 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                   type="button"
                   disabled={isScraping}
                   onClick={() => onAutoScrapeSeries(activeSeries)}
-                  className="flex-1 min-h-[48px] px-3 rounded-xl font-bold text-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-55"
-                  style={{
-                    backgroundColor: 'var(--reader-accent)',
-                    color: 'var(--reader-accent-fg)',
-                  }}
+                  className="button button-main flex-1 whitespace-nowrap"
                 >
                   <RefreshCw
-                    className={`w-3.5 h-3.5 shrink-0 ${isScraping ? 'animate-spin' : ''}`}
+                    className={`shrink-0 ${isScraping ? 'animate-spin' : ''}`}
                     aria-hidden="true"
                   />
                   <span className="truncate">
@@ -179,15 +175,10 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                   type="button"
                   onClick={onCheckUpdates}
                   disabled={updateState.checking}
-                  className="flex-1 min-h-[48px] px-3 rounded-xl border font-bold text-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50"
-                  style={{
-                    borderColor: 'var(--reader-border)',
-                    backgroundColor: 'var(--reader-bg)',
-                    color: 'var(--reader-text)',
-                  }}
+                  className="button flex-1 whitespace-nowrap"
                 >
                   <RefreshCw
-                    className={`w-3.5 h-3.5 shrink-0 ${updateState.checking ? 'animate-spin' : ''}`}
+                    className={`shrink-0 ${updateState.checking ? 'animate-spin' : ''}`}
                     aria-hidden="true"
                   />
                   <span>{updateState.checking ? 'Checking...' : 'Check for new'}</span>
@@ -388,15 +379,10 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                       disabled={loadingMoreBookmarks}
                       onClick={onLoadMoreBookmarks}
                       data-testid="bookmarks-load-more-btn"
-                      className="w-full min-h-[48px] px-4 rounded-xl border text-sm font-bold inline-flex items-center justify-center gap-2 disabled:opacity-55"
-                      style={{
-                        borderColor: 'var(--reader-border)',
-                        backgroundColor: 'var(--reader-surface)',
-                        color: 'var(--reader-text)',
-                      }}
+                      className="button w-full"
                     >
                       <RefreshCw
-                        className={`w-3.5 h-3.5 ${loadingMoreBookmarks ? 'animate-spin' : ''}`}
+                        className={`shrink-0 ${loadingMoreBookmarks ? 'animate-spin' : ''}`}
                         aria-hidden="true"
                       />
                       <span>{loadingMoreBookmarks ? 'Loading more bookmarks...' : 'Show more bookmarks'}</span>
@@ -532,15 +518,10 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                       disabled={loadingMoreChapters}
                       onClick={onLoadMoreChapters}
                       data-testid="chapters-load-more-btn"
-                      className="w-full min-h-[48px] px-4 rounded-xl border text-sm font-bold inline-flex items-center justify-center gap-2 disabled:opacity-55"
-                      style={{
-                        borderColor: 'var(--reader-border)',
-                        backgroundColor: 'var(--reader-surface)',
-                        color: 'var(--reader-text)',
-                      }}
+                      className="button w-full"
                     >
                       <RefreshCw
-                        className={`w-3.5 h-3.5 ${loadingMoreChapters ? 'animate-spin' : ''}`}
+                        className={`shrink-0 ${loadingMoreChapters ? 'animate-spin' : ''}`}
                         aria-hidden="true"
                       />
                       <span>{loadingMoreChapters ? 'Loading more chapters...' : 'Show more chapters'}</span>

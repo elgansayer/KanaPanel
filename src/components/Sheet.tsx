@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { holdBack } from '../utils/backButton';
 
 /** The app's messages lie above every window, so Tab must reach them from inside a window too. */
 export const NOTICE_ID = 'app-notice';
@@ -20,10 +21,11 @@ let scrollLocks = 0;
 /** Keeps the page behind from scrolling. Counted, because windows and Panel Lab overlap in any order. */
 export function lockScroll(): () => void {
   scrollLocks += 1;
-  document.body.style.overflow = 'hidden';
+  // On the page itself: with it on `body`, the top bar no longer sticks and scrolls out of view
+  document.documentElement.style.overflow = 'hidden';
   return () => {
     scrollLocks -= 1;
-    if (scrollLocks === 0) document.body.style.overflow = '';
+    if (scrollLocks === 0) document.documentElement.style.overflow = '';
   };
 }
 
@@ -46,7 +48,7 @@ function keepTabInside(e: KeyboardEvent, el: HTMLElement) {
 
 /**
  * What every window needs: it takes the focus and gives it back, keeps Tab and scrolling inside, and
- * closes with Escape, which the phone's back button also sends (see `onNativeBack`). The window must
+ * closes with Escape, which the phone's and the browser's Back also send (`onNativeBack`, `holdBack`). The window must
  * be drawn with a portal into `document.body`, because the page behind it becomes inert.
  */
 export function useWindow({
@@ -73,6 +75,7 @@ export function useWindow({
     openWindows.push(el);
     updateBackground();
     const unlockScroll = lockScroll();
+    const releaseBack = holdBack();
     closeRef.current?.focus({ preventScroll: true });
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -92,6 +95,7 @@ export function useWindow({
       openWindows.splice(openWindows.indexOf(el), 1);
       updateBackground();
       unlockScroll();
+      releaseBack();
       if (before instanceof HTMLElement) before.focus({ preventScroll: true });
     };
   }, []);
@@ -113,6 +117,8 @@ interface SheetProps {
   panelRef?: React.Ref<HTMLDivElement>;
   /** On larger screens: at the right side, so that the comic stays in view. */
   side?: boolean;
+  /** On larger screens: a menu under the last button of the top bar. */
+  menu?: boolean;
   /** Work is going on that closing would lose. */
   busy?: boolean;
   /** A form: a touch beside the window must not throw away what was typed. */
@@ -131,6 +137,7 @@ export const Sheet: React.FC<SheetProps> = ({
   footer,
   panelRef,
   side,
+  menu,
   busy,
   form,
   onClose,
@@ -145,7 +152,9 @@ export const Sheet: React.FC<SheetProps> = ({
       aria-modal="true"
       aria-label={label}
       data-testid={testId}
-      className={`fixed inset-0 z-50 flex items-end sm:items-center bg-black/60 ${side ? 'sm:justify-end' : 'justify-center'}`}
+      className={`fixed inset-0 z-50 flex items-end bg-black/60 ${
+        menu ? 'sm:items-start sm:justify-end sm:bg-transparent' : side ? 'sm:items-center sm:justify-end' : 'sm:items-center justify-center'
+      }`}
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy && !form) onClose();
       }}
@@ -153,7 +162,11 @@ export const Sheet: React.FC<SheetProps> = ({
       <div
         ref={panelRef}
         className={`relative w-full max-h-[88dvh] flex flex-col overflow-hidden rounded-t-3xl border ${
-          side ? 'sm:w-[400px] sm:h-full sm:max-h-full sm:rounded-none sm:rounded-l-2xl' : 'sm:max-w-xl sm:rounded-2xl'
+          menu
+            ? 'sm:w-[340px] sm:mt-[calc(60px+env(safe-area-inset-top,0px))] sm:mr-6 sm:max-h-[calc(100dvh-76px)] sm:rounded-2xl'
+            : side
+              ? 'sm:w-[400px] sm:h-full sm:max-h-full sm:rounded-none sm:rounded-l-2xl'
+              : 'sm:max-w-xl sm:rounded-2xl'
         }`}
         style={{
           backgroundColor: 'var(--reader-bg)',

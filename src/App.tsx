@@ -140,6 +140,10 @@ import {
 import { DEVICE_PREFIX, resolveMediaUrl } from './native/devicePaths';
 import { endImageSession, restoreImageSession, startImageSession } from './native/imageSession';
 import { applySystemBars, isNativeApp, onNativeBack } from './native/platform';
+import { useNewVersions } from './utils/appUpdate';
+import { useAppView } from './utils/appView';
+import { holdBack } from './utils/backButton';
+import { AccountMenu } from './components/AccountMenu';
 import { withFoundComics } from './native/profileComics';
 import { STORE_BUILD } from './native/storeBuild';
 import { forgetAllUnsavedConversions, UNSAVED_CONVERSIONS_KEY } from './native/unsavedConversions';
@@ -270,7 +274,6 @@ function prefetchChapterImages(chapter: ChapterData, limit = 2): void {
   }
 }
 
-type ActiveView = 'reader' | 'gallery' | 'island' | 'pipeline';
 type ReaderViewMode = 'stream' | 'panel-lab';
 
 const NO_PROGRESS: ConversionProgress = { done: 0, total: 0 };
@@ -548,7 +551,7 @@ export default function App() {
   );
   /** As they were when this profile opened, to tell what the reader changed before the account answered. */
   const settingsAtOpenRef = useRef(settings);
-  const [activeView, setActiveView] = useState<ActiveView>('reader');
+  const [activeView, setActiveView] = useAppView();
 
   // Firebase Auth & Cloud Sync State
   const [user, setUser] = useState<User | null>(null);
@@ -564,6 +567,8 @@ export default function App() {
     /** A place that the notice offers to open. */
     goTo?: SeriesProgressRecord;
     requiresAuth?: boolean;
+    /** A new version of the website that opens when the page is loaded again. */
+    newVersion?: boolean;
   } | null>(null);
 
   // False until the first library request ends, so an empty list is not mistaken for "no comics"
@@ -700,6 +705,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
 
   /** The options window, and the page it opens with. */
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState<OptionsPage | 'menu' | null>(null);
   const [isChapterDrawerOpen, setIsChapterDrawerOpen] = useState(false);
   const [chapterDrawerTab, setChapterDrawerTab] = useState<'chapters' | 'bookmarks'>('chapters');
@@ -1599,14 +1605,28 @@ export default function App() {
   const labCoversScreen =
     labFullScreen && activeView === 'reader' && readerViewMode === 'panel-lab' && !loading && !error && chapterData !== null;
 
+  useEffect(() => (labCoversScreen ? holdBack() : undefined), [labCoversScreen]);
+
   // The translation window shows it by itself, next to its Listen button
-  const notice: typeof actionNotice = inspectionTarget ? null : (actionNotice ?? (authError ? { message: authError } : null));
+  const newVersions = useNewVersions();
+  const [dismissedVersions, setDismissedVersions] = useState(0);
+  // Loading the page again would stop these
+  const working = isUploadModalOpen || chapterConverting || splittingPanels || batchConvertState.status === 'running';
+  const notice: typeof actionNotice = inspectionTarget
+    ? null
+    : (actionNotice ??
+      (authError
+        ? { message: authError }
+        : newVersions > dismissedVersions && !working && !labCoversScreen
+          ? { message: 'A new version of KanaPanel is ready.', newVersion: true }
+          : null));
   const isOnline = useOnlineStatus();
   useEffect(() => {
     if (!isOnline) setActionNotice({ message: OFFLINE_NOTICE });
     else setActionNotice((now) => (now?.message === OFFLINE_NOTICE ? null : now));
   }, [isOnline]);
   const dismissNotice = () => {
+    if (notice?.newVersion) setDismissedVersions(newVersions);
     setActionNotice(null);
     setAuthError(null);
   };
@@ -1614,7 +1634,7 @@ export default function App() {
   const noticeMs = notice?.goTo || notice?.requiresAuth ? 20_000 : 10_000;
   const noticeText = notice?.message;
   useEffect(() => {
-    if (!noticeText) return;
+    if (!noticeText || notice?.newVersion) return;
     const timer = window.setTimeout(dismissNotice, noticeMs);
     return () => window.clearTimeout(timer);
   }, [actionNotice, noticeText, noticeMs]);
@@ -4092,86 +4112,77 @@ export default function App() {
         color: 'var(--reader-text)',
       }}
     >
-      {/* Breathable Top Bar: Mobile shows Brand + Account + Display; Desktop shows full top nav */}
+      {/* Top bar. The pages stay in the middle whatever stands at the right. On a phone they are at the bottom. */}
       <header
         inert={labCoversScreen}
-        className="sticky top-0 z-30 min-h-14 border-b px-3 sm:px-6 flex items-center justify-between gap-x-3 sm:gap-x-6 max-w-full"
+        className="sticky top-0 z-30 min-h-14 border-b px-3 sm:px-6 flex sm:grid sm:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center justify-between gap-x-3 sm:gap-x-6 max-w-full"
         style={{
           backgroundColor: 'var(--reader-bg)',
           borderColor: 'var(--reader-border)',
           paddingTop: 'env(safe-area-inset-top, 0px)',
         }}
       >
-        {/* Zone 1: Brand Title */}
         <button
           type="button"
           onClick={() => {
             setActiveView('reader');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          className="text-base sm:text-lg font-bold tracking-tight min-w-0 text-left min-h-[48px]"
+          className="text-base sm:text-lg font-bold tracking-tight min-w-0 text-left min-h-[48px] flex items-center gap-2.5 sm:justify-self-start"
         >
+          {!STORE_BUILD && <img src="/icon.png" alt="" className="w-8 h-8 shrink-0 rounded-md" />}
           <span className="block truncate">KanaPanel</span>
         </button>
 
-        {/* Zone 2: Desktop single-line text navigation links (Mobile uses dedicated thumb-zone bottom bar) */}
-        <nav
-          aria-label="Primary navigation"
-          className="hidden sm:flex items-center gap-5 text-sm font-semibold"
-        >
-          <button
-            type="button"
-            onClick={() => setActiveView('reader')}
-            aria-current={activeView === 'reader' ? 'page' : undefined}
-            className={`min-h-[48px] whitespace-nowrap shrink-0 border-b-2 transition-colors ${
-              activeView === 'reader' ? 'opacity-100' : 'opacity-75 hover:opacity-100 border-transparent'
-            }`}
-            style={{
-              borderBottomColor: activeView === 'reader' ? 'var(--reader-accent)' : 'transparent',
-            }}
-          >
-            Reader
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveView('gallery')}
-            aria-current={activeView === 'gallery' ? 'page' : undefined}
-            className={`min-h-[48px] whitespace-nowrap shrink-0 border-b-2 transition-colors ${
-              activeView === 'gallery' ? 'opacity-100' : 'opacity-75 hover:opacity-100 border-transparent'
-            }`}
-            style={{
-              borderBottomColor: activeView === 'gallery' ? 'var(--reader-accent)' : 'transparent',
-            }}
-          >
-            My comics
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveView('island')}
-            aria-current={activeView === 'island' ? 'page' : undefined}
-            className={`min-h-[48px] whitespace-nowrap shrink-0 border-b-2 transition-colors tabular-nums ${
-              activeView === 'island' ? 'opacity-100' : 'opacity-75 hover:opacity-100 border-transparent'
-            }`}
-            style={{
-              borderBottomColor: activeView === 'island' ? 'var(--reader-accent)' : 'transparent',
-            }}
-          >
-            {islandBadgeCount > 0 ? `Island (${islandBadgeCount})` : 'Island'}
-          </button>
+        <nav aria-label="Primary navigation" className="hidden sm:flex items-center gap-6 text-base font-semibold">
+          {(
+            [
+              ['reader', 'Reader'],
+              ['gallery', 'My comics'],
+              ['island', islandBadgeCount > 0 ? `Language Island (${islandBadgeCount})` : 'Language Island'],
+            ] as const
+          ).map(([view, label]) => {
+            const active = activeView === view;
+            return (
+              <button
+                key={view}
+                type="button"
+                onClick={() => setActiveView(view)}
+                aria-current={active ? 'page' : undefined}
+                className={`min-h-[48px] whitespace-nowrap shrink-0 border-b-2 transition-colors tabular-nums ${
+                  active ? '' : 'opacity-75 hover:opacity-100'
+                }`}
+                style={{ borderBottomColor: active ? 'var(--reader-accent)' : 'transparent' }}
+              >
+                {label}
+              </button>
+            );
+          })}
         </nav>
 
-        {/* Zone 3: Account + Display Action */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 sm:justify-self-end">
+          <button
+            type="button"
+            onClick={() => setOptionsOpen('menu')}
+            aria-label="Options"
+            className={`min-h-[48px] min-w-[48px] px-3 rounded-xl border-2 text-base font-bold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 ${
+              displaySettingsOnPage ? 'lg:hidden' : ''
+            }`}
+            style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
+          >
+            <SlidersHorizontal className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">Options</span>
+          </button>
+
           {user ? (
             <button
               key="account"
               type="button"
               data-testid="account-btn"
-              onClick={() => handleOpenAccountLegal('account')}
+              onClick={() => setAccountMenuOpen(true)}
               aria-label={`Account: ${user.displayName || user.email || 'signed in'}`}
               aria-haspopup="dialog"
+              aria-expanded={accountMenuOpen}
               className="min-h-[48px] min-w-[48px] rounded-full border-2 overflow-hidden flex items-center justify-center shrink-0"
               style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
             >
@@ -4187,30 +4198,12 @@ export default function App() {
               type="button"
               onClick={() => void handleGoogleSignIn()}
               aria-label="Sign in with Google"
-              className="min-h-[48px] px-3 rounded-xl border text-sm font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-              style={{
-                borderColor: 'var(--reader-border)',
-                backgroundColor: 'var(--reader-surface)',
-                color: 'var(--reader-text)',
-              }}
+              className="button whitespace-nowrap shrink-0"
             >
-              <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <LogIn aria-hidden="true" />
               <span>Sign in</span>
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={() => setOptionsOpen('menu')}
-            aria-label="Options"
-            className={`min-h-[48px] min-w-[48px] px-3 rounded-xl border-2 text-sm font-bold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 ${
-              displaySettingsOnPage ? 'lg:hidden' : ''
-            }`}
-            style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
-          >
-            <SlidersHorizontal className="w-5 h-5 shrink-0" aria-hidden="true" />
-            <span className="hidden sm:inline">Options</span>
-          </button>
         </div>
       </header>
 
@@ -4255,10 +4248,14 @@ export default function App() {
                       panelId: place.panelId ?? '',
                     });
                   }}
-                  className="mt-2 min-h-[48px] px-4 rounded-xl text-base font-bold whitespace-nowrap"
-                  style={{ backgroundColor: 'var(--reader-accent)', color: 'var(--reader-accent-fg)' }}
+                  className="button button-main mt-2"
                 >
                   Go there
+                </button>
+              )}
+              {notice.newVersion && (
+                <button type="button" data-testid="new-version-btn" onClick={() => window.location.reload()} className="button button-main mt-2">
+                  Reload
                 </button>
               )}
               {notice.requiresAuth && !user && (
@@ -4266,10 +4263,9 @@ export default function App() {
                   type="button"
                   data-testid="action-notice-signin-btn"
                   onClick={() => void handleGoogleSignIn()}
-                  className="mt-2 min-h-[48px] px-4 rounded-xl text-base font-bold inline-flex items-center gap-2 whitespace-nowrap"
-                  style={{ backgroundColor: 'var(--reader-accent)', color: 'var(--reader-accent-fg)' }}
+                  className="button button-main mt-2"
                 >
-                  <LogIn className="w-5 h-5 shrink-0" aria-hidden="true" />
+                  <LogIn aria-hidden="true" />
                   Sign in
                 </button>
               )}
@@ -4446,14 +4442,10 @@ export default function App() {
                       disabled={chapterConverting}
                       onClick={() => void handleConvertCurrentChapterCloud()}
                       data-testid="convert-chapter-cloud-btn"
-                      className="min-h-[48px] px-4 rounded-xl font-bold text-sm inline-flex items-center gap-2 disabled:opacity-55"
-                      style={{
-                        backgroundColor: 'var(--reader-accent)',
-                        color: 'var(--reader-accent-fg)',
-                      }}
+                      className="button button-main"
                     >
                       <RefreshCw
-                        className={`w-4 h-4 shrink-0 ${chapterConverting ? 'animate-spin' : ''}`}
+                        className={chapterConverting ? 'animate-spin' : undefined}
                         aria-hidden="true"
                       />
                       <span>
@@ -4497,11 +4489,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => void fetchLibrary()}
-                    className="min-h-[48px] px-5 rounded-xl font-bold text-sm"
-                    style={{
-                      backgroundColor: 'var(--reader-accent)',
-                      color: 'var(--reader-accent-fg)',
-                    }}
+                    className="button button-main"
                   >
                     Retry
                   </button>
@@ -4629,25 +4617,16 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => void handleAutoScrapeSeries(activeSeries)}
-                        className="min-h-[48px] px-5 rounded-xl font-bold text-sm inline-flex items-center gap-2"
-                        style={{
-                          backgroundColor: 'var(--reader-accent)',
-                          color: 'var(--reader-accent-fg)',
-                        }}
+                        className="button button-main"
                       >
-                        <RefreshCw className="w-4 h-4" aria-hidden="true" />
+                        <RefreshCw aria-hidden="true" />
                         <span>Look for chapters</span>
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={() => setActiveView('gallery')}
-                      className="min-h-[48px] px-5 rounded-xl border font-bold text-sm"
-                      style={{
-                        borderColor: 'var(--reader-border)',
-                        backgroundColor: 'var(--reader-bg)',
-                        color: 'var(--reader-text)',
-                      }}
+                      className="button"
                     >
                       My comics
                     </button>
@@ -4708,14 +4687,9 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setActiveView('gallery')}
-                    className="w-full min-h-[52px] px-5 py-3 rounded-xl border font-semibold text-base flex items-center justify-center gap-2"
-                    style={{
-                      borderColor: 'var(--reader-border)',
-                      backgroundColor: 'var(--reader-bg)',
-                      color: 'var(--reader-text)',
-                    }}
+                    className="button w-full min-h-[52px]"
                   >
-                    <BookOpen className="w-5 h-5 shrink-0" aria-hidden="true" />
+                    <BookOpen aria-hidden="true" />
                     <span>My comics</span>
                   </button>
                 </nav>
@@ -4895,6 +4869,16 @@ export default function App() {
         </Suspense>
       )}
 
+      {accountMenuOpen && user && (
+        <AccountMenu
+          user={user}
+          onOpenAccount={() => handleOpenAccountLegal('account')}
+          onOpenPipelineGuide={() => setActiveView('pipeline')}
+          onSignOut={() => void handleSignOut()}
+          onClose={() => setAccountMenuOpen(false)}
+        />
+      )}
+
       {accountLegalModalState.open && (
         <Suspense fallback={null}>
           <AccountLegalModal
@@ -4902,17 +4886,8 @@ export default function App() {
             user={user}
             activeProfileId={activeProfileId}
             onSignIn={() => void handleGoogleSignIn()}
-            onSignOut={() => void handleSignOut()}
             onClearLocalProfileData={handleClearLocalProfileData}
             onDeleteAccountAndCloudData={handleDeleteAccountAndCloudData}
-            onOpenPipelineGuide={
-              STORE_BUILD
-                ? undefined
-                : () => {
-                    setAccountLegalModalState((prev) => ({ ...prev, open: false }));
-                    setActiveView('pipeline');
-                  }
-            }
             onClose={() => setAccountLegalModalState((prev) => ({ ...prev, open: false }))}
           />
         </Suspense>

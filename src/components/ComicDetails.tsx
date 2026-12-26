@@ -148,8 +148,7 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
               disabled={deleting}
               data-testid={`confirm-delete-comic-btn-${slug}`}
               onClick={() => void remove()}
-              className="min-h-[52px] px-3 rounded-xl font-bold disabled:opacity-50"
-              style={{ backgroundColor: 'var(--reader-accent)', color: 'var(--reader-accent-fg)' }}
+              className="button button-main min-h-[52px]"
             >
               {deleting ? 'Deleting...' : 'Delete'}
             </button>

@@ -114,48 +114,63 @@ export const SignInGate: React.FC<{ children: React.ReactNode }> = ({ children }
     <div
       className="min-h-dvh flex flex-col px-5 sm:px-8"
       style={{ backgroundColor: 'var(--reader-bg)', color: 'var(--reader-text)' }}
+      lang="en"
     >
-      <main className="flex-1 w-full max-w-xl mx-auto flex flex-col justify-center gap-7 py-10" lang="en">
-        <div className="space-y-4">
-          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight">KanaPanel</h1>
-          <p className="text-xl leading-relaxed">
-            Read Japanese manga one panel at a time, with large, clear text and the words spaced out.
-          </p>
-        </div>
-        {state === 'checking' ? (
-          <p role="status" className="text-lg font-semibold min-h-[64px]">
-            Opening...
-          </p>
-        ) : (
+      <main className="flex-1 w-full max-w-xl lg:max-w-6xl mx-auto grid content-center lg:grid-cols-2 items-center gap-10 lg:gap-16 py-10">
+        <div className="space-y-7">
           <div className="space-y-4">
-            {deleted && (
-              <p role="status" className="text-lg font-bold leading-relaxed">
-                Your account and its data have been deleted.
-              </p>
-            )}
-            <button
-              type="button"
-              data-testid="gate-sign-in"
-              disabled={busy}
-              onClick={() => void signIn()}
-              className="w-full min-h-[64px] px-6 rounded-2xl text-lg font-bold inline-flex items-center justify-center gap-3 disabled:opacity-60"
-              style={{ backgroundColor: 'var(--reader-accent)', color: 'var(--reader-accent-fg)' }}
-            >
-              <LogIn className="w-6 h-6 shrink-0" aria-hidden="true" />
-              <span>{busy ? 'Waiting for Google...' : 'Sign in with Google'}</span>
-            </button>
-            {error && (
-              <p role="alert" className="text-base font-bold leading-relaxed">
-                {error}
-              </p>
-            )}
-            <p className="text-base leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-              Your comics, place and settings are saved to your account.
+            <h1 className="text-4xl sm:text-5xl font-bold tracking-tight">
+              <a href="/" className="inline-flex items-center gap-4">
+                <img src="/pwa-192x192.png" alt="" className="w-16 h-16 rounded-2xl" />
+                KanaPanel
+              </a>
+            </h1>
+            <p className="text-xl leading-relaxed max-w-lg">
+              Read Japanese manga one panel at a time, with large, clear text and the words spaced out.
             </p>
           </div>
-        )}
+          {state === 'checking' ? (
+            <p role="status" className="text-lg font-semibold min-h-[64px]">
+              Opening...
+            </p>
+          ) : (
+            <div className="space-y-4">
+              {deleted && (
+                <p role="status" className="text-lg font-bold leading-relaxed">
+                  Your account and its data have been deleted.
+                </p>
+              )}
+              <button
+                type="button"
+                data-testid="gate-sign-in"
+                disabled={busy}
+                onClick={() => void signIn()}
+                className="button button-main w-full min-h-[64px] text-lg"
+              >
+                <LogIn aria-hidden="true" />
+                {busy ? 'Waiting for Google...' : 'Sign in with Google'}
+              </button>
+              {error && (
+                <p role="alert" className="text-base font-bold leading-relaxed">
+                  {error}
+                </p>
+              )}
+              <p className="text-base leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+                Your comics, place and settings are saved to your account.
+              </p>
+            </div>
+          )}
+        </div>
+        <img
+          src="/site/panels/1.webp"
+          alt=""
+          width={800}
+          height={880}
+          className="hidden lg:block w-full max-w-md justify-self-end h-auto rounded-2xl border-4"
+          style={{ borderColor: 'var(--reader-accent)' }}
+        />
       </main>
-      <nav aria-label="Legal and help" className="w-full max-w-xl mx-auto pb-6 flex flex-wrap gap-x-6" lang="en">
+      <nav aria-label="Legal and help" className="w-full max-w-xl lg:max-w-6xl mx-auto pb-6 flex flex-wrap gap-x-6">
         {[
           ['Privacy', '/privacy'],
           ['Terms', '/terms'],

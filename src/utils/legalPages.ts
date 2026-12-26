@@ -89,7 +89,7 @@ export function renderPrivacyPolicyHtml(): string {
     <p>KanaPanel is for people aged 18 and over, because the AI services it uses ask for that.</p>
 
     <h2>5. Your Rights &amp; Account Deletion</h2>
-    <p>You can delete your account and all synced personal data directly inside KanaPanel under <strong>Profile &amp; Privacy → Delete My Account</strong>, or follow our <a href="/account-deletion">Account &amp; Data Deletion guide</a>.</p>
+    <p>You can delete your account and all synced personal data directly inside KanaPanel under <strong>Account and privacy → Delete my account</strong>, or follow our <a href="/account-deletion">Account &amp; Data Deletion guide</a>.</p>
 
     <h2>6. Contact &amp; Takedown Requests</h2>
     <p>For privacy questions, data inquiries, or copyright/DMCA takedown requests, please use <strong>Report / DMCA</strong>, under <strong>More</strong> (…) on any shared comic, email <a href="mailto:elgan.sayer@gmail.com">elgan.sayer@gmail.com</a>, or open an issue on the <a href="https://github.com/elgansayer/KanaPanel/issues" rel="noopener noreferrer">KanaPanel GitHub repository</a>.</p>
@@ -145,9 +145,9 @@ export function renderAccountDeletionHtml(): string {
 
     <h2>Steps to Delete Your Account</h2>
     <ol>
-      <li>Open <a href="/app?open=account-deletion">KanaPanel Account &amp; Privacy Settings</a> (or tap <strong>Profile &amp; Privacy</strong> in the app header/gallery).</li>
+      <li>Open <a href="/app?open=account-deletion">KanaPanel Account &amp; Privacy Settings</a> (or tap your photo at the top of KanaPanel).</li>
       <li>Sign in with the Google account you want to delete (if not already signed in).</li>
-      <li>Select the <strong>Account</strong> tab and click <strong>Delete My Account</strong>, then confirm the deletion prompt.</li>
+      <li>Choose <strong>Account and privacy</strong>, then <strong>Delete my account</strong>, then confirm the deletion prompt.</li>
     </ol>
 
     <h2>Data Deleted Immediately</h2>

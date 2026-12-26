@@ -198,8 +198,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       disabled={loading}
       onClick={onClick}
       data-testid={testId}
-      className="w-full sm:w-auto min-h-[52px] px-6 rounded-xl border text-base font-bold disabled:opacity-55"
-      style={{ borderColor: 'var(--reader-text-muted)' }}
+      className="button w-full sm:w-auto"
     >
       {loading ? 'Loading...' : label}
     </button>
@@ -235,6 +234,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
 
       {query && found.length === 0 && <p className="text-lg">No comics match “{searchQuery.trim()}”.</p>}
 
+      <div className={current ? 'grid gap-6 lg:grid-cols-2' : undefined}>
       {current && (
         <section
           aria-label="Continue reading"
@@ -257,8 +257,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
               type="button"
               data-testid="continue-reading-btn"
               onClick={() => onSelectSeries(current.series_slug)}
-              className="w-full sm:w-auto sm:self-start min-h-[52px] px-8 rounded-xl text-lg font-bold"
-              style={{ backgroundColor: 'var(--reader-accent)', color: 'var(--reader-accent-fg)' }}
+              className="button button-main w-full sm:w-auto sm:self-start min-h-[52px] px-8 text-lg"
             >
               {activePlace ? 'Continue' : 'Read'}
             </button>
@@ -267,6 +266,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       )}
 
       {!query && <AddComicBar onReadFromLink={onReadFromLink} onOpenUploadModal={onOpenUploadModal} />}
+      </div>
 
       {(others.length > 0 || hasMoreCloudSeries) && (
         <section aria-labelledby="my-comics-heading" className="space-y-3">

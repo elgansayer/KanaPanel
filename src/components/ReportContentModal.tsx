@@ -82,11 +82,7 @@ export const ReportContentModal: React.FC<ReportContentModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-[48px] px-4 rounded-xl text-sm font-bold"
-                style={{
-                  backgroundColor: 'var(--reader-accent)',
-                  color: 'var(--reader-accent-fg)',
-                }}
+                className="button button-main"
               >
                 Done
               </button>
@@ -108,13 +104,9 @@ export const ReportContentModal: React.FC<ReportContentModalProps> = ({
                 type="button"
                 data-testid="report-signin-btn"
                 onClick={onSignIn}
-                className="min-h-[48px] px-4 rounded-xl text-sm font-bold inline-flex items-center gap-2"
-                style={{
-                  backgroundColor: 'var(--reader-accent)',
-                  color: 'var(--reader-accent-fg)',
-                }}
+                className="button button-main"
               >
-                <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <LogIn aria-hidden="true" />
                 <span>Sign in with Google</span>
               </button>
             </div>
@@ -180,13 +172,9 @@ export const ReportContentModal: React.FC<ReportContentModalProps> = ({
                 type="submit"
                 disabled={submitting}
                 data-testid="submit-community-report-btn"
-                className="w-full min-h-[48px] rounded-xl font-bold text-sm inline-flex items-center justify-center gap-2 disabled:opacity-50"
-                style={{
-                  backgroundColor: 'var(--reader-accent)',
-                  color: 'var(--reader-accent-fg)',
-                }}
+                className="button button-main w-full"
               >
-                <Flag className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <Flag aria-hidden="true" />
                 <span>{submitting ? 'Sending...' : 'Send report'}</span>
               </button>
             </form>

@@ -52,12 +52,7 @@ export const AdminQueue: React.FC<AdminQueueProps> = ({
             disabled={batchConvertState.status === 'running'}
             onClick={() => void onConvertAllCloud(true)}
             data-testid="cloud-convert-all-btn"
-            className="min-h-[48px] px-4 rounded-xl border font-bold text-sm inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-55"
-            style={{
-              borderColor: 'var(--reader-border)',
-              backgroundColor: 'var(--reader-surface)',
-              color: 'var(--reader-text)',
-            }}
+            className="button whitespace-nowrap"
           >
             <Cloud
               className={`w-4 h-4 shrink-0 ${batchConvertState.status === 'running' ? 'animate-pulse' : ''}`}
@@ -66,7 +61,7 @@ export const AdminQueue: React.FC<AdminQueueProps> = ({
             <span>
               {batchConvertState.status === 'running'
                 ? `Converting (${batchConvertState.totalChaptersDiscovered} ch)...`
-                : 'Cloud Convert All'}
+                : 'Convert all with AI'}
             </span>
           </button>
         {batchConvertState.status !== 'idle' && (
@@ -138,13 +133,9 @@ export const AdminQueue: React.FC<AdminQueueProps> = ({
                           setResolvingReportId(null);
                         }
                       }}
-                      className="min-h-[48px] px-3 rounded-xl font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
-                      style={{
-                        backgroundColor: 'var(--reader-accent)',
-                        color: 'var(--reader-accent-fg)',
-                      }}
+                      className="button button-main"
                     >
-                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <Trash2 aria-hidden="true" />
                       <span>Remove Upload &amp; Resolve</span>
                     </button>
                     <button
@@ -158,13 +149,9 @@ export const AdminQueue: React.FC<AdminQueueProps> = ({
                           setResolvingReportId(null);
                         }
                       }}
-                      className="min-h-[48px] px-3 rounded-xl border font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
-                      style={{
-                        borderColor: 'var(--reader-border)',
-                        color: 'var(--reader-text)',
-                      }}
+                      className="button"
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <CheckCircle2 aria-hidden="true" />
                       <span>Dismiss</span>
                     </button>
                   </div>
@@ -178,13 +165,9 @@ export const AdminQueue: React.FC<AdminQueueProps> = ({
                 type="button"
                 disabled={loadingMoreReports}
                 onClick={onLoadMoreReports}
-                className="min-h-[48px] px-4 rounded-xl border text-sm font-bold disabled:opacity-50"
-                style={{
-                  borderColor: 'var(--reader-border)',
-                  color: 'var(--reader-text)',
-                }}
+                className="button"
               >
-                {loadingMoreReports ? 'Loading reports...' : 'Load More Reports'}
+                {loadingMoreReports ? 'Loading reports...' : 'Show more reports'}
               </button>
             </div>
           )}

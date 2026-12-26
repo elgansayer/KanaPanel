@@ -67,13 +67,8 @@ export const AddComicBar: React.FC<AddComicBarProps> = ({ onReadFromLink, onOpen
             type="submit"
             disabled={submitting}
             data-testid="read-link-submit"
-            className="min-h-[52px] px-6 rounded-xl font-bold text-base whitespace-nowrap disabled:opacity-50"
             // Stands out once there is a link to read; until then Continue is the main button
-            style={
-              url
-                ? { backgroundColor: 'var(--reader-accent)', color: 'var(--reader-accent-fg)' }
-                : { border: '2px solid var(--reader-text-muted)' }
-            }
+            className={`button min-h-[52px] whitespace-nowrap ${url ? 'button-main' : ''}`}
           >
             {submitting ? 'Opening link...' : 'Read this link'}
           </button>
@@ -105,10 +100,9 @@ export const AddComicBar: React.FC<AddComicBarProps> = ({ onReadFromLink, onOpen
         type="button"
         onClick={onOpenUploadModal}
         data-testid="open-upload-pipeline-btn"
-        className="w-full sm:w-auto min-h-[52px] px-5 rounded-xl border-2 font-bold text-base inline-flex items-center justify-center gap-2.5"
-        style={{ borderColor: 'var(--reader-text-muted)', color: 'var(--reader-text)' }}
+        className="button w-full sm:w-auto min-h-[52px]"
       >
-        <FileUp className="w-5 h-5 shrink-0" aria-hidden="true" />
+        <FileUp aria-hidden="true" />
         Upload a PDF or images
       </button>
       <details id="gallery-link-sites" className="text-base leading-relaxed sm:flex-1">
