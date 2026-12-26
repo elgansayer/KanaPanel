@@ -5,6 +5,9 @@ const config: CapacitorConfig = {
   appId: 'app.kanapanel.reader',
   appName: 'KanaPanel',
   webDir: 'dist-mobile',
+  // The styles need Chrome 111. An older web view gets a page that says what to update.
+  android: { minWebViewVersion: 111 },
+  server: { errorPath: 'update-webview.html' },
   ios: { contentInset: 'never', allowsLinkPreview: false },
   experimental: {
     ios: {

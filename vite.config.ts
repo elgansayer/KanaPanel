@@ -48,6 +48,14 @@ function mobilePlugins(): Plugin[] {
       },
     },
     {
+      // Not part of the app: Capacitor opens it when the phone's web view is too old.
+      name: 'mobile-update-page',
+      generateBundle() {
+        const fileName = 'update-webview.html';
+        this.emitFile({ type: 'asset', fileName, source: fs.readFileSync(`src/native/${fileName}`, 'utf8') });
+      },
+    },
+    {
       name: 'mobile-woff2-only',
       enforce: 'pre',
       transform(code, id) {

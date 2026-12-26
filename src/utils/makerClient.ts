@@ -34,7 +34,16 @@ const browserTranslator = (): TranslatorApi | undefined => (globalThis as { Tran
 export const deviceCanTranslate = (): boolean => hasPhoneAi || Boolean(browserTranslator());
 
 function withTimeout(ms: number, signal?: AbortSignal): AbortSignal {
-  return signal ? AbortSignal.any([signal, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms);
+  const timeout = AbortSignal.timeout(ms);
+  if (!signal) return timeout;
+  if (AbortSignal.any) return AbortSignal.any([signal, timeout]);
+  // Web views before version 116
+  const either = new AbortController();
+  for (const s of [signal, timeout]) {
+    if (s.aborted) either.abort(s.reason);
+    else s.addEventListener('abort', () => either.abort(s.reason), { once: true });
+  }
+  return either.signal;
 }
 
 const json = (body: unknown, headers: Record<string, string> = {}): RequestInit => ({

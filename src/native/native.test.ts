@@ -14,6 +14,7 @@ import {
   sortPages,
 } from './comicImport';
 import { resolveMediaUrl, setDeviceBase, setImageServer } from './devicePaths';
+import capacitorConfig from '../../capacitor.config';
 import { buildAiReportMailto } from './storeBuild';
 
 const meta = { slug: 'my-comic', title: 'My Comic', author: '', chapterNumber: 2 };
@@ -83,4 +84,10 @@ test('no comics ship with the website or the app', () => {
   assert.deepEqual(library, { default_series: '', series: [] });
   assert.deepEqual(fs.readdirSync(path.resolve('public/data/processed')), ['library.json']);
   assert.equal(fs.existsSync(path.resolve('mobile/public')), false);
+});
+
+test('phones with an old web view get a page that says what to update', () => {
+  const page = fs.readFileSync(path.resolve('src/native', capacitorConfig.server?.errorPath ?? ''), 'utf8');
+  assert.match(page, /https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.google\.android\.webview/);
+  assert.doesNotMatch(page, /<script|var\(--|@layer/);
 });
