@@ -61,6 +61,7 @@ import {
 } from './src/utils/pdfUploadHelper.ts';
 import {
   renderAccountDeletionHtml,
+  renderNotFoundHtml,
   renderSupportHtml,
   renderPrivacyPolicyHtml,
   renderTermsOfUseHtml,
@@ -1604,16 +1605,43 @@ async function startServer() {
   // Public Google Play Store legal & compliance URLs (crawler-friendly static HTML)
   const sendLegalHtml = (res: express.Response, html: string) => {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=3600');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'");
-    res.status(200).send(html);
+    if (!res.hasHeader('Cache-Control')) res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'");
+    res.send(html);
   };
   app.get('/privacy', (_req, res) => sendLegalHtml(res, renderPrivacyPolicyHtml()));
   app.get('/terms', (_req, res) => sendLegalHtml(res, renderTermsOfUseHtml()));
   app.get('/account-deletion', (_req, res) => sendLegalHtml(res, renderAccountDeletionHtml()));
   app.get('/support', (_req, res) => sendLegalHtml(res, renderSupportHtml()));
   // Policy pages for the phone apps (also published from docs/ by GitHub Pages)
-  app.use('/app', express.static(path.resolve(__dirname, 'docs'), { maxAge: '1h' }));
+  for (const page of ['privacy', 'account-deletion']) {
+    app.use(`/app/${page}`, express.static(path.resolve(__dirname, 'docs', page), { maxAge: '1h' }));
+  }
+
+  // The landing page. The reader itself is at /app.
+  const siteDir = path.resolve(__dirname, 'site');
+  app.get(['/', '/index.html'], (req, res) => {
+    // Links from before the reader moved, such as /?open=account-deletion and Stripe's return address
+    if (req.query.open || req.query.billing) {
+      res.redirect(302, `/app${req.originalUrl.slice(req.originalUrl.indexOf('?'))}`);
+      return;
+    }
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.setHeader('Content-Security-Policy', "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    res.sendFile(path.join(siteDir, 'index.html'));
+  });
+  app.use('/site', express.static(siteDir, { maxAge: '1h', index: false }));
+  app.get('/robots.txt', (_req, res) => {
+    res.type('text/plain').send('User-agent: *\nDisallow: /api/\nDisallow: /data/\nSitemap: https://kanapanel.com/sitemap.xml\n');
+  });
+  app.get('/sitemap.xml', (_req, res) => {
+    const urls = ['', 'privacy', 'terms', 'support', 'account-deletion', 'app/privacy/'].map(
+      (page) => `<url><loc>https://kanapanel.com/${page}</loc></url>`
+    );
+    res
+      .type('application/xml')
+      .send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join('')}</urlset>`);
+  });
 
   // Stripe Webhook MUST receive raw request bytes before express.json() parses the body.
   app.post(
@@ -1840,8 +1868,8 @@ async function startServer() {
     const params = new URLSearchParams();
     params.set('mode', 'payment');
     params.set('client_reference_id', verifiedUser.uid);
-    params.set('success_url', `${baseOrigin}/?billing=success&session_id={CHECKOUT_SESSION_ID}`);
-    params.set('cancel_url', `${baseOrigin}/?billing=cancelled`);
+    params.set('success_url', `${baseOrigin}/app?billing=success&session_id={CHECKOUT_SESSION_ID}`);
+    params.set('cancel_url', `${baseOrigin}/app?billing=cancelled`);
     params.set('metadata[uid]', verifiedUser.uid);
     params.set('metadata[packId]', pack.id);
     params.set('metadata[credits]', String(pack.credits));
@@ -4325,9 +4353,12 @@ async function startServer() {
     const distAssetsDir = path.join(distDir, 'assets');
     app.use('/assets', express.static(distAssetsDir, { maxAge: '1y', immutable: true }));
     app.use(express.static(distDir, { maxAge: '5m', index: false }));
-    app.get('*', (_req, res) => {
+    app.get(['/app', '/app/*'], (_req, res) => {
       res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distDir, 'index.html'));
+    });
+    app.use((_req, res) => {
+      sendLegalHtml(res.status(404).setHeader('Cache-Control', 'no-cache'), renderNotFoundHtml());
     });
   }
 

@@ -107,7 +107,7 @@ const shot = async (tab, name) => {
   if (shots) await tab.screenshot({ path: `${shots}/${String(++shotNumber).padStart(2, '0')}-${name}.png` });
 };
 const problems = [];
-async function openDevice(viewport, options = {}, prepare = async () => site) {
+async function openDevice(viewport, options = {}, prepare = async () => `${site}/app`) {
   const context = await browser.newContext({ viewport, serviceWorkers: 'block', ...options });
   context.setDefaultTimeout(10_000);
   const tab = await context.newPage();
@@ -222,6 +222,37 @@ try {
   );
   assert.equal(community.status, 403, 'the community gallery must need a sign-in');
   step(`signed out: ${closed.length} addresses and the community gallery are closed`);
+
+  // --- The front page and the pages around the reader ---
+  for (const [from, to] of [
+    ['/?open=account-deletion', '/app?open=account-deletion'],
+    ['/?billing=success&session_id=x', '/app?billing=success&session_id=x'],
+  ]) {
+    const res = await fetch(site + from, { redirect: 'manual' });
+    assert.deepEqual([res.status, res.headers.get('location')], [302, to]);
+  }
+  for (const path of ['/privacy', '/terms', '/support', '/account-deletion', '/app/privacy/', '/app/account-deletion/', '/robots.txt', '/sitemap.xml']) {
+    assert.equal((await fetch(site + path)).status, 200, `${path} opens without an account`);
+  }
+  for (const width of [360, 1360]) {
+    const front = await openDevice({ width, height: 800 }, {}, async () => site);
+    const pictures = await front.locator('img, video').evaluateAll((all) => all.flatMap((el) => [el.currentSrc || el.src, el.poster].filter(Boolean)));
+    for (const src of new Set([...pictures, `${site}/site/app.mp4`, `${site}/site/share.png`])) {
+      assert.equal((await fetch(src)).status, 200, `the front page shows ${src}`);
+    }
+    await front.locator('#next').click();
+    await front.locator('#line button').first().click();
+    await front.locator('#meaning').filter({ hasText: 'nyaa: meow' }).waitFor();
+    await shot(front, `front-page-${width}`);
+    await front.locator('#size').fill('200');
+    const wide = await front.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    assert.ok(wide <= 0, `the front page at 200% is ${wide}px too wide on a ${width}px screen`);
+    await front.getByRole('link', { name: 'Open the reader' }).filter({ visible: true }).first().click();
+    await front.getByTestId('gate-sign-in').waitFor();
+    assert.equal(new URL(front.url()).pathname, '/app');
+    await front.context().close();
+  }
+  step('the front page works at normal and double text size, and leads to the reader');
 
   const phone = await openDevice({ width: 390, height: 844 }, { hasTouch: true, isMobile: true });
   await phone.getByTestId('gate-sign-in').waitFor();
@@ -898,7 +929,7 @@ try {
   await phone.keyboard.press('Escape');
   step('the reader chooses who makes the voice and the translation, and only that maker gets the text');
 
-  // KanaPanel's own translation can be reported from the phone app
+  // What AI wrote can be reported from inside the phone app
   const appBubble = app.getByTestId('panel-bubble-hotspot-1-1');
   for (let i = 0; i < 12 && !(await appBubble.isVisible()); i++) {
     await app.getByTestId('panel-lab-prev-btn').click();
@@ -906,10 +937,25 @@ try {
   }
   if (!(await dialogueText(app).count())) await appBubble.click();
   await app.getByTestId('panel-lab-translate-btn').click();
-  await app.getByRole('link', { name: 'Report this translation' }).waitFor();
-  await shot(app, 'app-sentence');
+  await app.getByTestId('inspect-report').click();
+  await shot(app, 'app-report');
+  await app.getByTestId('report-offensive').click();
+  await app.getByTestId('inspect-saved-note').filter({ hasText: 'Report sent' }).waitFor();
+  const reports = await fetch(
+    `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/aiReports`,
+    { headers: { Authorization: 'Bearer owner' } }
+  ).then((r) => r.json());
+  assert.equal(reports.documents.length, 1);
+  assert.equal(reports.documents[0].fields.reason.stringValue, 'offensive');
+  assert.ok(reports.documents[0].fields.translation.stringValue);
+  const refused = await phone.evaluate(async () => {
+    const { sendAiReport, loadAiReports } = await import('/src/services/aiReports.ts');
+    const report = { reason: 'wrong', kana: 'a', original: 'a', translation: 'a', maker: 'a' };
+    return Promise.all([sendAiReport('somebodyElse', report), loadAiReports()].map((job) => job.then(() => 'allowed', () => 'refused')));
+  });
+  assert.deepEqual(refused, ['refused', 'refused'], 'readers cannot report as somebody else, nor read all reports');
   await app.keyboard.press('Escape');
-  step('only KanaPanel\'s own translation has a report button');
+  step('a translation is reported without leaving the app');
 
   const readerCookies = await phone.context().cookies();
   assert.ok(readerCookies.find((c) => c.name === 'kanapanel_session')?.httpOnly);
@@ -923,7 +969,7 @@ try {
   assert.equal(await phone.evaluate(() => JSON.stringify(localStorage).includes('reader-own-key')), false);
   step('signing out closes the comics and removes the own key');
 
-  const unexpected = problems.filter((p) => !/401|Failed to load resource|WebSocket|fonts\.g/.test(p));
+  const unexpected = problems.filter((p) => !/401|Failed to load resource|WebSocket|fonts\.g|permission/i.test(p));
   assert.deepEqual(unexpected, []);
   step('no errors in the browser');
 } catch (err) {

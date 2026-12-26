@@ -91,8 +91,8 @@ export default defineConfig(({ mode }) => {
           display: 'standalone',
           orientation: 'any',
           categories: ['education', 'books'],
-          start_url: '/',
-          scope: '/',
+          start_url: '/app',
+          scope: '/app',
           icons: [
             {
               src: '/pwa-192x192.png',
@@ -116,17 +116,9 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          navigateFallbackDenylist: [
-            /^\/__\/auth/,
-            /^\/__\/firebase/,
-            /^\/api\//,
-            /^\/\.well-known\//,
-            /^\/privacy\/?$/,
-            /^\/terms\/?$/,
-            /^\/account-deletion\/?$/,
-            /^\/support\/?$/,
-            /^\/app(\/|$)/,
-          ],
+          // The landing page and the policy pages come from the server; only /app is the reader
+          directoryIndex: null,
+          navigateFallbackAllowlist: [/^\/app\/?(\?|$)/],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webp,json,woff,woff2}'],
           runtimeCaching: [
             {

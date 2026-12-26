@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KanaPanel: Japanese comics, large enough to read</title>
+<meta name="description" content="A free, open-source Japanese comic reader for people with low vision and people learning Japanese. One panel at a time, with the words in big, spaced kana.">
+<meta name="theme-color" content="#ffe600">
+<link rel="canonical" href="https://kanapanel.com/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kanapanel.com/">
+<meta property="og:title" content="KanaPanel: Japanese comics, large enough to read">
+<meta property="og:description" content="One panel at a time, with the words in big, spaced kana. Tap a word to hear it and see what it means.">
+<meta property="og:image" content="https://kanapanel.com/site/share.png">
+<meta property="og:image:alt" content="KanaPanel. A cat in a box says meow in large spaced kana.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/site/icon.png">
+<link rel="apple-touch-icon" href="/site/icon.png">
+<link rel="preload" href="/site/fonts/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site/style.css">
+<script type="module" src="/site/reader.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top">
+  <a class="brand" href="/"><img src="/site/icon.png" width="56" height="56" alt=""> KanaPanel</a>
+  <a class="button small" href="/app">Open the reader</a>
+</header>
+
+<main id="main">
+<section class="hero">
+  <div class="says">
+    <h1>Japanese comics, large enough to read</h1>
+    <p>KanaPanel shows one panel at a time and writes the words under it in big, spaced kana. Tap a word to hear it and see what it means.</p>
+    <p class="actions"><a class="button" href="/app">Open the reader</a> <a class="button plain" href="#android">Get the Android app</a></p>
+    <p class="note">Free, with no adverts. Made for people with low vision and people learning Japanese.</p>
+  </div>
+
+  <section class="reader" aria-label="Try it with a short comic">
+    <img id="picture" src="/site/panels/1.webp" width="800" height="880" alt="A girl with an umbrella looks up at the rain in a town street.">
+    <div class="words">
+      <p id="line" lang="ja">あ、 あめ だ。</p>
+      <p id="meaning" role="status">Oh, it’s raining.</p>
+    </div>
+    <div class="bar" hidden>
+      <span id="count">1 of 5</span>
+      <button id="listen" type="button" hidden>Listen</button>
+      <button id="back" type="button">Back</button>
+      <button id="next" type="button" class="strong">Next</button>
+    </div>
+  </section>
+</section>
+
+<section class="compare">
+  <div>
+    <h2>The same comic on the same phone</h2>
+    <p>A page is drawn for paper. On a phone its words shrink until they are gone, and zooming means dragging the page around for every bubble.</p>
+    <p>KanaPanel cuts the page into its panels, keeps them in reading order and writes the words out for you.</p>
+  </div>
+  <div class="phones">
+    <figure>
+      <div class="phone"><img src="/site/panels/page.webp" width="1014" height="1656" loading="lazy" alt="A whole comic page squeezed onto a phone. The words are too small to read."></div>
+      <figcaption>A whole page. The words are tiny.</figcaption>
+    </figure>
+    <figure>
+      <div class="phone"><img src="/site/app-read.webp" width="720" height="1280" loading="lazy" alt="KanaPanel shows one panel of the same page, with its words in large kana underneath."></div>
+      <figcaption>KanaPanel. One panel, and words as big as you need.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="fit" id="fit" hidden>
+  <h2>Set it up for your own eyes</h2>
+  <p>Try the colours and the text size here. This whole page follows, as the reader does.</p>
+  <fieldset class="themes">
+    <legend>Colours</legend>
+    <label><input type="radio" name="theme" value="" checked> Black on yellow</label>
+    <label><input type="radio" name="theme" value="dark"> White on black</label>
+    <label><input type="radio" name="theme" value="yellow"> Yellow on black</label>
+    <label><input type="radio" name="theme" value="light"> Black on white</label>
+    <label><input type="radio" name="theme" value="sepia"> Sepia</label>
+  </fieldset>
+  <label class="size" for="size">Text size <output id="size-now" for="size">100%</output></label>
+  <input id="size" type="range" min="100" max="200" step="10" value="100">
+</section>
+
+<section class="watch">
+  <div>
+    <h2>What you can do with it</h2>
+    <dl>
+      <dt>See each word</dt>
+      <dd>Spaces show where words start and end. Turn kanji, romaji and English on or off, one by one.</dd>
+      <dt>Hear it</dt>
+      <dd>Listen to a word or a whole speech bubble, at the speed you choose.</dd>
+      <dt>Zoom anywhere</dt>
+      <dd>Pinch the picture or the text. The reader works with your phone’s large text setting.</dd>
+      <dt>Keep what you learn</dt>
+      <dd>Save words and sentences, test yourself, and export them to Anki.</dd>
+      <dt>Choose who translates and speaks</dt>
+      <dd>Use KanaPanel, your phone’s own AI, or your own key from companies such as Google, OpenAI and Anthropic.</dd>
+    </dl>
+  </div>
+  <figure>
+    <video controls playsinline preload="none" poster="/site/app-video.webp" width="720" height="1280" aria-label="KanaPanel on an Android phone. The video has no sound."><source src="/site/app.mp4" type="video/mp4"></video>
+    <figcaption>KanaPanel on an Android phone. No sound.</figcaption>
+  </figure>
+</section>
+
+<section class="bring">
+  <h2>Bring your own comics</h2>
+  <p>KanaPanel comes with no comics. You choose what to read.</p>
+  <ul>
+    <li><strong>Page images or a PDF</strong> that you own or may use.</li>
+    <li><strong>A link</strong>, on this website, to a chapter that a supported Japanese publisher offers free. KanaPanel names the author and links to the original.</li>
+    <li><strong>Comics you prepared yourself</strong> with our free <a href="https://github.com/elgansayer/KanaPanel/tree/main/pipeline">command-line tool</a>.</li>
+  </ul>
+  <p>AI can find the panels, read the Japanese and translate it. One conversion is free for each account, and after that you can use your own Gemini key. AI makes mistakes.</p>
+</section>
+
+<section class="android" id="android">
+  <h2>The Android app</h2>
+  <p>The app keeps your comics on your phone and works offline. You can read without an account.</p>
+  <p>It is in testing and not on Google Play for everyone yet. Join the testers’ group with the Google account you use on your phone, and we will write to you when you can install it.</p>
+  <p class="actions"><a class="button" href="https://groups.google.com/g/kanapanel-testers">Join the testers</a></p>
+</section>
+
+<section class="ask">
+  <h2>Questions</h2>
+  <h3>What does it cost?</h3>
+  <p>Nothing. There are no adverts, and the code is <a href="https://github.com/elgansayer/KanaPanel">open source</a>.</p>
+  <h3>Do I need an account?</h3>
+  <p>On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.</p>
+  <h3>Who sees my comics?</h3>
+  <p>Only you, unless you choose to share one on this website. When you ask AI to read a comic, its pages go to our server and to Google.</p>
+</section>
+</main>
+
+<footer>
+  <ul>
+    <li><a href="/privacy">Privacy on the website</a></li>
+    <li><a href="/app/privacy/">Privacy in the app</a></li>
+    <li><a href="/terms">Terms</a></li>
+    <li><a href="/account-deletion">Delete your account</a></li>
+    <li><a href="/support">Help and contact</a></li>
+  </ul>
+  <p>The comic on this page is KanaPanel’s own and was drawn with the help of AI.</p>
+</footer>
+</body>
+</html>

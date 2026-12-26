@@ -21,6 +21,7 @@ COPY --from=build /app/dist ./dist
 COPY --from=build /app/server.js /app/package.json /app/firebase-applet-config.json ./
 COPY public/data ./public/data
 COPY docs ./docs
+COPY site ./site
 RUN mkdir data && chown node:node data
 USER node
 VOLUME /app/data

@@ -4,111 +4,47 @@
  * Served directly by Express without requiring client-side JS execution.
  */
 
+/** The look comes from the landing page's stylesheet, `site/style.css`. */
 function renderLegalLayout(title: string, subtitle: string, bodyHtml: string): string {
   return `<!doctype html>
-<html lang="en">
+<html lang="en-GB">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${title} — KanaPanel</title>
+  <title>${title}: KanaPanel</title>
   <meta name="description" content="${subtitle}" />
-  <meta name="theme-color" content="#000000" />
-  <style>
-    :root { color-scheme: dark; }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: #050505;
-      color: #f4f4f5;
-      line-height: 1.65;
-      padding: 2rem 1.25rem 4rem;
-    }
-    main {
-      max-width: 760px;
-      margin: 0 auto;
-    }
-    header {
-      border-bottom: 1px solid #27272a;
-      padding-bottom: 1.25rem;
-      margin-bottom: 2rem;
-    }
-    nav {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.75rem 1.25rem;
-      margin-bottom: 1.25rem;
-      font-size: 0.92rem;
-    }
-    a {
-      color: #facc15;
-      text-decoration: underline;
-      text-underline-offset: 3px;
-    }
-    a:hover { color: #fef08a; }
-    h1 {
-      margin: 0 0 0.5rem;
-      font-size: 2rem;
-      line-height: 1.2;
-      color: #ffffff;
-    }
-    h2 {
-      margin: 2rem 0 0.65rem;
-      font-size: 1.25rem;
-      color: #ffffff;
-    }
-    p, li { color: #d4d4d8; font-size: 1rem; }
-    ul, ol { padding-left: 1.35rem; }
-    li { margin-bottom: 0.45rem; }
-    .subtitle { color: #a1a1aa; margin: 0; }
-    .card {
-      background: #111113;
-      border: 1px solid #27272a;
-      border-radius: 12px;
-      padding: 1.25rem 1.4rem;
-      margin: 1.25rem 0;
-    }
-    .cta {
-      display: inline-block;
-      margin-top: 0.75rem;
-      padding: 0.75rem 1.25rem;
-      background: #ffffff;
-      color: #050505;
-      font-weight: 700;
-      border-radius: 10px;
-      text-decoration: none;
-    }
-    .cta:hover { background: #e4e4e7; color: #050505; }
-    footer {
-      margin-top: 3rem;
-      padding-top: 1.25rem;
-      border-top: 1px solid #27272a;
-      font-size: 0.88rem;
-      color: #a1a1aa;
-    }
-  </style>
+  <link rel="icon" href="/site/icon.png" />
+  <link rel="stylesheet" href="/site/style.css" />
 </head>
-<body>
+<body class="doc">
+  <header class="top">
+    <a class="brand" href="/"><img src="/site/icon.png" width="56" height="56" alt="" /> KanaPanel</a>
+    <a class="button small" href="/app">Open the reader</a>
+  </header>
   <main>
-    <header>
-      <nav aria-label="Legal navigation">
-        <a href="/">Open KanaPanel App</a>
-        <a href="/privacy">Privacy Policy</a>
-        <a href="/terms">Terms of Use &amp; DMCA</a>
-        <a href="/account-deletion">Account &amp; Data Deletion</a>
-        <a href="/support">Support</a>
-      </nav>
-      <h1>${title}</h1>
-      <p class="subtitle">${subtitle}</p>
-    </header>
+    <h1>${title}</h1>
+    <p>${subtitle}</p>
     ${bodyHtml}
-    <footer>
-      KanaPanel — Open-Source Accessible Japanese Manga &amp; PDF Reader ·
-      <a href="https://github.com/elgansayer/KanaPanel" rel="noopener noreferrer">GitHub Repository</a>
-    </footer>
   </main>
+  <footer>
+    <ul>
+      <li><a href="/privacy">Privacy</a></li>
+      <li><a href="/terms">Terms</a></li>
+      <li><a href="/account-deletion">Delete your account</a></li>
+      <li><a href="/support">Help</a></li>
+      <li><a href="https://github.com/elgansayer/KanaPanel" rel="noopener noreferrer">Source code</a></li>
+    </ul>
+  </footer>
 </body>
 </html>`;
+}
+
+export function renderNotFoundHtml(): string {
+  return renderLegalLayout(
+    'This page does not exist',
+    'The address may be old or mistyped.',
+    '<p>Go to the <a href="/">front page</a>, or <a href="/app">open the reader</a>.</p>'
+  );
 }
 
 export function renderPrivacyPolicyHtml(): string {
@@ -203,12 +139,12 @@ export function renderAccountDeletionHtml(): string {
     <section class="card">
       <strong>Instant In-App Self-Service Deletion</strong>
       <p>You can permanently delete your KanaPanel account and all personal cloud data in under 30 seconds directly inside the app — no support ticket required.</p>
-      <a class="cta" href="/?open=account-deletion">Open Account Deletion in KanaPanel →</a>
+      <a class="button" href="/app?open=account-deletion">Open Account Deletion in KanaPanel</a>
     </section>
 
     <h2>Steps to Delete Your Account</h2>
     <ol>
-      <li>Open <a href="/?open=account-deletion">KanaPanel Account &amp; Privacy Settings</a> (or tap <strong>Profile &amp; Privacy</strong> in the app header/gallery).</li>
+      <li>Open <a href="/app?open=account-deletion">KanaPanel Account &amp; Privacy Settings</a> (or tap <strong>Profile &amp; Privacy</strong> in the app header/gallery).</li>
       <li>Sign in with the Google account you want to delete (if not already signed in).</li>
       <li>Select the <strong>Account</strong> tab and click <strong>Delete My Account</strong>, then confirm the deletion prompt.</li>
     </ol>
@@ -238,13 +174,13 @@ export function renderSupportHtml(): string {
     </section>
 
     <h2>Read from a link</h2>
-    <p>Open the <strong>Gallery</strong>, sign in, paste the address of a free episode and choose <strong>Make it readable</strong>. Reading the text can take a minute or two.</p>
+    <p>In the reader, open <strong>My comics</strong>, paste the address of a free episode and choose <strong>Read this link</strong>. Reading the text can take a minute or two.</p>
 
     <h2>Upload your own comic</h2>
-    <p>In the <strong>Gallery</strong>, choose the upload button and pick a PDF or page images.</p>
+    <p>In <strong>My comics</strong>, choose <strong>Upload a PDF or images</strong>.</p>
 
     <h2>Delete a comic</h2>
-    <p>In the <strong>Gallery</strong>, choose <strong>Delete comic</strong> on its card.</p>
+    <p>In <strong>My comics</strong>, open the <strong>…</strong> menu of the comic and choose <strong>Delete comic</strong>.</p>
 
     <h2>Phone apps</h2>
     <p>Read the <a href="/app/privacy/">app privacy policy</a> or <a href="/app/account-deletion/">delete an app account</a>.</p>

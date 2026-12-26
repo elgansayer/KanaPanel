@@ -1,0 +1,112 @@
+@font-face{font-family:"Atkinson Hyperlegible Next";src:url(fonts/atkinson-hyperlegible-next.woff2) format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:"BIZ UDPGothic";src:url(fonts/biz-udpgothic-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"BIZ UDPGothic";src:url(fonts/biz-udpgothic-700.woff2) format("woff2");font-weight:700;font-display:swap}
+
+:root{
+  --field:#ffe600;--ink:#000;--paper:#fff;--paper-ink:#000;--focus:#0033cc;--grow:1;
+  --rule:clamp(5px,.7vw,9px);--side:clamp(1.1rem,5vw,4.5rem);
+  font-size:calc(100% * var(--grow));
+}
+:root[data-theme=dark]{--field:#000;--ink:#fff;--paper:#000;--paper-ink:#fff;--focus:#ffe600}
+:root[data-theme=yellow]{--field:#000;--ink:#ffe600;--paper:#000;--paper-ink:#ffe600;--focus:#fff}
+:root[data-theme=light]{--field:#fff;--ink:#000;--paper:#fff;--paper-ink:#000}
+:root[data-theme=sepia]{--field:#f5ecd7;--ink:#231a10;--paper:#fdf8ee;--paper-ink:#231a10;--focus:#7c3f00}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--field);color:var(--ink);font:500 1.3rem/1.55 "Atkinson Hyperlegible Next",system-ui,sans-serif;overflow-wrap:break-word}
+[lang=ja]{font-family:"BIZ UDPGothic","Noto Sans JP",sans-serif}
+h1,h2,h3{line-height:1.08;margin:0;text-wrap:balance;letter-spacing:-.015em}
+h1{font-size:clamp(2.5rem,1.6rem + 2.8vw,4.3rem);font-weight:800}
+h2{font-size:clamp(2rem,1.4rem + 2.4vw,3.4rem);font-weight:800;margin-bottom:.6em}
+h3{font-size:1.5rem;font-weight:700;margin-top:1.4em}
+p{margin:.8em 0;max-width:36em}
+a{color:inherit;text-decoration-thickness:.12em;text-underline-offset:.18em}
+:focus-visible{outline:5px solid var(--focus);outline-offset:4px;border-radius:4px}
+img,video{display:block;max-width:100%;height:auto}
+.skip{position:absolute;left:-999px}
+.skip:focus{left:1rem;top:1rem;background:var(--paper);color:var(--paper-ink);padding:1rem;z-index:2}
+
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.8rem;padding:1rem var(--side)}
+/* Measured against the text size the reader chose, which @media does not see */
+body{container-type:inline-size}
+
+.brand{display:flex;align-items:center;gap:.6rem;font-size:1.6rem;font-weight:800;text-decoration:none}
+.brand img{border:3px solid var(--ink);border-radius:14px}
+.button{display:inline-block;padding:.75em 1.15em;background:var(--ink);color:var(--field);border:4px solid var(--ink);font-weight:700;text-decoration:none;line-height:1.2}
+.button.plain{background:transparent;color:var(--ink)}
+.button.small{padding:.55em .9em}
+.button:hover{text-decoration:underline}
+.actions{display:flex;flex-wrap:wrap;gap:.8rem;margin-top:1.4em}
+.note{font-size:1.15rem}
+
+main>section{padding:clamp(3rem,7vw,6.5rem) var(--side)}
+main>section+section{border-top:var(--rule) solid var(--ink)}
+
+/* The page opens as a comic does: somebody speaks, and the picture is beside them */
+main>.hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr));gap:clamp(2.5rem,5vw,5rem);align-items:start;padding-top:1.5rem}
+.says{position:relative;background:var(--paper);color:var(--paper-ink);border:var(--rule) solid var(--ink);border-radius:clamp(2.2rem,5vw,4.5rem);padding:clamp(1.6rem,4vw,3.6rem)}
+.says::after{content:"";position:absolute;right:calc(-3.2rem + 1px);top:9rem;width:3.2rem;height:3.4rem;background:var(--ink);clip-path:polygon(0 0,100% 78%,0 100%)}
+.says::before{content:"";position:absolute;right:-2.3rem;top:9.6rem;width:3rem;height:2rem;background:var(--paper);clip-path:polygon(0 0,86% 78%,0 100%);z-index:1}
+.says .button{background:var(--paper-ink);color:var(--paper);border-color:var(--paper-ink)}
+.says .button.plain{background:transparent;color:var(--paper-ink)}
+
+.reader{border:var(--rule) solid var(--ink);background:#000;color:#fff;width:100%}
+.reader>img{width:100%;max-height:50vh;min-height:14rem;object-fit:cover;object-position:top;background:#fff}
+.words{padding:1rem 1.2rem .4rem;min-height:9.5rem}
+#line{font-size:clamp(2.1rem,1.5rem + 2vw,3.1rem);line-height:1.5;margin:0;font-weight:700;letter-spacing:.03em}
+#line button{all:unset;cursor:pointer;text-decoration:underline dotted .08em;text-underline-offset:.24em;padding:0 .06em}
+#line button:hover,#line button[aria-current]{background:#ffe600;color:#000;text-decoration:none}
+#line button:focus-visible{outline:5px solid #ffe600;outline-offset:3px}
+#meaning{font-size:1.45rem;margin:.2em 0 .5em;font-weight:600}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;padding:.7rem 1.2rem 1.1rem}
+.bar[hidden]{display:none}
+.bar button{font:700 1.15rem/1.2 "Atkinson Hyperlegible Next",system-ui,sans-serif;min-height:3.2rem;padding:.4rem 1.1rem;background:#000;color:#fff;border:3px solid #fff;cursor:pointer}
+.bar .strong{background:#fff;color:#000}
+.bar button:disabled{opacity:.45;cursor:default}
+.bar :focus-visible{outline-color:#ffe600}
+#count{margin-right:auto;font-weight:700}
+
+.compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:1.5rem clamp(2rem,4vw,4rem)}
+.phones{display:flex;flex-wrap:wrap;gap:2rem clamp(1.25rem,2.5vw,3rem)}
+figure{margin:0}
+figcaption{margin-top:.9rem;font-weight:700;max-width:17rem}
+.phone{width:min(14.5rem,80vw);aspect-ratio:9/16;border:var(--rule) solid var(--ink);border-radius:2rem;overflow:hidden;background:#000;display:grid;place-items:center}
+.phone img{width:100%}
+
+fieldset{border:0;padding:0;margin:1.6rem 0;display:flex;flex-wrap:wrap;gap:.7rem}
+legend,.size{font-weight:700;font-size:1.4rem;padding:0;margin-bottom:.6rem}
+.themes label{display:flex;align-items:center;gap:.6rem;padding:.7rem 1.1rem;border:4px solid var(--ink);background:var(--paper);color:var(--paper-ink);font-weight:700;cursor:pointer}
+.themes label:has(:checked){background:var(--ink);color:var(--field)}
+.themes label:has(:focus-visible){outline:5px solid var(--focus);outline-offset:4px}
+.themes input{width:1.4rem;height:1.4rem;accent-color:var(--field);outline:0}
+.size{display:block}
+input[type=range]{width:min(100%,34rem);height:3rem;accent-color:var(--ink)}
+
+main>.watch{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:clamp(2.5rem,6vw,6rem);align-items:start}
+.watch figure{max-width:22rem;justify-self:center;width:100%}
+video{width:100%;border:var(--rule) solid var(--ink);border-radius:2rem;background:#000}
+dl{margin:0}
+dt{font-size:1.5rem;font-weight:700;line-height:1.2}
+dd{margin:.25em 0 1.3em;max-width:32em}
+.bring ul{padding-left:1.2em;max-width:36em}
+.bring li{margin:.7em 0}
+main>.android{background:var(--ink);color:var(--field)}
+.android .button{background:var(--field);color:var(--ink);border-color:var(--field)}
+.android :focus-visible{outline-color:#fff}
+footer{padding:2.5rem var(--side) 4rem;border-top:var(--rule) solid var(--ink)}
+footer ul{list-style:none;padding:0;margin:0 0 1.5rem;display:flex;flex-wrap:wrap;gap:.4rem 2rem}
+footer a{display:inline-block;padding:.35em 0;font-weight:700}
+
+@container (max-width:62rem){
+  .says::after{right:auto;left:4rem;top:100%;width:3.4rem;height:3rem;clip-path:polygon(0 0,100% 0,70% 100%)}
+  .says::before{right:auto;left:calc(4rem + .55rem);top:calc(100% - 2px);width:2.2rem;height:2rem;clip-path:polygon(0 0,100% 0,72% 100%)}
+}
+@container (max-width:30rem){.top .button{display:none}.says{border-radius:2rem;padding:1.5rem 1.2rem}.says .button{width:100%;text-align:center}}
+
+/* Privacy, terms, help */
+.doc main{padding:1rem var(--side) 4rem}
+.doc h1{font-size:clamp(2.2rem,1.4rem + 3vw,3.6rem);max-width:16em}
+.doc h2{font-size:1.8rem;margin:1.8em 0 .4em}
+.doc ul,.doc ol{padding-left:1.3em;max-width:36em}
+.doc li{margin:.5em 0}
+.doc footer ul{padding:0;max-width:none}
