@@ -35,10 +35,10 @@ async function options(page, name, change) {
     await dialog.getByTestId(`options-${name}`).click();
   }
   await change(dialog);
-  await dialog.getByRole('button', { name: 'Close options' }).click();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await dialog.waitFor({ state: 'detached' });
 }
-const textSize = (px) => (dialog) => dialog.getByRole('slider', { name: 'Text Size', exact: true }).fill(String(px));
+const textSize = (px) => (dialog) => dialog.getByRole('slider', { name: 'Text size', exact: true }).fill(String(px));
 const theme = (name) => (dialog) => dialog.getByRole('button', { name }).first().click();
 async function next(page) {
   const now = await id(page, 'panel-lab-dialogue-text').textContent();
@@ -56,6 +56,13 @@ async function begin(screen) {
   if (!(await id(page, 'panel-lab-swipe-stage').count())) await shown(id(page, 'reader-mode-switch').or(page.getByRole('button', { name: 'Panel Lab' }))).click();
   await phone.tap(page, id(page, 'panel-bubble-hotspot-1-1'));
   await id(page, 'panel-lab-dialogue-text').waitFor();
+  // A phone goes to full screen by itself, a large tablet does not
+  if (!(await id(page, 'panel-lab-display').count())) {
+    await phone.tap(page, id(page, 'panel-lab-menu-btn'));
+    await phone.tap(page, id(page, 'panel-lab-full-screen'));
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+  }
   return page;
 }
 
@@ -173,10 +180,10 @@ async function video() {
     await say('Make the text as large as you need');
     await phone.tap(page, id(page, 'panel-lab-display'));
     await settle(page, 900);
-    const slider = page.getByRole('dialog').getByRole('slider', { name: 'Text Size', exact: true });
+    const slider = page.getByRole('dialog').getByRole('slider', { name: 'Text size', exact: true });
     for (let px = 38; px <= 60; px += 2) { await slider.fill(String(px)); await settle(page, 60); }
     await settle(page, 500);
-    await phone.tap(page, page.getByRole('dialog').getByRole('button', { name: 'Close options' }));
+    await phone.tap(page, page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }));
     await settle(page, 2500);
     await say('Choose your colours');
     await phone.tap(page, id(page, 'panel-lab-display'));
@@ -187,7 +194,7 @@ async function video() {
     await settle(page, 700);
     await phone.tap(page, page.getByRole('dialog').getByRole('button', { name: /Yellow/i }).first());
     await settle(page, 900);
-    await phone.tap(page, page.getByRole('dialog').getByRole('button', { name: 'Close options' }));
+    await phone.tap(page, page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }));
     await settle(page, 2500);
   });
   phone.shell('settings put system show_touches 0');
