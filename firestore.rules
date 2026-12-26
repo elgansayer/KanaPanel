@@ -391,6 +391,27 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(reportId);
     }
 
+    // --- Collection: /aiReports/{reportId} (Translations readers reported; 100 places for each account) ---
+    match /aiReports/{reportId} {
+      allow get, list: if isAdmin() || (isVerifiedUser() && resource.data.reporterId == request.auth.uid);
+
+      allow create, update: if isVerifiedUser()
+        && reportId.matches('^[a-zA-Z0-9_\\-]{1,128}_[0-9]{1,2}$')
+        && reportId[0:request.auth.uid.size() + 1] == request.auth.uid + '_'
+        && reportId.size() <= request.auth.uid.size() + 3
+        && incoming().keys().hasAll(['reporterId', 'reason', 'kana', 'original', 'translation', 'maker', 'createdAt'])
+        && incoming().keys().hasOnly(['reporterId', 'reason', 'kana', 'original', 'translation', 'maker', 'createdAt'])
+        && incoming().reporterId == request.auth.uid
+        && incoming().reason in ['offensive', 'wrong']
+        && incoming().kana is string && incoming().kana.size() <= 1000
+        && incoming().original is string && incoming().original.size() <= 1000
+        && incoming().translation is string && incoming().translation.size() <= 2000
+        && incoming().maker is string && incoming().maker.size() <= 40
+        && incoming().createdAt == request.time;
+
+      allow delete: if isAdmin() || (isVerifiedUser() && resource.data.reporterId == request.auth.uid);
+    }
+
     // --- Collection: /communitySeries/{seriesId} (Signed-in Read Gallery, Verified Owner Write, Owner/Admin Delete) ---
     match /communitySeries/{seriesId} {
       allow get: if isSignedIn() && isValidSlug(seriesId)

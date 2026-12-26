@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Cloud, ShieldAlert, Trash2 } from 'lucide-react';
+import { AiReportList } from './AiReportList';
 import type { BatchConvertStatus, CommunityReportEntry } from '../types/reader';
 
 interface AdminQueueProps {
@@ -189,6 +190,8 @@ export const AdminQueue: React.FC<AdminQueueProps> = ({
           )}
         </div>
       )}
+
+      <AiReportList />
     </section>
   );
 };

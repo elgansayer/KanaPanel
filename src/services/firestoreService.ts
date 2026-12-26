@@ -22,6 +22,7 @@ import {
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
+import { deleteAiReportsOf } from './aiReports';
 import type {
   ChapterData,
   ChapterSummary,
@@ -1673,6 +1674,8 @@ export async function deleteAllUserCloudData(uid: string): Promise<void> {
       console.warn('[Firestore] Partial community cleanup during account deletion:', err);
     }
   }
+
+  await deleteAiReportsOf(uid);
 
   // 3. Delete root user profile document last
   const profilePath = `users/${uid}`;

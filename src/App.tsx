@@ -4536,6 +4536,7 @@ export default function App() {
       <InspectionModal
         target={inspectionTarget}
         isSaved={inspectionIsSaved}
+        uid={user && profileReady ? user.uid : null}
         settings={settings}
         speakingId={speakingId}
         loadingSpeechId={loadingSpeechId}

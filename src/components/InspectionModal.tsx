@@ -11,7 +11,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import type { ReaderSettings } from '../types/reader';
-import { buildAiReportMailto, STORE_BUILD } from '../native/storeBuild';
+import { STORE_BUILD } from '../native/storeBuild';
 import { usePinch } from '../utils/usePinch';
 import {
   clampTranslationScale,
@@ -22,6 +22,7 @@ import {
 } from '../utils/readerState';
 import { useMakers } from '../utils/makers';
 import { makerLabel, usesKanaPanelVoices } from './MakerChoice';
+import { ReportTranslation } from './ReportTranslation';
 import { Sheet } from './Sheet';
 
 export interface InspectionTarget {
@@ -43,6 +44,7 @@ export interface InspectionTarget {
 interface InspectionModalProps {
   target: InspectionTarget | null;
   isSaved: boolean;
+  uid: string | null;
   settings: ReaderSettings;
   speakingId: string | null;
   loadingSpeechId: string | null;
@@ -63,6 +65,7 @@ interface InspectionModalProps {
 export const InspectionModal: React.FC<InspectionModalProps> = ({
   target,
   isSaved,
+  uid,
   settings,
   speakingId,
   loadingSpeechId,
@@ -78,7 +81,11 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
   const voiceName = usesKanaPanelVoices(makers) ? settings.ttsVoice : makerLabel('voice', makers);
   const [savedNote, setSavedNote] = useState('');
   const [englishAsked, setEnglishAsked] = useState(false);
-  useEffect(() => setEnglishAsked(false), [target?.kind, target?.kana]);
+  const [reporting, setReporting] = useState(false);
+  useEffect(() => {
+    setEnglishAsked(false);
+    setReporting(false);
+  }, [target?.kind, target?.kana]);
 
   useEffect(() => {
     if (!savedNote) return;
@@ -123,8 +130,8 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
   const playing = speakingId === speechId;
   const loading = loadingSpeechId === speechId;
   const listenLabel = loading ? 'Loading the voice' : playing ? 'Stop' : `Listen (${voiceName})`;
-  // Only KanaPanel's own AI is ours to correct
-  const canReport = STORE_BUILD && Boolean(target.translation) && makers.translation === 'kanapanel';
+  // Google Play asks that whatever AI wrote can be reported inside the app, whoever's AI it was
+  const canReport = STORE_BUILD && Boolean(target.translation) && showEnglish && !target.translating;
   const canTranslateAgain =
     Boolean(target.translation) && !target.translating && makers.translation !== 'kanapanel' && onRetryTranslation;
 
@@ -186,6 +193,22 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
               )}
             </div>
           )}
+          {reporting && canReport && (
+            <ReportTranslation
+              uid={uid}
+              report={{
+                kana: target.kana,
+                original: target.originalJp,
+                translation: target.translation,
+                maker: makers.translation,
+              }}
+              onSignIn={onSignIn}
+              onDone={(note) => {
+                setReporting(false);
+                setSavedNote(note);
+              }}
+            />
+          )}
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -226,21 +249,17 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
               </button>
             )}
             {canReport && (
-              <a
+              <button
+                type="button"
                 data-testid="inspect-report"
                 aria-label="Report this translation"
-                href={buildAiReportMailto({
-                  kana: target.kana,
-                  original: target.originalJp,
-                  translation: target.translation,
-                })}
-                target="_blank"
-                rel="noopener noreferrer"
+                aria-expanded={reporting}
+                onClick={() => setReporting(!reporting)}
                 className={iconButton}
                 style={plain}
               >
                 <Flag className="w-6 h-6" aria-hidden="true" />
-              </a>
+              </button>
             )}
             <button
               type="button"
