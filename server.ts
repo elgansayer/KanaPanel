@@ -1667,6 +1667,14 @@ async function startServer() {
 
   // The landing page. The reader itself is at /app.
   const siteDir = path.resolve(__dirname, 'site');
+  // Browsers and Cloudflare keep these files for hours, so a changed file gets another address. Fonts keep
+  // theirs, because the style sheet asks for the same one.
+  const landingHtml = fs
+    .readFileSync(path.join(siteDir, 'index.html'), 'utf8')
+    .replace(/\/site\/([\w./-]+\.(?:css|js|png|webp|mp4))/g, (url, file: string) => {
+      const hash = crypto.createHash('sha256').update(fs.readFileSync(path.join(siteDir, file))).digest('hex');
+      return `${url}?v=${hash.slice(0, 8)}`;
+    });
   app.get(['/', '/index.html'], (req, res) => {
     // Links from before the reader moved, such as /?open=account-deletion and Stripe's return address
     if (req.query.open || req.query.billing) {
@@ -1675,7 +1683,7 @@ async function startServer() {
     }
     res.setHeader('Cache-Control', 'public, max-age=300');
     res.setHeader('Content-Security-Policy', "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
-    res.sendFile(path.join(siteDir, 'index.html'));
+    res.type('html').send(landingHtml);
   });
   app.use('/site', express.static(siteDir, { maxAge: '1h', index: false }));
   app.get('/robots.txt', (_req, res) => {
