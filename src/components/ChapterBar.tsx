@@ -9,7 +9,7 @@ import {
   Languages,
   MoreHorizontal,
   RefreshCw,
-  Scissors,
+  RectangleHorizontal,
   type LucideIcon,
 } from 'lucide-react';
 import { Sheet } from './Sheet';
@@ -85,7 +85,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
   );
   const layouts = [
     { on: !panelLab, Icon: GalleryVertical, label: 'Scroll', testId: 'reader-mode-stream', choose: () => onPanelLab(false) },
-    { on: panelLab, Icon: Scissors, label: 'Panel Lab', testId: 'reader-mode-panel-lab', choose: () => onPanelLab(true) },
+    { on: panelLab, Icon: RectangleHorizontal, label: 'Panel Lab', testId: 'reader-mode-panel-lab', choose: () => onPanelLab(true) },
   ];
   const other = panelLab ? layouts[0] : layouts[1];
 
@@ -131,7 +131,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
             data-testid={testId}
             aria-pressed={on}
             onClick={choose}
-            className="min-h-[44px] px-3.5 rounded-lg text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap"
+            className="min-h-[48px] px-3.5 rounded-lg text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap"
             style={on ? accent : undefined}
           >
             <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -189,7 +189,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
             {onToggleRead &&
               item(chapterRead ? CheckCircle2 : Circle, chapterRead ? 'Read' : 'Mark as read', 'toggle-chapter-read-btn', onToggleRead, chapterRead)}
             {bookmarkCount > 0 && item(Bookmark, `Bookmarks (${bookmarkCount})`, 'open-bookmarks-drawer-btn', onOpenBookmarks)}
-            {onFindChapters && !findingChapters && item(RefreshCw, 'Look for new chapters', 'reader-auto-scrape-btn', onFindChapters)}
+            {onFindChapters && !findingChapters && item(RefreshCw, 'Look for chapters', 'reader-auto-scrape-btn', onFindChapters)}
             {original && (
               <a href={original.url} target="_blank" rel="noopener noreferrer" className={row} style={plain}>
                 <ExternalLink className="w-5 h-5 shrink-0" aria-hidden="true" />

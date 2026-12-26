@@ -73,7 +73,7 @@ export const AdminQueue: React.FC<AdminQueueProps> = ({
           <section
             role="status"
             data-testid="batch-convert-banner"
-            className="rounded-2xl border p-4 space-y-2 text-xs sm:text-sm"
+            className="rounded-2xl border p-4 space-y-2 text-sm"
             style={{
               borderColor: 'var(--reader-border)',
               backgroundColor: 'var(--reader-surface)',
@@ -95,7 +95,7 @@ export const AdminQueue: React.FC<AdminQueueProps> = ({
         )}
 
       {openReports.length === 0 ? (
-        <p className="text-xs" style={{ color: 'var(--reader-text-muted)' }}>
+        <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
           No open community reports or DMCA requests.
         </p>
       ) : (
@@ -105,7 +105,7 @@ export const AdminQueue: React.FC<AdminQueueProps> = ({
             return (
               <div
                 key={report.reportId}
-                className="rounded-xl border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                className="rounded-xl border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm"
                 style={{
                   borderColor: 'var(--reader-border)',
                   backgroundColor: 'var(--reader-bg)',
@@ -138,7 +138,7 @@ export const AdminQueue: React.FC<AdminQueueProps> = ({
                           setResolvingReportId(null);
                         }
                       }}
-                      className="min-h-[40px] px-3 rounded-xl font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
+                      className="min-h-[48px] px-3 rounded-xl font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
                       style={{
                         backgroundColor: 'var(--reader-accent)',
                         color: 'var(--reader-accent-fg)',
@@ -158,7 +158,7 @@ export const AdminQueue: React.FC<AdminQueueProps> = ({
                           setResolvingReportId(null);
                         }
                       }}
-                      className="min-h-[40px] px-3 rounded-xl border font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
+                      className="min-h-[48px] px-3 rounded-xl border font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
                       style={{
                         borderColor: 'var(--reader-border)',
                         color: 'var(--reader-text)',
@@ -178,7 +178,7 @@ export const AdminQueue: React.FC<AdminQueueProps> = ({
                 type="button"
                 disabled={loadingMoreReports}
                 onClick={onLoadMoreReports}
-                className="min-h-[40px] px-4 rounded-xl border text-xs font-bold disabled:opacity-50"
+                className="min-h-[48px] px-4 rounded-xl border text-sm font-bold disabled:opacity-50"
                 style={{
                   borderColor: 'var(--reader-border)',
                   color: 'var(--reader-text)',

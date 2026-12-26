@@ -124,6 +124,46 @@ async function openPage(tab, page) {
   if (await inWindow(tab, 'options-back').count()) await inWindow(tab, 'options-back').click();
   await inWindow(tab, `options-${page}`).click();
 }
+/** Turns something on or off on the Panel Lab page of the options, from full screen. */
+async function switchPanelOption(tab, testId) {
+  await tab.getByTestId('panel-lab-display').click();
+  await openPage(tab, 'panels');
+  await inWindow(tab, testId).click();
+  // Not with a key, because the controls stay visible for someone who uses the keyboard
+  await tab.getByTestId('options-window').getByRole('button', { name: 'Close' }).click();
+  await tab.getByTestId('options-window').waitFor({ state: 'detached' });
+}
+/** What Panel Lab says the first time, until the reader presses Start. */
+async function pressStart(tab) {
+  await tab.getByTestId('panel-lab-hint').getByRole('button', { name: 'Start' }).click();
+  await tab.getByTestId('panel-lab-hint').waitFor({ state: 'detached' });
+}
+const focused = (tab) => tab.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.getAttribute('aria-label'));
+/** Large text as on a phone set to 200%. Android enlarges all text, also where only the page sets its size. */
+const enlargeText = (tab) =>
+  tab.addStyleTag({
+    content: `:root{--text-xs:1.5rem;--text-sm:1.75rem;--text-base:2rem;--text-lg:2.25rem;--text-xl:2.5rem;--text-2xl:3rem;--text-3xl:3.75rem}
+      body{font-size:2rem}.text-\\[11px\\]{font-size:22px}`,
+  });
+/** Nothing is cut off or outside the screen. */
+async function fits(tab, name) {
+  await tab.waitForTimeout(200);
+  if (shots) await tab.screenshot({ path: `${shots}/big-${name}.png` });
+  const { wide, cut, outside } = await tab.evaluate(() => {
+    const controls = [...document.querySelectorAll('button:not([data-testid^="panel-bubble-hotspot"]), input, select, a[href]')].filter(
+      (el) => el.checkVisibility() && !el.closest('[inert], [data-page-slide]')
+    );
+    const name = (el) => el.getAttribute('aria-label') ?? el.textContent;
+    return {
+      wide: document.documentElement.scrollWidth - innerWidth,
+      cut: controls.filter((el) => el.tagName === 'BUTTON' && el.scrollWidth > el.clientWidth + 1).map(name),
+      outside: controls.filter((el) => el.getBoundingClientRect().left < 0 || el.getBoundingClientRect().right > innerWidth).map(name),
+    };
+  });
+  assert.deepEqual(cut, [], `labels that do not fit on ${name}`);
+  assert.deepEqual(outside, [], `buttons outside the screen on ${name}`);
+  assert.ok(wide <= 0, `${name} is ${wide}px too wide with large text`);
+}
 async function until(check, what) {
   for (let i = 0; i < 100; i++) {
     if (check()) return;
@@ -265,6 +305,8 @@ try {
   await phone.getByTestId('reader-mode-switch').click();
   // Whole pages are cut by themselves, without using the free conversion
   await counter(phone, '1 / 8');
+  await shot(phone, 'first-time');
+  await pressStart(phone);
   assert.equal(geminiKeys.length, 0, 'the automatic cut must not use AI');
   await phone.getByTestId('split-chapter-panels-btn').getByText('Read missing text').waitFor();
   await shot(phone, 'cut-by-itself');
@@ -274,12 +316,17 @@ try {
   await shot(phone, 'progress');
   await counter(phone, '1 / 8');
   await phone.getByTestId('action-notice-banner').getByText('Panels are ready').waitFor();
+  await phone.getByRole('button', { name: 'Close message' }).click();
+  await phone.getByTestId('action-notice-banner').waitFor({ state: 'detached' });
   assert.ok(geminiKeys.every((key) => key === 'server-test-key-000000000000'));
   step('signed in: pages are cut with AI, with progress and a notice');
 
   await shot(phone, 'before-reading');
   await phone.getByTestId('panel-bubble-hotspot-1-1').tap();
   await dialogueText(phone).filter({ hasText: 'ねこ' }).waitFor();
+  assert.match(await phone.getByTestId('panel-lab-status').textContent(), /^Panel 1 of 8\. ねこ です。$/);
+  assert.equal(await dialogueText(phone).locator('xpath=ancestor::*[@aria-live]').count(), 0, 'only the status is read out');
+  assert.equal(await dialogueText(phone).getByRole('button', { name: 'ねこ', exact: true }).count(), 1, 'a word is named by itself');
   assert.equal(await lab(phone).getAttribute('data-full-screen'), 'true', 'reading fills the screen');
   await phone.waitForTimeout(300);
   await shot(phone, 'text');
@@ -292,9 +339,25 @@ try {
   await phone.getByRole('dialog').getByText('Text Size').waitFor();
   await phone.waitForTimeout(300);
   await shot(phone, 'text-options');
-  await inWindow(phone, 'show-showTranslation').tap();
+  // Switches keep the focus, and Tab stays in the window
+  await inWindow(phone, 'show-showTranslation').focus();
+  await phone.keyboard.press('Space');
+  await inWindow(phone, 'show-showTranslation').and(phone.locator('[aria-checked="true"]')).waitFor();
+  assert.equal(await focused(phone), 'show-showTranslation', 'changing an option does not move the focus');
+  assert.equal(await phone.evaluate(() => document.getElementById('root').inert), true, 'the page behind cannot be used');
+  await phone.getByTestId('options-window').getByRole('button', { name: 'Close' }).focus();
+  await phone.keyboard.press('Shift+Tab');
+  assert.notEqual(await focused(phone), 'Close');
+  for (let i = 0; i < 60; i += 1) {
+    assert.ok(await phone.evaluate(() => Boolean(document.activeElement?.closest('[role=dialog]'))), 'the focus stays in the window');
+    if (i > 0 && (await focused(phone)) === 'Close') break;
+    await phone.keyboard.press('Tab');
+    assert.ok(i < 59, 'Tab comes round to Close again');
+  }
   await phone.keyboard.press('Escape');
   await phone.getByText('Text Size').waitFor({ state: 'hidden' });
+  assert.equal(await focused(phone), 'panel-lab-display', 'closing gives the focus back');
+  assert.equal(await phone.evaluate(() => document.getElementById('root').inert), false);
   await dialogueText(phone).waitFor();
   // Two fingers on the text: the Japanese and the translation grow together, and the size is saved
   const sizes = () => phone.getByTestId('panel-lab-text-sheet').locator('.reader-dialogue').evaluateAll((all) => all.map((el) => parseFloat(getComputedStyle(el).fontSize)));
@@ -313,7 +376,7 @@ try {
   await phone.getByTestId('panel-lab-display').tap();
   await inWindow(phone, 'show-showTranslation').tap();
   await phone.keyboard.press('Escape');
-  await chooseInMenu(phone, 'panel-lab-bubble-zoom-toggle');
+  await switchPanelOption(phone, 'panel-zoom-to-bubble');
   const canvas = phone.getByTestId('panel-canvas-1');
   await phone.waitForFunction((el) => /scale\([1-4]/.test(el.style.transform), await canvas.elementHandle());
   await phone.waitForTimeout(300);
@@ -409,7 +472,7 @@ try {
   }
   await shot(phone, 'narrow');
   await phone.setViewportSize({ width: 390, height: 844 });
-  await chooseInMenu(phone, 'panel-lab-keep-controls');
+  await switchPanelOption(phone, 'panel-keep-controls');
   await phone.keyboard.press('Escape');
   await dialogueText(phone).waitFor({ state: 'detached' });
   assert.equal(await lab(phone).getAttribute('data-full-screen'), 'true', 'Escape closes the text first');
@@ -436,11 +499,14 @@ try {
   await desktop.getByTestId('gate-sign-in').click();
   await desktop.getByTestId('reader-mode-panel-lab').click();
   await counter(desktop, '5 / 8');
+  await pressStart(desktop);
   await shot(desktop, 'second-device');
-  await desktop.getByTestId('panel-lab-menu-btn').click();
-  for (const id of ['panel-lab-bubble-zoom-toggle', 'panel-lab-keep-controls']) {
-    assert.equal(await desktop.getByTestId(id).getAttribute('aria-pressed'), 'true', id);
+  await desktop.getByTestId('options-panels').click();
+  for (const id of ['panel-zoom-to-bubble', 'panel-keep-controls']) {
+    assert.equal(await desktop.getByTestId(id).getAttribute('aria-checked'), 'true', id);
   }
+  await desktop.getByTestId('options-back').click();
+  await desktop.getByTestId('panel-lab-menu-btn').click();
   await shot(desktop, 'second-device-menu');
   await desktop.keyboard.press('Escape');
   step('a second device gets the cut panels, the place and the settings');
@@ -466,13 +532,14 @@ try {
 
   // --- The phone app ---
   assert.equal(await appBuilt, 0, 'the phone app must build');
-  const app = await openDevice({ width: 390, height: 844 }, { hasTouch: true, isMobile: true }, async (context) => {
+  const serveApp = async (context) => {
     await context.route('https://localhost/**', (route) => {
       const file = `dist-mobile${new URL(route.request().url()).pathname.replace(/\/$/, '/index.html')}`;
       return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: '' });
     });
     return 'https://localhost/';
-  });
+  };
+  const app = await openDevice({ width: 390, height: 844 }, { hasTouch: true, isMobile: true }, serveApp);
   await shot(app, 'app-signed-out');
   await app.getByRole('button', { name: /^Sign in with Google/ }).first().click();
   await app.getByTestId('chapter-title').getByText('Chapter 1').waitFor();
@@ -484,6 +551,7 @@ try {
   await app.getByRole('button', { name: /Test Comic/ }).click();
   await app.getByTestId('reader-mode-switch').click();
   await counter(app, '7 / 8');
+  await pressStart(app);
   const appImage = app.getByTestId('panel-canvas-7').locator('img');
   await app.waitForFunction((el) => el.naturalWidth > 0, await appImage.elementHandle());
   assert.match(await appImage.getAttribute('src'), new RegExp(`^${site}/data/.+session=`));
@@ -620,7 +688,7 @@ try {
   await shot(phone, 'my-comics');
   if (shots) await phone.screenshot({ path: `${shots}/my-comics-full.png`, fullPage: true });
   assert.ok((await box(phone, 'continue-reading')).y < 160, 'the comic comes first');
-  assert.ok((await phone.getByLabel('Episode link').boundingBox()).y < 600, 'adding from a link needs no scrolling');
+  assert.ok((await phone.getByLabel('Chapter link').boundingBox()).y < 600, 'adding from a link needs no scrolling');
   assert.equal(await phone.getByText('Sign out').count(), 0, 'the account is only behind the account button');
   await phone.getByTestId('continue-reading-btn').click();
   await counter(phone, '1 / 8');
@@ -634,66 +702,87 @@ try {
   await shot(phone, 'account');
   await phone.keyboard.press('Escape');
   // --- Very large system text, as on a phone set to 200% ---
-  await phone.addStyleTag({
-    content: `:root{--text-xs:1.5rem;--text-sm:1.75rem;--text-base:2rem;--text-lg:2.25rem;--text-xl:2.5rem;--text-2xl:3rem;--text-3xl:3.75rem}
-      .text-\\[11px\\]{font-size:22px}`,
-  });
-  const fits = async (name) => {
-    await phone.waitForTimeout(200);
-    if (shots) await phone.screenshot({ path: `${shots}/big-${name}.png` });
-    const wide = await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-    const cut = await phone.evaluate(() =>
-      [...document.querySelectorAll('button:not([data-testid^="panel-bubble-hotspot"])')].filter((b) => b.offsetParent && b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent)
-    );
-    assert.deepEqual(cut, [], `labels that do not fit on ${name}`);
-    assert.ok(wide <= 0, `${name} is ${wide}px too wide with large text`);
+  await enlargeText(phone);
+  const fitsPage = async (name) => {
+    await fits(phone, name);
     assert.ok((await phone.locator('header').first().boundingBox()).height <= 60, `the top bar keeps one row on ${name}`);
   };
-  await fits('my-comics');
+  await fitsPage('my-comics');
   await phone.getByTestId('continue-reading-btn').click();
   await counter(phone, '1 / 8');
   await phone.evaluate(() => scrollTo(0, 0));
-  await fits('panel-lab');
+  await fitsPage('panel-lab');
   assert.ok((await box(phone, 'panel-lab-bottom-dock')).height < 80, 'the controls keep one row with large text');
   assert.ok((await box(phone, 'panel-focus-lab')).y < 220, 'the panel is on the first screen with large text');
   await phone.getByTestId('panel-lab-menu-btn').click();
-  await fits('menu');
+  await fitsPage('menu');
   await phone.keyboard.press('Escape');
   await phone.getByRole('button', { name: 'Options', exact: true }).click();
-  await fits('options');
+  await fitsPage('options');
   await openPage(phone, 'text');
   await phone.getByRole('dialog').getByText('Text Size').waitFor();
-  await fits('text-options');
+  await fitsPage('text-options');
   for (const page of ['colours', 'panels', 'voice']) {
     await openPage(phone, page);
-    await fits(`options-${page}`);
+    await fitsPage(`options-${page}`);
   }
   const speed = phone.getByRole('dialog').getByRole('slider', { name: 'Voice Speed' });
   await speed.fill('85');
   await phone.getByRole('button', { name: 'Slower voice' }).click();
   assert.equal(await phone.getByRole('dialog').getByTestId('voice-speed-value').textContent(), '0.80×');
   await speed.scrollIntoViewIfNeeded();
-  await fits('voice-speed');
+  await fitsPage('voice-speed');
   await inWindow(phone, 'voice-maker-local').click();
   await inWindow(phone, 'voice-maker-local').scrollIntoViewIfNeeded();
-  await fits('voice-makers');
+  await fitsPage('voice-makers');
   await inWindow(phone, 'voice-maker-kanapanel').click();
   await openPage(phone, 'translation');
   await inWindow(phone, 'translation-maker-own').click();
   await inWindow(phone, 'translation-service').scrollIntoViewIfNeeded();
-  await fits('translation-makers');
+  await fitsPage('translation-makers');
   await inWindow(phone, 'translation-maker-kanapanel').click();
   await phone.keyboard.press('Escape');
   await inWindow(phone, 'options-text').waitFor();
   await phone.keyboard.press('Escape');
   await phone.getByTestId('chapter-more-btn').click();
-  await fits('chapter-more');
+  await fitsPage('chapter-more');
   await phone.keyboard.press('Escape');
   await phone.getByTestId('account-btn').click();
-  await fits('account');
+  await fitsPage('account');
+  // A failed deletion says why, and keeps saying it
+  await phone.route('**/api/uploads', (route) => route.fulfill({ status: 500, json: { error: 'The server is busy.' } }));
+  await phone.getByTestId('start-delete-account-btn').click();
+  await phone.getByLabel(/^Type DELETE/).fill('DELETE');
+  await phone.getByTestId('confirm-delete-account-btn').click();
+  await phone.getByTestId('account-legal-modal').getByRole('alert').waitFor();
+  await phone.waitForTimeout(500);
+  assert.ok(await phone.getByTestId('account-legal-modal').getByRole('alert').isVisible(), 'the error stays');
+  await fitsPage('account-delete');
+  await phone.unroute('**/api/uploads');
   await phone.keyboard.press('Escape');
   await phone.getByTestId('reader-mode-switch').click();
-  await fits('whole-pages');
+  await fitsPage('whole-pages');
+  // The zoom window: Close is in reach, and the arrow keys move the enlarged picture
+  await phone.getByRole('button', { name: 'Zoom panel 1 of 8' }).click();
+  const lightbox = phone.getByTestId('panel-lightbox');
+  for (let i = 0; i < 3; i += 1) await lightbox.getByRole('button', { name: 'Zoom in' }).click();
+  assert.equal(await focused(phone), 'Zoom in', 'zooming does not move the focus');
+  const scrolled = () => phone.getByTestId('lightbox-stage').evaluate((el) => [el.scrollLeft, el.scrollTop, el.scrollWidth - el.clientWidth]);
+  const middle = await scrolled();
+  assert.ok(middle[0] > 50 && Math.abs(middle[0] - middle[2] / 2) < 3, `the picture grows around its middle, not ${middle}`);
+  await phone.keyboard.press('ArrowRight');
+  await phone.keyboard.press('ArrowUp');
+  const moved = await scrolled();
+  assert.ok(moved[0] > middle[0] + 20 && moved[1] < middle[1], `the arrow keys move the picture: ${middle} to ${moved}`);
+  await fitsPage('zoom');
+  await lightbox.getByRole('button', { name: 'Close' }).click();
+  await lightbox.waitFor({ state: 'detached' });
+  await phone.getByTestId('listen-sentence-btn-1-1').scrollIntoViewIfNeeded();
+  await fitsPage('scroll-text');
+  await phone.evaluate(() => scrollTo(0, 0));
+  await phone.getByTestId('open-chapters-btn').click();
+  await fitsPage('chapters');
+  await phone.keyboard.press('Escape');
   await phone.getByTestId('reader-mode-switch').click();
   await phone.getByRole('button', { name: 'My comics' }).last().click();
   step('with text at 200% every page fits and the comic is on the first screen');
@@ -703,6 +792,7 @@ try {
   await shot(desktop, 'desktop-my-comics');
   await phone.getByTestId('open-upload-pipeline-btn').click();
   await phone.getByText('0 AI conversions left').waitFor();
+  await fitsPage('upload');
   await phone.getByText('Use my own Gemini key').click();
   await shot(phone, 'upload');
   await phone.getByLabel('Gemini API key').fill(ownKey);
@@ -804,6 +894,26 @@ try {
   await until(() => sentTo.some((s) => s.path === '/synthesis'), 'the own server speaks');
   assert.equal(sentTo.find((s) => s.path === '/synthesis').speaker, '7');
   assert.deepEqual(chosen('voicevox'), []);
+  // A message lies above the window, beside its Close button, and Tab reaches it
+  await inWindow(phone, 'voice-maker-own').click();
+  googleRefuses = true;
+  await inWindow(phone, 'voice-service').selectOption('gemini');
+  // A voice not heard before, because sounds are kept
+  await phone.getByRole('dialog').locator('[data-testid^="voice-option-"]').last().click();
+  const message = phone.getByTestId('action-notice-banner');
+  await message.waitFor();
+  await fitsPage('message');
+  const messageBox = await message.boundingBox();
+  const closeBox = await phone.getByTestId('options-window').getByRole('button', { name: 'Close' }).boundingBox();
+  assert.ok(messageBox.x + messageBox.width <= closeBox.x, 'a message does not cover Close');
+  await phone.getByTestId('options-window').getByRole('button', { name: 'Close' }).focus();
+  await phone.keyboard.press('Shift+Tab');
+  assert.equal(await focused(phone), 'Close message');
+  await phone.keyboard.press('Enter');
+  await message.waitFor({ state: 'detached' });
+  googleRefuses = false;
+  await inWindow(phone, 'voice-maker-local').click();
+  sentTo.length = 0;
   await openPage(phone, 'translation');
   await inWindow(phone, 'translation-maker-own').click();
   await phone.keyboard.press('Escape');
@@ -858,7 +968,7 @@ try {
   const translate = phone.getByTestId('panel-lab-translate-btn');
   const place = await translate.boundingBox();
   await touches.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: place.x + 20, y: place.y + 20 }] });
-  await tooltip.getByText('Translate or save', { exact: true }).waitFor();
+  await tooltip.getByText('Translate', { exact: true }).waitFor();
   await touches.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await phone.waitForTimeout(300);
   assert.equal(await phone.getByTestId('inspection-window').count(), 0, 'holding a button does not press it');
@@ -956,6 +1066,66 @@ try {
   assert.deepEqual(refused, ['refused', 'refused'], 'readers cannot report as somebody else, nor read all reports');
   await app.keyboard.press('Escape');
   step('a translation is reported without leaving the app');
+
+  // --- Language Island with very large text ---
+  await dialogueText(phone).getByRole('button').first().click();
+  await saveButton.click();
+  await phone.keyboard.press('Escape');
+  await phone.keyboard.press('Escape');
+  await phone.keyboard.press('Escape');
+  await phone.getByRole('button', { name: /^Island/ }).last().click();
+  await phone.getByTestId('island-list').waitFor();
+  await fitsPage('island');
+  if (shots) await phone.screenshot({ path: `${shots}/big-island-full.png`, fullPage: true });
+  await phone.getByTestId('island-export-btn').click();
+  await fitsPage('island-export');
+  const download = phone.waitForEvent('download');
+  await phone.getByTestId('island-export').getByRole('button', { name: /^Anki/ }).click();
+  assert.equal((await download).suggestedFilename(), 'kanapanel.anki.txt');
+  step('Language Island fits with large text and has one Export button');
+
+  // --- Resetting asks first ---
+  await phone.getByRole('button', { name: 'Options', exact: true }).click();
+  await inWindow(phone, 'reset-options').click();
+  await fitsPage('reset');
+  assert.equal(await phone.evaluate(() => document.activeElement.textContent), 'Keep');
+  await phone.keyboard.press('Enter');
+  assert.equal(await focused(phone), 'reset-options');
+  await phone.keyboard.press('Escape');
+
+  // --- The phone app without an account ---
+  const guest = await openDevice({ width: 393, height: 851 }, { hasTouch: true, isMobile: true }, serveApp);
+  await guest.getByTestId('empty-add-comic').waitFor();
+  await enlargeText(guest);
+  await fits(guest, 'app-empty');
+  assert.equal(await guest.getByRole('button', { name: /^Sign in/ }).count(), 1, 'signing in is offered once');
+  await guest.getByTestId('empty-add-comic').tap();
+  await guest.getByTestId('add-comic').waitFor();
+  await fits(guest, 'app-add-comic');
+  const pdf = { name: 'comic.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') };
+  await guest.getByTestId('add-comic').locator('input[type=file]').setInputFiles(pdf);
+  await guest.getByRole('radio', { name: /^Read with AI/ }).and(guest.locator(':checked')).waitFor();
+  assert.equal(await guest.getByRole('alert').count(), 0, 'a PDF is not an error');
+  await fits(guest, 'app-add-pdf');
+  await guest.getByRole('radio', { name: /^Show the pages/ }).click();
+  await guest.getByRole('textbox', { name: 'Title' }).scrollIntoViewIfNeeded();
+  await fits(guest, 'app-add-fields');
+  await guest.keyboard.press('Escape');
+  await guest.getByRole('button', { name: 'My comics' }).click();
+  await guest.getByRole('heading', { name: 'My comics' }).waitFor();
+  await fits(guest, 'app-my-comics');
+  await guest.getByRole('button', { name: 'Options', exact: true }).click();
+  await inWindow(guest, 'open-account-legal-btn').click();
+  await inWindow(guest, 'clear-local-profile-btn').click();
+  await fits(guest, 'app-clear');
+  await guest.getByRole('button', { name: 'Keep' }).click();
+  assert.equal(await inWindow(guest, 'clear-local-status').textContent(), '', 'one tap clears nothing');
+  await inWindow(guest, 'clear-local-profile-btn').click();
+  await inWindow(guest, 'clear-local-profile-btn-yes').click();
+  await inWindow(guest, 'clear-local-status').getByText('This device is cleared.').waitFor();
+  await guest.keyboard.press('Escape');
+  assert.equal(await guest.getByRole('dialog').count(), 0);
+  step('the phone app starts with Add a comic, takes a PDF, and asks before it clears the device');
 
   const readerCookies = await phone.context().cookies();
   assert.ok(readerCookies.find((c) => c.name === 'kanapanel_session')?.httpOnly);

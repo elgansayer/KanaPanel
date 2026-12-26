@@ -163,7 +163,7 @@ export const PipelineGuideView: React.FC<PipelineGuideViewProps> = ({ onOpenMyCo
                 'quickstart'
               )
             }
-            className="min-h-[44px] px-4 rounded-xl border text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap"
+            className="min-h-[48px] px-4 rounded-xl border text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap"
             style={{
               borderColor: 'var(--reader-border)',
               backgroundColor: 'var(--reader-bg)',
@@ -185,7 +185,7 @@ export const PipelineGuideView: React.FC<PipelineGuideViewProps> = ({ onOpenMyCo
         </div>
 
         <pre
-          className="font-mono-code text-xs sm:text-sm overflow-x-auto p-4 rounded-xl border leading-relaxed"
+          className="font-mono-code text-sm overflow-x-auto p-4 rounded-xl border leading-relaxed"
           style={{
             backgroundColor: 'var(--reader-code-bg)',
             borderColor: 'var(--reader-border)',
@@ -213,7 +213,7 @@ python pipeline/process.py --series-slug my-manga --mask-bubbles --translate
           02. Project Directory Structure
         </h2>
         <pre
-          className="font-mono-code text-xs sm:text-sm overflow-x-auto p-4 rounded-xl border leading-relaxed"
+          className="font-mono-code text-sm overflow-x-auto p-4 rounded-xl border leading-relaxed"
           style={{
             backgroundColor: 'var(--reader-code-bg)',
             borderColor: 'var(--reader-border)',
@@ -240,7 +240,7 @@ python pipeline/process.py --series-slug my-manga --mask-bubbles --translate
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveFile(file.id)}
-                className="min-h-[44px] px-4 rounded-xl border text-sm font-semibold whitespace-nowrap"
+                className="min-h-[48px] px-4 rounded-xl border text-sm font-semibold whitespace-nowrap"
                 style={{
                   borderColor: active ? 'var(--reader-accent)' : 'var(--reader-border)',
                   backgroundColor: active ? 'var(--reader-accent)' : 'var(--reader-surface)',
@@ -266,7 +266,7 @@ python pipeline/process.py --series-slug my-manga --mask-bubbles --translate
           >
             <div className="min-w-0">
               <div className="font-mono-code text-sm font-bold">{selected.filename}</div>
-              <p className="text-xs mt-0.5" style={{ color: 'var(--reader-text-muted)' }}>
+              <p className="text-sm mt-0.5" style={{ color: 'var(--reader-text-muted)' }}>
                 {selected.description}
               </p>
             </div>
@@ -274,7 +274,7 @@ python pipeline/process.py --series-slug my-manga --mask-bubbles --translate
               <button
                 type="button"
                 onClick={() => void handleCopy(selected.content, selected.id)}
-                className="min-h-[44px] px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+                className="min-h-[48px] px-3.5 rounded-xl border text-sm font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
                 style={{
                   borderColor: 'var(--reader-border)',
                   backgroundColor: 'var(--reader-bg)',
@@ -296,7 +296,7 @@ python pipeline/process.py --series-slug my-manga --mask-bubbles --translate
               <button
                 type="button"
                 onClick={() => handleDownload(selected.filename, selected.content)}
-                className="min-h-[44px] px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+                className="min-h-[48px] px-3.5 rounded-xl border text-sm font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
                 style={{
                   borderColor: 'var(--reader-border)',
                   backgroundColor: 'var(--reader-bg)',
@@ -310,7 +310,7 @@ python pipeline/process.py --series-slug my-manga --mask-bubbles --translate
           </div>
 
           <pre
-            className="font-mono-code text-xs sm:text-sm overflow-x-auto max-h-[540px] p-4 leading-relaxed"
+            className="font-mono-code text-sm overflow-x-auto max-h-[540px] p-4 leading-relaxed"
             style={{
               backgroundColor: 'var(--reader-code-bg)',
               color: 'var(--reader-text)',

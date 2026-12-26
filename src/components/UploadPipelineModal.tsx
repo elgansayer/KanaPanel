@@ -10,7 +10,6 @@ import {
   LogIn,
   Terminal,
   Upload,
-  X,
 } from 'lucide-react';
 import type {
   ChapterData,
@@ -26,6 +25,7 @@ import { notifyInBackground, runConversion, type ConversionProgress } from '../u
 import { useOwnKey } from '../utils/ownKeys';
 import { OwnKey } from './OwnKey';
 import { ConversionProgressBar } from './ConversionProgressBar';
+import { Sheet } from './Sheet';
 import { unzipComic, readProcessedComic } from '../utils/processedComic';
 import { MAX_CLOUD_UPLOAD_PAGES, sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
 
@@ -52,7 +52,6 @@ interface DigitalGoodsService {
 }
 
 interface UploadPipelineModalProps {
-  isOpen: boolean;
   initialMode?: UploadMode;
   isSignedIn: boolean;
   onSignIn?: () => void;
@@ -65,7 +64,6 @@ interface UploadPipelineModalProps {
 const showError = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'center' });
 
 export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
-  isOpen,
   initialMode = 'cloud-pdf',
   isSignedIn,
   onSignIn,
@@ -137,21 +135,10 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   }, [isSignedIn]);
 
   useEffect(() => {
-    if (isOpen && isSignedIn) {
+    if (isSignedIn) {
       void fetchQuota();
     }
-  }, [isOpen, isSignedIn, fetchQuota]);
-
-  useEffect(() => {
-    if (!isOpen || uploading) return;
-    const closeOnEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', closeOnEscape);
-    return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [isOpen, onClose, uploading]);
-
-  if (!isOpen) return null;
+  }, [isSignedIn, fetchQuota]);
 
   const activeFiles = mode === 'cloud-pdf' ? cloudFiles : pythonFiles;
   const cloudCreditsExhausted =
@@ -273,7 +260,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       /\.(pdf|png|jpg|jpeg|webp)$/i.test(f.name)
     );
     if (picked.length === 0) {
-      setError('Please select a .pdf manga file or .png/.jpg/.webp page images.');
+      setError('Choose a PDF, or PNG, JPG or WebP page images.');
       return;
     }
     setCloudFiles(picked);
@@ -347,14 +334,14 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
 
     const cleanEnglish = englishTitle.trim();
     if (!cleanEnglish) {
-      setError('Please enter the English manga title.');
+      setError('Enter the English title.');
       return;
     }
     const finalSlug = slugifySeriesName(seriesSlug.trim() || cleanEnglish);
     if (activeFiles.length === 0) {
       setError(
         mode === 'cloud-pdf'
-          ? 'Please select a PDF manga chapter or manga page images.'
+          ? 'Choose a PDF or page images.'
           : 'Please select your processed folder or chapter data.json + WebP panel files.'
       );
       return;
@@ -494,53 +481,12 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   const hasPdfSelected = cloudFiles.some((f) => /\.pdf$/i.test(f.name));
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="upload-pipeline-title"
-      data-testid="upload-pipeline-modal"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 p-0 sm:p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !uploading) onClose();
-      }}
-    >
-      <div
-        className="w-full sm:max-w-2xl max-h-[92vh] rounded-t-3xl sm:rounded-2xl border flex flex-col overflow-hidden"
-        style={{
-          backgroundColor: 'var(--reader-bg)',
-          color: 'var(--reader-text)',
-          borderColor: 'var(--reader-border)',
-        }}
-      >
-        <div
-          className="flex items-center justify-between gap-4 px-5 py-4 border-b shrink-0"
-          style={{ borderColor: 'var(--reader-border)' }}
-        >
-          <div className="min-w-0">
-            <h2 id="upload-pipeline-title" className="text-lg font-bold">
-              Upload Manga to KanaPanel
-            </h2>
-            <p className="text-xs mt-0.5" style={{ color: 'var(--reader-text-muted)' }}>
-              Let AI read your pages, or add a comic you already processed.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={uploading}
-            aria-label="Close upload modal"
-            className="min-h-[48px] min-w-[48px] rounded-xl border flex items-center justify-center shrink-0"
-            style={{ borderColor: 'var(--reader-border)' }}
-          >
-            <X className="w-5 h-5" aria-hidden="true" />
-          </button>
-        </div>
-
+    <Sheet bar form label="Add a comic" testId="upload-pipeline-modal" busy={uploading} onClose={onClose}>
         {/* Mode Switcher Tabs */}
         <div
           role="tablist"
           aria-label="Upload method"
-          className="grid grid-cols-2 border-b px-5 pt-2 gap-2 shrink-0"
+          className="flex flex-wrap border-b gap-2"
           style={{ borderColor: 'var(--reader-border)' }}
         >
           <button
@@ -553,7 +499,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               setMode('cloud-pdf');
               setError(null);
             }}
-            className="min-h-[44px] pb-2 text-xs sm:text-sm font-bold border-b-2 inline-flex items-center justify-center gap-1.5"
+            className="flex-1 min-h-[48px] px-2 text-sm font-bold border-b-2 inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
             style={{
               borderBottomColor: mode === 'cloud-pdf' ? 'var(--reader-accent)' : 'transparent',
               color: mode === 'cloud-pdf' ? 'var(--reader-text)' : 'var(--reader-text-muted)',
@@ -573,18 +519,18 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               setMode('python-folder');
               setError(null);
             }}
-            className="min-h-[44px] pb-2 text-xs sm:text-sm font-bold border-b-2 inline-flex items-center justify-center gap-1.5"
+            className="flex-1 min-h-[48px] px-2 text-sm font-bold border-b-2 inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
             style={{
               borderBottomColor: mode === 'python-folder' ? 'var(--reader-accent)' : 'transparent',
               color: mode === 'python-folder' ? 'var(--reader-text)' : 'var(--reader-text-muted)',
             }}
           >
             <FolderUp className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Processed comic (free)</span>
+            <span>Processed comic</span>
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4">
           {/* What an AI conversion costs, and the ways to pay for it */}
           {mode === 'cloud-pdf' ? (
             <section
@@ -645,7 +591,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 <OwnKey id="gemini" disabled={uploading} />
               ) : (
                 <details data-testid="own-key-section">
-                  <summary className="min-h-[44px] flex items-center text-sm font-bold underline underline-offset-4 cursor-pointer">
+                  <summary className="min-h-[48px] flex items-center text-sm font-bold underline underline-offset-4 cursor-pointer">
                     Use my own Gemini key
                   </summary>
                   <div className="pt-1">
@@ -665,11 +611,10 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
             >
               <div className="flex items-start gap-2.5">
                 <InfinityIcon className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
-                <div className="space-y-0.5 text-xs leading-relaxed">
-                  <div className="font-bold text-sm">Unlimited &amp; Free Forever</div>
+                <div className="space-y-0.5 text-sm leading-relaxed">
+                  <div className="font-bold text-sm">Free</div>
                   <p style={{ color: 'var(--reader-text-muted)' }}>
-                    Pre-processed Python manga folders use zero Cloud AI processing credits, so you can upload as many
-                    chapters and series as you want for free.
+                    A comic you processed on a computer uses no AI conversions. Add as many as you want.
                   </p>
                 </div>
               </div>
@@ -678,7 +623,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                   type="button"
                   data-testid="upload-open-pipeline-guide-btn"
                   onClick={() => onOpenPipelineGuide()}
-                  className="min-h-[44px] px-3.5 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+                  className="min-h-[48px] px-3.5 rounded-xl border text-sm font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
                   style={{
                     borderColor: 'var(--reader-border)',
                     backgroundColor: 'var(--reader-bg)',
@@ -686,7 +631,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                   }}
                 >
                   <Terminal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Python Setup Guide</span>
+                  <span>How to make one</span>
                 </button>
               )}
             </div>
@@ -694,7 +639,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label htmlFor="upload-en-title" className="block text-xs font-bold">
+              <label htmlFor="upload-en-title" className="block text-sm font-bold">
                 English Title *
               </label>
               <input
@@ -707,17 +652,17 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                   if (!seriesSlug) setSeriesSlug(slugifySeriesName(e.target.value));
                 }}
                 placeholder="e.g. Yotsuba&!"
-                className="w-full min-h-[44px] px-3 rounded-xl border text-sm"
+                className="w-full min-h-[48px] px-3 rounded-xl border text-sm"
                 style={{
                   backgroundColor: 'var(--reader-surface)',
-                  borderColor: 'var(--reader-border)',
+                  borderColor: 'var(--reader-text-muted)',
                   color: 'var(--reader-text)',
                 }}
               />
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="upload-jp-title" className="block text-xs font-bold">
+              <label htmlFor="upload-jp-title" className="block text-sm font-bold">
                 Japanese Title (optional)
               </label>
               <input
@@ -726,10 +671,10 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 value={japaneseTitle}
                 onChange={(e) => setJapaneseTitle(e.target.value)}
                 placeholder="e.g. よつばと！"
-                className="w-full min-h-[44px] px-3 rounded-xl border text-sm"
+                className="w-full min-h-[48px] px-3 rounded-xl border text-sm"
                 style={{
                   backgroundColor: 'var(--reader-surface)',
-                  borderColor: 'var(--reader-border)',
+                  borderColor: 'var(--reader-text-muted)',
                   color: 'var(--reader-text)',
                 }}
               />
@@ -738,7 +683,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label htmlFor="upload-author" className="block text-xs font-bold">
+              <label htmlFor="upload-author" className="block text-sm font-bold">
                 Original Author / Creator
               </label>
               <input
@@ -747,17 +692,17 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 value={originalAuthor}
                 onChange={(e) => setOriginalAuthor(e.target.value)}
                 placeholder="e.g. Kiyohiko Azuma"
-                className="w-full min-h-[44px] px-3 rounded-xl border text-sm"
+                className="w-full min-h-[48px] px-3 rounded-xl border text-sm"
                 style={{
                   backgroundColor: 'var(--reader-surface)',
-                  borderColor: 'var(--reader-border)',
+                  borderColor: 'var(--reader-text-muted)',
                   color: 'var(--reader-text)',
                 }}
               />
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="upload-publisher" className="block text-xs font-bold">
+              <label htmlFor="upload-publisher" className="block text-sm font-bold">
                 Publisher / Source Name
               </label>
               <input
@@ -766,10 +711,10 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 value={sourcePublisher}
                 onChange={(e) => setSourcePublisher(e.target.value)}
                 placeholder="e.g. Shonen Jump+ / Personal Scan"
-                className="w-full min-h-[44px] px-3 rounded-xl border text-sm"
+                className="w-full min-h-[48px] px-3 rounded-xl border text-sm"
                 style={{
                   backgroundColor: 'var(--reader-surface)',
-                  borderColor: 'var(--reader-border)',
+                  borderColor: 'var(--reader-text-muted)',
                   color: 'var(--reader-text)',
                 }}
               />
@@ -778,7 +723,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label htmlFor="upload-start-url" className="block text-xs font-bold">
+              <label htmlFor="upload-start-url" className="block text-sm font-bold">
                 Official Source URL (optional, https://)
               </label>
               <input
@@ -787,17 +732,17 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 value={startUrl}
                 onChange={(e) => setStartUrl(e.target.value)}
                 placeholder="https://shonenjumpplus.com/..."
-                className="w-full min-h-[44px] px-3 rounded-xl border text-sm"
+                className="w-full min-h-[48px] px-3 rounded-xl border text-sm"
                 style={{
                   backgroundColor: 'var(--reader-surface)',
-                  borderColor: 'var(--reader-border)',
+                  borderColor: 'var(--reader-text-muted)',
                   color: 'var(--reader-text)',
                 }}
               />
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="upload-slug" className="block text-xs font-bold">
+              <label htmlFor="upload-slug" className="block text-sm font-bold">
                 Series Slug
               </label>
               <input
@@ -806,10 +751,10 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 value={seriesSlug}
                 onChange={(e) => setSeriesSlug(e.target.value.toLowerCase())}
                 placeholder="yotsuba"
-                className="w-full min-h-[44px] px-3 rounded-xl border text-sm font-mono-code"
+                className="w-full min-h-[48px] px-3 rounded-xl border text-sm font-mono-code"
                 style={{
                   backgroundColor: 'var(--reader-surface)',
-                  borderColor: 'var(--reader-border)',
+                  borderColor: 'var(--reader-text-muted)',
                   color: 'var(--reader-text)',
                 }}
               />
@@ -819,7 +764,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
           {mode === 'cloud-pdf' && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-1">
-                <label htmlFor="upload-chapter-number" className="block text-xs font-bold">
+                <label htmlFor="upload-chapter-number" className="block text-sm font-bold">
                   Chapter #
                 </label>
                 <input
@@ -829,17 +774,17 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                   max={10000}
                   value={chapterNumber}
                   onChange={(e) => setChapterNumber(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-xl border text-sm tabular-nums"
+                  className="w-full min-h-[48px] px-3 rounded-xl border text-sm tabular-nums"
                   style={{
                     backgroundColor: 'var(--reader-surface)',
-                    borderColor: 'var(--reader-border)',
+                    borderColor: 'var(--reader-text-muted)',
                     color: 'var(--reader-text)',
                   }}
                 />
               </div>
 
               <div className="space-y-1 sm:col-span-2">
-                <label htmlFor="upload-chapter-title" className="block text-xs font-bold">
+                <label htmlFor="upload-chapter-title" className="block text-sm font-bold">
                   Chapter Title (optional)
                 </label>
                 <input
@@ -848,10 +793,10 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                   value={chapterTitle}
                   onChange={(e) => setChapterTitle(e.target.value)}
                   placeholder={`e.g. Chapter ${chapterNumber || '1'}`}
-                  className="w-full min-h-[44px] px-3 rounded-xl border text-sm"
+                  className="w-full min-h-[48px] px-3 rounded-xl border text-sm"
                   style={{
                     backgroundColor: 'var(--reader-surface)',
-                    borderColor: 'var(--reader-border)',
+                    borderColor: 'var(--reader-text-muted)',
                     color: 'var(--reader-text)',
                   }}
                 />
@@ -868,10 +813,10 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 backgroundColor: 'var(--reader-surface)',
               }}
             >
-              <p className="text-xs leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+              <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
                 Select a single <strong>.pdf</strong> chapter (max 35 MB, up to {MAX_CLOUD_UPLOAD_PAGES} pages) or up to{' '}
-                {MAX_CLOUD_UPLOAD_PAGES} raw manga page images (<strong>.png, .jpg, .webp</strong>). Uses 1 Cloud AI
-                upload credit (automatically refunded if processing fails).
+                {MAX_CLOUD_UPLOAD_PAGES} page images (<strong>.png, .jpg, .webp</strong>). Uses 1 AI
+                conversion. If it fails, you get it back.
               </p>
 
               <input
@@ -880,7 +825,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 accept=".pdf,application/pdf"
                 onChange={(e) => handleCloudFilesSelected(e.target.files)}
                 className="hidden"
-                aria-label="Select manga PDF chapter"
+                aria-label="PDF file"
               />
               <input
                 ref={imagesInputRef}
@@ -889,7 +834,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
                 onChange={(e) => handleCloudFilesSelected(e.target.files)}
                 className="hidden"
-                aria-label="Select raw manga page images"
+                aria-label="Select page images"
               />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -905,7 +850,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                   }}
                 >
                   <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Select PDF Chapter</span>
+                  <span>Choose a PDF</span>
                 </button>
 
                 <button
@@ -920,12 +865,12 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                   }}
                 >
                   <Images className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Select Page Images</span>
+                  <span>Choose images</span>
                 </button>
               </div>
 
               {cloudFiles.length > 0 && (
-                <p className="text-xs font-bold tabular-nums">
+                <p className="text-sm font-bold tabular-nums">
                   {hasPdfSelected
                     ? `PDF ready: ${cloudFiles[0].name} (${(cloudFiles[0].size / (1024 * 1024)).toFixed(1)} MB)`
                     : `Images ready: ${cloudFiles.length} page image(s) (sorted naturally by filename)`}
@@ -940,7 +885,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 backgroundColor: 'var(--reader-surface)',
               }}
             >
-              <p className="text-xs leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+              <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
                 Select the <code className="font-mono-code">.kanapanel.zip</code> file made by the pipeline, or the
                 processed folder containing <code className="font-mono-code">chapter_XXXX/data.json</code>{' '}
                 and <code className="font-mono-code">panel_XXX.webp</code> images (or select multiple files directly).
@@ -953,7 +898,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 {...({ webkitdirectory: '' } as React.InputHTMLAttributes<HTMLInputElement>)}
                 onChange={(e) => void handlePythonFilesSelected(e.target.files)}
                 className="hidden"
-                aria-label="Select processed manga folder"
+                aria-label="Processed comic folder"
               />
               <input
                 ref={filesInputRef}
@@ -977,7 +922,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                   }}
                 >
                   <FolderUp className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Select Folder</span>
+                  <span>Choose a folder</span>
                 </button>
 
                 <button
@@ -991,12 +936,12 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                   }}
                 >
                   <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Select .zip or Files</span>
+                  <span>Choose a .zip or files</span>
                 </button>
               </div>
 
               {pythonFiles.length > 0 && (
-                <p className="text-xs font-bold tabular-nums">
+                <p className="text-sm font-bold tabular-nums">
                   Ready to upload: {pythonFiles.length} file(s) (
                   {pythonFiles.filter((f) => f.path.endsWith('.json')).length} JSON,{' '}
                   {pythonFiles.filter((f) => !f.path.endsWith('.json')).length} images)
@@ -1021,7 +966,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               onChange={(e) => setShareToCommunity(e.target.checked)}
               className="mt-0.5 h-5 w-5 shrink-0"
             />
-            <div className="space-y-0.5 text-xs">
+            <div className="space-y-0.5 text-sm">
               <div className="font-bold flex items-center gap-1.5">
                 <Globe className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Share with other readers</span>
@@ -1044,7 +989,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 backgroundColor: 'var(--reader-surface)',
               }}
             >
-              <p className="text-xs sm:text-sm font-semibold leading-relaxed">
+              <p className="text-sm font-semibold leading-relaxed">
                 Sign in with Google to add comics.
               </p>
               {onSignIn && (
@@ -1052,7 +997,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                   type="button"
                   data-testid="upload-signin-btn"
                   onClick={onSignIn}
-                  className="min-h-[44px] px-4 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0"
+                  className="min-h-[48px] px-4 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-1.5 shrink-0"
                   style={{
                     backgroundColor: 'var(--reader-accent)',
                     color: 'var(--reader-accent-fg)',
@@ -1066,7 +1011,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
           )}
 
           {error && (
-            <p key={error} ref={showError} role="alert" className="text-xs font-bold">
+            <p key={error} ref={showError} role="alert" className="text-sm font-bold">
               {error}
             </p>
           )}
@@ -1076,7 +1021,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
           )}
 
           {statusMessage && (
-            <p role="status" className="text-xs font-bold">
+            <p role="status" className="text-sm font-bold">
               {statusMessage}
             </p>
           )}
@@ -1096,9 +1041,9 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               {uploading
                 ? mode === 'cloud-pdf'
                   ? 'Converting...'
-                  : 'Uploading Processed Folder...'
+                  : 'Uploading...'
                 : !isSignedIn
-                ? 'Sign in to Upload'
+                ? 'Sign in first'
                 : cloudCreditsExhausted
                 ? 'No AI conversions left'
                 : mode === 'cloud-pdf'
@@ -1109,7 +1054,6 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
             </span>
           </button>
         </form>
-      </div>
-    </div>
+    </Sheet>
   );
 };

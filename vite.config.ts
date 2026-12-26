@@ -41,7 +41,6 @@ function mobilePlugins(): Plugin[] {
       transformIndexHtml: {
         order: 'pre',
         handler: (html) => html
-          .replace('<html lang="ja">', '<html lang="en">')
           .replace(/<noscript>[\s\S]*?<\/noscript>/, '')
           .replace(/<link\b[^>]*?(?:fonts\.(?:googleapis|gstatic)\.com|apple-touch-icon|icon\.svg)[^>]*>/g, '')
           .replace('/src/main.tsx', '/src/native/main.ts'),

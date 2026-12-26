@@ -84,6 +84,18 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
   const lineHeight = LINE_HEIGHT_VALUES[settings.lineHeight];
   const letterSpacing = LETTER_SPACING_VALUES[settings.letterSpacing];
 
+  const iconButton = 'min-h-[48px] min-w-[48px] rounded-xl border inline-flex items-center justify-center shrink-0';
+  const plainStyle = {
+    borderColor: 'var(--reader-border)',
+    backgroundColor: 'var(--reader-surface)',
+    color: 'var(--reader-text)',
+  };
+  const accentStyle = {
+    borderColor: 'var(--reader-accent)',
+    backgroundColor: 'var(--reader-accent)',
+    color: 'var(--reader-accent-fg)',
+  };
+
   const effectiveImageSrc =
     retryToken > 0
       ? `${panel.image_url}${panel.image_url.includes('?') ? '&' : '?'}retry=${retryToken}`
@@ -121,7 +133,7 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                 setImageLoaded(false);
                 setRetryToken((prev) => prev + 1);
               }}
-              className="min-h-[44px] px-4 rounded-xl border text-xs font-bold inline-flex items-center gap-2"
+              className="min-h-[48px] px-4 rounded-xl border text-sm font-bold inline-flex items-center gap-2"
               style={{
                 borderColor: 'var(--reader-border)',
                 backgroundColor: 'var(--reader-bg)',
@@ -129,7 +141,7 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
               }}
             >
               <RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Retry Image</span>
+              <span>Try again</span>
             </button>
           </div>
         ) : (
@@ -155,8 +167,8 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                   }}
                 >
                   <Loader2 className="w-6 h-6 animate-spin opacity-80" />
-                  <span className="text-xs font-semibold tabular-nums">
-                    Loading Page {panel.page_number ?? panelNumber}...
+                  <span className="text-sm font-semibold tabular-nums">
+                    Loading page {panel.page_number ?? panelNumber}...
                   </span>
                 </div>
               )}
@@ -180,7 +192,7 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
               {imageLoaded && (
                 <span
                   aria-hidden="true"
-                  className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-visible:opacity-100 transition-opacity shadow-sm"
+                  className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-visible:opacity-100 transition-opacity shadow-sm"
                   style={{
                     backgroundColor: 'var(--reader-accent)',
                     color: 'var(--reader-accent-fg)',
@@ -198,7 +210,7 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
       {/* Reflowable accessible dialogue stream immediately below the panel */}
       <div className="px-4 sm:px-6 pt-5 sm:pt-6 min-w-0 max-w-full">
         <div
-          className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold tabular-nums mb-4"
+          className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold tabular-nums mb-4"
           style={{ color: 'var(--reader-text-muted)' }}
         >
           <div className="flex items-center gap-2">
@@ -217,29 +229,15 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
             type="button"
             onClick={() => onToggleBookmark(panel, panelNumber)}
             aria-pressed={isBookmarked}
-            aria-label={
-              isBookmarked
-                ? `Remove bookmark on panel ${panelNumber}`
-                : `Bookmark panel ${panelNumber}`
-            }
+            aria-label="Bookmark"
             data-testid={`bookmark-panel-btn-${panelNumber}`}
-            className="min-h-[44px] px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-opacity hover:opacity-90"
-            style={{
-              borderColor: isBookmarked ? 'var(--reader-accent)' : 'var(--reader-border)',
-              backgroundColor: isBookmarked ? 'var(--reader-accent)' : 'var(--reader-surface)',
-              color: isBookmarked ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
-            }}
+            className={iconButton}
+            style={isBookmarked ? accentStyle : plainStyle}
           >
             {isBookmarked ? (
-              <>
-                <BookmarkCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Bookmarked</span>
-              </>
+              <BookmarkCheck className="w-5 h-5" aria-hidden="true" />
             ) : (
-              <>
-                <Bookmark className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Bookmark</span>
-              </>
+              <Bookmark className="w-5 h-5" aria-hidden="true" />
             )}
           </button>
         </div>
@@ -267,96 +265,45 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
               const spokenWordIdx = isPlayingHere ? activeWordIndex : null;
 
               return (
-                <div key={`${panel.panel_id}-d-${index}`} className="space-y-3 min-w-0 max-w-full">
-                  <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-                    {settings.showSpeakerLabels && line.speaker_id ? (
-                      <div
-                        className="text-sm font-bold tracking-wide truncate max-w-full"
-                        style={{ color: 'var(--reader-text-muted)' }}
-                      >
-                        {line.speaker_id}
-                      </div>
-                    ) : (
-                      <span />
-                    )}
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onSpeakText({
-                            id: speechKey,
-                            kana: line.spaced_kana,
-                            originalJp: line.original_jp,
-                            kind: 'sentence',
-                            syncTokens,
-                          })
-                        }
-                        aria-label={
-                          isPlayingHere
-                            ? `Stop Japanese audio for sentence ${index + 1}`
-                            : `Listen to Japanese pronunciation for sentence ${index + 1} in panel ${panelNumber}`
-                        }
-                        aria-pressed={isPlayingHere}
-                        data-testid={`listen-sentence-btn-${panelNumber}-${index + 1}`}
-                        className="min-h-[44px] px-3.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-opacity hover:opacity-90"
-                        style={{
-                          borderColor:
-                            isPlayingHere || isLoadingHere ? 'var(--reader-accent)' : 'var(--reader-border)',
-                          backgroundColor:
-                            isPlayingHere || isLoadingHere ? 'var(--reader-accent)' : 'var(--reader-surface)',
-                          color:
-                            isPlayingHere || isLoadingHere
-                              ? 'var(--reader-accent-fg)'
-                              : 'var(--reader-text)',
-                        }}
-                      >
-                        {isLoadingHere ? (
-                          <>
-                            <Loader2 className="w-4 h-4 shrink-0 animate-spin" aria-hidden="true" />
-                            <span>Loading...</span>
-                          </>
-                        ) : isPlayingHere ? (
-                          <>
-                            <Square className="w-4 h-4 shrink-0 fill-current" aria-hidden="true" />
-                            <span>Stop</span>
-                          </>
-                        ) : (
-                          <>
-                            <Volume2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                            <span>Listen</span>
-                          </>
-                        )}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => onInspectSentence(line)}
-                        aria-label={`Translate or save sentence ${index + 1} in panel ${panelNumber}`}
-                        className="min-h-[44px] px-3.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-opacity hover:opacity-90"
-                        style={{
-                          borderColor: sentenceSaved ? 'var(--reader-accent)' : 'var(--reader-border)',
-                          backgroundColor: sentenceSaved
-                            ? 'var(--reader-accent)'
-                            : 'var(--reader-surface)',
-                          color: sentenceSaved
-                            ? 'var(--reader-accent-fg)'
-                            : 'var(--reader-text-muted)',
-                        }}
-                      >
-                        {sentenceSaved ? (
-                          <>
-                            <BookmarkCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-                            <span>Saved</span>
-                          </>
-                        ) : (
-                          <>
-                            <Languages className="w-4 h-4 shrink-0" aria-hidden="true" />
-                            <span>Translate / Save</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
+                <div key={`${panel.panel_id}-d-${index}`} role="group" aria-label={`Text ${index + 1}`} className="space-y-3 min-w-0 max-w-full">
+                  <div className="flex items-center gap-2">
+                    <span className="flex-1 min-w-0 truncate text-sm font-bold" style={{ color: 'var(--reader-text-muted)' }}>
+                      {settings.showSpeakerLabels && line.speaker_id}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onSpeakText({
+                          id: speechKey,
+                          kana: line.spaced_kana,
+                          originalJp: line.original_jp,
+                          kind: 'sentence',
+                          syncTokens,
+                        })
+                      }
+                      aria-label={isPlayingHere ? 'Stop' : 'Listen'}
+                      data-testid={`listen-sentence-btn-${panelNumber}-${index + 1}`}
+                      className={iconButton}
+                      style={isPlayingHere || isLoadingHere ? accentStyle : plainStyle}
+                    >
+                      {isLoadingHere ? (
+                        <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
+                      ) : isPlayingHere ? (
+                        <Square className="w-5 h-5 fill-current" aria-hidden="true" />
+                      ) : (
+                        <Volume2 className="w-5 h-5" aria-hidden="true" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onInspectSentence(line)}
+                      aria-label={sentenceSaved ? 'Translate (saved)' : 'Translate'}
+                      data-testid={`translate-sentence-btn-${panelNumber}-${index + 1}`}
+                      className={iconButton}
+                      style={sentenceSaved ? accentStyle : plainStyle}
+                    >
+                      <Languages className="w-5 h-5" aria-hidden="true" />
+                    </button>
                   </div>
 
                   {/* Interactive Japanese line: safely wraps even 30-char screams on 360px phones */}
@@ -453,7 +400,6 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onInspectWord(tok, line)}
-                                aria-label={`Translate word ${tok.kana}`}
                                 data-spoken-active={isActiveWord ? 'true' : undefined}
                                 className="reader-word-btn rounded px-0.5 -mx-0.5 transition-colors duration-100 hover:underline underline-offset-4 decoration-2 cursor-pointer"
                                 style={{

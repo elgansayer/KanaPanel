@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { BookOpen, Download, Eye, EyeOff, Loader2, Search, Square, Trash2, Volume2 } from 'lucide-react';
 import type { LanguageIslandItem, ReaderSettings } from '../types/reader';
 import { isNativeApp, shareTextFile } from '../native/platform';
+import { Sheet } from './Sheet';
 import { exportLanguageIslandCsv } from '../utils/japaneseLanguage';
 import { stringifyIslandPack, toAnki, toIslandPack } from '../utils/islandPack';
 import { getFontCssFamily, scalePx } from '../utils/readerState';
@@ -55,6 +56,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
   const [query, setQuery] = useState('');
   const [quizMode, setQuizMode] = useState(false);
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
+  const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
   const counts = useMemo(() => {
@@ -123,89 +125,37 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
     setRevealedIds((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
+  const rowStyle = {
+    borderColor: 'var(--reader-border)',
+    backgroundColor: 'var(--reader-surface)',
+    color: 'var(--reader-text)',
+  };
+
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1.5">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Language Island</h1>
-          <p className="text-sm sm:text-base" style={{ color: 'var(--reader-text-muted)' }}>
-            Your personal Japanese study island — words and sentences saved directly while reading manga.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => {
-              setQuizMode((v) => !v);
-              setRevealedIds({});
-            }}
-            aria-pressed={quizMode}
-            className="min-h-[48px] px-4 rounded-xl border text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap"
-            style={{
-              borderColor: 'var(--reader-border)',
-              backgroundColor: quizMode ? 'var(--reader-accent)' : 'var(--reader-surface)',
-              color: quizMode ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
-            }}
-          >
-            {quizMode ? (
-              <>
-                <EyeOff className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Quiz Mode On</span>
-              </>
-            ) : (
-              <>
-                <Eye className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Study Quiz Mode</span>
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            disabled={items.length === 0}
-            className="min-h-[48px] px-4 rounded-xl border text-sm font-bold inline-flex items-center gap-2 disabled:opacity-40 whitespace-nowrap"
-            style={{
-              borderColor: 'var(--reader-border)',
-              backgroundColor: 'var(--reader-surface)',
-              color: 'var(--reader-text)',
-            }}
-          >
-            <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Export CSV</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleExportPack('anki')}
-            disabled={items.length === 0}
-            className="min-h-[48px] px-4 rounded-xl border text-sm font-bold inline-flex items-center gap-2 disabled:opacity-40 whitespace-nowrap"
-            style={{
-              borderColor: 'var(--reader-border)',
-              backgroundColor: 'var(--reader-surface)',
-              color: 'var(--reader-text)',
-            }}
-          >
-            <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Export for Anki</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleExportPack('pack')}
-            disabled={items.length === 0}
-            className="min-h-[48px] px-4 rounded-xl border text-sm font-bold inline-flex items-center gap-2 disabled:opacity-40 whitespace-nowrap"
-            style={{
-              borderColor: 'var(--reader-border)',
-              backgroundColor: 'var(--reader-surface)',
-              color: 'var(--reader-text)',
-            }}
-          >
-            <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Export island pack</span>
-          </button>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Language Island</h1>
+        <button
+          type="button"
+          onClick={() => {
+            setQuizMode((v) => !v);
+            setRevealedIds({});
+          }}
+          aria-pressed={quizMode}
+          className="min-h-[48px] px-4 rounded-xl border text-base font-bold inline-flex items-center gap-2 shrink-0"
+          style={{
+            borderColor: 'var(--reader-border)',
+            backgroundColor: quizMode ? 'var(--reader-accent)' : 'var(--reader-surface)',
+            color: quizMode ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
+          }}
+        >
+          {quizMode ? (
+            <EyeOff className="w-5 h-5 shrink-0" aria-hidden="true" />
+          ) : (
+            <Eye className="w-5 h-5 shrink-0" aria-hidden="true" />
+          )}
+          Quiz
+        </button>
       </div>
 
       {exportError && (
@@ -219,7 +169,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
         <div
           role="tablist"
           aria-label="Filter Language Island items"
-          className="grid grid-cols-3 gap-2 sm:w-auto shrink-0"
+          className="flex flex-wrap gap-2 sm:shrink-0"
         >
           {(
             [
@@ -236,7 +186,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setFilter(tab.id)}
-                className="min-h-[48px] px-4 rounded-xl border text-sm font-bold whitespace-nowrap tabular-nums"
+                className="flex-1 min-h-[48px] px-4 rounded-xl border text-base font-bold whitespace-nowrap tabular-nums"
                 style={{
                   borderColor: active ? 'var(--reader-accent)' : 'var(--reader-border)',
                   backgroundColor: active ? 'var(--reader-accent)' : 'var(--reader-surface)',
@@ -260,16 +210,57 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search kana, romaji, or translation..."
+            placeholder="Search"
             className="w-full min-h-[48px] pl-11 pr-4 rounded-xl border text-base"
             style={{
               backgroundColor: 'var(--reader-surface)',
-              borderColor: 'var(--reader-border)',
+              borderColor: 'var(--reader-text-muted)',
               color: 'var(--reader-text)',
             }}
           />
         </label>
+        {items.length > 0 && (
+          <button
+            type="button"
+            data-testid="island-export-btn"
+            aria-haspopup="dialog"
+            onClick={() => setExporting(true)}
+            className="self-start min-h-[48px] px-4 rounded-xl border text-base font-bold inline-flex items-center gap-2 shrink-0"
+            style={rowStyle}
+          >
+            <Download className="w-5 h-5 shrink-0" aria-hidden="true" />
+            Export
+          </button>
+        )}
       </div>
+
+      {exporting && (
+        <Sheet bar label="Export" testId="island-export" onClose={() => setExporting(false)}>
+          {(
+            [
+              ['Anki', 'Cards for the Anki app', () => handleExportPack('anki')],
+              ['CSV', 'For Excel or Google Sheets', handleExportCsv],
+              ['Island pack', 'For Shima Sanpo and Renshuu Islands', () => handleExportPack('pack')],
+            ] as const
+          ).map(([name, detail, run]) => (
+            <button
+              key={name}
+              type="button"
+              onClick={() => {
+                run();
+                setExporting(false);
+              }}
+              className="w-full min-h-[60px] px-4 py-2 rounded-xl border text-left"
+              style={rowStyle}
+            >
+              <span className="block text-base font-bold">{name}</span>
+              <span className="block text-sm" style={{ color: 'var(--reader-text-muted)' }}>
+                {detail}
+              </span>
+            </button>
+          ))}
+        </Sheet>
+      )}
 
       {/* Empty State or Saved Cards */}
       {loadingItems && items.length === 0 ? (
@@ -294,8 +285,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
         >
           <p className="text-xl font-bold">Your Language Island is empty</p>
           <p className="text-base max-w-md mx-auto" style={{ color: 'var(--reader-text-muted)' }}>
-            While reading any manga chapter, tap any Japanese word or tap Translate &amp; Save on a sentence to save it
-            here for spaced review.
+            Tap a word or a sentence in a comic, then choose Save.
           </p>
           <button
             type="button"
@@ -307,7 +297,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
             }}
           >
             <BookOpen className="w-5 h-5" aria-hidden="true" />
-            <span>Return to Reader</span>
+            <span>Read</span>
           </button>
         </div>
       ) : filteredItems.length === 0 ? (
@@ -319,7 +309,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
             color: 'var(--reader-text-muted)',
           }}
         >
-          No saved items match your current filter or search.
+          Nothing matches.
         </div>
       ) : (
         <div data-testid="island-list" className="space-y-4">
@@ -336,7 +326,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
               >
                 <div className="flex items-start justify-between gap-4">
                   <div
-                    className="text-xs font-bold flex flex-wrap items-center gap-2"
+                    className="text-sm font-bold flex flex-wrap items-center gap-2"
                     style={{ color: 'var(--reader-text-muted)' }}
                   >
                     <span>{item.kind === 'word' ? 'Word' : 'Sentence'}</span>
@@ -349,7 +339,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                     {item.chapterTitle && (
                       <>
                         <span aria-hidden="true">·</span>
-                        <span>{item.chapterTitle}</span>
+                        <span lang="ja">{item.chapterTitle}</span>
                       </>
                     )}
                   </div>
@@ -370,40 +360,25 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                               kind: item.kind,
                             })
                           }
-                          aria-label={`Listen to ${item.kana}`}
-                          aria-pressed={isPlayingHere}
+                          aria-label={isPlayingHere ? 'Stop' : 'Listen'}
                           data-testid={`island-listen-btn-${item.id}`}
-                          className="min-h-[44px] px-3.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 hover:opacity-90"
-                          style={{
-                            borderColor:
-                              isPlayingHere || isLoadingHere
-                                ? 'var(--reader-accent)'
-                                : 'var(--reader-border)',
-                            backgroundColor:
-                              isPlayingHere || isLoadingHere
-                                ? 'var(--reader-accent)'
-                                : 'var(--reader-bg)',
-                            color:
-                              isPlayingHere || isLoadingHere
-                                ? 'var(--reader-accent-fg)'
-                                : 'var(--reader-text)',
-                          }}
+                          className="min-h-[48px] min-w-[48px] rounded-xl border inline-flex items-center justify-center shrink-0"
+                          style={
+                            isPlayingHere || isLoadingHere
+                              ? {
+                                  borderColor: 'var(--reader-accent)',
+                                  backgroundColor: 'var(--reader-accent)',
+                                  color: 'var(--reader-accent-fg)',
+                                }
+                              : rowStyle
+                          }
                         >
                           {isLoadingHere ? (
-                            <>
-                              <Loader2 className="w-4 h-4 shrink-0 animate-spin" aria-hidden="true" />
-                              <span>Loading...</span>
-                            </>
+                            <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
                           ) : isPlayingHere ? (
-                            <>
-                              <Square className="w-3.5 h-3.5 shrink-0 fill-current" aria-hidden="true" />
-                              <span>Stop</span>
-                            </>
+                            <Square className="w-5 h-5 fill-current" aria-hidden="true" />
                           ) : (
-                            <>
-                              <Volume2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                              <span>Listen</span>
-                            </>
+                            <Volume2 className="w-5 h-5" aria-hidden="true" />
                           )}
                         </button>
                       );
@@ -412,14 +387,14 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onRemoveItem(item.id)}
-                      aria-label={`Remove ${item.kana} from Language Island`}
-                      className="min-h-[44px] min-w-[44px] rounded-xl border flex items-center justify-center shrink-0 hover:opacity-80"
+                      aria-label={`Remove ${item.kana}`}
+                      className="min-h-[48px] min-w-[48px] rounded-xl border flex items-center justify-center shrink-0 hover:opacity-80"
                       style={{
                         borderColor: 'var(--reader-border)',
                         color: 'var(--reader-text-muted)',
                       }}
                     >
-                      <Trash2 className="w-4 h-4" aria-hidden="true" />
+                      <Trash2 className="w-5 h-5" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -453,14 +428,14 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                   <button
                     type="button"
                     onClick={() => toggleReveal(item.id)}
-                    className="min-h-[44px] px-4 rounded-xl border text-sm font-bold"
+                    className="min-h-[48px] px-4 rounded-xl border text-sm font-bold"
                     style={{
                       borderColor: 'var(--reader-border)',
                       backgroundColor: 'var(--reader-bg)',
                       color: 'var(--reader-text)',
                     }}
                   >
-                    Reveal Romaji &amp; Translation
+                    Show answer
                   </button>
                 ) : (
                   <div className="space-y-1.5 pt-2 border-t" style={{ borderColor: 'var(--reader-border)' }}>
@@ -504,7 +479,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                 }}
               >
                 {loadingMore && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
-                <span>{loadingMore ? 'Loading more...' : 'Load More Saved Items'}</span>
+                <span>{loadingMore ? 'Loading more...' : 'Show more'}</span>
               </button>
             </div>
           )}

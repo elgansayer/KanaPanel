@@ -36,6 +36,7 @@ import {
   THEME_OPTIONS,
 } from '../utils/readerState';
 import { STORE_BUILD } from '../native/storeBuild';
+import { ConfirmButton } from './ConfirmButton';
 import { MakerChoice, makerLabel, usesKanaPanelVoices } from './MakerChoice';
 import { PWAInstallButton } from './PWAInstallButton';
 import { useMakers } from '../utils/makers';
@@ -50,8 +51,6 @@ interface AccessibilityControlsProps {
   settings: ReaderSettings;
   onChange: (next: ReaderSettings) => void;
   onPreviewVoice?: (voice: VoiceId, rate: number) => void;
-  /** Why the last sound could not be played, where the page behind is covered. */
-  voiceNotice?: string;
   onOpenAccountLegal?: (tab?: 'account' | 'privacy' | 'terms') => void;
 }
 
@@ -170,7 +169,6 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
   settings,
   onChange,
   onPreviewVoice,
-  voiceNotice,
   onOpenAccountLegal,
 }) => {
   const makers = useMakers();
@@ -245,7 +243,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
           {/* 2. Font Size Slider (18px - 56px) */}
           <SliderControl
             valueTestId="font-size-value"
-            label="Text Size"
+            label="Text size"
             valueText={`${settings.fontSize}px`}
             decreaseLabel="Decrease text size"
             increaseLabel="Increase text size"
@@ -260,7 +258,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
           {/* 2b. Translation & Popup Font Scale (80% - 200%) */}
           <SliderControl
             valueTestId="translation-scale-value"
-            label="Translation & Popup Size"
+            label="Translation size"
             valueText={`${Math.round(settings.translationScale * 100)}%`}
             decreaseLabel="Decrease translation text size"
             increaseLabel="Increase translation text size"
@@ -301,11 +299,11 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                 <span className="text-sm font-bold">
                   {settings.showOriginalJp ? 'Original Japanese' : 'Spaced Kana'}
                 </span>
-                <span className="text-xs opacity-85 mt-0.5">
+                <span className="text-sm opacity-85 mt-0.5">
                   {settings.showOriginalJp ? 'Showing kanji' : 'Pure kana · no kanji'}
                 </span>
               </span>
-              <span className="text-xs font-bold shrink-0 whitespace-nowrap">
+              <span className="text-sm font-bold shrink-0 whitespace-nowrap">
                 {settings.showOriginalJp ? 'Use Kana' : 'Show Kanji'}
               </span>
             </button>
@@ -378,7 +376,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     }}
                   >
                     <span className="text-sm font-bold">{f.label}</span>
-                    <span className="text-xs opacity-90" lang="ja">
+                    <span className="text-sm opacity-90" lang="ja">
                       {f.sample}
                     </span>
                   </button>
@@ -463,7 +461,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                 color: 'var(--reader-text)',
               }}
             >
-              <span>Speaker Labels (Speaker 1, 2)</span>
+              <span>Speaker names</span>
               <span>{settings.showSpeakerLabels ? 'On' : 'Off'}</span>
             </button>
         </>
@@ -496,7 +494,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     }}
                   >
                     <span className="text-sm font-bold leading-tight">{t.label}</span>
-                    <span className="text-xs opacity-90 mt-1" lang="ja">
+                    <span className="text-sm opacity-90 mt-1" lang="ja">
                       あいう / Aa
                     </span>
                   </button>
@@ -523,7 +521,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                   type="button"
                   onClick={() => onPreviewVoice(settings.ttsVoice, settings.ttsRate)}
                   data-testid="preview-voice-btn"
-                  className="min-h-[36px] px-3 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5"
+                  className="min-h-[48px] px-3 rounded-lg border text-sm font-bold inline-flex items-center gap-1.5"
                   style={{
                     borderColor: 'var(--reader-border)',
                     backgroundColor: 'var(--reader-surface-elevated)',
@@ -531,16 +529,11 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                   }}
                 >
                   <Volume2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Test Voice</span>
+                  <span>Try</span>
                 </button>
               )}
             </div>
 
-            {voiceNotice && (
-              <p role="status" data-testid="voice-notice" className="text-sm font-bold break-words">
-                {voiceNotice}
-              </p>
-            )}
             <MakerChoice kind="voice" />
 
             {/* Other makers have voices of their own */}
@@ -566,7 +559,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                       }}
                     >
                       <span className="text-sm font-bold leading-tight">{v.label}</span>
-                      <span className="text-[11px] opacity-85 leading-tight mt-0.5">{v.description}</span>
+                      <span className="text-sm opacity-85 leading-tight mt-0.5">{v.description}</span>
                     </button>
                   );
                 })}
@@ -575,7 +568,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
 
             <SliderControl
               valueTestId="voice-speed-value"
-              label="Voice Speed"
+              label="Voice speed"
               valueText={`${settings.ttsRate.toFixed(2)}×`}
               decreaseLabel="Slower voice"
               increaseLabel="Faster voice"
@@ -688,22 +681,18 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               }}
             >
               <Shield className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Account, Privacy &amp; Terms</span>
+              <span>Account and privacy</span>
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => onChange({ ...DEFAULT_SETTINGS })}
-            className="w-full min-h-[44px] px-4 py-2 rounded-xl border text-sm font-semibold flex items-center justify-center gap-2"
-            style={{
-              borderColor: 'var(--reader-border)',
-              color: 'var(--reader-text-muted)',
-            }}
-          >
-            <RotateCcw className="w-4 h-4" aria-hidden="true" />
-            <span>Reset text, colours and voice speed</span>
-          </button>
+          <ConfirmButton
+            icon={RotateCcw}
+            label="Reset all options"
+            question="Set text, colours, voice speed and Panel Lab back to how they were at first?"
+            yes="Reset"
+            testId="reset-options"
+            onConfirm={() => onChange({ ...DEFAULT_SETTINGS })}
+          />
         </section>
       )}
     </div>

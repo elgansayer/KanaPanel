@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 const HOVER_MS = 400;
 const PRESS_MS = 500;
@@ -124,7 +125,8 @@ export const Tooltips: React.FC = () => {
   }, [shown]);
 
   if (!shown) return null;
-  return (
+  // Outside the page, which is inert while a window is open
+  return createPortal(
     <div
       ref={tipRef}
       // Screen readers already read the button's name
@@ -141,6 +143,7 @@ export const Tooltips: React.FC = () => {
       }}
     >
       {shown.label}
-    </div>
+    </div>,
+    document.body
   );
 };

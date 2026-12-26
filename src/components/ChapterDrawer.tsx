@@ -9,7 +9,6 @@ import {
   RefreshCw,
   Search,
   Trash2,
-  X,
 } from 'lucide-react';
 import type {
   ChapterSummary,
@@ -20,6 +19,7 @@ import type {
 } from '../types/reader';
 import { formatChapterOrderLabel } from '../utils/ordering';
 import { STORE_BUILD } from '../native/storeBuild';
+import { Sheet } from './Sheet';
 
 interface ChapterDrawerProps {
   isOpen: boolean;
@@ -111,15 +111,6 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
     });
   }, [chapters, chapterQuery, readFilter, readSet]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
-
   if (!isOpen) return null;
 
   const isScraping = scrapeJob?.status === 'running';
@@ -135,47 +126,8 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="chapter-drawer-title"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 p-0 sm:p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
-        className="w-full sm:max-w-xl max-h-[92dvh] sm:max-h-[88vh] rounded-t-3xl sm:rounded-2xl border flex flex-col overflow-hidden"
-        style={{
-          backgroundColor: 'var(--reader-bg)',
-          color: 'var(--reader-text)',
-          borderColor: 'var(--reader-border)',
-        }}
-      >
-        <div
-          className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 sm:py-4 border-b shrink-0"
-          style={{ borderColor: 'var(--reader-border)' }}
-        >
-          <div className="min-w-0">
-            <h2 id="chapter-drawer-title" className="text-base sm:text-lg font-bold truncate">
-              {activeSeries ? activeSeries.english_title : 'Chapters'}
-            </h2>
-            <p className="text-xs truncate mt-0.5" style={{ color: 'var(--reader-text-muted)' }}>
-              {activeSeries ? `${activeSeries.series_title} · ${chapters.filter((ch) => readChapters.includes(ch.chapter_id)).length}/${chapters.length} read` : 'Select a chapter'}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close chapter drawer"
-            className="min-h-[44px] min-w-[44px] rounded-xl border flex items-center justify-center shrink-0"
-            style={{ borderColor: 'var(--reader-border)' }}
-          >
-            <X className="w-5 h-5" aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4">
+    <Sheet bar label={activeSeries ? activeSeries.english_title : 'Chapters'} testId="chapter-drawer" onClose={onClose}>
+        <div className="space-y-4">
           {/* Compact Auto-Scrape & Update Bar */}
           {!STORE_BUILD && activeSeries && (
             <section
@@ -187,11 +139,11 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
               }}
             >
               <div className="flex items-center justify-between gap-2">
-                <h3 id="update-series-heading" className="text-xs font-bold">
-                  Sync Episodes ({activeSeries.source_site})
+                <h3 id="update-series-heading" className="text-sm font-bold">
+                  Chapters on {activeSeries.source_site}
                 </h3>
                 {scrapeJob && scrapeJob.status !== 'idle' && (
-                  <span role="status" className="text-[11px] font-bold tabular-nums truncate" style={{ color: 'var(--reader-text-muted)' }}>
+                  <span role="status" className="text-sm font-bold tabular-nums truncate" style={{ color: 'var(--reader-text-muted)' }}>
                     {scrapeJob.status === 'running'
                       ? `${scrapeJob.discoveredCount} found...`
                       : scrapeJob.status === 'completed'
@@ -201,12 +153,12 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   disabled={isScraping}
                   onClick={() => onAutoScrapeSeries(activeSeries)}
-                  className="min-h-[44px] px-3 rounded-xl font-bold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-55"
+                  className="flex-1 min-h-[48px] px-3 rounded-xl font-bold text-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-55"
                   style={{
                     backgroundColor: 'var(--reader-accent)',
                     color: 'var(--reader-accent-fg)',
@@ -219,7 +171,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                   <span className="truncate">
                     {isScraping
                       ? `Loading (${scrapeJob?.discoveredCount ?? 0})...`
-                      : 'Refresh episodes'}
+                      : 'Look for chapters'}
                   </span>
                 </button>
 
@@ -227,7 +179,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                   type="button"
                   onClick={onCheckUpdates}
                   disabled={updateState.checking}
-                  className="min-h-[44px] px-3 rounded-xl border font-bold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+                  className="flex-1 min-h-[48px] px-3 rounded-xl border font-bold text-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50"
                   style={{
                     borderColor: 'var(--reader-border)',
                     backgroundColor: 'var(--reader-bg)',
@@ -238,18 +190,18 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                     className={`w-3.5 h-3.5 shrink-0 ${updateState.checking ? 'animate-spin' : ''}`}
                     aria-hidden="true"
                   />
-                  <span>{updateState.checking ? 'Checking...' : 'Check Updates'}</span>
+                  <span>{updateState.checking ? 'Checking...' : 'Check for new'}</span>
                 </button>
               </div>
 
               {scrapeJob?.status === 'error' && scrapeJob.error && (
-                <p role="alert" className="text-xs font-bold">
-                  Could not load episodes: {scrapeJob.error}
+                <p role="alert" className="text-sm font-bold">
+                  Could not load chapters: {scrapeJob.error}
                 </p>
               )}
 
               {updateState.error && (
-                <p role="alert" className="text-xs font-bold">
+                <p role="alert" className="text-sm font-bold">
                   {updateState.error}
                 </p>
               )}
@@ -258,7 +210,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                 <div
                   role="status"
                   data-testid="update-status-message"
-                  className="rounded-xl border p-3 space-y-2 text-xs"
+                  className="rounded-xl border p-3 space-y-2 text-sm"
                   style={{
                     backgroundColor: 'var(--reader-bg)',
                     borderColor: 'var(--reader-border)',
@@ -268,7 +220,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                   {updateState.result.cli_command && (
                     <div className="space-y-1.5">
                       <pre
-                        className="font-mono-code text-[11px] overflow-x-auto p-2.5 rounded-lg border"
+                        className="font-mono-code text-sm overflow-x-auto p-2.5 rounded-lg border"
                         style={{
                           backgroundColor: 'var(--reader-code-bg)',
                           borderColor: 'var(--reader-border)',
@@ -279,18 +231,18 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                       <button
                         type="button"
                         onClick={() => void handleCopyCommand(updateState.result!.cli_command!)}
-                        className="min-h-[36px] px-3 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5"
+                        className="min-h-[48px] px-3 rounded-lg border text-sm font-bold inline-flex items-center gap-1.5"
                         style={{ borderColor: 'var(--reader-border)' }}
                       >
                         {copiedCmd ? (
                           <>
                             <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Copied Linux Command</span>
+                            <span>Copied</span>
                           </>
                         ) : (
                           <>
                             <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Copy Linux Sync Command</span>
+                            <span>Copy command</span>
                           </>
                         )}
                       </button>
@@ -301,14 +253,14 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
             </section>
           )}
 
-          {/* Primary Drawer View Switcher: Chapters vs Per-Manga Bookmarks */}
-          <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="Chapter drawer view">
+          {/* Chapters or bookmarks */}
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Chapters or bookmarks">
             <button
               type="button"
               role="tab"
               aria-selected={drawerTab === 'chapters'}
               onClick={() => setDrawerTab('chapters')}
-              className="min-h-[44px] px-3 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 tabular-nums"
+              className="flex-1 min-h-[48px] px-3 rounded-xl border text-sm font-bold inline-flex items-center justify-center gap-1.5 tabular-nums whitespace-nowrap"
               style={{
                 borderColor: drawerTab === 'chapters' ? 'var(--reader-accent)' : 'var(--reader-border)',
                 backgroundColor: drawerTab === 'chapters' ? 'var(--reader-accent)' : 'var(--reader-surface)',
@@ -325,7 +277,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
               aria-selected={drawerTab === 'bookmarks'}
               onClick={() => setDrawerTab('bookmarks')}
               data-testid="drawer-bookmarks-tab"
-              className="min-h-[44px] px-3 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 tabular-nums"
+              className="flex-1 min-h-[48px] px-3 rounded-xl border text-sm font-bold inline-flex items-center justify-center gap-1.5 tabular-nums whitespace-nowrap"
               style={{
                 borderColor: drawerTab === 'bookmarks' ? 'var(--reader-accent)' : 'var(--reader-border)',
                 backgroundColor: drawerTab === 'bookmarks' ? 'var(--reader-accent)' : 'var(--reader-surface)',
@@ -338,15 +290,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
           </div>
 
           {drawerTab === 'bookmarks' ? (
-            <section aria-labelledby="bookmarks-list-heading" className="space-y-2.5">
-              <h3
-                id="bookmarks-list-heading"
-                className="text-sm font-bold tabular-nums"
-                style={{ color: 'var(--reader-text-muted)' }}
-              >
-                {activeSeries ? `${activeSeries.english_title} Bookmarks` : 'Saved Bookmarks'} ({bookmarks.length})
-              </h3>
-
+            <section aria-label="Bookmarks" className="space-y-2.5">
               {autoBookmark && (
                 <button
                   type="button"
@@ -360,7 +304,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                 >
                   <span>
                     <span className="block text-sm font-bold">Continue where you stopped</span>
-                    <span className="block text-xs tabular-nums" style={{ color: 'var(--reader-text-muted)' }}>
+                    <span className="block text-sm tabular-nums" style={{ color: 'var(--reader-text-muted)' }}>
                       {chapters.find((c) => c.chapter_id === autoBookmark.chapterId)?.title ?? 'Chapter'} · Panel{' '}
                       {autoBookmark.panelNumber}
                     </span>
@@ -378,7 +322,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                     color: 'var(--reader-text-muted)',
                   }}
                 >
-                  No bookmarks saved for {activeSeries?.english_title ?? 'this manga'} yet. Your place is saved by itself. Bookmark a panel to come back to it later.
+                  No bookmarks yet. Your place is saved by itself. Bookmark a panel to come back to it later.
                 </div>
               ) : (
                 <div className="space-y-2" data-testid="drawer-bookmarks-list">
@@ -400,8 +344,8 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                         }}
                         className="flex-1 min-h-[60px] px-3.5 py-2.5 text-left space-y-1 min-w-0"
                       >
-                        <div className="text-xs font-bold tabular-nums flex flex-wrap items-center gap-1.5">
-                          <span>Ch. {bm.chapterNumber}</span>
+                        <div className="text-sm font-bold tabular-nums flex flex-wrap items-center gap-1.5">
+                          <span>Chapter {bm.chapterNumber}</span>
                           <span aria-hidden="true">·</span>
                           <span>Panel {bm.panelNumber}</span>
                           {bm.pageNumber > 0 && (
@@ -412,7 +356,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                           )}
                         </div>
                         {bm.chapterTitle && (
-                          <div className="text-xs truncate" style={{ color: 'var(--reader-text-muted)' }} lang="ja">
+                          <div className="text-sm truncate" style={{ color: 'var(--reader-text-muted)' }} lang="ja">
                             {bm.chapterTitle}
                           </div>
                         )}
@@ -426,7 +370,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                       <button
                         type="button"
                         onClick={() => onDeleteBookmark(bm.id)}
-                        aria-label={`Remove bookmark Chapter ${bm.chapterNumber} Panel ${bm.panelNumber}`}
+                        aria-label={`Remove bookmark: chapter ${bm.chapterNumber}, panel ${bm.panelNumber}`}
                         className="min-w-[48px] border-l flex items-center justify-center shrink-0"
                         style={{
                           borderColor: 'var(--reader-border)',
@@ -444,7 +388,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                       disabled={loadingMoreBookmarks}
                       onClick={onLoadMoreBookmarks}
                       data-testid="bookmarks-load-more-btn"
-                      className="w-full min-h-[44px] px-4 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-2 disabled:opacity-55"
+                      className="w-full min-h-[48px] px-4 rounded-xl border text-sm font-bold inline-flex items-center justify-center gap-2 disabled:opacity-55"
                       style={{
                         borderColor: 'var(--reader-border)',
                         backgroundColor: 'var(--reader-surface)',
@@ -455,7 +399,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                         className={`w-3.5 h-3.5 ${loadingMoreBookmarks ? 'animate-spin' : ''}`}
                         aria-hidden="true"
                       />
-                      <span>{loadingMoreBookmarks ? 'Loading more bookmarks...' : 'Load More Bookmarks'}</span>
+                      <span>{loadingMoreBookmarks ? 'Loading more bookmarks...' : 'Show more bookmarks'}</span>
                     </button>
                   )}
                 </div>
@@ -463,24 +407,15 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
             </section>
           ) : (
             /* Chapter Filter & Search */
-            <section aria-labelledby="chapters-list-heading" className="space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3
-                  id="chapters-list-heading"
-                  className="text-sm font-bold tabular-nums"
-                  style={{ color: 'var(--reader-text-muted)' }}
-                >
-                  Chapters ({filteredChapters.length} / {chapters.length})
-                </h3>
-
-                <div className="flex items-center gap-1.5">
+            <section aria-label="Chapters" className="space-y-2.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {(['all', 'unread', 'read'] as const).map((tab) => (
                     <button
                       key={tab}
                       type="button"
                       onClick={() => setReadFilter(tab)}
                       aria-pressed={readFilter === tab}
-                      className="min-h-[36px] px-2.5 rounded-lg border text-xs font-bold capitalize"
+                      className="min-h-[48px] px-2.5 rounded-lg border text-sm font-bold capitalize"
                       style={{
                         borderColor: readFilter === tab ? 'var(--reader-accent)' : 'var(--reader-border)',
                         backgroundColor: readFilter === tab ? 'var(--reader-accent)' : 'var(--reader-surface)',
@@ -491,7 +426,6 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                     </button>
                   ))}
                 </div>
-              </div>
 
               {chapters.length > 6 && (
                 <div className="relative">
@@ -504,12 +438,12 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                     type="search"
                     value={chapterQuery}
                     onChange={(e) => setChapterQuery(e.target.value)}
-                    placeholder="Jump to chapter number or title..."
-                    aria-label="Filter chapters"
-                    className="w-full min-h-[44px] pl-9 pr-3 rounded-xl border text-sm"
+                    placeholder="Search"
+                    aria-label="Search chapters by number or title"
+                    className="w-full min-h-[48px] pl-9 pr-3 rounded-xl border text-sm"
                     style={{
                       backgroundColor: 'var(--reader-surface)',
-                      borderColor: 'var(--reader-border)',
+                      borderColor: 'var(--reader-text-muted)',
                       color: 'var(--reader-text)',
                     }}
                   />
@@ -527,7 +461,9 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                 >
                   <p>
                     {chapters.length === 0
-                      ? 'No chapters loaded yet. Choose Refresh episodes above, or upload a comic.'
+                      ? STORE_BUILD
+                        ? 'No chapters yet.'
+                        : 'No chapters yet. Choose “Look for chapters” above.'
                       : 'No chapters match this filter.'}
                   </p>
                 </div>
@@ -560,7 +496,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                             <div className="text-sm sm:text-base font-bold leading-snug truncate" lang="ja">
                               {displayTitle}
                             </div>
-                            <div className="text-xs opacity-85 tabular-nums flex flex-wrap items-center gap-1.5">
+                            <div className="text-sm opacity-85 tabular-nums flex flex-wrap items-center gap-1.5">
                               <span>{formatChapterOrderLabel(ch)}</span>
                               <span aria-hidden="true">·</span>
                               <span>{ch.panel_count} {ch.has_spaced_kana === false ? 'pages' : 'panels'}</span>
@@ -574,8 +510,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                         <button
                           type="button"
                           onClick={() => onToggleChapterRead(ch.chapter_id)}
-                          aria-label={isRead ? `Mark Chapter ${ch.chapter_number} unread` : `Mark Chapter ${ch.chapter_number} read`}
-                          title={isRead ? 'Mark as unread' : 'Mark as read'}
+                          aria-label={isRead ? `Mark chapter ${ch.chapter_number} as unread` : `Mark chapter ${ch.chapter_number} as read`}
                           className="min-w-[48px] border-l flex items-center justify-center shrink-0"
                           style={{
                             borderColor: active ? 'var(--reader-accent-fg)' : 'var(--reader-border)',
@@ -597,7 +532,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                       disabled={loadingMoreChapters}
                       onClick={onLoadMoreChapters}
                       data-testid="chapters-load-more-btn"
-                      className="w-full min-h-[44px] px-4 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-2 disabled:opacity-55"
+                      className="w-full min-h-[48px] px-4 rounded-xl border text-sm font-bold inline-flex items-center justify-center gap-2 disabled:opacity-55"
                       style={{
                         borderColor: 'var(--reader-border)',
                         backgroundColor: 'var(--reader-surface)',
@@ -608,7 +543,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                         className={`w-3.5 h-3.5 ${loadingMoreChapters ? 'animate-spin' : ''}`}
                         aria-hidden="true"
                       />
-                      <span>{loadingMoreChapters ? 'Loading more chapters...' : 'Load More Chapters'}</span>
+                      <span>{loadingMoreChapters ? 'Loading more chapters...' : 'Show more chapters'}</span>
                     </button>
                   )}
                 </div>
@@ -616,7 +551,6 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
             </section>
           )}
         </div>
-      </div>
-    </div>
+    </Sheet>
   );
 };

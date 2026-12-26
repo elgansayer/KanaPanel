@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ImagePlus, LogIn, X } from 'lucide-react';
+import { ImagePlus, LogIn } from 'lucide-react';
+import { Sheet } from '../components/Sheet';
 import { getFirebaseAuthHeaders } from '../firebase';
 import type { ChapterData } from '../types/reader';
 import { MAX_CLOUD_UPLOAD_PAGES } from '../utils/pdfUploadHelper';
@@ -29,8 +30,8 @@ const fieldStyle: React.CSSProperties = {
   color: 'var(--reader-text)',
 };
 
-/** The form is taller than a phone screen, so bring a new error to the reader. */
-const showError = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'center' });
+/** The form is taller than a phone screen, so bring a new message to the reader. */
+const showMessage = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'center' });
 
 export const AddComicModal: React.FC<AddComicModalProps> = ({
   initialMethod,
@@ -50,14 +51,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
   const [remaining, setRemaining] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !busy) onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [busy, onClose]);
+  const [pdfNote, setPdfNote] = useState(false);
 
   useEffect(() => {
     if (!isSignedIn) {
@@ -105,14 +99,13 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     const picked = Array.from(list);
     const pdfs = picked.filter((f) => /\.pdf$/i.test(f.name));
     const images = picked.filter((f) => isPageImage(f.name));
-    if (method === 'plain' && pdfs.length > 0) {
-      setError('PDF files need AI reading. Choose "Read the text with AI", or pick page images.');
-      return;
-    }
     if (pdfs.length > 0 ? pdfs.length > 1 || images.length > 0 : images.length === 0) {
       setError('Pick one PDF, or one or more PNG, JPG or WebP page images.');
       return;
     }
+    // Only AI reading can open a PDF. Nothing is sent before the reader presses Add comic.
+    setPdfNote(method === 'plain' && pdfs.length > 0);
+    if (pdfs.length > 0) setMethod('ai');
     setFiles(pdfs.length > 0 ? pdfs : sortPages(images));
   };
 
@@ -198,58 +191,26 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
   const noneLeft = method === 'ai' && remaining !== null && remaining <= 0;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="add-comic-title"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75"
-    >
-      <form
-        onSubmit={submit}
-        className="w-full sm:max-w-xl max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border p-5 space-y-5"
-        style={{
-          backgroundColor: 'var(--reader-bg)',
-          color: 'var(--reader-text)',
-          borderColor: 'var(--reader-text-muted)',
-          paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))',
-        }}
-      >
-        <div className="flex items-center justify-between gap-4">
-          <h2 id="add-comic-title" className="text-xl font-bold">
-            Add a comic
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={busy}
-            aria-label="Close"
-            className="min-h-[48px] min-w-[48px] rounded-xl border flex items-center justify-center disabled:opacity-50"
-            style={{ borderColor: 'var(--reader-text-muted)' }}
-          >
-            <X className="w-6 h-6" aria-hidden="true" />
-          </button>
-        </div>
-
+    <Sheet bar form label="Add a comic" testId="add-comic" busy={busy} onClose={onClose}>
+      <form onSubmit={submit} className="space-y-5">
         <fieldset className="space-y-2.5" disabled={busy}>
-          <legend className="text-base font-bold mb-2">How do you want to read it?</legend>
+          <legend className="sr-only">How do you want to read it?</legend>
           {(
             [
               {
                 id: 'plain',
-                label: 'Just show the pages',
-                detail: 'Free, works offline. Images stay on this device.',
+                label: 'Show the pages',
+                detail: 'Free and offline.',
               },
               {
                 id: 'ai',
-                label: 'Read the text with AI',
-                detail:
-                  'Adds spaced kana and translation. Your pages are sent to the KanaPanel server and to Google Gemini. Needs Google sign-in; each account has a small free allowance.',
+                label: 'Read with AI',
+                detail: 'Adds kana and English. The pages go to KanaPanel and Google Gemini.',
               },
               {
                 id: 'processed',
-                label: 'Add processed manga',
-                detail:
-                  'Free, works offline. Choose the .kanapanel.zip file made by the KanaPanel pipeline. It stays on this device.',
+                label: 'Processed comic',
+                detail: 'A .kanapanel.zip file made on a computer. Free and offline.',
               },
             ] as const
           ).map((option) => (
@@ -270,8 +231,9 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
                   setFiles([]);
                   setProcessed(null);
                   setError(null);
+                  setPdfNote(false);
                 }}
-                className="mt-1 w-5 h-5 shrink-0"
+                className="mt-1 w-6 h-6 shrink-0"
               />
               <span>
                 <span className="block text-base font-bold">{option.label}</span>
@@ -281,9 +243,14 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
               </span>
             </label>
           ))}
+          {pdfNote && (
+            <p ref={showMessage} role="status" className="text-base font-bold">
+              A PDF needs AI, so “Read with AI” is now chosen.
+            </p>
+          )}
           {method === 'ai' && remaining !== null && Number.isFinite(remaining) && (
-            <p role="status" className="text-sm font-bold">
-              Free AI conversions left: {remaining}
+            <p role="status" className="text-base font-bold">
+              AI conversions left: {remaining}
             </p>
           )}
         </fieldset>
@@ -331,9 +298,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
                   ? `${processed.chapters.length} chapter${processed.chapters.length === 1 ? '' : 's'} found`
                   : 'Choose a .kanapanel.zip file'
                 : files.length === 0
-                ? method === 'ai'
-                  ? 'Choose a PDF or images'
-                  : 'Choose page images'
+                ? 'Choose a PDF or images'
                 : `${files.length} file${files.length === 1 ? '' : 's'} chosen`}
             </button>
 
@@ -347,7 +312,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
                 style={fieldStyle}
               />
             </label>
-            <div className={method === 'processed' ? '' : 'grid grid-cols-[1fr_7rem] gap-3'}>
+            <div className={method === 'processed' ? '' : 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,14ch),1fr))] gap-3'}>
               <label className="block space-y-1.5">
                 <span className="text-base font-bold">Author (optional)</span>
                 <input
@@ -392,11 +357,11 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
           </p>
         )}
         {error && (
-          <p key={error} ref={showError} role="alert" className="text-base font-bold">
+          <p key={error} ref={showMessage} role="alert" className="text-base font-bold">
             {error}
           </p>
         )}
       </form>
-    </div>
+    </Sheet>
   );
 };

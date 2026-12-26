@@ -565,12 +565,3 @@ export function getFontCssFamily(fontId: FontFamilyId): string {
   const match = FONT_OPTIONS.find((f) => f.id === fontId);
   return match ? match.cssFamily : FONT_OPTIONS[0].cssFamily;
 }
-
-export function computePinchDistance(
-  p1: { clientX: number; clientY: number },
-  p2: { clientX: number; clientY: number }
-): number {
-  const dx = p1.clientX - p2.clientX;
-  const dy = p1.clientY - p2.clientY;
-  return Math.hypot(dx, dy);
-}

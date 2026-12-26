@@ -7,7 +7,6 @@ import {
   clampFontSize,
   clampTranslationScale,
   clampZoom,
-  computePinchDistance,
   DEFAULT_SETTINGS,
   getAdjacentChapters,
   getSeriesBookmarks,
@@ -209,11 +208,10 @@ test('validateChapterJson blocks javascript: image URLs', () => {
   assert.equal(unsafe.ok, false);
 });
 
-test('clampZoom and computePinchDistance calculate lightbox zoom accurately', () => {
+test('clampZoom keeps the zoom between whole and four times', () => {
   assert.equal(clampZoom(0.5), 1);
   assert.equal(clampZoom(2.345), 2.35);
   assert.equal(clampZoom(10), 4);
-  assert.equal(computePinchDistance({ clientX: 0, clientY: 0 }, { clientX: 3, clientY: 4 }), 5);
 });
 
 test('bookmarks isolate cleanly per manga, deduplicate by panel, and sanitize safely', () => {

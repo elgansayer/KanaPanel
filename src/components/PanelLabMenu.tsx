@@ -14,44 +14,14 @@ export interface PanelLabMenuItem {
 
 interface PanelLabMenuProps {
   items: PanelLabMenuItem[];
-  fontSize: number;
-  onFontSize: (step: number) => void;
   onClose: () => void;
 }
 
 /** Everything Panel Lab can do that is not needed on every panel. */
-export const PanelLabMenu: React.FC<PanelLabMenuProps> = ({ items, fontSize, onFontSize, onClose }) => {
+export const PanelLabMenu: React.FC<PanelLabMenuProps> = ({ items, onClose }) => {
   const box = { borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' };
   return (
-    <Sheet
-      label="Panel Lab menu"
-      closeLabel="Close menu"
-      testId="panel-lab-menu"
-      onClose={onClose}
-      heading={
-          <div role="group" aria-label="Text size" className="flex items-center gap-2">
-            <button
-              type="button"
-              aria-label="Smaller text"
-              onClick={() => onFontSize(-2)}
-              className="min-h-[52px] min-w-[52px] rounded-xl border text-base font-bold"
-              style={box}
-            >
-              A−
-            </button>
-            <span className="min-w-[60px] text-center text-base font-bold tabular-nums">{fontSize}px</span>
-            <button
-              type="button"
-              aria-label="Larger text"
-              onClick={() => onFontSize(2)}
-              className="min-h-[52px] min-w-[52px] rounded-xl border text-2xl font-bold"
-              style={box}
-            >
-              A+
-            </button>
-          </div>
-      }
-    >
+    <Sheet bar label="Panel Lab" closeLabel="Close menu" testId="panel-lab-menu" onClose={onClose}>
         {/* Two columns, or one when the text is very large. Android's text size changes ch but not em or rem. */}
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20ch),1fr))] gap-2 text-sm">
           {items.map(({ icon: Icon, label, on, testId, disabled, onSelect }) => (
