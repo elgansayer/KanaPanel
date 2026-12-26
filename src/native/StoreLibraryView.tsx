@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { ConfirmButton } from '../components/ConfirmButton';
+import { LinkComicsNote } from '../components/EmptyLibrary';
 import type { SeriesEntry } from '../types/reader';
 import { DEVICE_PREFIX, resolveMediaUrl } from './devicePaths';
 
 interface StoreLibraryViewProps {
   signedOut: boolean;
+  linkComics: boolean;
   seriesList: SeriesEntry[];
   activeSeriesSlug: string;
   onAddComic: () => void;
@@ -15,6 +17,7 @@ interface StoreLibraryViewProps {
 
 export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   signedOut,
+  linkComics,
   seriesList,
   activeSeriesSlug,
   onAddComic,
@@ -117,6 +120,8 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
           );
         })}
       </ul>
+
+      {linkComics && <LinkComicsNote />}
     </div>
   );
 };

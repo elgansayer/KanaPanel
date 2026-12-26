@@ -50,7 +50,8 @@ account deletion removes anything left. Version 1.0.0 used temporary server stor
 
 Signed-in readers can also open the readable chapters saved to their own account on the website. The
 app downloads those pages and sends nothing extra, so no data type is added. The app still cannot add
-a comic from a publisher link.
+a comic from a publisher link, and it does not list or open the comics that a reader added from such
+links on the website (`isPublisherComic`). They stay on the website.
 
 ### Added on 26 December 2026 for version 1.1.0
 

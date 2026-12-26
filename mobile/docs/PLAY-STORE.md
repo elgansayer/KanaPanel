@@ -47,7 +47,7 @@ changesNotSentForReview must not be set", so an API upload can send everything t
 | Bundle | SHA-256 |
 |---|---|
 | 1.0.1 (10001), on Play | `026ca8dd00b212cbfe62ab1056be056739460746be0301445a03c32c0851285d` |
-| 1.1.0 (10100), not uploaded yet | `634f5e34449bbfb4fba48599aa9a9a996c9a0d474619104fa11e91852a069f6c` |
+| 1.1.0 (10100), not uploaded yet | `44b54c24125d1a1ab1b0fa3a6affda485550857b7ae3dfdd7ad6c4870c98277c` |
 
 Copies are in `~/.config/kanapanel/`.
 
@@ -92,11 +92,12 @@ offline reading, adding the same file twice, and refusing a file with a newer fo
 
 The exact bundle, as one APK, with `npm run test:android` on an Android 15 emulator: a new install, a
 damaged comic, adding and reading a comic with real touches, saving a word, the back button, a restart
-without internet, turning the phone, 200% text, and no crashes. The debug build of the same code passes
-the same test on Android 17.
+without internet, turning the phone, 200% text, and no crashes. The debug build passed the
+same test on Android 17 before the last change, which hides comics from publishers' links.
 
 `npm run test:signed-in` in Chrome, with a local Firebase and a pretend Gemini: sign-in, sync, AI reading,
-credits, the reader's own key, reporting a translation, and deleting an account.
+credits, the reader's own key, reporting a translation, deleting an account, and that the app does not list
+comics from publishers' links.
 
 Not tested: Google sign-in and account deletion in the installed app, moving a guest's comics into an
 account on a phone, real AI reading in the app, the phone's own AI, TalkBack, Android 8 to 14, and iOS.

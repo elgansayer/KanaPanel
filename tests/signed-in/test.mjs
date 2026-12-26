@@ -539,6 +539,20 @@ try {
     });
     return 'https://localhost/';
   };
+  // More comics from publishers' links than one page of the account's list holds, all newer than the reader's own
+  const readerId = await phone.evaluate(async () => (await import('/src/firebase.ts')).auth.currentUser.uid);
+  const linkComics = Array.from({ length: 25 }, (_, i) =>
+    `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${readerId}/series/link-comic-${i}`);
+  await Promise.all(linkComics.map(async (url, i) => {
+    const text = {
+      seriesSlug: `link-comic-${i}`, ownerId: readerId, englishTitle: `Link Comic ${i}`, japaneseTitle: 'リンク', titleKana: 'リンク',
+      coverImageUrl: '', sourceSite: 'tonarinoyj.jp', startUrl: `https://tonarinoyj.jp/episode/${i}`, sourceType: 'scraped',
+    };
+    const fields = Object.fromEntries(Object.entries(text).map(([k, stringValue]) => [k, { stringValue }]));
+    fields.updatedAt = { timestampValue: new Date(Date.now() + 60_000 + i).toISOString() };
+    const res = await fetch(url, { method: 'PATCH', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) });
+    assert.equal(res.status, 200);
+  }));
   const app = await openDevice({ width: 390, height: 844 }, { hasTouch: true, isMobile: true }, serveApp);
   await shot(app, 'app-signed-out');
   await app.getByRole('button', { name: /^Sign in with Google/ }).first().click();
@@ -547,7 +561,10 @@ try {
   await app.getByText('Test Comic').waitFor();
   await app.getByText('In your account').waitFor();
   await app.waitForFunction(() => [...document.querySelectorAll('main img')].some((el) => el.naturalWidth > 0));
+  await app.getByTestId('link-comics-note').waitFor();
+  assert.equal(await app.getByText(/Link Comic/).count(), 0, 'the phone app does not list comics from publishers');
   await shot(app, 'app-my-comics');
+  await Promise.all(linkComics.map((url) => fetch(url, { method: 'DELETE', headers: { Authorization: 'Bearer owner' } })));
   await app.getByRole('button', { name: /Test Comic/ }).click();
   await app.getByTestId('reader-mode-switch').click();
   await counter(app, '7 / 8');
@@ -610,7 +627,7 @@ try {
   await phone.getByTestId('panel-lab-next-btn').click();
   await counter(phone, '7 / 8');
   await phone.keyboard.press('Escape');
-  step('the phone app opens the account\'s comics at once, at the same place, and does not move while it is touched');
+  step('the phone app opens the reader\'s own comics of the account at once, without those from publishers, at the same place, and does not move while it is touched');
 
   // --- The free conversion is used up ---
   const api = (tab, path, body, headers = {}) =>

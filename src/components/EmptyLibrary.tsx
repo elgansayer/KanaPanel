@@ -6,10 +6,19 @@ interface EmptyLibraryProps {
   onAddComic: () => void;
   /** Comics may be waiting in an account. The button for that is in the top bar. */
   signedOut: boolean;
+  /** The account has comics that only the website opens. */
+  linkComics: boolean;
 }
 
+/** Shown in the phone app only. */
+export const LinkComicsNote: React.FC = () => (
+  <p data-testid="link-comics-note" className="text-base leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+    Comics you added from a link open only on the website.
+  </p>
+);
+
 /** First screen when the reader has no comics. KanaPanel ships none of its own. */
-export const EmptyLibrary: React.FC<EmptyLibraryProps> = ({ onAddComic, signedOut }) => (
+export const EmptyLibrary: React.FC<EmptyLibraryProps> = ({ onAddComic, signedOut, linkComics }) => (
   <section
     aria-labelledby="empty-library-heading"
     data-testid="empty-library"
@@ -36,5 +45,6 @@ export const EmptyLibrary: React.FC<EmptyLibraryProps> = ({ onAddComic, signedOu
         Comics in your account? Sign in at the top.
       </p>
     )}
+    {linkComics && <LinkComicsNote />}
   </section>
 );

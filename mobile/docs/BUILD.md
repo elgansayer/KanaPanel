@@ -9,6 +9,8 @@ The application ID on both stores is `app.kanapanel.reader`.
 - It leaves out reading from publisher links, the community gallery, the
   pipeline guide and all purchases. Vite replaces those components with stubs, so their code is
   not in the bundle.
+- It does not show comics that a reader added on the website from a publisher's link. Their own comics
+  from the account do open.
 - It ships no comics. `mobile/store/sample-comic.mjs` makes KanaPanel's own comic for the store pictures,
   the front page and tests.
 - Comics a reader adds are copied to the app's private storage (`src/native/comicStore.ts`).

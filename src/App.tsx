@@ -163,6 +163,7 @@ import {
   isNewerChapter,
   normalizeChapterData,
 } from './utils/ordering';
+import { isPublisherComic } from './utils/gigaviewer';
 import {
   BOOKMARKS_STORAGE_KEY,
   CUSTOM_SERIES_STORAGE_KEY,
@@ -383,10 +384,32 @@ function loadAccountSeries(profileId: string): SeriesEntry[] {
   if (!STORE_BUILD || !Number.isFinite(restoreImageSession(profileId))) return [];
   try {
     const saved = JSON.parse(readScopedStorage(window.localStorage, ACCOUNT_SERIES_STORAGE_KEY, profileId) ?? '[]');
-    return Array.isArray(saved) ? (saved as SeriesEntry[]) : [];
+    // Version 1.0.1 also kept the comics from publishers' links here
+    return Array.isArray(saved) ? (saved as SeriesEntry[]).filter((s) => !isPublisherComic(s)) : [];
   } catch {
     return [];
   }
+}
+
+/** Every comic in the account that the phone app may open. Comics from publishers' links stay on the website. */
+async function loadAppSeries(uid: string) {
+  const items: SeriesEntry[] = [];
+  let linkComics = false;
+  let cursor: PageCursor = null;
+  do {
+    const page = await loadUserSeriesPage(uid, { cursor });
+    for (const s of page.items) {
+      if (isPublisherComic(s)) linkComics = true;
+      else items.push(s);
+    }
+    cursor = page.nextCursor;
+  } while (cursor);
+  return { items, linkComics, nextCursor: null, hasMore: false };
+}
+
+function loadStartScreen(profileId: string) {
+  const boot = loadBootSnapshot(profileId);
+  return STORE_BUILD && isPublisherComic({ start_url: boot?.manifest?.source_url }) ? null : boot;
 }
 
 function loadCustomSeries(profileId: string): SeriesEntry[] {
@@ -514,7 +537,7 @@ export default function App() {
   const initialProfileIdRef = useRef<string>(
     typeof window !== 'undefined' ? getLastActiveProfileId(window.localStorage) : GUEST_PROFILE_ID
   );
-  const initialBootRef = useRef(loadBootSnapshot(initialProfileIdRef.current));
+  const initialBootRef = useRef(loadStartScreen(initialProfileIdRef.current));
   const boot = initialBootRef.current;
 
   const [activeProfileId, setActiveProfileId] = useState<string>(initialProfileIdRef.current);
@@ -551,6 +574,8 @@ export default function App() {
   const [cloudSeries, setCloudSeries] = useState<SeriesEntry[]>(() => loadAccountSeries(initialProfileIdRef.current));
   const [cloudSeriesCursor, setCloudSeriesCursor] = useState<PageCursor>(null);
   const [cloudSeriesHasMore, setCloudSeriesHasMore] = useState(false);
+  /** The account has comics that only the website opens. */
+  const [linkComicsInAccount, setLinkComicsInAccount] = useState(false);
   const [loadingMoreCloudSeries, setLoadingMoreCloudSeries] = useState(false);
   const [communitySeries, setCommunitySeries] = useState<SeriesEntry[]>([]);
   const [communitySeriesCursor, setCommunitySeriesCursor] = useState<PageCursor>(null);
@@ -901,6 +926,7 @@ export default function App() {
         setCloudSeries(loadAccountSeries(nextProfileId));
         setCloudSeriesCursor(null);
         setCloudSeriesHasMore(false);
+        setLinkComicsInAccount(false);
         setCloudChapterList({ slug: '', items: [] });
         setCloudChaptersCursor(null);
         setCloudChaptersHasMore(false);
@@ -1212,9 +1238,9 @@ export default function App() {
 
     void Promise.all([
       // Without permission to load images the comics would open empty
-      Promise.resolve(!STORE_BUILD || startImageSession(user)).then((ready) => {
+      Promise.resolve(!STORE_BUILD || startImageSession(user)).then(async (ready) => {
         if (!ready) throw new Error('Images in the account cannot be loaded now.');
-        return loadUserSeriesPage(user.uid);
+        return STORE_BUILD ? loadAppSeries(user.uid) : { ...(await loadUserSeriesPage(user.uid)), linkComics: false };
       }),
       loadUserProgressPage(user.uid),
       loadRecentBookmarksPage(user.uid),
@@ -1224,6 +1250,7 @@ export default function App() {
         setCloudSeries(seriesPage.items);
         setCloudSeriesCursor(seriesPage.nextCursor);
         setCloudSeriesHasMore(seriesPage.hasMore);
+        setLinkComicsInAccount(seriesPage.linkComics);
 
         const places = progressPage.items.map((rec) => placeFromAccount(user.uid, rec));
         setCloudProgressMap((prev) => {
@@ -4265,6 +4292,7 @@ export default function App() {
             {STORE_BUILD ? (
               <StoreLibraryView
                 signedOut={authReady && !user}
+                linkComics={linkComicsInAccount}
                 seriesList={allSeries}
                 activeSeriesSlug={activeSeries?.series_slug ?? ''}
                 onAddComic={() => openUploadModal()}
@@ -4355,6 +4383,7 @@ export default function App() {
         ) : !activeSeries && !chapterData && !loading && !error ? (
           <EmptyLibrary
             signedOut={!user}
+            linkComics={linkComicsInAccount}
             onAddComic={() => {
               // On the website, links and files are added at the top of My comics
               if (STORE_BUILD) openUploadModal();

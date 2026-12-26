@@ -52,6 +52,19 @@ export function validatePublisherUrl(rawUrl: string): URL | null {
   }
 }
 
+/** True for a comic that was read from a publisher's site. The store apps do not open these. */
+export function isPublisherComic(comic: {
+  start_url?: string;
+  last_episode_url?: string;
+  source_site?: string;
+}): boolean {
+  return Boolean(
+    validatePublisherUrl(comic.start_url ?? '') ||
+      validatePublisherUrl(comic.last_episode_url ?? '') ||
+      ALLOWED_GIGAVIEWER_HOSTS.has((comic.source_site ?? '').trim().toLowerCase())
+  );
+}
+
 /**
  * Returns the plain address of a publisher image. The rest of an address (such as `?1696000000`) does
  * not change the image, but would make the server fetch and keep the same image any number of times.

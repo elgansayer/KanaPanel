@@ -19,7 +19,6 @@
     "deploy:rules": "bash scripts/deploy-rules.sh",
     "deploy:key": "bash scripts/deploy-key.sh",
     "backup": "bash scripts/backup.sh",
-    "android:build-twa": "bash scripts/build-play-store-aab.sh",
     "store:pictures": "node mobile/store/capture.mjs pictures",
     "store:video": "node mobile/store/capture.mjs video",
     "android:install": "bash scripts/install-adb.sh"

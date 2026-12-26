@@ -8,6 +8,7 @@ import {
   seriesSlugForEpisodeUrl,
   toEpisodeJsonUrl,
   validateCdnImageUrl,
+  isPublisherComic,
   validatePublisherUrl,
 } from './gigaviewer.ts';
 
@@ -101,4 +102,13 @@ test('seriesSlugForEpisodeUrl is stable and unique per episode link', () => {
   assert.equal(slug, 'tonarinoyj-jp-13932016480028985383');
   assert.match(slug, /^[a-z0-9-]{2,60}$/);
   assert.notEqual(slug, seriesSlugForEpisodeUrl(new URL('https://tonarinoyj.jp/episode/13932016480028985382')));
+});
+
+test('isPublisherComic finds comics from a publisher, and leaves the reader\'s own alone', () => {
+  assert.ok(isPublisherComic({ start_url: 'https://tonarinoyj.jp/episode/1' }));
+  assert.ok(isPublisherComic({ start_url: '', last_episode_url: 'https://shonenjumpplus.com/episode/2' }));
+  assert.ok(isPublisherComic({ start_url: '', source_site: 'Comic-Days.com' }));
+  assert.equal(isPublisherComic({ start_url: '', source_site: 'Personal upload' }), false);
+  assert.equal(isPublisherComic({ start_url: 'https://example.com/my-comic', last_episode_url: '' }), false);
+  assert.equal(isPublisherComic({}), false);
 });
