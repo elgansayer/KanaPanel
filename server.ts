@@ -4446,7 +4446,16 @@ async function startServer() {
     const distDir = path.resolve(__dirname, 'dist');
     const distAssetsDir = path.join(distDir, 'assets');
     app.use('/assets', express.static(distAssetsDir, { maxAge: '1y', immutable: true }));
-    app.use(express.static(distDir, { maxAge: '5m', index: false }));
+    app.use(
+      express.static(distDir, {
+        maxAge: '5m',
+        index: false,
+        setHeaders: (res, file) => {
+          // Cloudflare keeps scripts for hours, and an old service worker keeps the old website
+          if (path.basename(file) === 'sw.js') res.setHeader('Cache-Control', 'no-store');
+        },
+      })
+    );
     app.get(['/app', '/app/*'], (_req, res) => {
       res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distDir, 'index.html'));

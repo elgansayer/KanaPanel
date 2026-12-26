@@ -123,9 +123,19 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          // The landing page and the policy pages come from the server; only /app is the reader
+          // The landing page and the policy pages come from the server; only /app is the reader. The reader is
+          // saved from /app, because the server answers /index.html with the landing page.
           directoryIndex: null,
+          navigateFallback: '/app',
           navigateFallbackAllowlist: [/^\/app\/?(\?|$)/],
+          manifestTransforms: [
+            (entries) => ({
+              manifest: entries.map((e) => (e.url === 'index.html' ? { ...e, url: '/app' } : e)),
+              warnings: [],
+            }),
+          ],
+          // One file that cannot be loaded stops the whole service worker, and /data needs a sign-in
+          globIgnores: ['**/node_modules/**/*', 'data/**', 'play-store-feature-graphic.png'],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webp,json,woff,woff2}'],
           runtimeCaching: [
             {

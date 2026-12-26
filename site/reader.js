@@ -1,6 +1,13 @@
 // The sample comic on the landing page. Without this script the page still shows its first panel.
 import { PANELS } from './panels.js';
 
+// The service worker of 26 December 2026 showed this page at /app. Without it, the reader opens again.
+if (/^\/app\/?$/.test(location.pathname)) {
+  const workers = (await navigator.serviceWorker?.getRegistrations()) ?? [];
+  const removed = await Promise.all(workers.map((worker) => worker.unregister()));
+  if (removed.includes(true)) location.reload();
+}
+
 const $ = (id) => document.getElementById(id);
 let at = 0;
 

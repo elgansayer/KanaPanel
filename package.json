@@ -11,6 +11,7 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test": "tsx --test src/utils/*.test.ts src/native/*.test.ts",
+    "test:site": "vite build --logLevel error && node tests/site/test.mjs",
     "test:signed-in": "bash tests/signed-in/run.sh",
     "test:android": "node tests/android/test.mjs",
     "build:mobile": "vite build --mode mobile",
