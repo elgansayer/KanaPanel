@@ -12,6 +12,7 @@ import {
   FREE_CLOUD_OCR_LIMIT,
   getCreditPackById,
   getCreditPackByPlaySku,
+  readStripeEvent,
   verifyStripeWebhookSignature,
 } from './cloudCredits.ts';
 
@@ -193,6 +194,49 @@ describe('CloudCreditLedger', () => {
     }
   });
 
+  it('takes back the credits of a refunded or disputed payment, whatever the order of the events', () => {
+    const { dir, file } = makeTempLedgerPath();
+    try {
+      const ledger = new CloudCreditLedger(file);
+      const buy = (uid: string, n: number) =>
+        ledger.grantPurchasedCredits({
+          uid, packId: 'pack_5', paymentRef: `cs_${n}`, provider: 'stripe', paymentIntent: `pi_test${n}`,
+        });
+      const paid = (uid: string) => new CloudCreditLedger(file).getQuota(uid).paidCredits;
+
+      // Bought under a user ID, then moved to the reader's account
+      buy('uid-a', 1);
+      ledger.adoptRecord('uid-a', 'account-a');
+      ledger.reversePayment('pi_test1', { refunded: 0.5 });
+      assert.equal(paid('account-a'), 3, 'half of 5 is 2 whole credits');
+      ledger.reversePayment('pi_test1', { refunded: 1 });
+      ledger.reversePayment('pi_test1', { refunded: 0.5 });
+      assert.equal(paid('account-a'), 0, 'an older event does not give credits back');
+      assert.equal(paid('uid-a'), 0);
+
+      // Used credits are not taken from another purchase, however often Stripe reports it
+      buy('user-b', 2);
+      for (let i = 0; i < 3; i += 1) ledger.reserveCredit('user-b'); // one free, two paid
+      ledger.reversePayment('pi_test2', { dispute: 'open' });
+      assert.equal(paid('user-b'), 0);
+      buy('user-b', 3);
+      ledger.reversePayment('pi_test2', { dispute: 'open' });
+      assert.equal(paid('user-b'), 5);
+      ledger.reversePayment('pi_test2', { dispute: 'won' });
+      assert.equal(paid('user-b'), 8, 'only the three that were taken come back');
+      ledger.reversePayment('pi_test2', { dispute: 'open' });
+      assert.equal(paid('user-b'), 8, 'a won dispute is over');
+
+      // The refund is reported before the purchase
+      ledger.reversePayment('pi_test4', { refunded: 1 });
+      buy('user-c', 4);
+      buy('user-c', 4);
+      assert.equal(paid('user-c'), 0);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('allows admins unlimited Cloud AI uploads without deducting free/paid quota', () => {
     const { dir, file } = makeTempLedgerPath();
     try {
@@ -209,6 +253,33 @@ describe('CloudCreditLedger', () => {
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('readStripeEvent', () => {
+  const session = {
+    id: 'cs_test_1', payment_status: 'paid', payment_intent: 'pi_test1', metadata: { uid: 'u1', packId: 'pack_2' },
+  };
+  const read = (type: string, object: Record<string, unknown>) => readStripeEvent({ type, data: { object } });
+
+  it('gives credits only when the money has arrived', () => {
+    const grant = { type: 'grant', uid: 'u1', packId: 'pack_2', sessionId: 'cs_test_1', paymentIntent: 'pi_test1' };
+    assert.deepEqual(read('checkout.session.completed', session), grant);
+    assert.equal(read('checkout.session.completed', { ...session, payment_status: 'unpaid' }), null);
+    assert.deepEqual(read('checkout.session.async_payment_succeeded', session), grant);
+    assert.equal(read('checkout.session.async_payment_failed', { ...session, payment_status: 'unpaid' }), null);
+    assert.equal(read('checkout.session.completed', { ...session, metadata: {} }), null, 'something else was sold');
+  });
+
+  it('understands refunds and disputes', () => {
+    const payment = { payment_intent: 'pi_test1' };
+    assert.deepEqual(read('charge.refunded', { ...payment, amount: 200, amount_refunded: 50 }), {
+      type: 'reverse', paymentIntent: 'pi_test1', refunded: 0.25,
+    });
+    assert.deepEqual(read('charge.dispute.funds_withdrawn', payment), { type: 'reverse', paymentIntent: 'pi_test1', dispute: 'open' });
+    assert.deepEqual(read('charge.dispute.funds_reinstated', payment), { type: 'reverse', paymentIntent: 'pi_test1', dispute: 'won' });
+    assert.equal(read('charge.refunded', { amount: 200, amount_refunded: 50 }), null);
+    assert.equal(read('invoice.paid', payment), null);
   });
 });
 

@@ -12,7 +12,7 @@ Everything is in `~/website-ops/kanapanel-web/`:
 |---|---|
 | `compose.yaml` | Copy of this folder's file |
 | `.env` | `KANAPANEL_TAG`, the image version to run |
-| `app.env` | `GEMINI_API_KEY`, `ADMIN_EMAILS`, `APP_URL`, `ALLOWED_ORIGINS` (mode 600) |
+| `app.env` | `GEMINI_API_KEY`, `ADMIN_EMAILS`, `APP_URL`, `ALLOWED_ORIGINS`; to sell AI conversions also `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` (mode 600) |
 | `tunnel.env` | `TUNNEL_TOKEN` (mode 600) |
 | `data/` | Uploaded comics, conversion counts, caches and two secrets. Owned by user ID 1000 |
 
@@ -47,6 +47,17 @@ To go back by hand, put the earlier tag in `.env` on the server and run `docker 
 
 Put the new key in `.env` in the project folder as `GEMINI_API_KEY=...`, then run `npm run deploy:key`. It checks
 the key with Google, puts it on the server and restarts the app. Local development reads the same `.env`.
+
+## Sell AI conversions
+
+The website shows its packs when `STRIPE_SECRET_KEY` is in `app.env`. In Stripe, add a webhook to
+`https://kanapanel.com/api/billing/stripe-webhook` with these events, and put its secret in `STRIPE_WEBHOOK_SECRET`:
+
+- `checkout.session.completed` and `checkout.session.async_payment_succeeded` add the conversions.
+- `charge.refunded` and `charge.dispute.funds_withdrawn` remove those that are not used yet.
+- `charge.dispute.funds_reinstated` gives them back.
+
+Then run `docker compose up -d` on the server. The prices are in `src/utils/cloudCredits.ts`.
 
 ## Backups
 

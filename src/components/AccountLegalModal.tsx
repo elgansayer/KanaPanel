@@ -355,7 +355,8 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                   Pre-processed Python uploads are unlimited and free forever. Cloud AI PDF/image processing includes
                   1 free conversion per account, with optional one-time credit packs strictly to cover server and AI
                   processing costs. If a Cloud AI conversion fails due to a server or OCR error, your credit is
-                  automatically refunded to your account balance.
+                  automatically refunded to your account balance. If a payment is refunded, or your bank takes it
+                  back, the unused credits it paid for are removed.
                 </p>
               </section>
 

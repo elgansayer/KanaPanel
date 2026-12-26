@@ -84,19 +84,34 @@ export interface CloudQuotaSnapshot {
   isUnlimitedAdmin: boolean;
 }
 
+interface CreditGrant {
+  uid: string;
+  packId: CreditPackId;
+  credits: number;
+  provider: 'stripe' | 'google-play';
+  grantedAt: string;
+  /** Stripe's ID of the payment, which is what refunds and disputes name. */
+  paymentIntent?: string;
+  /** Credits this payment no longer pays for. */
+  revoked?: number;
+  /** How many of those were still in the account. The others had been used. */
+  taken?: number;
+}
+
+/** Money that went back to the buyer. */
+interface PaymentReversal {
+  /** The part that was refunded, from 0 to 1. */
+  refunded: number;
+  /** `open`: the bank took the money back. `won`: it came back to us, which is final. */
+  dispute?: 'open' | 'won';
+}
+
 interface PersistedLedgerFile {
   version: 1;
   users: Record<string, UserCloudCreditRecord>;
-  processedPaymentRefs: Record<
-    string,
-    {
-      uid: string;
-      packId: CreditPackId;
-      credits: number;
-      provider: 'stripe' | 'google-play';
-      grantedAt: string;
-    }
-  >;
+  processedPaymentRefs: Record<string, CreditGrant>;
+  /** By Stripe payment. Kept without a grant too, because Stripe may report a refund before the purchase. */
+  reversals: Record<string, PaymentReversal>;
 }
 
 /** `retry`: a paid conversion could not read these pages, so they are read again for free. */
@@ -139,6 +154,7 @@ export class CloudCreditLedger {
     version: 1,
     users: {},
     processedPaymentRefs: {},
+    reversals: {},
   };
 
   constructor(filePath: string) {
@@ -158,11 +174,12 @@ export class CloudCreditLedger {
             raw.processedPaymentRefs && typeof raw.processedPaymentRefs === 'object'
               ? { ...raw.processedPaymentRefs }
               : {},
+          reversals: raw.reversals && typeof raw.reversals === 'object' ? { ...raw.reversals } : {},
         };
       }
     } catch {
       // Preserve clean empty state on corrupted/unreadable file
-      this.state = { version: 1, users: {}, processedPaymentRefs: {} };
+      this.state = { version: 1, users: {}, processedPaymentRefs: {}, reversals: {} };
     }
   }
 
@@ -231,6 +248,9 @@ export class CloudCreditLedger {
       pageRetries: { ...from.pageRetries, ...to.pageRetries },
     };
     delete this.state.users[uid];
+    for (const grant of Object.values(this.state.processedPaymentRefs)) {
+      if (grant.uid === uid) grant.uid = accountId;
+    }
     this.persistToDisk();
   }
 
@@ -325,6 +345,7 @@ export class CloudCreditLedger {
     packId: CreditPackId;
     paymentRef: string;
     provider: 'stripe' | 'google-play';
+    paymentIntent?: string;
     isAdmin?: boolean;
   }): CreditGrantOutcome {
     const cleanUid = params.uid.trim();
@@ -364,15 +385,93 @@ export class CloudCreditLedger {
       credits: pack.credits,
       provider: params.provider,
       grantedAt: rec.updatedAt,
+      ...(params.paymentIntent ? { paymentIntent: params.paymentIntent } : {}),
     };
+    if (params.paymentIntent) this.applyReversal(params.paymentIntent);
     this.persistToDisk();
 
     return {
       ok: true,
       alreadyProcessed: false,
       creditsAdded: pack.credits,
-      quota: this.toSnapshot(rec, Boolean(params.isAdmin)),
+      quota: this.getQuota(cleanUid, Boolean(params.isAdmin)),
     };
+  }
+
+  /**
+   * Takes back the credits of a payment that was refunded or disputed, and returns them if the dispute
+   * is won. Stripe repeats events and mixes up their order, so the result depends only on what has been
+   * reported, not on when.
+   */
+  reversePayment(paymentIntent: string, change: { refunded?: number; dispute?: 'open' | 'won' }): void {
+    if (!/^pi_[a-zA-Z0-9_]{4,120}$/.test(paymentIntent)) return;
+    const known = Object.hasOwn(this.state.reversals, paymentIntent)
+      ? this.state.reversals[paymentIntent]
+      : { refunded: 0 };
+    this.state.reversals[paymentIntent] = {
+      refunded: Math.min(1, Math.max(known.refunded, change.refunded ?? 0)),
+      dispute: known.dispute === 'won' ? 'won' : (change.dispute ?? known.dispute),
+    };
+    this.applyReversal(paymentIntent);
+    this.persistToDisk();
+  }
+
+  private applyReversal(paymentIntent: string): void {
+    const reversal = Object.hasOwn(this.state.reversals, paymentIntent) && this.state.reversals[paymentIntent];
+    const grant = Object.values(this.state.processedPaymentRefs).find((g) => g.paymentIntent === paymentIntent);
+    if (!reversal || !grant) return;
+    const target = reversal.dispute === 'open' ? grant.credits : Math.floor(grant.credits * reversal.refunded);
+    const revoked = grant.revoked ?? 0;
+    const taken = grant.taken ?? 0;
+    const rec = this.ensureRecord(grant.uid);
+    // Credits that were already used are not taken from a later purchase.
+    const change =
+      target > revoked ? Math.min(rec.paidCredits, target - revoked) : -Math.max(0, taken - target);
+    rec.paidCredits -= change;
+    rec.updatedAt = new Date().toISOString();
+    this.state.users[grant.uid] = rec;
+    grant.revoked = target;
+    grant.taken = taken + change;
+  }
+}
+
+export type StripeEventAction =
+  | { type: 'grant'; uid: string; packId: CreditPackId; sessionId: string; paymentIntent?: string }
+  | { type: 'reverse'; paymentIntent: string; refunded?: number; dispute?: 'open' | 'won' };
+
+/** Stripe gives the ID of a payment, or the whole payment if it was asked to. */
+export function stripePaymentIntentId(value: unknown): string | undefined {
+  const id = value && typeof value === 'object' ? (value as Record<string, unknown>).id : value;
+  return typeof id === 'string' && id.startsWith('pi_') ? id : undefined;
+}
+
+/** What a Stripe event means for the ledger, or null if it means nothing. */
+export function readStripeEvent(event: Record<string, unknown>): StripeEventAction | null {
+  const object = ((event.data as Record<string, unknown> | undefined)?.object ?? {}) as Record<string, unknown>;
+  const paymentIntent = stripePaymentIntentId(object.payment_intent);
+  switch (event.type) {
+    case 'checkout.session.completed':
+    // A bank debit is paid some days after the checkout
+    case 'checkout.session.async_payment_succeeded': {
+      const metadata = (object.metadata ?? {}) as Record<string, unknown>;
+      const uid = metadata.uid ?? object.client_reference_id;
+      const pack = getCreditPackById(String(metadata.packId ?? ''));
+      if (object.payment_status !== 'paid' || !pack) return null;
+      if (typeof uid !== 'string' || !uid || typeof object.id !== 'string' || !object.id) return null;
+      return { type: 'grant', uid, packId: pack.id, sessionId: object.id, paymentIntent };
+    }
+    case 'charge.refunded': {
+      const amount = Number(object.amount);
+      const refunded = Number(object.amount_refunded);
+      if (!paymentIntent || !(amount > 0) || !(refunded > 0)) return null;
+      return { type: 'reverse', paymentIntent, refunded: refunded / amount };
+    }
+    case 'charge.dispute.funds_withdrawn':
+      return paymentIntent ? { type: 'reverse', paymentIntent, dispute: 'open' } : null;
+    case 'charge.dispute.funds_reinstated':
+      return paymentIntent ? { type: 'reverse', paymentIntent, dispute: 'won' } : null;
+    default:
+      return null;
   }
 }
 

@@ -76,6 +76,8 @@ import {
   CREDIT_PACKS,
   getCreditPackById,
   getCreditPackByPlaySku,
+  readStripeEvent,
+  stripePaymentIntentId,
   verifyStripeWebhookSignature,
   type CreditPackId,
 } from './src/utils/cloudCredits.ts';
@@ -166,6 +168,8 @@ const {
 const ADMIN_EMAILS = parseAdminEmails(process.env.ADMIN_EMAILS);
 const ALLOWED_CORS_ORIGINS = parseAllowedOrigins(process.env.ALLOWED_ORIGINS, process.env.APP_URL);
 const rateLimiter = new SlidingWindowRateLimiter(10_000);
+// Only the tests change this, to use a pretend Stripe.
+const STRIPE_API_BASE = (process.env.STRIPE_API_BASE || 'https://api.stripe.com').trim();
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
@@ -1729,31 +1733,18 @@ async function startServer() {
         return;
       }
 
-      if (event.type === 'checkout.session.completed') {
-        const dataObj = ((event.data as Record<string, unknown> | undefined)?.object ?? {}) as Record<
-          string,
-          unknown
-        >;
-        const sessionId = typeof dataObj.id === 'string' ? dataObj.id : '';
-        const paymentStatus = typeof dataObj.payment_status === 'string' ? dataObj.payment_status : '';
-        const metadata = (dataObj.metadata ?? {}) as Record<string, unknown>;
-        const uid =
-          typeof metadata.uid === 'string'
-            ? metadata.uid
-            : typeof dataObj.client_reference_id === 'string'
-            ? dataObj.client_reference_id
-            : '';
-        const packId = typeof metadata.packId === 'string' ? metadata.packId : '';
-        const pack = getCreditPackById(packId);
-
-        if (paymentStatus === 'paid' && sessionId && uid && pack) {
-          cloudCreditLedger.grantPurchasedCredits({
-            uid,
-            packId: pack.id,
-            paymentRef: sessionId,
-            provider: 'stripe',
-          });
-        }
+      const action = readStripeEvent(event);
+      if (action?.type === 'grant') {
+        const granted = cloudCreditLedger.grantPurchasedCredits({
+          uid: action.uid,
+          packId: action.packId,
+          paymentRef: action.sessionId,
+          provider: 'stripe',
+          paymentIntent: action.paymentIntent,
+        });
+        if (granted.ok === false) console.error(`Stripe payment ${action.sessionId} gave no credits: ${granted.error}`);
+      } else if (action?.type === 'reverse') {
+        cloudCreditLedger.reversePayment(action.paymentIntent, action);
       }
 
       res.json({ received: true });
@@ -1993,7 +1984,7 @@ async function startServer() {
     }
 
     try {
-      const stripeRes = await fetch('https://api.stripe.com/v1/checkout/sessions', {
+      const stripeRes = await fetch(`${STRIPE_API_BASE}/v1/checkout/sessions`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${stripeSecretKey}`,
@@ -2042,7 +2033,7 @@ async function startServer() {
 
     try {
       const stripeRes = await fetch(
-        `https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`,
+        `${STRIPE_API_BASE}/v1/checkout/sessions/${encodeURIComponent(sessionId)}`,
         {
           method: 'GET',
           headers: { Authorization: `Bearer ${stripeSecretKey}` },
@@ -2069,7 +2060,9 @@ async function startServer() {
         return;
       }
       if (paymentStatus !== 'paid') {
-        res.status(402).json({ error: 'Payment has not completed yet.' });
+        res.status(402).json({
+          error: 'Your bank has not confirmed the payment yet. Your conversions are added when it does.',
+        });
         return;
       }
 
@@ -2085,6 +2078,7 @@ async function startServer() {
         packId: pack.id,
         paymentRef: sessionId,
         provider: 'stripe',
+        paymentIntent: stripePaymentIntentId(session.payment_intent),
         isAdmin: userIsAdmin,
       });
       if (granted.ok === false) {
