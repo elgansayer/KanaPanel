@@ -576,6 +576,10 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               {!ownKey && (billingProviders.stripeEnabled || billingProviders.playBillingEnabled) && (
                 <div className="space-y-2">
                   <h4 className="text-sm font-bold">Add conversions</h4>
+                  <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+                    We are not trying to make money, but we pay for the AI and the server each time a comic is
+                    converted. These packs help pay for that.
+                  </p>
                   <div data-testid="credit-packs-grid" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {packs.map((pack) => (
                       <button

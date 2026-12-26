@@ -458,7 +458,8 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
 
         {noneLeft && (
           <p role="status" className="text-base font-bold">
-            You have used your free AI conversions. You can still add page images without AI.
+            You have used your free AI conversions. We are not trying to make money, but we pay for the AI and the
+            server each time a comic is converted. You can still add page images without AI.
           </p>
         )}
         {conflict?.form === form && !busy && (

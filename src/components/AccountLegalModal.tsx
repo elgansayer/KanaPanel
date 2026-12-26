@@ -353,8 +353,8 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                 <h4 className="text-sm font-bold">3. Cloud AI Credits &amp; Refunds on Failed Jobs</h4>
                 <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
                   Pre-processed Python uploads are unlimited and free forever. Cloud AI PDF/image processing includes
-                  1 free conversion per account, with optional one-time credit packs strictly to cover server and AI
-                  processing costs. If a Cloud AI conversion fails due to a server or OCR error, your credit is
+                  1 free conversion per account. We are not trying to make money, but we pay for the AI and the server
+                  each time a comic is converted. Optional one-time credit packs help pay for that. If a Cloud AI conversion fails due to a server or OCR error, your credit is
                   automatically refunded to your account balance. If a payment is refunded, or your bank takes it
                   back, the unused credits it paid for are removed.
                 </p>

@@ -64,7 +64,8 @@ export const StoreTermsText: React.FC = () => (
     </Section>
     <Section title="AI allowance">
       <p>
-        Each account can convert a small number of comics with AI for free. A failed conversion does not count.
+        Each account can convert a small number of comics with AI for free. A failed conversion does not count. We
+        are not trying to make money, but we pay for the AI and the server each time a comic is converted.
       </p>
     </Section>
     <Section title="Availability">

@@ -1974,11 +1974,11 @@ async function startServer() {
       params.set('line_items[0][price_data][unit_amount]', String(pack.priceCents));
       params.set(
         'line_items[0][price_data][product_data][name]',
-        `KanaPanel ${pack.label} (Server Cost Support)`
+        `KanaPanel: ${pack.credits} AI conversions`
       );
       params.set(
         'line_items[0][price_data][product_data][description]',
-        `Adds ${pack.credits} Cloud AI PDF/image processing uploads to cover server & AI OCR costs.`
+        `Adds ${pack.credits} AI conversions. We are not trying to make money: this helps pay for the AI and the server.`
       );
       params.set('line_items[0][quantity]', '1');
     }
