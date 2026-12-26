@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Bookmark,
   BookmarkCheck,
+  Eye,
   Flag,
   Loader2,
   LogIn,
@@ -76,6 +77,8 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
   const makers = useMakers();
   const voiceName = usesKanaPanelVoices(makers) ? settings.ttsVoice : makerLabel('voice', makers);
   const [savedNote, setSavedNote] = useState('');
+  const [englishAsked, setEnglishAsked] = useState(false);
+  useEffect(() => setEnglishAsked(false), [target?.kind, target?.kana]);
 
   useEffect(() => {
     if (!savedNote) return;
@@ -111,6 +114,10 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
   const romajiSize = scalePx(16, scale, 13, 34);
   const translationSize = scalePx(22, scale, 16, 48);
   const statusSize = scalePx(17, scale, 14, 34);
+
+  const isWord = target.kind === 'word';
+  const showRomaji = isWord ? settings.wordRomaji : settings.sentenceRomaji;
+  const showEnglish = englishAsked || (isWord ? settings.wordEnglish : settings.sentenceEnglish);
 
   const speechId = `inspect-${target.kind}-${target.kana}`;
   const playing = speakingId === speechId;
@@ -208,7 +215,10 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
                 type="button"
                 data-testid="inspect-translate-again"
                 aria-label={`Translate again (${makerLabel('translation', makers)})`}
-                onClick={() => onRetryTranslation(target)}
+                onClick={() => {
+                  setEnglishAsked(true);
+                  onRetryTranslation(target);
+                }}
                 className={iconButton}
                 style={plain}
               >
@@ -279,7 +289,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
             {target.originalJp}
           </p>
         )}
-        {target.romaji && (
+        {showRomaji && target.romaji && (
           <p
             data-testid="inspect-romaji"
             className="reader-dialogue font-semibold tracking-wide leading-snug"
@@ -307,6 +317,17 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
             <Loader2 className="w-4 h-4 shrink-0 animate-spin" aria-hidden="true" />
             <span>Translating...</span>
           </div>
+        ) : target.translation && !showEnglish ? (
+          <button
+            type="button"
+            data-testid="inspect-show-english"
+            onClick={() => setEnglishAsked(true)}
+            className="min-h-[52px] px-4 rounded-xl border text-base font-bold inline-flex items-center gap-2"
+            style={plain}
+          >
+            <Eye className="w-6 h-6 shrink-0" aria-hidden="true" />
+            English
+          </button>
         ) : target.translation ? (
           <p
             data-testid="inspect-translation"

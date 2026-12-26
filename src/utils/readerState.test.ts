@@ -82,6 +82,11 @@ test('sanitizeSettings preserves romaji and translation toggles and falls back s
   assert.equal(fallback.panelSwipeNext, 'left');
   assert.equal(fallback.panelZoomToBubble, false);
   assert.equal(fallback.panelKeepControls, false);
+  // Older accounts have no choice for the word and sentence windows, which always showed everything
+  for (const key of ['wordRomaji', 'wordEnglish', 'sentenceRomaji', 'sentenceEnglish'] as const) {
+    assert.equal(fallback[key], true);
+    assert.equal(sanitizeSettings({ [key]: false })[key], false);
+  }
   assert.equal(sanitizeSettings({ panelKeepControls: true }).panelKeepControls, true);
   assert.equal(sanitizeSettings({ panelZoomToBubble: true }).panelZoomToBubble, true);
   assert.equal(sanitizeSettings({ panelSwipeNext: 'right' }).panelSwipeNext, 'right');

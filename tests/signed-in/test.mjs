@@ -261,7 +261,7 @@ try {
   await phone.getByRole('dialog').getByText('Text Size').waitFor();
   await phone.waitForTimeout(300);
   await shot(phone, 'text-options');
-  await phone.getByRole('switch', { name: /Translations/ }).tap();
+  await inWindow(phone, 'show-showTranslation').tap();
   await phone.keyboard.press('Escape');
   await phone.getByText('Text Size').waitFor({ state: 'hidden' });
   await dialogueText(phone).waitFor();
@@ -280,7 +280,7 @@ try {
   await pinch(phone, { x: 195, y: grown.y + 60 }, 150, 100);
   assert.ok((await sizes()).every((size, i) => Math.abs(size - small[i]) <= 1.5), 'and shrinks again');
   await phone.getByTestId('panel-lab-display').tap();
-  await phone.getByRole('switch', { name: /Translations/ }).tap();
+  await inWindow(phone, 'show-showTranslation').tap();
   await phone.keyboard.press('Escape');
   await chooseInMenu(phone, 'panel-lab-bubble-zoom-toggle');
   const canvas = phone.getByTestId('panel-canvas-1');
@@ -493,7 +493,7 @@ try {
   // A setting changed before the account answers is kept
   await app.getByRole('button', { name: 'Options', exact: true }).or(app.getByTestId('panel-lab-display')).last().click();
   await openPage(app, 'text');
-  const romaji = app.getByRole('switch', { name: /Romaji/ });
+  const romaji = inWindow(app, 'show-showRomaji');
   await romaji.click();
   await app.keyboard.press('Escape');
   await app.keyboard.press('Escape');
@@ -834,6 +834,26 @@ try {
   await translate.tap();
   await phone.getByTestId('inspection-window').waitFor();
   await shot(phone, 'sentence');
+  await phone.keyboard.press('Escape');
+
+  // Each place shows only the romaji and English chosen for it
+  await phone.getByTestId('panel-lab-display').click();
+  await openPage(phone, 'text');
+  for (const key of ['sentenceRomaji', 'sentenceEnglish']) await inWindow(phone, `show-${key}`).click();
+  await inWindow(phone, 'show-wordRomaji').scrollIntoViewIfNeeded();
+  await shot(phone, 'what-to-show');
+  await phone.keyboard.press('Escape');
+  await phone.keyboard.press('Escape');
+  await translate.click();
+  await phone.getByTestId('inspect-show-english').waitFor();
+  assert.equal(await phone.getByTestId('inspect-romaji').count() + (await phone.getByTestId('inspect-translation').count()), 0);
+  await shot(phone, 'english-hidden');
+  await phone.getByTestId('inspect-show-english').click();
+  await phone.getByTestId('inspect-translation').getByText('It is a cat.').waitFor();
+  await phone.keyboard.press('Escape');
+  await dialogueText(phone).getByRole('button').first().click();
+  await phone.getByTestId('inspect-romaji').waitFor();
+  await phone.getByTestId('inspect-translation').waitFor();
   await phone.keyboard.press('Escape');
 
   for (const [service, label] of [['openai', 'OpenAI'], ['claude', 'Claude (Anthropic)'], ['openrouter', 'OpenRouter'], ['mistral', 'Mistral'], ['deepseek', 'DeepSeek'], ['groq', 'Groq'], ['xai', 'xAI (Grok)']]) {

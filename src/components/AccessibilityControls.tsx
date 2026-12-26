@@ -3,6 +3,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Contrast,
+  Eye,
+  EyeOff,
   Languages,
   Minus,
   PanelsTopLeft,
@@ -307,50 +309,47 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                 {settings.showOriginalJp ? 'Use Kana' : 'Show Kanji'}
               </span>
             </button>
-
-            {/* Romaji & Translation toggles (hidden by default) */}
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15ch),1fr))] gap-2.5 mt-2.5">
-              <button
-                type="button"
-                role="switch"
-                aria-checked={settings.showRomaji}
-                onClick={() => update('showRomaji', !settings.showRomaji)}
-                className="min-h-[52px] px-3 py-2.5 rounded-xl border text-left flex flex-col justify-center transition-colors"
-                style={{
-                  borderColor: settings.showRomaji ? 'var(--reader-accent)' : 'var(--reader-border)',
-                  backgroundColor: settings.showRomaji
-                    ? 'var(--reader-accent)'
-                    : 'var(--reader-surface-elevated)',
-                  color: settings.showRomaji ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
-                }}
-              >
-                <span className="text-sm font-bold leading-tight">Romaji</span>
-                <span className="text-xs opacity-85 mt-0.5">
-                  {settings.showRomaji ? 'Shown' : 'Hidden'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                role="switch"
-                aria-checked={settings.showTranslation}
-                onClick={() => update('showTranslation', !settings.showTranslation)}
-                className="min-h-[52px] px-3 py-2.5 rounded-xl border text-left flex flex-col justify-center transition-colors"
-                style={{
-                  borderColor: settings.showTranslation ? 'var(--reader-accent)' : 'var(--reader-border)',
-                  backgroundColor: settings.showTranslation
-                    ? 'var(--reader-accent)'
-                    : 'var(--reader-surface-elevated)',
-                  color: settings.showTranslation ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
-                }}
-              >
-                <span className="text-sm font-bold leading-tight">Translations</span>
-                <span className="text-xs opacity-85 mt-0.5">
-                  {settings.showTranslation ? 'Shown' : 'Hidden'}
-                </span>
-              </button>
-            </div>
           </section>
+
+          {/* What each place shows besides the Japanese */}
+          {(
+            [
+              ['Under the comic', 'showRomaji', 'showTranslation'],
+              ['When you tap a word', 'wordRomaji', 'wordEnglish'],
+              ['When you tap a sentence', 'sentenceRomaji', 'sentenceEnglish'],
+            ] as const
+          ).map(([place, romaji, english]) => (
+            <section key={place} role="group" aria-label={place}>
+              <h3 className="text-sm font-bold mb-3" style={{ color: 'var(--reader-text-muted)' }}>
+                {place}
+              </h3>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12ch),1fr))] gap-2.5">
+                {([[romaji, 'Romaji'], [english, 'English']] as const).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="switch"
+                    data-testid={`show-${key}`}
+                    aria-checked={settings[key]}
+                    onClick={() => update(key, !settings[key])}
+                    className="min-h-[52px] px-3 py-2 rounded-xl border text-left text-sm font-bold flex items-center gap-2.5"
+                    style={{
+                      borderColor: settings[key] ? 'var(--reader-accent)' : 'var(--reader-border)',
+                      backgroundColor: settings[key] ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
+                      color: settings[key] ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
+                    }}
+                  >
+                    {settings[key] ? (
+                      <Eye className="w-5 h-5 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <EyeOff className="w-5 h-5 shrink-0" aria-hidden="true" />
+                    )}
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </section>
+          ))}
 
           {/* 6. Font Family (Japanese UD Fonts) */}
           <section aria-labelledby="ctrl-font-heading">

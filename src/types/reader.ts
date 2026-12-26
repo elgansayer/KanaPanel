@@ -118,8 +118,15 @@ export interface ReaderSettings {
   theme: ThemeId;
   showOriginalJp: boolean;
   showSpeakerLabels: boolean;
+  /** Romaji and English under the comic. */
   showRomaji: boolean;
   showTranslation: boolean;
+  /** Romaji and English in the window of a tapped word. */
+  wordRomaji: boolean;
+  wordEnglish: boolean;
+  /** Romaji and English in the window of a tapped sentence. */
+  sentenceRomaji: boolean;
+  sentenceEnglish: boolean;
   /** Swipe direction that opens the next panel. */
   panelSwipeNext: 'left' | 'right';
   /** Panel Lab enlarges the speech bubble whose text is open. */

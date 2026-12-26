@@ -336,8 +336,12 @@ export async function ensureUserProfile(
     if (snap.exists()) {
       knownExistingPaths.add(path);
       const data = snap.data();
-      // Accounts saved by an older version have no Panel Lab settings, so this device's choice stays.
+      // Accounts saved by an older version miss newer settings, so this device's choice stays.
       return sanitizeSettings({
+        wordRomaji: localSettings.wordRomaji,
+        wordEnglish: localSettings.wordEnglish,
+        sentenceRomaji: localSettings.sentenceRomaji,
+        sentenceEnglish: localSettings.sentenceEnglish,
         panelSwipeNext: localSettings.panelSwipeNext,
         panelZoomToBubble: localSettings.panelZoomToBubble,
         panelKeepControls: localSettings.panelKeepControls,

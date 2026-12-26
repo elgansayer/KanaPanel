@@ -98,6 +98,10 @@ export function hasSettingsChanged(prev: ReaderSettings | null, next: ReaderSett
     prev.showSpeakerLabels !== next.showSpeakerLabels ||
     prev.showRomaji !== next.showRomaji ||
     prev.showTranslation !== next.showTranslation ||
+    prev.wordRomaji !== next.wordRomaji ||
+    prev.wordEnglish !== next.wordEnglish ||
+    prev.sentenceRomaji !== next.sentenceRomaji ||
+    prev.sentenceEnglish !== next.sentenceEnglish ||
     prev.panelSwipeNext !== next.panelSwipeNext ||
     prev.panelZoomToBubble !== next.panelZoomToBubble ||
     prev.panelKeepControls !== next.panelKeepControls ||
