@@ -7,7 +7,6 @@ import {
   clampFontSize,
   clampTranslationScale,
   clampZoom,
-  comicSlug,
   computePinchDistance,
   DEFAULT_SETTINGS,
   getAdjacentChapters,
@@ -320,16 +319,4 @@ test('a pinch makes the Japanese text and its translation grow together from any
   for (let i = 0; i < 100; i += 1) slow = pinchTextSize(slow, 1.005);
   assert.equal(textSizeToSettings(slow).fontSize, 33);
   assert.equal(textSizeToSettings(pinchTextSize(slow, 100)).fontSize, 56);
-});
-
-test('different Japanese titles never share a folder, and the same title always has the same one', () => {
-  const titles = ['鬼滅の刃 10', '進撃の巨人 10', '鬼滅の刃', '進撃の巨人', '10', 'Pokémon', 'C', 'C++'];
-  const slugs = titles.map(comicSlug);
-  assert.equal(new Set(slugs).size, titles.length, slugs.join(' '));
-  for (const slug of slugs) assert.match(slug, /^[a-z0-9][a-z0-9-]{0,47}$/);
-  assert.deepEqual(titles.map(comicSlug), slugs);
-  assert.equal(comicSlug(' 鬼滅の刃　１０ '), comicSlug('鬼滅の刃 10'));
-  // Comics that are already on phones keep their folder
-  assert.equal(comicSlug('My Comic!'), 'my-comic');
-  assert.equal(comicSlug(slugs[0]), slugs[0]);
 });

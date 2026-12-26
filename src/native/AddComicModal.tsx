@@ -7,8 +7,16 @@ import { readProcessedComic, unzipComic, type ProcessedComic } from '../utils/pr
 import { deleteUploadedComicFiles } from '../utils/uploadedFiles';
 import { resolveApiUrl } from '../utils/profileStorage';
 import { ownKeyHeaders, useOwnKey } from '../utils/ownKeys';
-import { comicSlug, comicTitleKey } from '../utils/readerState';
-import { chapterIdFor, isPageImage, nextChapterNumber, sortPages, type ComicManifest, type ComicMeta } from './comicImport';
+import {
+  chapterIdFor,
+  comicSlug,
+  comicTitleKey,
+  isPageImage,
+  nextChapterNumber,
+  sortPages,
+  type ComicManifest,
+  type ComicMeta,
+} from './comicImport';
 import {
   findDeviceComics,
   PagesGoneError,

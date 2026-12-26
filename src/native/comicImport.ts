@@ -1,4 +1,5 @@
 import type { ChapterData, ChapterSummary, SeriesEntry, SeriesManifest } from '../types/reader';
+import { makeFirestoreSafeId } from '../utils/gigaviewer';
 import { ALLOWED_RAW_IMAGE_EXTS, naturalCompareFilenames } from '../utils/pdfUploadHelper';
 import { DEVICE_PREFIX } from './devicePaths';
 
@@ -14,6 +15,22 @@ export interface ComicMeta {
 /** The list of chapters in a comic's folder. It also keeps what the app's list of comics shows. */
 export interface ComicManifest extends SeriesManifest {
   original_author?: string;
+}
+
+/** Titles that differ only in letter case, letter width or spaces are the same comic. */
+export function comicTitleKey(title: string): string {
+  return title.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Folder name of a comic on this device; the same title always gives the same name. Letters that cannot
+ * be in the name are kept apart by a hash, or "鬼滅の刃 10" and "進撃の巨人 10" would both be "10".
+ */
+export function comicSlug(title: string): string {
+  const key = comicTitleKey(title);
+  const ascii = key.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
+  if (ascii.length >= 2 && !/[^\x00-\x7f]/.test(key)) return ascii;
+  return makeFirestoreSafeId(ascii.slice(0, 24).replace(/-+$/, '') || 'manga', key).replace('_', '-');
 }
 
 export function safeSegment(value: string): string {

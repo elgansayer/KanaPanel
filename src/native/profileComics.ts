@@ -1,6 +1,5 @@
 import type { SeriesEntry } from '../types/reader';
-import { comicSlug, comicTitleKey } from '../utils/readerState';
-import { buildSeriesEntry, safeSegment, type ComicManifest } from './comicImport';
+import { buildSeriesEntry, comicSlug, comicTitleKey, safeSegment, type ComicManifest } from './comicImport';
 import { DEVICE_PREFIX } from './devicePaths';
 
 /** The file actions that the comics need, with paths inside the app's `comics` folder. */

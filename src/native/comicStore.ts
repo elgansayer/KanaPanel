@@ -143,8 +143,6 @@ async function saveChapter(profileId: string, meta: ComicMeta, chapter: ChapterD
 export function replaceChapter(chapter: ChapterData, dataUrl: string): Promise<void> {
   return inTurn(async () => {
     const dataRel = dataUrl.slice(DEVICE_PREFIX.length);
-    // Deleted, or moved into the account, since the work on this chapter started
-    if (!(await disk.exists(dataRel))) throw new Error('This chapter is no longer here. Open it again.');
     await writeText(dataRel, JSON.stringify(chapter));
     const folder = dataRel.split('/').slice(0, 2).join('/');
     const manifest = await readManifest(disk, folder);

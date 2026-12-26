@@ -9,6 +9,7 @@ import {
   buildPlainChapter,
   buildSeriesEntry,
   comicFolder,
+  comicSlug,
   imagesBeside,
   mergeChapterIntoManifest,
   nextChapterNumber,
@@ -47,6 +48,18 @@ test('images in the account carry the token, and only to our server', () => {
 
 test('comic folders cannot leave the profile folder', () => {
   assert.equal(comicFolder('../x', 'a/b'), '___x/a_b');
+});
+
+test('different Japanese titles never share a folder, and the same title always has the same one', () => {
+  const titles = ['鬼滅の刃 10', '進撃の巨人 10', '鬼滅の刃', '進撃の巨人', '10', 'Pokémon', 'C', 'C++'];
+  const slugs = titles.map(comicSlug);
+  assert.equal(new Set(slugs).size, titles.length, slugs.join(' '));
+  for (const slug of slugs) assert.match(slug, /^[a-z0-9][a-z0-9-]{0,47}$/);
+  assert.deepEqual(titles.map(comicSlug), slugs);
+  assert.equal(comicSlug(' 鬼滅の刃　１０ '), comicSlug('鬼滅の刃 10'));
+  // Comics that are already on phones keep their folder
+  assert.equal(comicSlug('My Comic!'), 'my-comic');
+  assert.equal(comicSlug(slugs[0]), slugs[0]);
 });
 
 test('pages sort naturally and make a readable chapter', () => {
