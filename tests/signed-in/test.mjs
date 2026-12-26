@@ -1182,6 +1182,27 @@ try {
   await computer.getByTestId('account-menu').waitFor({ state: 'detached' });
   assert.equal(address(), '/app/comics', 'Back closes the window first');
   assert.ok((await computer.evaluate(() => window.scrollY)) > 100, 'Back leaves the page behind the window where it was');
+  // The browser's own text size set to "Very large": the menu grows with it and stays under the top bar
+  const largeText = await computer.addStyleTag({ content: 'html{font-size:24px}' });
+  await computer.getByTestId('account-btn').click();
+  await computer.getByTestId('account-email').waitFor();
+  await computer.getByTestId('account-email').evaluate((el) => {
+    el.textContent = 'a.reader.with.long.name@example.com';
+  });
+  await shot(computer, 'account-menu-large-text');
+  const menuLayout = await computer.getByTestId('account-menu').evaluate((menu) => ({
+    top: menu.firstElementChild.getBoundingClientRect().top,
+    bar: document.querySelector('header').getBoundingClientRect().bottom,
+    emailLines: Math.round(
+      menu.querySelector('[data-testid="account-email"]').getBoundingClientRect().height /
+        parseFloat(getComputedStyle(menu.querySelector('[data-testid="account-email"]')).lineHeight)
+    ),
+  }));
+  assert.ok(menuLayout.top >= menuLayout.bar, 'the menu does not cover the top bar');
+  assert.equal(menuLayout.emailLines, 1, 'the e-mail address stays on one line');
+  await computer.keyboard.press('Escape');
+  await computer.getByTestId('account-menu').waitFor({ state: 'detached' });
+  await largeText.evaluate((el) => el.remove());
   // A window that is closed without Back leaves nothing behind in the history
   for (const testId of ['account-btn', 'account-btn']) {
     await computer.getByTestId(testId).click();

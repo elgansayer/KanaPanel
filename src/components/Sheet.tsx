@@ -127,7 +127,10 @@ interface SheetProps {
   children: React.ReactNode;
 }
 
-/** A window that rises from the bottom on a phone and sits in the middle on larger screens. */
+/**
+ * A window that rises from the bottom on a phone and sits in the middle on larger screens. Its widths are in rem, so
+ * that they grow with the text size set in the browser.
+ */
 export const Sheet: React.FC<SheetProps> = ({
   label,
   bar,
@@ -163,9 +166,9 @@ export const Sheet: React.FC<SheetProps> = ({
         ref={panelRef}
         className={`relative w-full max-h-[88dvh] flex flex-col overflow-hidden rounded-t-3xl border ${
           menu
-            ? 'sm:w-[340px] sm:mt-[calc(60px+env(safe-area-inset-top,0px))] sm:mr-6 sm:max-h-[calc(100dvh-76px)] sm:rounded-2xl'
+            ? 'sm:w-[22rem] sm:mt-[calc(3.75rem+env(safe-area-inset-top,0px))] sm:mr-6 sm:max-h-[calc(100dvh-4.75rem-env(safe-area-inset-top,0px))] sm:rounded-2xl'
             : side
-              ? 'sm:w-[400px] sm:h-full sm:max-h-full sm:rounded-none sm:rounded-l-2xl'
+              ? 'sm:w-[25rem] sm:h-full sm:max-h-full sm:rounded-none sm:rounded-l-2xl'
               : 'sm:max-w-xl sm:rounded-2xl'
         }`}
         style={{

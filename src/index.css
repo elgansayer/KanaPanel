@@ -2,6 +2,7 @@
 
 :root,
 [data-theme="dark-hc"] {
+  color-scheme: dark;
   --reader-bg: #000000;
   --reader-surface: #111111;
   --reader-surface-elevated: #1a1a1a;
@@ -16,6 +17,7 @@
 }
 
 [data-theme="yellow-black"] {
+  color-scheme: dark;
   --reader-bg: #000000;
   --reader-surface: #0d0d00;
   --reader-surface-elevated: #1a1800;
@@ -30,6 +32,7 @@
 }
 
 [data-theme="light-hc"] {
+  color-scheme: light;
   --reader-bg: #ffffff;
   --reader-surface: #f4f4f5;
   --reader-surface-elevated: #e4e4e7;
@@ -44,6 +47,7 @@
 }
 
 [data-theme="sepia"] {
+  color-scheme: light;
   --reader-bg: #f5ecd7;
   --reader-surface: #ebe0c6;
   --reader-surface-elevated: #e1d3b4;

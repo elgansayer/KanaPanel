@@ -4387,7 +4387,7 @@ export default function App() {
             }}
           />
         ) : (
-          <div className="w-full lg:max-w-6xl lg:mx-auto lg:px-6 lg:py-8 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10 items-start">
+          <div className="w-full lg:max-w-6xl lg:mx-auto lg:px-6 lg:py-8 lg:grid lg:grid-cols-[minmax(0,1fr)_21.25rem] lg:gap-10 items-start">
             {/* Primary Vertical Graphic-Novel Stream */}
             <div className="w-full min-w-0">
               {/* Chapter Title & Quick Controls Bar */}

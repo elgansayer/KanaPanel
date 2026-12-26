@@ -14,7 +14,7 @@ interface AccountMenuProps {
 
 /** What the photo in the top bar opens: under it on larger screens, from the bottom on a phone. */
 export const AccountMenu: React.FC<AccountMenuProps> = ({ user, onOpenAccount, onOpenPipelineGuide, onSignOut, onClose }) => {
-  const row = 'w-full min-h-[52px] px-3 rounded-xl text-base font-bold flex items-center gap-3 text-left menu-row';
+  const row = 'w-full min-h-[52px] px-3 py-2 rounded-xl text-base font-bold flex items-center gap-3 text-left menu-row';
   const pick = (action: () => void) => () => {
     onClose();
     action();
@@ -30,15 +30,14 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({ user, onOpenAccount, o
           {user.photoURL && (
             <img src={user.photoURL} alt="" referrerPolicy="no-referrer" className="w-12 h-12 rounded-full object-cover shrink-0" />
           )}
-          <div className="min-w-0">
-            <p className="text-lg font-bold leading-tight break-words">{user.displayName || 'Signed in'}</p>
-            <p className="text-sm break-words" style={{ color: 'var(--reader-text-muted)' }}>
-              {user.email}
-            </p>
-          </div>
+          <p className="min-w-0 text-lg font-bold leading-tight break-words">{user.displayName || 'Signed in'}</p>
         </div>
       }
     >
+      {/* Below the photo and the close button, where a long address has the whole width */}
+      <p data-testid="account-email" className="text-sm break-words" style={{ color: 'var(--reader-text-muted)' }}>
+        {user.email}
+      </p>
       <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
         Your place, bookmarks, saved words and settings are kept in your account.
       </p>
