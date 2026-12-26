@@ -28,14 +28,14 @@ Once per computer, put the server's address in `~/.config/kanapanel/deploy.env`:
 KANAPANEL_SSH=user@host
 ```
 
-You also need Docker, SSH access to the server, and `gcloud auth login` with access to the Firebase project. Then:
+You also need Docker, Bun, SSH access to the server, and `gcloud auth login` with access to the Firebase project. Then:
 
 ```bash
 npm run deploy
 ```
 
-It releases the commit you are on, which must be pushed to `main` with nothing uncommitted. It runs
-`.factory/verify.sh` and `npm run test:site`, publishes `firestore.rules` if they changed, builds the image here because the server is
+It releases the commit you are on, which must be pushed to `main` with nothing uncommitted. It
+installs the packages in `bun.lock`, runs `.factory/verify.sh` and `npm run test:site`, publishes `firestore.rules` if they changed, builds the image here because the server is
 short of memory, copies it over and restarts the app. If the app does not become healthy, the earlier version is
 started again.
 
