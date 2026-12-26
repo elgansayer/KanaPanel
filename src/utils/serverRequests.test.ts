@@ -43,7 +43,7 @@ const gemini = http.createServer(async (req, res) => {
 });
 
 before(async () => {
-  for (const name of ['server.ts', 'src', 'public', 'index.html', 'vite.config.ts', 'tsconfig.json', 'package.json', 'firebase-applet-config.json']) {
+  for (const name of ['server.ts', 'src', 'public', 'site', 'index.html', 'vite.config.ts', 'tsconfig.json', 'package.json', 'firebase-applet-config.json']) {
     fs.cpSync(name, path.join(dir, name), { recursive: true });
   }
   fs.symlinkSync(path.resolve('node_modules'), path.join(dir, 'node_modules'));
@@ -182,4 +182,14 @@ test('a failing route answers 500 without the reason, and uploads are limited wh
   };
   assert.deepEqual(await (await send([400, 600])).json(), [400, 600]);
   assert.equal((await send([400, 601])).status, 413);
+});
+
+test('the front page asks for files by an address that changes with their content', async () => {
+  const html = await (await fetch(site)).text();
+  const files = [...new Set(html.match(/\/site\/[\w./-]+\.(?:css|js|png|webp|mp4)(?:\?v=[0-9a-f]{8})?/g))];
+  assert.ok(files.length > 5, 'the front page has its files');
+  for (const file of files) {
+    assert.match(file, /\?v=/);
+    assert.equal((await fetch(site + file)).status, 200, file);
+  }
 });
