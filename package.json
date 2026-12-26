@@ -20,6 +20,7 @@
     "deploy": "bash scripts/deploy.sh",
     "deploy:rules": "bash scripts/deploy-rules.sh",
     "deploy:key": "bash scripts/deploy-key.sh",
+    "deploy:stripe": "bash scripts/deploy-stripe.sh",
     "backup": "bash scripts/backup.sh",
     "store:pictures": "node mobile/store/capture.mjs pictures",
     "store:video": "node mobile/store/capture.mjs video",

@@ -51,13 +51,15 @@ the key with Google, puts it on the server and restarts the app. Local developme
 ## Sell AI conversions
 
 The website shows its packs when `STRIPE_SECRET_KEY` is in `app.env`. In Stripe, add a webhook to
-`https://kanapanel.com/api/billing/stripe-webhook` with these events, and put its secret in `STRIPE_WEBHOOK_SECRET`:
+`https://kanapanel.com/api/billing/stripe-webhook` with these events:
 
 - `checkout.session.completed` and `checkout.session.async_payment_succeeded` add the conversions.
 - `charge.refunded` and `charge.dispute.funds_withdrawn` remove those that are not used yet.
 - `charge.dispute.funds_reinstated` gives them back.
 
-Then run `docker compose up -d` on the server. The prices are in `src/utils/cloudCredits.ts`.
+Then run `npm run deploy:stripe`. It asks for the live key and the webhook's secret, checks the key with Stripe, puts
+both on the server and restarts the app. To stop selling, remove both lines from `app.env` and run
+`docker compose up -d` on the server. The prices are in `src/utils/cloudCredits.ts`.
 
 ## Backups
 
