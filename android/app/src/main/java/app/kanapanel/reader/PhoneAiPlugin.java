@@ -1,10 +1,14 @@
 package app.kanapanel.reader;
 
+import android.os.Build;
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import com.google.android.gms.tasks.Tasks;
 import com.google.mlkit.common.model.DownloadConditions;
 import com.google.mlkit.common.model.RemoteModelManager;
@@ -26,7 +30,10 @@ import java.util.concurrent.TimeUnit;
  * What the phone can do by itself: ask its built-in AI (Gemini Nano, on some Pixel, Samsung and other
  * phones) and translate with a small offline translator, which works on every phone.
  */
-@CapacitorPlugin(name = "PhoneAi")
+@CapacitorPlugin(
+    name = "PhoneAi",
+    permissions = @Permission(alias = "localNetwork", strings = { "android.permission.ACCESS_LOCAL_NETWORK" })
+)
 public class PhoneAiPlugin extends Plugin {
 
     private interface Work {
@@ -132,6 +139,20 @@ public class PhoneAiPlugin extends Plugin {
     public void translate(PluginCall call) {
         String text = call.getString("text", "");
         inBackground(call, () -> new JSObject().put("text", Tasks.await(translator().translate(text), 60, TimeUnit.SECONDS)));
+    }
+
+    @PluginMethod
+    public void allowLocalNetwork(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 37 || getPermissionState("localNetwork") == PermissionState.GRANTED) {
+            call.resolve(new JSObject().put("changed", false));
+        } else {
+            requestPermissionForAlias("localNetwork", call, "localNetworkAnswered");
+        }
+    }
+
+    @PermissionCallback
+    private void localNetworkAnswered(PluginCall call) {
+        call.resolve(new JSObject().put("changed", getPermissionState("localNetwork") == PermissionState.GRANTED));
     }
 
     @Override

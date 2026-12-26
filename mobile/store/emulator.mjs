@@ -73,6 +73,7 @@ export async function startEmulator({ api = 35, port = 5584, screen = SCREENS.ph
   shell('settings put global sysui_demo_allowed 1');
   const demo = (extra) => shell(`am broadcast -a com.android.systemui.demo -e command ${extra}`);
   const tidyStatusBar = () => {
+    demo('exit'); // or every call adds another network sign
     demo('enter');
     demo('clock -e hhmm 1200');
     demo('battery -e level 100 -e plugged false');

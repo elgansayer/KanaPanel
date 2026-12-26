@@ -53,7 +53,7 @@ async function begin(screen) {
   const page = await phone.open();
   await shown(page.getByRole('button', { name: 'My comics' })).waitFor();
   await phone.addSampleComic(page);
-  if (!(await id(page, 'panel-lab-swipe-stage').count())) await id(page, 'reader-mode-switch').click();
+  if (!(await id(page, 'panel-lab-swipe-stage').count())) await shown(id(page, 'reader-mode-switch').or(page.getByRole('button', { name: 'Panel Lab' }))).click();
   await phone.tap(page, id(page, 'panel-bubble-hotspot-1-1'));
   await id(page, 'panel-lab-dialogue-text').waitFor();
   return page;
@@ -85,7 +85,7 @@ async function pictures(size) {
   const screen = SCREENS[size];
   const taken = [];
   const take = async (page, name, caption) => {
-    await page.evaluate(() => document.activeElement?.blur()); // or the button's name stays beside it
+    await page.mouse.move(0, 0); // or the name of the button under it shows
     await settle(page);
     phone.tidyStatusBar();
     const raw = path.join(tmp, `${size}-${name}.png`);
@@ -142,6 +142,7 @@ async function video() {
   const page = await begin(SCREENS.phone);
   await options(page, 'text', textSize(36));
   await id(page, 'panel-lab-hide-text-btn').click();
+  await page.mouse.move(0, 0);
   phone.tidyStatusBar();
   phone.shell('settings put system show_touches 1');
   const raw = path.join(tmp, 'raw.mp4');

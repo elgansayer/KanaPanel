@@ -23,18 +23,18 @@ export const StorePrivacyText: React.FC = () => (
     <Section title="When you sign in with Google">
       <p>
         We receive your name, email address, profile photo and account ID. Your settings, reading progress, bookmarks
-        and saved words sync to your private account. Comics you
-        add here stay on this device. Comics already in your account can be read here too.
+        and saved words sync to your private account. Comics you add here stay on this device. Comics already in your account can be read here too.
       </p>
     </Section>
     <Section title="AI features">
       <p>
-        When you ask for a translation, cloud audio or AI reading, that text or those pages go to the KanaPanel server
-        and to Google Gemini. AI-read pages are saved to this device, then deleted from the server.
+        When you ask KanaPanel for a translation, a voice or AI reading, that text or those pages go to the KanaPanel
+        server and to Google Gemini. AI-read pages are saved to this device, then deleted from the server. In Options you
+        can choose your phone, another company or your own computer instead.
       </p>
     </Section>
     <Section title="No ads, no selling">
-      <p>KanaPanel has no ads, no analytics and no purchases, and never sells your data.</p>
+      <p>KanaPanel has no advertising, no tracking and no purchases, and never sells your data.</p>
     </Section>
     <p className="text-sm">
       <Link href={HOSTED_PRIVACY_URL}>Read the full privacy policy</Link>
@@ -52,6 +52,9 @@ export const StoreTermsText: React.FC = () => (
     <h3 className="text-lg font-bold">Terms of use</h3>
     <Section title="Your comics">
       <p>Only add comics you own or have permission to use. They are never shared with other people.</p>
+    </Section>
+    <Section title="Age">
+      <p>KanaPanel is for people aged 18 and over, because the AI services it uses ask for that.</p>
     </Section>
     <Section title="AI results">
       <p>

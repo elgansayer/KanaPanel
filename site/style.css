@@ -53,11 +53,11 @@ main>.hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,26
 .reader{border:var(--rule) solid var(--ink);background:#000;color:#fff;width:100%}
 .reader>img{width:100%;max-height:50vh;min-height:14rem;object-fit:cover;object-position:top;background:#fff}
 .words{padding:1rem 1.2rem .4rem;min-height:9.5rem}
-#line{font-size:clamp(2.1rem,1.5rem + 2vw,3.1rem);line-height:1.5;margin:0;font-weight:700;letter-spacing:.03em}
+#line{overflow-wrap:anywhere;word-break:break-all;font-size:clamp(2.1rem,1.5rem + 2vw,3.1rem);line-height:1.5;margin:0;font-weight:700;letter-spacing:.03em}
 #line button{all:unset;cursor:pointer;text-decoration:underline dotted .08em;text-underline-offset:.24em;padding:0 .06em}
 #line button:hover,#line button[aria-current]{background:#ffe600;color:#000;text-decoration:none}
 #line button:focus-visible{outline:5px solid #ffe600;outline-offset:3px}
-#meaning{font-size:1.45rem;margin:.2em 0 .5em;font-weight:600}
+#meaning{overflow-wrap:anywhere;font-size:1.45rem;margin:.2em 0 .5em;font-weight:600}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;padding:.7rem 1.2rem 1.1rem}
 .bar[hidden]{display:none}
 .bar button{font:700 1.15rem/1.2 "Atkinson Hyperlegible Next",system-ui,sans-serif;min-height:3.2rem;padding:.4rem 1.1rem;background:#000;color:#fff;border:3px solid #fff;cursor:pointer}

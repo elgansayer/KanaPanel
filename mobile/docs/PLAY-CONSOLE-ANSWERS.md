@@ -10,13 +10,13 @@ code. Check it again whenever a network call, permission, SDK or online feature 
 | Privacy policy | <https://kanapanel.com/app/privacy/> (source: `docs/privacy/`) |
 | Ads | No |
 | Sign-in details | Saved by the owner with a test Google account. See below. |
-| Target audience | 13–15, 16–17, 18 and over. Not for children. |
+| Target audience | 18 and over only. The Gemini API and ML Kit GenAI terms do not allow apps for younger people. |
 | Content rating | All other app types. Online content: Yes (AI output). Educational: Yes. Everything else: No. |
 | Data safety | Saved. Details below. |
 | Government, financial features, health | No / none |
 | Advertising ID | No |
 | Category | Education |
-| Contact | elgan.sayer@gmail.com, <https://elgansayer.github.io/KanaPanel/> (same pages as <https://kanapanel.com/app/>) |
+| Contact | elgan.sayer@gmail.com, <https://kanapanel.com/> |
 
 ### Sign-in details
 
@@ -41,7 +41,7 @@ addresses of pages that the server already has, so it adds no data type.
 | Photos (profile photo; comic pages sent for AI reading) | App functionality, account management |
 | Files and docs (comic files sent for AI reading) | App functionality |
 | App interactions (reading progress, bookmarks, conversion count) | App functionality |
-| Other user-generated content (saved words; text sent for translation or audio) | App functionality |
+| Other user-generated content (saved words; text sent for translation or audio; reported translations) | App functionality |
 
 "Shared: No" relies on Google Cloud, Firebase and Gemini acting as service providers for the app.
 
@@ -52,7 +52,7 @@ Signed-in readers can also open the readable chapters saved to their own account
 app downloads those pages and sends nothing extra, so no data type is added. The app still cannot add
 a comic from a publisher link.
 
-### From version 1.0.2: before uploading it, add these to the Data safety form
+### From version 1.1.0: before uploading it, add these to the Data safety form
 
 `com.google.mlkit:translate` and `com.google.mlkit:genai-prompt` send Google diagnostics, never the
 text. Google lists them at <https://developers.google.com/ml-kit/android-data-disclosure>.
@@ -75,8 +75,14 @@ text with AI", which passes it to Google and does not keep it.
 
 ## AI
 
-- A translation has a **Report** button (a flag) that opens a prefilled email to the contact address.
-  It is hidden when the reader chose their phone, their own key or their own server to translate, because
-  we do not make those results.
-- Labelled as AI-made in the store listing: the icon, the feature graphic, and the four screenshots
-  that show the example comic (`1_read`, `2_panel-lab`, `3_word`, `5_my-comics`).
+- Every translation the app shows has a **Report** button (a flag), whoever's AI made it. Google Play asks
+  for reporting inside the app. A signed-in reader sends the report with one tap (Firestore collection
+  `aiReports`, shown to administrators under My comics). Without an account, the app offers to sign in or to
+  write an email.
+- Labelled as AI-made in the store listing: the icon, the feature graphic, and every screenshot that shows the
+  example comic.
+
+## Local network
+
+Android 17 asks before an app may reach devices on the home network (`ACCESS_LOCAL_NETWORK`). The app
+asks only when a reader connects to their own voice or AI server at such an address.

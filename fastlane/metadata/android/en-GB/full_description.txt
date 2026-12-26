@@ -10,8 +10,9 @@ UNDERSTAND THE JAPANESE
 • Speech bubbles as clear text under the panel
 • Spaced kana, so you can see where each word starts and ends
 • Show kanji, romaji or translation only when you want them
-• Tap a word to see its meaning
-• Hear Japanese read aloud with your phone's own voice
+• Tap a word to see its meaning, or translate a whole speech bubble
+• Choose who translates and speaks: KanaPanel, your phone's own AI, or a company with your own key
+• Hear Japanese read aloud, from 0.60 to 1.50 times normal speed
 
 KEEP WHAT YOU LEARN
 • Save words and sentences to your Language Island
@@ -22,14 +23,20 @@ BRING YOUR OWN COMICS
 • Add page images from your phone. They stay on your phone and work offline
 • Open comics already processed with the KanaPanel pipeline, free and offline
 • No comics are included. You choose what to read
-• Optional: let AI find the panels, read the Japanese and translate it. This needs a free Google sign-in and has a small allowance for each account. AI can make mistakes, and every result has a Report button
+• Optional: let AI find the panels, read the Japanese and translate it. This needs a free Google sign-in. Each account can convert one comic free, or more with its own Gemini key
+• AI can make mistakes. You can report any translation in the app
 
 PRIVATE BY DEFAULT
 • No account needed to read
-• No ads, no analytics and no purchases
+• No advertising, no tracking and no purchases
 • Sign in only if you want to sync or use the online AI features
 • Delete your account and its data in the app at any time
 
 KanaPanel does not include or download published manga. Only add comics you own or have permission to use.
 
+For people aged 18 and over, because the AI services need that.
+
+Offline translation is powered by Google Translate.
+
+Website: https://kanapanel.com
 KanaPanel is open source: https://github.com/elgansayer/KanaPanel

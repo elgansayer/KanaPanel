@@ -62,7 +62,7 @@ export function renderPrivacyPolicyHtml(): string {
       <li><strong>Reading &amp; Study Data:</strong> Reading progress, bookmarks, display accessibility preferences (font size, theme, voice speed), and saved Language Island vocabulary/sentence cards are stored privately under your account in Google Cloud Firestore.</li>
       <li><strong>Uploaded Comics &amp; Community Metadata:</strong> When you upload a PDF, raw comic pages, or pre-processed Python folder, files are processed on our server and kept there, at long unguessable web addresses that we do not publish, until you delete the comic or your account. Any signed-in reader who has an exact address can open that file. If you opt into "Share with other readers", the title, creator attribution, source link, your public display name, and processed panels become visible to other readers.</li>
       <li><strong>Comics Read From a Link:</strong> When you paste a publisher link, our server fetches that episode, credits its author and publisher, and saves the link in your library. The fetched and converted pages are cached on our server without your account details, and other readers who paste the same link may receive the same copy. We do not list them publicly.</li>
-      <li><strong>Cloud AI Processing Allowance &amp; Purchases:</strong> We track your Cloud AI comic processing credit balance (1 free conversion + optional one-time top-up packs) and verified Stripe or Google Play purchase transaction IDs to fulfill credits and prevent duplicate billing. Payment card numbers are handled exclusively by Stripe or Google Play and are never seen or stored by KanaPanel.</li>
+      <li><strong>Cloud AI Processing Allowance &amp; Purchases:</strong> We track your Cloud AI comic processing credit balance (1 free conversion + optional one-time top-up packs), stored with a code made from your Google account ID with a secret key, and verified Stripe purchase transaction IDs to fulfill credits and prevent duplicate billing. Payment card numbers are handled exclusively by Stripe and are never seen or stored by KanaPanel.</li>
       <li><strong>Your Own Keys (Optional):</strong> If you use your own key for Google Gemini, OpenAI, Anthropic, OpenRouter, Mistral, DeepSeek, Groq, xAI, ElevenLabs or Microsoft Azure, it is kept in your browser and removed when you sign out. For voices and translations, your browser sends the key and the text straight to that company, under its terms. Only a Gemini key also reaches our server, with the comics you convert; it is passed on to Google, and never saved or logged by us.</li>
       <li><strong>Your Own Computer or Device (Optional):</strong> You can choose the voice or translator of your device, or a program such as VOICEVOX or Ollama at an address you enter. The text then goes only there, not to us. These choices are kept on your device.</li>
     </ul>
@@ -78,14 +78,15 @@ export function renderPrivacyPolicyHtml(): string {
     <h2>3. Data Sharing &amp; Third-Party Processors</h2>
     <ul>
       <li><strong>Google Firebase &amp; Google Cloud:</strong> Authentication, Firestore database hosting, and Gemini AI processing (for OCR, Japanese word/sentence explanations, and text-to-speech pronunciation when requested by signed-in users).</li>
-      <li><strong>Stripe / Google Play Billing:</strong> Secure payment processing when you choose to purchase an optional Cloud AI credit pack.</li>
+      <li><strong>Stripe:</strong> Secure payment processing when you choose to purchase an optional Cloud AI credit pack.</li>
       <li>We do <strong>not</strong> sell, rent, or broker user data to advertisers or third-party data brokers.</li>
     </ul>
 
     <p>Our server runs on rented hosting, and Cloudflare carries traffic between your browser and the server.</p>
 
     <h2>4. Data Security &amp; Retention</h2>
-    <p>All traffic is encrypted in transit over HTTPS/TLS. Private user collections in Firestore are locked to the authenticated owner's verified UID. You may delete individual comics with <strong>Delete comic</strong>, under <strong>More</strong> (…) on the comic, which removes the uploaded files from our server, or permanently delete your entire account and associated data at any time.</p>
+    <p>All traffic is encrypted in transit over HTTPS/TLS. Private user collections in Firestore are locked to the authenticated owner's verified UID. You may delete individual comics with <strong>Delete comic</strong>, under <strong>More</strong> (…) on the comic, which removes the uploaded files from our server, or permanently delete your entire account and associated data at any time. Our server is backed up every night, and deleted data can stay in those backups for up to 30 days.</p>
+    <p>KanaPanel is for people aged 18 and over, because the AI services it uses ask for that.</p>
 
     <h2>5. Your Rights &amp; Account Deletion</h2>
     <p>You can delete your account and all synced personal data directly inside KanaPanel under <strong>Profile &amp; Privacy → Delete My Account</strong>, or follow our <a href="/account-deletion">Account &amp; Data Deletion guide</a>.</p>
@@ -122,7 +123,7 @@ export function renderTermsOfUseHtml(): string {
       <li>Pre-processed Python manga folders can be uploaded <strong>unlimited times for free</strong> (subject only to fair anti-abuse rate limits).</li>
       <li>Each verified account includes <strong>1 free Cloud AI conversion</strong> (one chapter). You can also use your own Google Gemini key, which Google bills to you directly. Optional one-time credit packs (+2, +5, +10, or +20 comics) are offered strictly to help cover out-of-pocket cloud server and AI OCR costs.</li>
       <li>If Cloud AI OCR fails to process a comic due to a server error, your reserved credit is automatically refunded to your balance.</li>
-      <li>Google Play purchases are subject to Google Play's billing and refund policies; web Stripe purchases follow applicable consumer refund laws.</li>
+      <li>Purchases follow the consumer refund laws that apply to you.</li>
     </ul>
 
     <h2>6. Service Availability</h2>
@@ -158,7 +159,7 @@ export function renderAccountDeletionHtml(): string {
     </ul>
 
     <h2>Data Retained for Legal &amp; Accounting Compliance</h2>
-    <p>If you purchased an optional Cloud AI credit pack, Stripe or Google Play retains minimal billing receipts as required by tax and financial regulations. We also keep the number of free Cloud AI conversions used, stored by account ID, so that deleting an account does not reset it. No reading history or uploaded comics are kept.</p>
+    <p>If you purchased an optional Cloud AI credit pack, Stripe retains minimal billing receipts as required by tax and financial regulations. We also keep the number of Cloud AI conversions used, stored with a code made from your Google account ID, so that deleting an account does not reset it. No reading history or uploaded comics are kept, except in backups of our server, for up to 30 days.</p>
     `
   );
 }

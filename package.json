@@ -12,6 +12,7 @@
     "lint": "tsc --noEmit",
     "test": "tsx --test src/utils/*.test.ts src/native/*.test.ts",
     "test:signed-in": "bash tests/signed-in/run.sh",
+    "test:android": "node tests/android/test.mjs",
     "build:mobile": "vite build --mode mobile",
     "sync:mobile": "npm run build:mobile && cap sync",
     "deploy": "bash scripts/deploy.sh",

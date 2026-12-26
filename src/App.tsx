@@ -3392,7 +3392,11 @@ export default function App() {
       );
     };
     const showResult = (found: CachedWordTranslation) =>
-      show({ translation: found.translation, originalJp: found.kanji || target.originalJp });
+      show({
+        translation: found.translation,
+        originalJp: found.kanji || target.originalJp,
+        googleTranslate: found.googleTranslate,
+      });
 
     // Identical words never translate twice, whatever sentence they are in
     const cachedHit = target.kind === 'word' && !again ? getCachedWordTranslation(target.kana) : null;

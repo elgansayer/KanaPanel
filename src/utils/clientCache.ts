@@ -71,6 +71,7 @@ function hydrateWordDictSync(): void {
         wordDictMemory.set(k, {
           translation: v.translation.trim(),
           kanji: typeof v.kanji === 'string' ? v.kanji.trim() : '',
+          ...(v.googleTranslate === true && { googleTranslate: true }),
         });
       }
     }
@@ -121,9 +122,10 @@ export function setCachedWordTranslation(word: string, entry: CachedWordTranslat
   const clean: CachedWordTranslation = {
     translation: entry.translation.trim().slice(0, 200),
     kanji: (entry.kanji || '').trim().slice(0, 80),
+    ...(entry.googleTranslate && { googleTranslate: true }),
   };
   const existing = wordDictMemory.get(key);
-  if (existing && existing.translation === clean.translation && existing.kanji === clean.kanji) {
+  if (existing && existing.translation === clean.translation && existing.kanji === clean.kanji && existing.googleTranslate === clean.googleTranslate) {
     return;
   }
   setLruMapEntry(wordDictMemory, key, clean, MAX_LOCAL_WORD_DICT);

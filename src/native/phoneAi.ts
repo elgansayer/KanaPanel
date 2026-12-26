@@ -13,6 +13,8 @@ interface PhoneAiPlugin {
   downloadAi(): Promise<void>;
   downloadTranslator(): Promise<void>;
   ask(options: { prompt: string }): Promise<{ text: string }>;
+  /** Asks the reader to let the app reach the home network. `changed` is true if they just did. */
+  allowLocalNetwork(): Promise<{ changed: boolean }>;
   translate(options: { text: string }): Promise<{ text: string }>;
   addListener(event: 'progress', listener: (info: { percent: number }) => void): Promise<PluginListenerHandle>;
 }

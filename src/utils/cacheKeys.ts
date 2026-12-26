@@ -4,6 +4,8 @@ export interface CachedWordTranslation {
   translation: string;
   kanji: string;
   updatedAt?: number;
+  /** Made by Google's offline translator, whose terms ask that readers are told so. */
+  googleTranslate?: boolean;
 }
 
 const EDGE_PUNCT_RE = /^[。、！？…・,.!?\-ー「」『』（）()[\]【】"'`~\s]+|[。、！？…・,.!?\-ー「」『』（）()[\]【】"'`~\s]+$/g;
@@ -229,6 +231,7 @@ export function serializeBoundedWordCache(
       out[key] = {
         translation: value.translation.trim().slice(0, 200),
         kanji: typeof value.kanji === 'string' ? value.kanji.trim().slice(0, 80) : '',
+        ...(value.googleTranslate && { googleTranslate: true }),
       };
     }
   }

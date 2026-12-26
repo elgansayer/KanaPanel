@@ -31,7 +31,7 @@ export const OwnKey: React.FC<{ id: Exclude<KeyId, 'server'>; disabled?: boolean
         {id === 'gemini'
           ? 'One key works for comics, voices and translations. Voices and translations go straight to Google. To convert a comic, the key is sent to KanaPanel, which passes it to Google without saving it. '
           : `The text and your key go straight from this device to ${label}, not to KanaPanel. `}
-        The key stays on this device, and signing out removes it. {hint ? `${hint} ` : ''}
+        The key is saved only on this device, and signing out removes it. {hint ? `${hint} ` : ''}
         <a href={keyUrl} target="_blank" rel="noopener noreferrer" className="underline font-bold">
           Make a separate key for KanaPanel
         </a>{' '}

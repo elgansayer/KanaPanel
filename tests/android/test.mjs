@@ -1,0 +1,147 @@
+// Uses the real Android app in an emulator, with real touches: adding a comic, reading, saving, no
+// internet, restarting, turning the phone, 200% text, the back button and a damaged file.
+//   npm run test:android              Android 15 and 17, with the debug build
+//   npm run test:android -- 35 x.apk  one version, with another build
+// Needs the app: npm run sync:mobile && (cd android && ./gradlew assembleDebug)
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { APP, SCREENS, startEmulator } from '../../mobile/store/emulator.mjs';
+
+const [api, apk = path.resolve(import.meta.dirname, '../../android/app/build/outputs/apk/debug/app-debug.apk')] = process.argv.slice(2);
+if (!api) {
+  // Each version in an emulator of its own, at the same time
+  const runs = ['35', '37'].map((version) => new Promise((resolve) => {
+    spawn(process.execPath, [import.meta.filename, version, apk], { stdio: 'inherit' }).once('exit', resolve);
+  }));
+  process.exit((await Promise.all(runs)).some((code) => code !== 0) ? 1 : 0);
+}
+
+const phone = await startEmulator({ api: Number(api), port: 5500 + 2 * Number(api) });
+const step = (text) => console.log(`Android ${api}: ${text}`);
+let page;
+const id = (name) => page.getByTestId(name);
+const nav = (name) => page.getByRole('button', { name }).filter({ visible: true }).first();
+const words = () => id('panel-lab-dialogue-text');
+const counter = (text) => id('panel-lab-counter').filter({ hasText: text }).waitFor();
+const back = () => phone.shell('input keyevent KEYCODE_BACK');
+const online = (yes) => phone.shell(`cmd connectivity airplane-mode ${yes ? 'disable' : 'enable'}`);
+async function openAgain() {
+  phone.close();
+  page = await phone.open();
+  await id('open-chapters-btn').waitFor();
+}
+/** Nothing is wider than the screen, and no button's words are cut off. */
+async function fits(where) {
+  await page.waitForTimeout(400);
+  const wrong = await page.evaluate(() => ({
+    wide: Math.max(0, document.documentElement.scrollWidth - innerWidth),
+    cut: [...document.querySelectorAll('button:not([data-testid^="panel-bubble-hotspot"])')]
+      .filter((b) => b.offsetParent && b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent),
+  }));
+  assert.deepEqual(wrong, { wide: 0, cut: [] }, `${where} does not fit`);
+}
+
+try {
+  phone.setScreen(SCREENS.phone);
+  phone.install(apk);
+  phone.shell(`pm clear ${APP}`);
+  phone.shell('logcat -b crash -c');
+  online(true);
+  page = await phone.open();
+  await page.getByRole('heading', { name: /No comics yet|Welcome|KanaPanel/ }).first().waitFor();
+  step('a new install opens with no comics');
+
+  await nav('My comics').click();
+  await page.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
+  await page.getByRole('dialog').getByText('Add processed manga').click();
+  await page.getByLabel('Processed comic file').setInputFiles({
+    name: 'broken.kanapanel.zip', mimeType: 'application/zip', buffer: Buffer.from('this is not a zip file'),
+  });
+  await page.getByRole('dialog').getByRole('alert').waitFor();
+  await fits('the message about a damaged file');
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  step('a damaged comic file is refused with a message');
+
+  await phone.addSampleComic(page);
+  if (!(await id('panel-lab-counter').count())) await nav(/Panel Lab/).click();
+  await counter('1/5');
+  await phone.tap(page, id('panel-bubble-hotspot-1-1'));
+  await words().filter({ hasText: 'あめ' }).waitFor();
+  await phone.swipe(page, id('panel-lab-swipe-stage'), -220);
+  await words().filter({ hasText: 'にゃあ' }).waitFor();
+  await phone.tap(page, words().getByRole('button', { name: 'にゃあ' }));
+  await id('inspect-translation').filter({ hasText: 'meow' }).waitFor();
+  await phone.tap(page, id('inspect-listen-btn'));
+  await phone.tap(page, id('inspect-save-btn'));
+  await id('inspect-saved-note').filter({ hasText: 'Saved to island' }).waitFor();
+  step('a comic is added, read by tapping and swiping, and a word is saved');
+
+  back();
+  await id('inspect-translation').waitFor({ state: 'detached' });
+  back();
+  await words().waitFor({ state: 'detached' });
+  back();
+  await nav('My comics').waitFor();
+  await phone.sleep(300);
+  await nav('My comics').click({ timeout: 5000 });
+  step('the back button closes one thing at a time');
+
+  await nav('Reader').click();
+  await counter('2/5');
+  await phone.sleep(1500); // the place is saved shortly after it changes
+  online(false);
+  await openAgain();
+  await counter('2/5');
+  await page.waitForFunction(() => [...document.querySelectorAll('img')].some((i) => i.naturalWidth > 300));
+  await nav(/Island/).click();
+  await id('island-list').getByText('meow').waitFor();
+  await nav('Reader').click();
+  await counter('2/5');
+  step('without internet, after a restart, the comic opens at the same panel and the word is still saved');
+
+  phone.shell('settings put system accelerometer_rotation 0');
+  phone.shell('settings put system user_rotation 1');
+  await page.waitForFunction(() => innerWidth > innerHeight);
+  await counter('2/5');
+  await fits('the reader on its side');
+  phone.shell('settings put system user_rotation 0');
+  await page.waitForFunction(() => innerWidth < innerHeight);
+  await counter('2/5');
+  step('turning the phone keeps the place');
+
+  phone.shell('settings put system font_scale 2.0');
+  await openAgain();
+  await counter('2/5');
+  await fits('the reader at 200% text');
+  await nav('Options').click();
+  await page.getByRole('dialog').getByTestId('options-text').click();
+  await fits('the text options at 200%');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await nav('My comics').click();
+  await fits('My comics at 200% text');
+  await nav(/Island/).click();
+  await fits('saved words at 200% text');
+  await nav('Reader').click();
+  await phone.tap(page, id('panel-bubble-hotspot-2-1'));
+  await words().getByRole('button', { name: 'にゃあ' }).waitFor();
+  await phone.tap(page, words().getByRole('button', { name: 'にゃあ' }));
+  await id('inspect-translation').waitFor();
+  await fits('a word at 200% text');
+  phone.shell('settings put system font_scale 1.0');
+  step('at 200% text every page fits');
+
+  assert.deepEqual(phone.crashes(), []);
+  step('no crashes');
+} catch (err) {
+  const file = path.join(os.tmpdir(), `kanapanel-android-${api}.png`);
+  phone.picture(file);
+  console.error(`Android ${api}: the screen when it went wrong is in ${file}\n${phone.crashes().join('\n')}`);
+  console.error(err);
+  process.exit(1);
+}
+process.exit(0);

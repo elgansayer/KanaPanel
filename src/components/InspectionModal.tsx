@@ -33,6 +33,7 @@ export interface InspectionTarget {
   translation: string;
   seriesTitle: string;
   chapterTitle: string;
+  googleTranslate?: boolean;
   translating?: boolean;
   translationError?: string;
   translationRequiresAuth?: boolean;
@@ -348,13 +349,20 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
             English
           </button>
         ) : target.translation ? (
-          <p
-            data-testid="inspect-translation"
-            className="reader-dialogue font-bold leading-snug"
-            style={{ fontSize: `${translationSize}px` }}
-          >
-            {target.translation}
-          </p>
+          <>
+            <p
+              data-testid="inspect-translation"
+              className="reader-dialogue font-bold leading-snug"
+              style={{ fontSize: `${translationSize}px` }}
+            >
+              {target.translation}
+            </p>
+            {target.googleTranslate && (
+              <p className="pt-1 text-sm" style={{ color: 'var(--reader-text-muted)' }}>
+                Powered by Google Translate
+              </p>
+            )}
+          </>
         ) : target.translationRequiresAuth ? (
           <div
             role="status"

@@ -1,7 +1,6 @@
-// Renders launcher icons and store graphics. Run: node mobile/art/render.mjs
-import { execFileSync } from 'node:child_process';
+// Renders the icons. Run: node mobile/art/render.mjs
+// mobile/store has the scripts for the other pictures.
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 
@@ -12,19 +11,7 @@ const save = async (svg, w, h, file) => {
   await sharp(Buffer.from(svg), { density: 192 }).resize(w, h).png().toFile(file);
 };
 
-// 1. Sample art, used only in the store graphics
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kanapanel-art-'));
-execFileSync('python3', [at('mobile/art/make_sample.py'), tmp]);
-const sample = tmp;
-for (let i = 1; i <= 5; i += 1) {
-  // Ink art: 16 greys, stored losslessly, is sharper and four times smaller than lossy WebP.
-  const { data, info } = await sharp(path.join(tmp, `panel_${i}.svg`))
-    .flatten({ background: '#fff' }).greyscale().raw().toBuffer({ resolveWithObject: true });
-  await sharp(data.map((v) => Math.round(v / 17) * 17), { raw: info })
-    .webp({ lossless: true, effort: 6 }).toFile(path.join(sample, `panel_${i}.webp`));
-}
-
-// 2. Icon: the sample's cat saying "あ". `art` is drawn in a 512 box.
+// Icon: the sample's cat saying "あ". `art` is drawn in a 512 box.
 const INK = '#141414';
 const art = (mono = false) => {
   const line = mono ? '#fff' : INK;
@@ -60,17 +47,4 @@ if (fs.existsSync(path.dirname(iosIcon))) {
   await sharp(Buffer.from(svg(placed(1.15), YELLOW)), { density: 192 }).resize(1024, 1024).removeAlpha().png().toFile(iosIcon);
 }
 
-// 3. Store graphics
-const store = at('fastlane/metadata/android/en-GB/images');
-await save(svg(placed(1.15), YELLOW), 512, 512, path.join(store, 'icon.png'));
-// PNG, because the SVG renderer silently draws nothing for an embedded WebP.
-const panel = (await sharp(path.join(sample, 'panel_2.webp')).png().toBuffer()).toString('base64');
-const feature = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 500" width="1024" height="500">
-<rect width="1024" height="500" fill="#000"/>
-<g transform="rotate(4 830 250)"><image href="data:image/png;base64,${panel}" x="640" y="60" width="350" height="385"/><rect x="640" y="60" width="350" height="385" fill="none" stroke="${YELLOW}" stroke-width="8"/></g>
-<text x="56" y="150" font-family="Noto Sans" font-weight="800" font-size="76" fill="#fff">KanaPanel</text>
-<text x="56" y="262" font-family="Noto Sans CJK JP" font-weight="700" font-size="56" fill="${YELLOW}">にゃあ　ねこ　よむ</text>
-<text x="56" y="346" font-family="Noto Sans" font-weight="600" font-size="34" fill="#fff">Read comics in large,</text>
-<text x="56" y="394" font-family="Noto Sans" font-weight="600" font-size="34" fill="#fff">spaced Japanese kana</text></svg>`;
-await sharp(Buffer.from(feature)).removeAlpha().png().toFile(path.join(store, 'featureGraphic.png'));
-fs.rmSync(tmp, { recursive: true });
+await save(svg(placed(1.15), YELLOW), 512, 512, at('fastlane/metadata/android/en-GB/images/icon.png'));

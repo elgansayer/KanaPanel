@@ -101,8 +101,13 @@ async function askLocal(address: string, path: string, init: RequestInit, ms: nu
     );
   }
   let res: Response;
+  const ask = () => fetch(base + path, { ...init, signal: withTimeout(ms, signal) });
   try {
-    res = await fetch(base + path, { ...init, signal: withTimeout(ms, signal) });
+    res = await ask().catch(async (err: unknown) => {
+      // From Android 17 the reader has to let the app reach the home network
+      if (signal?.aborted || !hasPhoneAi || !(await PhoneAi.allowLocalNetwork()).changed) throw err;
+      return ask();
+    });
   } catch (err) {
     if (signal?.aborted) throw err;
     throw new MakerError(
@@ -291,7 +296,7 @@ async function translateOnDevice(req: TranslationRequest): Promise<CachedWordTra
       }
     }
     if (translator !== 'ready') throw new MakerError('Download the offline translator in the options first.');
-    return plain((await PhoneAi.translate({ text })).text);
+    return { ...plain((await PhoneAi.translate({ text })).text), googleTranslate: true };
   }
   const translator = browserTranslator();
   if (!translator) throw new MakerError('This browser cannot translate by itself. Choose another translator in the options.');
