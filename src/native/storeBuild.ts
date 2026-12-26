@@ -4,7 +4,8 @@ import { isPlayStoreModeFlag } from '../utils/moderationHelper';
  * True in the App Store / Google Play edition (`npm run build:mobile`).
  *
  * The store edition reads only comics the user adds. It ships no comics and has no
- * publisher scraping, no community gallery, no Python pipeline guide and no purchases.
+ * publisher scraping, no community gallery, no Python pipeline guide and
+ * no card payments. Packs of AI conversions are sold only by Google Play, in the Android app.
  */
 export const STORE_BUILD = isPlayStoreModeFlag(
   (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_PLAY_STORE_MODE

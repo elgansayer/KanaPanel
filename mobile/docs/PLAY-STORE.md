@@ -4,7 +4,7 @@
 |---|---|
 | Store name | KanaPanel: Kana Manga Reader |
 | Application ID | `app.kanapanel.reader`. Permanent since the first upload on 25 December 2026. |
-| Price | Free, no ads, no purchases. A free Play app can never become paid. |
+| Price | Free, no ads. 1.1.0 sells nothing. 1.2.0 can sell packs of AI conversions: [PLAY-BILLING.md](PLAY-BILLING.md). A free Play app can never become paid. |
 | Account type | Personal: 12 testers opted in for 14 days in a row before production |
 | Console | <https://play.google.com/console/u/1/developers/5016002663460834813/app/4972255091551073103/app-dashboard> |
 | Internal test | <https://play.google.com/apps/internaltest/4700935305817789270> (only the owner's two addresses) |
@@ -12,14 +12,15 @@
 
 ## State on 26 December 2026
 
-**Nothing has been sent to Google for review.**
+**Google reviewed and published the closed test with 1.1.0. 1.2.0 has not been uploaded.** A change to the reviewers'
+sign-in instructions waits under *Publishing overview*; it goes along with the next submission.
 
 - [x] 1.1.0 (10100) is live on the internal testing track.
 - [x] Closed test (Alpha): all countries, the testers' group and 1.1.0 (10100) are saved.
 - [x] For 1.1.0, saved in the console: target audience 18 and over, data safety with the diagnostics of
   ML Kit, and the new store text and pictures. See [PLAY-CONSOLE-ANSWERS.md](PLAY-CONSOLE-ANSWERS.md).
 - [x] The website in *Store settings > Store listing contact details* is <https://kanapanel.com/>.
-- [ ] **Owner:** *Publishing overview > Submit changes for review*, when ready. This starts the closed test.
+- [x] The owner submitted the changes for review. This starts the closed test.
 - [ ] 12 real testers join the group, opt in and stay for 14 days in a row. Then apply for production.
 
 ## Publishing a version
@@ -44,6 +45,7 @@ changesNotSentForReview must not be set", so an API upload can send everything t
 |---|---|
 | 1.0.1 (10001) | `026ca8dd00b212cbfe62ab1056be056739460746be0301445a03c32c0851285d` |
 | 1.1.0 (10100), on Play | `44b54c24125d1a1ab1b0fa3a6affda485550857b7ae3dfdd7ad6c4870c98277c` |
+| 1.2.0 (10200), not uploaded | `29f3d48a2d1709c7f1a10fcda5063c0d6abbf1d9726409ae8a5b227ebb6c2de8` |
 
 Copies are in `~/.config/kanapanel/`.
 

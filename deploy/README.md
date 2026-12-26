@@ -61,6 +61,9 @@ Then run `npm run deploy:stripe`. It asks for the live key and the webhook's sec
 both on the server and restarts the app. To stop selling, remove both lines from `app.env` and run
 `docker compose up -d` on the server. The prices are in `src/utils/cloudCredits.ts`.
 
+The Android app sells the same packs through Google Play once `GOOGLE_PLAY_SERVICE_ACCOUNT` is in `app.env`.
+`npm run deploy:play -- KEY_FILE.json` puts it there. See [PLAY-BILLING.md](../mobile/docs/PLAY-BILLING.md).
+
 ## Backups
 
 `npm run backup` copies `data/` from the server to `~/kanapanel-backups/` on this computer and keeps the newest 30.

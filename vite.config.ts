@@ -28,7 +28,7 @@ const WEB_ONLY_SCREENS = new Set([
 function mobilePlugins(): Plugin[] {
   return [
     {
-      // Web-only screens (publisher scraping, community gallery, purchases) are left out of the app.
+      // Web-only screens (publisher scraping, community gallery, card payments) are left out of the app.
       name: 'mobile-without-web-screens',
       enforce: 'pre',
       load(id) {

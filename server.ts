@@ -79,8 +79,8 @@ import {
   readStripeEvent,
   stripePaymentIntentId,
   verifyStripeWebhookSignature,
-  type CreditPackId,
 } from './src/utils/cloudCredits.ts';
+import { GooglePlay, playPaymentId, readPlayServiceAccount, type PlayPurchase } from './src/utils/playPurchases.ts';
 import { isPlayStoreModeFlag } from './src/utils/moderationHelper.ts';
 import {
   createUploadStore,
@@ -170,6 +170,11 @@ const ALLOWED_CORS_ORIGINS = parseAllowedOrigins(process.env.ALLOWED_ORIGINS, pr
 const rateLimiter = new SlidingWindowRateLimiter(10_000);
 // Only the tests change this, to use a pretend Stripe.
 const STRIPE_API_BASE = (process.env.STRIPE_API_BASE || 'https://api.stripe.com').trim();
+// The Android app sells packs once this key is set. Only the tests change the address, to use a pretend Google Play.
+const playServiceAccountKey = (process.env.GOOGLE_PLAY_SERVICE_ACCOUNT || '').trim();
+const playServiceAccount = readPlayServiceAccount(playServiceAccountKey);
+if (playServiceAccountKey && !playServiceAccount) console.error('GOOGLE_PLAY_SERVICE_ACCOUNT cannot be read.');
+const googlePlay = playServiceAccount && new GooglePlay(playServiceAccount, process.env.GOOGLE_PLAY_API_BASE || undefined);
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
@@ -1892,10 +1897,6 @@ async function startServer() {
     const userIsAdmin = isAdminUser(verifiedUser, ADMIN_EMAILS);
     const quota = cloudCreditLedger.getQuota(verifiedUser.accountId, userIsAdmin);
     const stripeEnabled = Boolean((process.env.STRIPE_SECRET_KEY || '').trim());
-    const playBillingEnabled = Boolean(
-      (process.env.GOOGLE_PLAY_PACKAGE_NAME || '').trim() &&
-        (process.env.GOOGLE_PLAY_ACCESS_TOKEN || '').trim()
-    );
 
     res.setHeader('Cache-Control', 'no-store');
     res.json({
@@ -1911,8 +1912,10 @@ async function startServer() {
       })),
       billingProviders: {
         stripeEnabled,
-        playBillingEnabled,
+        playBillingEnabled: googlePlay !== null,
       },
+      // The app gives this to Google Play, so that a purchase belongs to this reader
+      accountId: verifiedUser.accountId,
       playStoreMode: PLAY_STORE_MODE,
     });
   });
@@ -2099,7 +2102,7 @@ async function startServer() {
     }
   });
 
-  // Google Play Billing verification endpoint (for Android TWA Digital Goods API purchases)
+  // Purchases made in the Android app. The app sends each one again until it is marked as used.
   app.post('/api/billing/play-verify', async (req, res) => {
     const verifiedUser = await requireVerifiedUser(
       req,
@@ -2107,68 +2110,76 @@ async function startServer() {
       'Sign in with Google to verify your Google Play purchase.'
     );
     if (!verifiedUser) return;
-
-    const packageName = (process.env.GOOGLE_PLAY_PACKAGE_NAME || '').trim();
-    const accessToken = (process.env.GOOGLE_PLAY_ACCESS_TOKEN || '').trim();
-    if (!packageName || !accessToken) {
-      res.status(503).json({
-        code: 'PLAY_BILLING_NOT_CONFIGURED',
-        error: 'Google Play Billing server verification is not configured yet.',
-      });
+    if (
+      !enforceRateLimit(
+        res,
+        `billing:play:${verifiedUser.accountId}`,
+        60,
+        HOUR_MS,
+        'Too many purchase checks. Your payment is safe. Please try again in an hour.'
+      )
+    ) {
+      return;
+    }
+    if (!googlePlay) {
+      res.status(503).json({ error: 'Google Play purchases are not set up on this server.' });
       return;
     }
 
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const sku = typeof body.sku === 'string' ? body.sku.trim() : '';
-    const purchaseToken = typeof body.purchaseToken === 'string' ? body.purchaseToken.trim() : '';
+    const sku = typeof body.sku === 'string' ? body.sku : '';
+    const purchaseToken = typeof body.purchaseToken === 'string' ? body.purchaseToken : '';
     const pack = getCreditPackByPlaySku(sku);
-    if (!pack || !/^[a-zA-Z0-9._-]{16,400}$/.test(purchaseToken)) {
-      res.status(400).json({ error: 'Invalid Google Play product SKU or purchase token.' });
+    if (!pack || !/^[a-zA-Z0-9._-]{16,1000}$/.test(purchaseToken)) {
+      res.status(400).json({ error: 'This is not a Google Play purchase of a KanaPanel pack.' });
       return;
     }
 
+    res.setHeader('Cache-Control', 'no-store');
+    let purchase: PlayPurchase | null;
     try {
-      const verifyUrl = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(packageName)}/purchases/products/${encodeURIComponent(sku)}/tokens/${encodeURIComponent(purchaseToken)}`;
-      const playRes = await fetch(verifyUrl, {
-        method: 'GET',
-        headers: { Authorization: `Bearer ${accessToken}` },
-        signal: AbortSignal.timeout(15_000),
+      purchase = await googlePlay.getPurchase(sku, purchaseToken);
+    } catch (err) {
+      console.error('Google Play purchase check failed:', err);
+      res.status(502).json({
+        error:
+          'Google Play has your payment, but it could not be checked now. Your conversions are added the next time you open the app. Do not pay again.',
       });
-      if (!playRes.ok) {
-        res.status(402).json({ error: 'Google Play could not verify this purchase token.' });
-        return;
-      }
-      const playData = (await playRes.json()) as Record<string, unknown>;
-      // purchaseState === 0 means Purchased in Google Play Developer API
-      if (playData.purchaseState !== 0) {
-        res.status(402).json({ error: 'Google Play purchase is pending or cancelled.' });
-        return;
-      }
-
-      const userIsAdmin = isAdminUser(verifiedUser, ADMIN_EMAILS);
-      const granted = cloudCreditLedger.grantPurchasedCredits({
-        uid: verifiedUser.accountId,
-        packId: pack.id as CreditPackId,
-        paymentRef: purchaseToken,
-        provider: 'google-play',
-        isAdmin: userIsAdmin,
-      });
-      if (granted.ok === false) {
-        res.status(400).json({ error: granted.error });
-        return;
-      }
-
-      res.setHeader('Cache-Control', 'no-store');
-      res.json({
-        ok: true,
-        alreadyProcessed: granted.alreadyProcessed,
-        creditsAdded: granted.creditsAdded,
-        packLabel: pack.label,
-        quota: granted.quota,
-      });
-    } catch {
-      res.status(502).json({ error: 'Unable to contact Google Play verification service.' });
+      return;
     }
+    if (purchase?.state === 'pending') {
+      res.status(202).json({ pending: true });
+      return;
+    }
+    if (purchase?.state !== 'purchased') {
+      res.status(402).json({ error: 'Google Play says that this purchase was not paid.' });
+      return;
+    }
+    if (purchase.accountId !== verifiedUser.accountId) {
+      res.status(403).json({
+        error: 'This pack was bought with another KanaPanel account. Sign in with that account to use it.',
+      });
+      return;
+    }
+
+    const paymentId = playPaymentId(purchaseToken);
+    const granted = cloudCreditLedger.grantPurchasedCredits({
+      uid: verifiedUser.accountId,
+      packId: pack.id,
+      paymentRef: paymentId,
+      provider: 'google-play',
+      paymentIntent: paymentId,
+      isAdmin: isAdminUser(verifiedUser, ADMIN_EMAILS),
+    });
+    if (granted.ok === false) {
+      res.status(400).json({ error: granted.error });
+      return;
+    }
+    // If this fails the reader has the conversions, and the app sends the purchase again the next time
+    await googlePlay
+      .consume(sku, purchaseToken)
+      .catch((err) => console.error('Google Play purchase was not marked as used:', err));
+    res.json({ creditsAdded: granted.creditsAdded, quota: granted.quota });
   });
 
   const localProcessedBase = path.resolve(__dirname, 'data', 'processed');
@@ -4481,6 +4492,19 @@ async function startServer() {
     };
     runCleanup();
     setInterval(runCleanup, DAY_MS).unref();
+    if (googlePlay) {
+      // Google Play does not report refunds by itself. Its list covers 30 days, so a missed check does no harm.
+      const takeBackRefunds = () => {
+        googlePlay
+          .getVoidedTokens()
+          .then((tokens) => {
+            for (const token of tokens) cloudCreditLedger.reversePayment(playPaymentId(token), { refunded: 1 });
+          })
+          .catch((err) => console.error('Google Play refunds were not checked:', err));
+      };
+      takeBackRefunds();
+      setInterval(takeBackRefunds, 6 * HOUR_MS).unref();
+    }
     // Pre-warm default series bootstrap + scrape status cache asynchronously after startup
     setImmediate(() => {
       try {

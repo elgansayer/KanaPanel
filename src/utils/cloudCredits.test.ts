@@ -227,6 +227,14 @@ describe('CloudCreditLedger', () => {
       ledger.reversePayment('pi_test2', { dispute: 'open' });
       assert.equal(paid('user-b'), 8, 'a won dispute is over');
 
+      // Google Play payments use the same rules, under their own kind of ID
+      const play = { uid: 'user-d', packId: 'pack_2', paymentRef: 'play_abcd', provider: 'google-play', paymentIntent: 'play_abcd' } as const;
+      ledger.grantPurchasedCredits(play);
+      ledger.reversePayment('play_abcd', { refunded: 1 });
+      ledger.reversePayment('play_abcd', { refunded: 1 });
+      ledger.grantPurchasedCredits(play);
+      assert.equal(paid('user-d'), 0);
+
       // The refund is reported before the purchase
       ledger.reversePayment('pi_test4', { refunded: 1 });
       buy('user-c', 4);

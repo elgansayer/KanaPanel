@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ImagePlus, LogIn } from 'lucide-react';
 import { Sheet } from '../components/Sheet';
 import { getFirebaseAuthHeaders } from '../firebase';
-import type { ChapterData } from '../types/reader';
+import type { ChapterData, CloudQuotaStatus, CreditPackInfo } from '../types/reader';
 import { MAX_CLOUD_UPLOAD_PAGES } from '../utils/pdfUploadHelper';
 import { readProcessedComic, unzipComic, type ProcessedComic } from '../utils/processedComic';
 import { deleteUploadedComicFiles } from '../utils/uploadedFiles';
@@ -18,6 +18,8 @@ import {
   type ComicManifest,
   type ComicMeta,
 } from './comicImport';
+import { BuyConversions } from './BuyConversions';
+import { hasPlayBilling } from './playBilling';
 import {
   findDeviceComics,
   PagesGoneError,
@@ -85,6 +87,8 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
   /** Chapters that would be replaced, for the title and number that were in the form. */
   const [conflict, setConflict] = useState<{ form: string; chapters: number[] } | null>(null);
   const [remaining, setRemaining] = useState<number | null>(null);
+  /** What Google Play may sell to this reader. Null while the server does not accept its purchases. */
+  const [shop, setShop] = useState<{ packs: CreditPackInfo[]; accountId: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pdfNote, setPdfNote] = useState(false);
@@ -109,19 +113,28 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
   const chapter = typedChapter ?? String(freeChapter);
   const form = `${method}|${title}|${chapter}|${processed?.slug ?? ''}`;
 
+  const showQuota = (quota: CloudQuotaStatus) =>
+    setRemaining(quota.isUnlimitedAdmin ? Infinity : quota.totalRemaining);
+
   useEffect(() => {
     if (!isSignedIn) {
       setRemaining(null);
+      setShop(null);
       return;
     }
     let cancelled = false;
     void (async () => {
       const res = await fetch(resolveApiUrl('/api/upload/quota'), { headers: await getFirebaseAuthHeaders() });
       if (!res.ok) return;
-      const { quota } = (await res.json()) as {
-        quota?: { totalRemaining: number; isUnlimitedAdmin?: boolean };
+      const { quota, packs, accountId, billingProviders } = (await res.json()) as {
+        quota?: CloudQuotaStatus;
+        packs?: CreditPackInfo[];
+        accountId?: string;
+        billingProviders?: { playBillingEnabled?: boolean };
       };
-      if (!cancelled && quota) setRemaining(quota.isUnlimitedAdmin ? Infinity : quota.totalRemaining);
+      if (cancelled) return;
+      if (quota) showQuota(quota);
+      if (hasPlayBilling && billingProviders?.playBillingEnabled && packs && accountId) setShop({ packs, accountId });
     })().catch(() => {
       // The server checks the allowance again when the comic is sent.
     });
@@ -198,7 +211,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     if (!res.ok || !payload.chapters?.[0]) {
       throw new Error(
         res.status === 402
-          ? 'You have used your free AI conversions. You can still add page images without AI.'
+          ? 'You have no AI conversions left. You can still add page images without AI.'
           : payload.error || 'The comic could not be converted.'
       );
     }
@@ -361,6 +374,15 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
             </p>
           )}
         </fieldset>
+        {shop && method === 'ai' && !hasOwnKey && remaining !== null && Number.isFinite(remaining) && (
+          <BuyConversions
+            packs={shop.packs}
+            accountId={shop.accountId}
+            startOpen={remaining <= 0}
+            disabled={busy}
+            onQuota={showQuota}
+          />
+        )}
 
         {needsSignIn ? (
           <button
@@ -458,8 +480,9 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
 
         {noneLeft && (
           <p role="status" className="text-base font-bold">
-            You have used your free AI conversions. We are not trying to make money, but we pay for the AI and the
-            server each time a comic is converted. You can still add page images without AI.
+            {shop
+              ? 'You have no AI conversions left. You can still add page images without AI.'
+              : 'You have used your free AI conversions. We are not trying to make money, but we pay for the AI and the server each time a comic is converted. You can still add page images without AI.'}
           </p>
         )}
         {conflict?.form === form && !busy && (

@@ -46,11 +46,6 @@ const DEFAULT_CREDIT_PACKS: CreditPackInfo[] = [
   { id: 'pack_20', credits: 20, label: '+20 Comics', priceCents: 1499, priceDisplay: '$14.99', playSku: 'kanapanel_credits_20' },
 ];
 
-interface DigitalGoodsService {
-  getDetails: (itemIds: string[]) => Promise<Array<{ itemId: string; price?: { currency: string; value: string } }>>;
-  consume?: (purchaseToken: string) => Promise<void>;
-}
-
 interface UploadPipelineModalProps {
   initialMode?: UploadMode;
   isSignedIn: boolean;
@@ -101,10 +96,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   // Server-authoritative Cloud AI upload quota & top-up packs
   const [quota, setQuota] = useState<CloudQuotaStatus | null>(null);
   const [packs, setPacks] = useState<CreditPackInfo[]>(DEFAULT_CREDIT_PACKS);
-  const [billingProviders, setBillingProviders] = useState<{
-    stripeEnabled: boolean;
-    playBillingEnabled: boolean;
-  }>({ stripeEnabled: false, playBillingEnabled: false });
+  const [stripeEnabled, setStripeEnabled] = useState(false);
   const [progress, setProgress] = useState<ConversionProgress>({ done: 0, total: 0 });
   const ownKey = useOwnKey('gemini');
   const [loadingQuota, setLoadingQuota] = useState(false);
@@ -126,11 +118,11 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         const data = (await res.json()) as {
           quota?: CloudQuotaStatus;
           packs?: CreditPackInfo[];
-          billingProviders?: { stripeEnabled: boolean; playBillingEnabled: boolean };
+          billingProviders?: { stripeEnabled: boolean };
         };
         if (data.quota) setQuota(data.quota);
         if (Array.isArray(data.packs) && data.packs.length > 0) setPacks(data.packs);
-        if (data.billingProviders) setBillingProviders(data.billingProviders);
+        setStripeEnabled(Boolean(data.billingProviders?.stripeEnabled));
       }
     } catch {
       // Keep defaults on transient offline state
@@ -167,71 +159,6 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     try {
       const authHeaders = await getFirebaseAuthHeaders();
 
-      // 1. Android Google Play Store TWA path (Digital Goods API required by Google Play policy)
-      const getDgs = (
-        window as unknown as {
-          getDigitalGoodsService?: (url: string) => Promise<DigitalGoodsService>;
-        }
-      ).getDigitalGoodsService;
-
-      if (typeof getDgs === 'function' && typeof PaymentRequest !== 'undefined') {
-        try {
-          const service = await getDgs('https://play.google.com/billing');
-          const details = await service.getDetails([pack.playSku]);
-          if (details.length > 0) {
-            const paymentReq = new PaymentRequest(
-              [
-                {
-                  supportedMethods: 'https://play.google.com/billing',
-                  data: { sku: pack.playSku },
-                },
-              ],
-              {
-                total: {
-                  label: `KanaPanel ${pack.label}`,
-                  amount: {
-                    currency: details[0].price?.currency || 'USD',
-                    value: details[0].price?.value || (pack.priceCents / 100).toFixed(2),
-                  },
-                },
-              }
-            );
-            const paymentRes = await paymentReq.show();
-            const token = (paymentRes.details as { purchaseToken?: string })?.purchaseToken || '';
-            await paymentRes.complete('success');
-
-            if (token) {
-              const verifyRes = await fetch(resolveApiUrl('/api/billing/play-verify'), {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', ...authHeaders },
-                body: JSON.stringify({ sku: pack.playSku, purchaseToken: token }),
-              });
-              const verifyData = (await verifyRes.json()) as {
-                ok?: boolean;
-                creditsAdded?: number;
-                quota?: CloudQuotaStatus;
-                error?: string;
-              };
-              if (!verifyRes.ok) {
-                setBillingNotice(verifyData.error || 'Could not verify Google Play purchase.');
-                return;
-              }
-              if (verifyData.quota) setQuota(verifyData.quota);
-              if (service.consume) {
-                await service.consume(token).catch(() => {});
-              }
-              setBillingNotice(
-                `Thank you for helping cover server costs! Added ${pack.credits} Cloud AI uploads to your account.`
-              );
-              return;
-            }
-          }
-        } catch {
-          // Fall through to web checkout when not launched inside a Play-installed TWA
-        }
-      }
-
-      // 2. Web Stripe Checkout path
       const res = await fetch(resolveApiUrl('/api/billing/create-checkout-session'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders },
@@ -573,7 +500,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 </p>
               </div>
 
-              {!ownKey && (billingProviders.stripeEnabled || billingProviders.playBillingEnabled) && (
+              {!ownKey && stripeEnabled && (
                 <div className="space-y-2">
                   <h4 className="text-sm font-bold">Add conversions</h4>
                   <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>

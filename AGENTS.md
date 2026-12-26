@@ -17,7 +17,7 @@ The project defines three checks in `package.json`:
 ```
 
 `npm run test:signed-in` tests sign-in, account sync and AI conversion in a real browser, with a local
-Firebase emulator, a pretend Gemini and a pretend Stripe. It needs Java 21+ and Google Chrome. Run it after changing
+Firebase emulator, a pretend Gemini, a pretend Stripe and a pretend Google Play. It needs Java 21+ and Google Chrome. Run it after changing
 sign-in, `firestore.rules`, saving to the account, credits or Panel Lab.
 
 `npm run test:site` opens the production build with its service worker. Run it after changing `server.ts` routes,

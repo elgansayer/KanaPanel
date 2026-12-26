@@ -90,7 +90,7 @@ interface CreditGrant {
   credits: number;
   provider: 'stripe' | 'google-play';
   grantedAt: string;
-  /** Stripe's ID of the payment, which is what refunds and disputes name. */
+  /** The ID that refunds and disputes name: Stripe's own, or `playPaymentId` for Google Play. */
   paymentIntent?: string;
   /** Credits this payment no longer pays for. */
   revoked?: number;
@@ -110,7 +110,7 @@ interface PersistedLedgerFile {
   version: 1;
   users: Record<string, UserCloudCreditRecord>;
   processedPaymentRefs: Record<string, CreditGrant>;
-  /** By Stripe payment. Kept without a grant too, because Stripe may report a refund before the purchase. */
+  /** By `paymentIntent`. Kept without a grant too, because Stripe may report a refund before the purchase. */
   reversals: Record<string, PaymentReversal>;
 }
 
@@ -400,18 +400,18 @@ export class CloudCreditLedger {
 
   /**
    * Takes back the credits of a payment that was refunded or disputed, and returns them if the dispute
-   * is won. Stripe repeats events and mixes up their order, so the result depends only on what has been
-   * reported, not on when.
+   * is won. Stripe and Google Play repeat what they report, and Stripe mixes up the order, so the result
+   * depends only on what has been reported, not on when.
    */
   reversePayment(paymentIntent: string, change: { refunded?: number; dispute?: 'open' | 'won' }): void {
-    if (!/^pi_[a-zA-Z0-9_]{4,120}$/.test(paymentIntent)) return;
+    if (!/^(pi|play)_[a-zA-Z0-9_]{4,120}$/.test(paymentIntent)) return;
     const known = Object.hasOwn(this.state.reversals, paymentIntent)
       ? this.state.reversals[paymentIntent]
       : { refunded: 0 };
-    this.state.reversals[paymentIntent] = {
-      refunded: Math.min(1, Math.max(known.refunded, change.refunded ?? 0)),
-      dispute: known.dispute === 'won' ? 'won' : (change.dispute ?? known.dispute),
-    };
+    const refunded = Math.min(1, Math.max(known.refunded, change.refunded ?? 0));
+    const dispute = known.dispute === 'won' ? 'won' : (change.dispute ?? known.dispute);
+    if (refunded === known.refunded && dispute === known.dispute) return;
+    this.state.reversals[paymentIntent] = { refunded, dispute };
     this.applyReversal(paymentIntent);
     this.persistToDisk();
   }

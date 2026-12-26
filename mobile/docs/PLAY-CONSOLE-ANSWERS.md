@@ -74,6 +74,19 @@ the text goes, so it is a user-initiated transfer and "Shared: No" stays correct
 stay on the device and are never collected. Only a Gemini key reaches our server, only with "Read the
 text with AI", which passes it to Google and does not keep it.
 
+### For version 1.2.0, not entered yet
+
+Enter these together with the first version that can sell packs ([PLAY-BILLING.md](PLAY-BILLING.md)).
+
+| Section | Answer |
+|---|---|
+| Data safety: Purchase history | Collected, not shared, not ephemeral, optional. App functionality. |
+| Content rating: users can buy digital goods | Yes |
+| Store listing | The text in `fastlane/metadata/android/en-GB/full_description.txt`, which no longer says "no purchases" |
+
+The app gives Google Play a code made from the account ID (`setObfuscatedAccountId`). It is a user ID, which is
+declared already. `com.android.billingclient:billing` adds the `com.android.vending.BILLING` permission.
+
 ## AI
 
 - Every translation the app shows has a **Report** button (a flag), whoever's AI made it. Google Play asks

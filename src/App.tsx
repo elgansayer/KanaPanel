@@ -155,6 +155,7 @@ import { useAppView } from './utils/appView';
 import { holdBack } from './utils/backButton';
 import { AccountMenu } from './components/AccountMenu';
 import { withFoundComics } from './native/profileComics';
+import { describePurchases, finishPurchases, hasPlayBilling, PlayBilling } from './native/playBilling';
 import { STORE_BUILD } from './native/storeBuild';
 import { forgetAllUnsavedConversions, UNSAVED_CONVERSIONS_KEY } from './native/unsavedConversions';
 import { hasProfileData, mergeGuestProfile, mergePlace, type ProfileData } from './utils/guestProfile';
@@ -1185,6 +1186,20 @@ export default function App() {
       })();
     }
   }, [authReady, user, profileReady]);
+
+  // Google Play: add what was paid for while the internet or the app stopped, or in a shop
+  useEffect(() => {
+    if (!hasPlayBilling || !user || !profileReady) return;
+    const add = () =>
+      void finishPurchases()
+        .then((result) => {
+          if (result.added > 0) setActionNotice({ message: describePurchases(result) });
+        })
+        .catch((err) => console.warn('Google Play purchases were not checked:', err));
+    add();
+    const listening = PlayBilling.addListener('purchased', add);
+    return () => void listening.then((handle) => handle.remove());
+  }, [user, profileReady]);
 
   // 2. Fetch lightweight aggregate Language Island counts on sign-in (3 index count queries instead of 250 full docs)
   useEffect(() => {
