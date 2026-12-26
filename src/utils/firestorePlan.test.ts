@@ -11,6 +11,7 @@ import {
   mergePaginatedById,
   planSeriesPublishBatches,
   shouldSyncProgressToCloud,
+  UpsertQueue,
   type PublishChapterInput,
 } from './firestorePlan';
 import { DEFAULT_SETTINGS } from './readerState';
@@ -191,4 +192,65 @@ test('settings changed before the account answers are kept, the rest comes from 
   const account = { ...before, fontSize: 40, showTranslation: before.showTranslation };
   assert.deepEqual(keepRecentSettings(before, now, account), { ...account, showTranslation: now.showTranslation });
   assert.deepEqual(keepRecentSettings(before, before, account), account);
+});
+
+/** A database that, like Firestore without a connection, answers only when `sync` runs. */
+function offlineDatabase(exists: boolean) {
+  const queue: (() => void)[] = [];
+  const db = { exists, value: exists ? 'old' : '', log: [] as string[] };
+  const send = (kind: 'create' | 'update', value: string) => () =>
+    new Promise<void>((resolve, reject) => {
+      db.log.push(`${kind} ${value}`);
+      queue.push(() => {
+        if ((kind === 'create') === db.exists) {
+          reject(Object.assign(new Error(kind), { code: kind === 'create' ? 'permission-denied' : 'not-found' }));
+          return;
+        }
+        db.exists = true;
+        db.value = value;
+        resolve();
+      });
+    });
+  return {
+    db,
+    write: (value: string) => ({ create: send('create', value), update: send('update', value) }),
+    sync: async () => {
+      while (queue.length > 0) {
+        queue.shift()!();
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+    },
+  };
+}
+
+test('places saved without a connection are created once and never roll back', async () => {
+  for (const exists of [false, true]) {
+    const { db, write, sync } = offlineDatabase(exists);
+    const upserts = new UpsertQueue(new Set());
+    const saves = ['p1', 'p2', 'p3'].map((v) => upserts.upsert('progress/a', write(v), true));
+    assert.deepEqual(db.log, ['create p1', 'update p2', 'update p3']);
+    await sync();
+    await Promise.all(saves);
+    assert.equal(db.value, 'p3', exists ? 'known from an earlier session' : 'new comic');
+    assert.equal(db.log.filter((l) => l.startsWith('create')).length, 1);
+  }
+});
+
+test('a missing document is created, and a word deleted offline does not come back', async () => {
+  const { db, write, sync } = offlineDatabase(false);
+  const known = new Set(['island/a']);
+  const upserts = new UpsertQueue(known);
+  const first = upserts.upsert('island/a', write('v1'), true);
+  await sync();
+  await first;
+  assert.deepEqual([db.log, db.value], [['update v1', 'create v1'], 'v1']);
+
+  const other = offlineDatabase(true);
+  known.clear();
+  const late = upserts.upsert('island/b', other.write('v1'), true);
+  upserts.deleted('island/b');
+  await other.sync();
+  await late;
+  assert.deepEqual(other.db.log, ['create v1']);
+  assert.equal(known.has('island/b'), false);
 });
