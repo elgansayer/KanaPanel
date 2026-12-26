@@ -1,34 +1,8 @@
 rules_version = '2';
 
-// KanaPanel Firebase Storage Security Rules
-// Deploy in Firebase Console -> Storage -> Rules once you activate Firebase Storage.
+// KanaPanel does not use Firebase Storage: comics are kept by the server (src/utils/uploadStore.ts).
 service firebase.storage {
   match /b/{bucket}/o {
-    function isSignedIn() {
-      return request.auth != null
-        && request.auth.token.email_verified == true;
-    }
-
-    function isOwner(ownerId) {
-      return isSignedIn() && request.auth.uid == ownerId;
-    }
-
-    function isValidMangaImage() {
-      return request.resource.size > 0
-        && request.resource.size <= 5 * 1024 * 1024
-        && request.resource.contentType.matches('image/(webp|png|jpeg)');
-    }
-
-    // Community-shared and user-uploaded manga panel images
-    match /community-uploads/{ownerId}/{seriesSlug}/{allPaths=**} {
-      allow read: if true;
-      allow create, update: if isOwner(ownerId)
-        && seriesSlug.matches('^[a-z0-9-]{2,80}$')
-        && isValidMangaImage();
-      allow delete: if isOwner(ownerId);
-    }
-
-    // Deny everything else by default
     match /{allPaths=**} {
       allow read, write: if false;
     }
