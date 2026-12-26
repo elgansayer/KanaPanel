@@ -12,6 +12,7 @@ tag="$(git rev-parse --short HEAD)"
 
 echo "== check =="
 ./.factory/verify.sh
+npm run test:site
 echo "== build image $tag =="
 docker build -q -t "kanapanel-web:$tag" .
 echo "== copy image =="
@@ -32,5 +33,7 @@ curl -fsS --retry 5 --retry-all-errors "$SITE_URL/api/health"
 for page in / /app /app/privacy/ /site/app.mp4; do
   curl -fsS -o /dev/null "$SITE_URL$page" || fail "$SITE_URL$page does not open"
 done
+curl -fsS "$SITE_URL/app" | grep -q 'id="root"' || fail "$SITE_URL/app is not the reader"
+curl -fsS "$SITE_URL/" | grep -q '/site/reader.js' || fail "$SITE_URL/ is not the front page"
 echo
 echo "Released $tag (before: $previous)"
