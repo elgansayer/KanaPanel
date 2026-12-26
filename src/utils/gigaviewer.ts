@@ -52,12 +52,16 @@ export function validatePublisherUrl(rawUrl: string): URL | null {
   }
 }
 
+/**
+ * Returns the plain address of a publisher image. The rest of an address (such as `?1696000000`) does
+ * not change the image, but would make the server fetch and keep the same image any number of times.
+ */
 export function validateCdnImageUrl(rawUrl: string): URL | null {
   try {
     const parsed = new URL(rawUrl.trim());
-    if (parsed.protocol !== 'https:') return null;
+    if (parsed.protocol !== 'https:' || parsed.port) return null;
     if (!ALLOWED_GIGAVIEWER_CDN_HOSTS.has(parsed.hostname.toLowerCase())) return null;
-    return parsed;
+    return new URL(`${parsed.origin}${parsed.pathname}`);
   } catch {
     return null;
   }

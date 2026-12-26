@@ -19,6 +19,15 @@ export function createSessionToken(uid: string, secret: Buffer, now = Date.now()
   return `${body}.${sign(body, secret)}`;
 }
 
+/** The cookie header without the session, for requests that are passed on to another server. */
+export function withoutSessionCookie(cookieHeader: string): string {
+  return cookieHeader
+    .split(';')
+    .map((part) => part.trim())
+    .filter((part) => part && part.split('=')[0].trim() !== SESSION_COOKIE)
+    .join('; ');
+}
+
 /** Returns the signed-in user's ID, or null for a missing, expired or altered cookie. */
 export function readSessionCookie(
   cookieHeader: string | undefined,
