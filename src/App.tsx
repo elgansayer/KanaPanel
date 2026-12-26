@@ -22,6 +22,7 @@ import { EmptyLibrary } from './components/EmptyLibrary';
 import type { UploadMode } from './components/UploadPipelineModal';
 import {
   auth,
+  confirmWithGoogle,
   deleteCurrentAuthUser,
   getFirebaseAuthHeaders,
   signInWithGoogle,
@@ -3240,16 +3241,27 @@ export default function App() {
   const handleDeleteAccountAndCloudData = useCallback(async () => {
     if (!user) return;
     const uid = user.uid;
-    // 1. Delete uploaded comics and all user-owned Firestore documents while still authenticated
-    await deleteAllUploadedComicFiles();
-    await deleteAllUserCloudData(uid);
-    // 2. Wipe all device-local profile storage & IndexedDB caches for this UID
+    // 1. Google must confirm the reader first. If that fails after the data is gone, an empty account stays.
+    try {
+      await confirmWithGoogle();
+    } catch {
+      throw new Error('Google could not confirm that it is you. Nothing was deleted. Please try again.');
+    }
+    // 2. Delete uploaded comics and all user-owned Firestore documents while still authenticated
+    try {
+      await deleteAllUploadedComicFiles();
+      await deleteAllUserCloudData(uid);
+    } catch (err) {
+      console.error('Account deletion stopped:', err);
+      throw new Error('Some of your data could not be deleted, so your account is still there. Check your connection and try again.');
+    }
+    // 3. Wipe all device-local profile storage & IndexedDB caches for this UID
     clearProfileStorage(window.localStorage, uid, PROFILE_STORAGE_KEYS);
     await clearProfileCaches(uid);
     if (isNativeApp) await deleteProfileComics(uid);
-    // 3. Permanently delete the Firebase Auth account (reauthenticates if session is stale)
+    // 4. Permanently delete the Firebase Auth account
     await deleteCurrentAuthUser();
-    // 4. Switch active profile cleanly to Guest
+    // 5. Switch active profile cleanly to Guest
     setLastActiveProfileId(window.localStorage, GUEST_PROFILE_ID);
   }, [user]);
 

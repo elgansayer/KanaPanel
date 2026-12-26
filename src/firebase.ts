@@ -98,6 +98,9 @@ if (usesEmulators) {
   connectFirestoreEmulator(db, '127.0.0.1', 8085);
 }
 
+const testReaderCredential = () =>
+  GoogleAuthProvider.credential(JSON.stringify({ sub: 'test-reader', email: 'reader@example.com', email_verified: true }));
+
 export enum OperationType {
   CREATE = 'create',
   UPDATE = 'update',
@@ -165,8 +168,7 @@ export async function signInWithGoogle(): Promise<User | null> {
   activeSignInPromise = (async () => {
     try {
       if (usesEmulators) {
-        const reader = JSON.stringify({ sub: 'test-reader', email: 'reader@example.com', email_verified: true });
-        return (await signInWithCredential(auth, GoogleAuthProvider.credential(reader))).user;
+        return (await signInWithCredential(auth, testReaderCredential())).user;
       }
       if (isNativeApp) {
         return (await signInWithCredential(auth, await getNativeGoogleCredential())).user;
@@ -210,6 +212,15 @@ export async function getFirebaseAuthHeaders(): Promise<Record<string, string>> 
   }
 }
 
+/** Asks the reader to sign in with Google again. Google refuses to delete an account without a recent sign-in. */
+export async function confirmWithGoogle(): Promise<void> {
+  const current = auth.currentUser;
+  if (!current) throw new Error('Sign in again first.');
+  if (usesEmulators) await reauthenticateWithCredential(current, testReaderCredential());
+  else if (isNativeApp) await reauthenticateWithCredential(current, await getNativeGoogleCredential());
+  else await reauthenticateWithPopup(current, googleProvider, browserPopupRedirectResolver);
+}
+
 export async function deleteCurrentAuthUser(): Promise<void> {
   const current = auth.currentUser;
   if (!current) return;
@@ -217,17 +228,10 @@ export async function deleteCurrentAuthUser(): Promise<void> {
   try {
     await deleteUser(current);
   } catch (err) {
-    const code = (err as { code?: string })?.code ?? '';
-    if (code === 'auth/requires-recent-login') {
-      if (isNativeApp) {
-        await reauthenticateWithCredential(current, await getNativeGoogleCredential());
-      } else {
-        await reauthenticateWithPopup(current, googleProvider);
-      }
-      await deleteUser(current);
-      return;
-    }
-    throw err;
+    // Deleting many comics can take longer than the sign-in counts as recent
+    if ((err as { code?: string })?.code !== 'auth/requires-recent-login') throw err;
+    await confirmWithGoogle();
+    await deleteUser(current);
   }
 }
 
