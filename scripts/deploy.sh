@@ -10,6 +10,8 @@ git merge-base --is-ancestor HEAD origin/main || fail "push this commit to main 
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || fail "main has newer commits; pull first"
 tag="$(git rev-parse --short HEAD)"
 
+echo "== install packages =="
+bun install --frozen-lockfile
 echo "== check =="
 ./.factory/verify.sh
 npm run test:site
