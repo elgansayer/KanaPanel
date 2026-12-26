@@ -500,6 +500,22 @@ export function slugifySeriesName(name: string): string {
   return ascii.length >= 2 ? ascii : `manga-${Date.now().toString(36)}`;
 }
 
+/** Titles that differ only in letter case, letter width or spaces are the same comic. */
+export function comicTitleKey(title: string): string {
+  return title.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Folder name of a comic on this device; the same title always gives the same name. Letters that cannot
+ * be in the name are kept apart by a hash, or "鬼滅の刃 10" and "進撃の巨人 10" would both be "10".
+ */
+export function comicSlug(title: string): string {
+  const key = comicTitleKey(title);
+  const ascii = key.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
+  if (ascii.length >= 2 && !/[^\x00-\x7f]/.test(key)) return ascii;
+  return makeFirestoreSafeId(ascii.slice(0, 24).replace(/-+$/, '') || 'manga', key).replace('_', '-');
+}
+
 export function validateMangaSeriesInput(input: {
   englishTitle?: string;
   title?: string;
