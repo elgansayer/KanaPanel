@@ -43,11 +43,15 @@ async function endSession(): Promise<void> {
   }
 }
 
+/** Set just before an account is deleted, because this page then takes the place of the app. */
+export const ACCOUNT_DELETED_KEY = 'kanapanel.account-deleted';
+
 /** The website works only for signed-in readers. Everyone else sees this page. */
 export const SignInGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<'checking' | 'signed-out' | 'signed-in'>('checking');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [deleted, setDeleted] = useState(false);
   const userRef = useRef<User | null>(null);
 
   useEffect(
@@ -56,6 +60,10 @@ export const SignInGate: React.FC<{ children: React.ReactNode }> = ({ children }
         userRef.current = user;
         if (!user) {
           setState('signed-out');
+          if (sessionStorage.getItem(ACCOUNT_DELETED_KEY)) {
+            sessionStorage.removeItem(ACCOUNT_DELETED_KEY);
+            setDeleted(true);
+          }
           await endSession().catch(() => {});
           return;
         }
@@ -120,6 +128,11 @@ export const SignInGate: React.FC<{ children: React.ReactNode }> = ({ children }
           </p>
         ) : (
           <div className="space-y-4">
+            {deleted && (
+              <p role="status" className="text-lg font-bold leading-relaxed">
+                Your account and its data have been deleted.
+              </p>
+            )}
             <button
               type="button"
               data-testid="gate-sign-in"

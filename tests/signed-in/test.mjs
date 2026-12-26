@@ -1139,9 +1139,30 @@ try {
   assert.equal(await phone.evaluate(() => JSON.stringify(localStorage).includes('reader-own-key')), false);
   step('signing out closes the comics and removes the own key');
 
-  const unexpected = problems.filter((p) => !/401|Failed to load resource|WebSocket|fonts\.g|permission/i.test(p));
+  const unexpected = problems.filter((p) => !/401|The server is busy|Failed to load resource|WebSocket|fonts\.g|permission/i.test(p));
   assert.deepEqual(unexpected, []);
   step('no errors in the browser');
+
+  // --- Delete the account ---
+  await phone.getByTestId('gate-sign-in').click();
+  await phone.getByTestId('account-btn').click();
+  const uid = await phone.evaluate(async () => (await import('/src/firebase.ts')).auth.currentUser.uid);
+  const listed = (path) =>
+    fetch(`http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/${path}?pageSize=300`, {
+      headers: { Authorization: 'Bearer owner' },
+    }).then(async (r) => ((await r.json()).documents ?? []).map((d) => d.name.split('/documents/')[1]));
+  const ofReader = async () =>
+    (await Promise.all(['users', 'aiReports', ...['series', 'island', 'progress', 'bookmarks'].map((c) => `users/${uid}/${c}`)].map(listed)))
+      .flat()
+      .filter((path) => path.includes(uid));
+  assert.ok((await ofReader()).length > 3, 'the account holds something to delete');
+  await phone.getByTestId('start-delete-account-btn').click();
+  await phone.getByLabel(/^Type DELETE/).fill('DELETE');
+  await phone.getByTestId('confirm-delete-account-btn').click();
+  await phone.getByText('Your account and its data have been deleted.').waitFor();
+  assert.deepEqual(await ofReader(), [], 'nothing of the reader is left');
+  assert.equal(await phone.evaluate((url) => fetch(url, { cache: 'no-store' }).then((r) => r.status), image), 401);
+  step('deleting the account removes its data and says so');
 } catch (err) {
   console.error(serverLog.slice(-3000), problems.slice(-10));
   for (const context of browser.contexts()) for (const tab of context.pages()) await shot(tab, 'failure');

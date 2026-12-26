@@ -114,10 +114,12 @@ export async function startEmulator({ api = 35, port = 5584, screen = SCREENS.ph
     api, serial, adb, shell, sleep, stop, tidyStatusBar,
     install: (apk) => adb('install', '-r', '-g', apk),
     /** Turns the emulator into another size of phone or tablet. */
-    setScreen({ width, height, density }) {
+    async setScreen({ width, height, density }) {
+      if (shell('wm size').endsWith(`${width}x${height}`)) return;
       shell(`wm size ${width}x${height}`);
       shell(`wm density ${density}`);
       shift = undefined;
+      await sleep(3000); // Android restarts apps that were open
     },
     /** Opens the app and returns its page. */
     async open() {

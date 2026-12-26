@@ -18,7 +18,7 @@ import type {
   SeriesEntry,
   SeriesManifest,
 } from '../types/reader';
-import { slugifySeriesName } from '../utils/readerState';
+import { comicSlug } from '../native/comicImport';
 import { resolveApiUrl } from '../utils/profileStorage';
 import { getFirebaseAuthHeaders } from '../firebase';
 import { notifyInBackground, runConversion, type ConversionProgress } from '../utils/conversionClient';
@@ -54,6 +54,8 @@ interface DigitalGoodsService {
 interface UploadPipelineModalProps {
   initialMode?: UploadMode;
   isSignedIn: boolean;
+  /** Slugs of the comics that the reader already has. */
+  ownSlugs: string[];
   onSignIn?: () => void;
   onOpenPipelineGuide?: () => void;
   onUploadComplete: (result: UploadedPipelineResult) => Promise<void> | void;
@@ -66,6 +68,7 @@ const showError = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'cente
 export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   initialMode = 'cloud-pdf',
   isSignedIn,
+  ownSlugs,
   onSignIn,
   onOpenPipelineGuide,
   onUploadComplete,
@@ -84,6 +87,8 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   const [sourcePublisher, setSourcePublisher] = useState('');
   const [startUrl, setStartUrl] = useState('');
   const [chapterNumber, setChapterNumber] = useState('1');
+  /** The comic and chapter that the reader agreed to add to a comic they already have. */
+  const agreedRef = useRef('');
   const [chapterTitle, setChapterTitle] = useState('');
   const [shareToCommunity, setShareToCommunity] = useState(true);
 
@@ -270,7 +275,6 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       if (base && !/^page\s*\d+$/i.test(base)) {
         const pretty = base.replace(/\b\w/g, (ch) => ch.toUpperCase()).slice(0, 80);
         setEnglishTitle(pretty);
-        if (!seriesSlug) setSeriesSlug(slugifySeriesName(pretty));
       }
     }
   };
@@ -307,7 +311,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     if (firstRel && !seriesSlug) {
       const topFolder = firstRel.split('/')[0];
       if (topFolder && !/^chapter_/i.test(topFolder)) {
-        const inferredSlug = slugifySeriesName(topFolder);
+        const inferredSlug = comicSlug(topFolder);
         setSeriesSlug(inferredSlug);
         if (!englishTitle) {
           setEnglishTitle(
@@ -337,12 +341,23 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       setError('Enter the English title.');
       return;
     }
-    const finalSlug = slugifySeriesName(seriesSlug.trim() || cleanEnglish);
+    const finalSlug = comicSlug(seriesSlug.trim() || cleanEnglish);
     if (activeFiles.length === 0) {
       setError(
         mode === 'cloud-pdf'
           ? 'Choose a PDF or page images.'
           : 'Please select your processed folder or chapter data.json + WebP panel files.'
+      );
+      return;
+    }
+
+    const joining = `${finalSlug}|${chapterNumber}`;
+    if (ownSlugs.includes(finalSlug) && agreedRef.current !== joining) {
+      agreedRef.current = joining;
+      setError(
+        mode === 'cloud-pdf'
+          ? `You already have this comic. This adds chapter ${chapterNumber} to it. If it has a chapter ${chapterNumber}, that one is replaced. Press the button again to go on, or change the chapter number.`
+          : 'You already have this comic. This adds the chapters to it, and replaces chapters that have the same number. Press the button again to go on.'
       );
       return;
     }
@@ -647,10 +662,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 type="text"
                 required
                 value={englishTitle}
-                onChange={(e) => {
-                  setEnglishTitle(e.target.value);
-                  if (!seriesSlug) setSeriesSlug(slugifySeriesName(e.target.value));
-                }}
+                onChange={(e) => setEnglishTitle(e.target.value)}
                 placeholder="e.g. Yotsuba&!"
                 className="w-full min-h-[48px] px-3 rounded-xl border text-sm"
                 style={{
@@ -750,7 +762,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 type="text"
                 value={seriesSlug}
                 onChange={(e) => setSeriesSlug(e.target.value.toLowerCase())}
-                placeholder="yotsuba"
+                placeholder={englishTitle.trim() ? comicSlug(englishTitle) : 'yotsuba'}
                 className="w-full min-h-[48px] px-3 rounded-xl border text-sm font-mono-code"
                 style={{
                   backgroundColor: 'var(--reader-surface)',

@@ -34,7 +34,7 @@ export const StorePrivacyText: React.FC = () => (
       </p>
     </Section>
     <Section title="No ads, no selling">
-      <p>KanaPanel has no advertising, no tracking and no purchases, and never sells your data.</p>
+      <p>KanaPanel has no advertising and no purchases, and never sells your data.</p>
     </Section>
     <p className="text-sm">
       <Link href={HOSTED_PRIVACY_URL}>Read the full privacy policy</Link>

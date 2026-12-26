@@ -197,6 +197,7 @@ import { AccessibilityControls, type OptionsPage } from './components/Accessibil
 import { ChapterDrawer } from './components/ChapterDrawer';
 import { DisplayDrawer } from './components/DisplayDrawer';
 import { NOTICE_ID } from './components/Sheet';
+import { ACCOUNT_DELETED_KEY } from './components/SignInGate';
 import { Tooltips } from './components/Tooltips';
 import { InspectionModal, type InspectionTarget } from './components/InspectionModal';
 import { MakerError, translateWith } from './utils/makerClient';
@@ -3520,9 +3521,16 @@ export default function App() {
     await clearProfileCaches(uid);
     if (isNativeApp) await deleteProfileComics(uid);
     // 4. Permanently delete the Firebase Auth account
-    await deleteCurrentAuthUser();
+    if (!STORE_BUILD) window.sessionStorage.setItem(ACCOUNT_DELETED_KEY, '1');
+    try {
+      await deleteCurrentAuthUser();
+    } catch (err) {
+      window.sessionStorage.removeItem(ACCOUNT_DELETED_KEY);
+      throw err;
+    }
     // 5. Switch active profile cleanly to Guest
     setLastActiveProfileId(window.localStorage, GUEST_PROFILE_ID);
+    if (STORE_BUILD) setActionNotice({ message: 'Your account and its data have been deleted.' });
   }, [user]);
 
   const handleDeleteOwnSeries = useCallback(
@@ -4814,6 +4822,7 @@ export default function App() {
           <UploadPipelineModal
             initialMode={uploadMode}
             isSignedIn={Boolean(user && profileReady)}
+            ownSlugs={cloudSeries.map((s) => s.series_slug)}
             onSignIn={() => void handleGoogleSignIn()}
             onOpenPipelineGuide={() => {
               setIsUploadModalOpen(false);

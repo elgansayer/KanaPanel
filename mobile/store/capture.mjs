@@ -49,7 +49,7 @@ const word = (page, kana) => id(page, 'panel-lab-dialogue-text').getByRole('butt
 /** A new install with the comic open at its first panel and its words showing. */
 async function begin(screen) {
   phone.shell(`pm clear ${APP}`);
-  phone.setScreen(screen);
+  await phone.setScreen(screen);
   const page = await phone.open();
   await shown(page.getByRole('button', { name: 'My comics' })).waitFor();
   await phone.addSampleComic(page);

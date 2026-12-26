@@ -491,15 +491,6 @@ export function validateChapterJson(raw: unknown): { ok: true; data: ChapterData
   return { ok: true, data: obj as unknown as ChapterData };
 }
 
-export function slugifySeriesName(name: string): string {
-  const ascii = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 48);
-  return ascii.length >= 2 ? ascii : `manga-${Date.now().toString(36)}`;
-}
-
 export function validateMangaSeriesInput(input: {
   englishTitle?: string;
   title?: string;

@@ -45,7 +45,7 @@ async function fits(where) {
 }
 
 try {
-  phone.setScreen(SCREENS.phone);
+  await phone.setScreen(SCREENS.phone);
   phone.shell('settings put system font_scale 1.0');
   phone.shell('settings put system user_rotation 0');
   phone.install(apk);
