@@ -1,6 +1,16 @@
 import { ChapterBar } from './components/ChapterBar';
 import { ConversionProgressBar } from './components/ConversionProgressBar';
-import { notifyInBackground, runConversion, type ConversionProgress } from './utils/conversionClient';
+import { LoadingPanels } from './components/LoadingPanels';
+import {
+  askToNotify,
+  forgetConversion,
+  notifyInBackground,
+  rememberConversion,
+  rememberedConversion,
+  runConversion,
+  waitForConversion,
+  type ConversionProgress,
+} from './utils/conversionClient';
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { onAuthStateChanged, type User } from 'firebase/auth';
@@ -658,6 +668,8 @@ export default function App() {
       ? { [boot.activeSeriesSlug]: boot.scrapeStatus }
       : {}
   );
+  const scrapeJobsRef = useRef(scrapeJobs);
+  scrapeJobsRef.current = scrapeJobs;
   const [batchConvertState, setBatchConvertState] = useState<BatchConvertStatus>({
     status: 'idle',
     totalSeries: 0,
@@ -1741,9 +1753,9 @@ export default function App() {
       const scrapedPromise =
         STORE_BUILD
           ? Promise.resolve(null)
-          : alreadyBootstrapped && scrapeJobs[slug]
+          : alreadyBootstrapped && scrapeJobs[slug]?.chapters.length
           ? Promise.resolve(scrapeJobs[slug])
-          : fetch(resolveApiUrl(`/api/series/scrape-status/${encodeURIComponent(slug)}`))
+          : fetch(resolveApiUrl(`/api/series/scrape-status/${encodeURIComponent(slug)}`), { cache: 'no-store' })
               .then((r) => (r.ok ? (r.json() as Promise<ScrapeJobStatus>) : null))
               .catch(() => null);
 
@@ -1857,6 +1869,8 @@ export default function App() {
         fallbackManifest.chapters || [],
         cloudChPage.items,
         scrapedData?.chapters ?? [],
+        // Found while the answers above were on their way
+        scrapeJobsRef.current[slug]?.chapters ?? [],
       ]);
 
       if (merged.length === 0) {
@@ -2904,12 +2918,15 @@ export default function App() {
           window.clearInterval(pollTimersRef.current[slug]);
         }
 
+        let failures = 0;
         const poll = async () => {
           try {
             const statusRes = await fetch(
-              resolveApiUrl(`/api/series/scrape-status/${encodeURIComponent(slug)}`)
+              resolveApiUrl(`/api/series/scrape-status/${encodeURIComponent(slug)}`),
+              { cache: 'no-store' }
             );
-            if (!statusRes.ok) return;
+            if (!statusRes.ok) throw new Error(`No answer (${statusRes.status})`);
+            failures = 0;
             const statusData = (await statusRes.json()) as ScrapeJobStatus;
             setScrapeJobs((prev) => ({ ...prev, [slug]: statusData }));
 
@@ -2954,7 +2971,13 @@ export default function App() {
               }
             }
           } catch {
-            // Keep polling briefly on transient hiccup
+            // Try again for half a minute
+            failures += 1;
+            if (failures < 20) return;
+            window.clearInterval(pollTimersRef.current[slug]);
+            delete pollTimersRef.current[slug];
+            const error = 'The connection was lost while looking for chapters. Please try again.';
+            setScrapeJobs((prev) => ({ ...prev, [slug]: { ...(prev[slug] ?? initial), status: 'error', error } }));
           }
         };
 
@@ -3118,12 +3141,26 @@ export default function App() {
     if (!(await notifyInBackground(title, body))) setActionNotice({ message: `${title}. ${body}` });
   }, []);
 
-  const handleConvertCurrentChapterCloud = useCallback(async () => {
+  /** `waitingJobId` is a conversion that was started before the page was closed. */
+  const handleConvertCurrentChapterCloud = useCallback(async (waitingJobId?: string) => {
     if (!activeSeries || !chapterData?.source_uri) return;
+    const chapterKey = `${activeProfileId}::${activeSeries.series_slug}::${chapterData.chapter_id}`;
+    const isOpen = () => openChapterRef.current === `${activeSeries.series_slug}::${chapterData.chapter_id}`;
+    const jobId = waitingJobId ?? crypto.randomUUID();
+    rememberConversion(chapterKey, jobId);
     setChapterConverting(true);
     setChapterConvertError(null);
     try {
-      const res = await runConversion(
+      if (waitingJobId) setConversionProgress(NO_PROGRESS);
+      const waited = waitingJobId ? await waitForConversion(waitingJobId, setConversionProgress) : undefined;
+      if (waited === null) {
+        // It ended in another tab, or the server forgot it. A chapter that was finished is on the server.
+        const summary = allChapterSummaries.find((c) => c.chapter_id === chapterData.chapter_id);
+        const finished = summary && (await loadLatestChapter(activeSeries, summary));
+        if (finished && isOpen()) setChapterData(finished);
+        return;
+      }
+      const res = waited ?? (await runConversion(
         '/api/series/convert-chapter',
         {
           headers: { 'Content-Type': 'application/json' },
@@ -3134,8 +3171,10 @@ export default function App() {
             episodeUrl: chapterData.source_uri,
           }),
         },
-        setConversionProgress
-      );
+        setConversionProgress,
+        true,
+        jobId
+      ));
       const payload = await res.json();
       if (!res.ok) {
         const errMsg = payload.error || 'Cloud spaced-kana conversion failed.';
@@ -3147,7 +3186,7 @@ export default function App() {
         return;
       }
       const converted = normalizeChapterData(payload as ChapterData);
-      setChapterData(converted);
+      if (isOpen()) setChapterData(converted);
       void announce('Ready to read', `${converted.title} is converted.`);
       addCustomChapters(activeSeries.series_slug, [converted]);
       setCachedChapter(activeSeries.series_slug, converted, activeProfileId);
@@ -3158,9 +3197,18 @@ export default function App() {
     } catch (err) {
       setChapterConvertError(err instanceof Error ? err.message : 'Cloud conversion failed.');
     } finally {
+      forgetConversion(chapterKey, jobId);
       setChapterConverting(false);
     }
-  }, [activeSeries, chapterData, activeProfileId, addCustomChapters, announce, saveChapterToAccount]);
+  }, [activeSeries, chapterData, activeProfileId, allChapterSummaries, loadLatestChapter, addCustomChapters, announce, saveChapterToAccount]);
+
+  // A conversion that was running when the page was closed
+  useEffect(() => {
+    if (!chapterData || chapterData.chapter_id !== currentChapterId || chapterConverting || !(user && profileReady)) return;
+    if (!activeSeries || chapterDataSlug !== activeSeries.series_slug || linkToConvertRef.current) return;
+    const jobId = rememberedConversion(`${activeProfileId}::${activeSeries.series_slug}::${chapterData.chapter_id}`);
+    if (jobId) void handleConvertCurrentChapterCloud(jobId);
+  }, [chapterData, chapterDataSlug, activeSeries, activeProfileId, currentChapterId, chapterConverting, user, profileReady, handleConvertCurrentChapterCloud]);
 
   useEffect(() => {
     setSplitError(null);
@@ -3278,13 +3326,41 @@ export default function App() {
     if (chapterDataSlug !== (activeSeries?.series_slug || 'default')) return; // Still the comic that was open before
     const onDevice = chapterData.panels[0]?.image_url.startsWith(DEVICE_PREFIX);
     if (!onDevice && !(user && profileReady)) return;
+    // Being read with AI, or about to be
+    if (rememberedConversion(`${activeProfileId}::${chapterDataSlug}::${chapterData.chapter_id}`)) return;
+    if (linkToConvertRef.current === chapterDataSlug && chapterData.is_live_scraped && !chapterData.requires_purchase) return;
     if (autoCutRef.current.has(openChapterRef.current) || findWholePageIndexes(chapterData.panels).size === 0) return;
     autoCutRef.current.add(openChapterRef.current);
     void handleSplitCurrentChapterPanels(true);
-  }, [chapterData, chapterDataSlug, activeSeries, currentChapterId, splittingPanels, chapterConverting, user, profileReady, handleSplitCurrentChapterPanels]);
+  }, [chapterData, chapterDataSlug, activeSeries, currentChapterId, splittingPanels, chapterConverting, user, profileReady, activeProfileId, handleSplitCurrentChapterPanels]);
+
+  /** Opens a comic from a link and looks for its chapters. */
+  const openLinkedSeries = useCallback(
+    async (series: SeriesEntry) => {
+      const slug = series.series_slug;
+      linkToConvertRef.current = slug;
+      setError(null);
+      setChapterData(null);
+      setLoading(true);
+      setScrapeJobs((prev) => ({
+        ...prev,
+        [slug]: {
+          seriesSlug: slug,
+          status: 'running',
+          maxChapters: 1000,
+          discoveredCount: prev[slug]?.chapters.length ?? 0,
+          chapters: prev[slug]?.chapters ?? [],
+        },
+      }));
+      handleSelectSeries(slug);
+      await handleAutoScrapeSeries(series);
+    },
+    [handleAutoScrapeSeries, handleSelectSeries]
+  );
 
   const handleReadFromLink = useCallback(
     async (url: string, englishTitle: string) => {
+      askToNotify();
       const res = await fetch(resolveApiUrl('/api/series/lookup'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(await getFirebaseAuthHeaders()) },
@@ -3321,13 +3397,9 @@ export default function App() {
           // Saved again when the episode list is ready
         }
       }
-      linkToConvertRef.current = series.series_slug;
-      await handleAutoScrapeSeries(series);
-      setChapterData(null);
-      setLoading(true);
-      handleSelectSeries(series.series_slug);
+      await openLinkedSeries(series);
     },
-    [user, profileReady, handleAutoScrapeSeries, handleSelectSeries]
+    [user, profileReady, openLinkedSeries]
   );
 
   // A new link opens on its first episode as soon as that is found, and is then made readable.
@@ -3335,17 +3407,23 @@ export default function App() {
     const slug = activeSeries?.series_slug;
     if (!slug || linkToConvertRef.current !== slug) return;
     const first = allChapterSummaries[0];
-    if (!first) return;
+    if (!first) {
+      if (!activeScrapeJob || activeScrapeJob.status === 'running') return;
+      linkToConvertRef.current = null;
+      setLoading(false);
+      setError(activeScrapeJob.error || 'No chapters were found at this link.');
+      return;
+    }
     if (currentChapterId !== first.chapter_id) {
       setCurrentChapterId(first.chapter_id);
       return;
     }
-    if (!chapterData || chapterData.source_uri !== first.source_uri) return;
+    if (!chapterData || chapterData.source_uri !== first.source_uri || chapterConverting) return;
     linkToConvertRef.current = null;
     if (chapterData.is_live_scraped && !chapterData.requires_purchase) {
       void handleConvertCurrentChapterCloud();
     }
-  }, [activeSeries, allChapterSummaries, currentChapterId, chapterData, handleConvertCurrentChapterCloud]);
+  }, [activeSeries, activeScrapeJob, allChapterSummaries, currentChapterId, chapterData, chapterConverting, handleConvertCurrentChapterCloud]);
 
   const handleUploadComplete = useCallback(
     async (result: UploadedPipelineResult) => {
@@ -3696,6 +3774,9 @@ export default function App() {
       : activeSeries.series_title
     : '';
 
+  const linkFoundNothing =
+    allChapterSummaries.length === 0 && (activeScrapeJob?.status === 'error' || activeScrapeJob?.status === 'completed');
+  const findingFirstChapter = activeScrapeJob?.status === 'running' && allChapterSummaries.length === 0;
   const activeChapterTitle = chapterData
     ? !settings.showOriginalJp && chapterData.title_kana
       ? chapterData.title_kana
@@ -4428,7 +4509,7 @@ export default function App() {
                   findingChapters={activeScrapeJob?.status === 'running'}
                 />
 
-                {activeScrapeJob && activeScrapeJob.status === 'running' && (
+                {activeScrapeJob && activeScrapeJob.status === 'running' && !findingFirstChapter && (
                   <p role="status" className="text-sm font-bold tabular-nums">
                     Loading {activeSeries?.english_title}: {activeScrapeJob.discoveredCount} chapters found so
                     far ({activeScrapeJob.latestTitle})...
@@ -4454,7 +4535,7 @@ export default function App() {
                           : 'Read with AI'}
                       </span>
                     </button>
-                    {chapterConverting && <ConversionProgressBar progress={conversionProgress} />}
+                    {chapterConverting && <ConversionProgressBar progress={conversionProgress} canLeave />}
                     {chapterConvertError && (
                       <p role="alert" className="text-sm font-bold">
                         {chapterConvertError}
@@ -4465,14 +4546,8 @@ export default function App() {
               </div>
 
               {/* Loading / Error / Paywalled / Vertical Panel Stream */}
-              {loading ? (
-                <div
-                  role="status"
-                  className="px-6 py-16 text-center space-y-3"
-                  style={{ color: 'var(--reader-text-muted)' }}
-                >
-                  <p className="text-lg font-semibold">Loading panels...</p>
-                </div>
+              {loading || findingFirstChapter ? (
+                <LoadingPanels label={findingFirstChapter ? 'Looking for the chapters...' : 'Loading panels...'} />
               ) : error ? (
                 <div
                   role="alert"
@@ -4488,7 +4563,11 @@ export default function App() {
                   </p>
                   <button
                     type="button"
-                    onClick={() => void fetchLibrary()}
+                    onClick={() =>
+                      void (activeSeries && linkFoundNothing
+                        ? openLinkedSeries(activeSeries)
+                        : fetchLibrary())
+                    }
                     className="button button-main"
                   >
                     Retry
