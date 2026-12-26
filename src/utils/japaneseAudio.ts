@@ -102,6 +102,8 @@ let activeAudioEl: HTMLAudioElement | null = null;
 let activeAbortController: AbortController | null = null;
 let activeSyncRafId: number | null = null;
 let activeBrowserFallbackTimer: number | null = null;
+/** Goes up when a sound starts or stops, so that an older request that is still waiting stays silent. */
+let playTurn = 0;
 
 function stopActiveWordSync(): void {
   if (activeSyncRafId !== null && typeof cancelAnimationFrame === 'function') {
@@ -142,6 +144,7 @@ async function rememberAudioBlobWithBounds(
 }
 
 export function stopJapaneseSpeech(): void {
+  playTurn += 1;
   if (isNativeApp) stopDeviceSpeech();
   stopActiveWordSync();
   if (activeAbortController) {
@@ -377,6 +380,7 @@ async function playWithChosenMaker(req: SpeechPlaybackRequest, maker: 'own' | 'l
     }
     if (controller.signal.aborted) return;
     const { blobUrl, bounds } = await rememberAudioBlobWithBounds(cacheKey, blob);
+    if (controller.signal.aborted) return;
     await playAudioUrl(blobUrl, req, bounds);
   } catch (err) {
     if (controller.signal.aborted) return;
@@ -398,6 +402,8 @@ async function playWithInstalledVoice(req: SpeechPlaybackRequest): Promise<void>
 
 export async function playJapaneseSpeech(req: SpeechPlaybackRequest): Promise<void> {
   stopJapaneseSpeech();
+  const turn = playTurn;
+  const isOver = () => turn !== playTurn;
 
   const cleanText = req.text.trim();
   if (!cleanText) {
@@ -418,6 +424,7 @@ export async function playJapaneseSpeech(req: SpeechPlaybackRequest): Promise<vo
 
   // KanaPanel's voice is strictly login-only: verify sign-in before playing cached or generated audio
   const authHeaders = await getFirebaseAuthHeaders();
+  if (isOver()) return;
   if (!authHeaders.Authorization) {
     if (isNativeApp) {
       await playWithDeviceVoice(req);
@@ -444,18 +451,22 @@ export async function playJapaneseSpeech(req: SpeechPlaybackRequest): Promise<vo
       await playAudioUrl(cachedUrl, req, cachedBounds);
       return;
     } catch {
+      if (isOver()) return;
       // Fall through to persistent cache / network
     }
   }
 
   // 2. Persistent IndexedDB audio blob cache hit (survives page reloads & restarts, 0 network calls)
   const idbBlob = await getCachedAudioBlob(cacheKey);
+  if (isOver()) return;
   if (idbBlob && idbBlob.size > 0) {
     const { blobUrl, bounds } = await rememberAudioBlobWithBounds(cacheKey, idbBlob);
+    if (isOver()) return;
     try {
       await playAudioUrl(blobUrl, req, bounds);
       return;
     } catch {
+      if (isOver()) return;
       // Fall through to network / browser speech
     }
   }
@@ -514,7 +525,7 @@ export async function playJapaneseSpeech(req: SpeechPlaybackRequest): Promise<vo
         return { status: 'ok', blobUrl, bounds };
       });
 
-      if (controller.signal.aborted) return;
+      if (isOver()) return;
 
       if (outcome.status === 'ok') {
         activeAbortController = null;
@@ -544,7 +555,7 @@ export async function playJapaneseSpeech(req: SpeechPlaybackRequest): Promise<vo
         return;
       }
     } catch (err) {
-      if (controller.signal.aborted) return;
+      if (isOver()) return;
       void err;
     } finally {
       if (activeAbortController === controller) {
