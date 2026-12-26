@@ -13,10 +13,11 @@ const HOME = path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.c
 const ADB = path.join(SDK, 'platform-tools/adb');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Google Play takes 9:16 pictures. */
 export const SCREENS = {
   phone: { width: 1080, height: 1920, density: 420 },
-  'tablet-7': { width: 1200, height: 1920, density: 320 },
-  'tablet-10': { width: 1600, height: 2560, density: 320 },
+  'tablet-7': { width: 1080, height: 1920, density: 288 },
+  'tablet-10': { width: 1440, height: 2560, density: 288 },
 };
 
 /** The newest installed image of an Android version, best first: one that lets a release build be tested. */
@@ -115,7 +116,7 @@ export async function startEmulator({ api = 35, port = 5584, screen = SCREENS.ph
     install: (apk) => adb('install', '-r', '-g', apk),
     /** Turns the emulator into another size of phone or tablet. */
     async setScreen({ width, height, density }) {
-      if (shell('wm size').endsWith(`${width}x${height}`)) return;
+      if (shell('wm size').endsWith(`${width}x${height}`) && shell('wm density').endsWith(` ${density}`)) return;
       shell(`wm size ${width}x${height}`);
       shell(`wm density ${density}`);
       shift = undefined;

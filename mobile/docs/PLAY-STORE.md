@@ -10,15 +10,20 @@
 | Internal test | <https://play.google.com/apps/internaltest/4700935305817789270> (only the owner's two addresses) |
 | Testers' group | <https://groups.google.com/g/kanapanel-testers> (anyone can join) |
 
-## State on 25 December 2026
+## State on 26 December 2026
 
 **Nothing has been sent to Google for review.**
 
 - [x] 1.0.1 (10001) is live on the internal testing track.
-- [x] Store listing and all app content answers are saved, including sign-in details, target audience
-  and data safety. See [PLAY-CONSOLE-ANSWERS.md](PLAY-CONSOLE-ANSWERS.md).
 - [x] Closed test (Alpha): all countries, the testers' group and 1.0.1 (10001) are saved.
-- [ ] **Owner:** *Publishing overview > Send app for review*, when ready. This starts the closed test.
+- [x] For 1.1.0, saved in the console: target audience 18 and over, data safety with the diagnostics of
+  ML Kit, and the new store text and pictures. See [PLAY-CONSOLE-ANSWERS.md](PLAY-CONSOLE-ANSWERS.md).
+- [x] The 1.1.0 (10100) bundle is built, signed and tested.
+- [ ] **Owner:** upload `~/.config/kanapanel/kanapanel-1.1.0-10100.aab` to internal testing, and put it
+  in the closed test in place of 1.0.1.
+- [ ] **Owner:** *Store settings > Store listing contact details*: change the website to
+  <https://kanapanel.com/>. That form publishes at once, without a draft.
+- [ ] **Owner:** *Publishing overview > Submit changes for review*, when ready. This starts the closed test.
 - [ ] 12 real testers join the group, opt in and stay for 14 days in a row. Then apply for production.
 
 ## Publishing a version
@@ -28,16 +33,23 @@
 2. Build as in [BUILD.md](BUILD.md), then
    `python3 mobile/tools/repack_bundle.py android/app/build/outputs/bundle/release/app-release.aab OUT.aab`.
    The contents and signature do not change; it only compresses better.
-3. Install that exact file with `mobile/tools/install-bundle.sh SERIAL OUT.aab` and check it.
+3. Test that exact file: make one APK from it with `bundletool build-apks --mode=universal`, signed with the
+   upload key, and run `npm run test:android -- 35 universal.apk`. The Android 17 emulator image has the
+   Play Store and does not let a test into a release build, so test the debug build there.
 4. Upload it in the console: *Test and release > Internal testing > Create new release*.
+5. New pictures: `npm run store:pictures` and `npm run store:video`. The console puts several uploads in
+   the order in which they finish, so upload them, then select them in order in the asset library and attach.
 
 **Use the console, not the Play Developer API, while changes are waiting for review.** On
 25 December 2026 the API answered "Changes are sent for review automatically. The query parameter
 changesNotSentForReview must not be set", so an API upload can send everything that is waiting.
 
-The 1.0.1 bundle on Play has SHA-256
-`026ca8dd00b212cbfe62ab1056be056739460746be0301445a03c32c0851285d`. A copy is in
-`~/.config/kanapanel/`.
+| Bundle | SHA-256 |
+|---|---|
+| 1.0.1 (10001), on Play | `026ca8dd00b212cbfe62ab1056be056739460746be0301445a03c32c0851285d` |
+| 1.1.0 (10100), not uploaded yet | `634f5e34449bbfb4fba48599aa9a9a996c9a0d474619104fa11e91852a069f6c` |
+
+Copies are in `~/.config/kanapanel/`.
 
 ## Signing
 
@@ -75,3 +87,16 @@ simulator build.
 
 The exact bundle on an Android 17 emulator: the empty first screen, adding a processed comic, restart,
 offline reading, adding the same file twice, and refusing a file with a newer format version.
+
+## Tested on 1.1.0 (10100)
+
+The exact bundle, as one APK, with `npm run test:android` on an Android 15 emulator: a new install, a
+damaged comic, adding and reading a comic with real touches, saving a word, the back button, a restart
+without internet, turning the phone, 200% text, and no crashes. The debug build of the same code passes
+the same test on Android 17.
+
+`npm run test:signed-in` in Chrome, with a local Firebase and a pretend Gemini: sign-in, sync, AI reading,
+credits, the reader's own key, reporting a translation, and deleting an account.
+
+Not tested: Google sign-in and account deletion in the installed app, moving a guest's comics into an
+account on a phone, real AI reading in the app, the phone's own AI, TalkBack, Android 8 to 14, and iOS.

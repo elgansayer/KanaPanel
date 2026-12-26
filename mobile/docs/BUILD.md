@@ -14,6 +14,8 @@ The application ID on both stores is `app.kanapanel.reader`.
 - Comics a reader adds are copied to the app's private storage (`src/native/comicStore.ts`).
 - Google sign-in uses the system account picker, and speech can use the device's own voice.
 - Fonts are inside the app; it makes no request to Google Fonts.
+- On an Android System WebView older than version 111 it shows `src/native/update-webview.html`, which says
+  what to update. `minWebViewVersion` in `capacitor.config.ts` sets the version.
 
 ## Android
 

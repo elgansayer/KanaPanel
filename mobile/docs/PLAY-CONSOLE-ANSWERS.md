@@ -52,7 +52,7 @@ Signed-in readers can also open the readable chapters saved to their own account
 app downloads those pages and sends nothing extra, so no data type is added. The app still cannot add
 a comic from a publisher link.
 
-### From version 1.1.0: before uploading it, add these to the Data safety form
+### Added on 26 December 2026 for version 1.1.0
 
 `com.google.mlkit:translate` and `com.google.mlkit:genai-prompt` send Google diagnostics, never the
 text. Google lists them at <https://developers.google.com/ml-kit/android-data-disclosure>.
