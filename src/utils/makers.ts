@@ -83,6 +83,16 @@ export function saveMakers(change: Partial<MakerSettings>): void {
   announceMakerChange();
 }
 
+/** Forgets every choice, with the addresses of the reader's own servers. */
+export function clearMakers(): void {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Storage is blocked: there is nothing to remove
+  }
+  announceMakerChange();
+}
+
 /** Tells every open settings panel that a maker or the reader's own key changed. */
 export function announceMakerChange(): void {
   window.dispatchEvent(new Event(CHANGED));
