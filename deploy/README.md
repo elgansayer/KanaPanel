@@ -35,7 +35,7 @@ npm run deploy
 ```
 
 It releases the commit you are on, which must be pushed to `main` with nothing uncommitted. It runs
-`.factory/verify.sh`, publishes `firestore.rules` if they changed, builds the image here because the server is
+`.factory/verify.sh` and `npm run test:site`, publishes `firestore.rules` if they changed, builds the image here because the server is
 short of memory, copies it over and restarts the app. If the app does not become healthy, the earlier version is
 started again.
 

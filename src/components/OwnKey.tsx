@@ -67,8 +67,7 @@ export const OwnKey: React.FC<{ id: Exclude<KeyId, 'server'>; disabled?: boolean
             setDraft('');
             setError(null);
           }}
-          className="min-h-[48px] px-5 rounded-xl text-sm font-bold"
-          style={{ backgroundColor: 'var(--reader-accent)', color: 'var(--reader-accent-fg)' }}
+          className="button button-main"
         >
           Use this key
         </button>

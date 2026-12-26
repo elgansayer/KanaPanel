@@ -715,9 +715,11 @@ try {
   await phone.keyboard.press('Escape');
   await phone.getByTestId('comic-details').waitFor({ state: 'detached' });
   await phone.getByTestId('account-btn').click();
-  await phone.getByRole('button', { name: 'Sign out' }).waitFor();
-  await shot(phone, 'account');
+  await phone.getByTestId('account-menu').getByRole('button', { name: 'Sign out' }).waitFor();
+  await shot(phone, 'account-menu');
   await phone.keyboard.press('Escape');
+  await phone.getByTestId('account-menu').waitFor({ state: 'detached' });
+  assert.match(await focused(phone), /^account-btn$/);
   // --- Very large system text, as on a phone set to 200% ---
   await enlargeText(phone);
   const fitsPage = async (name) => {
@@ -765,6 +767,9 @@ try {
   await fitsPage('chapter-more');
   await phone.keyboard.press('Escape');
   await phone.getByTestId('account-btn').click();
+  await fitsPage('account-menu');
+  await phone.getByTestId('open-account').click();
+  await phone.getByTestId('start-delete-account-btn').waitFor();
   await fitsPage('account');
   // A failed deletion says why, and keeps saying it
   await phone.route('**/api/uploads', (route) => route.fulfill({ status: 500, json: { error: 'The server is busy.' } }));
@@ -1148,8 +1153,82 @@ try {
   assert.ok(readerCookies.find((c) => c.name === 'kanapanel_session')?.httpOnly);
   assert.equal(await phone.evaluate((url) => fetch(url).then((r) => r.status), image), 200);
 
+  // --- Every screen has an address ---
+  // With less motion the page jumps at once, which shows mistakes that an animation hides
+  const computer = await openDevice({ width: 1440, height: 900 }, { reducedMotion: 'reduce' });
+  await computer.getByTestId('gate-sign-in').click();
+  await computer.getByTestId('account-btn').waitFor();
+  const pages = computer.getByRole('navigation', { name: 'Primary navigation' });
+  const address = () => new URL(computer.url()).pathname;
+  const navLeft = async () => Math.round((await pages.boundingBox()).x);
+  await pages.getByRole('button', { name: /Island \(\d+\)/ }).waitFor();
+  const inReader = await navLeft();
+  await pages.getByRole('button', { name: 'My comics' }).click();
+  await computer.getByRole('heading', { name: 'My comics', exact: true }).waitFor();
+  assert.equal(address(), '/app/comics');
+  assert.equal(await navLeft(), inReader, 'the top bar stays in place between pages');
+  await pages.getByRole('button', { name: /Island/ }).click();
+  assert.equal(address(), '/app/island');
+  await computer.goBack();
+  await computer.getByRole('heading', { name: 'My comics', exact: true }).waitFor();
+  await computer.reload();
+  await computer.getByRole('heading', { name: 'My comics', exact: true }).waitFor();
+  await computer.setViewportSize({ width: 1440, height: 500 });
+  await computer.evaluate(() => window.scrollTo(0, 300));
+  await computer.getByTestId('account-btn').click();
+  await computer.getByTestId('account-menu').waitFor();
+  assert.ok((await computer.locator('header').boundingBox()).y === 0, 'the top bar stays in view behind a window');
+  await computer.goBack();
+  await computer.getByTestId('account-menu').waitFor({ state: 'detached' });
+  assert.equal(address(), '/app/comics', 'Back closes the window first');
+  assert.ok((await computer.evaluate(() => window.scrollY)) > 100, 'Back leaves the page behind the window where it was');
+  // A window that is closed without Back leaves nothing behind in the history
+  for (const testId of ['account-btn', 'account-btn']) {
+    await computer.getByTestId(testId).click();
+    await computer.getByTestId('open-account').click();
+    await computer.getByTestId('start-delete-account-btn').waitFor();
+    await computer.keyboard.press('Escape');
+    await computer.getByTestId('account-legal-modal').waitFor({ state: 'detached' });
+    await computer.waitForFunction(() => !history.state?.over);
+  }
+  await computer.setViewportSize({ width: 1440, height: 900 });
+  await computer.goBack();
+  await computer.getByRole('button', { name: 'Panel Lab' }).filter({ visible: true }).first().waitFor();
+  assert.equal(address(), '/app');
+  // On the first page Back must not leave the website while something lies over it
+  await computer.getByTestId('account-btn').click();
+  await computer.getByTestId('account-menu').waitFor();
+  await computer.goBack();
+  await computer.getByTestId('account-menu').waitFor({ state: 'detached' });
+  assert.equal(address(), '/app');
+  // A chapter chosen far down the page starts at its top, also once the history is tidied up
+  if (await computer.getByTestId('panel-focus-lab').count()) await computer.getByTestId('reader-mode-stream').click();
+  // Three times, because a chapter that was open before is drawn at once
+  for (let i = 0; i < 3; i += 1) {
+    const now = await computer.getByTestId('chapter-title').textContent();
+    await computer.waitForFunction(() => document.documentElement.scrollHeight > 2500);
+    await computer.evaluate(() => window.scrollTo(0, 1200));
+    // Not a mouse click, which would first scroll to the button
+    await computer.getByTestId('open-chapters-btn').dispatchEvent('click');
+    await computer.getByRole('dialog').getByRole('button', { name: now.includes('2') ? /^Chapter 1/ : /^Chapter 2/ }).first().click();
+    await computer.getByRole('dialog').waitFor({ state: 'detached' });
+    await computer.waitForFunction(() => !history.state?.over);
+    await computer.waitForTimeout(500);
+    assert.ok((await computer.evaluate(() => window.scrollY)) < 50, 'a new chapter starts at its top');
+  }
+  await computer.getByTestId('account-btn').click();
+  await computer.getByTestId('open-pipeline-guide').click();
+  await computer.getByRole('heading', { name: 'Make comics on a computer' }).waitFor();
+  assert.equal(address(), '/app/guide');
+  await computer.goBack();
+  await computer.getByTestId('chapter-title').waitFor();
+  assert.equal(address(), '/app');
+  await computer.context().close();
+  step('Back, Forward and reloading work, and the account menu opens under the photo');
+
   // --- Sign out ---
-  await phone.evaluate(async () => (await import('/src/firebase.ts')).signOutUser());
+  await phone.getByTestId('account-btn').click();
+  await phone.getByTestId('account-menu').getByRole('button', { name: 'Sign out' }).click();
   await phone.getByTestId('gate-sign-in').waitFor();
   await phone.waitForFunction(() => !localStorage.getItem('kanapanel.session.v1'));
   await phone.waitForFunction((url) => fetch(url, { cache: 'no-store' }).then((r) => r.status === 401), image);
@@ -1163,6 +1242,7 @@ try {
   // --- Delete the account ---
   await phone.getByTestId('gate-sign-in').click();
   await phone.getByTestId('account-btn').click();
+  await phone.getByTestId('open-account').click();
   const uid = await phone.evaluate(async () => (await import('/src/firebase.ts')).auth.currentUser.uid);
   const listed = (path) =>
     fetch(`http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/${path}?pageSize=300`, {

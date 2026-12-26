@@ -6,6 +6,7 @@ import { chromium } from 'playwright-core';
 const PORT = 3065;
 const site = `http://localhost:${PORT}`;
 const step = (text) => console.log(`ok - ${text}`);
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' });
 const server = spawn('npx', ['tsx', 'server.ts'], {
   env: { ...process.env, PORT: String(PORT), NODE_ENV: 'production' },
   stdio: ['ignore', 'pipe', 'pipe'],
@@ -13,7 +14,6 @@ const server = spawn('npx', ['tsx', 'server.ts'], {
 });
 let serverLog = '';
 for (const stream of [server.stdout, server.stderr]) stream.on('data', (d) => (serverLog += d));
-const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' });
 
 const isReader = async (tab) => {
   await tab.getByTestId('gate-sign-in').waitFor();
@@ -40,8 +40,9 @@ try {
 
   // The service worker answers from here on
   await tab.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 20_000 });
+  // The front page repairs itself when it is shown at /app, which would hide the mistake
+  await context.route('**/site/reader.js*', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
   for (const path of ['/app', '/app?open=account-deletion']) {
-    // The first answer, because the front page repairs itself when it is shown at /app
     const answer = await tab.goto(site + path);
     assert.ok(answer.fromServiceWorker(), `the service worker answers ${path}`);
     assert.match(await answer.text(), /id="root"/, `${path} is the reader`);

@@ -366,10 +366,9 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
           <button
             type="button"
             onClick={onSignIn}
-            className="w-full min-h-[52px] rounded-xl font-bold text-base inline-flex items-center justify-center gap-2"
-            style={{ backgroundColor: 'var(--reader-accent)', color: 'var(--reader-accent-fg)' }}
+            className="button button-main w-full min-h-[52px]"
           >
-            <LogIn className="w-5 h-5" aria-hidden="true" />
+            <LogIn aria-hidden="true" />
             Sign in with Google
           </button>
         ) : (
@@ -450,8 +449,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
             <button
               type="submit"
               disabled={busy || noneLeft}
-              className="w-full min-h-[52px] rounded-xl font-bold text-base disabled:opacity-50"
-              style={{ backgroundColor: 'var(--reader-accent)', color: 'var(--reader-accent-fg)' }}
+              className="button button-main w-full min-h-[52px]"
             >
               {busy ? (method === 'ai' ? 'Reading the pages. This can take a minute...' : 'Saving...') : 'Add comic'}
             </button>

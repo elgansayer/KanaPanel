@@ -63,7 +63,7 @@ const LINE_HEIGHT_CHOICES: { id: LineHeightId; label: string }[] = [
 const LETTER_SPACING_CHOICES: { id: LetterSpacingId; label: string }[] = [
   { id: 'normal', label: 'Normal' },
   { id: 'wide', label: 'Wide' },
-  { id: 'wider', label: 'Extra Wide' },
+  { id: 'wider', label: 'Extra wide' },
 ];
 
 interface SliderControlProps {
@@ -297,14 +297,14 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
             >
               <span className="flex flex-col leading-tight">
                 <span className="text-sm font-bold">
-                  {settings.showOriginalJp ? 'Original Japanese' : 'Spaced Kana'}
+                  {settings.showOriginalJp ? 'Original Japanese' : 'Spaced kana'}
                 </span>
                 <span className="text-sm opacity-85 mt-0.5">
                   {settings.showOriginalJp ? 'Showing kanji' : 'Pure kana · no kanji'}
                 </span>
               </span>
               <span className="text-sm font-bold shrink-0 whitespace-nowrap">
-                {settings.showOriginalJp ? 'Use Kana' : 'Show Kanji'}
+                {settings.showOriginalJp ? 'Use kana' : 'Show kanji'}
               </span>
             </button>
           </section>
@@ -665,7 +665,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
         </>
       )}
       {!page && (
-        <section className="space-y-3 pt-2 border-t" style={{ borderColor: 'var(--reader-border)' }}>
+        <section className="space-y-3 pt-3 border-t [&>button]:w-full [&>button]:justify-center" style={{ borderColor: 'var(--reader-border)' }}>
           {!STORE_BUILD && <PWAInstallButton />}
 
           {onOpenAccountLegal && (
@@ -673,14 +673,9 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               type="button"
               onClick={() => onOpenAccountLegal('account')}
               data-testid="open-account-legal-btn"
-              className="w-full min-h-[48px] px-4 py-2 rounded-xl border text-sm font-semibold flex items-center justify-center gap-2"
-              style={{
-                borderColor: 'var(--reader-border)',
-                backgroundColor: 'var(--reader-surface-elevated)',
-                color: 'var(--reader-text)',
-              }}
+              className="button w-full"
             >
-              <Shield className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <Shield aria-hidden="true" />
               <span>Account and privacy</span>
             </button>
           )}

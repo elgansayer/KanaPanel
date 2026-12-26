@@ -13,7 +13,7 @@ trap 'rm -rf "$run"' EXIT
 
 # A copy, because the server keeps its data next to its code.
 git ls-files -co --exclude-standard | while IFS= read -r f; do [ -f "$f" ] && printf '%s\n' "$f"; done \
-  | grep -Ev '^(android|ios|mobile|fastlane|pipeline)/' | tar -cf - -T - | tar -xf - -C "$run"
+  | grep -Ev '^(android|ios|mobile|fastlane)/' | tar -cf - -T - | tar -xf - -C "$run"
 ln -s "$PWD/node_modules" "$run/node_modules"
 command cp "$run/tests/signed-in/firebase.json" "$run/firebase.json"
 cd "$run"

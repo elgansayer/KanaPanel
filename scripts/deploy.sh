@@ -33,7 +33,7 @@ curl -fsS --retry 5 --retry-all-errors "$SITE_URL/api/health"
 for page in / /app /app/privacy/ /site/app.mp4; do
   curl -fsS -o /dev/null "$SITE_URL$page" || fail "$SITE_URL$page does not open"
 done
-curl -fsS "$SITE_URL/app" | grep -q 'id="root"' || fail "$SITE_URL/app is not the reader"
-curl -fsS "$SITE_URL/" | grep -q '/site/reader.js' || fail "$SITE_URL/ is not the front page"
+[[ "$(curl -fsS "$SITE_URL/app")" == *'id="root"'* ]] || fail "$SITE_URL/app is not the reader"
+[[ "$(curl -fsS "$SITE_URL/")" == */site/reader.js* ]] || fail "$SITE_URL/ is not the front page"
 echo
 echo "Released $tag (before: $previous)"

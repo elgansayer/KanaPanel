@@ -1,0 +1,28 @@
+/* The website only. Comes after index.css. The front page, site/style.css, has the same font and yellow. */
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("../../site/fonts/atkinson-hyperlegible-next.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  /* Nothing on the website is smaller than 16px, apart from a few labels of 14px */
+  --text-xs: 0.875rem;
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.5;
+}
+
+html {
+  font-family: "Atkinson Hyperlegible Next", "BIZ UDPGothic", "Noto Sans JP", system-ui, sans-serif;
+  /* Pages with and without a scroll bar keep the same middle */
+  scrollbar-gutter: stable;
+}
+
+:root:not([data-theme]),
+[data-theme="dark-hc"] {
+  --reader-accent: #ffe600;
+  --reader-accent-fg: #000000;
+  /* The focus ring must differ from a yellow button */
+  --reader-focus: #ffffff;
+}

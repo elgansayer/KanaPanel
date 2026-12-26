@@ -23,46 +23,33 @@ const PIPELINE_FILES: {
 }[] = [
   {
     id: 'readme',
-    label: 'Linux Setup',
+    label: 'Instructions',
     filename: 'pipeline/README.md',
-    description: 'Linux virtualenv, GPU vs CPU PyTorch install, --limit 1 test, and Wi-Fi preview command.',
+    description: 'Every step, with or without a graphics card.',
     content: pipelineReadmeSource,
   },
   {
     id: 'requirements',
     label: 'requirements.txt',
     filename: 'pipeline/requirements.txt',
-    description: 'Python dependencies for getjump/GigaViewer, Magi v2, MangaOCR, and fugashi + unidic-lite.',
+    description: 'What Python needs to install.',
     content: requirementsTxtSource,
   },
   {
     id: 'scrape',
     label: 'scrape.py',
     filename: 'pipeline/scrape.py',
-    description: 'Resumable GigaViewer scraper & 4x4 tile descrambler following next_uri across supported portals.',
+    description: 'Gets the free chapters of a comic. If it stops, it continues where it was.',
     content: scrapePySource,
   },
   {
     id: 'process',
     label: 'process.py',
     filename: 'pipeline/process.py',
-    description: 'Magi v2 panel/bubble detection, Japanese reading order, MangaOCR, --mask-bubbles, and spaced kana.',
+    description: 'Finds the panels and bubbles, reads the text and writes it in spaced kana.',
     content: processPySource,
   },
 ];
-
-const PROJECT_TREE = `kanapanel/
-├── pipeline/
-│   ├── requirements.txt        # Linux Python deps (Magi v2, MangaOCR, fugashi)
-│   ├── scrape.py               # Resumable GigaViewer scraper & tile descrambler (--limit 1)
-│   ├── process.py              # Panel slicer, RTL order, OCR, --mask-bubbles, wakachigaki
-│   └── README.md               # GPU/CPU setup and Wi-Fi preview instructions
-├── data/
-│   ├── raw/                    # Raw descrambled pages from scrape.py
-│   ├── processed/              # Processed spaced-kana chapters from process.py
-│   ├── scraped/                # Live Node.js auto-scraped episode manifests
-│   └── uploads/                # Uploaded PDF/image & Python pipeline folders
-└── src/                        # Accessible mobile-first React + TypeScript + Firebase PWA`;
 
 export const PipelineGuideView: React.FC<PipelineGuideViewProps> = ({ onOpenMyComics }) => {
   const [activeFile, setActiveFile] = useState<FileKey>('readme');
@@ -98,46 +85,36 @@ export const PipelineGuideView: React.FC<PipelineGuideViewProps> = ({ onOpenMyCo
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-8">
       <section className="space-y-3">
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight" style={{ textWrap: 'balance' }}>
-          Cloud PDF Processing &amp; Optional Python OCR Pipeline
+          Make comics on a computer
         </h1>
         <p className="text-base leading-relaxed max-w-3xl" style={{ color: 'var(--reader-text-muted)' }}>
-          <strong>No Python required for most manga:</strong> upload a <strong>.pdf</strong> chapter or raw page images
-          directly from the upload dialog and KanaPanel&apos;s Google Cloud backend will rasterize pages and generate
-          spaced-kana dialogue automatically. If you prefer offline GPU panel-cropping and Magi v2 + MangaOCR on your
-          own Linux PC or Google Colab, follow the optional Python pipeline instructions below.
+          You do not need this for most comics: add a PDF, page images or a link in My comics, and KanaPanel reads the
+          text for you. This guide is for people who use Python and want to do it on their own Linux computer or in
+          Google Colab. It is free and has no limit.
         </p>
 
         <div className="pt-1 flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={onOpenMyComics}
-              className="min-h-[48px] px-5 rounded-xl font-bold text-sm inline-flex items-center gap-2"
-              style={{
-                backgroundColor: 'var(--reader-accent)',
-                color: 'var(--reader-accent-fg)',
-              }}
+              className="button button-main"
             >
-              <CloudUpload className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Add a comic in My comics</span>
+              <CloudUpload aria-hidden="true" />
+              <span>Add a comic</span>
             </button>
           <a
             href={githubRepoUrl}
             target="_blank"
             rel="noopener noreferrer"
             data-testid="pipeline-github-link"
-            className="min-h-[48px] px-5 rounded-xl border font-bold text-sm inline-flex items-center gap-2"
-            style={{
-              borderColor: 'var(--reader-border)',
-              backgroundColor: 'var(--reader-surface)',
-              color: 'var(--reader-text)',
-            }}
+            className="button"
           >
-            <GitBranch className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>View Source on GitHub</span>
-            <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <GitBranch aria-hidden="true" />
+            <span>Source code on GitHub</span>
+            <ExternalLink aria-hidden="true" />
           </a>
         </div>
       </section>
@@ -153,7 +130,7 @@ export const PipelineGuideView: React.FC<PipelineGuideViewProps> = ({ onOpenMyCo
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="quickstart-heading" className="text-lg font-bold">
-            01. Run on Linux / GPU Machine &amp; Upload to Published App
+            The commands
           </h2>
           <button
             type="button"
@@ -163,22 +140,17 @@ export const PipelineGuideView: React.FC<PipelineGuideViewProps> = ({ onOpenMyCo
                 'quickstart'
               )
             }
-            className="min-h-[48px] px-4 rounded-xl border text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap"
-            style={{
-              borderColor: 'var(--reader-border)',
-              backgroundColor: 'var(--reader-bg)',
-              color: 'var(--reader-text)',
-            }}
+            className="button"
           >
             {copiedId === 'quickstart' ? (
               <>
-                <Check className="w-4 h-4" aria-hidden="true" />
+                <Check aria-hidden="true" />
                 <span>Copied</span>
               </>
             ) : (
               <>
-                <Copy className="w-4 h-4" aria-hidden="true" />
-                <span>Copy Commands</span>
+                <Copy aria-hidden="true" />
+                <span>Copy commands</span>
               </>
             )}
           </button>
@@ -192,12 +164,12 @@ export const PipelineGuideView: React.FC<PipelineGuideViewProps> = ({ onOpenMyCo
             color: 'var(--reader-text)',
           }}
         >
-{`# 1. Download pipeline files below onto your Linux PC or Colab GPU notebook
+{`# 1. Download the four files below into a folder named pipeline
 python3 -m venv .venv && source .venv/bin/activate
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121  # or /cpu
 pip install -r pipeline/requirements.txt
 
-# 2. Scrape & convert EVERY episode of your manga (or incremental --update)
+# 2. Get the free chapters and convert them. Run it again later for new ones
 python pipeline/scrape.py --series-slug my-manga \\
   --start-url "https://<publisher-host>/episode/<EPISODE_ID>" --update
 python pipeline/process.py --series-slug my-manga --mask-bubbles --translate
@@ -207,27 +179,10 @@ python pipeline/process.py --series-slug my-manga --mask-bubbles --translate
         </pre>
       </section>
 
-      {/* Project directory structure */}
-      <section aria-labelledby="tree-heading" className="space-y-3">
-        <h2 id="tree-heading" className="text-lg font-bold">
-          02. Project Directory Structure
-        </h2>
-        <pre
-          className="font-mono-code text-sm overflow-x-auto p-4 rounded-xl border leading-relaxed"
-          style={{
-            backgroundColor: 'var(--reader-code-bg)',
-            borderColor: 'var(--reader-border)',
-            color: 'var(--reader-text)',
-          }}
-        >
-          {PROJECT_TREE}
-        </pre>
-      </section>
-
       {/* Full pipeline source code viewer */}
       <section aria-labelledby="sources-heading" className="space-y-4">
         <h2 id="sources-heading" className="text-lg font-bold">
-          03. Pipeline Source Files (Download for Linux / Colab)
+          The files
         </h2>
 
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Pipeline source files">
@@ -274,21 +229,16 @@ python pipeline/process.py --series-slug my-manga --mask-bubbles --translate
               <button
                 type="button"
                 onClick={() => void handleCopy(selected.content, selected.id)}
-                className="min-h-[48px] px-3.5 rounded-xl border text-sm font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
-                style={{
-                  borderColor: 'var(--reader-border)',
-                  backgroundColor: 'var(--reader-bg)',
-                  color: 'var(--reader-text)',
-                }}
+                className="button"
               >
                 {copiedId === selected.id ? (
                   <>
-                    <Check className="w-4 h-4" aria-hidden="true" />
+                    <Check aria-hidden="true" />
                     <span>Copied</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="w-4 h-4" aria-hidden="true" />
+                    <Copy aria-hidden="true" />
                     <span>Copy</span>
                   </>
                 )}
@@ -296,14 +246,9 @@ python pipeline/process.py --series-slug my-manga --mask-bubbles --translate
               <button
                 type="button"
                 onClick={() => handleDownload(selected.filename, selected.content)}
-                className="min-h-[48px] px-3.5 rounded-xl border text-sm font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
-                style={{
-                  borderColor: 'var(--reader-border)',
-                  backgroundColor: 'var(--reader-bg)',
-                  color: 'var(--reader-text)',
-                }}
+                className="button"
               >
-                <Download className="w-4 h-4" aria-hidden="true" />
+                <Download aria-hidden="true" />
                 <span>Download</span>
               </button>
             </div>

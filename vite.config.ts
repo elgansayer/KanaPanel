@@ -42,8 +42,8 @@ function mobilePlugins(): Plugin[] {
         order: 'pre',
         handler: (html) => html
           .replace(/<noscript>[\s\S]*?<\/noscript>/, '')
-          .replace(/<link\b[^>]*?(?:fonts\.(?:googleapis|gstatic)\.com|apple-touch-icon|icon\.svg)[^>]*>/g, '')
-          .replace('/src/main.tsx', '/src/native/main.ts'),
+          .replace(/<link\b[^>]*?(?:fonts\.(?:googleapis|gstatic)\.com|apple-touch-icon|icon\.png)[^>]*>/g, '')
+          .replace('/src/website/main.ts', '/src/native/main.ts'),
       },
     },
     {
@@ -80,8 +80,10 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
+        // Registered in src/utils/appUpdate.ts, which also tells the reader about a new version
+        injectRegister: false,
         includeAssets: [
-          'icon.svg',
+          'icon.png',
           'apple-touch-icon.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
@@ -122,12 +124,15 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
+          // The plugin sets these only when it registers the worker itself. Without them a new version never starts
+          skipWaiting: true,
+          clientsClaim: true,
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           // The landing page and the policy pages come from the server; only /app is the reader. The reader is
           // saved from /app, because the server answers /index.html with the landing page.
           directoryIndex: null,
           navigateFallback: '/app',
-          navigateFallbackAllowlist: [/^\/app\/?(\?|$)/],
+          navigateFallbackAllowlist: [/^\/app(\/(comics|island|guide))?\/?(\?|$)/],
           manifestTransforms: [
             (entries) => ({
               manifest: entries.map((e) => (e.url === 'index.html' ? { ...e, url: '/app' } : e)),

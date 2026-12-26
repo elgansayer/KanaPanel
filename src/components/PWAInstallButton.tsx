@@ -18,14 +18,10 @@ export const PWAInstallButton: React.FC = () => {
         onClick={() => {
           void install();
         }}
-        className="w-full min-h-[48px] px-4 py-3 rounded-xl font-semibold text-base flex items-center justify-center gap-2 transition-opacity hover:opacity-90 whitespace-nowrap"
-        style={{
-          backgroundColor: 'var(--reader-accent)',
-          color: 'var(--reader-accent-fg)',
-        }}
+        className="button button-main w-full whitespace-nowrap"
       >
-        <Download className="w-5 h-5 shrink-0" aria-hidden="true" />
-        <span>Install Reader App</span>
+        <Download aria-hidden="true" />
+        <span>Install the reader</span>
       </button>
     );
   }
@@ -36,14 +32,9 @@ export const PWAInstallButton: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className="w-full min-h-[48px] px-4 py-3 rounded-xl font-semibold text-base flex items-center justify-center gap-2 border transition-opacity hover:opacity-90 whitespace-nowrap"
-          style={{
-            borderColor: 'var(--reader-border)',
-            backgroundColor: 'var(--reader-surface-elevated)',
-            color: 'var(--reader-text)',
-          }}
+          className="button w-full whitespace-nowrap"
         >
-          <Share className="w-5 h-5 shrink-0" aria-hidden="true" />
+          <Share aria-hidden="true" />
           <span>Install on iOS</span>
         </button>
 
