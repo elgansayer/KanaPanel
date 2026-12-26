@@ -173,7 +173,8 @@ export default defineConfig(({ mode }) => {
             },
             {
               urlPattern: /\/api\/gigaviewer\/episode.*/i,
-              handler: 'StaleWhileRevalidate',
+              // A chapter is replaced by its readable version, which a kept copy would hide
+              handler: 'NetworkFirst',
               options: {
                 cacheName: 'manga-episodes-cache',
                 expiration: {

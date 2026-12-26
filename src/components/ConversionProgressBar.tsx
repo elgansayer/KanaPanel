@@ -1,10 +1,14 @@
 import React from 'react';
 import type { ConversionProgress } from '../utils/conversionClient';
 
-/** Pages read so far. Before the first page is counted, the bar only says that work has started. */
-export const ConversionProgressBar: React.FC<{ progress: ConversionProgress; startingLabel?: string }> = ({
+/**
+ * Pages read so far. Before the first page is counted, the bar only says that work has started.
+ * `canLeave` is for work that goes on and is kept when the page is closed.
+ */
+export const ConversionProgressBar: React.FC<{ progress: ConversionProgress; startingLabel?: string; canLeave?: boolean }> = ({
   progress: { done, total },
   startingLabel = 'Preparing pages...',
+  canLeave = false,
 }) => {
   const label =
     total === 0 ? startingLabel : done < total ? `Read ${done} of ${total} pages` : 'Cutting panels...';
@@ -28,7 +32,8 @@ export const ConversionProgressBar: React.FC<{ progress: ConversionProgress; sta
         />
       </div>
       <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
-        You can use another tab. KanaPanel can notify you when it is ready.
+        A long chapter can take several minutes. You can use another tab, and KanaPanel can notify you when it is
+        ready.{canLeave && ' You can also close this page and come back later.'}
       </p>
     </div>
   );

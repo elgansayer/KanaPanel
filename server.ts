@@ -1827,8 +1827,15 @@ async function startServer() {
     next();
   });
 
-  // How far a running conversion has got. Kept in memory only: it matters while the request runs.
-  const conversionJobs = new Map<string, { done: number; total: number }>();
+  // How far a conversion has got, and its answer for an hour after it ends. Cloudflare ends a request
+  // after 100 seconds, which is less than a long chapter takes, and the server cannot tell whether an
+  // answer arrived. Kept in memory only.
+  interface ConversionJob {
+    done: number;
+    total: number;
+    answer?: { status: number; body: unknown };
+  }
+  const conversionJobs = new Map<string, ConversionJob>();
 
   /** Links a conversion to the job ID the browser chose, so the browser can ask how far it is. */
   const trackConversion = (req: express.Request, res: express.Response): OcrRun => {
@@ -1836,9 +1843,15 @@ async function startServer() {
     const jobId = req.get('x-job-id') || '';
     if (!/^[0-9a-f-]{36}$/.test(jobId)) return { readerKey };
     const key = `${res.locals.uid}:${jobId}`;
-    conversionJobs.set(key, { done: 0, total: 0 });
-    res.on('close', () => conversionJobs.delete(key));
-    return { readerKey, onProgress: (done, total) => conversionJobs.set(key, { done, total }) };
+    const job: ConversionJob = { done: 0, total: 0 };
+    conversionJobs.set(key, job);
+    const sendJson = res.json.bind(res);
+    res.json = (body) => {
+      job.answer = { status: res.statusCode, body };
+      setTimeout(() => conversionJobs.delete(key), HOUR_MS).unref();
+      return sendJson(body);
+    };
+    return { readerKey, onProgress: (done, total) => Object.assign(job, { done, total }) };
   };
 
   // Uploads and conversions hold whole comics in memory, which is enough for two at a time.
@@ -1874,7 +1887,7 @@ async function startServer() {
     };
 
   app.get('/api/conversion-progress/:jobId', (req, res) => {
-    res.json(conversionJobs.get(`${res.locals.uid}:${req.params.jobId}`) ?? { done: 0, total: 0 });
+    res.json(conversionJobs.get(`${res.locals.uid}:${req.params.jobId}`) ?? { done: 0, total: 0, unknown: true });
   });
 
   app.get('/api/upload/quota', async (req, res) => {
@@ -3053,11 +3066,8 @@ async function startServer() {
       res.status(400).json({ error: 'Invalid series slug.' });
       return;
     }
-    const status = resolveScrapeStatusForSlug(slug);
-    if (status.status !== 'running') {
-      res.setHeader('Cache-Control', 'private, max-age=120, stale-while-revalidate=3600');
-    }
-    res.json(status);
+    // Never kept by the browser: "no chapters yet" would hide the chapters that are found a moment later
+    res.json(resolveScrapeStatusForSlug(slug));
   });
 
   // 7. Upload Local Python Pipeline Output Folder (UNLIMITED & FREE for signed-in users; 0 AI credits used)
