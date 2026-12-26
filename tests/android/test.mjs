@@ -19,7 +19,7 @@ if (!api) {
   process.exit((await Promise.all(runs)).some((code) => code !== 0) ? 1 : 0);
 }
 
-const phone = await startEmulator({ api: Number(api), port: 5500 + 2 * Number(api) });
+const phone = await startEmulator({ api: Number(api), port: Number(process.env.PORT) || 5500 + 2 * Number(api) });
 const step = (text) => console.log(`Android ${api}: ${text}`);
 let page;
 const id = (name) => page.getByTestId(name);
@@ -29,7 +29,7 @@ const counter = (text) => id('panel-lab-counter').filter({ hasText: text }).wait
 const back = () => phone.shell('input keyevent KEYCODE_BACK');
 const online = (yes) => phone.shell(`cmd connectivity airplane-mode ${yes ? 'disable' : 'enable'}`);
 async function openAgain() {
-  phone.close();
+  await phone.close();
   page = await phone.open();
   await id('open-chapters-btn').waitFor();
 }
@@ -46,6 +46,8 @@ async function fits(where) {
 
 try {
   phone.setScreen(SCREENS.phone);
+  phone.shell('settings put system font_scale 1.0');
+  phone.shell('settings put system user_rotation 0');
   phone.install(apk);
   phone.shell(`pm clear ${APP}`);
   phone.shell('logcat -b crash -c');

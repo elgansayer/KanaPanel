@@ -190,7 +190,7 @@ import { InspectionModal, type InspectionTarget } from './components/InspectionM
 import { MakerError, translateWith } from './utils/makerClient';
 import { loadMakers, pickId } from './utils/makers';
 import type { FilterMode } from './components/LanguageIslandView';
-import { OfflineIndicator } from './components/OfflineIndicator';
+import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { PanelStream } from './components/PanelStream';
 import { PanelStreamItem } from './components/PanelStreamItem';
 import type { AccountLegalTab } from './components/AccountLegalModal';
@@ -400,6 +400,8 @@ function trackTabBarHeight(bar: HTMLElement | null) {
 }
 
 const NO_CHAPTERS: Record<string, ChapterData> = {};
+
+const OFFLINE_NOTICE = 'Offline. Saved comics still work.';
 
 export default function App() {
   // Determine initial profile ID synchronously so repeat cold starts load ONLY that profile's snapshot
@@ -1344,6 +1346,11 @@ export default function App() {
 
   // The translation window shows it by itself, next to its Listen button
   const notice: typeof actionNotice = inspectionTarget ? null : (actionNotice ?? (authError ? { message: authError } : null));
+  const isOnline = useOnlineStatus();
+  useEffect(() => {
+    if (!isOnline) setActionNotice({ message: OFFLINE_NOTICE });
+    else setActionNotice((now) => (now?.message === OFFLINE_NOTICE ? null : now));
+  }, [isOnline]);
   const dismissNotice = () => {
     setActionNotice(null);
     setAuthError(null);
@@ -4610,7 +4617,6 @@ export default function App() {
         </Suspense>
       )}
 
-      <OfflineIndicator />
       <Tooltips />
     </div>
   );

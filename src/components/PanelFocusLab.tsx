@@ -610,7 +610,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   }, [controlsFloat, controlsShown, controlsUse, menuOpen]);
   const controlsHidden = controlsFloat && !controlsShown;
 
-  // Shown until the reader has pressed Start once
+  // Shown until the reader has pressed Start, or has begun without it
   const [showHint, setShowHint] = useState(() => {
     try {
       return !window.localStorage.getItem(HINT_STORAGE_KEY);
@@ -622,6 +622,10 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     setShowHint(false);
     window.localStorage.setItem(HINT_STORAGE_KEY, '1');
   };
+  const begun = fullScreen || textOpen;
+  useEffect(() => {
+    if (showHint && begun) closeHint();
+  }, [showHint, begun]);
 
   const hasPanels = totalPanels > 0;
   useLayoutEffect(() => {

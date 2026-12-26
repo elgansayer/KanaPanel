@@ -84,25 +84,32 @@ export async function startEmulator({ api = 35, port = 5584, screen = SCREENS.ph
 
   let device;
   let shift;
-  /** Where a place on the page is on the screen: the page starts below the status bar. */
-  async function onScreen(page, x, y) {
+  /** Learns where the page is on the screen (it starts below the status bar) from a touch the app never sees. */
+  async function measure(page) {
+    const seen = page.evaluate(() => new Promise((resolve) => {
+      const kinds = ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click'];
+      const catchTouch = (e) => {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.type === 'pointerdown') {
+          resolve([e.clientX, e.clientY]);
+          setTimeout(() => kinds.forEach((kind) => removeEventListener(kind, catchTouch, true)), 600);
+        }
+      };
+      kinds.forEach((kind) => addEventListener(kind, catchTouch, { capture: true, passive: false }));
+    }));
+    await sleep(300);
+    shell('input tap 300 600');
+    const [x, y] = await seen;
+    await sleep(700);
     const ratio = await page.evaluate(() => devicePixelRatio);
-    if (!shift) {
-      const seen = page.evaluate(() => new Promise((resolve) => {
-        const look = (e) => { e.preventDefault(); e.stopImmediatePropagation(); resolve([e.touches[0].clientX, e.touches[0].clientY]); };
-        const quiet = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
-        addEventListener('touchstart', look, { capture: true, once: true, passive: false });
-        addEventListener('click', quiet, { capture: true, once: true });
-        setTimeout(() => removeEventListener('click', quiet, { capture: true }), 1500);
-      }));
-      await sleep(300);
-      shell('input tap 300 600');
-      const [cssX, cssY] = await seen;
-      shift = [300 - cssX * ratio, 600 - cssY * ratio];
-      await sleep(1500);
-    }
-    return [Math.round(x * ratio + shift[0]), Math.round(y * ratio + shift[1])];
+    return { ratio, x: 300 - x * ratio, y: 600 - y * ratio };
   }
+  async function onScreen(page, x, y) {
+    shift ??= await measure(page);
+    return [Math.round(x * shift.ratio + shift.x), Math.round(y * shift.ratio + shift.y)];
+  }
+
   const phone = {
     api, serial, adb, shell, sleep, stop, tidyStatusBar,
     install: (apk) => adb('install', '-r', '-g', apk),
@@ -128,8 +135,14 @@ export async function startEmulator({ api = 35, port = 5584, screen = SCREENS.ph
     },
     /** A real finger on the glass, so that touch works as it does for a reader. */
     async tap(page, target) {
+      shift ??= await measure(page);
       await target.scrollIntoViewIfNeeded();
-      const box = await target.boundingBox();
+      let box;
+      for (let last; ; last = JSON.stringify(box)) {
+        box = await target.boundingBox();
+        if (box && last === JSON.stringify(box)) break; // It has stopped moving
+        await sleep(150);
+      }
       const [x, y] = await onScreen(page, box.x + box.width / 2, box.y + box.height / 2);
       shell(`input tap ${x} ${y}`);
     },
@@ -152,7 +165,11 @@ export async function startEmulator({ api = 35, port = 5584, screen = SCREENS.ph
       await page.getByRole('dialog').getByRole('button', { name: 'Add comic' }).click();
       await page.getByTestId('open-chapters-btn').waitFor();
     },
-    close: () => shell(`am force-stop ${APP}`),
+    async close() {
+      shell(`am force-stop ${APP}`);
+      shift = undefined; // the status bar may be another height next time
+      while (device?.webViews().some((view) => view.pkg() === APP)) await sleep(100);
+    },
     picture: (file) => fs.writeFileSync(file, adb('exec-out', 'screencap', '-p')),
     /** Records the screen while `act` runs. */
     async record(file, act) {
