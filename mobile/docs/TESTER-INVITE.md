@@ -1,7 +1,7 @@
 # Tester invite
 
-**Do not send this yet.** The links work only after the testers' group exists and Google has
-approved the closed test. See [PLAY-STORE.md](PLAY-STORE.md).
+Ready to send: the testers' group exists and Google has published the closed test. See
+[PLAY-STORE.md](PLAY-STORE.md).
 
 ---
 

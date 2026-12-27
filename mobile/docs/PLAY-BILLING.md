@@ -3,9 +3,10 @@
 From version 1.2.0 the Android app can sell the same packs as the website, through Google Play. Google does not
 allow another way to pay in the app, and the app must not mention that the website sells packs too.
 
-**State on 27 December 2026:** both conditions below are met, and 1.2.0 is on the internal testing track, which only
-the owner's two addresses can use. Everyone else has 1.1.0, which sells nothing. Nobody has bought a pack through
-Google Play yet, not even with a test card.
+**State on 27 December 2026:** both conditions below are met. 1.2.0 is on the internal testing track, which only the
+owner's two addresses can use, and was submitted to Google for the closed test. Until Google publishes it, the
+testers there have 1.1.0, which sells nothing. After that they can buy packs with real money. Nobody has bought a
+pack through Google Play yet, not even with a test card.
 
 The packs appear only when both are true:
 
@@ -54,15 +55,14 @@ Done on 27 December 2026:
   `npm run deploy:play -- KEY_FILE.json`, delete the file, and delete the old key in Google Cloud. The script checks the
   key with Google and never shows it. A new service account can get the answer 401 for the first minute.
 - The owner's two addresses are licence testers, so test purchases cost them nothing.
-- The new store text, data safety answers and content rating are saved and wait under *Publishing overview*.
+- The new store text, data safety answers and content rating were submitted for review together with
+  1.2.0 for the closed test.
 
 Still to do:
 
 1. **Owner:** install 1.2.0 from internal testing and buy a pack with Google's test card. The balance must go up at once.
 2. **Owner:** in *Manage account > Payments profile*, check that Google has a bank account to pay to, and accept the terms
    of the 15% service fee. Without them Google keeps a larger part.
-3. **Owner:** decide when 1.2.0 goes to the closed test and to Google for review. The changes that are
-   waiting describe 1.2.0, so send them together with it.
 
 To stop selling, make the products inactive in Play Console. Removing the setting from the server hides the packs
 too, but purchases that are still open could then not be added.

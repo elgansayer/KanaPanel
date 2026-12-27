@@ -12,9 +12,12 @@
 
 ## State on 27 December 2026
 
-**Google reviewed and published the closed test with 1.1.0. 1.2.0 is on internal testing only.** Under *Publishing
-overview* wait the store text, data safety answers and content rating for 1.2.0 and the reviewers' sign-in instructions. Send them
-together with 1.2.0: they say that the app sells packs.
+**Google reviewed and published the closed test with 1.1.0. 1.2.0 for the closed test is submitted for review**,
+together with its store text, data safety answers and content rating, and a second testers' group. Do not change
+the Alpha track or *Publishing overview* until Google has answered.
+
+While a content rating or data safety change waits, the console switches *Save for later* off, so all waiting
+changes can only be sent together.
 
 - [x] 1.2.0 (10200) is live on the internal testing track.
 - [x] Closed test (Alpha): all countries, the testers' group and 1.1.0 (10100) are saved.
@@ -22,6 +25,8 @@ together with 1.2.0: they say that the app sells packs.
   ML Kit, and the new store text and pictures. See [PLAY-CONSOLE-ANSWERS.md](PLAY-CONSOLE-ANSWERS.md).
 - [x] The website in *Store settings > Store listing contact details* is <https://kanapanel.com/>.
 - [x] The owner submitted the changes for review. This starts the closed test.
+- [x] 1.2.0 for the closed test is submitted for review.
+- [ ] Google publishes 1.2.0 on the closed test.
 - [ ] 12 real testers join the group, opt in and stay for 14 days in a row. Then apply for production.
 
 ## Publishing a version
