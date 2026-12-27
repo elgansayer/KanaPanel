@@ -1698,6 +1698,10 @@ async function startServer() {
   app.get('/robots.txt', (_req, res) => {
     res.type('text/plain').send('User-agent: *\nDisallow: /api/\nDisallow: /data/\nSitemap: https://kanapanel.com/sitemap.xml\n');
   });
+  // Proves to Bing and other search engines that a "this page changed" note (indexnow.org) is ours. Not a secret.
+  app.get('/d311bdb349733fb54c1b3005df311d7e.txt', (_req, res) => {
+    res.type('text/plain').send('d311bdb349733fb54c1b3005df311d7e');
+  });
   app.get('/sitemap.xml', (_req, res) => {
     const urls = ['', 'privacy', 'terms', 'support', 'account-deletion', 'app/privacy/'].map(
       (page) => `<url><loc>https://kanapanel.com/${page}</loc></url>`
