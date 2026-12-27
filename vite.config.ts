@@ -94,7 +94,7 @@ export default defineConfig(({ mode }) => {
           name: 'KanaPanel — Accessible Japanese Manga Reader',
           short_name: 'KanaPanel',
           description:
-            'Accessible vertical Japanese manga and PDF reader with spaced kana dialogue, high-contrast themes, and vocabulary study tools.',
+            'Manga reader for people with low vision and people learning Japanese. One panel at a time, with the words in large, spaced kana. AI reads the comics you add and can be wrong. Needs a Google sign-in, ages 18 and over.',
           theme_color: '#000000',
           background_color: '#000000',
           display: 'standalone',

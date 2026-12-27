@@ -1,5 +1,5 @@
 {
-  "name": "KanaPanel — Accessible Hybrid Manga Reader",
+  "name": "KanaPanel: manga reader with large text",
   "description": "Mobile-first accessible hybrid graphic-novel reader and Linux Python conversion pipeline for Japanese manga with spaced kana dialogue, high-contrast themes, and tap-to-zoom panels.",
   "requestFramePermissions": [],
   "majorCapabilities": [
