@@ -10,12 +10,13 @@
 | Internal test | <https://play.google.com/apps/internaltest/4700935305817789270> (only the owner's two addresses) |
 | Testers' group | <https://groups.google.com/g/kanapanel-testers> (anyone can join) |
 
-## State on 26 December 2026
+## State on 27 December 2026
 
-**Google reviewed and published the closed test with 1.1.0. 1.2.0 has not been uploaded.** A change to the reviewers'
-sign-in instructions waits under *Publishing overview*; it goes along with the next submission.
+**Google reviewed and published the closed test with 1.1.0. 1.2.0 is on internal testing only.** Under *Publishing
+overview* wait the store text and data safety answers for 1.2.0 and the reviewers' sign-in instructions. Send them
+together with 1.2.0: they say that the app sells packs.
 
-- [x] 1.1.0 (10100) is live on the internal testing track.
+- [x] 1.2.0 (10200) is live on the internal testing track.
 - [x] Closed test (Alpha): all countries, the testers' group and 1.1.0 (10100) are saved.
 - [x] For 1.1.0, saved in the console: target audience 18 and over, data safety with the diagnostics of
   ML Kit, and the new store text and pictures. See [PLAY-CONSOLE-ANSWERS.md](PLAY-CONSOLE-ANSWERS.md).
@@ -45,7 +46,7 @@ changesNotSentForReview must not be set", so an API upload can send everything t
 |---|---|
 | 1.0.1 (10001) | `026ca8dd00b212cbfe62ab1056be056739460746be0301445a03c32c0851285d` |
 | 1.1.0 (10100), on Play | `44b54c24125d1a1ab1b0fa3a6affda485550857b7ae3dfdd7ad6c4870c98277c` |
-| 1.2.0 (10200), not uploaded | `29f3d48a2d1709c7f1a10fcda5063c0d6abbf1d9726409ae8a5b227ebb6c2de8` |
+| 1.2.0 (10200), on Play | `29f3d48a2d1709c7f1a10fcda5063c0d6abbf1d9726409ae8a5b227ebb6c2de8` |
 
 Copies are in `~/.config/kanapanel/`.
 

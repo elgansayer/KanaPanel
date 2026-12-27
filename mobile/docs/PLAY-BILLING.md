@@ -3,7 +3,11 @@
 From version 1.2.0 the Android app can sell the same packs as the website, through Google Play. Google does not
 allow another way to pay in the app, and the app must not mention that the website sells packs too.
 
-**Selling is off.** The packs appear only when both are true:
+**State on 27 December 2026:** both conditions below are met, and 1.2.0 is on the internal testing track, which only
+the owner's two addresses can use. Everyone else has 1.1.0, which sells nothing. Nobody has bought a pack through
+Google Play yet, not even with a test card.
+
+The packs appear only when both are true:
 
 - the server has `GOOGLE_PLAY_SERVICE_ACCOUNT`, and
 - Google Play has active products with the IDs below.
@@ -29,29 +33,38 @@ One-time products, with multi-quantity off. The prices match `CREDIT_PACKS` in `
 
 | Product ID | Name | Description | Price |
 |---|---|---|---|
-| `kanapanel_credits_2` | 2 AI conversions | Convert 2 chapters with AI, up to 40 pages each | 1.99 USD |
-| `kanapanel_credits_5` | 5 AI conversions | Convert 5 chapters with AI, up to 40 pages each | 4.49 USD |
-| `kanapanel_credits_10` | 10 AI conversions | Convert 10 chapters with AI, up to 40 pages each | 7.99 USD |
-| `kanapanel_credits_20` | 20 AI conversions | Convert 20 chapters with AI, up to 40 pages each | 14.99 USD |
+| `kanapanel_credits_2` | 2 AI conversions | Convert 2 chapters of a comic with AI, up to 40 pages each | 1.99 USD |
+| `kanapanel_credits_5` | 5 AI conversions | Convert 5 chapters of a comic with AI, up to 40 pages each | 4.49 USD |
+| `kanapanel_credits_10` | 10 AI conversions | Convert 10 chapters of a comic with AI, up to 40 pages each | 7.99 USD |
+| `kanapanel_credits_20` | 20 AI conversions | Convert 20 chapters of a comic with AI, up to 40 pages each | 14.99 USD |
 
 Google keeps a part of each price as its fee.
 
 ## To start selling
 
-1. The payments profile exists already (*Manage account > Payments profile*). **Owner:** check that Google has a bank
-   account to pay to, and accept the terms of the 15% service fee there. Without them Google keeps a larger part.
-2. Upload the 1.2.0 bundle to internal testing, as in [PLAY-STORE.md](PLAY-STORE.md). Play Console lets nobody add
-   products before a bundle with the billing permission is there (seen on 26 December 2026).
-3. Add and activate the four products.
-4. Make a service account in Google Cloud for this server only, and turn on the *Google Play Android Developer API* in its
-   project. In Play Console, *Users and permissions*, invite it for KanaPanel only, with *View financial data, orders and
-   cancellation survey responses* and *Manage orders and subscriptions*. New permissions can take a day to work.
-5. Download its JSON key and run `npm run deploy:play -- KEY_FILE.json`. The script checks the key with Google, puts it on
-   the server and never shows it. Delete the file afterwards.
-6. Add the owner's address under *Settings > Licence testing*, install 1.2.0 from internal testing, and buy a pack with
-   Google's test card, which costs nothing. The balance must go up at once.
-7. Enter the answers for 1.2.0 from [PLAY-CONSOLE-ANSWERS.md](PLAY-CONSOLE-ANSWERS.md) and the new store text.
-8. **Owner:** decide when to send it to Google for review.
+Done on 27 December 2026:
+
+- 1.2.0 (10200) is on internal testing. Play Console lets nobody add products before a bundle with the billing
+  permission is there.
+- The four products are active in 174 countries. Google worked out the local prices from the dollar prices.
+- The service account `kanapanel-play-server` is in the Google Cloud project named KanaPanel. It has no Google Cloud
+  roles. In Play Console it can use KanaPanel only: *View financial data* and *Manage orders and
+  subscriptions*, with the two read-only permissions that Google ticks by itself.
+- Its key is in `app.env` on the server. To replace it, make a new JSON key, run
+  `npm run deploy:play -- KEY_FILE.json`, delete the file, and delete the old key in Google Cloud. The script checks the
+  key with Google and never shows it. A new service account can get the answer 401 for the first minute.
+- The owner's two addresses are licence testers, so test purchases cost them nothing.
+- The new store text and data safety answers are saved and wait under *Publishing overview*.
+
+Still to do:
+
+1. **Owner:** install 1.2.0 from internal testing and buy a pack with Google's test card. The balance must go up at once.
+2. **Owner:** agree to the terms of the International Age Rating Coalition (IARC), so that the content rating can be
+   answered again with "users can buy digital goods: Yes". See [PLAY-CONSOLE-ANSWERS.md](PLAY-CONSOLE-ANSWERS.md).
+3. **Owner:** in *Manage account > Payments profile*, check that Google has a bank account to pay to, and accept the terms
+   of the 15% service fee. Without them Google keeps a larger part.
+4. **Owner:** decide when 1.2.0 goes to the closed test and to Google for review. The store text and data safety answers
+   that are waiting describe 1.2.0, so send them together with it.
 
 To stop selling, make the products inactive in Play Console. Removing the setting from the server hides the packs
 too, but purchases that are still open could then not be added.
