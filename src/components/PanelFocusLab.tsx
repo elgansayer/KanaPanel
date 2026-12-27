@@ -563,7 +563,8 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
 
   const onKeyDownRef = useRef<(e: KeyboardEvent) => void>(() => {});
   onKeyDownRef.current = (e) => {
-    if (menuOpen) return;
+    // With Alt, Ctrl or Cmd they belong to the browser (Alt+Left is Back) or to a screen reader
+    if (menuOpen || e.altKey || e.ctrlKey || e.metaKey) return;
     // Another window is open on top and handles its own keys.
     if (document.querySelector('[role="dialog"]')) return;
     const target = e.target instanceof HTMLElement ? e.target : null;
@@ -1251,7 +1252,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
           <button
             type="button"
             data-testid="panel-lab-menu-btn"
-            aria-label="Panel Lab menu"
+            aria-label="Reader menu"
             aria-haspopup="dialog"
             onClick={() => setMenuOpen(true)}
             className={iconButton}

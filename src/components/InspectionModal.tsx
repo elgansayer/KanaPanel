@@ -95,6 +95,19 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
   }, [savedNote]);
   useEffect(() => setSavedNote(''), [target?.kind, target?.kana, speechNotice]);
 
+  // The window opens on its Close button, so a screen reader must be told the word and its meaning. It
+  // only speaks what changes after the window is there, so the text comes a moment later.
+  const open = target !== null;
+  const [spoken, setSpoken] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const timer = window.setTimeout(() => setSpoken(true), 300);
+    return () => {
+      window.clearTimeout(timer);
+      setSpoken(false);
+    };
+  }, [open]);
+
   // Two fingers change the text size, as in Options
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const pinchedScaleRef = useRef<number | null>(null);
@@ -111,7 +124,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
         pinchedScaleRef.current = null;
       },
     },
-    target !== null
+    open
   );
 
   if (!target) return null;
@@ -135,6 +148,8 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
   const canReport = STORE_BUILD && Boolean(target.translation) && showEnglish && !target.translating;
   const canTranslateAgain =
     Boolean(target.translation) && !target.translating && makers.translation !== 'kanapanel' && onRetryTranslation;
+
+  const meaning = showEnglish && !target.translating ? target.translation : '';
 
   const iconButton = 'min-h-[52px] min-w-[52px] rounded-xl border flex items-center justify-center shrink-0';
   const plain = {
@@ -283,6 +298,13 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
         </div>
       }
     >
+      <p role="status" className="sr-only">
+        {spoken && (
+          <>
+            <span lang="ja">{target.kana}</span>. {meaning}
+          </>
+        )}
+      </p>
       <div className="space-y-1.5">
         <p
           lang="ja"

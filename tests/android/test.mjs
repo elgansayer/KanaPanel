@@ -87,6 +87,8 @@ try {
   await words().filter({ hasText: 'にゃあ' }).waitFor();
   await phone.tap(page, words().getByRole('button', { name: 'にゃあ' }));
   await id('inspect-translation').filter({ hasText: 'meow' }).waitFor();
+  // The window opens on Close, so this is how a screen reader says the meaning
+  await page.getByRole('status').filter({ hasText: 'にゃあ. meow' }).waitFor({ state: 'attached' });
   await phone.tap(page, id('inspect-listen-btn'));
   await phone.tap(page, id('inspect-save-btn'));
   await id('inspect-saved-note').filter({ hasText: 'Saved to island' }).waitFor();
