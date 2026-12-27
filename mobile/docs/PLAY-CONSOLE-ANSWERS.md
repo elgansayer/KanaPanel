@@ -81,7 +81,7 @@ These go with the first version that can sell packs ([PLAY-BILLING.md](PLAY-BILL
 | Section | Answer | State on 27 December 2026 |
 |---|---|---|
 | Data safety: Purchase history | Collected, not shared, not ephemeral, optional. App functionality. | Saved |
-| Content rating: users can buy digital goods | Yes | Not entered. A new questionnaire needs the owner to accept the IARC terms. |
+| Content rating: users can buy digital goods | Yes. Random items: No. All other answers as before. | Saved. The owner accepted the IARC terms. The ratings did not change; they now say "In-app purchases". |
 | Store listing | The text in `fastlane/metadata/android/en-GB/full_description.txt`, which no longer says "no purchases" | Saved |
 
 The app gives Google Play a code made from the account ID (`setObfuscatedAccountId`). It is a user ID, which is

@@ -13,7 +13,7 @@
 ## State on 27 December 2026
 
 **Google reviewed and published the closed test with 1.1.0. 1.2.0 is on internal testing only.** Under *Publishing
-overview* wait the store text and data safety answers for 1.2.0 and the reviewers' sign-in instructions. Send them
+overview* wait the store text, data safety answers and content rating for 1.2.0 and the reviewers' sign-in instructions. Send them
 together with 1.2.0: they say that the app sells packs.
 
 - [x] 1.2.0 (10200) is live on the internal testing track.

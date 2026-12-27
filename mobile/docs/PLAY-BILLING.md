@@ -54,17 +54,15 @@ Done on 27 December 2026:
   `npm run deploy:play -- KEY_FILE.json`, delete the file, and delete the old key in Google Cloud. The script checks the
   key with Google and never shows it. A new service account can get the answer 401 for the first minute.
 - The owner's two addresses are licence testers, so test purchases cost them nothing.
-- The new store text and data safety answers are saved and wait under *Publishing overview*.
+- The new store text, data safety answers and content rating are saved and wait under *Publishing overview*.
 
 Still to do:
 
 1. **Owner:** install 1.2.0 from internal testing and buy a pack with Google's test card. The balance must go up at once.
-2. **Owner:** agree to the terms of the International Age Rating Coalition (IARC), so that the content rating can be
-   answered again with "users can buy digital goods: Yes". See [PLAY-CONSOLE-ANSWERS.md](PLAY-CONSOLE-ANSWERS.md).
-3. **Owner:** in *Manage account > Payments profile*, check that Google has a bank account to pay to, and accept the terms
+2. **Owner:** in *Manage account > Payments profile*, check that Google has a bank account to pay to, and accept the terms
    of the 15% service fee. Without them Google keeps a larger part.
-4. **Owner:** decide when 1.2.0 goes to the closed test and to Google for review. The store text and data safety answers
-   that are waiting describe 1.2.0, so send them together with it.
+3. **Owner:** decide when 1.2.0 goes to the closed test and to Google for review. The changes that are
+   waiting describe 1.2.0, so send them together with it.
 
 To stop selling, make the products inactive in Play Console. Removing the setting from the server hides the packs
 too, but purchases that are still open could then not be added.
