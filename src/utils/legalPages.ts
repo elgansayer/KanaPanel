@@ -78,7 +78,7 @@ export function renderPrivacyPolicyHtml(): string {
     <h2>3. Data Sharing &amp; Third-Party Processors</h2>
     <ul>
       <li><strong>Google Firebase &amp; Google Cloud:</strong> Authentication, Firestore database hosting, and Gemini AI processing (for OCR, translations of words, sentences and the lines of an open chapter, and text-to-speech pronunciation, when requested by signed-in users).</li>
-      <li><strong>Stripe:</strong> Secure payment processing when you choose to purchase an optional Cloud AI credit pack.</li>
+      <li><strong>Stripe:</strong> Secure payment processing when you choose to buy a pack or to give a tip.</li>
       <li><strong>PostHog:</strong> Error reports, usage counts and problem reports, as described below.</li>
       <li>We do <strong>not</strong> sell, rent, or broker user data to advertisers or third-party data brokers.</li>
     </ul>
@@ -98,7 +98,7 @@ export function renderPrivacyPolicyHtml(): string {
 
     <h2>5. Why We May Use Your Data</h2>
     <ul>
-      <li><strong>To give you what you asked for:</strong> your account, saving your place and words, the online features, and packs you buy.</li>
+      <li><strong>To give you what you asked for:</strong> your account, saving your place and words, the online features, and what you buy.</li>
       <li><strong>Because you agreed:</strong> error reports and usage counts. You can take this back at any time in the options.</li>
       <li><strong>Because we have a fair reason:</strong> keeping KanaPanel safe, counting the free conversions, making backups, and dealing with problems and complaints that are reported to us.</li>
       <li><strong>Because the law asks for it:</strong> records of payments.</li>
@@ -143,7 +143,8 @@ export function renderTermsOfUseHtml(): string {
     <h2>5. Cloud AI Credits &amp; Unlimited Local Processing</h2>
     <ul>
       <li>Pre-processed Python manga folders can be uploaded <strong>unlimited times for free</strong> (subject only to fair anti-abuse rate limits).</li>
-      <li>Each verified account includes <strong>1 free Cloud AI conversion</strong> (one chapter). You can also use your own Google Gemini key, which Google bills to you directly. Optional one-time credit packs (+2, +5, +10, or +20 comics) are offered strictly to help cover out-of-pocket cloud server and AI OCR costs.</li>
+      <li>Each verified account includes <strong>1 free Cloud AI conversion</strong> (one chapter). You can also use your own Google Gemini key, which Google bills to you directly. On the website you can also buy one-time packs, which help pay for the AI and the server.</li>
+      <li>A <strong>tip</strong> is a one-time payment that you choose to make. It adds nothing to your account.</li>
       <li>If Cloud AI OCR fails to process a comic due to a server error, your reserved credit is automatically refunded to your balance.</li>
       <li>Purchases follow the consumer refund laws that apply to you.</li>
     </ul>
@@ -181,7 +182,7 @@ export function renderAccountDeletionHtml(): string {
     </ul>
 
     <h2>Data Retained for Legal &amp; Accounting Compliance</h2>
-    <p>If you purchased an optional Cloud AI credit pack, Stripe retains minimal billing receipts as required by tax and financial regulations. We also keep the number of Cloud AI conversions used, stored with a code made from your Google account ID, so that deleting an account does not reset it. No reading history or uploaded comics are kept, except in backups of our server, for up to 30 days.</p>
+    <p>If you paid for a pack or a tip, Stripe retains minimal billing receipts as required by tax and financial regulations. We also keep the number of Cloud AI conversions used, stored with a code made from your Google account ID, so that deleting an account does not reset it. No reading history or uploaded comics are kept, except in backups of our server, for up to 30 days.</p>
     `
   );
 }

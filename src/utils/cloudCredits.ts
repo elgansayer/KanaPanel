@@ -52,6 +52,12 @@ export const CREDIT_PACKS: readonly CreditPackDefinition[] = [
   },
 ] as const;
 
+/** The monthly plan: a pack that Stripe sells again each month until the reader stops it. Only on the website. */
+export const MONTHLY_PLAN = { id: 'monthly', credits: 10, priceCents: 499, priceDisplay: '$4.99' } as const;
+
+/** What a reader can give, in dollars. A tip adds nothing to the account. Only on the website. */
+export const TIPS: readonly number[] = [3, 5, 10];
+
 export function getCreditPackById(packId: string): CreditPackDefinition | null {
   return CREDIT_PACKS.find((p) => p.id === packId) ?? null;
 }
@@ -63,6 +69,14 @@ export interface UserCloudCreditRecord {
   updatedAt: string;
   /** Free tries left for pages that a paid conversion could not read, by a hash of their address. */
   pageRetries?: Record<string, number>;
+  /** By Stripe's subscription ID. More than one only if somebody paid on two pages at the same time. */
+  plans?: Record<string, PlanTerm>;
+}
+
+export interface PlanTerm {
+  /** When the next month is paid for, or when the plan ends if it is stopping. */
+  until: string;
+  stopping: boolean;
 }
 
 export interface CloudQuotaSnapshot {
@@ -77,7 +91,7 @@ export interface CloudQuotaSnapshot {
 
 interface CreditGrant {
   uid: string;
-  packId: CreditPackId;
+  packId: CreditPackId | typeof MONTHLY_PLAN.id;
   credits: number;
   provider: 'stripe';
   grantedAt: string;
@@ -135,7 +149,7 @@ export type CreditGrantOutcome =
 /**
  * Server-authoritative ledger enforcing:
  * - 1 free Cloud AI comic conversion per Google account (see `creditAccountId`)
- * - Paid credit top-up packs (+2, +5, +10, +20) verified strictly server-side
+ * - Paid credit top-up packs (+2, +5, +10, +20) and the monthly plan, verified strictly server-side
  * - Idempotent payment ref tracking so duplicate Stripe webhooks / Play verifications never double-credit
  * - Atomic disk persistence with mode 0o600
  */
@@ -194,6 +208,7 @@ export class CloudCreditLedger {
         totalProcessed: Math.max(0, Math.floor(existing.totalProcessed || 0)),
         updatedAt: existing.updatedAt || new Date().toISOString(),
         pageRetries: { ...existing.pageRetries },
+        ...(existing.plans ? { plans: { ...existing.plans } } : {}),
       };
     }
     return {
@@ -237,12 +252,34 @@ export class CloudCreditLedger {
       totalProcessed: from.totalProcessed + to.totalProcessed,
       updatedAt: new Date().toISOString(),
       pageRetries: { ...from.pageRetries, ...to.pageRetries },
+      ...(from.plans || to.plans ? { plans: { ...from.plans, ...to.plans } } : {}),
     };
     delete this.state.users[uid];
     for (const grant of Object.values(this.state.processedPaymentRefs)) {
       if (grant.uid === uid) grant.uid = accountId;
     }
     this.persistToDisk();
+  }
+
+  /** Remembers how long a monthly plan runs. Null when it has ended. */
+  setPlan(accountId: string, subscriptionId: string, term: PlanTerm | null): void {
+    const rec = this.ensureRecord(accountId);
+    const { [subscriptionId]: _before, ...plans } = rec.plans ?? {};
+    if (term) plans[subscriptionId] = term;
+    this.state.users[accountId] = { ...rec, plans, updatedAt: new Date().toISOString() };
+    this.persistToDisk();
+  }
+
+  planIds(accountId: string): string[] {
+    return Object.keys(this.ensureRecord(accountId).plans ?? {});
+  }
+
+  /** The monthly plan of a reader, or null. Of two plans, the one that goes on counts. */
+  getPlan(accountId: string, now = Date.now()): PlanTerm | null {
+    const running = Object.values(this.ensureRecord(accountId).plans ?? {}).filter(
+      (plan) => !plan.stopping || Date.parse(plan.until) > now
+    );
+    return running.find((plan) => !plan.stopping) ?? running[0] ?? null;
   }
 
   /** Takes a credit for reading these pages, or a free try if every one of them still has one. */
@@ -333,7 +370,7 @@ export class CloudCreditLedger {
 
   grantPurchasedCredits(params: {
     uid: string;
-    packId: CreditPackId;
+    packId: CreditPackId | typeof MONTHLY_PLAN.id;
     paymentRef: string;
     provider: 'stripe';
     paymentIntent?: string;
@@ -348,7 +385,7 @@ export class CloudCreditLedger {
       return { ok: false, error: 'Invalid payment reference.' };
     }
 
-    const pack = getCreditPackById(params.packId);
+    const pack = params.packId === MONTHLY_PLAN.id ? MONTHLY_PLAN : getCreditPackById(params.packId);
     if (!pack) {
       return { ok: false, error: 'Unknown credit pack.' };
     }

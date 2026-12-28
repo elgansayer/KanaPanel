@@ -57,11 +57,34 @@ The website shows its packs when `STRIPE_SECRET_KEY` is in `app.env`. In Stripe,
 - `charge.refunded` and `charge.dispute.funds_withdrawn` remove those that are not used yet.
 - `charge.dispute.funds_reinstated` gives them back.
 
+A restricted key needs write access to Checkout Sessions.
+
 Then run `npm run deploy:stripe`. It asks for the live key and the webhook's secret, checks the key with Stripe, puts
 both on the server and restarts the app. To stop selling, remove both lines from `app.env` and run
 `docker compose up -d` on the server. The prices are in `src/utils/cloudCredits.ts`.
 
+A tip is a payment that adds nothing. Do not call it a donation: Stripe allows that word only for a charitable purpose.
+
+The prices should stay low and still pay for themselves. Worked out on 28 December 2026: Gemini costs about 1 cent for a
+page, so 20 to 35 cents for a usual chapter and about 40 cents for 40 pages. Stripe takes 2.9% and 30 cents. The rest
+pays for the server, the voices, the word meanings and the free conversions. A chapter from a link can have 80 pages and
+then costs about 80 cents.
+
 The Android app sells nothing. It says in words that the website sells packs, and packs bought there work in the app.
+
+### The monthly plan
+
+The plan (10 conversions each month for $4.99) is built and tested, but not for sale. Before it is:
+
+1. Add the events `invoice.paid`, `customer.subscription.updated` and `customer.subscription.deleted` to the webhook.
+   Without them, somebody could pay each month and get conversions for the first month only.
+2. Give a restricted key write access to Subscriptions, and read access to Invoices and Payment Intents.
+3. Say in `src/utils/legalPages.ts`, `src/components/AccountLegalModal.tsx` and `site/index.html` that the plan renews by
+   itself, how to stop it, what happens to unused conversions, and that deleting the account ends it.
+4. Put `SELL_MONTHLY_PLAN=true` in `app.env` and release.
+
+A reader stops the plan with one button in the upload window or under *Account, Profile*. Stripe takes 0.7% more for a
+plan, so about $4.50 of $4.99 is left, and ten usual chapters cost $2 to $3.50.
 
 ## Backups
 

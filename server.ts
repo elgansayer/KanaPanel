@@ -91,11 +91,14 @@ import {
   CloudCreditLedger,
   creditAccountId,
   CREDIT_PACKS,
+  MONTHLY_PLAN,
+  TIPS,
   getCreditPackById,
   readStripeEvent,
   stripePaymentIntentId,
   verifyStripeWebhookSignature,
 } from './src/utils/cloudCredits.ts';
+import { StripePlans } from './src/utils/stripePlan.ts';
 import { isPlayStoreModeFlag } from './src/utils/moderationHelper.ts';
 import {
   createUploadStore,
@@ -186,6 +189,9 @@ const ALLOWED_CORS_ORIGINS = parseAllowedOrigins(process.env.ALLOWED_ORIGINS, pr
 const rateLimiter = new SlidingWindowRateLimiter(10_000);
 // Only the tests change this, to use a pretend Stripe.
 const STRIPE_API_BASE = (process.env.STRIPE_API_BASE || 'https://api.stripe.com').trim();
+// Off until the owner decides to sell the monthly plan. See deploy/README.md.
+const SELL_MONTHLY_PLAN = process.env.SELL_MONTHLY_PLAN === 'true';
+const stripePlans = new StripePlans(cloudCreditLedger, STRIPE_API_BASE, () => (process.env.STRIPE_SECRET_KEY || '').trim());
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
@@ -1612,7 +1618,7 @@ async function startServer() {
   app.post(
     '/api/billing/stripe-webhook',
     express.raw({ type: 'application/json', limit: '256kb' }),
-    (req, res) => {
+    async (req, res) => {
       const webhookSecret = (process.env.STRIPE_WEBHOOK_SECRET || '').trim();
       if (!webhookSecret) {
         res.status(503).json({ error: 'Stripe webhook is not configured on this server.' });
@@ -1651,6 +1657,17 @@ async function startServer() {
         if (granted.ok === false) console.error(`Stripe payment ${action.sessionId} gave no credits: ${granted.error}`);
       } else if (action?.type === 'reverse') {
         cloudCreditLedger.reversePayment(action.paymentIntent, action);
+      }
+
+      const { id } = ((event.data as Record<string, unknown> | undefined)?.object ?? {}) as Record<string, unknown>;
+      try {
+        if (event.type === 'invoice.paid') await stripePlans.addPaidMonth(id);
+        else if (String(event.type).startsWith('customer.subscription.')) await stripePlans.refresh(id);
+      } catch (err) {
+        console.error(`Stripe event ${event.type} could not be handled:`, err);
+        // Stripe sends the event again later
+        res.sendStatus(500);
+        return;
       }
 
       res.json({ received: true });
@@ -1812,6 +1829,13 @@ async function startServer() {
         priceDisplay: p.priceDisplay,
         popular: Boolean(p.popular),
       })),
+      monthlyPlan: {
+        credits: MONTHLY_PLAN.credits,
+        priceDisplay: MONTHLY_PLAN.priceDisplay,
+        forSale: SELL_MONTHLY_PLAN,
+        current: cloudCreditLedger.getPlan(verifiedUser.accountId),
+      },
+      tips: TIPS,
       billingProviders: {
         stripeEnabled,
       },
@@ -1850,39 +1874,57 @@ async function startServer() {
     }
 
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const packId = typeof body.packId === 'string' ? body.packId.trim() : '';
-    const pack = getCreditPackById(packId);
-    if (!pack) {
+    const pack = getCreditPackById(typeof body.packId === 'string' ? body.packId.trim() : '');
+    const tip = TIPS.find((dollars) => dollars === body.tip);
+    const monthly = SELL_MONTHLY_PLAN && body.packId === MONTHLY_PLAN.id;
+    if (!pack && !tip && !monthly) {
       res.status(400).json({ error: 'Please select a valid credit pack (+2, +5, +10, or +20 comics).' });
+      return;
+    }
+    if (monthly && cloudCreditLedger.getPlan(verifiedUser.accountId)) {
+      res.status(409).json({ error: 'You have the monthly plan already. Nothing was paid.' });
       return;
     }
 
     const baseOrigin = resolveServerBaseOrigin(req);
     const params = new URLSearchParams();
-    params.set('mode', 'payment');
+    params.set('mode', monthly ? 'subscription' : 'payment');
     params.set('client_reference_id', verifiedUser.uid);
     params.set('success_url', `${baseOrigin}/app?billing=success&session_id={CHECKOUT_SESSION_ID}`);
     params.set('cancel_url', `${baseOrigin}/app?billing=cancelled`);
     params.set('metadata[uid]', verifiedUser.uid);
-    params.set('metadata[packId]', pack.id);
-    params.set('metadata[credits]', String(pack.credits));
-
-    const configuredPriceId = (process.env[pack.stripePriceEnvVar] || '').trim();
-    if (configuredPriceId && /^price_[a-zA-Z0-9]+$/.test(configuredPriceId)) {
-      params.set('line_items[0][price]', configuredPriceId);
-      params.set('line_items[0][quantity]', '1');
-    } else {
+    params.set('line_items[0][quantity]', '1');
+    const sell = (cents: number, name: string, description: string) => {
       params.set('line_items[0][price_data][currency]', 'usd');
-      params.set('line_items[0][price_data][unit_amount]', String(pack.priceCents));
-      params.set(
-        'line_items[0][price_data][product_data][name]',
-        `KanaPanel: ${pack.credits} AI conversions`
+      params.set('line_items[0][price_data][unit_amount]', String(cents));
+      params.set('line_items[0][price_data][product_data][name]', name);
+      params.set('line_items[0][price_data][product_data][description]', description);
+    };
+
+    if (pack) {
+      params.set('metadata[packId]', pack.id);
+      params.set('metadata[credits]', String(pack.credits));
+      const configuredPriceId = (process.env[pack.stripePriceEnvVar] || '').trim();
+      if (/^price_[a-zA-Z0-9]+$/.test(configuredPriceId)) params.set('line_items[0][price]', configuredPriceId);
+      else {
+        sell(
+          pack.priceCents,
+          `KanaPanel: ${pack.credits} AI conversions`,
+          `Adds ${pack.credits} AI conversions. We are not trying to make money: this helps pay for the AI and the server.`
+        );
+      }
+    } else if (monthly) {
+      sell(
+        MONTHLY_PLAN.priceCents,
+        `KanaPanel: ${MONTHLY_PLAN.credits} AI conversions each month`,
+        `Adds ${MONTHLY_PLAN.credits} AI conversions each month until you stop it in KanaPanel. You keep those you have not used.`
       );
-      params.set(
-        'line_items[0][price_data][product_data][description]',
-        `Adds ${pack.credits} AI conversions. We are not trying to make money: this helps pay for the AI and the server.`
-      );
-      params.set('line_items[0][quantity]', '1');
+      params.set('line_items[0][price_data][recurring][interval]', 'month');
+      // Every invoice of the plan carries this, also after the reader has a new Firebase user ID
+      params.set('subscription_data[metadata][accountId]', verifiedUser.accountId);
+    } else if (tip) {
+      params.set('metadata[tip]', String(tip));
+      sell(tip * 100, 'A tip for KanaPanel', 'Helps pay for the AI and the server. It adds nothing to your account.');
     }
 
     try {
@@ -1968,36 +2010,73 @@ async function startServer() {
         return;
       }
 
-      const pack = getCreditPackById(packId);
-      if (!pack) {
-        res.status(400).json({ error: 'Unknown credit pack in payment metadata.' });
+      res.setHeader('Cache-Control', 'no-store');
+      if (typeof metadata.tip === 'string') {
+        res.json({ ok: true, tip: true });
         return;
       }
 
-      const userIsAdmin = isAdminUser(verifiedUser, ADMIN_EMAILS);
-      const granted = cloudCreditLedger.grantPurchasedCredits({
-        uid: verifiedUser.accountId,
-        packId: pack.id,
-        paymentRef: sessionId,
-        provider: 'stripe',
-        paymentIntent: stripePaymentIntentId(session.payment_intent),
-        isAdmin: userIsAdmin,
-      });
+      const pack = getCreditPackById(packId);
+      const granted = pack
+        ? cloudCreditLedger.grantPurchasedCredits({
+            uid: verifiedUser.accountId,
+            packId: pack.id,
+            paymentRef: sessionId,
+            provider: 'stripe',
+            paymentIntent: stripePaymentIntentId(session.payment_intent),
+            isAdmin: isAdminUser(verifiedUser, ADMIN_EMAILS),
+          })
+        : session.mode === 'subscription'
+          ? await stripePlans.addPaidMonth(session.invoice)
+          : null;
+      if (!granted) {
+        res.status(400).json({ error: 'Unknown credit pack in payment metadata.' });
+        return;
+      }
       if (granted.ok === false) {
         res.status(400).json({ error: granted.error });
         return;
       }
 
-      res.setHeader('Cache-Control', 'no-store');
       res.json({
         ok: true,
         alreadyProcessed: granted.alreadyProcessed,
         creditsAdded: granted.creditsAdded,
-        packLabel: pack.label,
         quota: granted.quota,
       });
     } catch {
       res.status(502).json({ error: 'Unable to verify payment with Stripe right now.' });
+    }
+  });
+
+  // Stops the monthly plan at the end of the month that is paid for, or lets it go on after all
+  app.post('/api/billing/plan', async (req, res) => {
+    const verifiedUser = await requireVerifiedUser(req, res, 'Sign in with Google to change your monthly plan.');
+    if (!verifiedUser) return;
+    const { stopping } = (req.body ?? {}) as Record<string, unknown>;
+    if (typeof stopping !== 'boolean') {
+      res.sendStatus(400);
+      return;
+    }
+    if (
+      !enforceRateLimit(
+        res,
+        `billing:plan:${verifiedUser.accountId}`,
+        30,
+        HOUR_MS,
+        'Too many changes. Please wait a moment and try again.'
+      )
+    ) {
+      return;
+    }
+    try {
+      await stripePlans.setStopping(verifiedUser.accountId, stopping);
+      res.json({ current: cloudCreditLedger.getPlan(verifiedUser.accountId) });
+    } catch (err) {
+      console.error('The monthly plan could not be changed:', err);
+      res.status(502).json({
+        error: 'Your monthly plan could not be changed now. Please try again.',
+      });
     }
   });
 
@@ -3619,6 +3698,8 @@ async function startServer() {
     const verifiedUser = await requireVerifiedUser(req, res, 'Sign in with Google to delete your comics.');
     if (!verifiedUser) return;
     try {
+      // Only somebody who deletes their account comes here, and nobody could stop their plan after that
+      await stripePlans.endNow(verifiedUser.accountId);
       await uploadStore.deleteUser(verifiedUser.uid);
       res.json({ ok: true });
     } catch {

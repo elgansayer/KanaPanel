@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   AlertTriangle,
@@ -11,7 +11,11 @@ import {
 
 import { StorePrivacyText, StoreTermsText } from '../native/StoreLegalText';
 import { STORE_BUILD } from '../native/storeBuild';
+import { getFirebaseAuthHeaders } from '../firebase';
+import type { MonthlyPlanInfo } from '../types/reader';
+import { resolveApiUrl } from '../utils/profileStorage';
 import { ConfirmButton } from './ConfirmButton';
+import { MonthlyPlan } from './MonthlyPlan';
 import { Sheet } from './Sheet';
 import { EnglishText } from '../i18n/EnglishText';
 import { t } from '../i18n/messages';
@@ -49,6 +53,26 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
   const [clearMessage, setClearMessage] = useState('');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const [plan, setPlan] = useState<MonthlyPlanInfo | null>(null);
+
+  useEffect(() => {
+    if (STORE_BUILD || !user) {
+      setPlan(null);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const res = await fetch(resolveApiUrl('/api/upload/quota'), { headers: await getFirebaseAuthHeaders() });
+      const data = (await res.json()) as { monthlyPlan?: MonthlyPlanInfo };
+      if (!cancelled) setPlan(data.monthlyPlan ?? null);
+    })().catch(() => {
+      // The upload window shows the plan too
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   const handleClearLocal = async () => {
     setClearMessage(t('Clearing...'));
@@ -180,6 +204,15 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                 </p>
               </div>
 
+              {plan?.current && (
+                <div
+                  className="rounded-2xl border p-4"
+                  style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
+                >
+                  <MonthlyPlan plan={plan.current} credits={plan.credits} onChange={(current) => setPlan({ ...plan, current })} />
+                </div>
+              )}
+
               {/* Permanent Account & Cloud Data Deletion (App Store Requirement 5.1.1(v)) */}
               {user && (
                 <div
@@ -303,7 +336,7 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
               <section className="space-y-1.5">
                 <h4 className="text-sm font-bold">Payments</h4>
                 <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                  Stripe takes the payment for packs, so we never see your card. We keep which pack was bought and when.
+                  Stripe takes the payment for packs and tips, so we never see your card. We keep which pack was bought and when.
                 </p>
               </section>
 
@@ -350,7 +383,7 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
               <section className="space-y-1.5">
                 <h4 className="text-sm font-bold">3. Cloud AI Credits & Refunds on Failed Jobs</h4>
                 <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                  Pre-processed Python uploads are unlimited and free forever. Cloud AI PDF/image processing includes 1 free conversion per account. We are not trying to make money, but we pay for the AI and the server each time a comic is converted. Optional one-time credit packs help pay for that. If a Cloud AI conversion fails due to a server or OCR error, your credit is automatically refunded to your account balance. If a payment is refunded, or your bank takes it back, the unused credits it paid for are removed.
+                  Pre-processed Python uploads are unlimited and free forever. Cloud AI PDF/image processing includes 1 free conversion per account. We are not trying to make money, but we pay for the AI and the server each time a comic is converted. Optional one-time credit packs help pay for that. A tip is optional and adds nothing to your account. If a Cloud AI conversion fails due to a server or OCR error, your credit is automatically refunded to your account balance. If a payment is refunded, or your bank takes it back, the unused credits it paid for are removed.
                 </p>
               </section>
 

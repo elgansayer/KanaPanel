@@ -303,3 +303,17 @@ export interface CreditPackInfo {
   popular?: boolean;
 }
 
+export interface MonthlyPlanTerm {
+  /** When the next month is paid for, or when the plan ends if it is stopping. */
+  until: string;
+  stopping: boolean;
+}
+
+/** The monthly plan, whether the website sells it now, and the reader's own one if they have it. */
+export interface MonthlyPlanInfo {
+  credits: number;
+  priceDisplay: string;
+  forSale: boolean;
+  current: MonthlyPlanTerm | null;
+}
+

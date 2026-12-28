@@ -11,6 +11,7 @@ import {
   CREDIT_PACKS,
   FREE_CLOUD_OCR_LIMIT,
   getCreditPackById,
+  MONTHLY_PLAN,
   readStripeEvent,
   verifyStripeWebhookSignature,
 } from './cloudCredits.ts';
@@ -230,6 +231,41 @@ describe('CloudCreditLedger', () => {
       buy('user-c', 4);
       buy('user-c', 4);
       assert.equal(paid('user-c'), 0);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('adds each paid month once, takes a refunded one back, and keeps the plan when the user ID changes', () => {
+    const { dir, file } = makeTempLedgerPath();
+    try {
+      const ledger = new CloudCreditLedger(file);
+      const month = (n: number) =>
+        ledger.grantPurchasedCredits({ uid: 'g_a', packId: MONTHLY_PLAN.id, paymentRef: `in_${n}`, provider: 'stripe', paymentIntent: `pi_month${n}` });
+      assert.equal(month(1).ok, true);
+      month(1);
+      month(2);
+      assert.equal(ledger.getQuota('g_a').paidCredits, 2 * MONTHLY_PLAN.credits, 'what is left of a month stays');
+      ledger.reversePayment('pi_month2', { refunded: 1 });
+      assert.equal(ledger.getQuota('g_a').paidCredits, MONTHLY_PLAN.credits);
+
+      const now = Date.parse('2027-01-10');
+      const until = '2027-01-28T00:00:00.000Z';
+      assert.equal(ledger.getPlan('g_a', now), null);
+      ledger.setPlan('g_a', 'sub_1', { until, stopping: false });
+      ledger.reserveCredit('g_a');
+      ledger.grantPurchasedCredits({ uid: 'new-uid', packId: 'pack_2', paymentRef: 'cs_1', provider: 'stripe' });
+      ledger.adoptRecord('new-uid', 'g_a');
+      const reloaded = new CloudCreditLedger(file);
+      assert.deepEqual(reloaded.getPlan('g_a', now), { until, stopping: false });
+
+      // Two plans, paid for on two pages at the same time
+      reloaded.setPlan('g_a', 'sub_2', { until, stopping: true });
+      assert.equal(reloaded.getPlan('g_a', now)?.stopping, false, 'the plan that goes on counts');
+      assert.deepEqual(reloaded.planIds('g_a'), ['sub_1', 'sub_2']);
+      reloaded.setPlan('g_a', 'sub_1', null);
+      assert.equal(reloaded.getPlan('g_a', now)?.stopping, true);
+      assert.equal(reloaded.getPlan('g_a', Date.parse('2027-01-29')), null, 'a stopped plan is over after its last day');
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

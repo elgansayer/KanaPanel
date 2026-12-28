@@ -1176,11 +1176,14 @@ export default function App() {
             ok?: boolean;
             creditsAdded?: number;
             alreadyProcessed?: boolean;
+            tip?: boolean;
             error?: string;
           };
           if (res.ok && data.ok) {
             setActionNotice({
-              message: data.alreadyProcessed
+              message: data.tip
+                ? t('Thank you for your tip! It helps pay for the AI and the server.')
+                : data.alreadyProcessed
                 ? t('Your AI conversions were added already. Thank you for helping to pay for the server!')
                 : t('Thank you for helping to pay for the server! AI conversions added: {creditsAdded}', { creditsAdded: data.creditsAdded ?? 0 }),
             });

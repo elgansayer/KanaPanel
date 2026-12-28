@@ -15,11 +15,13 @@ import type {
   ChapterData,
   CloudQuotaStatus,
   CreditPackInfo,
+  MonthlyPlanInfo,
   SeriesEntry,
   SeriesManifest,
 } from '../types/reader';
 import { comicSlug } from '../native/comicImport';
 import { resolveApiUrl } from '../utils/profileStorage';
+import { MonthlyPlan } from './MonthlyPlan';
 import { getFirebaseAuthHeaders } from '../firebase';
 import { notifyInBackground, runConversion, type ConversionProgress } from '../utils/conversionClient';
 import { useOwnKey } from '../utils/ownKeys';
@@ -103,10 +105,13 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   const [quota, setQuota] = useState<CloudQuotaStatus | null>(null);
   const [packs, setPacks] = useState<CreditPackInfo[]>(DEFAULT_CREDIT_PACKS);
   const [stripeEnabled, setStripeEnabled] = useState(false);
+  const [monthlyPlan, setMonthlyPlan] = useState<MonthlyPlanInfo | null>(null);
+  const [tips, setTips] = useState<number[]>([]);
   const [progress, setProgress] = useState<ConversionProgress>({ done: 0, total: 0 });
   const ownKey = useOwnKey('gemini');
   const [loadingQuota, setLoadingQuota] = useState(false);
-  const [purchasingPackId, setPurchasingPackId] = useState<string | null>(null);
+  /** The button that is opening Stripe's page. */
+  const [opening, setOpening] = useState<string | null>(null);
   const [billingNotice, setBillingNotice] = useState<string | null>(null);
 
   const fetchQuota = useCallback(async () => {
@@ -125,10 +130,14 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
           quota?: CloudQuotaStatus;
           packs?: CreditPackInfo[];
           billingProviders?: { stripeEnabled: boolean };
+          monthlyPlan?: MonthlyPlanInfo;
+          tips?: number[];
         };
         if (data.quota) setQuota(data.quota);
         if (Array.isArray(data.packs) && data.packs.length > 0) setPacks(data.packs);
         setStripeEnabled(Boolean(data.billingProviders?.stripeEnabled));
+        setMonthlyPlan(data.monthlyPlan ?? null);
+        setTips(data.tips ?? []);
       }
     } catch {
       // Keep defaults on transient offline state
@@ -152,7 +161,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     !quota.isUnlimitedAdmin &&
     quota.totalRemaining <= 0;
 
-  const handlePurchasePack = async (pack: CreditPackInfo) => {
+  const pay = async (what: { packId: string } | { tip: number }) => {
     setError(null);
     setBillingNotice(null);
 
@@ -161,14 +170,14 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       return;
     }
 
-    setPurchasingPackId(pack.id);
+    setOpening('tip' in what ? `tip-${what.tip}` : what.packId);
     try {
       const authHeaders = await getFirebaseAuthHeaders();
 
       const res = await fetch(resolveApiUrl('/api/billing/create-checkout-session'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders },
-        body: JSON.stringify({ packId: pack.id }),
+        body: JSON.stringify(what),
       });
       const payload = (await res.json()) as { checkoutUrl?: string; error?: string; code?: string };
       if (!res.ok || !payload.checkoutUrl) {
@@ -186,7 +195,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         err instanceof Error ? err.message : t('Unable to start checkout right now. Please try again.')
       );
     } finally {
-      setPurchasingPackId(null);
+      setOpening(null);
     }
   };
 
@@ -508,6 +517,14 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 </p>
               </div>
 
+              {monthlyPlan?.current && (
+                <MonthlyPlan
+                  plan={monthlyPlan.current}
+                  credits={monthlyPlan.credits}
+                  onChange={(current) => setMonthlyPlan({ ...monthlyPlan, current })}
+                />
+              )}
+
               {!ownKey && stripeEnabled && (
                 <div className="space-y-2">
                   <h4 className="text-sm font-bold">{t('Add conversions')}</h4>
@@ -519,19 +536,68 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                       <button
                         key={pack.id}
                         type="button"
-                        disabled={uploading || purchasingPackId !== null}
+                        disabled={uploading || opening !== null}
                         data-testid={`buy-credit-pack-${pack.credits}`}
-                        onClick={() => void handlePurchasePack(pack)}
+                        onClick={() => void pay({ packId: pack.id })}
                         className="min-h-[64px] p-2.5 rounded-xl border text-start disabled:opacity-55"
                         style={{ borderColor: 'var(--reader-text-muted)', backgroundColor: 'var(--reader-bg)' }}
                       >
                         <span className="block text-sm font-bold tabular-nums">{t('Chapters: {count}', { count: `+${pack.credits}` })}</span>
                         <span className="block text-sm tabular-nums" style={{ color: 'var(--reader-text-muted)' }}>
-                          {purchasingPackId === pack.id ? t('Opening...') : pack.priceDisplay}
+                          {opening === pack.id ? t('Opening...') : pack.priceDisplay}
                         </span>
                       </button>
                     ))}
                   </div>
+                  {monthlyPlan?.forSale && !monthlyPlan.current && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={uploading || opening !== null}
+                        data-testid="buy-monthly-plan"
+                        onClick={() => void pay({ packId: 'monthly' })}
+                        className="w-full min-h-[64px] p-2.5 rounded-xl border text-start disabled:opacity-55"
+                        style={{ borderColor: 'var(--reader-text-muted)', backgroundColor: 'var(--reader-bg)' }}
+                      >
+                        <span className="block text-sm font-bold tabular-nums">
+                          {t('Chapters each month: {count}', { count: `+${monthlyPlan.credits}` })}
+                        </span>
+                        <span className="block text-sm tabular-nums" style={{ color: 'var(--reader-text-muted)' }}>
+                          {opening === 'monthly' ? t('Opening...') : t('{price} each month', { price: monthlyPlan.priceDisplay })}
+                        </span>
+                      </button>
+                      <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+                        {t('For readers who convert a lot. You pay again each month until you stop it here, with one button. Conversions you have not used stay yours.')}
+                      </p>
+                    </>
+                  )}
+                  {tips.length > 0 && (
+                    <details data-testid="tips">
+                      <summary className="min-h-[48px] flex items-center text-sm font-bold underline underline-offset-4 cursor-pointer">
+                        {t('Give a tip')}
+                      </summary>
+                      <div className="space-y-2">
+                        <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+                          {t('A tip helps pay for the AI and the server. You pay once, and it adds nothing to your account.')}
+                        </p>
+                        <div className="grid grid-cols-3 gap-2">
+                          {tips.map((dollars) => (
+                            <button
+                              key={dollars}
+                              type="button"
+                              disabled={uploading || opening !== null}
+                              data-testid={`tip-${dollars}`}
+                              onClick={() => void pay({ tip: dollars })}
+                              className="min-h-[48px] p-2.5 rounded-xl border text-sm font-bold tabular-nums disabled:opacity-55"
+                              style={{ borderColor: 'var(--reader-text-muted)', backgroundColor: 'var(--reader-bg)' }}
+                            >
+                              {opening === `tip-${dollars}` ? t('Opening...') : `$${dollars}`}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </details>
+                  )}
                   {billingNotice && (
                     <p role="status" data-testid="billing-notice" className="text-sm font-bold">
                       {t(billingNotice)}
