@@ -140,11 +140,11 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
 
       {mine.length > 0 && list(mine)}
 
+      {linkComics && <LinkComicsNote />}
+
       <FreeComics comics={free} all={filter.active}>
         {list}
       </FreeComics>
-
-      {linkComics && <LinkComicsNote />}
     </div>
   );
 };

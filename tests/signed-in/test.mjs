@@ -544,6 +544,10 @@ try {
   await app.getByText('In your account').waitFor();
   await app.waitForFunction(() => [...document.querySelectorAll('main img')].some((el) => el.naturalWidth > 0));
   await app.getByTestId('link-comics-note').waitFor();
+  assert.ok(
+    await app.getByTestId('link-comics-note').evaluate((note) => Boolean(note.compareDocumentPosition(document.querySelector('[data-testid^="comic-free-"]')) & Node.DOCUMENT_POSITION_FOLLOWING)),
+    'why a comic is missing is said before the free comics'
+  );
   assert.equal(await app.getByText(/Link Comic/).count(), 0, 'the phone app does not list comics from publishers');
   await shot(app, 'app-my-comics');
   await Promise.all(linkComics.map((url) => fetch(url, { method: 'DELETE', headers: { Authorization: 'Bearer owner' } })));
