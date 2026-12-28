@@ -53,7 +53,7 @@ accent and text sizes. Shared buttons use the `button` and `button-main` classes
 `reportError` and `count` from there, never PostHog itself. `src/utils/improveRules.ts` decides what may be in them: no
 comics, words, titles, file names, addresses, searches, names or IDs. If something new is sent, change both privacy policies
 (`docs/privacy/index.html`, `src/utils/legalPages.ts`) and the Play answers first. Run `npm run test:signed-in improve`
-after changing any of it. A confirmed bug goes to GitHub by hand and without the reader's own words, because issues are public.
+after changing any of it. `npm run reports` prints what arrived as plain text. A confirmed bug goes to GitHub by hand and without the reader's own words, because issues are public.
 
 ## Android and iOS apps
 

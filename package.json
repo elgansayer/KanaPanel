@@ -23,6 +23,7 @@
     "deploy:stripe": "bash scripts/deploy-stripe.sh",
     "deploy:play": "bash scripts/deploy-play.sh",
     "backup": "bash scripts/backup.sh",
+    "reports": "tsx scripts/reports.ts",
     "gallery": "node mobile/art/gallery.mjs",
     "menus": "tsx scripts/menus/translate.ts",
     "store:pictures": "node mobile/store/capture.mjs pictures",

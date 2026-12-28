@@ -103,7 +103,7 @@ export function renderPrivacyPolicyHtml(): string {
       <li><strong>Because we have a fair reason:</strong> keeping KanaPanel safe, counting the free conversions, making backups, and dealing with problems and complaints that are reported to us.</li>
       <li><strong>Because the law asks for it:</strong> records of payments.</li>
     </ul>
-    <p>Google, Stripe, Cloudflare and the makers of AI can also handle data outside the EU and the UK, for example in the United States. Their contracts use the protection that EU and UK law asks for in that case, such as standard contractual clauses.</p>
+    <p>Google, Stripe, Cloudflare, PostHog and the makers of AI are companies from outside the EU and the UK, or can use such companies. They can also handle data there, for example in the United States. Their contracts use the protection that EU and UK law asks for in that case, such as standard contractual clauses.</p>
 
     <h2>6. Data Security &amp; Retention</h2>
     <p>All traffic is encrypted in transit over HTTPS/TLS. Private user collections in Firestore are locked to the authenticated owner's verified UID. You may delete individual comics with <strong>Delete comic</strong>, under <strong>More</strong> (…) on the comic, which removes the uploaded files from our server, or permanently delete your entire account and associated data at any time. Our server is backed up every night, and deleted data can stay in those backups for up to 30 days.</p>
