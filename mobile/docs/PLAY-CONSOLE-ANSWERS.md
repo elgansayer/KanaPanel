@@ -93,15 +93,13 @@ declared already. `com.android.billingclient:billing` adds the `com.android.vend
 
 ### For version 1.5.0, which sells nothing
 
-Not entered yet. They are sent together with 1.5.0, when the owner says so.
-
-| Section | Answer |
-|---|---|
-| Data safety: Purchase history | Not collected. The app shows how many conversions are left, which is declared under app interactions. |
-| Content rating: users can buy digital goods | No. All other answers as before. |
-| Store listing | The text in `fastlane/metadata/android/en-GB/full_description.txt`, which no longer mentions packs |
-| One-time products `kanapanel_credits_2`, `_5`, `_10` and `_20` | Inactive |
-| Trader status, under *Manage account > Account details > About you* | Non-trader, chosen by the owner. Existing accounts must declare it by 1 February 2027. |
+| Section | Answer | State on 28 December 2026 |
+|---|---|---|
+| Data safety: Purchase history | Not collected. The app shows how many conversions are left, which is declared under app interactions. | Submitted |
+| Content rating: users can buy digital goods | No. All other answers as before. | Not changed: the new questionnaire asks to accept the IARC terms again, which only the owner can do. |
+| Store listing | The text in `fastlane/metadata/android/en-GB/full_description.txt`, which no longer mentions packs | Submitted |
+| One-time products `kanapanel_credits_2`, `_5`, `_10` and `_20` | Inactive | Done |
+| Trader status, under *Manage account > Account details > About you* | Non-trader, chosen by the owner. Existing accounts must declare it by 1 February 2027. | Was set already |
 
 The owner's postal address and phone number must not be shown to the public. Google shows the address of every personal account that
 earns money on Google Play, and from 1 March 2027 the address and phone number of every trader. So never put anything

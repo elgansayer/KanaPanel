@@ -24,10 +24,10 @@ While a content rating or data safety change waits, the console switches *Save f
 changes can only be sent together.
 
 - [x] Google published 1.2.0 on the closed test, with its store text, content rating and data safety answers.
-- [ ] 1.5.0 (10500) for the closed test. It sells nothing, and brings the new store name, text and pictures of 1.4.0. Built and
-      tested on 28 December 2026, not uploaded yet. It takes the place of 1.4.0 (10400), which is saved in the console
-      and must not be sent, because it can sell packs. The answers to change with it are in
-      [PLAY-CONSOLE-ANSWERS.md](PLAY-CONSOLE-ANSWERS.md).
+- [ ] 1.5.0 (10500) for the closed test. It sells nothing. Submitted for review on 28 December 2026 together with the new
+      store name, texts and pictures and the data safety answers: 9 changes. It took the place of 1.4.0 (10400), which was
+      never sent.
+- [ ] The content rating still says "In-app purchases". See [PLAY-CONSOLE-ANSWERS.md](PLAY-CONSOLE-ANSWERS.md).
 - [ ] 12 testers stay opted in for 14 days in a row. Then apply for production.
 
 ## Selling in the app ended on 28 December 2026
@@ -36,7 +36,7 @@ Google shows the postal address of everybody who sells in an app, and the owner 
 pack through Google Play. From 1.5.0 the app has no payment code and no billing permission. The server no longer
 offers packs to the older versions, so testers with 1.2.0 cannot buy either. Packs stay on the website and work in the app.
 
-Left over, to be removed: the four one-time products in Play Console, the service account `kanapanel-play-server` in the
+The four one-time products are inactive since that day. Left over, to be removed: the service account `kanapanel-play-server` in the
 Google Cloud project named KanaPanel with its access in Play Console, and `GOOGLE_PLAY_SERVICE_ACCOUNT` in `app.env` on the
 server, which nothing reads now.
 
