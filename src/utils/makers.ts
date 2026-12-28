@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { JAPANESE } from './languages';
 import { TRANSLATION_SERVICES, VOICE_SERVICES, type Pick, type TranslationService, type VoiceService } from './services';
 
 /**
@@ -18,7 +19,7 @@ export interface MakerSettings {
   /** Ollama, LM Studio or any other server with the OpenAI chat interface. */
   aiUrl: string;
   azureRegion: string;
-  /** The voice or model chosen at each maker, by `pickId`. */
+  /** The voice or model chosen at each maker, by `modelPickId` and `voicePickId`. */
   picks: Record<string, Pick>;
 }
 
@@ -47,10 +48,14 @@ export function sanitizeMakers(raw: unknown): MakerSettings {
   };
 }
 
-/** Where the chosen voice or model of the current maker is kept. */
-export function pickId(makers: MakerSettings, kind: 'voice' | 'translation'): string {
-  const service = kind === 'voice' ? makers.voiceService : makers.translationService;
-  return `${kind}:${makers[kind] === 'local' ? 'local' : service}`;
+/** Where the chosen model for translations of the current maker is kept. */
+export const modelPickId = (makers: MakerSettings): string =>
+  `translation:${makers.translation === 'local' ? 'local' : makers.translationService}`;
+
+/** Where the chosen voice of the current maker is kept. Microsoft's voices each speak one language. */
+export function voicePickId(makers: MakerSettings, language: string): string {
+  const id = `voice:${makers.voice === 'local' ? 'local' : makers.voiceService}`;
+  return id === 'voice:azure' && language !== JAPANESE ? `${id}:${language}` : id;
 }
 
 let lastRaw: string | null | undefined;

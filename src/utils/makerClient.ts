@@ -2,14 +2,16 @@ import { hasPhoneAi, PhoneAi } from '../native/phoneAi';
 import { isNativeApp } from '../native/platform';
 import type { VoiceId } from '../types/reader';
 import type { CachedWordTranslation } from './cacheKeys';
-import { cleanServerUrl, loadMakers, pickId, type Maker } from './makers';
+import { geminiSpeechRequest } from './geminiSpeech';
+import { cleanLanguage, ENGLISH, isReadersLanguage, JAPANESE, languageName, speechLocale } from './languages';
+import { cleanServerUrl, loadMakers, modelPickId, voicePickId, type Maker } from './makers';
 import { loadOwnKey } from './ownKeys';
 import { CHAT_SERVICES, SERVICES, textModels, type KeyId, type Pick, type TranslationService, type VoiceService } from './services';
 import {
   buildTranslationPrompt,
-  JSON_INSTRUCTION,
+  jsonInstruction,
   parseTranslationReply,
-  TRANSLATION_SCHEMA,
+  translationSchema,
   type TranslationRequest,
 } from './wordTranslation';
 
@@ -127,26 +129,26 @@ async function askLocal(address: string, path: string, init: RequestInit, ms: nu
   return res;
 }
 
-async function speakWithGemini(text: string, voice: VoiceId, kind: 'word' | 'sentence', signal?: AbortSignal): Promise<Blob> {
-  const style =
-    kind === 'word'
-      ? 'Clear, articulate native Japanese dictionary pronunciation at a steady pace'
-      : 'Natural, expressive native Japanese manga dialogue reading with clear diction';
-  const parts = await askGemini(
-    {
-      model: 'gemini-3.8-flash-lite-tts',
-      input: [{ type: 'text', text, annotations: [{ type: 'speech_metadata', style }] }],
-      response_format: { type: 'audio' },
-      generation_config: { speech_config: [{ language: 'ja-JP', voice }] },
-    },
-    signal
-  );
+export interface SpokenText {
+  text: string;
+  kind: 'word' | 'sentence';
+  /** As in `languages.ts`. */
+  language: string;
+}
+
+async function speakWithGemini({ text, kind, language }: SpokenText, voice: VoiceId, signal?: AbortSignal): Promise<Blob> {
+  const parts = await askGemini(geminiSpeechRequest(text, voice, kind, language), signal);
   const data = parts.find((part) => part.data)?.data;
   if (!data) throw new MakerError('Google returned no sound. Please try again.');
   return new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: 'audio/wav' });
 }
 
 const OPENAI_VOICES = ['marin', 'cedar', 'alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer', 'verse'];
+
+/** Languages of the model that ElevenLabs recommends for even, natural speech. Its newer model speaks more, such as Thai and Bangla. */
+const ELEVEN_MULTILINGUAL = new Set(
+  'en ja zh-Hans zh-Hant de hi fr ko pt it es id nl tr fil pl sv bg ro ar cs el fi hr ms sk da ta uk ru'.split(' ')
+);
 
 const azureUrl = (path: string): string => {
   const { azureRegion } = loadMakers();
@@ -156,8 +158,8 @@ const azureUrl = (path: string): string => {
 
 const xml = (text: string): string => text.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** The voices of a company. Gemini's are the ones KanaPanel uses, listed in `VOICE_OPTIONS`. */
-export async function listServiceVoices(service: Exclude<VoiceService, 'gemini'>): Promise<Pick[]> {
+/** The voices of a company for a language. Gemini's are the ones KanaPanel uses, listed in `VOICE_OPTIONS`. */
+export async function listServiceVoices(service: Exclude<VoiceService, 'gemini'>, language: string): Promise<Pick[]> {
   if (service === 'openai') return OPENAI_VOICES.map((id) => ({ id, label: id[0].toUpperCase() + id.slice(1) }));
   if (service === 'eleven') {
     const res = await askService('eleven', 'https://api.elevenlabs.io/v2/voices?page_size=100', (key) => ({ headers: { 'xi-api-key': key } }));
@@ -166,20 +168,38 @@ export async function listServiceVoices(service: Exclude<VoiceService, 'gemini'>
   }
   const res = await askService('azure', azureUrl('voices/list'), (key) => ({ headers: { 'Ocp-Apim-Subscription-Key': key } }));
   const voices = (await res.json()) as { ShortName: string; DisplayName: string; Locale: string; Gender: string }[];
-  return voices.filter((v) => v.Locale === 'ja-JP').map((v) => ({ id: v.ShortName, label: `${v.DisplayName} (${v.Gender})` }));
+  return voices.filter((v) => cleanLanguage(v.Locale) === language).map((v) => ({ id: v.ShortName, label: `${v.DisplayName} (${v.Gender})` }));
 }
 
-export async function speakWithOwnKey(
-  text: string,
-  geminiVoice: VoiceId,
-  kind: 'word' | 'sentence',
-  signal?: AbortSignal
-): Promise<Blob> {
+/** Microsoft's first voice for each language, so that a comic in another language can be heard at once. */
+const firstAzureVoice = new Map<string, Promise<Pick[]>>();
+
+async function azureVoiceFor(language: string): Promise<string | undefined> {
+  const key = `${loadMakers().azureRegion}:${language}`;
+  const listed = firstAzureVoice.get(key) ?? listServiceVoices('azure', language);
+  firstAzureVoice.set(key, listed);
+  try {
+    return (await listed)[0]?.id;
+  } catch (err) {
+    firstAzureVoice.delete(key);
+    throw err;
+  }
+}
+
+export async function speakWithOwnKey(spoken: SpokenText, geminiVoice: VoiceId, signal?: AbortSignal): Promise<Blob> {
+  const { text, language } = spoken;
   const makers = loadMakers();
   const service = makers.voiceService;
-  if (service === 'gemini') return speakWithGemini(text, geminiVoice, kind, signal);
-  const voice = makers.picks[pickId(makers, 'voice')]?.id;
-  if (!voice) throw new MakerError(`Choose a ${SERVICES[service].label} voice in the options first.`);
+  if (service === 'gemini') return speakWithGemini(spoken, geminiVoice, signal);
+  const picked = makers.picks[voicePickId(makers, language)]?.id;
+  const voice = picked ?? (service === 'azure' && language !== JAPANESE ? await azureVoiceFor(language) : undefined);
+  if (!voice) {
+    throw new MakerError(
+      service === 'azure' && language !== JAPANESE
+        ? `${SERVICES.azure.label} has no ${languageName(language)} voice. Choose another voice in the options.`
+        : `Choose a ${SERVICES[service].label} voice in the options first.`
+    );
+  }
   const sound = await {
     openai: () =>
       askService(
@@ -192,7 +212,7 @@ export async function speakWithOwnKey(
               voice,
               input: text,
               response_format: 'mp3',
-              instructions: 'Speak in clear natural standard Japanese. Read the text exactly; do not translate it.',
+              instructions: `Speak in clear natural standard ${languageName(language)}. Read the text exactly; do not translate it.`,
             },
             bearer(key)
           ),
@@ -202,7 +222,7 @@ export async function speakWithOwnKey(
       askService(
         service,
         `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_128`,
-        (key) => json({ text, model_id: 'eleven_multilingual_v2' }, { 'xi-api-key': key }),
+        (key) => json({ text, model_id: ELEVEN_MULTILINGUAL.has(language) ? 'eleven_multilingual_v2' : 'eleven_v3' }, { 'xi-api-key': key }),
         signal
       ),
     azure: () =>
@@ -216,7 +236,7 @@ export async function speakWithOwnKey(
             'Content-Type': 'application/ssml+xml',
             'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
           },
-          body: `<speak version="1.0" xml:lang="ja-JP"><voice name="${xml(voice)}">${xml(text)}</voice></speak>`,
+          body: `<speak version="1.0" xml:lang="${speechLocale(language)}"><voice name="${xml(voice)}">${xml(text)}</voice></speak>`,
         }),
         signal
       ),
@@ -230,7 +250,15 @@ export async function listLocalVoices(address: string): Promise<Pick[]> {
   return speakers.flatMap((s) => (s.styles ?? []).map((style) => ({ id: String(style.id), label: `${s.name} (${style.name})` })));
 }
 
-export async function speakWithLocalServer(text: string, address: string, speaker: string, signal?: AbortSignal): Promise<Blob> {
+export async function speakWithLocalServer(
+  { text, language }: SpokenText,
+  address: string,
+  speaker: string,
+  signal?: AbortSignal
+): Promise<Blob> {
+  if (language !== JAPANESE) {
+    throw new MakerError(`Your voice server speaks only Japanese. Choose another voice in the options to hear ${languageName(language)}.`);
+  }
   const chosen = speaker || (await listLocalVoices(address))[0]?.id;
   if (!chosen) throw new MakerError('Your voice server has no voices yet. Install one there first.');
   const query = await askLocal(
@@ -286,37 +314,55 @@ interface ChatReply {
 }
 const chatText = async (res: Response) => ((await res.json()) as ChatReply).choices?.[0]?.message?.content ?? '';
 
+/** The browser's own codes: it has one kind of Chinese for everybody who does not ask for the traditional one. */
+const browserCode = (language: string) => (language === 'zh-Hans' ? 'zh' : language);
+
 async function translateOnDevice(req: TranslationRequest): Promise<CachedWordTranslation> {
+  const { source, target } = req;
   const text = (req.kind === 'sentence' ? req.sentenceJp : req.written) || req.text;
   const plain = (translated: string): CachedWordTranslation => {
     if (!translated.trim()) throw new MakerError('The offline translator does not know this. Try another translator in the options.');
     return { translation: translated.trim(), kanji: '' };
   };
   if (hasPhoneAi) {
-    const { ai, translator } = await PhoneAi.status();
-    if (ai === 'ready') {
+    const { ai, translator } = await PhoneAi.status({ source, target });
+    // The phone's AI knows Japanese and English well. For others it only stands in where the translator cannot help.
+    if (ai === 'ready' && ((source === JAPANESE && target === ENGLISH) || translator === 'none')) {
       const { instruction, input } = buildTranslationPrompt(req);
       try {
-        const reply = await PhoneAi.ask({ prompt: `${instruction} ${JSON_INSTRUCTION}\n\n${input}` });
+        const reply = await PhoneAi.ask({ prompt: `${instruction} ${jsonInstruction(source)}\n\n${input}` });
         return parseTranslationReply(reply.text, req.kind);
       } catch (err) {
         // The phone limits how often apps use its AI. The offline translator is also on the phone.
         if (translator !== 'ready') throw new MakerError("Your phone's AI could not translate this now. Try again in a minute.", { cause: err });
       }
     }
-    if (translator !== 'ready') throw new MakerError('Download the offline translator in the options first.');
-    return { ...plain((await PhoneAi.translate({ text })).text), googleTranslate: true };
+    if (translator === 'none') throw cannotTranslateHere(req);
+    if (translator !== 'ready') {
+      throw new MakerError(`Download the offline translator for ${languageName(source)} in the options first.`);
+    }
+    return { ...plain((await PhoneAi.translate({ text, source, target })).text), googleTranslate: true };
   }
+  if (isReadersLanguage(source, target)) throw cannotTranslateHere(req);
   const translator = browserTranslator();
   if (!translator) throw new MakerError('This browser cannot translate by itself. Choose another translator in the options.');
   try {
-    const ja = await translator.create({ sourceLanguage: 'ja', targetLanguage: 'en' });
-    return plain(await ja.translate(text));
+    const pair = await translator.create({ sourceLanguage: browserCode(source), targetLanguage: browserCode(target) });
+    return plain(await pair.translate(text));
   } catch (err) {
     if (err instanceof MakerError) throw err;
-    throw new MakerError('The browser could not translate this. It may still be downloading Japanese. Try again in a minute.');
+    throw new MakerError(
+      `The browser could not translate this. It may still be downloading ${languageName(source)}, or may not have it. Try again in a minute.`
+    );
   }
 }
+
+const cannotTranslateHere = ({ source, target }: TranslationRequest) =>
+  new MakerError(
+    isReadersLanguage(source, target)
+      ? 'This translator cannot explain words of your own language. Choose another one in the options.'
+      : `The offline translator cannot translate ${languageName(source)} to ${languageName(target)}. Choose another one in the options.`
+  );
 
 async function translateWithOwnKey(req: TranslationRequest): Promise<string> {
   const makers = loadMakers();
@@ -328,11 +374,11 @@ async function translateWithOwnKey(req: TranslationRequest): Promise<string> {
       system_instruction: instruction,
       input,
       generation_config: { thinking_level: 'minimal' },
-      response_format: { type: 'text', mime_type: 'application/json', schema: TRANSLATION_SCHEMA },
+      response_format: { type: 'text', mime_type: 'application/json', schema: translationSchema(req.source, req.target) },
     });
     return parts.map((part) => part.text ?? '').join('');
   }
-  const model = makers.picks[pickId(makers, 'translation')]?.id;
+  const model = makers.picks[modelPickId(makers)]?.id;
   if (!model) throw new MakerError(`Choose a ${SERVICES[service].label} model in the options first.`);
   if (service === 'claude') {
     const res = await askService(service, 'https://api.anthropic.com/v1/messages', (key) =>
@@ -342,7 +388,7 @@ async function translateWithOwnKey(req: TranslationRequest): Promise<string> {
           max_tokens: 4096,
           system: instruction,
           messages: [{ role: 'user', content: input }],
-          output_config: { format: { type: 'json_schema', schema: TRANSLATION_SCHEMA } },
+          output_config: { format: { type: 'json_schema', schema: translationSchema(req.source, req.target) } },
         },
         claudeHeaders(key)
       )
@@ -356,7 +402,7 @@ async function translateWithOwnKey(req: TranslationRequest): Promise<string> {
         {
           model,
           messages: [
-            { role: 'system', content: `${instruction} ${JSON_INSTRUCTION}` },
+            { role: 'system', content: `${instruction} ${jsonInstruction(req.source)}` },
             { role: 'user', content: input },
           ],
           // Not every company takes a schema
@@ -388,7 +434,7 @@ async function translateWithLocalServer(req: TranslationRequest): Promise<string
             { role: 'system', content: instruction },
             { role: 'user', content: input },
           ],
-          response_format: { type: 'json_schema', json_schema: { name: 'translation', strict: true, schema: TRANSLATION_SCHEMA } },
+          response_format: { type: 'json_schema', json_schema: { name: 'translation', strict: true, schema: translationSchema(req.source, req.target) } },
         },
         serverKey()
       ),

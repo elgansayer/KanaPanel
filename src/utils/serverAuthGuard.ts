@@ -186,14 +186,16 @@ export class SlidingWindowRateLimiter {
     key: string,
     limit: number,
     windowMs: number,
-    nowMs = Date.now()
+    nowMs = Date.now(),
+    /** How many places of the limit this request takes. */
+    cost = 1
   ): RateLimitResult {
     const cleanKey = key.trim() || 'unknown';
     const cutoff = nowMs - windowMs;
     const existing = this.buckets.get(cleanKey) ?? [];
     const recent = existing.filter((ts) => ts > cutoff);
 
-    if (recent.length >= limit) {
+    if (recent.length + cost > limit) {
       const oldestInWindow = recent[0] ?? nowMs;
       const retryAfterMs = Math.max(1000, oldestInWindow + windowMs - nowMs);
       this.buckets.set(cleanKey, recent);
@@ -205,7 +207,7 @@ export class SlidingWindowRateLimiter {
       };
     }
 
-    recent.push(nowMs);
+    for (let i = 0; i < cost; i += 1) recent.push(nowMs);
     if (this.buckets.has(cleanKey)) {
       this.buckets.delete(cleanKey);
     } else if (this.buckets.size >= this.maxKeys) {

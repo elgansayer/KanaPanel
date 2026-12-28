@@ -12,11 +12,14 @@ import {
   RectangleHorizontal,
   type LucideIcon,
 } from 'lucide-react';
+import { JAPANESE, titleLanguage } from '../utils/languages';
 import { Sheet } from './Sheet';
 
 interface ChapterBarProps {
   seriesTitle: string;
   chapterTitle: string;
+  /** Language of the comic. */
+  language: string;
   chapterTitleStyle: React.CSSProperties;
   author?: string;
   /** The publisher's page for this chapter, when it was read from a link. */
@@ -43,6 +46,7 @@ interface ChapterBarProps {
 export const ChapterBar: React.FC<ChapterBarProps> = ({
   seriesTitle,
   chapterTitle,
+  language,
   chapterTitleStyle,
   author,
   original,
@@ -106,7 +110,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
           <span
             role="heading"
             aria-level={1}
-            lang="ja"
+            lang={titleLanguage(chapterTitle, language)}
             data-testid="chapter-title"
             className="text-lg sm:text-2xl font-bold leading-tight line-clamp-2 break-words"
             style={chapterTitleStyle}
@@ -180,12 +184,13 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
         >
           <div className="space-y-2">
             {item(other.Icon, other.label, 'chapter-more-layout', other.choose)}
-            {item(
-              Languages,
-              showsOriginalJp ? 'Show spaced kana' : 'Show original Japanese',
-              'toggle-original-jp-btn',
-              onToggleOriginalJp
-            )}
+            {language === JAPANESE &&
+              item(
+                Languages,
+                showsOriginalJp ? 'Show spaced kana' : 'Show original Japanese',
+                'toggle-original-jp-btn',
+                onToggleOriginalJp
+              )}
             {onToggleRead &&
               item(chapterRead ? CheckCircle2 : Circle, chapterRead ? 'Read' : 'Mark as read', 'toggle-chapter-read-btn', onToggleRead, chapterRead)}
             {bookmarkCount > 0 && item(Bookmark, `Bookmarks (${bookmarkCount})`, 'open-bookmarks-drawer-btn', onOpenBookmarks)}

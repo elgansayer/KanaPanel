@@ -3,7 +3,8 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import test from 'node:test';
 import { strToU8, zipSync } from 'fflate';
-import { resolveDialogueTokens, resolveDialogueTranslation } from './japaneseLanguage';
+import { lineTranslation } from './comicLine';
+import { resolveDialogueTokens } from './japaneseLanguage';
 import { normalizeChapterData } from './ordering';
 import { formatVersionError, PROCESSED_FORMAT_VERSION, readProcessedComic, unzipComic } from './processedComic';
 
@@ -92,7 +93,7 @@ test('a damaged chapter that is already stored opens without its damaged parts',
   assert.equal(opened.panels[0].dialogues.length, BAD_LINES.length);
   for (const d of opened.panels[0].dialogues) {
     assert.deepEqual(resolveDialogueTokens(d).map((t) => t.kana), ['ねこ', 'だ']);
-    assert.equal(resolveDialogueTranslation(d), '');
+    assert.equal(lineTranslation(d, 'en'), '');
     assert.equal(typeof d.speaker_id, 'string');
   }
 });

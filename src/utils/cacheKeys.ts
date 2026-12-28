@@ -1,8 +1,12 @@
 import type { ChapterData, LanguageIslandItem } from '../types/reader';
+import { lineLanguage, lineWords } from './comicLine';
+import { ENGLISH, JAPANESE } from './languages';
 
 export interface CachedWordTranslation {
   translation: string;
   kanji: string;
+  /** How a word that is not Japanese is said, in Latin letters. */
+  reading?: string;
   updatedAt?: number;
   /** Made by Google's offline translator, whose terms ask that readers are told so. */
   googleTranslate?: boolean;
@@ -40,21 +44,36 @@ export function normalizeWordCacheKey(word: string): string {
   return toHiragana(cleaned).toLowerCase();
 }
 
+/** Translations between other languages than Japanese to English, which came first and has no mark. */
+const pairPrefix = (source: string, target: string): string =>
+  source === JAPANESE && target === ENGLISH ? '' : `${source}>${target}|`;
+
+/** Where the translation of a word is kept, for each pair of languages. Empty for text without a word. */
+export function wordCacheKey(word: string, source: string, target: string): string {
+  const key = normalizeWordCacheKey(word);
+  return key && pairPrefix(source, target) + key;
+}
+
+/** Where the translation of a whole line is kept. Punctuation stays, because it changes a sentence. */
+export const lineCacheKey = (line: string, source: string, target: string): string =>
+  `${pairPrefix(source, target)}=${line.normalize('NFKC').replace(/\s+/g, ' ').trim()}`;
+
 /**
- * Normalizes Japanese text for TTS audio cache lookup so trailing whitespace,
+ * Normalizes text for TTS audio cache lookup so trailing whitespace,
  * repeated spaces, or full-width/half-width space differences share one cached clip.
  */
 export function normalizeTtsCacheKey(
   voice: string,
   kind: 'word' | 'sentence',
-  text: string
+  text: string,
+  language: string
 ): string {
   const cleanText = text
     .normalize('NFKC')
     .replace(/[\s\u3000]+/g, ' ')
     .trim()
     .slice(0, 600);
-  return `${voice.trim()}|${kind}|${cleanText}`;
+  return `${language === JAPANESE ? '' : `${language}:`}${voice.trim()}|${kind}|${cleanText}`;
 }
 
 /**
@@ -137,7 +156,7 @@ export function harvestChapterWordGlosses(
       for (const token of dialogue.tokens || []) {
         const gloss = (token.gloss || '').trim();
         if (!gloss) continue;
-        const key = normalizeWordCacheKey(token.kana || token.surface || '');
+        const key = wordCacheKey(token.kana || token.surface || '', lineLanguage(dialogue), ENGLISH);
         if (!key || seen.has(key)) continue;
         seen.set(key, {
           translation: gloss,
@@ -160,24 +179,28 @@ export function harvestIslandWordGlosses(
     if (item.kind !== 'word') continue;
     const translation = (item.translation || '').trim();
     if (!translation) continue;
-    const key = normalizeWordCacheKey(item.kana || item.originalJp || '');
+    const language = item.lang || JAPANESE;
+    const key = wordCacheKey(item.kana || item.originalJp || '', language, item.translationLang || ENGLISH);
     if (!key || seen.has(key)) continue;
+    const reading = language === JAPANESE ? '' : item.romaji.trim();
     seen.set(key, {
       translation,
-      kanji: (item.originalJp || '').trim(),
+      kanji: language === JAPANESE ? (item.originalJp || '').trim() : '',
+      ...(reading && { reading }),
     });
   }
   return Array.from(seen.entries()).map(([key, entry]) => ({ key, entry }));
 }
 
 /**
- * Returns deduplicated normalized word keys from a chapter that are not yet known
+ * Returns the cache keys of a chapter's words that are not yet known
  * locally, capped to `maxWords` so a single lightweight server cache-lookup request
  * can warm the client cache for the whole chapter without triggering any Gemini calls.
  */
 export function collectMissingChapterWords(
   chapter: ChapterData,
-  hasKnownWord: (normalizedKey: string, rawToken: string) => boolean,
+  reader: string,
+  hasKnownWord: (key: string, rawToken: string) => boolean,
   maxWords = 180
 ): string[] {
   const missing: string[] = [];
@@ -186,9 +209,13 @@ export function collectMissingChapterWords(
   for (const panel of chapter.panels || []) {
     for (const dialogue of panel.dialogues || []) {
       const candidates: string[] = [];
-      if (dialogue.tokens && dialogue.tokens.length > 0) {
+      const language = lineLanguage(dialogue);
+      if (language !== JAPANESE) {
+        for (const word of lineWords(dialogue)) if (!word.isPunctuation) candidates.push(word.kana);
+      } else if (dialogue.tokens && dialogue.tokens.length > 0) {
         for (const tok of dialogue.tokens) {
-          if (!tok.gloss && (tok.kana || tok.surface)) {
+          // The meanings that come with a comic are in English
+          if ((!tok.gloss || reader !== ENGLISH) && (tok.kana || tok.surface)) {
             candidates.push(tok.kana || tok.surface);
           }
         }
@@ -199,8 +226,8 @@ export function collectMissingChapterWords(
       }
 
       for (const raw of candidates) {
-        const key = normalizeWordCacheKey(raw);
-        if (!key || key.length > 40 || seen.has(key)) continue;
+        const key = wordCacheKey(raw, language, reader);
+        if (!key || key.length > 60 || seen.has(key)) continue;
         seen.add(key);
         if (!hasKnownWord(key, raw)) {
           missing.push(key);
@@ -221,7 +248,8 @@ export function collectMissingChapterWords(
  */
 export function serializeBoundedWordCache(
   entries: Iterable<[string, CachedWordTranslation]>,
-  maxEntries: number
+  maxEntries: number,
+  maxLength = 200
 ): Record<string, CachedWordTranslation> {
   const list = Array.from(entries);
   const sliced = list.length > maxEntries ? list.slice(list.length - maxEntries) : list;
@@ -229,8 +257,9 @@ export function serializeBoundedWordCache(
   for (const [key, value] of sliced) {
     if (key && value && typeof value.translation === 'string' && value.translation.trim()) {
       out[key] = {
-        translation: value.translation.trim().slice(0, 200),
+        translation: value.translation.trim().slice(0, maxLength),
         kanji: typeof value.kanji === 'string' ? value.kanji.trim().slice(0, 80) : '',
+        ...(typeof value.reading === 'string' && value.reading && { reading: value.reading.trim().slice(0, 80) }),
         ...(value.googleTranslate && { googleTranslate: true }),
       };
     }

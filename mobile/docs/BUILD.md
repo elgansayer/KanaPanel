@@ -11,9 +11,11 @@ The application ID on both stores is `app.kanapanel.reader`.
   not in the bundle.
 - It does not show comics that a reader added on the website from a publisher's link. Their own comics
   from the account do open.
-- It ships no comics. `mobile/store/sample-comic.mjs` makes KanaPanel's own comic for the store pictures,
-  the front page and tests. The same script makes `examples/rainy-day-cat.pdf`, its printed pages, to try the
-  conversion with. Neither the app nor the website contains it.
+- Like the website, it contains only KanaPanel's own free comics: short stories in ten languages, in
+  `public/gallery/`. `npm run gallery` draws them from `mobile/art/gallery-stories.mjs` and writes their list,
+  `src/gallery.json`. They open without an account and without a connection. Never add somebody else's comic.
+- `mobile/store/sample-comic.mjs` makes the ink version of the first story for the store pictures, the front page
+  and tests. The same script makes `examples/rainy-day-cat.pdf`, its printed pages, to try the conversion with.
 - Comics a reader adds are copied to the app's private storage (`src/native/comicStore.ts`).
 - The Android app can sell packs of AI conversions through Google Play. See [PLAY-BILLING.md](PLAY-BILLING.md).
 - Google sign-in uses the system account picker, and speech can use the device's own voice.

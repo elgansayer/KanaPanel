@@ -12,6 +12,7 @@ import {
   serializeBoundedWordCache,
   setLruMapEntry,
   type CachedWordTranslation,
+  wordCacheKey,
 } from './cacheKeys';
 import type { ChapterData, LanguageIslandItem } from '../types/reader';
 
@@ -24,13 +25,15 @@ test('normalizeWordCacheKey maps identical words regardless of punctuation, whit
 });
 
 test('normalizeTtsCacheKey collapses duplicate whitespace consistently', () => {
-  const k1 = normalizeTtsCacheKey('Kore', 'sentence', 'おれ は  しゅみ で ヒーロー を やっている');
-  const k2 = normalizeTtsCacheKey('Kore', 'sentence', '  おれ は しゅみ で ヒーロー を やっている  ');
+  const k1 = normalizeTtsCacheKey('Kore', 'sentence', 'おれ は  しゅみ で ヒーロー を やっている', 'ja');
+  const k2 = normalizeTtsCacheKey('Kore', 'sentence', '  おれ は しゅみ で ヒーロー を やっている  ', 'ja');
   assert.equal(k1, k2);
   assert.notEqual(
-    normalizeTtsCacheKey('Kore', 'word', 'とつじょ'),
-    normalizeTtsCacheKey('Puck', 'word', 'とつじょ')
+    normalizeTtsCacheKey('Kore', 'word', 'とつじょ', 'ja'),
+    normalizeTtsCacheKey('Puck', 'word', 'とつじょ', 'ja')
   );
+  // "pain" is said differently in French and in English
+  assert.notEqual(normalizeTtsCacheKey('Kore', 'word', 'pain', 'fr'), normalizeTtsCacheKey('Kore', 'word', 'pain', 'en'));
 });
 
 test('setLruMapEntry and getLruMapEntry enforce max size and refresh recency', () => {
@@ -118,9 +121,11 @@ test('harvestChapterWordGlosses and collectMissingChapterWords accurately extrac
   assert.equal(harvested[0].entry.kanji, '突如');
 
   const known = new Set(['とつじょ', 'の']);
-  const missing = collectMissingChapterWords(chapter, (k) => known.has(k));
+  const missing = collectMissingChapterWords(chapter, 'en', (k) => known.has(k));
   // かいじん appears twice but must be deduplicated
   assert.deepEqual(missing, ['あらわれた', 'かいじん', 'なぞ']);
+  // The English words in the chapter say nothing to a Thai reader
+  assert.ok(collectMissingChapterWords(chapter, 'th', () => false).includes(wordCacheKey('とつじょ', 'ja', 'th')));
 });
 
 test('harvestIslandWordGlosses harvests only translated word entries', () => {

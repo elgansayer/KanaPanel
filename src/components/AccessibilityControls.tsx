@@ -23,7 +23,7 @@ import type {
   ThemeId,
   VoiceId,
 } from '../types/reader';
-import { MAX_SPEECH_RATE, MIN_SPEECH_RATE, sanitizeSpeechRate, VOICE_OPTIONS } from '../utils/japaneseAudio';
+import { MAX_SPEECH_RATE, MIN_SPEECH_RATE, sanitizeSpeechRate, VOICE_OPTIONS } from '../utils/speech';
 import {
   clampFontSize,
   clampTranslationScale,
@@ -35,6 +35,7 @@ import {
   MIN_TRANSLATION_SCALE,
   THEME_OPTIONS,
 } from '../utils/readerState';
+import { JAPANESE, languageLabel, languageName, lettersJoin, readerLanguages } from '../utils/languages';
 import { STORE_BUILD } from '../native/storeBuild';
 import { ConfirmButton } from './ConfirmButton';
 import { MakerChoice, makerLabel, usesKanaPanelVoices } from './MakerChoice';
@@ -49,6 +50,10 @@ interface AccessibilityControlsProps {
   /** Shown in a window that Escape closes, not beside the comic. */
   inWindow?: boolean;
   settings: ReaderSettings;
+  /** Language of the open comic. */
+  comicLanguage: string;
+  /** Every language in the open chapter. */
+  chapterLanguages?: string[];
   onChange: (next: ReaderSettings) => void;
   onPreviewVoice?: (voice: VoiceId, rate: number) => void;
   onOpenAccountLegal?: (tab?: 'account' | 'privacy' | 'terms') => void;
@@ -167,17 +172,22 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
   startPage,
   inWindow,
   settings,
+  comicLanguage,
+  chapterLanguages,
   onChange,
   onPreviewVoice,
   onOpenAccountLegal,
 }) => {
   const makers = useMakers();
+  const languageId = useId();
+  const japanese = comicLanguage === JAPANESE;
+  const reader = settings.readerLanguage;
   const [page, setPage] = useState<OptionsPage | null>(startPage ?? null);
   const pages: { id: OptionsPage; title: string; now: string; Icon: LucideIcon }[] = [
-    { id: 'text', title: 'Text', now: `${settings.fontSize}px, ${settings.showOriginalJp ? 'kanji' : 'kana'}`, Icon: Type },
+    { id: 'text', title: 'Text', now: `${settings.fontSize}px${japanese ? `, ${settings.showOriginalJp ? 'kanji' : 'kana'}` : ''}`, Icon: Type },
     { id: 'colours', title: 'Colours', now: THEME_OPTIONS.find((t) => t.id === settings.theme)?.label ?? '', Icon: Contrast },
     { id: 'voice', title: 'Voice', now: makerLabel('voice', makers), Icon: Volume2 },
-    { id: 'translation', title: 'Translation', now: makerLabel('translation', makers), Icon: Languages },
+    { id: 'translation', title: 'Translation', now: `${languageName(reader)}, by ${makerLabel('translation', makers)}`, Icon: Languages },
     { id: 'panels', title: 'Panel Lab', now: settings.panelSwipeNext === 'left' ? 'Swipe left for next' : 'Swipe right for next', Icon: PanelsTopLeft },
   ];
 
@@ -271,7 +281,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
           />
 
           {/* 1. Script Toggle: Spaced Kana (default) vs Original Japanese */}
-          <section aria-labelledby="ctrl-script-heading">
+          {japanese && <section aria-labelledby="ctrl-script-heading">
             <h3
               id="ctrl-script-heading"
               className="text-sm font-bold mb-3"
@@ -307,9 +317,9 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                 {settings.showOriginalJp ? 'Use kana' : 'Show kanji'}
               </span>
             </button>
-          </section>
+          </section>}
 
-          {/* What each place shows besides the Japanese */}
+          {/* What each place shows besides the text of the comic */}
           {(
             [
               ['Under the comic', 'showRomaji', 'showTranslation'],
@@ -322,7 +332,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                 {place}
               </h3>
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12ch),1fr))] gap-2.5">
-                {([[romaji, 'Romaji'], [english, 'English']] as const).map(([key, label]) => (
+                {([[romaji, japanese ? 'Romaji' : 'Pronunciation'], [english, languageName(reader)]] as const).map(([key, label]) => (
                   <button
                     key={key}
                     type="button"
@@ -350,7 +360,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
           ))}
 
           {/* 6. Font Family (Japanese UD Fonts) */}
-          <section aria-labelledby="ctrl-font-heading">
+          {japanese && <section aria-labelledby="ctrl-font-heading">
             <h3
               id="ctrl-font-heading"
               className="text-sm font-bold mb-3"
@@ -383,7 +393,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                 );
               })}
             </div>
-          </section>
+          </section>}
 
           {/* 4. Line Height */}
           <section aria-labelledby="ctrl-lineheight-heading">
@@ -418,7 +428,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
           </section>
 
           {/* 5. Letter Spacing */}
-          <section aria-labelledby="ctrl-spacing-heading">
+          {!lettersJoin(comicLanguage) && <section aria-labelledby="ctrl-spacing-heading">
             <h3
               id="ctrl-spacing-heading"
               className="text-sm font-bold mb-3"
@@ -447,7 +457,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                 );
               })}
             </div>
-          </section>
+          </section>}
 
           <button
               type="button"
@@ -506,7 +516,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
       )}
       {page === 'voice' && (
         <>
-          {/* 6b. Japanese Voice Pronunciation */}
+          {/* 6b. Voice */}
           <section aria-labelledby="ctrl-voice-heading" className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h3
@@ -534,7 +544,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               )}
             </div>
 
-            <MakerChoice kind="voice" />
+            <MakerChoice kind="voice" language={comicLanguage} reader={reader} />
 
             {/* Other makers have voices of their own */}
             {usesKanaPanelVoices(makers) && (
@@ -584,6 +594,44 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
       )}
       {page === 'translation' && (
         <>
+          <section className="space-y-3">
+            <label htmlFor={languageId} className="block text-sm font-bold" style={{ color: 'var(--reader-text-muted)' }}>
+              My language
+            </label>
+            <select
+              id={languageId}
+              data-testid="reader-language"
+              value={reader}
+              onChange={(e) => update('readerLanguage', e.target.value)}
+              className="w-full min-h-[52px] px-3 rounded-xl border text-base font-bold"
+              style={{ backgroundColor: 'var(--reader-bg)', borderColor: 'var(--reader-text-muted)', color: 'var(--reader-text)' }}
+            >
+              {readerLanguages(reader).map((code) => (
+                <option key={code} value={code}>
+                  {languageLabel(code)}
+                </option>
+              ))}
+            </select>
+            <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+              Comics in other languages are translated into this one. Comics in your own language are not translated.
+            </p>
+            <button
+              type="button"
+              role="switch"
+              data-testid="translate-under-comic"
+              aria-checked={settings.showTranslation}
+              onClick={() => update('showTranslation', !settings.showTranslation)}
+              className="w-full min-h-[52px] px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-left text-sm font-semibold"
+              style={{
+                borderColor: 'var(--reader-border)',
+                backgroundColor: 'var(--reader-surface-elevated)',
+                color: 'var(--reader-text)',
+              }}
+            >
+              <span>Show it under every line</span>
+              <span>{settings.showTranslation ? 'On' : 'Off'}</span>
+            </button>
+          </section>
           <section aria-labelledby="ctrl-translation-heading" className="space-y-3">
             <h3
               id="ctrl-translation-heading"
@@ -592,7 +640,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
             >
               Who translates
             </h3>
-            <MakerChoice kind="translation" />
+            <MakerChoice kind="translation" language={comicLanguage} languages={chapterLanguages} reader={reader} />
           </section>
         </>
       )}
@@ -662,6 +710,38 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               <span>{settings.panelKeepControls ? 'On' : 'Off'}</span>
             </button>
           </section>
+
+          {/* 8. The order of panels that were cut without AI */}
+          <section aria-labelledby="ctrl-order-heading">
+            <h3 id="ctrl-order-heading" className="text-sm font-bold mb-2.5" style={{ color: 'var(--reader-text)' }}>
+              Pages are read from
+            </h3>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15ch),1fr))] gap-2">
+              {(['rtl', 'ltr'] as const).map((order) => {
+                const selected = settings.panelOrder === order;
+                return (
+                  <button
+                    key={order}
+                    type="button"
+                    aria-pressed={selected}
+                    data-testid={`panel-order-${order}`}
+                    onClick={() => update('panelOrder', order)}
+                    className="min-h-[48px] px-3 rounded-xl border text-sm font-bold"
+                    style={{
+                      borderColor: selected ? 'var(--reader-accent)' : 'var(--reader-border)',
+                      backgroundColor: selected ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
+                      color: selected ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
+                    }}
+                  >
+                    {order === 'rtl' ? 'The right (manga)' : 'The left'}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-2 text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+              For comics without AI. The AI finds this out by itself.
+            </p>
+          </section>
         </>
       )}
       {!page && (
@@ -686,7 +766,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
             question="Set text, colours, voice speed and Panel Lab back to how they were at first?"
             yes="Reset"
             testId="reset-options"
-            onConfirm={() => onChange({ ...DEFAULT_SETTINGS })}
+            onConfirm={() => onChange({ ...DEFAULT_SETTINGS, readerLanguage: reader })}
           />
         </section>
       )}

@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { auth } from '../firebase.ts';
+import type { ChapterData, DialogueEntry } from '../types/reader';
+import { SignInNeeded, translateNextLines, translateText, untranslatedLanguages } from './translateClient';
+
+const line = (text: string, over: Partial<DialogueEntry> = {}): DialogueEntry => ({ speaker_id: 'A', original_jp: text, spaced_kana: text, romaji: '', translation_en: '', lang: 'bn', ...over });
+const chapterOf = (...dialogues: DialogueEntry[]) =>
+  ({ chapter_id: 'c', chapter_number: 1, title: '', panels: [{ panel_id: 'p', image_url: '', alt: '', dialogues }] }) as unknown as ChapterData;
+const user = (value: unknown) => Object.defineProperty(auth, 'currentUser', { configurable: true, value });
+
+test('a chapter gets the translations it does not have, and keeps what changed meanwhile', async (t) => {
+  user({ getIdToken: async () => 'x' });
+  const asked: Array<{ lines: string[]; source: string; target: string }> = [];
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body)) as (typeof asked)[number];
+    asked.push(body);
+    return Response.json({ translations: body.lines.map((l) => `th ${l}`) });
+  });
+  const start = chapterOf(line('ক'), line('ক'), line('…!'), line('แมว', { lang: 'th' }), line('খ', { translations: { th: 'มี' } }), line('hi', { lang: 'en' }));
+  assert.deepEqual(untranslatedLanguages(start, 'th'), ['bn', 'en']);
+  const [change] = await Promise.all([translateNextLines(start, 'th', 'bn'), translateNextLines({ ...start }, 'th', 'bn')]);
+  assert.deepEqual(asked, [{ lines: ['ক'], source: 'bn', target: 'th' }], 'the same lines are asked for once, one language at a time');
+
+  const cutMeanwhile = { ...start, panels: [...start.panels, { ...start.panels[0], panel_id: 'new' }] };
+  const next = change(cutMeanwhile);
+  assert.equal(next.panels.length, 2);
+  assert.deepEqual(next.panels[1].dialogues.map((d) => d.translations?.th), ['th ক', 'th ক', undefined, undefined, 'มี', undefined]);
+
+  const done = (await translateNextLines(next, 'th', 'en'))(next);
+  assert.equal(done.panels[0].dialogues[5].translations?.th, 'th hi');
+  assert.deepEqual(untranslatedLanguages(done, 'th'), []);
+  assert.deepEqual(untranslatedLanguages(chapterOf(line('ক')), 'bn'), [], 'a comic in the reader’s own language needs nothing');
+});
+
+test('a visitor is told to sign in, and a short or empty answer is an error', async (t) => {
+  user(null);
+  const fetched = t.mock.method(globalThis, 'fetch', async () => Response.json({ translations: [] }));
+  await assert.rejects(translateNextLines(chapterOf(line('গ')), 'th', 'bn'), SignInNeeded);
+  assert.equal(fetched.mock.callCount(), 0);
+  user({ getIdToken: async () => 'x' });
+  await assert.rejects(translateText({ kind: 'sentence', text: 'ঘ', source: 'bn', target: 'th' }), /unavailable/);
+  fetched.mock.mockImplementation(async () => Response.json({ translations: [' '] }));
+  await assert.rejects(translateNextLines(chapterOf(line('ঙ')), 'th', 'bn'), /unavailable/);
+});

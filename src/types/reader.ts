@@ -8,12 +8,23 @@ export interface WordToken {
 /** Normalized 2D bounding box `[ymin, xmin, ymax, xmax]` in 0..1000 coordinate space. */
 export type NormalizedBox2D = [number, number, number, number];
 
+/**
+ * One line of a comic. The names are from when KanaPanel read only Japanese; saved comics and the store
+ * app's older versions use them, so they stay.
+ */
 export interface DialogueEntry {
   speaker_id: string;
+  /** Language of the text, as in `languages.ts`. Missing for Japanese. */
+  lang?: string;
+  /** Japanese: the reading in spaced kana. Others: the text, with spaces between words if the language has none. */
   spaced_kana: string;
+  /** The text as printed, in any language. */
   original_jp: string;
+  /** The pronunciation in Latin letters. */
   romaji?: string;
   translation_en?: string;
+  /** Translations into languages other than English, by language. */
+  translations?: Record<string, string>;
   tokens?: WordToken[];
   /** Panel-relative normalized `[ymin, xmin, ymax, xmax]` (0..1000) for tappable speech-bubble overlays. */
   bbox?: NormalizedBox2D;
@@ -43,6 +54,8 @@ export interface ChapterData {
   masked_bubbles?: boolean;
   is_live_scraped?: boolean;
   requires_purchase?: boolean;
+  /** The side the pages were read from when they were cut without AI. Missing for the right. */
+  panel_order?: 'rtl' | 'ltr';
   panel_split_mode?: 'ai' | 'gutter' | 'python' | 'none';
   /** When the server or the account last changed the panels, in ms. The newest copy wins. */
   updated_at?: number;
@@ -94,6 +107,10 @@ export interface SeriesEntry {
   original_author?: string;
   source_publisher?: string;
   source_attribution?: string;
+  /** Language of the comic, `und` if its words were not read. Missing in comics from before 1.3.0, which are Japanese. */
+  language?: string;
+  /** One of KanaPanel's own comics, which come with the app and the website. */
+  is_gallery?: boolean;
   created_by_uid?: string;
   created_by_name?: string;
 }
@@ -135,6 +152,10 @@ export interface ReaderSettings {
   panelKeepControls: boolean;
   ttsVoice: VoiceId;
   ttsRate: number;
+  /** What comics are translated into, as in `languages.ts`. */
+  readerLanguage: string;
+  /** The side pages are read from when they are cut into panels without AI, which finds it out by itself. */
+  panelOrder: 'rtl' | 'ltr';
 }
 
 export interface ReadingProgress {
@@ -166,6 +187,10 @@ export interface LanguageIslandItem {
   originalJp: string;
   romaji: string;
   translation: string;
+  /** Language of the word. Missing for Japanese. */
+  lang?: string;
+  /** Language of the translation. Missing for English. */
+  translationLang?: string;
   seriesTitle: string;
   chapterTitle: string;
   savedAt: number;

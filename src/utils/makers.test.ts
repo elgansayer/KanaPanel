@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cleanServerUrl, pickId, sanitizeMakers } from './makers';
+import { cleanServerUrl, modelPickId, sanitizeMakers, voicePickId } from './makers';
 import { CHAT_SERVICES, textModels } from './services';
-import { buildTranslationPrompt, parseTranslationReply } from './wordTranslation';
+import { buildLinesPrompt, buildTranslationPrompt, parseLinesReply, parseTranslationReply, translationSchema } from './wordTranslation';
 
 test('unknown or damaged choices fall back to KanaPanel', () => {
   assert.equal(sanitizeMakers(null).voice, 'kanapanel');
@@ -35,14 +35,34 @@ test('answers of local models are read with thinking, fences and brackets around
 });
 
 test('a word is asked with its sentence, and a sentence by its original writing', () => {
-  assert.match(buildTranslationPrompt({ kind: 'word', text: 'ねこ', sentenceJp: '猫です。' }).input, /ねこ\n.*猫です。/);
-  assert.equal(buildTranslationPrompt({ kind: 'sentence', text: 'ねこ です。', sentenceJp: '猫です。' }).input, '猫です。');
+  assert.match(buildTranslationPrompt({ kind: 'word', text: 'ねこ', source: 'ja', target: 'en', sentenceJp: '猫です。' }).input, /ねこ\n.*猫です。/);
+  assert.equal(buildTranslationPrompt({ kind: 'sentence', text: 'ねこ です。', source: 'ja', target: 'en', sentenceJp: '猫です。' }).input, '猫です。');
 });
 
 test('each company and the own server remember their own voice and model', () => {
   const makers = sanitizeMakers({ voice: 'own', voiceService: 'eleven', translation: 'local', translationService: 'claude' });
-  assert.equal(pickId(makers, 'voice'), 'voice:eleven');
-  assert.equal(pickId(makers, 'translation'), 'translation:local');
+  assert.equal(voicePickId(makers, 'th'), 'voice:eleven');
+  assert.equal(modelPickId(makers), 'translation:local');
+  // A voice of Microsoft speaks one language, and the Japanese one keeps the place it had before 1.3.0
+  const azure = { ...makers, voiceService: 'azure' as const };
+  assert.deepEqual([voicePickId(azure, 'ja'), voicePickId(azure, 'th')], ['voice:azure', 'voice:azure:th']);
+});
+
+test('every translator is asked for the reader’s language', () => {
+  const word = buildTranslationPrompt({ kind: 'word', text: 'বিড়াল', source: 'bn', target: 'th', sentenceJp: 'ছোট্ট বিড়াল।' });
+  assert.match(word.instruction, /Bangla-to-Thai/);
+  assert.match(word.input, /Original sentence \(Bangla\): ছোট্ট বিড়াল।/);
+  assert.match(translationSchema('bn', 'th').properties.translation.description, /Thai/);
+  assert.deepEqual(parseTranslationReply('{"translation":"แมว","reading":"biral"}', 'word'), { translation: 'แมว', kanji: '', reading: 'biral' });
+  // A blind reader of French comics gets a meaning in French, not a translation
+  assert.match(buildTranslationPrompt({ kind: 'word', text: 'chapeau', source: 'fr', target: 'fr' }).instruction, /concise French dictionary/);
+});
+
+test('lines that were lost by the AI never end up under another line', () => {
+  assert.equal(buildLinesPrompt(['ก', 'ข'], 'th', 'en').input, '["ก","ข"]');
+  assert.deepEqual(parseLinesReply('{"translations":[" one ","two"]}', 2), ['one', 'two']);
+  assert.throws(() => parseLinesReply('{"translations":["one"]}', 2));
+  assert.throws(() => parseLinesReply('{"translations":["one",""]}', 2));
 });
 
 test('only models that write text are offered, the newest first, starting with a small one', () => {

@@ -6,6 +6,7 @@ import type { ChapterData, CloudQuotaStatus, CreditPackInfo } from '../types/rea
 import { MAX_CLOUD_UPLOAD_PAGES } from '../utils/pdfUploadHelper';
 import { readProcessedComic, unzipComic, type ProcessedComic } from '../utils/processedComic';
 import { deleteUploadedComicFiles } from '../utils/uploadedFiles';
+import { languageName } from '../utils/languages';
 import { resolveApiUrl } from '../utils/profileStorage';
 import { ownKeyHeaders, useOwnKey } from '../utils/ownKeys';
 import {
@@ -41,6 +42,8 @@ interface AddComicModalProps {
   initialMethod: Method;
   profileId: string;
   isSignedIn: boolean;
+  /** What the lines are translated into. */
+  readerLanguage: string;
   onSignIn: () => void;
   onSaved: (comic: SavedComic) => void;
   onClose: () => void;
@@ -71,6 +74,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
   initialMethod,
   profileId,
   isSignedIn,
+  readerLanguage,
   onSignIn,
   onSaved,
   onClose,
@@ -196,6 +200,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     form.append('originalAuthor', meta.author);
     form.append('chapterNumber', String(meta.chapterNumber));
     form.append('chapterTitle', `Chapter ${meta.chapterNumber}`);
+    form.append('language', readerLanguage);
     for (const file of files) form.append('files', file, file.name);
     const res = await fetch(resolveApiUrl('/api/upload/cloud-ocr'), {
       method: 'POST',
@@ -325,7 +330,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
               {
                 id: 'ai',
                 label: 'Read with AI',
-                detail: 'Adds kana and English. The pages go to KanaPanel and Google Gemini.',
+                detail: `Finds the words and translates them into ${languageName(readerLanguage)}. The pages go to KanaPanel and Google Gemini.`,
               },
               {
                 id: 'processed',

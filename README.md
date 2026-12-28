@@ -1,13 +1,14 @@
-# KanaPanel — Accessible Spaced-Kana Manga Reader
+# KanaPanel — Accessible Comic and Manga Reader
 
-KanaPanel is an open-source, accessibility-first Japanese manga reader and study tool built for low-vision readers and Japanese learners. It displays manga panels with large, high-contrast **spaced hiragana/katakana (wakachigaki)** dialogue, tap-to-inspect word translations, Japanese pronunciation audio, per-manga bookmarks, a personal **Language Island** vocabulary deck (with Anki/Renshuu Island Pack export), and a shared **Community Manga Gallery**.
+KanaPanel is an open-source, accessibility-first comic reader and study tool built for low-vision readers and language learners. It reads comics in almost any language and translates them into about 100. It displays panels with large, high-contrast dialogue (Japanese as **spaced hiragana/katakana, wakachigaki**), tap-to-inspect word translations, pronunciation audio, per-manga bookmarks, a personal **Language Island** vocabulary deck (with Anki/Renshuu Island Pack export), and a shared **Community Manga Gallery**.
 
 ## Key Features
 
 - **Read From a Link:** Paste a link to a free episode on a supported publisher site (such as `https://tonarinoyj.jp/episode/...`). KanaPanel fetches the pages, converts the text to spaced kana, names the author and publisher, and links to the original page.
-- **Cloud PDF & Raw Image Conversion (No Python Required):** Upload a `.pdf` chapter (up to 35 MB / 40 pages) or raw manga page images (`.png`, `.jpg`, `.webp`) and the Node.js + Google Cloud backend rasterizes pages via Ghostscript (`-dSAFER`) and runs Gemini Vision batch OCR to generate spaced-kana dialogue, romaji, and English translations automatically.
+- **Cloud PDF & Raw Image Conversion (No Python Required):** Upload a `.pdf` chapter (up to 35 MB / 40 pages) or raw manga page images (`.png`, `.jpg`, `.webp`) and the Node.js + Google Cloud backend rasterizes pages via Ghostscript (`-dSAFER`) and runs Gemini Vision batch OCR to generate the dialogue, its pronunciation, and translations into the reader's language automatically.
 - **Optional Local Python OCR Pipeline:** Prefer offline GPU panel cropping with Magi v2 + MangaOCR? Run `pipeline/scrape.py` and `pipeline/process.py` on Linux or Google Colab and upload the processed folder directly.
-- **Shared Community Gallery:** Browse community uploads with original author credits, source explanations, and direct links to official publishers.
+- **Free Comics:** Short comics of our own in ten languages come with the website and the app. `npm run gallery` draws them.
+- **Shared Community Gallery:** Filter by language and browse community uploads with original author credits, source explanations, and direct links to official publishers.
 - **Accessibility-First Reading:** High-contrast themes (Dark HC, Yellow-on-Black, Light HC, Sepia), BIZ UDPGothic / Noto Sans JP typography, adjustable dialogue & translation font scales, and mobile pinch-to-zoom lightbox.
 - **Aggressive Caching & Cost Protection:** Multi-layer memory + IndexedDB + disk caches ensure cached chapters, word translations, and audio clips play instantaneously without repeat API calls. Uncached AI translations, TTS synthesis, and cloud PDF OCR require verified Google sign-in and enforce per-user hourly/daily rate limits.
 

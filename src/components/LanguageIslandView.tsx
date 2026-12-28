@@ -4,8 +4,10 @@ import type { LanguageIslandItem, ReaderSettings } from '../types/reader';
 import { isNativeApp, shareTextFile } from '../native/platform';
 import { Sheet } from './Sheet';
 import { exportLanguageIslandCsv } from '../utils/japaneseLanguage';
-import { stringifyIslandPack, toAnki, toIslandPack } from '../utils/islandPack';
+import { stringifyIslandPack, toAnki, toIslandPacks } from '../utils/islandPack';
+import { ENGLISH, JAPANESE, languageLabel, textDirection, titleLanguage } from '../utils/languages';
 import { getFontCssFamily, scalePx } from '../utils/readerState';
+import { LanguageFilter } from './LanguageFilter';
 
 interface LanguageIslandViewProps {
   items: LanguageIslandItem[];
@@ -23,6 +25,7 @@ interface LanguageIslandViewProps {
     id: string;
     kana: string;
     originalJp?: string;
+    lang?: string;
     kind: 'word' | 'sentence';
   }) => void;
   onRemoveItem: (id: string) => void;
@@ -54,6 +57,8 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
     onFilterChange?.(next);
   };
   const [query, setQuery] = useState('');
+  const [language, setLanguage] = useState('');
+  const languages = useMemo(() => [...new Set(items.map((item) => item.lang ?? JAPANESE))], [items]);
   const [quizMode, setQuizMode] = useState(false);
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
   const [exporting, setExporting] = useState(false);
@@ -76,6 +81,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
     const q = query.trim().toLowerCase();
     return items.filter((item) => {
       if (filter !== 'all' && item.kind !== filter) return false;
+      if (language && (item.lang ?? JAPANESE) !== language) return false;
       if (!q) return true;
       return (
         item.kana.toLowerCase().includes(q) ||
@@ -85,7 +91,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
         item.seriesTitle.toLowerCase().includes(q)
       );
     });
-  }, [items, filter, query]);
+  }, [items, filter, language, query]);
 
   const downloadFile = (fileName: string, type: string, content: string) => {
     if (isNativeApp) {
@@ -112,10 +118,17 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
   const handleExportPack = (format: 'pack' | 'anki') => {
     if (items.length === 0) return;
     try {
-      const pack = toIslandPack(items, new Date().toISOString());
+      // A pack has one language. The phone shares one file at a time, so then the chosen language is the one.
+      const packs = toIslandPacks(language ? items.filter((item) => (item.lang ?? JAPANESE) === language) : items, new Date().toISOString());
       setExportError(null);
-      if (format === 'pack') downloadFile('kanapanel.island-pack.json', 'application/json', stringifyIslandPack(pack));
-      else downloadFile('kanapanel.anki.txt', 'text/plain;charset=utf-8', toAnki(pack));
+      if (format === 'anki') downloadFile('kanapanel.anki.txt', 'text/plain;charset=utf-8', toAnki(...packs));
+      else if (isNativeApp && packs.length > 1) setExportError('An island pack has one language. Choose a language first.');
+      else {
+        for (const pack of packs) {
+          const name = pack.language === JAPANESE ? 'kanapanel' : `kanapanel-${pack.language}`;
+          downloadFile(`${name}.island-pack.json`, 'application/json', stringifyIslandPack(pack));
+        }
+      }
     } catch (error) {
       setExportError(error instanceof Error ? error.message : 'The export could not be made.');
     }
@@ -228,6 +241,10 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
         )}
       </div>
 
+      {languages.length > 1 && (
+        <LanguageFilter id="island-language" languages={languages} value={language} onChange={setLanguage} />
+      )}
+
       {exporting && (
         <Sheet bar label="Export" testId="island-export" onClose={() => setExporting(false)}>
           {(
@@ -305,6 +322,8 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
         <div data-testid="island-list" className="grid gap-4 lg:grid-cols-2 items-start">
           {filteredItems.map((item) => {
             const hideAnswer = quizMode && !revealedIds[item.id];
+            const lang = item.lang ?? JAPANESE;
+            const answerLang = item.translationLang ?? ENGLISH;
             return (
               <article
                 key={item.id}
@@ -320,6 +339,12 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                     style={{ color: 'var(--reader-text-muted)' }}
                   >
                     <span>{item.kind === 'word' ? 'Word' : 'Sentence'}</span>
+                    {languages.length > 1 && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>{languageLabel(lang)}</span>
+                      </>
+                    )}
                     {item.seriesTitle && (
                       <>
                         <span aria-hidden="true">·</span>
@@ -329,7 +354,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                     {item.chapterTitle && (
                       <>
                         <span aria-hidden="true">·</span>
-                        <span lang="ja">{item.chapterTitle}</span>
+                        <span lang={titleLanguage(item.chapterTitle, lang)}>{item.chapterTitle}</span>
                       </>
                     )}
                   </div>
@@ -347,6 +372,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                               id: speechKey,
                               kana: item.kana,
                               originalJp: item.originalJp,
+                              lang: item.lang,
                               kind: item.kind,
                             })
                           }
@@ -390,10 +416,11 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                 </div>
 
                 <p
-                  lang="ja"
+                  lang={lang}
+                  dir={textDirection(lang)}
                   className="reader-dialogue font-bold leading-relaxed"
                   style={{
-                    fontFamily: getFontCssFamily(settings.fontFamily),
+                    fontFamily: getFontCssFamily(settings.fontFamily, lang),
                     fontSize: `${scalePx(item.kind === 'word' ? 26 : 21, settings.translationScale, 18, 52)}px`,
                   }}
                 >
@@ -402,11 +429,12 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
 
                 {item.originalJp && item.originalJp !== item.kana && (
                   <p
-                    lang="ja"
+                    lang={lang}
+                    dir={textDirection(lang)}
                     className="reader-dialogue"
                     style={{
                       color: 'var(--reader-text-muted)',
-                      fontFamily: getFontCssFamily(settings.fontFamily),
+                      fontFamily: getFontCssFamily(settings.fontFamily, lang),
                       fontSize: `${scalePx(16, settings.translationScale, 13, 34)}px`,
                     }}
                   >
@@ -436,6 +464,8 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                       </p>
                     )}
                     <p
+                      lang={answerLang}
+                      dir={textDirection(answerLang)}
                       className="reader-dialogue font-semibold leading-snug"
                       style={{
                         fontSize: `${scalePx(19, settings.translationScale, 15, 42)}px`,

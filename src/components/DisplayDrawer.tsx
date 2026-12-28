@@ -7,6 +7,8 @@ interface DisplayDrawerProps {
   isOpen: boolean;
   startPage?: OptionsPage;
   settings: ReaderSettings;
+  comicLanguage: string;
+  chapterLanguages?: string[];
   onChange: (next: ReaderSettings) => void;
   onPreviewVoice?: (voice: VoiceId, rate: number) => void;
   onOpenAccountLegal?: (tab?: 'account' | 'privacy' | 'terms') => void;

@@ -1,4 +1,5 @@
 import type { DialogueEntry, WordToken } from '../types/reader';
+import { JAPANESE, languageName } from './languages';
 
 const DIGRAPHS: Record<string, string> = {
   きゃ: 'kya', きゅ: 'kyu', きょ: 'kyo',
@@ -804,23 +805,15 @@ export function resolveDialogueTokens(dialogue: DialogueEntry): ResolvedWordToke
   });
 }
 
-export function resolveDialogueRomaji(dialogue: DialogueEntry): string {
-  return dialogue.romaji?.trim() || kanaToRomaji(dialogue.spaced_kana);
-}
-
-export function resolveDialogueTranslation(dialogue: DialogueEntry): string {
-  return dialogue.translation_en?.trim() || '';
-}
-
 function escapeCsvCell(value: string): string {
   const safe = value.replace(/"/g, '""');
   return `"${safe}"`;
 }
 
 export function exportLanguageIslandCsv(
-  items: { kind: string; kana: string; originalJp: string; romaji: string; translation: string; seriesTitle: string; chapterTitle: string }[]
+  items: { kind: string; kana: string; originalJp: string; romaji: string; translation: string; lang?: string; seriesTitle: string; chapterTitle: string }[]
 ): string {
-  const header = ['Type', 'Spaced Kana', 'Original Japanese', 'Romaji', 'Translation', 'Series', 'Chapter'];
+  const header = ['Type', 'Spaced Kana', 'Original', 'Pronunciation', 'Translation', 'Series', 'Chapter', 'Language'];
   const rows = items.map((item) =>
     [
       item.kind,
@@ -830,6 +823,7 @@ export function exportLanguageIslandCsv(
       item.translation,
       item.seriesTitle,
       item.chapterTitle,
+      languageName(item.lang || JAPANESE),
     ]
       .map(escapeCsvCell)
       .join(',')

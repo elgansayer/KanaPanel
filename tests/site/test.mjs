@@ -19,7 +19,7 @@ const isReader = async (tab) => {
   await tab.getByTestId('gate-sign-in').waitFor();
   assert.equal(await tab.locator('#root').count(), 1);
 };
-const isFrontPage = (tab) => tab.getByRole('heading', { name: 'Japanese comics, large enough to read' }).waitFor();
+const isFrontPage = (tab) => tab.getByRole('heading', { name: 'Comics, large enough to read' }).waitFor();
 
 try {
   for (let i = 0; ; i += 1) {

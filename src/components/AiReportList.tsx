@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { loadAiReports, removeAiReport, type AiReport } from '../services/aiReports';
+import { JAPANESE, titleLanguage } from '../utils/languages';
 
 /** Translations that readers reported. Only administrators see this. */
 export const AiReportList: React.FC = () => {
@@ -33,7 +34,7 @@ export const AiReportList: React.FC = () => {
             <p className="font-bold">
               {r.reason === 'offensive' ? 'Offensive or unsafe' : 'Wrong'} <span className="font-normal">({r.maker})</span>
             </p>
-            <p lang="ja">{r.original || r.kana}</p>
+            <p lang={titleLanguage(r.original || r.kana, JAPANESE)}>{r.original || r.kana}</p>
             <p>{r.translation}</p>
           </div>
           <button

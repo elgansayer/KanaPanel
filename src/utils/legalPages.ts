@@ -53,7 +53,7 @@ export function renderPrivacyPolicyHtml(): string {
     'Last updated: December 2026 · For the KanaPanel website at kanapanel.com.',
     `
     <section class="card">
-      <strong>Summary:</strong> KanaPanel is an open-source Japanese accessibility and reading study tool. We collect only the minimum account and study data needed to sync your reading progress, vocabulary cards, and comic uploads. We never sell personal data and never display ads.
+      <strong>Summary:</strong> KanaPanel is an open-source comic reader for accessibility and language study. We collect only the minimum account and study data needed to sync your reading progress, vocabulary cards, and comic uploads. We never sell personal data and never display ads.
     </section>
 
     <h2>1. Information We Collect</h2>
@@ -69,7 +69,7 @@ export function renderPrivacyPolicyHtml(): string {
 
     <h2>2. How We Use Information</h2>
     <ul>
-      <li>Authenticate your account and enforce fair per-user Cloud AI quotas (translations, Japanese audio pronunciation, and PDF/image OCR).</li>
+      <li>Authenticate your account and enforce fair per-user Cloud AI quotas (translations, audio pronunciation, and PDF/image OCR).</li>
       <li>Sync your personal reading progress, bookmarks, and Language Island study cards across devices.</li>
       <li>Fulfill one-time Cloud AI processing credit packs and automatically refund credits if OCR processing fails.</li>
       <li>Respond to community safety reports and copyright / DMCA takedown requests.</li>
@@ -77,7 +77,7 @@ export function renderPrivacyPolicyHtml(): string {
 
     <h2>3. Data Sharing &amp; Third-Party Processors</h2>
     <ul>
-      <li><strong>Google Firebase &amp; Google Cloud:</strong> Authentication, Firestore database hosting, and Gemini AI processing (for OCR, Japanese word/sentence explanations, and text-to-speech pronunciation when requested by signed-in users).</li>
+      <li><strong>Google Firebase &amp; Google Cloud:</strong> Authentication, Firestore database hosting, and Gemini AI processing (for OCR, translations of words, sentences and the lines of an open chapter, and text-to-speech pronunciation, when requested by signed-in users).</li>
       <li><strong>Stripe:</strong> Secure payment processing when you choose to purchase an optional Cloud AI credit pack.</li>
       <li>We do <strong>not</strong> sell, rent, or broker user data to advertisers or third-party data brokers.</li>
     </ul>
@@ -103,7 +103,7 @@ export function renderTermsOfUseHtml(): string {
     'Last updated: December 2026 · Rules for using KanaPanel, community uploads, and Cloud AI credits.',
     `
     <h2>1. Purpose of KanaPanel</h2>
-    <p>KanaPanel is an open-source accessibility and Japanese reading study tool designed to convert manga dialogue into high-contrast spaced kana, provide dictionary/grammar explanations, and offer natural Japanese pronunciation audio.</p>
+    <p>KanaPanel is an open-source accessibility and language study tool designed to show the dialogue of comics in large, high-contrast text, translate it, explain its words, and read it aloud.</p>
 
     <h2>2. Bring Your Own Content &amp; Copyright Responsibility</h2>
     <ul>

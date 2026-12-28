@@ -11,8 +11,9 @@ import type {
   SeriesEntry,
   ThemeId,
 } from '../types/reader';
+import { cleanLanguage, deviceLanguage, ENGLISH, JAPANESE, lettersJoin } from './languages';
 import { ALLOWED_GIGAVIEWER_HOSTS, makeFirestoreSafeId, seriesSlugForEpisodeUrl } from './gigaviewer';
-import { sanitizeSpeechRate, sanitizeVoiceId } from './japaneseAudio';
+import { sanitizeSpeechRate, sanitizeVoiceId } from './speech';
 
 export { ALLOWED_GIGAVIEWER_HOSTS };
 
@@ -51,6 +52,8 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   panelKeepControls: false,
   ttsVoice: 'Kore',
   ttsRate: 1.0,
+  readerLanguage: deviceLanguage(),
+  panelOrder: 'rtl',
 };
 
 export interface ThemeDefinition {
@@ -234,6 +237,12 @@ export function sanitizeSettings(raw: unknown): ReaderSettings {
     panelKeepControls: obj.panelKeepControls === true,
     ttsVoice: sanitizeVoiceId(obj.ttsVoice),
     ttsRate: sanitizeSpeechRate(obj.ttsRate),
+    // Settings from before 1.3.0 have no language and showed English. A phone in Japanese may belong to somebody
+    // who learns it, and would lose the translation.
+    readerLanguage:
+      cleanLanguage(obj.readerLanguage) ??
+      (DEFAULT_SETTINGS.readerLanguage === JAPANESE ? ENGLISH : DEFAULT_SETTINGS.readerLanguage),
+    panelOrder: obj.panelOrder === 'ltr' ? 'ltr' : 'rtl',
   };
 }
 
@@ -304,6 +313,13 @@ export function sanitizePanelPlace(obj: Record<string, unknown>): { panelId?: st
   return { panelId: obj.panelId, panelNumber: typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 5000 ? n : 1 };
 }
 
+/** The languages of a saved word, without the ones that are meant when nothing is said. */
+export function islandLanguages(lang: unknown, translationLang: unknown): Pick<LanguageIslandItem, 'lang' | 'translationLang'> {
+  const of = cleanLanguage(lang) ?? JAPANESE;
+  const to = cleanLanguage(translationLang) ?? ENGLISH;
+  return { ...(of !== JAPANESE && { lang: of }), ...(to !== ENGLISH && { translationLang: to }) };
+}
+
 export function sanitizeIslandItems(raw: unknown): LanguageIslandItem[] {
   if (!Array.isArray(raw)) return [];
   const valid: LanguageIslandItem[] = [];
@@ -323,6 +339,7 @@ export function sanitizeIslandItems(raw: unknown): LanguageIslandItem[] {
         originalJp: typeof obj.originalJp === 'string' ? obj.originalJp.slice(0, 500) : obj.kana.slice(0, 500),
         romaji: typeof obj.romaji === 'string' ? obj.romaji.slice(0, 800) : '',
         translation: typeof obj.translation === 'string' ? obj.translation.slice(0, 800) : '',
+        ...islandLanguages(obj.lang, obj.translationLang),
         seriesTitle: typeof obj.seriesTitle === 'string' ? obj.seriesTitle.slice(0, 200) : '',
         chapterTitle: typeof obj.chapterTitle === 'string' ? obj.chapterTitle.slice(0, 200) : '',
         savedAt: typeof obj.savedAt === 'number' ? obj.savedAt : Date.now(),
@@ -332,15 +349,16 @@ export function sanitizeIslandItems(raw: unknown): LanguageIslandItem[] {
   return valid;
 }
 
-export function makeIslandItemId(kind: 'word' | 'sentence', kana: string): string {
-  return makeFirestoreSafeId(kind, kana);
+/** Words of two languages can look the same, such as "no" in Spanish and English. */
+export function makeIslandItemId(kind: 'word' | 'sentence', kana: string, language: string = JAPANESE): string {
+  return makeFirestoreSafeId(kind, language === JAPANESE ? kana : `${language}:${kana}`);
 }
 
 export function upsertIslandItem(
   items: LanguageIslandItem[],
   next: Omit<LanguageIslandItem, 'id' | 'savedAt'>
 ): LanguageIslandItem[] {
-  const id = makeIslandItemId(next.kind, next.kana);
+  const id = makeIslandItemId(next.kind, next.kana, next.lang);
   const existing = items.find((it) => it.id === id);
   const record: LanguageIslandItem = {
     ...next,
@@ -503,7 +521,7 @@ export function validateMangaSeriesInput(input: {
   const englishTitle = (input.englishTitle ?? input.title ?? '').trim().slice(0, 160);
   const japaneseTitle = (input.title ?? input.englishTitle ?? '').trim().slice(0, 160);
   if (!englishTitle) {
-    return { ok: false, error: 'Please enter an English manga title.' };
+    return { ok: false, error: 'Please enter a title.' };
   }
   const rawUrl = input.startUrl.trim();
   let parsed: URL;
@@ -552,7 +570,13 @@ export function validateMangaSeriesInput(input: {
   };
 }
 
-export function getFontCssFamily(fontId: FontFamilyId): string {
-  const match = FONT_OPTIONS.find((f) => f.id === fontId);
+/** The chosen fonts have Japanese letters only. Other languages get the fonts of the device, which knows them all. */
+export function getFontCssFamily(fontId: FontFamilyId, language: string = JAPANESE): string {
+  const id = language === JAPANESE ? fontId : 'system-sans';
+  const match = FONT_OPTIONS.find((f) => f.id === id);
   return match ? match.cssFamily : FONT_OPTIONS[0].cssFamily;
 }
+
+/** Space between letters, except where it would pull the letters of a word apart. */
+export const letterSpacingFor = (settings: Pick<ReaderSettings, 'letterSpacing'>, language: string): string =>
+  lettersJoin(language) ? 'normal' : LETTER_SPACING_VALUES[settings.letterSpacing];

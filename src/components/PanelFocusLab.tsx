@@ -28,29 +28,19 @@ import {
 import type { ChapterData, DialogueEntry, PanelData, ReaderSettings } from '../types/reader';
 import { resolveMediaUrl } from '../native/devicePaths';
 import { STORE_BUILD } from '../native/storeBuild';
-import {
-  formatSpacedKanaTokens,
-  resolveDialogueRomaji,
-  resolveDialogueTokens,
-  resolveDialogueTranslation,
-  segmentOriginalJpTokens,
-  shouldInsertSpaceBetweenTokens,
-  type ResolvedWordToken,
-} from '../utils/japaneseLanguage';
+import { lineLanguage, lineSyncTokens, lineText, lineToSave, pageSide, type LineWord } from '../utils/comicLine';
 import type { ConversionProgress } from '../utils/conversionClient';
 import { bubbleZoom, fitPanel, MAX_PINCH_ZOOM, type Size } from '../utils/panelFit';
 import { usePinch } from '../utils/usePinch';
+import { isReadersLanguage, JAPANESE } from '../utils/languages';
+import { ComicLine } from './ComicLine';
 import { ConversionProgressBar } from './ConversionProgressBar';
 import { lockScroll } from './Sheet';
 import { PanelLabMenu, type PanelLabMenuItem } from './PanelLabMenu';
 import { findPanelIndex, pendingPanelWork, resolveBubbleHotspots } from '../utils/panelSplitter';
 import type { SyncTokenInput } from '../utils/speechSync';
 import {
-  getFontCssFamily,
-  LETTER_SPACING_VALUES,
-  LINE_HEIGHT_VALUES,
   makeIslandItemId,
-  scalePx,
   pinchTextSize,
   textSizeToSettings,
   translationPx,
@@ -90,12 +80,13 @@ interface PanelFocusLabProps {
     id: string;
     kana: string;
     originalJp?: string;
+    lang?: string;
     kind: 'word' | 'sentence';
     syncTokens?: SyncTokenInput[];
   }) => void;
   onToggleBookmark: (panel: PanelData, panelNumber: number) => void;
   onZoomPanel: (panel: PanelData, panelNumber: number) => void;
-  onInspectWord: (token: ResolvedWordToken, dialogue: DialogueEntry) => void;
+  onInspectWord: (token: LineWord, dialogue: DialogueEntry) => void;
   onInspectSentence: (dialogue: DialogueEntry) => void;
   hasPrevChapter: boolean;
   hasNextChapter: boolean;
@@ -198,11 +189,12 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
       ? `translate(${(50 - zoomSpot.centerXPct) * zoomScale}%, ${(50 - zoomSpot.centerYPct) * zoomScale}%) scale(${zoomScale})`
       : undefined;
 
-  // Japanese pages start at the top right.
+  // The first words are at the top right in Japanese and Arabic, and at the top left in most others
   const filling = sliding && !pinched;
+  const side = pageSide(panel);
   useLayoutEffect(() => {
-    if (filling && slideRef.current) slideRef.current.scrollTo(slideRef.current.scrollWidth, 0);
-  }, [filling, panel.image_url, size?.width]);
+    if (filling && slideRef.current) slideRef.current.scrollTo(side === 'rtl' ? slideRef.current.scrollWidth : 0, 0);
+  }, [filling, side, panel.image_url, size?.width]);
 
   usePinch(slideRef, {
     onPinch: (factor, x, y) => {
@@ -411,7 +403,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   // the reader moves, because after that the reader's own movement is the saved place.
   const movedRef = useRef(false);
   const lastPanelIdRef = useRef<string | undefined>(undefined);
-  const openedRef = useRef<{ chapterId: string; total: number } | null>(null);
+  const openedRef = useRef<{ chapterId: string; total: number; savedPanelId?: string } | null>(null);
 
   const showScrollCard = useCallback((index: number) => {
     const root = scrollContainerRef.current;
@@ -422,8 +414,10 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   useEffect(() => {
     const opened = openedRef.current;
     const sameChapter = opened?.chapterId === chapter.chapter_id;
-    if (sameChapter && opened.total === totalPanels && (movedRef.current || !savedPanelId)) return;
-    openedRef.current = { chapterId: chapter.chapter_id, total: totalPanels };
+    // The panels also change when a translation arrives, which must not close the text that is open
+    const nothingNew = movedRef.current || !savedPanelId || opened?.savedPanelId === savedPanelId;
+    if (sameChapter && opened.total === totalPanels && nothingNew) return;
+    openedRef.current = { chapterId: chapter.chapter_id, total: totalPanels, savedPanelId };
     if (!sameChapter) movedRef.current = false;
     const index = Math.max(0, findPanelIndex(panels, movedRef.current ? lastPanelIdRef.current : savedPanelId));
     setActiveIndex(index);
@@ -802,10 +796,6 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     }
   }, []);
 
-  const fontFamily = getFontCssFamily(settings.fontFamily);
-  const lineHeight = LINE_HEIGHT_VALUES[settings.lineHeight];
-  const letterSpacing = LETTER_SPACING_VALUES[settings.letterSpacing];
-
   if (!activePanel) {
     return (
       <div className="px-6 py-12 text-center text-sm" style={{ color: 'var(--reader-text-muted)' }}>
@@ -816,25 +806,14 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
 
   const activeIsBookmarked = bookmarkedPanelKeys.has(`${chapter.chapter_id}::${activePanel.panel_id}`);
 
-  // Precompute active dialogue tokens & speech state when bottom dock is open
-  const activeTokens = activeDialogue ? resolveDialogueTokens(activeDialogue) : [];
-  const activeOriginalTokens =
-    activeDialogue && settings.showOriginalJp
-      ? segmentOriginalJpTokens(activeDialogue.original_jp)
-      : [];
-  const activeSyncTokens: SyncTokenInput[] = settings.showOriginalJp
-    ? activeOriginalTokens
-    : activeTokens.map((t) => ({ text: t.kana, isPunctuation: t.isPunctuation }));
   const activeSpeechKey =
     selectedDialogueIndex !== null ? `panel-${activePanel.panel_id}-d-${selectedDialogueIndex}` : '';
   const isPlayingHere = Boolean(activeSpeechKey) && speakingId === activeSpeechKey;
   const isLoadingHere = Boolean(activeSpeechKey) && loadingSpeechId === activeSpeechKey;
-  const spokenWordIdx = isPlayingHere ? speakingWordIndex : null;
+  const activeLanguage = activeDialogue ? lineLanguage(activeDialogue) : JAPANESE;
   const activeSentenceSaved = activeDialogue
-    ? savedItemIds.has(makeIslandItemId('sentence', activeDialogue.spaced_kana))
+    ? savedItemIds.has(makeIslandItemId('sentence', lineToSave(activeDialogue), activeLanguage))
     : false;
-  const activeRomaji = activeDialogue ? resolveDialogueRomaji(activeDialogue) : '';
-  const activeTranslation = activeDialogue ? resolveDialogueTranslation(activeDialogue) : '';
 
   const iconButton =
     'min-h-[48px] min-w-[48px] rounded-xl border inline-flex items-center justify-center shrink-0 disabled:opacity-35';
@@ -1028,9 +1007,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
       <p role="status" data-testid="panel-lab-status" className="sr-only">
         Panel {safeIndex + 1} of {totalPanels}.{' '}
         {activeDialogue ? (
-          <span lang="ja">
-            {settings.showOriginalJp ? activeDialogue.original_jp : formatSpacedKanaTokens(activeTokens)}
-          </span>
+          <span lang={activeLanguage}>{lineText(activeDialogue, settings)}</span>
         ) : (
           activeDialogues.length === 0 && 'No text.'
         )}
@@ -1101,141 +1078,15 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
               </p>
             )}
 
-            {/* Interactive Spaced-Kana / Kanji Dialogue Line */}
-            {settings.showOriginalJp ? (
-              <p
-                lang="ja"
-                data-testid="panel-lab-dialogue-text"
-                className="reader-dialogue font-normal w-full min-w-0 max-w-full"
-                style={{
-                  fontSize: `${textSettings.fontSize}px`,
-                  lineHeight,
-                  letterSpacing,
-                  fontFamily,
-                  color: 'var(--reader-text)',
-                }}
-              >
-                {activeOriginalTokens.length > 0 ? (
-                  activeOriginalTokens.map((seg, segIdx) => {
-                    const isActiveWord = !seg.isPunctuation && spokenWordIdx === segIdx;
-                    const isSpokenPast =
-                      !seg.isPunctuation && spokenWordIdx !== null && segIdx < spokenWordIdx;
-                    return seg.isPunctuation ? (
-                      <span key={`lab-orig-${segIdx}`}>{seg.text}</span>
-                    ) : (
-                      <button
-                        key={`lab-orig-${segIdx}`}
-                        type="button"
-                        onClick={() => onInspectSentence(activeDialogue)}
-                        data-spoken-active={isActiveWord ? 'true' : undefined}
-                        className="reader-word-btn rounded transition-colors duration-100 hover:underline underline-offset-4 decoration-2 cursor-pointer"
-                        style={{
-                          backgroundColor: isActiveWord ? 'var(--reader-accent)' : undefined,
-                          color: isActiveWord ? 'var(--reader-accent-fg)' : undefined,
-                          boxShadow: isActiveWord ? '0 0 0 3px var(--reader-accent)' : undefined,
-                          textDecorationLine: !isActiveWord && isSpokenPast ? 'underline' : undefined,
-                          textDecorationColor:
-                            !isActiveWord && isSpokenPast ? 'var(--reader-accent)' : undefined,
-                          textUnderlineOffset: '6px',
-                        }}
-                      >
-                        {seg.text}
-                      </button>
-                    );
-                  })
-                ) : (
-                  activeDialogue.original_jp
-                )}
-              </p>
-            ) : (
-              <p
-                lang="ja"
-                data-testid="panel-lab-dialogue-text"
-                className="reader-dialogue font-normal w-full min-w-0 max-w-full"
-                style={{
-                  fontSize: `${textSettings.fontSize}px`,
-                  lineHeight,
-                  letterSpacing,
-                  fontFamily,
-                  color: 'var(--reader-text)',
-                }}
-              >
-                {activeTokens.map((tok, tokIdx) => {
-                  const wordSaved =
-                    !tok.isPunctuation && savedItemIds.has(makeIslandItemId('word', tok.kana));
-                  const isActiveWord = !tok.isPunctuation && spokenWordIdx === tokIdx;
-                  const isSpokenPast =
-                    !tok.isPunctuation && spokenWordIdx !== null && tokIdx < spokenWordIdx;
-                  const nextTok = activeTokens[tokIdx + 1];
-                  const addSpaceAfter =
-                    Boolean(nextTok) && shouldInsertSpaceBetweenTokens(tok.kana, nextTok.kana);
-
-                  return (
-                    <React.Fragment key={`lab-tok-${tokIdx}`}>
-                      {tok.isPunctuation ? (
-                        <span>{tok.kana}</span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => onInspectWord(tok, activeDialogue)}
-                          data-spoken-active={isActiveWord ? 'true' : undefined}
-                          className="reader-word-btn rounded px-0.5 -mx-0.5 transition-colors duration-100 hover:underline underline-offset-4 decoration-2 cursor-pointer"
-                          style={{
-                            backgroundColor: isActiveWord ? 'var(--reader-accent)' : undefined,
-                            color: isActiveWord ? 'var(--reader-accent-fg)' : undefined,
-                            boxShadow: isActiveWord ? '0 0 0 3px var(--reader-accent)' : undefined,
-                            textDecorationLine: isActiveWord
-                              ? undefined
-                              : isSpokenPast || wordSaved
-                                ? 'underline'
-                                : undefined,
-                            textDecorationStyle:
-                              !isActiveWord && !isSpokenPast && wordSaved ? 'dotted' : undefined,
-                            textDecorationColor:
-                              !isActiveWord && isSpokenPast ? 'var(--reader-accent)' : undefined,
-                            textUnderlineOffset: '6px',
-                          }}
-                        >
-                          {tok.kana}
-                        </button>
-                      )}
-                      {addSpaceAfter ? ' ' : ''}
-                    </React.Fragment>
-                  );
-                })}
-              </p>
-            )}
-
-            {settings.showRomaji && activeRomaji && (
-              <p
-                className="reader-dialogue font-medium tracking-wide"
-                style={{
-                  color: 'var(--reader-text-muted)',
-                  fontSize: `${scalePx(
-                    Math.max(15, Math.round(textSettings.fontSize * 0.56)),
-                    textSettings.translationScale,
-                    13,
-                    44
-                  )}px`,
-                  lineHeight: 1.5,
-                }}
-              >
-                {activeRomaji}
-              </p>
-            )}
-
-            {settings.showTranslation && activeTranslation && (
-              <p
-                className="reader-dialogue font-semibold"
-                style={{
-                  color: 'var(--reader-text)',
-                  fontSize: `${translationPx(textSettings)}px`,
-                  lineHeight: 1.55,
-                }}
-              >
-                {activeTranslation}
-              </p>
-            )}
+            <ComicLine
+              line={activeDialogue}
+              settings={{ ...settings, ...textSettings }}
+              savedItemIds={savedItemIds}
+              spokenWordIndex={isPlayingHere ? speakingWordIndex : null}
+              testId="panel-lab-dialogue"
+              onInspectWord={onInspectWord}
+              onInspectSentence={onInspectSentence}
+            />
           </div>
         )}
         </div>
@@ -1273,8 +1124,9 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                     id: activeSpeechKey,
                     kana: activeDialogue.spaced_kana,
                     originalJp: activeDialogue.original_jp,
+                    lang: activeLanguage,
                     kind: 'sentence',
-                    syncTokens: activeSyncTokens,
+                    syncTokens: lineSyncTokens(activeDialogue, settings),
                   })
                 }
                 className={iconButton}
@@ -1288,16 +1140,18 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                   <Volume2 className="w-5 h-5" aria-hidden="true" />
                 )}
               </button>
-              <button
-                type="button"
-                data-testid="panel-lab-translate-btn"
-                aria-label={activeSentenceSaved ? 'Translate (saved)' : 'Translate'}
-                onClick={() => onInspectSentence(activeDialogue)}
-                className={iconButton}
-                style={activeSentenceSaved ? accentStyle : plainStyle}
-              >
-                <Languages className="w-5 h-5" aria-hidden="true" />
-              </button>
+              {!isReadersLanguage(activeLanguage, settings.readerLanguage) && (
+                <button
+                  type="button"
+                  data-testid="panel-lab-translate-btn"
+                  aria-label={activeSentenceSaved ? 'Translate (saved)' : 'Translate'}
+                  onClick={() => onInspectSentence(activeDialogue)}
+                  className={iconButton}
+                  style={activeSentenceSaved ? accentStyle : plainStyle}
+                >
+                  <Languages className="w-5 h-5" aria-hidden="true" />
+                </button>
+              )}
               <button
                 type="button"
                 data-testid="panel-lab-hide-text-btn"

@@ -132,6 +132,11 @@ test('SlidingWindowRateLimiter enforces limits and recovers after window expires
   // Separate user is unaffected
   assert.equal(limiter.checkAndConsume('uid-2', 2, 60_000, t0 + 2000).allowed, true);
 
+  // Forty lines count as forty, and a question that is too large takes nothing
+  assert.equal(limiter.checkAndConsume('lines', 50, 60_000, t0, 40).allowed, true);
+  assert.equal(limiter.checkAndConsume('lines', 50, 60_000, t0, 11).allowed, false);
+  assert.equal(limiter.checkAndConsume('lines', 50, 60_000, t0, 10).allowed, true);
+
   // Original user recovers after window expires
   assert.equal(limiter.checkAndConsume('uid-1', 2, 60_000, t0 + 61_000).allowed, true);
 });

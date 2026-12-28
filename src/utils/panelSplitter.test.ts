@@ -10,11 +10,13 @@ import {
   findWholePageIndexes,
   mapPageBubbleToPanelBox,
   normalizeBox2d,
+  orderPanels,
   pendingPanelWork,
   resolveBubbleHotspots,
   sortMangaPanelBoxesRtl,
+  sortPanelBoxes,
 } from './panelSplitter';
-import type { DialogueEntry, NormalizedBox2D, PanelData } from '../types/reader';
+import type { ChapterData, DialogueEntry, NormalizedBox2D, PanelData } from '../types/reader';
 
 test('normalizeBox2d validates, orders swapped edges, and clamps to 0..1000', () => {
   assert.deepEqual(normalizeBox2d([100, 200, 450, 700]), [100, 200, 450, 700]);
@@ -218,4 +220,18 @@ test('the example PDF is cut into its six panels, right to left', () => {
     ['top wide', 'bottom right', 'bottom left'],
     ['top right', 'top left', 'bottom wide'],
   ]);
+});
+
+test('panels are read from the side where the language starts, and can be put in the other order later', () => {
+  const [left, right, below]: NormalizedBox2D[] = [[0, 0, 480, 490], [0, 510, 480, 1000], [500, 0, 1000, 1000]];
+  assert.deepEqual(sortPanelBoxes([below, left, right], 'rtl'), [right, left, below]);
+  assert.deepEqual(sortPanelBoxes([below, left, right], 'ltr'), [left, right, below]);
+
+  const panel = (id: string, page_number: number, panel_index: number, panel_bbox?: NormalizedBox2D) =>
+    ({ panel_id: id, page_number, panel_index, panel_bbox, image_url: '', alt: '', dialogues: [] }) as PanelData;
+  const manga = { panels: [panel('right', 1, 1, right), panel('left', 1, 2, left), panel('below', 1, 3, below), panel('whole', 2, 1)] } as ChapterData;
+  const comic = orderPanels(manga, 'ltr');
+  assert.deepEqual(comic.panels.map((p) => [p.panel_id, p.panel_index]), [['left', 1], ['right', 2], ['below', 3], ['whole', 1]]);
+  assert.equal(comic.panel_order, 'ltr');
+  assert.deepEqual(orderPanels(comic, 'rtl').panels.map((p) => p.panel_id), manga.panels.map((p) => p.panel_id));
 });

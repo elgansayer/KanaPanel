@@ -132,7 +132,9 @@ test('exportLanguageIslandCsv produces valid escaped UTF-8 CSV', () => {
       seriesTitle: 'サンプル作品',
       chapterTitle: '第1話 始まり',
     },
+    { kind: 'word', kana: 'แมว', originalJp: 'แมว', romaji: 'maeo', translation: 'cat', lang: 'th', seriesTitle: '', chapterTitle: '' },
   ]);
-  assert.ok(csv.includes('Type,Spaced Kana,Original Japanese,Romaji,Translation,Series,Chapter'));
-  assert.ok(csv.includes('"word","ちきゅう","地球","chikyuu","the Earth"'));
+  assert.ok(csv.includes('Type,Spaced Kana,Original,Pronunciation,Translation,Series,Chapter,Language'));
+  assert.ok(csv.includes('"word","ちきゅう","地球","chikyuu","the Earth","サンプル作品","第1話 始まり","Japanese"'));
+  assert.ok(csv.includes('"cat","","","Thai"'));
 });

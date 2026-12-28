@@ -117,6 +117,37 @@ try {
   await counter('2/5');
   step('without internet, after a restart, the comic opens at the same panel and the word is still saved');
 
+  await nav('My comics').click();
+  await id('comic-language').selectOption('th');
+  await page.getByRole('status').filter({ hasText: '3 comics found.' }).waitFor();
+  await phone.tap(page, id('comic-free-lost-hat-th').getByRole('button').first());
+  await counter('1/5');
+  await phone.tap(page, id('panel-bubble-hotspot-1-1'));
+  await words().getByRole('button', { name: 'หมวก' }).waitFor();
+  assert.equal(await words().evaluate((el) => el.closest('[lang]').lang), 'th');
+  await page.waitForFunction(() => [...document.querySelectorAll('img')].some((i) => i.src.includes('/gallery/') && i.naturalWidth > 300));
+  for (const place of ['2/5', '3/5']) {
+    await phone.swipe(page, id('panel-lab-swipe-stage'), -220);
+    await counter(place);
+  }
+  await phone.sleep(1500); // the place is saved shortly after it changes
+  await openAgain();
+  await counter('3/5');
+  await phone.tap(page, page.locator('[data-testid^="panel-bubble-hotspot-"]').filter({ visible: true }).first());
+  await words().waitFor();
+  back();
+  await words().waitFor({ state: 'detached' });
+  back();
+  await nav('My comics').click({ timeout: 5000 });
+  await id('comic-rainy-day-cat').getByRole('button').first().click();
+  await counter('2/5');
+  // The app opens the comic that was read last, and reading is going to another panel
+  await phone.swipe(page, id('panel-lab-swipe-stage'), -220);
+  await counter('3/5');
+  await phone.swipe(page, id('panel-lab-swipe-stage'), 220);
+  await counter('2/5');
+  step('a free Thai comic is found by its language and opens without internet, also after a restart');
+
   phone.shell('settings put system accelerometer_rotation 0');
   phone.shell('settings put system user_rotation 1');
   await page.waitForFunction(() => innerWidth > innerHeight);

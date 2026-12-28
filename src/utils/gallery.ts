@@ -1,0 +1,57 @@
+/**
+ * KanaPanel's own free comics, which come with the website and with the phone app. `npm run gallery` draws
+ * them, and writes `public/gallery/` and the list in `src/gallery.json`.
+ */
+import list from '../gallery.json';
+import { GALLERY_PREFIX } from '../native/devicePaths';
+import type { SeriesEntry } from '../types/reader';
+import { isReadersLanguage, JAPANESE, languageName, UNKNOWN_LANGUAGE } from './languages';
+
+export const GALLERY_COMICS: readonly SeriesEntry[] = list.map(({ slug, language, english, title, reading }) => ({
+  series_slug: slug,
+  english_title: english,
+  series_title: title,
+  series_title_kana: reading ?? title,
+  cover_image_url: `${GALLERY_PREFIX}${slug}/panel_1.webp`,
+  source_site: 'KanaPanel',
+  start_url: '',
+  manifest_url: `${GALLERY_PREFIX}${slug}/manifest.json`,
+  chapter_count: 1,
+  source_type: 'bundled',
+  original_author: 'KanaPanel',
+  language,
+  is_gallery: true,
+}));
+
+/** The language of a comic, or null when nobody knows it. Comics from before 1.3.0 are Japanese. */
+export const seriesLanguage = (series: Pick<SeriesEntry, 'language'>): string | null =>
+  series.language === UNKNOWN_LANGUAGE ? null : series.language || JAPANESE;
+
+/** The languages of these comics, by name, with the reader's own one first. */
+export function comicLanguages(series: ReadonlyArray<Pick<SeriesEntry, 'language'>>, reader: string): string[] {
+  const languages = new Set(series.map(seriesLanguage).filter((code) => code !== null));
+  const first = (code: string) => (isReadersLanguage(code, reader) ? 0 : 1);
+  return [...languages].sort((a, b) => first(a) - first(b) || languageName(a).localeCompare(languageName(b), 'en'));
+}
+
+/** The comics in a language (empty for all) that have the words in their title, author or publisher. */
+export function findComics(series: readonly SeriesEntry[], language: string, words: string): SeriesEntry[] {
+  const query = words.trim().toLowerCase();
+  return series.filter(
+    (s) =>
+      (!language || seriesLanguage(s) === language) &&
+      [s.english_title, s.series_title, s.series_title_kana, s.source_site, s.original_author, s.source_publisher, s.created_by_name].some(
+        (text) => (text ?? '').toLowerCase().includes(query)
+      )
+  );
+}
+
+/** Comics that the reader can read without a translation come first. */
+export function readersLanguageFirst(series: readonly SeriesEntry[], reader: string): SeriesEntry[] {
+  const order = comicLanguages(series, reader);
+  const place = (s: SeriesEntry) => {
+    const at = order.indexOf(seriesLanguage(s) ?? '');
+    return at < 0 ? order.length : at;
+  };
+  return [...series].sort((a, b) => place(a) - place(b));
+}

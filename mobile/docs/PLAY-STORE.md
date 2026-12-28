@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Store name | KanaPanel: Kana Manga Reader |
+| Store name | KanaPanel: Comic Manga Reader (KanaPanel: Kana Manga Reader before 1.3.0) |
 | Application ID | `app.kanapanel.reader`. Permanent since the first upload on 25 December 2026. |
 | Price | Free, no ads. 1.1.0 sells nothing. 1.2.0 can sell packs of AI conversions: [PLAY-BILLING.md](PLAY-BILLING.md). A free Play app can never become paid. |
 | Account type | Personal: 12 testers opted in for 14 days in a row before production |
@@ -10,24 +10,22 @@
 | Internal test | <https://play.google.com/apps/internaltest/4700935305817789270> (only the owner's two addresses) |
 | Testers' group | <https://groups.google.com/g/kanapanel-testers> (anyone can join) |
 
-## State on 27 December 2026
+## State on 28 December 2026
 
-**Google reviewed and published the closed test with 1.1.0. 1.2.0 for the closed test is submitted for review**,
-together with its store text, data safety answers and content rating, and a second testers' group. Do not change
-the Alpha track or *Publishing overview* until Google has answered.
+**1.2.0 (10200) is live on the closed test (Alpha)** and on the internal testing track, for all countries, with
+the testers' group and TesterBee's group. The 14 days of the closed test run from 27 December 2026 to
+10 January 2027.
+
+A new version on the closed test does not start the 14 days again: Google counts how long testers stay opted in.
+What would hurt is a tester who opts out, or changing the testers' lists or removing the track. Do not do that before
+10 January 2027, and do not apply for production before then.
 
 While a content rating or data safety change waits, the console switches *Save for later* off, so all waiting
 changes can only be sent together.
 
-- [x] 1.2.0 (10200) is live on the internal testing track.
-- [x] Closed test (Alpha): all countries, the testers' group and 1.1.0 (10100) are saved.
-- [x] For 1.1.0, saved in the console: target audience 18 and over, data safety with the diagnostics of
-  ML Kit, and the new store text and pictures. See [PLAY-CONSOLE-ANSWERS.md](PLAY-CONSOLE-ANSWERS.md).
-- [x] The website in *Store settings > Store listing contact details* is <https://kanapanel.com/>.
-- [x] The owner submitted the changes for review. This starts the closed test.
-- [x] 1.2.0 for the closed test is submitted for review.
-- [ ] Google publishes 1.2.0 on the closed test.
-- [ ] 12 real testers join the group, opt in and stay for 14 days in a row. Then apply for production.
+- [x] Google published 1.2.0 on the closed test, with its store text, content rating and data safety answers.
+- [ ] 1.3.0 (10300) for the closed test, with the new store name, text and pictures.
+- [ ] 12 testers stay opted in for 14 days in a row. Then apply for production.
 
 ## Publishing a version
 
@@ -52,6 +50,7 @@ changesNotSentForReview must not be set", so an API upload can send everything t
 | 1.0.1 (10001) | `026ca8dd00b212cbfe62ab1056be056739460746be0301445a03c32c0851285d` |
 | 1.1.0 (10100), on Play | `44b54c24125d1a1ab1b0fa3a6affda485550857b7ae3dfdd7ad6c4870c98277c` |
 | 1.2.0 (10200), on Play | `29f3d48a2d1709c7f1a10fcda5063c0d6abbf1d9726409ae8a5b227ebb6c2de8` |
+| 1.3.0 (10300) | `82cd5452212e8f022a2cc1553880fae0fa3eaef1f930fe3fc959695f4b1e6852` |
 
 Copies are in `~/.config/kanapanel/`.
 
@@ -105,3 +104,19 @@ comics from publishers' links.
 
 Not tested: Google sign-in and account deletion in the installed app, moving a guest's comics into an
 account on a phone, real AI reading in the app, the phone's own AI, TalkBack, Android 8 to 14, and iOS.
+
+## Tested on 1.3.0 (10300)
+
+`npm run test:android` with the debug build on Android 15 and 17: as for 1.1.0, and a free Thai comic that is found by
+its language, opens without internet and is still open after a restart.
+The exact bundle, as one APK, passed the same test on Android 15.
+
+`npm run test:signed-in` in Chrome, with a local Firebase and a pretend Gemini: also a Thai reader with an Arabic
+comic, and the app's free comics for a reader without an account.
+
+With the real Gemini, `gemini-helium` read eight pages in Thai, Bangla, Arabic, Japanese, French, Chinese and one with
+five languages: all 40 lines, their languages and their directions were right. The pages were KanaPanel's own,
+with printed letters. Handwritten letters and real books were not tried.
+
+Not tested: the phone's own translator for the new languages on a real phone, voices for languages that are not
+installed, TalkBack, and iOS.

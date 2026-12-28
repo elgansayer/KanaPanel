@@ -9,6 +9,7 @@ import {
   stringifyIslandPack,
   toAnki,
   toIslandPack,
+  toIslandPacks,
   type IslandPack,
 } from './islandPack';
 
@@ -153,4 +154,14 @@ test('packs over the spec limits are refused instead of cut short', () => {
   const many = Array.from({ length: 301 }, (_, n) => item({ id: `sentence_${n}`, seriesTitle: `Series ${n}`, savedAt: n }));
   assert.throws(() => toIslandPack(many), /at most 300 series/);
   assert.equal(toIslandPack(many.slice(0, 300)).islands.length, 300);
+});
+
+test('each language gets its own pack, and Anki gets all of them', () => {
+  const thai = item({ id: 'word_th', kind: 'word', kana: 'แมว', originalJp: 'แมว', romaji: 'maeo', translation: 'বিড়াল', lang: 'th', translationLang: 'bn' });
+  const packs = toIslandPacks([thai, item({})]);
+  assert.deepEqual(packs.map((pack) => pack.language), ['ja', 'th']);
+  assert.deepEqual(packs[1].islands[0].items[0].translation, { bn: 'বিড়াল' });
+  const anki = toAnki(...packs);
+  assert.match(anki, /<div lang="th">แมว<\/div>\t<b>বিড়াল<\/b>/);
+  assert.equal(anki.match(/^#guid/gm)?.length, 1);
 });

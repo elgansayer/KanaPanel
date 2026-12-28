@@ -11,7 +11,7 @@ const GEMINI_PORT = 3058;
 const site = `http://127.0.0.1:${PORT}`;
 const step = (text) => console.log(`ok - ${text}`);
 
-// No comics come with the site, so the one from the link is the first
+// No comics of others come with the site, so the one from the link is the first
 fs.mkdirSync('data/processed', { recursive: true });
 fs.writeFileSync('data/processed/library.json', JSON.stringify({ default_series: '', series: [] }));
 
@@ -21,8 +21,9 @@ const gemini = http.createServer((req, res) => {
   req.resume();
   geminiCalls += 1;
   const text = JSON.stringify({
+    reading_direction: 'rtl',
     panels: [{ box_2d: [0, 0, 1000, 1000] }],
-    dialogues: [{ speaker_id: 'A', original_jp: '猫です。', spaced_kana: 'ねこ です。', romaji: 'neko desu', translation_en: 'It is a cat.', box_2d: [80, 780, 140, 860] }],
+    dialogues: [{ speaker_id: 'A', language: 'ja', text: '猫です。', reading: 'ねこ です。', romanization: 'neko desu', translation: 'It is a cat.', box_2d: [80, 780, 140, 860] }],
   });
   setTimeout(() => {
     res.setHeader('Content-Type', 'application/json');

@@ -82,7 +82,7 @@ import {
   collectMissingChapterWords,
   harvestChapterWordGlosses,
   harvestIslandWordGlosses,
-  normalizeWordCacheKey,
+  wordCacheKey,
   type CachedWordTranslation,
 } from './utils/cacheKeys';
 import {
@@ -138,7 +138,7 @@ import type {
   SeriesUpdateResult,
   VoiceId,
 } from './types/reader';
-import { findWholePageIndexes } from './utils/panelSplitter';
+import { findWholePageIndexes, orderPanels } from './utils/panelSplitter';
 import { imagesBeside } from './native/comicImport';
 import {
   deleteComic,
@@ -147,7 +147,8 @@ import {
   moveGuestComics,
   type SavedComic,
 } from './native/comicStore';
-import { DEVICE_PREFIX, resolveMediaUrl } from './native/devicePaths';
+import { GALLERY_COMICS, seriesLanguage } from './utils/gallery';
+import { DEVICE_PREFIX, isInApp, resolveMediaUrl } from './native/devicePaths';
 import { endImageSession, restoreImageSession, startImageSession } from './native/imageSession';
 import { applySystemBars, isNativeApp, onNativeBack } from './native/platform';
 import { useNewVersions } from './utils/appUpdate';
@@ -161,17 +162,24 @@ import { forgetAllUnsavedConversions, UNSAVED_CONVERSIONS_KEY } from './native/u
 import { hasProfileData, mergeGuestProfile, mergePlace, type ProfileData } from './utils/guestProfile';
 import { deleteAllUploadedComicFiles, deleteUploadedComicFiles } from './utils/uploadedFiles';
 import {
-  playJapaneseSpeech,
-  prepareJapaneseSpeechText,
-  stopJapaneseSpeech,
-} from './utils/japaneseAudio';
+  playSpeech,
+  prepareSpeechText,
+  stopSpeech,
+} from './utils/speech';
 import type { SyncTokenInput } from './utils/speechSync';
 import {
   lookupWordGloss,
-  resolveDialogueRomaji,
-  resolveDialogueTranslation,
-  type ResolvedWordToken,
 } from './utils/japaneseLanguage';
+import {
+  lineLanguage,
+  linePronunciation,
+  lineToSave,
+  lineTranslation,
+  mainLanguage,
+  needsTranslation,
+  type LineWord,
+} from './utils/comicLine';
+import { ENGLISH, JAPANESE } from './utils/languages';
 import {
   formatChapterOrderLabel,
   mergeChaptersLists,
@@ -188,8 +196,9 @@ import {
   getSeriesBookmarks,
   ISLAND_STORAGE_KEY,
   isChapterRead,
-  LETTER_SPACING_VALUES,
+  letterSpacingFor,
   makeBookmarkId,
+  islandLanguages,
   makeIslandItemId,
   markChapterRead,
   PROGRESS_STORAGE_KEY,
@@ -216,8 +225,10 @@ import { NOTICE_ID } from './components/Sheet';
 import { ACCOUNT_DELETED_KEY } from './components/SignInGate';
 import { Tooltips } from './components/Tooltips';
 import { InspectionModal, type InspectionTarget } from './components/InspectionModal';
-import { MakerError, translateWith } from './utils/makerClient';
-import { clearMakers, loadMakers, pickId } from './utils/makers';
+import { TRANSLATOR_READY } from './native/phoneAi';
+import { MakerError } from './utils/makerClient';
+import { clearMakers, loadMakers, modelPickId, useMakers, voicePickId } from './utils/makers';
+import { SignInNeeded, translateNextLines, translateText, untranslatedLanguages } from './utils/translateClient';
 import { clearOwnKeys } from './utils/ownKeys';
 import type { FilterMode } from './components/LanguageIslandView';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
@@ -258,7 +269,6 @@ const PanelFocusLab = lazy(() =>
 );
 
 const inFlightChapterFetches = new Map<string, Promise<ChapterData>>();
-const inFlightWordLookups = new Map<string, Promise<CachedWordTranslation>>();
 function chapterFetchUrl(slug: string, summary: ChapterSummary): string {
   return resolveApiUrl(
     summary.data_url ||
@@ -557,6 +567,7 @@ export default function App() {
   const [activeProfileId, setActiveProfileId] = useState<string>(initialProfileIdRef.current);
   const hydratedProfileIdRef = useRef<string>(initialProfileIdRef.current);
 
+  const makers = useMakers();
   const [settings, setSettings] = useState<ReaderSettings>(() =>
     loadInitialSettings(initialProfileIdRef.current)
   );
@@ -810,12 +821,13 @@ export default function App() {
   const islandBadgeCount =
     user && profileReady && cloudIslandCounts ? cloudIslandCounts.all : islandItems.length;
 
-  // Merge bundled library, everyone's community uploads, private user-synced cloud series, and local custom series
+  // Merge our own free comics, the bundled library, everyone's community uploads, private user-synced cloud
+  // series, and local custom series
   const allSeries = useMemo(() => {
     const map = new Map<string, SeriesEntry>();
     const communityManifestUrls = new Set<string>();
 
-    for (const s of librarySeries) {
+    for (const s of [...GALLERY_COMICS, ...librarySeries]) {
       map.set(s.series_slug, s);
     }
     for (const s of communitySeries) {
@@ -870,8 +882,8 @@ export default function App() {
   const activeSeries = useMemo(
     () =>
       allSeries.find((s) => s.series_slug === activeSeriesSlug) ??
-      // Never open another reader's shared comic unasked
-      allSeries.find((s) => !s.is_community) ??
+      // Never open another reader's shared comic or a free one unasked
+      allSeries.find((s) => !s.is_community && !s.is_gallery) ??
       null,
     [allSeries, activeSeriesSlug]
   );
@@ -1514,6 +1526,7 @@ export default function App() {
         const combined = [
           ...seriesEntries,
           ...storedCustom.filter((c) => !seriesEntries.some((s) => s.series_slug === c.series_slug)),
+          ...GALLERY_COMICS,
         ];
 
         const resolvedSlug =
@@ -1592,6 +1605,7 @@ export default function App() {
       const combined = [
         ...seriesEntries,
         ...storedCustom.filter((c) => !seriesEntries.some((s) => s.series_slug === c.series_slug)),
+        ...GALLERY_COMICS,
       ];
 
       if (saved && combined.some((s) => s.series_slug === saved.seriesSlug)) {
@@ -1729,7 +1743,7 @@ export default function App() {
     }
 
     /** In the phone app the chapters of these comics come only from the account. */
-    const fromAccount = STORE_BUILD && !activeSeries.manifest_url.startsWith(DEVICE_PREFIX);
+    const fromAccount = STORE_BUILD && !isInApp(activeSeries.manifest_url);
 
     const loadAllSources = async () => {
       let savedChapters = syncCachedManifest?.manifest?.chapters ?? [];
@@ -1759,14 +1773,14 @@ export default function App() {
       const manifestPromise =
         alreadyBootstrapped && manifest?.series_slug === slug
           ? Promise.resolve(manifest)
-          : activeSeries.manifest_url && (!STORE_BUILD || activeSeries.manifest_url.startsWith(DEVICE_PREFIX))
+          : activeSeries.manifest_url && !fromAccount
           ? fetch(resolveApiUrl(activeSeries.manifest_url))
               .then((r) => (r.ok ? (r.json() as Promise<SeriesManifest>) : null))
               .catch(() => null)
           : Promise.resolve(null);
 
       const scrapedPromise =
-        STORE_BUILD
+        STORE_BUILD || activeSeries.is_gallery
           ? Promise.resolve(null)
           : alreadyBootstrapped && scrapeJobs[slug]?.chapters.length
           ? Promise.resolve(scrapeJobs[slug])
@@ -1775,27 +1789,18 @@ export default function App() {
               .catch(() => null);
 
       // Load lightweight paginated chapter summaries (community or private user series)
-      const cloudChaptersPromise = activeSeries.is_community
-        ? loadCommunitySeriesChaptersPage(slug).catch(() => ({
-            items: [] as ChapterSummary[],
-            nextCursor: null as PageCursor,
-            hasMore: false,
-          }))
+      const noCloudChapters = { items: [] as ChapterSummary[], nextCursor: null as PageCursor, hasMore: false };
+      const cloudChaptersPromise = activeSeries.is_gallery
+        ? Promise.resolve(noCloudChapters)
+        : activeSeries.is_community
+        ? loadCommunitySeriesChaptersPage(slug).catch(() => noCloudChapters)
         : isSignedInReady && user && STORE_BUILD
         ? loadUserReadableChapters(user.uid, slug)
             .catch(() => savedChapters)
             .then((items) => ({ items, nextCursor: null as PageCursor, hasMore: false }))
         : isSignedInReady && user
-        ? loadUserSeriesChaptersPage(user.uid, slug).catch(() => ({
-            items: [] as ChapterSummary[],
-            nextCursor: null as PageCursor,
-            hasMore: false,
-          }))
-        : Promise.resolve({
-            items: [] as ChapterSummary[],
-            nextCursor: null as PageCursor,
-            hasMore: false,
-          });
+        ? loadUserSeriesChaptersPage(user.uid, slug).catch(() => noCloudChapters)
+        : Promise.resolve(noCloudChapters);
 
       // Single-doc progress read ONLY for the active manga (if not already loaded)
       const progressPromise =
@@ -2224,8 +2229,9 @@ export default function App() {
         warmedWordChaptersRef.current.add(chapterKey);
         const missingWords = collectMissingChapterWords(
           chapterData,
-          (normKey, raw) =>
-            hasCachedWordTranslation(normKey) || Boolean(lookupWordGloss(raw).gloss)
+          settings.readerLanguage,
+          (key, raw) =>
+            hasCachedWordTranslation(key) || (settings.readerLanguage === ENGLISH && Boolean(lookupWordGloss(raw).gloss))
         );
         if (missingWords.length > 0) {
           void getFirebaseAuthHeaders()
@@ -2614,25 +2620,34 @@ export default function App() {
     [activeSeries, progressBySeries, persistProgressRecord]
   );
 
-  const handleSpeakJapanese = useCallback(
+  const chapterLanguages = useMemo(
+    () => [...new Set(chapterData?.panels.flatMap((panel) => panel.dialogues).map(lineLanguage))],
+    [chapterData]
+  );
+  const comicLanguage =
+    (chapterData && mainLanguage(chapterData.panels)) || (activeSeries && seriesLanguage(activeSeries)) || JAPANESE;
+
+  const handleSpeak = useCallback(
     (params: {
       id: string;
       kana: string;
       originalJp?: string;
+      /** Language of the text. Missing for Japanese. */
+      lang?: string;
       kind: 'word' | 'sentence';
       syncTokens?: SyncTokenInput[];
       voiceOverride?: VoiceId;
       rateOverride?: number;
     }) => {
       if (speakingId === params.id || loadingSpeechId === params.id) {
-        stopJapaneseSpeech();
+        stopSpeech();
         setSpeakingId(null);
         setSpeakingWordIndex(null);
         setLoadingSpeechId(null);
         return;
       }
 
-      const speechText = prepareJapaneseSpeechText(params.kana, params.originalJp);
+      const speechText = prepareSpeechText(params.kana, params.originalJp);
       if (!speechText) return;
 
       setActionNotice(null);
@@ -2640,9 +2655,10 @@ export default function App() {
       setSpeakingWordIndex(null);
       setLoadingSpeechId(params.id);
 
-      void playJapaneseSpeech({
+      void playSpeech({
         id: params.id,
         text: speechText,
+        language: params.lang ?? JAPANESE,
         voice: params.voiceOverride ?? settings.ttsVoice,
         rate: params.rateOverride ?? settings.ttsRate,
         kind: params.kind,
@@ -2686,16 +2702,21 @@ export default function App() {
     (voice: VoiceId, rate: number) => {
       // A test of another maker starts at once instead of stopping the one before it
       const makers = loadMakers();
-      handleSpeakJapanese({
-        id: `preview-${pickId(makers, 'voice')}-${makers.voice}-${makers.picks[pickId(makers, 'voice')]?.id}-${voice}`,
-        kana: 'こんにちは！ いっしょ に まんが を よみましょう。',
-        originalJp: 'こんにちは！一緒に漫画を読みましょう。',
+      const pickKey = voicePickId(makers, comicLanguage);
+      // The voice is tried in the language of the open comic
+      const line = comicLanguage === JAPANESE ? undefined : chapterData?.panels.flatMap((p) => p.dialogues).find((d) => lineLanguage(d) === comicLanguage);
+      const sample = line
+        ? { kana: line.spaced_kana, originalJp: line.original_jp, lang: comicLanguage }
+        : { kana: 'こんにちは！ いっしょ に まんが を よみましょう。', originalJp: 'こんにちは！一緒に漫画を読みましょう。' };
+      handleSpeak({
+        id: `preview-${pickKey}-${makers.voice}-${makers.picks[pickKey]?.id}-${voice}`,
+        ...sample,
         kind: 'sentence',
         voiceOverride: voice,
         rateOverride: rate,
       });
     },
-    [handleSpeakJapanese]
+    [handleSpeak, chapterData, comicLanguage]
   );
 
   const scrollToPanelId = useCallback((panelId: string) => {
@@ -2739,7 +2760,7 @@ export default function App() {
 
   useEffect(() => {
     return () => {
-      stopJapaneseSpeech();
+      stopSpeech();
       if (highlightTimerRef.current !== null) {
         window.clearTimeout(highlightTimerRef.current);
       }
@@ -2747,7 +2768,7 @@ export default function App() {
   }, []);
 
   const handleSelectSeries = useCallback((slug: string) => {
-    stopJapaneseSpeech();
+    stopSpeech();
     setSpeakingId(null);
     setLoadingSpeechId(null);
     pendingScrollRestoreRef.current = null;
@@ -2760,7 +2781,7 @@ export default function App() {
 
   const handleSelectChapter = useCallback(
     (chapterId: string, markPreviousId?: string) => {
-      stopJapaneseSpeech();
+      stopSpeech();
       setSpeakingId(null);
       setLoadingSpeechId(null);
       pendingScrollRestoreRef.current = null;
@@ -2850,7 +2871,7 @@ export default function App() {
 
   const handleJumpToBookmark = useCallback(
     (bookmark: Pick<MangaBookmark, 'seriesSlug' | 'chapterId' | 'panelId'>) => {
-      stopJapaneseSpeech();
+      stopSpeech();
       setSpeakingId(null);
       setLoadingSpeechId(null);
       pendingScrollRestoreRef.current = null;
@@ -3119,6 +3140,7 @@ export default function App() {
       const updatedSeries: SeriesEntry = {
         ...activeSeries,
         chapter_count: Math.max(activeSeries.chapter_count, allChapterSummaries.length),
+        language: mainLanguage(chapter.panels) ?? activeSeries.language,
       };
       try {
         await publishUserSeriesAndChaptersAtomic(user.uid, updatedSeries, [
@@ -3184,6 +3206,7 @@ export default function App() {
             chapterId: chapterData.chapter_id,
             chapterNumber: chapterData.chapter_number,
             episodeUrl: chapterData.source_uri,
+            language: settings.readerLanguage,
           }),
         },
         setConversionProgress,
@@ -3215,7 +3238,7 @@ export default function App() {
       forgetConversion(chapterKey, jobId);
       setChapterConverting(false);
     }
-  }, [activeSeries, chapterData, activeProfileId, allChapterSummaries, loadLatestChapter, addCustomChapters, announce, saveChapterToAccount]);
+  }, [activeSeries, chapterData, activeProfileId, allChapterSummaries, loadLatestChapter, addCustomChapters, announce, saveChapterToAccount, settings.readerLanguage]);
 
   // A conversion that was running when the page was closed
   useEffect(() => {
@@ -3247,7 +3270,7 @@ export default function App() {
     try {
       if (STORE_BUILD && savedDataUrl.startsWith(DEVICE_PREFIX)) {
         const { cutDeviceChapter } = await import('./native/cutPages');
-        const cut = await cutDeviceChapter(chapterData, savedDataUrl, (done, total) => setConversionProgress({ done, total }));
+        const cut = await cutDeviceChapter(chapterData, savedDataUrl, settings.panelOrder, (done, total) => setConversionProgress({ done, total }));
         if (isOpen()) setChapterData(cut);
         setCachedChapter(slug, cut, activeProfileId);
         return;
@@ -3282,6 +3305,8 @@ export default function App() {
             panels: source.panels,
             useAi: Boolean(user),
             auto,
+            language: settings.readerLanguage,
+            direction: settings.panelOrder,
           }),
         },
         setConversionProgress,
@@ -3312,6 +3337,7 @@ export default function App() {
         ...source,
         panels: payload.panels,
         panel_split_mode: payload.panelSplitMode ?? source.panel_split_mode,
+        panel_order: payload.panelSplitMode === 'gutter' ? settings.panelOrder : source.panel_order,
         updated_at: payload.updatedAt,
       });
       if (!isOpen()) {
@@ -3333,7 +3359,7 @@ export default function App() {
     } finally {
       setSplittingPanels(false);
     }
-  }, [chapterData, user, activeSeries, activeSeriesSlug, activeProfileId, allChapterSummaries, addCustomChapters, announce, saveChapterToAccount]);
+  }, [chapterData, user, activeSeries, activeSeriesSlug, activeProfileId, allChapterSummaries, addCustomChapters, announce, saveChapterToAccount, settings.readerLanguage, settings.panelOrder]);
 
   // Whole pages are too small to read on a phone, so they are cut as soon as a chapter opens
   useEffect(() => {
@@ -3348,6 +3374,18 @@ export default function App() {
     autoCutRef.current.add(openChapterRef.current);
     void handleSplitCurrentChapterPanels(true);
   }, [chapterData, chapterDataSlug, activeSeries, currentChapterId, splittingPanels, chapterConverting, user, profileReady, activeProfileId, handleSplitCurrentChapterPanels]);
+
+  // Panels that were cut without AI follow the reader's choice at once
+  useEffect(() => {
+    if (!chapterData || !chapterData.panels.some((p) => p.panel_bbox)) return;
+    const hasText = chapterData.panels.some((p) => p.dialogues.length > 0);
+    if (chapterData.panel_split_mode !== 'gutter' && hasText) return;
+    // Panels from the account do not say their order. With text they are from before there was a choice.
+    if ((chapterData.panel_order ?? (hasText ? 'rtl' : undefined)) === settings.panelOrder) return;
+    const ordered = orderPanels(chapterData, settings.panelOrder);
+    setChapterData(ordered);
+    setCachedChapter(chapterDataSlug, ordered, activeProfileId);
+  }, [chapterData, chapterDataSlug, settings.panelOrder, activeProfileId]);
 
   /** Opens a comic from a link and looks for its chapters. */
   const openLinkedSeries = useCallback(
@@ -3807,7 +3845,7 @@ export default function App() {
     const saved = savedUntranslatedRef.current.get(id);
     if (!saved || !found.translation) return;
     savedUntranslatedRef.current.delete(id);
-    const item = { ...saved, translation: found.translation, originalJp: found.kanji || saved.originalJp };
+    const item = { ...saved, translation: found.translation, originalJp: found.kanji || saved.originalJp, romaji: found.reading || saved.romaji };
     const complete = (prev: LanguageIslandItem[]) => prev.map((it) => (it.id === id ? item : it));
     setLocalIslandItems(complete);
     if (!user || !profileReady) return;
@@ -3824,109 +3862,99 @@ export default function App() {
     const show = (change: Partial<InspectionTarget>) => {
       if (wordTranslateReqRef.current !== reqId) return;
       setInspectionTarget((prev) =>
-        prev && prev.kind === target.kind && prev.kana === target.kana
+        prev && prev.kind === target.kind && prev.kana === target.kana && prev.lang === target.lang
           ? { ...prev, translating: false, translationError: undefined, translationRequiresAuth: false, ...change }
           : prev
       );
     };
     const showResult = (found: CachedWordTranslation) => {
-      completeSavedItemRef.current(makeIslandItemId(target.kind, target.kana), found);
+      completeSavedItemRef.current(makeIslandItemId(target.kind, target.kana, target.lang), found);
       show({
         translation: found.translation,
         originalJp: found.kanji || target.originalJp,
+        romaji: found.reading || target.romaji,
         googleTranslate: found.googleTranslate,
       });
     };
 
     // Identical words never translate twice, whatever sentence they are in
-    const cachedHit = target.kind === 'word' && !again ? getCachedWordTranslation(target.kana) : null;
+    const cachedHit =
+      target.kind === 'word' && !again
+        ? getCachedWordTranslation(wordCacheKey(target.kana, target.lang, target.translationLang))
+        : null;
     if (cachedHit) {
       showResult(cachedHit);
       return;
     }
 
-    const maker = loadMakers().translation;
+    show({ translating: true });
     try {
-      if (maker !== 'kanapanel') {
-        show({ translating: true });
-        const built = await coalesceInFlight(
-          inFlightWordLookups,
-          `${maker}|${pickId(loadMakers(), 'translation')}|${target.kind}|${target.kana}`,
-          () =>
-            translateWith(maker, {
-              kind: target.kind,
-              text: target.kana,
-              written: target.originalJp,
-              sentenceKana: target.contextSentenceKana,
-              sentenceJp: target.kind === 'word' ? target.contextSentenceJp : target.originalJp,
-              sentenceTranslation: target.contextSentenceTranslation,
-            })
-        );
-        if (target.kind === 'word') setCachedWordTranslation(target.kana, built);
-        showResult(built);
-        return;
-      }
-
-      const authHeaders = await getFirebaseAuthHeaders();
-      if (!authHeaders.Authorization) {
-        show({ translation: '', translationError: 'Sign in with Google to translate words.', translationRequiresAuth: true });
-        return;
-      }
-      show({ translating: true });
-      const flightKey = `${normalizeWordCacheKey(target.kana) || target.kana}|auth`;
-      type WordLookupOutcome =
-        | { status: 'ok'; data: CachedWordTranslation }
-        | { status: 'auth_required'; message: string }
-        | { status: 'error'; message: string };
-
-      const outcome = await coalesceInFlight(
-        inFlightWordLookups as unknown as Map<string, Promise<WordLookupOutcome>>,
-        flightKey,
-        async (): Promise<WordLookupOutcome> => {
-          const res = await fetch(resolveApiUrl('/api/translate/word'), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', ...authHeaders },
-            body: JSON.stringify({
-              word: target.kana,
-              sentenceKana: target.contextSentenceKana || '',
-              sentenceJp: target.contextSentenceJp || '',
-              sentenceTranslation: target.contextSentenceTranslation || '',
-            }),
-          });
-          const data = (await res.json()) as {
-            translation?: string;
-            kanji?: string;
-            error?: string;
-            code?: string;
-          };
-          if (res.status === 401 || data.code === 'AUTH_REQUIRED') {
-            return {
-              status: 'auth_required',
-              message: data.error || 'Sign in with Google to translate uncached words.',
-            };
-          }
-          if (!res.ok || !data.translation) {
-            return {
-              status: 'error',
-              message: data.error || 'Translation unavailable right now.',
-            };
-          }
-
-          const built: CachedWordTranslation = {
-            translation: data.translation.trim(),
-            kanji: (data.kanji || '').trim(),
-          };
-          setCachedWordTranslation(target.kana, built);
-          return { status: 'ok', data: built };
-        }
+      showResult(
+        await translateText({
+          kind: target.kind,
+          text: target.kana,
+          source: target.lang,
+          target: target.translationLang,
+          written: target.originalJp,
+          sentenceKana: target.contextSentenceKana,
+          sentenceJp: target.kind === 'word' ? target.contextSentenceJp : target.originalJp,
+          sentenceTranslation: target.contextSentenceTranslation,
+        })
       );
-
-      if (outcome.status === 'ok') showResult(outcome.data);
-      else show({ translationError: outcome.message, translationRequiresAuth: outcome.status === 'auth_required' });
     } catch (err) {
-      show({ translationError: err instanceof MakerError ? err.message : 'Translation unavailable right now.' });
+      show({
+        translationError: err instanceof MakerError ? err.message : 'Translation unavailable right now.',
+        translationRequiresAuth: err instanceof SignInNeeded,
+      });
     }
   }, []);
+
+  // Languages that could not be translated, until the reader opens another chapter, chooses another
+  // translator, signs in or is back online
+  const [failedLanguages, setFailedLanguages] = useState<string[]>([]);
+  useEffect(() => {
+    const tryAgain = () => setFailedLanguages((failed) => (failed.length > 0 ? [] : failed));
+    tryAgain();
+    window.addEventListener(TRANSLATOR_READY, tryAgain);
+    return () => window.removeEventListener(TRANSLATOR_READY, tryAgain);
+  }, [chapterDataSlug, chapterData?.chapter_id, settings.showTranslation, settings.readerLanguage, makers, user, isOnline]);
+
+  // Lines that have no translation into the reader's language yet, some at a time: every answer changes the
+  // chapter, which starts this again until nothing is missing.
+  useEffect(() => {
+    if (!settings.showTranslation || !chapterData || chapterConverting || splittingPanels) return;
+    if (!STORE_BUILD && !(user && profileReady)) return;
+    const reader = settings.readerLanguage;
+    const chapterId = chapterData.chapter_id;
+    const waiting = (chapter: ChapterData) => untranslatedLanguages(chapter, reader).filter((l) => !failedLanguages.includes(l));
+    const [language] = waiting(chapterData);
+    if (!language) return;
+    let over = false;
+    translateNextLines(chapterData, reader, language)
+      .then((apply) => {
+        if (over) return;
+        const next = apply(chapterData);
+        setChapterData(next);
+        setCachedChapter(chapterDataSlug, next, activeProfileId);
+        const savedAt = allChapterSummaries.find((c) => c.chapter_id === chapterId)?.data_url ?? '';
+        if (STORE_BUILD && savedAt.startsWith(DEVICE_PREFIX) && waiting(next).length === 0) {
+          void import('./native/comicStore').then(({ replaceChapter }) => replaceChapter(next, savedAt)).catch(() => {});
+        }
+      })
+      .catch((err: unknown) => {
+        if (over) return;
+        setFailedLanguages((failed) => [...failed, language]);
+        // One message for a chapter. Free comics open without internet and without an account, so they say nothing
+        if (failedLanguages.length > 0 || activeSeries?.is_gallery) return;
+        setActionNotice({
+          message: `This chapter could not be translated. ${err instanceof MakerError ? err.message : 'Please try again later.'}`,
+          requiresAuth: err instanceof SignInNeeded,
+        });
+      });
+    return () => {
+      over = true;
+    };
+  }, [settings.showTranslation, settings.readerLanguage, chapterData, chapterDataSlug, chapterConverting, splittingPanels, failedLanguages, activeSeries, user, profileReady, activeProfileId, allChapterSummaries]);
 
   // Automatically clear sign-in notices and retry/reveal pending translations once the user signs in
   useEffect(() => {
@@ -3934,8 +3962,9 @@ export default function App() {
     setActionNotice(null);
     if (inspectionTarget?.translationRequiresAuth) {
       if (inspectionTarget.kind === 'word') {
-        const cached = getCachedWordTranslation(inspectionTarget.kana);
-        const dictHit = lookupWordGloss(inspectionTarget.kana);
+        const { kana, lang, translationLang } = inspectionTarget;
+        const cached = getCachedWordTranslation(wordCacheKey(kana, lang, translationLang));
+        const dictHit = lang === JAPANESE && translationLang === ENGLISH ? lookupWordGloss(kana) : { gloss: '', kanji: '' };
         const resolved = cached?.translation || dictHit.gloss || '';
         if (resolved) {
           setInspectionTarget((prev) =>
@@ -3953,7 +3982,9 @@ export default function App() {
         } else {
           void fetchTranslation(inspectionTarget);
         }
-      } else if (inspectionTarget.kind === 'sentence') {
+      } else if (!inspectionTarget.contextSentenceTranslation) {
+        void fetchTranslation(inspectionTarget);
+      } else {
         setInspectionTarget((prev) =>
           prev && prev.kind === 'sentence' && prev.kana === inspectionTarget.kana
             ? {
@@ -3970,9 +4001,9 @@ export default function App() {
 
   // On-demand single-doc saved check when inspecting a word/sentence (avoids loading all Island docs)
   const checkIslandSavedOnDemand = useCallback(
-    (kind: 'word' | 'sentence', kana: string) => {
+    (kind: 'word' | 'sentence', kana: string, lang: string) => {
       if (!user || !profileReady) return;
-      const id = makeIslandItemId(kind, kana);
+      const id = makeIslandItemId(kind, kana, lang);
       if (savedItemIds.has(id) || checkedCloudIslandIdsRef.current.has(id)) return;
       checkedCloudIslandIdsRef.current.add(id);
       void checkCloudIslandItemExists(user.uid, id)
@@ -3991,100 +4022,92 @@ export default function App() {
   );
 
   const handleInspectWord = useCallback(
-    (token: ResolvedWordToken, dialogue: DialogueEntry) => {
+    (word: LineWord, dialogue: DialogueEntry) => {
+      const lang = lineLanguage(dialogue);
+      const translationLang = settings.readerLanguage;
+      const target: InspectionTarget = {
+        kind: 'word',
+        kana: word.kana,
+        originalJp: word.surface || word.kana,
+        romaji: word.romaji,
+        translation: '',
+        lang,
+        translationLang,
+        seriesTitle: activeSeries?.english_title || activeSeriesTitle,
+        chapterTitle: activeChapterTitle,
+        contextSentenceKana: dialogue.spaced_kana,
+        contextSentenceJp: dialogue.original_jp,
+        contextSentenceTranslation: lineTranslation(dialogue, translationLang),
+      };
       if (!user && !STORE_BUILD) {
         setInspectionTarget({
-          kind: 'word',
-          kana: token.kana,
-          originalJp: token.surface || token.kana,
-          romaji: token.romaji,
-          translation: '',
-          seriesTitle: activeSeries?.english_title || activeSeriesTitle,
-          chapterTitle: activeChapterTitle,
-          translating: false,
+          ...target,
           translationError: 'Sign in with Google to translate words.',
           translationRequiresAuth: true,
-          contextSentenceKana: dialogue.spaced_kana,
-          contextSentenceJp: dialogue.original_jp,
-          contextSentenceTranslation: resolveDialogueTranslation(dialogue),
         });
         return;
       }
 
-      checkIslandSavedOnDemand('word', token.kana);
+      checkIslandSavedOnDemand('word', word.kana, lang);
       // Look up by normalized word ONLY (independent of sentence) so identical words never translate twice
-      const cached = getCachedWordTranslation(token.kana);
-      const knownTranslation = cached?.translation || token.gloss || '';
-      const knownKanji = cached?.kanji || token.surface || token.kana;
-
-      if (!cached && token.gloss) {
-        setCachedWordTranslation(token.kana, {
-          translation: token.gloss,
-          kanji: token.surface || '',
-        });
+      const cacheKey = wordCacheKey(word.kana, lang, translationLang);
+      let known = getCachedWordTranslation(cacheKey);
+      // The words that comics and the app come with are explained in English
+      if (!known && word.gloss && translationLang === ENGLISH) {
+        known = { translation: word.gloss, kanji: word.surface || '' };
+        setCachedWordTranslation(cacheKey, known);
       }
-
-      const nextTarget: InspectionTarget = {
-        kind: 'word',
-        kana: token.kana,
-        originalJp: knownKanji,
-        romaji: token.romaji,
-        translation: knownTranslation,
-        seriesTitle: activeSeries?.english_title || activeSeriesTitle,
-        chapterTitle: activeChapterTitle,
-        translating: !knownTranslation,
-        contextSentenceKana: dialogue.spaced_kana,
-        contextSentenceJp: dialogue.original_jp,
-        contextSentenceTranslation: resolveDialogueTranslation(dialogue),
-      };
-
+      const nextTarget: InspectionTarget = known
+        ? {
+            ...target,
+            translation: known.translation,
+            originalJp: known.kanji || target.originalJp,
+            romaji: known.reading || target.romaji,
+          }
+        : { ...target, translating: true };
       setInspectionTarget(nextTarget);
-      if (!knownTranslation) {
-        void fetchTranslation(nextTarget);
-      }
+      if (!known) void fetchTranslation(nextTarget);
     },
-    [user, activeSeries, activeSeriesTitle, activeChapterTitle, fetchTranslation, checkIslandSavedOnDemand]
+    [user, settings.readerLanguage, activeSeries, activeSeriesTitle, activeChapterTitle, fetchTranslation, checkIslandSavedOnDemand]
   );
 
   const handleInspectSentence = useCallback(
     (dialogue: DialogueEntry) => {
-      const sentenceTranslation = resolveDialogueTranslation(dialogue);
+      const lang = lineLanguage(dialogue);
+      const translationLang = settings.readerLanguage;
+      const translation = lineTranslation(dialogue, translationLang);
+      const target: InspectionTarget = {
+        kind: 'sentence',
+        kana: lineToSave(dialogue),
+        originalJp: dialogue.original_jp,
+        romaji: linePronunciation(dialogue),
+        translation,
+        lang,
+        translationLang,
+        seriesTitle: activeSeries?.english_title || activeSeriesTitle,
+        chapterTitle: activeChapterTitle,
+      };
       if (!user && !STORE_BUILD) {
         setInspectionTarget({
-          kind: 'sentence',
-          kana: dialogue.spaced_kana,
-          originalJp: dialogue.original_jp,
-          romaji: resolveDialogueRomaji(dialogue),
+          ...target,
           translation: '',
-          seriesTitle: activeSeries?.english_title || activeSeriesTitle,
-          chapterTitle: activeChapterTitle,
           translationError: 'Sign in with Google to view sentence translations.',
           translationRequiresAuth: true,
-          contextSentenceTranslation: sentenceTranslation,
+          contextSentenceTranslation: translation,
         });
         return;
       }
 
-      checkIslandSavedOnDemand('sentence', dialogue.spaced_kana);
-      const nextTarget: InspectionTarget = {
-        kind: 'sentence',
-        kana: dialogue.spaced_kana,
-        originalJp: dialogue.original_jp,
-        romaji: resolveDialogueRomaji(dialogue),
-        translation: sentenceTranslation,
-        seriesTitle: activeSeries?.english_title || activeSeriesTitle,
-        chapterTitle: activeChapterTitle,
-      };
-      setInspectionTarget(nextTarget);
-      // Comics normally come with their sentences translated. KanaPanel's server translates only words.
-      if (!sentenceTranslation && loadMakers().translation !== 'kanapanel') void fetchTranslation(nextTarget);
+      checkIslandSavedOnDemand('sentence', target.kana, lang);
+      setInspectionTarget(target);
+      if (needsTranslation(dialogue, translationLang)) void fetchTranslation(target);
     },
-    [user, activeSeries, activeSeriesTitle, activeChapterTitle, fetchTranslation, checkIslandSavedOnDemand]
+    [user, settings.readerLanguage, activeSeries, activeSeriesTitle, activeChapterTitle, fetchTranslation, checkIslandSavedOnDemand]
   );
 
   const handleToggleSaveInspection = useCallback(
     (target: InspectionTarget) => {
-      const id = makeIslandItemId(target.kind, target.kana);
+      const id = makeIslandItemId(target.kind, target.kana, target.lang);
       const alreadySaved = savedItemIds.has(id);
       const cleanItem = {
         kind: target.kind,
@@ -4092,6 +4115,7 @@ export default function App() {
         originalJp: target.originalJp,
         romaji: target.romaji,
         translation: target.translation || '',
+        ...islandLanguages(target.lang, target.translationLang),
         seriesTitle: target.seriesTitle,
         chapterTitle: target.chapterTitle,
       };
@@ -4193,7 +4217,7 @@ export default function App() {
   );
 
   const inspectionIsSaved = inspectionTarget
-    ? savedItemIds.has(makeIslandItemId(inspectionTarget.kind, inspectionTarget.kana))
+    ? savedItemIds.has(makeIslandItemId(inspectionTarget.kind, inspectionTarget.kana, inspectionTarget.lang))
     : false;
 
   const currentChapterIsRead = currentChapterId
@@ -4386,6 +4410,7 @@ export default function App() {
                 signedOut={authReady && !user}
                 linkComics={linkComicsInAccount}
                 seriesList={allSeries}
+                readerLanguage={settings.readerLanguage}
                 activeSeriesSlug={activeSeries?.series_slug ?? ''}
                 onAddComic={() => openUploadModal()}
                 onSelectSeries={handleSelectSeries}
@@ -4396,6 +4421,7 @@ export default function App() {
               user={user}
               isAdmin={isAdmin}
               seriesList={allSeries}
+              readerLanguage={settings.readerLanguage}
               activeSeriesSlug={activeSeries?.series_slug ?? ''}
               activePlace={
                 autoBookmark &&
@@ -4463,7 +4489,7 @@ export default function App() {
               hasMore={Boolean(user && profileReady && cloudIslandHasMore)}
               loadingMore={loadingMoreCloudIsland}
               onLoadMore={() => void handleLoadMoreIsland()}
-              onSpeakText={handleSpeakJapanese}
+              onSpeakText={handleSpeak}
               onRemoveItem={handleRemoveIslandItem}
               onBackToReader={() => setActiveView('reader')}
             />
@@ -4476,6 +4502,7 @@ export default function App() {
           <EmptyLibrary
             signedOut={!user}
             linkComics={linkComicsInAccount}
+            onOpenGallery={() => setActiveView('gallery')}
             onAddComic={() => {
               // On the website, links and files are added at the top of My comics
               if (STORE_BUILD) openUploadModal();
@@ -4495,9 +4522,10 @@ export default function App() {
                 <ChapterBar
                   seriesTitle={activeSeries?.english_title || 'My comics'}
                   chapterTitle={activeChapterTitle}
+                  language={comicLanguage}
                   chapterTitleStyle={{
-                    fontFamily: getFontCssFamily(settings.fontFamily),
-                    letterSpacing: LETTER_SPACING_VALUES[settings.letterSpacing],
+                    fontFamily: getFontCssFamily(settings.fontFamily, comicLanguage),
+                    letterSpacing: letterSpacingFor(settings, comicLanguage),
                   }}
                   author={activeSeries?.original_author}
                   original={chapterOriginal}
@@ -4517,7 +4545,7 @@ export default function App() {
                     setIsChapterDrawerOpen(true);
                   }}
                   onFindChapters={
-                    !STORE_BUILD && activeSeries && activeSeries.source_type !== 'uploaded'
+                    !STORE_BUILD && activeSeries && !activeSeries.is_gallery && activeSeries.source_type !== 'uploaded'
                       ? () => void handleAutoScrapeSeries(activeSeries)
                       : undefined
                   }
@@ -4614,6 +4642,8 @@ export default function App() {
                   }
                 >
                   <PanelFocusLab
+                    // Chapters of different comics can have the same ID and as many panels
+                    key={chapterDataSlug}
                     chapter={chapterData}
                     settings={settings}
                     savedItemIds={savedItemIds}
@@ -4642,7 +4672,7 @@ export default function App() {
                     }}
                     isSignedIn={Boolean(user)}
                     onRequestSplitPanels={() => void handleSplitCurrentChapterPanels()}
-                    onSpeakText={handleSpeakJapanese}
+                    onSpeakText={handleSpeak}
                     onToggleBookmark={handleTogglePanelBookmark}
                     onZoomPanel={(p, num) => setLightboxState({ panel: p, panelNumber: num })}
                     onInspectWord={handleInspectWord}
@@ -4680,7 +4710,7 @@ export default function App() {
                           : null
                       }
                       loadingSpeechId={loadingSpeechId}
-                      onSpeakText={handleSpeakJapanese}
+                      onSpeakText={handleSpeak}
                       onToggleBookmark={handleTogglePanelBookmark}
                       onZoomPanel={(p, num) => setLightboxState({ panel: p, panelNumber: num })}
                       onInspectWord={handleInspectWord}
@@ -4803,6 +4833,8 @@ export default function App() {
               <h2 className="text-base font-bold mb-5">Options</h2>
               <AccessibilityControls
                 settings={settings}
+                comicLanguage={comicLanguage}
+                chapterLanguages={chapterLanguages.length > 0 ? chapterLanguages : undefined}
                 onChange={setSettings}
                 onPreviewVoice={handlePreviewVoice}
                 onOpenAccountLegal={handleOpenAccountLegal}
@@ -4863,6 +4895,8 @@ export default function App() {
         isOpen={optionsOpen !== null}
         startPage={optionsOpen && optionsOpen !== 'menu' ? optionsOpen : undefined}
         settings={settings}
+        comicLanguage={comicLanguage}
+        chapterLanguages={chapterLanguages.length > 0 ? chapterLanguages : undefined}
         onChange={setSettings}
         onPreviewVoice={handlePreviewVoice}
         onOpenAccountLegal={handleOpenAccountLegal}
@@ -4907,6 +4941,7 @@ export default function App() {
             initialMethod={uploadMode === 'python-folder' ? 'processed' : 'plain'}
             profileId={activeProfileId}
             isSignedIn={Boolean(user && profileReady)}
+            readerLanguage={settings.readerLanguage}
             onSignIn={() => void handleGoogleSignIn()}
             onSaved={handleComicSaved}
             onClose={() => setIsUploadModalOpen(false)}
@@ -4920,6 +4955,7 @@ export default function App() {
             initialMode={uploadMode}
             isSignedIn={Boolean(user && profileReady)}
             ownSlugs={cloudSeries.map((s) => s.series_slug)}
+            readerLanguage={settings.readerLanguage}
             onSignIn={() => void handleGoogleSignIn()}
             onOpenPipelineGuide={() => {
               setIsUploadModalOpen(false);
@@ -4939,7 +4975,7 @@ export default function App() {
         speakingId={speakingId}
         loadingSpeechId={loadingSpeechId}
         speechNotice={actionNotice}
-        onSpeakText={handleSpeakJapanese}
+        onSpeakText={handleSpeak}
         onRetryTranslation={(t) => void fetchTranslation(t, true)}
         onSignIn={() => void handleGoogleSignIn()}
         onChangeTranslationScale={(nextScale) =>

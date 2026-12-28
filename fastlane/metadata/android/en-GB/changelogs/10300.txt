@@ -1,0 +1,5 @@
+• Comics in any language, translated into your language: choose it in the options, under Translation
+• Comic in your own language? Read it large and hear it
+• Free short comics in ten languages, with a language filter
+• Comics that are read from left to right
+• Fixed: very large text sizes were not saved to your account

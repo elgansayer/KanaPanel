@@ -1,5 +1,7 @@
 import type { ChapterData, ChapterSummary, SeriesEntry, SeriesManifest } from '../types/reader';
 import { makeFirestoreSafeId } from '../utils/gigaviewer';
+import { mainLanguage } from '../utils/comicLine';
+import { UNKNOWN_LANGUAGE } from '../utils/languages';
 import { ALLOWED_RAW_IMAGE_EXTS, naturalCompareFilenames } from '../utils/pdfUploadHelper';
 import { DEVICE_PREFIX } from './devicePaths';
 
@@ -15,6 +17,8 @@ export interface ComicMeta {
 /** The list of chapters in a comic's folder. It also keeps what the app's list of comics shows. */
 export interface ComicManifest extends SeriesManifest {
   original_author?: string;
+  /** Language of the comic's text. Missing in comics from before 1.3.0, whose text is Japanese. */
+  language?: string;
 }
 
 /** Titles that differ only in letter case, letter width or spaces are the same comic. */
@@ -101,6 +105,7 @@ export function mergeChapterIntoManifest(
     cover_image_url: previous?.cover_image_url || chapter.panels[0]?.image_url || '',
     original_author: meta.author || previous?.original_author,
     source_url: meta.sourceUrl || previous?.source_url,
+    language: mainLanguage(chapter.panels) ?? previous?.language,
     generated_at: new Date().toISOString(),
     chapters,
   };
@@ -119,6 +124,7 @@ export function buildSeriesEntry(profileId: string, meta: ComicMeta, manifest: C
     chapter_count: manifest.chapters.length,
     source_type: 'uploaded',
     is_custom: true,
+    language: manifest.language ?? (manifest.chapters.some((c) => c.has_spaced_kana) ? undefined : UNKNOWN_LANGUAGE),
     original_author: meta.author || manifest.original_author,
   };
 }

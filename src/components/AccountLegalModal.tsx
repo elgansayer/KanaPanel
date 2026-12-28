@@ -288,8 +288,8 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
               <section className="space-y-1.5">
                 <h4 className="text-sm font-bold">2. On-Demand Translation &amp; Speech Processing</h4>
                 <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                  When you tap an uncached Japanese word or request Japanese speech playback, only the selected word
-                  or dialogue text is sent to our backend service for translation or audio synthesis. Common word
+                  When you tap a new word, switch on the translation under the comic, or ask for speech, only that word
+                  or the dialogue text of the open chapter is sent to our backend service for translation or audio synthesis. Common word
                   translations and pronunciation audio are cached to minimize repeat requests and work offline. No
                   personal profile identifiers are attached to dictionary or audio lookups.
                 </p>
@@ -333,8 +333,8 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
               <section className="space-y-1.5">
                 <h4 className="text-sm font-bold">1. Accessible Reading &amp; Study Tool</h4>
                 <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                  KanaPanel is an accessibility-focused Japanese reading and vocabulary study reader featuring spaced
-                  kana typography, high-contrast themes, audio pronunciation, and personal vocabulary cards.
+                  KanaPanel is an accessibility-focused comic reader and vocabulary study tool with large text,
+                  high-contrast themes, translation, audio pronunciation, and personal vocabulary cards.
                 </p>
               </section>
 

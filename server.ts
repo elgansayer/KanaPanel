@@ -26,10 +26,10 @@ import {
 import {
   coalesceInFlight,
   getLruMapEntry,
+  lineCacheKey,
   normalizeTtsCacheKey,
-  normalizeWordCacheKey,
-  serializeBoundedWordCache,
   setLruMapEntry,
+  wordCacheKey,
   type CachedWordTranslation,
 } from './src/utils/cacheKeys.ts';
 import { extractTrailingNumber } from './src/utils/ordering.ts';
@@ -39,8 +39,7 @@ import {
   detectPanelBoxesFromGrayscale,
   findWholePageIndexes,
   mapPageBubbleToPanelBox,
-  normalizeBox2d,
-  sortMangaPanelBoxesRtl,
+  sortPanelBoxes,
 } from './src/utils/panelSplitter.ts';
 import type { DialogueEntry, NormalizedBox2D } from './src/types/reader.ts';
 import {
@@ -67,8 +66,26 @@ import {
   renderPrivacyPolicyHtml,
   renderTermsOfUseHtml,
 } from './src/utils/legalPages.ts';
-import { normalizeSpacedKana } from './src/utils/japaneseLanguage.ts';
-import { buildTranslationPrompt, parseTranslationReply, TRANSLATION_SCHEMA } from './src/utils/wordTranslation.ts';
+import { geminiSpeechRequest } from './src/utils/geminiSpeech.ts';
+import { cleanLanguage, ENGLISH, JAPANESE, languageName } from './src/utils/languages.ts';
+import {
+  chapterDirection,
+  PAGE_READING_INSTRUCTION,
+  PAGE_READING_PROMPT,
+  pageReadingSchema,
+  parsePageReading,
+  type PageReading,
+  type ReadingDirection,
+} from './src/utils/pageReading.ts';
+import { SavedTranslations } from './src/utils/serverTranslationCache.ts';
+import {
+  buildLinesPrompt,
+  buildTranslationPrompt,
+  MAX_LINES_TOGETHER,
+  parseLinesReply,
+  parseTranslationReply,
+  translationSchema,
+} from './src/utils/wordTranslation.ts';
 import {
   buildAndroidAssetLinks,
   CloudCreditLedger,
@@ -241,9 +258,10 @@ function enforceRateLimit(
   key: string,
   limit: number,
   windowMs: number,
-  message: string
+  message: string,
+  cost = 1
 ): boolean {
-  const check = rateLimiter.checkAndConsume(key, limit, windowMs);
+  const check = rateLimiter.checkAndConsume(key, limit, windowMs, Date.now(), cost);
   if (!check.allowed) {
     res.setHeader('Retry-After', String(check.retryAfterSec));
     res.status(429).json({
@@ -283,61 +301,10 @@ const inFlightTts = new Map<string, Promise<Buffer>>();
 /** Up to 3 MB each. The rest is read from disk. */
 const MAX_TTS_CACHE_ITEMS = 50;
 
-const WORD_CACHE_DIR = path.resolve(__dirname, 'data', 'cache', 'translations');
-const WORD_CACHE_FILE = path.join(WORD_CACHE_DIR, 'words.json');
-const MAX_WORD_TRANSLATION_CACHE = 10_000;
-const wordTranslationCache = new Map<string, CachedWordTranslation>();
+const TRANSLATIONS_DIR = path.resolve(__dirname, 'data', 'cache', 'translations');
+const wordTranslations = new SavedTranslations(path.join(TRANSLATIONS_DIR, 'words.json'), 20_000, 200);
+const lineTranslations = new SavedTranslations(path.join(TRANSLATIONS_DIR, 'lines.json'), 20_000, 1000);
 const inFlightWordTranslations = new Map<string, Promise<CachedWordTranslation>>();
-let wordCacheDiskLoaded = false;
-let wordCacheFlushTimer: ReturnType<typeof setTimeout> | null = null;
-
-function hydrateWordCacheFromDisk(): void {
-  if (wordCacheDiskLoaded) return;
-  wordCacheDiskLoaded = true;
-  try {
-    if (!fs.existsSync(WORD_CACHE_FILE)) return;
-    const raw = fs.readFileSync(WORD_CACHE_FILE, 'utf-8');
-    const parsed = JSON.parse(raw) as Record<string, CachedWordTranslation>;
-    if (!parsed || typeof parsed !== 'object') return;
-    for (const [k, v] of Object.entries(parsed)) {
-      const norm = normalizeWordCacheKey(k);
-      if (norm && v && typeof v.translation === 'string' && v.translation.trim()) {
-        setLruMapEntry(
-          wordTranslationCache,
-          norm,
-          {
-            translation: v.translation.trim().slice(0, 200),
-            kanji: typeof v.kanji === 'string' ? v.kanji.trim().slice(0, 80) : '',
-          },
-          MAX_WORD_TRANSLATION_CACHE
-        );
-      }
-    }
-  } catch {
-    // Ignore corrupt or read-only cache file
-  }
-}
-
-function scheduleWordCacheDiskFlush(): void {
-  if (wordCacheFlushTimer) return;
-  wordCacheFlushTimer = setTimeout(() => {
-    wordCacheFlushTimer = null;
-    void (async () => {
-      try {
-        await fs.promises.mkdir(WORD_CACHE_DIR, { recursive: true });
-        const payload = serializeBoundedWordCache(
-          wordTranslationCache.entries(),
-          MAX_WORD_TRANSLATION_CACHE
-        );
-        const tmpFile = `${WORD_CACHE_FILE}.tmp`;
-        await fs.promises.writeFile(tmpFile, JSON.stringify(payload), 'utf-8');
-        await fs.promises.rename(tmpFile, WORD_CACHE_FILE);
-      } catch {
-        // Ignore read-only filesystem errors
-      }
-    })();
-  }, 400);
-}
 
 const EPISODE_CACHE_DIR = path.resolve(__dirname, 'data', 'cache', 'episodes');
 const EPISODE_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
@@ -792,104 +759,14 @@ async function descramblePageToWebp(
   }
 }
 
-interface CloudDialogueResult {
-  speaker_id: string;
-  spaced_kana: string;
-  original_jp: string;
-  romaji: string;
-  translation_en: string;
-  bbox?: NormalizedBox2D;
-}
-
-interface CloudPageOcrResult {
-  panelBoxes: NormalizedBox2D[];
-  /** Page-space bubble boxes. */
-  dialogues: CloudDialogueResult[];
-}
-
-const DIALOGUE_ITEM_SCHEMA = {
-  type: 'object',
-  properties: {
-    speaker_id: {
-      type: 'string',
-      description: 'Short speaker label such as "Speaker 1", "Speaker 2", or "Narration".',
-    },
-    original_jp: {
-      type: 'string',
-      description: 'Exact Japanese text transcribed from the speech bubble.',
-    },
-    spaced_kana: {
-      type: 'string',
-      description:
-        'Pure hiragana and katakana reading (ZERO kanji!) with single spaces between Japanese words/particles (wakachigaki). Convert all kanji to hiragana while preserving existing katakana words in katakana.',
-    },
-    romaji: {
-      type: 'string',
-      description: 'Natural Hepburn romaji matching the spaced_kana reading.',
-    },
-    translation_en: {
-      type: 'string',
-      description: 'Natural, concise English translation of the dialogue.',
-    },
-    box_2d: {
-      type: 'array',
-      description:
-        'Normalized [ymin, xmin, ymax, xmax] integer bounding box (0 to 1000) around the text of this bubble on the page.',
-      items: { type: 'integer' },
-    },
-  },
-  required: ['speaker_id', 'original_jp', 'spaced_kana', 'romaji', 'translation_en', 'box_2d'],
-};
-
-const PAGE_OCR_SCHEMA = {
-  type: 'object',
-  properties: {
-    panels: {
-      type: 'array',
-      description: 'Every panel on the page. A page with one picture has one panel.',
-      items: {
-        type: 'object',
-        properties: {
-          box_2d: {
-            type: 'array',
-            description: '[ymin, xmin, ymax, xmax] of the panel border, 0 to 1000.',
-            items: { type: 'integer' },
-          },
-        },
-        required: ['box_2d'],
-      },
-    },
-    dialogues: {
-      type: 'array',
-      description: 'Every speech bubble and caption, in Japanese reading order. Empty if the page has no text.',
-      items: DIALOGUE_ITEM_SCHEMA,
-    },
-  },
-  required: ['panels', 'dialogues'],
-};
-
-function sanitizeCloudDialogueItem(raw: Record<string, unknown>, idx: number): CloudDialogueResult | null {
-  const spacedRaw = typeof raw?.spaced_kana === 'string' ? raw.spaced_kana.trim() : '';
-  if (!spacedRaw) return null;
-  const bbox = normalizeBox2d(raw.box_2d ?? raw.bbox, 10) ?? undefined;
-  return {
-    speaker_id: String(raw.speaker_id || `Speaker ${idx + 1}`).slice(0, 40),
-    spaced_kana: normalizeSpacedKana(spacedRaw),
-    original_jp: String(raw.original_jp || spacedRaw).trim(),
-    romaji: String(raw.romaji || '').trim(),
-    translation_en: String(raw.translation_en || '').trim(),
-    ...(bbox ? { bbox } : {}),
-  };
-}
-
-async function detectPanelsByGutterSharp(pageBuffer: Buffer): Promise<NormalizedBox2D[]> {
+async function detectPanelsByGutterSharp(pageBuffer: Buffer, direction: ReadingDirection): Promise<NormalizedBox2D[]> {
   try {
     const { data, info } = await openImage(pageBuffer)
       .resize({ width: 480, withoutEnlargement: true })
       .grayscale()
       .raw()
       .toBuffer({ resolveWithObject: true });
-    return detectPanelBoxesFromGrayscale(new Uint8Array(data), info.width, info.height);
+    return sortPanelBoxes(detectPanelBoxesFromGrayscale(new Uint8Array(data), info.width, info.height), direction);
   } catch {
     return [[0, 0, 1000, 1000]];
   }
@@ -900,7 +777,9 @@ async function slicePageIntoCroppedPanels(params: {
   pageNumber: number;
   chapterId: string;
   chapterTitle: string;
-  aiResult?: CloudPageOcrResult;
+  aiResult?: PageReading;
+  /** The side the comic is read from. */
+  direction: ReadingDirection;
   existingDialogues?: DialogueEntry[];
   /** The page still needs AI text, so its panels keep a link to the whole page. */
   textPending?: boolean;
@@ -915,6 +794,7 @@ async function slicePageIntoCroppedPanels(params: {
     chapterId,
     chapterTitle,
     aiResult,
+    direction,
     existingDialogues = [],
     textPending = false,
     fallbackImageUrl,
@@ -927,11 +807,9 @@ async function slicePageIntoCroppedPanels(params: {
   const imgW = meta.width || 0;
   const imgH = meta.height || 0;
 
-  const aiBoxes = (aiResult?.panelBoxes ?? []).map((box) => ({ box }));
+  const aiBoxes = aiResult?.panelBoxes ?? [];
   const boxes =
-    aiBoxes.length > 0
-      ? sortMangaPanelBoxesRtl(aiBoxes).map((item) => item.box)
-      : await detectPanelsByGutterSharp(pageBuffer);
+    aiBoxes.length > 0 ? sortPanelBoxes(aiBoxes, direction) : await detectPanelsByGutterSharp(pageBuffer, direction);
   const dialogues: DialogueEntry[] = aiResult ? aiResult.dialogues : existingDialogues;
   const pending = textPending ? { uncut_image_url: fallbackImageUrl } : {};
 
@@ -1022,7 +900,7 @@ async function slicePageIntoCroppedPanels(params: {
 }
 
 /** Reads one page. Several pages in one request made the model misplace panels and bubbles. */
-async function ocrMangaPageWithGemini(pageBuffer: Buffer, readerKey: string | null): Promise<CloudPageOcrResult> {
+async function ocrMangaPageWithGemini(pageBuffer: Buffer, readerKey: string | null, language: string): Promise<PageReading> {
   const geminiClient = getGeminiClient(readerKey);
   if (!geminiClient) {
     throw new Error('Server GEMINI_API_KEY is not configured for cloud OCR conversion.');
@@ -1037,14 +915,7 @@ async function ocrMangaPageWithGemini(pageBuffer: Buffer, readerKey: string | nu
     | { type: 'image'; mime_type: 'image/jpeg'; data: string }
   > = [
     { type: 'image', mime_type: 'image/jpeg', data: jpegBuf.toString('base64') },
-    {
-      type: 'text',
-      text:
-        'This is one Japanese manga page. Detect every panel (frame) and return its box_2d around the panel border. ' +
-        'Two pictures separated by a border line or a gutter are two panels, even when the line is thin, slanted, or the gutter is black. ' +
-        'Panels may run off the page edge. A page with one picture is one panel. ' +
-        'Then detect every speech bubble and caption, and return the box_2d around its text with its transcription, reading, romaji and translation.',
-    },
+    { type: 'text', text: PAGE_READING_PROMPT },
   ];
 
   const modelsToTry: Array<{ model: string; thinking: 'minimal' | 'low' }> = [
@@ -1061,12 +932,7 @@ async function ocrMangaPageWithGemini(pageBuffer: Buffer, readerKey: string | nu
     try {
       interaction = await geminiClient.interactions.create({
         model: cfg.model,
-        system_instruction:
-          'You are an expert Japanese manga panel-segmentation, OCR, and accessibility engine for visually impaired readers. ' +
-          'All boxes are [ymin, xmin, ymax, xmax], 0 to 1000, relative to the page image. List dialogue in Japanese reading order. ' +
-          'Skip tiny background sound effects unless meaningful. ' +
-          'In spaced_kana, convert EVERY kanji into hiragana while KEEPING existing katakana words in katakana (e.g. ステロイド stays ステロイド, ヒーロー stays ヒーロー), and separate whole words and particles with single spaces (wakachigaki) — NEVER leave any kanji inside spaced_kana. ' +
-          'Keep conjugated verbs and adjectives together as one word (e.g. つづいています, おわっちまった, だった, おとされた — NEVER split off て/た/ます/ない/っ/ー/〜 or split repeated scream vowels like あああ into separate spaces), and do not put spaces before punctuation (。、！？…).',
+        system_instruction: PAGE_READING_INSTRUCTION,
         input: inputParts,
         generation_config: {
           thinking_level: cfg.thinking,
@@ -1074,7 +940,7 @@ async function ocrMangaPageWithGemini(pageBuffer: Buffer, readerKey: string | nu
         response_format: {
           type: 'text',
           mime_type: 'application/json',
-          schema: PAGE_OCR_SCHEMA,
+          schema: pageReadingSchema(language),
         },
         store: false,
       });
@@ -1097,27 +963,44 @@ async function ocrMangaPageWithGemini(pageBuffer: Buffer, readerKey: string | nu
     throw lastErr instanceof Error ? lastErr : new Error('Cloud OCR failed after retries.');
   }
 
-  const parsed = JSON.parse(interaction.output_text?.trim() || '{}') as {
-    panels?: Array<{ box_2d?: unknown }>;
-    dialogues?: Array<Record<string, unknown>>;
-  };
-  if (!Array.isArray(parsed.panels) || !Array.isArray(parsed.dialogues)) {
-    throw new Error('Cloud OCR returned an incomplete page.');
+  return parsePageReading(interaction.output_text ?? '', language);
+}
+
+/** Asks Gemini for a translation, and a second model if the first one fails. `read` throws on a bad answer. */
+async function askTranslator<T>(
+  question: { instruction: string; input: string; schema: Record<string, unknown> },
+  read: (reply: string) => T
+): Promise<T> {
+  const geminiClient = getGeminiClient();
+  if (!geminiClient) throw new Error('The translation service is not available.');
+  let lastErr: unknown = null;
+  for (const { model, thinking } of [
+    { model: 'gemini-3.5-flash-lite', thinking: 'minimal' },
+    { model: 'gemini-4-hydrogen', thinking: 'low' },
+  ] as const) {
+    try {
+      const interaction = await geminiClient.interactions.create({
+        model,
+        system_instruction: question.instruction,
+        input: question.input,
+        generation_config: { thinking_level: thinking },
+        response_format: { type: 'text', mime_type: 'application/json', schema: question.schema },
+        store: false,
+      });
+      return read(interaction.output_text ?? '');
+    } catch (err) {
+      lastErr = err;
+    }
   }
-  return {
-    panelBoxes: parsed.panels
-      .map((panel) => normalizeBox2d(panel?.box_2d, 50))
-      .filter((box): box is NormalizedBox2D => box !== null),
-    dialogues: parsed.dialogues
-      .map((d, i) => sanitizeCloudDialogueItem(d, i))
-      .filter((d): d is CloudDialogueResult => d !== null),
-  };
+  throw lastErr instanceof Error ? lastErr : new Error('Could not translate this right now.');
 }
 
 const OCR_PAGE_CONCURRENCY = 4;
 
 interface OcrRun {
   readerKey?: string | null;
+  /** What the text is translated into. */
+  language?: string;
   onProgress?: (done: number, total: number) => void;
 }
 
@@ -1128,18 +1011,18 @@ async function ocrMangaPages<K>(
   pages: Array<{ key: K; buffer: Buffer }>,
   label: string,
   run: OcrRun = {}
-): Promise<{ results: Map<K, CloudPageOcrResult>; lastError: string | null }> {
-  const results = new Map<K, CloudPageOcrResult>();
+): Promise<{ results: Map<K, PageReading>; lastError: string | null }> {
+  const results = new Map<K, PageReading>();
   let lastError: string | null = null;
   const queue = [...pages];
-  const { readerKey = null, onProgress } = run;
+  const { readerKey = null, language = ENGLISH, onProgress } = run;
   let done = 0;
   onProgress?.(0, pages.length);
   const worker = async () => {
     for (let page = queue.shift(); page; page = queue.shift()) {
       for (let attempt = 0; attempt < 2 && !results.has(page.key); attempt += 1) {
         try {
-          results.set(page.key, await ocrMangaPageWithGemini(page.buffer, readerKey));
+          results.set(page.key, await ocrMangaPageWithGemini(page.buffer, readerKey, language));
         } catch (err) {
           const body = err && typeof err === 'object' && 'body' in err ? String(err.body || '') : '';
           lastError = `${err instanceof Error ? err.message : String(err)}${body ? ` — ${body.slice(0, 300)}` : ''}`;
@@ -1262,6 +1145,7 @@ async function convertSingleChapterCloud(params: {
   }
 
   let anyAiSplit = false;
+  const direction = chapterDirection(ocrByPage.values());
   const revision = Date.now().toString(36);
   for (const entry of pageEntries) {
     const pageBuffer = descrambled.get(entry.pageNumber);
@@ -1285,6 +1169,7 @@ async function convertSingleChapterCloud(params: {
       chapterId,
       chapterTitle: title,
       aiResult,
+      direction,
       textPending: !aiResult,
       fallbackImageUrl: entry.imageUrl,
       destDir: chapterDir,
@@ -1840,8 +1725,10 @@ async function startServer() {
   /** Links a conversion to the job ID the browser chose, so the browser can ask how far it is. */
   const trackConversion = (req: express.Request, res: express.Response): OcrRun => {
     const readerKey = readerGeminiKey(req);
+    // Apps before 1.3.0 do not send a language and show English
+    const language = cleanLanguage((req.body as Record<string, unknown> | undefined)?.language) ?? ENGLISH;
     const jobId = req.get('x-job-id') || '';
-    if (!/^[0-9a-f-]{36}$/.test(jobId)) return { readerKey };
+    if (!/^[0-9a-f-]{36}$/.test(jobId)) return { readerKey, language };
     const key = `${res.locals.uid}:${jobId}`;
     const job: ConversionJob = { done: 0, total: 0 };
     conversionJobs.set(key, job);
@@ -1851,7 +1738,7 @@ async function startServer() {
       setTimeout(() => conversionJobs.delete(key), HOUR_MS).unref();
       return sendJson(body);
     };
-    return { readerKey, onProgress: (done, total) => Object.assign(job, { done, total }) };
+    return { readerKey, language, onProgress: (done, total) => Object.assign(job, { done, total }) };
   };
 
   // Uploads and conversions hold whole comics in memory, which is enough for two at a time.
@@ -3452,7 +3339,7 @@ async function startServer() {
           : `Chapter ${chapterNumber}`;
 
       if (!englishTitle) {
-        res.status(400).json({ error: 'Please enter the English manga title.' });
+        res.status(400).json({ error: 'Please enter a title.' });
         return;
       }
       if (!SLUG_RE.test(seriesSlug)) {
@@ -3633,6 +3520,7 @@ async function startServer() {
         const uploadUrlPrefix = `${seriesUploadUrl}/${chapterId}`;
         const slicedPanels: Array<Record<string, unknown>> = [];
         let anyAiSplit = false;
+        const direction = chapterDirection(ocrByPage.values());
 
         for (const p of pageRecords) {
           const sliced = await slicePageIntoCroppedPanels({
@@ -3641,6 +3529,7 @@ async function startServer() {
             chapterId,
             chapterTitle,
             aiResult: ocrByPage.get(p.pageNumber),
+            direction,
             textPending: !ocrByPage.has(p.pageNumber),
             fallbackImageUrl: p.imageUrl,
             destDir: chapterDir,
@@ -3835,6 +3724,8 @@ async function startServer() {
     }
 
     const run = trackConversion(req, res);
+    // Without AI there is nothing on the page that tells the side it is read from, so the reader chooses it
+    const chosenDirection: ReadingDirection = body.direction === 'ltr' ? 'ltr' : 'rtl';
     const userIsAdmin = isAdminUser(verifiedUser, ADMIN_EMAILS);
     // The cut that starts by itself never uses up a conversion. Chapters read before panels were cut
     // have text without positions, which only a new reading can place, so the owner's are read again.
@@ -3896,7 +3787,21 @@ async function startServer() {
     const cutsFor = (withAi: boolean): { dir: string; url: string } => {
       const id = crypto
         .createHash('sha256')
-        .update(JSON.stringify({ v: 3, uid: verifiedUser.uid, seriesSlug, chapterId, chapterTitle, useAi: withAi, rawPanels }))
+        .update(
+          JSON.stringify({
+            v: 3,
+            uid: verifiedUser.uid,
+            seriesSlug,
+            chapterId,
+            chapterTitle,
+            useAi: withAi,
+            rawPanels,
+            // Nothing about the reader's language: a chapter is paid for once, and lines without a
+            // translation into another language are translated when they are shown.
+            // The direction only where it differs from before 1.3.0, so that older cuts are still found.
+            ...(!withAi && chosenDirection === 'ltr' && { direction: chosenDirection }),
+          })
+        )
         .digest('hex')
         .slice(0, 32);
       return sourceLocation
@@ -4022,8 +3927,9 @@ async function startServer() {
             `${seriesSlug}/${chapterId}`,
             run
           )
-        : { results: new Map<string, CloudPageOcrResult>(), lastError: null };
+        : { results: new Map<string, PageReading>(), lastError: null };
       const aiByPage = ocr.results;
+      const direction = aiByPage.size > 0 ? chapterDirection(aiByPage.values()) : chosenDirection;
       if (aiByPage.size === 0) refund();
       if (ocr.lastError === READER_KEY_REFUSED) {
         res.status(400).json({ error: READER_KEY_REFUSED });
@@ -4046,6 +3952,7 @@ async function startServer() {
           chapterId,
           chapterTitle,
           aiResult,
+          direction,
           existingDialogues,
           textPending: !aiResult && existingDialogues.length === 0,
           fallbackImageUrl: item.imageUrl,
@@ -4164,12 +4071,12 @@ async function startServer() {
     }
   });
 
-  // 9. Japanese Pronunciation TTS via Gemini 3.8 Flash Lite TTS (strictly login-only; cached hits do not consume quota)
+  // 9. Pronunciation in every language via Gemini TTS (strictly login-only; cached hits do not consume quota)
   app.post('/api/tts/speak', async (req, res) => {
     const verifiedUser = await requireVerifiedUser(
       req,
       res,
-      'Sign in with Google to listen to Japanese audio.'
+      'Sign in with Google to listen.'
     );
     if (!verifiedUser) return;
 
@@ -4178,13 +4085,14 @@ async function startServer() {
     const requestedVoice = typeof body.voice === 'string' ? body.voice.trim() : 'Kore';
     const voice = ALLOWED_TTS_VOICES.has(requestedVoice) ? requestedVoice : 'Kore';
     const kind = body.kind === 'word' ? 'word' : 'sentence';
+    const language = cleanLanguage(body.language) ?? JAPANESE;
 
     if (!rawText || rawText.length > 600) {
-      res.status(400).json({ error: 'Please provide Japanese text between 1 and 600 characters.' });
+      res.status(400).json({ error: 'Please provide text between 1 and 600 characters.' });
       return;
     }
 
-    const cacheKey = normalizeTtsCacheKey(voice, kind, rawText);
+    const cacheKey = normalizeTtsCacheKey(voice, kind, rawText, language);
     const diskHash = crypto.createHash('sha256').update(cacheKey).digest('hex');
     const diskPath = path.resolve(TTS_CACHE_DIR, `${diskHash}.wav`);
 
@@ -4244,40 +4152,11 @@ async function startServer() {
 
     try {
       const wavBuffer = await coalesceInFlight(inFlightTts, cacheKey, async () => {
-        const style =
-          kind === 'word'
-            ? 'Clear, articulate native Japanese dictionary pronunciation at a steady pace'
-            : 'Natural, expressive native Japanese manga dialogue reading with clear diction';
-
-        const interaction = await audioAi.interactions.create({
-          model: 'gemini-3.8-flash-lite-tts',
-          input: [
-            {
-              type: 'text',
-              text: rawText,
-              annotations: [
-                {
-                  type: 'speech_metadata',
-                  style,
-                },
-              ],
-            },
-          ],
-          response_format: { type: 'audio' },
-          generation_config: {
-            speech_config: [
-              {
-                language: 'ja-JP',
-                voice,
-              },
-            ],
-          },
-          store: false,
-        });
+        const interaction = await audioAi.interactions.create(geminiSpeechRequest(rawText, voice, kind, language));
 
         const audioData = interaction.output_audio?.data;
         if (!audioData) {
-          throw new Error('No audio returned by Japanese voice generator.');
+          throw new Error('No audio returned by the voice generator.');
         }
 
         const buf = Buffer.from(audioData, 'base64');
@@ -4296,13 +4175,14 @@ async function startServer() {
       res.send(wavBuffer);
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : 'Could not synthesize Japanese pronunciation audio.';
+        err instanceof Error ? err.message : 'Could not make this sound.';
       res.status(502).json({ error: message });
     }
   });
 
   // 10a. Batch Word Translation Cache Warm-Up (login-only; 0 Gemini calls — returns already-cached translations)
-  hydrateWordCacheFromDisk();
+  wordTranslations.load();
+  lineTranslations.load();
   app.post('/api/translate/words/cache-lookup', async (req, res) => {
     const verifiedUser = await requireVerifiedUser(
       req,
@@ -4312,19 +4192,11 @@ async function startServer() {
     if (!verifiedUser) return;
 
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const rawWords = Array.isArray(body.words) ? body.words : [];
     const hits: Record<string, CachedWordTranslation> = {};
-
-    const maxCount = Math.min(rawWords.length, 250);
-    for (let i = 0; i < maxCount; i += 1) {
-      const w = rawWords[i];
-      if (typeof w !== 'string') continue;
-      const norm = normalizeWordCacheKey(w);
-      if (!norm) continue;
-      const cached = getLruMapEntry(wordTranslationCache, norm);
-      if (cached) {
-        hits[norm] = cached;
-      }
+    // Each is a `wordCacheKey`. Apps before 1.3.0 send plain Japanese words, whose key is the word.
+    for (const key of (Array.isArray(body.words) ? body.words : []).slice(0, 250)) {
+      const known = typeof key === 'string' ? wordTranslations.get(key) : undefined;
+      if (known) hits[key] = known;
     }
 
     res.json({ hits });
@@ -4350,19 +4222,22 @@ async function startServer() {
         ? body.sentenceTranslation.trim().slice(0, 400)
         : '';
 
+    const source = cleanLanguage(body.source) ?? JAPANESE;
+    const target = cleanLanguage(body.target) ?? ENGLISH;
+
     if (!word || word.length > 80) {
-      res.status(400).json({ error: 'Please provide a Japanese word between 1 and 80 characters.' });
+      res.status(400).json({ error: 'Please provide a word between 1 and 80 characters.' });
       return;
     }
 
     // Cache by normalized WORD only so identical words in different sentences/chapters NEVER translate twice
-    const cacheKey = normalizeWordCacheKey(word);
+    const cacheKey = wordCacheKey(word, source, target);
     if (!cacheKey) {
-      res.status(400).json({ error: 'Please provide a valid Japanese word.' });
+      res.status(400).json({ error: 'Please provide a valid word.' });
       return;
     }
 
-    const cached = getLruMapEntry(wordTranslationCache, cacheKey);
+    const cached = wordTranslations.get(cacheKey);
     if (cached) {
       res.setHeader('X-Cache', 'HIT');
       res.json(cached);
@@ -4391,53 +4266,15 @@ async function startServer() {
       }
     }
 
-    const geminiClient = getGeminiClient();
-    if (!geminiClient) {
-      res.status(503).json({ error: 'Translation service unavailable.' });
-      return;
-    }
-
     try {
       const result = await coalesceInFlight(inFlightWordTranslations, cacheKey, async () => {
-        const { instruction, input } = buildTranslationPrompt({
-          kind: 'word',
-          text: word,
-          sentenceKana,
-          sentenceJp,
-          sentenceTranslation,
-        });
-
-        const attempts: Array<{ model: string; thinking: 'minimal' | 'low' }> = [
-          { model: 'gemini-3.5-flash-lite', thinking: 'minimal' },
-          { model: 'gemini-4-hydrogen', thinking: 'low' },
-        ];
-
-        let lastErr: unknown = null;
-        for (const cfg of attempts) {
-          try {
-            const interaction = await geminiClient.interactions.create({
-              model: cfg.model,
-              system_instruction: instruction,
-              input,
-              generation_config: { thinking_level: cfg.thinking },
-              response_format: {
-                type: 'text',
-                mime_type: 'application/json',
-                schema: TRANSLATION_SCHEMA,
-              },
-              store: false,
-            });
-
-            const built: CachedWordTranslation = parseTranslationReply(interaction.output_text ?? '', 'word');
-            setLruMapEntry(wordTranslationCache, cacheKey, built, MAX_WORD_TRANSLATION_CACHE);
-            scheduleWordCacheDiskFlush();
-            return built;
-          } catch (err) {
-            lastErr = err;
-          }
-        }
-
-        throw lastErr instanceof Error ? lastErr : new Error('Could not translate word right now.');
+        const prompt = buildTranslationPrompt({ kind: 'word', text: word, source, target, sentenceKana, sentenceJp, sentenceTranslation });
+        const built: CachedWordTranslation = await askTranslator(
+          { ...prompt, schema: translationSchema(source, target) },
+          (reply) => parseTranslationReply(reply, 'word')
+        );
+        wordTranslations.set(cacheKey, built);
+        return built;
       });
 
       res.setHeader('X-Cache', 'MISS');
@@ -4447,6 +4284,56 @@ async function startServer() {
         error: err instanceof Error ? err.message : 'Could not translate word right now.',
       });
     }
+  });
+
+  // 10c. Lines of a comic, for readers of another language than the one the comic was translated into
+  app.post('/api/translate/lines', async (req, res) => {
+    const verifiedUser = await requireVerifiedUser(req, res, 'Sign in with Google to translate comics.');
+    if (!verifiedUser) return;
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const source = cleanLanguage(body.source) ?? JAPANESE;
+    const target = cleanLanguage(body.target) ?? ENGLISH;
+    const lines = Array.isArray(body.lines) ? (body.lines as unknown[]) : [];
+    if (
+      lines.length === 0 ||
+      lines.length > MAX_LINES_TOGETHER ||
+      !lines.every((line): line is string => typeof line === 'string' && line.trim() !== '' && line.length <= 600)
+    ) {
+      res.status(400).json({ error: `Please provide 1 to ${MAX_LINES_TOGETHER} lines of at most 600 characters.` });
+      return;
+    }
+    if (source === target) {
+      res.status(400).json({ error: 'These lines are in your language already.' });
+      return;
+    }
+
+    // Lines that are translated together can change each other's translation, so an answer is kept for the
+    // same lines only. Otherwise somebody could send a line that spoils a common one for every reader.
+    const together = lines.length > 1 ? crypto.createHash('sha256').update(JSON.stringify(lines)).digest('hex').slice(0, 24) : '';
+    const keys = lines.map((line) => lineCacheKey(line, source, target) + together);
+    const missing = [...new Set(keys)].filter((key) => !lineTranslations.get(key));
+    if (missing.length > 0) {
+      const { accountId } = verifiedUser;
+      const limitReached = 'You have reached the limit for new translations. Please try again later, or choose another translator in the options.';
+      if (
+        !isAdminUser(verifiedUser, ADMIN_EMAILS) &&
+        (!enforceRateLimit(res, `lines:hr:${accountId}`, 600, HOUR_MS, limitReached, missing.length) ||
+          !enforceRateLimit(res, `lines:day:${accountId}`, 2000, DAY_MS, limitReached, missing.length))
+      ) {
+        return;
+      }
+      try {
+        const asked = missing.map((key) => lines[keys.indexOf(key)]);
+        const made = await askTranslator(buildLinesPrompt(asked, source, target), (reply) => parseLinesReply(reply, asked.length));
+        missing.forEach((key, i) => lineTranslations.set(key, { translation: made[i], kanji: '' }));
+      } catch (err) {
+        console.warn(`Translation of ${missing.length} lines to ${languageName(target)} failed:`, err);
+        res.status(502).json({ error: 'The translation did not work. Please try again.' });
+        return;
+      }
+    }
+    res.json({ translations: keys.map((key) => lineTranslations.get(key)?.translation ?? '') });
   });
 
   const httpServer = http.createServer(app);

@@ -55,6 +55,16 @@ function mobilePlugins(): Plugin[] {
       },
     },
     {
+      // KanaPanel's own free comics, the only files of `public/` that the app has
+      name: 'mobile-free-comics',
+      generateBundle() {
+        for (const file of fs.readdirSync('public/gallery', { recursive: true, encoding: 'utf8' })) {
+          const from = path.join('public/gallery', file);
+          if (fs.statSync(from).isFile()) this.emitFile({ type: 'asset', fileName: `gallery/${file}`, source: fs.readFileSync(from) });
+        }
+      },
+    },
+    {
       name: 'mobile-woff2-only',
       enforce: 'pre',
       transform(code, id) {
@@ -91,10 +101,10 @@ export default defineConfig(({ mode }) => {
         ],
         manifest: {
           id: '/',
-          name: 'KanaPanel — Accessible Japanese Manga Reader',
+          name: 'KanaPanel — Accessible Comic and Manga Reader',
           short_name: 'KanaPanel',
           description:
-            'Manga reader for people with low vision and people learning Japanese. One panel at a time, with the words in large, spaced kana. AI reads the comics you add and can be wrong. Needs a Google sign-in, ages 18 and over.',
+            'Comic and manga reader for people with low vision and language learners. One panel at a time, with the words in large text, read aloud and translated into your language. AI reads the comics you add and can be wrong. Needs a Google sign-in, ages 18 and over.',
           theme_color: '#000000',
           background_color: '#000000',
           display: 'standalone',
@@ -140,9 +150,19 @@ export default defineConfig(({ mode }) => {
             }),
           ],
           // One file that cannot be loaded stops the whole service worker, and /data needs a sign-in
-          globIgnores: ['**/node_modules/**/*', 'data/**', 'play-store-feature-graphic.png'],
+          // Free comics are saved when they are opened, not all of them for every visitor
+          globIgnores: ['**/node_modules/**/*', 'data/**', 'gallery/**', 'play-store-feature-graphic.png'],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webp,json,woff,woff2}'],
           runtimeCaching: [
+            {
+              urlPattern: /\/gallery\/.*/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'free-comics-cache',
+                expiration: { maxEntries: 300 },
+                cacheableResponse: { statuses: [200] },
+              },
+            },
             {
               urlPattern: /\/data\/(processed|scraped|uploads)\/.*/i,
               handler: 'StaleWhileRevalidate',

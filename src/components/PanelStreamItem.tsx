@@ -12,22 +12,11 @@ import {
 } from 'lucide-react';
 import type { DialogueEntry, PanelData, ReaderSettings } from '../types/reader';
 import { resolveMediaUrl } from '../native/devicePaths';
-import {
-  resolveDialogueRomaji,
-  resolveDialogueTokens,
-  resolveDialogueTranslation,
-  segmentOriginalJpTokens,
-  shouldInsertSpaceBetweenTokens,
-  type ResolvedWordToken,
-} from '../utils/japaneseLanguage';
+import { lineLanguage, lineSyncTokens, lineToSave, pageSide, type LineWord } from '../utils/comicLine';
+import { isReadersLanguage } from '../utils/languages';
 import type { SyncTokenInput } from '../utils/speechSync';
-import {
-  getFontCssFamily,
-  LETTER_SPACING_VALUES,
-  LINE_HEIGHT_VALUES,
-  makeIslandItemId,
-  scalePx,
-} from '../utils/readerState';
+import { makeIslandItemId } from '../utils/readerState';
+import { ComicLine } from './ComicLine';
 
 interface PanelStreamItemProps {
   panel: PanelData;
@@ -44,12 +33,13 @@ interface PanelStreamItemProps {
     id: string;
     kana: string;
     originalJp?: string;
+    lang?: string;
     kind: 'word' | 'sentence';
     syncTokens?: SyncTokenInput[];
   }) => void;
   onToggleBookmark: (panel: PanelData, panelNumber: number) => void;
   onZoomPanel: (panel: PanelData, panelNumber: number) => void;
-  onInspectWord: (token: ResolvedWordToken, dialogue: DialogueEntry) => void;
+  onInspectWord: (token: LineWord, dialogue: DialogueEntry) => void;
   onInspectSentence: (dialogue: DialogueEntry) => void;
 }
 
@@ -79,10 +69,6 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
     setImageLoaded(false);
     setRetryToken(0);
   }, [panel.image_url]);
-
-  const fontFamily = getFontCssFamily(settings.fontFamily);
-  const lineHeight = LINE_HEIGHT_VALUES[settings.lineHeight];
-  const letterSpacing = LETTER_SPACING_VALUES[settings.letterSpacing];
 
   const iconButton = 'min-h-[48px] min-w-[48px] rounded-xl border inline-flex items-center justify-center shrink-0';
   const plainStyle = {
@@ -145,8 +131,8 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
             </button>
           </div>
         ) : (
-          // Right to left, so an enlarged page starts at its right side like the comic does
-          <div data-page-slide dir="rtl" className="overflow-x-auto [touch-action:pan-x_pan-y]">
+          // An enlarged page starts at the side where reading starts
+          <div data-page-slide dir={pageSide(panel)} className="overflow-x-auto [touch-action:pan-x_pan-y]">
             <button
               type="button"
               dir="ltr"
@@ -175,7 +161,7 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
 
               <img
                 src={resolveMediaUrl(effectiveImageSrc)}
-                alt={panel.alt || `Manga panel ${panelNumber}`}
+                alt={panel.alt || `Comic panel ${panelNumber}`}
                 loading={panelNumber <= 4 ? 'eager' : 'lazy'}
                 decoding="async"
                 referrerPolicy="no-referrer"
@@ -249,20 +235,11 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
         ) : (
           <div className="space-y-7 min-w-0">
             {panel.dialogues.map((line, index) => {
-              const tokens = resolveDialogueTokens(line);
-              const originalJpTokens = settings.showOriginalJp
-                ? segmentOriginalJpTokens(line.original_jp)
-                : [];
-              const syncTokens: SyncTokenInput[] = settings.showOriginalJp
-                ? originalJpTokens
-                : tokens.map((t) => ({ text: t.kana, isPunctuation: t.isPunctuation }));
-              const romajiText = resolveDialogueRomaji(line);
-              const translationText = resolveDialogueTranslation(line);
-              const sentenceSaved = savedItemIds.has(makeIslandItemId('sentence', line.spaced_kana));
+              const language = lineLanguage(line);
+              const sentenceSaved = savedItemIds.has(makeIslandItemId('sentence', lineToSave(line), language));
               const speechKey = `panel-${panel.panel_id}-d-${index}`;
               const isPlayingHere = speakingId === speechKey;
               const isLoadingHere = loadingSpeechId === speechKey;
-              const spokenWordIdx = isPlayingHere ? activeWordIndex : null;
 
               return (
                 <div key={`${panel.panel_id}-d-${index}`} role="group" aria-label={`Text ${index + 1}`} className="space-y-3 min-w-0 max-w-full">
@@ -277,8 +254,9 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                           id: speechKey,
                           kana: line.spaced_kana,
                           originalJp: line.original_jp,
+                          lang: language,
                           kind: 'sentence',
-                          syncTokens,
+                          syncTokens: lineSyncTokens(line, settings),
                         })
                       }
                       aria-label={isPlayingHere ? 'Stop' : 'Listen'}
@@ -294,193 +272,29 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                         <Volume2 className="w-5 h-5" aria-hidden="true" />
                       )}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => onInspectSentence(line)}
-                      aria-label={sentenceSaved ? 'Translate (saved)' : 'Translate'}
-                      data-testid={`translate-sentence-btn-${panelNumber}-${index + 1}`}
-                      className={iconButton}
-                      style={sentenceSaved ? accentStyle : plainStyle}
-                    >
-                      <Languages className="w-5 h-5" aria-hidden="true" />
-                    </button>
+                    {!isReadersLanguage(language, settings.readerLanguage) && (
+                      <button
+                        type="button"
+                        onClick={() => onInspectSentence(line)}
+                        aria-label={sentenceSaved ? 'Translate (saved)' : 'Translate'}
+                        data-testid={`translate-sentence-btn-${panelNumber}-${index + 1}`}
+                        className={iconButton}
+                        style={sentenceSaved ? accentStyle : plainStyle}
+                      >
+                        <Languages className="w-5 h-5" aria-hidden="true" />
+                      </button>
+                    )}
                   </div>
 
-                  {/* Interactive Japanese line: safely wraps even 30-char screams on 360px phones */}
-                  {settings.showOriginalJp ? (
-                    <p
-                      lang="ja"
-                      data-testid="dialogue-text"
-                      className="reader-dialogue font-normal w-full min-w-0 max-w-full"
-                      style={{
-                        fontSize: `${settings.fontSize}px`,
-                        lineHeight,
-                        letterSpacing,
-                        fontFamily,
-                        color: 'var(--reader-text)',
-                      }}
-                    >
-                      {originalJpTokens.length > 0 ? (
-                        originalJpTokens.map((seg, segIdx) => {
-                          const isActiveWord = !seg.isPunctuation && spokenWordIdx === segIdx;
-                          const isSpokenPast =
-                            !seg.isPunctuation &&
-                            spokenWordIdx !== null &&
-                            segIdx < spokenWordIdx;
-                          return seg.isPunctuation ? (
-                            <span key={`${panel.panel_id}-d-${index}-orig-${segIdx}`}>
-                              {seg.text}
-                            </span>
-                          ) : (
-                            <button
-                              key={`${panel.panel_id}-d-${index}-orig-${segIdx}`}
-                              type="button"
-                              onClick={() => onInspectSentence(line)}
-                              data-spoken-active={isActiveWord ? 'true' : undefined}
-                              className="reader-word-btn rounded transition-colors duration-100 hover:underline underline-offset-4 decoration-2 cursor-pointer"
-                              style={{
-                                backgroundColor: isActiveWord ? 'var(--reader-accent)' : undefined,
-                                color: isActiveWord ? 'var(--reader-accent-fg)' : undefined,
-                                boxShadow: isActiveWord
-                                  ? '0 0 0 3px var(--reader-accent)'
-                                  : undefined,
-                                textDecorationLine:
-                                  !isActiveWord && isSpokenPast ? 'underline' : undefined,
-                                textDecorationColor:
-                                  !isActiveWord && isSpokenPast ? 'var(--reader-accent)' : undefined,
-                                textUnderlineOffset: '6px',
-                              }}
-                            >
-                              {seg.text}
-                            </button>
-                          );
-                        })
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => onInspectSentence(line)}
-                          className="reader-word-btn hover:underline underline-offset-4 decoration-2 cursor-pointer"
-                        >
-                          {line.original_jp}
-                        </button>
-                      )}
-                    </p>
-                  ) : (
-                    <p
-                      lang="ja"
-                      data-testid="dialogue-text"
-                      className="reader-dialogue font-normal w-full min-w-0 max-w-full"
-                      style={{
-                        fontSize: `${settings.fontSize}px`,
-                        lineHeight,
-                        letterSpacing,
-                        fontFamily,
-                        color: 'var(--reader-text)',
-                      }}
-                    >
-                      {tokens.map((tok, tokIdx) => {
-                        const wordSaved =
-                          !tok.isPunctuation &&
-                          savedItemIds.has(makeIslandItemId('word', tok.kana));
-                        const isActiveWord = !tok.isPunctuation && spokenWordIdx === tokIdx;
-                        const isSpokenPast =
-                          !tok.isPunctuation &&
-                          spokenWordIdx !== null &&
-                          tokIdx < spokenWordIdx;
-                        const nextTok = tokens[tokIdx + 1];
-                        const addSpaceAfter =
-                          Boolean(nextTok) &&
-                          shouldInsertSpaceBetweenTokens(tok.kana, nextTok.kana);
-
-                        return (
-                          <React.Fragment key={`${panel.panel_id}-d-${index}-t-${tokIdx}`}>
-                            {tok.isPunctuation ? (
-                              <span>{tok.kana}</span>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => onInspectWord(tok, line)}
-                                data-spoken-active={isActiveWord ? 'true' : undefined}
-                                className="reader-word-btn rounded px-0.5 -mx-0.5 transition-colors duration-100 hover:underline underline-offset-4 decoration-2 cursor-pointer"
-                                style={{
-                                  backgroundColor: isActiveWord
-                                    ? 'var(--reader-accent)'
-                                    : undefined,
-                                  color: isActiveWord ? 'var(--reader-accent-fg)' : undefined,
-                                  boxShadow: isActiveWord
-                                    ? '0 0 0 3px var(--reader-accent)'
-                                    : undefined,
-                                  textDecorationLine: isActiveWord
-                                    ? undefined
-                                    : isSpokenPast || wordSaved
-                                      ? 'underline'
-                                      : undefined,
-                                  textDecorationStyle:
-                                    !isActiveWord && !isSpokenPast && wordSaved
-                                      ? 'dotted'
-                                      : undefined,
-                                  textDecorationColor:
-                                    !isActiveWord && isSpokenPast
-                                      ? 'var(--reader-accent)'
-                                      : undefined,
-                                  textUnderlineOffset: '6px',
-                                }}
-                              >
-                                {tok.kana}
-                                {wordSaved && (
-                                  <Bookmark
-                                    className="inline-block w-3.5 h-3.5 ml-0.5 align-super opacity-80"
-                                    aria-hidden="true"
-                                  />
-                                )}
-                              </button>
-                            )}
-                            {addSpaceAfter ? ' ' : ''}
-                          </React.Fragment>
-                        );
-                      })}
-                    </p>
-                  )}
-
-                  {/* Optional Global Romaji (hidden by default) */}
-                  {settings.showRomaji && (
-                    <p
-                      data-testid="dialogue-romaji"
-                      className="reader-dialogue font-medium tracking-wide"
-                      style={{
-                        color: 'var(--reader-text-muted)',
-                        fontSize: `${scalePx(
-                          Math.max(15, Math.round(settings.fontSize * 0.56)),
-                          settings.translationScale,
-                          13,
-                          44
-                        )}px`,
-                        lineHeight: 1.5,
-                      }}
-                    >
-                      {romajiText}
-                    </p>
-                  )}
-
-                  {/* Optional Global English Translation (hidden by default) */}
-                  {settings.showTranslation && (
-                    <p
-                      data-testid="dialogue-translation"
-                      className="reader-dialogue font-semibold"
-                      style={{
-                        color: 'var(--reader-text)',
-                        fontSize: `${scalePx(
-                          Math.max(17, Math.round(settings.fontSize * 0.64)),
-                          settings.translationScale,
-                          14,
-                          52
-                        )}px`,
-                        lineHeight: 1.55,
-                      }}
-                    >
-                      {translationText}
-                    </p>
-                  )}
+                  <ComicLine
+                    line={line}
+                    settings={settings}
+                    savedItemIds={savedItemIds}
+                    spokenWordIndex={isPlayingHere ? activeWordIndex : null}
+                    testId="dialogue"
+                    onInspectWord={onInspectWord}
+                    onInspectSentence={onInspectSentence}
+                  />
                 </div>
               );
             })}

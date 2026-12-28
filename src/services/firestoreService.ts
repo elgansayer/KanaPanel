@@ -46,11 +46,13 @@ import {
 } from '../utils/firestorePlan';
 import {
   makeBookmarkId,
+  islandLanguages,
   makeIslandItemId,
   sanitizePanelPlace,
   sanitizeReadChapters,
   sanitizeSettings,
 } from '../utils/readerState';
+import { savedLanguage, UNKNOWN_LANGUAGE } from '../utils/languages';
 import { buildCommunitySeriesId } from '../utils/pdfUploadHelper';
 import { buildCommunityReportId } from '../utils/moderationHelper';
 
@@ -106,6 +108,7 @@ function mapIslandDoc(d: QueryDocumentSnapshot<DocumentData>): LanguageIslandIte
     originalJp: String(data.originalJp ?? ''),
     romaji: String(data.romaji ?? ''),
     translation: String(data.translation ?? ''),
+    ...islandLanguages(data.lang, data.translationLang),
     seriesTitle: String(data.seriesTitle ?? ''),
     chapterTitle: String(data.chapterTitle ?? ''),
     savedAt: typeof data.savedAt === 'number' ? data.savedAt : Date.now(),
@@ -165,6 +168,7 @@ function mapUserSeriesDoc(d: QueryDocumentSnapshot<DocumentData>): SeriesEntry {
     original_author: typeof data.originalAuthor === 'string' && data.originalAuthor ? data.originalAuthor : undefined,
     source_publisher: typeof data.sourcePublisher === 'string' && data.sourcePublisher ? data.sourcePublisher : undefined,
     source_attribution: typeof data.sourceAttribution === 'string' && data.sourceAttribution ? data.sourceAttribution : undefined,
+    language: savedLanguage(data.language),
     created_by_uid: String(data.ownerId ?? ''),
   };
 }
@@ -186,6 +190,7 @@ function mapCommunitySeriesDoc(d: QueryDocumentSnapshot<DocumentData>): SeriesEn
     original_author: typeof data.originalAuthor === 'string' && data.originalAuthor ? data.originalAuthor : undefined,
     source_publisher: typeof data.sourcePublisher === 'string' && data.sourcePublisher ? data.sourcePublisher : undefined,
     source_attribution: typeof data.sourceAttribution === 'string' && data.sourceAttribution ? data.sourceAttribution : undefined,
+    language: savedLanguage(data.language),
     created_by_uid: String(data.ownerId ?? ''),
     created_by_name: String(data.uploaderName ?? 'Community Member'),
   };
@@ -309,6 +314,8 @@ export async function ensureUserProfile(
         panelSwipeNext: localSettings.panelSwipeNext,
         panelZoomToBubble: localSettings.panelZoomToBubble,
         panelKeepControls: localSettings.panelKeepControls,
+        readerLanguage: localSettings.readerLanguage,
+        panelOrder: localSettings.panelOrder,
         ...data.settings,
       });
     }
@@ -460,7 +467,7 @@ export async function upsertCloudIslandItem(
   const id =
     item.id && /^[a-zA-Z0-9_-]{1,128}$/.test(item.id)
       ? item.id
-      : makeIslandItemId(item.kind, item.kana);
+      : makeIslandItemId(item.kind, item.kana, item.lang);
   const path = `users/${uid}/island/${id}`;
   const ref = doc(db, 'users', uid, 'island', id);
   const savedAt = item.savedAt ?? Date.now();
@@ -471,10 +478,13 @@ export async function upsertCloudIslandItem(
     originalJp: item.originalJp.slice(0, 500),
     romaji: item.romaji.slice(0, 800),
     translation: item.translation.slice(0, 800),
+    ...islandLanguages(item.lang, item.translationLang),
     seriesTitle: item.seriesTitle.slice(0, 200),
     chapterTitle: item.chapterTitle.slice(0, 200),
     savedAt,
   };
+
+  const languages = islandLanguages(normalized.lang, normalized.translationLang);
 
   await smartUpsertDoc({
     path,
@@ -485,6 +495,7 @@ export async function upsertCloudIslandItem(
       originalJp: normalized.originalJp,
       romaji: normalized.romaji,
       translation: normalized.translation,
+      ...languages,
       seriesTitle: normalized.seriesTitle,
       chapterTitle: normalized.chapterTitle,
       savedAt: normalized.savedAt,
@@ -498,6 +509,7 @@ export async function upsertCloudIslandItem(
       originalJp: normalized.originalJp,
       romaji: normalized.romaji,
       translation: normalized.translation,
+      ...languages,
       seriesTitle: normalized.seriesTitle,
       chapterTitle: normalized.chapterTitle,
       savedAt: normalized.savedAt,
@@ -1072,6 +1084,8 @@ export async function publishUserSeriesAndChaptersAtomic(
             originalAuthor: cleanAuthor,
             sourcePublisher: cleanPublisher,
             sourceAttribution: cleanAttribution,
+            // Pages that were not read say nothing about the comic's language
+            ...(series.language && series.language !== UNKNOWN_LANGUAGE && { language: series.language }),
             updatedAt: serverTimestamp(),
           });
         } else {
@@ -1091,6 +1105,7 @@ export async function publishUserSeriesAndChaptersAtomic(
             originalAuthor: cleanAuthor,
             sourcePublisher: cleanPublisher,
             sourceAttribution: cleanAttribution,
+            ...(series.language && { language: series.language }),
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
@@ -1388,6 +1403,8 @@ export async function publishCommunitySeriesAndChaptersAtomic(
             originalAuthor: cleanAuthor,
             sourcePublisher: cleanPublisher,
             sourceAttribution: cleanAttribution,
+            // Pages that were not read say nothing about the comic's language
+            ...(series.language && series.language !== UNKNOWN_LANGUAGE && { language: series.language }),
             manifestUrl: safeUrl(series.manifest_url, 500),
             chapterCount: nextCount,
             sourceType: cleanSourceType,
@@ -1408,6 +1425,7 @@ export async function publishCommunitySeriesAndChaptersAtomic(
             originalAuthor: cleanAuthor,
             sourcePublisher: cleanPublisher,
             sourceAttribution: cleanAttribution,
+            ...(series.language && { language: series.language }),
             manifestUrl: safeUrl(series.manifest_url, 500),
             chapterCount: nextCount,
             sourceType: cleanSourceType,

@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { readerLanguages } from './languages';
 import {
   pinchTextSize,
   textSizeToSettings,
@@ -9,9 +11,12 @@ import {
   clampZoom,
   DEFAULT_SETTINGS,
   getAdjacentChapters,
+  getFontCssFamily,
   getSeriesBookmarks,
   isChapterRead,
+  letterSpacingFor,
   makeBookmarkId,
+  makeIslandItemId,
   markChapterRead,
   MAX_FONT_SIZE,
   MIN_FONT_SIZE,
@@ -317,4 +322,31 @@ test('a pinch makes the Japanese text and its translation grow together from any
   for (let i = 0; i < 100; i += 1) slow = pinchTextSize(slow, 1.005);
   assert.equal(textSizeToSettings(slow).fontSize, 33);
   assert.equal(textSizeToSettings(pinchTextSize(slow, 100)).fontSize, 96);
+});
+
+test('the reader’s language and the page order are kept, and old settings stay in English', () => {
+  const saved = sanitizeSettings({ readerLanguage: 'th-TH', panelOrder: 'ltr' });
+  assert.deepEqual([saved.readerLanguage, saved.panelOrder], ['th', 'ltr']);
+  const damaged = sanitizeSettings({ readerLanguage: '<b>', panelOrder: 'up' });
+  assert.equal(damaged.panelOrder, 'rtl');
+  assert.match(damaged.readerLanguage, /^[a-z]{2,3}(-[A-Z][a-z]{3})?$/);
+});
+
+test('the account accepts every text size and language that the app can save', () => {
+  const rules = fs.readFileSync('firestore.rules', 'utf8');
+  assert.ok(rules.includes(`s.fontSize <= ${MAX_FONT_SIZE}`));
+  const pattern = /function isLanguage\([\s\S]*?matches\('([^']+)'\)/.exec(rules)?.[1];
+  assert.ok(pattern);
+  for (const code of [...readerLanguages('en'), 'und']) assert.match(code, new RegExp(pattern), code);
+});
+
+test('the same letters in two languages are two saved words', () => {
+  assert.equal(makeIslandItemId('word', 'ねこ'), makeIslandItemId('word', 'ねこ', 'ja'));
+  assert.notEqual(makeIslandItemId('word', 'pain', 'fr'), makeIslandItemId('word', 'pain', 'en'));
+});
+
+test('Japanese fonts and letter spacing are not forced on other scripts', () => {
+  assert.notEqual(getFontCssFamily('biz-udpgothic', 'th'), getFontCssFamily('biz-udpgothic'));
+  assert.equal(letterSpacingFor({ letterSpacing: 'wider' }, 'ar'), 'normal');
+  assert.notEqual(letterSpacingFor({ letterSpacing: 'wider' }, 'th'), 'normal');
 });

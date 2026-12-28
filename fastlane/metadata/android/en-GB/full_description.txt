@@ -1,4 +1,4 @@
-KanaPanel makes Japanese comics easier to read. It is built first for people with low vision, and for anyone learning Japanese.
+KanaPanel makes comics and manga easier to read, in almost any language. It is built first for people with low vision, and for anyone learning a language.
 
 READ COMFORTABLY
 • Large panels, one after another, with zoom
@@ -6,13 +6,16 @@ READ COMFORTABLY
 • Text size, line spacing, letter spacing and font controls
 • Works with your phone's large text setting
 
-UNDERSTAND THE JAPANESE
+ANY COMIC, IN YOUR LANGUAGE
 • Speech bubbles as clear text under the panel
-• Spaced kana, so you can see where each word starts and ends
-• Show kanji, romaji or translation only when you want them
+• Translate into about 100 languages, such as Thai, Bangla, Hindi, Arabic and Spanish
+• Comic in your own language? Read it large and hear it, without a translation
+• Comics that mix languages work too
+• Spaces show where each word starts and ends, in Japanese kana, Chinese and Thai
+• Show the pronunciation or the translation only when you want them
 • Tap a word to see its meaning, or translate a whole speech bubble
 • Choose who translates and speaks: KanaPanel, your phone's own AI, or a company with your own key
-• Hear Japanese read aloud, from 0.60 to 1.50 times normal speed
+• Hear the words read aloud, from 0.60 to 1.50 times normal speed
 
 KEEP WHAT YOU LEARN
 • Save words and sentences to your Language Island
@@ -20,10 +23,10 @@ KEEP WHAT YOU LEARN
 • Export your words as CSV or for Anki
 
 BRING YOUR OWN COMICS
+• Start at once with our free short comics in ten languages. Choose a language to find them
 • Add page images from your phone. They stay on your phone and work offline
 • Open comics already processed with the KanaPanel pipeline, free and offline
-• No comics are included. You choose what to read
-• Optional: let AI find the panels, read the Japanese and translate it. This needs a free Google sign-in. Each account can convert one comic free, and more with its own Gemini key or an optional pack
+• Optional: let AI find the panels, read the words and translate them. This needs a free Google sign-in. Each account can convert one comic free, and more with its own Gemini key or an optional pack
 • AI can make mistakes. You can report any translation in the app
 
 PRIVATE BY DEFAULT
@@ -32,6 +35,8 @@ PRIVATE BY DEFAULT
 • Everything except AI conversions is free. We are not trying to make money: the packs help pay for the AI and the server
 • Sign in only if you want to sync or use the online AI features
 • Delete your account and its data in the app at any time
+
+The menus of the app are in English.
 
 KanaPanel does not include or download published manga. Only add comics you own or have permission to use.
 

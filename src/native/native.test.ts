@@ -41,6 +41,7 @@ test('images in the account carry the token, and only to our server', () => {
   assert.equal(resolveMediaUrl('/data/x/p.webp'), `${API}/data/x/p.webp?session=a.1.b`);
   assert.equal(resolveMediaUrl('/api/gigaviewer/page?src=y'), `${API}/api/gigaviewer/page?src=y&session=a.1.b`);
   assert.equal(resolveMediaUrl('https://example.com/p.webp'), 'https://example.com/p.webp');
+  assert.equal(resolveApiUrl('/gallery/a/manifest.json'), '/gallery/a/manifest.json', 'free comics are in the app itself');
   assert.equal(resolveMediaUrl('/device/guest/p.png').includes('session'), false);
   setImageServer(null);
   assert.equal(resolveMediaUrl('/data/x/p.webp'), '/data/x/p.webp');
@@ -80,6 +81,10 @@ test('adding chapters keeps earlier ones, in order, and replaces a repeat', () =
   assert.deepEqual(again.chapters.map((c) => c.panel_count), [1, 2]);
   const entry = buildSeriesEntry('guest', meta, again);
   assert.equal(entry.manifest_url, '/device/guest/my-comic/manifest.json');
+  assert.equal(entry.language, 'und', 'nobody read the words of plain pictures');
+  const plain = buildPlainChapter(meta, ['/device/x']);
+  const thai = { ...plain, panels: plain.panels.map((p) => ({ ...p, dialogues: [{ speaker_id: 'A', original_jp: 'แมว', spaced_kana: 'แมว', romaji: '', translation_en: '', lang: 'th' }] })) };
+  assert.equal(buildSeriesEntry('guest', meta, mergeChapterIntoManifest(again, meta, thai, '/device/x/data.json')).language, 'th');
 });
 
 test('a converted chapter is rejected unless every image was saved', () => {
@@ -95,7 +100,7 @@ test('AI reports carry the reported text', () => {
   assert.match(url.searchParams.get('body') ?? '', /ねこ & いぬ/);
 });
 
-test('no comics ship with the website or the app', () => {
+test('only KanaPanel’s own comics ship with the website and the app', () => {
   const library = JSON.parse(fs.readFileSync(path.resolve('public/data/processed/library.json'), 'utf8'));
   assert.deepEqual(library, { default_series: '', series: [] });
   assert.deepEqual(fs.readdirSync(path.resolve('public/data/processed')), ['library.json']);

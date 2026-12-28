@@ -3,7 +3,8 @@ import { createPortal, flushSync } from 'react-dom';
 import { RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { PanelData, ReaderSettings } from '../types/reader';
 import { resolveMediaUrl } from '../native/devicePaths';
-import { formatSpacedKanaTokens, resolveDialogueTokens } from '../utils/japaneseLanguage';
+import { lineLanguage, lineText } from '../utils/comicLine';
+import { textDirection } from '../utils/languages';
 import { fitPanel, type Size } from '../utils/panelFit';
 import { getFontCssFamily, MAX_ZOOM, MIN_ZOOM } from '../utils/readerState';
 import { usePinch } from '../utils/usePinch';
@@ -161,12 +162,13 @@ export const PanelLightbox: React.FC<PanelLightboxProps> = ({ panel, panelNumber
               {panel.dialogues.map((d, idx) => (
                 <p
                   key={`lb-d-${idx}`}
-                  lang="ja"
+                  lang={lineLanguage(d)}
+                  dir={textDirection(lineLanguage(d))}
                   className="reader-dialogue text-lg sm:text-xl leading-relaxed text-[#FFE600]"
-                  style={{ fontFamily: getFontCssFamily(settings.fontFamily) }}
+                  style={{ fontFamily: getFontCssFamily(settings.fontFamily, lineLanguage(d)) }}
                 >
                   {settings.showSpeakerLabels && d.speaker_id ? `${d.speaker_id}: ` : ''}
-                  {settings.showOriginalJp ? d.original_jp : formatSpacedKanaTokens(resolveDialogueTokens(d))}
+                  {lineText(d, settings)}
                 </p>
               ))}
             </div>

@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import type { User } from 'firebase/auth';
-import { BookOpen, MoreHorizontal, Search } from 'lucide-react';
+import { BookOpen, MoreHorizontal } from 'lucide-react';
 import type {
   BatchConvertStatus,
   CommunityReportEntry,
@@ -12,17 +12,18 @@ import type {
 import { ALLOWED_GIGAVIEWER_HOSTS, getSeriesBookmarks } from '../utils/readerState';
 import { sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
 import { canDeleteCommunitySeries } from '../utils/moderationHelper';
+import { readersLanguageFirst } from '../utils/gallery';
+import { cleanLanguage, languageLabel } from '../utils/languages';
 import { AddComicBar } from './AddComicBar';
 import { AdminQueue } from './AdminQueue';
 import { ComicDetails } from './ComicDetails';
-
-/** A search box is only in the way while every comic is in view. */
-const SEARCH_FROM = 7;
+import { ComicFilter, FreeComics, useComicFilter } from './ComicFilter';
 
 interface MangaGalleryViewProps {
   user: User | null;
   isAdmin: boolean;
   seriesList: SeriesEntry[];
+  readerLanguage: string;
   activeSeriesSlug: string;
   /** Where reading stopped in the active comic, such as "Chapter 1 · Panel 7". */
   activePlace: string | null;
@@ -70,6 +71,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   user,
   isAdmin,
   seriesList,
+  readerLanguage,
   activeSeriesSlug,
   activePlace,
   progressBySeries,
@@ -97,23 +99,15 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   loadingMoreReports,
   onLoadMoreReports,
 }) => {
-  const [searchQuery, setSearchQuery] = useState('');
+  const filter = useComicFilter(seriesList, readerLanguage);
+  const { found } = filter;
   const [detailsSlug, setDetailsSlug] = useState<string | null>(null);
   const detailed = seriesList.find((s) => s.series_slug === detailsSlug) ?? null;
 
-  const query = searchQuery.trim().toLowerCase();
-  const found = useMemo(
-    () =>
-      seriesList.filter((s) =>
-        [s.english_title, s.series_title, s.series_title_kana, s.source_site, s.original_author, s.source_publisher, s.created_by_name].some(
-          (text) => text?.toLowerCase().includes(query)
-        )
-      ),
-    [seriesList, query]
-  );
-  const mine = found.filter((s) => !s.is_community);
+  const mine = found.filter((s) => !s.is_community && !s.is_gallery);
+  const free = readersLanguageFirst(found.filter((s) => s.is_gallery), readerLanguage);
   const shared = found.filter((s) => s.is_community);
-  const current = query ? undefined : found.find((s) => s.series_slug === activeSeriesSlug);
+  const current = filter.active ? undefined : found.find((s) => s.series_slug === activeSeriesSlug);
   const others = mine.filter((s) => s !== current);
 
   const chapterCount = (s: SeriesEntry) =>
@@ -180,6 +174,11 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
                 {s.original_author || s.source_publisher}
               </span>
             )}
+            {cleanLanguage(s.language) && (
+              <span className="block px-3 pt-1 text-sm break-words" style={{ color: 'var(--reader-text-muted)' }}>
+                {languageLabel(s.language!)}
+              </span>
+            )}
           </button>
           <div className="pl-3 pr-1 pb-1 flex items-center justify-between gap-1">
             <span role="status" className="min-w-0 text-sm tabular-nums break-words" style={{ color: 'var(--reader-text-muted)' }}>
@@ -206,33 +205,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">My comics</h1>
-        {(seriesList.length >= SEARCH_FROM || hasMoreCloudSeries) && (
-          <div className="relative w-full sm:max-w-sm">
-            <Search
-              className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-              style={{ color: 'var(--reader-text-muted)' }}
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search"
-              aria-label="Search comics by title, author or publisher"
-              className="w-full min-h-[52px] pl-11 pr-4 rounded-xl border-2 text-base"
-              style={{
-                backgroundColor: 'var(--reader-surface)',
-                borderColor: 'var(--reader-text-muted)',
-                color: 'var(--reader-text)',
-              }}
-            />
-          </div>
-        )}
-      </div>
-
-      {query && found.length === 0 && <p className="text-lg">No comics match “{searchQuery.trim()}”.</p>}
+      <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">My comics</h1>
 
       <div className={current ? 'grid gap-6 lg:grid-cols-2' : undefined}>
       {current && (
@@ -265,19 +238,25 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
         </section>
       )}
 
-      {!query && <AddComicBar onReadFromLink={onReadFromLink} onOpenUploadModal={onOpenUploadModal} />}
+      {!filter.active && <AddComicBar onReadFromLink={onReadFromLink} onOpenUploadModal={onOpenUploadModal} />}
       </div>
+
+      <ComicFilter filter={filter} />
 
       {(others.length > 0 || hasMoreCloudSeries) && (
         <section aria-labelledby="my-comics-heading" className="space-y-3">
           <h2 id="my-comics-heading" className="text-lg font-bold">
-            {query ? 'Found in my comics' : current ? 'My other comics' : 'All my comics'}
+            {filter.active ? 'Found in my comics' : current ? 'My other comics' : 'All my comics'}
           </h2>
           {grid(others)}
           {hasMoreCloudSeries &&
             loadMore('Show more of my comics', loadingMoreCloudSeries, onLoadMoreCloudSeries, 'gallery-load-more-btn')}
         </section>
       )}
+
+      <FreeComics comics={free.filter((s) => s !== current)} all={filter.active}>
+        {grid}
+      </FreeComics>
 
       {(shared.some((s) => s !== current) || hasMoreCommunitySeries) && (
         <section aria-labelledby="shared-comics-heading" className="space-y-3">

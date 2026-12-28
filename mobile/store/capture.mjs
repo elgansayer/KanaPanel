@@ -46,13 +46,8 @@ async function next(page) {
   await page.waitForFunction((old) => document.querySelector('[data-testid="panel-lab-dialogue-text"]')?.textContent !== old, now);
 }
 const word = (page, kana) => id(page, 'panel-lab-dialogue-text').getByRole('button', { name: kana });
-/** A new install with the comic open at its first panel and its words showing. */
-async function begin(screen) {
-  phone.shell(`pm clear ${APP}`);
-  await phone.setScreen(screen);
-  const page = await phone.open();
-  await shown(page.getByRole('button', { name: 'My comics' })).waitFor();
-  await phone.addSampleComic(page);
+/** Shows the words of the first panel of the open comic, on the full screen. */
+async function firstWords(page) {
   if (!(await id(page, 'panel-lab-swipe-stage').count())) await shown(id(page, 'reader-mode-switch').or(page.getByRole('button', { name: 'Panel Lab' }))).click();
   await phone.tap(page, id(page, 'panel-bubble-hotspot-1-1'));
   await id(page, 'panel-lab-dialogue-text').waitFor();
@@ -63,6 +58,15 @@ async function begin(screen) {
     await page.keyboard.press('Escape');
     await page.getByRole('dialog').waitFor({ state: 'detached' });
   }
+}
+/** A new install with the comic open at its first panel and its words showing. */
+async function begin(screen) {
+  phone.shell(`pm clear ${APP}`);
+  await phone.setScreen(screen);
+  const page = await phone.open();
+  await shown(page.getByRole('button', { name: 'My comics' })).waitFor();
+  await phone.addSampleComic(page);
+  await firstWords(page);
   return page;
 }
 
@@ -104,7 +108,7 @@ async function pictures(size) {
     await textSize(size === 'phone' ? 40 : 52)(dialog);
     for (const line of ['showRomaji', 'showTranslation']) await dialog.getByTestId(`show-${line}`).click();
   });
-  await take(page, 'read', 'Japanese comics, large enough to read');
+  await take(page, 'read', 'Comics, large enough to read');
   await next(page);
   await next(page);
   await phone.tap(page, word(page, 'さむい'));
@@ -136,6 +140,12 @@ async function pictures(size) {
   await page.getByText('The Cat on a Rainy Day').last().waitFor();
   await page.evaluate(() => scrollTo(0, 0));
   await take(page, 'comics', 'Bring your own comics and read them offline');
+  await id(page, 'comic-language').selectOption('th');
+  await phone.tap(page, id(page, 'comic-free-lost-hat-th').getByRole('button').first());
+  await firstWords(page);
+  await options(page, 'text', (dialog) => dialog.getByTestId('show-showTranslation').click());
+  await take(page, 'languages', 'Comics in any language, translated into yours');
+  taken.splice(1, 0, taken.pop()); // the second picture of the listing
 
   const folder = path.join(images, FOLDERS[size]);
   fs.rmSync(folder, { recursive: true, force: true });

@@ -7,6 +7,7 @@
  */
 import type { LanguageIslandItem } from '../types/reader';
 import { makeFirestoreSafeId } from './gigaviewer';
+import { ENGLISH, JAPANESE } from './languages';
 
 export const KANAPANEL_APP = Object.freeze({ id: 'kanapanel', name: 'KanaPanel' });
 
@@ -74,7 +75,7 @@ function packItem(item: LanguageIslandItem): PackItem {
   } as PackItem;
   if (item.originalJp.trim()) out.text = item.originalJp.trim();
   if (item.romaji.trim()) out.romaji = item.romaji.trim();
-  out.translation = { en: item.translation.trim() };
+  out.translation = { [item.translationLang || ENGLISH]: item.translation.trim() };
   const context: NonNullable<PackItem['context']> = {};
   if (item.seriesTitle.trim()) context.work = item.seriesTitle.trim();
   if (item.chapterTitle.trim()) context.section = item.chapterTitle.trim();
@@ -87,9 +88,9 @@ function packItem(item: LanguageIslandItem): PackItem {
 /**
  * One island per series, in the order the series were first saved; lines oldest first.
  * Lines without a series go to the "Saved lines" island. Throws if the pack would break the
- * spec's limits (300 islands, 5,000 lines per island).
+ * spec's limits (300 islands, 5,000 lines per island). A pack has one language, so the items must too.
  */
-export function toIslandPack(items: LanguageIslandItem[], exportedAt?: string): IslandPack {
+export function toIslandPack(items: LanguageIslandItem[], exportedAt?: string, language: string = JAPANESE): IslandPack {
   const ordered = [...items]
     .filter((item) => item.kana.trim())
     .sort((a, b) => a.savedAt - b.savedAt || a.id.localeCompare(b.id));
@@ -119,11 +120,21 @@ export function toIslandPack(items: LanguageIslandItem[], exportedAt?: string): 
   return {
     format: 'island-pack',
     version: 1,
-    language: 'ja',
+    language,
     app: { ...KANAPANEL_APP },
     ...(exportedAt ? { exportedAt } : {}),
     islands: list,
   };
+}
+
+/** One pack for each language that words were saved in, Japanese first. */
+export function toIslandPacks(items: LanguageIslandItem[], exportedAt?: string): IslandPack[] {
+  const languages = [...new Set(items.map((item) => item.lang || JAPANESE))].sort((a, b) =>
+    a === JAPANESE ? -1 : b === JAPANESE ? 1 : a.localeCompare(b)
+  );
+  return languages.map((language) =>
+    toIslandPack(items.filter((item) => (item.lang || JAPANESE) === language), exportedAt, language)
+  );
 }
 
 /** The pack as a file: 2-space JSON, no byte order mark, ending with a newline. */
@@ -148,8 +159,7 @@ const tag = (v: string) => v.replace(SPACE, '_').replace(/"/g, '');
 const bare = (v: string) => v.replace(SPACE, '');
 
 /** Anki 2.1.54+ text import file (File > Import): one Basic note per line, each GUID once. */
-export function toAnki(pack: IslandPack): string {
-  const lang = pack.language;
+export function toAnki(...packs: IslandPack[]): string {
   const lines = [
     '#separator:tab',
     '#html:true',
@@ -160,7 +170,8 @@ export function toAnki(pack: IslandPack): string {
     '#columns:GUID\tDeck\tTags\tFront\tBack',
   ];
   const seen = new Set<string>();
-  for (const island of pack.islands) {
+  for (const { pack, island } of packs.flatMap((pack) => pack.islands.map((island) => ({ pack, island })))) {
+    const lang = pack.language;
     for (const it of island.items) {
       const origin = it.origin ?? { app: pack.app.id, id: it.id };
       const guid = `${origin.app}:${origin.id}`;

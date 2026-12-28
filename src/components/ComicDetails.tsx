@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Bookmark, ExternalLink, Flag, RefreshCw, Trash2, type LucideIcon } from 'lucide-react';
 import type { MangaBookmark, SeriesEntry } from '../types/reader';
 import { sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
+import { JAPANESE, titleLanguage } from '../utils/languages';
 import { Sheet } from './Sheet';
 
 interface ComicDetailsProps {
@@ -66,7 +67,7 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
         <>
           <h2 className="text-xl font-bold leading-snug break-words">{series.english_title}</h2>
           {series.series_title !== series.english_title && (
-            <p lang="ja" className="text-base break-words" style={{ color: 'var(--reader-text-muted)' }}>
+            <p lang={titleLanguage(series.series_title, series.language ?? JAPANESE)} className="text-base break-words" style={{ color: 'var(--reader-text-muted)' }}>
               {series.series_title}
             </p>
           )}

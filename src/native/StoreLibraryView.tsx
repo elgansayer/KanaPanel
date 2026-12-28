@@ -1,14 +1,18 @@
 import React, { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { ConfirmButton } from '../components/ConfirmButton';
+import { ComicFilter, FreeComics, useComicFilter } from '../components/ComicFilter';
 import { LinkComicsNote } from '../components/EmptyLibrary';
 import type { SeriesEntry } from '../types/reader';
+import { readersLanguageFirst } from '../utils/gallery';
+import { cleanLanguage, JAPANESE, languageLabel, titleLanguage } from '../utils/languages';
 import { DEVICE_PREFIX, resolveMediaUrl } from './devicePaths';
 
 interface StoreLibraryViewProps {
   signedOut: boolean;
   linkComics: boolean;
   seriesList: SeriesEntry[];
+  readerLanguage: string;
   activeSeriesSlug: string;
   onAddComic: () => void;
   onSelectSeries: (slug: string) => void;
@@ -19,12 +23,16 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   signedOut,
   linkComics,
   seriesList,
+  readerLanguage,
   activeSeriesSlug,
   onAddComic,
   onSelectSeries,
   onDeleteComic,
 }) => {
   const [error, setError] = useState<string | null>(null);
+  const filter = useComicFilter(seriesList, readerLanguage);
+  const mine = filter.found.filter((s) => !s.is_gallery);
+  const free = readersLanguageFirst(filter.found.filter((s) => s.is_gallery), readerLanguage);
 
   const remove = async (slug: string) => {
     setError(null);
@@ -34,6 +42,71 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
       setError('The comic could not be deleted. Please try again.');
     }
   };
+
+  const list = (comics: SeriesEntry[]) => (
+    <ul className="space-y-3">
+      {comics.map((series) => {
+        const onDevice = series.manifest_url.startsWith(DEVICE_PREFIX);
+        const language = cleanLanguage(series.language);
+        return (
+          <li
+            key={series.series_slug}
+            data-testid={`comic-${series.series_slug}`}
+            className="rounded-2xl border-2 p-3.5 space-y-3"
+            style={{
+              borderColor:
+                series.series_slug === activeSeriesSlug ? 'var(--reader-accent)' : 'var(--reader-border)',
+              backgroundColor: 'var(--reader-surface)',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => onSelectSeries(series.series_slug)}
+              className="w-full flex items-center gap-4 text-left"
+            >
+              {series.cover_image_url && (
+                <img
+                  src={resolveMediaUrl(series.cover_image_url)}
+                  alt=""
+                  className="w-20 h-28 rounded-lg object-cover shrink-0"
+                />
+              )}
+              <span className="min-w-0">
+                <span className="block text-lg font-bold break-words">{series.english_title}</span>
+                {series.series_title !== series.english_title && (
+                  <span lang={titleLanguage(series.series_title, series.language ?? JAPANESE)} className="block text-base break-words">
+                    {series.series_title}
+                  </span>
+                )}
+                <span className="block text-sm mt-1" style={{ color: 'var(--reader-text-muted)' }}>
+                  {[
+                    language && languageLabel(language),
+                    series.original_author,
+                    onDevice && `${series.chapter_count} chapter${series.chapter_count === 1 ? '' : 's'}`,
+                    !series.is_gallery && (onDevice ? 'On this device' : 'In your account'),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </span>
+            </button>
+
+            {onDevice && (
+              <ConfirmButton
+                icon={Trash2}
+                label="Delete"
+                name={`Delete ${series.english_title}`}
+                question="Delete this comic from this device?"
+                yes="Delete"
+                testId={`delete-comic-${series.series_slug}`}
+                onConfirm={() => void remove(series.series_slug)}
+              />
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-5">
@@ -55,71 +128,19 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
         </p>
       )}
 
-      {seriesList.length === 0 && (
+      <ComicFilter filter={filter} />
+
+      {!filter.active && mine.length === 0 && (
         <p className="text-lg leading-relaxed">
           No comics yet.{signedOut && ' Comics in your account? Sign in at the top.'}
         </p>
       )}
 
-      <ul className="space-y-3">
-        {seriesList.map((series) => {
-          const onDevice = series.manifest_url.startsWith(DEVICE_PREFIX);
-          return (
-            <li
-              key={series.series_slug}
-              className="rounded-2xl border-2 p-3.5 space-y-3"
-              style={{
-                borderColor:
-                  series.series_slug === activeSeriesSlug ? 'var(--reader-accent)' : 'var(--reader-border)',
-                backgroundColor: 'var(--reader-surface)',
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => onSelectSeries(series.series_slug)}
-                className="w-full flex items-center gap-4 text-left"
-              >
-                {series.cover_image_url && (
-                  <img
-                    src={resolveMediaUrl(series.cover_image_url)}
-                    alt=""
-                    className="w-20 h-28 rounded-lg object-cover shrink-0"
-                  />
-                )}
-                <span className="min-w-0">
-                  <span className="block text-lg font-bold break-words">{series.english_title}</span>
-                  {series.series_title !== series.english_title && (
-                    <span lang="ja" className="block text-base break-words">
-                      {series.series_title}
-                    </span>
-                  )}
-                  <span className="block text-sm mt-1" style={{ color: 'var(--reader-text-muted)' }}>
-                    {[
-                      series.original_author,
-                      onDevice && `${series.chapter_count} chapter${series.chapter_count === 1 ? '' : 's'}`,
-                      onDevice ? 'On this device' : 'In your account',
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                </span>
-              </button>
+      {mine.length > 0 && list(mine)}
 
-              {onDevice && (
-                <ConfirmButton
-                  icon={Trash2}
-                  label="Delete"
-                  name={`Delete ${series.english_title}`}
-                  question="Delete this comic from this device?"
-                  yes="Delete"
-                  testId={`delete-comic-${series.series_slug}`}
-                  onConfirm={() => void remove(series.series_slug)}
-                />
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      <FreeComics comics={free} all={filter.active}>
+        {list}
+      </FreeComics>
 
       {linkComics && <LinkComicsNote />}
     </div>

@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import test from 'node:test';
+import type { ChapterData, SeriesEntry, SeriesManifest } from '../types/reader';
+import { isSoundDialogue } from './chapterShape';
+import { untranslatedLanguages } from './translateClient';
+import { lineWords, mainLanguage } from './comicLine';
+import { comicLanguages, findComics, GALLERY_COMICS, readersLanguageFirst, seriesLanguage } from './gallery';
+import { JAPANESE } from './languages';
+
+const file = (url: string) => new URL(`../../public${url}`, import.meta.url);
+const json = <T,>(url: string) => JSON.parse(fs.readFileSync(file(url), 'utf8')) as T;
+
+test('every free comic has its files, is in its language and needs no AI for its readers', () => {
+  const languages = comicLanguages(GALLERY_COMICS, 'en');
+  assert.ok(languages.length >= 10 && GALLERY_COMICS.length >= 30);
+  for (const comic of GALLERY_COMICS) {
+    assert.ok(fs.existsSync(file(comic.cover_image_url)), comic.series_slug);
+    const manifest = json<SeriesManifest>(comic.manifest_url);
+    assert.equal(manifest.series_slug, comic.series_slug);
+    const chapter = json<ChapterData>(manifest.chapters[0].data_url!);
+    assert.equal(mainLanguage(chapter.panels), comic.language);
+    for (const panel of chapter.panels) {
+      assert.ok(fs.existsSync(file(panel.image_url)) && panel.alt, panel.panel_id);
+      for (const line of panel.dialogues) {
+        assert.ok(isSoundDialogue(line) && line.bbox, panel.panel_id);
+        // The words that can be tapped are the whole line
+        const words = lineWords(line).map((w) => w.kana + (w.spaceAfter ? ' ' : '')).join('');
+        assert.equal(words.replace(/\s/g, ''), (comic.language === JAPANESE ? line.spaced_kana : line.original_jp).replace(/\s/g, ''));
+      }
+    }
+    for (const reader of languages) assert.deepEqual(untranslatedLanguages(chapter, reader), [], `${comic.series_slug} for ${reader}`);
+  }
+  // Nothing is left over from a comic that was removed
+  const folders = fs.readdirSync(file('/gallery/')).sort();
+  assert.deepEqual(folders, GALLERY_COMICS.map((c) => c.series_slug).sort());
+});
+
+test('comics are found by language and words together', () => {
+  const comic = (over: Partial<SeriesEntry>) => ({ english_title: 'Cat', series_title: 'แมว', series_title_kana: '', source_site: '', ...over }) as SeriesEntry;
+  const thai = comic({ language: 'th' });
+  const old = comic({ english_title: 'From 2025' });
+  const pictures = comic({ english_title: 'Holiday', language: 'und' });
+  const all = [old, pictures, thai];
+  assert.deepEqual([seriesLanguage(old), seriesLanguage(pictures)], ['ja', null]);
+  assert.deepEqual(comicLanguages(all, 'th'), ['th', 'ja']);
+  assert.deepEqual(comicLanguages(all, 'en'), ['ja', 'th']);
+  assert.deepEqual(findComics(all, '', ''), all);
+  assert.deepEqual(findComics(all, 'ja', ''), [old]);
+  assert.deepEqual(findComics(all, '', ' แมว '), all);
+  assert.deepEqual(findComics(all, 'th', '2025'), []);
+  assert.deepEqual(readersLanguageFirst(all, 'th'), [thai, old, pictures]);
+});

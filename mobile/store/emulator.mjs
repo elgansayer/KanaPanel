@@ -89,19 +89,27 @@ export async function startEmulator({ api = 35, port = 5584, screen = SCREENS.ph
   async function measure(page) {
     const seen = page.evaluate(() => new Promise((resolve) => {
       const kinds = ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click'];
+      let done;
       const catchTouch = (e) => {
         e.preventDefault();
         e.stopImmediatePropagation();
         if (e.type === 'pointerdown') {
           resolve([e.clientX, e.clientY]);
-          setTimeout(() => kinds.forEach((kind) => removeEventListener(kind, catchTouch, true)), 600);
+          clearTimeout(done); // A lost touch can still arrive after the next one
+          done = setTimeout(() => kinds.forEach((kind) => removeEventListener(kind, catchTouch, true)), 600);
         }
       };
       kinds.forEach((kind) => addEventListener(kind, catchTouch, { capture: true, passive: false }));
     }));
-    await sleep(300);
-    shell('input tap 300 600');
-    const [x, y] = await seen;
+    let at;
+    // A busy computer can lose a touch
+    for (let i = 0; !at; i += 1) {
+      if (i === 5) throw new Error('The app does not feel any touch.');
+      await sleep(300);
+      shell('input tap 300 600');
+      at = await Promise.race([seen, sleep(3000)]);
+    }
+    const [x, y] = at;
     await sleep(700);
     const ratio = await page.evaluate(() => devicePixelRatio);
     return { ratio, x: 300 - x * ratio, y: 600 - y * ratio };

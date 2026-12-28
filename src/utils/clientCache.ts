@@ -2,7 +2,6 @@ import type { ChapterData, LibraryCatalog, ScrapeJobStatus, SeriesManifest } fro
 import {
   buildChapterCacheKey,
   getLruMapEntry,
-  normalizeWordCacheKey,
   serializeBoundedWordCache,
   setLruMapEntry,
   type CachedWordTranslation,
@@ -71,6 +70,7 @@ function hydrateWordDictSync(): void {
         wordDictMemory.set(k, {
           translation: v.translation.trim(),
           kanji: typeof v.kanji === 'string' ? v.kanji.trim() : '',
+          ...(typeof v.reading === 'string' && v.reading && { reading: v.reading }),
           ...(v.googleTranslate === true && { googleTranslate: true }),
         });
       }
@@ -103,29 +103,29 @@ function scheduleWordDictFlush(): void {
   }, 250);
 }
 
-export function getCachedWordTranslation(word: string): CachedWordTranslation | null {
+/** `key` is a `wordCacheKey`. */
+export function getCachedWordTranslation(key: string): CachedWordTranslation | null {
   hydrateWordDictSync();
-  const key = normalizeWordCacheKey(word);
   if (!key) return null;
   return getLruMapEntry(wordDictMemory, key) ?? null;
 }
 
-export function hasCachedWordTranslation(normalizedKey: string): boolean {
+export function hasCachedWordTranslation(key: string): boolean {
   hydrateWordDictSync();
-  return wordDictMemory.has(normalizedKey);
+  return wordDictMemory.has(key);
 }
 
-export function setCachedWordTranslation(word: string, entry: CachedWordTranslation): void {
+export function setCachedWordTranslation(key: string, entry: CachedWordTranslation): void {
   hydrateWordDictSync();
-  const key = normalizeWordCacheKey(word);
   if (!key || !entry.translation.trim()) return;
   const clean: CachedWordTranslation = {
     translation: entry.translation.trim().slice(0, 200),
     kanji: (entry.kanji || '').trim().slice(0, 80),
+    ...(entry.reading && { reading: entry.reading.trim().slice(0, 80) }),
     ...(entry.googleTranslate && { googleTranslate: true }),
   };
   const existing = wordDictMemory.get(key);
-  if (existing && existing.translation === clean.translation && existing.kanji === clean.kanji && existing.googleTranslate === clean.googleTranslate) {
+  if (existing && existing.translation === clean.translation && existing.kanji === clean.kanji && existing.reading === clean.reading && existing.googleTranslate === clean.googleTranslate) {
     return;
   }
   setLruMapEntry(wordDictMemory, key, clean, MAX_LOCAL_WORD_DICT);
@@ -138,15 +138,15 @@ export function bulkSeedWordTranslations(
   hydrateWordDictSync();
   let added = 0;
   for (const { key, entry } of entries) {
-    const norm = normalizeWordCacheKey(key);
-    if (!norm || !entry.translation.trim()) continue;
-    if (wordDictMemory.has(norm)) continue;
+    if (!key || !entry.translation.trim()) continue;
+    if (wordDictMemory.has(key)) continue;
     setLruMapEntry(
       wordDictMemory,
-      norm,
+      key,
       {
         translation: entry.translation.trim().slice(0, 200),
         kanji: (entry.kanji || '').trim().slice(0, 80),
+        ...(entry.reading && { reading: entry.reading.trim().slice(0, 80) }),
       },
       MAX_LOCAL_WORD_DICT
     );

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useId, useState } from 'react';
-import { hasPhoneAi, PhoneAi, type PhoneAiStatus } from '../native/phoneAi';
+import { hasPhoneAi, PhoneAi, TRANSLATOR_READY, type LanguagePair, type PhoneAiStatus } from '../native/phoneAi';
 import { isNativeApp } from '../native/platform';
 import {
   DEFAULT_AI_URL,
@@ -11,7 +11,8 @@ import {
   listServiceVoices,
   MakerError,
 } from '../utils/makerClient';
-import { pickId, saveMakers, savePick, useMakers, type Maker, type MakerSettings } from '../utils/makers';
+import { ENGLISH, isReadersLanguage, JAPANESE, languageName } from '../utils/languages';
+import { modelPickId, saveMakers, savePick, useMakers, voicePickId, type Maker, type MakerSettings } from '../utils/makers';
 import { saveOwnKey, useOwnKey } from '../utils/ownKeys';
 import {
   SERVICES,
@@ -36,10 +37,10 @@ const VOICE_MAKERS: Option[] = [
   {
     id: 'device',
     label: isNativeApp ? 'This phone' : 'This device',
-    description: 'Free, no limit. Works offline if a Japanese voice is installed.',
+    description: 'Free, no limit. Works offline if a voice for the language is installed.',
   },
   { id: 'own', label: 'My own key', description: 'You pay the company: Gemini, OpenAI, ElevenLabs or Azure.' },
-  { id: 'local', label: 'My computer', description: 'Free. VOICEVOX or AivisSpeech.' },
+  { id: 'local', label: 'My computer', description: 'Free. VOICEVOX or AivisSpeech, for Japanese only.' },
 ];
 
 const TRANSLATION_MAKERS: Option[] = [
@@ -72,8 +73,18 @@ const field = {
 };
 const accent = { backgroundColor: 'var(--reader-accent)', color: 'var(--reader-accent-fg)' };
 
+interface MakerChoiceProps {
+  kind: Kind;
+  /** Language of the open comic. */
+  language: string;
+  /** Every language in the open comic, if it is known. */
+  languages?: string[];
+  /** Language of the reader. */
+  reader: string;
+}
+
 /** Who makes the voice, or who makes the translation. */
-export const MakerChoice: React.FC<{ kind: Kind }> = ({ kind }) => {
+export const MakerChoice: React.FC<MakerChoiceProps> = ({ kind, language, languages = [language], reader }) => {
   const makers = useMakers();
   const chosen = makers[kind];
   const options =
@@ -108,15 +119,18 @@ export const MakerChoice: React.FC<{ kind: Kind }> = ({ kind }) => {
           );
         })}
       </div>
-      {chosen === 'own' && <ServiceChoice kind={kind} />}
-      {chosen === 'device' && kind === 'translation' && hasPhoneAi && <PhoneTranslation />}
+      {chosen === 'own' && <ServiceChoice kind={kind} language={language} />}
+      {chosen === 'device' && kind === 'translation' && hasPhoneAi &&
+        languages
+          .filter((source) => !isReadersLanguage(source, reader))
+          .map((source) => <PhoneTranslation key={`${source}>${reader}`} source={source} target={reader} />)}
       {chosen === 'local' && <LocalServer key={kind} kind={kind} />}
     </div>
   );
 };
 
 /** The company, the reader's key for it, and its voice or model. */
-const ServiceChoice: React.FC<{ kind: Kind }> = ({ kind }) => {
+const ServiceChoice: React.FC<{ kind: Kind; language: string }> = ({ kind, language }) => {
   const makers = useMakers();
   const service = kind === 'voice' ? makers.voiceService : makers.translationService;
   const key = useOwnKey(service);
@@ -125,9 +139,9 @@ const ServiceChoice: React.FC<{ kind: Kind }> = ({ kind }) => {
   const list = useCallback(
     () =>
       kind === 'voice'
-        ? listServiceVoices(service as Exclude<VoiceService, 'gemini'>)
+        ? listServiceVoices(service as Exclude<VoiceService, 'gemini'>, language)
         : listServiceModels(service as Exclude<TranslationService, 'gemini'>),
-    [kind, service]
+    [kind, service, language]
   );
 
   return (
@@ -168,7 +182,7 @@ const ServiceChoice: React.FC<{ kind: Kind }> = ({ kind }) => {
         </>
       )}
       {key && service !== 'gemini' && (service !== 'azure' || makers.azureRegion) && (
-        <PickFrom key={`${service}|${makers.azureRegion}`} kind={kind} list={list} loadAtOnce />
+        <PickFrom key={`${service}|${makers.azureRegion}|${language}`} kind={kind} language={language} list={list} loadAtOnce />
       )}
       <OwnKey key={service} id={service} />
     </div>
@@ -178,14 +192,15 @@ const ServiceChoice: React.FC<{ kind: Kind }> = ({ kind }) => {
 /** One voice or model of the current maker. The list is asked for only when the reader needs it. */
 const PickFrom: React.FC<{
   kind: Kind;
+  language: string;
   list: () => Promise<Pick[]>;
   /** Without a button, when nothing was chosen before. */
   loadAtOnce?: boolean;
   onListed?: () => void;
   button?: string;
-}> = ({ kind, list, loadAtOnce, onListed, button }) => {
+}> = ({ kind, language, list, loadAtOnce, onListed, button }) => {
   const makers = useMakers();
-  const at = pickId(makers, kind);
+  const at = kind === 'voice' ? voicePickId(makers, language) : modelPickId(makers);
   const pick = makers.picks[at];
   const [found, setFound] = useState<Pick[]>([]);
   const [status, setStatus] = useState<string | null>(null);
@@ -200,7 +215,7 @@ const PickFrom: React.FC<{
       const items = await list();
       onListed?.();
       setFound(items);
-      if (items.length === 0) setStatus(`Connected, but there is no Japanese ${name.toLowerCase()} yet. Add one there first.`);
+      if (items.length === 0) setStatus(`Connected, but there is no ${kind === 'voice' ? `${languageName(language)} ` : ''}${name.toLowerCase()} yet. Add one there first.`);
       else {
         if (!items.some((item) => item.id === pick?.id)) savePick(at, items[0]);
         setStatus('Connected.');
@@ -319,20 +334,21 @@ const LocalServer: React.FC<{ kind: Kind }> = ({ kind }) => {
           />
         </>
       )}
-      <PickFrom kind={kind} list={list} button="Connect" />
+      {/* These voice servers speak only Japanese */}
+      <PickFrom kind={kind} language={JAPANESE} list={list} button="Connect" />
     </div>
   );
 };
 
 /** What the phone can translate with, and what it must download first. */
-const PhoneTranslation: React.FC = () => {
+const PhoneTranslation: React.FC<LanguagePair> = ({ source, target }) => {
   const [status, setStatus] = useState<PhoneAiStatus | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(
-    () => PhoneAi.status().then(setStatus, () => setError('The phone did not say what it can do. Restart the app and try again.')),
-    []
+    () => PhoneAi.status({ source, target }).then(setStatus, () => setError('The phone did not say what it can do. Restart the app and try again.')),
+    [source, target]
   );
   useEffect(() => void refresh(), [refresh]);
 
@@ -341,7 +357,8 @@ const PhoneTranslation: React.FC = () => {
     setError(null);
     const progress = await PhoneAi.addListener('progress', ({ percent }) => setBusy(`Downloading… ${percent}%`));
     try {
-      await (what === 'ai' ? PhoneAi.downloadAi() : PhoneAi.downloadTranslator());
+      await (what === 'ai' ? PhoneAi.downloadAi() : PhoneAi.downloadTranslator({ source, target }));
+      window.dispatchEvent(new Event(TRANSLATOR_READY));
     } catch {
       setError('The download stopped. Check your connection and free space, and try again.');
     }
@@ -363,16 +380,22 @@ const PhoneTranslation: React.FC = () => {
     </button>
   );
 
+  // As in `translateOnDevice`
+  const aiTranslates = (source === JAPANESE && target === ENGLISH) || status?.translator === 'none';
+  const pair = `${languageName(source)} to ${languageName(target)}`;
+
   return (
     <div className="space-y-3" data-testid="phone-translation">
       {status && (
         <p role="status" className="text-sm font-bold">
           {busy ??
-            (status.ai === 'ready'
-              ? "Ready. Your phone's own AI translates."
+            (aiTranslates && status.ai === 'ready'
+              ? `Ready. Your phone's own AI translates ${pair}.`
               : status.translator === 'ready'
-                ? 'Ready. The offline translator translates.'
-                : 'Download a translator once. After that it works offline.')}
+                ? `Ready. The offline translator translates ${pair}.`
+                : status.translator === 'download' || (aiTranslates && status.ai === 'download')
+                  ? `Download a translator once. After that ${pair} works offline.`
+                  : `This phone cannot translate ${pair}. Choose another translator.`)}
         </p>
       )}
       {error && (
@@ -380,9 +403,9 @@ const PhoneTranslation: React.FC = () => {
           {error}
         </p>
       )}
-      {status?.ai === 'download' && button('ai', "Download your phone's AI (large, best with Wi-Fi)")}
+      {aiTranslates && status?.ai === 'download' && button('ai', "Download your phone's AI (large, best with Wi-Fi)")}
       {status?.translator === 'download' &&
-        button('translator', status.ai === 'ready' ? 'Add the offline translator for when the AI is busy (about 30 MB)' : 'Download the offline translator (about 30 MB)')}
+        button('translator', aiTranslates && status.ai === 'ready' ? 'Add the offline translator for when the AI is busy (about 30 MB)' : `Download the offline translator (about ${target === ENGLISH ? 30 : 60} MB)`)}
     </div>
   );
 };

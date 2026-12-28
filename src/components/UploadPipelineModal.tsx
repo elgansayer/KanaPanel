@@ -27,6 +27,8 @@ import { OwnKey } from './OwnKey';
 import { ConversionProgressBar } from './ConversionProgressBar';
 import { Sheet } from './Sheet';
 import { unzipComic, readProcessedComic } from '../utils/processedComic';
+import { mainLanguage } from '../utils/comicLine';
+import { UNKNOWN_LANGUAGE } from '../utils/languages';
 import { MAX_CLOUD_UPLOAD_PAGES, sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
 
 export interface UploadedPipelineResult {
@@ -51,6 +53,8 @@ interface UploadPipelineModalProps {
   isSignedIn: boolean;
   /** Slugs of the comics that the reader already has. */
   ownSlugs: string[];
+  /** What the lines are translated into. */
+  readerLanguage: string;
   onSignIn?: () => void;
   onOpenPipelineGuide?: () => void;
   onUploadComplete: (result: UploadedPipelineResult) => Promise<void> | void;
@@ -64,6 +68,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   initialMode = 'cloud-pdf',
   isSignedIn,
   ownSlugs,
+  readerLanguage,
   onSignIn,
   onOpenPipelineGuide,
   onUploadComplete,
@@ -265,7 +270,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
 
     const cleanEnglish = englishTitle.trim();
     if (!cleanEnglish) {
-      setError('Enter the English title.');
+      setError('Enter the title.');
       return;
     }
     const finalSlug = comicSlug(seriesSlug.trim() || cleanEnglish);
@@ -309,6 +314,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       formData.append('originalAuthor', cleanAuthor);
       formData.append('sourcePublisher', cleanPublisher);
       formData.append('startUrl', cleanSourceUrl);
+      formData.append('language', readerLanguage);
 
       if (mode === 'cloud-pdf') {
         const parsedChNum = Number.parseInt(chapterNumber, 10);
@@ -381,6 +387,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         manifest_url: payload.manifestUrl,
         chapter_count: payload.chapterCount,
         source_type: 'uploaded',
+        language: mainLanguage((payload.chapters as ChapterData[]).flatMap((c) => c.panels)) ?? UNKNOWN_LANGUAGE,
         original_author: cleanAuthor || undefined,
         source_publisher: cleanPublisher || undefined,
         source_attribution: attributionParts.join('. '),
@@ -581,7 +588,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
               <label htmlFor="upload-en-title" className="block text-sm font-bold">
-                English Title *
+                Title *
               </label>
               <input
                 id="upload-en-title"
@@ -601,7 +608,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
 
             <div className="space-y-1">
               <label htmlFor="upload-jp-title" className="block text-sm font-bold">
-                Japanese Title (optional)
+                Title in its own language
               </label>
               <input
                 id="upload-jp-title"

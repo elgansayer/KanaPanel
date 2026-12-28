@@ -19,12 +19,16 @@ function isSoundToken(token: unknown): boolean {
   );
 }
 
+const isTranslations = (value: unknown): value is Record<string, string> =>
+  isObject(value) && Object.values(value).every(isText);
+
 export function isSoundDialogue(line: unknown): line is DialogueEntry {
   return (
     isObject(line) &&
     isText(line.spaced_kana) &&
     isText(line.original_jp) &&
-    [line.speaker_id, line.romaji, line.translation_en].every((v) => absentOr(v, isText)) &&
+    [line.speaker_id, line.romaji, line.translation_en, line.lang].every((v) => absentOr(v, isText)) &&
+    absentOr(line.translations, isTranslations) &&
     absentOr(line.tokens, (tokens) => Array.isArray(tokens) && tokens.every(isSoundToken)) &&
     absentOr(line.bbox, isBox)
   );
@@ -46,10 +50,12 @@ function repairDialogue(line: unknown): DialogueEntry | null {
   const text = (value: unknown) => (isText(value) ? value : undefined);
   return {
     speaker_id: text(line.speaker_id) ?? '',
+    lang: text(line.lang),
     spaced_kana: text(line.spaced_kana) ?? text(line.original_jp) ?? '',
     original_jp: text(line.original_jp) ?? text(line.spaced_kana) ?? '',
     romaji: text(line.romaji),
     translation_en: text(line.translation_en),
+    translations: isTranslations(line.translations) ? line.translations : undefined,
     tokens: Array.isArray(line.tokens) && line.tokens.every(isSoundToken) ? line.tokens : undefined,
     bbox: isBox(line.bbox) ? line.bbox : undefined,
   };

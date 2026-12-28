@@ -22,6 +22,8 @@ import com.google.mlkit.nl.translate.TranslateRemoteModel;
 import com.google.mlkit.nl.translate.Translation;
 import com.google.mlkit.nl.translate.Translator;
 import com.google.mlkit.nl.translate.TranslatorOptions;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -42,23 +44,42 @@ public class PhoneAiPlugin extends Plugin {
 
     private final ExecutorService background = Executors.newCachedThreadPool();
     private GenerativeModelFutures ai;
-    private Translator translator;
+    private final Map<String, Translator> translators = new HashMap<>();
 
     private synchronized GenerativeModelFutures ai() {
         if (ai == null) ai = GenerativeModelFutures.from(Generation.INSTANCE.getClient());
         return ai;
     }
 
-    private synchronized Translator translator() {
-        if (translator == null) {
-            translator = Translation.getClient(
-                new TranslatorOptions.Builder()
-                    .setSourceLanguage(TranslateLanguage.JAPANESE)
-                    .setTargetLanguage(TranslateLanguage.ENGLISH)
-                    .build()
-            );
-        }
-        return translator;
+    /** The code that ML Kit uses for a language of the app, or null if it cannot translate it. */
+    private static String language(PluginCall call, String name) {
+        String tag = call.getString(name, "");
+        if (tag.equals("fil")) return TranslateLanguage.TAGALOG;
+        return TranslateLanguage.fromLanguageTag(tag.split("-")[0]);
+    }
+
+    /** The translator between the two languages of a call, or null if ML Kit does not have it. */
+    private synchronized Translator translator(PluginCall call) {
+        String source = language(call, "source");
+        String target = language(call, "target");
+        if (source == null || target == null || source.equals(target)) return null;
+        return translators.computeIfAbsent(
+            source + ">" + target,
+            (pair) ->
+                Translation.getClient(new TranslatorOptions.Builder().setSourceLanguage(source).setTargetLanguage(target).build())
+        );
+    }
+
+    private boolean isDownloaded(String language) throws Exception {
+        // English comes with every other language
+        if (language.equals(TranslateLanguage.ENGLISH)) return true;
+        TranslateRemoteModel model = new TranslateRemoteModel.Builder(language).build();
+        return Tasks.await(RemoteModelManager.getInstance().isModelDownloaded(model), 10, TimeUnit.SECONDS);
+    }
+
+    private String translatorStatus(PluginCall call) throws Exception {
+        if (translator(call) == null) return "none";
+        return isDownloaded(language(call, "source")) && isDownloaded(language(call, "target")) ? "ready" : "download";
     }
 
     private void inBackground(PluginCall call, Work work) {
@@ -86,9 +107,8 @@ public class PhoneAiPlugin extends Plugin {
     @PluginMethod
     public void status(PluginCall call) {
         inBackground(call, () -> {
-            TranslateRemoteModel japanese = new TranslateRemoteModel.Builder(TranslateLanguage.JAPANESE).build();
-            boolean downloaded = Tasks.await(RemoteModelManager.getInstance().isModelDownloaded(japanese), 10, TimeUnit.SECONDS);
-            return new JSObject().put("ai", aiStatus()).put("translator", downloaded ? "ready" : "download");
+            String translator = translatorStatus(call);
+            return new JSObject().put("ai", aiStatus()).put("translator", translator);
         });
     }
 
@@ -121,7 +141,9 @@ public class PhoneAiPlugin extends Plugin {
     @PluginMethod
     public void downloadTranslator(PluginCall call) {
         inBackground(call, () -> {
-            Tasks.await(translator().downloadModelIfNeeded(new DownloadConditions.Builder().build()));
+            Translator translator = translator(call);
+            if (translator == null) throw new IllegalArgumentException("The offline translator does not have this language.");
+            Tasks.await(translator.downloadModelIfNeeded(new DownloadConditions.Builder().build()));
             return new JSObject();
         });
     }
@@ -138,7 +160,11 @@ public class PhoneAiPlugin extends Plugin {
     @PluginMethod
     public void translate(PluginCall call) {
         String text = call.getString("text", "");
-        inBackground(call, () -> new JSObject().put("text", Tasks.await(translator().translate(text), 60, TimeUnit.SECONDS)));
+        inBackground(call, () -> {
+            Translator translator = translator(call);
+            if (translator == null) throw new IllegalArgumentException("The offline translator does not have this language.");
+            return new JSObject().put("text", Tasks.await(translator.translate(text), 60, TimeUnit.SECONDS));
+        });
     }
 
     @PluginMethod
@@ -157,7 +183,7 @@ public class PhoneAiPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
-        if (translator != null) translator.close();
+        translators.values().forEach(Translator::close);
         background.shutdown();
     }
 }

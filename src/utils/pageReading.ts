@@ -1,0 +1,179 @@
+import type { DialogueEntry, NormalizedBox2D } from '../types/reader';
+import { normalizeSpacedKana } from './japaneseLanguage';
+import { cleanLanguage, ENGLISH, isReadersLanguage, JAPANESE, languageName, usesLatinLetters, writesWithoutSpaces } from './languages';
+import { normalizeBox2d } from './panelSplitter';
+
+/** What the AI is asked when it reads one page of a comic in any language, and how its answer is checked. */
+
+/** The side a page is read from. Japanese manga start at the right. */
+export type ReadingDirection = 'rtl' | 'ltr';
+
+export interface PageReading {
+  panelBoxes: NormalizedBox2D[];
+  /** With boxes on the page. */
+  dialogues: DialogueEntry[];
+  direction: ReadingDirection;
+}
+
+export const PAGE_READING_INSTRUCTION =
+  'You are an expert comic panel-segmentation, OCR, and accessibility engine for visually impaired readers. ' +
+  'You read manga, manhwa, manhua and comics in every language and script, and pages that mix languages. ' +
+  'All boxes are [ymin, xmin, ymax, xmax], 0 to 1000, relative to the page image. ' +
+  'List dialogue in the reading order of the comic: Japanese manga from right to left, most other comics from left to right. ' +
+  'Skip tiny background sound effects unless meaningful. ' +
+  'Transcribe text in its own language and script. Never translate or correct it in "text". ' +
+  'For Japanese text, convert EVERY kanji in "reading" into hiragana while KEEPING existing katakana words in katakana (e.g. ステロイド stays ステロイド, ヒーロー stays ヒーロー), and separate whole words and particles with single spaces (wakachigaki) — NEVER leave any kanji inside "reading". ' +
+  'Keep conjugated verbs and adjectives together as one word (e.g. つづいています, おわっちまった, だった, おとされた — NEVER split off て/た/ます/ない/っ/ー/〜 or split repeated scream vowels like あああ into separate spaces), and do not put spaces before punctuation (。、！？…). ' +
+  'For other languages written without spaces between words (Thai, Chinese, Lao, Khmer, Burmese), "reading" is exactly the same text with a single space between words. ' +
+  'For all other languages "reading" is an empty string.';
+
+export const PAGE_READING_PROMPT =
+  'This is one page of a comic. Detect every panel (frame) and return its box_2d around the panel border. ' +
+  'Two pictures separated by a border line or a gutter are two panels, even when the line is thin, slanted, or the gutter is black. ' +
+  'Panels may run off the page edge. A page with one picture is one panel. ' +
+  'Then detect every speech bubble and caption, and return the box_2d around its text with its language, transcription, reading, romanization and translation.';
+
+/** `reader` is the language to translate into. */
+export function pageReadingSchema(reader: string) {
+  const name = languageName(reader);
+  return {
+    type: 'object',
+    properties: {
+      reading_direction: {
+        type: 'string',
+        enum: ['rtl', 'ltr'],
+        description:
+          'Side the panels of this page are read from. "rtl" for Japanese manga and for comics in Arabic, Hebrew, Persian or Urdu, also when translated but not mirrored. "ltr" for other comics.',
+      },
+      panels: {
+        type: 'array',
+        description: 'Every panel on the page. A page with one picture has one panel.',
+        items: {
+          type: 'object',
+          properties: {
+            box_2d: {
+              type: 'array',
+              description: '[ymin, xmin, ymax, xmax] of the panel border, 0 to 1000.',
+              items: { type: 'integer' },
+            },
+          },
+          required: ['box_2d'],
+        },
+      },
+      dialogues: {
+        type: 'array',
+        description: 'Every speech bubble and caption, in reading order. Empty if the page has no text.',
+        items: {
+          type: 'object',
+          properties: {
+            speaker_id: {
+              type: 'string',
+              description: 'Short speaker label such as "Speaker 1", "Speaker 2", or "Narration".',
+            },
+            language: {
+              type: 'string',
+              description:
+                'BCP 47 code of the language of this text, such as "ja", "th", "bn", "en", "zh-Hans" or "zh-Hant". Text of only kanji in a Japanese comic is "ja".',
+            },
+            text: {
+              type: 'string',
+              description: 'Exact text transcribed from the speech bubble, in its own language and script.',
+            },
+            reading: {
+              type: 'string',
+              description:
+                'Japanese: pure hiragana and katakana reading (ZERO kanji!) with single spaces between words and particles (wakachigaki). Thai, Chinese, Lao, Khmer and Burmese: the same text with single spaces between words. Every other language: empty string.',
+            },
+            romanization: {
+              type: 'string',
+              description:
+                'Pronunciation in Latin letters. Japanese: natural Hepburn romaji matching the reading. Chinese: pinyin with tone marks. Empty string if the text is in Latin letters.',
+            },
+            translation: {
+              type: 'string',
+              description: `Natural, concise ${name} translation of the dialogue. Empty string if the text is ${name} already.`,
+            },
+            box_2d: {
+              type: 'array',
+              description:
+                'Normalized [ymin, xmin, ymax, xmax] integer bounding box (0 to 1000) around the text of this bubble on the page.',
+              items: { type: 'integer' },
+            },
+          },
+          required: ['speaker_id', 'language', 'text', 'reading', 'romanization', 'translation', 'box_2d'],
+        },
+      },
+    },
+    required: ['reading_direction', 'panels', 'dialogues'],
+  };
+}
+
+const textOf = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+const HAS_KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
+const withoutSpaces = (value: string) => value.replace(/\s+/g, '');
+
+/** The language with the most lines, for lines such as "…!?" that are in no language. */
+function commonest(languages: ReadonlyArray<string | null>): string | null {
+  const count = new Map<string, number>();
+  for (const language of languages) if (language) count.set(language, (count.get(language) ?? 0) + 1);
+  return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+
+function readLine(raw: Record<string, unknown>, index: number, language: string, reader: string): DialogueEntry {
+  const text = textOf(raw.text) || textOf(raw.reading);
+  const reading = textOf(raw.reading) || text;
+  const translation = isReadersLanguage(language, reader) ? '' : textOf(raw.translation);
+  const bbox = normalizeBox2d(raw.box_2d, 10);
+  const japanese = language === JAPANESE;
+  return {
+    speaker_id: textOf(raw.speaker_id).slice(0, 40) || `Speaker ${index + 1}`,
+    ...(!japanese && { lang: language }),
+    original_jp: text,
+    spaced_kana: japanese
+      ? normalizeSpacedKana(reading)
+      : // The words must be those of the text, or tapping one would ask about something that is not in the comic
+        writesWithoutSpaces(language) && withoutSpaces(reading) === withoutSpaces(text)
+        ? reading.replace(/\s+/g, ' ')
+        : text,
+    romaji: usesLatinLetters(language) ? '' : textOf(raw.romanization),
+    // Apps before 1.3.0 show this field and expect it to be there
+    translation_en: reader === ENGLISH ? translation : '',
+    ...(reader !== ENGLISH && translation && { translations: { [reader]: translation } }),
+    ...(bbox && { bbox }),
+  };
+}
+
+/** Reads the JSON the AI answered with. Throws when the page was not read completely. */
+export function parsePageReading(output: string, reader: string): PageReading {
+  const parsed = JSON.parse(output.trim() || '{}') as {
+    reading_direction?: unknown;
+    panels?: Array<{ box_2d?: unknown }>;
+    dialogues?: Array<Record<string, unknown>>;
+  };
+  if (!Array.isArray(parsed.panels) || !Array.isArray(parsed.dialogues)) {
+    throw new Error('Cloud OCR returned an incomplete page.');
+  }
+  const lines = parsed.dialogues.filter((line) => textOf(line?.text) || textOf(line?.reading));
+  const languages = lines.map((line) => (HAS_KANA.test(textOf(line.text)) ? JAPANESE : cleanLanguage(line.language)));
+  const main = commonest(languages) ?? JAPANESE;
+  return {
+    panelBoxes: parsed.panels
+      .map((panel) => normalizeBox2d(panel?.box_2d, 50))
+      .filter((box): box is NormalizedBox2D => box !== null),
+    dialogues: lines.map((line, i) => readLine(line, i, languages[i] ?? main, reader)),
+    direction: parsed.reading_direction === 'ltr' ? 'ltr' : 'rtl',
+  };
+}
+
+/** One direction for the whole chapter: a page with a single picture often gives no sign of it. */
+export function chapterDirection(pages: Iterable<PageReading>): ReadingDirection {
+  let ltr = 0;
+  let rtl = 0;
+  for (const page of pages) {
+    // Pages with several panels are the ones where the AI could see the order
+    const weight = page.panelBoxes.length > 1 ? 3 : 1;
+    if (page.direction === 'ltr') ltr += weight;
+    else rtl += weight;
+  }
+  return ltr > rtl ? 'ltr' : 'rtl';
+}

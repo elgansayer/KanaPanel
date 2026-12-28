@@ -20,13 +20,26 @@ let site = '';
 let log = '';
 let server: ReturnType<typeof spawn>;
 
-// Pretend Gemini: finds one panel with one bubble, unless the page has the `unreadable` shade of grey.
+// Pretend Gemini: finds one panel with one bubble, unless the page has the `unreadable` shade of grey, and
+// "translates" lines by putting the reader's language before them.
 let pagesRead = 0;
 let unreadable = -1;
+let linesAsked: string[][] = [];
 const gemini = http.createServer(async (req, res) => {
   let body = '';
   for await (const chunk of req) body += chunk;
   res.setHeader('Content-Type', 'application/json');
+  const answer = (value: unknown) =>
+    res.end(JSON.stringify({ id: 'x', status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'text', text: JSON.stringify(value) }] }] }));
+  const into = /natural, concise (\w+)/i.exec(body)?.[1];
+  if (!body.includes('image/jpeg')) {
+    const { input } = JSON.parse(body) as { input: string };
+    const lines = JSON.parse(input) as string[];
+    linesAsked.push(lines);
+    // One line is lost, as an AI sometimes does
+    answer({ translations: lines.filter((line) => line !== 'lost').map((line) => `${into}: ${line}`) });
+    return;
+  }
   const image = Buffer.from(/"data":\s*"([^"]+)"/.exec(body)?.[1] ?? '', 'base64');
   const [{ mean }] = (await sharp(image).stats()).channels;
   if (Math.abs(mean - unreadable) < 5) {
@@ -35,11 +48,11 @@ const gemini = http.createServer(async (req, res) => {
     return;
   }
   pagesRead += 1;
-  const text = JSON.stringify({
+  answer({
+    reading_direction: 'rtl',
     panels: [{ box_2d: [0, 0, 1000, 1000] }],
-    dialogues: [{ speaker_id: 'A', original_jp: '猫', spaced_kana: 'ねこ', romaji: 'neko', translation_en: 'cat', box_2d: [100, 100, 200, 200] }],
+    dialogues: [{ speaker_id: 'A', language: 'ja', text: '猫', reading: 'ねこ', romanization: 'neko', translation: `${into} cat`, box_2d: [100, 100, 200, 200] }],
   });
-  res.end(JSON.stringify({ id: 'x', status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'text', text }] }] }));
 });
 
 before(async () => {
@@ -148,6 +161,7 @@ test('one credit reads a chapter once, and only its unread pages again', async (
   const again = await cut(first.body.panels);
   assert.deepEqual([again.body.aiFailedPages, again.body.notice, pagesRead], [0, undefined, 2], 'only the unread page is read');
   assert.ok(again.body.panels.every((p: { dialogues: unknown[] }) => p.dialogues.length === 1));
+  assert.equal(again.body.panels[0].dialogues[0].translation_en, 'English cat', 'apps before 1.3.0 do not say a language');
   assert.match((await cut(first.body.panels, 'reader', 'chapter_0002')).body.notice, /free AI conversion/);
 
   // Someone else who opens this comic never writes into its folder, and does not get this reader's result
@@ -156,6 +170,31 @@ test('one credit reads a chapter once, and only its unread pages again', async (
   assert.deepEqual([stranger.body.cached, stranger.body.aiFailedPages], [false, 0]);
   const folders = fs.readdirSync(path.join(dir, 'data/cache/panels'));
   assert.ok(folders.length === 1 && folders[0] !== userKey);
+});
+
+test('a comic is read into the language of the reader', async () => {
+  const page = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#446688' } }).png().toBuffer();
+  const form = new FormData();
+  for (const [name, value] of Object.entries({ seriesSlug: 'thai-reader', englishTitle: 'Cat', chapterNumber: '1', language: 'th' })) form.append(name, value);
+  form.append('files', new Blob([new Uint8Array(page)], { type: 'image/png' }), 'page.png');
+  const { status, body } = await post('/api/upload/cloud-ocr', form, 'thai');
+  assert.equal(status, 200, JSON.stringify(body));
+  const [line] = body.chapters[0].panels[0].dialogues;
+  assert.deepEqual([line.original_jp, line.translation_en, line.translations], ['猫', '', { th: 'Thai cat' }]);
+});
+
+test('lines are translated together, each one only once, and never under another line', async () => {
+  linesAsked = [];
+  const ask = (lines: unknown, target = 'th') => post('/api/translate/lines', { lines, source: 'bn', target }, 'lines');
+  assert.deepEqual((await ask(['ক', 'খ', 'ক'])).body.translations, ['Thai: ক', 'Thai: খ', 'Thai: ক']);
+  assert.deepEqual((await ask(['ক', 'খ', 'ক'])).body.translations, ['Thai: ক', 'Thai: খ', 'Thai: ক']);
+  assert.deepEqual((await ask(['খ', 'গ'])).body.translations, ['Thai: খ', 'Thai: গ'], 'other lines beside it: made again');
+  assert.deepEqual((await ask(['খ'], 'en')).body.translations, ['English: খ']);
+  assert.deepEqual(linesAsked, [['ক', 'খ'], ['খ', 'গ'], ['খ']]);
+  assert.equal((await ask(['ঘ', 'lost'])).status, 502);
+  for (const wrong of [[], 'ক', [''], [5], Array(41).fill('ক'), ['ক'.repeat(601)]]) assert.equal((await ask(wrong)).status, 400);
+  assert.equal((await ask(['ক'], 'bn')).status, 400);
+  assert.equal((await fetch(`${site}/api/translate/lines`, { method: 'POST' })).status, 401);
 });
 
 test('a failing route answers 500 without the reason, and uploads are limited while they arrive', async (t) => {

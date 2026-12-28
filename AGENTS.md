@@ -1,6 +1,6 @@
 # KanaPanel — Agent Guide
 
-KanaPanel is an open-source, accessibility-first Japanese manga reader and study tool for low-vision readers and Japanese learners.
+KanaPanel is an open-source, accessibility-first reader and study tool for comics in any language, for low-vision readers and language learners.
 
 ## Checks
 
@@ -26,6 +26,10 @@ sign-in, `firestore.rules`, saving to the account, credits or Panel Lab.
 `npm run test:android` uses the real app in Android 15 and 17 emulators. `npm run store:pictures` and
 `npm run store:video` make the Google Play pictures and the videos the same way. Run them after changing how
 the app looks. All use KanaPanel's own comic from `mobile/store/sample-comic.mjs`; never show somebody else's.
+
+The free comics in `public/gallery/` and their list `src/gallery.json` are made by `npm run gallery` from the words in
+`mobile/art/gallery-stories.mjs`; never edit them by hand. A line of a comic without `lang` is Japanese, and one without
+a translation in the reader's language gets it from `src/utils/translateClient.ts`. Test new screens with Thai and Arabic.
 
 The front page is `site/` and the reader is at `/app`. Each screen has its own address (`src/utils/appView.ts`), which the service
 worker must also know (`navigateFallbackAllowlist`). `src/website/` holds what only the website has: its font, yellow

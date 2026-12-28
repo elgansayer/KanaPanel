@@ -19,6 +19,7 @@ import type {
 } from '../types/reader';
 import { formatChapterOrderLabel } from '../utils/ordering';
 import { STORE_BUILD } from '../native/storeBuild';
+import { JAPANESE, titleLanguage } from '../utils/languages';
 import { Sheet } from './Sheet';
 
 interface ChapterDrawerProps {
@@ -113,6 +114,8 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
 
   if (!isOpen) return null;
 
+  const langOf = (text: string) => titleLanguage(text, activeSeries?.language ?? JAPANESE);
+
   const isScraping = scrapeJob?.status === 'running';
 
   const handleCopyCommand = async (cmd: string) => {
@@ -129,7 +132,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
     <Sheet bar label={activeSeries ? activeSeries.english_title : 'Chapters'} testId="chapter-drawer" onClose={onClose}>
         <div className="space-y-4">
           {/* Compact Auto-Scrape & Update Bar */}
-          {!STORE_BUILD && activeSeries && (
+          {!STORE_BUILD && activeSeries && !activeSeries.is_gallery && (
             <section
               aria-labelledby="update-series-heading"
               className="rounded-xl border p-3 space-y-2.5"
@@ -347,12 +350,12 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                           )}
                         </div>
                         {bm.chapterTitle && (
-                          <div className="text-sm truncate" style={{ color: 'var(--reader-text-muted)' }} lang="ja">
+                          <div className="text-sm truncate" style={{ color: 'var(--reader-text-muted)' }} lang={langOf(bm.chapterTitle)}>
                             {bm.chapterTitle}
                           </div>
                         )}
                         {bm.snippet && (
-                          <div className="text-sm font-semibold truncate" lang="ja">
+                          <div className="text-sm font-semibold truncate" lang={langOf(bm.snippet)}>
                             {bm.snippet}
                           </div>
                         )}
@@ -479,7 +482,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                           className="flex-1 min-h-[60px] px-3.5 py-2.5 text-left flex items-center justify-between gap-2.5 min-w-0"
                         >
                           <div className="min-w-0 space-y-0.5">
-                            <div className="text-sm sm:text-base font-bold leading-snug truncate" lang="ja">
+                            <div className="text-sm sm:text-base font-bold leading-snug truncate" lang={langOf(displayTitle)}>
                               {displayTitle}
                             </div>
                             <div className="text-sm opacity-85 tabular-nums flex flex-wrap items-center gap-1.5">

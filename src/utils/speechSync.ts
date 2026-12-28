@@ -12,6 +12,8 @@
 export interface SyncTokenInput {
   text: string;
   isPunctuation: boolean;
+  /** Whether the spoken text has a space after this word. Japanese is spoken without its spaces. */
+  spaceAfter?: boolean;
 }
 
 export interface WordTimingSegment {
@@ -469,7 +471,7 @@ export function mapCharIndexToTokenIndex(
     if (charIndex < end) {
       return tok.isPunctuation ? (lastSpoken >= 0 ? lastSpoken : i) : i;
     }
-    offset = end;
+    offset = end + (tok.spaceAfter ? 1 : 0);
   }
   return lastSpoken;
 }

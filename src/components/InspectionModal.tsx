@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { ReaderSettings } from '../types/reader';
 import { STORE_BUILD } from '../native/storeBuild';
+import { languageName, textDirection } from '../utils/languages';
 import { usePinch } from '../utils/usePinch';
 import {
   clampTranslationScale,
@@ -31,6 +32,10 @@ export interface InspectionTarget {
   originalJp: string;
   romaji: string;
   translation: string;
+  /** Language of the word or sentence. */
+  lang: string;
+  /** Language of the translation. */
+  translationLang: string;
   seriesTitle: string;
   chapterTitle: string;
   googleTranslate?: boolean;
@@ -54,6 +59,7 @@ interface InspectionModalProps {
     id: string;
     kana: string;
     originalJp?: string;
+    lang?: string;
     kind: 'word' | 'sentence';
   }) => void;
   onRetryTranslation?: (target: InspectionTarget) => void;
@@ -86,7 +92,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
   useEffect(() => {
     setEnglishAsked(false);
     setReporting(false);
-  }, [target?.kind, target?.kana]);
+  }, [target?.kind, target?.kana, target?.lang]);
 
   useEffect(() => {
     if (!savedNote) return;
@@ -140,7 +146,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
   const showRomaji = isWord ? settings.wordRomaji : settings.sentenceRomaji;
   const showEnglish = englishAsked || (isWord ? settings.wordEnglish : settings.sentenceEnglish);
 
-  const speechId = `inspect-${target.kind}-${target.kana}`;
+  const speechId = `inspect-${target.lang}-${target.kind}-${target.kana}`;
   const playing = speakingId === speechId;
   const loading = loadingSpeechId === speechId;
   const listenLabel = loading ? 'Loading the voice' : playing ? 'Stop' : `Listen (${voiceName})`;
@@ -235,6 +241,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
                   id: speechId,
                   kana: target.kana,
                   originalJp: target.originalJp,
+                  lang: target.lang,
                   kind: target.kind,
                 })
               }
@@ -301,17 +308,18 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
       <p role="status" className="sr-only">
         {spoken && (
           <>
-            <span lang="ja">{target.kana}</span>. {meaning}
+            <span lang={target.lang}>{target.kana}</span>. <span lang={target.translationLang}>{meaning}</span>
           </>
         )}
       </p>
       <div className="space-y-1.5">
         <p
-          lang="ja"
+          lang={target.lang}
+          dir={textDirection(target.lang)}
           data-testid="inspect-kana"
           className="reader-dialogue font-bold leading-snug"
           style={{
-            fontFamily: getFontCssFamily(settings.fontFamily),
+            fontFamily: getFontCssFamily(settings.fontFamily, target.lang),
             fontSize: `${kanaSize}px`,
           }}
         >
@@ -319,12 +327,12 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
         </p>
         {target.originalJp && target.originalJp !== target.kana && (
           <p
-            lang="ja"
+            lang={target.lang}
             data-testid="inspect-kanji"
             className="reader-dialogue font-semibold leading-snug"
             style={{
               color: 'var(--reader-text-muted)',
-              fontFamily: getFontCssFamily(settings.fontFamily),
+              fontFamily: getFontCssFamily(settings.fontFamily, target.lang),
               fontSize: `${kanjiSize}px`,
             }}
           >
@@ -368,11 +376,13 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
             style={plain}
           >
             <Eye className="w-6 h-6 shrink-0" aria-hidden="true" />
-            English
+            {languageName(target.translationLang)}
           </button>
         ) : target.translation ? (
           <>
             <p
+              lang={target.translationLang}
+              dir={textDirection(target.translationLang)}
               data-testid="inspect-translation"
               className="reader-dialogue font-bold leading-snug"
               style={{ fontSize: `${translationSize}px` }}

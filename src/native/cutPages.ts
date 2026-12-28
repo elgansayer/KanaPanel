@@ -4,6 +4,7 @@ import {
   box2dToPixelRect,
   detectPanelBoxesFromGrayscale,
   findWholePageIndexes,
+  sortPanelBoxes,
 } from '../utils/panelSplitter';
 import { replaceChapter, saveImage } from './comicStore';
 import { DEVICE_PREFIX, resolveMediaUrl } from './devicePaths';
@@ -37,6 +38,8 @@ function findBoxes(image: ImageBitmap): NormalizedBox2D[] {
 export async function cutDeviceChapter(
   chapter: ChapterData,
   dataUrl: string,
+  /** The side its pages are read from. */
+  direction: 'rtl' | 'ltr',
   onProgress: (done: number, total: number) => void
 ): Promise<ChapterData> {
   const folder = dataUrl.slice(DEVICE_PREFIX.length).replace(/\/[^/]*$/, '');
@@ -50,7 +53,7 @@ export async function cutDeviceChapter(
     }
     onProgress(done, wholePages.size);
     const image = await createImageBitmap(await (await fetch(resolveMediaUrl(page.image_url))).blob());
-    const boxes = findBoxes(image);
+    const boxes = sortPanelBoxes(findBoxes(image), direction);
     if (boxes.length < 2) {
       panels.push({ ...page, is_panel_cut: true });
     } else {
@@ -78,7 +81,7 @@ export async function cutDeviceChapter(
     image.close();
     done += 1;
   }
-  const cut: ChapterData = { ...chapter, panels, panel_split_mode: 'gutter', updated_at: Date.now() };
+  const cut: ChapterData = { ...chapter, panels, panel_split_mode: 'gutter', panel_order: direction, updated_at: Date.now() };
   await replaceChapter(cut, dataUrl);
   return cut;
 }

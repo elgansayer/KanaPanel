@@ -61,16 +61,21 @@ fs.writeFileSync(
   ] })
 );
 
-// --- Pretend Gemini: finds the four frames and one bubble in the first ---
+// --- Pretend Gemini: finds the four frames and one bubble in the first, and "translates" lines ---
 const geminiKeys = [];
-const gemini = http.createServer((req, res) => {
-  req.resume();
+const linesAsked = [];
+const gemini = http.createServer(async (req, res) => {
+  let body = '';
+  for await (const chunk of req) body += chunk;
   geminiKeys.push(req.headers['x-goog-api-key']);
+  const into = !body.includes('image/jpeg') && /into natural, concise (\w+)/.exec(body)?.[1];
   const box = ([x, y, w, h]) => [(y / H) * 1000, (x / W) * 1000, ((y + h) / H) * 1000, ((x + w) / W) * 1000].map(Math.round);
-  const text = JSON.stringify({
+  if (into) linesAsked.push(JSON.parse(JSON.parse(body).input));
+  const text = JSON.stringify(into ? { translations: linesAsked.at(-1).map((line) => `${into}: ${line}`) } : {
+    reading_direction: 'rtl',
     panels: frames.map((f) => ({ box_2d: box(f) })),
     dialogues: [
-      { speaker_id: 'A', original_jp: '猫です。', spaced_kana: 'ねこ です。', romaji: 'neko desu', translation_en: 'It is a cat.', box_2d: [80, 780, 140, 860] },
+      { speaker_id: 'A', language: 'ja', text: '猫です。', reading: 'ねこ です。', romanization: 'neko desu', translation: 'It is a cat.', box_2d: [80, 780, 140, 860] },
     ],
   });
   setTimeout(() => {
@@ -250,6 +255,7 @@ try {
     ['POST', '/api/upload/processed'],
     ['POST', '/api/tts/speak'],
     ['POST', '/api/translate/word'],
+    ['POST', '/api/translate/lines'],
     ['POST', '/api/translate/words/cache-lookup'],
     ['DELETE', '/api/uploads'],
   ];
@@ -694,7 +700,7 @@ try {
     const at = `/data/processed/${slug}/chapter_0002`;
     const chapter = { chapter_id: 'c', chapter_number: 1, title: 'c', panels: [1, 2].map((n) => ({
       panel_id: `p${n}`, page_number: n, image_url: `${at}/page_00${n}.webp`, dialogues: [] })) };
-    const cut = await cutDeviceChapter(chapter, '/device/me/comic/c/data.json', () => {});
+    const cut = await cutDeviceChapter(chapter, '/device/me/comic/c/data.json', 'rtl', () => {});
     return cut.panels.map((p) => p.image_url);
   }, SLUG);
   assert.equal(onDevice.length, 8);
@@ -1106,6 +1112,48 @@ try {
   assert.equal((await download).suggestedFilename(), 'kanapanel.anki.txt');
   step('Language Island fits with large text and has one Export button');
 
+  // --- A reader and a comic of other languages ---
+  await phone.getByRole('button', { name: 'My comics' }).last().click();
+  await phone.getByTestId('continue-reading-btn').click();
+  await phone.getByRole('button', { name: 'Options', exact: true }).click();
+  await openPage(phone, 'translation');
+  await inWindow(phone, 'reader-language').selectOption('th');
+  await fitsPage('options-language');
+  await inWindow(phone, 'translate-under-comic').click();
+  await phone.keyboard.press('Escape');
+  await phone.keyboard.press('Escape');
+  await phone.getByTestId('panel-bubble-hotspot-1-1').tap();
+  const underComic = phone.getByTestId('panel-lab-dialogue-translation');
+  await underComic.getByText('Thai: 猫です。').waitFor();
+  assert.equal(await underComic.locator('xpath=ancestor-or-self::*[@lang][1]').getAttribute('lang'), 'th', 'a screen reader changes its voice');
+  assert.deepEqual(linesAsked, [['猫です。']], 'the same line is translated once for the whole chapter');
+  await shot(phone, 'thai-reader');
+  await phone.keyboard.press('Escape');
+  await phone.keyboard.press('Escape'); // the text first, then the full screen
+  await phone.getByRole('button', { name: 'My comics' }).last().click();
+  await phone.getByTestId('comic-language').selectOption('ar');
+  await phone.getByRole('status').filter({ hasText: '3 comics found.' }).waitFor();
+  await fitsPage('free-comics');
+  await phone.getByTestId('gallery-card-free-lost-hat-ar').getByRole('button').first().click();
+  await counter(phone, '1 / 5');
+  await phone.getByTestId('panel-bubble-hotspot-1-1').tap();
+  await dialogueText(phone).filter({ hasText: 'قبعتي' }).waitFor();
+  assert.deepEqual(await dialogueText(phone).evaluate((el) => [getComputedStyle(el).direction, el.closest('[lang]').lang]), ['rtl', 'ar']);
+  await underComic.getByText('หมวกของฉันอยู่ไหน').waitFor();
+  assert.equal(linesAsked.length, 1, 'free comics have their translations with them');
+  await fitsPage('arabic-comic');
+  await shot(phone, 'arabic-comic');
+  await phone.getByTestId('panel-lab-display').click();
+  await openPage(phone, 'translation');
+  await inWindow(phone, 'translate-under-comic').click();
+  await inWindow(phone, 'reader-language').selectOption('en');
+  // Closes the options, the text, the enlarged bubble and the full screen, one after another
+  for (let i = 0; i < 6 && (await phone.getByTestId('panel-lab-display').count()); i += 1) {
+    await phone.keyboard.press('Escape');
+    await phone.waitForTimeout(300);
+  }
+  step('lines are translated into Thai, and a free comic is found by its language and read from right to left');
+
   // --- Resetting asks first ---
   await phone.getByRole('button', { name: 'Options', exact: true }).click();
   await inWindow(phone, 'reset-options').click();
@@ -1136,6 +1184,15 @@ try {
   await guest.getByRole('button', { name: 'My comics' }).click();
   await guest.getByRole('heading', { name: 'My comics' }).waitFor();
   await fits(guest, 'app-my-comics');
+  // The free comics need no account, and no answer from the server
+  await guest.getByTestId('comic-language').selectOption('bn');
+  await guest.getByRole('status').filter({ hasText: '3 comics found.' }).waitFor();
+  await fits(guest, 'app-free-comics');
+  await guest.getByTestId('comic-free-lost-hat-bn').getByRole('button').first().click();
+  const bangla = guest.getByTestId('dialogue-text').first();
+  await bangla.filter({ hasText: 'আমার' }).waitFor();
+  assert.equal(await bangla.evaluate((el) => el.closest('[lang]').lang), 'bn');
+  await fits(guest, 'app-bangla-comic');
   await guest.getByRole('button', { name: 'Options', exact: true }).click();
   await inWindow(guest, 'open-account-legal-btn').click();
   await inWindow(guest, 'clear-local-profile-btn').click();

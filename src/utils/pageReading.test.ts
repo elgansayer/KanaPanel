@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { chapterDirection, pageReadingSchema, parsePageReading, type PageReading } from './pageReading';
+
+const page = (dialogues: unknown[], more: Record<string, unknown> = {}) =>
+  JSON.stringify({ reading_direction: 'ltr', panels: [{ box_2d: [0, 0, 1000, 1000] }], dialogues, ...more });
+const line = (over: Record<string, unknown>) => ({
+  speaker_id: 'A', language: 'ja', text: '猫だ', reading: 'ねこ だ', romanization: 'neko da', translation: 'It is a cat', box_2d: [100, 100, 200, 200], ...over,
+});
+
+test('a page is asked for in the language of the reader', () => {
+  const { translation } = pageReadingSchema('bn').properties.dialogues.items.properties;
+  assert.match(translation.description, /Bangla translation/);
+});
+
+test('Japanese for an English reader is kept as apps before 1.3.0 know it', () => {
+  const { dialogues } = parsePageReading(page([line({})]), 'en');
+  assert.deepEqual(dialogues, [
+    { speaker_id: 'A', original_jp: '猫だ', spaced_kana: 'ねこ だ', romaji: 'neko da', translation_en: 'It is a cat', bbox: [100, 100, 200, 200] },
+  ]);
+});
+
+test('every line has its own language, also on a page that mixes them', () => {
+  const { dialogues, direction } = parsePageReading(
+    page([
+      line({ language: 'th', text: 'ฝนตก', reading: 'ฝน ตก', romanization: 'fon tok', translation: 'বৃষ্টি হচ্ছে' }),
+      line({ language: 'fr-FR', text: 'Bonjour !', reading: 'x', romanization: 'bonjour', translation: 'হ্যালো!' }),
+      line({ language: 'bn', text: 'বিড়াল', reading: '', romanization: 'biral', translation: 'বিড়াল' }),
+      // The model called this Chinese, but Chinese has no kana
+      line({ language: 'zh', text: '猫だ', translation: 'বিড়াল' }),
+    ]),
+    'bn'
+  );
+  assert.deepEqual(
+    dialogues.map((d) => [d.lang, d.spaced_kana, d.romaji, d.translation_en, d.translations?.bn]),
+    [
+      ['th', 'ฝน ตก', 'fon tok', '', 'বৃষ্টি হচ্ছে'],
+      ['fr', 'Bonjour !', '', '', 'হ্যালো!'],
+      ['bn', 'বিড়াল', 'biral', '', undefined],
+      [undefined, 'ねこ だ', 'neko da', '', 'বিড়াল'],
+    ]
+  );
+  assert.equal(direction, 'ltr');
+});
+
+test('words that are not in the text are not used, and a line in no language gets that of the page', () => {
+  const { dialogues } = parsePageReading(
+    page([
+      line({ language: 'th', text: 'ฝนตก', reading: 'หิมะ ตก' }),
+      line({ language: 'th', text: 'แมว', reading: 'แมว' }),
+      line({ language: 'und', text: '…!?', reading: '' }),
+      line({ text: ' ', reading: '' }),
+    ]),
+    'en'
+  );
+  assert.deepEqual(dialogues.map((d) => [d.lang, d.spaced_kana]), [['th', 'ฝนตก'], ['th', 'แมว'], ['th', '…!?']]);
+});
+
+test('an answer without panels or lines is an error, so that the page is not paid for', () => {
+  assert.throws(() => parsePageReading('{"dialogues":[]}', 'en'));
+  assert.throws(() => parsePageReading('', 'en'));
+});
+
+test('a chapter has one direction, and pages with several panels decide', () => {
+  const read = (direction: 'rtl' | 'ltr', panels: number): PageReading => ({ direction, dialogues: [], panelBoxes: Array(panels).fill([0, 0, 1, 1]) });
+  assert.equal(chapterDirection([read('ltr', 1), read('ltr', 1), read('rtl', 4)]), 'rtl');
+  assert.equal(chapterDirection([read('ltr', 4), read('rtl', 1)]), 'ltr');
+  assert.equal(chapterDirection([]), 'rtl');
+});

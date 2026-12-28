@@ -106,7 +106,9 @@ export function hasSettingsChanged(prev: ReaderSettings | null, next: ReaderSett
     prev.panelZoomToBubble !== next.panelZoomToBubble ||
     prev.panelKeepControls !== next.panelKeepControls ||
     prev.ttsVoice !== next.ttsVoice ||
-    prev.ttsRate !== next.ttsRate
+    prev.ttsRate !== next.ttsRate ||
+    prev.readerLanguage !== next.readerLanguage ||
+    prev.panelOrder !== next.panelOrder
   );
 }
 

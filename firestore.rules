@@ -39,6 +39,10 @@ service cloud.firestore {
         && (val == '' || val.matches('^(https://|/[^/]).*'));
     }
 
+    function isLanguage(val) {
+      return val is string && val.size() <= 12 && val.matches('^[a-z]{2,3}(-[A-Za-z]{4})?$');
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -58,9 +62,10 @@ service cloud.firestore {
           'fontSize', 'translationScale', 'lineHeight', 'letterSpacing', 'fontFamily',
           'theme', 'showOriginalJp', 'showSpeakerLabels', 'showRomaji', 'showTranslation',
           'ttsVoice', 'ttsRate', 'panelSwipeNext', 'panelZoomToBubble', 'panelKeepControls',
-          'wordRomaji', 'wordEnglish', 'sentenceRomaji', 'sentenceEnglish'
+          'wordRomaji', 'wordEnglish', 'sentenceRomaji', 'sentenceEnglish',
+          'readerLanguage', 'panelOrder'
         ])
-        && s.fontSize is number && s.fontSize >= 18 && s.fontSize <= 56
+        && s.fontSize is number && s.fontSize >= 18 && s.fontSize <= 96
         && (!('translationScale' in s) || (s.translationScale is number && s.translationScale >= 0.8 && s.translationScale <= 2.0))
         && s.lineHeight is string && s.lineHeight in ['normal', 'relaxed', 'loose']
         && s.letterSpacing is string && s.letterSpacing in ['normal', 'wide', 'wider']
@@ -78,6 +83,8 @@ service cloud.firestore {
         && (!('sentenceRomaji' in s) || s.sentenceRomaji is bool)
         && (!('sentenceEnglish' in s) || s.sentenceEnglish is bool)
         && (!('panelKeepControls' in s) || s.panelKeepControls is bool)
+        && (!('readerLanguage' in s) || isLanguage(s.readerLanguage))
+        && (!('panelOrder' in s) || s.panelOrder in ['rtl', 'ltr'])
         && (!('ttsRate' in s) || (s.ttsRate is number && s.ttsRate >= 0.6 && s.ttsRate <= 1.5));
     }
 
@@ -99,8 +106,11 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'id', 'ownerId', 'kind', 'kana', 'originalJp', 'romaji',
-          'translation', 'seriesTitle', 'chapterTitle', 'savedAt', 'createdAt', 'updatedAt'
+          'translation', 'seriesTitle', 'chapterTitle', 'savedAt', 'createdAt', 'updatedAt',
+          'lang', 'translationLang'
         ])
+        && (!('lang' in data) || isLanguage(data.lang))
+        && (!('translationLang' in data) || isLanguage(data.translationLang))
         && data.id is string && data.id == itemId && isValidId(data.id)
         && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
         && data.kind is string && data.kind in ['word', 'sentence']
@@ -179,9 +189,10 @@ service cloud.firestore {
           'seriesSlug', 'ownerId', 'englishTitle', 'japaneseTitle', 'titleKana',
           'coverImageUrl', 'sourceSite', 'startUrl', 'lastEpisodeUrl',
           'manifestUrl', 'chapterCount', 'sourceType',
-          'originalAuthor', 'sourcePublisher', 'sourceAttribution',
+          'originalAuthor', 'sourcePublisher', 'sourceAttribution', 'language',
           'createdAt', 'updatedAt'
         ])
+        && (!('language' in data) || isLanguage(data.language))
         && data.seriesSlug is string && data.seriesSlug == seriesSlug && isValidSlug(data.seriesSlug)
         && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
         && data.englishTitle is string && data.englishTitle.size() >= 1 && data.englishTitle.size() <= 160
@@ -258,10 +269,11 @@ service cloud.firestore {
           'seriesId', 'seriesSlug', 'ownerId', 'uploaderName',
           'englishTitle', 'japaneseTitle', 'titleKana',
           'coverImageUrl', 'sourceSite', 'startUrl',
-          'originalAuthor', 'sourcePublisher', 'sourceAttribution',
+          'originalAuthor', 'sourcePublisher', 'sourceAttribution', 'language',
           'manifestUrl', 'chapterCount', 'sourceType', 'visibility',
           'createdAt', 'updatedAt'
         ])
+        && (!('language' in data) || isLanguage(data.language))
         && data.seriesId is string && data.seriesId == seriesId && isValidSlug(data.seriesId)
         && data.seriesSlug is string && isValidSlug(data.seriesSlug)
         && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
@@ -437,7 +449,7 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'uploaderName', 'englishTitle', 'japaneseTitle', 'titleKana', 'coverImageUrl',
           'sourceSite', 'startUrl', 'originalAuthor', 'sourcePublisher', 'sourceAttribution',
-          'manifestUrl', 'chapterCount', 'sourceType', 'updatedAt'
+          'language', 'manifestUrl', 'chapterCount', 'sourceType', 'updatedAt'
         ]);
 
       allow delete: if isValidSlug(seriesId)
@@ -581,7 +593,8 @@ service cloud.firestore {
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'kana', 'originalJp', 'romaji', 'translation', 'seriesTitle', 'chapterTitle', 'savedAt', 'updatedAt'
+            'kana', 'originalJp', 'romaji', 'translation', 'seriesTitle', 'chapterTitle', 'savedAt', 'updatedAt',
+            'lang', 'translationLang'
           ]);
 
         allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId)
@@ -679,7 +692,7 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'englishTitle', 'japaneseTitle', 'titleKana', 'coverImageUrl',
             'lastEpisodeUrl', 'manifestUrl', 'chapterCount', 'sourceType',
-            'originalAuthor', 'sourcePublisher', 'sourceAttribution', 'updatedAt'
+            'originalAuthor', 'sourcePublisher', 'sourceAttribution', 'language', 'updatedAt'
           ]);
 
         allow delete: if isValidId(userId) && isValidSlug(seriesSlug) && isOwner(userId)

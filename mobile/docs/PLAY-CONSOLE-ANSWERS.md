@@ -35,6 +35,10 @@ All rows are collected, not shared, not ephemeral and optional.
 Opening a comic from the account can ask the server to cut its pages into panels. This sends the
 addresses of pages that the server already has, so it adds no data type.
 
+From version 1.3.0, a signed-in reader who switches on the translation under the comic sends the lines of the open
+chapter, if the comic does not have them in the reader's language. That is "text sent for translation" below, so it adds
+no data type either. The free comics are files of the app: opening them sends nothing.
+
 | Data type | Purpose |
 |---|---|
 | Name, email address, user IDs | App functionality, account management |

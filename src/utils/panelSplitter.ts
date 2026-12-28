@@ -1,4 +1,4 @@
-import type { DialogueEntry, NormalizedBox2D, PanelData } from '../types/reader';
+import type { ChapterData, DialogueEntry, NormalizedBox2D, PanelData } from '../types/reader';
 
 export interface PixelRect {
   left: number;
@@ -123,6 +123,15 @@ export function box2dToPixelRect(
     width: right - left,
     height: bottom - top,
   };
+}
+
+/** Panels in the order they are read. Comics read from the left are the mirror image of manga. */
+export function sortPanelBoxes(boxes: NormalizedBox2D[], direction: 'rtl' | 'ltr'): NormalizedBox2D[] {
+  const items = boxes.map((original) => ({
+    original,
+    box: (direction === 'ltr' ? [original[0], 1000 - original[3], original[2], 1000 - original[1]] : original) as NormalizedBox2D,
+  }));
+  return sortMangaPanelBoxesRtl(items).map((item) => item.original);
 }
 
 /**
@@ -498,6 +507,20 @@ export function resolveBubbleHotspots(dialogues: DialogueEntry[]): ResolvedBubbl
       centerYPct,
     };
   });
+}
+
+/** A chapter whose pages are read from the other side. Panels keep their IDs, so bookmarks still find them. */
+export function orderPanels(chapter: ChapterData, direction: 'rtl' | 'ltr'): ChapterData {
+  const pages = new Map<number | undefined, PanelData[]>();
+  for (const panel of chapter.panels) pages.set(panel.page_number, [...(pages.get(panel.page_number) ?? []), panel]);
+  const panels = [...pages].flatMap(([page, cut]) => {
+    if (page === undefined || cut.length < 2 || !cut.every((panel) => panel.panel_bbox)) return cut;
+    const inOrder = sortPanelBoxes(cut.map((panel) => panel.panel_bbox!), direction);
+    return cut
+      .map((panel) => ({ ...panel, panel_index: inOrder.indexOf(panel.panel_bbox!) + 1 }))
+      .sort((a, b) => a.panel_index - b.panel_index);
+  });
+  return { ...chapter, panels, panel_order: direction };
 }
 
 /**

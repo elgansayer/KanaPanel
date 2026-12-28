@@ -34,7 +34,7 @@ const cat = dataUrl(path.join(site, 'panels/2.webp'), 'image/webp');
 const banner = (w, height, h = Math.min(height, w * 0.488)) => `<div style="height:100%;display:grid;grid-template-columns:1fr ${h * 0.86}px;align-items:center;gap:${h * 0.09}px;padding:0 ${h * 0.09}px">
   <div style="background:#fff;border:${h * 0.016}px solid #000;border-radius:${h * 0.13}px;padding:${h * 0.075}px">
     <div style="font-size:${h * 0.13}px">KanaPanel</div>
-    <div style="font-size:${h * 0.093}px;line-height:1.15;margin-top:${h * 0.05}px;text-wrap:balance">Japanese comics, large enough to read</div>
+    <div style="font-size:${h * 0.093}px;line-height:1.15;margin-top:${h * 0.05}px;text-wrap:balance">Comics, large enough to read</div>
   </div>
   <div style="border:${h * 0.016}px solid #000;background:#000;color:#ffe600;height:${h * 0.84}px;display:flex;flex-direction:column">
     <img src="${cat}" style="flex:1;min-height:0;width:100%;object-fit:cover;object-position:top">

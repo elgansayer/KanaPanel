@@ -126,7 +126,7 @@ export const SignInGate: React.FC<{ children: React.ReactNode }> = ({ children }
               </a>
             </h1>
             <p className="text-xl leading-relaxed max-w-lg">
-              Read Japanese manga one panel at a time, with large, clear text and the words spaced out.
+              Read comics and manga in any language, one panel at a time, with large, clear text.
             </p>
           </div>
           {state === 'checking' ? (
