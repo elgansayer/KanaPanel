@@ -25,9 +25,9 @@ changes can only be sent together.
 
 - [x] Google published 1.2.0 on the closed test, with its store text, content rating and data safety answers.
 - [ ] 1.5.0 (10500) for the closed test. It sells nothing. Submitted for review on 28 December 2026 together with the new
-      store name, texts and pictures and the data safety answers: 9 changes. It took the place of 1.4.0 (10400), which was
-      never sent.
-- [ ] The content rating still says "In-app purchases". See [PLAY-CONSOLE-ANSWERS.md](PLAY-CONSOLE-ANSWERS.md).
+      store name, texts and pictures and the data safety answers. It took the place of 1.4.0 (10400), which was never
+      sent. The new content rating, without "In-app purchases", was added later that day, so the review started again
+      with 10 changes. See [PLAY-CONSOLE-ANSWERS.md](PLAY-CONSOLE-ANSWERS.md).
 - [ ] 12 testers stay opted in for 14 days in a row. Then apply for production.
 
 ## Selling in the app ended on 28 December 2026

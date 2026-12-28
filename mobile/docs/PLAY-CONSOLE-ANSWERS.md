@@ -96,7 +96,7 @@ declared already. `com.android.billingclient:billing` adds the `com.android.vend
 | Section | Answer | State on 28 December 2026 |
 |---|---|---|
 | Data safety: Purchase history | Not collected. The app shows how many conversions are left, which is declared under app interactions. | Submitted |
-| Content rating: users can buy digital goods | No. All other answers as before. | Not changed: the new questionnaire asks to accept the IARC terms again, which only the owner can do. |
+| Content rating: users can buy digital goods | No. All other answers as before. | Submitted. The owner agreed to the IARC terms again. The ratings did not change, and "In-app purchases" is gone. |
 | Store listing | The text in `fastlane/metadata/android/en-GB/full_description.txt`, which no longer mentions packs | Submitted |
 | One-time products `kanapanel_credits_2`, `_5`, `_10` and `_20` | Inactive | Done |
 | Trader status, under *Manage account > Account details > About you* | Non-trader, chosen by the owner. Existing accounts must declare it by 1 February 2027. | Was set already |
