@@ -21,6 +21,16 @@ const WEB_ONLY_SCREENS = new Set([
   'ReportContentModal',
 ]);
 
+/** Every browser that opens KanaPanel reads woff2, so the older copies of the fonts are left out. */
+const woff2Only: Plugin = {
+  name: 'woff2-only',
+  enforce: 'pre',
+  transform(code, id) {
+    if (!id.includes('/@fontsource/') || !id.endsWith('.css')) return null;
+    return code.replace(/,\s*url\([^)]*\.woff\)\s*format\((['"])woff\1\)/g, '');
+  },
+};
+
 /**
  * Store edition (`vite build --mode mobile`): ships its own fonts, has no service worker, and
  * copies no public files, so no web data can reach the app bundle.
@@ -41,8 +51,7 @@ function mobilePlugins(): Plugin[] {
       transformIndexHtml: {
         order: 'pre',
         handler: (html) => html
-          .replace(/<noscript>[\s\S]*?<\/noscript>/, '')
-          .replace(/<link\b[^>]*?(?:fonts\.(?:googleapis|gstatic)\.com|apple-touch-icon|icon\.png)[^>]*>/g, '')
+          .replace(/<link\b[^>]*?(?:apple-touch-icon|icon\.png)[^>]*>/g, '')
           .replace('/src/website/main.ts', '/src/native/main.ts'),
       },
     },
@@ -66,30 +75,25 @@ function mobilePlugins(): Plugin[] {
         }
       },
     },
-    {
-      name: 'mobile-woff2-only',
-      enforce: 'pre',
-      transform(code, id) {
-        if (!id.includes('/@fontsource/') || !id.endsWith('.css')) return null;
-        return code.replace(/,\s*url\([^)]*\.woff\)\s*format\((['"])woff\1\)/g, '');
-      },
-    },
   ];
 }
 
 export default defineConfig(({ mode }) => {
   if (mode === 'mobile') {
     return {
-      plugins: [react(), tailwindcss(), ...mobilePlugins()],
+      plugins: [react(), tailwindcss(), woff2Only, ...mobilePlugins()],
       publicDir: false,
       build: { outDir: 'dist-mobile', emptyOutDir: true },
       resolve: { alias: { '@': path.resolve(__dirname, '.') } },
     };
   }
   return {
+    // Small parts of a font stay files of their own, because most readers need only a few of them
+    build: { assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined) },
     plugins: [
       react(),
       tailwindcss(),
+      woff2Only,
       VitePWA({
         registerType: 'autoUpdate',
         // Registered in src/utils/appUpdate.ts, which also tells the reader about a new version
@@ -152,8 +156,8 @@ export default defineConfig(({ mode }) => {
             }),
           ],
           // One file that cannot be loaded stops the whole service worker, and /data needs a sign-in
-          // Free comics and menus in other languages are saved when they are used, not all of them for every visitor
-          globIgnores: ['**/node_modules/**/*', 'data/**', 'gallery/**', 'menus/**', 'play-store-feature-graphic.png'],
+          // Free comics, menus in other languages and parts of the fonts are saved when they are used, not all of them for every visitor
+          globIgnores: ['**/node_modules/**/*', 'data/**', 'gallery/**', 'menus/**', 'assets/{biz-udpgothic,noto-sans-jp,jetbrains-mono}-*', 'play-store-feature-graphic.png'],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webp,json,woff,woff2}'],
           runtimeCaching: [
             {
@@ -234,31 +238,12 @@ export default defineConfig(({ mode }) => {
               },
             },
             {
-              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+              urlPattern: /\/assets\/[\w-]+\.woff2$/i,
               handler: 'CacheFirst',
               options: {
-                cacheName: 'google-fonts-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'gstatic-fonts-cache',
-                expiration: {
-                  maxEntries: 20,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
+                cacheName: 'fonts-cache',
+                expiration: { maxEntries: 300 },
+                cacheableResponse: { statuses: [200] },
               },
             },
           ],

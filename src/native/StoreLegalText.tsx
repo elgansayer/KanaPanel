@@ -3,6 +3,7 @@ import { hasPlayBilling } from './playBilling';
 import { HOSTED_DELETION_URL, HOSTED_PRIVACY_URL, SUPPORT_EMAIL } from './storeBuild';
 import { EnglishText } from '../i18n/EnglishText';
 import { t } from '../i18n/messages';
+import { CAN_REPORT } from '../utils/improve';
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <section className="space-y-1.5">
@@ -33,6 +34,13 @@ export const StorePrivacyText: React.FC = () => (
         When you ask KanaPanel for a translation, a voice or AI reading, that text or those pages go to the KanaPanel server and to Google Gemini. AI-read pages are saved to this device, then deleted from the server. In Options you can choose your phone, another company or your own computer instead.
       </p>
     </Section>
+    {CAN_REPORT && (
+      <Section title="Error reports and usage counts">
+        <p>
+          These are sent only if you say yes, and you can change that in Options at any time. They never contain your comics, their words or your account. PostHog stores them for us in the EU.
+        </p>
+      </Section>
+    )}
     <Section title="No ads, no selling">
       <p>KanaPanel has no advertising and never sells your data.</p>
     </Section>

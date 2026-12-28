@@ -91,6 +91,22 @@ These go with the first version that can sell packs ([PLAY-BILLING.md](PLAY-BILL
 The app gives Google Play a code made from the account ID (`setObfuscatedAccountId`). It is a user ID, which is
 declared already. `com.android.billingclient:billing` adds the `com.android.vending.BILLING` permission.
 
+### For the first version after 1.4.0: error reports, usage counts and problem reports
+
+Change these answers in the console before that version is sent for review. All rows are collected, not shared (PostHog
+handles them for us in the EU), encrypted in transit and **optional**: nothing is sent until the reader says yes, or sends a
+problem report themselves.
+
+| Data type | Purpose |
+|---|---|
+| Crash logs | Analytics, app functionality |
+| Diagnostics | Analytics, app functionality. Declared already for ML Kit, as required. |
+| App interactions (which languages, settings and features are used; whether comics open and conversions work) | Analytics, added to app functionality |
+| Other user-generated content (what a reader writes in a problem report) | App functionality. Declared already. |
+
+`src/utils/improveRules.ts` decides what can be in an error report or a usage count. There is no account ID, device ID or
+advertising ID in them, and nothing is stored on the device by PostHog.
+
 ## AI
 
 - Every translation the app shows has a **Report** button (a flag), whoever's AI made it. Google Play asks

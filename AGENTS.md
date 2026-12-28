@@ -47,6 +47,14 @@ worker must also know (`navigateFallbackAllowlist`). `src/website/` holds what o
 accent and text sizes. Shared buttons use the `button` and `button-main` classes from `src/index.css`. The website works only for signed-in readers. In `server.ts`, every `/api` and `/data` route after the
 "needs a signed-in user" line is closed to visitors, so add new routes below it.
 
+## Error reports, usage counts and problem reports
+
+`src/utils/improve.ts` sends them to PostHog in the EU, and only after the reader says yes to that choice. Use
+`reportError` and `count` from there, never PostHog itself. `src/utils/improveRules.ts` decides what may be in them: no
+comics, words, titles, file names, addresses, searches, names or IDs. If something new is sent, change both privacy policies
+(`docs/privacy/index.html`, `src/utils/legalPages.ts`) and the Play answers first. Run `npm run test:signed-in improve`
+after changing any of it. A confirmed bug goes to GitHub by hand and without the reader's own words, because issues are public.
+
 ## Android and iOS apps
 
 `npm run sync:mobile` builds the store edition and copies it into `android/` and `ios/`. Read

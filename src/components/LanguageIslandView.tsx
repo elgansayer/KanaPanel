@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { BookOpen, Download, Eye, EyeOff, Loader2, Search, Square, Trash2, Volume2 } from 'lucide-react';
+import { count } from '../utils/improve';
 import type { LanguageIslandItem, ReaderSettings } from '../types/reader';
 import { isNativeApp, shareTextFile } from '../native/platform';
 import { Sheet } from './Sheet';
@@ -114,12 +115,14 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
 
   const handleExportCsv = () => {
     if (items.length === 0) return;
+    count('feature used', { feature: 'export' });
     downloadFile('kanapanel-language-island.csv', 'text/csv;charset=utf-8', exportLanguageIslandCsv(items));
   };
 
   // Island pack and Anki file: the shared format read by Shima Sanpo and the Renshuu Islands website.
   const handleExportPack = (format: 'pack' | 'anki') => {
     if (items.length === 0) return;
+    count('feature used', { feature: 'export' });
     try {
       // A pack has one language. The phone shares one file at a time, so then the chosen language is the one.
       const packs = toIslandPacks(language ? items.filter((item) => (item.lang ?? JAPANESE) === language) : items, new Date().toISOString());
@@ -154,6 +157,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
         <button
           type="button"
           onClick={() => {
+            if (!quizMode) count('feature used', { feature: 'quiz' });
             setQuizMode((v) => !v);
             setRevealedIds({});
           }}

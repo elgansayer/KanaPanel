@@ -15,7 +15,7 @@ fs.mkdirSync('data/processed', { recursive: true });
 fs.writeFileSync('data/processed/library.json', JSON.stringify({ default_series: '', series: [] }));
 fs.writeFileSync('.env', 'GEMINI_API_KEY=server-test-key-000000000000\nGOOGLE_GEMINI_BASE_URL=http://127.0.0.1:9\n');
 const server = spawn('npx', ['tsx', 'server.ts'], {
-  env: { ...process.env, PORT: String(PORT), NODE_ENV: 'development', DISABLE_HMR: 'true', FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099', VITE_FIREBASE_EMULATORS: 'true' },
+  env: { ...process.env, PORT: String(PORT), NODE_ENV: 'development', DISABLE_HMR: 'true', FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099', VITE_FIREBASE_EMULATORS: 'true', VITE_POSTHOG_KEY: 'phc_test' },
   stdio: ['ignore', 'pipe', 'pipe'],
   detached: true,
 });
@@ -25,11 +25,11 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/
 
 /** Words that stay as they are in every language. */
 const NAMES =
-  /KanaPanel|Google( Play| Sheets| Colab)?|Colab|Linux|Gemini|OpenAI|ElevenLabs|Azure|Claude|Ollama|LM Studio|VOICEVOX|AivisSpeech|Anki(Droid)?|Tailscale|GitHub|Android|Python|Chrome|Safari|Shima Sanpo|Renshuu( Islands)?|Test Reader|Excel|(Shonen )?Jump\+|Kiyohiko Azuma|yotsuba|BIZ UDPGothic|Noto Sans( JP)?|Kore|Zephyr|Puck|Charon|Fenrir|DELETE|\d+px|\S+\.(?:py|txt|md|json|webp|kanapanel\.zip)|chapter_XXXX|https?:\S+|\S+@\S+|(?<![a-z])(PDF|ZIP|CBZ|EPUB|CSV|TSV|JSON|WebP|PNG|JPE?G|OCR|TTS|AI|API|URL|USD|MB|PC|UD|Aa)(?![a-z])/gi;
+  /KanaPanel|Google( Play| Sheets| Colab)?|Colab|Linux|Gemini|OpenAI|ElevenLabs|Azure|Claude|Ollama|LM Studio|VOICEVOX|AivisSpeech|Anki(Droid)?|Tailscale|GitHub|PostHog|Android|Python|Chrome|Safari|Shima Sanpo|Renshuu( Islands)?|Test Reader|Excel|(Shonen )?Jump\+|Kiyohiko Azuma|yotsuba|BIZ UDPGothic|Noto Sans( JP)?|Kore|Zephyr|Puck|Charon|Fenrir|DELETE|\d+px|\S+\.(?:py|txt|md|json|webp|kanapanel\.zip)|chapter_XXXX|https?:\S+|\S+@\S+|(?<![a-z])(PDF|ZIP|CBZ|EPUB|CSV|TSV|JSON|WebP|PNG|JPE?G|OCR|TTS|AI|API|URL|USD|MB|PC|UD|EU|Aa)(?![a-z])/gi;
 
 const problems = [];
 
-/** Every screen of the reader fits, and has no English left. */
+/** Every screen of the reader fits, and has no English left, except in the technical details of a problem report. */
 async function check(tab, language, screen, messages) {
   const name = `${language}-${screen}`;
   await fits(tab, name).catch((err) => problems.push(err.message));
@@ -41,7 +41,7 @@ async function check(tab, language, screen, messages) {
     const isEnglish = translated ? (text) => translated.includes(text.trim()) : (text) => /[a-z]{2}/i.test(text.replace(ownName, ''));
     const found = new Set();
     const look = (el, text) => {
-      if (!text || !el.checkVisibility() || el.closest('[inert], [aria-hidden=true]') || el.closest('[lang]').lang !== document.documentElement.lang) return;
+      if (!text || !el.checkVisibility() || el.closest('[inert], [aria-hidden=true], [data-testid=problem-details]') || el.closest('[lang]').lang !== document.documentElement.lang) return;
       if (isEnglish(text)) found.add(text.trim().slice(0, 150));
     };
     const nodes = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -80,7 +80,9 @@ async function walk(language) {
   await look('sign-in');
   await tab.getByTestId('gate-sign-in').click();
   await tab.getByTestId('account-btn').waitFor();
+  await tab.getByTestId('improve-question').waitFor();
   await look('empty');
+  await tab.getByTestId('improve-no').click();
 
   // --- My comics, with the free comics and the window that adds one ---
   await tab.goto(`${site}/app/comics`);
@@ -139,11 +141,18 @@ async function walk(language) {
   await close();
   await openOptions();
   await look('options');
-  for (const page of ['text', 'colours', 'panels', 'voice', 'translation']) {
+  for (const page of ['text', 'colours', 'panels', 'voice', 'improve', 'translation']) {
     await inWindow(`options-${page}`).click();
     await look(`options-${page}`);
     if (page !== 'translation') await inWindow('options-back').click();
   }
+  await inWindow('options-back').click();
+  await inWindow('report-problem-btn').click();
+  await tab.getByTestId('problem-form').waitFor();
+  await look('report-problem');
+  await close();
+  await openOptions();
+  await inWindow('options-translation').click();
   if (language === languages[0]) await changeLanguage(tab, inWindow, language);
   await close();
   await tab.getByTestId('account-btn').click();

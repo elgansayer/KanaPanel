@@ -65,6 +65,7 @@ async function begin(screen) {
   await phone.setScreen(screen);
   const page = await phone.open();
   await shown(page.getByRole('button', { name: 'My comics' })).waitFor();
+  if (await id(page, 'improve-no').count()) await phone.tap(page, id(page, 'improve-no'));
   await phone.addSampleComic(page);
   await firstWords(page);
   return page;

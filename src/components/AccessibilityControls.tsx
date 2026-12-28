@@ -2,9 +2,11 @@ import React, { useEffect, useId, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
+  CircleHelp,
   Contrast,
   Eye,
   EyeOff,
+  HeartHandshake,
   Languages,
   Minus,
   PanelsTopLeft,
@@ -40,12 +42,15 @@ import { letterChoices, lettersShown, withLetters } from '../utils/letters';
 import { languageLabel, menuLanguageName } from '../i18n/languageNames';
 import { STORE_BUILD } from '../native/storeBuild';
 import { ConfirmButton } from './ConfirmButton';
+import { ImproveChoices, improveNow } from './ImproveKanaPanel';
 import { MakerChoice, makerLabel, usesKanaPanelVoices } from './MakerChoice';
 import { PWAInstallButton } from './PWAInstallButton';
+import { ReportProblem } from './ReportProblem';
+import { CAN_REPORT, count, useConsent } from '../utils/improve';
 import { useMakers } from '../utils/makers';
 import { menuLanguage, msg, t } from '../i18n/messages';
 
-export type OptionsPage = 'text' | 'colours' | 'voice' | 'translation' | 'panels';
+export type OptionsPage = 'text' | 'colours' | 'voice' | 'translation' | 'panels' | 'improve';
 
 interface AccessibilityControlsProps {
   /** The page to open first instead of the menu. */
@@ -182,6 +187,8 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
   onOpenAccountLegal,
 }) => {
   const makers = useMakers();
+  const consent = useConsent();
+  const [reporting, setReporting] = useState(false);
   const languageId = useId();
   const japanese = comicLanguage === JAPANESE;
   const letters = letterChoices(comicLanguage);
@@ -204,6 +211,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
     { id: 'voice', title: t('Voice'), now: makerLabel('voice', makers), Icon: Volume2 },
     { id: 'translation', title: t('Language and translation'), now: t('{language}, by {maker}', { language: menuLanguageName(reader), maker: makerLabel('translation', makers) }), Icon: Languages },
     { id: 'panels', title: t('Panel Lab'), now: settings.panelSwipeNext === 'left' ? t('Swipe left for next') : t('Swipe right for next'), Icon: PanelsTopLeft },
+    ...(CAN_REPORT ? [{ id: 'improve' as const, title: t('Help improve KanaPanel'), now: improveNow(consent), Icon: HeartHandshake }] : []),
   ];
 
   // Escape and the phone's back button return to the menu, if the reader came from there
@@ -312,7 +320,10 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     type="button"
                     data-testid={`letters-${id}`}
                     aria-pressed={active}
-                    onClick={() => onChange({ ...settings, ...withLetters(id) })}
+                    onClick={() => {
+                      count('feature used', { feature: 'letters' });
+                      onChange({ ...settings, ...withLetters(id) });
+                    }}
                     className="min-h-[52px] px-3 py-2 rounded-xl border text-sm font-bold"
                     style={{
                       borderColor: active ? 'var(--reader-accent)' : 'var(--reader-border)',
@@ -774,6 +785,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
           </section>
         </>
       )}
+      {page === 'improve' && <ImproveChoices />}
       {!page && (
         <section className="space-y-3 pt-3 border-t [&>button]:w-full [&>button]:justify-center" style={{ borderColor: 'var(--reader-border)' }}>
           {!STORE_BUILD && <PWAInstallButton />}
@@ -789,6 +801,14 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               <span>{t('Account and privacy')}</span>
             </button>
           )}
+
+          {CAN_REPORT && (
+            <button type="button" onClick={() => setReporting(true)} data-testid="report-problem-btn" className="button w-full">
+              <CircleHelp aria-hidden="true" />
+              <span>{t('Report a problem')}</span>
+            </button>
+          )}
+          {reporting && <ReportProblem onClose={() => setReporting(false)} />}
 
           <ConfirmButton
             icon={RotateCcw}

@@ -40,6 +40,7 @@ import {
   signOutUser,
 } from './firebase';
 import { formatGoogleSignInError } from './utils/authHelpers';
+import { count, countSettings, reportError, useConsent } from './utils/improve';
 import {
   checkCloudIslandItemExists,
   checkIsFirestoreAdmin,
@@ -223,6 +224,7 @@ import {
 import { AccessibilityControls, type OptionsPage } from './components/AccessibilityControls';
 import { ChapterDrawer } from './components/ChapterDrawer';
 import { DisplayDrawer } from './components/DisplayDrawer';
+import { ImproveQuestion } from './components/ImproveKanaPanel';
 import { NOTICE_ID } from './components/Sheet';
 import { ACCOUNT_DELETED_KEY } from './components/SignInGate';
 import { Tooltips } from './components/Tooltips';
@@ -1617,6 +1619,7 @@ export default function App() {
         setActiveSeriesSlug(defaultSlug);
       }
     } catch (err) {
+      reportError('comic', err, { action: 'load the list' });
       if (!hadInstantBoot) {
         setError(err instanceof Error ? err.message : t('Your comics could not be loaded.'));
         setLoading(false);
@@ -1633,6 +1636,11 @@ export default function App() {
   useEffect(() => {
     applySystemBars(settings.theme);
   }, [settings.theme]);
+
+  useEffect(() => {
+    // The phone app does not have this font and uses the one of the phone
+    if (!STORE_BUILD && settings.fontFamily === 'noto-sans-jp') void import('./website/notoSansJp').catch(() => {});
+  }, [settings.fontFamily]);
 
   const originalUrl = activeSeries?.source_type === 'scraped' ? chapterData?.source_uri || activeSeries.start_url : '';
   const chapterOriginal =
@@ -2145,6 +2153,7 @@ export default function App() {
         applyLoadedChapter(normalized);
       } catch (err) {
         if (cancelled) return;
+        reportError('comic', err, { action: 'open a chapter' });
         setError(err instanceof Error ? err.message : t('Unable to load chapter panels.'));
         setLoading(false);
       }
@@ -2628,6 +2637,21 @@ export default function App() {
   const comicLanguage =
     (chapterData && mainLanguage(chapterData.panels)) || (activeSeries && seriesLanguage(activeSeries)) || JAPANESE;
 
+  // Which kinds and languages of comics are read. Each comic counts once after every start.
+  const countedComicsRef = useRef(new Set<string>());
+  useEffect(() => {
+    const slug = activeSeries?.series_slug;
+    if (activeView !== 'reader' || !chapterData || !slug || chapterDataSlug !== slug || countedComicsRef.current.has(slug)) return;
+    countedComicsRef.current.add(slug);
+    const kind = activeSeries.is_gallery ? 'free' : activeSeries.is_community ? 'shared' : activeSeries.source_type === 'scraped' ? 'link' : 'own';
+    count('comic opened', { kind, comic_language: comicLanguage });
+  }, [activeView, activeSeries, chapterData, chapterDataSlug, comicLanguage]);
+
+  const countsUsage = useConsent()?.usage;
+  useEffect(() => {
+    if (countsUsage && authReady && (!user || profileReady)) countSettings(settings, Boolean(user));
+  }, [countsUsage, authReady, user, profileReady]);
+
   const handleSpeak = useCallback(
     (params: {
       id: string;
@@ -2651,6 +2675,7 @@ export default function App() {
       const speechText = prepareSpeechText(params.kana, params.originalJp);
       if (!speechText) return;
 
+      count('feature used', { feature: 'listen' });
       setActionNotice(null);
       setSpeakingId(null);
       setSpeakingWordIndex(null);
@@ -4024,6 +4049,7 @@ export default function App() {
 
   const handleInspectWord = useCallback(
     (word: LineWord, dialogue: DialogueEntry) => {
+      count('feature used', { feature: 'word' });
       const lang = lineLanguage(dialogue);
       const translationLang = settings.readerLanguage;
       const target: InspectionTarget = {
@@ -4110,6 +4136,7 @@ export default function App() {
     (target: InspectionTarget) => {
       const id = makeIslandItemId(target.kind, target.kana, target.lang);
       const alreadySaved = savedItemIds.has(id);
+      if (!alreadySaved) count('feature used', { feature: 'save-word' });
       const cleanItem = {
         kind: target.kind,
         kana: target.kana,
@@ -4398,6 +4425,9 @@ export default function App() {
 
       {/* Main Content (with bottom safe padding for fixed mobile tab bar) */}
       <main className="flex-1 w-full max-w-full min-w-0 pb-[max(5rem,var(--tab-bar-height,0px))] sm:pb-0">
+        {(activeView === 'gallery' || (!activeSeries && !chapterData && !loading)) && (
+          <ImproveQuestion onChoose={() => setOptionsOpen('improve')} />
+        )}
         {activeView === 'gallery' ? (
           <Suspense
             fallback={
@@ -4531,11 +4561,17 @@ export default function App() {
                   author={activeSeries?.original_author}
                   original={chapterOriginal}
                   panelLab={readerViewMode === 'panel-lab'}
-                  onPanelLab={(on) => setReaderViewMode(on ? 'panel-lab' : 'stream')}
+                  onPanelLab={(on) => {
+                    if (on) count('feature used', { feature: 'panel-lab' });
+                    setReaderViewMode(on ? 'panel-lab' : 'stream');
+                  }}
                   chapterRead={currentChapterIsRead}
                   onToggleRead={currentChapterId ? () => handleToggleChapterRead(currentChapterId) : undefined}
                   letters={lettersShown(comicLanguage, settings)}
-                  onLetters={(letters) => setSettings((prev) => ({ ...prev, ...withLetters(letters) }))}
+                  onLetters={(letters) => {
+                    count('feature used', { feature: 'letters' });
+                    setSettings((prev) => ({ ...prev, ...withLetters(letters) }));
+                  }}
                   bookmarkCount={activeSeriesBookmarks.length}
                   onOpenBookmarks={() => {
                     setChapterDrawerTab('bookmarks');

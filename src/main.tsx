@@ -7,9 +7,11 @@ import { initNativeApp } from './native/platform';
 import { showMenusIn } from './i18n/menus';
 import { STORE_BUILD } from './native/storeBuild';
 import { getLastActiveProfileId } from './utils/profileStorage';
+import { watchForErrors } from './utils/improve';
 import { menusOf } from './utils/readerState';
 import { loadInitialSettings } from './utils/startSettings';
 
+watchForErrors();
 // Saved comics need their folder URL before the first render. A failure only affects saved comics.
 const storage = initNativeApp().catch((err) => console.error('Comic storage is unavailable:', err));
 // The first screen should not be read out in English and then change. A slow network does not hold it back for long.

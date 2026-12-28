@@ -16,6 +16,7 @@ import { Sheet } from './Sheet';
 import { EnglishText } from '../i18n/EnglishText';
 import { t } from '../i18n/messages';
 import { rich } from '../i18n/rich';
+import { CAN_REPORT } from '../utils/improve';
 
 export type AccountLegalTab = 'account' | 'privacy' | 'terms';
 
@@ -276,47 +277,55 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
 
           {!STORE_BUILD && activeTab === 'privacy' && (
             <EnglishText label={t('Privacy policy')}>
-              <h3 className="text-base font-bold">KanaPanel Privacy Policy</h3>
-              <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
-                Effective Date: December 2026
+              <h3 className="text-base font-bold">KanaPanel Privacy Policy, in short</h3>
+
+              <section className="space-y-1.5">
+                <h4 className="text-sm font-bold">Your account</h4>
+                <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+                  When you sign in with Google, we receive your name, email address, profile photo and account ID. Your settings, reading places, bookmarks and saved words are kept in your account, where only you can read them.
+                </p>
+              </section>
+
+              <section className="space-y-1.5">
+                <h4 className="text-sm font-bold">Your comics</h4>
+                <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+                  Comics you upload are kept on our server at unpublished addresses until you delete them in My comics or delete your account. Signed-in readers can find an upload only if “Share with other readers” was ticked. Pages fetched from a publisher link are cached without your account details.
+                </p>
+              </section>
+
+              <section className="space-y-1.5">
+                <h4 className="text-sm font-bold">Translation, voices and AI</h4>
+                <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+                  When you tap a word, switch on the translation under the comic, ask for speech or convert a comic, those words or pages go to our server and to Google Gemini. In Options you can choose another company or your own computer instead.
+                </p>
+              </section>
+
+              <section className="space-y-1.5">
+                <h4 className="text-sm font-bold">Payments</h4>
+                <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+                  Stripe takes the payment for packs, so we never see your card. We keep which pack was bought and when.
+                </p>
+              </section>
+
+              {CAN_REPORT && (
+                <section className="space-y-1.5">
+                  <h4 className="text-sm font-bold">Error reports and usage counts</h4>
+                  <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+                    These are sent only if you say yes, and you can change that in Options at any time. They never contain your comics, their words or your account. PostHog stores them for us in the EU.
+                  </p>
+                </section>
+              )}
+
+              <section className="space-y-1.5">
+                <h4 className="text-sm font-bold">No ads, no selling</h4>
+                <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+                  KanaPanel has no advertising and never sells your data. You can delete your account and its data at any time under Profile.
+                </p>
+              </section>
+
+              <p className="text-sm font-bold">
+                <a href="/privacy" className="underline">Read the full privacy policy</a>
               </p>
-
-              <section className="space-y-1.5">
-                <h4 className="text-sm font-bold">1. Data We Collect & Per-Profile Isolation</h4>
-                <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                  You can use KanaPanel without an account in Guest mode, where all reading settings, bookmarks, reading progress, and Language Island vocabulary remain strictly on your device. If you choose to sign in, we store your display name, optional profile photo URL, and personal reader data under a private user-scoped database path accessible only by your authenticated profile.
-                </p>
-              </section>
-
-              <section className="space-y-1.5">
-                <h4 className="text-sm font-bold">2. On-Demand Translation & Speech Processing</h4>
-                <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                  When you tap a new word, switch on the translation under the comic, or ask for speech, only that word or the dialogue text of the open chapter is sent to our backend service for translation or audio synthesis. Common word translations and pronunciation audio are cached to minimize repeat requests and work offline. No personal profile identifiers are attached to dictionary or audio lookups.
-                </p>
-              </section>
-
-              <section className="space-y-1.5">
-                <h4 className="text-sm font-bold">3. Cloud AI Credits & Payment Processing</h4>
-                <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                  Every account includes 1 free Cloud AI conversion, and unlimited pre-processed Python uploads for free. If you optionally purchase a Cloud AI credit pack (+2, +5, +10, or +20 comics) to help cover server and AI costs, payment is processed exclusively by Google Play Billing (on Android) or Stripe (on web). KanaPanel never sees or stores your payment card numbers — we only record a verified transaction ID and your updated credit balance.
-                </p>
-              </section>
-
-              <section className="space-y-1.5">
-                <h4 className="text-sm font-bold">Uploaded and Linked Comics</h4>
-                <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                  Comics you upload are kept on our server at unpublished addresses until you delete them in My comics
-                  or delete your account. Pages fetched from a publisher link are cached without your account details.
-                  Read the <a href="/privacy" className="underline">full privacy policy</a>.
-                </p>
-              </section>
-
-              <section className="space-y-1.5">
-                <h4 className="text-sm font-bold">4. No Ads, No Data Selling & Deletion Rights</h4>
-                <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                  KanaPanel does not sell personal information, display third-party behavioral advertising, or track you across other apps or websites. You may clear your local device cache or permanently delete your signed-in account and all synced cloud data at any time from the Profile tab of this dialog.
-                </p>
-              </section>
             </EnglishText>
           )}
 

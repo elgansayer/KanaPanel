@@ -10,12 +10,25 @@ const subscribe = (listener: () => void) => {
 /** How many newer versions of the website arrived since this page was loaded. */
 export const useNewVersions = () => useSyncExternalStore(subscribe, () => newVersions);
 
+let optional = 0;
+
+/** Loads a part that a reader can do without. If a release took it away, the page is not loaded again because of it. */
+export async function loadOptional<T>(load: () => Promise<T>): Promise<T> {
+  optional += 1;
+  try {
+    return await load();
+  } finally {
+    optional -= 1;
+  }
+}
+
 const RELOADED_KEY = 'kanapanel_reloaded_for_update';
 
 /** Registers the service worker, and notices when it brings a new version while the page is open. */
 export function keepWebsiteUpToDate(): void {
   // After a release, this page may ask for a part of the old version that is gone
   window.addEventListener('vite:preloadError', (event) => {
+    if (optional > 0) return;
     const last = Number(sessionStorage.getItem(RELOADED_KEY));
     if (Date.now() - last < 60_000) return;
     sessionStorage.setItem(RELOADED_KEY, String(Date.now()));

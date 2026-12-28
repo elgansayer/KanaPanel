@@ -50,7 +50,7 @@ export function renderNotFoundHtml(): string {
 export function renderPrivacyPolicyHtml(): string {
   return renderLegalLayout(
     'Privacy Policy',
-    'Last updated: December 2026 · For the KanaPanel website at kanapanel.com.',
+    'Last updated: 28 December 2026 · For the KanaPanel website at kanapanel.com, made by Elgan Sayer.',
     `
     <section class="card">
       <strong>Summary:</strong> KanaPanel is an open-source comic reader for accessibility and language study. We collect only the minimum account and study data needed to sync your reading progress, vocabulary cards, and comic uploads. We never sell personal data and never display ads.
@@ -79,19 +79,41 @@ export function renderPrivacyPolicyHtml(): string {
     <ul>
       <li><strong>Google Firebase &amp; Google Cloud:</strong> Authentication, Firestore database hosting, and Gemini AI processing (for OCR, translations of words, sentences and the lines of an open chapter, and text-to-speech pronunciation, when requested by signed-in users).</li>
       <li><strong>Stripe:</strong> Secure payment processing when you choose to purchase an optional Cloud AI credit pack.</li>
+      <li><strong>PostHog:</strong> Error reports, usage counts and problem reports, as described below.</li>
       <li>We do <strong>not</strong> sell, rent, or broker user data to advertisers or third-party data brokers.</li>
     </ul>
 
     <p>Our server runs on rented hosting, and Cloudflare carries traffic between your browser and the server.</p>
 
-    <h2>4. Data Security &amp; Retention</h2>
+    <h2>4. Helping Us to Improve KanaPanel</h2>
+    <p>Error reports and usage counts help us to find faults and to see what readers need. Both are off until KanaPanel has asked you and you have said yes. After that you can turn each one on or off at any time under <strong>Options, Help improve KanaPanel</strong>. KanaPanel works the same without them.</p>
+    <ul>
+      <li><strong>Error reports</strong> say what went wrong in KanaPanel's code and where, with the version of KanaPanel, your system, your browser and the language of the menus.</li>
+      <li><strong>Usage counts</strong> say which languages, settings (such as text size, colours and letters) and features are used, which kind of comic was opened and in which language, and whether a sign-in or a conversion worked.</li>
+    </ul>
+    <p>They never contain your comics or their words, titles or file names, what you search for, your name, your email address or your account ID. They also have no number that would let us recognise you or your device later. Your answer, and the day when your settings were last counted, are kept on your device.</p>
+    <p><strong>Report a problem.</strong> When you use this form, we receive what you write and the technical details that the form shows you. You can leave the details out. Please do not write private things in it.</p>
+    <p>All of this goes to PostHog, a company that stores it for us in the European Union, in Germany, for up to one year. Like any request on the internet, it shows PostHog your IP address, which is not kept. Because the reports have no name or number, we cannot find yours by your account. To have a problem report deleted, tell us its day and what you wrote.</p>
+    <p>KanaPanel uses no cookies for advertising or for counting. What keeps you signed in, and the comics, settings and places saved in your browser, are needed for the website to work.</p>
+
+    <h2>5. Why We May Use Your Data</h2>
+    <ul>
+      <li><strong>To give you what you asked for:</strong> your account, saving your place and words, the online features, and packs you buy.</li>
+      <li><strong>Because you agreed:</strong> error reports and usage counts. You can take this back at any time in the options.</li>
+      <li><strong>Because we have a fair reason:</strong> keeping KanaPanel safe, counting the free conversions, making backups, and dealing with problems and complaints that are reported to us.</li>
+      <li><strong>Because the law asks for it:</strong> records of payments.</li>
+    </ul>
+    <p>Google, Stripe, Cloudflare and the makers of AI can also handle data outside the EU and the UK, for example in the United States. Their contracts use the protection that EU and UK law asks for in that case, such as standard contractual clauses.</p>
+
+    <h2>6. Data Security &amp; Retention</h2>
     <p>All traffic is encrypted in transit over HTTPS/TLS. Private user collections in Firestore are locked to the authenticated owner's verified UID. You may delete individual comics with <strong>Delete comic</strong>, under <strong>More</strong> (…) on the comic, which removes the uploaded files from our server, or permanently delete your entire account and associated data at any time. Our server is backed up every night, and deleted data can stay in those backups for up to 30 days.</p>
     <p>KanaPanel is for people aged 18 and over, because the AI services it uses ask for that.</p>
 
-    <h2>5. Your Rights &amp; Account Deletion</h2>
+    <h2>7. Your Rights &amp; Account Deletion</h2>
+    <p>You can ask for a copy of your data, also in a form that you can take to another service. You can ask us to correct or delete it, to stop using it, or to use less of it. Email <a href="mailto:elgan.sayer@gmail.com">elgan.sayer@gmail.com</a>. You can also complain to your data protection authority. In the UK, that is the <a href="https://ico.org.uk/make-a-complaint/">Information Commissioner's Office</a>. In the EU, it is <a href="https://www.edpb.europa.eu/about-edpb/about-edpb/members_en">the one in your country</a>.</p>
     <p>You can delete your account and all synced personal data directly inside KanaPanel under <strong>Account and privacy → Delete my account</strong>, or follow our <a href="/account-deletion">Account &amp; Data Deletion guide</a>.</p>
 
-    <h2>6. Contact &amp; Takedown Requests</h2>
+    <h2>8. Contact &amp; Takedown Requests</h2>
     <p>For privacy questions, data inquiries, or copyright/DMCA takedown requests, please use <strong>Report / DMCA</strong>, under <strong>More</strong> (…) on any shared comic, email <a href="mailto:elgan.sayer@gmail.com">elgan.sayer@gmail.com</a>, or open an issue on the <a href="https://github.com/elgansayer/KanaPanel/issues" rel="noopener noreferrer">KanaPanel GitHub repository</a>.</p>
     `
   );

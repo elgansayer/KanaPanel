@@ -34,6 +34,8 @@ import firebaseConfig from '../firebase-applet-config.json';
 import { clearNativeGoogleSession, getNativeGoogleCredential } from './native/nativeAuth';
 import { isNativeApp } from './native/platform';
 import { resolveFirebaseAuthDomain } from './utils/authHelpers';
+import { alreadyReported, count, reportError } from './utils/improve';
+import { errorCode } from './utils/improveRules';
 import { clearOwnKeys } from './utils/ownKeys';
 
 const viteEnv = (import.meta as { env?: Record<string, string | undefined> }).env;
@@ -153,7 +155,9 @@ export function handleFirestoreError(
     path,
   };
   console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  reportError('sync', error, { action: operationType, path });
+  // Holds the account, so only the error above is ever reported
+  throw alreadyReported(new Error(JSON.stringify(errInfo)));
 }
 
 let activeSignInPromise: Promise<User | null> | null = null;
@@ -195,6 +199,15 @@ export async function signInWithGoogle(): Promise<User | null> {
   })().finally(() => {
     activeSignInPromise = null;
   });
+  void activeSignInPromise.then(
+    (user) => user && count('sign-in ended', { result: 'ok' }),
+    (err) => {
+      const code = errorCode(err);
+      const stopped = /closed-by-user|cancell?ed/.test(code) || /cancel/i.test(err instanceof Error ? err.message : '');
+      count('sign-in ended', { result: stopped ? 'stopped' : 'failed', code });
+      if (!stopped) reportError('sign-in', err);
+    }
+  );
   return activeSignInPromise;
 }
 

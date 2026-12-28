@@ -5,3 +5,5 @@ import './website.css';
 import { keepWebsiteUpToDate } from '../utils/appUpdate';
 
 keepWebsiteUpToDate();
+// Not needed for the first screen
+void import('./fonts').catch(() => {});

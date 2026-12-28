@@ -1,4 +1,5 @@
 import { getFirebaseAuthHeaders } from '../firebase';
+import { watchConversion, type ConversionKind } from './improve';
 import { ownKeyHeaders } from './ownKeys';
 import { resolveApiUrl } from './profileStorage';
 
@@ -73,6 +74,12 @@ export function askToNotify(): void {
   void Promise.resolve(Notification.requestPermission()).catch(() => {});
 }
 
+const KINDS: Record<string, ConversionKind> = {
+  '/api/upload/cloud-ocr': 'upload',
+  '/api/series/convert-chapter': 'link',
+  '/api/panels/split-chapter': 'panels',
+};
+
 /**
  * Sends a conversion request and reports how many pages are read while it runs.
  * Must be called from a click so the browser may ask whether to show notifications.
@@ -86,6 +93,19 @@ export async function runConversion(
   jobId: string = crypto.randomUUID()
 ): Promise<Response> {
   if (startedByReader) askToNotify();
+  const ownKey = startedByReader && Object.keys(ownKeyHeaders()).length > 0;
+  return watchConversion(KINDS[path] ?? 'panels', { ownKey, startedByReader }, () =>
+    sendConversion(path, init, onProgress, startedByReader, jobId)
+  );
+}
+
+async function sendConversion(
+  path: string,
+  init: { headers?: Record<string, string>; body: BodyInit },
+  onProgress: (progress: ConversionProgress) => void,
+  startedByReader: boolean,
+  jobId: string
+): Promise<Response> {
   const auth = await getFirebaseAuthHeaders();
   onProgress({ done: 0, total: 0 });
   let polling = false;

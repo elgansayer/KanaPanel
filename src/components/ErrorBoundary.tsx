@@ -1,8 +1,11 @@
 import React from 'react';
 import { t } from '../i18n/messages';
+import { CAN_REPORT, reportError } from '../utils/improve';
+import { ReportProblemForm } from './ReportProblem';
 
 interface ErrorBoundaryState {
   hasError: boolean;
+  reporting: boolean;
   message: string;
 }
 
@@ -12,18 +15,20 @@ export class ErrorBoundary extends React.Component<
 > {
   constructor(props: { children: React.ReactNode }) {
     super(props);
-    this.state = { hasError: false, message: '' };
+    this.state = { hasError: false, reporting: false, message: '' };
   }
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
     return {
       hasError: true,
+      reporting: false,
       message: error?.message || 'An unexpected error occurred.',
     };
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
     console.error('KanaPanel ErrorBoundary caught:', error, info);
+    reportError('screen', error, { handled: false });
   }
 
   render() {
@@ -31,7 +36,6 @@ export class ErrorBoundary extends React.Component<
       const isQuota = this.state.message.toLowerCase().includes('quota exceeded');
       return (
         <div
-          role="alert"
           className="min-h-dvh flex items-center justify-center p-6"
           style={{ backgroundColor: 'var(--reader-bg, #000)', color: 'var(--reader-text, #fff)' }}
         >
@@ -42,14 +46,16 @@ export class ErrorBoundary extends React.Component<
               backgroundColor: 'var(--reader-surface, #111)',
             }}
           >
-            <h1 className="text-xl font-bold">
-              {t('Something went wrong')}
-            </h1>
-            <p className="text-sm leading-relaxed opacity-85">
-              {isQuota
-                ? t('KanaPanel had too many readers today. Please try again tomorrow. Saved comics still open.')
-                : t('KanaPanel ran into an error. Loading it again usually helps.')}
-            </p>
+            <div role="alert" className="space-y-4">
+              <h1 className="text-xl font-bold">
+                {t('Something went wrong')}
+              </h1>
+              <p className="text-sm leading-relaxed opacity-85">
+                {isQuota
+                  ? t('KanaPanel had too many readers today. Please try again tomorrow. Saved comics still open.')
+                  : t('KanaPanel ran into an error. Loading it again usually helps.')}
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => window.location.reload()}
@@ -61,6 +67,14 @@ export class ErrorBoundary extends React.Component<
             >
               {t('Load KanaPanel again')}
             </button>
+            {CAN_REPORT &&
+              (this.state.reporting ? (
+                <ReportProblemForm autoFocus />
+              ) : (
+                <button type="button" data-testid="report-problem-btn" onClick={() => this.setState({ reporting: true })} className="button">
+                  {t('Report a problem')}
+                </button>
+              ))}
           </div>
         </div>
       );

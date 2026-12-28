@@ -8,6 +8,7 @@ import { readProcessedComic, unzipComic, type ProcessedComic } from '../utils/pr
 import { deleteUploadedComicFiles } from '../utils/uploadedFiles';
 import { menuLanguageName } from '../i18n/languageNames';
 import { resolveApiUrl } from '../utils/profileStorage';
+import { watchConversion } from '../utils/improve';
 import { ownKeyHeaders, useOwnKey } from '../utils/ownKeys';
 import {
   chapterIdFor,
@@ -203,11 +204,10 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     form.append('chapterTitle', `Chapter ${meta.chapterNumber}`);
     form.append('language', readerLanguage);
     for (const file of files) form.append('files', file, file.name);
-    const res = await fetch(resolveApiUrl('/api/upload/cloud-ocr'), {
-      method: 'POST',
-      headers: { ...(await getFirebaseAuthHeaders()), ...ownKeyHeaders() },
-      body: form,
-    });
+    const headers = { ...(await getFirebaseAuthHeaders()), ...ownKeyHeaders() };
+    const res = await watchConversion('upload', { ownKey: Object.keys(ownKeyHeaders()).length > 0 }, () =>
+      fetch(resolveApiUrl('/api/upload/cloud-ocr'), { method: 'POST', headers, body: form })
+    );
     const payload = (await res.json()) as {
       chapters?: ChapterData[];
       manifestUrl?: string;

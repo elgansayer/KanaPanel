@@ -55,6 +55,12 @@ try {
   page = await phone.open();
   await page.getByRole('heading', { name: /No comics yet|Welcome|KanaPanel/ }).first().waitFor();
   step('a new install opens with no comics');
+  // Only in a build with a PostHog key
+  if (await id('improve-question').count()) {
+    await phone.tap(page, id('improve-no'));
+    await id('improve-question').waitFor({ state: 'detached' });
+    step('the question about error reports goes away after a no');
+  }
 
   // No Google account is signed in here, so nothing can be sold. The app must get an answer and go on.
   // Without a real Play Store, Google's library gives up after 28 seconds.

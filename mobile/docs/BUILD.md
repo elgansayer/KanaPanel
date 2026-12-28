@@ -63,3 +63,7 @@ request that touches it. Before an App Store release you still need:
 1. An Apple Developer Program membership, a signing team and an App Store Connect record.
 2. **Sign in with Apple** beside Google sign-in, or no sign-in at all (App Review guideline 4.8).
 3. A test on a real iPhone. The app has not been run on iOS yet.
+4. A privacy manifest (`PrivacyInfo.xcprivacy`) and the App Store privacy answers. For the error reports and usage counts
+   that a reader says yes to: crash data, other diagnostic data and product interaction, for analytics and app
+   functionality, not linked to the reader and not used for tracking. The data for an account is the same as in
+   [the Play answers](PLAY-CONSOLE-ANSWERS.md).

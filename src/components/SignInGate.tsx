@@ -3,10 +3,12 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import { LogIn } from 'lucide-react';
 import { auth, getFirebaseAuthHeaders, signInWithGoogle, signOutUser } from '../firebase';
 import { formatGoogleSignInError } from '../utils/authHelpers';
+import { CAN_REPORT } from '../utils/improve';
 import { clearOwnKeys } from '../utils/ownKeys';
 import { resolveApiUrl } from '../utils/profileStorage';
 import { useMenuLanguage } from '../i18n/menus';
 import { t } from '../i18n/messages';
+import { ReportProblem } from './ReportProblem';
 
 /** `uid:time` of the last session cookie, so a returning reader does not wait for a new one. */
 const SESSION_STORAGE_KEY = 'kanapanel.session.v1';
@@ -52,6 +54,7 @@ export const ACCOUNT_DELETED_KEY = 'kanapanel.account-deleted';
 export const SignInGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<'checking' | 'signed-out' | 'signed-in'>('checking');
   const [error, setError] = useState<string | null>(null);
+  const [reporting, setReporting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [deleted, setDeleted] = useState(false);
   const userRef = useRef<User | null>(null);
@@ -158,6 +161,12 @@ export const SignInGate: React.FC<{ children: React.ReactNode }> = ({ children }
                   {t(error)}
                 </p>
               )}
+              {error && CAN_REPORT && (
+                <button type="button" data-testid="report-problem-btn" onClick={() => setReporting(true)} className="button">
+                  {t('Report a problem')}
+                </button>
+              )}
+              {reporting && <ReportProblem onClose={() => setReporting(false)} />}
               <p className="text-base leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
                 {t('Your comics, place and settings are saved to your account.')}
               </p>
