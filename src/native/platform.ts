@@ -3,6 +3,7 @@ import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import type { ThemeId } from '../types/reader';
+import { pressEscape } from '../utils/backButton';
 import { initComicStore } from './comicStore';
 
 export const isNativeApp = Capacitor.isNativePlatform();
@@ -18,7 +19,7 @@ export function onNativeBack(goBack: () => boolean): () => void {
   if (!isNativeApp) return () => {};
   const handle = NativeApp.addListener('backButton', () => {
     if (document.querySelector('[role="dialog"]')) {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      pressEscape();
       return;
     }
     if (!goBack()) void NativeApp.minimizeApp();

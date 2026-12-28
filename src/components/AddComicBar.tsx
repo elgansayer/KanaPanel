@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { FileUp } from 'lucide-react';
 import { PUBLISHER_NAMES } from '../utils/gigaviewer';
+import { t } from '../i18n/messages';
 
 const SITES = Object.values(PUBLISHER_NAMES)
   .map((name) => name.replace(/ \(.*/, ''))
@@ -25,7 +26,7 @@ export const AddComicBar: React.FC<AddComicBarProps> = ({ onReadFromLink, onOpen
     try {
       await onReadFromLink(url.trim(), englishTitle.trim());
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'This link could not be opened.');
+      setError(err instanceof Error ? err.message : t('This link could not be opened.'));
     } finally {
       setSubmitting(false);
     }
@@ -45,7 +46,7 @@ export const AddComicBar: React.FC<AddComicBarProps> = ({ onReadFromLink, onOpen
       style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
     >
       <h2 id="add-comic-heading" className="text-lg font-bold">
-        Add a comic
+        {t('Add a comic')}
       </h2>
       <form onSubmit={submit} data-testid="read-link-form" className="space-y-3">
         <div className="flex flex-col sm:flex-row gap-2">
@@ -56,8 +57,8 @@ export const AddComicBar: React.FC<AddComicBarProps> = ({ onReadFromLink, onOpen
             required
             value={url}
             onChange={(e) => setUrl(e.target.value)}
-            placeholder="Paste a chapter link"
-            aria-label="Chapter link"
+            placeholder={t('Paste a chapter link')}
+            aria-label={t('Chapter link')}
             aria-describedby="gallery-link-sites"
             aria-invalid={Boolean(error)}
             className={field}
@@ -68,15 +69,15 @@ export const AddComicBar: React.FC<AddComicBarProps> = ({ onReadFromLink, onOpen
             disabled={submitting}
             data-testid="read-link-submit"
             // Stands out once there is a link to read; until then Continue is the main button
-            className={`button min-h-[52px] whitespace-nowrap ${url ? 'button-main' : ''}`}
+            className={`button min-h-[52px] en:whitespace-nowrap ${url ? 'button-main' : ''}`}
           >
-            {submitting ? 'Opening link...' : 'Read this link'}
+            {submitting ? t('Opening link...') : t('Read this link')}
           </button>
         </div>
         {url && (
           <div className="space-y-1.5">
             <label htmlFor="gallery-en-title" className="block text-base font-bold">
-              English name (optional)
+              {t('English name (optional)')}
             </label>
             <input
               id="gallery-en-title"
@@ -91,7 +92,7 @@ export const AddComicBar: React.FC<AddComicBarProps> = ({ onReadFromLink, onOpen
         )}
         {error && (
           <p role="alert" className="text-base font-bold">
-            {error}
+            {t(error)}
           </p>
         )}
       </form>
@@ -103,13 +104,13 @@ export const AddComicBar: React.FC<AddComicBarProps> = ({ onReadFromLink, onOpen
         className="button w-full sm:w-auto min-h-[52px]"
       >
         <FileUp aria-hidden="true" />
-        Upload a PDF or images
+        {t('Upload a PDF or images')}
       </button>
       <details id="gallery-link-sites" className="text-base leading-relaxed sm:flex-1">
         <summary className="min-h-[48px] inline-flex items-center font-semibold underline underline-offset-4 cursor-pointer">
-          Which links work?
+          {t('Which links work?')}
         </summary>
-        <p>Free chapters on {SITES}. The author and publisher are credited, with a link to the original page.</p>
+        <p>{t('Free chapters on {sites}. The author and publisher are credited, with a link to the original page.', { sites: SITES })}</p>
       </details>
       </div>
     </section>

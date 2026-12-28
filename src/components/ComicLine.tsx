@@ -1,16 +1,8 @@
 import React from 'react';
 import { Bookmark } from 'lucide-react';
 import type { DialogueEntry, ReaderSettings } from '../types/reader';
-import {
-  kanjiWords,
-  lineLanguage,
-  linePronunciation,
-  lineWords,
-  shownTranslation,
-  showsKanji,
-  type LineWord,
-} from '../utils/comicLine';
-import { textDirection } from '../utils/languages';
+import { lineLanguage, linePronunciation, lineText, shownLine, shownTranslation, type LineWord } from '../utils/comicLine';
+import { inLatinLetters, textDirection } from '../utils/languages';
 import {
   getFontCssFamily,
   letterSpacingFor,
@@ -31,7 +23,10 @@ interface ComicLineProps {
   onInspectSentence: (line: DialogueEntry) => void;
 }
 
-/** One line of a comic with words to tap, and under it the pronunciation and the translation if they are on. */
+/**
+ * One line of a comic with words to tap, and under it the pronunciation and the translation if they are on.
+ * When the line is in Latin letters or zhuyin, its own letters are under it instead of the pronunciation.
+ */
 export const ComicLine: React.FC<ComicLineProps> = ({
   line,
   settings,
@@ -42,33 +37,33 @@ export const ComicLine: React.FC<ComicLineProps> = ({
   onInspectSentence,
 }) => {
   const language = lineLanguage(line);
-  // Words with kanji have no reading of their own, so a tap on one opens the sentence
-  const withKanji = showsKanji(line, settings);
-  const words = withKanji
-    ? kanjiWords(line).map((w) => ({ text: w.text, isPunctuation: w.isPunctuation, spaceAfter: false, open: () => onInspectSentence(line) }))
-    : lineWords(line).map((w) => ({ text: w.kana, isPunctuation: w.isPunctuation, spaceAfter: w.spaceAfter, open: () => onInspectWord(w, line) }));
-  const pronunciation = settings.showRomaji ? linePronunciation(line) : '';
+  const { words, lang } = shownLine(line, settings);
+  const small = !settings.showRomaji
+    ? null
+    : lang === language
+      ? { text: linePronunciation(line), lang: inLatinLetters(language) }
+      : { text: lineText(line, settings), lang: language };
   const translation = settings.showTranslation ? shownTranslation(line, settings.readerLanguage) : null;
 
   return (
     <>
       <p
-        lang={language}
-        dir={textDirection(language)}
+        lang={lang}
+        dir={textDirection(lang)}
         data-testid={`${testId}-text`}
         className="reader-dialogue font-normal w-full min-w-0 max-w-full"
         style={{
           fontSize: `${settings.fontSize}px`,
           lineHeight: LINE_HEIGHT_VALUES[settings.lineHeight],
-          letterSpacing: letterSpacingFor(settings, language),
-          fontFamily: getFontCssFamily(settings.fontFamily, language),
+          letterSpacing: letterSpacingFor(settings, lang),
+          fontFamily: getFontCssFamily(settings.fontFamily, lang),
           color: 'var(--reader-text)',
         }}
       >
-        {words.map(({ text, isPunctuation, spaceAfter, open }, i) => {
+        {words.map(({ text, isPunctuation, spaceAfter, word }, i) => {
           const spokenNow = !isPunctuation && spokenWordIndex === i;
           const spokenBefore = !isPunctuation && spokenWordIndex !== null && i < spokenWordIndex;
-          const saved = !withKanji && !isPunctuation && savedItemIds.has(makeIslandItemId('word', text, language));
+          const saved = !isPunctuation && word !== null && savedItemIds.has(makeIslandItemId('word', word.kana, language));
           return (
             <React.Fragment key={i}>
               {isPunctuation ? (
@@ -76,10 +71,10 @@ export const ComicLine: React.FC<ComicLineProps> = ({
               ) : (
                 <button
                   type="button"
-                  onClick={open}
+                  onClick={() => (word ? onInspectWord(word, line) : onInspectSentence(line))}
                   data-spoken-active={spokenNow ? 'true' : undefined}
                   className={`reader-word-btn rounded transition-colors duration-100 hover:underline underline-offset-4 decoration-2 cursor-pointer ${
-                    withKanji ? '' : 'px-0.5 -mx-0.5'
+                    word || spaceAfter ? 'px-0.5 -mx-0.5' : ''
                   }`}
                   style={{
                     backgroundColor: spokenNow ? 'var(--reader-accent)' : undefined,
@@ -101,8 +96,10 @@ export const ComicLine: React.FC<ComicLineProps> = ({
         })}
       </p>
 
-      {pronunciation && (
+      {small?.text && (
         <p
+          lang={small.lang}
+          dir={textDirection(small.lang)}
           data-testid={`${testId}-romaji`}
           className="reader-dialogue font-medium tracking-wide"
           style={{
@@ -111,7 +108,7 @@ export const ComicLine: React.FC<ComicLineProps> = ({
             lineHeight: 1.5,
           }}
         >
-          {pronunciation}
+          {small.text}
         </p>
       )}
 

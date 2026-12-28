@@ -98,8 +98,11 @@ if (usesEmulators) {
   connectFirestoreEmulator(db, '127.0.0.1', 8085);
 }
 
-const testReaderCredential = () =>
-  GoogleAuthProvider.credential(JSON.stringify({ sub: 'test-reader', email: 'reader@example.com', email_verified: true }));
+/** The pretend account of a test. A test with several readers at once gives each a name. */
+const testReaderCredential = () => {
+  const name = localStorage.getItem('test_reader') ?? 'reader';
+  return GoogleAuthProvider.credential(JSON.stringify({ sub: `test-${name}`, email: `${name}@example.com`, email_verified: true }));
+};
 
 export enum OperationType {
   CREATE = 'create',

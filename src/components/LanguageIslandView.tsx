@@ -5,9 +5,12 @@ import { isNativeApp, shareTextFile } from '../native/platform';
 import { Sheet } from './Sheet';
 import { exportLanguageIslandCsv } from '../utils/japaneseLanguage';
 import { stringifyIslandPack, toAnki, toIslandPacks } from '../utils/islandPack';
-import { ENGLISH, JAPANESE, languageLabel, textDirection, titleLanguage } from '../utils/languages';
+import { comicName } from '../utils/gallery';
+import { ENGLISH, inLatinLetters, JAPANESE, textDirection, titleLanguage } from '../utils/languages';
+import { languageLabel } from '../i18n/languageNames';
 import { getFontCssFamily, scalePx } from '../utils/readerState';
 import { LanguageFilter } from './LanguageFilter';
+import { chapterName, t } from '../i18n/messages';
 
 interface LanguageIslandViewProps {
   items: LanguageIslandItem[];
@@ -88,14 +91,14 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
         item.originalJp.toLowerCase().includes(q) ||
         item.romaji.toLowerCase().includes(q) ||
         item.translation.toLowerCase().includes(q) ||
-        item.seriesTitle.toLowerCase().includes(q)
+        comicName(item.seriesTitle).toLowerCase().includes(q)
       );
     });
   }, [items, filter, language, query]);
 
   const downloadFile = (fileName: string, type: string, content: string) => {
     if (isNativeApp) {
-      void shareTextFile(fileName, content).catch(() => setExportError('The export could not be shared.'));
+      void shareTextFile(fileName, content).catch(() => setExportError(t('The export could not be shared.')));
       return;
     }
     const blob = new Blob([content], { type });
@@ -122,7 +125,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
       const packs = toIslandPacks(language ? items.filter((item) => (item.lang ?? JAPANESE) === language) : items, new Date().toISOString());
       setExportError(null);
       if (format === 'anki') downloadFile('kanapanel.anki.txt', 'text/plain;charset=utf-8', toAnki(...packs));
-      else if (isNativeApp && packs.length > 1) setExportError('An island pack has one language. Choose a language first.');
+      else if (isNativeApp && packs.length > 1) setExportError(t('An island pack has one language. Choose a language first.'));
       else {
         for (const pack of packs) {
           const name = pack.language === JAPANESE ? 'kanapanel' : `kanapanel-${pack.language}`;
@@ -130,7 +133,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
         }
       }
     } catch (error) {
-      setExportError(error instanceof Error ? error.message : 'The export could not be made.');
+      setExportError(error instanceof Error ? error.message : t('The export could not be made.'));
     }
   };
 
@@ -147,7 +150,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Language Island</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold ltr:tracking-tight">{t('Language Island')}</h1>
         <button
           type="button"
           onClick={() => {
@@ -162,13 +165,13 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
           ) : (
             <Eye className="w-5 h-5 shrink-0" aria-hidden="true" />
           )}
-          Quiz
+          {t('Quiz')}
         </button>
       </div>
 
       {exportError && (
         <p role="alert" className="text-sm font-semibold" style={{ color: 'var(--reader-text)' }}>
-          {exportError}
+          {t(exportError)}
         </p>
       )}
 
@@ -176,14 +179,14 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
       <div className="flex flex-col sm:flex-row gap-3">
         <div
           role="tablist"
-          aria-label="Filter Language Island items"
+          aria-label={t('Filter Language Island items')}
           className="flex flex-wrap gap-2 sm:shrink-0"
         >
           {(
             [
-              { id: 'all', label: `All (${counts.all})` },
-              { id: 'word', label: `Words (${'word' in counts ? counts.word : counts.words})` },
-              { id: 'sentence', label: `Sentences (${'sentence' in counts ? counts.sentence : counts.sentences})` },
+              { id: 'all', label: t('All ({count})', { count: counts.all }) },
+              { id: 'word', label: t('Words ({count})', { count: 'word' in counts ? counts.word : counts.words }) },
+              { id: 'sentence', label: t('Sentences ({count})', { count: 'sentence' in counts ? counts.sentence : counts.sentences }) },
             ] as { id: FilterMode; label: string }[]
           ).map((tab) => {
             const active = filter === tab.id;
@@ -194,7 +197,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setFilter(tab.id)}
-                className="flex-1 min-h-[48px] px-4 rounded-xl border text-base font-bold whitespace-nowrap tabular-nums"
+                className="flex-1 min-h-[48px] px-4 rounded-xl border text-base font-bold en:whitespace-nowrap tabular-nums"
                 style={{
                   borderColor: active ? 'var(--reader-accent)' : 'var(--reader-border)',
                   backgroundColor: active ? 'var(--reader-accent)' : 'var(--reader-surface)',
@@ -208,9 +211,9 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
         </div>
 
         <label className="relative flex-1 block">
-          <span className="sr-only">Search Language Island</span>
+          <span className="sr-only">{t('Search Language Island')}</span>
           <Search
-            className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            className="w-5 h-5 absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
             style={{ color: 'var(--reader-text-muted)' }}
             aria-hidden="true"
           />
@@ -218,8 +221,8 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search"
-            className="w-full min-h-[48px] pl-11 pr-4 rounded-xl border text-base"
+            placeholder={t('Search')}
+            className="w-full min-h-[48px] ps-11 pe-4 rounded-xl border text-base"
             style={{
               backgroundColor: 'var(--reader-surface)',
               borderColor: 'var(--reader-text-muted)',
@@ -236,7 +239,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
             className="button self-start shrink-0"
           >
             <Download className="w-5 h-5 shrink-0" aria-hidden="true" />
-            Export
+            {t('Export')}
           </button>
         )}
       </div>
@@ -246,12 +249,12 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
       )}
 
       {exporting && (
-        <Sheet bar label="Export" testId="island-export" onClose={() => setExporting(false)}>
+        <Sheet bar label={t('Export')} testId="island-export" onClose={() => setExporting(false)}>
           {(
             [
-              ['Anki', 'Cards for the Anki app', () => handleExportPack('anki')],
-              ['CSV', 'For Excel or Google Sheets', handleExportCsv],
-              ['Island pack', 'For Shima Sanpo and Renshuu Islands', () => handleExportPack('pack')],
+              ['Anki', t('Cards for the Anki app'), () => handleExportPack('anki')],
+              ['CSV', t('For Excel or Google Sheets'), handleExportCsv],
+              [t('Island pack'), t('For Shima Sanpo and Renshuu Islands'), () => handleExportPack('pack')],
             ] as const
           ).map(([name, detail, run]) => (
             <button
@@ -261,7 +264,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                 run();
                 setExporting(false);
               }}
-              className="w-full min-h-[60px] px-4 py-2 rounded-xl border text-left"
+              className="w-full min-h-[60px] px-4 py-2 rounded-xl border text-start"
               style={rowStyle}
             >
               <span className="block text-base font-bold">{name}</span>
@@ -284,7 +287,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
             color: 'var(--reader-text-muted)',
           }}
         >
-          <p className="text-base font-semibold">Loading your Language Island...</p>
+          <p className="text-base font-semibold">{t('Loading your Language Island...')}</p>
         </div>
       ) : items.length === 0 && (serverCounts ? serverCounts.all === 0 : true) ? (
         <div
@@ -294,9 +297,9 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
             borderColor: 'var(--reader-border)',
           }}
         >
-          <p className="text-xl font-bold">Your Language Island is empty</p>
+          <p className="text-xl font-bold">{t('Your Language Island is empty')}</p>
           <p className="text-base max-w-md mx-auto" style={{ color: 'var(--reader-text-muted)' }}>
-            Tap a word or a sentence in a comic, then choose Save.
+            {t('Tap a word or a sentence in a comic, then choose Save.')}
           </p>
           <button
             type="button"
@@ -304,7 +307,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
             className="button button-main"
           >
             <BookOpen className="w-5 h-5" aria-hidden="true" />
-            <span>Read</span>
+            <span>{t('Read')}</span>
           </button>
         </div>
       ) : filteredItems.length === 0 ? (
@@ -316,7 +319,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
             color: 'var(--reader-text-muted)',
           }}
         >
-          Nothing matches.
+          {t('Nothing matches.')}
         </div>
       ) : (
         <div data-testid="island-list" className="grid gap-4 lg:grid-cols-2 items-start">
@@ -338,7 +341,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                     className="text-sm font-bold flex flex-wrap items-center gap-2"
                     style={{ color: 'var(--reader-text-muted)' }}
                   >
-                    <span>{item.kind === 'word' ? 'Word' : 'Sentence'}</span>
+                    <span>{item.kind === 'word' ? t('Word') : t('Sentence')}</span>
                     {languages.length > 1 && (
                       <>
                         <span aria-hidden="true">·</span>
@@ -348,13 +351,13 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                     {item.seriesTitle && (
                       <>
                         <span aria-hidden="true">·</span>
-                        <span>{item.seriesTitle}</span>
+                        <span>{comicName(item.seriesTitle)}</span>
                       </>
                     )}
                     {item.chapterTitle && (
                       <>
                         <span aria-hidden="true">·</span>
-                        <span lang={titleLanguage(item.chapterTitle, lang)}>{item.chapterTitle}</span>
+                        <bdi lang={titleLanguage(item.chapterTitle, lang)}>{chapterName(item.chapterTitle)}</bdi>
                       </>
                     )}
                   </div>
@@ -376,7 +379,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                               kind: item.kind,
                             })
                           }
-                          aria-label={isPlayingHere ? 'Stop' : 'Listen'}
+                          aria-label={isPlayingHere ? t('Stop') : t('Listen')}
                           data-testid={`island-listen-btn-${item.id}`}
                           className="min-h-[48px] min-w-[48px] rounded-xl border inline-flex items-center justify-center shrink-0"
                           style={
@@ -403,7 +406,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onRemoveItem(item.id)}
-                      aria-label={`Remove ${item.kana}`}
+                      aria-label={t('Remove {kana}', { kana: item.kana })}
                       className="min-h-[48px] min-w-[48px] rounded-xl border flex items-center justify-center shrink-0 hover:opacity-80"
                       style={{
                         borderColor: 'var(--reader-border)',
@@ -448,12 +451,14 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                     onClick={() => toggleReveal(item.id)}
                     className="button"
                   >
-                    Show answer
+                    {t('Show answer')}
                   </button>
                 ) : (
                   <div className="space-y-1.5 pt-2 border-t" style={{ borderColor: 'var(--reader-border)' }}>
                     {item.romaji && (
                       <p
+                        lang={inLatinLetters(lang)}
+                        dir="ltr"
                         className="reader-dialogue font-semibold"
                         style={{
                           color: 'var(--reader-text-muted)',
@@ -489,7 +494,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                 className="button"
               >
                 {loadingMore && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
-                <span>{loadingMore ? 'Loading more...' : 'Show more'}</span>
+                <span>{loadingMore ? t('Loading more...') : t('Show more')}</span>
               </button>
             </div>
           )}

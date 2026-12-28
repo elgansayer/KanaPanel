@@ -8,10 +8,10 @@ READ COMFORTABLY
 
 ANY COMIC, IN YOUR LANGUAGE
 • Speech bubbles as clear text under the panel
-• Translate into about 100 languages, such as Thai, Bangla, Hindi, Arabic and Spanish
+• Translate into more than 250 languages, such as Thai, Bangla, Hindi, Arabic and Spanish
 • Comic in your own language? Read it large and hear it, without a translation
 • Comics that mix languages work too
-• Spaces show where each word starts and ends, in Japanese kana, Chinese and Thai
+• Learning new letters? Show the words in kana, kanji or romaji, in Chinese characters, pinyin or zhuyin, in Hangul, Thai or Arabic, or in Latin letters
 • Show the pronunciation or the translation only when you want them
 • Tap a word to see its meaning, or translate a whole speech bubble
 • Choose who translates and speaks: KanaPanel, your phone's own AI, or a company with your own key
@@ -36,7 +36,7 @@ PRIVATE BY DEFAULT
 • Sign in only if you want to sync or use the online AI features
 • Delete your account and its data in the app at any time
 
-The menus of the app are in English.
+The menus are in more than 130 languages.
 
 KanaPanel does not include or download published manga. Only add comics you own or have permission to use.
 

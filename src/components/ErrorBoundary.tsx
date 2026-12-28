@@ -1,4 +1,5 @@
 import React from 'react';
+import { t } from '../i18n/messages';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -42,12 +43,12 @@ export class ErrorBoundary extends React.Component<
             }}
           >
             <h1 className="text-xl font-bold">
-              {isQuota ? 'Database Daily Quota Reached' : 'Something went wrong'}
+              {t('Something went wrong')}
             </h1>
             <p className="text-sm leading-relaxed opacity-85">
               {isQuota
-                ? 'The free Firestore daily quota was reached. Quota resets at midnight Pacific Time. You can still read bundled chapters offline.'
-                : 'KanaPanel ran into an error while syncing your data. Reloading usually fixes this.'}
+                ? t('KanaPanel had too many readers today. Please try again tomorrow. Saved comics still open.')
+                : t('KanaPanel ran into an error. Loading it again usually helps.')}
             </p>
             <button
               type="button"
@@ -58,7 +59,7 @@ export class ErrorBoundary extends React.Component<
                 color: 'var(--reader-accent-fg, #000)',
               }}
             >
-              Reload KanaPanel
+              {t('Load KanaPanel again')}
             </button>
           </div>
         </div>

@@ -6,7 +6,7 @@ import type { ChapterData, CloudQuotaStatus, CreditPackInfo } from '../types/rea
 import { MAX_CLOUD_UPLOAD_PAGES } from '../utils/pdfUploadHelper';
 import { readProcessedComic, unzipComic, type ProcessedComic } from '../utils/processedComic';
 import { deleteUploadedComicFiles } from '../utils/uploadedFiles';
-import { languageName } from '../utils/languages';
+import { menuLanguageName } from '../i18n/languageNames';
 import { resolveApiUrl } from '../utils/profileStorage';
 import { ownKeyHeaders, useOwnKey } from '../utils/ownKeys';
 import {
@@ -35,6 +35,7 @@ import {
   keepUnsavedConversion,
   loadUnsavedConversions,
 } from './unsavedConversions';
+import { plural, t } from '../i18n/messages';
 
 type Method = 'ai' | 'plain' | 'processed';
 
@@ -156,7 +157,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
       setTitle(comic.title);
       setAuthor(comic.author);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'The comic file could not be opened.');
+      setError(err instanceof Error ? err.message : t('The comic file could not be opened.'));
     } finally {
       setBusy(false);
     }
@@ -173,7 +174,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     const pdfs = picked.filter((f) => /\.pdf$/i.test(f.name));
     const images = picked.filter((f) => isPageImage(f.name));
     if (pdfs.length > 0 ? pdfs.length > 1 || images.length > 0 : images.length === 0) {
-      setError('Pick one PDF, or one or more PNG, JPG or WebP page images.');
+      setError(t('Pick one PDF, or one or more PNG, JPG or WebP page images.'));
       return;
     }
     // Only AI reading can open a PDF. Nothing is sent before the reader presses Add comic.
@@ -188,7 +189,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     if (made) return made;
     const total = files.reduce((sum, f) => sum + f.size, 0);
     if (files.length > MAX_CLOUD_UPLOAD_PAGES) {
-      throw new Error(`AI reading takes up to ${MAX_CLOUD_UPLOAD_PAGES} pages at a time.`);
+      throw new Error(t('AI reading takes up to {count} pages at a time.', { count: MAX_CLOUD_UPLOAD_PAGES }));
     }
     if (total > MAX_TOTAL_BYTES) {
       throw new Error('AI reading takes up to 30 MB at a time. Add fewer pages.');
@@ -263,11 +264,11 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     const cleanTitle = title.trim().slice(0, 160);
     const chapterNumber = choice.chapterNumber ?? Number(chapter);
     if (method === 'processed' ? !processed : files.length === 0) {
-      return setError(method === 'processed' ? 'Choose the comic file first.' : 'Choose the pages first.');
+      return setError(method === 'processed' ? t('Choose the comic file first.') : t('Choose the pages first.'));
     }
-    if (!cleanTitle) return setError('Enter a title.');
+    if (!cleanTitle) return setError(t('Enter a title.'));
     if (method !== 'processed' && (!Number.isInteger(chapterNumber) || chapterNumber < 1 || chapterNumber > 9999)) {
-      return setError('Enter a chapter number from 1 to 9999.');
+      return setError(t('Enter a chapter number from 1 to 9999.'));
     }
     setBusy(true);
     try {
@@ -294,7 +295,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
           : await savePlainComic(profileId, meta, files)
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'The comic could not be added.');
+      setError(err instanceof Error ? err.message : t('The comic could not be added.'));
     } finally {
       setBusy(false);
     }
@@ -316,26 +317,26 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     loadUnsavedConversions(profileId).length === 0;
 
   return (
-    <Sheet bar form label="Add a comic" testId="add-comic" busy={busy} onClose={onClose}>
+    <Sheet bar form label={t('Add a comic')} testId="add-comic" busy={busy} onClose={onClose}>
       <form onSubmit={submit} className="space-y-5">
         <fieldset className="space-y-2.5" disabled={busy}>
-          <legend className="sr-only">How do you want to read it?</legend>
+          <legend className="sr-only">{t('How do you want to read it?')}</legend>
           {(
             [
               {
                 id: 'plain',
-                label: 'Show the pages',
-                detail: 'Free and offline.',
+                label: t('Show the pages'),
+                detail: t('Free and offline.'),
               },
               {
                 id: 'ai',
-                label: 'Read with AI',
-                detail: `Finds the words and translates them into ${languageName(readerLanguage)}. The pages go to KanaPanel and Google Gemini.`,
+                label: t('Read with AI'),
+                detail: t('Finds the words and translates them into this language: {language}. The pages go to KanaPanel and Google Gemini.', { language: menuLanguageName(readerLanguage) }),
               },
               {
                 id: 'processed',
-                label: 'Processed comic',
-                detail: 'A .kanapanel.zip file made on a computer. Free and offline.',
+                label: t('Processed comic'),
+                detail: t('A .kanapanel.zip file made on a computer. Free and offline.'),
               },
             ] as const
           ).map((option) => (
@@ -370,12 +371,11 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
           ))}
           {pdfNote && (
             <p ref={showMessage} role="status" className="text-base font-bold">
-              A PDF needs AI, so “Read with AI” is now chosen.
+              {t('A PDF needs AI, so “Read with AI” is now chosen.')}
             </p>
           )}
           {method === 'ai' && !hasOwnKey && remaining !== null && Number.isFinite(remaining) && (
-            <p role="status" className="text-base font-bold">
-              AI conversions left: {remaining}
+            <p role="status" className="text-base font-bold">{t('AI conversions left: {remaining}', { remaining })}
             </p>
           )}
         </fieldset>
@@ -396,7 +396,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
             className="button button-main w-full min-h-[52px]"
           >
             <LogIn aria-hidden="true" />
-            Sign in with Google
+            {t('Sign in with Google')}
           </button>
         ) : (
           <>
@@ -416,7 +416,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
                 e.target.value = ''; // Lets the same file be chosen again after an error.
               }}
               className="hidden"
-              aria-label={method === 'processed' ? 'Processed comic file' : 'Comic pages'}
+              aria-label={method === 'processed' ? t('Processed comic file') : t('Comic pages')}
             />
             <button
               type="button"
@@ -428,15 +428,15 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
               <ImagePlus className="w-5 h-5" aria-hidden="true" />
               {method === 'processed'
                 ? processed
-                  ? `${processed.chapters.length} chapter${processed.chapters.length === 1 ? '' : 's'} found`
-                  : 'Choose a .kanapanel.zip file'
+                  ? plural(processed.chapters.length, '{count} chapter found', '{count} chapters found')
+                  : t('Choose a .kanapanel.zip file')
                 : files.length === 0
-                ? 'Choose a PDF or images'
-                : `${files.length} file${files.length === 1 ? '' : 's'} chosen`}
+                ? t('Choose a PDF or images')
+                : plural(files.length, '{count} file chosen', '{count} files chosen')}
             </button>
 
             <label className="block space-y-1.5">
-              <span className="text-base font-bold">Title</span>
+              <span className="text-base font-bold">{t('Title')}</span>
               <input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -447,7 +447,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
             </label>
             <div className={method === 'processed' ? '' : 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,14ch),1fr))] gap-3'}>
               <label className="block space-y-1.5">
-                <span className="text-base font-bold">Author (optional)</span>
+                <span className="text-base font-bold">{t('Author (optional)')}</span>
                 <input
                   value={author}
                   onChange={(e) => setAuthor(e.target.value)}
@@ -458,7 +458,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
               </label>
               {method !== 'processed' && (
                 <label className="block space-y-1.5">
-                  <span className="text-base font-bold">Chapter</span>
+                  <span className="text-base font-bold">{t('Chapter')}</span>
                   <input
                     value={chapter}
                     onChange={(e) => setChapter(e.target.value)}
@@ -471,14 +471,14 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
               )}
             </div>
             <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
-              Only add comics you own or have permission to use.
+              {t('Only add comics you own or have permission to use.')}
             </p>
             <button
               type="submit"
               disabled={busy || noneLeft}
               className="button button-main w-full min-h-[52px]"
             >
-              {busy ? (method === 'ai' ? 'Reading the pages. This can take a minute...' : 'Saving...') : 'Add comic'}
+              {busy ? (method === 'ai' ? t('Reading the pages. This can take a minute...') : t('Saving...')) : t('Add comic')}
             </button>
           </>
         )}
@@ -486,16 +486,16 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
         {noneLeft && (
           <p role="status" className="text-base font-bold">
             {shop
-              ? 'You have no AI conversions left. You can still add page images without AI.'
-              : 'You have used your free AI conversions. We are not trying to make money, but we pay for the AI and the server each time a comic is converted. You can still add page images without AI.'}
+              ? t('You have no AI conversions left. You can still add page images without AI.')
+              : t('You have used your free AI conversions. We are not trying to make money, but we pay for the AI and the server each time a comic is converted. You can still add page images without AI.')}
           </p>
         )}
         {conflict?.form === form && !busy && (
           <div ref={showMessage} role="alert" className="space-y-3 text-base font-bold">
             <p>
               {conflict.chapters.length === 1
-                ? `This comic already has chapter ${conflict.chapters[0]}.`
-                : `This comic already has ${conflict.chapters.length} of these chapters.`}
+                ? t('This comic already has chapter {chapterNumber}.', { chapterNumber: conflict.chapters[0] })
+                : t('This comic already has some of these chapters: {count}', { count: conflict.chapters.length })}
             </p>
             {method !== 'processed' && (
               <button
@@ -504,7 +504,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
                 className="w-full min-h-[52px] px-4 rounded-xl border-2"
                 style={fieldStyle}
               >
-                Add as chapter {freeChapter}
+                {t('Add as chapter {chapterNumber}', { chapterNumber: freeChapter })}
               </button>
             )}
             <button
@@ -513,13 +513,13 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
               className="w-full min-h-[52px] px-4 rounded-xl border-2"
               style={fieldStyle}
             >
-              {conflict.chapters.length === 1 ? `Replace chapter ${conflict.chapters[0]}` : 'Replace these chapters'}
+              {conflict.chapters.length === 1 ? t('Replace chapter {chapterNumber}', { chapterNumber: conflict.chapters[0] }) : t('Replace these chapters')}
             </button>
           </div>
         )}
         {error && (
           <p key={error} ref={showMessage} role="alert" className="text-base font-bold">
-            {error}
+            {t(error)}
           </p>
         )}
       </form>

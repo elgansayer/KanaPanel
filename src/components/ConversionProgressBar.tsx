@@ -1,5 +1,6 @@
 import React from 'react';
 import type { ConversionProgress } from '../utils/conversionClient';
+import { t } from '../i18n/messages';
 
 /**
  * Pages read so far. Before the first page is counted, the bar only says that work has started.
@@ -7,11 +8,11 @@ import type { ConversionProgress } from '../utils/conversionClient';
  */
 export const ConversionProgressBar: React.FC<{ progress: ConversionProgress; startingLabel?: string; canLeave?: boolean }> = ({
   progress: { done, total },
-  startingLabel = 'Preparing pages...',
+  startingLabel = t('Preparing pages...'),
   canLeave = false,
 }) => {
   const label =
-    total === 0 ? startingLabel : done < total ? `Read ${done} of ${total} pages` : 'Cutting panels...';
+    total === 0 ? startingLabel : done < total ? t('Pages read: {done} of {total}', { done, total }) : t('Cutting panels...');
   return (
     <div className="space-y-2" data-testid="conversion-progress">
       <p role="status" className="text-sm font-bold tabular-nums">
@@ -19,7 +20,7 @@ export const ConversionProgressBar: React.FC<{ progress: ConversionProgress; sta
       </p>
       <div
         role="progressbar"
-        aria-label="Pages read"
+        aria-label={t('Pages read')}
         aria-valuemin={0}
         aria-valuemax={total || 1}
         aria-valuenow={total ? done : undefined}
@@ -32,8 +33,8 @@ export const ConversionProgressBar: React.FC<{ progress: ConversionProgress; sta
         />
       </div>
       <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
-        A long chapter can take several minutes. You can use another tab, and KanaPanel can notify you when it is
-        ready.{canLeave && ' You can also close this page and come back later.'}
+        {t('A long chapter can take several minutes. You can use another tab, and KanaPanel can notify you when it is ready.')}{' '}
+        {canLeave && t('You can also close this page and come back later.')}
       </p>
     </div>
   );

@@ -11,7 +11,7 @@ import { getCachedAudioBlob, setCachedAudioBlob } from './clientCache';
 import { resolveApiUrl } from './profileStorage';
 import { getFirebaseAuthHeaders } from '../firebase';
 import { DEFAULT_VOICE_URL, MakerError, speakWithLocalServer, speakWithOwnKey } from './makerClient';
-import { cleanLanguage, languageName, speechLocale } from './languages';
+import { cleanLanguage, speechLocale } from './languages';
 import { loadMakers, voicePickId } from './makers';
 import {
   computeWordSyncTimings,
@@ -23,6 +23,8 @@ import {
   type WavSpeechBounds,
   type WordTimingSegment,
 } from './speechSync';
+import { menuLanguageName } from '../i18n/languageNames';
+import { msg, t } from '../i18n/messages';
 
 export interface VoiceOption {
   id: VoiceId;
@@ -32,11 +34,11 @@ export interface VoiceOption {
 }
 
 export const VOICE_OPTIONS: VoiceOption[] = [
-  { id: 'Kore', label: 'Kore', description: 'Clear female voice', genderHint: 'female' },
-  { id: 'Zephyr', label: 'Zephyr', description: 'Warm, calm female voice', genderHint: 'female' },
-  { id: 'Puck', label: 'Puck', description: 'Energetic male voice', genderHint: 'male' },
-  { id: 'Charon', label: 'Charon', description: 'Deep narrator male voice', genderHint: 'male' },
-  { id: 'Fenrir', label: 'Fenrir', description: 'Bold hero male voice', genderHint: 'male' },
+  { id: 'Kore', label: 'Kore', description: msg('Clear female voice'), genderHint: 'female' },
+  { id: 'Zephyr', label: 'Zephyr', description: msg('Warm, calm female voice'), genderHint: 'female' },
+  { id: 'Puck', label: 'Puck', description: msg('Energetic male voice'), genderHint: 'male' },
+  { id: 'Charon', label: 'Charon', description: msg('Deep narrator male voice'), genderHint: 'male' },
+  { id: 'Fenrir', label: 'Fenrir', description: msg('Bold hero male voice'), genderHint: 'male' },
 ];
 
 // `firestore.rules` refuses a `ttsRate` outside these limits.
@@ -231,7 +233,7 @@ function playWithBrowserSpeech(req: SpeechPlaybackRequest): boolean {
         if (typeof ev.charIndex === 'number' && ev.charIndex >= 0) {
           sawBoundary = true;
           stopActiveWordSync();
-          const idx = mapCharIndexToTokenIndex(syncTokens, ev.charIndex);
+          const idx = mapCharIndexToTokenIndex(syncTokens, ev.charIndex, utterance.text);
           reportIdx(idx >= 0 ? idx : null);
         }
       };
@@ -266,7 +268,7 @@ async function playWithDeviceVoice(req: SpeechPlaybackRequest): Promise<void> {
   try {
     await speakOnDevice(req.text, sanitizeSpeechRate(req.rate), req.language);
   } catch (err) {
-    req.onError?.(err instanceof Error ? err.message : 'This phone could not play the sound.');
+    req.onError?.(err instanceof Error ? err.message : msg('This phone could not play the sound.'));
   }
   req.onEnd?.();
 }
@@ -386,7 +388,7 @@ async function playWithChosenMaker(req: SpeechPlaybackRequest, maker: 'own' | 'l
     await playAudioUrl(blobUrl, req, bounds);
   } catch (err) {
     if (controller.signal.aborted) return;
-    req.onError?.(err instanceof MakerError ? err.message : 'This sound could not be played. Please try again.');
+    req.onError?.(err instanceof MakerError ? err.message : msg('This sound could not be played. Please try again.'));
     req.onEnd?.();
   } finally {
     if (activeAbortController === controller) activeAbortController = null;
@@ -397,7 +399,7 @@ async function playWithInstalledVoice(req: SpeechPlaybackRequest): Promise<void>
   if (isNativeApp) {
     await playWithDeviceVoice(req);
   } else if (!playWithBrowserSpeech(req)) {
-    req.onError?.(`This browser has no ${languageName(req.language)} voice. Choose another voice in the options.`);
+    req.onError?.(t('This browser has no voice for this language: {language}. Choose another voice in the options.', { language: menuLanguageName(req.language) }));
     req.onEnd?.();
   }
 }
@@ -432,7 +434,7 @@ export async function playSpeech(req: SpeechPlaybackRequest): Promise<void> {
       await playWithDeviceVoice(req);
       return;
     }
-    const authMessage = 'Sign in with Google to listen.';
+    const authMessage = msg('Sign in with Google to listen.');
     if (req.onAuthRequired) {
       req.onAuthRequired(authMessage);
     } else {
@@ -497,7 +499,7 @@ export async function playSpeech(req: SpeechPlaybackRequest): Promise<void> {
         });
 
         if (res.status === 401) {
-          let message = 'Sign in with Google to play audio for uncached lines.';
+          let message = msg('Sign in with Google to play audio for uncached lines.');
           try {
             const payload = (await res.json()) as { error?: string };
             if (payload.error) message = payload.error;
@@ -508,14 +510,14 @@ export async function playSpeech(req: SpeechPlaybackRequest): Promise<void> {
         }
 
         if (res.status === 429) {
-          let message = 'Audio generation limit reached. Cached clips still play freely.';
+          let message = msg('Audio generation limit reached. Cached clips still play freely.');
           try {
             const payload = (await res.json()) as { error?: string };
             if (payload.error) message = payload.error;
           } catch {
             // default message
           }
-          return { status: 'rate_limited', message: `${message} You can choose another voice in the options.` };
+          return { status: 'rate_limited', message: `${t(message)} ${t('You can choose another voice in the options.')}` };
         }
 
         if (!res.ok || !(res.headers.get('content-type') || '').includes('audio/')) {

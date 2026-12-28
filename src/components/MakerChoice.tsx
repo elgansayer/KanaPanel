@@ -11,7 +11,8 @@ import {
   listServiceVoices,
   MakerError,
 } from '../utils/makerClient';
-import { ENGLISH, isReadersLanguage, JAPANESE, languageName } from '../utils/languages';
+import { ENGLISH, isReadersLanguage, JAPANESE } from '../utils/languages';
+import { menuLanguageName } from '../i18n/languageNames';
 import { modelPickId, saveMakers, savePick, useMakers, voicePickId, type Maker, type MakerSettings } from '../utils/makers';
 import { saveOwnKey, useOwnKey } from '../utils/ownKeys';
 import {
@@ -23,6 +24,8 @@ import {
   type VoiceService,
 } from '../utils/services';
 import { OwnKey } from './OwnKey';
+import { msg, t } from '../i18n/messages';
+import { rich } from '../i18n/rich';
 
 type Kind = 'voice' | 'translation';
 
@@ -33,33 +36,33 @@ interface Option {
 }
 
 const VOICE_MAKERS: Option[] = [
-  { id: 'kanapanel', label: 'KanaPanel', description: 'Free, up to 100 new lines a day. Natural voices.' },
+  { id: 'kanapanel', label: 'KanaPanel', description: msg('Free, up to 100 new lines a day. Natural voices.') },
   {
     id: 'device',
-    label: isNativeApp ? 'This phone' : 'This device',
-    description: 'Free, no limit. Works offline if a voice for the language is installed.',
+    label: isNativeApp ? msg('This phone') : msg('This device'),
+    description: msg('Free, no limit. Works offline if a voice for the language is installed.'),
   },
-  { id: 'own', label: 'My own key', description: 'You pay the company: Gemini, OpenAI, ElevenLabs or Azure.' },
-  { id: 'local', label: 'My computer', description: 'Free. VOICEVOX or AivisSpeech, for Japanese only.' },
+  { id: 'own', label: msg('My own key'), description: msg('You pay the company: Gemini, OpenAI, ElevenLabs or Azure.') },
+  { id: 'local', label: msg('My computer'), description: msg('Free. VOICEVOX or AivisSpeech, for Japanese only.') },
 ];
 
 const TRANSLATION_MAKERS: Option[] = [
-  { id: 'kanapanel', label: 'KanaPanel', description: 'Free, up to 150 new words a day.' },
+  { id: 'kanapanel', label: 'KanaPanel', description: msg('Free, up to 150 new words a day.') },
   {
     id: 'device',
-    label: hasPhoneAi ? 'This phone' : 'This browser',
+    label: hasPhoneAi ? msg('This phone') : msg('This browser'),
     description: hasPhoneAi
-      ? 'Free, no limit. Works offline. Uses the AI in your phone if it has one.'
-      : 'Free, no limit. Less exact for single words.',
+      ? msg('Free, no limit. Works offline. Uses the AI in your phone if it has one.')
+      : msg('Free, no limit. Less exact for single words.'),
   },
-  { id: 'own', label: 'My own key', description: 'You pay the company: Gemini, OpenAI, Claude and others.' },
-  { id: 'local', label: 'My own AI', description: 'Free. Ollama or LM Studio on your computer, or another AI server.' },
+  { id: 'own', label: msg('My own key'), description: msg('You pay the company: Gemini, OpenAI, Claude and others.') },
+  { id: 'local', label: msg('My own AI'), description: msg('Free. Ollama or LM Studio on your computer, or another AI server.') },
 ];
 
 /** The maker's name for buttons and the options menu. */
 export function makerLabel(kind: Kind, makers: MakerSettings): string {
   if (makers[kind] === 'own') return SERVICES[kind === 'voice' ? makers.voiceService : makers.translationService].label;
-  return (kind === 'voice' ? VOICE_MAKERS : TRANSLATION_MAKERS).find((o) => o.id === makers[kind])!.label;
+  return t((kind === 'voice' ? VOICE_MAKERS : TRANSLATION_MAKERS).find((o) => o.id === makers[kind])!.label);
 }
 
 /** Only KanaPanel and Gemini use the voices in `VOICE_OPTIONS`. */
@@ -94,7 +97,7 @@ export const MakerChoice: React.FC<MakerChoiceProps> = ({ kind, language, langua
     <div className="space-y-3">
       <div
         role="group"
-        aria-label={kind === 'voice' ? 'Who reads aloud' : 'Who translates'}
+        aria-label={kind === 'voice' ? t('Who reads aloud') : t('Who translates')}
         className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,17ch),1fr))] gap-2"
       >
         {options.map((option) => {
@@ -106,15 +109,15 @@ export const MakerChoice: React.FC<MakerChoiceProps> = ({ kind, language, langua
               aria-pressed={active}
               data-testid={`${kind}-maker-${option.id}`}
               onClick={() => saveMakers({ [kind]: option.id })}
-              className="min-h-[52px] px-3 py-2 rounded-xl border text-left flex flex-col justify-center"
+              className="min-h-[52px] px-3 py-2 rounded-xl border text-start flex flex-col justify-center"
               style={{
                 borderColor: active ? 'var(--reader-accent)' : 'var(--reader-border)',
                 backgroundColor: active ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
                 color: active ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
               }}
             >
-              <span className="text-sm font-bold leading-tight">{option.label}</span>
-              <span className="text-xs leading-tight mt-0.5">{option.description}</span>
+              <span className="text-sm font-bold leading-tight">{t(option.label)}</span>
+              <span className="text-xs leading-tight mt-0.5">{t(option.description)}</span>
             </button>
           );
         })}
@@ -147,7 +150,7 @@ const ServiceChoice: React.FC<{ kind: Kind; language: string }> = ({ kind, langu
   return (
     <div className="space-y-3">
       <label htmlFor={`${id}-service`} className="block text-sm font-bold">
-        Company
+        {t('Company')}
       </label>
       <select
         id={`${id}-service`}
@@ -166,7 +169,7 @@ const ServiceChoice: React.FC<{ kind: Kind; language: string }> = ({ kind, langu
       {service === 'azure' && (
         <>
           <label htmlFor={`${id}-region`} className="block text-sm font-bold">
-            Azure region
+            {t('Azure region')}
           </label>
           <input
             id={`${id}-region`}
@@ -206,7 +209,7 @@ const PickFrom: React.FC<{
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const id = useId();
-  const name = kind === 'voice' ? 'Voice' : 'Model';
+  const name = kind === 'voice' ? t('Voice') : t('Model');
 
   const load = async () => {
     setBusy(true);
@@ -215,13 +218,18 @@ const PickFrom: React.FC<{
       const items = await list();
       onListed?.();
       setFound(items);
-      if (items.length === 0) setStatus(`Connected, but there is no ${kind === 'voice' ? `${languageName(language)} ` : ''}${name.toLowerCase()} yet. Add one there first.`);
+      if (items.length === 0) 
+        setStatus(
+          kind === 'voice'
+            ? t('Connected, but there is no voice for this language yet: {language}. Add one there first.', { language: menuLanguageName(language) })
+            : t('Connected, but there is no model yet. Add one there first.')
+        );
       else {
         if (!items.some((item) => item.id === pick?.id)) savePick(at, items[0]);
-        setStatus('Connected.');
+        setStatus(t('Connected.'));
       }
     } catch (err) {
-      setStatus(err instanceof MakerError ? err.message : 'The answer could not be read. Check the address.');
+      setStatus(err instanceof MakerError ? err.message : t('The answer could not be read. Check the address.'));
     } finally {
       setBusy(false);
     }
@@ -237,7 +245,7 @@ const PickFrom: React.FC<{
     <div className="space-y-3">
       {status && (
         <p role="status" data-testid={`${kind}-status`} className="text-sm font-bold break-words">
-          {status}
+          {t(status)}
         </p>
       )}
       {(pick || found.length > 0) && (
@@ -271,7 +279,7 @@ const PickFrom: React.FC<{
           className="min-h-[48px] px-5 rounded-xl text-sm font-bold"
           style={accent}
         >
-          {busy ? 'Connecting…' : (button ?? `Show all ${name.toLowerCase()}s`)}
+          {busy ? t('Connecting…') : (button ?? (kind === 'voice' ? t('Show all voices') : t('Show all models')))}
         </button>
       )}
     </div>
@@ -296,13 +304,16 @@ const LocalServer: React.FC<{ kind: Kind }> = ({ kind }) => {
     <div className="space-y-3">
       <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
         {isNativeApp
-          ? 'The program runs on your computer. Your phone needs an https address for it, for example from Tailscale. '
-          : 'The program must be running. The browser may ask if KanaPanel can reach your local network. '}
-        In its settings, allow <span className="font-bold break-all">{window.location.origin}</span>. The text goes only
-        to the address you enter.
+          ? t('The program runs on your computer. Your phone needs an https address for it, for example from Tailscale.')
+          : t('The program must be running. The browser may ask if KanaPanel can reach your local network.')}{' '}
+        {rich(
+          'In its settings, allow <b>{address}</b>. The text goes only to the address you enter.',
+          { b: (inner) => <span className="font-bold break-all">{inner}</span> },
+          { address: window.location.origin }
+        )}
       </p>
       <label htmlFor={`${id}-address`} className="block text-sm font-bold">
-        {kind === 'voice' ? 'Voice' : 'AI'} server address
+        {kind === 'voice' ? t('Voice server address') : t('AI server address')}
       </label>
       <input
         id={`${id}-address`}
@@ -320,7 +331,7 @@ const LocalServer: React.FC<{ kind: Kind }> = ({ kind }) => {
       {kind === 'translation' && (
         <>
           <label htmlFor={`${id}-key`} className="block text-sm font-bold">
-            Key, if the server needs one
+            {t('Key, if the server needs one')}
           </label>
           <input
             id={`${id}-key`}
@@ -335,7 +346,7 @@ const LocalServer: React.FC<{ kind: Kind }> = ({ kind }) => {
         </>
       )}
       {/* These voice servers speak only Japanese */}
-      <PickFrom kind={kind} language={JAPANESE} list={list} button="Connect" />
+      <PickFrom kind={kind} language={JAPANESE} list={list} button={t('Connect')} />
     </div>
   );
 };
@@ -347,20 +358,20 @@ const PhoneTranslation: React.FC<LanguagePair> = ({ source, target }) => {
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(
-    () => PhoneAi.status({ source, target }).then(setStatus, () => setError('The phone did not say what it can do. Restart the app and try again.')),
+    () => PhoneAi.status({ source, target }).then(setStatus, () => setError(t('The phone did not say what it can do. Restart the app and try again.'))),
     [source, target]
   );
   useEffect(() => void refresh(), [refresh]);
 
   const download = async (what: 'ai' | 'translator') => {
-    setBusy('Downloading…');
+    setBusy(t('Downloading…'));
     setError(null);
-    const progress = await PhoneAi.addListener('progress', ({ percent }) => setBusy(`Downloading… ${percent}%`));
+    const progress = await PhoneAi.addListener('progress', ({ percent }) => setBusy(t('Downloading… {percent}%', { percent })));
     try {
       await (what === 'ai' ? PhoneAi.downloadAi() : PhoneAi.downloadTranslator({ source, target }));
       window.dispatchEvent(new Event(TRANSLATOR_READY));
     } catch {
-      setError('The download stopped. Check your connection and free space, and try again.');
+      setError(t('The download stopped. Check your connection and free space, and try again.'));
     }
     await progress.remove();
     await refresh();
@@ -382,7 +393,7 @@ const PhoneTranslation: React.FC<LanguagePair> = ({ source, target }) => {
 
   // As in `translateOnDevice`
   const aiTranslates = (source === JAPANESE && target === ENGLISH) || status?.translator === 'none';
-  const pair = `${languageName(source)} to ${languageName(target)}`;
+  const pair = t('{from} to {to}', { from: menuLanguageName(source), to: menuLanguageName(target) });
 
   return (
     <div className="space-y-3" data-testid="phone-translation">
@@ -390,22 +401,22 @@ const PhoneTranslation: React.FC<LanguagePair> = ({ source, target }) => {
         <p role="status" className="text-sm font-bold">
           {busy ??
             (aiTranslates && status.ai === 'ready'
-              ? `Ready. Your phone's own AI translates ${pair}.`
+              ? t("Ready. Your phone's own AI translates: {pair}", { pair })
               : status.translator === 'ready'
-                ? `Ready. The offline translator translates ${pair}.`
+                ? t('Ready. The offline translator translates: {pair}', { pair })
                 : status.translator === 'download' || (aiTranslates && status.ai === 'download')
-                  ? `Download a translator once. After that ${pair} works offline.`
-                  : `This phone cannot translate ${pair}. Choose another translator.`)}
+                  ? t('Download a translator once. After that, this works offline: {pair}', { pair })
+                  : t('Choose another translator. This phone cannot translate: {pair}', { pair }))}
         </p>
       )}
       {error && (
         <p role="alert" className="text-sm font-bold">
-          {error}
+          {t(error)}
         </p>
       )}
-      {aiTranslates && status?.ai === 'download' && button('ai', "Download your phone's AI (large, best with Wi-Fi)")}
+      {aiTranslates && status?.ai === 'download' && button('ai', t("Download your phone's AI (large, best with Wi-Fi)"))}
       {status?.translator === 'download' &&
-        button('translator', aiTranslates && status.ai === 'ready' ? 'Add the offline translator for when the AI is busy (about 30 MB)' : `Download the offline translator (about ${target === ENGLISH ? 30 : 60} MB)`)}
+        button('translator', aiTranslates && status.ai === 'ready' ? t('Add the offline translator for when the AI is busy (about 30 MB)') : t('Download the offline translator (about {size} MB)', { size: target === ENGLISH ? 30 : 60 }))}
     </div>
   );
 };

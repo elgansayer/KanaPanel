@@ -10,7 +10,7 @@ import { LANGUAGES, STORIES } from './gallery-stories.mjs';
 const root = path.resolve(import.meta.dirname, '../..');
 const out = path.join(root, 'public/gallery');
 /** Increase it when words change, so that a copy saved on a phone is replaced. */
-const UPDATED_AT = Date.UTC(2026, 11, 28);
+const UPDATED_AT = Date.UTC(2026, 11, 28, 12);
 const plain = (text) => text.replaceAll('|', '');
 
 /** One bubble as the reader reads it, with its translations into the other languages of the gallery. */

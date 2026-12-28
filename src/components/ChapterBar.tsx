@@ -12,8 +12,10 @@ import {
   RectangleHorizontal,
   type LucideIcon,
 } from 'lucide-react';
-import { JAPANESE, titleLanguage } from '../utils/languages';
+import { titleLanguage } from '../utils/languages';
+import { letterChoices, type Letters } from '../utils/letters';
 import { Sheet } from './Sheet';
+import { chapterName, t } from '../i18n/messages';
 
 interface ChapterBarProps {
   seriesTitle: string;
@@ -29,8 +31,9 @@ interface ChapterBarProps {
   onPanelLab: (on: boolean) => void;
   chapterRead: boolean;
   onToggleRead?: () => void;
-  showsOriginalJp: boolean;
-  onToggleOriginalJp: () => void;
+  /** The letters that the comic is shown in. */
+  letters: Letters;
+  onLetters: (letters: Letters) => void;
   bookmarkCount: number;
   onOpenBookmarks: () => void;
   onOpenChapters: () => void;
@@ -54,8 +57,8 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
   onPanelLab,
   chapterRead,
   onToggleRead,
-  showsOriginalJp,
-  onToggleOriginalJp,
+  letters,
+  onLetters,
   bookmarkCount,
   onOpenBookmarks,
   onOpenChapters,
@@ -70,7 +73,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
     color: 'var(--reader-accent-fg)',
   };
   const plain = { borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' };
-  const row = 'w-full min-h-[56px] px-4 py-2 rounded-xl border text-base font-bold flex items-center gap-3 text-left disabled:opacity-50';
+  const row = 'w-full min-h-[56px] px-4 py-2 rounded-xl border text-base font-bold flex items-center gap-3 text-start disabled:opacity-50';
   const item = (Icon: LucideIcon, label: string, testId: string, onClick: () => void, on?: boolean) => (
     <button
       type="button"
@@ -88,8 +91,8 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
     </button>
   );
   const layouts = [
-    { on: !panelLab, Icon: GalleryVertical, label: 'Scroll', testId: 'reader-mode-stream', choose: () => onPanelLab(false) },
-    { on: panelLab, Icon: RectangleHorizontal, label: 'Panel Lab', testId: 'reader-mode-panel-lab', choose: () => onPanelLab(true) },
+    { on: !panelLab, Icon: GalleryVertical, label: t('Scroll'), testId: 'reader-mode-stream', choose: () => onPanelLab(false) },
+    { on: panelLab, Icon: RectangleHorizontal, label: t('Panel Lab'), testId: 'reader-mode-panel-lab', choose: () => onPanelLab(true) },
   ];
   const other = panelLab ? layouts[0] : layouts[1];
 
@@ -100,7 +103,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
         data-testid="open-chapters-btn"
         aria-haspopup="dialog"
         onClick={onOpenChapters}
-        className="flex-1 min-w-0 min-h-[52px] flex items-center gap-2 text-left"
+        className="flex-1 min-w-0 min-h-[52px] flex items-center gap-2 text-start"
       >
         <span className="min-w-0">
           <span className="block text-sm truncate" style={{ color: 'var(--reader-text-muted)' }}>
@@ -115,16 +118,16 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
             className="text-lg sm:text-2xl font-bold leading-tight line-clamp-2 break-words"
             style={chapterTitleStyle}
           >
-            {chapterTitle}
+            <bdi>{chapterName(chapterTitle)}</bdi>
           </span>
         </span>
         <ChevronDown className="w-5 h-5 shrink-0" aria-hidden="true" />
-        <span className="sr-only">Choose a chapter</span>
+        <span className="sr-only">{t('Choose a chapter')}</span>
       </button>
 
       <div
         role="group"
-        aria-label="Layout"
+        aria-label={t('Layout')}
         className="hidden sm:flex items-center p-1 rounded-xl border shrink-0"
         style={plain}
       >
@@ -135,7 +138,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
             data-testid={testId}
             aria-pressed={on}
             onClick={choose}
-            className="min-h-[48px] px-3.5 rounded-lg text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap"
+            className="min-h-[48px] px-3.5 rounded-lg text-sm font-bold inline-flex items-center gap-2 en:whitespace-nowrap"
             style={on ? accent : undefined}
           >
             <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -146,7 +149,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
       <button
         type="button"
         data-testid="reader-mode-switch"
-        aria-label={`Switch to ${other.label}`}
+        aria-label={t('Switch to {label}', { label: other.label })}
         onClick={other.choose}
         className="sm:hidden min-h-[52px] min-w-[52px] rounded-xl border flex items-center justify-center shrink-0"
         style={plain}
@@ -156,7 +159,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
       <button
         type="button"
         data-testid="chapter-more-btn"
-        aria-label="More"
+        aria-label={t('More')}
         aria-haspopup="dialog"
         onClick={() => setMoreOpen(true)}
         className="min-h-[52px] min-w-[52px] rounded-xl border flex items-center justify-center shrink-0"
@@ -167,16 +170,15 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
 
       {moreOpen && (
         <Sheet
-          label="About this chapter"
-          closeLabel="Close"
+          label={t('About this chapter')}
+          closeLabel={t('Close')}
           testId="chapter-more"
           onClose={() => setMoreOpen(false)}
           heading={
             <>
               <h2 className="text-xl font-bold leading-snug break-words">{seriesTitle}</h2>
               {author && (
-                <p data-testid="reader-credit" className="text-base">
-                  By {author}
+                <p data-testid="reader-credit" className="text-base">{t('By {author}', { author })}
                 </p>
               )}
             </>
@@ -184,21 +186,19 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
         >
           <div className="space-y-2">
             {item(other.Icon, other.label, 'chapter-more-layout', other.choose)}
-            {language === JAPANESE &&
-              item(
-                Languages,
-                showsOriginalJp ? 'Show spaced kana' : 'Show original Japanese',
-                'toggle-original-jp-btn',
-                onToggleOriginalJp
-              )}
+            {letterChoices(language)
+              .filter(({ id }) => id !== letters)
+              .map(({ id, label }) => (
+                <React.Fragment key={id}>{item(Languages, t('Letters: {letters}', { letters: t(label) }), `letters-${id}`, () => onLetters(id))}</React.Fragment>
+              ))}
             {onToggleRead &&
-              item(chapterRead ? CheckCircle2 : Circle, chapterRead ? 'Read' : 'Mark as read', 'toggle-chapter-read-btn', onToggleRead, chapterRead)}
-            {bookmarkCount > 0 && item(Bookmark, `Bookmarks (${bookmarkCount})`, 'open-bookmarks-drawer-btn', onOpenBookmarks)}
-            {onFindChapters && !findingChapters && item(RefreshCw, 'Look for chapters', 'reader-auto-scrape-btn', onFindChapters)}
+              item(chapterRead ? CheckCircle2 : Circle, chapterRead ? t('Already read') : t('Mark as read'), 'toggle-chapter-read-btn', onToggleRead, chapterRead)}
+            {bookmarkCount > 0 && item(Bookmark, t('Bookmarks ({count})', { count: bookmarkCount }), 'open-bookmarks-drawer-btn', onOpenBookmarks)}
+            {onFindChapters && !findingChapters && item(RefreshCw, t('Look for chapters'), 'reader-auto-scrape-btn', onFindChapters)}
             {original && (
               <a href={original.url} target="_blank" rel="noopener noreferrer" className={row} style={plain}>
                 <ExternalLink className="w-5 h-5 shrink-0" aria-hidden="true" />
-                <span className="min-w-0">Read the original on {original.publisher}</span>
+                <span className="min-w-0">{t('Read the original on {publisher}', { publisher: original.publisher })}</span>
               </a>
             )}
           </div>

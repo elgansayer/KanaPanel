@@ -24,7 +24,8 @@ While a content rating or data safety change waits, the console switches *Save f
 changes can only be sent together.
 
 - [x] Google published 1.2.0 on the closed test, with its store text, content rating and data safety answers.
-- [ ] 1.3.0 (10300) for the closed test, with the new store name, text and pictures.
+- [ ] 1.4.0 (10400) for the closed test, with the new store name, text and pictures. It takes the place of 1.3.0 (10300), which was
+      never sent for review.
 - [ ] 12 testers stay opted in for 14 days in a row. Then apply for production.
 
 ## Publishing a version
@@ -120,3 +121,22 @@ with printed letters. Handwritten letters and real books were not tried.
 
 Not tested: the phone's own translator for the new languages on a real phone, voices for languages that are not
 installed, TalkBack, and iOS.
+
+## Tested on 1.4.0 (10400)
+
+`npm run test:android` with the debug build on Android 15 and 17: as for 1.3.0, and a new install on a Thai and on an
+Arabic phone with 200% text and without internet. Menus are in that language, a free comic opens, its words can be shown in
+Latin letters, and Back goes from a page of the options to their menu.
+The exact bundle, as one APK, passed the same test on Android 15.
+
+`npm run test:signed-in menus` opened every screen in all 134 languages of the menus with 200% text: nothing is cut off and
+no English is left, except names. The same comic was shown in kana, kanji, rōmaji, Chinese characters, pinyin, zhuyin, Hangul,
+Thai, Arabic and Latin letters.
+
+With the real Gemini, `gemini-helium` read 56 lines in Arabic, Bangla, Hindi, Japanese, Korean, Thai and Chinese, and gave one
+sound for each word in every line. The other languages were not tried with real pages.
+
+The menus are translated by AI. Nobody who speaks these languages has read them yet. The less common a language is, the more
+mistakes there may be; *Menus in English* in the options is there for that.
+
+Not tested: as for 1.3.0.

@@ -1,3 +1,5 @@
+import { t } from '../i18n/messages';
+
 export const MAX_CLOUD_UPLOAD_PAGES = 40;
 export const MAX_PDF_BYTES = 35 * 1024 * 1024; // 35 MB
 export const MAX_RAW_IMAGE_BYTES = 12 * 1024 * 1024; // 12 MB per image
@@ -64,7 +66,7 @@ export function classifyCloudUploadFiles(files: UploadFileDescriptor[]): CloudUp
   if (!Array.isArray(files) || files.length === 0) {
     return {
       ok: false,
-      error: 'Please select a PDF manga chapter or manga page images (.png, .jpg, .webp).',
+      error: 'Please select a PDF of a comic or images of its pages (.png, .jpg, .webp).',
     };
   }
 
@@ -81,7 +83,7 @@ export function classifyCloudUploadFiles(files: UploadFileDescriptor[]): CloudUp
       if (f.size > MAX_PDF_BYTES) {
         return {
           ok: false,
-          error: `PDF "${name}" exceeds the ${Math.round(MAX_PDF_BYTES / (1024 * 1024))} MB limit.`,
+          error: t('This PDF is too large: {name}. The limit is {size} MB.', { name, size: Math.round(MAX_PDF_BYTES / (1024 * 1024)) }),
         };
       }
       pdfIndices.push(i);
@@ -89,7 +91,7 @@ export function classifyCloudUploadFiles(files: UploadFileDescriptor[]): CloudUp
       if (f.size > MAX_RAW_IMAGE_BYTES) {
         return {
           ok: false,
-          error: `Image "${name}" exceeds the ${Math.round(MAX_RAW_IMAGE_BYTES / (1024 * 1024))} MB limit.`,
+          error: t('This image is too large: {name}. The limit is {size} MB.', { name, size: Math.round(MAX_RAW_IMAGE_BYTES / (1024 * 1024)) }),
         };
       }
       imageEntries.push({ idx: i, name });
@@ -101,14 +103,14 @@ export function classifyCloudUploadFiles(files: UploadFileDescriptor[]): CloudUp
   if (unsupportedNames.length > 0) {
     return {
       ok: false,
-      error: `Unsupported file type: ${unsupportedNames.slice(0, 3).join(', ')}. Upload a .pdf or .png/.jpg/.webp manga pages.`,
+      error: t('KanaPanel cannot read this kind of file: {names}. Choose a .pdf, or .png, .jpg or .webp pages.', { names: unsupportedNames.slice(0, 3).join(', ') }),
     };
   }
 
   if (pdfIndices.length > 0 && imageEntries.length > 0) {
     return {
       ok: false,
-      error: 'Please upload either a single PDF file OR manga page images (not both together).',
+      error: 'Please upload either a single PDF file OR page images (not both together).',
     };
   }
 
@@ -133,7 +135,7 @@ export function classifyCloudUploadFiles(files: UploadFileDescriptor[]): CloudUp
   if (imageEntries.length > MAX_CLOUD_UPLOAD_PAGES) {
     return {
       ok: false,
-      error: `Too many pages (${imageEntries.length}). Upload up to ${MAX_CLOUD_UPLOAD_PAGES} manga pages per chapter.`,
+      error: t('Too many pages: {count}. A chapter can have up to {limit}.', { count: imageEntries.length, limit: MAX_CLOUD_UPLOAD_PAGES }),
     };
   }
 

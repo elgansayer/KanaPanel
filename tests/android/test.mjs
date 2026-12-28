@@ -1,5 +1,5 @@
 // Uses the real Android app in an emulator, with real touches: adding a comic, reading, saving, no
-// internet, restarting, turning the phone, 200% text, the back button and a damaged file.
+// internet, restarting, turning the phone, 200% text, other languages, the back button and a damaged file.
 //   npm run test:android              Android 15 and 17, with the debug build
 //   npm run test:android -- 35 x.apk  one version, with another build
 // Needs the app: npm run sync:mobile && (cd android && ./gradlew assembleDebug)
@@ -179,6 +179,50 @@ try {
   await fits('a word at 200% text');
   phone.shell('settings put system font_scale 1.0');
   step('at 200% text every page fits');
+
+  // A new install on a phone in another language, without internet
+  phone.shell('settings put system font_scale 2.0');
+  online(false);
+  for (const [language, direction] of [['th', 'ltr'], ['ar', 'rtl']]) {
+    await phone.close();
+    phone.shell(`pm clear ${APP}`);
+    phone.shell(`cmd locale set-app-locales ${APP} --user 0 --locales ${language}`);
+    page = await phone.open();
+    await page.locator(`html[lang="${language}"][dir="${direction}"]`).waitFor({ state: 'attached' });
+    const messages = await page.evaluate((code) => fetch(`/menus/${code}.json`).then((res) => res.json()), language);
+    await fits(`the first screen in ${language} at 200% text`);
+    await nav(messages['My comics']).click();
+    await fits(`My comics in ${language} at 200% text`);
+    await phone.tap(page, page.locator(`[data-testid="comic-free-lost-hat-${language}"]`).getByRole('button').first());
+    // A picture that is on the phone is there at once, and must not stay behind "Loading"
+    await page.waitForFunction(() => [...document.querySelectorAll('article img')].some((i) => i.src.includes('/gallery/') && getComputedStyle(i).opacity === '1'));
+    await id('reader-mode-switch').click();
+    await phone.tap(page, id('panel-lab-hint').getByRole('button'));
+    await counter('1/5');
+    await phone.swipe(page, id('panel-lab-swipe-stage'), -220);
+    await counter('2/5');
+    back(); // out of the full screen
+    await nav(messages.Options).click();
+    await id('options-text').filter({ visible: true }).click();
+    await id('letters-latin').filter({ visible: true }).click();
+    await fits(`the text options in ${language} at 200% text`);
+    await id('options-back').filter({ visible: true }).click();
+    await id('options-translation').filter({ visible: true }).click();
+    await fits(`the language options in ${language} at 200% text`);
+    await id('menus-in-english').filter({ visible: true }).click();
+    await page.locator('html[lang="en"][dir="ltr"]').waitFor({ state: 'attached' });
+    back(); // from the page to the menu of the options
+    await id('options-text').filter({ visible: true }).waitFor();
+    back();
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await phone.tap(page, page.locator('[data-testid^="panel-bubble-hotspot-"]').filter({ visible: true }).first());
+    await words().waitFor();
+    assert.equal(await words().evaluate((el) => el.closest('[lang]').lang), `${language}-Latn`);
+  }
+  phone.shell(`cmd locale set-app-locales ${APP} --user 0 --locales`);
+  phone.shell('settings put system font_scale 1.0');
+  online(true);
+  step('on a Thai and on an Arabic phone the menus are Thai and Arabic from the start, also without internet, and comics can be shown in Latin letters');
 
   assert.deepEqual(phone.crashes(), []);
   step('no crashes');

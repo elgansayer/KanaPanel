@@ -337,7 +337,7 @@ test('the account accepts every text size and language that the app can save', (
   assert.ok(rules.includes(`s.fontSize <= ${MAX_FONT_SIZE}`));
   const pattern = /function isLanguage\([\s\S]*?matches\('([^']+)'\)/.exec(rules)?.[1];
   assert.ok(pattern);
-  for (const code of [...readerLanguages('en'), 'und']) assert.match(code, new RegExp(pattern), code);
+  for (const code of [...Object.values(readerLanguages('en')).flat(), 'und']) assert.match(code, new RegExp(pattern), code);
 });
 
 test('the same letters in two languages are two saved words', () => {

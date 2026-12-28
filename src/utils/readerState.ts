@@ -11,9 +11,10 @@ import type {
   SeriesEntry,
   ThemeId,
 } from '../types/reader';
-import { cleanLanguage, deviceLanguage, ENGLISH, JAPANESE, lettersJoin } from './languages';
+import { cleanLanguage, deviceLanguage, ENGLISH, JAPANESE, lettersJoin, menusFor } from './languages';
 import { ALLOWED_GIGAVIEWER_HOSTS, makeFirestoreSafeId, seriesSlugForEpisodeUrl } from './gigaviewer';
 import { sanitizeSpeechRate, sanitizeVoiceId } from './speech';
+import { msg } from '../i18n/messages';
 
 export { ALLOWED_GIGAVIEWER_HOSTS };
 
@@ -53,13 +54,14 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   ttsVoice: 'Kore',
   ttsRate: 1.0,
   readerLanguage: deviceLanguage(),
+  menusInEnglish: false,
+  letters: 'own',
   panelOrder: 'rtl',
 };
 
 export interface ThemeDefinition {
   id: ThemeId;
   label: string;
-  shortLabel: string;
   description: string;
   themeColor: string;
   previewBg: string;
@@ -70,9 +72,8 @@ export interface ThemeDefinition {
 export const THEME_OPTIONS: ThemeDefinition[] = [
   {
     id: 'dark-hc',
-    label: 'Dark High-Contrast',
-    shortLabel: 'Dark HC',
-    description: 'Pure black background, pure white text',
+    label: msg('Dark High-Contrast'),
+    description: msg('Pure black background, pure white text'),
     themeColor: '#000000',
     previewBg: '#000000',
     previewText: '#FFFFFF',
@@ -80,9 +81,8 @@ export const THEME_OPTIONS: ThemeDefinition[] = [
   },
   {
     id: 'yellow-black',
-    label: 'Yellow on Black',
-    shortLabel: 'Yellow',
-    description: 'Low-vision high contrast yellow text',
+    label: msg('Yellow on Black'),
+    description: msg('Low-vision high contrast yellow text'),
     themeColor: '#000000',
     previewBg: '#000000',
     previewText: '#FFE600',
@@ -90,9 +90,8 @@ export const THEME_OPTIONS: ThemeDefinition[] = [
   },
   {
     id: 'light-hc',
-    label: 'Light High-Contrast',
-    shortLabel: 'Light HC',
-    description: 'Pure white background, pure black text',
+    label: msg('Light High-Contrast'),
+    description: msg('Pure white background, pure black text'),
     themeColor: '#FFFFFF',
     previewBg: '#FFFFFF',
     previewText: '#000000',
@@ -100,9 +99,8 @@ export const THEME_OPTIONS: ThemeDefinition[] = [
   },
   {
     id: 'sepia',
-    label: 'Sepia',
-    shortLabel: 'Sepia',
-    description: 'Warm reduced-glare paper surface',
+    label: msg('Sepia'),
+    description: msg('Warm reduced-glare paper surface'),
     themeColor: '#F5ECD7',
     previewBg: '#F5ECD7',
     previewText: '#231A10',
@@ -125,7 +123,7 @@ export const FONT_OPTIONS: { id: FontFamilyId; label: string; sample: string; cs
   },
   {
     id: 'system-sans',
-    label: 'System Sans',
+    label: msg('System Sans'),
     sample: 'システム標準 — あいう カタカナ',
     cssFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
   },
@@ -242,9 +240,15 @@ export function sanitizeSettings(raw: unknown): ReaderSettings {
     readerLanguage:
       cleanLanguage(obj.readerLanguage) ??
       (DEFAULT_SETTINGS.readerLanguage === JAPANESE ? ENGLISH : DEFAULT_SETTINGS.readerLanguage),
+    menusInEnglish: obj.menusInEnglish === true,
+    letters: obj.letters === 'latin' || obj.letters === 'zhuyin' ? obj.letters : 'own',
     panelOrder: obj.panelOrder === 'ltr' ? 'ltr' : 'rtl',
   };
 }
+
+/** The language of the menus: the reader's own, unless they chose English. */
+export const menusOf = (settings: ReaderSettings): string =>
+  settings.menusInEnglish ? ENGLISH : menusFor(settings.readerLanguage);
 
 export function sanitizeReadChapters(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
@@ -537,7 +541,7 @@ export function validateMangaSeriesInput(input: {
   if (!ALLOWED_GIGAVIEWER_HOSTS.has(host)) {
     return {
       ok: false,
-      error: `Host "${host}" is not on the supported GigaViewer manga site list (e.g. tonarinoyj.jp, shonenjumpplus.com, comic-days.com, kuragebunch.com, sunday-webry.com).`,
+      error: msg('This link is not from a supported site.'),
     };
   }
   const coverRaw = (input.coverImageUrl ?? '').trim().slice(0, 1000);

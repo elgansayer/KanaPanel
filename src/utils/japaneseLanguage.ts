@@ -278,8 +278,8 @@ export const OFFLINE_WORD_GLOSS: Record<string, { kanji?: string; gloss: string 
 };
 
 const PUNCT_ONLY_RE = /^[。、！？…・,.!?:;「」『』（）()\[\]｛｝【】〈〉《》]+$/;
-const CLOSING_OR_TRAILING_PUNCT_RE = /^[。、！？…・,.!?:;」』）)\]｝】〉》]+$/;
-const OPENING_PUNCT_RE = /^[「『（(\[｛【〈《]+$/;
+const CLOSING_OR_TRAILING_PUNCT_RE = /^[。、！？…・,.!?:;」』”’）)\]｝】〉》]+$/;
+const OPENING_PUNCT_RE = /^[「『“‘（(\[｛【〈《]+$/;
 const LEADING_ATTACH_KANA_RE = /^[っッぁぃぅぇぉゃゅょゎァィゥェォャュョヮー〜～―]/;
 const ELONGATION_ONLY_RE = /^[ー〜～―]+$/;
 const SINGLE_REPEATABLE_KANA_RE = /^[あいうえおぁぃぅぇぉアイウエオァィゥェォんンっッー〜～―]$/;
@@ -581,11 +581,15 @@ export function formatSpacedKanaTokens(tokens: ReadonlyArray<{ kana: string }>):
   return out.trim();
 }
 
+/** The words of spaced kana. The AI sometimes leaves out the space after a comma or a full stop. */
+const kanaParts = (spacedKana: string): string[] =>
+  spacedKana.replace(/([、。！？]+)(?=\p{L})/gu, '$1 ').trim().split(/\s+/).filter(Boolean);
+
 /**
  * Normalizes a raw spaced_kana string by healing broken morphemes/screams and fixing punctuation spacing.
  */
 export function normalizeSpacedKana(rawSpacedKana: string): string {
-  const parts = rawSpacedKana.trim().split(/\s+/).filter(Boolean);
+  const parts = kanaParts(rawSpacedKana);
   if (parts.length === 0) return '';
   const healed = normalizeSpacedKanaTokens(parts.map((p) => ({ surface: p, kana: p })));
   return formatSpacedKanaTokens(healed);
@@ -723,7 +727,7 @@ export function kanaTokenToRomaji(token: string): string {
 }
 
 export function kanaToRomaji(spacedKana: string): string {
-  const parts = spacedKana.trim().split(/\s+/).filter(Boolean);
+  const parts = kanaParts(spacedKana);
   const healed = normalizeSpacedKanaTokens(parts.map((part) => ({ surface: part, kana: part })));
   const converted = healed.map((tok) => kanaTokenToRomaji(tok.kana));
   return converted
@@ -780,14 +784,7 @@ export function resolveDialogueTokens(dialogue: DialogueEntry): ResolvedWordToke
           romaji: tok.romaji,
           gloss: tok.gloss,
         }))
-      : dialogue.spaced_kana
-          .trim()
-          .split(/\s+/)
-          .filter(Boolean)
-          .map((part) => ({
-            surface: part,
-            kana: part,
-          }));
+      : kanaParts(dialogue.spaced_kana).map((part) => ({ surface: part, kana: part }));
 
   const healed = normalizeSpacedKanaTokens(rawTokens);
 

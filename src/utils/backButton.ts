@@ -1,6 +1,12 @@
 import { STORE_BUILD } from '../native/storeBuild';
 
 /**
+ * Closes what is on top, as the Escape key does. It is sent to the document, because an event that is sent to the
+ * window itself does not call the capturing listeners first, and then a window closes before the page inside it.
+ */
+export const pressEscape = (): void => void document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+/**
  * Lets the browser's Back button close what lies over the page: a window, or Panel Lab in full screen.
  * While something is open there is one more entry in the history, with the same address. Without it,
  * Back would leave the page behind the window, or the whole website. The phone app uses `onNativeBack`.
@@ -54,7 +60,7 @@ function wasForWindow(): boolean {
   }
   if (open === 0) return false;
   if (!atOwnEntry()) {
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    pressEscape();
     // What is still open, such as a second window or an upload that must finish, waits for the next Back
     window.setTimeout(() => {
       if (open > 0 && !leaving) enter();

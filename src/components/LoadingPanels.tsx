@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { t } from '../i18n/messages';
 
 const SLOW_MS = 10_000;
 
@@ -16,13 +17,13 @@ export const LoadingPanels: React.FC<{ label: string }> = ({ label }) => {
         <p className="text-lg font-semibold">{label}</p>
         {slow && (
           <p className="text-base leading-relaxed">
-            This takes longer than usual. The publisher's site or your connection may be slow.
+            {t("This takes longer than usual. The publisher's site or your connection may be slow.")}
           </p>
         )}
       </div>
       {slow && (
         <button type="button" onClick={() => window.location.reload()} className="button">
-          Load the page again
+          {t('Load the page again')}
         </button>
       )}
     </div>

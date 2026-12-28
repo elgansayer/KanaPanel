@@ -1,5 +1,6 @@
 import type { ChapterData, ChapterSummary, PanelData } from '../types/reader';
 import { repairPanels } from './chapterShape';
+import { t } from '../i18n/messages';
 
 /**
  * Extracts a numeric index from chapter/panel IDs like "chapter_0015" or "ch0001_p003".
@@ -31,12 +32,12 @@ export function parseEpisodeNumberFromTitle(title: string | undefined): number |
 export function formatChapterOrderLabel(ch: Pick<ChapterSummary, 'chapter_number' | 'title'>): string {
   const realEp = parseEpisodeNumberFromTitle(ch.title);
   if (realEp !== null && realEp !== ch.chapter_number) {
-    return `Ep. ${realEp} (#${ch.chapter_number})`;
+    return t('Ep. {episode} (#{number})', { episode: realEp, number: ch.chapter_number });
   }
   if (realEp !== null) {
-    return `Ep. ${realEp}`;
+    return t('Ep. {episode}', { episode: realEp });
   }
-  return `Extra #${ch.chapter_number}`;
+  return t('Extra #{number}', { number: ch.chapter_number });
 }
 
 /**

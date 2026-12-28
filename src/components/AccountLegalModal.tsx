@@ -13,6 +13,9 @@ import { StorePrivacyText, StoreTermsText } from '../native/StoreLegalText';
 import { STORE_BUILD } from '../native/storeBuild';
 import { ConfirmButton } from './ConfirmButton';
 import { Sheet } from './Sheet';
+import { EnglishText } from '../i18n/EnglishText';
+import { t } from '../i18n/messages';
+import { rich } from '../i18n/rich';
 
 export type AccountLegalTab = 'account' | 'privacy' | 'terms';
 
@@ -47,19 +50,19 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const handleClearLocal = async () => {
-    setClearMessage('Clearing...');
+    setClearMessage(t('Clearing...'));
     try {
       await onClearLocalProfileData();
-      setClearMessage('This device is cleared.');
+      setClearMessage(t('This device is cleared.'));
     } catch (err) {
-      setClearMessage(err instanceof Error ? err.message : 'This device could not be cleared. Try again.');
+      setClearMessage(err instanceof Error ? err.message : t('This device could not be cleared. Try again.'));
     }
   };
 
   const handleConfirmDeleteAccount = async (e: React.FormEvent) => {
     e.preventDefault();
     if (confirmDeleteText.trim().toUpperCase() !== 'DELETE') {
-      setErrorMessage('Type DELETE in capital letters to confirm permanent account deletion.');
+      setErrorMessage(t('Type DELETE in capital letters to confirm permanent account deletion.'));
       return;
     }
     setErrorMessage(null);
@@ -69,12 +72,12 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
       await onDeleteAccountAndCloudData();
       setShowDeleteConfirm(false);
       setConfirmDeleteText('');
-      setStatusMessage('Your account and all associated cloud and local profile data have been permanently deleted.');
+      setStatusMessage(t('Your account and all its data, online and on this device, have been deleted for good.'));
     } catch (err) {
       setErrorMessage(
         err instanceof Error
           ? err.message
-          : 'Unable to complete account deletion. Please sign in again and retry.'
+          : t('Unable to complete account deletion. Please sign in again and retry.')
       );
     } finally {
       setDeleting(false);
@@ -82,19 +85,19 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
   };
 
   return (
-    <Sheet bar label="Account" testId="account-legal-modal" busy={deleting} onClose={onClose}>
+    <Sheet bar label={t('Account')} testId="account-legal-modal" busy={deleting} onClose={onClose}>
         {/* Tab Bar */}
         <div
           role="tablist"
-          aria-label="Account and legal sections"
+          aria-label={t('Account and legal sections')}
           className="flex flex-wrap border-b gap-1.5"
           style={{ borderColor: 'var(--reader-border)' }}
         >
           {(
             [
-              { id: 'account', label: 'Profile', icon: UserCircle2 },
-              { id: 'privacy', label: 'Privacy', icon: Shield },
-              { id: 'terms', label: 'Terms', icon: FileText },
+              { id: 'account', label: t('Profile'), icon: UserCircle2 },
+              { id: 'privacy', label: t('Privacy'), icon: Shield },
+              { id: 'terms', label: t('Terms'), icon: FileText },
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;
@@ -107,7 +110,7 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                 aria-selected={active}
                 data-testid={`account-legal-tab-${tab.id}`}
                 onClick={() => setActiveTab(tab.id)}
-                className="flex-1 min-h-[48px] px-2 text-sm font-bold border-b-2 inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                className="flex-1 min-h-[48px] px-2 text-sm font-bold border-b-2 inline-flex items-center justify-center gap-1.5 en:whitespace-nowrap"
                 style={{
                   borderBottomColor: active ? 'var(--reader-accent)' : 'transparent',
                   color: active ? 'var(--reader-text)' : 'var(--reader-text-muted)',
@@ -122,7 +125,7 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
 
         <div className="space-y-5 text-sm leading-relaxed">
           {activeTab === 'account' && (
-            <div className="space-y-5" role="tabpanel" aria-label="Profile settings">
+            <div className="space-y-5" role="tabpanel" aria-label={t('Profile settings')}>
               {/* Active Profile Summary */}
               <div
                 className="rounded-2xl border p-4 space-y-3"
@@ -141,9 +144,9 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                     />
                   )}
                   <div className="min-w-0">
-                    <div className="text-lg font-bold break-words">{user ? user.displayName || 'Signed in' : 'Not signed in'}</div>
+                    <div className="text-lg font-bold break-words">{user ? user.displayName || t('Signed in') : t('Not signed in')}</div>
                     <div className="text-sm break-words" style={{ color: 'var(--reader-text-muted)' }}>
-                      {user ? user.email || `Profile ID: ${activeProfileId}` : 'Everything is saved only on this device'}
+                      {user ? user.email || t('Profile ID: {activeProfileId}', { activeProfileId }) : t('Everything is saved only on this device')}
                     </div>
                   </div>
                 </div>
@@ -151,26 +154,28 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                   {!user && (
                     <button type="button" onClick={onSignIn} className="button button-main">
                       <LogIn aria-hidden="true" />
-                      Sign in with Google
+                      {t('Sign in with Google')}
                     </button>
                   )}
 
                   <ConfirmButton
                     icon={Trash2}
-                    label="Clear this device"
+                    label={t('Clear this device')}
                     question={
                       user
-                        ? `Remove the ${STORE_BUILD ? 'comics and copies' : 'copies'} saved on this device? What is in your account stays.`
-                        : 'Remove the comics, saved words, bookmarks and settings from this device? This cannot be undone.'
+                        ? STORE_BUILD
+                          ? t('Remove the comics and copies saved on this device? What is in your account stays.')
+                          : t('Remove the copies saved on this device? What is in your account stays.')
+                        : t('Remove the comics, saved words, bookmarks and settings from this device? This cannot be undone.')
                     }
-                    yes="Clear"
+                    yes={t('Clear')}
                     testId="clear-local-profile-btn"
-                    disabled={clearMessage === 'Clearing...' || deleting}
+                    disabled={clearMessage === t('Clearing...') || deleting}
                     onConfirm={() => void handleClearLocal()}
                   />
                 </div>
                 <p role="status" data-testid="clear-local-status" className="text-base font-bold">
-                  {clearMessage}
+                  {t(clearMessage ?? '')}
                 </p>
               </div>
 
@@ -186,10 +191,9 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                   <div className="flex items-start gap-2.5">
                     <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
                     <div className="space-y-1">
-                      <h3 className="text-base font-bold">Delete my account</h3>
+                      <h3 className="text-base font-bold">{t('Delete my account')}</h3>
                       <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                        This deletes your account, settings, reading places, bookmarks, Language Island words and the
-                        comics you uploaded, from our servers and from this device. It cannot be undone.
+                        {t('This deletes your account, settings, reading places, bookmarks, Language Island words and the comics you uploaded, from our servers and from this device. It cannot be undone.')}
                       </p>
                     </div>
                   </div>
@@ -205,12 +209,14 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                       className="button"
                     >
                       <Trash2 aria-hidden="true" />
-                      Delete my account
+                      {t('Delete my account')}
                     </button>
                   ) : (
                     <form onSubmit={handleConfirmDeleteAccount} className="space-y-3 pt-1">
                       <label htmlFor="confirm-delete-input" className="block text-sm font-bold">
-                        Type <span className="font-mono-code">DELETE</span> to permanently erase your account:
+                        {rich('Type <code>DELETE</code> to permanently erase your account:', {
+                          code: (inner) => <span className="font-mono-code">{inner}</span>,
+                        })}
                       </label>
                       <input
                         id="confirm-delete-input"
@@ -233,7 +239,7 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                           data-testid="confirm-delete-account-btn"
                           className="button button-main"
                         >
-                          {deleting ? 'Deleting...' : 'Delete my account forever'}
+                          {deleting ? t('Deleting...') : t('Delete my account forever')}
                         </button>
                         <button
                           type="button"
@@ -244,7 +250,7 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                           }}
                           className="button"
                         >
-                          Cancel
+                          {t('Cancel')}
                         </button>
                       </div>
                     </form>
@@ -254,12 +260,12 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
 
               {statusMessage && (
                 <p ref={showMessage} role="status" className="text-base font-bold">
-                  {statusMessage}
+                  {t(statusMessage)}
                 </p>
               )}
               {errorMessage && (
                 <p ref={showMessage} role="alert" className="text-base font-bold">
-                  {errorMessage}
+                  {t(errorMessage)}
                 </p>
               )}
             </div>
@@ -269,40 +275,30 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
           {STORE_BUILD && activeTab === 'terms' && <StoreTermsText />}
 
           {!STORE_BUILD && activeTab === 'privacy' && (
-            <div className="space-y-4" role="tabpanel" aria-label="Privacy policy">
+            <EnglishText label={t('Privacy policy')}>
               <h3 className="text-base font-bold">KanaPanel Privacy Policy</h3>
               <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
                 Effective Date: December 2026
               </p>
 
               <section className="space-y-1.5">
-                <h4 className="text-sm font-bold">1. Data We Collect &amp; Per-Profile Isolation</h4>
+                <h4 className="text-sm font-bold">1. Data We Collect & Per-Profile Isolation</h4>
                 <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                  You can use KanaPanel without an account in Guest mode, where all reading settings, bookmarks,
-                  reading progress, and Language Island vocabulary remain strictly on your device. If you choose to
-                  sign in, we store your display name, optional profile photo URL, and personal reader data under a
-                  private user-scoped database path accessible only by your authenticated profile.
+                  You can use KanaPanel without an account in Guest mode, where all reading settings, bookmarks, reading progress, and Language Island vocabulary remain strictly on your device. If you choose to sign in, we store your display name, optional profile photo URL, and personal reader data under a private user-scoped database path accessible only by your authenticated profile.
                 </p>
               </section>
 
               <section className="space-y-1.5">
-                <h4 className="text-sm font-bold">2. On-Demand Translation &amp; Speech Processing</h4>
+                <h4 className="text-sm font-bold">2. On-Demand Translation & Speech Processing</h4>
                 <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                  When you tap a new word, switch on the translation under the comic, or ask for speech, only that word
-                  or the dialogue text of the open chapter is sent to our backend service for translation or audio synthesis. Common word
-                  translations and pronunciation audio are cached to minimize repeat requests and work offline. No
-                  personal profile identifiers are attached to dictionary or audio lookups.
+                  When you tap a new word, switch on the translation under the comic, or ask for speech, only that word or the dialogue text of the open chapter is sent to our backend service for translation or audio synthesis. Common word translations and pronunciation audio are cached to minimize repeat requests and work offline. No personal profile identifiers are attached to dictionary or audio lookups.
                 </p>
               </section>
 
               <section className="space-y-1.5">
-                <h4 className="text-sm font-bold">3. Cloud AI Credits &amp; Payment Processing</h4>
+                <h4 className="text-sm font-bold">3. Cloud AI Credits & Payment Processing</h4>
                 <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                  Every account includes 1 free Cloud AI conversion, and unlimited pre-processed
-                  Python uploads for free. If you optionally purchase a Cloud AI credit pack (+2, +5, +10, or +20
-                  comics) to help cover server and AI costs, payment is processed exclusively by Google Play Billing
-                  (on Android) or Stripe (on web). KanaPanel never sees or stores your payment card numbers — we only
-                  record a verified transaction ID and your updated credit balance.
+                  Every account includes 1 free Cloud AI conversion, and unlimited pre-processed Python uploads for free. If you optionally purchase a Cloud AI credit pack (+2, +5, +10, or +20 comics) to help cover server and AI costs, payment is processed exclusively by Google Play Billing (on Android) or Stripe (on web). KanaPanel never sees or stores your payment card numbers — we only record a verified transaction ID and your updated credit balance.
                 </p>
               </section>
 
@@ -316,59 +312,46 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
               </section>
 
               <section className="space-y-1.5">
-                <h4 className="text-sm font-bold">4. No Ads, No Data Selling &amp; Deletion Rights</h4>
+                <h4 className="text-sm font-bold">4. No Ads, No Data Selling & Deletion Rights</h4>
                 <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                  KanaPanel does not sell personal information, display third-party behavioral advertising, or track
-                  you across other apps or websites. You may clear your local device cache or permanently delete your
-                  signed-in account and all synced cloud data at any time from the Profile tab of this dialog.
+                  KanaPanel does not sell personal information, display third-party behavioral advertising, or track you across other apps or websites. You may clear your local device cache or permanently delete your signed-in account and all synced cloud data at any time from the Profile tab of this dialog.
                 </p>
               </section>
-            </div>
+            </EnglishText>
           )}
 
           {!STORE_BUILD && activeTab === 'terms' && (
-            <div className="space-y-4" role="tabpanel" aria-label="Terms of service">
-              <h3 className="text-base font-bold">Terms of Use &amp; Content Notice</h3>
+            <EnglishText label={t('Terms of service')}>
+              <h3 className="text-base font-bold">Terms of Use & Content Notice</h3>
 
               <section className="space-y-1.5">
-                <h4 className="text-sm font-bold">1. Accessible Reading &amp; Study Tool</h4>
+                <h4 className="text-sm font-bold">1. Accessible Reading & Study Tool</h4>
                 <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                  KanaPanel is an accessibility-focused comic reader and vocabulary study tool with large text,
-                  high-contrast themes, translation, audio pronunciation, and personal vocabulary cards.
+                  KanaPanel is an accessibility-focused comic reader and vocabulary study tool with large text, high-contrast themes, translation, audio pronunciation, and personal vocabulary cards.
                 </p>
               </section>
 
               <section className="space-y-1.5">
-                <h4 className="text-sm font-bold">2. User-Imported Content, Community Moderation &amp; DMCA</h4>
+                <h4 className="text-sm font-bold">2. User-Imported Content, Community Moderation & DMCA</h4>
                 <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                  You are responsible for ensuring you have the right to import, convert, and share any manga PDFs,
-                  images, or files you upload. If you publish an upload to the shared Community Gallery, only your
-                  display name, series metadata, and creator credits are shown (never your email address). You may
-                  delete your own community uploads at any time, and any signed-in reader can submit a Report / DMCA
-                  takedown request directly on a community card for moderator review and removal.
+                  You are responsible for ensuring you have the right to import, convert, and share any manga PDFs, images, or files you upload. If you publish an upload to the shared Community Gallery, only your display name, series metadata, and creator credits are shown (never your email address). You may delete your own community uploads at any time, and any signed-in reader can submit a Report / DMCA takedown request directly on a community card for moderator review and removal.
                 </p>
               </section>
 
               <section className="space-y-1.5">
-                <h4 className="text-sm font-bold">3. Cloud AI Credits &amp; Refunds on Failed Jobs</h4>
+                <h4 className="text-sm font-bold">3. Cloud AI Credits & Refunds on Failed Jobs</h4>
                 <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                  Pre-processed Python uploads are unlimited and free forever. Cloud AI PDF/image processing includes
-                  1 free conversion per account. We are not trying to make money, but we pay for the AI and the server
-                  each time a comic is converted. Optional one-time credit packs help pay for that. If a Cloud AI conversion fails due to a server or OCR error, your credit is
-                  automatically refunded to your account balance. If a payment is refunded, or your bank takes it
-                  back, the unused credits it paid for are removed.
+                  Pre-processed Python uploads are unlimited and free forever. Cloud AI PDF/image processing includes 1 free conversion per account. We are not trying to make money, but we pay for the AI and the server each time a comic is converted. Optional one-time credit packs help pay for that. If a Cloud AI conversion fails due to a server or OCR error, your credit is automatically refunded to your account balance. If a payment is refunded, or your bank takes it back, the unused credits it paid for are removed.
                 </p>
               </section>
 
               <section className="space-y-1.5">
                 <h4 className="text-sm font-bold">4. Service Availability</h4>
                 <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                  Offline reading of cached chapters and dictionary lookups works locally on your device. Cloud sync,
-                  on-demand AI translations, studio voice synthesis, and Cloud AI PDF conversion require an active
-                  internet connection.
+                  Offline reading of cached chapters and dictionary lookups works locally on your device. Cloud sync, on-demand AI translations, studio voice synthesis, and Cloud AI PDF conversion require an active internet connection.
                 </p>
               </section>
-            </div>
+            </EnglishText>
           )}
         </div>
     </Sheet>

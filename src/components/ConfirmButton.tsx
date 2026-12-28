@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
+import { t } from '../i18n/messages';
 
 interface ConfirmButtonProps {
   icon: LucideIcon;
@@ -38,7 +39,7 @@ export const ConfirmButton: React.FC<ConfirmButtonProps> = ({ icon: Icon, label,
         aria-label={name}
         disabled={disabled}
         onClick={() => setAsking(true)}
-        className="button text-left"
+        className="button text-start"
       >
         <Icon aria-hidden="true" />
         {label}
@@ -66,7 +67,7 @@ export const ConfirmButton: React.FC<ConfirmButtonProps> = ({ icon: Icon, label,
           onClick={() => setAsking(false)}
           className="button"
         >
-          Keep
+          {t('Keep')}
         </button>
       </div>
     </div>

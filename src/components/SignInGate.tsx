@@ -5,6 +5,8 @@ import { auth, getFirebaseAuthHeaders, signInWithGoogle, signOutUser } from '../
 import { formatGoogleSignInError } from '../utils/authHelpers';
 import { clearOwnKeys } from '../utils/ownKeys';
 import { resolveApiUrl } from '../utils/profileStorage';
+import { useMenuLanguage } from '../i18n/menus';
+import { t } from '../i18n/messages';
 
 /** `uid:time` of the last session cookie, so a returning reader does not wait for a new one. */
 const SESSION_STORAGE_KEY = 'kanapanel.session.v1';
@@ -28,7 +30,7 @@ async function startSession(user: User): Promise<string | null> {
     window.localStorage.setItem(SESSION_STORAGE_KEY, `${user.uid}:${Date.now()}`);
     return null;
   }
-  return res.status === 401 ? 'Your sign-in has expired. Please sign in again.' : null;
+  return res.status === 401 ? t('Your sign-in has expired. Please sign in again.') : null;
 }
 
 /** Removes what the last reader left in this browser that a signed-out visitor could still open. */
@@ -96,6 +98,8 @@ export const SignInGate: React.FC<{ children: React.ReactNode }> = ({ children }
     };
   }, []);
 
+  useMenuLanguage();
+
   const signIn = useCallback(async () => {
     setError(null);
     setBusy(true);
@@ -114,30 +118,29 @@ export const SignInGate: React.FC<{ children: React.ReactNode }> = ({ children }
     <div
       className="min-h-dvh flex flex-col px-5 sm:px-8"
       style={{ backgroundColor: 'var(--reader-bg)', color: 'var(--reader-text)' }}
-      lang="en"
     >
       <main className="flex-1 w-full max-w-xl lg:max-w-6xl mx-auto grid content-center lg:grid-cols-2 items-center gap-10 lg:gap-16 py-10">
         <div className="space-y-7">
           <div className="space-y-4">
-            <h1 className="text-4xl sm:text-5xl font-bold tracking-tight">
+            <h1 className="text-4xl sm:text-5xl font-bold ltr:tracking-tight">
               <a href="/" className="inline-flex items-center gap-4">
                 <img src="/pwa-192x192.png" alt="" className="w-16 h-16 rounded-2xl" />
                 KanaPanel
               </a>
             </h1>
             <p className="text-xl leading-relaxed max-w-lg">
-              Read comics and manga in any language, one panel at a time, with large, clear text.
+              {t('Read comics and manga in any language, one panel at a time, with large, clear text.')}
             </p>
           </div>
           {state === 'checking' ? (
             <p role="status" className="text-lg font-semibold min-h-[64px]">
-              Opening...
+              {t('Opening...')}
             </p>
           ) : (
             <div className="space-y-4">
               {deleted && (
                 <p role="status" className="text-lg font-bold leading-relaxed">
-                  Your account and its data have been deleted.
+                  {t('Your account and its data have been deleted.')}
                 </p>
               )}
               <button
@@ -148,15 +151,15 @@ export const SignInGate: React.FC<{ children: React.ReactNode }> = ({ children }
                 className="button button-main w-full min-h-[64px] text-lg"
               >
                 <LogIn aria-hidden="true" />
-                {busy ? 'Waiting for Google...' : 'Sign in with Google'}
+                {busy ? t('Waiting for Google...') : t('Sign in with Google')}
               </button>
               {error && (
                 <p role="alert" className="text-base font-bold leading-relaxed">
-                  {error}
+                  {t(error)}
                 </p>
               )}
               <p className="text-base leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                Your comics, place and settings are saved to your account.
+                {t('Your comics, place and settings are saved to your account.')}
               </p>
             </div>
           )}
@@ -170,12 +173,12 @@ export const SignInGate: React.FC<{ children: React.ReactNode }> = ({ children }
           style={{ borderColor: 'var(--reader-accent)' }}
         />
       </main>
-      <nav aria-label="Legal and help" className="w-full max-w-xl lg:max-w-6xl mx-auto pb-6 flex flex-wrap gap-x-6">
+      <nav aria-label={t('Legal and help')} className="w-full max-w-xl lg:max-w-6xl mx-auto pb-6 flex flex-wrap gap-x-6">
         {[
-          ['Privacy', '/privacy'],
-          ['Terms', '/terms'],
-          ['Delete account', '/account-deletion'],
-          ['Support', '/support'],
+          [t('Privacy'), '/privacy'],
+          [t('Terms'), '/terms'],
+          [t('Delete account'), '/account-deletion'],
+          [t('Support'), '/support'],
         ].map(([label, href]) => (
           <a key={href} href={href} className="min-h-[48px] inline-flex items-center text-base font-semibold underline underline-offset-4">
             {label}

@@ -1,6 +1,7 @@
 import React from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { Sheet } from './Sheet';
+import { t } from '../i18n/messages';
 
 export interface PanelLabMenuItem {
   icon: LucideIcon;
@@ -21,7 +22,7 @@ interface PanelLabMenuProps {
 export const PanelLabMenu: React.FC<PanelLabMenuProps> = ({ items, onClose }) => {
   const box = { borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' };
   return (
-    <Sheet bar label="Panel Lab" closeLabel="Close menu" testId="panel-lab-menu" onClose={onClose}>
+    <Sheet bar label={t('Panel Lab')} closeLabel={t('Close menu')} testId="panel-lab-menu" onClose={onClose}>
         {/* Two columns, or one when the text is very large. Android's text size changes ch but not em or rem. */}
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20ch),1fr))] gap-2 text-sm">
           {items.map(({ icon: Icon, label, on, testId, disabled, onSelect }) => (
@@ -35,7 +36,7 @@ export const PanelLabMenu: React.FC<PanelLabMenuProps> = ({ items, onClose }) =>
                 onSelect();
                 if (on === undefined) onClose();
               }}
-              className="min-h-[60px] px-3 py-2 rounded-xl border text-left text-sm font-bold flex items-center gap-2.5 disabled:opacity-40"
+              className="min-h-[60px] px-3 py-2 rounded-xl border text-start text-sm font-bold flex items-center gap-2.5 disabled:opacity-40"
               style={
                 on
                   ? {

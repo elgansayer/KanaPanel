@@ -1,0 +1,269 @@
+// Opens every screen with the menus in other languages and with 200% text, and shows comics in other letters. Run with `npm run test:signed-in menus`,
+// or in other languages with `MENUS=de,ta npm run test:signed-in menus`.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import { chromium } from 'playwright-core';
+import { enlargeText, fits } from './largeText.mjs';
+
+const PORT = 3062;
+const site = `http://127.0.0.1:${PORT}`;
+const languages = (process.env.MENUS ?? 'th,ar,bn').split(',').filter(Boolean);
+const step = (text) => console.log(`ok - ${text}`);
+
+fs.mkdirSync('data/processed', { recursive: true });
+fs.writeFileSync('data/processed/library.json', JSON.stringify({ default_series: '', series: [] }));
+fs.writeFileSync('.env', 'GEMINI_API_KEY=server-test-key-000000000000\nGOOGLE_GEMINI_BASE_URL=http://127.0.0.1:9\n');
+const server = spawn('npx', ['tsx', 'server.ts'], {
+  env: { ...process.env, PORT: String(PORT), NODE_ENV: 'development', DISABLE_HMR: 'true', FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099', VITE_FIREBASE_EMULATORS: 'true' },
+  stdio: ['ignore', 'pipe', 'pipe'],
+  detached: true,
+});
+let serverLog = '';
+for (const stream of [server.stdout, server.stderr]) stream.on('data', (d) => (serverLog += d));
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' });
+
+/** Words that stay as they are in every language. */
+const NAMES =
+  /KanaPanel|Google( Play| Sheets| Colab)?|Colab|Linux|Gemini|OpenAI|ElevenLabs|Azure|Claude|Ollama|LM Studio|VOICEVOX|AivisSpeech|Anki(Droid)?|Tailscale|GitHub|Android|Python|Chrome|Safari|Shima Sanpo|Renshuu( Islands)?|Test Reader|Excel|(Shonen )?Jump\+|Kiyohiko Azuma|yotsuba|BIZ UDPGothic|Noto Sans( JP)?|Kore|Zephyr|Puck|Charon|Fenrir|DELETE|\d+px|\S+\.(?:py|txt|md|json|webp|kanapanel\.zip)|chapter_XXXX|https?:\S+|\S+@\S+|(?<![a-z])(PDF|ZIP|CBZ|EPUB|CSV|TSV|JSON|WebP|PNG|JPE?G|OCR|TTS|AI|API|URL|USD|MB|PC|UD|Aa)(?![a-z])/gi;
+
+const problems = [];
+
+/** Every screen of the reader fits, and has no English left. */
+async function check(tab, language, screen, messages) {
+  const name = `${language}-${screen}`;
+  await fits(tab, name).catch((err) => problems.push(err.message));
+  // With other letters every Latin word is suspicious. With the same ones, a text that has a translation.
+  const latin = new Intl.Locale(language).maximize().script === 'Latn';
+  const translated = latin ? Object.keys(messages).filter((text) => text !== messages[text]) : null;
+  const english = await tab.evaluate(({ source, flags, translated }) => {
+    const ownName = new RegExp(source, flags);
+    const isEnglish = translated ? (text) => translated.includes(text.trim()) : (text) => /[a-z]{2}/i.test(text.replace(ownName, ''));
+    const found = new Set();
+    const look = (el, text) => {
+      if (!text || !el.checkVisibility() || el.closest('[inert], [aria-hidden=true]') || el.closest('[lang]').lang !== document.documentElement.lang) return;
+      if (isEnglish(text)) found.add(text.trim().slice(0, 150));
+    };
+    const nodes = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (nodes.nextNode()) if (!/^(SCRIPT|STYLE)$/.test(nodes.currentNode.parentElement.tagName)) look(nodes.currentNode.parentElement, nodes.currentNode.data);
+    for (const el of document.body.querySelectorAll('*')) {
+      for (const attribute of ['aria-label', 'aria-valuetext', 'aria-roledescription', 'title', 'placeholder', 'alt']) look(el, el.getAttribute(attribute));
+    }
+    return [...found];
+  }, { source: NAMES.source, flags: NAMES.flags, translated });
+  for (const text of english) problems.push(`English on ${name}: ${text}`);
+}
+
+/** Opens every screen as a new reader whose phone has this language. */
+async function walk(language) {
+  const messages = JSON.parse(fs.readFileSync(`public/menus/${language}.json`, 'utf8'));
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block', locale: language });
+  context.setDefaultTimeout(20_000);
+  await context.addInitScript((name) => localStorage.setItem('test_reader', name), language);
+  const tab = await context.newPage();
+  tab.on('pageerror', (err) => problems.push(`${language}: ${err.message}`));
+  const inWindow = (testId) => tab.getByRole('dialog').getByTestId(testId);
+  const look = (screen) => check(tab, language, screen, messages);
+  const openOptions = () => tab.getByRole('button', { name: messages.Options, exact: true }).first().click();
+  const close = async () => {
+    for (let i = 0; i < 4 && (await tab.getByRole('dialog').count()); i += 1) {
+      await tab.keyboard.press('Escape');
+      await tab.waitForTimeout(150);
+    }
+    assert.equal(await tab.getByRole('dialog').count(), 0, 'Escape closes the window');
+  };
+
+  // Without a choice the menus have the language of the phone, also before the sign-in
+  await tab.goto(`${site}/app`);
+  await tab.locator(`html[lang="${language}"]`).waitFor({ state: 'attached' });
+  await enlargeText(tab);
+  await look('sign-in');
+  await tab.getByTestId('gate-sign-in').click();
+  await tab.getByTestId('account-btn').waitFor();
+  await look('empty');
+
+  // --- My comics, with the free comics and the window that adds one ---
+  await tab.goto(`${site}/app/comics`);
+  await tab.getByTestId('open-upload-pipeline-btn').waitFor();
+  await enlargeText(tab);
+  await look('my-comics');
+  await tab.getByTestId('open-upload-pipeline-btn').click();
+  await tab.getByTestId('cloud-quota-summary').waitFor();
+  for (const part of ['upload-tab-cloud-pdf', 'upload-tab-python-folder']) {
+    await tab.getByTestId(part).click();
+    await look(part);
+  }
+  await close();
+  await tab.locator('[data-testid^="comic-more-"]').first().click();
+  await look('comic-details');
+  await close();
+
+  // --- A comic, as whole pages and panel by panel ---
+  await tab.getByTestId('comic-language').selectOption('ja');
+  await tab.getByTestId('gallery-card-free-lost-hat-ja').getByRole('button').first().click();
+  await tab.getByTestId('dialogue-text').first().waitFor();
+  await tab.evaluate(() => scrollTo(0, 0));
+  await look('pages');
+  await tab.getByTestId('chapter-more-btn').click();
+  await look('chapter-more');
+  await close();
+  await tab.getByTestId('open-chapters-btn').click();
+  await look('chapters');
+  await tab.getByTestId('drawer-bookmarks-tab').click();
+  await look('bookmarks');
+  await close();
+  await tab.getByTestId('reader-mode-switch').click();
+  await tab.getByTestId('panel-focus-lab').waitFor();
+  await look('panel-lab');
+  await tab.getByTestId('panel-lab-hint').getByRole('button').click();
+  await tab.getByTestId('panel-lab-text-toggle-btn').click();
+  await look('panel-lab-text');
+  await tab.locator('.reader-word-btn').first().click();
+  await tab.getByTestId('inspect-kana').waitFor();
+  await look('word');
+  await tab.getByTestId('inspect-save-btn').click();
+  await tab.getByTestId('inspect-saved-note').waitFor();
+  await look('word-saved');
+  await close();
+  await tab.getByTestId('panel-lab-menu-btn').click();
+  await look('panel-lab-menu');
+  await tab.keyboard.press('Escape');
+
+  // --- Saved words, options and account ---
+  await tab.goto(`${site}/app/island`);
+  await tab.getByTestId('island-list').waitFor();
+  await enlargeText(tab);
+  await look('island');
+  await tab.getByTestId('island-export-btn').click();
+  await look('island-export');
+  await close();
+  await openOptions();
+  await look('options');
+  for (const page of ['text', 'colours', 'panels', 'voice', 'translation']) {
+    await inWindow(`options-${page}`).click();
+    await look(`options-${page}`);
+    if (page !== 'translation') await inWindow('options-back').click();
+  }
+  if (language === languages[0]) await changeLanguage(tab, inWindow, language);
+  await close();
+  await tab.getByTestId('account-btn').click();
+  await look('account-menu');
+  await tab.getByTestId('open-account').click();
+  await tab.getByTestId('start-delete-account-btn').click();
+  await look('account');
+  await close();
+  await tab.goto(`${site}/app/guide`);
+  await tab.getByRole('tablist').waitFor();
+  await enlargeText(tab);
+  await look('guide');
+  await context.close();
+  step(`${language}: every screen was opened`);
+}
+
+/** A comic in Japanese, Chinese, Korean, Thai or Arabic can be shown in Latin letters, and its words still open. */
+async function changeLetters() {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block', locale: 'en-GB' });
+  context.setDefaultTimeout(20_000);
+  await context.addInitScript(() => localStorage.setItem('test_reader', 'letters'));
+  const tab = await context.newPage();
+  tab.on('pageerror', (err) => problems.push(`letters: ${err.message}`));
+  const line = tab.getByTestId('dialogue-text').first();
+  const shows = async (text, lang, dir) => {
+    await tab.locator(`[data-testid="dialogue-text"][lang="${lang}"][dir="${dir}"]`).first().waitFor();
+    assert.equal((await line.innerText()).trim(), text);
+  };
+  await tab.goto(`${site}/app`);
+  await tab.getByTestId('gate-sign-in').click();
+  await tab.getByTestId('account-btn').waitFor();
+  for (const [comic, own, others] of [
+    ['ja', ['あ、 あめ だ。', 'ltr'], { printed: ['あ、雨だ。', 'ja'], latin: ['a, ame da.', 'ja-Latn'], kana: ['あ、 あめ だ。', 'ja'] }],
+    ['zh-Hans', ['啊，下雨了。', 'ltr'], { latin: ['ā, xiàyǔ le.', 'zh-Latn'], zhuyin: ['ㄚ, ㄒㄧㄚˋ ㄩˇ ˙ㄌㄜ.', 'zh-Bopo'], printed: ['啊，下雨了。', 'zh-Hans'] }],
+    ['ko', ['어, 비가 오네.', 'ltr'], { latin: ['eo, biga one.', 'ko-Latn'], printed: ['어, 비가 오네.', 'ko'] }],
+    ['th', ['อ๊ะ ฝนตก', 'ltr'], { latin: ['a fon tok', 'th-Latn'], printed: ['อ๊ะ ฝนตก', 'th'] }],
+    ['ar', ['أوه، إنها تمطر.', 'rtl'], { latin: ['uh, innaha tumtir.', 'ar-Latn'] }],
+  ]) {
+    await tab.goto(`${site}/app/comics`);
+    await tab.getByTestId('comic-language').selectOption(comic);
+    await tab.getByTestId(`gallery-card-free-rainy-day-cat-${comic.toLowerCase()}`).getByRole('button').first().click();
+    await shows(own[0], comic, own[1]);
+    await tab.waitForFunction(() => getComputedStyle(document.querySelector('article img')).opacity === '1');
+    await enlargeText(tab);
+    for (const [letters, [text, lang]] of Object.entries(others)) {
+      await tab.getByTestId('chapter-more-btn').click();
+      await fits(tab, `letters-more-${comic}`);
+      await tab.getByTestId(`letters-${letters}`).click();
+      await shows(text, lang, 'ltr');
+      await line.scrollIntoViewIfNeeded();
+      await fits(tab, `letters-${lang}`);
+    }
+  }
+
+  // The last comic is Arabic in Latin letters. A tap still asks about the Arabic word, and the line below is Arabic
+  await line.getByRole('button', { name: 'tumtir' }).click();
+  assert.equal(await tab.getByTestId('inspect-kana').innerText(), 'تمطر');
+  await tab.keyboard.press('Escape');
+  await tab.getByRole('button', { name: 'Options', exact: true }).first().click();
+  const inWindow = (testId) => tab.getByRole('dialog').getByTestId(testId);
+  await inWindow('options-text').getByText('Latin letters').waitFor();
+  await inWindow('options-text').click();
+  assert.equal(await inWindow('letters-latin').getAttribute('aria-pressed'), 'true');
+  await fits(tab, 'letters-options');
+  if ((await inWindow('show-showRomaji').getAttribute('aria-checked')) === 'false') await inWindow('show-showRomaji').click();
+  await tab.keyboard.press('Escape');
+  await tab.keyboard.press('Escape');
+  const below = tab.getByTestId('dialogue-romaji').first();
+  assert.deepEqual([await below.innerText(), await below.getAttribute('lang'), await below.getAttribute('dir')], ['أوه، إنها تمطر.', 'ar', 'rtl']);
+  // The account keeps the choice
+  await tab.waitForTimeout(2500);
+  await tab.evaluate(() => { for (const key of Object.keys(localStorage)) if (key !== 'test_reader') localStorage.removeItem(key); });
+  await tab.goto(`${site}/app/comics`);
+  await tab.getByTestId('comic-language').selectOption('ko');
+  await tab.getByTestId('gallery-card-free-rainy-day-cat-ko').getByRole('button').first().click();
+  await shows('eo, biga one.', 'ko-Latn', 'ltr');
+  await context.close();
+  step('comics can be shown in kana, kanji, Latin letters and zhuyin, with every word to tap, and the account keeps the choice');
+}
+
+/** The menus follow the reader's choice at once, and can stay English for somebody who reads another language. */
+async function changeLanguage(tab, inWindow, language) {
+  const shown = async (lang, dir) => tab.locator(`html[lang="${lang}"][dir="${dir}"]`).waitFor({ state: 'attached' });
+  await inWindow('reader-language').selectOption('ar');
+  await shown('ar', 'rtl');
+  await inWindow('menus-in-english').click();
+  await shown('en', 'ltr');
+  await inWindow('options-back').getByText('Language and translation').waitFor();
+  assert.equal(await inWindow('reader-language').inputValue(), 'ar', 'the reader still reads Arabic');
+  await inWindow('menus-in-english').click();
+  await shown('ar', 'rtl');
+  await inWindow('reader-language').selectOption(language);
+  await tab.locator(`html[lang="${language}"]`).waitFor({ state: 'attached' });
+  await tab.waitForTimeout(2500); // The choice is saved in the account after a moment
+  await tab.goBack();
+  await inWindow('options-text').waitFor(); // Back returns to the menu of the options first
+  step('the menus change with the language that is chosen, and can stay English');
+}
+
+try {
+  for (let i = 0; ; i += 1) {
+    if (await fetch(`${site}/api/health`).then((r) => r.ok, () => false)) break;
+    assert.ok(i < 60, `the server did not start:\n${serverLog}`);
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  const waiting = [...languages];
+  await Promise.all([
+    changeLetters(),
+    ...Array.from({ length: 4 }, async () => {
+      for (let language = waiting.shift(); language; language = waiting.shift()) await walk(language);
+    }),
+  ]);
+  const found = [...new Set(problems)];
+  assert.equal(found.length, 0, 'English is left, or something does not fit with 200% text');
+  step('no English is left, and everything fits with 200% text');
+} catch (err) {
+  console.error([...new Set(problems)].join('\n'));
+  for (const tab of browser.contexts().flatMap((c) => c.pages())) console.error(tab.url(), (await tab.locator('body').innerText()).slice(0, 400));
+  throw err;
+} finally {
+  await browser.close();
+  process.kill(-server.pid);
+}

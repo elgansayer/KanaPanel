@@ -14,6 +14,8 @@ import {
   translationSchema,
   type TranslationRequest,
 } from './wordTranslation';
+import { menuLanguageName } from '../i18n/languageNames';
+import { t } from '../i18n/messages';
 
 /**
  * Voices and translations that this device gets without KanaPanel's server: from a company with the
@@ -66,26 +68,31 @@ async function askService(
 ): Promise<Response> {
   const { label } = SERVICES[service];
   const key = loadOwnKey(service);
-  if (!key) throw new MakerError(`Add your ${label} key in the options first.`);
+  if (!key) throw new MakerError(t('Add your {company} key in the options first.', { company: label }));
   let res: Response;
   try {
     res = await fetch(url, { ...init(key), signal: withTimeout(ms, signal) });
   } catch (err) {
     if (signal?.aborted) throw err;
     // Some companies answer a wrong key in a way that the browser hides from the page
-    throw new MakerError(`${label} did not answer. Check your connection and your key.`);
+    throw new MakerError(t('{company} did not answer. Check your connection and your key.', { company: label }));
   }
   if (res.ok) return res;
   const reply = await res.text().catch(() => '');
   if (res.status === 402 || /insufficient_quota|credit balance|quota_exceeded/i.test(reply)) {
-    throw new MakerError(`Your ${label} account has no credit left.`);
+    throw new MakerError(t('Your {company} account has no credit left.', { company: label }));
   }
-  if (res.status === 429) throw new MakerError(`Your ${label} key has reached its limit. Try again later.`);
+  if (res.status === 429) throw new MakerError(t('Your {company} key has reached its limit. Try again later.', { company: label }));
   if (res.status === 401 || res.status === 403 || /API_KEY_INVALID|(invalid|incorrect) (api|x-api)[- ]?key/i.test(reply)) {
-    throw new MakerError(`${label} refused your key. Check it in the options.`);
+    throw new MakerError(t('{company} refused your key. Check it in the options.', { company: label }));
   }
-  if (res.status === 404) throw new MakerError(`${label} no longer has this choice. Choose another one in the options.`);
-  throw new MakerError(`${label} could not do this (error ${res.status}). Try again, or make another choice in the options.`);
+  if (res.status === 404) throw new MakerError(t('{company} no longer has this choice. Choose another one in the options.', { company: label }));
+  throw new MakerError(
+    t('{company} could not do this (error {status}). Try again, or make another choice in the options.', {
+      company: label,
+      status: res.status,
+    })
+  );
 }
 
 const bearer = (key: string) => ({ Authorization: `Bearer ${key}` });
@@ -122,10 +129,13 @@ async function askLocal(address: string, path: string, init: RequestInit, ms: nu
   } catch (err) {
     if (signal?.aborted) throw err;
     throw new MakerError(
-      `No answer from ${base}. Check that it is running and allows ${window.location.origin}, and that the browser may reach your local network.`
+      t('No answer from {server}. Check that it is running and allows {website}, and that the browser may reach your local network.', {
+        server: base,
+        website: window.location.origin,
+      })
     );
   }
-  if (!res.ok) throw new MakerError(`${base} answered with error ${res.status}.`);
+  if (!res.ok) throw new MakerError(t('{server} answered with error {status}.', { server: base, status: res.status }));
   return res;
 }
 
@@ -196,8 +206,8 @@ export async function speakWithOwnKey(spoken: SpokenText, geminiVoice: VoiceId, 
   if (!voice) {
     throw new MakerError(
       service === 'azure' && language !== JAPANESE
-        ? `${SERVICES.azure.label} has no ${languageName(language)} voice. Choose another voice in the options.`
-        : `Choose a ${SERVICES[service].label} voice in the options first.`
+        ? t('{company} has no voice for this language: {language}. Choose another voice in the options.', { company: SERVICES.azure.label, language: menuLanguageName(language) })
+        : t('Choose a {company} voice in the options first.', { company: SERVICES[service].label })
     );
   }
   const sound = await {
@@ -257,7 +267,7 @@ export async function speakWithLocalServer(
   signal?: AbortSignal
 ): Promise<Blob> {
   if (language !== JAPANESE) {
-    throw new MakerError(`Your voice server speaks only Japanese. Choose another voice in the options to hear ${languageName(language)}.`);
+    throw new MakerError(t('Your voice server speaks only Japanese. Choose another voice in the options to hear this language: {language}', { language: menuLanguageName(language) }));
   }
   const chosen = speaker || (await listLocalVoices(address))[0]?.id;
   if (!chosen) throw new MakerError('Your voice server has no voices yet. Install one there first.');
@@ -339,7 +349,7 @@ async function translateOnDevice(req: TranslationRequest): Promise<CachedWordTra
     }
     if (translator === 'none') throw cannotTranslateHere(req);
     if (translator !== 'ready') {
-      throw new MakerError(`Download the offline translator for ${languageName(source)} in the options first.`);
+      throw new MakerError(t('Download the offline translator for this language in the options first: {language}', { language: menuLanguageName(source) }));
     }
     return { ...plain((await PhoneAi.translate({ text, source, target })).text), googleTranslate: true };
   }
@@ -352,7 +362,7 @@ async function translateOnDevice(req: TranslationRequest): Promise<CachedWordTra
   } catch (err) {
     if (err instanceof MakerError) throw err;
     throw new MakerError(
-      `The browser could not translate this. It may still be downloading ${languageName(source)}, or may not have it. Try again in a minute.`
+      t('The browser could not translate this. It may still be downloading this language, or may not have it: {language}. Try again in a minute.', { language: menuLanguageName(source) })
     );
   }
 }
@@ -361,7 +371,7 @@ const cannotTranslateHere = ({ source, target }: TranslationRequest) =>
   new MakerError(
     isReadersLanguage(source, target)
       ? 'This translator cannot explain words of your own language. Choose another one in the options.'
-      : `The offline translator cannot translate ${languageName(source)} to ${languageName(target)}. Choose another one in the options.`
+      : t('The offline translator cannot translate {from} to {to}. Choose another one in the options.', { from: menuLanguageName(source), to: menuLanguageName(target) })
   );
 
 async function translateWithOwnKey(req: TranslationRequest): Promise<string> {
@@ -379,7 +389,7 @@ async function translateWithOwnKey(req: TranslationRequest): Promise<string> {
     return parts.map((part) => part.text ?? '').join('');
   }
   const model = makers.picks[modelPickId(makers)]?.id;
-  if (!model) throw new MakerError(`Choose a ${SERVICES[service].label} model in the options first.`);
+  if (!model) throw new MakerError(t('Choose a {company} model in the options first.', { company: SERVICES[service].label }));
   if (service === 'claude') {
     const res = await askService(service, 'https://api.anthropic.com/v1/messages', (key) =>
       json(

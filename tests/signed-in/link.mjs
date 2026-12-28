@@ -90,7 +90,7 @@ try {
   tab.on('request', (request) => request.url().includes('/api/panels/split-chapter') && cuts.push(request.url()));
 
   await addLink(tab, 123);
-  await tab.getByTestId('conversion-progress').getByText(/of 6 pages/).waitFor();
+  await tab.getByTestId('conversion-progress').getByText(/of 6$/).waitFor();
   await tab.getByTestId('conversion-progress').getByText('come back later').waitFor();
   step('the first comic from a link opens, and says that it takes a while');
 
@@ -108,11 +108,11 @@ try {
   await tab.context().close();
   const second = await newReader();
   await addLink(second, 456);
-  await second.getByTestId('conversion-progress').getByText(/of 6 pages/).waitFor();
+  await second.getByTestId('conversion-progress').getByText(/of 6$/).waitFor();
   await second.close();
   const back = await second.context().newPage();
   await back.goto(`${site}/app`);
-  await back.getByTestId('conversion-progress').getByText(/of 6 pages/).waitFor();
+  await back.getByTestId('conversion-progress').getByText(/of 6$/).waitFor();
   if (process.env.SCREENSHOTS) await back.screenshot({ path: `${process.env.SCREENSHOTS}/link-progress.png` });
   step('coming back while it works shows the progress again');
   await back.getByTestId('action-notice-banner').getByText('Ready to read').waitFor({ timeout: 25_000 });

@@ -5,10 +5,10 @@ Ready to send: the testers' group exists and Google has published the closed tes
 
 ---
 
-**Help test KanaPanel, a Japanese comic reader with large, high-contrast text**
+**Help test KanaPanel, a comic and manga reader with large, high-contrast text**
 
-KanaPanel shows Japanese comics one panel at a time, with the words written in large, spaced kana. You
-can tap a word for its meaning, hear it spoken, and save it to study. It is free, with no ads, and you
+KanaPanel shows comics in any language one panel at a time, with the words written in large text. You can
+tap a word for its meaning in your language, hear it spoken, and save it to study. It is free, with no ads, and you
 can read without an account.
 
 You need an Android phone or tablet (Android 8 or later) and a Google account.

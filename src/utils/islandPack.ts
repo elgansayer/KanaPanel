@@ -8,6 +8,7 @@
 import type { LanguageIslandItem } from '../types/reader';
 import { makeFirestoreSafeId } from './gigaviewer';
 import { ENGLISH, JAPANESE } from './languages';
+import { t } from '../i18n/messages';
 
 export const KANAPANEL_APP = Object.freeze({ id: 'kanapanel', name: 'KanaPanel' });
 
@@ -113,10 +114,10 @@ export function toIslandPack(items: LanguageIslandItem[], exportedAt?: string, l
   }
   const list = [...islands.values()];
   if (list.length > MAX_ISLANDS) {
-    throw new Error(`An island pack holds at most ${MAX_ISLANDS} series; you have ${list.length}.`);
+    throw new Error(t('An island pack holds at most {limit} series. You have {count}.', { limit: MAX_ISLANDS, count: list.length }));
   }
   const big = list.find((island) => island.items.length > MAX_ITEMS);
-  if (big) throw new Error(`An island pack holds at most ${MAX_ITEMS} lines per series; "${big.name}" has ${big.items.length}.`);
+  if (big) throw new Error(t('An island pack holds at most {limit} lines for each series. {name} has {count}.', { limit: MAX_ITEMS, name: big.name, count: big.items.length }));
   return {
     format: 'island-pack',
     version: 1,

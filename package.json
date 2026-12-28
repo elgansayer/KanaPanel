@@ -2,7 +2,7 @@
   "name": "kanapanel",
   "private": true,
   "license": "AGPL-3.0-only",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/utils/*.test.ts src/native/*.test.ts",
+    "test": "tsx --test src/utils/*.test.ts src/native/*.test.ts src/i18n/*.test.ts",
     "test:site": "vite build --logLevel error && node tests/site/test.mjs",
     "test:signed-in": "bash tests/signed-in/run.sh",
     "test:android": "node tests/android/test.mjs",
@@ -24,6 +24,7 @@
     "deploy:play": "bash scripts/deploy-play.sh",
     "backup": "bash scripts/backup.sh",
     "gallery": "node mobile/art/gallery.mjs",
+    "menus": "tsx scripts/menus/translate.ts",
     "store:pictures": "node mobile/store/capture.mjs pictures",
     "store:video": "node mobile/store/capture.mjs video",
     "android:install": "bash scripts/install-adb.sh"

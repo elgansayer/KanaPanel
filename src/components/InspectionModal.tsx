@@ -12,7 +12,8 @@ import {
 } from 'lucide-react';
 import type { ReaderSettings } from '../types/reader';
 import { STORE_BUILD } from '../native/storeBuild';
-import { languageName, textDirection } from '../utils/languages';
+import { inLatinLetters, textDirection } from '../utils/languages';
+import { menuLanguageName } from '../i18n/languageNames';
 import { usePinch } from '../utils/usePinch';
 import {
   clampTranslationScale,
@@ -25,6 +26,7 @@ import { useMakers } from '../utils/makers';
 import { makerLabel, usesKanaPanelVoices } from './MakerChoice';
 import { ReportTranslation } from './ReportTranslation';
 import { Sheet } from './Sheet';
+import { t } from '../i18n/messages';
 
 export interface InspectionTarget {
   kind: 'word' | 'sentence';
@@ -149,7 +151,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
   const speechId = `inspect-${target.lang}-${target.kind}-${target.kana}`;
   const playing = speakingId === speechId;
   const loading = loadingSpeechId === speechId;
-  const listenLabel = loading ? 'Loading the voice' : playing ? 'Stop' : `Listen (${voiceName})`;
+  const listenLabel = loading ? t('Loading the voice') : playing ? t('Stop') : t('Listen ({voice})', { voice: voiceName });
   // Google Play asks that whatever AI wrote can be reported inside the app, whoever's AI it was
   const canReport = STORE_BUILD && Boolean(target.translation) && showEnglish && !target.translating;
   const canTranslateAgain =
@@ -171,8 +173,8 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
 
   return (
     <Sheet
-      label={target.kind === 'word' ? 'Word translation' : 'Sentence translation'}
-      closeLabel="Close"
+      label={target.kind === 'word' ? t('Word translation') : t('Sentence translation')}
+      closeLabel={t('Close')}
       testId="inspection-window"
       panelRef={sheetRef}
       onClose={onClose}
@@ -196,7 +198,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
               }}
             >
               <p className="text-xs sm:text-sm font-semibold leading-snug">
-                {speechNotice.message}
+                {t(speechNotice.message)}
               </p>
               {speechNotice.requiresAuth && onSignIn && (
                 <button
@@ -210,7 +212,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
                   }}
                 >
                   <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Sign in with Google</span>
+                  <span>{t('Sign in with Google')}</span>
                 </button>
               )}
             </div>
@@ -260,7 +262,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
               <button
                 type="button"
                 data-testid="inspect-translate-again"
-                aria-label={`Translate again (${makerLabel('translation', makers)})`}
+                aria-label={t('Translate again ({maker})', { maker: makerLabel('translation', makers) })}
                 onClick={() => {
                   setEnglishAsked(true);
                   onRetryTranslation(target);
@@ -275,7 +277,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
               <button
                 type="button"
                 data-testid="inspect-report"
-                aria-label="Report this translation"
+                aria-label={t('Report this translation')}
                 aria-expanded={reporting}
                 onClick={() => setReporting(!reporting)}
                 className={iconButton}
@@ -289,9 +291,9 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
               data-testid="inspect-save-btn"
               onClick={() => {
                 onToggleSave(target);
-                setSavedNote(isSaved ? 'Removed from island' : 'Saved to island');
+                setSavedNote(isSaved ? t('Removed from island') : t('Saved to island'));
               }}
-              className="ml-auto min-h-[52px] px-4 rounded-xl border text-base font-bold inline-flex items-center gap-2"
+              className="ms-auto min-h-[52px] px-4 rounded-xl border text-base font-bold inline-flex items-center gap-2"
               style={isSaved ? plain : accent}
             >
               {isSaved ? (
@@ -299,7 +301,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
               ) : (
                 <Bookmark className="w-6 h-6 shrink-0" aria-hidden="true" />
               )}
-              {isSaved ? 'Saved' : 'Save'}
+              {isSaved ? t('Saved') : t('Save')}
             </button>
           </div>
         </div>
@@ -328,6 +330,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
         {target.originalJp && target.originalJp !== target.kana && (
           <p
             lang={target.lang}
+            dir={textDirection(target.lang)}
             data-testid="inspect-kanji"
             className="reader-dialogue font-semibold leading-snug"
             style={{
@@ -341,6 +344,8 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
         )}
         {showRomaji && target.romaji && (
           <p
+            lang={inLatinLetters(target.lang)}
+            dir="ltr"
             data-testid="inspect-romaji"
             className="reader-dialogue font-semibold tracking-wide leading-snug"
             style={{
@@ -365,7 +370,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
             }}
           >
             <Loader2 className="w-4 h-4 shrink-0 animate-spin" aria-hidden="true" />
-            <span>Translating...</span>
+            <span>{t('Translating...')}</span>
           </div>
         ) : target.translation && !showEnglish ? (
           <button
@@ -376,7 +381,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
             style={plain}
           >
             <Eye className="w-6 h-6 shrink-0" aria-hidden="true" />
-            {languageName(target.translationLang)}
+            {menuLanguageName(target.translationLang)}
           </button>
         ) : target.translation ? (
           <>
@@ -391,7 +396,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
             </p>
             {target.googleTranslate && (
               <p className="pt-1 text-sm" style={{ color: 'var(--reader-text-muted)' }}>
-                Powered by Google Translate
+                {t('Powered by Google Translate')}
               </p>
             )}
           </>
@@ -409,7 +414,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
               className="font-semibold leading-snug"
               style={{ fontSize: `${statusSize}px` }}
             >
-              {target.translationError || 'Sign in with Google to translate uncached words.'}
+              {(target.translationError && t(target.translationError)) || t('Sign in with Google to translate uncached words.')}
             </p>
             {onSignIn && (
               <button
@@ -423,7 +428,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
                 }}
               >
                 <LogIn className="w-4 h-4" aria-hidden="true" />
-                <span>Sign in with Google</span>
+                <span>{t('Sign in with Google')}</span>
               </button>
             )}
           </div>
@@ -436,7 +441,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
                 fontSize: `${statusSize}px`,
               }}
             >
-              {target.translationError}
+              {t(target.translationError)}
             </p>
             {onRetryTranslation && (
               <button
@@ -446,14 +451,14 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
                 style={{ borderColor: 'var(--reader-border)' }}
               >
                 <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Retry</span>
+                <span>{t('Retry')}</span>
               </button>
             )}
           </div>
         ) : null}
         {target.translation && !target.translating && target.translationError && (
           <p role="status" className="pt-2 font-medium" style={{ fontSize: `${statusSize}px` }}>
-            {target.translationError}
+            {t(target.translationError)}
           </p>
         )}
       </div>

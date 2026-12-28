@@ -315,6 +315,8 @@ export async function ensureUserProfile(
         panelZoomToBubble: localSettings.panelZoomToBubble,
         panelKeepControls: localSettings.panelKeepControls,
         readerLanguage: localSettings.readerLanguage,
+        menusInEnglish: localSettings.menusInEnglish,
+        letters: localSettings.letters,
         panelOrder: localSettings.panelOrder,
         ...data.settings,
       });

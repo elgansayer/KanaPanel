@@ -4,16 +4,24 @@ import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { SignInGate } from './components/SignInGate.tsx';
 import './index.css';
 import { initNativeApp } from './native/platform';
+import { showMenusIn } from './i18n/menus';
 import { STORE_BUILD } from './native/storeBuild';
+import { getLastActiveProfileId } from './utils/profileStorage';
+import { menusOf } from './utils/readerState';
+import { loadInitialSettings } from './utils/startSettings';
 
 // Saved comics need their folder URL before the first render. A failure only affects saved comics.
-void initNativeApp()
-  .catch((err) => console.error('Comic storage is unavailable:', err))
-  .then(() => {
-    createRoot(document.getElementById('root')!).render(
-      <ErrorBoundary>
-        {/* The app keeps comics on the device and opens them without an account. */}
-        {STORE_BUILD ? <App /> : <SignInGate><App /></SignInGate>}
-      </ErrorBoundary>
-    );
-  });
+const storage = initNativeApp().catch((err) => console.error('Comic storage is unavailable:', err));
+// The first screen should not be read out in English and then change. A slow network does not hold it back for long.
+const menus = Promise.race([
+  showMenusIn(menusOf(loadInitialSettings(getLastActiveProfileId(window.localStorage)))),
+  new Promise((resolve) => window.setTimeout(resolve, 2000)),
+]);
+void Promise.all([storage, menus]).then(() => {
+  createRoot(document.getElementById('root')!).render(
+    <ErrorBoundary>
+      {/* The app keeps comics on the device and opens them without an account. */}
+      {STORE_BUILD ? <App /> : <SignInGate><App /></SignInGate>}
+    </ErrorBoundary>
+  );
+});

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Bookmark,
   BookmarkCheck,
@@ -17,6 +17,7 @@ import { isReadersLanguage } from '../utils/languages';
 import type { SyncTokenInput } from '../utils/speechSync';
 import { makeIslandItemId } from '../utils/readerState';
 import { ComicLine } from './ComicLine';
+import { pictureText, t } from '../i18n/messages';
 
 interface PanelStreamItemProps {
   panel: PanelData;
@@ -60,15 +61,18 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
   onInspectWord,
   onInspectSentence,
 }) => {
-  const [imageError, setImageError] = useState(false);
-  const [imageLoaded, setImageLoaded] = useState(false);
-  const [retryToken, setRetryToken] = useState(0);
-
-  useEffect(() => {
-    setImageError(false);
-    setImageLoaded(false);
-    setRetryToken(0);
-  }, [panel.image_url]);
+  const [retry, setRetry] = useState({ url: '', count: 0 });
+  const retryToken = retry.url === panel.image_url ? retry.count : 0;
+  const effectiveImageSrc =
+    retryToken > 0
+      ? `${panel.image_url}${panel.image_url.includes('?') ? '&' : '?'}retry=${retryToken}`
+      : panel.image_url;
+  // Which address loaded or failed, so a new one starts anew. An effect that resets this would run after a
+  // picture that is on the phone has already loaded, and hide it for good.
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const imageLoaded = loadedSrc === effectiveImageSrc;
+  const imageError = failedSrc === effectiveImageSrc;
 
   const iconButton = 'min-h-[48px] min-w-[48px] rounded-xl border inline-flex items-center justify-center shrink-0';
   const plainStyle = {
@@ -82,15 +86,10 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
     color: 'var(--reader-accent-fg)',
   };
 
-  const effectiveImageSrc =
-    retryToken > 0
-      ? `${panel.image_url}${panel.image_url.includes('?') ? '&' : '?'}retry=${retryToken}`
-      : panel.image_url;
-
   return (
     <article
       data-panel-id={panel.panel_id}
-      aria-label={`Panel ${panelNumber} of ${totalPanels}`}
+      aria-label={t('Panel {panelNumber} of {totalPanels}', { panelNumber, totalPanels })}
       className="w-full max-w-full min-w-0 overflow-x-clip border-b pb-10 sm:pb-12 scroll-mt-20 transition-shadow duration-300"
       style={{
         borderColor: 'var(--reader-border)',
@@ -109,16 +108,10 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
             }}
           >
             <ImageOff className="w-8 h-8" aria-hidden="true" />
-            <p className="text-sm sm:text-base font-medium max-w-sm">
-              Page {panel.page_number ?? panelNumber} could not load right now.
-            </p>
+            <p className="text-sm sm:text-base font-medium max-w-sm">{t('Page {pageNumber} could not load right now.', { pageNumber: panel.page_number ?? panelNumber })}</p>
             <button
               type="button"
-              onClick={() => {
-                setImageError(false);
-                setImageLoaded(false);
-                setRetryToken((prev) => prev + 1);
-              }}
+              onClick={() => setRetry({ url: panel.image_url, count: retryToken + 1 })}
               className="min-h-[48px] px-4 rounded-xl border text-sm font-bold inline-flex items-center gap-2"
               style={{
                 borderColor: 'var(--reader-border)',
@@ -127,7 +120,7 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
               }}
             >
               <RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Try again</span>
+              <span>{t('Try again')}</span>
             </button>
           </div>
         ) : (
@@ -137,9 +130,9 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
               type="button"
               dir="ltr"
               onClick={() => onZoomPanel(panel, panelNumber)}
-              aria-label={`Zoom panel ${panelNumber} of ${totalPanels}`}
+              aria-label={t('Zoom panel {panelNumber} of {totalPanels}', { panelNumber, totalPanels })}
               style={{ width: 'calc(var(--page-zoom, 1) * 100%)' }}
-              className={`group relative block text-left cursor-zoom-in focus-visible:outline-offset-[-3px] ${
+              className={`group relative block text-start cursor-zoom-in focus-visible:outline-offset-[-3px] ${
                 !imageLoaded ? 'min-h-[260px] sm:min-h-[380px]' : ''
               }`}
             >
@@ -154,22 +147,19 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                 >
                   <Loader2 className="w-6 h-6 animate-spin opacity-80" />
                   <span className="text-sm font-semibold tabular-nums">
-                    Loading page {panel.page_number ?? panelNumber}...
+                    {t('Loading page {pageNumber}...', { pageNumber: panel.page_number ?? panelNumber })}
                   </span>
                 </div>
               )}
 
               <img
                 src={resolveMediaUrl(effectiveImageSrc)}
-                alt={panel.alt || `Comic panel ${panelNumber}`}
+                alt={(panel.alt && pictureText(panel.alt)) || t('Comic panel {panelNumber}', { panelNumber })}
                 loading={panelNumber <= 4 ? 'eager' : 'lazy'}
                 decoding="async"
                 referrerPolicy="no-referrer"
-                onLoad={() => setImageLoaded(true)}
-                onError={() => {
-                  setImageLoaded(false);
-                  setImageError(true);
-                }}
+                onLoad={() => setLoadedSrc(effectiveImageSrc)}
+                onError={() => setFailedSrc(effectiveImageSrc)}
                 className={`w-full max-w-full h-auto block select-none transition-opacity duration-200 ${
                   imageLoaded ? 'opacity-100' : 'opacity-0'
                 }`}
@@ -178,14 +168,14 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
               {imageLoaded && (
                 <span
                   aria-hidden="true"
-                  className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-visible:opacity-100 transition-opacity shadow-sm"
+                  className="absolute bottom-3 end-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-visible:opacity-100 transition-opacity shadow-sm"
                   style={{
                     backgroundColor: 'var(--reader-accent)',
                     color: 'var(--reader-accent-fg)',
                   }}
                 >
                   <ZoomIn className="w-4 h-4 shrink-0" />
-                  <span>Zoom</span>
+                  <span>{t('Zoom')}</span>
                 </span>
               )}
             </button>
@@ -200,13 +190,12 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
           style={{ color: 'var(--reader-text-muted)' }}
         >
           <div className="flex items-center gap-2">
-            <span>
-              Panel {panelNumber} / {totalPanels}
+            <span>{t('Panel {panelNumber} / {totalPanels}', { panelNumber, totalPanels })}
             </span>
             {panel.page_number !== undefined && (
               <>
                 <span aria-hidden="true">·</span>
-                <span>Page {panel.page_number}</span>
+                <span>{t('Page {pageNumber}', { pageNumber: panel.page_number })}</span>
               </>
             )}
           </div>
@@ -215,7 +204,7 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
             type="button"
             onClick={() => onToggleBookmark(panel, panelNumber)}
             aria-pressed={isBookmarked}
-            aria-label="Bookmark"
+            aria-label={t('Bookmark')}
             data-testid={`bookmark-panel-btn-${panelNumber}`}
             className={iconButton}
             style={isBookmarked ? accentStyle : plainStyle}
@@ -230,7 +219,7 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
 
         {panel.dialogues.length === 0 ? (
           <p className="text-base" style={{ color: 'var(--reader-text-muted)' }}>
-            No text to read for this panel.
+            {t('No text to read for this panel.')}
           </p>
         ) : (
           <div className="space-y-7 min-w-0">
@@ -242,10 +231,10 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
               const isLoadingHere = loadingSpeechId === speechKey;
 
               return (
-                <div key={`${panel.panel_id}-d-${index}`} role="group" aria-label={`Text ${index + 1}`} className="space-y-3 min-w-0 max-w-full">
+                <div key={`${panel.panel_id}-d-${index}`} role="group" aria-label={t('Text {index}', { index: index + 1 })} className="space-y-3 min-w-0 max-w-full">
                   <div className="flex items-center gap-2">
                     <span className="flex-1 min-w-0 truncate text-sm font-bold" style={{ color: 'var(--reader-text-muted)' }}>
-                      {settings.showSpeakerLabels && line.speaker_id}
+                      {settings.showSpeakerLabels && line.speaker_id && t(line.speaker_id)}
                     </span>
                     <button
                       type="button"
@@ -259,7 +248,7 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                           syncTokens: lineSyncTokens(line, settings),
                         })
                       }
-                      aria-label={isPlayingHere ? 'Stop' : 'Listen'}
+                      aria-label={isPlayingHere ? t('Stop') : t('Listen')}
                       data-testid={`listen-sentence-btn-${panelNumber}-${index + 1}`}
                       className={iconButton}
                       style={isPlayingHere || isLoadingHere ? accentStyle : plainStyle}
@@ -276,7 +265,7 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                       <button
                         type="button"
                         onClick={() => onInspectSentence(line)}
-                        aria-label={sentenceSaved ? 'Translate (saved)' : 'Translate'}
+                        aria-label={sentenceSaved ? t('Translate (saved)') : t('Translate')}
                         data-testid={`translate-sentence-btn-${panelNumber}-${index + 1}`}
                         className={iconButton}
                         style={sentenceSaved ? accentStyle : plainStyle}

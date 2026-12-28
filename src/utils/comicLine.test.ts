@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { DialogueEntry } from '../types/reader';
+import { mapCharIndexToTokenIndex } from './speechSync';
 import {
   linePronunciation,
+  lineSyncTokens,
   lineText,
   lineTranslation,
   lineWords,
   mainLanguage,
   needsTranslation,
+  shownLine,
   shownTranslation,
-  showsKanji,
   withTranslation,
 } from './comicLine';
 
@@ -18,14 +20,26 @@ const line = (lang: string | undefined, text: string, spaced = text, more: Parti
 });
 /** Puts the words together the way they are shown. */
 const shown = (entry: DialogueEntry) => lineWords(entry).map((w) => w.kana + (w.spaceAfter ? ' ' : '')).join('');
+/** The large text in the letters that the reader chose. */
+const large = (entry: DialogueEntry, letters: 'own' | 'latin' | 'zhuyin', showOriginalJp = false) => {
+  const { words, lang } = shownLine(entry, { letters, showOriginalJp });
+  return { text: words.map((w) => w.text + (w.spaceAfter ? ' ' : '')).join(''), lang, tappable: words.every((w) => w.isPunctuation || w.word) };
+};
 const tappable = (entry: DialogueEntry) => lineWords(entry).filter((w) => !w.isPunctuation).map((w) => w.kana);
 
 test('a line without a language is Japanese, as in every comic saved before 1.3.0', () => {
   const old = line(undefined, '猫です。', 'ねこ です。');
   assert.equal(shown(old), 'ねこ です。');
   assert.equal(linePronunciation(old), 'neko desu.');
-  assert.ok(showsKanji(old, { showOriginalJp: true }));
+  assert.equal(large(old, 'own', true).text, '猫です。');
   assert.equal(lineText(old, { showOriginalJp: true }), '猫です。');
+});
+
+test('a comma without a space after it does not join two Japanese words', () => {
+  const entry = line('ja', 'はい、お魚だよ。', 'はい、おさかな だよ。');
+  assert.equal(shown(entry), 'はい、 おさかな だよ。');
+  assert.equal(tappable(entry).length, 3);
+  assert.equal(large(entry, 'latin').text, 'hai, osakana dayo.');
 });
 
 test('until a line is translated for the reader, its English translation is shown', () => {
@@ -63,14 +77,52 @@ test('Bangla, Arabic and English keep their own spaces and punctuation', () => {
   }
 });
 
-test('only Japanese has a kanji view', () => {
-  assert.equal(showsKanji(line('zh-Hans', '下雨了。'), { showOriginalJp: true }), false);
+test('only Japanese has kana', () => {
+  assert.deepEqual(large(line('zh-Hans', '下雨了。', '下雨 了。'), 'own'), { text: '下雨了。', lang: 'zh-Hans', tappable: true });
   assert.equal(lineText(line('zh-Hans', '下雨了。', '下雨 了。'), { showOriginalJp: false }), '下雨了。');
 });
 
 test('no pronunciation is made up for other languages', () => {
   assert.equal(linePronunciation(line('th', 'ฝน')), '');
   assert.equal(linePronunciation(line('th', 'ฝน', 'ฝน', { romaji: 'fon' })), 'fon');
+});
+
+test('a line can be shown in Latin letters, and its words can still be tapped', () => {
+  assert.deepEqual(large(line(undefined, '猫です。', 'ねこ です。'), 'latin'), { text: 'neko desu.', lang: 'ja-Latn', tappable: true });
+  assert.deepEqual(large(line('zh-Hans', '你好，下雨了。', '你好， 下雨 了。', { romaji: 'nǐhǎo, xiàyǔ le' }), 'latin'), { text: 'nǐhǎo, xiàyǔ le.', lang: 'zh-Latn', tappable: true });
+  assert.deepEqual(large(line('ko', '비가 오네.', undefined, { romaji: 'biga one' }), 'latin'), { text: 'biga one.', lang: 'ko-Latn', tappable: true });
+  assert.deepEqual(large(line('ar', 'أين قبعتي؟', undefined, { romaji: 'ayna qubbaʿatī?' }), 'latin'), { text: 'ayna qubbaʿatī?', lang: 'ar-Latn', tappable: true });
+  assert.equal(large(line('fr', 'Il pleut.'), 'latin').lang, 'fr');
+});
+
+test('Chinese can be shown in zhuyin, other languages cannot', () => {
+  assert.deepEqual(large(line('zh-Hant', '下雨了。', '下雨 了。', { romaji: 'xiàyǔ le' }), 'zhuyin'), { text: 'ㄒㄧㄚˋ ㄩˇ ˙ㄌㄜ.', lang: 'zh-Bopo', tappable: true });
+  assert.equal(large(line('ko', '비', undefined, { romaji: 'bi' }), 'zhuyin').text, '비');
+});
+
+test('when the sounds do not match the words, a tap asks about the line, and nothing is marked while it is spoken', () => {
+  const thai = line('th', 'ไม่ได้', 'ไม่ได้', { romaji: 'mai dai yu' });
+  assert.deepEqual(large(thai, 'latin'), { text: 'mai dai yu ', lang: 'th-Latn', tappable: false });
+  assert.deepEqual(lineSyncTokens(thai, { letters: 'latin', showOriginalJp: false }), []);
+  assert.equal(large(line('th', 'ฝน'), 'latin').text, 'ฝน', 'without any sound the comic stays as printed');
+});
+
+test('a word is marked while it is spoken in whatever letters it is shown', () => {
+  const entry = line('zh-Hans', '下雨了。', '下雨 了。', { romaji: 'xiàyǔ le' });
+  for (const letters of ['own', 'latin', 'zhuyin'] as const) {
+    assert.deepEqual(lineSyncTokens(entry, { letters, showOriginalJp: false }).map((token) => token.text), ['下雨', '了', '。']);
+  }
+});
+
+test('with a phone voice the word that is marked is the one that is spoken, although kana is longer than kanji', () => {
+  const settings = { letters: 'own', showOriginalJp: false } as const;
+  const free = line('ja', '寒いでしょう？', 'さむい でしょう？', {
+    tokens: [['寒い', 'さむい'], ['でしょう', 'でしょう'], ['？', '？']].map(([surface, kana]) => ({ surface, kana, romaji: '', gloss: '' })),
+  });
+  assert.equal(mapCharIndexToTokenIndex(lineSyncTokens(free, settings), 2, '寒いでしょう？'), 1);
+  // Comics that AI read do not say which characters a word has
+  const read = lineSyncTokens(line('ja', '寒いでしょう？', 'さむい でしょう？'), settings);
+  assert.deepEqual([0, 2, 4].map((at) => mapCharIndexToTokenIndex(read, at, '寒いでしょう？')), [0, 1, 1]);
 });
 
 test('a translation belongs to the language of its reader', () => {

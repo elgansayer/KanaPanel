@@ -96,7 +96,7 @@ try {
     else await tab.getByRole('button', { name: 'My comics' }).last().click();
     await tab.getByTestId('cloud-quota-summary').waitFor({ state: 'detached' });
     await tab.getByTestId('open-upload-pipeline-btn').click();
-    await tab.getByText(`${count} AI conversion${count === 1 ? '' : 's'} left`, { exact: true }).waitFor();
+    await tab.getByText(`AI conversions left: ${count}`, { exact: true }).waitFor();
   };
   const buy = async (credits) => {
     await tab.getByTestId(`buy-credit-pack-${credits}`).click();
@@ -108,7 +108,7 @@ try {
   await left(1);
   if (process.env.SCREENSHOTS) await tab.screenshot({ path: `${process.env.SCREENSHOTS}/pay-packs.png` });
   const first = await buy(5);
-  await tab.getByText('Added +5 Cloud AI comic uploads').waitFor();
+  await tab.getByText('AI conversions added: 5').waitFor();
   assert.equal(first.form.get('mode'), 'payment');
   assert.equal(first.form.get('line_items[0][price_data][unit_amount]'), '449');
   assert.equal(first.form.get('line_items[0][price_data][currency]'), 'usd');
@@ -141,7 +141,7 @@ try {
   await left(3);
   // The return address still works, but the refunded pack does not come back
   await tab.goto(`${site}/app?billing=success&session_id=${first.session.id}`);
-  await tab.getByText('already active on your account').waitFor();
+  await tab.getByText('Your AI conversions were added already').waitFor();
   await left(3);
   step('a refund or a dispute takes the conversions back');
 } catch (err) {

@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { holdBack } from '../utils/backButton';
+import { t } from '../i18n/messages';
 
 /** The app's messages lie above every window, so Tab must reach them from inside a window too. */
 export const NOTICE_ID = 'app-notice';
@@ -134,7 +135,7 @@ interface SheetProps {
 export const Sheet: React.FC<SheetProps> = ({
   label,
   bar,
-  closeLabel = 'Close',
+  closeLabel = t('Close'),
   testId,
   heading,
   footer,
@@ -166,9 +167,9 @@ export const Sheet: React.FC<SheetProps> = ({
         ref={panelRef}
         className={`relative w-full max-h-[88dvh] flex flex-col overflow-hidden rounded-t-3xl border ${
           menu
-            ? 'sm:w-[22rem] sm:mt-[calc(3.75rem+env(safe-area-inset-top,0px))] sm:mr-6 sm:max-h-[calc(100dvh-4.75rem-env(safe-area-inset-top,0px))] sm:rounded-2xl'
+            ? 'sm:w-[22rem] sm:mt-[calc(3.75rem+env(safe-area-inset-top,0px))] sm:me-6 sm:max-h-[calc(100dvh-4.75rem-env(safe-area-inset-top,0px))] sm:rounded-2xl'
             : side
-              ? 'sm:w-[25rem] sm:h-full sm:max-h-full sm:rounded-none sm:rounded-l-2xl'
+              ? 'sm:w-[25rem] sm:h-full sm:max-h-full sm:rounded-none sm:rounded-s-2xl'
               : 'sm:max-w-xl sm:rounded-2xl'
         }`}
         style={{
@@ -184,14 +185,14 @@ export const Sheet: React.FC<SheetProps> = ({
           aria-label={closeLabel}
           disabled={busy}
           onClick={onClose}
-          className={`absolute right-4 z-10 min-h-[52px] min-w-[52px] rounded-xl border flex items-center justify-center disabled:opacity-40 ${bar ? 'top-2' : 'top-4'}`}
+          className={`absolute end-4 z-10 min-h-[52px] min-w-[52px] rounded-xl border flex items-center justify-center disabled:opacity-40 ${bar ? 'top-2' : 'top-4'}`}
           style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
         >
           <X className="w-6 h-6" aria-hidden="true" />
         </button>
         {bar && (
           <div
-            className="shrink-0 min-h-[68px] pl-4 pr-20 py-2 border-b flex items-center"
+            className="shrink-0 min-h-[68px] ps-4 pe-20 py-2 border-b flex items-center"
             style={{ borderColor: 'var(--reader-border)' }}
           >
             <h2 className="text-xl font-bold leading-tight line-clamp-2 break-words">{label}</h2>
@@ -199,9 +200,9 @@ export const Sheet: React.FC<SheetProps> = ({
         )}
         <div className="min-h-0 overflow-y-auto p-4 space-y-3">
           {heading ? (
-            <div className="min-h-[52px] pr-16">{heading}</div>
+            <div className="min-h-[52px] pe-16">{heading}</div>
           ) : (
-            !bar && <div aria-hidden="true" className="float-right w-16 h-12" />
+            !bar && <div aria-hidden="true" className="float-end w-16 h-12" />
           )}
           {children}
         </div>

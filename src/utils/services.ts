@@ -1,3 +1,4 @@
+import { msg } from '../i18n/messages';
 /** Companies that make voices or translations with the reader's own key. */
 export type VoiceService = 'gemini' | 'openai' | 'eleven' | 'azure';
 export type TranslationService = 'gemini' | 'openai' | 'claude' | 'openrouter' | 'mistral' | 'deepseek' | 'groq' | 'xai';
@@ -16,7 +17,7 @@ export const SERVICES: Record<Exclude<KeyId, 'server'>, ServiceInfo> = {
   gemini: { label: 'Google Gemini', keyUrl: 'https://aistudio.google.com/apikey' },
   openai: { label: 'OpenAI', keyUrl: 'https://platform.openai.com/api-keys' },
   claude: { label: 'Claude (Anthropic)', keyUrl: 'https://platform.claude.com/settings/keys' },
-  openrouter: { label: 'OpenRouter', keyUrl: 'https://openrouter.ai/settings/keys', hint: 'One key for the models of many companies.' },
+  openrouter: { label: 'OpenRouter', keyUrl: 'https://openrouter.ai/settings/keys', hint: msg('One key for the models of many companies.') },
   mistral: { label: 'Mistral', keyUrl: 'https://console.mistral.ai/api-keys' },
   deepseek: { label: 'DeepSeek', keyUrl: 'https://platform.deepseek.com/api_keys' },
   groq: { label: 'Groq', keyUrl: 'https://console.groq.com/keys' },
@@ -24,12 +25,12 @@ export const SERVICES: Record<Exclude<KeyId, 'server'>, ServiceInfo> = {
   eleven: {
     label: 'ElevenLabs',
     keyUrl: 'https://elevenlabs.io/app/settings/api-keys',
-    hint: 'The key needs access to Text to Speech and to read Voices.',
+    hint: msg('The key needs access to Text to Speech and to read Voices.'),
   },
   azure: {
     label: 'Microsoft Azure',
     keyUrl: 'https://portal.azure.com/#create/Microsoft.CognitiveServicesSpeechServices',
-    hint: 'Make a Speech resource and copy its key and region.',
+    hint: msg('Make a Speech resource and copy its key and region.'),
   },
 };
 

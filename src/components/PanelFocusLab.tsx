@@ -32,7 +32,7 @@ import { lineLanguage, lineSyncTokens, lineText, lineToSave, pageSide, type Line
 import type { ConversionProgress } from '../utils/conversionClient';
 import { bubbleZoom, fitPanel, MAX_PINCH_ZOOM, type Size } from '../utils/panelFit';
 import { usePinch } from '../utils/usePinch';
-import { isReadersLanguage, JAPANESE } from '../utils/languages';
+import { isReadersLanguage, JAPANESE, textDirection } from '../utils/languages';
 import { ComicLine } from './ComicLine';
 import { ConversionProgressBar } from './ConversionProgressBar';
 import { lockScroll } from './Sheet';
@@ -46,6 +46,7 @@ import {
   translationPx,
   type TextSize,
 } from '../utils/readerState';
+import { menuLanguage, pictureText, t } from '../i18n/messages';
 
 export type PanelLabNavigationMode = 'swipe' | 'scroll';
 
@@ -233,6 +234,8 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
   return (
     <div
       ref={slideRef}
+      // The places in a picture are counted from the left
+      dir="ltr"
       // "clip", because an enlarged panel makes a "hidden" box scrollable, and it would take swipes for itself.
       className={`flex select-none ${sliding ? 'overflow-auto overscroll-contain [touch-action:pan-x_pan-y]' : 'overflow-clip'}`}
       style={{ width: room.width, height: room.height }}
@@ -243,7 +246,7 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
           style={{ color: 'var(--reader-text-muted)' }}
         >
           <ImageOff className="w-8 h-8" aria-hidden="true" />
-          <p className="text-base font-medium">Panel {panelNumber} image could not load.</p>
+          <p className="text-base font-medium">{t('Panel {panelNumber} image could not load.', { panelNumber })}</p>
         </div>
       )}
       {!image && failedUrl !== panel.image_url && (
@@ -252,7 +255,7 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
           style={{ color: 'var(--reader-text-muted)' }}
         >
           <Loader2 className="w-6 h-6 animate-spin" aria-hidden="true" />
-          <span>Loading panel {panelNumber}...</span>
+          <span>{t('Loading panel {panelNumber}...', { panelNumber })}</span>
         </div>
       )}
       <div
@@ -263,7 +266,7 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
         <img
           ref={imgRef}
           src={resolveMediaUrl(panel.image_url)}
-          alt={panel.alt || `Manga panel ${panelNumber} of ${totalPanels}`}
+          alt={(panel.alt && pictureText(panel.alt)) || t('Panel {panelNumber} of {totalPanels}', { panelNumber, totalPanels })}
           draggable={false}
           referrerPolicy="no-referrer"
           onLoad={noteLoaded}
@@ -282,7 +285,7 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
               key={`${panel.panel_id}-bubble-${spot.dialogueIndex}`}
               type="button"
               data-testid={`panel-bubble-hotspot-${panelNumber}-${bubbleNum}`}
-              aria-label={`Show text for speech bubble ${bubbleNum} in panel ${panelNumber}`}
+              aria-label={t('Show text for speech bubble {bubbleNum} in panel {panelNumber}', { bubbleNum, panelNumber })}
               aria-pressed={isSelected}
               onClick={(e) => {
                 e.stopPropagation();
@@ -490,6 +493,10 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   const panelWork = useMemo(() => pendingPanelWork(panels, isSignedIn), [panels, isSignedIn]);
   // +1 when swiping left opens the next panel, -1 when swiping right does (Japanese page order).
   const leftStep = settings.panelSwipeNext === 'right' ? -1 : 1;
+  // Next stays on the side of the swipe when the menus run from right to left
+  const nextFirst = (leftStep < 0) !== (textDirection(menuLanguage()) === 'rtl');
+  // Beside the text there is little room, and the word needs it more than the arrow
+  const nextArrow = `h-5 ${textOpen ? 'w-0 basis-5' : 'w-5 shrink-0'}`;
 
   const showControls = useCallback(() => {
     setControlsShown(true);
@@ -799,7 +806,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   if (!activePanel) {
     return (
       <div className="px-6 py-12 text-center text-sm" style={{ color: 'var(--reader-text-muted)' }}>
-        This chapter has no panels.
+        {t('This chapter has no panels.')}
       </div>
     );
   }
@@ -827,25 +834,25 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     backgroundColor: 'var(--reader-accent)',
     color: 'var(--reader-accent-fg)',
   };
-  const cutLabel = panelWork === 'read-text' ? 'Read missing text' : 'Cut into panels';
+  const cutLabel = panelWork === 'read-text' ? t('Read missing text') : t('Cut into panels');
   const nextEnds = !nextIsBubble && isLastPanel;
 
   const menuItems: PanelLabMenuItem[] = [
-    { icon: MoveHorizontal, label: 'Sideways', testId: 'panel-lab-mode-swipe', on: navMode === 'swipe', onSelect: () => setNavMode('swipe') },
-    { icon: MoveVertical, label: 'Up and down', testId: 'panel-lab-mode-scroll', on: navMode === 'scroll', onSelect: () => setNavMode('scroll') },
-    { icon: Maximize, label: 'Full screen', testId: 'panel-lab-full-screen', on: fullScreen, onSelect: () => setFullScreen(!fullScreen) },
-    { icon: Hash, label: 'Number the bubbles', testId: 'panel-lab-hints-toggle', on: showBubbleHints, onSelect: () => setShowBubbleHints((v) => !v) },
+    { icon: MoveHorizontal, label: t('Sideways'), testId: 'panel-lab-mode-swipe', on: navMode === 'swipe', onSelect: () => setNavMode('swipe') },
+    { icon: MoveVertical, label: t('Up and down'), testId: 'panel-lab-mode-scroll', on: navMode === 'scroll', onSelect: () => setNavMode('scroll') },
+    { icon: Maximize, label: t('Full screen'), testId: 'panel-lab-full-screen', on: fullScreen, onSelect: () => setFullScreen(!fullScreen) },
+    { icon: Hash, label: t('Number the bubbles'), testId: 'panel-lab-hints-toggle', on: showBubbleHints, onSelect: () => setShowBubbleHints((v) => !v) },
     {
       icon: activeIsBookmarked ? BookmarkCheck : Bookmark,
-      label: activeIsBookmarked ? 'Remove bookmark' : 'Bookmark',
+      label: activeIsBookmarked ? t('Remove bookmark') : t('Bookmark'),
       testId: 'panel-lab-bookmark-btn',
       onSelect: () => onToggleBookmark(activePanel, safeIndex + 1),
     },
-    { icon: ZoomIn, label: 'Zoom', testId: 'panel-lab-zoom-btn', onSelect: () => onZoomPanel(activePanel, safeIndex + 1) },
-    { icon: SkipBack, label: 'Previous chapter', testId: 'panel-lab-prev-chapter', disabled: !hasPrevChapter, onSelect: onPrevChapter },
-    { icon: SkipForward, label: 'Next chapter', testId: 'panel-lab-next-chapter', disabled: !hasNextChapter, onSelect: onNextChapter },
-    { icon: BookOpen, label: 'Chapters and bookmarks', testId: 'panel-lab-chapters', onSelect: onOpenChapters },
-    { icon: GalleryVertical, label: 'Scroll', testId: 'panel-lab-stream', onSelect: onOpenStream },
+    { icon: ZoomIn, label: t('Zoom'), testId: 'panel-lab-zoom-btn', onSelect: () => onZoomPanel(activePanel, safeIndex + 1) },
+    { icon: SkipBack, label: t('Previous chapter'), testId: 'panel-lab-prev-chapter', disabled: !hasPrevChapter, onSelect: onPrevChapter },
+    { icon: SkipForward, label: t('Next chapter'), testId: 'panel-lab-next-chapter', disabled: !hasNextChapter, onSelect: onNextChapter },
+    { icon: BookOpen, label: t('Chapters and bookmarks'), testId: 'panel-lab-chapters', onSelect: onOpenChapters },
+    { icon: GalleryVertical, label: t('Scroll'), testId: 'panel-lab-stream', onSelect: onOpenStream },
     ...(!STORE_BUILD && panelWork && fullScreen
       ? [{ icon: Scissors, label: cutLabel, testId: 'panel-lab-cut', disabled: splittingPanels, onSelect: onRequestSplitPanels }]
       : []),
@@ -854,7 +861,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   return (
     <section
       ref={labSectionRef}
-      aria-label="Panel Lab"
+      aria-label={t('Panel Lab')}
       data-testid="panel-focus-lab"
       data-full-screen={fullScreen}
       className={`min-w-0 flex ${sideways && textOpen ? 'flex-row' : 'flex-col'} ${
@@ -978,7 +985,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
             <div className="absolute inset-0 p-3 flex pointer-events-none">
               <div
                 role="group"
-                aria-label="How Panel Lab works"
+                aria-label={t('How Panel Lab works')}
                 data-testid="panel-lab-hint"
                 className="m-auto max-w-sm max-h-full overflow-y-auto pointer-events-auto rounded-2xl border-2 p-4 space-y-3 text-base font-semibold leading-snug shadow-lg"
                 style={{
@@ -987,15 +994,15 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                   color: 'var(--reader-text)',
                 }}
               >
-                <p>One panel at a time. Next shows each bubble, then the next panel.</p>
-                <p>Pinch to zoom.</p>
+                <p>{t('One panel at a time. Next shows each bubble, then the next panel.')}</p>
+                <p>{t('Pinch to zoom.')}</p>
                 <button
                   type="button"
                   onClick={closeHint}
                   className="w-full min-h-[52px] rounded-xl text-base font-bold"
                   style={accentStyle}
                 >
-                  Start
+                  {t('Start')}
                 </button>
               </div>
             </div>
@@ -1005,11 +1012,11 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
 
       {/* Moving on is said once and whole. The text itself holds buttons, which would be read out one by one. */}
       <p role="status" data-testid="panel-lab-status" className="sr-only">
-        Panel {safeIndex + 1} of {totalPanels}.{' '}
+        {t('Panel {panelNumber} of {totalPanels}', { panelNumber: safeIndex + 1, totalPanels })}.{' '}
         {activeDialogue ? (
           <span lang={activeLanguage}>{lineText(activeDialogue, settings)}</span>
         ) : (
-          activeDialogues.length === 0 && 'No text.'
+          activeDialogues.length === 0 && t('No text.')
         )}
       </p>
 
@@ -1025,7 +1032,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
         className={`border-t z-30 transition-opacity duration-300 motion-reduce:transition-none ${
           controlsFloat ? 'absolute bottom-0 inset-x-0 touch-none' : fullScreen ? 'relative shrink-0' : 'sticky bottom-[var(--tab-bar-height,56px)] shrink-0'
         } ${
-          sideways && textOpen ? 'w-[44%] min-w-[360px] border-l flex flex-col' : ''
+          sideways && textOpen ? 'w-[44%] min-w-[360px] border-s flex flex-col' : ''
         } ${controlsHidden ? 'opacity-0 pointer-events-none' : ''}`}
         style={{
           borderColor: 'var(--reader-border)',
@@ -1038,11 +1045,11 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
           <button
             type="button"
             data-testid="panel-lab-display"
-            aria-label="Options"
+            aria-label={t('Options')}
             aria-haspopup="dialog"
             onClick={onOpenDisplay}
             className={`${iconButton} absolute shadow-lg ${
-              sideways && textOpen ? 'right-full bottom-2 mr-2' : 'right-2 bottom-full mb-2'
+              sideways && textOpen ? 'end-full bottom-2 me-2' : 'end-2 bottom-full mb-2'
             }`}
             style={plainStyle}
           >
@@ -1070,8 +1077,8 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
             {(activeDialogues.length > 1 || (settings.showSpeakerLabels && activeDialogue.speaker_id)) && (
               <p className="text-sm font-bold tabular-nums" style={{ color: 'var(--reader-text-muted)' }}>
                 {[
-                  settings.showSpeakerLabels && activeDialogue.speaker_id,
-                  activeDialogues.length > 1 && `${selectedDialogueIndex + 1} of ${activeDialogues.length}`,
+                  settings.showSpeakerLabels && activeDialogue.speaker_id && t(activeDialogue.speaker_id),
+                  activeDialogues.length > 1 && t('{number} of {total}', { number: selectedDialogueIndex + 1, total: activeDialogues.length }),
                 ]
                   .filter(Boolean)
                   .join(' · ')}
@@ -1103,7 +1110,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
           <button
             type="button"
             data-testid="panel-lab-menu-btn"
-            aria-label="Reader menu"
+            aria-label={t('Reader menu')}
             aria-haspopup="dialog"
             onClick={() => setMenuOpen(true)}
             className={iconButton}
@@ -1117,7 +1124,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
               <button
                 type="button"
                 data-testid="panel-lab-listen-btn"
-                aria-label={isPlayingHere ? 'Stop' : 'Listen'}
+                aria-label={isPlayingHere ? t('Stop') : t('Listen')}
                 aria-pressed={isPlayingHere}
                 onClick={() =>
                   onSpeakText({
@@ -1144,7 +1151,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                 <button
                   type="button"
                   data-testid="panel-lab-translate-btn"
-                  aria-label={activeSentenceSaved ? 'Translate (saved)' : 'Translate'}
+                  aria-label={activeSentenceSaved ? t('Translate (saved)') : t('Translate')}
                   onClick={() => onInspectSentence(activeDialogue)}
                   className={iconButton}
                   style={activeSentenceSaved ? accentStyle : plainStyle}
@@ -1155,7 +1162,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
               <button
                 type="button"
                 data-testid="panel-lab-hide-text-btn"
-                aria-label="Hide text"
+                aria-label={t('Hide text')}
                 onClick={closeText}
                 className={iconButton}
                 style={plainStyle}
@@ -1169,7 +1176,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
             data-testid="panel-lab-counter"
             // The status below says it in words
             aria-hidden="true"
-            className={textOpen ? 'sr-only' : 'text-sm font-bold tabular-nums tracking-tight whitespace-nowrap'}
+            className={textOpen ? 'sr-only' : 'text-sm font-bold tabular-nums ltr:tracking-tight whitespace-nowrap'}
           >
             {safeIndex + 1}/{totalPanels}
           </div>
@@ -1178,9 +1185,9 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
             <button
               type="button"
               data-testid="panel-lab-text-toggle-btn"
-              aria-label={`Show text (${activeDialogues.length})`}
+              aria-label={t('Show text ({count})', { count: activeDialogues.length })}
               onClick={() => openText(0)}
-              className={`${iconButton} ml-auto`}
+              className={`${iconButton} ms-auto`}
               style={plainStyle}
             >
               <MessageSquareText className="w-5 h-5" aria-hidden="true" />
@@ -1189,13 +1196,13 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
 
           {/* The pair follows the swipe direction */}
           <div
-            className={`flex items-center justify-end gap-1 ${textOpen ? 'flex-1 min-w-[128px]' : activeDialogues.length > 0 ? '' : 'ml-auto'} ${leftStep < 0 ? 'flex-row-reverse' : ''}`}
+            className={`flex items-center justify-end gap-1 ${textOpen ? 'flex-1 min-w-fit' : activeDialogues.length > 0 ? '' : 'ms-auto'} ${nextFirst ? 'flex-row-reverse' : ''}`}
           >
             <button
               type="button"
               data-testid="panel-lab-prev-btn"
               disabled={!previousIsBubble && safeIndex === 0 && !hasPrevChapter}
-              aria-label={previousIsBubble ? 'Previous bubble' : safeIndex > 0 ? 'Previous panel' : 'Previous chapter'}
+              aria-label={previousIsBubble ? t('Previous bubble') : safeIndex > 0 ? t('Previous panel') : t('Previous chapter')}
               onClick={stepBack}
               className={iconButton}
               style={plainStyle}
@@ -1210,18 +1217,18 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
               type="button"
               data-testid="panel-lab-next-btn"
               disabled={nextEnds && !hasNextChapter}
-              aria-label={nextIsBubble ? 'Next bubble' : nextEnds ? 'Next chapter' : 'Next panel'}
+              aria-label={nextIsBubble ? t('Next bubble') : nextEnds ? t('Next chapter') : t('Next panel')}
               onClick={stepForward}
-              className={`min-h-[52px] ${textOpen ? 'flex-1 max-w-[180px] min-w-[76px]' : 'min-w-[104px]'} px-2 rounded-xl border text-base font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap disabled:opacity-35 ${
-                leftStep < 0 ? 'flex-row-reverse' : ''
+              className={`min-h-[52px] ${textOpen ? 'flex-1 max-w-[180px] min-w-fit' : 'min-w-[104px]'} px-2 rounded-xl border text-base font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap disabled:opacity-35 ${
+                nextFirst ? 'flex-row-reverse' : ''
               }`}
               style={accentStyle}
             >
-              <span>{nextEnds && hasNextChapter ? 'Next ch.' : 'Next'}</span>
+              <span>{nextEnds && hasNextChapter ? t('Next ch.') : t('Next')}</span>
               {leftStep > 0 ? (
-                <ChevronRight className="w-5 h-5 shrink-0" aria-hidden="true" />
+                <ChevronRight className={nextArrow} aria-hidden="true" />
               ) : (
-                <ChevronLeft className="w-5 h-5 shrink-0" aria-hidden="true" />
+                <ChevronLeft className={nextArrow} aria-hidden="true" />
               )}
             </button>
           </div>

@@ -6,7 +6,7 @@ KanaPanel is an open-source, accessibility-first reader and study tool for comic
 
 The project defines three checks in `package.json`:
 
-- `npm test` — unit tests (`tsx --test src/utils/*.test.ts src/native/*.test.ts`)
+- `npm test` — unit tests (`tsx --test`)
 - `npm run lint` — TypeScript type check (`tsc --noEmit`)
 - `npm run build` — production Vite build
 
@@ -30,6 +30,17 @@ the app looks. All use KanaPanel's own comic from `mobile/store/sample-comic.mjs
 The free comics in `public/gallery/` and their list `src/gallery.json` are made by `npm run gallery` from the words in
 `mobile/art/gallery-stories.mjs`; never edit them by hand. A line of a comic without `lang` is Japanese, and one without
 a translation in the reader's language gets it from `src/utils/translateClient.ts`. Test new screens with Thai and Arabic.
+KanaPanel is for comics in every language, so no text or option may treat Japanese as the usual case. `src/utils/letters.ts`
+has the letters that each language can be shown in (kana, pinyin, zhuyin, Hangul, Latin letters), and `shownLine()` in
+`src/utils/comicLine.ts` writes a line in them. `src/utils/languages.ts` has the languages with menus, and more for comics only.
+
+Every text that a reader sees is written in English in the code, inside `t('…')`, `plural(…)` or `rich(…)`
+(`src/i18n/`), or inside `{{…}}` in `site/index.html`. After adding or changing one, run `npm run menus`: it
+translates the new texts into all languages with KanaPanel's own Gemini key, into `public/menus/` and
+`site/text/`, for a few cents. `npm test` fails while a translation is missing. Values such as `{language}`
+are names in their basic form, so write the sentence so that they need no ending. Legal text stays English, in
+`EnglishText`. Use `ms-`, `me-`, `start-`, `end-` and `text-start` instead of left and right, because Arabic menus
+run from right to left. `npm run test:signed-in menus` opens every screen in several languages with 200% text.
 
 The front page is `site/` and the reader is at `/app`. Each screen has its own address (`src/utils/appView.ts`), which the service
 worker must also know (`navigateFallbackAllowlist`). `src/website/` holds what only the website has: its font, yellow

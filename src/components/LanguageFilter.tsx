@@ -1,5 +1,6 @@
 import React from 'react';
-import { languageLabel } from '../utils/languages';
+import { languageLabel } from '../i18n/languageNames';
+import { t } from '../i18n/messages';
 
 interface LanguageFilterProps {
   id: string;
@@ -13,7 +14,7 @@ interface LanguageFilterProps {
 export const LanguageFilter: React.FC<LanguageFilterProps> = ({ id, languages, value, onChange }) => (
   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
     <label htmlFor={id} className="text-base font-bold">
-      Language
+      {t('Language')}
     </label>
     <select
       id={id}
@@ -23,7 +24,7 @@ export const LanguageFilter: React.FC<LanguageFilterProps> = ({ id, languages, v
       className="flex-1 min-w-0 basis-40 max-w-full min-h-[52px] px-3 rounded-xl border-2 text-base font-bold"
       style={{ backgroundColor: 'var(--reader-surface)', borderColor: 'var(--reader-text-muted)', color: 'var(--reader-text)' }}
     >
-      <option value="">All</option>
+      <option value="">{t('All')}</option>
       {languages.map((code) => (
         <option key={code} value={code}>
           {languageLabel(code)}

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
 import sharp from 'sharp';
+import { enlargeText, fits } from './largeText.mjs';
 
 const PORT = 3055;
 const GEMINI_PORT = 3056;
@@ -144,31 +145,6 @@ async function pressStart(tab) {
   await tab.getByTestId('panel-lab-hint').waitFor({ state: 'detached' });
 }
 const focused = (tab) => tab.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.getAttribute('aria-label'));
-/** Large text as on a phone set to 200%. Android enlarges all text, also where only the page sets its size. */
-const enlargeText = (tab) =>
-  tab.addStyleTag({
-    content: `:root{--text-xs:1.5rem;--text-sm:1.75rem;--text-base:2rem;--text-lg:2.25rem;--text-xl:2.5rem;--text-2xl:3rem;--text-3xl:3.75rem}
-      body{font-size:2rem}.text-\\[11px\\]{font-size:22px}`,
-  });
-/** Nothing is cut off or outside the screen. */
-async function fits(tab, name) {
-  await tab.waitForTimeout(200);
-  if (shots) await tab.screenshot({ path: `${shots}/big-${name}.png` });
-  const { wide, cut, outside } = await tab.evaluate(() => {
-    const controls = [...document.querySelectorAll('button:not([data-testid^="panel-bubble-hotspot"]), input, select, a[href]')].filter(
-      (el) => el.checkVisibility() && !el.closest('[inert], [data-page-slide]')
-    );
-    const name = (el) => el.getAttribute('aria-label') ?? el.textContent;
-    return {
-      wide: document.documentElement.scrollWidth - innerWidth,
-      cut: controls.filter((el) => el.tagName === 'BUTTON' && el.scrollWidth > el.clientWidth + 1).map(name),
-      outside: controls.filter((el) => el.getBoundingClientRect().left < 0 || el.getBoundingClientRect().right > innerWidth).map(name),
-    };
-  });
-  assert.deepEqual(cut, [], `labels that do not fit on ${name}`);
-  assert.deepEqual(outside, [], `buttons outside the screen on ${name}`);
-  assert.ok(wide <= 0, `${name} is ${wide}px too wide with large text`);
-}
 async function until(check, what) {
   for (let i = 0; i < 100; i++) {
     if (check()) return;
@@ -318,7 +294,7 @@ try {
   await shot(phone, 'cut-by-itself');
   step('pages are cut into panels as soon as the chapter opens');
   await phone.getByTestId('split-chapter-panels-btn').click();
-  await phone.getByText('Read 0 of 2 pages').waitFor();
+  await phone.getByText('Pages read: 0 of 2').waitFor();
   await shot(phone, 'progress');
   await counter(phone, '1 / 8');
   await phone.getByTestId('action-notice-banner').getByText('Panels are ready').waitFor();
@@ -819,7 +795,7 @@ try {
   await desktop.getByTestId('continue-reading').waitFor();
   await shot(desktop, 'desktop-my-comics');
   await phone.getByTestId('open-upload-pipeline-btn').click();
-  await phone.getByText('0 AI conversions left').waitFor();
+  await phone.getByText('AI conversions left: 0').waitFor();
   await fitsPage('upload');
   await phone.getByText('Use my own Gemini key').click();
   await shot(phone, 'upload');
@@ -1118,6 +1094,9 @@ try {
   await phone.getByRole('button', { name: 'Options', exact: true }).click();
   await openPage(phone, 'translation');
   await inWindow(phone, 'reader-language').selectOption('th');
+  await phone.locator('html[lang="th"]').waitFor({ state: 'attached' });
+  await inWindow(phone, 'menus-in-english').click(); // `menus.mjs` tests the Thai menus
+  await phone.locator('html[lang="en"]').waitFor({ state: 'attached' });
   await fitsPage('options-language');
   await inWindow(phone, 'translate-under-comic').click();
   await phone.keyboard.press('Escape');

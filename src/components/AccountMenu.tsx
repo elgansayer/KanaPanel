@@ -3,6 +3,7 @@ import type { User } from 'firebase/auth';
 import { GitBranch, LogOut, Terminal, UserRound } from 'lucide-react';
 import { STORE_BUILD } from '../native/storeBuild';
 import { Sheet } from './Sheet';
+import { t } from '../i18n/messages';
 
 interface AccountMenuProps {
   user: User;
@@ -14,7 +15,7 @@ interface AccountMenuProps {
 
 /** What the photo in the top bar opens: under it on larger screens, from the bottom on a phone. */
 export const AccountMenu: React.FC<AccountMenuProps> = ({ user, onOpenAccount, onOpenPipelineGuide, onSignOut, onClose }) => {
-  const row = 'w-full min-h-[52px] px-3 py-2 rounded-xl text-base font-bold flex items-center gap-3 text-left menu-row';
+  const row = 'w-full min-h-[52px] px-3 py-2 rounded-xl text-base font-bold flex items-center gap-3 text-start menu-row';
   const pick = (action: () => void) => () => {
     onClose();
     action();
@@ -22,7 +23,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({ user, onOpenAccount, o
   return (
     <Sheet
       menu
-      label="Account"
+      label={t('Account')}
       testId="account-menu"
       onClose={onClose}
       heading={
@@ -30,7 +31,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({ user, onOpenAccount, o
           {user.photoURL && (
             <img src={user.photoURL} alt="" referrerPolicy="no-referrer" className="w-12 h-12 rounded-full object-cover shrink-0" />
           )}
-          <p className="min-w-0 text-lg font-bold leading-tight break-words">{user.displayName || 'Signed in'}</p>
+          <p className="min-w-0 text-lg font-bold leading-tight break-words">{user.displayName || t('Signed in')}</p>
         </div>
       }
     >
@@ -39,22 +40,22 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({ user, onOpenAccount, o
         {user.email}
       </p>
       <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
-        Your place, bookmarks, saved words and settings are kept in your account.
+        {t('Your place, bookmarks, saved words and settings are kept in your account.')}
       </p>
       <div className="-mx-1">
         <button type="button" data-testid="open-account" onClick={pick(onOpenAccount)} className={row}>
           <UserRound className="w-5 h-5 shrink-0" aria-hidden="true" />
-          Account and privacy
+          {t('Account and privacy')}
         </button>
         {!STORE_BUILD && (
           <>
             <button type="button" data-testid="open-pipeline-guide" onClick={pick(onOpenPipelineGuide)} className={row}>
               <Terminal className="w-5 h-5 shrink-0" aria-hidden="true" />
-              Make comics on a computer
+              {t('Make comics on a computer')}
             </button>
             <a href="https://github.com/elgansayer/KanaPanel" target="_blank" rel="noopener noreferrer" className={row}>
               <GitBranch className="w-5 h-5 shrink-0" aria-hidden="true" />
-              Source code on GitHub
+              {t('Source code on GitHub')}
             </a>
           </>
         )}
@@ -62,7 +63,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({ user, onOpenAccount, o
       <div className="-mx-1 pt-3 border-t" style={{ borderColor: 'var(--reader-border)' }}>
         <button type="button" onClick={pick(onSignOut)} className={row}>
           <LogOut className="w-5 h-5 shrink-0" aria-hidden="true" />
-          Sign out
+          {t('Sign out')}
         </button>
       </div>
     </Sheet>

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cleanLanguage, isReadersLanguage, languageLabel, lettersJoin, readerLanguages, savedLanguage, speechLocale, textDirection, titleLanguage, usesLatinLetters } from './languages';
+import { cleanLanguage, isReadersLanguage, lettersJoin, menusFor, readerLanguages, savedLanguage, speechLocale, textDirection, titleLanguage, usesLatinLetters } from './languages';
+import { languageLabel } from '../i18n/languageNames';
 
 test('cleanLanguage keeps the language and drops the country, except for the two ways to write Chinese', () => {
   assert.equal(cleanLanguage('th-TH'), 'th');
@@ -26,14 +27,21 @@ test('a language has its English name first and then its own', () => {
 });
 
 test('every language to choose is a clean code, is listed once and has a name', () => {
-  const all = readerLanguages('qu');
+  const { mine, withMenus, withoutMenus } = readerLanguages('br');
+  assert.deepEqual(mine, ['br']);
+  assert.ok(withMenus.includes('th') && withMenus.includes('bn') && !withoutMenus.includes('br'));
+  const all = [...mine, ...withMenus, ...withoutMenus];
   assert.equal(new Set(all).size, all.length);
-  assert.ok(all.length > 90);
-  assert.ok(all.includes('qu') && all.includes('th') && all.includes('bn'));
+  assert.ok(all.length > 250, `${all.length} languages`);
   for (const code of all) {
     assert.equal(cleanLanguage(code), code);
     assert.notEqual(languageLabel(code), code);
   }
+});
+
+test('a reader whose language has no menus gets the next one of their phone, or English', () => {
+  assert.equal(menusFor('th'), 'th');
+  assert.equal(menusFor('br'), 'en');
 });
 
 test('voices get a country', () => {

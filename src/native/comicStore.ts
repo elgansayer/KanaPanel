@@ -24,6 +24,7 @@ import {
   type ComicFiles,
   type FoundComics,
 } from './profileComics';
+import { t } from '../i18n/messages';
 
 const ROOT = 'comics';
 
@@ -189,7 +190,7 @@ export function saveConvertedComic(
     for (const [i, url] of remote.entries()) {
       const res = await fetch(resolveApiUrl(url), { headers: await getFirebaseAuthHeaders() });
       if (res.status === 404) throw new PagesGoneError();
-      if (!res.ok) throw new Error(`Could not download page ${i + 1} (${res.status}).`);
+      if (!res.ok) throw new Error(t('Could not download page {pageNumber} ({status}).', { pageNumber: i + 1, status: res.status }));
       const name = `page_${String(i + 1).padStart(3, '0')}.${extensionOf(url)}`;
       saved.set(url, await saveImage(folder, name, await res.blob()));
     }

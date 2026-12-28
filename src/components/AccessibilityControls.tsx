@@ -35,12 +35,15 @@ import {
   MIN_TRANSLATION_SCALE,
   THEME_OPTIONS,
 } from '../utils/readerState';
-import { JAPANESE, languageLabel, languageName, lettersJoin, readerLanguages } from '../utils/languages';
+import { ENGLISH, inLatinLetters, JAPANESE, lettersJoin, MENU_LANGUAGES, readerLanguages } from '../utils/languages';
+import { letterChoices, lettersShown, withLetters } from '../utils/letters';
+import { languageLabel, menuLanguageName } from '../i18n/languageNames';
 import { STORE_BUILD } from '../native/storeBuild';
 import { ConfirmButton } from './ConfirmButton';
 import { MakerChoice, makerLabel, usesKanaPanelVoices } from './MakerChoice';
 import { PWAInstallButton } from './PWAInstallButton';
 import { useMakers } from '../utils/makers';
+import { menuLanguage, msg, t } from '../i18n/messages';
 
 export type OptionsPage = 'text' | 'colours' | 'voice' | 'translation' | 'panels';
 
@@ -60,15 +63,15 @@ interface AccessibilityControlsProps {
 }
 
 const LINE_HEIGHT_CHOICES: { id: LineHeightId; label: string }[] = [
-  { id: 'normal', label: 'Compact' },
-  { id: 'relaxed', label: 'Comfort' },
-  { id: 'loose', label: 'Extra' },
+  { id: 'normal', label: msg('Compact') },
+  { id: 'relaxed', label: msg('Comfort') },
+  { id: 'loose', label: msg('Extra') },
 ];
 
 const LETTER_SPACING_CHOICES: { id: LetterSpacingId; label: string }[] = [
-  { id: 'normal', label: 'Normal' },
-  { id: 'wide', label: 'Wide' },
-  { id: 'wider', label: 'Extra wide' },
+  { id: 'normal', label: msg('Normal') },
+  { id: 'wide', label: msg('Wide') },
+  { id: 'wider', label: msg('Extra wide') },
 ];
 
 interface SliderControlProps {
@@ -181,14 +184,26 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
   const makers = useMakers();
   const languageId = useId();
   const japanese = comicLanguage === JAPANESE;
+  const letters = letterChoices(comicLanguage);
+  const lettersNow = lettersShown(comicLanguage, settings);
+  const lettersName = (id: string) => t(letters.find((choice) => choice.id === id)?.label ?? '');
+  const otherLetters = lettersNow === 'latin' || lettersNow === 'zhuyin';
+  // The small line under the comic has what the large text does not have
+  const underLabel = otherLetters ? lettersName(lettersShown(comicLanguage, { ...settings, letters: 'own' })) : t('Pronunciation');
   const reader = settings.readerLanguage;
+  const languages = readerLanguages(reader, menuLanguageName, menuLanguage());
+  const languageOption = (code: string) => (
+    <option key={code} value={code}>
+      {languageLabel(code)}
+    </option>
+  );
   const [page, setPage] = useState<OptionsPage | null>(startPage ?? null);
   const pages: { id: OptionsPage; title: string; now: string; Icon: LucideIcon }[] = [
-    { id: 'text', title: 'Text', now: `${settings.fontSize}px${japanese ? `, ${settings.showOriginalJp ? 'kanji' : 'kana'}` : ''}`, Icon: Type },
-    { id: 'colours', title: 'Colours', now: THEME_OPTIONS.find((t) => t.id === settings.theme)?.label ?? '', Icon: Contrast },
-    { id: 'voice', title: 'Voice', now: makerLabel('voice', makers), Icon: Volume2 },
-    { id: 'translation', title: 'Translation', now: `${languageName(reader)}, by ${makerLabel('translation', makers)}`, Icon: Languages },
-    { id: 'panels', title: 'Panel Lab', now: settings.panelSwipeNext === 'left' ? 'Swipe left for next' : 'Swipe right for next', Icon: PanelsTopLeft },
+    { id: 'text', title: t('Text'), now: `${settings.fontSize}px${letters.length > 0 ? `, ${lettersName(lettersNow)}` : ''}`, Icon: Type },
+    { id: 'colours', title: t('Colours'), now: t(THEME_OPTIONS.find((theme) => theme.id === settings.theme)?.label ?? ''), Icon: Contrast },
+    { id: 'voice', title: t('Voice'), now: makerLabel('voice', makers), Icon: Volume2 },
+    { id: 'translation', title: t('Language and translation'), now: t('{language}, by {maker}', { language: menuLanguageName(reader), maker: makerLabel('translation', makers) }), Icon: Languages },
+    { id: 'panels', title: t('Panel Lab'), now: settings.panelSwipeNext === 'left' ? t('Swipe left for next') : t('Swipe right for next'), Icon: PanelsTopLeft },
   ];
 
   // Escape and the phone's back button return to the menu, if the reader came from there
@@ -218,21 +233,21 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
             setPage(null);
             setSawMenu(true);
           }}
-          className="w-full min-h-[48px] px-3 rounded-xl border text-base font-bold flex items-center gap-2 text-left"
+          className="w-full min-h-[48px] px-3 rounded-xl border text-base font-bold flex items-center gap-2 text-start"
           style={{ borderColor: 'var(--reader-border)' }}
         >
-          <ChevronLeft className="w-5 h-5 shrink-0" aria-hidden="true" />
+          <ChevronLeft className="w-5 h-5 shrink-0 rtl:rotate-180" aria-hidden="true" />
           <span>{pages.find((p) => p.id === page)!.title}</span>
         </button>
       ) : (
-        <nav aria-label="Options" className="space-y-2">
+        <nav aria-label={t('Options')} className="space-y-2">
           {pages.map(({ id, title, now, Icon }) => (
             <button
               key={id}
               type="button"
               data-testid={`options-${id}`}
               onClick={() => setPage(id)}
-              className="w-full min-h-[60px] px-4 py-2.5 rounded-xl border flex items-center gap-3 text-left"
+              className="w-full min-h-[60px] px-4 py-2.5 rounded-xl border flex items-center gap-3 text-start"
               style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface-elevated)' }}
             >
               <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
@@ -242,7 +257,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                   {now}
                 </span>
               </span>
-              <ChevronRight className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <ChevronRight className="w-5 h-5 shrink-0 rtl:rotate-180" aria-hidden="true" />
             </button>
           ))}
         </nav>
@@ -253,10 +268,10 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
           {/* 2. Text size */}
           <SliderControl
             valueTestId="font-size-value"
-            label="Text size"
+            label={t('Text size')}
             valueText={`${settings.fontSize}px`}
-            decreaseLabel="Decrease text size"
-            increaseLabel="Increase text size"
+            decreaseLabel={t('Decrease text size')}
+            increaseLabel={t('Increase text size')}
             min={MIN_FONT_SIZE}
             max={MAX_FONT_SIZE}
             step={1}
@@ -268,10 +283,10 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
           {/* 2b. Translation & Popup Font Scale (80% - 200%) */}
           <SliderControl
             valueTestId="translation-scale-value"
-            label="Translation size"
+            label={t('Translation size')}
             valueText={`${Math.round(settings.translationScale * 100)}%`}
-            decreaseLabel="Decrease translation text size"
-            increaseLabel="Increase translation text size"
+            decreaseLabel={t('Decrease translation text size')}
+            increaseLabel={t('Increase translation text size')}
             min={Math.round(MIN_TRANSLATION_SCALE * 100)}
             max={Math.round(MAX_TRANSLATION_SCALE * 100)}
             step={5}
@@ -280,51 +295,44 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
             onChange={(percent) => update('translationScale', clampTranslationScale(percent / 100))}
           />
 
-          {/* 1. Script Toggle: Spaced Kana (default) vs Original Japanese */}
-          {japanese && <section aria-labelledby="ctrl-script-heading">
+          {letters.length > 0 && <section aria-labelledby="ctrl-letters-heading">
             <h3
-              id="ctrl-script-heading"
+              id="ctrl-letters-heading"
               className="text-sm font-bold mb-3"
               style={{ color: 'var(--reader-text-muted)' }}
             >
-              Japanese Script
+              {t('Letters')}
             </h3>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={settings.showOriginalJp}
-              onClick={() => update('showOriginalJp', !settings.showOriginalJp)}
-              className="w-full min-h-[56px] px-4 py-3 rounded-xl border flex items-center justify-between gap-3 text-left transition-colors"
-              style={{
-                borderColor: 'var(--reader-border)',
-                backgroundColor: settings.showOriginalJp
-                  ? 'var(--reader-accent)'
-                  : 'var(--reader-surface-elevated)',
-                color: settings.showOriginalJp
-                  ? 'var(--reader-accent-fg)'
-                  : 'var(--reader-text)',
-              }}
-            >
-              <span className="flex flex-col leading-tight">
-                <span className="text-sm font-bold">
-                  {settings.showOriginalJp ? 'Original Japanese' : 'Spaced kana'}
-                </span>
-                <span className="text-sm opacity-85 mt-0.5">
-                  {settings.showOriginalJp ? 'Showing kanji' : 'Pure kana · no kanji'}
-                </span>
-              </span>
-              <span className="text-sm font-bold shrink-0 whitespace-nowrap">
-                {settings.showOriginalJp ? 'Use kana' : 'Show kanji'}
-              </span>
-            </button>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10ch),1fr))] gap-2">
+              {letters.map(({ id, label }) => {
+                const active = lettersNow === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    data-testid={`letters-${id}`}
+                    aria-pressed={active}
+                    onClick={() => onChange({ ...settings, ...withLetters(id) })}
+                    className="min-h-[52px] px-3 py-2 rounded-xl border text-sm font-bold"
+                    style={{
+                      borderColor: active ? 'var(--reader-accent)' : 'var(--reader-border)',
+                      backgroundColor: active ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
+                      color: active ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
+                    }}
+                  >
+                    {t(label)}
+                  </button>
+                );
+              })}
+            </div>
           </section>}
 
           {/* What each place shows besides the text of the comic */}
           {(
             [
-              ['Under the comic', 'showRomaji', 'showTranslation'],
-              ['When you tap a word', 'wordRomaji', 'wordEnglish'],
-              ['When you tap a sentence', 'sentenceRomaji', 'sentenceEnglish'],
+              [t('Under the comic'), 'showRomaji', 'showTranslation'],
+              [t('When you tap a word'), 'wordRomaji', 'wordEnglish'],
+              [t('When you tap a sentence'), 'sentenceRomaji', 'sentenceEnglish'],
             ] as const
           ).map(([place, romaji, english]) => (
             <section key={place} role="group" aria-label={place}>
@@ -332,7 +340,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                 {place}
               </h3>
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12ch),1fr))] gap-2.5">
-                {([[romaji, japanese ? 'Romaji' : 'Pronunciation'], [english, languageName(reader)]] as const).map(([key, label]) => (
+                {([[romaji, romaji === 'showRomaji' ? underLabel : t('Pronunciation')], [english, menuLanguageName(reader)]] as const).map(([key, label]) => (
                   <button
                     key={key}
                     type="button"
@@ -340,7 +348,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     data-testid={`show-${key}`}
                     aria-checked={settings[key]}
                     onClick={() => update(key, !settings[key])}
-                    className="min-h-[52px] px-3 py-2 rounded-xl border text-left text-sm font-bold flex items-center gap-2.5"
+                    className="min-h-[52px] px-3 py-2 rounded-xl border text-start text-sm font-bold flex items-center gap-2.5"
                     style={{
                       borderColor: settings[key] ? 'var(--reader-accent)' : 'var(--reader-border)',
                       backgroundColor: settings[key] ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
@@ -366,7 +374,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               className="text-sm font-bold mb-3"
               style={{ color: 'var(--reader-text-muted)' }}
             >
-              Font Family
+              {t('Font Family')}
             </h3>
             <div className="space-y-2">
               {FONT_OPTIONS.map((f) => {
@@ -377,7 +385,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     type="button"
                     aria-pressed={active}
                     onClick={() => update('fontFamily', f.id as FontFamilyId)}
-                    className="w-full min-h-[56px] px-4 py-2.5 rounded-xl border text-left flex flex-col justify-center"
+                    className="w-full min-h-[56px] px-4 py-2.5 rounded-xl border text-start flex flex-col justify-center"
                     style={{
                       borderColor: active ? 'var(--reader-accent)' : 'var(--reader-border)',
                       backgroundColor: active ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
@@ -385,7 +393,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                       fontFamily: f.cssFamily,
                     }}
                   >
-                    <span className="text-sm font-bold">{f.label}</span>
+                    <span className="text-sm font-bold">{t(f.label)}</span>
                     <span className="text-sm opacity-90" lang="ja">
                       {f.sample}
                     </span>
@@ -402,7 +410,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               className="text-sm font-bold mb-3"
               style={{ color: 'var(--reader-text-muted)' }}
             >
-              Line Height
+              {t('Line Height')}
             </h3>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10ch),1fr))] gap-2">
               {LINE_HEIGHT_CHOICES.map((opt) => {
@@ -413,14 +421,14 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     type="button"
                     aria-pressed={active}
                     onClick={() => update('lineHeight', opt.id)}
-                    className="min-h-[48px] px-2 rounded-xl border text-sm font-semibold whitespace-nowrap"
+                    className="min-h-[48px] px-2 rounded-xl border text-sm font-semibold en:whitespace-nowrap"
                     style={{
                       borderColor: active ? 'var(--reader-accent)' : 'var(--reader-border)',
                       backgroundColor: active ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
                       color: active ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
                     }}
                   >
-                    {opt.label}
+                    {t(opt.label)}
                   </button>
                 );
               })}
@@ -428,13 +436,13 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
           </section>
 
           {/* 5. Letter Spacing */}
-          {!lettersJoin(comicLanguage) && <section aria-labelledby="ctrl-spacing-heading">
+          {!lettersJoin(otherLetters ? inLatinLetters(comicLanguage) : comicLanguage) && <section aria-labelledby="ctrl-spacing-heading">
             <h3
               id="ctrl-spacing-heading"
               className="text-sm font-bold mb-3"
               style={{ color: 'var(--reader-text-muted)' }}
             >
-              Letter Spacing
+              {t('Letter Spacing')}
             </h3>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10ch),1fr))] gap-2">
               {LETTER_SPACING_CHOICES.map((opt) => {
@@ -445,14 +453,14 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     type="button"
                     aria-pressed={active}
                     onClick={() => update('letterSpacing', opt.id)}
-                    className="min-h-[48px] px-2 rounded-xl border text-sm font-semibold whitespace-nowrap"
+                    className="min-h-[48px] px-2 rounded-xl border text-sm font-semibold en:whitespace-nowrap"
                     style={{
                       borderColor: active ? 'var(--reader-accent)' : 'var(--reader-border)',
                       backgroundColor: active ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
                       color: active ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
                     }}
                   >
-                    {opt.label}
+                    {t(opt.label)}
                   </button>
                 );
               })}
@@ -471,8 +479,8 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                 color: 'var(--reader-text)',
               }}
             >
-              <span>Speaker names</span>
-              <span>{settings.showSpeakerLabels ? 'On' : 'Off'}</span>
+              <span>{t('Speaker names')}</span>
+              <span>{settings.showSpeakerLabels ? t('On') : t('Off')}</span>
             </button>
         </>
       )}
@@ -485,25 +493,25 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               className="text-sm font-bold mb-3"
               style={{ color: 'var(--reader-text-muted)' }}
             >
-              High-Contrast Theme
+              {t('High-Contrast Theme')}
             </h3>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15ch),1fr))] gap-2.5">
-              {THEME_OPTIONS.map((t) => {
-                const active = settings.theme === t.id;
+              {THEME_OPTIONS.map((theme) => {
+                const active = settings.theme === theme.id;
                 return (
                   <button
-                    key={t.id}
+                    key={theme.id}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => update('theme', t.id as ThemeId)}
-                    className="min-h-[60px] p-3 rounded-xl border-2 text-left flex flex-col justify-between transition-transform active:scale-[0.98]"
+                    onClick={() => update('theme', theme.id as ThemeId)}
+                    className="min-h-[60px] p-3 rounded-xl border-2 text-start flex flex-col justify-between transition-transform active:scale-[0.98]"
                     style={{
-                      backgroundColor: t.previewBg,
-                      color: t.previewText,
+                      backgroundColor: theme.previewBg,
+                      color: theme.previewText,
                       borderColor: active ? 'var(--reader-focus)' : 'var(--reader-border)',
                     }}
                   >
-                    <span className="text-sm font-bold leading-tight">{t.label}</span>
+                    <span className="text-sm font-bold leading-tight">{t(theme.label)}</span>
                     <span className="text-sm opacity-90 mt-1" lang="ja">
                       あいう / Aa
                     </span>
@@ -524,7 +532,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                 className="text-sm font-bold"
                 style={{ color: 'var(--reader-text-muted)' }}
               >
-                Who reads aloud
+                {t('Who reads aloud')}
               </h3>
               {onPreviewVoice && (
                 <button
@@ -539,7 +547,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                   }}
                 >
                   <Volume2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Try</span>
+                  <span>{t('Try')}</span>
                 </button>
               )}
             </div>
@@ -561,7 +569,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                         update('ttsVoice', v.id);
                         onPreviewVoice?.(v.id, settings.ttsRate);
                       }}
-                      className="min-h-[52px] px-3 py-2 rounded-xl border text-left flex flex-col justify-center"
+                      className="min-h-[52px] px-3 py-2 rounded-xl border text-start flex flex-col justify-center"
                       style={{
                         borderColor: active ? 'var(--reader-accent)' : 'var(--reader-border)',
                         backgroundColor: active ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
@@ -569,7 +577,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                       }}
                     >
                       <span className="text-sm font-bold leading-tight">{v.label}</span>
-                      <span className="text-sm opacity-85 leading-tight mt-0.5">{v.description}</span>
+                      <span className="text-sm opacity-85 leading-tight mt-0.5">{t(v.description)}</span>
                     </button>
                   );
                 })}
@@ -578,10 +586,10 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
 
             <SliderControl
               valueTestId="voice-speed-value"
-              label="Voice speed"
+              label={t('Voice speed')}
               valueText={`${settings.ttsRate.toFixed(2)}×`}
-              decreaseLabel="Slower voice"
-              increaseLabel="Faster voice"
+              decreaseLabel={t('Slower voice')}
+              increaseLabel={t('Faster voice')}
               min={Math.round(MIN_SPEECH_RATE * 100)}
               max={Math.round(MAX_SPEECH_RATE * 100)}
               step={5}
@@ -596,7 +604,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
         <>
           <section className="space-y-3">
             <label htmlFor={languageId} className="block text-sm font-bold" style={{ color: 'var(--reader-text-muted)' }}>
-              My language
+              {t('My language')}
             </label>
             <select
               id={languageId}
@@ -606,30 +614,52 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               className="w-full min-h-[52px] px-3 rounded-xl border text-base font-bold"
               style={{ backgroundColor: 'var(--reader-bg)', borderColor: 'var(--reader-text-muted)', color: 'var(--reader-text)' }}
             >
-              {readerLanguages(reader).map((code) => (
-                <option key={code} value={code}>
-                  {languageLabel(code)}
-                </option>
-              ))}
+              {languages.mine.map(languageOption)}
+              <optgroup label={t('More languages')}>{languages.withMenus.map(languageOption)}</optgroup>
+              <optgroup label={t('For comics, not for menus yet')}>{languages.withoutMenus.map(languageOption)}</optgroup>
             </select>
             <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-              Comics in other languages are translated into this one. Comics in your own language are not translated.
+              {MENU_LANGUAGES.includes(reader)
+                ? t('KanaPanel’s menus use this language, and comics in other languages are translated into it. Comics in your own language are not translated.')
+                : t('Comics in other languages are translated into this language. There are no menus in it yet.')}
             </p>
+            {reader !== ENGLISH && (
+              <button
+                type="button"
+                role="switch"
+                data-testid="menus-in-english"
+                aria-checked={settings.menusInEnglish}
+                onClick={() => update('menusInEnglish', !settings.menusInEnglish)}
+                className="w-full min-h-[52px] px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-start text-sm font-semibold"
+                style={{
+                  borderColor: 'var(--reader-border)',
+                  backgroundColor: 'var(--reader-surface-elevated)',
+                  color: 'var(--reader-text)',
+                }}
+              >
+                {/* Also in English, for a reader who cannot read a bad translation of it */}
+                <span>
+                  {t('Menus in English')}
+                  {menuLanguage() !== ENGLISH && <span lang="en" dir="ltr"> (Menus in English)</span>}
+                </span>
+                <span>{settings.menusInEnglish ? t('On') : t('Off')}</span>
+              </button>
+            )}
             <button
               type="button"
               role="switch"
               data-testid="translate-under-comic"
               aria-checked={settings.showTranslation}
               onClick={() => update('showTranslation', !settings.showTranslation)}
-              className="w-full min-h-[52px] px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-left text-sm font-semibold"
+              className="w-full min-h-[52px] px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-start text-sm font-semibold"
               style={{
                 borderColor: 'var(--reader-border)',
                 backgroundColor: 'var(--reader-surface-elevated)',
                 color: 'var(--reader-text)',
               }}
             >
-              <span>Show it under every line</span>
-              <span>{settings.showTranslation ? 'On' : 'Off'}</span>
+              <span>{t('Show it under every line')}</span>
+              <span>{settings.showTranslation ? t('On') : t('Off')}</span>
             </button>
           </section>
           <section aria-labelledby="ctrl-translation-heading" className="space-y-3">
@@ -638,7 +668,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               className="text-sm font-bold"
               style={{ color: 'var(--reader-text-muted)' }}
             >
-              Who translates
+              {t('Who translates')}
             </h3>
             <MakerChoice kind="translation" language={comicLanguage} languages={chapterLanguages} reader={reader} />
           </section>
@@ -653,7 +683,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               className="text-sm font-bold mb-2.5"
               style={{ color: 'var(--reader-text)' }}
             >
-              Next panel
+              {t('Next panel')}
             </h3>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15ch),1fr))] gap-2">
               {(['left', 'right'] as const).map((direction) => {
@@ -672,7 +702,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                       color: selected ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
                     }}
                   >
-                    {direction === 'left' ? 'Swipe left' : 'Swipe right (manga)'}
+                    {direction === 'left' ? t('Swipe left') : t('Swipe right (manga)')}
                   </button>
                 );
               })}
@@ -683,15 +713,15 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               aria-checked={settings.panelZoomToBubble}
               data-testid="panel-zoom-to-bubble"
               onClick={() => update('panelZoomToBubble', !settings.panelZoomToBubble)}
-              className="mt-2 w-full min-h-[48px] px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-left text-sm font-semibold"
+              className="mt-2 w-full min-h-[48px] px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-start text-sm font-semibold"
               style={{
                 borderColor: 'var(--reader-border)',
                 backgroundColor: 'var(--reader-surface-elevated)',
                 color: 'var(--reader-text)',
               }}
             >
-              <span>Enlarge the bubble you tap</span>
-              <span>{settings.panelZoomToBubble ? 'On' : 'Off'}</span>
+              <span>{t('Enlarge the bubble you tap')}</span>
+              <span>{settings.panelZoomToBubble ? t('On') : t('Off')}</span>
             </button>
             <button
               type="button"
@@ -699,22 +729,22 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               aria-checked={settings.panelKeepControls}
               data-testid="panel-keep-controls"
               onClick={() => update('panelKeepControls', !settings.panelKeepControls)}
-              className="mt-2 w-full min-h-[48px] px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-left text-sm font-semibold"
+              className="mt-2 w-full min-h-[48px] px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-start text-sm font-semibold"
               style={{
                 borderColor: 'var(--reader-border)',
                 backgroundColor: 'var(--reader-surface-elevated)',
                 color: 'var(--reader-text)',
               }}
             >
-              <span>Keep controls visible</span>
-              <span>{settings.panelKeepControls ? 'On' : 'Off'}</span>
+              <span>{t('Keep controls visible')}</span>
+              <span>{settings.panelKeepControls ? t('On') : t('Off')}</span>
             </button>
           </section>
 
           {/* 8. The order of panels that were cut without AI */}
           <section aria-labelledby="ctrl-order-heading">
             <h3 id="ctrl-order-heading" className="text-sm font-bold mb-2.5" style={{ color: 'var(--reader-text)' }}>
-              Pages are read from
+              {t('Pages are read from')}
             </h3>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15ch),1fr))] gap-2">
               {(['rtl', 'ltr'] as const).map((order) => {
@@ -733,13 +763,13 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                       color: selected ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
                     }}
                   >
-                    {order === 'rtl' ? 'The right (manga)' : 'The left'}
+                    {order === 'rtl' ? t('The right (manga)') : t('The left')}
                   </button>
                 );
               })}
             </div>
             <p className="mt-2 text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-              For comics without AI. The AI finds this out by itself.
+              {t('For comics without AI. The AI finds this out by itself.')}
             </p>
           </section>
         </>
@@ -756,15 +786,15 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               className="button w-full"
             >
               <Shield aria-hidden="true" />
-              <span>Account and privacy</span>
+              <span>{t('Account and privacy')}</span>
             </button>
           )}
 
           <ConfirmButton
             icon={RotateCcw}
-            label="Reset all options"
-            question="Set text, colours, voice speed and Panel Lab back to how they were at first?"
-            yes="Reset"
+            label={t('Reset all options')}
+            question={t('Set text, colours, voice speed and Panel Lab back to how they were at first?')}
+            yes={t('Reset')}
             testId="reset-options"
             onConfirm={() => onChange({ ...DEFAULT_SETTINGS, readerLanguage: reader })}
           />

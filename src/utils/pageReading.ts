@@ -87,7 +87,7 @@ export function pageReadingSchema(reader: string) {
             romanization: {
               type: 'string',
               description:
-                'Pronunciation in Latin letters. Japanese: natural Hepburn romaji matching the reading. Chinese: pinyin with tone marks. Empty string if the text is in Latin letters.',
+                'Pronunciation in Latin letters, with exactly one part for each word of the text (or of the reading, if there is one), in the same order, with single spaces between the parts and the syllables of a word joined. Japanese: natural Hepburn romaji. Mandarin: pinyin with tone marks. Cantonese: Jyutping with tone numbers. Korean: Revised Romanization. Other languages: the romanization that learners use most. Empty string if the text is in Latin letters.',
             },
             translation: {
               type: 'string',

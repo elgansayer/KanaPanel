@@ -154,6 +154,10 @@ export interface ReaderSettings {
   ttsRate: number;
   /** What comics are translated into, as in `languages.ts`. */
   readerLanguage: string;
+  /** Keeps the menus in English, for a reader whose translation of them is bad. */
+  menusInEnglish: boolean;
+  /** The letters of the large text: those of the language itself, Latin ones, or zhuyin for Chinese. */
+  letters: 'own' | 'latin' | 'zhuyin';
   /** The side pages are read from when they are cut into panels without AI, which finds it out by itself. */
   panelOrder: 'rtl' | 'ltr';
 }

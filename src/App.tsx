@@ -147,13 +147,13 @@ import {
   moveGuestComics,
   type SavedComic,
 } from './native/comicStore';
-import { GALLERY_COMICS, seriesLanguage } from './utils/gallery';
+import { comicName, GALLERY_COMICS, seriesLanguage } from './utils/gallery';
 import { DEVICE_PREFIX, isInApp, resolveMediaUrl } from './native/devicePaths';
 import { endImageSession, restoreImageSession, startImageSession } from './native/imageSession';
 import { applySystemBars, isNativeApp, onNativeBack } from './native/platform';
 import { useNewVersions } from './utils/appUpdate';
 import { useAppView } from './utils/appView';
-import { holdBack } from './utils/backButton';
+import { holdBack, pressEscape } from './utils/backButton';
 import { AccountMenu } from './components/AccountMenu';
 import { withFoundComics } from './native/profileComics';
 import { describePurchases, finishPurchases, hasPlayBilling, PlayBilling } from './native/playBilling';
@@ -180,6 +180,7 @@ import {
   type LineWord,
 } from './utils/comicLine';
 import { ENGLISH, JAPANESE } from './utils/languages';
+import { lettersShown, withLetters } from './utils/letters';
 import {
   formatChapterOrderLabel,
   mergeChaptersLists,
@@ -210,6 +211,7 @@ import {
   sanitizeProgress,
   sanitizePanelPlace,
   sanitizeReadChapters,
+  menusOf,
   sanitizeSettings,
   SETTINGS_STORAGE_KEY,
   THEME_OPTIONS,
@@ -236,6 +238,9 @@ import { PanelStream } from './components/PanelStream';
 import { PanelStreamItem } from './components/PanelStreamItem';
 import type { AccountLegalTab } from './components/AccountLegalModal';
 import type { UploadedPipelineResult } from './components/UploadPipelineModal';
+import { loadInitialSettings } from './utils/startSettings';
+import { showMenusIn, useMenuLanguage } from './i18n/menus';
+import { chapterName, msg, plural, t } from './i18n/messages';
 
 const AccountLegalModal = lazy(() =>
   import('./components/AccountLegalModal').then((m) => ({ default: m.AccountLegalModal }))
@@ -317,16 +322,6 @@ const PROFILE_STORAGE_KEYS = [
   PLACES_TO_UPLOAD_STORAGE_KEY,
   UNSAVED_CONVERSIONS_KEY,
 ] as const;
-
-function loadInitialSettings(profileId: string): ReaderSettings {
-  try {
-    const raw = readScopedStorage(window.localStorage, SETTINGS_STORAGE_KEY, profileId);
-    if (!raw) return { ...DEFAULT_SETTINGS };
-    return sanitizeSettings(JSON.parse(raw));
-  } catch {
-    return { ...DEFAULT_SETTINGS };
-  }
-}
 
 function loadSavedProgress(profileId: string) {
   try {
@@ -554,10 +549,11 @@ function trackTabBarHeight(bar: HTMLElement | null) {
 
 const NO_CHAPTERS: Record<string, ChapterData> = {};
 
-const OFFLINE_NOTICE = 'Offline. Saved comics still work.';
+const OFFLINE_NOTICE = msg('Offline. Saved comics still work.');
 
 export default function App() {
   // Determine initial profile ID synchronously so repeat cold starts load ONLY that profile's snapshot
+  useMenuLanguage();
   const initialProfileIdRef = useRef<string>(
     typeof window !== 'undefined' ? getLastActiveProfileId(window.localStorage) : GUEST_PROFILE_ID
   );
@@ -807,8 +803,10 @@ export default function App() {
     const offer = `${cloud.seriesSlug}::${cloud.lastChapterId}::${cloud.panelId}`;
     if (cloud.panelId && offeredPlaceRef.current !== offer) {
       offeredPlaceRef.current = offer;
-      const where = here.lastChapterId === cloud.lastChapterId ? `panel ${cloud.panelNumber}` : 'another chapter';
-      setActionNotice({ message: `You last read ${where} on another device.`, goTo: cloud });
+      const where = here.lastChapterId === cloud.lastChapterId 
+        ? t('You last read panel {panelNumber} on another device.', { panelNumber: cloud.panelNumber ?? 1 })
+        : t('You last read another chapter on another device.');
+      setActionNotice({ message: where, goTo: cloud });
     }
     return {
       ...cloud,
@@ -1070,11 +1068,11 @@ export default function App() {
         setProfileReady(true);
         if (guestMovedRef.current) {
           guestMovedRef.current = false;
-          setActionNotice({ message: 'Your comics and words on this phone are now in your account.' });
+          setActionNotice({ message: t('Your comics and words on this phone are now in your account.') });
         }
       } catch (err) {
         if (!isCurrent()) return;
-        setAuthError(err instanceof Error ? err.message : 'Unable to initialize cloud profile.');
+        setAuthError(err instanceof Error ? err.message : t('Your profile could not be loaded.'));
         window.setTimeout(() => setComebacks((n) => n + 1), 30_000);
       } finally {
         if (connectingUidRef.current === uid) connectingUidRef.current = '';
@@ -1154,7 +1152,7 @@ export default function App() {
       const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
       window.history.replaceState({}, '', nextUrl);
       setActionNotice({
-        message: 'Checkout cancelled — no charge was made. You can still upload unlimited Python comics for free.',
+        message: t('Checkout cancelled — no charge was made. You can still upload unlimited Python comics for free.'),
       });
       return;
     }
@@ -1182,17 +1180,17 @@ export default function App() {
           if (res.ok && data.ok) {
             setActionNotice({
               message: data.alreadyProcessed
-                ? 'Your Cloud AI credit pack is already active on your account. Thank you for helping cover server costs!'
-                : `Thank you for helping cover server costs! Added +${data.creditsAdded ?? 0} Cloud AI comic uploads to your account.`,
+                ? t('Your AI conversions were added already. Thank you for helping to pay for the server!')
+                : t('Thank you for helping to pay for the server! AI conversions added: {creditsAdded}', { creditsAdded: data.creditsAdded ?? 0 }),
             });
           } else {
             setActionNotice({
-              message: data.error || 'Could not confirm your credit pack yet. Refresh shortly.',
+              message: data.error || t('Could not confirm your credit pack yet. Refresh shortly.'),
             });
           }
         } catch {
           setActionNotice({
-            message: 'Network error verifying checkout session. Your webhook will still credit your account.',
+            message: t('Your payment could not be checked now. If you paid, your conversions are still added.'),
           });
         }
       })();
@@ -1385,6 +1383,9 @@ export default function App() {
       Object.values(timers).forEach((id) => window.clearInterval(id));
     };
   }, []);
+
+  const menus = menusOf(settings);
+  useEffect(() => void showMenusIn(menus), [menus]);
 
   // Persist settings scoped to activeProfileId & debounce sync to Firestore when signed in
   useEffect(() => {
@@ -1617,7 +1618,7 @@ export default function App() {
       }
     } catch (err) {
       if (!hadInstantBoot) {
-        setError(err instanceof Error ? err.message : 'Unable to load manga library.');
+        setError(err instanceof Error ? err.message : t('Your comics could not be loaded.'));
         setLoading(false);
       }
     } finally {
@@ -1659,7 +1660,7 @@ export default function App() {
       (authError
         ? { message: authError }
         : newVersions > dismissedVersions && !working && !labCoversScreen
-          ? { message: 'A new version of KanaPanel is ready.', newVersion: true }
+          ? { message: t('A new version of KanaPanel is ready.'), newVersion: true }
           : null));
   const isOnline = useOnlineStatus();
   useEffect(() => {
@@ -1685,7 +1686,7 @@ export default function App() {
       onNativeBack(() => {
         if (labCoversScreen) {
           // Panel Lab closes its text first, then leaves full screen
-          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+          pressEscape();
           return true;
         }
         if (activeView === 'reader') return false;
@@ -2144,7 +2145,7 @@ export default function App() {
         applyLoadedChapter(normalized);
       } catch (err) {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : 'Unable to load chapter panels.');
+        setError(err instanceof Error ? err.message : t('Unable to load chapter panels.'));
         setLoading(false);
       }
     };
@@ -2930,7 +2931,7 @@ export default function App() {
         });
         const initial = (await res.json()) as ScrapeJobStatus & { error?: string };
         if (!res.ok) {
-          const errMsg = initial.error || 'Could not start auto-scrape.';
+          const errMsg = initial.error || msg('Could not look for chapters.');
           if (res.status === 401 || res.status === 429) {
             setActionNotice({ message: errMsg, requiresAuth: res.status === 401 });
           }
@@ -3012,7 +3013,7 @@ export default function App() {
             if (failures < 20) return;
             window.clearInterval(pollTimersRef.current[slug]);
             delete pollTimersRef.current[slug];
-            const error = 'The connection was lost while looking for chapters. Please try again.';
+            const error = msg('The connection was lost while looking for chapters. Please try again.');
             setScrapeJobs((prev) => ({ ...prev, [slug]: { ...(prev[slug] ?? initial), status: 'error', error } }));
           }
         };
@@ -3029,7 +3030,7 @@ export default function App() {
             status: 'error',
             discoveredCount: 0,
             maxChapters: 350,
-            error: err instanceof Error ? err.message : 'Auto-scrape request failed.',
+            error: err instanceof Error ? err.message : t('Looking for chapters did not work. Please try again.'),
             chapters: [],
           },
         }));
@@ -3057,7 +3058,7 @@ export default function App() {
         });
         const initial = (await res.json()) as BatchConvertStatus & { error?: string };
         if (!res.ok) {
-          const errMsg = initial.error || 'Could not start cloud batch conversion.';
+          const errMsg = initial.error || msg('The conversion could not be started.');
           if (res.status === 401 || res.status === 403) {
             setActionNotice({ message: errMsg, requiresAuth: res.status === 401 });
           }
@@ -3125,7 +3126,7 @@ export default function App() {
         setBatchConvertState((prev) => ({
           ...prev,
           status: 'error',
-          error: err instanceof Error ? err.message : 'Batch conversion failed.',
+          error: err instanceof Error ? err.message : t('Batch conversion failed.'),
         }));
       }
     },
@@ -3215,17 +3216,17 @@ export default function App() {
       ));
       const payload = await res.json();
       if (!res.ok) {
-        const errMsg = payload.error || 'Cloud spaced-kana conversion failed.';
+        const errMsg = payload.error || msg('The conversion did not work.');
         if (res.status === 401 || res.status === 429) {
           setActionNotice({ message: errMsg, requiresAuth: res.status === 401 });
         }
         setChapterConvertError(errMsg);
-        void notifyInBackground('Conversion stopped', errMsg);
+        void notifyInBackground(t('Conversion stopped'), errMsg);
         return;
       }
       const converted = normalizeChapterData(payload as ChapterData);
       if (isOpen()) setChapterData(converted);
-      void announce('Ready to read', `${converted.title} is converted.`);
+      void announce(t('Ready to read'), t('{title} is converted.', { title: chapterName(converted.title) }));
       addCustomChapters(activeSeries.series_slug, [converted]);
       setCachedChapter(activeSeries.series_slug, converted, activeProfileId);
       await saveChapterToAccount(
@@ -3233,7 +3234,7 @@ export default function App() {
         `/data/processed/${activeSeries.series_slug}/${converted.chapter_id}/data.json`
       );
     } catch (err) {
-      setChapterConvertError(err instanceof Error ? err.message : 'Cloud conversion failed.');
+      setChapterConvertError(err instanceof Error ? err.message : t('The conversion did not work.'));
     } finally {
       forgetConversion(chapterKey, jobId);
       setChapterConverting(false);
@@ -3322,7 +3323,7 @@ export default function App() {
         error?: string;
       };
       if (!res.ok) {
-        const errMsg = payload.error || 'Could not cut manga pages into panels.';
+        const errMsg = payload.error || msg('Could not cut the pages into panels.');
         if (res.status === 401 || res.status === 429) {
           if (!auto) setActionNotice({ message: errMsg, requiresAuth: res.status === 401 });
         }
@@ -3330,7 +3331,7 @@ export default function App() {
         return;
       }
       if (!Array.isArray(payload.panels) || payload.panels.length === 0) {
-        setSplitError('No panels were returned for this chapter.');
+        setSplitError(t('No panels were returned for this chapter.'));
         return;
       }
       const nextChapter = normalizeChapterData({
@@ -3345,17 +3346,17 @@ export default function App() {
       } else if (payload.notice) {
         setSplitError(payload.notice);
       } else if (payload.aiFailedPages) {
-        setSplitError(`Text on ${payload.aiFailedPages} page(s) could not be read. Try again in a few minutes.`);
+        setSplitError(plural(payload.aiFailedPages, 'Text on {count} page could not be read. Try again in a few minutes.', 'Text on {count} pages could not be read. Try again in a few minutes.'));
       }
       if (isOpen()) setChapterData(nextChapter);
-      if (!auto) void announce('Panels are ready', `${nextChapter.title}: ${nextChapter.panels.length} panels.`);
+      if (!auto) void announce(t('Panels are ready'), plural(nextChapter.panels.length, '{title}: {count} panel.', '{title}: {count} panels.', { title: chapterName(nextChapter.title) }));
       addCustomChapters(slug, [nextChapter]);
       setCachedChapter(slug, nextChapter, activeProfileId);
       if (!(await saveChapterToAccount(nextChapter, savedDataUrl)) && isOpen()) {
-        setSplitError('Panels are cut on this device, but could not be saved to your account.');
+        setSplitError(t('Panels are cut on this device, but could not be saved to your account.'));
       }
     } catch (err) {
-      if (isOpen()) setSplitError(err instanceof Error ? err.message : 'Panel splitting request failed.');
+      if (isOpen()) setSplitError(err instanceof Error ? err.message : t('Panel splitting request failed.'));
     } finally {
       setSplittingPanels(false);
     }
@@ -3464,7 +3465,7 @@ export default function App() {
       if (!activeScrapeJob || activeScrapeJob.status === 'running') return;
       linkToConvertRef.current = null;
       setLoading(false);
-      setError(activeScrapeJob.error || 'No chapters were found at this link.');
+      setError(activeScrapeJob.error || t('No chapters were found at this link.'));
       return;
     }
     if (currentChapterId !== first.chapter_id) {
@@ -3531,8 +3532,8 @@ export default function App() {
             setActionNotice({
               message:
                 err instanceof Error
-                  ? `Saved to your profile, but community publish failed: ${err.message}`
-                  : 'Saved to your profile, but community publish failed.',
+                  ? t('Saved to your profile, but community publish failed: {message}', { message: t(err.message) })
+                  : t('Saved to your profile, but community publish failed.'),
             });
           }
         }
@@ -3601,7 +3602,7 @@ export default function App() {
       });
       const data = await res.json();
       if (!res.ok) {
-        const errMsg = data.error || 'Update check failed.';
+        const errMsg = data.error || msg('Update check failed.');
         if (res.status === 401 || res.status === 429) {
           setActionNotice({ message: errMsg, requiresAuth: res.status === 401 });
         }
@@ -3621,7 +3622,7 @@ export default function App() {
       setUpdateState({
         checking: false,
         result: null,
-        error: 'Network unavailable — offline mode active.',
+        error: t('Network unavailable — offline mode active.'),
       });
     }
   }, [activeSeries, chapterData]);
@@ -3647,7 +3648,7 @@ export default function App() {
     try {
       await signOutUser();
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Unable to sign out.');
+      setAuthError(err instanceof Error ? err.message : t('Unable to sign out.'));
     }
   }, []);
 
@@ -3708,7 +3709,7 @@ export default function App() {
     }
     // 5. Switch active profile cleanly to Guest
     setLastActiveProfileId(window.localStorage, GUEST_PROFILE_ID);
-    if (STORE_BUILD) setActionNotice({ message: 'Your account and its data have been deleted.' });
+    if (STORE_BUILD) setActionNotice({ message: t('Your account and its data have been deleted.') });
   }, [user]);
 
   const handleDeleteOwnSeries = useCallback(
@@ -3730,10 +3731,10 @@ export default function App() {
         }
         await clearSeriesCaches(slug, activeProfileId);
         setActiveSeriesSlug((cur) => (cur === slug ? librarySeries[0]?.series_slug ?? '' : cur));
-        setActionNotice({ message: `Deleted ${series.english_title}.` });
+        setActionNotice({ message: t('Deleted {englishTitle}.', { englishTitle: series.english_title }) });
       } catch (err) {
         setActionNotice({
-          message: err instanceof Error ? err.message : 'This comic could not be deleted. Please try again.',
+          message: err instanceof Error ? err.message : t('This comic could not be deleted. Please try again.'),
         });
       }
     },
@@ -3750,11 +3751,11 @@ export default function App() {
           await deleteUploadedComicFiles(removed.manifest_url);
         }
         setCommunitySeries((prev) => prev.filter((s) => s.series_slug !== seriesId));
-        setActionNotice({ message: 'The shared comic was removed.' });
+        setActionNotice({ message: t('The shared comic was removed.') });
       } catch (err) {
         setActionNotice({
           message:
-            err instanceof Error ? err.message : 'Unable to delete this community upload.',
+            err instanceof Error ? err.message : t('Unable to delete this community upload.'),
         });
       }
     },
@@ -3812,10 +3813,10 @@ export default function App() {
       setActionNotice({
         message:
           action === 'remove-and-resolve'
-            ? `Removed "${report.seriesTitle}" and resolved report.`
+            ? t('Removed "{seriesTitle}" and resolved report.', { seriesTitle: report.seriesTitle })
             : action === 'dismiss'
-            ? 'Report dismissed.'
-            : 'Report resolved.',
+            ? t('Report dismissed.')
+            : t('Report resolved.'),
       });
     },
     []
@@ -3835,8 +3836,8 @@ export default function App() {
       ? chapterData.title_kana
       : chapterData.title
     : activeSeries && allChapterSummaries.length === 0
-    ? activeSeries.english_title
-    : 'Loading chapter...';
+    ? comicName(activeSeries.english_title)
+    : t('Loading chapter...');
 
   /** Words and sentences that were saved before their translation arrived, by ID. */
   const savedUntranslatedRef = useRef(new Map<string, LanguageIslandItem>());
@@ -3903,7 +3904,7 @@ export default function App() {
       );
     } catch (err) {
       show({
-        translationError: err instanceof MakerError ? err.message : 'Translation unavailable right now.',
+        translationError: err instanceof MakerError ? err.message : t('Translation unavailable right now.'),
         translationRequiresAuth: err instanceof SignInNeeded,
       });
     }
@@ -3947,7 +3948,7 @@ export default function App() {
         // One message for a chapter. Free comics open without internet and without an account, so they say nothing
         if (failedLanguages.length > 0 || activeSeries?.is_gallery) return;
         setActionNotice({
-          message: `This chapter could not be translated. ${err instanceof MakerError ? err.message : 'Please try again later.'}`,
+          message: `${t('This chapter could not be translated.')} ${err instanceof MakerError ? t(err.message) : t('Please try again later.')}`,
           requiresAuth: err instanceof SignInNeeded,
         });
       });
@@ -4042,7 +4043,7 @@ export default function App() {
       if (!user && !STORE_BUILD) {
         setInspectionTarget({
           ...target,
-          translationError: 'Sign in with Google to translate words.',
+          translationError: t('Sign in with Google to translate words.'),
           translationRequiresAuth: true,
         });
         return;
@@ -4091,7 +4092,7 @@ export default function App() {
         setInspectionTarget({
           ...target,
           translation: '',
-          translationError: 'Sign in with Google to view sentence translations.',
+          translationError: t('Sign in with Google to view sentence translations.'),
           translationRequiresAuth: true,
           contextSentenceTranslation: translation,
         });
@@ -4170,7 +4171,7 @@ export default function App() {
                 ? { ...prev, all: Math.max(0, prev.all - 1), [target.kind]: Math.max(0, prev[target.kind] - 1) }
                 : prev
             );
-            setActionNotice({ message: `Could not save ${target.kana}. Try again.` });
+            setActionNotice({ message: t('Could not save {kana}. Try again.', { kana: target.kana }) });
           });
         }
         return;
@@ -4248,18 +4249,18 @@ export default function App() {
             setActiveView('reader');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          className="text-base sm:text-lg font-bold tracking-tight min-w-0 text-left min-h-[48px] flex items-center gap-2.5 sm:justify-self-start"
+          className="text-base sm:text-lg font-bold ltr:tracking-tight min-w-0 text-start min-h-[48px] flex items-center gap-2.5 sm:justify-self-start"
         >
           {!STORE_BUILD && <img src="/icon.png" alt="" className="w-8 h-8 shrink-0 rounded-md" />}
           <span className="block truncate">KanaPanel</span>
         </button>
 
-        <nav aria-label="Primary navigation" className="hidden sm:flex items-center gap-6 text-base font-semibold">
+        <nav aria-label={t('Primary navigation')} className="hidden sm:flex items-center gap-6 text-base font-semibold">
           {(
             [
-              ['reader', 'Reader'],
-              ['gallery', 'My comics'],
-              ['island', islandBadgeCount > 0 ? `Language Island (${islandBadgeCount})` : 'Language Island'],
+              ['reader', t('Reader')],
+              ['gallery', t('My comics')],
+              ['island', islandBadgeCount > 0 ? t('Language Island ({count})', { count: islandBadgeCount }) : t('Language Island')],
             ] as const
           ).map(([view, label]) => {
             const active = activeView === view;
@@ -4269,7 +4270,7 @@ export default function App() {
                 type="button"
                 onClick={() => setActiveView(view)}
                 aria-current={active ? 'page' : undefined}
-                className={`min-h-[48px] whitespace-nowrap shrink-0 border-b-2 transition-colors tabular-nums ${
+                className={`min-h-[48px] en:whitespace-nowrap shrink-0 border-b-2 transition-colors tabular-nums ${
                   active ? '' : 'opacity-75 hover:opacity-100'
                 }`}
                 style={{ borderBottomColor: active ? 'var(--reader-accent)' : 'transparent' }}
@@ -4284,14 +4285,14 @@ export default function App() {
           <button
             type="button"
             onClick={() => setOptionsOpen('menu')}
-            aria-label="Options"
-            className={`min-h-[48px] min-w-[48px] px-3 rounded-xl border-2 text-base font-bold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 ${
+            aria-label={t('Options')}
+            className={`min-h-[48px] min-w-[48px] px-3 rounded-xl border-2 text-base font-bold flex items-center justify-center gap-2 en:whitespace-nowrap shrink-0 ${
               displaySettingsOnPage ? 'lg:hidden' : ''
             }`}
             style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
           >
             <SlidersHorizontal className="w-5 h-5 shrink-0" aria-hidden="true" />
-            <span className="hidden sm:inline">Options</span>
+            <span className="hidden sm:inline">{t('Options')}</span>
           </button>
 
           {user ? (
@@ -4300,7 +4301,7 @@ export default function App() {
               type="button"
               data-testid="account-btn"
               onClick={() => setAccountMenuOpen(true)}
-              aria-label={`Account: ${user.displayName || user.email || 'signed in'}`}
+              aria-label={t('Account: {name}', { name: user.displayName || user.email || t('Signed in') })}
               aria-haspopup="dialog"
               aria-expanded={accountMenuOpen}
               className="min-h-[48px] min-w-[48px] rounded-full border-2 overflow-hidden flex items-center justify-center shrink-0"
@@ -4317,11 +4318,11 @@ export default function App() {
               key="sign-in"
               type="button"
               onClick={() => void handleGoogleSignIn()}
-              aria-label="Sign in with Google"
-              className="button whitespace-nowrap shrink-0"
+              aria-label={t('Sign in with Google')}
+              className="button en:whitespace-nowrap shrink-0"
             >
               <LogIn aria-hidden="true" />
-              <span>Sign in</span>
+              <span>{t('Sign in')}</span>
             </button>
           )}
         </div>
@@ -4333,7 +4334,7 @@ export default function App() {
           {notice && (
             <div
               data-testid="action-notice-banner"
-              className={`fixed z-[60] inset-x-2 [body:has([role=dialog])_&]:right-[76px] [body:has([role=dialog])_&]:top-2 rounded-2xl border-2 p-3 shadow-lg sm:max-w-xl sm:mx-auto ${
+              className={`fixed z-[60] inset-x-2 [body:has([role=dialog])_&]:end-[76px] [body:has([role=dialog])_&]:top-2 rounded-2xl border-2 p-3 shadow-lg sm:max-w-xl sm:mx-auto ${
                 labCoversScreen ? 'top-2' : 'top-16'
               }`}
               style={{
@@ -4344,11 +4345,11 @@ export default function App() {
               }}
             >
               <div className="flex items-start gap-2">
-                <p className="flex-1 min-w-0 self-center text-base font-bold leading-snug break-words">{notice.message}</p>
+                <p className="flex-1 min-w-0 self-center text-base font-bold leading-snug break-words">{t(notice.message)}</p>
                 <button
                   type="button"
                   onClick={dismissNotice}
-                  aria-label="Close message"
+                  aria-label={t('Close message')}
                   className="min-h-[48px] min-w-[48px] rounded-xl border flex items-center justify-center shrink-0"
                   style={{ borderColor: 'var(--reader-border)' }}
                 >
@@ -4370,12 +4371,12 @@ export default function App() {
                   }}
                   className="button button-main mt-2"
                 >
-                  Go there
+                  {t('Go there')}
                 </button>
               )}
               {notice.newVersion && (
                 <button type="button" data-testid="new-version-btn" onClick={() => window.location.reload()} className="button button-main mt-2">
-                  Reload
+                  {t('Reload')}
                 </button>
               )}
               {notice.requiresAuth && !user && (
@@ -4386,7 +4387,7 @@ export default function App() {
                   className="button button-main mt-2"
                 >
                   <LogIn aria-hidden="true" />
-                  Sign in
+                  {t('Sign in')}
                 </button>
               )}
             </div>
@@ -4401,7 +4402,7 @@ export default function App() {
           <Suspense
             fallback={
               <div className="py-20 text-center text-sm" style={{ color: 'var(--reader-text-muted)' }}>
-                Loading gallery...
+                {t('Loading gallery...')}
               </div>
             }
           >
@@ -4427,7 +4428,7 @@ export default function App() {
                 autoBookmark &&
                 [
                   allChapterSummaries.find((c) => c.chapter_id === autoBookmark.chapterId)?.title,
-                  `Panel ${autoBookmark.panelNumber}`,
+                  t('Panel {panelNumber}', { panelNumber: autoBookmark.panelNumber }),
                 ]
                   .filter(Boolean)
                   .join(' · ')
@@ -4463,7 +4464,7 @@ export default function App() {
           <Suspense
             fallback={
               <div className="py-20 text-center text-sm" style={{ color: 'var(--reader-text-muted)' }}>
-                Loading pipeline guide...
+                {t('Loading pipeline guide...')}
               </div>
             }
           >
@@ -4473,7 +4474,7 @@ export default function App() {
           <Suspense
             fallback={
               <div className="py-20 text-center text-sm" style={{ color: 'var(--reader-text-muted)' }}>
-                Loading Language Island...
+                {t('Loading Language Island...')}
               </div>
             }
           >
@@ -4496,7 +4497,7 @@ export default function App() {
           </Suspense>
         ) : !activeSeries && !chapterData && !error && (!authReady || (user && !cloudLibraryChecked)) ? (
           <p role="status" className="py-20 text-center text-lg font-semibold">
-            Opening your comics...
+            {t('Opening your comics...')}
           </p>
         ) : !activeSeries && !chapterData && !loading && !error ? (
           <EmptyLibrary
@@ -4520,7 +4521,7 @@ export default function App() {
                 style={{ borderColor: 'var(--reader-border)' }}
               >
                 <ChapterBar
-                  seriesTitle={activeSeries?.english_title || 'My comics'}
+                  seriesTitle={activeSeries ? comicName(activeSeries.english_title) : t('My comics')}
                   chapterTitle={activeChapterTitle}
                   language={comicLanguage}
                   chapterTitleStyle={{
@@ -4533,8 +4534,8 @@ export default function App() {
                   onPanelLab={(on) => setReaderViewMode(on ? 'panel-lab' : 'stream')}
                   chapterRead={currentChapterIsRead}
                   onToggleRead={currentChapterId ? () => handleToggleChapterRead(currentChapterId) : undefined}
-                  showsOriginalJp={settings.showOriginalJp}
-                  onToggleOriginalJp={() => setSettings((prev) => ({ ...prev, showOriginalJp: !prev.showOriginalJp }))}
+                  letters={lettersShown(comicLanguage, settings)}
+                  onLetters={(letters) => setSettings((prev) => ({ ...prev, ...withLetters(letters) }))}
                   bookmarkCount={activeSeriesBookmarks.length}
                   onOpenBookmarks={() => {
                     setChapterDrawerTab('bookmarks');
@@ -4554,8 +4555,11 @@ export default function App() {
 
                 {activeScrapeJob && activeScrapeJob.status === 'running' && !findingFirstChapter && (
                   <p role="status" className="text-sm font-bold tabular-nums">
-                    Loading {activeSeries?.english_title}: {activeScrapeJob.discoveredCount} chapters found so
-                    far ({activeScrapeJob.latestTitle})...
+                    {t('Loading {title}. Chapters found so far: {count}. Last one: {last}', {
+                      title: activeSeries?.english_title ?? '',
+                      count: activeScrapeJob.discoveredCount,
+                      last: activeScrapeJob.latestTitle ?? '',
+                    })}
                   </p>
                 )}
 
@@ -4574,14 +4578,14 @@ export default function App() {
                       />
                       <span>
                         {chapterConverting
-                          ? 'Converting...'
-                          : 'Read with AI'}
+                          ? t('Converting...')
+                          : t('Read with AI')}
                       </span>
                     </button>
                     {chapterConverting && <ConversionProgressBar progress={conversionProgress} canLeave />}
                     {chapterConvertError && (
                       <p role="alert" className="text-sm font-bold">
-                        {chapterConvertError}
+                        {t(chapterConvertError)}
                       </p>
                     )}
                   </div>
@@ -4590,7 +4594,7 @@ export default function App() {
 
               {/* Loading / Error / Paywalled / Vertical Panel Stream */}
               {loading || findingFirstChapter ? (
-                <LoadingPanels label={findingFirstChapter ? 'Looking for the chapters...' : 'Loading panels...'} />
+                <LoadingPanels label={findingFirstChapter ? t('Looking for the chapters...') : t('Loading panels...')} />
               ) : error ? (
                 <div
                   role="alert"
@@ -4600,7 +4604,7 @@ export default function App() {
                     backgroundColor: 'var(--reader-surface)',
                   }}
                 >
-                  <p className="text-base font-bold">Could not load chapter data</p>
+                  <p className="text-base font-bold">{t('Could not load chapter data')}</p>
                   <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
                     {error}
                   </p>
@@ -4613,7 +4617,7 @@ export default function App() {
                     }
                     className="button button-main"
                   >
-                    Retry
+                    {t('Retry')}
                   </button>
                 </div>
               ) : chapterData?.requires_purchase ? (
@@ -4624,9 +4628,9 @@ export default function App() {
                     backgroundColor: 'var(--reader-surface)',
                   }}
                 >
-                  <p className="text-lg font-bold">Locked by the publisher</p>
+                  <p className="text-lg font-bold">{t('Locked by the publisher')}</p>
                   <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                    You can read this chapter only on {activeSeries?.source_site}. Choose another one from Chapters.
+                    {t('You can read this chapter only on {sourceSite}. Choose another one from Chapters.', { sourceSite: activeSeries?.source_site ?? '' })}
                   </p>
                 </div>
               ) : chapterData && readerViewMode === 'panel-lab' ? (
@@ -4637,7 +4641,7 @@ export default function App() {
                       className="px-6 py-16 text-center text-sm font-semibold"
                       style={{ color: 'var(--reader-text-muted)' }}
                     >
-                      Loading Panel Lab...
+                      {t('Loading Panel Lab...')}
                     </div>
                   }
                 >
@@ -4653,7 +4657,7 @@ export default function App() {
                     loadingSpeechId={loadingSpeechId}
                     splittingPanels={splittingPanels}
                     splitProgress={conversionProgress}
-                    splitError={splitError}
+                    splitError={splitError && t(splitError)}
                     savedPanelId={autoBookmark?.chapterId === chapterData.chapter_id ? autoBookmark.panelId : undefined}
                     jumpTo={labJump}
                     onJumped={() => setLabJump(null)}
@@ -4728,13 +4732,13 @@ export default function App() {
                 >
                   <p className="text-lg font-bold">
                     {STORE_BUILD
-                      ? 'Nothing to read here yet'
-                      : 'No chapters yet'}
+                      ? t('Nothing to read here yet')
+                      : t('No chapters yet')}
                   </p>
                   <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
                     {STORE_BUILD
-                      ? 'Add page images or a PDF in My comics to start reading.'
-                      : 'Look for the free chapters on the publisher’s site, or add your own pages in My comics.'}
+                      ? t('Add page images or a PDF in My comics to start reading.')
+                      : t('Look for the free chapters on the publisher’s site, or add your own pages in My comics.')}
                   </p>
                   <div className="flex flex-wrap gap-2.5">
                     {!STORE_BUILD && activeSeries && (
@@ -4744,7 +4748,7 @@ export default function App() {
                         className="button button-main"
                       >
                         <RefreshCw aria-hidden="true" />
-                        <span>Look for chapters</span>
+                        <span>{t('Look for chapters')}</span>
                       </button>
                     )}
                     <button
@@ -4752,7 +4756,7 @@ export default function App() {
                       onClick={() => setActiveView('gallery')}
                       className="button"
                     >
-                      My comics
+                      {t('My comics')}
                     </button>
                   </div>
                 </div>
@@ -4760,7 +4764,7 @@ export default function App() {
 
               {/* Large Touch-Target Chapter Footer Navigation (Stream mode only; Panel Lab has its own bottom bar) */}
               {chapterData && readerViewMode === 'stream' && (
-                <nav aria-label="Chapter navigation" className="px-4 sm:px-6 py-10 space-y-3">
+                <nav aria-label={t('Chapter navigation')} className="px-4 sm:px-6 py-10 space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <button
                       type="button"
@@ -4773,11 +4777,11 @@ export default function App() {
                         color: 'var(--reader-text)',
                       }}
                     >
-                      <ChevronLeft className="w-5 h-5 shrink-0" aria-hidden="true" />
+                      <ChevronLeft className="w-5 h-5 shrink-0 rtl:rotate-180" aria-hidden="true" />
                       <span className="truncate">
                         {prevChapter
-                          ? `Previous: ${formatChapterOrderLabel(prevChapter)}`
-                          : 'Previous chapter'}
+                          ? t('Previous: {prevChapter}', { prevChapter: formatChapterOrderLabel(prevChapter) })
+                          : t('Previous chapter')}
                       </span>
                     </button>
 
@@ -4801,10 +4805,10 @@ export default function App() {
                     >
                       <span className="truncate">
                         {nextChapter
-                          ? `Next: ${formatChapterOrderLabel(nextChapter)}`
-                          : 'Last chapter'}
+                          ? t('Next: {nextChapter}', { nextChapter: formatChapterOrderLabel(nextChapter) })
+                          : t('Last chapter')}
                       </span>
-                      <ChevronRight className="w-5 h-5 shrink-0" aria-hidden="true" />
+                      <ChevronRight className="w-5 h-5 shrink-0 rtl:rotate-180" aria-hidden="true" />
                     </button>
                   </div>
 
@@ -4814,7 +4818,7 @@ export default function App() {
                     className="button w-full min-h-[52px]"
                   >
                     <BookOpen aria-hidden="true" />
-                    <span>My comics</span>
+                    <span>{t('My comics')}</span>
                   </button>
                 </nav>
               )}
@@ -4822,7 +4826,7 @@ export default function App() {
 
             {/* Desktop Sticky Accessibility Controls Sidebar */}
             <aside
-              aria-label="Options beside the comic"
+              aria-label={t('Options beside the comic')}
               inert={labCoversScreen}
               className="hidden lg:block sticky top-20 rounded-2xl border p-5 max-h-[calc(100vh-6rem)] overflow-y-auto"
               style={{
@@ -4830,7 +4834,7 @@ export default function App() {
                 backgroundColor: 'var(--reader-surface)',
               }}
             >
-              <h2 className="text-base font-bold mb-5">Options</h2>
+              <h2 className="text-base font-bold mb-5">{t('Options')}</h2>
               <AccessibilityControls
                 settings={settings}
                 comicLanguage={comicLanguage}
@@ -4848,7 +4852,7 @@ export default function App() {
       <nav
         ref={trackTabBarHeight}
         inert={labCoversScreen}
-        aria-label="Mobile navigation"
+        aria-label={t('Mobile navigation')}
         className="sm:hidden fixed bottom-0 inset-x-0 z-30 border-t grid grid-flow-col auto-cols-fr"
         style={{
           backgroundColor: 'var(--reader-bg)',
@@ -4858,10 +4862,10 @@ export default function App() {
       >
         {(
           [
-            { id: 'reader', label: 'Reader', name: 'Reader', icon: BookOpen },
+            { id: 'reader', label: t('Reader'), name: t('Reader'), icon: BookOpen },
             // The short word keeps one line with very large text
-            { id: 'gallery', label: 'Comics', name: 'My comics', icon: LayoutGrid },
-            { id: 'island', label: 'Island', name: islandBadgeCount > 0 ? `Island, ${islandBadgeCount} saved` : 'Island', icon: Bookmark },
+            { id: 'gallery', label: t('Comics'), name: t('My comics'), icon: LayoutGrid },
+            { id: 'island', label: t('Island'), name: islandBadgeCount > 0 ? t('Island, {islandBadgeCount} saved', { islandBadgeCount }) : t('Island'), icon: Bookmark },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -4873,7 +4877,7 @@ export default function App() {
               onClick={() => setActiveView(tab.id)}
               aria-label={tab.name}
               aria-current={active ? 'page' : undefined}
-              className={`min-h-[56px] py-1.5 px-1 flex flex-col items-center justify-center gap-1 border-t-2 transition-opacity ${
+              className={`min-h-[56px] py-1.5 flex flex-col items-center justify-center gap-1 border-t-2 transition-opacity ${
                 active ? 'opacity-100' : 'opacity-85'
               }`}
               style={{
@@ -4882,7 +4886,7 @@ export default function App() {
               }}
             >
               <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
-              <span className="text-sm font-bold leading-tight">
+              <span className="max-w-full text-center text-sm font-bold leading-tight">
                 {tab.label}
               </span>
             </button>

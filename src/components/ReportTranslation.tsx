@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { sendAiReport, type AiReport, type AiReportReason } from '../services/aiReports';
 import { buildAiReportMailto } from '../native/storeBuild';
+import { msg, t } from '../i18n/messages';
 
 interface ReportTranslationProps {
   /** The signed-in reader, who can send a report without leaving the app. */
@@ -11,8 +12,8 @@ interface ReportTranslationProps {
 }
 
 const REASONS: { id: AiReportReason; label: string }[] = [
-  { id: 'offensive', label: 'Offensive or unsafe' },
-  { id: 'wrong', label: 'Wrong' },
+  { id: 'offensive', label: msg('Offensive or unsafe') },
+  { id: 'wrong', label: msg('Wrong') },
 ];
 
 /** Asks what is wrong with a translation made by AI, and tells us. */
@@ -28,7 +29,7 @@ export const ReportTranslation: React.FC<ReportTranslationProps> = ({ uid, repor
       // Offline, Firestore would wait for ever
       const late = new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error('No answer')), 10_000));
       await Promise.race([sendAiReport(uid, { ...report, reason }), late]);
-      onDone('Report sent');
+      onDone(t('Report sent'));
     } catch {
       setFailed(true);
       setSending(false);
@@ -39,13 +40,13 @@ export const ReportTranslation: React.FC<ReportTranslationProps> = ({ uid, repor
   const plain = { borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)', color: 'var(--reader-text)' };
 
   return (
-    <div role="group" aria-label="Report this translation" data-testid="report-translation" className="space-y-2">
+    <div role="group" aria-label={t('Report this translation')} data-testid="report-translation" className="space-y-2">
       <p className="text-base font-bold" role={failed ? 'alert' : undefined}>
         {failed
-          ? 'The report was not sent. Check your connection and try again.'
+          ? t('The report was not sent. Check your connection and try again.')
           : uid
-            ? 'What is wrong with this translation?'
-            : 'Sign in to report it here, or send an email.'}
+            ? t('What is wrong with this translation?')
+            : t('Sign in to report it here, or send an email.')}
       </p>
       <div className="flex flex-wrap gap-2">
         {uid ? (
@@ -65,10 +66,10 @@ export const ReportTranslation: React.FC<ReportTranslationProps> = ({ uid, repor
         ) : (
           <>
             <button type="button" onClick={onSignIn} className={button} style={plain}>
-              Sign in
+              {t('Sign in')}
             </button>
             <a href={buildAiReportMailto(report)} target="_blank" rel="noopener noreferrer" className={button} style={plain}>
-              Email
+              {t('Email')}
             </a>
           </>
         )}

@@ -5,6 +5,7 @@ import processPySource from '../../pipeline/process.py?raw';
 import requirementsTxtSource from '../../pipeline/requirements.txt?raw';
 import pipelineReadmeSource from '../../pipeline/README.md?raw';
 import { sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
+import { msg, t } from '../i18n/messages';
 
 type FileKey = 'readme' | 'requirements' | 'scrape' | 'process';
 
@@ -23,30 +24,30 @@ const PIPELINE_FILES: {
 }[] = [
   {
     id: 'readme',
-    label: 'Instructions',
+    label: msg('Instructions'),
     filename: 'pipeline/README.md',
-    description: 'Every step, with or without a graphics card.',
+    description: msg('Every step, with or without a graphics card.'),
     content: pipelineReadmeSource,
   },
   {
     id: 'requirements',
     label: 'requirements.txt',
     filename: 'pipeline/requirements.txt',
-    description: 'What Python needs to install.',
+    description: msg('What Python needs to install.'),
     content: requirementsTxtSource,
   },
   {
     id: 'scrape',
     label: 'scrape.py',
     filename: 'pipeline/scrape.py',
-    description: 'Gets the free chapters of a comic. If it stops, it continues where it was.',
+    description: msg('Gets the free chapters of a comic. If it stops, it continues where it was.'),
     content: scrapePySource,
   },
   {
     id: 'process',
     label: 'process.py',
     filename: 'pipeline/process.py',
-    description: 'Finds the panels and bubbles, reads the text and writes it in spaced kana.',
+    description: msg('Finds the panels and bubbles, reads the text and marks its words.'),
     content: processPySource,
   },
 ];
@@ -87,13 +88,11 @@ export const PipelineGuideView: React.FC<PipelineGuideViewProps> = ({ onOpenMyCo
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-8">
       <section className="space-y-3">
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight" style={{ textWrap: 'balance' }}>
-          Make comics on a computer
+        <h1 className="text-2xl sm:text-3xl font-bold ltr:tracking-tight" style={{ textWrap: 'balance' }}>
+          {t('Make comics on a computer')}
         </h1>
         <p className="text-base leading-relaxed max-w-3xl" style={{ color: 'var(--reader-text-muted)' }}>
-          You do not need this for most comics: add a PDF, page images or a link in My comics, and KanaPanel reads the
-          text for you. This guide is for people who use Python and want to do it on their own Linux computer or in
-          Google Colab. It is free and has no limit.
+          {t('You do not need this for most comics: add a PDF, page images or a link in My comics, and KanaPanel reads the text for you. This guide is for people who use Python and want to do it on their own Linux computer or in Google Colab. It is free and has no limit.')}
         </p>
 
         <div className="pt-1 flex flex-wrap items-center gap-2.5">
@@ -103,7 +102,7 @@ export const PipelineGuideView: React.FC<PipelineGuideViewProps> = ({ onOpenMyCo
               className="button button-main"
             >
               <CloudUpload aria-hidden="true" />
-              <span>Add a comic</span>
+              <span>{t('Add a comic')}</span>
             </button>
           <a
             href={githubRepoUrl}
@@ -113,7 +112,7 @@ export const PipelineGuideView: React.FC<PipelineGuideViewProps> = ({ onOpenMyCo
             className="button"
           >
             <GitBranch aria-hidden="true" />
-            <span>Source code on GitHub</span>
+            <span>{t('Source code on GitHub')}</span>
             <ExternalLink aria-hidden="true" />
           </a>
         </div>
@@ -130,7 +129,7 @@ export const PipelineGuideView: React.FC<PipelineGuideViewProps> = ({ onOpenMyCo
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="quickstart-heading" className="text-lg font-bold">
-            The commands
+            {t('The commands')}
           </h2>
           <button
             type="button"
@@ -145,18 +144,20 @@ export const PipelineGuideView: React.FC<PipelineGuideViewProps> = ({ onOpenMyCo
             {copiedId === 'quickstart' ? (
               <>
                 <Check aria-hidden="true" />
-                <span>Copied</span>
+                <span>{t('Copied')}</span>
               </>
             ) : (
               <>
                 <Copy aria-hidden="true" />
-                <span>Copy commands</span>
+                <span>{t('Copy commands')}</span>
               </>
             )}
           </button>
         </div>
 
         <pre
+          lang="en"
+          dir="ltr"
           className="font-mono-code text-sm overflow-x-auto p-4 rounded-xl border leading-relaxed"
           style={{
             backgroundColor: 'var(--reader-code-bg)',
@@ -182,10 +183,10 @@ python pipeline/process.py --series-slug my-manga --mask-bubbles --translate
       {/* Full pipeline source code viewer */}
       <section aria-labelledby="sources-heading" className="space-y-4">
         <h2 id="sources-heading" className="text-lg font-bold">
-          The files
+          {t('The files')}
         </h2>
 
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Pipeline source files">
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label={t('Pipeline source files')}>
           {PIPELINE_FILES.map((file) => {
             const active = file.id === activeFile;
             return (
@@ -195,14 +196,14 @@ python pipeline/process.py --series-slug my-manga --mask-bubbles --translate
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveFile(file.id)}
-                className="min-h-[48px] px-4 rounded-xl border text-sm font-semibold whitespace-nowrap"
+                className="min-h-[48px] px-4 rounded-xl border text-sm font-semibold en:whitespace-nowrap"
                 style={{
                   borderColor: active ? 'var(--reader-accent)' : 'var(--reader-border)',
                   backgroundColor: active ? 'var(--reader-accent)' : 'var(--reader-surface)',
                   color: active ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
                 }}
               >
-                {file.label}
+                {t(file.label)}
               </button>
             );
           })}
@@ -222,10 +223,10 @@ python pipeline/process.py --series-slug my-manga --mask-bubbles --translate
             <div className="min-w-0">
               <div className="font-mono-code text-sm font-bold">{selected.filename}</div>
               <p className="text-sm mt-0.5" style={{ color: 'var(--reader-text-muted)' }}>
-                {selected.description}
+                {t(selected.description)}
               </p>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => void handleCopy(selected.content, selected.id)}
@@ -234,12 +235,12 @@ python pipeline/process.py --series-slug my-manga --mask-bubbles --translate
                 {copiedId === selected.id ? (
                   <>
                     <Check aria-hidden="true" />
-                    <span>Copied</span>
+                    <span>{t('Copied')}</span>
                   </>
                 ) : (
                   <>
                     <Copy aria-hidden="true" />
-                    <span>Copy</span>
+                    <span>{t('Copy')}</span>
                   </>
                 )}
               </button>
@@ -249,12 +250,14 @@ python pipeline/process.py --series-slug my-manga --mask-bubbles --translate
                 className="button"
               >
                 <Download aria-hidden="true" />
-                <span>Download</span>
+                <span>{t('Download')}</span>
               </button>
             </div>
           </div>
 
           <pre
+            lang="en"
+            dir="ltr"
             className="font-mono-code text-sm overflow-x-auto max-h-[540px] p-4 leading-relaxed"
             style={{
               backgroundColor: 'var(--reader-code-bg)',

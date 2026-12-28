@@ -6,7 +6,7 @@ import { isSoundDialogue } from './chapterShape';
 import { untranslatedLanguages } from './translateClient';
 import { lineWords, mainLanguage } from './comicLine';
 import { comicLanguages, findComics, GALLERY_COMICS, readersLanguageFirst, seriesLanguage } from './gallery';
-import { JAPANESE } from './languages';
+import { JAPANESE, usesLatinLetters } from './languages';
 
 const file = (url: string) => new URL(`../../public${url}`, import.meta.url);
 const json = <T,>(url: string) => JSON.parse(fs.readFileSync(file(url), 'utf8')) as T;
@@ -25,7 +25,9 @@ test('every free comic has its files, is in its language and needs no AI for its
       for (const line of panel.dialogues) {
         assert.ok(isSoundDialogue(line) && line.bbox, panel.panel_id);
         // The words that can be tapped are the whole line
-        const words = lineWords(line).map((w) => w.kana + (w.spaceAfter ? ' ' : '')).join('');
+        const all = lineWords(line);
+        if (!usesLatinLetters(comic.language!)) assert.ok(all.every((w) => w.isPunctuation || w.romaji), `every word has its sound: ${line.original_jp} ${line.romaji}`);
+        const words = all.map((w) => w.kana + (w.spaceAfter ? ' ' : '')).join('');
         assert.equal(words.replace(/\s/g, ''), (comic.language === JAPANESE ? line.spaced_kana : line.original_jp).replace(/\s/g, ''));
       }
     }

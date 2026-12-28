@@ -3,6 +3,7 @@ import { Flag, LogIn } from 'lucide-react';
 import type { CommunityReportReason, SeriesEntry } from '../types/reader';
 import { COMMUNITY_REPORT_REASONS, validateCommunityReportInput } from '../utils/moderationHelper';
 import { Sheet } from './Sheet';
+import { t } from '../i18n/messages';
 
 interface ReportContentModalProps {
   series: SeriesEntry;
@@ -55,14 +56,14 @@ export const ReportContentModal: React.FC<ReportContentModalProps> = ({
       });
       setSubmitted(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to submit report right now.');
+      setError(err instanceof Error ? err.message : t('Unable to submit report right now.'));
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <Sheet bar form label="Report this comic" testId="report-content-modal" busy={submitting} onClose={onClose}>
+    <Sheet bar form label={t('Report this comic')} testId="report-content-modal" busy={submitting} onClose={onClose}>
           <p className="text-base font-bold break-words">{series.english_title}</p>
           {submitted ? (
             <div
@@ -74,17 +75,16 @@ export const ReportContentModal: React.FC<ReportContentModalProps> = ({
                 backgroundColor: 'var(--reader-surface)',
               }}
             >
-              <p className="text-sm font-bold">Report received — thank you.</p>
+              <p className="text-sm font-bold">{t('Report received — thank you.')}</p>
               <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                Your report has been logged for moderation review. Copyright / DMCA takedown requests and unsafe
-                content reports are prioritized for prompt removal.
+                {t('Your report has been logged for moderation review. Copyright / DMCA takedown requests and unsafe content reports are prioritized for prompt removal.')}
               </p>
               <button
                 type="button"
                 onClick={onClose}
                 className="button button-main"
               >
-                Done
+                {t('Done')}
               </button>
             </div>
           ) : !isSignedIn ? (
@@ -95,10 +95,9 @@ export const ReportContentModal: React.FC<ReportContentModalProps> = ({
                 backgroundColor: 'var(--reader-surface)',
               }}
             >
-              <p className="text-sm font-bold">Sign in to submit a moderation or DMCA report</p>
+              <p className="text-sm font-bold">{t('Sign in to submit a moderation or DMCA report')}</p>
               <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                To prevent automated abuse of our moderation queue, please sign in with Google before flagging a
-                community upload.
+                {t('To prevent automated abuse of our moderation queue, please sign in with Google before flagging a community upload.')}
               </p>
               <button
                 type="button"
@@ -107,13 +106,13 @@ export const ReportContentModal: React.FC<ReportContentModalProps> = ({
                 className="button button-main"
               >
                 <LogIn aria-hidden="true" />
-                <span>Sign in with Google</span>
+                <span>{t('Sign in with Google')}</span>
               </button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <fieldset className="space-y-2">
-                <legend className="text-sm font-bold mb-1.5">Why are you reporting this upload?</legend>
+                <legend className="text-sm font-bold mb-1.5">{t('Why are you reporting this upload?')}</legend>
                 {COMMUNITY_REPORT_REASONS.map((opt) => {
                   const selected = reason === opt.id;
                   return (
@@ -134,8 +133,8 @@ export const ReportContentModal: React.FC<ReportContentModalProps> = ({
                         className="mt-1 h-4 w-4 shrink-0"
                       />
                       <div className="space-y-0.5 text-sm">
-                        <div className="font-bold">{opt.label}</div>
-                        <p style={{ color: 'var(--reader-text-muted)' }}>{opt.description}</p>
+                        <div className="font-bold">{t(opt.label)}</div>
+                        <p style={{ color: 'var(--reader-text-muted)' }}>{t(opt.description)}</p>
                       </div>
                     </label>
                   );
@@ -144,7 +143,7 @@ export const ReportContentModal: React.FC<ReportContentModalProps> = ({
 
               <div className="space-y-1">
                 <label htmlFor="report-details-textarea" className="block text-sm font-bold">
-                  Additional details {reason === 'other' ? '(required)' : '(optional)'}
+                  {reason === 'other' ? t('Additional details (required)') : t('Additional details (optional)')}
                 </label>
                 <textarea
                   id="report-details-textarea"
@@ -152,7 +151,7 @@ export const ReportContentModal: React.FC<ReportContentModalProps> = ({
                   maxLength={1000}
                   value={details}
                   onChange={(e) => setDetails(e.target.value)}
-                  placeholder="Provide copyright holder details, official source URL, or context for moderators..."
+                  placeholder={t('Provide copyright holder details, official source URL, or context for moderators...')}
                   className="w-full p-3 rounded-xl border text-sm"
                   style={{
                     backgroundColor: 'var(--reader-surface)',
@@ -164,7 +163,7 @@ export const ReportContentModal: React.FC<ReportContentModalProps> = ({
 
               {error && (
                 <p role="alert" className="text-sm font-bold">
-                  {error}
+                  {t(error)}
                 </p>
               )}
 
@@ -175,7 +174,7 @@ export const ReportContentModal: React.FC<ReportContentModalProps> = ({
                 className="button button-main w-full"
               >
                 <Flag aria-hidden="true" />
-                <span>{submitting ? 'Sending...' : 'Send report'}</span>
+                <span>{submitting ? t('Sending...') : t('Send report')}</span>
               </button>
             </form>
           )}

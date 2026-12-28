@@ -1,4 +1,5 @@
 import type { CommunityReportReason, SeriesEntry } from '../types/reader';
+import { msg } from '../i18n/messages';
 
 export interface ReportReasonOption {
   id: CommunityReportReason;
@@ -9,28 +10,28 @@ export interface ReportReasonOption {
 export const COMMUNITY_REPORT_REASONS: readonly ReportReasonOption[] = [
   {
     id: 'copyright',
-    label: 'Copyright / DMCA Takedown',
-    description: 'Unauthorized copyrighted work or missing creator permission.',
+    label: msg('Copyright / DMCA Takedown'),
+    description: msg('Unauthorized copyrighted work or missing creator permission.'),
   },
   {
     id: 'inappropriate',
-    label: 'Inappropriate or Unsafe Content',
-    description: 'NSFW, graphic violence, hate speech, or violates community standards.',
+    label: msg('Inappropriate or Unsafe Content'),
+    description: msg('NSFW, graphic violence, hate speech, or violates community standards.'),
   },
   {
     id: 'spam',
-    label: 'Spam or Broken Upload',
-    description: 'Duplicate upload, unreadable/corrupted images, or misleading title.',
+    label: msg('Spam or Broken Upload'),
+    description: msg('Duplicate upload, unreadable/corrupted images, or misleading title.'),
   },
   {
     id: 'wrong-attribution',
-    label: 'Wrong Author or Source Credit',
-    description: 'Incorrect creator name, publisher, or broken official source link.',
+    label: msg('Wrong Author or Source Credit'),
+    description: msg('Incorrect creator name, publisher, or broken official source link.'),
   },
   {
     id: 'other',
-    label: 'Other Issue',
-    description: 'Another moderation or safety concern.',
+    label: msg('Other Issue'),
+    description: msg('Another moderation or safety concern.'),
   },
 ] as const;
 

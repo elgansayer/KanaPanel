@@ -109,6 +109,7 @@ import { forwardAsyncErrors, sendError } from './src/utils/asyncRoutes.ts';
 import { allListingsBelongTo } from './src/utils/communityListings.ts';
 import { readConvertedChapter, slugForEpisode } from './src/utils/convertedChapters.ts';
 import { DiskCache } from './src/utils/diskCache.ts';
+import { FrontPage } from './src/utils/frontPage.ts';
 import {
   cappedMemoryStorage,
   isPathTooLong,
@@ -1563,22 +1564,36 @@ async function startServer() {
   const siteDir = path.resolve(__dirname, 'site');
   // Browsers and Cloudflare keep these files for hours, so a changed file gets another address. Fonts keep
   // theirs, because the style sheet asks for the same one.
-  const landingHtml = fs
+  const landingTemplate = fs
     .readFileSync(path.join(siteDir, 'index.html'), 'utf8')
     .replace(/\/site\/([\w./-]+\.(?:css|js|png|webp|mp4))/g, (url, file: string) => {
       const hash = crypto.createHash('sha256').update(fs.readFileSync(path.join(siteDir, file))).digest('hex');
       return `${url}?v=${hash.slice(0, 8)}`;
     });
+  const frontPage = new FrontPage(siteDir, landingTemplate);
+  const sendFrontPage = (res: express.Response, language: string, at?: string) => {
+    res.setHeader('Content-Security-Policy', "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    res.type('html').send(frontPage.html(language, at));
+  };
   app.get(['/', '/index.html'], (req, res) => {
     // Links from before the reader moved, such as /?open=account-deletion and Stripe's return address
     if (req.query.open || req.query.billing) {
       res.redirect(302, `/app${req.originalUrl.slice(req.originalUrl.indexOf('?'))}`);
       return;
     }
-    res.setHeader('Cache-Control', 'public, max-age=300');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
-    res.type('html').send(landingHtml);
+    // One address with many languages must not be kept by a cache on the way
+    res.setHeader('Cache-Control', 'private, no-cache');
+    res.vary('Accept-Language');
+    const language = frontPage.languageFor(req.headers['accept-language']);
+    if (language === ENGLISH) sendFrontPage(res, ENGLISH, '');
+    else res.redirect(302, `/${language}`);
   });
+  for (const language of frontPage.languages) {
+    app.get(`/${language}`, (_req, res) => {
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      sendFrontPage(res, language);
+    });
+  }
   app.use('/site', express.static(siteDir, { maxAge: '1h', index: false }));
   app.get('/robots.txt', (_req, res) => {
     res.type('text/plain').send('User-agent: *\nDisallow: /api/\nDisallow: /data/\nSitemap: https://kanapanel.com/sitemap.xml\n');
@@ -1588,12 +1603,16 @@ async function startServer() {
     res.type('text/plain').send('d311bdb349733fb54c1b3005df311d7e');
   });
   app.get('/sitemap.xml', (_req, res) => {
-    const urls = ['', 'privacy', 'terms', 'support', 'account-deletion', 'app/privacy/'].map(
+    const alternates = [...frontPage.languages, 'x-default']
+      .map((code) => `<xhtml:link rel="alternate" hreflang="${code}" href="https://kanapanel.com/${code === 'x-default' ? '' : code}"/>`)
+      .join('');
+    const pages = ['', ...frontPage.languages].map((page) => `<url><loc>https://kanapanel.com/${page}</loc>${alternates}</url>`);
+    const urls = ['privacy', 'terms', 'support', 'account-deletion', 'app/privacy/'].map(
       (page) => `<url><loc>https://kanapanel.com/${page}</loc></url>`
     );
     res
       .type('application/xml')
-      .send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join('')}</urlset>`);
+      .send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${[...pages, ...urls].join('')}</urlset>`);
   });
 
   // Stripe Webhook MUST receive raw request bytes before express.json() parses the body.
@@ -2343,7 +2362,7 @@ async function startServer() {
       res.send(webpOut);
     } catch (err) {
       res.status(502).json({
-        error: err instanceof Error ? err.message : 'Failed to fetch or descramble manga page.',
+        error: err instanceof Error ? err.message : 'The page of the comic could not be loaded.',
       });
     }
   });
@@ -2578,7 +2597,7 @@ async function startServer() {
     const run = trackConversion(req, res);
     if (!getGeminiClient(run.readerKey)) {
       res.status(503).json({
-        error: 'Cloud OCR service is temporarily unavailable. Please try again shortly.',
+        error: 'AI conversion is not available at the moment. Please try again shortly.',
       });
       return;
     }
@@ -2634,7 +2653,7 @@ async function startServer() {
     const episodeUrl = validatePublisherUrl(String((req.body as Record<string, unknown> | undefined)?.url ?? ''));
     if (!episodeUrl) {
       res.status(400).json({
-        error: `This link is not from a supported site. Supported: ${Object.keys(PUBLISHER_NAMES).join(', ')}.`,
+        error: 'This link is not from a supported site.',
       });
       return;
     }
@@ -2807,7 +2826,7 @@ async function startServer() {
     }
 
     if (targets.length === 0) {
-      res.status(400).json({ error: 'No valid manga series with supported GigaViewer URLs provided.' });
+      res.status(400).json({ error: 'There was no comic with a link that is supported.' });
       return;
     }
 
@@ -2982,7 +3001,7 @@ async function startServer() {
       const verifiedUser = await requireVerifiedUser(
         req,
         res,
-        'Sign in with Google to upload processed manga files.'
+        'Sign in with Google to upload processed comics.'
       );
       if (!verifiedUser) return;
       // Generous anti-DoS burst cap only — pre-processed Python comics are unlimited & free!
@@ -3273,7 +3292,7 @@ async function startServer() {
       const verifiedUser = await requireVerifiedUser(
         req,
         res,
-        'Sign in with Google to upload a PDF or manga pages for cloud AI conversion.'
+        'Sign in with Google to upload a PDF or page images for cloud AI conversion.'
       );
       if (!verifiedUser) return;
       if (!isAdminUser(verifiedUser, ADMIN_EMAILS)) {
@@ -3480,7 +3499,7 @@ async function startServer() {
         if (pageWebpBuffers.length === 0) {
           refundReservedCreditOnce();
           res.status(400).json({
-            error: 'No valid manga pages were produced from the upload.',
+            error: 'No pages were found in the upload.',
             quota: cloudCreditLedger.getQuota(verifiedUser.accountId, userIsAdmin),
           });
           return;

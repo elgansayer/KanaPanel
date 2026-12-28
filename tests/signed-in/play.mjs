@@ -151,7 +151,7 @@ try {
   await app.getByTestId('buy-conversions').waitFor();
   assert.equal(await app.getByTestId('buy-conversions').getAttribute('open'), null, 'someone who has conversions left is not pressed to buy');
   await app.getByText('Add AI conversions').click();
-  assert.equal(await app.getByTestId('buy-pack-5').innerText(), '5 conversions\n£4.29');
+  assert.equal(await app.getByTestId('buy-pack-5').innerText(), 'AI conversions: 5\n£4.29');
   assert.equal(await app.getByTestId('buy-pack-20').count(), 0, 'a pack that Google Play does not sell is not shown');
   await app.evaluate(() => (document.documentElement.style.fontSize = '32px'));
   assert.equal(await app.evaluate(() => Math.max(0, document.documentElement.scrollWidth - innerWidth)), 0, 'large text fits');
@@ -162,7 +162,7 @@ try {
   await app.evaluate(() => (document.documentElement.style.fontSize = ''));
   if (process.env.SCREENSHOTS) await app.screenshot({ path: `${process.env.SCREENSHOTS}/play-packs.png` });
   await buy(5);
-  await notice('5 AI conversions added.');
+  await notice('AI conversions added: 5.');
   await app.getByText('AI conversions left: 6', { exact: true }).waitFor();
   await app.waitForFunction(() => document.activeElement?.dataset.testid === 'buy-notice');
   assert.match(last().accountId, /^g_[\w-]{43}$/);
@@ -180,7 +180,7 @@ try {
   assert.ok(!last().used);
   await context.unroute('**/api/billing/play-verify');
   await app.reload();
-  await app.getByText('2 AI conversions added.').waitFor();
+  await app.getByText('AI conversions added: 2.').waitFor();
   assert.equal(last().used, true);
   await openShop(8);
   step('a purchase that the server did not hear about is added at the next start');
@@ -193,14 +193,14 @@ try {
   await openShop(8);
   last().pending = false;
   await app.evaluate(() => window.tellPurchased({}));
-  await app.getByText('2 AI conversions added.').first().waitFor();
+  await app.getByText('AI conversions added: 2.').first().waitFor();
   await openShop(10);
   step('a slow payment is added when it arrives');
 
   // --- Google does not mark it as used ---
   consumeWorks = false;
   await buy(10);
-  await notice('10 AI conversions added.');
+  await notice('AI conversions added: 10.');
   assert.ok(!last().used);
   consumeWorks = true;
   await buy(10);

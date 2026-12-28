@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import { Bookmark, ExternalLink, Flag, RefreshCw, Trash2, type LucideIcon } from 'lucide-react';
 import type { MangaBookmark, SeriesEntry } from '../types/reader';
 import { sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
+import { comicName } from '../utils/gallery';
 import { JAPANESE, titleLanguage } from '../utils/languages';
 import { Sheet } from './Sheet';
+import { t } from '../i18n/messages';
 
 interface ComicDetailsProps {
   series: SeriesEntry;
@@ -35,7 +37,7 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
   const slug = series.series_slug;
   const originalUrl = sanitizeAttributionUrl(series.start_url);
 
-  const row = 'w-full min-h-[56px] px-4 rounded-xl border text-base font-bold flex items-center gap-3 text-left disabled:opacity-50';
+  const row = 'w-full min-h-[56px] px-4 rounded-xl border text-base font-bold flex items-center gap-3 text-start disabled:opacity-50';
   const rowStyle = { borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' };
   const action = (Icon: LucideIcon, label: string, testId: string, onClick: () => void, disabled = false) => (
     <button type="button" data-testid={testId} disabled={disabled} onClick={onClick} className={row} style={rowStyle}>
@@ -52,23 +54,23 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
       await onDelete();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'The comic could not be deleted. Please try again.');
+      setError(err instanceof Error ? err.message : t('The comic could not be deleted. Please try again.'));
       setDeleting(false);
     }
   };
 
   return (
     <Sheet
-      label={`About ${series.english_title}`}
-      closeLabel="Close"
+      label={t('About {englishTitle}', { englishTitle: comicName(series.english_title) })}
+      closeLabel={t('Close')}
       testId="comic-details"
       onClose={onClose}
       heading={
         <>
-          <h2 className="text-xl font-bold leading-snug break-words">{series.english_title}</h2>
-          {series.series_title !== series.english_title && (
+          <h2 className="text-xl font-bold leading-snug break-words">{comicName(series.english_title)}</h2>
+          {series.series_title !== comicName(series.english_title) && (
             <p lang={titleLanguage(series.series_title, series.language ?? JAPANESE)} className="text-base break-words" style={{ color: 'var(--reader-text-muted)' }}>
-              {series.series_title}
+              <bdi>{series.series_title}</bdi>
             </p>
           )}
         </>
@@ -77,15 +79,15 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
       <div data-testid={`gallery-attribution-${slug}`} className="text-base leading-relaxed">
         {series.original_author && (
           <p>
-            <strong>Author:</strong> {series.original_author}
+            <strong>{t('Author:')}</strong> {series.original_author}
           </p>
         )}
         <p>
-          <strong>Source:</strong> {series.source_publisher || series.source_site}
+          <strong>{t('Source:')}</strong> {t(series.source_publisher || series.source_site)}
         </p>
         {series.created_by_name && (
           <p>
-            <strong>Shared by:</strong> {series.created_by_name}
+            <strong>{t('Shared by:')}</strong> {t(series.created_by_name)}
           </p>
         )}
         {series.source_attribution && (
@@ -106,20 +108,20 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
             style={rowStyle}
           >
             <ExternalLink className="w-5 h-5 shrink-0" aria-hidden="true" />
-            <span className="min-w-0">Open the original page</span>
+            <span className="min-w-0">{t('Open the original page')}</span>
           </a>
         )}
         {latestBookmark &&
           action(
             Bookmark,
-            `Go to bookmark: chapter ${latestBookmark.chapterNumber}, panel ${latestBookmark.panelNumber}`,
+            t('Go to bookmark: chapter {chapterNumber}, panel {panelNumber}', { chapterNumber: latestBookmark.chapterNumber, panelNumber: latestBookmark.panelNumber }),
             `gallery-resume-bookmark-${slug}`,
             () => onJumpToBookmark(latestBookmark)
           )}
         {onFindChapters &&
           action(
             RefreshCw,
-            findingChapters ? 'Looking for chapters...' : 'Look for chapters',
+            findingChapters ? t('Looking for chapters...') : t('Look for chapters'),
             `auto-scrape-btn-${slug}`,
             () => {
               onFindChapters();
@@ -127,21 +129,21 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
             },
             findingChapters
           )}
-        {onReport && action(Flag, 'Report', `report-community-btn-${slug}`, onReport)}
-        {onDelete && !confirming && action(Trash2, 'Delete comic', `delete-comic-btn-${slug}`, () => setConfirming(true))}
+        {onReport && action(Flag, t('Report'), `report-community-btn-${slug}`, onReport)}
+        {onDelete && !confirming && action(Trash2, t('Delete comic'), `delete-comic-btn-${slug}`, () => setConfirming(true))}
       </div>
 
       {onDelete && confirming && (
         <div
           role="group"
-          aria-label={`Confirm deletion of ${series.english_title}`}
+          aria-label={t('Confirm deletion of {englishTitle}', { englishTitle: series.english_title })}
           className="rounded-xl border-2 p-4 space-y-3 text-base"
           style={{ borderColor: 'var(--reader-accent)' }}
         >
           <p className="font-bold">
             {series.is_community
-              ? 'Remove this comic for everyone? This cannot be undone.'
-              : 'Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.'}
+              ? t('Remove this comic for everyone? This cannot be undone.')
+              : t('Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.')}
           </p>
           <div className="grid grid-cols-2 gap-2">
             <button
@@ -151,7 +153,7 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
               onClick={() => void remove()}
               className="button button-main min-h-[52px]"
             >
-              {deleting ? 'Deleting...' : 'Delete'}
+              {deleting ? t('Deleting...') : t('Delete')}
             </button>
             <button
               type="button"
@@ -161,14 +163,14 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
               className="min-h-[52px] px-3 rounded-xl border font-bold"
               style={rowStyle}
             >
-              Keep
+              {t('Keep')}
             </button>
           </div>
         </div>
       )}
       {error && (
         <p role="alert" className="text-base font-bold">
-          {error}
+          {t(error)}
         </p>
       )}
     </Sheet>

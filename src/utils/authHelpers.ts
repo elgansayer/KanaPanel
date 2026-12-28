@@ -1,3 +1,5 @@
+import { t } from '../i18n/messages';
+
 export function resolveFirebaseAuthDomain(options: {
   defaultAuthDomain: string;
   envAuthDomain?: string;
@@ -60,28 +62,28 @@ export function formatGoogleSignInError(err: unknown, userAgent = ''): string {
     combined.includes('sessionstorage') ||
     combined.includes('web-storage-unsupported')
   ) {
-    return 'Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose "Open in Chrome" or "Open in Safari", or temporarily lower tracking protection, then sign in again.';
+    return t('Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose "Open in Chrome" or "Open in Safari", or temporarily lower tracking protection, then sign in again.');
   }
 
   if (code === 'auth/popup-blocked') {
     return isMobile
-      ? 'Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.'
-      : 'Sign-in popup was blocked by your browser. Please allow popups for this site and click Sign In again.';
+      ? t('Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.')
+      : t('Sign-in popup was blocked by your browser. Please allow popups for this site and click Sign In again.');
   }
 
   if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
     if (isInApp || isMobile) {
-      return 'Sign-in closed before finishing. If your phone showed a "missing initial state" page, open KanaPanel directly in Chrome or Safari (not an in-app browser) and tap Sign In again.';
+      return t('Sign-in closed before finishing. If your phone showed a "missing initial state" page, open KanaPanel directly in Chrome or Safari (not an in-app browser) and tap Sign In again.');
     }
-    return 'Google sign-in was closed before finishing. Tap Sign in with Google to try again.';
+    return t('Google sign-in was closed before finishing. Tap Sign in with Google to try again.');
   }
 
   if (code === 'auth/unauthorized-domain') {
-    return 'This app domain is not yet authorized in Firebase Authentication. Add this domain under Firebase Console -> Authentication -> Settings -> Authorized domains.';
+    return t('This app domain is not yet authorized in Firebase Authentication. Add this domain under Firebase Console -> Authentication -> Settings -> Authorized domains.');
   }
 
   if (code === 'auth/network-request-failed') {
-    return 'Network error while connecting to Google Sign-In. Check your internet connection and try again.';
+    return t('Network error while connecting to Google Sign-In. Check your internet connection and try again.');
   }
 
   if (rawMessage && !rawMessage.startsWith('Firebase:')) {
@@ -89,6 +91,6 @@ export function formatGoogleSignInError(err: unknown, userAgent = ''): string {
   }
 
   return isMobile
-    ? 'Google sign-in could not finish in this mobile browser. Try opening KanaPanel directly in Chrome or Safari and signing in again.'
-    : 'Google sign-in could not complete. Please try again.';
+    ? t('Google sign-in could not finish in this mobile browser. Try opening KanaPanel directly in Chrome or Safari and signing in again.')
+    : t('Google sign-in could not complete. Please try again.');
 }

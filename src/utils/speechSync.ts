@@ -11,6 +11,8 @@
 
 export interface SyncTokenInput {
   text: string;
+  /** The word in the text that is spoken, where that is known to be written in another way: with kanji. */
+  written?: string;
   isPunctuation: boolean;
   /** Whether the spoken text has a space after this word. Japanese is spoken without its spaces. */
   spaceAfter?: boolean;
@@ -451,19 +453,29 @@ export function findActiveTokenIndex(
 
 /**
  * Maps a character offset from browser SpeechSynthesis `onboundary` events
- * back to the corresponding token index.
+ * back to the corresponding token index. Kana on the screen is spoken from text with kanji, which is shorter:
+ * where nobody knows which characters are which word, `spokenText` gives the word at about the same place.
  */
 export function mapCharIndexToTokenIndex(
   tokens: ReadonlyArray<SyncTokenInput>,
-  charIndex: number
+  spokenIndex: number,
+  spokenText = ''
 ): number {
-  if (!tokens.length || !Number.isFinite(charIndex) || charIndex < 0) return -1;
+  if (!tokens.length || !Number.isFinite(spokenIndex) || spokenIndex < 0) return -1;
 
+  const lengthOf = (tok: SyncTokenInput) => (tok.written ?? tok.text).replace(/\s+/g, '').length;
+  const length = tokens.reduce((sum, tok, i) => sum + lengthOf(tok) + (tok.spaceAfter && i < tokens.length - 1 ? 1 : 0), 0);
+  // One kanji is about two kana
+  const inKana = (text: string) => Array.from(text).reduce((sum, ch) => sum + (KANJI_CHAR_RE.test(ch) ? 2 : 1), 0);
+  const charIndex =
+    spokenText && spokenText.length !== length
+      ? Math.round((inKana(spokenText.slice(0, spokenIndex)) * length) / inKana(spokenText))
+      : spokenIndex;
   let offset = 0;
   let lastSpoken = -1;
   for (let i = 0; i < tokens.length; i += 1) {
     const tok = tokens[i];
-    const cleanLen = tok.text.replace(/\s+/g, '').length;
+    const cleanLen = lengthOf(tok);
     if (!tok.isPunctuation) {
       lastSpoken = i;
     }

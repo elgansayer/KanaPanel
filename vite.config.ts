@@ -55,12 +55,14 @@ function mobilePlugins(): Plugin[] {
       },
     },
     {
-      // KanaPanel's own free comics, the only files of `public/` that the app has
-      name: 'mobile-free-comics',
+      // KanaPanel's own free comics and the texts of its menus, the only files of `public/` that the app has
+      name: 'mobile-public-files',
       generateBundle() {
-        for (const file of fs.readdirSync('public/gallery', { recursive: true, encoding: 'utf8' })) {
-          const from = path.join('public/gallery', file);
-          if (fs.statSync(from).isFile()) this.emitFile({ type: 'asset', fileName: `gallery/${file}`, source: fs.readFileSync(from) });
+        for (const dir of ['gallery', 'menus']) {
+          for (const file of fs.readdirSync(`public/${dir}`, { recursive: true, encoding: 'utf8' })) {
+            const from = path.join('public', dir, file);
+            if (fs.statSync(from).isFile()) this.emitFile({ type: 'asset', fileName: `${dir}/${file}`, source: fs.readFileSync(from) });
+          }
         }
       },
     },
@@ -150,10 +152,21 @@ export default defineConfig(({ mode }) => {
             }),
           ],
           // One file that cannot be loaded stops the whole service worker, and /data needs a sign-in
-          // Free comics are saved when they are opened, not all of them for every visitor
-          globIgnores: ['**/node_modules/**/*', 'data/**', 'gallery/**', 'play-store-feature-graphic.png'],
+          // Free comics and menus in other languages are saved when they are used, not all of them for every visitor
+          globIgnores: ['**/node_modules/**/*', 'data/**', 'gallery/**', 'menus/**', 'play-store-feature-graphic.png'],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webp,json,woff,woff2}'],
           runtimeCaching: [
+            {
+              urlPattern: /\/menus\/.*/i,
+              // A new version has new texts
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'menus-cache',
+                networkTimeoutSeconds: 2,
+                expiration: { maxEntries: 10 },
+                cacheableResponse: { statuses: [200] },
+              },
+            },
             {
               urlPattern: /\/gallery\/.*/i,
               handler: 'StaleWhileRevalidate',

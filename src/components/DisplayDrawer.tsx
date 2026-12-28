@@ -2,6 +2,7 @@ import React from 'react';
 import type { ReaderSettings, VoiceId } from '../types/reader';
 import { AccessibilityControls, type OptionsPage } from './AccessibilityControls';
 import { Sheet } from './Sheet';
+import { t } from '../i18n/messages';
 
 interface DisplayDrawerProps {
   isOpen: boolean;
@@ -18,7 +19,7 @@ interface DisplayDrawerProps {
 export const DisplayDrawer: React.FC<DisplayDrawerProps> = ({ isOpen, onOpenAccountLegal, onClose, ...controls }) => {
   if (!isOpen) return null;
   return (
-    <Sheet bar side label="Options" testId="options-window" onClose={onClose}>
+    <Sheet bar side label={t('Options')} testId="options-window" onClose={onClose}>
       <AccessibilityControls
         inWindow
         {...controls}

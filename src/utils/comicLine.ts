@@ -7,8 +7,10 @@ import {
   shouldInsertSpaceBetweenTokens,
   type ResolvedWordToken,
 } from './japaneseLanguage';
-import { ENGLISH, isReadersLanguage, JAPANESE, textDirection, writesWithoutSpaces } from './languages';
+import { ENGLISH, inLatinLetters, isReadersLanguage, JAPANESE, textDirection, writesWithoutSpaces } from './languages';
+import { lettersShown } from './letters';
 import type { SyncTokenInput } from './speechSync';
+import { pinyinToZhuyin } from './zhuyin';
 
 /** One line of a comic in any language: its words, its pronunciation and its translation. */
 
@@ -54,12 +56,26 @@ function wordsOf(line: DialogueEntry, language: string): LineWord[] {
       });
     }
   }
+  // The AI writes the sound of the whole line, one part for each word
+  const sounds = soundsOf(line.romaji ?? '');
+  const spoken = words.filter((word) => !word.isPunctuation);
+  if (sounds.length === spoken.length) spoken.forEach((word, i) => (word.romaji = sounds[i]));
   return words;
 }
 
-/** Japanese with its kanji is one of two ways to show a line. Every other language has only its own text. */
-export const showsKanji = (line: DialogueEntry, settings: Pick<ReaderSettings, 'showOriginalJp'>): boolean =>
-  settings.showOriginalJp && lineLanguage(line) === JAPANESE;
+/** The words of a line in Latin letters, without the punctuation around them. */
+const soundsOf = (latin: string): string[] =>
+  latin
+    .trim()
+    .split(/\s+/)
+    .map((part) => WORD_IN_PUNCTUATION.exec(part)?.[2] ?? '')
+    .filter(Boolean);
+
+type LetterSettings = Pick<ReaderSettings, 'letters' | 'showOriginalJp'>;
+
+/** Japanese with its kanji. Its words are cut from the printed text and have no reading of their own. */
+const showsKanji = (line: DialogueEntry, settings: LetterSettings): boolean =>
+  lineLanguage(line) === JAPANESE && lettersShown(JAPANESE, settings) === 'printed';
 
 /** The words to show and tap. Japanese words are in kana. */
 export function lineWords(line: DialogueEntry): LineWord[] {
@@ -72,10 +88,51 @@ export function lineWords(line: DialogueEntry): LineWord[] {
   }));
 }
 
-/** The words with their kanji, for `showsKanji`. */
-export const kanjiWords = (line: DialogueEntry) => segmentOriginalJpTokens(line.original_jp);
+export interface ShownWord {
+  text: string;
+  isPunctuation: boolean;
+  spaceAfter: boolean;
+  /** What a tap asks about. Without it, a tap opens the whole line. */
+  word: LineWord | null;
+}
 
-/** The whole line as it is on screen. */
+const LATIN_PUNCTUATION: Record<string, string> = { '。': '.', '、': ',', '，': ',', '،': ',', '؛': ';', '؟': '?', '।': '.', '॥': '.', '۔': '.', '「': '“', '」': '”', '『': '“', '』': '”', '〜': '~' };
+const latinPunctuation = (text: string): string => Array.from(text, (c) => LATIN_PUNCTUATION[c] ?? c.normalize('NFKC')).join('').replaceAll('...', '…');
+
+/** The large text of a line in the letters that the reader chose, and the `lang` of those letters. */
+export function shownLine(line: DialogueEntry, settings: LetterSettings): { words: ShownWord[]; lang: string } {
+  const language = lineLanguage(line);
+  if (showsKanji(line, settings)) {
+    const words = segmentOriginalJpTokens(line.original_jp).map(({ text, isPunctuation }) => ({ text, isPunctuation: Boolean(isPunctuation), spaceAfter: false, word: null }));
+    return { words, lang: language };
+  }
+  const words = lineWords(line);
+  const own = { words: words.map((word) => ({ text: word.kana, isPunctuation: Boolean(word.isPunctuation), spaceAfter: word.spaceAfter, word })), lang: language };
+  const letters = lettersShown(language, settings);
+  if (letters !== 'latin' && letters !== 'zhuyin') return own;
+  const zhuyin = letters === 'zhuyin';
+  const lang = zhuyin ? 'zh-Bopo' : inLatinLetters(language);
+  if (words.every((word) => word.isPunctuation || word.romaji)) {
+    const texts = words.map((word) =>
+      word.isPunctuation ? latinPunctuation(word.kana) : ((zhuyin && pinyinToZhuyin(word.romaji, Array.from(word.kana).length)) || word.romaji));
+    const needsSpaces = writesWithoutSpaces(language);
+    return {
+      words: words.map((word, i) => ({
+        text: texts[i],
+        isPunctuation: Boolean(word.isPunctuation),
+        spaceAfter: word.spaceAfter || (needsSpaces && i + 1 < words.length && shouldInsertSpaceBetweenTokens(texts[i], texts[i + 1])),
+        word,
+      })),
+      lang,
+    };
+  }
+  // The AI divided the sound in another way than the text, so nobody knows which word is which
+  const sounds = linePronunciation(line).split(/\s+/).filter(Boolean);
+  if (sounds.length === 0) return own;
+  return { words: sounds.map((text) => ({ text, isPunctuation: false, spaceAfter: true, word: null })), lang: inLatinLetters(language) };
+}
+
+/** The whole line in its own letters, which a voice can read. */
 export function lineText(line: DialogueEntry, settings: Pick<ReaderSettings, 'showOriginalJp'>): string {
   if (lineLanguage(line) !== JAPANESE || settings.showOriginalJp) return line.original_jp;
   return formatSpacedKanaTokens(resolveDialogueTokens(line));
@@ -130,12 +187,16 @@ export function mainLanguage(panels: ReadonlyArray<{ dialogues: ReadonlyArray<Pi
 export const lineToSave = (line: DialogueEntry): string =>
   lineLanguage(line) === JAPANESE ? line.spaced_kana : line.original_jp;
 
-/** The words to mark while the line is read aloud, as they are on screen. */
-export function lineSyncTokens(line: DialogueEntry, settings: Pick<ReaderSettings, 'showOriginalJp'>): SyncTokenInput[] {
-  if (showsKanji(line, settings)) return kanjiWords(line);
-  // Japanese is spoken from the original text, which has no spaces
-  const japanese = lineLanguage(line) === JAPANESE;
-  return lineWords(line).map((w) => ({ text: w.kana, isPunctuation: w.isPunctuation, ...(!japanese && { spaceAfter: w.spaceAfter }) }));
+/** The words to mark while the line is read aloud: as many as `shownLine` has, but in the letters that are spoken. */
+export function lineSyncTokens(line: DialogueEntry, settings: LetterSettings): SyncTokenInput[] {
+  if (showsKanji(line, settings)) return segmentOriginalJpTokens(line.original_jp);
+  const { words } = shownLine(line, settings);
+  if (words.some(({ word }) => !word)) return []; // No word on the screen is known to be the spoken one
+  const spoken = lineWords(line);
+  if (lineLanguage(line) !== JAPANESE) return spoken.map((w) => ({ text: w.kana, isPunctuation: w.isPunctuation, spaceAfter: w.spaceAfter }));
+  // Japanese is spoken from the original text, which has kanji and no spaces
+  const known = spoken.map((w) => w.surface).join('') === line.original_jp.replace(/\s+/g, '');
+  return spoken.map((w) => ({ text: w.kana, isPunctuation: w.isPunctuation, ...(known && { written: w.surface }) }));
 }
 
 /** The side of a picture where its first words are. A comic without text is taken for a Japanese one. */

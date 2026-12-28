@@ -4,6 +4,7 @@
  */
 import list from '../gallery.json';
 import { GALLERY_PREFIX } from '../native/devicePaths';
+import { menuLanguage, t } from '../i18n/messages';
 import type { SeriesEntry } from '../types/reader';
 import { isReadersLanguage, JAPANESE, languageName, UNKNOWN_LANGUAGE } from './languages';
 
@@ -23,6 +24,14 @@ export const GALLERY_COMICS: readonly SeriesEntry[] = list.map(({ slug, language
   is_gallery: true,
 }));
 
+const OWN_TITLES = new Set(list.map(({ english }) => english));
+
+/** A comic's title in the menus. KanaPanel's own comics have one in the language of the menus. */
+export function comicName(title: string): string {
+  if (!OWN_TITLES.has(title)) return title;
+  return list.find(({ english, language }) => english === title && language === menuLanguage())?.title ?? t(title);
+}
+
 /** The language of a comic, or null when nobody knows it. Comics from before 1.3.0 are Japanese. */
 export const seriesLanguage = (series: Pick<SeriesEntry, 'language'>): string | null =>
   series.language === UNKNOWN_LANGUAGE ? null : series.language || JAPANESE;
@@ -40,7 +49,7 @@ export function findComics(series: readonly SeriesEntry[], language: string, wor
   return series.filter(
     (s) =>
       (!language || seriesLanguage(s) === language) &&
-      [s.english_title, s.series_title, s.series_title_kana, s.source_site, s.original_author, s.source_publisher, s.created_by_name].some(
+      [s.english_title, comicName(s.english_title), s.series_title, s.series_title_kana, s.source_site, s.original_author, s.source_publisher, s.created_by_name].some(
         (text) => (text ?? '').toLowerCase().includes(query)
       )
   );

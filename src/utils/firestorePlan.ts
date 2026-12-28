@@ -108,6 +108,8 @@ export function hasSettingsChanged(prev: ReaderSettings | null, next: ReaderSett
     prev.ttsVoice !== next.ttsVoice ||
     prev.ttsRate !== next.ttsRate ||
     prev.readerLanguage !== next.readerLanguage ||
+    prev.menusInEnglish !== next.menusInEnglish ||
+    prev.letters !== next.letters ||
     prev.panelOrder !== next.panelOrder
   );
 }

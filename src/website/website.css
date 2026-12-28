@@ -14,9 +14,13 @@
 }
 
 html {
-  font-family: "Atkinson Hyperlegible Next", "BIZ UDPGothic", "Noto Sans JP", system-ui, sans-serif;
+  font-family: "Atkinson Hyperlegible Next", system-ui, sans-serif;
   /* Pages with and without a scroll bar keep the same middle */
   scrollbar-gutter: stable;
+}
+
+:where([lang="ja"]) {
+  font-family: "Atkinson Hyperlegible Next", "BIZ UDPGothic", "Noto Sans JP", system-ui, sans-serif;
 }
 
 :root:not([data-theme]),

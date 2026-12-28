@@ -4,9 +4,11 @@ import { ConfirmButton } from '../components/ConfirmButton';
 import { ComicFilter, FreeComics, useComicFilter } from '../components/ComicFilter';
 import { LinkComicsNote } from '../components/EmptyLibrary';
 import type { SeriesEntry } from '../types/reader';
-import { readersLanguageFirst } from '../utils/gallery';
-import { cleanLanguage, JAPANESE, languageLabel, titleLanguage } from '../utils/languages';
+import { comicName, readersLanguageFirst } from '../utils/gallery';
+import { cleanLanguage, JAPANESE, titleLanguage } from '../utils/languages';
+import { languageLabel } from '../i18n/languageNames';
 import { DEVICE_PREFIX, resolveMediaUrl } from './devicePaths';
+import { plural, t } from '../i18n/messages';
 
 interface StoreLibraryViewProps {
   signedOut: boolean;
@@ -39,7 +41,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
     try {
       await onDeleteComic(slug);
     } catch {
-      setError('The comic could not be deleted. Please try again.');
+      setError(t('The comic could not be deleted. Please try again.'));
     }
   };
 
@@ -62,7 +64,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
             <button
               type="button"
               onClick={() => onSelectSeries(series.series_slug)}
-              className="w-full flex items-center gap-4 text-left"
+              className="w-full flex items-center gap-4 text-start"
             >
               {series.cover_image_url && (
                 <img
@@ -72,18 +74,18 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
                 />
               )}
               <span className="min-w-0">
-                <span className="block text-lg font-bold break-words">{series.english_title}</span>
-                {series.series_title !== series.english_title && (
+                <span className="block text-lg font-bold break-words">{comicName(series.english_title)}</span>
+                {series.series_title !== comicName(series.english_title) && (
                   <span lang={titleLanguage(series.series_title, series.language ?? JAPANESE)} className="block text-base break-words">
-                    {series.series_title}
+                    <bdi>{series.series_title}</bdi>
                   </span>
                 )}
                 <span className="block text-sm mt-1" style={{ color: 'var(--reader-text-muted)' }}>
                   {[
                     language && languageLabel(language),
                     series.original_author,
-                    onDevice && `${series.chapter_count} chapter${series.chapter_count === 1 ? '' : 's'}`,
-                    !series.is_gallery && (onDevice ? 'On this device' : 'In your account'),
+                    onDevice && plural(series.chapter_count, '{count} chapter', '{count} chapters'),
+                    !series.is_gallery && (onDevice ? t('On this device') : t('In your account')),
                   ]
                     .filter(Boolean)
                     .join(' · ')}
@@ -94,10 +96,10 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
             {onDevice && (
               <ConfirmButton
                 icon={Trash2}
-                label="Delete"
-                name={`Delete ${series.english_title}`}
-                question="Delete this comic from this device?"
-                yes="Delete"
+                label={t('Delete')}
+                name={t('Delete {englishTitle}', { englishTitle: series.english_title })}
+                question={t('Delete this comic from this device?')}
+                yes={t('Delete')}
                 testId={`delete-comic-${series.series_slug}`}
                 onConfirm={() => void remove(series.series_slug)}
               />
@@ -110,7 +112,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-5">
-      <h1 className="text-2xl sm:text-3xl font-bold">My comics</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold">{t('My comics')}</h1>
 
       <button
         type="button"
@@ -119,12 +121,12 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
         style={{ backgroundColor: 'var(--reader-accent)', color: 'var(--reader-accent-fg)' }}
       >
         <Plus className="w-6 h-6 shrink-0" aria-hidden="true" />
-        Add a comic
+        {t('Add a comic')}
       </button>
 
       {error && (
         <p role="alert" className="text-base font-bold">
-          {error}
+          {t(error)}
         </p>
       )}
 
@@ -132,7 +134,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
 
       {!filter.active && mine.length === 0 && (
         <p className="text-lg leading-relaxed">
-          No comics yet.{signedOut && ' Comics in your account? Sign in at the top.'}
+          {t('No comics yet.')} {signedOut && t('Comics in your account? Sign in at the top.')}
         </p>
       )}
 

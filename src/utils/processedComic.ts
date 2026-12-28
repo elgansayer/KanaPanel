@@ -2,6 +2,7 @@ import { unzipSync } from 'fflate';
 import type { ChapterData } from '../types/reader';
 import { hasSoundPanelFields, isSoundDialogue } from './chapterShape';
 import { sanitizeAttributionUrl } from './pdfUploadHelper';
+import { t } from '../i18n/messages';
 
 /**
  * Version of the processed comic format written by `pipeline/process.py`, stored as `format_version`
@@ -36,7 +37,7 @@ export function formatVersionError(json: unknown): string | null {
     return 'This processed comic has an invalid format version.';
   }
   return version > PROCESSED_FORMAT_VERSION
-    ? `This comic uses format version ${version}, but this KanaPanel reads up to version ${PROCESSED_FORMAT_VERSION}. Update KanaPanel and try again.`
+    ? t('This comic is made for a newer KanaPanel (format {version}, not {known}). Update KanaPanel and try again.', { version, known: PROCESSED_FORMAT_VERSION })
     : null;
 }
 
@@ -76,7 +77,7 @@ function parseJson(entry: ComicFileEntry): Record<string, unknown> {
   } catch {
     // Reported below.
   }
-  throw new Error(`${entry.path} is damaged.`);
+  throw new Error(t('This file is damaged: {file}', { file: entry.path }));
 }
 
 /** Checks a whole processed comic before anything is saved. */
@@ -101,21 +102,21 @@ export function readProcessedComic(entries: ComicFileEntry[]): ProcessedComic {
     const id = text(json.chapter_id, 80).replace(/[^a-zA-Z0-9_-]/g, '_');
     const number = json.chapter_number;
     if (!id || typeof number !== 'number' || !Number.isFinite(number)) {
-      throw new Error(`${entry.path} has no chapter ID or number.`);
+      throw new Error(t('This file has no chapter ID or number: {file}', { file: entry.path }));
     }
-    if (chapters.has(id)) throw new Error(`The file has two chapters named ${id}. Add one comic at a time.`);
-    if (!Array.isArray(json.panels) || json.panels.length === 0) throw new Error(`${entry.path} has no panels.`);
+    if (chapters.has(id)) throw new Error(t('The file has two chapters with the same name: {name}. Add one comic at a time.', { name: id }));
+    if (!Array.isArray(json.panels) || json.panels.length === 0) throw new Error(t('This file has no panels: {file}', { file: entry.path }));
 
     const folder = entry.path.slice(0, slash);
     const panels = json.panels.map((panel: Record<string, unknown> | null, i) => {
       const file = String(panel?.image_url ?? '').split(/[?#]/)[0].split('/').pop() ?? '';
       const path = folder + file;
       const data = COMIC_FILE.test(file) && !/\.json$/i.test(file) ? byPath.get(path) : undefined;
-      if (!data) throw new Error(`An image is missing: ${folder}${file || `panel ${i + 1}`}.`);
+      if (!data) throw new Error(t('An image is missing: {file}', { file: `${folder}${file || i + 1}` }));
       if (!Array.isArray(panel?.dialogues) || !panel.dialogues.every(isSoundDialogue)) {
-        throw new Error(`Panel ${i + 1} in ${entry.path} has damaged text.`);
+        throw new Error(t('Panel {panelNumber} has damaged text: {file}', { panelNumber: i + 1, file: entry.path }));
       }
-      if (!hasSoundPanelFields(panel)) throw new Error(`Panel ${i + 1} in ${entry.path} is damaged.`);
+      if (!hasSoundPanelFields(panel)) throw new Error(t('Panel {panelNumber} is damaged: {file}', { panelNumber: i + 1, file: entry.path }));
       images.set(path, data);
       return {
         ...panel,

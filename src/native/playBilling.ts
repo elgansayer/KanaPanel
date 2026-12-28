@@ -2,6 +2,7 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor
 import { getFirebaseAuthHeaders } from '../firebase';
 import type { CloudQuotaStatus } from '../types/reader';
 import { resolveApiUrl } from '../utils/profileStorage';
+import { msg, t } from '../i18n/messages';
 
 export interface PlayProduct {
   sku: string;
@@ -54,13 +55,13 @@ async function finish(purchases: PlayPurchase[]): Promise<FinishedPurchases> {
         quota?: CloudQuotaStatus;
         error?: string;
       };
-      if (!res.ok) problem = data.error || 'KanaPanel could not check the purchase.';
+      if (!res.ok) problem = data.error || msg('KanaPanel could not check the purchase.');
       result.added += data.creditsAdded ?? 0;
       result.pending ||= Boolean(data.pending);
       result.quota = data.quota ?? result.quota;
     } catch {
       problem =
-        'Google Play has your payment, but KanaPanel could not be reached. Your conversions are added the next time you open the app. Do not pay again.';
+        msg('Google Play has your payment, but KanaPanel could not be reached. Your conversions are added the next time you open the app. Do not pay again.');
     }
   }
   if (problem && !result.quota) throw new Error(problem);
@@ -89,8 +90,8 @@ export async function buyPack(sku: string, accountId: string): Promise<FinishedP
 
 /** What to tell the reader, or an empty text if nothing happened. */
 export function describePurchases({ added, pending }: FinishedPurchases): string {
-  if (added > 0) return `${added} AI conversions added. Thank you, this helps pay for the AI and the server.`;
+  if (added > 0) return t('AI conversions added: {count}. Thank you, this helps pay for the AI and the server.', { count: added });
   return pending
-    ? 'Google Play is waiting for your payment. Your conversions are added when it arrives and you open KanaPanel.'
+    ? t('Google Play is waiting for your payment. Your conversions are added when it arrives and you open KanaPanel.')
     : '';
 }

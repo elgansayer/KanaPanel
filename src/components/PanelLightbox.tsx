@@ -3,12 +3,13 @@ import { createPortal, flushSync } from 'react-dom';
 import { RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { PanelData, ReaderSettings } from '../types/reader';
 import { resolveMediaUrl } from '../native/devicePaths';
-import { lineLanguage, lineText } from '../utils/comicLine';
+import { shownLine } from '../utils/comicLine';
 import { textDirection } from '../utils/languages';
 import { fitPanel, type Size } from '../utils/panelFit';
 import { getFontCssFamily, MAX_ZOOM, MIN_ZOOM } from '../utils/readerState';
 import { usePinch } from '../utils/usePinch';
 import { useWindow } from './Sheet';
+import { pictureText, t } from '../i18n/messages';
 
 interface PanelLightboxProps {
   panel: PanelData;
@@ -91,7 +92,7 @@ export const PanelLightbox: React.FC<PanelLightboxProps> = ({ panel, panelNumber
       ref={windowRef}
       role="dialog"
       aria-modal="true"
-      aria-label={`Panel ${panelNumber}, zoom`}
+      aria-label={t('Panel {panelNumber}, zoom', { panelNumber })}
       data-testid="panel-lightbox"
       className="fixed inset-0 z-50 flex flex-col bg-black text-white"
       style={
@@ -104,25 +105,26 @@ export const PanelLightbox: React.FC<PanelLightboxProps> = ({ panel, panelNumber
       }
     >
       <div className="flex items-center gap-2 px-3 py-2 border-b border-neutral-700 shrink-0">
-        <button type="button" onClick={() => zoomTo(zoom - ZOOM_STEP)} disabled={zoom <= MIN_ZOOM} aria-label="Zoom out" className={button}>
+        <button type="button" onClick={() => zoomTo(zoom - ZOOM_STEP)} disabled={zoom <= MIN_ZOOM} aria-label={t('Zoom out')} className={button}>
           <ZoomOut className="w-5 h-5" aria-hidden="true" />
         </button>
         <span data-testid="lightbox-zoom-level" className="text-center text-base font-bold tabular-nums">
           {Math.round(zoom * 100)}%
         </span>
-        <button type="button" onClick={() => zoomTo(zoom + ZOOM_STEP)} disabled={zoom >= MAX_ZOOM} aria-label="Zoom in" className={button}>
+        <button type="button" onClick={() => zoomTo(zoom + ZOOM_STEP)} disabled={zoom >= MAX_ZOOM} aria-label={t('Zoom in')} className={button}>
           <ZoomIn className="w-5 h-5" aria-hidden="true" />
         </button>
-        <button type="button" onClick={() => zoomTo(1)} aria-label="Whole picture" className={button}>
+        <button type="button" onClick={() => zoomTo(1)} aria-label={t('Whole picture')} className={button}>
           <RotateCcw className="w-5 h-5" aria-hidden="true" />
         </button>
-        <button ref={closeRef} type="button" onClick={onClose} aria-label="Close" className={`${button} ml-auto bg-white text-black`}>
+        <button ref={closeRef} type="button" onClick={onClose} aria-label={t('Close')} className={`${button} ms-auto bg-white text-black`}>
           <X className="w-6 h-6" aria-hidden="true" />
         </button>
       </div>
 
       <div
         ref={stageRef}
+        dir="ltr"
         data-testid="lightbox-stage"
         className="flex-1 min-h-0 overflow-auto overscroll-contain flex select-none [touch-action:pan-x_pan-y]"
         onDoubleClick={(e) => zoomTo(zoom > 1 ? 1 : 2, { x: e.clientX, y: e.clientY })}
@@ -134,7 +136,7 @@ export const PanelLightbox: React.FC<PanelLightboxProps> = ({ panel, panelNumber
         <img
           ref={imgRef}
           src={resolveMediaUrl(panel.image_url)}
-          alt={panel.alt || `Panel ${panelNumber}`}
+          alt={(panel.alt && pictureText(panel.alt)) || t('Panel {panelNumber}', { panelNumber })}
           draggable={false}
           referrerPolicy="no-referrer"
           onLoad={noteLoaded}
@@ -155,22 +157,25 @@ export const PanelLightbox: React.FC<PanelLightboxProps> = ({ panel, panelNumber
             onClick={() => setShowText((v) => !v)}
             className="min-h-[48px] px-4 rounded-xl border border-neutral-400 text-base font-bold"
           >
-            Text
+            {t('Text')}
           </button>
           {showText && (
             <div className="pt-2 space-y-2">
-              {panel.dialogues.map((d, idx) => (
-                <p
-                  key={`lb-d-${idx}`}
-                  lang={lineLanguage(d)}
-                  dir={textDirection(lineLanguage(d))}
-                  className="reader-dialogue text-lg sm:text-xl leading-relaxed text-[#FFE600]"
-                  style={{ fontFamily: getFontCssFamily(settings.fontFamily, lineLanguage(d)) }}
-                >
-                  {settings.showSpeakerLabels && d.speaker_id ? `${d.speaker_id}: ` : ''}
-                  {lineText(d, settings)}
-                </p>
-              ))}
+              {panel.dialogues.map((d, idx) => {
+                const { words, lang } = shownLine(d, settings);
+                return (
+                  <p
+                    key={`lb-d-${idx}`}
+                    lang={lang}
+                    dir={textDirection(lang)}
+                    className="reader-dialogue text-lg sm:text-xl leading-relaxed text-[#FFE600]"
+                    style={{ fontFamily: getFontCssFamily(settings.fontFamily, lang) }}
+                  >
+                    {settings.showSpeakerLabels && d.speaker_id ? `${t(d.speaker_id)}: ` : ''}
+                    {words.map((word) => word.text + (word.spaceAfter ? ' ' : '')).join('')}
+                  </p>
+                );
+              })}
             </div>
           )}
         </div>

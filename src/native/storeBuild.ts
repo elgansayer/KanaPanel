@@ -1,4 +1,5 @@
 import { isPlayStoreModeFlag } from '../utils/moderationHelper';
+import { t } from '../i18n/messages';
 
 /**
  * True in the App Store / Google Play edition (`npm run build:mobile`).
@@ -18,7 +19,7 @@ export const HOSTED_DELETION_URL = 'https://kanapanel.com/app/account-deletion/'
 /** Prefilled email that reports an AI translation or AI-read line to the developer. */
 export function buildAiReportMailto(input: { kana: string; original: string; translation: string }): string {
   const body = [
-    'What is wrong with this result (offensive, unsafe or incorrect)?',
+    t('What is wrong with this result (offensive, unsafe or incorrect)?'),
     '',
     '',
     '--- Reported text ---',

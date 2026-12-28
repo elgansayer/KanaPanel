@@ -12,12 +12,15 @@ import type {
 import { ALLOWED_GIGAVIEWER_HOSTS, getSeriesBookmarks } from '../utils/readerState';
 import { sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
 import { canDeleteCommunitySeries } from '../utils/moderationHelper';
-import { readersLanguageFirst } from '../utils/gallery';
-import { cleanLanguage, languageLabel } from '../utils/languages';
+import { comicName, readersLanguageFirst } from '../utils/gallery';
+import { cleanLanguage } from '../utils/languages';
+import { languageLabel } from '../i18n/languageNames';
 import { AddComicBar } from './AddComicBar';
 import { AdminQueue } from './AdminQueue';
 import { ComicDetails } from './ComicDetails';
 import { ComicFilter, FreeComics, useComicFilter } from './ComicFilter';
+import { plural, t } from '../i18n/messages';
+import { rich } from '../i18n/rich';
 
 interface MangaGalleryViewProps {
   user: User | null;
@@ -115,12 +118,12 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
 
   const status = (s: SeriesEntry): string => {
     const job = scrapeJobs[s.series_slug];
-    if (job?.status === 'running') return `Looking for chapters: ${job.discoveredCount} found`;
-    if (job?.status === 'error') return `Could not look for chapters: ${job.error}`;
+    if (job?.status === 'running') return t('Looking for chapters. Found: {count}', { count: job.discoveredCount });
+    if (job?.status === 'error') return t('Could not look for chapters: {error}', { error: t(job.error ?? '') });
     const count = chapterCount(s);
     const read = progressBySeries[s.series_slug]?.readChapters.length ?? 0;
-    const chapters = `${count} chapter${count === 1 ? '' : 's'}`;
-    return read > 0 ? `${read} of ${chapters} read` : count > 0 ? chapters : 'No chapters yet';
+    if (read > 0) return t('Chapters read: {read} of {count}', { read, count });
+    return count > 0 ? plural(count, '{count} chapter', '{count} chapters') : t('No chapters yet');
   };
 
   const cover = (s: SeriesEntry, className: string) => {
@@ -145,7 +148,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
     <button
       type="button"
       data-testid={`comic-more-${s.series_slug}`}
-      aria-label={`More about ${s.english_title}`}
+      aria-label={t('More about {englishTitle}', { englishTitle: comicName(s.english_title) })}
       aria-haspopup="dialog"
       onClick={() => setDetailsSlug(s.series_slug)}
       className="min-h-[48px] min-w-[48px] rounded-xl flex items-center justify-center shrink-0"
@@ -164,10 +167,10 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
           className="rounded-2xl border overflow-hidden flex flex-col"
           style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
         >
-          <button type="button" onClick={() => onSelectSeries(s.series_slug)} className="flex-1 w-full flex flex-col text-left">
+          <button type="button" onClick={() => onSelectSeries(s.series_slug)} className="flex-1 w-full flex flex-col text-start">
             {cover(s, 'w-full aspect-[4/5]')}
             <span className="block px-3 pt-3 text-base font-bold leading-snug line-clamp-3 break-words">
-              {s.english_title}
+              {comicName(s.english_title)}
             </span>
             {(s.original_author || s.source_publisher) && (
               <span className="block px-3 pt-1 text-sm line-clamp-2" style={{ color: 'var(--reader-text-muted)' }}>
@@ -180,7 +183,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
               </span>
             )}
           </button>
-          <div className="pl-3 pr-1 pb-1 flex items-center justify-between gap-1">
+          <div className="ps-3 pe-1 pb-1 flex items-center justify-between gap-1">
             <span role="status" className="min-w-0 text-sm tabular-nums break-words" style={{ color: 'var(--reader-text-muted)' }}>
               {status(s)}
             </span>
@@ -199,18 +202,18 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       data-testid={testId}
       className="button w-full sm:w-auto"
     >
-      {loading ? 'Loading...' : label}
+      {loading ? t('Loading...') : label}
     </button>
   );
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-6">
-      <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">My comics</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold ltr:tracking-tight">{t('My comics')}</h1>
 
       <div className={current ? 'grid gap-6 lg:grid-cols-2' : undefined}>
       {current && (
         <section
-          aria-label="Continue reading"
+          aria-label={t('Continue reading')}
           data-testid="continue-reading"
           className="rounded-2xl border-2 p-3 sm:p-4 flex items-stretch gap-4"
           style={{ borderColor: 'var(--reader-accent)', backgroundColor: 'var(--reader-surface)' }}
@@ -219,7 +222,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
           <div className="min-w-0 flex-1 flex flex-col justify-between gap-3">
             <div className="flex items-start justify-between gap-1">
               <div className="min-w-0">
-                <h2 className="text-xl sm:text-2xl font-bold leading-snug line-clamp-3 break-words">{current.english_title}</h2>
+                <h2 className="text-xl sm:text-2xl font-bold leading-snug line-clamp-3 break-words">{comicName(current.english_title)}</h2>
                 <p className="text-base tabular-nums" style={{ color: 'var(--reader-text-muted)' }}>
                   {scrapeJobs[current.series_slug]?.status === 'running' ? status(current) : activePlace ?? status(current)}
                 </p>
@@ -232,7 +235,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
               onClick={() => onSelectSeries(current.series_slug)}
               className="button button-main w-full sm:w-auto sm:self-start min-h-[52px] px-8 text-lg"
             >
-              {activePlace ? 'Continue' : 'Read'}
+              {activePlace ? t('Continue') : t('Read')}
             </button>
           </div>
         </section>
@@ -246,11 +249,11 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       {(others.length > 0 || hasMoreCloudSeries) && (
         <section aria-labelledby="my-comics-heading" className="space-y-3">
           <h2 id="my-comics-heading" className="text-lg font-bold">
-            {filter.active ? 'Found in my comics' : current ? 'My other comics' : 'All my comics'}
+            {filter.active ? t('Found in my comics') : current ? t('My other comics') : t('All my comics')}
           </h2>
           {grid(others)}
           {hasMoreCloudSeries &&
-            loadMore('Show more of my comics', loadingMoreCloudSeries, onLoadMoreCloudSeries, 'gallery-load-more-btn')}
+            loadMore(t('Show more of my comics'), loadingMoreCloudSeries, onLoadMoreCloudSeries, 'gallery-load-more-btn')}
         </section>
       )}
 
@@ -261,12 +264,12 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       {(shared.some((s) => s !== current) || hasMoreCommunitySeries) && (
         <section aria-labelledby="shared-comics-heading" className="space-y-3">
           <h2 id="shared-comics-heading" className="text-lg font-bold">
-            Shared by other readers
+            {t('Shared by other readers')}
           </h2>
           {grid(shared.filter((s) => s !== current))}
           {hasMoreCommunitySeries &&
             loadMore(
-              'Show more shared comics',
+              t('Show more shared comics'),
               loadingMoreCommunitySeries,
               onLoadMoreCommunitySeries,
               'gallery-load-more-community-btn'
@@ -287,8 +290,9 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       )}
 
       <p data-testid="gallery-legal-notice" className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-        Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to
-        the original page.
+        {rich('Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.', {
+          strong: (inner) => <strong>{inner}</strong>,
+        })}
       </p>
 
       {detailed && (
