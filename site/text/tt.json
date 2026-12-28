@@ -67,7 +67,7 @@
  "Do I need an account?": "Хисап язмасы кирәкме?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Бу сайтта әйе: Google аша керегез. Android кушымтасында бары тик онлайн ЯИ өчен һәм бер үк комиксларны берничә җиһазда уку өчен генә кирәк.",
  "Who sees my comics?": "Минем комиксларны кем күрә?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "Бу сайтка комикс йөкләгәндә «Башка укучылар белән уртаклашу» билгеләнгән була, һәм кергән һәрбер укучы аны ача ала. Комиксны үзегез өчен генә калдырырга теләсәгез, билгене алыгыз. ЯИ-дән комиксны укуны сорагач, аның битләре безнең серверга һәм Google-га җибәрелә.",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Сез бу сайтка комикс йөкләгәндә, аны башка беркем дә күрми. «Башка укучылар белән бүлешү» билгесен куйсагыз, аны системага кергән һәр укучы ача алачак. Комиксны уку өчен ЯИ кулланганда, аның битләре безнең серверга һәм Google хезмәтенә җибәрелә.",
  "Privacy on the website": "Сайттагы хосусыйлык",
  "Privacy in the app": "Кушымтадагы хосусыйлык",
  "Terms": "Шартлар",

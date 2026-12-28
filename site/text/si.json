@@ -67,7 +67,7 @@
  "Do I need an account?": "මට ගිණුමක් අවශ්‍යද?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "මෙම වෙබ් අඩවියට නම් ඔව්: Google මඟින් පුරනය වන්න. Android යෙදුමේදී නම්, මාර්ගගත AI භාවිතයට සහ එකම චිත්‍රකථාව උපාංග කිහිපයකින් කියවීමට පමණක් ගිණුමක් අවශ්‍ය වේ.",
  "Who sees my comics?": "මගේ චිත්‍රකථා දකින්නේ කවුද?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "ඔබ මෙම වෙබ් අඩවියට චිත්‍රකථාවක් උඩුගත කරන විට, “අනෙක් පාඨකයන් සමඟ බෙදාගන්න” යන්න කලින්ම සලකුණු කර ඇත. එමඟින් පුරනය වී සිටින ඕනෑම පාඨකයෙකුට එය කියවිය හැක. චිත්‍රකථාව ඔබට පමණක් තබා ගැනීමට නම් එම සලකුණ ඉවත් කරන්න. AI මඟින් චිත්‍රකථාවක් කියවීමට දුන් විට, එහි පිටු අපගේ සේවාදායකය වෙත සහ Google වෙත යැවේ.",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "ඔබ මෙම වෙබ් අඩවියට චිත්‍රකථාවක් උඩුගත කළ විට, එය වෙනත් කිසිවෙකුට නොපෙන්වයි. ඔබ “අනෙක් පාඨකයන් සමඟ බෙදාගන්න” යන්න තේරුවහොත්, ගිණුමට ඇතුළු වී සිටින සෑම පාඨකයෙකුටම එය විවෘත කළ හැක. චිත්‍රකථාවක් කියවීමට ඔබ AI වෙතින් ඉල්ලා සිටින විට, එහි පිටු අපගේ සේවාදායකයට සහ Google වෙත යවනු ලැබේ.",
  "Privacy on the website": "වෙබ් අඩවියේ පෞද්ගලිකත්වය",
  "Privacy in the app": "යෙදුමේ පෞද්ගලිකත්වය",
  "Terms": "කොන්දේසි",

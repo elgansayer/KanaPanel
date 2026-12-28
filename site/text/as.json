@@ -67,7 +67,7 @@
  "Do I need an account?": "মোৰ এটা একাউণ্টৰ প্ৰয়োজন আছেনে?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "এই ৱেবছাইটত, হয়: Google-ৰ সৈতে ছাইন ইন কৰক। Android এপটোত, কেৱল অনলাইন AI-ৰ বাবে আৰু একাধিক ডিভাইচত একেটা কমিক পঢ়াৰ বাবে প্ৰয়োজন।",
  "Who sees my comics?": "মোৰ কমিকছ কোনে দেখে?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "যেতিয়া আপুনি এই ৱেবছাইটত এটা কমিক আপলোড কৰে, \"অন্য পাঠকৰ সৈতে শ্বেয়াৰ কৰক\" আগতীয়াকৈ নিৰ্বাচন কৰা থাকে, আৰু ছাইন ইন কৰা প্ৰতিজন পাঠকে ইয়াক খুলিব পাৰে। কমিকটো কেৱল আপোনাৰ ওচৰত ৰাখিবলৈ টিক চিনটো আঁতৰাওক। যেতিয়া আপুনি AI-ক কমিক পঢ়িবলৈ কয়, ইয়াৰ পৃষ্ঠাসমূহ আমাৰ ছাৰ্ভাৰ আৰু Google-লৈ যায়।",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "যেতিয়া আপুনি এই ৱেবছাইটত এটা কমিক আপলোড কৰে, সেয়া আন কাকো দেখুওৱা নহয়। যদি আপুনি “আন পাঠকসকলৰ সৈতে শ্বেয়াৰ কৰক” বাছনি কৰে, তেন্তে ছাইন-ইন কৰা প্ৰতিজন পাঠকে ইয়াক খুলিব পাৰিব। যেতিয়া আপুনি AI-ক কোনো কমিক পঢ়িবলৈ দিয়ে, ইয়াৰ পৃষ্ঠাবোৰ আমাৰ ছাৰ্ভাৰ আৰু Google-লৈ যায়।",
  "Privacy on the website": "ৱেবছাইটৰ গোপনীয়তা",
  "Privacy in the app": "এপৰ গোপনীয়তা",
  "Terms": "নিয়মাৱলী",

@@ -67,7 +67,7 @@
  "Do I need an account?": "Oes angen cyfrif arnaf?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Ar y wefan hon, oes: mewngofnodwch gyda Google. Yn yr ap Android, dim ond ar gyfer yr AI ar-lein ac ar gyfer darllen yr un comics ar sawl dyfais.",
  "Who sees my comics?": "Pwy sy'n gweld fy nghomics?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "Pan fyddwch chi'n uwchlwytho comic i'r wefan hon, mae “Rhannu gyda darllenwyr eraill” wedi'i dicio eisoes, a gall pob darllenydd sydd wedi mewngofnodi ei agor wedyn. Tynnwch y tic i gadw'r comic i chi'ch hun. Pan fyddwch chi'n gofyn i AI ddarllen comic, mae ei dudalennau'n mynd i'n gweinydd ni ac i Google.",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Pan fyddwch chi'n uwchlwytho comic i'r wefan hon, ni chaiff ei ddangos i neb arall. Os ydych chi'n ticio “Rhannu gyda darllenwyr eraill”, gall pob darllenydd sydd wedi mewngofnodi ei agor. Pan fyddwch chi'n gofyn i AI ddarllen comic, anfonir ei dudalennau i'n gweinydd ac i Google.",
  "Privacy on the website": "Preifatrwydd ar y wefan",
  "Privacy in the app": "Preifatrwydd yn yr ap",
  "Terms": "Telerau",

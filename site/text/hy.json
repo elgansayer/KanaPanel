@@ -67,7 +67,7 @@
  "Do I need an account?": "Արդյո՞ք հաշիվ է անհրաժեշտ:",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Այս կայքում՝ այո, մուտք գործեք Google-ով: Android հավելվածում՝ միայն առցանց AI-ի և նույն կոմիքսները մի քանի սարքերում կարդալու համար:",
  "Who sees my comics?": "Ո՞վ է տեսնում իմ կոմիքսները:",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "Երբ կոմիքս եք վերբեռնում այս կայքում, «Կիսվել այլ ընթերցողների հետ» տարբերակն արդեն նշված է, և ցանկացած գրանցված ընթերցող կարող է բացել այն: Հանեք նշումը, որպեսզի կոմիքսը մնա միայն ձեզ: Երբ խնդրում եք AI-ին կարդալ կոմիքսը, դրա էջերն ուղարկվում են մեր սերվեր և Google-ին:",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Երբ կոմիքս եք վերբեռնում այս կայք, այն ոչ ոքի չի ցուցադրվում: Եթե նշեք «Կիսվել այլ ընթերցողների հետ», ապա յուրաքանչյուր մուտք գործած ընթերցող կարող է բացել այն: Երբ խնդրում եք AI-ին կարդալ կոմիքսը, դրա էջերն ուղարկվում են մեր սերվեր և Google:",
  "Privacy on the website": "Գաղտնիությունը կայքում",
  "Privacy in the app": "Գաղտնիությունը հավելվածում",
  "Terms": "Պայմաններ",

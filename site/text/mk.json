@@ -67,7 +67,7 @@
  "Do I need an account?": "Дали ми е потребна сметка?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "На веб-страницата да: најавете се преку Google. Во апликацијата за Android само ако користите онлајн вештачка интелигенција или сакате да ги читате истите стрипови на повеќе уреди.",
  "Who sees my comics?": "Кој ги гледа моите стрипови?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "Кога прикачувате стрип на оваа веб-страница, опцијата „Сподели со други читатели“ е веќе означена и секој најавен читател може да го отвори. Одштиклирајте ја за стрипот да остане само ваш. Кога барате вештачката интелигенција да препознае стрип, неговите страници се испраќаат на нашиот сервер и на Google.",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Кога прикачувате стрип на оваа веб-страница, тој не му се прикажува на никој друг. Ако изберете „Сподели со други читатели“, секој најавен читател ќе може да го отвори. Кога барате од вештачката интелигенција да прочита стрип, неговите страници се испраќаат на нашиот сервер и до Google.",
  "Privacy on the website": "Приватност на веб-страницата",
  "Privacy in the app": "Приватност во апликацијата",
  "Terms": "Услови за користење",

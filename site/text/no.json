@@ -67,7 +67,7 @@
  "Do I need an account?": "Må jeg ha en konto?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "På dette nettstedet, ja: Logg på med Google. I Android-appen trengs det bare for KI på nettet, og for å lese de samme tegneseriene på flere enheter.",
  "Who sees my comics?": "Hvem kan se tegneseriene mine?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "Når du laster opp en tegneserie på dette nettstedet, er «Del med andre lesere» allerede krysset av, og alle innloggede lesere kan åpne den. Fjern krysset for å beholde den for deg selv. Når du ber KI om å lese en tegneserie, sendes sidene til tjeneren vår og til Google.",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Når du laster opp en tegneserie til dette nettstedet, vises den ikke til noen andre. Hvis du krysser av for «Del med andre lesere», kan alle innloggede lesere åpne den. Når du ber KI om å lese en tegneserie, sendes sidene til tjeneren vår og til Google.",
  "Privacy on the website": "Personvern på nettstedet",
  "Privacy in the app": "Personvern i appen",
  "Terms": "Vilkår",

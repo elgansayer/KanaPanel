@@ -67,7 +67,7 @@
  "Do I need an account?": "Kas mul on vaja kontot?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Sellel veebisaidil jah: logi sisse Google'iga. Androidi rakenduses ainult veebipõhise tehisintellekti jaoks ja samade koomiksite lugemiseks mitmes seadmes.",
  "Who sees my comics?": "Kes näeb minu koomikseid?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "Kui laadid sellele veebisaidile koomiksi üles, on valik „Jaga teiste lugejatega” juba märgitud ning iga sisselogitud lugeja saab seda avada. Kui soovid koomiksi ainult endale jätta, eemalda märge. Kui palud tehisintellektil koomiksit lugeda, saadetakse selle leheküljed meie serverisse ja Google'ile.",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Kui laadid koomiksi sellele veebisaidile, ei näe seda keegi teine. Kui märgid ruudu „Jaga teiste lugejatega“, saab iga sisselogitud lugeja seda avada. Kui palud tehisintellektil koomiksit lugeda, saadetakse selle leheküljed meie serverisse ja Google'ile.",
  "Privacy on the website": "Veebisaidi privaatsus",
  "Privacy in the app": "Rakenduse privaatsus",
  "Terms": "Tingimused",

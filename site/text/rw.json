@@ -67,7 +67,7 @@
  "Do I need an account?": "Ese nkeneye konte?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Kuri uru rubuga, yego: injira ukoresheje Google. Muri porogaramu ya Android, uyikeneye gusa mu gihe ukoresha AI yo kuri interineti cyangwa usoma ibifoto bimwe ku bikoresho binyuranye.",
  "Who sees my comics?": "Ibifoto byanjye bibonwa na nde?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "Iyo ushyizeho igifoto kuri uru rubuga, \"Sangiza abandi basomyi\" biba byamaze gutoranywa, bityo buri musomyi winjiye ashobora kugifungura. Bikuremo niba ushaka kucyigumanira. Iyo usabye AI gusoma igifoto, amapaji yacyo yoherezwa kuri seriveri yacu no kuri Google.",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Iyo ushyize igifoto kuri uru rubuga, nta wundi muntu ukibona. Nuhitamo “Sangiza abandi basomyi”, umusomyi wese winjiye azashobora kugifungura. Nusaba AI gusoma igifoto, amapaji yacyo yoherezwa kuri seriveri yacu no kuri Google.",
  "Privacy on the website": "Amabanga n'umutekano ku rubuga",
  "Privacy in the app": "Amabanga n'umutekano muri porogaramu",
  "Terms": "Amategeko ngenderwaho",

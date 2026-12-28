@@ -67,7 +67,7 @@
  "Do I need an account?": "Brauche ich ein Konto?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Auf dieser Website ja: Melde dich mit Google an. In der Android-App nur für die Online-KI und um dieselben Comics auf mehreren Geräten zu lesen.",
  "Who sees my comics?": "Wer kann meine Comics sehen?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "Wenn du einen Comic auf diese Website hochlädst, ist „Mit anderen teilen“ bereits ausgewählt und alle angemeldeten Personen können ihn öffnen. Wähle die Option ab, um den Comic privat zu halten. Wenn eine KI den Comic umwandelt, werden die Seiten an unseren Server und an Google übertragen.",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Wenn Sie einen Comic auf diese Website hochladen, ist er für niemanden sonst sichtbar. Wenn Sie „Mit anderen Lesern teilen“ ankreuzen, kann ihn jede angemeldete Person öffnen. Wenn Sie die KI bitten, einen Comic zu lesen, werden dessen Seiten an unseren Server und an Google übertragen.",
  "Privacy on the website": "Datenschutz auf der Website",
  "Privacy in the app": "Datenschutz in der App",
  "Terms": "Nutzungsbedingungen",

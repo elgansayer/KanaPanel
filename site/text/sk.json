@@ -67,7 +67,7 @@
  "Do I need an account?": "Potrebujem účet?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Na tomto webe áno: prihláste sa cez Google. V aplikácii pre Android len na používanie online AI a na čítanie tých istých komiksov na viacerých zariadeniach.",
  "Who sees my comics?": "Kto vidí moje komiksy?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "Keď na tento web nahráte komiks, voľba „Zdieľať s ostatnými čitateľmi“ je vopred začiarknutá a môže ho otvoriť každý prihlásený čitateľ. Ak si chcete komiks nechať iba pre seba, zrušte jej začiarknutie. Keď požiadate AI o spracovanie komiksu, jeho strany sa odošlú na náš server a do spoločnosti Google.",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Keď na túto webovú stránku nahráte komiks, nikto iný ho neuvidí. Ak začiarknete možnosť „Zdieľať s ostatnými čitateľmi“, bude si ho môcť otvoriť každý prihlásený čitateľ. Keď požiadate AI o prečítanie komiksu, jeho strany sa odošlú na náš server a spoločnosti Google.",
  "Privacy on the website": "Súkromie na webe",
  "Privacy in the app": "Súkromie v aplikácii",
  "Terms": "Podmienky",

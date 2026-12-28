@@ -67,7 +67,7 @@
  "Do I need an account?": "ನನಗೆ ಖಾತೆಯ ಅಗತ್ಯವಿದೆಯೇ?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "ಈ ವೆಬ್‌ಸೈಟ್‌ನಲ್ಲಿ, ಹೌದು: Google ಮೂಲಕ ಸೈನ್ ಇನ್ ಮಾಡಿ. Android ಆ್ಯಪ್‌ನಲ್ಲಿ, ಆನ್‌ಲೈನ್ AI ಗಾಗಿ ಮತ್ತು ಒಂದೇ ಕಾಮಿಕ್ಸ್ ಅನ್ನು ಹಲವು ಸಾಧನಗಳಲ್ಲಿ ಓದಲು ಮಾತ್ರ ಖಾತೆ ಅಗತ್ಯವಿದೆ.",
  "Who sees my comics?": "ನನ್ನ ಕಾಮಿಕ್ಸ್‌ಗಳನ್ನು ಯಾರು ನೋಡುತ್ತಾರೆ?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "ನೀವು ಈ ವೆಬ್‌ಸೈಟ್‌ಗೆ ಕಾಮಿಕ್ಸ್ ಅಪ್‌ಲೋಡ್ ಮಾಡಿದಾಗ, “ಇತರ ಓದುಗರೊಂದಿಗೆ ಹಂಚಿಕೊಳ್ಳಿ” ಎಂಬುದು ಮೊದಲೇ ಆಯ್ಕೆಯಾಗಿರುತ್ತದೆ ಮತ್ತು ಸೈನ್ ಇನ್ ಮಾಡಿದ ಪ್ರತಿಯೊಬ್ಬ ಓದುಗರು ಅದನ್ನು ತೆರೆಯಬಹುದು. ಕಾಮಿಕ್ಸ್ ಅನ್ನು ನಿಮ್ಮ ಬಳಿಯೇ ಇರಿಸಿಕೊಳ್ಳಲು ಆ ಆಯ್ಕೆಯನ್ನು ರದ್ದುಮಾಡಿ. ಕಾಮಿಕ್ಸ್ ಓದಲು ನೀವು AI ಗೆ ಕೇಳಿದಾಗ, ಅದರ ಪುಟಗಳು ನಮ್ಮ ಸರ್ವರ್‌ಗೆ ಮತ್ತು Google ಗೆ ಕಳುಹಿಸಲ್ಪಡುತ್ತವೆ.",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "ನೀವು ಈ ವೆಬ್‌ಸೈಟ್‌ಗೆ ಕಾಮಿಕ್ ಅನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿದಾಗ, ಅದನ್ನು ಬೇರೆ ಯಾರಿಗೂ ತೋರಿಸಲಾಗುವುದಿಲ್ಲ. ನೀವು “ಇತರ ಓದುಗರೊಂದಿಗೆ ಹಂಚಿಕೊಳ್ಳಿ” ಎಂಬುದನ್ನು ಗುರುತು ಮಾಡಿದರೆ, ಸೈನ್ ಇನ್ ಆದ ಪ್ರತಿಯೊಬ್ಬ ಓದುಗರೂ ಅದನ್ನು ತೆರೆಯಬಹುದು. ಕಾಮಿಕ್ ಅನ್ನು ಓದಲು ನೀವು AI ಗೆ ಕೇಳಿದಾಗ, ಅದರ ಪುಟಗಳು ನಮ್ಮ ಸರ್ವರ್‌ಗೆ ಮತ್ತು Google ಗೆ ಹೋಗುತ್ತವೆ.",
  "Privacy on the website": "ವೆಬ್‌ಸೈಟ್‌ನಲ್ಲಿ ಗೌಪ್ಯತೆ",
  "Privacy in the app": "ಆ್ಯಪ್‌ನಲ್ಲಿ ಗೌಪ್ಯತೆ",
  "Terms": "ನಿಯಮಗಳು",

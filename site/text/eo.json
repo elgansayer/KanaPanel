@@ -67,7 +67,7 @@
  "Do I need an account?": "Ĉu mi bezonas konton?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "En ĉi tiu retejo jes: ensalutu per Google. En la Android-apo nur por reta AI kaj por legi la samajn bildstriojn sur pluraj aparatoj.",
  "Who sees my comics?": "Kiu vidas miajn bildstriojn?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "Kiam vi alŝutas bildstrion al ĉi tiu retejo, «Kunhavigi kun aliaj legantoj» estas jam markita, kaj ĉiu ensalutinta leganto tiam povas malfermi ĝin. Malmarku ĝin por gardi la bildstrion nur por vi mem. Kiam vi petas al AI legi bildstrion, ĝiaj paĝoj iras al nia servilo kaj al Google.",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Kiam vi alŝutas bildstrion al ĉi tiu retejo, neniu alia povas vidi ĝin. Se vi markas «Kunhavigi kun aliaj legantoj», ĉiu ensalutinta leganto povos malfermi ĝin. Kiam vi petas al AI legi bildstrion, ĝiaj paĝoj estas sendataj al nia servilo kaj al Google.",
  "Privacy on the website": "Privateco en la retejo",
  "Privacy in the app": "Privateco en la apo",
  "Terms": "Kondiĉoj",

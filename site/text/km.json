@@ -67,7 +67,7 @@
  "Do I need an account?": "តើខ្ញុំត្រូវការគណនីដែរឬទេ?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "នៅលើគេហទំព័រនេះ គឺត្រូវមាន៖ សូមចូលដោយប្រើ Google។ នៅក្នុងកម្មវិធី Android ត្រូវការគណនីតែពេលប្រើ AI លើបណ្តាញ និងពេលអានរឿងកំប្លែងដដែលនៅលើឧបករណ៍ច្រើនប៉ុណ្ណោះ។",
  "Who sees my comics?": "តើនរណាខ្លះអាចមើលឃើញរឿងកំប្លែងរបស់ខ្ញុំ?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "នៅពេលអ្នកបង្ហោះរឿងកំប្លែងទៅកាន់គេហទំព័រនេះ ប្រអប់ «ចែករំលែកជាមួយអ្នកអានផ្សេងទៀត» ត្រូវបានធីករួចជាស្រេច ហើយអ្នកអានទាំងអស់ដែលបានចូលគណនីអាចបើកមើលវាបាន។ សូមដោះធីកវាចេញ ប្រសិនបើអ្នកចង់រក្សាទុករឿងកំប្លែងនោះសម្រាប់តែខ្លួនឯង។ នៅពេលអ្នកស្នើឱ្យ AI អានរឿងកំប្លែង ទំព័រទាំងនោះនឹងត្រូវបញ្ជូនទៅកាន់ម៉ាស៊ីនបម្រើរបស់យើង និងទៅកាន់ Google។",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "នៅពេលអ្នកបង្ហោះរឿងកំប្លែងទៅកាន់គេហទំព័រនេះ គ្មាននរណាម្នាក់ផ្សេងទៀតអាចមើលឃើញវាឡើយ។ ប្រសិនបើអ្នកធីក “ចែករំលែកជាមួយអ្នកអានដទៃទៀត” អ្នកអានទាំងអស់ដែលបានចូលគណនីអាចបើកមើលវាបាន។ នៅពេលអ្នកស្នើសុំឱ្យ AI អានរឿងកំប្លែង ទំព័រទាំងនោះនឹងត្រូវបានបញ្ជូនទៅកាន់ម៉ាស៊ីនបម្រើរបស់យើង និងទៅកាន់ Google។",
  "Privacy on the website": "ភាពឯកជននៅលើគេហទំព័រ",
  "Privacy in the app": "ភាពឯកជននៅក្នុងកម្មវិធី",
  "Terms": "លក្ខខណ្ឌប្រើប្រាស់",

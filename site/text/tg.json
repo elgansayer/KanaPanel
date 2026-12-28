@@ -67,7 +67,7 @@
  "Do I need an account?": "Оё ҳисоб лозим аст?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Дар ин сомона, ҳа: бо Google ворид шавед. Дар барномаи Android, танҳо барои зеҳни сунъии онлайн ва барои мутолиаи ҳамон комиксҳо дар чанд дастгоҳ лозим аст.",
  "Who sees my comics?": "Комиксҳои маро кӣ мебинад?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "Вақте ки шумо ба ин сомона комикс бор мекунед, имкони «Мубодила бо дигар хонандагон» фаъол аст ва ҳар як корбари воридшуда метавонад онро бихонад. Барои он ки комикс танҳо барои худатон бимонад, ин нишонаро бардоред. Вақте ки ба зеҳни сунъӣ хондани комиксро супориш медиҳед, саҳифаҳои он ба сервери мо ва ба Google фиристода мешаванд.",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Вақте шумо комиксро ба ин сомона бор мекунед, он ба касе нишон дода намешавад. Агар имкони «Мубодила бо хонандагони дигар»-ро фаъол кунед, ҳар як корбари воридшуда метавонад онро кушояд. Вақте шумо хондани комиксро ба зеҳни сунъӣ месупоред, саҳифаҳои он ба сервери мо ва ба Google фиристода мешаванд.",
  "Privacy on the website": "Махфият дар сомона",
  "Privacy in the app": "Махфият дар барнома",
  "Terms": "Шартҳо",

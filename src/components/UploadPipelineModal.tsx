@@ -93,7 +93,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   /** The comic and chapter that the reader agreed to add to a comic they already have. */
   const agreedRef = useRef('');
   const [chapterTitle, setChapterTitle] = useState('');
-  const [shareToCommunity, setShareToCommunity] = useState(true);
+  const [shareToCommunity, setShareToCommunity] = useState(false);
 
   const [cloudFiles, setCloudFiles] = useState<File[]>([]);
   const [pythonFiles, setPythonFiles] = useState<Array<{ file: File; path: string }>>([]);
@@ -429,6 +429,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       setStartUrl('');
       setChapterNumber('1');
       setChapterTitle('');
+      setShareToCommunity(false);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : t('Upload failed.'));

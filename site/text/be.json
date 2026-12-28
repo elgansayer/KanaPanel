@@ -67,7 +67,7 @@
  "Do I need an account?": "Ці патрэбны акаўнт?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "На гэтым сайце — так: увайдзіце праз Google. У праграме для Android акаўнт патрэбны толькі для анлайн-ШІ і сінхранізацыі коміксаў паміж прыладамі.",
  "Who sees my comics?": "Хто бачыць мае коміксы?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "Калі вы загружаеце комікс на сайт, сцяжок «Падзяліцца з іншымі чытачамі» ўжо пастаўлены, і кожны аўтарызаваны карыстальнік можа адкрыць яго. Зніміце сцяжок, каб комікс быў бачны толькі вам. Калі вы запускаеце апрацоўку праз ШІ, старонкі коміксу адпраўляюцца на наш сервер і ў Google.",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Калі вы загружаеце комікс на гэты сайт, ён не бачны нікому іншаму. Калі вы паставіце адзнаку «Падзяліцца з іншымі чытачамі», кожны зарэгістраваны чытач зможа яго адкрыць. Калі вы просіце ШІ прачытаць комікс, яго старонкі адпраўляюцца на наш сервер і ў Google.",
  "Privacy on the website": "Прыватнасць на сайце",
  "Privacy in the app": "Прыватнасць у праграме",
  "Terms": "Умовы выкарыстання",

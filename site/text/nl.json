@@ -67,7 +67,7 @@
  "Do I need an account?": "Heb ik een account nodig?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Op deze website wel: log in met Google. In de Android-app alleen voor de online AI en om dezelfde strips op meerdere apparaten te lezen.",
  "Who sees my comics?": "Wie kan mijn strips zien?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "Als je een strip uploadt naar deze website, staat ‘Delen met andere lezers’ standaard aangevinkt, zodat elke ingelogde lezer hem kan openen. Vink dit uit om de strip voor jezelf te houden. Wanneer je AI vraagt een strip te lezen, worden de pagina’s naar onze server en naar Google gestuurd.",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Wanneer je een strip uploadt naar deze website, krijgt niemand anders deze te zien. Als je ‘Delen met andere lezers’ aanvinkt, kan elke ingelogde lezer deze openen. Wanneer je de AI vraagt om een strip te lezen, worden de pagina's naar onze server en naar Google gestuurd.",
  "Privacy on the website": "Privacy op de website",
  "Privacy in the app": "Privacy in de app",
  "Terms": "Voorwaarden",

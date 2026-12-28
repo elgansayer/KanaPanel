@@ -67,7 +67,7 @@
  "Do I need an account?": "Herregni natti barbaachisaa?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Weebsaayitii kana irratti, eeyyee: Google'n seenaa. Appii Android keessatti garuu, AI toora intarneetii fi koomikii walfakkaataa meeshaalee hedduu irratti dubbisuuf qofa barbaachisa.",
  "Who sees my comics?": "Koomikoota koo eenyutu arga?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "Yommuu koomikii weebsaayitii kana irratti olfeatan, “Dubbistoota biroof qoodi” kan jedhu dursee filatameera, dubbisaan seene hundi sana booda banuu danda'a. Koomikii kana ofii keessaniif qofa hambisuuf filannoo sana turaa. AI koomikii akka dubbisu yeroo gaafattan, fuulli isaa gara sarvarii keenyaafi gara Google'tti ergameera.",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Yeroo koomikii weebsaayitii kanatti ol featu, eenyuttiyyuu hin agarsiifamu. “Dubbistoota birootti qoodi” kan jedhu yoo filatte garuu, dubbisaan seene hundi isa banuu danda'a. AI koomikii akka dubbisu yoo gaafatte, fuullisaa gara sarvarii keenyaa fi gara Googletti ergama.",
  "Privacy on the website": "Iccitii weebsaayitichaa",
  "Privacy in the app": "Iccitii appichaa",
  "Terms": "Waliigaltee",

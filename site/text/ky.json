@@ -67,7 +67,7 @@
  "Do I need an account?": "Катталуу керекпи?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Бул сайтта — ооба: Google аркылуу кириңиз. Android колдонмосунда болсо — онлайн ИИ үчүн жана бир эле комиксти бир нече түзмөктө окуу үчүн гана талап кылынат.",
  "Who sees my comics?": "Менин комикстеримди ким көрө алат?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "Бул сайтка комикс жүктөгөнүңүздө \"Башка окурмандарга көрсөтүү\" белгиленген болот, ошондуктан кирген бардык окурмандар аны ача алышат. Комиксти өзүңүзгө гана калтыруу үчүн белгини алып салыңыз. Комиксти ИИ окусун дегенде, анын беттери биздин серверге жана Google'га жөнөтүлөт.",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Бул сайтка комикс жүктөгөнүңүздө, аны башка эч ким көрө албайт. Эгер “Башка окурмандар менен бөлүшүү” белгисин койсоңуз, аккаунтуна кирген ар бир окурман аны ача алат. Комиксти окууну ИИге тапшырганыңызда, анын беттери биздин серверге жана Google'га жөнөтүлөт.",
  "Privacy on the website": "Сайттагы купуялык",
  "Privacy in the app": "Колдонмодогу купуялык",
  "Terms": "Шарттар",

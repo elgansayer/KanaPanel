@@ -67,7 +67,7 @@
  "Do I need an account?": "Vai man ir nepieciešams konts?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Šajā vietnē – jā: pierakstieties ar Google. Android lietotnē – tikai tiešsaistes AI pakalpojumiem un lai lasītu tos pašus komiksus vairākās ierīcēs.",
  "Who sees my comics?": "Kurš redz manus komiksus?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "Augšupielādējot komiksu šajā vietnē, iestatījums “Kopīgot ar citiem lasītājiem” jau ir atzīmēts, un ikviens pierakstījies lasītājs var to atvērt. Noņemiet atzīmi, lai komikss būtu redzams tikai jums. Kad lūdzat AI nolasīt komiksu, tā lapas tiek nosūtītas mūsu serverim un Google.",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Augšupielādējot komiksu šajā vietnē, tas nav redzams citiem. Ja atzīmēsiet “Kopīgot ar citiem lasītājiem”, to varēs atvērt ikviens reģistrēts lasītājs. Lūdzot AI nolasīt komiksu, tā lapas tiek nosūtītas uz mūsu serveri un Google.",
  "Privacy on the website": "Privātums vietnē",
  "Privacy in the app": "Privātums lietotnē",
  "Terms": "Noteikumi",

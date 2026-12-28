@@ -67,7 +67,7 @@
  "Do I need an account?": "Ndinoda akaundi here?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Pawebhusaiti ino, hongu: pinda neGoogle. Muapp yeAndroid, zvinongodiwa kune AI yepamhepo uye nekuverenga mabhuku mamwe chete emifananidzo pamidziyo yakasiyana-siyana.",
  "Who sees my comics?": "Ndiani anoona mabhuku angu emifananidzo?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "Paunopinza bhuku remifananidzo pawebhusaiti ino, \"Goverana nevamwe vaverengi\" inenge yakasarudzwa, uye muverengi wese apinda muakaundi anogona kurivhura. Bvisa sarudzo iyoyo kuti bhuku rive rako wega. Paunokumbira AI kuti iverenge bhuku remifananidzo, mapeji aro anoenda kusevha yedu uye kuGoogle.",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Paunoisa bhuku remifananidzo pane ino webhusaiti, hapana mumwe munhu anoriona. Ukasarudza \"Goverana nevamwe vaverengi\", muverengi wese akapinda muakaundi anogona kurivhura. Paunokumbira AI kuti iverenge bhuku remifananidzo, mapeji aro anoenda kusevha yedu naku Google.",
  "Privacy on the website": "Kuvanzika pawebhusaiti",
  "Privacy in the app": "Kuvanzika muapp",
  "Terms": "Mitemo",

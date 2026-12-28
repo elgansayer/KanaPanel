@@ -67,7 +67,7 @@
  "Do I need an account?": "계정이 필요한가요?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "웹사이트에서는 Google 계정 로그인이 필요합니다. Android 앱의 경우 온라인 AI 기능을 쓰거나 여러 기기에서 같은 만화를 이어 볼 때만 계정이 필요합니다.",
  "Who sees my comics?": "내가 올린 만화는 누가 볼 수 있나요?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "웹사이트에 만화를 업로드할 때 “다른 사람과 공유” 항목이 기본으로 체크되어 있어, 로그인한 모든 사용자가 열람할 수 있습니다. 혼자만 보려면 체크를 해제하세요. 만화를 AI로 변환할 때 해당 페이지는 KanaPanel 서버와 Google로 전송됩니다.",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "이 웹사이트에 만화를 업로드해도 다른 사람에게는 표시되지 않습니다. “다른 독자와 공유”를 선택하면 로그인한 모든 독자가 해당 만화를 열어볼 수 있습니다. 만화를 읽도록 AI에 요청하면 해당 만화 페이지가 서버와 Google로 전송됩니다.",
  "Privacy on the website": "웹사이트 개인정보처리방침",
  "Privacy in the app": "앱 개인정보처리방침",
  "Terms": "이용약관",

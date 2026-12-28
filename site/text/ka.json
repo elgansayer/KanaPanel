@@ -67,7 +67,7 @@
  "Do I need an account?": "მჭირდება ანგარიში?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "ამ ვებსაიტზე — დიახ: შედით Google-ით. Android-ის აპში — მხოლოდ ონლაინ ხელოვნური ინტელექტისთვის და ერთი და იმავე კომიქსების რამდენიმე მოწყობილობაზე წასაკითხად.",
  "Who sees my comics?": "ვინ ხედავს ჩემს კომიქსებს?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "როდესაც ამ ვებსაიტზე კომიქსს ტვირთავთ, „სხვა მკითხველებისთვის გაზიარება“ უკვე მონიშნულია და ნებისმიერ შესულ მკითხველს შეუძლია მისი გახსნა. მონიშვნა მოხსენით, თუ გსურთ კომიქსი მხოლოდ თქვენთვის შეინახოთ. როდესაც ხელოვნურ ინტელექტს კომიქსის წაკითხვას სთხოვთ, მისი გვერდები იგზავნება ჩვენს სერვერზე და Google-თან.",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "როცა ამ ვებსაიტზე კომიქსს ტვირთავთ, მას სხვა ვერავინ ხედავს. თუ მონიშნავთ „გაზიარება სხვა მკითხველებთან“, სისტემაში შესულ ნებისმიერ მკითხველს შეეძლება მისი გახსნა. როცა ხელოვნურ ინტელექტს კომიქსის წაკითხვას სთხოვთ, მისი გვერდები იგზავნება ჩვენს სერვერზე და Google-ში.",
  "Privacy on the website": "კონფიდენციალურობა ვებსაიტზე",
  "Privacy in the app": "კონფიდენციალურობა აპში",
  "Terms": "წესები და პირობები",

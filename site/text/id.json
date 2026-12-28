@@ -67,7 +67,7 @@
  "Do I need an account?": "Apakah saya perlu akun?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Di situs web ini, ya: masuk dengan Google. Di aplikasi Android, akun hanya diperlukan untuk menggunakan AI daring dan untuk menyinkronkan komik di beberapa perangkat.",
  "Who sees my comics?": "Siapa yang dapat melihat komik saya?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "Saat Anda mengunggah komik ke situs web ini, opsi \"Bagikan dengan pembaca lain\" otomatis tercentang, sehingga semua pengguna yang sudah masuk dapat membacanya. Hapus centang jika ingin menyimpannya untuk diri sendiri. Saat Anda meminta AI membaca komik, halaman-halamannya akan dikirim ke server kami dan ke Google.",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Saat Anda mengunggah komik ke situs web ini, komik tersebut tidak akan ditampilkan kepada orang lain. Jika Anda mencentang “Bagikan dengan pembaca lain”, setiap pembaca yang masuk dapat membukanya. Saat Anda meminta AI untuk membaca komik, halaman-halamannya akan dikirim ke server kami dan ke Google.",
  "Privacy on the website": "Privasi di situs web",
  "Privacy in the app": "Privasi di aplikasi",
  "Terms": "Ketentuan",

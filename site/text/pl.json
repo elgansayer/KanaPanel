@@ -67,7 +67,7 @@
  "Do I need an account?": "Czy muszę mieć konto?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Na tej stronie tak: zaloguj się przez Google. W aplikacji na Androida konto jest potrzebne tylko do korzystania z AI online i synchronizacji komiksów między urządzeniami.",
  "Who sees my comics?": "Kto widzi moje komiksy?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "Gdy przesyłasz komiks na tę stronę, opcja „Udostępnij innym czytelnikom” jest domyślnie zaznaczona i każdy zalogowany użytkownik może go otworzyć. Odznacz ją, aby zachować komiks tylko dla siebie. Gdy zlecasz AI przetworzenie komiksu, jego strony są wysyłane na nasz serwer i do Google.",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Gdy przesyłasz komiks na tę stronę, nikt inny go nie widzi. Jeśli zaznaczysz „Udostępnij innym czytelnikom”, każdy zalogowany czytelnik będzie mógł go otworzyć. Gdy prosisz AI o odczytanie komiksu, jego strony trafiają na nasz serwer oraz do Google.",
  "Privacy on the website": "Prywatność na stronie",
  "Privacy in the app": "Prywatność w aplikacji",
  "Terms": "Regulamin",

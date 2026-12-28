@@ -67,7 +67,7 @@
  "Do I need an account?": "ኣካውንት የድልየኒ ድዩ?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "ኣብዚ መርበብ ሓበሬታ፡ እወ፡ ብ Google ተመዝገብ። ኣብቲ ናይ Android መተግበሪ፡ ንኦንላይን AIን ነቶም ኮሚክታት ኣብ እተፈላለዩ መሳርሒታት ንምንባብን ጥራይ እዩ ዘድሊ።",
  "Who sees my comics?": "ኮሚክታተይ መን ይርእዮም?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "ናብዚ መርበብ ሓበሬታ ኮሚክ ከተእቱ ከለኻ፡ “ምስ ካልኦት ኣንበብቲ ኣካፍል” ድሮ ተመሪጹ ኣሎ፡ ዝኾነ ዝተመዝገበ ኣንባቢ ድማ ክኸፍቶ ይኽእል። እቲ ኮሚክ ንዓኻ ጥራይ ንኽኸውን እቲ ምልክት ኣልግሶ። AI ኮሚክ ንኸንብበልካ ክትሓትት ከለኻ፡ ገጻቱ ናብ ሰርቨርናን ናብ Googleን ይለኣኹ።",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "ኣብዚ መርበብ ሓበሬታ ኮሚክ ከተእቱ ከለኻ፡ ንኻልእ ሰብ ኣየርእን እዩ። “ምስ ካልኦት ኣንበብቲ ኣካፍል” ዝብል እንተ መሪጽካ ግን፡ ዝኾነ ዝኣተወ ኣንባቢ ኪኸፍቶ ይኽእል እዩ። AI ነቲ ኮሚክ ኬንብቦ ምስ ትሓትት ድማ፡ እቲ ገጻት ናብ ሰርቨርናን ናብ Googleን ይለኣኽ።",
  "Privacy on the website": "ብሕትውና ኣብ መርበብ ሓበሬታ",
  "Privacy in the app": "ብሕትውና ኣብ መተግበሪ",
  "Terms": "ውዕላት",

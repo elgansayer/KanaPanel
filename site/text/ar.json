@@ -67,7 +67,7 @@
  "Do I need an account?": "هل أحتاج إلى حساب؟",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "على هذا الموقع الإلكتروني، نعم: يلزم تسجيل الدخول باستخدام Google. أما في تطبيق Android، فيلزم الحساب فقط لاستخدام الذكاء الاصطناعي عبر الإنترنت ولقراءة نفس القصص المصورة على أجهزة متعددة.",
  "Who sees my comics?": "من يمكنه رؤية قصصي المصورة؟",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "عندما ترفع قصة مصورة إلى هذا الموقع، يكون خيار \"مشاركة مع قراء آخرين\" محددًا تلقائيًا، ويمكن لأي قارئ مسجل الدخول فتحها. ألغِ تحديد الخيار للاحتفاظ بالقصة المصورة لنفسك فقط. عندما تطلب من الذكاء الاصطناعي قراءة قصة مصورة، تُرسل صفحاتها إلى خادمنا وإلى Google.",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "عندما ترفع قصة مصورة إلى هذا الموقع، لن يراها أي شخص آخر. إذا حددت \"المشاركة مع القراء الآخرين\"، سيتمكن أي قارئ مسجل دخوله من فتحها. عندما تطلب من الذكاء الاصطناعي قراءة قصة مصورة، تُرسل صفحاتها إلى خادمنا وإلى Google.",
  "Privacy on the website": "الخصوصية على الموقع",
  "Privacy in the app": "الخصوصية في التطبيق",
  "Terms": "الشروط والأحكام",

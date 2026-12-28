@@ -67,7 +67,7 @@
  "Do I need an account?": "Ali potrebujem račun?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Na tem spletnem mestu da: prijavite se z računom Google. V aplikaciji za Android pa le za spletno umetno inteligenco in za branje istih stripov v več napravah.",
  "Who sees my comics?": "Kdo vidi moje stripe?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "Ko naložite strip na to spletno mesto, je možnost »Deli z drugimi bralci« že označena, zato ga lahko odpre vsak prijavljeni bralec. Če želite strip obdržati zase, to možnost odznačite. Ko umetno inteligenco prosite za branje stripa, se njegove strani pošljejo na naš strežnik in k podjetju Google.",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Ko na to spletno mesto naložite strip, ni prikazan nikomur drugemu. Če označite možnost »Deli z drugimi bralci«, ga lahko odpre vsak prijavljeni bralec. Ko umetno inteligenco prosite za branje stripa, se njegove strani pošljejo na naš strežnik in v Google.",
  "Privacy on the website": "Zasebnost na spletnem mestu",
  "Privacy in the app": "Zasebnost v aplikaciji",
  "Terms": "Pogoji uporabe",

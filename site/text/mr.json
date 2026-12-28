@@ -67,7 +67,7 @@
  "Do I need an account?": "मला खात्याची गरज आहे का?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "या वेबसाइटवर होय: Google सह साइन इन करा. Android ॲपमध्ये, फक्त ऑनलाइन AI साठी आणि एकापेक्षा जास्त उपकरणांवर तीच कॉमिक्स वाचण्यासाठी खात्याची गरज आहे.",
  "Who sees my comics?": "माझी कॉमिक्स कोण पाहू शकते?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "तुम्ही या वेबसाइटवर कॉमिक अपलोड करता तेव्हा, \"इतर वाचकांसोबत शेअर करा\" आधीच निवडलेले असते आणि साइन इन केलेला कोणताही वाचक ते उघडू शकतो. कॉमिक फक्त तुमच्यापुरते ठेवण्यासाठी ती निवड काढा. जेव्हा तुम्ही AI ला कॉमिक वाचण्यास सांगता, तेव्हा त्याची पाने आमच्या सर्व्हरवर आणि Google कडे पाठवली जातात.",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "तुम्ही या वेबसाइटवर कॉमिक अपलोड करता तेव्हा ते इतर कोणालाही दाखवले जात नाही. तुम्ही “इतर वाचकांसह शेअर करा” निवडल्यास, साइन इन केलेला कोणताही वाचक ते उघडू शकतो. जेव्हा तुम्ही AI ला कॉमिक वाचण्यास सांगता, तेव्हा त्याची पाने आमच्या सर्व्हरवर आणि Google कडे पाठवली जातात.",
  "Privacy on the website": "वेबसाइटवरील गोपनीयता",
  "Privacy in the app": "ॲपमधील गोपनीयता",
  "Terms": "अटी",

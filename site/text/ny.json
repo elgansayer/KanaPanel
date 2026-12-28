@@ -67,7 +67,7 @@
  "Do I need an account?": "Kodi ndikufunika kukhala ndi akaunti?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Patsamba lino, inde: lowani ndi Google. Pa pulogalamu ya Android, pamafunika akaunti pa AI yapaintaneti komanso powerenga mabuku amodzimodzi pazida zingapo.",
  "Who sees my comics?": "Ndani angaone mabuku anga azithunzi?",
- "When you upload a comic to this website, “Share with other readers” is already ticked, and every signed-in reader can then open it. Untick it to keep the comic to yourself. When you ask AI to read a comic, its pages go to our server and to Google.": "Mukayika buku lazithunzi patsamba lino, gawo lakuti \"Gawiriranani ndi owerenga ena\" limakhala litasankhidwa kale, ndipo aliyense amene walowa pa akaunti yake amatha kulitsegula. Chotsani chizindikirocho ngati mukufuna kuti buku lazithunzi likhale lanu nokha. Mukapempha AI kuti iwerenge buku lazithunzi, masamba ake amapita kuseva yathu komanso ku Google.",
+ "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Mukakweza buku lazithunzi pa tsamba lino, palibe wina aliyense amene angalione. Mukasankha \"Gawananani ndi owerenga ena\", aliyense amene walowa muakaunti yake akhoza kulitsegula. Mukapempha AI kuti iwerenge buku lazithunzi, masamba ake amapita ku seva yathu komanso ku Google.",
  "Privacy on the website": "Zachinsinsi patsamba",
  "Privacy in the app": "Zachinsinsi mu pulogalamu",
  "Terms": "Zomwe mukuyenera kutsatira",
