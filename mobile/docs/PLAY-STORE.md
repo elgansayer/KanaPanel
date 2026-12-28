@@ -24,8 +24,8 @@ While a content rating or data safety change waits, the console switches *Save f
 changes can only be sent together.
 
 - [x] Google published 1.2.0 on the closed test, with its store text, content rating and data safety answers.
-- [ ] 1.4.0 (10400) for the closed test, with the new store name, text and pictures. It takes the place of 1.3.0 (10300), which was
-      never sent for review.
+- [ ] 1.4.0 (10400) for the closed test, with the new store name, text and pictures. Saved in the console on 28 December 2026,
+      not yet sent for review. It takes the place of 1.3.0 (10300), which was never sent.
 - [ ] 12 testers stay opted in for 14 days in a row. Then apply for production.
 
 ## Publishing a version
@@ -52,6 +52,7 @@ changesNotSentForReview must not be set", so an API upload can send everything t
 | 1.1.0 (10100), on Play | `44b54c24125d1a1ab1b0fa3a6affda485550857b7ae3dfdd7ad6c4870c98277c` |
 | 1.2.0 (10200), on Play | `29f3d48a2d1709c7f1a10fcda5063c0d6abbf1d9726409ae8a5b227ebb6c2de8` |
 | 1.3.0 (10300) | `82cd5452212e8f022a2cc1553880fae0fa3eaef1f930fe3fc959695f4b1e6852` |
+| 1.4.0 (10400) | `d16d7683472cdea8c43c00b6e9aa319d7bbd6ca5cec91ebece1b0b4767ac5669` |
 
 Copies are in `~/.config/kanapanel/`.
 
