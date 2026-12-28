@@ -26,13 +26,13 @@ BRING YOUR OWN COMICS
 • Start at once with our free short comics in ten languages. Choose a language to find them
 • Add page images from your phone. They stay on your phone and work offline
 • Open comics already processed with the KanaPanel pipeline, free and offline
-• Optional: let AI find the panels, read the words and translate them. This needs a free Google sign-in. Each account can convert one comic free, and more with its own Gemini key or an optional pack
+• Optional: let AI find the panels, read the words and translate them. This needs a free Google sign-in. Each account can convert one comic free, and more with its own Gemini key
 • AI can make mistakes. You can report any translation in the app
 
 PRIVATE BY DEFAULT
 • No account needed to read
 • No advertising
-• Everything except AI conversions is free. We are not trying to make money: the packs help pay for the AI and the server
+• The app is free, and nothing is for sale in it. We are not trying to make money
 • Sign in only if you want to sync or use the online AI features
 • Delete your account and its data in the app at any time
 

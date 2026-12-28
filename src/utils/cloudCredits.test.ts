@@ -11,7 +11,6 @@ import {
   CREDIT_PACKS,
   FREE_CLOUD_OCR_LIMIT,
   getCreditPackById,
-  getCreditPackByPlaySku,
   readStripeEvent,
   verifyStripeWebhookSignature,
 } from './cloudCredits.ts';
@@ -188,7 +187,6 @@ describe('CloudCreditLedger', () => {
       }
 
       assert.equal(getCreditPackById('pack_20')?.credits, 20);
-      assert.equal(getCreditPackByPlaySku('kanapanel_credits_10')?.id, 'pack_10');
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -226,14 +224,6 @@ describe('CloudCreditLedger', () => {
       assert.equal(paid('user-b'), 8, 'only the three that were taken come back');
       ledger.reversePayment('pi_test2', { dispute: 'open' });
       assert.equal(paid('user-b'), 8, 'a won dispute is over');
-
-      // Google Play payments use the same rules, under their own kind of ID
-      const play = { uid: 'user-d', packId: 'pack_2', paymentRef: 'play_abcd', provider: 'google-play', paymentIntent: 'play_abcd' } as const;
-      ledger.grantPurchasedCredits(play);
-      ledger.reversePayment('play_abcd', { refunded: 1 });
-      ledger.reversePayment('play_abcd', { refunded: 1 });
-      ledger.grantPurchasedCredits(play);
-      assert.equal(paid('user-d'), 0);
 
       // The refund is reported before the purchase
       ledger.reversePayment('pi_test4', { refunded: 1 });

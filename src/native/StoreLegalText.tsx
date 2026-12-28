@@ -1,5 +1,4 @@
 import React from 'react';
-import { hasPlayBilling } from './playBilling';
 import { HOSTED_DELETION_URL, HOSTED_PRIVACY_URL, SUPPORT_EMAIL } from './storeBuild';
 import { EnglishText } from '../i18n/EnglishText';
 import { t } from '../i18n/messages';
@@ -44,13 +43,6 @@ export const StorePrivacyText: React.FC = () => (
     <Section title="No ads, no selling">
       <p>KanaPanel has no advertising and never sells your data.</p>
     </Section>
-    {hasPlayBilling && (
-      <Section title="Buying AI conversions">
-        <p>
-          Packs are optional. Google Play takes the payment, so we never see your card. We keep which pack you bought and when, with a code made from your account.
-        </p>
-      </Section>
-    )}
     <p className="text-sm">
       <Link href={HOSTED_PRIVACY_URL}>Read the full privacy policy</Link>
       {' · '}
@@ -80,11 +72,6 @@ export const StoreTermsText: React.FC = () => (
       <p>
         Each account can convert a small number of comics with AI for free. A failed conversion does not count. We are not trying to make money, but we pay for the AI and the server each time a comic is converted.
       </p>
-      {hasPlayBilling && (
-        <p>
-          Packs bought with Google Play add conversions to your account. They do not run out with time. Google Play handles refunds, and a refund takes back the conversions that you have not used.
-        </p>
-      )}
     </Section>
     <Section title="Availability">
       <p>KanaPanel is an independent open-source project, provided as is.</p>

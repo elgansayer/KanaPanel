@@ -61,8 +61,7 @@ Then run `npm run deploy:stripe`. It asks for the live key and the webhook's sec
 both on the server and restarts the app. To stop selling, remove both lines from `app.env` and run
 `docker compose up -d` on the server. The prices are in `src/utils/cloudCredits.ts`.
 
-The Android app sells the same packs through Google Play once `GOOGLE_PLAY_SERVICE_ACCOUNT` is in `app.env`.
-`npm run deploy:play -- KEY_FILE.json` puts it there. See [PLAY-BILLING.md](../mobile/docs/PLAY-BILLING.md).
+The Android app sells nothing. It says in words that the website sells packs, and packs bought there work in the app.
 
 ## Backups
 

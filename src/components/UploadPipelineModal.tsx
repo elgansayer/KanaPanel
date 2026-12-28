@@ -43,10 +43,10 @@ export interface UploadedPipelineResult {
 export type UploadMode = 'cloud-pdf' | 'python-folder';
 
 const DEFAULT_CREDIT_PACKS: CreditPackInfo[] = [
-  { id: 'pack_2', credits: 2, label: msg('+2 Comics'), priceCents: 199, priceDisplay: '$1.99', playSku: 'kanapanel_credits_2' },
-  { id: 'pack_5', credits: 5, label: msg('+5 Comics'), priceCents: 449, priceDisplay: '$4.49', playSku: 'kanapanel_credits_5', popular: true },
-  { id: 'pack_10', credits: 10, label: msg('+10 Comics'), priceCents: 799, priceDisplay: '$7.99', playSku: 'kanapanel_credits_10' },
-  { id: 'pack_20', credits: 20, label: msg('+20 Comics'), priceCents: 1499, priceDisplay: '$14.99', playSku: 'kanapanel_credits_20' },
+  { id: 'pack_2', credits: 2, label: msg('+2 Comics'), priceCents: 199, priceDisplay: '$1.99' },
+  { id: 'pack_5', credits: 5, label: msg('+5 Comics'), priceCents: 449, priceDisplay: '$4.49', popular: true },
+  { id: 'pack_10', credits: 10, label: msg('+10 Comics'), priceCents: 799, priceDisplay: '$7.99' },
+  { id: 'pack_20', credits: 20, label: msg('+20 Comics'), priceCents: 1499, priceDisplay: '$14.99' },
 ];
 
 interface UploadPipelineModalProps {

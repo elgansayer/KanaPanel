@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { ImagePlus, LogIn } from 'lucide-react';
 import { Sheet } from '../components/Sheet';
 import { getFirebaseAuthHeaders } from '../firebase';
-import type { ChapterData, CloudQuotaStatus, CreditPackInfo } from '../types/reader';
+import type { ChapterData, CloudQuotaStatus } from '../types/reader';
 import { MAX_CLOUD_UPLOAD_PAGES } from '../utils/pdfUploadHelper';
 import { readProcessedComic, unzipComic, type ProcessedComic } from '../utils/processedComic';
 import { deleteUploadedComicFiles } from '../utils/uploadedFiles';
@@ -20,8 +21,6 @@ import {
   type ComicManifest,
   type ComicMeta,
 } from './comicImport';
-import { BuyConversions } from './BuyConversions';
-import { hasPlayBilling } from './playBilling';
 import {
   findDeviceComics,
   PagesGoneError,
@@ -50,6 +49,9 @@ interface AddComicModalProps {
   onSaved: (comic: SavedComic) => void;
   onClose: () => void;
 }
+
+/** Google Play lets an app that sells nothing name its website in words, but not link to it. Apple mostly allows neither. */
+const MAY_NAME_WEBSITE = Capacitor.getPlatform() !== 'ios';
 
 const MAX_TOTAL_BYTES = 30 * 1024 * 1024; // Cloud Run rejects request bodies over 32 MB.
 
@@ -93,8 +95,6 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
   /** Chapters that would be replaced, for the title and number that were in the form. */
   const [conflict, setConflict] = useState<{ form: string; chapters: number[] } | null>(null);
   const [remaining, setRemaining] = useState<number | null>(null);
-  /** What Google Play may sell to this reader. Null while the server does not accept its purchases. */
-  const [shop, setShop] = useState<{ packs: CreditPackInfo[]; accountId: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pdfNote, setPdfNote] = useState(false);
@@ -125,22 +125,15 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
   useEffect(() => {
     if (!isSignedIn) {
       setRemaining(null);
-      setShop(null);
       return;
     }
     let cancelled = false;
     void (async () => {
       const res = await fetch(resolveApiUrl('/api/upload/quota'), { headers: await getFirebaseAuthHeaders() });
       if (!res.ok) return;
-      const { quota, packs, accountId, billingProviders } = (await res.json()) as {
-        quota?: CloudQuotaStatus;
-        packs?: CreditPackInfo[];
-        accountId?: string;
-        billingProviders?: { playBillingEnabled?: boolean };
-      };
+      const { quota } = (await res.json()) as { quota?: CloudQuotaStatus };
       if (cancelled) return;
       if (quota) showQuota(quota);
-      if (hasPlayBilling && billingProviders?.playBillingEnabled && packs && accountId) setShop({ packs, accountId });
     })().catch(() => {
       // The server checks the allowance again when the comic is sent.
     });
@@ -379,15 +372,6 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
             </p>
           )}
         </fieldset>
-        {shop && method === 'ai' && !hasOwnKey && remaining !== null && Number.isFinite(remaining) && (
-          <BuyConversions
-            packs={shop.packs}
-            accountId={shop.accountId}
-            startOpen={remaining <= 0}
-            disabled={busy}
-            onQuota={showQuota}
-          />
-        )}
 
         {needsSignIn ? (
           <button
@@ -484,11 +468,14 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
         )}
 
         {noneLeft && (
-          <p role="status" className="text-base font-bold">
-            {shop
-              ? t('You have no AI conversions left. You can still add page images without AI.')
-              : t('You have used your free AI conversions. We are not trying to make money, but we pay for the AI and the server each time a comic is converted. You can still add page images without AI.')}
-          </p>
+          <div role="status" data-testid="none-left" className="space-y-3 text-base font-bold">
+            <p>
+              {t('You have used your free AI conversions. We are not trying to make money, but we pay for the AI and the server each time a comic is converted. You can still add page images without AI.')}
+            </p>
+            {MAY_NAME_WEBSITE && (
+              <p>{t('You can buy more on our website, {website}, and use them here with the same account.', { website: 'kanapanel.com' })}</p>
+            )}
+          </div>
         )}
         {conflict?.form === form && !busy && (
           <div ref={showMessage} role="alert" className="space-y-3 text-base font-bold">

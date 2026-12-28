@@ -6,7 +6,7 @@ import { t } from '../i18n/messages';
  *
  * The store edition reads only comics the user adds. It ships no comics and has no
  * publisher scraping, no community gallery, no Python pipeline guide and
- * no card payments. Packs of AI conversions are sold only by Google Play, in the Android app.
+ * nothing for sale. Packs of AI conversions are sold only on the website.
  */
 export const STORE_BUILD = isPlayStoreModeFlag(
   (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_PLAY_STORE_MODE

@@ -42,6 +42,7 @@ function mobilePlugins(): Plugin[] {
       name: 'mobile-without-web-screens',
       enforce: 'pre',
       load(id) {
+        if (/\/src\/website\/\w+\.ts$/.test(id)) return ''; // Its fonts alone would add 6 MB
         const name = /\/src\/components\/(\w+)\.tsx$/.exec(id)?.[1];
         return name && WEB_ONLY_SCREENS.has(name) ? `export const ${name} = () => null;` : null;
       },

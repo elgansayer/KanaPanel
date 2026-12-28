@@ -4,7 +4,7 @@
 |---|---|
 | Store name | KanaPanel: Comic Manga Reader (KanaPanel: Kana Manga Reader before 1.3.0) |
 | Application ID | `app.kanapanel.reader`. Permanent since the first upload on 25 December 2026. |
-| Price | Free, no ads. 1.1.0 sells nothing. 1.2.0 can sell packs of AI conversions: [PLAY-BILLING.md](PLAY-BILLING.md). A free Play app can never become paid. |
+| Price | Free, no ads, nothing for sale. Only 1.2.0 to 1.4.0 could sell packs of AI conversions; see below. A free Play app can never become paid. |
 | Account type | Personal: 12 testers opted in for 14 days in a row before production |
 | Console | <https://play.google.com/console/u/1/developers/5016002663460834813/app/4972255091551073103/app-dashboard> |
 | Internal test | <https://play.google.com/apps/internaltest/4700935305817789270> (only the owner's two addresses) |
@@ -24,9 +24,21 @@ While a content rating or data safety change waits, the console switches *Save f
 changes can only be sent together.
 
 - [x] Google published 1.2.0 on the closed test, with its store text, content rating and data safety answers.
-- [ ] 1.4.0 (10400) for the closed test, with the new store name, text and pictures. Saved in the console on 28 December 2026,
-      not yet sent for review. It takes the place of 1.3.0 (10300), which was never sent.
+- [ ] 1.5.0 (10500) for the closed test. It sells nothing, and brings the new store name, text and pictures of 1.4.0. Built and
+      tested on 28 December 2026, not uploaded yet. It takes the place of 1.4.0 (10400), which is saved in the console
+      and must not be sent, because it can sell packs. The answers to change with it are in
+      [PLAY-CONSOLE-ANSWERS.md](PLAY-CONSOLE-ANSWERS.md).
 - [ ] 12 testers stay opted in for 14 days in a row. Then apply for production.
+
+## Selling in the app ended on 28 December 2026
+
+Google shows the postal address of everybody who sells in an app, and the owner does not want that. Nobody had bought a
+pack through Google Play. From 1.5.0 the app has no payment code and no billing permission. The server no longer
+offers packs to the older versions, so testers with 1.2.0 cannot buy either. Packs stay on the website and work in the app.
+
+Left over, to be removed: the four one-time products in Play Console, the service account `kanapanel-play-server` in the
+Google Cloud project named KanaPanel with its access in Play Console, and `GOOGLE_PLAY_SERVICE_ACCOUNT` in `app.env` on the
+server, which nothing reads now.
 
 ## Publishing a version
 
@@ -53,6 +65,7 @@ changesNotSentForReview must not be set", so an API upload can send everything t
 | 1.2.0 (10200), on Play | `29f3d48a2d1709c7f1a10fcda5063c0d6abbf1d9726409ae8a5b227ebb6c2de8` |
 | 1.3.0 (10300) | `82cd5452212e8f022a2cc1553880fae0fa3eaef1f930fe3fc959695f4b1e6852` |
 | 1.4.0 (10400) | `d16d7683472cdea8c43c00b6e9aa319d7bbd6ca5cec91ebece1b0b4767ac5669` |
+| 1.5.0 (10500) | `45f7118e4378c193bf680323297e88edb9ee8d1b83bac8830dac1a9603a92694` |
 
 Copies are in `~/.config/kanapanel/`.
 
@@ -139,5 +152,15 @@ sound for each word in every line. The other languages were not tried with real 
 
 The menus are translated by AI. Nobody who speaks these languages has read them yet. The less common a language is, the more
 mistakes there may be; *Menus in English* in the options is there for that.
+
+Not tested: as for 1.3.0.
+
+## Tested on 1.5.0 (10500)
+
+`npm run test:android` with the debug build on Android 15 and 17: as for 1.4.0. The exact bundle, as one APK, passed the
+same test on Android 15. Neither build has Google's payment library or the billing permission.
+
+`npm run test:signed-in`: a reader without conversions is told in words, also with 200% text, that the website sells more,
+and the app shows no link and no price.
 
 Not tested: as for 1.3.0.

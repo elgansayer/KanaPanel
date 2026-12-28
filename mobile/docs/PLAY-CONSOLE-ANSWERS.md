@@ -80,7 +80,7 @@ text with AI", which passes it to Google and does not keep it.
 
 ### For version 1.2.0, submitted for review on 27 December 2026
 
-These go with the first version that can sell packs ([PLAY-BILLING.md](PLAY-BILLING.md)).
+These went with the first version that could sell packs. Version 1.5.0 takes them back, see below.
 
 | Section | Answer | State on 27 December 2026 |
 |---|---|---|
@@ -91,7 +91,25 @@ These go with the first version that can sell packs ([PLAY-BILLING.md](PLAY-BILL
 The app gives Google Play a code made from the account ID (`setObfuscatedAccountId`). It is a user ID, which is
 declared already. `com.android.billingclient:billing` adds the `com.android.vending.BILLING` permission.
 
-### For the first version after 1.4.0: error reports, usage counts and problem reports
+### For version 1.5.0, which sells nothing
+
+Not entered yet. They are sent together with 1.5.0, when the owner says so.
+
+| Section | Answer |
+|---|---|
+| Data safety: Purchase history | Not collected. The app shows how many conversions are left, which is declared under app interactions. |
+| Content rating: users can buy digital goods | No. All other answers as before. |
+| Store listing | The text in `fastlane/metadata/android/en-GB/full_description.txt`, which no longer mentions packs |
+| One-time products `kanapanel_credits_2`, `_5`, `_10` and `_20` | Inactive |
+| Trader status, under *Manage account > Account details > About you* | Non-trader, chosen by the owner. Existing accounts must declare it by 1 February 2027. |
+
+The owner's postal address and phone number must not be shown to the public. Google shows the address of every personal account that
+earns money on Google Play, and from 1 March 2027 the address and phone number of every trader. So never put anything
+for sale, or adverts, in the app without asking the owner first.
+
+### For the first version with a PostHog key: error reports, usage counts and problem reports
+
+Without `VITE_POSTHOG_KEY` in `.env.mobile` the app has none of this and sends nothing.
 
 Change these answers in the console before that version is sent for review. All rows are collected, not shared (PostHog
 handles them for us in the EU), encrypted in transit and **optional**: nothing is sent until the reader says yes, or sends a

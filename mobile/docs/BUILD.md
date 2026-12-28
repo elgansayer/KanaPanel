@@ -17,7 +17,9 @@ The application ID on both stores is `app.kanapanel.reader`.
 - `mobile/store/sample-comic.mjs` makes the ink version of the first story for the store pictures, the front page
   and tests. The same script makes `examples/rainy-day-cat.pdf`, its printed pages, to try the conversion with.
 - Comics a reader adds are copied to the app's private storage (`src/native/comicStore.ts`).
-- The Android app can sell packs of AI conversions through Google Play. See [PLAY-BILLING.md](PLAY-BILLING.md).
+- It sells nothing, and packs bought on the website work in it. Google Play lets such an app say in words that the
+  website sells packs, but never link to a page where they can be bought. With anything for sale in the app, Google
+  would show the owner's postal address to everyone.
 - Google sign-in uses the system account picker, and speech can use the device's own voice.
 - Fonts are inside the app; it makes no request to Google Fonts.
 - On an Android System WebView older than version 111 it shows `src/native/update-webview.html`, which says

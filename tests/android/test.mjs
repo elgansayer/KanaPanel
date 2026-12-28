@@ -62,16 +62,6 @@ try {
     step('the question about error reports goes away after a no');
   }
 
-  // No Google account is signed in here, so nothing can be sold. The app must get an answer and go on.
-  // Without a real Play Store, Google's library gives up after 28 seconds.
-  const shop = await page.evaluate(() => Promise.all(['products', 'unfinished'].map((method) =>
-    Promise.race([
-      window.Capacitor.Plugins.PlayBilling[method]({ skus: ['kanapanel_credits_2'] }).then(() => 'answered', (err) => err.code),
-      new Promise((resolve) => setTimeout(resolve, 40_000, 'no answer')),
-    ]))));
-  assert.ok(shop.every((answer) => ['answered', 'failed'].includes(answer)), `Google Play: ${shop}`);
-  step(`without a Google account, Google Play sells nothing and the app goes on (${shop})`);
-
   await nav('My comics').click();
   await page.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
   await page.getByRole('dialog').getByText('Processed comic', { exact: true }).click();

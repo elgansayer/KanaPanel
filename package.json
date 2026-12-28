@@ -2,7 +2,7 @@
   "name": "kanapanel",
   "private": true,
   "license": "AGPL-3.0-only",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -21,7 +21,6 @@
     "deploy:rules": "bash scripts/deploy-rules.sh",
     "deploy:key": "bash scripts/deploy-key.sh",
     "deploy:stripe": "bash scripts/deploy-stripe.sh",
-    "deploy:play": "bash scripts/deploy-play.sh",
     "backup": "bash scripts/backup.sh",
     "reports": "tsx scripts/reports.ts",
     "gallery": "node mobile/art/gallery.mjs",

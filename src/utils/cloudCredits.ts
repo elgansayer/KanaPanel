@@ -12,7 +12,6 @@ export interface CreditPackDefinition {
   label: string;
   priceCents: number;
   priceDisplay: string;
-  playSku: string;
   stripePriceEnvVar: string;
   popular?: boolean;
 }
@@ -24,7 +23,6 @@ export const CREDIT_PACKS: readonly CreditPackDefinition[] = [
     label: '+2 Cloud AI Comics',
     priceCents: 199,
     priceDisplay: '$1.99',
-    playSku: 'kanapanel_credits_2',
     stripePriceEnvVar: 'STRIPE_PRICE_ID_2',
   },
   {
@@ -33,7 +31,6 @@ export const CREDIT_PACKS: readonly CreditPackDefinition[] = [
     label: '+5 Cloud AI Comics',
     priceCents: 449,
     priceDisplay: '$4.49',
-    playSku: 'kanapanel_credits_5',
     stripePriceEnvVar: 'STRIPE_PRICE_ID_5',
     popular: true,
   },
@@ -43,7 +40,6 @@ export const CREDIT_PACKS: readonly CreditPackDefinition[] = [
     label: '+10 Cloud AI Comics',
     priceCents: 799,
     priceDisplay: '$7.99',
-    playSku: 'kanapanel_credits_10',
     stripePriceEnvVar: 'STRIPE_PRICE_ID_10',
   },
   {
@@ -52,17 +48,12 @@ export const CREDIT_PACKS: readonly CreditPackDefinition[] = [
     label: '+20 Cloud AI Comics',
     priceCents: 1499,
     priceDisplay: '$14.99',
-    playSku: 'kanapanel_credits_20',
     stripePriceEnvVar: 'STRIPE_PRICE_ID_20',
   },
 ] as const;
 
 export function getCreditPackById(packId: string): CreditPackDefinition | null {
   return CREDIT_PACKS.find((p) => p.id === packId) ?? null;
-}
-
-export function getCreditPackByPlaySku(sku: string): CreditPackDefinition | null {
-  return CREDIT_PACKS.find((p) => p.playSku === sku) ?? null;
 }
 
 export interface UserCloudCreditRecord {
@@ -88,9 +79,9 @@ interface CreditGrant {
   uid: string;
   packId: CreditPackId;
   credits: number;
-  provider: 'stripe' | 'google-play';
+  provider: 'stripe';
   grantedAt: string;
-  /** The ID that refunds and disputes name: Stripe's own, or `playPaymentId` for Google Play. */
+  /** Stripe's ID, which refunds and disputes name. */
   paymentIntent?: string;
   /** Credits this payment no longer pays for. */
   revoked?: number;
@@ -344,7 +335,7 @@ export class CloudCreditLedger {
     uid: string;
     packId: CreditPackId;
     paymentRef: string;
-    provider: 'stripe' | 'google-play';
+    provider: 'stripe';
     paymentIntent?: string;
     isAdmin?: boolean;
   }): CreditGrantOutcome {

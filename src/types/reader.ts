@@ -300,7 +300,6 @@ export interface CreditPackInfo {
   label: string;
   priceCents: number;
   priceDisplay: string;
-  playSku: string;
   popular?: boolean;
 }
 
