@@ -104,16 +104,30 @@ try {
   assert.equal(await other.getByTestId('open-admin').count(), 0, 'the menu does not name a page that is closed');
   await other.keyboard.press('Escape');
   assert.equal((await fetch(`${site}/api/admin/comics`)).status, 401);
+  assert.equal((await fetch(`${site}/api/admin/users`)).status, 401);
+  await refused(other, 'GET', '/api/admin/users', 'readers cannot list accounts');
 
   // --- The owner ---
   await owner.goto(`${site}/app`);
   await owner.getByTestId('account-btn').click();
   await owner.getByTestId('open-admin').click();
   await owner.waitForURL(`${site}/admin`);
+  assert.equal(await owner.getByRole('link', { name: 'Open PostHog EU' }).getAttribute('href'), 'https://eu.posthog.com/');
+  await owner.getByRole('button', { name: 'Load accounts' }).click();
+  await owner.getByText('admin-writer@example.com', { exact: true }).waitFor();
+  const accounts = await ask(owner, 'GET', '/api/admin/users');
+  assert.equal(accounts.status, 200);
+  const writerAccount = JSON.parse(accounts.text).users.find(({ email }) => email === 'admin-writer@example.com');
+  assert.deepEqual(Object.keys(writerAccount).sort(), ['createdAt', 'disabled', 'email', 'lastSignInAt', 'uid']);
+  assert.equal((await ask(owner, 'GET', '/api/admin/users?pageToken=a&pageToken=b')).status, 400);
+
   await row(owner, 'Private Cat').getByText(/Uploaded by admin-writer@example\.com/).waitFor();
   await row(owner, 'Private Cat').getByText('Private · 1 chapter').waitFor();
   await row(owner, 'Shared Cat').getByText('Shared with other readers · 1 chapter').waitFor();
   assert.equal(await owner.getByTestId('admin-comic-row').count(), 2, 'a shared comic is listed once');
+  for (const label of ['Shared uploads', 'Private uploads']) {
+    assert.equal(await owner.getByTestId('admin-comics').locator('dl > div').filter({ hasText: label }).locator('dd').textContent(), '1');
+  }
   await owner.getByLabel('Search by title, author or uploader').fill('private');
   await row(owner, 'Shared Cat').waitFor({ state: 'detached' });
   await owner.getByLabel('Search by title, author or uploader').fill('');
@@ -167,6 +181,8 @@ try {
 
   await openAdmin(other);
   await row(other, 'Private Cat').waitFor();
+  await refused(other, 'GET', '/api/admin/users', 'only owners can list accounts');
+  assert.equal(await other.getByRole('heading', { name: 'Reader accounts' }).count(), 0);
   assert.equal(await other.getByTestId('cloud-convert-all-btn').count(), 0, 'the owner pays for converting everything');
   assert.equal(await owner.getByTestId('cloud-convert-all-btn').count(), 1);
   const quota = JSON.parse((await ask(other, 'GET', `${site}/api/upload/quota`)).text);
