@@ -3741,6 +3741,52 @@ async function startServer() {
     return false;
   };
 
+  app.get('/api/admin/users', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const user = await requireVerifiedUser(req, res, 'Sign in with Google to open the administration.');
+    if (!user) return;
+    if (!isAdminUser(user, ADMIN_EMAILS)) {
+      res.status(403).json({ code: 'OWNER_REQUIRED' });
+      return;
+    }
+
+    const { pageToken } = req.query;
+    if (pageToken !== undefined && (typeof pageToken !== 'string' || !pageToken || pageToken.length > 4096)) {
+      res.status(400).json({ code: 'INVALID_ACCOUNT_PAGE' });
+      return;
+    }
+
+    if (!process.env.GOOGLE_APPLICATION_CREDENTIALS && !process.env.FIREBASE_AUTH_EMULATOR_HOST) {
+      res.status(503).json({ code: 'ACCOUNT_DIRECTORY_NOT_CONFIGURED' });
+      return;
+    }
+
+    try {
+      const { getApps, initializeApp } = await import('firebase-admin/app');
+      const { getAuth } = await import('firebase-admin/auth');
+      const name = 'kanapanel-account-directory';
+      const directory = getApps().find((app) => app.name === name) ?? initializeApp({ projectId: FIREBASE_PROJECT_ID }, name);
+      const page = await getAuth(directory).listUsers(50, pageToken);
+      res.json({
+        users: page.users.map(({ uid, email, disabled, metadata }) => ({
+          uid,
+          email: email ?? null,
+          disabled,
+          createdAt: metadata.creationTime || null,
+          lastSignInAt: metadata.lastSignInTime || null,
+        })),
+        nextPageToken: page.pageToken ?? null,
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code === 'auth/invalid-page-token') {
+        res.status(400).json({ code: 'INVALID_ACCOUNT_PAGE' });
+        return;
+      }
+      console.warn('The account directory could not be loaded:', (error as { code?: string }).code ?? 'unknown error');
+      res.status(502).json({ code: 'ACCOUNT_DIRECTORY_UNAVAILABLE' });
+    }
+  });
+
   app.get('/api/admin/comics', async (req, res) => {
     if (!(await requireAdministrator(req, res))) return;
     const readManifests = async (dir: string) => {

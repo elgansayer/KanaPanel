@@ -208,6 +208,7 @@ export const AdminComics: React.FC = () => {
     );
   }, [comics, kind, words]);
 
+  const shared = comics?.filter(isShared).length ?? 0;
   const field = 'w-full min-h-[52px] px-4 rounded-xl border-2 text-base';
   const fieldStyle = { backgroundColor: 'var(--reader-surface)', borderColor: 'var(--reader-text-muted)', color: 'var(--reader-text)' };
 
@@ -220,6 +221,21 @@ export const AdminComics: React.FC = () => {
         From the website, and from the phone app while its AI reads them. Comics that a reader keeps only on their phone never reach the
         server, so they are not here.
       </p>
+      {comics && (
+        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {[
+            ['Shared uploads', shared],
+            ['Private uploads', comics.length - shared],
+            ['Unfinished uploads', comics.filter(isUnfinished).length],
+            ['Comics from links', linkComics.length],
+          ].map(([label, total]) => (
+            <div key={label} className="rounded-xl border p-3" style={{ borderColor: 'var(--reader-text-muted)' }}>
+              <dt>{label}</dt>
+              <dd className="text-xl font-bold tabular-nums">{total}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <p role="status" className="text-base font-bold">
         {message || (comics === null && !error ? 'Loading the comics...' : '')}
       </p>
