@@ -41,10 +41,13 @@ export async function removeAdministrator(email: string): Promise<void> {
   await deleteDoc(doc(db, 'admins', email));
 }
 
-async function askServer<T>(path: string, method = 'GET'): Promise<T> {
+async function askServer<T>(path: string, method = 'GET', messages?: Record<string, string>): Promise<T> {
   const res = await fetch(resolveApiUrl(path), { method, headers: await getFirebaseAuthHeaders() });
-  const answer = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new Error(answer.error || 'The server did not answer. Please try again.');
+  const answer = (await res.json().catch(() => ({}))) as T & { error?: string; code?: string };
+  if (!res.ok) {
+    const message = answer.code && messages && Object.hasOwn(messages, answer.code) ? messages[answer.code] : answer.error;
+    throw new Error(message || 'The server did not answer. Please try again.');
+  }
   return answer;
 }
 
@@ -61,8 +64,15 @@ export interface AdminAccountPage {
   nextPageToken: string | null;
 }
 
+const accountErrors = {
+  OWNER_REQUIRED: 'Only owners can see reader accounts.',
+  INVALID_ACCOUNT_PAGE: 'This account page is unavailable. Reload from the first page.',
+  ACCOUNT_DIRECTORY_NOT_CONFIGURED: 'The account directory has not been configured on this server.',
+  ACCOUNT_DIRECTORY_UNAVAILABLE: 'The account directory could not be loaded. Please try again.',
+};
+
 export const loadAdminAccounts = (pageToken: string | null) =>
-  askServer<AdminAccountPage>(`/api/admin/users${pageToken ? `?pageToken=${encodeURIComponent(pageToken)}` : ''}`);
+  askServer<AdminAccountPage>(`/api/admin/users${pageToken ? `?pageToken=${encodeURIComponent(pageToken)}` : ''}`, 'GET', accountErrors);
 
 export const loadAdminComics = () => askServer<{ comics: AdminComic[]; linkComics: AdminLinkComic[] }>('/api/admin/comics');
 export const loadPictures = async (id: string) => (await askServer<{ pictures: string[] }>(`/api/admin/comics/${id}`)).pictures;
