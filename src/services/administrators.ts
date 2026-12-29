@@ -54,6 +54,6 @@ export const deleteUploadedFiles = (id: string) => askServer<{ ok: boolean }>(`/
 /** The text and pictures of one chapter. These files are open only to signed-in readers. */
 export async function loadUploadedChapter(dataUrl: string): Promise<{ panels?: unknown }> {
   // The address comes from an uploaded file, and another website may not get the sign-in of an administrator
-  if (!dataUrl.startsWith('/data/')) throw new Error('This chapter has no file on our server.');
+  if (!dataUrl.startsWith('/data/')) throw new Error('This chapter is not on our server, so administrators cannot open it here.');
   return askServer(dataUrl);
 }
