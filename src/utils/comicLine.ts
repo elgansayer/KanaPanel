@@ -2,6 +2,7 @@ import type { DialogueEntry, ReaderSettings } from '../types/reader';
 import {
   formatSpacedKanaTokens,
   kanaToRomaji,
+  katakanaToHiragana,
   resolveDialogueTokens,
   segmentOriginalJpTokens,
   shouldInsertSpaceBetweenTokens,
@@ -73,7 +74,7 @@ const soundsOf = (latin: string): string[] =>
 
 type LetterSettings = Pick<ReaderSettings, 'letters' | 'showOriginalJp'>;
 
-/** Japanese with its kanji. Its words are cut from the printed text and have no reading of their own. */
+/** Japanese with its kanji. */
 const showsKanji = (line: DialogueEntry, settings: LetterSettings): boolean =>
   lineLanguage(line) === JAPANESE && lettersShown(JAPANESE, settings) === 'printed';
 
@@ -99,12 +100,60 @@ export interface ShownWord {
 const LATIN_PUNCTUATION: Record<string, string> = { '。': '.', '、': ',', '，': ',', '،': ',', '؛': ';', '؟': '?', '।': '.', '॥': '.', '۔': '.', '「': '“', '」': '”', '『': '“', '』': '”', '〜': '~' };
 const latinPunctuation = (text: string): string => Array.from(text, (c) => LATIN_PUNCTUATION[c] ?? c.normalize('NFKC')).join('').replaceAll('...', '…');
 
+/** Only a single kanji run with matching kana on either side has an unambiguous reading. */
+export function rubyReading(text: string, kana: string) {
+  const match = /^([ぁ-ゖァ-ヶー]*)([\p{Script=Han}々]+)([ぁ-ゖァ-ヶー]*)$/u.exec(text);
+  if (!match || !/^[ぁ-ゖァ-ヶー]+$/u.test(kana)) return null;
+  const [, before, base, after] = match;
+  const reading = katakanaToHiragana(kana);
+  if (!reading.startsWith(katakanaToHiragana(before)) || !reading.endsWith(katakanaToHiragana(after))) return null;
+  const sound = kana.slice(before.length, kana.length - after.length);
+  return sound ? { before, base, after, sound } : null;
+}
+
+function printedWords(line: DialogueEntry): ShownWord[] {
+  const tokens = lineWords(line);
+  const original = line.original_jp.trim();
+  // Match from both ends so one uncertain reading does not shift later taps.
+  // A dictionary may offer kanji even when the author printed the word in kana.
+  let rest = original;
+  const first: ShownWord[] = [];
+  const last: ShownWord[] = [];
+  let left = 0;
+  let right = tokens.length - 1;
+  while (left <= right && rest) {
+    const word = tokens[left];
+    const text = [word.surface, word.kana].find(part => part && rest.startsWith(part));
+    if (!text) break;
+    first.push({ text, word, isPunctuation: Boolean(word.isPunctuation), spaceAfter: false });
+    rest = rest.slice(text.length).trimStart();
+    left++;
+  }
+  while (right >= left && rest) {
+    const word = tokens[right];
+    const text = [word.surface, word.kana].find(part => part && rest.endsWith(part));
+    if (!text) break;
+    last.push({ text, word, isPunctuation: Boolean(word.isPunctuation), spaceAfter: false });
+    rest = rest.slice(0, -text.length).trimEnd();
+    right--;
+  }
+  // With only one reading left, the surrounding matches delimit its printed form.
+  const inferred = left === right && !line.tokens?.length && rubyReading(rest, tokens[left].kana);
+  const middle: ShownWord[] = inferred
+    ? [{ text: rest, word: { ...tokens[left], surface: rest }, isPunctuation: false, spaceAfter: false }]
+    : segmentOriginalJpTokens(rest).map(piece => ({ ...piece, word: null, spaceAfter: false }));
+  let at = 0;
+  return [...first, ...middle, ...last.reverse()].map(piece => {
+    at = original.indexOf(piece.text, at) + piece.text.length;
+    return { ...piece, spaceAfter: /\s/.test(original[at] ?? '') };
+  });
+}
+
 /** The large text of a line in the letters that the reader chose, and the `lang` of those letters. */
 export function shownLine(line: DialogueEntry, settings: LetterSettings): { words: ShownWord[]; lang: string } {
   const language = lineLanguage(line);
   if (showsKanji(line, settings)) {
-    const words = segmentOriginalJpTokens(line.original_jp).map(({ text, isPunctuation }) => ({ text, isPunctuation: Boolean(isPunctuation), spaceAfter: false, word: null }));
-    return { words, lang: language };
+    return { words: printedWords(line), lang: language };
   }
   const words = lineWords(line);
   const own = { words: words.map((word) => ({ text: word.kana, isPunctuation: Boolean(word.isPunctuation), spaceAfter: word.spaceAfter, word })), lang: language };
@@ -189,7 +238,7 @@ export const lineToSave = (line: DialogueEntry): string =>
 
 /** The words to mark while the line is read aloud: as many as `shownLine` has, but in the letters that are spoken. */
 export function lineSyncTokens(line: DialogueEntry, settings: LetterSettings): SyncTokenInput[] {
-  if (showsKanji(line, settings)) return segmentOriginalJpTokens(line.original_jp);
+  if (showsKanji(line, settings)) return printedWords(line).map(({ text, isPunctuation, spaceAfter }) => ({ text, isPunctuation, spaceAfter }));
   const { words } = shownLine(line, settings);
   if (words.some(({ word }) => !word)) return []; // No word on the screen is known to be the spoken one
   const spoken = lineWords(line);

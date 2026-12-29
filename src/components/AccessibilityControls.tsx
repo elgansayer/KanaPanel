@@ -288,6 +288,50 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
             onChange={(size) => update('fontSize', clampFontSize(size))}
           />
 
+          <SliderControl
+            valueTestId="pronunciation-size-value"
+            label={t('Pronunciation size')}
+            valueText={`${settings.pronunciationSize}px`}
+            decreaseLabel={t('Decrease pronunciation size')}
+            increaseLabel={t('Increase pronunciation size')}
+            min={13}
+            max={64}
+            step={1}
+            buttonStep={2}
+            value={settings.pronunciationSize}
+            onChange={(size) => update('pronunciationSize', Math.max(13, Math.min(64, size)))}
+          />
+
+          {([
+            ['kanaReading', t('Kana reading'), [['above', t('Above kanji')], ['below', t('Below the line')], ['off', t('Off')]]],
+            ['wordSpacing', t('Word spacing'), [['original', t('Original')], ['small', t('Small')], ['wide', t('Wide')]]],
+            ['wordBoundaries', t('Word boundaries'), [['off', t('Off')], ['alternate', t('Alternating colours')], ['underline', t('Underline')]]],
+          ] as const).map(([key, label, choices]) => {
+            if (key === 'kanaReading' && !japanese && !chapterLanguages?.includes(JAPANESE)) return null;
+            return (
+              <fieldset key={key} className="min-w-0">
+                <legend className="text-sm font-bold mb-3">{label}</legend>
+                <div className="flex flex-wrap gap-2">
+                  {choices.map(([value, name]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={settings[key] === value}
+                      className="button flex-1 min-h-[48px] px-3 py-2 rounded-xl border"
+                      style={settings[key] === value ? {
+                        backgroundColor: 'var(--reader-accent)',
+                        color: 'var(--reader-accent-fg)',
+                      } : { borderColor: 'var(--reader-border)' }}
+                      onClick={() => update(key, value)}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+            );
+          })}
+
           {/* 2b. Translation & Popup Font Scale (80% - 200%) */}
           <SliderControl
             valueTestId="translation-scale-value"

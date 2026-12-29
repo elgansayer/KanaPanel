@@ -90,6 +90,10 @@ export function hasSettingsChanged(prev: ReaderSettings | null, next: ReaderSett
   return (
     prev.fontSize !== next.fontSize ||
     prev.translationScale !== next.translationScale ||
+    prev.kanaReading !== next.kanaReading ||
+    prev.wordSpacing !== next.wordSpacing ||
+    prev.wordBoundaries !== next.wordBoundaries ||
+    prev.pronunciationSize !== next.pronunciationSize ||
     prev.lineHeight !== next.lineHeight ||
     prev.letterSpacing !== next.letterSpacing ||
     prev.fontFamily !== next.fontFamily ||

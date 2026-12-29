@@ -128,6 +128,10 @@ export type VoiceId = 'Kore' | 'Zephyr' | 'Puck' | 'Charon' | 'Fenrir';
 
 export interface ReaderSettings {
   fontSize: number; // 18px to 56px
+  kanaReading: 'off' | 'above' | 'below';
+  wordSpacing: 'original' | 'small' | 'wide';
+  wordBoundaries: 'off' | 'alternate' | 'underline';
+  pronunciationSize: number;
   translationScale: number; // 0.8 to 2.0 (80% to 200%)
   lineHeight: LineHeightId;
   letterSpacing: LetterSpacingId;

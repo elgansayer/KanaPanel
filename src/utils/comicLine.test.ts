@@ -11,6 +11,7 @@ import {
   mainLanguage,
   needsTranslation,
   shownLine,
+  rubyReading,
   shownTranslation,
   withTranslation,
 } from './comicLine';
@@ -144,4 +145,26 @@ test('a comic has the language of most of its lines', () => {
   assert.equal(mainLanguage([{ dialogues: [{ lang: 'th' }, {}] }, { dialogues: [{ lang: 'th' }] }]), 'th');
   assert.equal(mainLanguage([{ dialogues: [{}] }]), 'ja');
   assert.equal(mainLanguage([{ dialogues: [] }]), null);
+});
+
+test('printed Japanese keeps taps and speech aligned across compounds, kana and punctuation', () => {
+  const settings = { letters: 'own', showOriginalJp: true } as const;
+  const entry = line('ja', '学校で、食べる。', 'がっこう で、たべる。', {
+    tokens: [['学校', 'がっこう'], ['で', 'で'], ['、', '、'], ['食べる', 'たべる'], ['。', '。']]
+      .map(([surface, kana]) => ({ surface, kana, gloss: '', romaji: '' })),
+  });
+  const { words } = shownLine(entry, settings);
+  assert.deepEqual(words.map(w => w.text), ['学校', 'で', '、', '食べる', '。']);
+  assert.equal(words[3].word?.kana, 'たべる');
+  assert.equal(mapCharIndexToTokenIndex(lineSyncTokens(entry, settings), 4, entry.original_jp), 3);
+  assert.deepEqual(rubyReading('食べる', 'たべる'), { before: '', base: '食', after: 'べる', sound: 'た' });
+  assert.equal(rubyReading('学校', 'がっこう')?.sound, 'がっこう');
+  assert.equal(rubyReading('お茶', 'おちゃ')?.sound, 'ちゃ');
+  assert.equal(rubyReading('取り出す', 'とりだす'), null);
+  assert.equal(rubyReading('食べる', 'たべた'), null);
+  assert.equal(rubyReading('かな', 'かな'), null);
+  entry.tokens![0].surface = '大学';
+  const partial = shownLine(entry, settings).words;
+  assert.equal(partial[0].word, null);
+  assert.equal(partial.at(-2)?.word?.kana, 'たべる');
 });

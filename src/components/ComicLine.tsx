@@ -1,16 +1,48 @@
 import React from 'react';
 import { Bookmark } from 'lucide-react';
 import type { DialogueEntry, ReaderSettings } from '../types/reader';
-import { lineLanguage, linePronunciation, lineText, shownLine, shownTranslation, type LineWord } from '../utils/comicLine';
-import { inLatinLetters, textDirection } from '../utils/languages';
+import { lineLanguage, linePronunciation, lineText, rubyReading, shownLine, shownTranslation, type ShownWord, type LineWord } from '../utils/comicLine';
+import { JAPANESE, inLatinLetters, textDirection } from '../utils/languages';
 import {
   getFontCssFamily,
   letterSpacingFor,
   LINE_HEIGHT_VALUES,
   makeIslandItemId,
-  scalePx,
   translationPx,
 } from '../utils/readerState';
+
+/** Keep visual changes inside the original tap targets, with punctuation still counted by speech. */
+export function dialogueWords(words: ShownWord[], settings: ReaderSettings, lang: string) {
+  let count = 0;
+  const gap = settings.wordSpacing === 'wide' ? 0.5 : settings.wordSpacing === 'small' ? 0.2 : 0;
+  return words.map(({ text, word, isPunctuation, spaceAfter }, i) => {
+    const known = !isPunctuation && word !== null;
+    const alternate = known && count % 2 === 1 && settings.wordBoundaries === 'alternate';
+    if (known) count++;
+    const next = words[i + 1];
+    // Keep a comma against its word. If a space follows it, widen that gap instead.
+    const spaced = gap && next?.word && !next.isPunctuation && (known || (isPunctuation && spaceAfter && count > 0));
+    const ruby = known && lang === JAPANESE && settings.kanaReading === 'above' && rubyReading(text, word.kana);
+    const content = ruby ? (
+      <>{ruby.before}<ruby>{ruby.base}<rt style={{ fontSize: settings.pronunciationSize, letterSpacing: 'normal' }}>{ruby.sound}</rt></ruby>{ruby.after}</>
+    ) : text;
+    return {
+      content, word, isPunctuation, spaceAfter,
+      style: {
+        color: alternate ? 'var(--reader-word-alt)' : undefined,
+        textDecorationLine: known && settings.wordBoundaries === 'underline' ? 'underline' : undefined,
+        marginInlineEnd: spaced ? `${gap}em` : undefined,
+      },
+    };
+  });
+}
+
+export function belowKana(line: DialogueEntry, settings: ReaderSettings, lang: string) {
+  if (settings.kanaReading !== 'below' || lineLanguage(line) !== JAPANESE) return null;
+  // Avoid repeating kana already shown as the main line or as the original under rōmaji.
+  if (!settings.showOriginalJp && (lang === JAPANESE || settings.showRomaji)) return null;
+  return lineText(line, { showOriginalJp: false });
+}
 
 interface ComicLineProps {
   line: DialogueEntry;
@@ -43,6 +75,7 @@ export const ComicLine: React.FC<ComicLineProps> = ({
     : lang === language
       ? { text: linePronunciation(line), lang: inLatinLetters(language) }
       : { text: lineText(line, settings), lang: language };
+  const kana = belowKana(line, settings, lang);
   const translation = settings.showTranslation ? shownTranslation(line, settings.readerLanguage) : null;
 
   return (
@@ -60,14 +93,14 @@ export const ComicLine: React.FC<ComicLineProps> = ({
           color: 'var(--reader-text)',
         }}
       >
-        {words.map(({ text, isPunctuation, spaceAfter, word }, i) => {
+        {dialogueWords(words, settings, lang).map(({ content, style, isPunctuation, spaceAfter, word }, i) => {
           const spokenNow = !isPunctuation && spokenWordIndex === i;
           const spokenBefore = !isPunctuation && spokenWordIndex !== null && i < spokenWordIndex;
           const saved = !isPunctuation && word !== null && savedItemIds.has(makeIslandItemId('word', word.kana, language));
           return (
             <React.Fragment key={i}>
               {isPunctuation ? (
-                <span>{text}</span>
+                <span style={style}>{content}</span>
               ) : (
                 <button
                   type="button"
@@ -77,16 +110,17 @@ export const ComicLine: React.FC<ComicLineProps> = ({
                     word || spaceAfter ? 'px-0.5 -mx-0.5' : ''
                   }`}
                   style={{
+                    marginInlineEnd: style.marginInlineEnd,
                     backgroundColor: spokenNow ? 'var(--reader-accent)' : undefined,
-                    color: spokenNow ? 'var(--reader-accent-fg)' : undefined,
+                    color: spokenNow ? 'var(--reader-accent-fg)' : style.color,
                     boxShadow: spokenNow ? '0 0 0 3px var(--reader-accent)' : undefined,
-                    textDecorationLine: !spokenNow && (spokenBefore || saved) ? 'underline' : undefined,
+                    textDecorationLine: !spokenNow && (spokenBefore || saved) ? 'underline' : style.textDecorationLine,
                     textDecorationStyle: !spokenNow && !spokenBefore && saved ? 'dotted' : undefined,
                     textDecorationColor: !spokenNow && spokenBefore ? 'var(--reader-accent)' : undefined,
                     textUnderlineOffset: '6px',
                   }}
                 >
-                  {text}
+                  {content}
                   {saved && <Bookmark className="inline-block w-3.5 h-3.5 ms-0.5 align-super opacity-80" aria-hidden="true" />}
                 </button>
               )}
@@ -96,6 +130,13 @@ export const ComicLine: React.FC<ComicLineProps> = ({
         })}
       </p>
 
+      {kana && (
+        <p lang="ja" data-testid={`${testId}-kana`} className="reader-dialogue font-medium"
+          style={{ color: 'var(--reader-text-muted)', fontSize: settings.pronunciationSize, lineHeight: 1.5 }}>
+          {kana}
+        </p>
+      )}
+
       {small?.text && (
         <p
           lang={small.lang}
@@ -104,7 +145,7 @@ export const ComicLine: React.FC<ComicLineProps> = ({
           className="reader-dialogue font-medium tracking-wide"
           style={{
             color: 'var(--reader-text-muted)',
-            fontSize: `${scalePx(Math.max(15, Math.round(settings.fontSize * 0.56)), settings.translationScale, 13, 44)}px`,
+            fontSize: settings.pronunciationSize,
             lineHeight: 1.5,
           }}
         >
