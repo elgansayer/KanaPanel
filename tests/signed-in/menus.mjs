@@ -216,7 +216,6 @@ async function changeLetters() {
         assert.equal(await rain.locator('rt').innerText(), 'あめ');
         assert.equal(await rain.locator('rt').evaluate(el => getComputedStyle(el).fontSize), '31px');
         assert.equal(await rain.evaluate(el => getComputedStyle(el).textDecorationLine), 'underline');
-        await tab.waitForTimeout(2500); // Let the account save before the next full navigation.
         await rain.tap();
         await tab.getByTestId('inspect-kana').waitFor();
         await tab.keyboard.press('Escape');
@@ -224,6 +223,8 @@ async function changeLetters() {
       await line.scrollIntoViewIfNeeded();
       await fits(tab, `letters-${lang}`);
     }
+    // Each script change restarts the account save timer. Let the final choice reach the account.
+    if (comic === 'ja') await tab.waitForTimeout(3000);
   }
 
   // The last comic is Arabic in Latin letters. A tap still asks about the Arabic word, and the line below is Arabic
