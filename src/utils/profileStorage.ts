@@ -6,6 +6,7 @@ import { resolveAppFileUrl } from '../native/devicePaths';
  * and cached chapter/manifest records on shared devices.
  */
 
+export const COMIC_LANGUAGE_STORAGE_KEY = 'kanapanel.comic_language.v1';
 export const GUEST_PROFILE_ID = 'guest';
 export const LAST_ACTIVE_PROFILE_KEY = 'kanapanel.active_profile.v1';
 

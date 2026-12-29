@@ -114,7 +114,7 @@ try {
   step('without internet, after a restart, the comic opens at the same panel and the word is still saved');
 
   await nav('My comics').click();
-  await id('comic-language').selectOption('th');
+  await id('comic-language-th').click();
   await page.getByRole('status').filter({ hasText: '3 comics found.' }).waitFor();
   await phone.tap(page, id('comic-free-lost-hat-th').getByRole('button').first());
   await counter('1/5');

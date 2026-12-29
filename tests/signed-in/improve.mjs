@@ -69,7 +69,7 @@ const comics = async (tab) => {
 };
 const readFreeComic = async (tab) => {
   await comics(tab);
-  await tab.getByTestId('comic-language').selectOption('ja');
+  await tab.getByTestId('comic-language-ja').click();
   await tab.getByTestId('gallery-card-free-lost-hat-ja').getByRole('button').first().click();
   await tab.getByTestId('dialogue-text').first().waitFor();
 };
