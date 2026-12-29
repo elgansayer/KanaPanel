@@ -65,13 +65,10 @@ type DeviceComics = Map<string, ComicManifest>;
 
 /** The folder a comic belongs in. Comics added by older versions keep the folder they have. */
 function folderFor(comics: DeviceComics, title: string, fileSlug = ''): string {
-  if (fileSlug) {
-    const slug = comicSlug(fileSlug);
-    return comics.has(slug) ? slug : `device-${slug}`;
-  }
+  if (fileSlug) return comicSlug(fileSlug); // The file's own slug, so adding a newer file updates the same comic
   const key = comicTitleKey(title);
   for (const [slug, comic] of comics) if (comicTitleKey(comic.series_title) === key) return slug;
-  return `device-${comicSlug(title)}`;
+  return comicSlug(title);
 }
 
 /** The form is taller than a phone screen, so bring a new message to the reader. */
