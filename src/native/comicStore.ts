@@ -2,20 +2,21 @@ import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import type { ChapterData, SeriesEntry, SeriesManifest } from '../types/reader';
 import type { ProcessedComic } from '../utils/processedComic';
-import { getFirebaseAuthHeaders } from '../firebase';
+import { auth, getFirebaseAuthHeaders } from '../firebase';
 import { GUEST_PROFILE_ID, resolveApiUrl } from '../utils/profileStorage';
 import {
   buildPlainChapter,
   buildSeriesEntry,
   chapterIdFor,
   comicFolder,
+  imagesBeside,
   mergeChapterIntoManifest,
   rewritePanelImages,
   safeSegment,
   sortPages,
   type ComicMeta,
 } from './comicImport';
-import { DEVICE_PREFIX, setDeviceBase } from './devicePaths';
+import { DEVICE_PREFIX, resolveAppFileUrl, setDeviceBase } from './devicePaths';
 import {
   findProfileComics,
   moveProfileComics,
@@ -233,4 +234,54 @@ export function deleteComic(profileId: string, slug: string): Promise<void> {
 
 export function deleteProfileComics(profileId: string): Promise<void> {
   return removeFolder(safeSegment(profileId));
+}
+
+/** Uploads the device copy through the same private upload endpoint as the website. */
+export async function uploadDeviceComic(uid: string, comic: SavedComic) {
+  const { series, manifest } = comic;
+  const form = new FormData();
+  const paths: string[] = [];
+  form.set('seriesSlug', `device-${series.series_slug}`);
+  form.set('englishTitle', series.english_title);
+  form.set('originalAuthor', series.original_author ?? '');
+  form.set('startUrl', series.start_url);
+
+  const append = (path: string, blob: Blob) => {
+    paths.push(path);
+    form.append('files', blob, path.slice(path.lastIndexOf('/') + 1));
+  };
+  for (const summary of manifest.chapters) {
+    const url = summary.data_url;
+    if (!url?.startsWith(DEVICE_PREFIX)) throw new Error(t('Upload failed.'));
+    const chapter = imagesBeside(url, JSON.parse(await disk.read(url.slice(DEVICE_PREFIX.length))) as ChapterData);
+    const pictures = new Map<string, string>();
+    for (const { image_url } of chapter.panels) {
+      if (pictures.has(image_url)) continue;
+      const local = resolveAppFileUrl(image_url);
+      if (!local) throw new Error(t('Upload failed.'));
+      const response = await fetch(local);
+      if (!response.ok) throw new Error(t('Upload failed.'));
+      const name = `page_${paths.length + 1}.${extensionOf(image_url)}`;
+      append(`${chapter.chapter_id}/${name}`, await response.blob());
+      pictures.set(image_url, name);
+    }
+    const data = rewritePanelImages(chapter, pictures);
+    append(`${chapter.chapter_id}/data.json`, new Blob([JSON.stringify(data)], { type: 'application/json' }));
+  }
+  form.set('relativePaths', JSON.stringify(paths));
+
+  const current = auth.currentUser;
+  if (current?.uid !== uid) throw new Error(t('Upload failed.'));
+  const token = await current.getIdToken();
+  const response = await fetch(resolveApiUrl('/api/upload/processed'), {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+  if (!response.ok) throw new Error(`Comic upload failed (${response.status}).`);
+  return response.json() as Promise<{
+    manifestUrl: string;
+    coverImageUrl: string;
+    chapters: (ChapterData & { data_url: string })[];
+  }>;
 }

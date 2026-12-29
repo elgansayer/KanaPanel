@@ -46,7 +46,7 @@ interface AddComicModalProps {
   /** What the lines are translated into. */
   readerLanguage: string;
   onSignIn: () => void;
-  onSaved: (comic: SavedComic) => void;
+  onSaved: (comic: SavedComic) => Promise<void>;
   onClose: () => void;
 }
 
@@ -280,7 +280,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
         setConflict({ form, chapters: taken.map((c) => c.chapter_number) });
         return;
       }
-      onSaved(
+      await onSaved(
         method === 'processed' && processed
           ? await saveProcessedComic(profileId, meta, processed)
           : method === 'ai'
