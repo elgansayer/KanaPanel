@@ -3,7 +3,7 @@ import { Search } from 'lucide-react';
 import type { SeriesEntry } from '../types/reader';
 import { comicLanguages, findComics, seriesLanguage } from '../utils/gallery';
 import { COMIC_LANGUAGE_STORAGE_KEY, readScopedStorage, writeScopedStorage } from '../utils/profileStorage';
-import { languageLabel } from '../i18n/languageNames';
+import { menuLanguageName } from '../i18n/languageNames';
 import { plural, t } from '../i18n/messages';
 
 /** What the reader looks for in the list of comics, on the website and in the phone app. */
@@ -49,7 +49,7 @@ export const ComicFilter: React.FC<{ filter: ReturnType<typeof useComicFilter> }
           onClick={() => filter.setLanguage(code)}
           className={`button rounded-full! min-w-0 max-w-full break-words ${filter.language === code ? 'button-main' : ''}`}
         >
-          {code ? languageLabel(code) : t('All')}
+          {code ? menuLanguageName(code) : t('All')}
         </button>
       ))}
     </div>

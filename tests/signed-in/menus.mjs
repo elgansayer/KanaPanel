@@ -223,8 +223,14 @@ async function changeLetters() {
       await line.scrollIntoViewIfNeeded();
       await fits(tab, `letters-${lang}`);
     }
+    // Thai ends in Latin letters, which would also carry over to the next (Arabic) comic.
+    if (comic === 'th') {
+      await tab.getByTestId('chapter-more-btn').click();
+      await tab.getByTestId('letters-printed').click();
+      await shows(own[0], comic, own[1]);
+    }
     // Each script change restarts the account save timer. Let the final choice reach the account.
-    if (comic === 'ja') await tab.waitForTimeout(3000);
+    if (comic === 'ja' || comic === 'th') await tab.waitForTimeout(3000);
   }
 
   // The last comic is Arabic in Latin letters. A tap still asks about the Arabic word, and the line below is Arabic
