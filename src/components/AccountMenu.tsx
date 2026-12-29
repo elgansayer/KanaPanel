@@ -1,6 +1,6 @@
 import React from 'react';
 import type { User } from 'firebase/auth';
-import { GitBranch, LogOut, Terminal, UserRound } from 'lucide-react';
+import { GitBranch, LogOut, ShieldAlert, Terminal, UserRound } from 'lucide-react';
 import { STORE_BUILD } from '../native/storeBuild';
 import { Sheet } from './Sheet';
 import { t } from '../i18n/messages';
@@ -9,12 +9,14 @@ interface AccountMenuProps {
   user: User;
   onOpenAccount: () => void;
   onOpenPipelineGuide: () => void;
+  /** Only for administrators. */
+  onOpenAdmin?: () => void;
   onSignOut: () => void;
   onClose: () => void;
 }
 
 /** What the photo in the top bar opens: under it on larger screens, from the bottom on a phone. */
-export const AccountMenu: React.FC<AccountMenuProps> = ({ user, onOpenAccount, onOpenPipelineGuide, onSignOut, onClose }) => {
+export const AccountMenu: React.FC<AccountMenuProps> = ({ user, onOpenAccount, onOpenPipelineGuide, onOpenAdmin, onSignOut, onClose }) => {
   const row = 'w-full min-h-[52px] px-3 py-2 rounded-xl text-base font-bold flex items-center gap-3 text-start menu-row';
   const pick = (action: () => void) => () => {
     onClose();
@@ -47,6 +49,12 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({ user, onOpenAccount, o
           <UserRound className="w-5 h-5 shrink-0" aria-hidden="true" />
           {t('Account and privacy')}
         </button>
+        {onOpenAdmin && (
+          <button type="button" lang="en" data-testid="open-admin" onClick={pick(onOpenAdmin)} className={row}>
+            <ShieldAlert className="w-5 h-5 shrink-0" aria-hidden="true" />
+            Administration
+          </button>
+        )}
         {!STORE_BUILD && (
           <>
             <button type="button" data-testid="open-pipeline-guide" onClick={pick(onOpenPipelineGuide)} className={row}>

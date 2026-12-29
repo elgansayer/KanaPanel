@@ -67,7 +67,7 @@
  "Do I need an account?": "Na ke hloka akhaonto?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Webosaeteng ena, e, kena ka Google. Sesebelisweng sa Android, ke feela ha o batla AI ya inthanete le ho balla dikhathunu tse tshwanang disebedisweng tse ngata.",
  "Who sees my comics?": "Ke mang ya bonang dikhathunu tsa ka?",
- "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Ha o kenya khathunu webosaeteng ena, ha e bontshwe motho e mong. Ha o kgetha \"Arolelana le babadi ba bang\", mmadi e mong le e mong ya kentseng lebitso a ka e bula. Ha o kopa AI ho bala khathunu, maqephe a yona a ya ho seva ya rona le ho Google.",
+ "When you upload a comic to this website, it is not shown to other readers. The people who run KanaPanel can open it, to keep KanaPanel safe and lawful. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Ha o kenya khathunu webosaeteng ena, ha e bontshwe babadi ba bang. Batho ba tsamaisang KanaPanel ba ka e bula, molemong wa ho boloka KanaPanel e bolokehile ebile e le molaong. Ha o tshwaya \"Arolelana le babadi ba bang\", mobadi e mong le e mong ya kentseng lebitso a ka e bula. Ha o kopa AI ho bala khathunu, maqephe a yona a ya ho seva ya rona le ho Google.",
  "Privacy on the website": "Lekunutu webosaeteng",
  "Privacy in the app": "Lekunutu sesebelisweng",
  "Terms": "Melao",

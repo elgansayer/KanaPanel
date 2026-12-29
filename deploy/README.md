@@ -39,7 +39,22 @@ installs the packages in `bun.lock`, runs `.factory/verify.sh` and `npm run test
 short of memory, copies it over and restarts the app. If the app does not become healthy, the earlier version is
 started again.
 
-`npm run deploy:rules` publishes only the Firestore rules.
+`npm run deploy:rules` publishes only the Firestore rules, and makes everybody in `ADMIN_EMAILS` an owner.
+
+## Administrators
+
+Administrators open `https://kanapanel.com/admin`, or **Administration** in the account menu of the website and the app.
+They see every uploaded comic with its pictures, words and uploader, can stop sharing or delete it, answer reports, and
+add other administrators by email address.
+
+- **Owners** are the addresses in `ADMIN_EMAILS` in `app.env`. They also convert comics without limits. Nobody can remove
+  them on `/admin`. After changing the list, run `npm run deploy:rules` and restart the app. To take the rights of an owner
+  away, also delete `admins/<address>` in Firestore.
+- **Other administrators** are added on `/admin` and kept in the Firestore collection `admins`. They pay for AI
+  conversions like everybody else.
+
+The address of whoever uploads is kept in `data/private/uploaders/` until their last comic or their account is deleted.
+Readers who uploaded nothing since 29 December 2026 have none.
 
 To go back by hand, put the earlier tag in `.env` on the server and run `docker compose up -d`.
 

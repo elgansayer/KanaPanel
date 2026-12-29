@@ -67,7 +67,7 @@
  "Do I need an account?": "Бүртгэл хэрэгтэй юу?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Энэ вебсайтад тийм: Google-ээр нэвтэрнэ. Харин Android апп дээр зөвхөн онлайн хиймэл оюун ашиглах болон ижил комикийг олон төхөөрөмж дээр зэрэг уншихад л хэрэгтэй.",
  "Who sees my comics?": "Миний комикуудыг хэн харах вэ?",
- "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Та энэ вэбсайтад комик оруулахад түүнийг өөр хэн ч харахгүй. Хэрэв та \"Бусад уншигчидтай хуваалцах\"-ыг сонговол нэвтэрсэн уншигч бүр үүнийг нээж болно. AI-аар комик уншуулах үед хуудсууд нь манай сервер болон Google рүү илгээгдэнэ.",
+ "When you upload a comic to this website, it is not shown to other readers. The people who run KanaPanel can open it, to keep KanaPanel safe and lawful. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Та энэ веб сайтад комик байршуулахад түүнийг бусад уншигчдад харуулахгүй. KanaPanel-ийн аюулгүй, хууль ёсны байдлыг хангах үүднээс KanaPanel-ийг эрхлэн явуулдаг хүмүүс л нээж үзэх боломжтой. Хэрэв та “Бусад уншигчтай хуваалцах”-ыг сонговол нэвтэрсэн бүх уншигч үүнийг нээж чадна. Хиймэл оюунаар комик уншуулах үед хуудсууд нь манай сервер болон Google рүү илгээгдэнэ.",
  "Privacy on the website": "Вебсайтын нууцлал",
  "Privacy in the app": "Аппын нууцлал",
  "Terms": "Үйлчилгээний нөхцөл",

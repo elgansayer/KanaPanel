@@ -107,7 +107,8 @@ import {
 } from './src/utils/uploadStore.ts';
 import { pruneReplacedPanels, pruneUnownedCuts } from './src/utils/panelCleanup.ts';
 import { forwardAsyncErrors, sendError } from './src/utils/asyncRoutes.ts';
-import { allListingsBelongTo } from './src/utils/communityListings.ts';
+import { buildAdminComics, buildAdminLinkComics } from './src/utils/adminComics.ts';
+import { allListingsBelongTo, isListedAdministrator, publicListings, type FirestoreAccess } from './src/utils/communityListings.ts';
 import { readConvertedChapter, slugForEpisode } from './src/utils/convertedChapters.ts';
 import { DiskCache } from './src/utils/diskCache.ts';
 import { FrontPage } from './src/utils/frontPage.ts';
@@ -251,6 +252,21 @@ async function requireVerifiedUser(
   const accountId = creditAccountId(outcome.user.googleId, creditAccountSecret);
   cloudCreditLedger.adoptRecord(outcome.user.uid, accountId);
   return { ...outcome.user, accountId };
+}
+
+const firestoreAs = (req: express.Request): FirestoreAccess => ({
+  projectId: FIREBASE_PROJECT_ID,
+  databaseId: FIRESTORE_DATABASE_ID,
+  authorization: req.headers.authorization ?? '',
+});
+
+/**
+ * Whether somebody may see and remove every uploaded comic. The owners in ADMIN_EMAILS may, and so may the
+ * people they add on /admin. Only owners convert without limits, because the owner pays for that.
+ */
+async function isAdministrator(req: express.Request, user: VerifiedFirebaseUser): Promise<boolean> {
+  if (isAdminUser(user, ADMIN_EMAILS)) return true;
+  return Boolean(user.email && user.emailVerified) && isListedAdministrator(user.email, firestoreAs(req));
 }
 
 function enforceRateLimit(
@@ -2086,7 +2102,12 @@ async function startServer() {
   const publicScrapedBase = path.resolve(__dirname, 'public', 'data', 'scraped');
   const localUploadsBase = path.resolve(__dirname, 'data', 'uploads');
   const localPanelCacheBase = path.resolve(__dirname, 'data', 'cache', 'panels');
-  const uploadStore = createUploadStore(localUploadsBase, uploadSecret, localPanelCacheBase);
+  const uploadStore = createUploadStore(
+    localUploadsBase,
+    uploadSecret,
+    localPanelCacheBase,
+    path.resolve(__dirname, 'data', 'private', 'uploaders')
+  );
   const convertedBases = [localProcessedBase, publicProcessedBase];
 
   app.use('/data/processed', createSafeStaticMiddleware(localProcessedBase));
@@ -3108,6 +3129,7 @@ async function startServer() {
       const seriesUploadDir = uploadStore.dirOf(uploadLocation);
       const seriesUploadUrl = uploadStore.urlOf(uploadLocation);
       fs.mkdirSync(seriesUploadDir, { recursive: true });
+      await uploadStore.noteUploader(verifiedUser.uid, verifiedUser.email);
 
       const savedImageMap = new Map<string, string>();
       const parsedChapters: Array<Record<string, unknown>> = [];
@@ -3494,6 +3516,7 @@ async function startServer() {
         }
 
         await fs.promises.mkdir(chapterDir, { recursive: true });
+        await uploadStore.noteUploader(verifiedUser.uid, verifiedUser.email);
 
         // Persist WebP pages & build batch OCR inputs
         const pageRecords: Array<{ pageNumber: number; webpBuffer: Buffer; imageUrl: string }> = [];
@@ -3659,22 +3682,18 @@ async function startServer() {
       return;
     }
     const isOwner = uploadStore.ownsLocation(verifiedUser.uid, location);
-    if (!isOwner && !isAdminUser(verifiedUser, ADMIN_EMAILS)) {
-      res.status(403).json({ error: 'You can only delete comics you uploaded.' });
-      return;
-    }
     if (!isOwner) {
       // An administrator is removing a reported comic, which may name files of someone else.
       let ownFiles: boolean;
       try {
+        if (!(await isAdministrator(req, verifiedUser))) {
+          res.status(403).json({ error: 'You can only delete comics you uploaded.' });
+          return;
+        }
         ownFiles = await allListingsBelongTo(
           `${uploadStore.urlOf(location)}/manifest.json`,
           (uid) => uid !== '' && uploadStore.ownsLocation(uid, location),
-          {
-            projectId: FIREBASE_PROJECT_ID,
-            databaseId: FIRESTORE_DATABASE_ID,
-            authorization: req.headers.authorization ?? '',
-          }
+          firestoreAs(req)
         );
       } catch (err) {
         console.warn('Could not check who owns a reported comic:', err);
@@ -3707,7 +3726,75 @@ async function startServer() {
     }
   });
 
-  // 7d. On-Demand Backend Manga Panel Splitter (AI Vision + Sharp Gutter Fallback)
+  // 7d. What administrators see at /admin and in the phone app
+  const requireAdministrator = async (req: express.Request, res: express.Response): Promise<boolean> => {
+    const user = await requireVerifiedUser(req, res, 'Sign in with Google to open the administration.');
+    if (!user) return false;
+    try {
+      if (await isAdministrator(req, user)) return true;
+    } catch (err) {
+      console.warn('Could not check who is an administrator:', err);
+      res.status(502).json({ error: 'The list of administrators did not answer. Please try again.' });
+      return false;
+    }
+    res.status(403).json({ error: 'Only administrators can do this.' });
+    return false;
+  };
+
+  app.get('/api/admin/comics', async (req, res) => {
+    if (!(await requireAdministrator(req, res))) return;
+    const readManifests = async (dir: string) => {
+      const names = await fs.promises.readdir(dir).catch(() => []);
+      const found = await Promise.all(
+        names.map(async (name) => {
+          try {
+            return [JSON.parse(await fs.promises.readFile(path.join(dir, name, 'manifest.json'), 'utf-8')) as Record<string, unknown>];
+          } catch {
+            return []; // Not a comic
+          }
+        })
+      );
+      return found.flat();
+    };
+    try {
+      const [uploads, listings, fromLinks] = await Promise.all([
+        uploadStore.list(),
+        publicListings(firestoreAs(req)),
+        readManifests(localScrapedBase),
+      ]);
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        comics: buildAdminComics(uploads, listings, (upload) => uploadStore.urlOf(upload.location)),
+        linkComics: buildAdminLinkComics(fromLinks),
+      });
+    } catch (err) {
+      console.warn('The uploaded comics could not be listed:', err);
+      res.status(502).json({ error: 'The comics for administrators could not be listed. Please try again.' });
+    }
+  });
+
+  const uploadNamed = (req: express.Request, res: express.Response) => {
+    const location = parseUploadUrl(`/data/uploads/${req.params.userKey}/${req.params.seriesKey}`);
+    if (!location) res.status(400).json({ error: 'Invalid upload address.' });
+    return location;
+  };
+
+  app.get('/api/admin/comics/:userKey/:seriesKey', async (req, res) => {
+    if (!(await requireAdministrator(req, res))) return;
+    const location = uploadNamed(req, res);
+    if (location) res.json({ pictures: await uploadStore.picturesOf(location) });
+  });
+
+  // Unlike a report, which only names a comic, the administrator has these files on the screen
+  app.delete('/api/admin/comics/:userKey/:seriesKey', async (req, res) => {
+    if (!(await requireAdministrator(req, res))) return;
+    const location = uploadNamed(req, res);
+    if (!location) return;
+    await uploadStore.deleteSeries(location);
+    res.json({ ok: true });
+  });
+
+  // 7e. On-Demand Backend Manga Panel Splitter (AI Vision + Sharp Gutter Fallback)
   app.post('/api/panels/split-chapter', inWorkSlot(async (req, res) => {
     const verifiedUser = await requireVerifiedUser(req, res, 'Sign in with Google to cut pages into panels.');
     if (!verifiedUser) return;
@@ -4371,7 +4458,7 @@ async function startServer() {
         },
       })
     );
-    app.get(['/app', '/app/*'], (_req, res) => {
+    app.get(['/app', '/app/*', '/admin'], (_req, res) => {
       res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distDir, 'index.html'));
     });

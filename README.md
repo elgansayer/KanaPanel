@@ -24,7 +24,7 @@ KanaPanel is an open-source, accessibility-first comic reader and study tool bui
    cp .env.example .env
    ```
    - `GEMINI_API_KEY` — Server-side Gemini API key (never exposed to browser code)
-   - `ADMIN_EMAILS` — Optional comma-separated list of verified admin email addresses
+   - `ADMIN_EMAILS` — Optional comma-separated list of the owners' verified email addresses (see `deploy/README.md`)
    - `ALLOWED_ORIGINS` — Optional comma-separated list of additional HTTPS CORS origins
    - `VITE_GITHUB_REPO_URL` — Optional public GitHub URL shown in the app
 3. Start the full-stack dev server on port 3000:

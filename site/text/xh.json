@@ -67,7 +67,7 @@
  "Do I need an account?": "Ingaba ndiyayidinga iakhawunti?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Kule webhusayithi, ewe: ngena nge-Google. Kwi-app ye-Android, uyidinga kuphela xa usebenzisa i-AI ekwi-intanethi naxa ufunda iikhomiki ezifanayo kwizixhobo eziliqela.",
  "Who sees my comics?": "Ngubani obona iikhomiki zam?",
- "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Xa ufaka ikhomiki kule webhusayithi, ayiboniswa komnye umntu. Ukuba ukhetha \"Yabelana nabanye abafundi\", wonke umfundi ongenileyo uyakwazi ukuyivula. Xa ucela i-AI ukuba ifunde ikhomiki, amaphepha ayo athunyelwa kwiseva yethu nakwa-Google.",
+ "When you upload a comic to this website, it is not shown to other readers. The people who run KanaPanel can open it, to keep KanaPanel safe and lawful. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Xa ufaka ikhomiki kule webhusayithi, ayiboniswa kwabanye abafundi. Abantu abaqhuba i-KanaPanel bangayivula, ukuze bagcine i-KanaPanel ikhuselekile kwaye isemthethweni. Ukuba uphawula u-“Yabelana nabanye abafundi”, wonke umfundi ongenileyo angayivula. Xa ucela i-AI ukuba ifunde ikhomiki, amaphepha ayo aya kwiseva yethu nakwa-Google.",
  "Privacy on the website": "Ubumfihlo kwiwebhusayithi",
  "Privacy in the app": "Ubumfihlo kwi-app",
  "Terms": "Imiqathango",

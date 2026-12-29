@@ -67,7 +67,7 @@
  "Do I need an account?": "నాకు ఖాతా అవసరమా?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "ఈ వెబ్‌సైట్‌లో అయితే అవును: Googleతో సైన్ ఇన్ చేయండి. Android యాప్‌లో అయితే ఆన్‌లైన్ AI కోసం మరియు ఒకే కామిక్‌ను వేర్వేరు పరికరాల్లో చదవడానికి మాత్రమే ఖాతా అవసరం.",
  "Who sees my comics?": "నా కామిక్స్ ఎవరెవరు చూడగలరు?",
- "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "మీరు ఈ వెబ్‌సైట్‌కు కామిక్‌ను అప్‌లోడ్ చేసినప్పుడు, అది ఇతరులకు కనిపించదు. ఒకవేళ మీరు “ఇతర రీడర్‌లతో పంచుకోండి”ని ఎంచుకుంటే, సైన్ ఇన్ చేసిన ప్రతి రీడర్ దాన్ని తెరవవచ్చు. మీరు కామిక్‌ను చదవమని AIని అడిగినప్పుడు, దాని పేజీలు మా సర్వర్‌కు మరియు Googleకు పంపబడతాయి.",
+ "When you upload a comic to this website, it is not shown to other readers. The people who run KanaPanel can open it, to keep KanaPanel safe and lawful. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "మీరు ఈ వెబ్‌సైట్‌కు కామిక్‌ను అప్‌లోడ్ చేసినప్పుడు, అది ఇతర పాఠకులకు చూపబడదు. KanaPanelను సురక్షితంగా మరియు చట్టబద్ధంగా ఉంచడానికి, దీనిని నడిపించే వ్యక్తులు దాన్ని తెరవగలరు. మీరు “ఇతర పాఠకులతో పంచుకోండి”ని టిక్ చేస్తే, సైన్-ఇన్ చేసిన ప్రతి పాఠకుడూ దాన్ని తెరవవచ్చు. ఒక కామిక్‌ను చదవమని మీరు AIని కోరినప్పుడు, దాని పేజీలు మా సర్వర్‌కు మరియు Googleకు వెళ్తాయి.",
  "Privacy on the website": "వెబ్‌సైట్ గోప్యతా విధానం",
  "Privacy in the app": "యాప్ గోప్యతా విధానం",
  "Terms": "నిబంధనలు",

@@ -67,7 +67,7 @@
  "Do I need an account?": "Чи потрібен обліковий запис?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "На цьому сайті так: увійдіть через Google. У додатку для Android — лише для використання онлайн-ШІ та для синхронізації читання на різних пристроях.",
  "Who sees my comics?": "Хто бачить мої комікси?",
- "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Коли ви завантажуєте комікс на цей сайт, його ніхто не бачить. Якщо ви позначите «Поділитися з іншими читачами», кожен авторизований читач зможе його відкрити. Коли ви просите ШІ прочитати комікс, його сторінки надсилаються на наш сервер і до Google.",
+ "When you upload a comic to this website, it is not shown to other readers. The people who run KanaPanel can open it, to keep KanaPanel safe and lawful. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Коли ви завантажуєте комікс на цей сайт, інші читачі його не бачать. Його можуть переглядати адміністратори KanaPanel, щоб сервіс залишався безпечним і відповідав закону. Якщо позначити «Поділитися з іншими читачами», його зможе відкрити кожен зареєстрований користувач. Коли ви просите ШІ розпізнати комікс, його сторінки надсилаються на наш сервер і в Google.",
  "Privacy on the website": "Конфіденційність на сайті",
  "Privacy in the app": "Конфіденційність у додатку",
  "Terms": "Умови використання",

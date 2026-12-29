@@ -67,7 +67,7 @@
  "Do I need an account?": "Preciso de uma conta?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Neste site, sim: inicie sessão com o Google. Na app Android, só precisa de conta para a IA online e para ler as mesmas histórias em vários dispositivos.",
  "Who sees my comics?": "Quem pode ver as minhas histórias?",
- "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Ao enviar uma história para este site, mais ninguém a poderá ver. Se marcar \"Partilhar com outros leitores\", qualquer leitor com sessão iniciada poderá abri-la. Ao pedir à IA para ler uma história, as páginas são enviadas para o nosso servidor e para a Google.",
+ "When you upload a comic to this website, it is not shown to other readers. The people who run KanaPanel can open it, to keep KanaPanel safe and lawful. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Ao enviar uma história para este site, ela não fica visível para outros leitores. A equipe do KanaPanel pode abri-la para garantir a segurança e o cumprimento da lei. Se você marcar \"Compartilhar com outros leitores\", qualquer leitor conectado poderá abri-la. Ao usar a IA para ler uma história, as páginas são enviadas para nosso servidor e para o Google.",
  "Privacy on the website": "Privacidade no site",
  "Privacy in the app": "Privacidade na app",
  "Terms": "Termos de utilização",

@@ -67,7 +67,7 @@
  "Do I need an account?": "किं लेखा आवश्यकी?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "अस्मिन् जालपुटे आम्: Google द्वारा प्रविशतु। Android उपयोगाने तु केवलम् अन्तर्जालिकाय AI-प्रयोगाय, बहुषु उपकरेषु समानाः चित्रकथाः पठितुं च।",
  "Who sees my comics?": "मम चित्रकथाः कः पश्यति?",
- "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "यदा भवान् अस्यां जालगवेषिकायां चित्रकथाम् आरोपयति, तदा सा कस्मैचिदपि न दृश्यते। यदि भवान् \"अन्यपाठकैः सह संविभजतु\" इति चिह्नोति, तर्हि प्रविष्टः प्रत्येकः पाठकः ताम् उद्घाटयितुं शक्नोति। यदा भवान् AI-इत्येतत् चित्रकथायाः पठनाय प्रार्थयते, तदा तस्याः पृष्ठानि अस्माकं वितरके तथा Google-प्रति प्रेष्यन्ते।",
+ "When you upload a comic to this website, it is not shown to other readers. The people who run KanaPanel can open it, to keep KanaPanel safe and lawful. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "यदा भवान् अस्यां जालगवेषिकायां चित्रकथाम् आरोपयति, तदा सा अन्येभ्यः पाठकेभ्यः न दृश्यते। KanaPanel इत्यस्य सुरक्षायै विधिसम्मतत्वाय च तस्य सञ्चालकाः ताम् उद्घाटयितुं शक्नुवन्ति। यदि भवान् “अन्येषां पाठकानां कृते प्रविभज्यताम्” इति चिह्निकरोति, तर्हि प्रविष्टः प्रत्येकः पाठकः ताम् उद्घाटयितुं शक्नोति। यदा भवान् AI इत्यस्मै चित्रकथायाः पठनाय सूचयति, तदा तस्याः पृष्ठानि अस्मदीयसेवकाय Google इत्यस्मै च प्रेष्यन्ते।",
  "Privacy on the website": "जालपुटे गोपनीयता",
  "Privacy in the app": "उपयोगाने गोपनीयता",
  "Terms": "नियमाः",

@@ -47,6 +47,10 @@ worker must also know (`navigateFallbackAllowlist`). `src/website/` holds what o
 accent and text sizes. Shared buttons use the `button` and `button-main` classes from `src/index.css`. The website works only for signed-in readers. In `server.ts`, every `/api` and `/data` route after the
 "needs a signed-in user" line is closed to visitors, so add new routes below it.
 
+Administrators see every uploaded comic at `/admin` and in the app (`src/components/AdminView.tsx`, only in English). Who they
+are is in the Firestore collection `admins`; `deploy/README.md` explains owners. Only administrators see comics from
+publishers' links in the app, because of the rules of Google Play. Run `npm run test:signed-in admin` after changing this.
+
 ## Error reports, usage counts and problem reports
 
 `src/utils/improve.ts` sends them to PostHog in the EU, and only after the reader says yes to that choice. Use

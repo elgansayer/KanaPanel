@@ -2,8 +2,6 @@ import React, { useState } from 'react';
 import type { User } from 'firebase/auth';
 import { BookOpen, MoreHorizontal } from 'lucide-react';
 import type {
-  BatchConvertStatus,
-  CommunityReportEntry,
   MangaBookmark,
   ScrapeJobStatus,
   SeriesEntry,
@@ -16,7 +14,6 @@ import { comicName, readersLanguageFirst } from '../utils/gallery';
 import { cleanLanguage } from '../utils/languages';
 import { languageLabel } from '../i18n/languageNames';
 import { AddComicBar } from './AddComicBar';
-import { AdminQueue } from './AdminQueue';
 import { ComicDetails } from './ComicDetails';
 import { ComicFilter, FreeComics, useComicFilter } from './ComicFilter';
 import { plural, t } from '../i18n/messages';
@@ -33,30 +30,20 @@ interface MangaGalleryViewProps {
   progressBySeries: Record<string, SeriesProgressRecord>;
   bookmarks: MangaBookmark[];
   scrapeJobs: Record<string, ScrapeJobStatus>;
-  batchConvertState: BatchConvertStatus;
-  openReports: CommunityReportEntry[];
   onSelectSeries: (seriesSlug: string) => void;
   onJumpToBookmark: (bookmark: MangaBookmark) => void;
   onReadFromLink: (url: string, englishTitle: string) => Promise<void>;
   onDeleteOwnSeries: (series: SeriesEntry) => Promise<void>;
   onAutoScrapeSeries: (series: SeriesEntry) => Promise<void> | void;
-  onConvertAllCloud: (runOcr: boolean) => Promise<void> | void;
   onOpenUploadModal: () => void;
   onReportCommunitySeries: (series: SeriesEntry) => void;
   onDeleteCommunitySeries: (seriesId: string) => Promise<void>;
-  onResolveModerationReport: (params: {
-    report: CommunityReportEntry;
-    action: 'remove-and-resolve' | 'resolve' | 'dismiss';
-  }) => Promise<void>;
   hasMoreCloudSeries: boolean;
   loadingMoreCloudSeries: boolean;
   onLoadMoreCloudSeries: () => void;
   hasMoreCommunitySeries: boolean;
   loadingMoreCommunitySeries: boolean;
   onLoadMoreCommunitySeries: () => void;
-  hasMoreReports: boolean;
-  loadingMoreReports: boolean;
-  onLoadMoreReports: () => void;
 }
 
 /** Only comics from a publisher's site have more chapters to look for. */
@@ -80,27 +67,20 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   progressBySeries,
   bookmarks,
   scrapeJobs,
-  batchConvertState,
-  openReports,
   onSelectSeries,
   onJumpToBookmark,
   onReadFromLink,
   onDeleteOwnSeries,
   onAutoScrapeSeries,
-  onConvertAllCloud,
   onOpenUploadModal,
   onReportCommunitySeries,
   onDeleteCommunitySeries,
-  onResolveModerationReport,
   hasMoreCloudSeries,
   loadingMoreCloudSeries,
   onLoadMoreCloudSeries,
   hasMoreCommunitySeries,
   loadingMoreCommunitySeries,
   onLoadMoreCommunitySeries,
-  hasMoreReports,
-  loadingMoreReports,
-  onLoadMoreReports,
 }) => {
   const filter = useComicFilter(seriesList, readerLanguage);
   const { found } = filter;
@@ -275,18 +255,6 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
               'gallery-load-more-community-btn'
             )}
         </section>
-      )}
-
-      {isAdmin && (
-        <AdminQueue
-          openReports={openReports}
-          batchConvertState={batchConvertState}
-          onConvertAllCloud={onConvertAllCloud}
-          onResolveModerationReport={onResolveModerationReport}
-          hasMoreReports={hasMoreReports}
-          loadingMoreReports={loadingMoreReports}
-          onLoadMoreReports={onLoadMoreReports}
-        />
       )}
 
       <p data-testid="gallery-legal-notice" className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>

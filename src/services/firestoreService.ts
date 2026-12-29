@@ -1696,20 +1696,6 @@ function mapCommunityReportDoc(d: QueryDocumentSnapshot<DocumentData>): Communit
 }
 
 /**
- * Checks whether the currently signed-in user has an `/admins/{uid}` document.
- * Non-admins receive `false` (never throws on not-found).
- */
-export async function checkIsFirestoreAdmin(uid: string): Promise<boolean> {
-  if (!uid || !/^[a-zA-Z0-9_-]{1,128}$/.test(uid)) return false;
-  try {
-    const snap = await getDoc(doc(db, 'admins', uid));
-    return snap.exists();
-  } catch {
-    return false;
-  }
-}
-
-/**
  * Deletes a Community Gallery series along with its nested chapters and chapterPanels
  * in bounded `writeBatch` commits, co-locating the parent series delete (and optional
  * moderation report resolution) in the final atomic batch.

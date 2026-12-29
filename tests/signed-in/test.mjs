@@ -550,6 +550,37 @@ try {
   );
   assert.equal(await app.getByText(/Link Comic/).count(), 0, 'the phone app does not list comics from publishers');
   await shot(app, 'app-my-comics');
+
+  // An administrator checks link comics in the phone app too
+  const adminDoc = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/admins/${encodeURIComponent(await phone.evaluate(async () => (await import('/src/firebase.ts')).auth.currentUser.email))}`;
+  const asOwner = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
+  assert.equal((await fetch(adminDoc, { method: 'PATCH', headers: asOwner, body: '{"fields":{"addedBy":{"stringValue":"owner@example.com"}}}' })).status, 200);
+  const uploaded = `data/uploads/${'a'.repeat(32)}/${'b'.repeat(32)}`;
+  fs.mkdirSync(uploaded, { recursive: true });
+  fs.writeFileSync(`${uploaded}/manifest.json`, JSON.stringify({ series_title: 'Uploaded Comic', chapters: [] }));
+  fs.copyFileSync(`${base}/chapter_0001/page_001.webp`, `${uploaded}/page_001.webp`);
+  await app.reload();
+  await app.getByTestId('account-btn').click();
+  await app.getByTestId('open-admin').click();
+  await app.getByTestId('admin-comic-row').getByRole('button', { name: 'Look at Uploaded Comic' }).click();
+  await app.getByText('Every picture file of this upload').click();
+  await app.waitForFunction(() => document.querySelector('[data-testid="admin-comic"] img')?.naturalWidth > 0);
+  await shot(app, 'app-admin');
+  await app.keyboard.press('Escape');
+  await app.getByTestId('admin-comic').waitFor({ state: 'detached' });
+  await app.getByRole('button', { name: 'My comics' }).last().click();
+  await app.getByText('Link Comic 24').first().waitFor();
+  assert.equal(await app.getByTestId('link-comics-note').count(), 0);
+  await fetch(adminDoc, { method: 'DELETE', headers: asOwner });
+  await app.reload();
+  await app.getByRole('button', { name: 'My comics' }).last().click();
+  await app.getByTestId('link-comics-note').waitFor();
+  assert.equal(await app.getByText(/Link Comic/).count(), 0, 'without the rights the link comics are hidden again');
+  await app.getByTestId('account-btn').click();
+  assert.equal(await app.getByTestId('open-admin').count(), 0);
+  await app.keyboard.press('Escape');
+  step('only administrators see link comics and the Administration screen in the phone app');
+
   await app.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
   const addComic = app.getByRole('dialog');
   await addComic.getByText('Read with AI', { exact: true }).click();

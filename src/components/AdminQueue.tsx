@@ -3,7 +3,9 @@ import { CheckCircle2, Cloud, ShieldAlert, Trash2 } from 'lucide-react';
 import { AiReportList } from './AiReportList';
 import type { BatchConvertStatus, CommunityReportEntry } from '../types/reader';
 
-interface AdminQueueProps {
+export interface AdminQueueProps {
+  /** Only owners, because the owner pays for the AI. */
+  canConvertAll: boolean;
   openReports: CommunityReportEntry[];
   batchConvertState: BatchConvertStatus;
   onConvertAllCloud: (runOcr: boolean) => Promise<void> | void;
@@ -18,6 +20,7 @@ interface AdminQueueProps {
 
 /** Reports about shared comics. Only administrators see this. */
 export const AdminQueue: React.FC<AdminQueueProps> = ({
+  canConvertAll,
   openReports,
   batchConvertState,
   onConvertAllCloud,
@@ -42,52 +45,55 @@ export const AdminQueue: React.FC<AdminQueueProps> = ({
         <div className="flex items-center gap-2">
           <ShieldAlert className="w-5 h-5 shrink-0" aria-hidden="true" />
           <h2 className="text-base font-bold tabular-nums">
-            Admin Moderation Queue ({openReports.length} open)
+            Reports about shared comics ({openReports.length} open)
           </h2>
         </div>
       </div>
 
-          <button
-            type="button"
-            disabled={batchConvertState.status === 'running'}
-            onClick={() => void onConvertAllCloud(true)}
-            data-testid="cloud-convert-all-btn"
-            className="button whitespace-nowrap"
-          >
-            <Cloud
-              className={`w-4 h-4 shrink-0 ${batchConvertState.status === 'running' ? 'animate-pulse' : ''}`}
-              aria-hidden="true"
-            />
+      {canConvertAll && (
+        <button
+          type="button"
+          disabled={batchConvertState.status === 'running'}
+          onClick={() => void onConvertAllCloud(true)}
+          data-testid="cloud-convert-all-btn"
+          className="button whitespace-nowrap"
+        >
+          <Cloud
+            className={`w-4 h-4 shrink-0 ${batchConvertState.status === 'running' ? 'animate-pulse' : ''}`}
+            aria-hidden="true"
+          />
+          <span>
+            {batchConvertState.status === 'running'
+              ? `Converting (${batchConvertState.totalChaptersDiscovered} ch)...`
+              : 'Convert all with AI'}
+          </span>
+        </button>
+      )}
+
+      {batchConvertState.status !== 'idle' && (
+        <section
+          role="status"
+          data-testid="batch-convert-banner"
+          className="rounded-2xl border p-4 space-y-2 text-sm"
+          style={{
+            borderColor: 'var(--reader-border)',
+            backgroundColor: 'var(--reader-surface)',
+          }}
+        >
+          <div className="font-bold flex flex-wrap items-center justify-between gap-2 tabular-nums">
             <span>
               {batchConvertState.status === 'running'
-                ? `Converting (${batchConvertState.totalChaptersDiscovered} ch)...`
-                : 'Convert all with AI'}
+                ? `Cloud Backend Converting: ${batchConvertState.currentSeries ?? 'Library'}${batchConvertState.currentChapter ? ` — ${batchConvertState.currentChapter}` : ''}`
+                : batchConvertState.status === 'completed'
+                ? `Cloud Conversion Complete: ${batchConvertState.totalChaptersDiscovered} chapters (${batchConvertState.totalPagesDiscovered.toLocaleString()} pages) indexed across ${batchConvertState.completedSeries} manga`
+                : `Cloud Conversion Note: ${batchConvertState.error || 'Interrupted'}`}
             </span>
-          </button>
-        {batchConvertState.status !== 'idle' && (
-          <section
-            role="status"
-            data-testid="batch-convert-banner"
-            className="rounded-2xl border p-4 space-y-2 text-sm"
-            style={{
-              borderColor: 'var(--reader-border)',
-              backgroundColor: 'var(--reader-surface)',
-            }}
-          >
-            <div className="font-bold flex flex-wrap items-center justify-between gap-2 tabular-nums">
-              <span>
-                {batchConvertState.status === 'running'
-                  ? `Cloud Backend Converting: ${batchConvertState.currentSeries ?? 'Library'}${batchConvertState.currentChapter ? ` — ${batchConvertState.currentChapter}` : ''}`
-                  : batchConvertState.status === 'completed'
-                  ? `Cloud Conversion Complete: ${batchConvertState.totalChaptersDiscovered} chapters (${batchConvertState.totalPagesDiscovered.toLocaleString()} pages) indexed across ${batchConvertState.completedSeries} manga`
-                  : `Cloud Conversion Note: ${batchConvertState.error || 'Interrupted'}`}
-              </span>
-              {batchConvertState.ocrConvertedChapters > 0 && (
-                <span>{batchConvertState.ocrConvertedChapters} chapter(s) spaced-kana OCR</span>
-              )}
-            </div>
-          </section>
-        )}
+            {batchConvertState.ocrConvertedChapters > 0 && (
+              <span>{batchConvertState.ocrConvertedChapters} chapter(s) spaced-kana OCR</span>
+            )}
+          </div>
+        </section>
+      )}
 
       {openReports.length === 0 ? (
         <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>

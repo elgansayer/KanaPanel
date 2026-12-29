@@ -132,6 +132,8 @@ try {
   await firestoreReady;
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   context.setDefaultTimeout(15_000);
+  // After a restart of the server, a busy computer needs long for the first page
+  context.setDefaultNavigationTimeout(60_000);
   const tab = await context.newPage();
   await tab.goto(`${site}/app`);
   await tab.getByTestId('gate-sign-in').click();

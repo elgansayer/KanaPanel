@@ -67,7 +67,7 @@
  "Do I need an account?": "আমার কি একটি অ্যাকাউন্ট প্রয়োজন?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "এই ওয়েবসাইটে হ্যাঁ: Google দিয়ে সাইন ইন করুন। Android অ্যাপে কেবল অনলাইন AI-এর জন্য এবং একাধিক ডিভাইসে একই কমিক পড়ার ক্ষেত্রে অ্যাকাউন্টের প্রয়োজন হয়।",
  "Who sees my comics?": "আমার কমিকগুলো কে দেখতে পায়?",
- "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "আপনি যখন এই ওয়েবসাইটে কোনো কমিক আপলোড করেন, তখন তা অন্য কাউকে দেখানো হয় না। আপনি যদি “অন্যান্য পাঠকদের সাথে শেয়ার করুন” বক্সে টিক দেন, তবে সাইন-ইন করা যেকোনো পাঠক এটি খুলতে পারবেন। আপনি যখন AI দিয়ে কোনো কমিক পড়াতে বলেন, তখন এর পৃষ্ঠাগুলো আমাদের সার্ভার এবং Google-এ পাঠানো হয়।",
+ "When you upload a comic to this website, it is not shown to other readers. The people who run KanaPanel can open it, to keep KanaPanel safe and lawful. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "আপনি এই ওয়েবসাইটে কমিক আপলোড করলে তা অন্য পাঠকদের দেখানো হয় না। KanaPanel-কে নিরাপদ ও আইনসম্মত রাখতে KanaPanel পরিচালনাকারীরা এটি খুলতে পারেন। আপনি \"অন্য পাঠকদের সাথে শেয়ার করুন\" নির্বাচন করলে, সাইন-ইন করা যেকোনো পাঠক এটি খুলতে পারবেন। কমিকটি পড়ার জন্য AI ব্যবহার করলে, এর পৃষ্ঠাগুলো আমাদের সার্ভার এবং Google-এ পাঠানো হবে।",
  "Privacy on the website": "ওয়েবসাইটের গোপনীয়তা",
  "Privacy in the app": "অ্যাপের গোপনীয়তা",
  "Terms": "শর্তাবলী",

@@ -534,16 +534,15 @@
         "createdAt", "updatedAt"
       ]
     },
-    "AdminUser": {
-      "title": "AdminUser",
-      "description": "Console-provisioned moderator/admin marker document (zero PII; writable only from Firebase Console).",
+    "Administrator": {
+      "title": "Administrator",
+      "description": "Somebody who may see and remove every uploaded comic. The document ID is their email address in small letters. Owners come from ADMIN_EMAILS on the server and cannot be removed.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "role": { "type": "string", "enum": ["admin"] },
-        "createdAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["uid", "role", "createdAt"]
+        "owner": { "type": "boolean" },
+        "addedBy": { "type": "string", "maxLength": 254 },
+        "addedAt": { "type": "string", "format": "date-time" }
+      }
     },
     "CommunityReport": {
       "title": "CommunityReport",
@@ -608,9 +607,9 @@
       "schema": { "$ref": "#/entities/CommunityChapterPanels" },
       "description": "On-demand processed panel payloads for a community-shared chapter."
     },
-    "/admins/{userId}": {
-      "schema": { "$ref": "#/entities/AdminUser" },
-      "description": "Console-provisioned admin role markers for community gallery moderation."
+    "/admins/{email}": {
+      "schema": { "$ref": "#/entities/Administrator" },
+      "description": "Administrators, who add and remove each other on /admin. Everybody can read only their own document."
     },
     "/communityReports/{reportId}": {
       "schema": { "$ref": "#/entities/CommunityReport" },

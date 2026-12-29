@@ -67,7 +67,7 @@
  "Do I need an account?": "Account ka neih a ngai em?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "He website-ah hian, ngai e: Google hmangin lut rawh. Android app-ah chuan, online AI hman nan leh khawl dang danga comic inang chhiar nan chauh a ngai.",
  "Who sees my comics?": "Ka comic-te tuinnge hmu thei?",
- "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "He website-a comic i dah luh hian mi dang hnenah tihlan a ni lo. \"Chhiartu dangte nena inṭawm rawh\" tih hi i thlan chuan, in-sign in tawh chhiartu zawng zawngin an hawng thei ang. AI chu comic chhiar tura i tih hian a phekte chu kan server leh Google hnenah a kal ṭhin.",
+ "When you upload a comic to this website, it is not shown to other readers. The people who run KanaPanel can open it, to keep KanaPanel safe and lawful. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "He website-a comic i dah luh hian chhiartu dangte hmuh theih a ni lo. KanaPanel enkawltute chuan, KanaPanel hi a him a, dan anga a kal theih nan an hawng thei ang. \"Chhiartu dangte nen inṭawm rawh\" tih i thlan chuan, chhiartu in-sign in tawh zawng zawngin an hawng thei ang. AI chu comic chhiar tura i tih hian, a phekte chu kan server leh Google-ah a kal ang.",
  "Privacy on the website": "Website-a mimal humhimna",
  "Privacy in the app": "App-a mimal humhimna",
  "Terms": "Hman dan turte",

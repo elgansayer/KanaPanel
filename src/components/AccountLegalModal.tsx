@@ -322,7 +322,7 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
               <section className="space-y-1.5">
                 <h4 className="text-sm font-bold">Your comics</h4>
                 <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                  Comics you upload are kept on our server at unpublished addresses until you delete them in My comics or delete your account. Signed-in readers can find an upload only if “Share with other readers” was ticked. Pages fetched from a publisher link are cached without your account details.
+                  Comics you upload are kept on our server at unpublished addresses until you delete them in My comics or delete your account. Signed-in readers can find an upload only if “Share with other readers” was ticked. The people who run KanaPanel can open every upload and see who uploaded it, to keep KanaPanel safe and lawful. Pages fetched from a publisher link are cached without your account details.
                 </p>
               </section>
 
@@ -376,7 +376,7 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
               <section className="space-y-1.5">
                 <h4 className="text-sm font-bold">2. User-Imported Content, Community Moderation & DMCA</h4>
                 <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                  You are responsible for ensuring you have the right to import, convert, and share any manga PDFs, images, or files you upload. If you publish an upload to the shared Community Gallery, only your display name, series metadata, and creator credits are shown (never your email address). You may delete your own community uploads at any time, and any signed-in reader can submit a Report / DMCA takedown request directly on a community card for moderator review and removal.
+                  You are responsible for ensuring you have the right to import, convert, and share any manga PDFs, images, or files you upload. If you publish an upload to the shared Community Gallery, only your display name, series metadata, and creator credits are shown (never your email address). You may delete your own community uploads at any time, and any signed-in reader can submit a Report / DMCA takedown request directly on a community card for moderator review and removal. Administrators can also open uploads that are not shared, and remove those that break these terms.
                 </p>
               </section>
 

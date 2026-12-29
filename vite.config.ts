@@ -149,7 +149,7 @@ export default defineConfig(({ mode }) => {
           // saved from /app, because the server answers /index.html with the landing page.
           directoryIndex: null,
           navigateFallback: '/app',
-          navigateFallbackAllowlist: [/^\/app(\/(comics|island|guide))?\/?(\?|$)/],
+          navigateFallbackAllowlist: [/^\/(app(\/(comics|island|guide))?|admin)\/?(\?|$)/],
           manifestTransforms: [
             (entries) => ({
               manifest: entries.map((e) => (e.url === 'index.html' ? { ...e, url: '/app' } : e)),

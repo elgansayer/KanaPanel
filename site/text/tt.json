@@ -67,7 +67,7 @@
  "Do I need an account?": "Хисап язмасы кирәкме?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Бу сайтта әйе: Google аша керегез. Android кушымтасында бары тик онлайн ЯИ өчен һәм бер үк комиксларны берничә җиһазда уку өчен генә кирәк.",
  "Who sees my comics?": "Минем комиксларны кем күрә?",
- "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Сез бу сайтка комикс йөкләгәндә, аны башка беркем дә күрми. «Башка укучылар белән бүлешү» билгесен куйсагыз, аны системага кергән һәр укучы ача алачак. Комиксны уку өчен ЯИ кулланганда, аның битләре безнең серверга һәм Google хезмәтенә җибәрелә.",
+ "When you upload a comic to this website, it is not shown to other readers. The people who run KanaPanel can open it, to keep KanaPanel safe and lawful. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Сайтка комикс йөкләгәндә, аны башка укучылар күрми. KanaPanel хезмәткәрләре генә, куркынычсызлыкны һәм кануннарны саклау максатыннан, аны ачып карый ала. «Башка укучылар белән бүлешү» билгесен куйсагыз, аны системага кергән һәркем укый алыр. ЯИ ярдәмендә комиксны эшкәрткәндә, аның битләре безнең серверга һәм Google хезмәтенә җибәрелә.",
  "Privacy on the website": "Сайттагы хосусыйлык",
  "Privacy in the app": "Кушымтадагы хосусыйлык",
  "Terms": "Шартлар",

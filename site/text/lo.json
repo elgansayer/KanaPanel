@@ -67,7 +67,7 @@
  "Do I need an account?": "ຂ້ອຍຕ້ອງມີບັນຊີບໍ່?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "ສຳລັບເວັບໄຊນີ້ ແມ່ນຕ້ອງມີ: ໂດຍເຂົ້າສູ່ລະບົບດ້ວຍ Google. ສ່ວນໃນແອັບ Android ຈະຕ້ອງໃຊ້ບັນຊີສະເພາະຕອນໃຊ້ AI ອອນລາຍ ແລະ ຕອນອ່ານກາຕູນເລື່ອງດຽວກັນໃນຫຼາຍອຸປະກອນເທົ່ານັ້ນ.",
  "Who sees my comics?": "ໃຜຈະເຫັນກາຕູນຂອງຂ້ອຍແດ່?",
- "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "ເມື່ອທ່ານອັບໂຫຼດກາຕູນລົງໃນເວັບໄຊນີ້, ຈະບໍ່ມີໃຜເຫັນກາຕູນຂອງທ່ານເລີຍ. ຖ້າທ່ານເລືອກ “ແບ່ງປັນກັບຜູ້ອ່ານຄົນອື່ນ”, ຜູ້ອ່ານທຸກຄົນທີ່ເຂົ້າສູ່ລະບົບຈະສາມາດເປີດອ່ານໄດ້. ເມື່ອທ່ານໃຫ້ AI ອ່ານກາຕູນ, ໜ້າກາຕູນຈະຖືກສົ່ງໄປຍັງເຊີບເວີຂອງພວກເຮົາ ແລະ Google.",
+ "When you upload a comic to this website, it is not shown to other readers. The people who run KanaPanel can open it, to keep KanaPanel safe and lawful. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "ເມື່ອທ່ານອັບໂຫຼດກາຕູນຂຶ້ນເວັບໄຊນີ້, ຜູ້ອ່ານຄົນອື່ນຈະບໍ່ເຫັນມັນ. ຜູ້ດູແລ KanaPanel ສາມາດເປີດເບິ່ງໄດ້ ເພື່ອຮັກສາຄວາມປອດໄພ ແລະ ຄວາມຖືກຕ້ອງຕາມກົດໝາຍຂອງ KanaPanel. ຖ້າທ່ານໝາຍເລືອກ “ແບ່ງປັນໃຫ້ຜູ້ອ່ານຄົນອື່ນ”, ຜູ້ອ່ານທຸກຄົນທີ່ເຂົ້າສູ່ລະບົບແລ້ວຈະສາມາດເປີດເບິ່ງໄດ້. ເມື່ອທ່ານໃຫ້ AI ອ່ານກາຕູນ, ໜ້າຕ່າງໆ ຂອງກາຕູນຈະຖືກສົ່ງໄປທີ່ເຊີບເວີຂອງພວກເຮົາ ແລະ ໄປຫາ Google.",
  "Privacy on the website": "ຄວາມເປັນສ່ວນຕົວໃນເວັບໄຊ",
  "Privacy in the app": "ຄວາມເປັນສ່ວນຕົວໃນແອັບ",
  "Terms": "ເງື່ອນໄຂການໃຫ້ບໍລິການ",

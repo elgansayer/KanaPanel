@@ -16,7 +16,8 @@ function tempDir(t: { after: (fn: () => void) => void }): string {
   return dir;
 }
 
-const createUploadStore = (dir: string, secret: Buffer) => createStore(path.join(dir, 'uploads'), secret, path.join(dir, 'cuts'));
+const createUploadStore = (dir: string, secret: Buffer) =>
+  createStore(path.join(dir, 'uploads'), secret, path.join(dir, 'cuts'), path.join(dir, 'uploaders'));
 
 test('upload addresses are stable, differ per user and series, and reveal neither', (t) => {
   const dir = tempDir(t);
@@ -111,4 +112,38 @@ test('a secret is created once, kept private, and never silently replaced', (t) 
   assert.equal(fs.statSync(file).mode & 0o777, 0o600);
   fs.writeFileSync(file, 'damaged');
   assert.throws(() => loadOrCreateSecret(file), /damaged/);
+});
+
+test('administrators get every upload with its uploader, who is forgotten with the last comic', async (t) => {
+  const dir = tempDir(t);
+  const store = createUploadStore(dir, Buffer.alloc(32, 1));
+  const write = (uid: string, slug: string, manifest?: object) => {
+    const folder = store.dirOf(store.locate(uid, slug));
+    fs.mkdirSync(path.join(folder, 'chapter_0001'), { recursive: true });
+    for (const page of ['page 10.webp', 'page 2.webp', 'data.json']) fs.writeFileSync(path.join(folder, 'chapter_0001', page), 'x');
+    if (manifest) fs.writeFileSync(path.join(folder, 'manifest.json'), JSON.stringify(manifest));
+  };
+  write('a', 'old', { series_title: 'Old', generated_at: '2026-01-01T00:00:00Z' });
+  write('a', 'unfinished');
+  write('b', 'new', { series_title: 'New', generated_at: '2099-01-01T00:00:00Z' });
+  await store.noteUploader('a', 'a@example.com');
+
+  const found = await store.list();
+  assert.deepEqual(
+    found.map((upload) => [upload.manifest?.series_title, upload.uploader]),
+    [['New', ''], [undefined, 'a@example.com'], ['Old', 'a@example.com']]
+  );
+  const old = store.locate('a', 'old');
+  assert.deepEqual(found[2].location, old);
+  assert.deepEqual(await store.picturesOf(old), [2, 10].map((n) => `${store.urlOf(old)}/chapter_0001/page%20${n}.webp`));
+
+  const uploaders = () => fs.readdirSync(path.join(dir, 'uploaders')).length;
+  await store.deleteSeries(old);
+  assert.equal(uploaders(), 1);
+  await store.deleteSeries(store.locate('a', 'unfinished'));
+  assert.equal(uploaders(), 0);
+  await store.noteUploader('b', 'b@example.com');
+  await store.deleteUser('b');
+  assert.equal(uploaders(), 0);
+  assert.deepEqual(await store.list(), []);
 });

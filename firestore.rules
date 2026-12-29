@@ -22,7 +22,11 @@ service cloud.firestore {
 
     function isAdmin() {
       return isVerifiedUser()
-        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+        && exists(/databases/$(database)/documents/admins/$(ownEmail()));
+    }
+
+    function ownEmail() {
+      return request.auth.token.email.lower();
     }
 
     function isValidId(id) {
@@ -364,11 +368,25 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    // --- Collection: /admins/{userId} (Console-Provisioned Only; Owner Can Check Own Status) ---
-    match /admins/{userId} {
-      allow get: if isValidId(userId) && isOwner(userId);
-      allow list: if false;
-      allow create, update, delete: if false;
+    // --- Collection: /admins/{email} (Administrators add and remove each other; `npm run deploy:rules` adds the owners) ---
+    match /admins/{email} {
+      allow get: if isAdmin() || (isVerifiedUser() && email == ownEmail());
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && email.size() <= 254
+        && email == email.lower()
+        && email.matches('^[^@\\s]+@[^@\\s]+$')
+        && incoming().keys().hasOnly(['addedBy', 'addedAt'])
+        && incoming().addedBy == ownEmail()
+        && incoming().addedAt == request.time;
+
+      // Nobody can remove an owner or themselves, so there is always somebody left
+      allow delete: if isAdmin()
+        && email != ownEmail()
+        && !('owner' in existing());
+
+      allow update: if false;
     }
 
     // --- Collection: /communityReports/{reportId} (DMCA & Content Moderation Queue) ---

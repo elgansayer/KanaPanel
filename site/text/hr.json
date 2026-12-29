@@ -67,7 +67,7 @@
  "Do I need an account?": "Trebam li račun?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Na ovoj web-stranici da: prijavite se putem Googlea. U aplikaciji za Android račun je potreban samo za mrežni AI i za čitanje istih stripova na više uređaja.",
  "Who sees my comics?": "Tko vidi moje stripove?",
- "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Kada prenesete strip na ovu web-stranicu, on se ne prikazuje nikome drugome. Ako označite „Podijeli s drugim čitateljima”, svaki ga prijavljeni čitatelj može otvoriti. Kada zatražite od AI-ja da pročita strip, njegove se stranice šalju na naš poslužitelj i Googleu.",
+ "When you upload a comic to this website, it is not shown to other readers. The people who run KanaPanel can open it, to keep KanaPanel safe and lawful. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Kada prenesete strip na ovu web-stranicu, on se ne prikazuje drugim čitateljima. Voditelji usluge KanaPanel mogu ga otvoriti radi sigurnosti i zakonitosti. Ako označite „Podijeli s drugim čitateljima”, svaki prijavljeni čitatelj moći će ga otvoriti. Kada zatražite od AI-ja čitanje stripa, njegove se stranice šalju na naš poslužitelj i tvrtki Google.",
  "Privacy on the website": "Privatnost na web-stranici",
  "Privacy in the app": "Privatnost u aplikaciji",
  "Terms": "Uvjeti",

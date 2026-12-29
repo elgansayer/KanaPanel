@@ -67,7 +67,7 @@
  "Do I need an account?": "Kontu bat behar al dut?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Webgune honetan, bai: hasi saioa Google bidez. Android aplikazioan, sareko adimen artifizialerako eta gailu batzuetan komiki berak irakurtzeko soilik.",
  "Who sees my comics?": "Nork ikusten ditu nire komikiak?",
- "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Webgune honetara komiki bat igotzean, ez zaio beste inori erakusten. \"Partekatu beste irakurleekin\" markatzen baduzu, saioa hasi duen edozein irakurlek ireki ahal izango du. AAri komiki bat irakurtzeko eskatzen diozunean, orrialdeak gure zerbitzarira eta Google-ra bidaltzen dira.",
+ "When you upload a comic to this website, it is not shown to other readers. The people who run KanaPanel can open it, to keep KanaPanel safe and lawful. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Komiki bat webgune honetara igotzen duzunean, ez zaie beste irakurleei erakusten. KanaPanel kudeatzen duten pertsonek ireki dezakete, KanaPanel segurua eta legezkoa izan dadin. “Partekatu beste irakurleekin” hautatzen baduzu, saioa hasita duen edozein irakurlek ireki ahal izango du. AAri komiki bat irakurtzeko eskatzen diozunean, orrialdeak gure zerbitzarira eta Googleren zerbitzura bidaltzen dira.",
  "Privacy on the website": "Webguneko pribatutasuna",
  "Privacy in the app": "Aplikazioko pribatutasuna",
  "Terms": "Baldintzak",

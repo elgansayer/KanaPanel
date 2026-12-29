@@ -30,7 +30,7 @@ export const StorePrivacyText: React.FC = () => (
     </Section>
     <Section title="AI features">
       <p>
-        When you ask KanaPanel for a translation, a voice or AI reading, that text or those pages go to the KanaPanel server and to Google Gemini. AI-read pages are saved to this device, then deleted from the server. In Options you can choose your phone, another company or your own computer instead.
+        When you ask KanaPanel for a translation, a voice or AI reading, that text or those pages go to the KanaPanel server and to Google Gemini. AI-read pages are saved to this device, then deleted from the server. While they are there, the people who run KanaPanel can open them, to keep KanaPanel safe and lawful. In Options you can choose your phone, another company or your own computer instead.
       </p>
     </Section>
     {CAN_REPORT && (

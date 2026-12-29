@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
-import { allListingsBelongTo } from './communityListings.ts';
+import { allListingsBelongTo, isListedAdministrator } from './communityListings.ts';
 
 test('files are only deletable when every listing of them is by their owner', async (t) => {
   let owners: string[] = [];
@@ -37,4 +37,15 @@ test('files are only deletable when every listing of them is by their owner', as
   assert.equal(await check(), false);
   status = 403;
   await assert.rejects(check());
+
+  // The same pretend Firestore, asked who is an administrator
+  const listed = (email: string) => isListedAdministrator(email, { projectId: 'p', databaseId: 'd', authorization: 'Bearer token' });
+  assert.equal(await listed('a@example.com'), false);
+  status = 404;
+  assert.equal(await listed('a@example.com'), false);
+  status = 200;
+  assert.equal(await listed('A/b@Example.com'), true);
+  assert.equal(asked, 'Bearer token /v1/projects/p/databases/d/documents/admins/a%2Fb%40example.com');
+  status = 500;
+  await assert.rejects(listed('a@example.com'), 'without an answer nobody is told that they have no rights');
 });

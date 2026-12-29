@@ -67,7 +67,7 @@
  "Do I need an account?": "Ar reikia paskyros?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Šioje svetainėje – taip: prisijunkite naudodami „Google“. „Android“ programėlėje paskyros reikia tik norint naudotis internetiniu DI ir skaityti tuos pačius komiksus keliuose įrenginiuose.",
  "Who sees my comics?": "Kas mato mano komiksus?",
- "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Kai įkeliate komiksą į šią svetainę, jis kitiems nerodomas. Jei pažymėsite „Bendrinti su kitais skaitytojais“, jį galės atverti visi prisijungę skaitytojai. Kai paprašote DI perskaityti komiksą, jo puslapiai išsiunčiami į mūsų serverį ir „Google“.",
+ "When you upload a comic to this website, it is not shown to other readers. The people who run KanaPanel can open it, to keep KanaPanel safe and lawful. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Kai įkeliate komiksą į šią svetainę, kiti skaitytojai jo nemato. „KanaPanel“ prižiūrintys asmenys gali jį atidaryti, kad užtikrintų saugumą ir teisėtumą. Jei pažymėsite „Bendrinti su kitais skaitytojais“, jį galės atidaryti visi prisijungę skaitytojai. Kai paprašote DI perskaityti komiksą, jo puslapiai siunčiami į mūsų serverį ir „Google“.",
  "Privacy on the website": "Privatumas svetainėje",
  "Privacy in the app": "Privatumas programėlėje",
  "Terms": "Sąlygos",

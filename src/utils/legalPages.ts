@@ -50,7 +50,7 @@ export function renderNotFoundHtml(): string {
 export function renderPrivacyPolicyHtml(): string {
   return renderLegalLayout(
     'Privacy Policy',
-    'Last updated: 28 December 2026 · For the KanaPanel website at kanapanel.com, made by Elgan Sayer.',
+    'Last updated: 29 December 2026 · For the KanaPanel website at kanapanel.com, made by Elgan Sayer.',
     `
     <section class="card">
       <strong>Summary:</strong> KanaPanel is an open-source comic reader for accessibility and language study. We collect only the minimum account and study data needed to sync your reading progress, vocabulary cards, and comic uploads. We never sell personal data and never display ads.
@@ -60,7 +60,7 @@ export function renderPrivacyPolicyHtml(): string {
     <ul>
       <li><strong>Google Account Information (Sign-In):</strong> The website works only for signed-in readers. When you sign in with Google via Firebase Authentication, we receive your Firebase User ID (UID), display name, verified email address, and profile photo URL. Your email address is never displayed publicly in the Community Gallery.</li>
       <li><strong>Reading &amp; Study Data:</strong> Reading progress, bookmarks, display accessibility preferences (font size, theme, voice speed), and saved Language Island vocabulary/sentence cards are stored privately under your account in Google Cloud Firestore.</li>
-      <li><strong>Uploaded Comics &amp; Community Metadata:</strong> When you upload a PDF, raw comic pages, or pre-processed Python folder, files are processed on our server and kept there, at long unguessable web addresses that we do not publish, until you delete the comic or your account. Any signed-in reader who has an exact address can open that file. If you tick "Share with other readers" when you upload, the title, creator attribution, source link, your public display name, and processed panels become visible to other signed-in readers. It is not ticked unless you tick it.</li>
+      <li><strong>Uploaded Comics &amp; Community Metadata:</strong> When you upload a PDF, raw comic pages, or pre-processed Python folder, files are processed on our server and kept there, at long unguessable web addresses that we do not publish, until you delete the comic or your account. Any signed-in reader who has an exact address can open that file. We also keep your email address with your uploads until you delete them. The people who run KanaPanel can open every uploaded comic, also one that is not shared, and can see who uploaded it. They do this only to keep KanaPanel safe and lawful, and to help you when you ask. If you tick "Share with other readers" when you upload, the title, creator attribution, source link, your public display name, and processed panels become visible to other signed-in readers. It is not ticked unless you tick it.</li>
       <li><strong>Comics Read From a Link:</strong> When you paste a publisher link, our server fetches that episode, credits its author and publisher, and saves the link in your library. The fetched and converted pages are cached on our server without your account details, and other readers who paste the same link may receive the same copy. We do not list them publicly.</li>
       <li><strong>Cloud AI Processing Allowance &amp; Purchases:</strong> We track your Cloud AI comic processing credit balance (1 free conversion + optional one-time top-up packs), stored with a code made from your Google account ID with a secret key, and verified Stripe purchase transaction IDs to fulfill credits and prevent duplicate billing. Payment card numbers are handled exclusively by Stripe and are never seen or stored by KanaPanel.</li>
       <li><strong>Your Own Keys (Optional):</strong> If you use your own key for Google Gemini, OpenAI, Anthropic, OpenRouter, Mistral, DeepSeek, Groq, xAI, ElevenLabs or Microsoft Azure, it is kept in your browser and removed when you sign out. For voices and translations, your browser sends the key and the text straight to that company, under its terms. Only a Gemini key also reaches our server, with the comics you convert; it is passed on to Google, and never saved or logged by us.</li>
@@ -72,7 +72,7 @@ export function renderPrivacyPolicyHtml(): string {
       <li>Authenticate your account and enforce fair per-user Cloud AI quotas (translations, audio pronunciation, and PDF/image OCR).</li>
       <li>Sync your personal reading progress, bookmarks, and Language Island study cards across devices.</li>
       <li>Fulfill one-time Cloud AI processing credit packs and automatically refund credits if OCR processing fails.</li>
-      <li>Respond to community safety reports and copyright / DMCA takedown requests.</li>
+      <li>Check uploaded comics for illegal, harmful or unauthorized material, and respond to community safety reports and copyright / DMCA takedown requests.</li>
     </ul>
 
     <h2>3. Data Sharing &amp; Third-Party Processors</h2>
@@ -138,7 +138,7 @@ export function renderTermsOfUseHtml(): string {
     <p>You can paste a link to an episode that a supported publisher offers free of charge, for your own accessible reading and study. KanaPanel names the author and publisher and links to the original page. It does not open paid episodes and does not add linked comics to the Community Gallery. Rights holders can ask us to block a title at the contact address in the <a href="/privacy">Privacy Policy</a>.</p>
 
     <h2>4. Moderation &amp; DMCA Takedown Policy</h2>
-    <p>Every Community Gallery entry includes a <strong>Report / DMCA</strong> action. Creators can delete their own uploads at any time, and administrators review and remove reported or infringing content promptly.</p>
+    <p>Every Community Gallery entry includes a <strong>Report / DMCA</strong> action. Creators can delete their own uploads at any time, and administrators review and remove reported or infringing content promptly. Administrators can also open uploads that are not shared, and remove those that break these terms.</p>
 
     <h2>5. Cloud AI Credits &amp; Unlimited Local Processing</h2>
     <ul>

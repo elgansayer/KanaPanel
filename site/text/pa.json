@@ -67,7 +67,7 @@
  "Do I need an account?": "ਕੀ ਮੈਨੂੰ ਖਾਤੇ ਦੀ ਲੋੜ ਹੈ?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "ਇਸ ਵੈੱਬਸਾਈਟ 'ਤੇ, ਹਾਂ: Google ਨਾਲ ਸਾਈਨ ਇਨ ਕਰੋ। Android ਐਪ ਵਿੱਚ, ਸਿਰਫ਼ ਔਨਲਾਈਨ AI ਲਈ ਅਤੇ ਵੱਖ-ਵੱਖ ਡਿਵਾਈਸਾਂ 'ਤੇ ਉਹੀ ਕਾਮਿਕਸ ਪੜ੍ਹਨ ਲਈ।",
  "Who sees my comics?": "ਮੇਰੀਆਂ ਕਾਮਿਕਸ ਕੌਣ ਦੇਖ ਸਕਦਾ ਹੈ?",
- "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "ਜਦੋਂ ਤੁਸੀਂ ਇਸ ਵੈੱਬਸਾਈਟ 'ਤੇ ਕੋਈ ਕਾਮਿਕ ਅੱਪਲੋਡ ਕਰਦੇ ਹੋ, ਤਾਂ ਇਹ ਕਿਸੇ ਹੋਰ ਨੂੰ ਨਹੀਂ ਦਿਖਾਈ ਜਾਂਦੀ। ਜੇਕਰ ਤੁਸੀਂ “ਹੋਰ ਪਾਠਕਾਂ ਨਾਲ ਸਾਂਝਾ ਕਰੋ” ਚੁਣਦੇ ਹੋ, ਤਾਂ ਸਾਈਨ-ਇਨ ਕੀਤਾ ਹੋਇਆ ਹਰ ਪਾਠਕ ਇਸਨੂੰ ਖੋਲ੍ਹ ਸਕਦਾ ਹੈ। ਜਦੋਂ ਤੁਸੀਂ AI ਨੂੰ ਕਾਮਿਕ ਪੜ੍ਹਨ ਲਈ ਕਹਿੰਦੇ ਹੋ, ਤਾਂ ਇਸਦੇ ਸਫ਼ੇ ਸਾਡੇ ਸਰਵਰ ਅਤੇ Google ਕੋਲ ਜਾਂਦੇ ਹਨ।",
+ "When you upload a comic to this website, it is not shown to other readers. The people who run KanaPanel can open it, to keep KanaPanel safe and lawful. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "ਜਦੋਂ ਤੁਸੀਂ ਇਸ ਵੈੱਬਸਾਈਟ 'ਤੇ ਕੋਈ ਕਾਮਿਕ ਅੱਪਲੋਡ ਕਰਦੇ ਹੋ, ਤਾਂ ਇਹ ਹੋਰ ਪਾਠਕਾਂ ਨੂੰ ਨਹੀਂ ਦਿਖਾਈ ਜਾਂਦੀ। KanaPanel ਨੂੰ ਸੁਰੱਖਿਅਤ ਅਤੇ ਕਾਨੂੰਨੀ ਰੱਖਣ ਲਈ KanaPanel ਚਲਾਉਣ ਵਾਲੇ ਲੋਕ ਇਸਨੂੰ ਖੋਲ੍ਹ ਸਕਦੇ ਹਨ। ਜੇਕਰ ਤੁਸੀਂ “ਹੋਰ ਪਾਠਕਾਂ ਨਾਲ ਸਾਂਝਾ ਕਰੋ” 'ਤੇ ਨਿਸ਼ਾਨ ਲਗਾਉਂਦੇ ਹੋ, ਤਾਂ ਹਰੇਕ ਸਾਈਨ-ਇਨ ਕੀਤਾ ਪਾਠਕ ਇਸਨੂੰ ਖੋਲ੍ਹ ਸਕਦਾ ਹੈ। ਜਦੋਂ ਤੁਸੀਂ AI ਨੂੰ ਕਾਮਿਕ ਪੜ੍ਹਨ ਲਈ ਕਹਿੰਦੇ ਹੋ, ਤਾਂ ਇਸਦੇ ਸਫ਼ੇ ਸਾਡੇ ਸਰਵਰ ਅਤੇ Google ਕੋਲ ਜਾਂਦੇ ਹਨ।",
  "Privacy on the website": "ਵੈੱਬਸਾਈਟ 'ਤੇ ਪਰਦੇਦਾਰੀ",
  "Privacy in the app": "ਐਪ ਵਿੱਚ ਪਰਦੇਦਾਰੀ",
  "Terms": "ਨਿਯਮ ਅਤੇ ਸ਼ਰਤਾਂ",

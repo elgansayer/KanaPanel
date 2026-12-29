@@ -67,7 +67,7 @@
  "Do I need an account?": "መለያ ያስፈልገኛል?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "በዚህ ድረ-ገጽ ላይ አዎ፦ በGoogle ይግቡ። በAndroid መተግበሪያ ውስጥ ግን ለኦንላይን AI እና ተመሳሳዩን ኮሚክስ በተለያዩ መሣሪያዎች ላይ ለማንበብ ብቻ ያስፈልጋል።",
  "Who sees my comics?": "ኮሚክሴን ማን ሊያየው ይችላል?",
- "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "ኮሚክስ ወደዚህ ድር ጣቢያ ሲሰቅሉ ለማንም አይታይም። “ለሌሎች አንባቢዎች አጋራ” የሚለውን ካበሩ፣ የገቡ አንባቢዎች ሁሉ ሊያነቡት ይችላሉ። AI ኮሚክሱን እንዲያነብ ሲጠይቁ ገጾቹ ወደ አገልጋያችን እና ወደ Google ይላካሉ።",
+ "When you upload a comic to this website, it is not shown to other readers. The people who run KanaPanel can open it, to keep KanaPanel safe and lawful. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "ኮሚክስ ወደዚህ ድረ-ገጽ ሲሰቅሉ ለሌሎች አንባቢዎች አይታይም። የKanaPanel አስተዳዳሪዎች KanaPanel ደህንነቱ የተጠበቀና ሕጋዊ ሆኖ እንዲቀጥል ሊከፍቱት ይችላሉ። «ለሌሎች አንባቢዎች አጋራ» የሚለውን ከመረጡ፣ ማንኛውም የገባ አንባቢ ሊከፍተው ይችላል። AI ኮሚክሱን እንዲያነብ ሲጠይቁ ገጾቹ ወደ አገልጋያችን እና ወደ Google ይላካሉ።",
  "Privacy on the website": "የድረ-ገጹ የግላዊነት ፖሊሲ",
  "Privacy in the app": "የመተግበሪያው የግላዊነት ፖሊሲ",
  "Terms": "ውሎች",

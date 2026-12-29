@@ -67,7 +67,7 @@
  "Do I need an account?": "A më duhet një llogari?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Në këtë faqe interneti, po: hyni me Google. Në aplikacionin Android, vetëm për IA-në në internet dhe për të lexuar të njëjtat komiqe në disa pajisje.",
  "Who sees my comics?": "Kush i sheh komiqet e mia?",
- "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Kur ngarkoni një komik në këtë faqe interneti, ai nuk i shfaqet askujt tjetër. Nëse shënoni \"Ndaj me lexues të tjerë\", çdo lexues i regjistruar mund ta hapë atë. Kur kërkoni nga IA të lexojë një komik, faqet e tij shkojnë në serverin tonë dhe te Google.",
+ "When you upload a comic to this website, it is not shown to other readers. The people who run KanaPanel can open it, to keep KanaPanel safe and lawful. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Kur ngarkoni një komik në këtë faqe interneti, ai nuk u shfaqet lexuesve të tjerë. Personat që menaxhojnë KanaPanel mund ta hapin atë, për ta mbajtur KanaPanel-in të sigurt dhe të ligjshëm. Nëse shënoni opsionin “Ndajeni me lexuesit e tjerë”, çdo lexues i regjistruar mund ta hapë atë. Kur kërkoni që IA të lexojë një komik, faqet e tij dërgohen te serveri ynë dhe te Google.",
  "Privacy on the website": "Privatësia në uebsajt",
  "Privacy in the app": "Privatësia në aplikacion",
  "Terms": "Kushtet",

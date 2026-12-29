@@ -2,14 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { STORE_BUILD } from '../native/storeBuild';
 import { goToAddress, leaveOwnEntry, onPageChange } from './backButton';
 
-export type AppView = 'reader' | 'gallery' | 'island' | 'pipeline';
+export type AppView = 'reader' | 'gallery' | 'island' | 'pipeline' | 'admin';
 
-/** Every address here must also be in `navigateFallbackAllowlist` in vite.config.ts. */
+/** Every address here must also be in `navigateFallbackAllowlist` in vite.config.ts, and outside /app also in server.ts. */
 export const VIEW_PATHS: Record<AppView, string> = {
   reader: '/app',
   gallery: '/app/comics',
   island: '/app/island',
   pipeline: '/app/guide',
+  admin: '/admin',
 };
 
 export function viewFromPath(pathname: string): AppView {

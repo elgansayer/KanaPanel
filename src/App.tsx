@@ -43,7 +43,6 @@ import { formatGoogleSignInError } from './utils/authHelpers';
 import { count, countSettings, reportError, useConsent } from './utils/improve';
 import {
   checkCloudIslandItemExists,
-  checkIsFirestoreAdmin,
   deleteAllUserCloudData,
   deleteCloudBookmark,
   deleteCloudIslandItem,
@@ -153,6 +152,7 @@ import { DEVICE_PREFIX, isInApp, resolveMediaUrl } from './native/devicePaths';
 import { endImageSession, restoreImageSession, startImageSession } from './native/imageSession';
 import { applySystemBars, isNativeApp, onNativeBack } from './native/platform';
 import { useNewVersions } from './utils/appUpdate';
+import { loadAdminRole, type AdminRole } from './services/administrators';
 import { useAppView } from './utils/appView';
 import { holdBack, pressEscape } from './utils/backButton';
 import { AccountMenu } from './components/AccountMenu';
@@ -252,6 +252,7 @@ const LanguageIslandView = lazy(() =>
 const MangaGalleryView = lazy(() =>
   import('./components/MangaGalleryView').then((m) => ({ default: m.MangaGalleryView }))
 );
+const AdminView = lazy(() => import('./components/AdminView').then((m) => ({ default: m.AdminView })));
 const PipelineGuideView = lazy(() =>
   import('./components/PipelineGuideView').then((m) => ({ default: m.PipelineGuideView }))
 );
@@ -308,6 +309,7 @@ const READER_VIEW_STORAGE_KEY = 'kanapanel.reader_view.v1';
 
 /** The phone app's copy of the account's list of comics, so that it opens at once. */
 const ACCOUNT_SERIES_STORAGE_KEY = 'kanapanel.account_series.v1';
+const ADMIN_STORAGE_KEY = 'kanapanel.admin.v1';
 
 /** Places a guest read to, which wait to be added to the account. */
 const PLACES_TO_UPLOAD_STORAGE_KEY = 'kanapanel.places_to_upload.v1';
@@ -322,6 +324,7 @@ const PROFILE_STORAGE_KEYS = [
   ACCOUNT_SERIES_STORAGE_KEY,
   PLACES_TO_UPLOAD_STORAGE_KEY,
   UNSAVED_CONVERSIONS_KEY,
+  ADMIN_STORAGE_KEY,
 ] as const;
 
 function loadSavedProgress(profileId: string) {
@@ -399,19 +402,27 @@ function loadSavedBookmarks(profileId: string): MangaBookmark[] {
   }
 }
 
+/**
+ * Comics from publishers' links stay out of the phone app, because of the rules of Google Play. Only
+ * administrators see them there, to check them. Remembered for a start without a connection.
+ */
+const hidesLinkComics = (profileId: string) =>
+  STORE_BUILD && !readScopedStorage(window.localStorage, ADMIN_STORAGE_KEY, profileId);
+
 function loadAccountSeries(profileId: string): SeriesEntry[] {
   // Without the token the comics would open without pictures
   if (!STORE_BUILD || !Number.isFinite(restoreImageSession(profileId))) return [];
   try {
     const saved = JSON.parse(readScopedStorage(window.localStorage, ACCOUNT_SERIES_STORAGE_KEY, profileId) ?? '[]');
     // Version 1.0.1 also kept the comics from publishers' links here
-    return Array.isArray(saved) ? (saved as SeriesEntry[]).filter((s) => !isPublisherComic(s)) : [];
+    const hides = hidesLinkComics(profileId);
+    return Array.isArray(saved) ? (saved as SeriesEntry[]).filter((s) => !hides || !isPublisherComic(s)) : [];
   } catch {
     return [];
   }
 }
 
-/** Every comic in the account that the phone app may open. Comics from publishers' links stay on the website. */
+/** Every comic in the account that the phone app may open. */
 async function loadAppSeries(uid: string) {
   const items: SeriesEntry[] = [];
   let linkComics = false;
@@ -419,7 +430,7 @@ async function loadAppSeries(uid: string) {
   do {
     const page = await loadUserSeriesPage(uid, { cursor });
     for (const s of page.items) {
-      if (isPublisherComic(s)) linkComics = true;
+      if (hidesLinkComics(uid) && isPublisherComic(s)) linkComics = true;
       else items.push(s);
     }
     cursor = page.nextCursor;
@@ -429,7 +440,16 @@ async function loadAppSeries(uid: string) {
 
 function loadStartScreen(profileId: string) {
   const boot = loadBootSnapshot(profileId);
-  return STORE_BUILD && isPublisherComic({ start_url: boot?.manifest?.source_url }) ? null : boot;
+  return hidesLinkComics(profileId) && isPublisherComic({ start_url: boot?.manifest?.source_url }) ? null : boot;
+}
+
+/** Asks the account whether this reader is an administrator, and remembers it on this device. */
+async function rememberAdmin(user: User): Promise<AdminRole | null> {
+  const role = await loadAdminRole(user);
+  const key = scopedStorageKey(ADMIN_STORAGE_KEY, user.uid);
+  if (role) window.localStorage.setItem(key, role);
+  else window.localStorage.removeItem(key);
+  return role;
 }
 
 function loadCustomSeries(profileId: string): SeriesEntry[] {
@@ -605,8 +625,9 @@ export default function App() {
   const [communitySeriesCursor, setCommunitySeriesCursor] = useState<PageCursor>(null);
   const [communitySeriesHasMore, setCommunitySeriesHasMore] = useState(false);
   const [loadingMoreCommunitySeries, setLoadingMoreCommunitySeries] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const adminCheckedUidRef = useRef<string | null>(null);
+  /** Undefined until it is known. */
+  const [adminRole, setAdminRole] = useState<AdminRole | null | undefined>(undefined);
+  const isAdmin = Boolean(adminRole);
   const [openReports, setOpenReports] = useState<CommunityReportEntry[]>([]);
   const [openReportsCursor, setOpenReportsCursor] = useState<PageCursor>(null);
   const [openReportsHasMore, setOpenReportsHasMore] = useState(false);
@@ -1000,16 +1021,14 @@ export default function App() {
       }
 
       if (!firebaseUser) {
-        adminCheckedUidRef.current = null;
-        setIsAdmin(false);
+        setAdminRole(undefined);
         setOpenReports([]);
         setOpenReportsCursor(null);
         setOpenReportsHasMore(false);
         return;
       }
 
-      adminCheckedUidRef.current = null;
-      setIsAdmin(false);
+      setAdminRole(undefined);
       setProfileReady(false);
     };
 
@@ -1273,6 +1292,8 @@ export default function App() {
       // Without permission to load images the comics would open empty
       Promise.resolve(!STORE_BUILD || startImageSession(user)).then(async (ready) => {
         if (!ready) throw new Error('Images in the account cannot be loaded now.');
+        // Without an answer, what this device remembers stays.
+        if (STORE_BUILD) await rememberAdmin(user).catch(() => null);
         return STORE_BUILD ? loadAppSeries(user.uid) : { ...(await loadUserSeriesPage(user.uid)), linkComics: false };
       }),
       loadUserProgressPage(user.uid),
@@ -1332,26 +1353,25 @@ export default function App() {
     };
   }, [activeView]);
 
-  // 4c. Lazy Admin Check + Paginated Moderation Queue — runs ONLY when Gallery opens (saves 1 read on reader-only sessions)
+  // 4c. What administrators see: their screen, and the reports when it opens
   useEffect(() => {
-    if (STORE_BUILD || activeView !== 'gallery' || !user || !profileReady) return;
-    if (adminCheckedUidRef.current === user.uid) return;
+    if (!user || !profileReady) return;
     let cancelled = false;
-    adminCheckedUidRef.current = user.uid;
-    void checkIsFirestoreAdmin(user.uid)
-      .then((adminFlag) => {
-        if (!cancelled) setIsAdmin(adminFlag);
-      })
-      .catch(() => {
-        if (!cancelled) setIsAdmin(false);
-      });
+    rememberAdmin(user).then(
+      (role) => {
+        if (!cancelled) setAdminRole(role);
+      },
+      () => {
+        if (!cancelled) setAdminRole(null);
+      }
+    );
     return () => {
       cancelled = true;
     };
-  }, [activeView, user, profileReady]);
+  }, [user, profileReady]);
 
   useEffect(() => {
-    if (activeView !== 'gallery' || !isAdmin || !user || !profileReady) return;
+    if (activeView !== 'admin' || !isAdmin || !user || !profileReady) return;
     let cancelled = false;
     void loadOpenCommunityReportsPage()
       .then((page) => {
@@ -4454,29 +4474,42 @@ export default function App() {
               progressBySeries={progressBySeries}
               bookmarks={bookmarks}
               scrapeJobs={scrapeJobs}
-              batchConvertState={batchConvertState}
-              openReports={openReports}
               onSelectSeries={handleSelectSeries}
               onJumpToBookmark={handleJumpToBookmark}
               onReadFromLink={handleReadFromLink}
               onDeleteOwnSeries={handleDeleteOwnSeries}
               onAutoScrapeSeries={handleAutoScrapeSeries}
-              onConvertAllCloud={handleConvertAllCloud}
               onOpenUploadModal={() => openUploadModal()}
               onReportCommunitySeries={(series) => setReportingSeries(series)}
               onDeleteCommunitySeries={handleDeleteCommunitySeries}
-              onResolveModerationReport={handleResolveModerationReport}
               hasMoreCloudSeries={Boolean(user && profileReady && cloudSeriesHasMore)}
               loadingMoreCloudSeries={loadingMoreCloudSeries}
               onLoadMoreCloudSeries={() => void handleLoadMoreCloudSeries()}
               hasMoreCommunitySeries={communitySeriesHasMore}
               loadingMoreCommunitySeries={loadingMoreCommunitySeries}
               onLoadMoreCommunitySeries={() => void handleLoadMoreCommunitySeries()}
-              hasMoreReports={Boolean(isAdmin && user && profileReady && openReportsHasMore)}
+            />
+            )}
+          </Suspense>
+        ) : activeView === 'admin' && user ? (
+          <Suspense
+            fallback={
+              <div className="py-20 text-center text-sm" style={{ color: 'var(--reader-text-muted)' }}>
+                {t('Loading...')}
+              </div>
+            }
+          >
+            <AdminView
+              user={user}
+              role={adminRole}
+              batchConvertState={batchConvertState}
+              openReports={openReports}
+              onConvertAllCloud={handleConvertAllCloud}
+              onResolveModerationReport={handleResolveModerationReport}
+              hasMoreReports={openReportsHasMore}
               loadingMoreReports={loadingMoreReports}
               onLoadMoreReports={() => void handleLoadMoreReports()}
             />
-            )}
           </Suspense>
         ) : activeView === 'pipeline' ? (
           <Suspense
@@ -5032,6 +5065,7 @@ export default function App() {
           user={user}
           onOpenAccount={() => handleOpenAccountLegal('account')}
           onOpenPipelineGuide={() => setActiveView('pipeline')}
+          onOpenAdmin={isAdmin ? () => setActiveView('admin') : undefined}
           onSignOut={() => void handleSignOut()}
           onClose={() => setAccountMenuOpen(false)}
         />

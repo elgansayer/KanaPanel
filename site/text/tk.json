@@ -67,7 +67,7 @@
  "Do I need an account?": "Hasap gerekmi?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Bu web sahypasynda hawa: Google bilen giriň. Android programmasynda bolsa diňe onlaýn AI we şol bir komiksleri birnäçe enjamda okamak üçin gerek.",
  "Who sees my comics?": "Meniň komikslerimi kim görýär?",
- "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Bu web sahypasyna komiks ýükläniňizde, ol başga hiç kime görkezilmeýär. Eger «Başga okyjylar bilen paýlaş» diýen belligi belleseňiz, ulgama giren her bir okyjy ony açyp biler. Komiksi okamak üçin AI-a ýüzlenseňiz, onuň sahypalary biziň serwerimize we Google-a iberilýär.",
+ "When you upload a comic to this website, it is not shown to other readers. The people who run KanaPanel can open it, to keep KanaPanel safe and lawful. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Bu web sahypasyna komiks ýükläniňizde, ol beýleki okyjylara görkezilmeýär. KanaPanel-i howpsuz we kanuny ýagdaýda saklamak üçin, ony dolandyrýan adamlar açyp bilerler. Eger “Beýleki okyjylar bilen paýlaş” diýeni belleseňiz, ulgama giren her bir okyjy ony açyp biler. AI-dan komiksi okamagy haýyş edeniňizde, onuň sahypalary biziň serwerimize we Google-a iberilýär.",
  "Privacy on the website": "Web sahypasyndaky gizlinlik",
  "Privacy in the app": "Programmadaky gizlinlik",
  "Terms": "Şertler",

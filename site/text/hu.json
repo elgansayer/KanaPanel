@@ -67,7 +67,7 @@
  "Do I need an account?": "Szükséges fiók?",
  "On this website, yes: sign in with Google. In the Android app, only for the online AI and for reading the same comics on several devices.": "Ezen a weboldalon igen: jelentkezzen be Google-fiókkal. Az Android-alkalmazásban csak az online MI használatához szükséges, illetve ahhoz, hogy ugyanazokat a képregényeket több eszközön is olvashassa.",
  "Who sees my comics?": "Ki láthatja a képregényeimet?",
- "When you upload a comic to this website, it is not shown to anybody else. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Amikor feltölt egy képregényt erre a webhelyre, azt senki más nem láthatja. Ha bejelöli a „Megosztás más olvasókkal” lehetőséget, minden bejelentkezett olvasó megnyithatja. Amikor megkéri az MI-t a képregény feldolgozására, az oldalai eljutnak a szerverünkhöz és a Google-hoz.",
+ "When you upload a comic to this website, it is not shown to other readers. The people who run KanaPanel can open it, to keep KanaPanel safe and lawful. If you tick “Share with other readers”, every signed-in reader can open it. When you ask AI to read a comic, its pages go to our server and to Google.": "Ha képregényt tölt fel erre a weboldalra, azt más olvasók nem láthatják. A KanaPanel üzemeltetői megnyithatják a biztonság és a jogszerűség fenntartása érdekében. Ha bejelöli a „Megosztás más olvasókkal” lehetőséget, minden bejelentkezett olvasó megnyithatja. Amikor megkéri az MI-t a képregény elolvasására, annak oldalai eljutnak a szerverünkre és a Google rendszerébe.",
  "Privacy on the website": "Adatvédelem a weboldalon",
  "Privacy in the app": "Adatvédelem az alkalmazásban",
  "Terms": "Feltételek",

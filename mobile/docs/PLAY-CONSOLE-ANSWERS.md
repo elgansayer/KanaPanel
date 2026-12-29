@@ -57,6 +57,20 @@ app downloads those pages and sends nothing extra, so no data type is added. The
 a comic from a publisher link, and it does not list or open the comics that a reader added from such
 links on the website (`isPublisherComic`). They stay on the website.
 
+### For the next version after 1.5.0: the Administration screen
+
+Administrators (the owner, and people the owner adds) get **Administration** in the account menu. It lists the comics that
+readers uploaded, with the uploader's email address, to remove harmful or unlawful ones, and shows the reports. Only
+administrators also see, in the app, the comics that they added to their own account from publishers' links, to check them.
+For everybody else nothing changes: the app neither lists nor opens such comics.
+
+Before sending that version for review:
+
+- Data safety: add the purpose **Fraud prevention, security, and compliance** to email address, photos, and files and docs.
+- App access: say in the sign-in details that an Administration screen exists for the people who run KanaPanel, and that it
+  shows only moderation of uploaded comics. The test account for reviewers is not an administrator. Do not make it one
+  unless Google asks, because it would show reviewers other people's email addresses.
+
 ### Added on 26 December 2026 for version 1.1.0
 
 `com.google.mlkit:translate` and `com.google.mlkit:genai-prompt` send Google diagnostics, never the
@@ -127,7 +141,7 @@ advertising ID in them, and nothing is stored on the device by PostHog.
 
 - Every translation the app shows has a **Report** button (a flag), whoever's AI made it. Google Play asks
   for reporting inside the app. A signed-in reader sends the report with one tap (Firestore collection
-  `aiReports`, shown to administrators under My comics). Without an account, the app offers to sign in or to
+  `aiReports`, shown to administrators on their Administration screen). Without an account, the app offers to sign in or to
   write an email.
 - Labelled as AI-made in the store listing: the icon, the feature graphic, and every screenshot that shows the
   example comic.
