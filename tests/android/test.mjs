@@ -117,7 +117,7 @@ try {
   await nav('My comics').click();
   await id('comic-language').selectOption('th');
   const galleryCount = gallery.filter((comic) => comic.language === 'th').length;
-  await page.getByRole('status').getByText(`${galleryCount} comics found.`, { exact: true }).waitFor();
+  await page.getByRole('status').filter({ hasText: new RegExp(`^${galleryCount} comics found[.]$`) }).waitFor();
   await phone.tap(page, id('comic-free-lost-hat-th').getByRole('button').first());
   await counter('1/5');
   await phone.tap(page, id('panel-bubble-hotspot-1-1'));

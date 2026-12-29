@@ -1162,7 +1162,7 @@ try {
   await phone.getByRole('button', { name: 'My comics' }).last().click();
   await phone.getByTestId('comic-language').selectOption('ar');
   const arGalleryCount = gallery.filter((comic) => comic.language === 'ar').length;
-  await phone.getByRole('status').getByText(`${arGalleryCount} comics found.`, { exact: true }).waitFor();
+  await phone.getByRole('status').filter({ hasText: new RegExp(`^${arGalleryCount} comics found[.]$`) }).waitFor();
   await fitsPage('free-comics');
   await phone.getByTestId('gallery-card-free-lost-hat-ar').getByRole('button').first().click();
   await counter(phone, '1 / 5');
@@ -1217,7 +1217,7 @@ try {
   // The free comics need no account, and no answer from the server
   await guest.getByTestId('comic-language').selectOption('bn');
   const bnGalleryCount = gallery.filter((comic) => comic.language === 'bn').length;
-  await guest.getByRole('status').getByText(`${bnGalleryCount} comics found.`, { exact: true }).waitFor();
+  await guest.getByRole('status').filter({ hasText: new RegExp(`^${bnGalleryCount} comics found[.]$`) }).waitFor();
   await fits(guest, 'app-free-comics');
   await guest.getByTestId('comic-free-lost-hat-bn').getByRole('button').first().click();
   const bangla = guest.getByTestId('dialogue-text').first();
