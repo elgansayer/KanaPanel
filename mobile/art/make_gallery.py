@@ -203,10 +203,11 @@ def hello_cat():
 
 
 def three_fish():
-    fish_layout = [(0, -20, .9), (-56, -41, .71), (65, -31, .7)]
+    fish_layout = [[(0, -23, .86)], [(-68, -22, .49), (62, -26, .49)],
+                   [(-94, -18, .35), (0, -34, .35), (94, -18, .35)]]
     home = room() + window(658, 75)
     for count, x, scale in [(1, 665, 1.0), (2, 570, 1.1), (3, 490, 1.2)]:
-        food = ''.join(fish(*p) for p in fish_layout[:count])
+        food = ''.join(fish(*p) for p in fish_layout[count - 1])
         yield home + girl(785, 530, .92, gesture="reach") + cat(340, 633, scale) + bowl(x, 935, 1.13, food), (674, 530)
     yield home + girl(760, 530, mood="up") + cat(430, 595, 1.16) + bowl(573, 943, 1.17, fish(0, -20, .82)), (641, 542)
     yield room("#f6d7c3") + cat(621, 480, 1.4, "happy") + bowl(570, 934, 1.5, bones(-60, 0, .47) + bones(8, -25, .52) + bones(70, 0, .47)), (474, 535)
@@ -227,7 +228,7 @@ def cat_in_box():
     yield home + box(370, 900, .75) + girl(720, 568, .94, "up"), (609, 571)
     yield room() + girl(799, 540, .93, "calm", "point") + table(413, 664, 430), (682, 548)
     yield room() + table(549, 595, 374) + girl(447, 654, .87, "up", "reach"), (340, 655)
-    yield home + cubby(550, 889, 1, cat(550, 876, .96)), (454, 850)
+    yield home + cubby(550, 889, 1, cat(550, 869, .96)), (454, 850)
     yield home + girl(748, 550, 1.0) + cubby(479, 884, 1, cat(479, 693, 1.24, "happy")), (622, 550)
 
 
