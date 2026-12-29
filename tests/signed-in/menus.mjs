@@ -101,7 +101,7 @@ async function walk(language) {
   await close();
 
   // --- A comic, as whole pages and panel by panel ---
-  await tab.getByTestId('comic-language').selectOption('ja');
+  await tab.getByTestId('comic-language-ja').click();
   await tab.getByTestId('gallery-card-free-lost-hat-ja').getByRole('button').first().click();
   await tab.getByTestId('dialogue-text').first().waitFor();
   await tab.evaluate(() => scrollTo(0, 0));
@@ -192,7 +192,7 @@ async function changeLetters() {
     ['ar', ['أوه، إنها تمطر.', 'rtl'], { latin: ['uh, innaha tumtir.', 'ar-Latn'] }],
   ]) {
     await tab.goto(`${site}/app/comics`);
-    await tab.getByTestId('comic-language').selectOption(comic);
+    await tab.getByTestId(`comic-language-${comic}`).click();
     await tab.getByTestId(`gallery-card-free-rainy-day-cat-${comic.toLowerCase()}`).getByRole('button').first().click();
     await shows(own[0], comic, own[1]);
     await tab.waitForFunction(() => getComputedStyle(document.querySelector('article img')).opacity === '1');
@@ -246,7 +246,7 @@ async function changeLetters() {
   await tab.waitForTimeout(2500);
   await tab.evaluate(() => { for (const key of Object.keys(localStorage)) if (key !== 'test_reader') localStorage.removeItem(key); });
   await tab.goto(`${site}/app/comics`);
-  await tab.getByTestId('comic-language').selectOption('ko');
+  await tab.getByTestId('comic-language-ko').click();
   await tab.getByTestId('gallery-card-free-rainy-day-cat-ko').getByRole('button').first().click();
   await shows('eo, biga one.', 'ko-Latn', 'ltr');
   const savedStyle = await line.getByRole('button').nth(1).evaluate(el => {

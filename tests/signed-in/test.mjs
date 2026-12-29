@@ -1159,7 +1159,7 @@ try {
   await phone.keyboard.press('Escape');
   await phone.keyboard.press('Escape'); // the text first, then the full screen
   await phone.getByRole('button', { name: 'My comics' }).last().click();
-  await phone.getByTestId('comic-language').selectOption('ar');
+  await phone.getByTestId('comic-language-ar').click();
   await phone.getByRole('status').filter({ hasText: '3 comics found.' }).waitFor();
   await fitsPage('free-comics');
   await phone.getByTestId('gallery-card-free-lost-hat-ar').getByRole('button').first().click();
@@ -1213,7 +1213,7 @@ try {
   await guest.getByRole('heading', { name: 'My comics' }).waitFor();
   await fits(guest, 'app-my-comics');
   // The free comics need no account, and no answer from the server
-  await guest.getByTestId('comic-language').selectOption('bn');
+  await guest.getByTestId('comic-language-bn').click();
   await guest.getByRole('status').filter({ hasText: '3 comics found.' }).waitFor();
   await fits(guest, 'app-free-comics');
   await guest.getByTestId('comic-free-lost-hat-bn').getByRole('button').first().click();
