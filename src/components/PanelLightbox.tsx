@@ -3,6 +3,7 @@ import { createPortal, flushSync } from 'react-dom';
 import { RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { PanelData, ReaderSettings } from '../types/reader';
 import { resolveMediaUrl } from '../native/devicePaths';
+import { belowKana, dialogueWords } from './ComicLine';
 import { shownLine } from '../utils/comicLine';
 import { textDirection } from '../utils/languages';
 import { fitPanel, type Size } from '../utils/panelFit';
@@ -163,6 +164,7 @@ export const PanelLightbox: React.FC<PanelLightboxProps> = ({ panel, panelNumber
             <div className="pt-2 space-y-2">
               {panel.dialogues.map((d, idx) => {
                 const { words, lang } = shownLine(d, settings);
+                const kana = belowKana(d, { ...settings, showRomaji: false }, lang);
                 return (
                   <p
                     key={`lb-d-${idx}`}
@@ -172,7 +174,13 @@ export const PanelLightbox: React.FC<PanelLightboxProps> = ({ panel, panelNumber
                     style={{ fontFamily: getFontCssFamily(settings.fontFamily, lang) }}
                   >
                     {settings.showSpeakerLabels && d.speaker_id ? `${t(d.speaker_id)}: ` : ''}
-                    {words.map((word) => word.text + (word.spaceAfter ? ' ' : '')).join('')}
+                    {dialogueWords(words, settings, lang).map(({ content, style, spaceAfter }, i) => (
+                      <React.Fragment key={i}>
+                        <span style={{ ...style, color: style.color && '#80efff' }}>{content}</span>
+                        {spaceAfter ? ' ' : ''}
+                      </React.Fragment>
+                    ))}
+                    {kana && <span className="block" lang="ja" style={{ fontSize: settings.pronunciationSize }}>{kana}</span>}
                   </p>
                 );
               })}

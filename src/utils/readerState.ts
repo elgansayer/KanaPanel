@@ -35,6 +35,10 @@ export const MAX_READ_CHAPTERS = 500;
 
 export const DEFAULT_SETTINGS: ReaderSettings = {
   fontSize: 28,
+  kanaReading: 'off',
+  wordSpacing: 'original',
+  wordBoundaries: 'off',
+  pronunciationSize: 19,
   translationScale: 1.2,
   lineHeight: 'relaxed',
   letterSpacing: 'wide',
@@ -205,11 +209,20 @@ export function sanitizeSettings(raw: unknown): ReaderSettings {
     return { ...DEFAULT_SETTINGS };
   }
   const obj = raw as Record<string, unknown>;
+  const fontSize = clampFontSize(typeof obj.fontSize === 'number' ? obj.fontSize : DEFAULT_SETTINGS.fontSize);
+  const translationScale = clampTranslationScale(
+    typeof obj.translationScale === 'number' ? obj.translationScale : DEFAULT_SETTINGS.translationScale
+  );
   return {
-    fontSize: clampFontSize(typeof obj.fontSize === 'number' ? obj.fontSize : DEFAULT_SETTINGS.fontSize),
-    translationScale: clampTranslationScale(
-      typeof obj.translationScale === 'number' ? obj.translationScale : DEFAULT_SETTINGS.translationScale
-    ),
+    fontSize,
+    translationScale,
+    kanaReading: obj.kanaReading === 'above' || obj.kanaReading === 'below' ? obj.kanaReading : 'off',
+    wordSpacing: obj.wordSpacing === 'small' || obj.wordSpacing === 'wide' ? obj.wordSpacing : 'original',
+    wordBoundaries: obj.wordBoundaries === 'alternate' || obj.wordBoundaries === 'underline' ? obj.wordBoundaries : 'off',
+    // Older versions sized the pronunciation from both other sliders.
+    pronunciationSize: typeof obj.pronunciationSize === 'number' && Number.isFinite(obj.pronunciationSize)
+      ? Math.max(13, Math.min(64, Math.round(obj.pronunciationSize)))
+      : scalePx(Math.max(15, Math.round(fontSize * 0.56)), translationScale, 13, 44),
     lineHeight: VALID_LINE_HEIGHTS.has(obj.lineHeight as LineHeightId)
       ? (obj.lineHeight as LineHeightId)
       : DEFAULT_SETTINGS.lineHeight,

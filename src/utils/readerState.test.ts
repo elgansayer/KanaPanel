@@ -350,3 +350,16 @@ test('Japanese fonts and letter spacing are not forced on other scripts', () => 
   assert.equal(letterSpacingFor({ letterSpacing: 'wider' }, 'ar'), 'normal');
   assert.notEqual(letterSpacingFor({ letterSpacing: 'wider' }, 'th'), 'normal');
 });
+
+test('legacy reading size is preserved once, then independent of translation and dialogue', () => {
+  const previous = sanitizeSettings({ fontSize: 42, translationScale: 1.5 });
+  assert.equal(previous.pronunciationSize, 36);
+  assert.equal(previous.kanaReading, 'off');
+  assert.equal(previous.wordBoundaries, 'off');
+  assert.equal(previous.wordSpacing, 'original');
+  const changed = sanitizeSettings({ ...previous, kanaReading: 'above', wordBoundaries: 'alternate',
+    wordSpacing: 'wide', pronunciationSize: 25 });
+  assert.equal(translationPx(changed), translationPx(previous));
+  assert.deepEqual(sanitizeSettings(JSON.parse(JSON.stringify(changed))), changed);
+  assert.equal(sanitizeSettings({ ...changed, fontSize: 75, translationScale: 2 }).pronunciationSize, 25);
+});
