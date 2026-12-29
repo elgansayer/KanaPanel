@@ -44,7 +44,7 @@ export const AdminQueue: React.FC<AdminQueueProps> = ({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <ShieldAlert className="w-5 h-5 shrink-0" aria-hidden="true" />
-          <h2 className="text-base font-bold tabular-nums">
+          <h2 id="admin-reports-heading" className="text-base font-bold tabular-nums">
             Reports about shared comics ({openReports.length} open)
           </h2>
         </div>
