@@ -3,6 +3,8 @@
 // `|` is where a line in the bubble ends; it is not part of the text. Languages without spaces between words have
 // their words in `words`. Japanese has them as [as printed, in kana, in Latin letters, in English].
 
+import { CAT_STORIES } from "./cat-stories.mjs";
+
 export const LANGUAGES = ['ja', 'en', 'th', 'bn', 'hi', 'ar', 'es', 'ko', 'zh-Hans', 'fr'];
 
 export const STORIES = [
@@ -231,4 +233,5 @@ export const STORIES = [
       },
     ],
   },
+  ...CAT_STORIES,
 ];

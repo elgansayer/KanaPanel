@@ -181,5 +181,615 @@
     "language": "fr",
     "english": "Where Is My Hat?",
     "title": "Où est mon chapeau ?"
+  },
+  {
+    "slug": "free-hello-cat-ja",
+    "language": "ja",
+    "english": "Hello, Cat!",
+    "title": "ねこちゃん、こんにちは！",
+    "reading": "ねこちゃん こんにちは"
+  },
+  {
+    "slug": "free-hello-cat-en",
+    "language": "en",
+    "english": "Hello, Cat!",
+    "title": "Hello, Cat!"
+  },
+  {
+    "slug": "free-hello-cat-th",
+    "language": "th",
+    "english": "Hello, Cat!",
+    "title": "สวัสดี เจ้าแมว!"
+  },
+  {
+    "slug": "free-hello-cat-bn",
+    "language": "bn",
+    "english": "Hello, Cat!",
+    "title": "হ্যালো, বিড়াল!"
+  },
+  {
+    "slug": "free-hello-cat-hi",
+    "language": "hi",
+    "english": "Hello, Cat!",
+    "title": "नमस्ते, बिल्ली!"
+  },
+  {
+    "slug": "free-hello-cat-ar",
+    "language": "ar",
+    "english": "Hello, Cat!",
+    "title": "مرحبًا يا قط!"
+  },
+  {
+    "slug": "free-hello-cat-es",
+    "language": "es",
+    "english": "Hello, Cat!",
+    "title": "¡Hola, gato!"
+  },
+  {
+    "slug": "free-hello-cat-ko",
+    "language": "ko",
+    "english": "Hello, Cat!",
+    "title": "안녕, 고양이야!"
+  },
+  {
+    "slug": "free-hello-cat-zh-hans",
+    "language": "zh-Hans",
+    "english": "Hello, Cat!",
+    "title": "你好，小猫！"
+  },
+  {
+    "slug": "free-hello-cat-fr",
+    "language": "fr",
+    "english": "Hello, Cat!",
+    "title": "Bonjour, petit chat !"
+  },
+  {
+    "slug": "free-three-fish-ja",
+    "language": "ja",
+    "english": "Three Fish",
+    "title": "魚が三びき",
+    "reading": "さかな が さんびき"
+  },
+  {
+    "slug": "free-three-fish-en",
+    "language": "en",
+    "english": "Three Fish",
+    "title": "Three Fish"
+  },
+  {
+    "slug": "free-three-fish-th",
+    "language": "th",
+    "english": "Three Fish",
+    "title": "ปลาสามตัว"
+  },
+  {
+    "slug": "free-three-fish-bn",
+    "language": "bn",
+    "english": "Three Fish",
+    "title": "তিনটি মাছ"
+  },
+  {
+    "slug": "free-three-fish-hi",
+    "language": "hi",
+    "english": "Three Fish",
+    "title": "तीन मछलियाँ"
+  },
+  {
+    "slug": "free-three-fish-ar",
+    "language": "ar",
+    "english": "Three Fish",
+    "title": "ثلاث سمكات"
+  },
+  {
+    "slug": "free-three-fish-es",
+    "language": "es",
+    "english": "Three Fish",
+    "title": "Tres peces"
+  },
+  {
+    "slug": "free-three-fish-ko",
+    "language": "ko",
+    "english": "Three Fish",
+    "title": "물고기 세 마리"
+  },
+  {
+    "slug": "free-three-fish-zh-hans",
+    "language": "zh-Hans",
+    "english": "Three Fish",
+    "title": "三条鱼"
+  },
+  {
+    "slug": "free-three-fish-fr",
+    "language": "fr",
+    "english": "Three Fish",
+    "title": "Trois poissons"
+  },
+  {
+    "slug": "free-red-blue-ja",
+    "language": "ja",
+    "english": "The Red Ball",
+    "title": "赤いボール",
+    "reading": "あかい ぼーる"
+  },
+  {
+    "slug": "free-red-blue-en",
+    "language": "en",
+    "english": "The Red Ball",
+    "title": "The Red Ball"
+  },
+  {
+    "slug": "free-red-blue-th",
+    "language": "th",
+    "english": "The Red Ball",
+    "title": "ลูกบอลสีแดง"
+  },
+  {
+    "slug": "free-red-blue-bn",
+    "language": "bn",
+    "english": "The Red Ball",
+    "title": "লাল বল"
+  },
+  {
+    "slug": "free-red-blue-hi",
+    "language": "hi",
+    "english": "The Red Ball",
+    "title": "लाल गेंद"
+  },
+  {
+    "slug": "free-red-blue-ar",
+    "language": "ar",
+    "english": "The Red Ball",
+    "title": "الكرة الحمراء"
+  },
+  {
+    "slug": "free-red-blue-es",
+    "language": "es",
+    "english": "The Red Ball",
+    "title": "La pelota roja"
+  },
+  {
+    "slug": "free-red-blue-ko",
+    "language": "ko",
+    "english": "The Red Ball",
+    "title": "빨간 공"
+  },
+  {
+    "slug": "free-red-blue-zh-hans",
+    "language": "zh-Hans",
+    "english": "The Red Ball",
+    "title": "红色的球"
+  },
+  {
+    "slug": "free-red-blue-fr",
+    "language": "fr",
+    "english": "The Red Ball",
+    "title": "La balle rouge"
+  },
+  {
+    "slug": "free-cat-in-box-ja",
+    "language": "ja",
+    "english": "In the Box",
+    "title": "箱の中",
+    "reading": "はこ の なか"
+  },
+  {
+    "slug": "free-cat-in-box-en",
+    "language": "en",
+    "english": "In the Box",
+    "title": "In the Box"
+  },
+  {
+    "slug": "free-cat-in-box-th",
+    "language": "th",
+    "english": "In the Box",
+    "title": "ในกล่อง"
+  },
+  {
+    "slug": "free-cat-in-box-bn",
+    "language": "bn",
+    "english": "In the Box",
+    "title": "বাক্সের ভেতর"
+  },
+  {
+    "slug": "free-cat-in-box-hi",
+    "language": "hi",
+    "english": "In the Box",
+    "title": "डिब्बे में"
+  },
+  {
+    "slug": "free-cat-in-box-ar",
+    "language": "ar",
+    "english": "In the Box",
+    "title": "داخل الصندوق"
+  },
+  {
+    "slug": "free-cat-in-box-es",
+    "language": "es",
+    "english": "In the Box",
+    "title": "En la caja"
+  },
+  {
+    "slug": "free-cat-in-box-ko",
+    "language": "ko",
+    "english": "In the Box",
+    "title": "상자 안"
+  },
+  {
+    "slug": "free-cat-in-box-zh-hans",
+    "language": "zh-Hans",
+    "english": "In the Box",
+    "title": "在盒子里"
+  },
+  {
+    "slug": "free-cat-in-box-fr",
+    "language": "fr",
+    "english": "In the Box",
+    "title": "Dans la boîte"
+  },
+  {
+    "slug": "free-water-please-ja",
+    "language": "ja",
+    "english": "Water, Please",
+    "title": "お水をください",
+    "reading": "おみず を ください"
+  },
+  {
+    "slug": "free-water-please-en",
+    "language": "en",
+    "english": "Water, Please",
+    "title": "Water, Please"
+  },
+  {
+    "slug": "free-water-please-th",
+    "language": "th",
+    "english": "Water, Please",
+    "title": "ขอน้ำหน่อย"
+  },
+  {
+    "slug": "free-water-please-bn",
+    "language": "bn",
+    "english": "Water, Please",
+    "title": "একটু জল দাও"
+  },
+  {
+    "slug": "free-water-please-hi",
+    "language": "hi",
+    "english": "Water, Please",
+    "title": "पानी दीजिए"
+  },
+  {
+    "slug": "free-water-please-ar",
+    "language": "ar",
+    "english": "Water, Please",
+    "title": "ماء من فضلك"
+  },
+  {
+    "slug": "free-water-please-es",
+    "language": "es",
+    "english": "Water, Please",
+    "title": "Agua, por favor"
+  },
+  {
+    "slug": "free-water-please-ko",
+    "language": "ko",
+    "english": "Water, Please",
+    "title": "물 주세요"
+  },
+  {
+    "slug": "free-water-please-zh-hans",
+    "language": "zh-Hans",
+    "english": "Water, Please",
+    "title": "请给我水"
+  },
+  {
+    "slug": "free-water-please-fr",
+    "language": "fr",
+    "english": "Water, Please",
+    "title": "De l’eau, s’il te plaît"
+  },
+  {
+    "slug": "free-cat-clock-ja",
+    "language": "ja",
+    "english": "Momo’s Clock",
+    "title": "ももの時計",
+    "reading": "もも の とけい"
+  },
+  {
+    "slug": "free-cat-clock-en",
+    "language": "en",
+    "english": "Momo’s Clock",
+    "title": "Momo’s Clock"
+  },
+  {
+    "slug": "free-cat-clock-th",
+    "language": "th",
+    "english": "Momo’s Clock",
+    "title": "นาฬิกาของโมโมะ"
+  },
+  {
+    "slug": "free-cat-clock-bn",
+    "language": "bn",
+    "english": "Momo’s Clock",
+    "title": "মোমোর ঘড়ি"
+  },
+  {
+    "slug": "free-cat-clock-hi",
+    "language": "hi",
+    "english": "Momo’s Clock",
+    "title": "मोमो की घड़ी"
+  },
+  {
+    "slug": "free-cat-clock-ar",
+    "language": "ar",
+    "english": "Momo’s Clock",
+    "title": "ساعة مومو"
+  },
+  {
+    "slug": "free-cat-clock-es",
+    "language": "es",
+    "english": "Momo’s Clock",
+    "title": "El reloj de Momo"
+  },
+  {
+    "slug": "free-cat-clock-ko",
+    "language": "ko",
+    "english": "Momo’s Clock",
+    "title": "모모의 시계"
+  },
+  {
+    "slug": "free-cat-clock-zh-hans",
+    "language": "zh-Hans",
+    "english": "Momo’s Clock",
+    "title": "桃桃的钟"
+  },
+  {
+    "slug": "free-cat-clock-fr",
+    "language": "fr",
+    "english": "Momo’s Clock",
+    "title": "L’horloge de Momo"
+  },
+  {
+    "slug": "free-cat-goes-left-ja",
+    "language": "ja",
+    "english": "Left, Right, Fish!",
+    "title": "左、右、魚！",
+    "reading": "ひだり みぎ さかな"
+  },
+  {
+    "slug": "free-cat-goes-left-en",
+    "language": "en",
+    "english": "Left, Right, Fish!",
+    "title": "Left, Right, Fish!"
+  },
+  {
+    "slug": "free-cat-goes-left-th",
+    "language": "th",
+    "english": "Left, Right, Fish!",
+    "title": "ซ้าย ขวา เจอปลา!"
+  },
+  {
+    "slug": "free-cat-goes-left-bn",
+    "language": "bn",
+    "english": "Left, Right, Fish!",
+    "title": "বাঁ, ডান, মাছ!"
+  },
+  {
+    "slug": "free-cat-goes-left-hi",
+    "language": "hi",
+    "english": "Left, Right, Fish!",
+    "title": "बाएँ, दाएँ, मछली!"
+  },
+  {
+    "slug": "free-cat-goes-left-ar",
+    "language": "ar",
+    "english": "Left, Right, Fish!",
+    "title": "يسار، يمين، سمكة!"
+  },
+  {
+    "slug": "free-cat-goes-left-es",
+    "language": "es",
+    "english": "Left, Right, Fish!",
+    "title": "¡Izquierda, derecha, pescado!"
+  },
+  {
+    "slug": "free-cat-goes-left-ko",
+    "language": "ko",
+    "english": "Left, Right, Fish!",
+    "title": "왼쪽, 오른쪽, 생선!"
+  },
+  {
+    "slug": "free-cat-goes-left-zh-hans",
+    "language": "zh-Hans",
+    "english": "Left, Right, Fish!",
+    "title": "左转，右转，有鱼！"
+  },
+  {
+    "slug": "free-cat-goes-left-fr",
+    "language": "fr",
+    "english": "Left, Right, Fish!",
+    "title": "À gauche, à droite, du poisson !"
+  },
+  {
+    "slug": "free-fish-shop-ja",
+    "language": "ja",
+    "english": "Fish for Sale",
+    "title": "魚屋さん",
+    "reading": "さかなやさん"
+  },
+  {
+    "slug": "free-fish-shop-en",
+    "language": "en",
+    "english": "Fish for Sale",
+    "title": "Fish for Sale"
+  },
+  {
+    "slug": "free-fish-shop-th",
+    "language": "th",
+    "english": "Fish for Sale",
+    "title": "ร้านขายปลา"
+  },
+  {
+    "slug": "free-fish-shop-bn",
+    "language": "bn",
+    "english": "Fish for Sale",
+    "title": "মাছের দোকান"
+  },
+  {
+    "slug": "free-fish-shop-hi",
+    "language": "hi",
+    "english": "Fish for Sale",
+    "title": "मछली की दुकान"
+  },
+  {
+    "slug": "free-fish-shop-ar",
+    "language": "ar",
+    "english": "Fish for Sale",
+    "title": "متجر السمك"
+  },
+  {
+    "slug": "free-fish-shop-es",
+    "language": "es",
+    "english": "Fish for Sale",
+    "title": "La pescadería"
+  },
+  {
+    "slug": "free-fish-shop-ko",
+    "language": "ko",
+    "english": "Fish for Sale",
+    "title": "생선 가게"
+  },
+  {
+    "slug": "free-fish-shop-zh-hans",
+    "language": "zh-Hans",
+    "english": "Fish for Sale",
+    "title": "鱼店"
+  },
+  {
+    "slug": "free-fish-shop-fr",
+    "language": "fr",
+    "english": "Fish for Sale",
+    "title": "La poissonnerie"
+  },
+  {
+    "slug": "free-windy-day-cat-ja",
+    "language": "ja",
+    "english": "The Cat on a Windy Day",
+    "title": "風の日のねこ",
+    "reading": "かぜ の ひ の ねこ"
+  },
+  {
+    "slug": "free-windy-day-cat-en",
+    "language": "en",
+    "english": "The Cat on a Windy Day",
+    "title": "The Cat on a Windy Day"
+  },
+  {
+    "slug": "free-windy-day-cat-th",
+    "language": "th",
+    "english": "The Cat on a Windy Day",
+    "title": "แมวในวันลมแรง"
+  },
+  {
+    "slug": "free-windy-day-cat-bn",
+    "language": "bn",
+    "english": "The Cat on a Windy Day",
+    "title": "ঝোড়ো দিনের বিড়াল"
+  },
+  {
+    "slug": "free-windy-day-cat-hi",
+    "language": "hi",
+    "english": "The Cat on a Windy Day",
+    "title": "तेज़ हवा में बिल्ली"
+  },
+  {
+    "slug": "free-windy-day-cat-ar",
+    "language": "ar",
+    "english": "The Cat on a Windy Day",
+    "title": "القط في يوم عاصف"
+  },
+  {
+    "slug": "free-windy-day-cat-es",
+    "language": "es",
+    "english": "The Cat on a Windy Day",
+    "title": "El gato en un día de viento"
+  },
+  {
+    "slug": "free-windy-day-cat-ko",
+    "language": "ko",
+    "english": "The Cat on a Windy Day",
+    "title": "바람 부는 날의 고양이"
+  },
+  {
+    "slug": "free-windy-day-cat-zh-hans",
+    "language": "zh-Hans",
+    "english": "The Cat on a Windy Day",
+    "title": "刮风天的小猫"
+  },
+  {
+    "slug": "free-windy-day-cat-fr",
+    "language": "fr",
+    "english": "The Cat on a Windy Day",
+    "title": "Le chat un jour de vent"
+  },
+  {
+    "slug": "free-sleepy-cat-ja",
+    "language": "ja",
+    "english": "Momo’s Day",
+    "title": "ももの一日",
+    "reading": "もも の いちにち"
+  },
+  {
+    "slug": "free-sleepy-cat-en",
+    "language": "en",
+    "english": "Momo’s Day",
+    "title": "Momo’s Day"
+  },
+  {
+    "slug": "free-sleepy-cat-th",
+    "language": "th",
+    "english": "Momo’s Day",
+    "title": "หนึ่งวันของโมโมะ"
+  },
+  {
+    "slug": "free-sleepy-cat-bn",
+    "language": "bn",
+    "english": "Momo’s Day",
+    "title": "মোমোর একদিন"
+  },
+  {
+    "slug": "free-sleepy-cat-hi",
+    "language": "hi",
+    "english": "Momo’s Day",
+    "title": "मोमो का दिन"
+  },
+  {
+    "slug": "free-sleepy-cat-ar",
+    "language": "ar",
+    "english": "Momo’s Day",
+    "title": "يوم مومو"
+  },
+  {
+    "slug": "free-sleepy-cat-es",
+    "language": "es",
+    "english": "Momo’s Day",
+    "title": "El día de Momo"
+  },
+  {
+    "slug": "free-sleepy-cat-ko",
+    "language": "ko",
+    "english": "Momo’s Day",
+    "title": "모모의 하루"
+  },
+  {
+    "slug": "free-sleepy-cat-zh-hans",
+    "language": "zh-Hans",
+    "english": "Momo’s Day",
+    "title": "桃桃的一天"
+  },
+  {
+    "slug": "free-sleepy-cat-fr",
+    "language": "fr",
+    "english": "Momo’s Day",
+    "title": "La journée de Momo"
   }
 ]
