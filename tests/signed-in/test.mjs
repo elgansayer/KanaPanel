@@ -1230,6 +1230,7 @@ try {
   await guest.getByRole('status').filter({ hasText: '3 comics found.' }).waitFor();
   assert.equal(await guest.getByTestId('comic-free-lost-hat-en').count(), 0);
   await guest.reload();
+  await guest.getByRole('button', { name: 'My comics' }).click();
   await banglaPill.and(guest.locator('[aria-pressed="true"]')).waitFor();
   await fits(guest, 'app-free-comics');
   await guest.getByTestId('comic-free-lost-hat-bn').getByRole('button').first().click();
