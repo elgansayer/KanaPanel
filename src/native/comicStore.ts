@@ -241,7 +241,7 @@ export async function uploadDeviceComic(uid: string, comic: SavedComic) {
   const { series, manifest } = comic;
   const form = new FormData();
   const paths: string[] = [];
-  form.set('seriesSlug', series.series_slug.startsWith('device-') ? series.series_slug : `device-${series.series_slug}`);
+  form.set('seriesSlug', `device-${series.series_slug}`);
   form.set('englishTitle', series.english_title);
   form.set('originalAuthor', series.original_author ?? '');
   form.set('startUrl', series.start_url);
