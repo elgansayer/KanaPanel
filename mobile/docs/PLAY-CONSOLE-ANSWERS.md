@@ -57,7 +57,7 @@ app downloads those pages and sends nothing extra, so no data type is added. The
 a comic from a publisher link, and it does not list or open the comics that a reader added from such
 links on the website (`isPublisherComic`). They stay on the website.
 
-### For the next version after 1.5.0: the Administration screen
+### For version 1.6.0: the Administration screen
 
 Administrators (the owner, and people the owner adds) get **Administration** in the account menu. It lists the comics that
 readers uploaded, with the uploader's email address, to remove harmful or unlawful ones, and shows the reports. Only

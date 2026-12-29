@@ -28,6 +28,9 @@ changes can only be sent together.
       store name, texts and pictures and the data safety answers. It took the place of 1.4.0 (10400), which was never
       sent. The new content rating, without "In-app purchases", was added later that day, so the review started again
       with 10 changes. See [PLAY-CONSOLE-ANSWERS.md](PLAY-CONSOLE-ANSWERS.md).
+- [ ] 1.6.0 (10600), with the Administration screen, is built and tested but **not uploaded**. It waits for Google's answer
+      about 1.5.0 and for the owner's word. Before sending it, change the answers in
+      [PLAY-CONSOLE-ANSWERS.md](PLAY-CONSOLE-ANSWERS.md), "For version 1.6.0".
 - [ ] 12 testers stay opted in for 14 days in a row. Then apply for production.
 
 ## Selling in the app ended on 28 December 2026
@@ -66,6 +69,7 @@ changesNotSentForReview must not be set", so an API upload can send everything t
 | 1.3.0 (10300) | `82cd5452212e8f022a2cc1553880fae0fa3eaef1f930fe3fc959695f4b1e6852` |
 | 1.4.0 (10400) | `d16d7683472cdea8c43c00b6e9aa319d7bbd6ca5cec91ebece1b0b4767ac5669` |
 | 1.5.0 (10500) | `45f7118e4378c193bf680323297e88edb9ee8d1b83bac8830dac1a9603a92694` |
+| 1.6.0 (10600) | `f59d4fee9f03a3d8776d74fcef8d2e2c6acf87c2eec224dfcc416b11056b6861` |
 
 Copies are in `~/.config/kanapanel/`.
 
@@ -164,3 +168,13 @@ same test on Android 15. Neither build has Google's payment library or the billi
 and the app shows no link and no price.
 
 Not tested: as for 1.3.0.
+
+## Tested on 1.6.0 (10600)
+
+`npm run test:android`: the exact bundle, as one APK, on Android 15, and the debug build on Android 17. The first run on
+Android 17 stopped at the free Thai comic, because the list was drawn again just before the tap; the second run passed.
+
+`npm run test:signed-in`: with the app's web part, an administrator opens the Administration screen, sees an upload with its
+pictures, and sees link comics under My comics. After the rights are taken away, both are gone. A normal reader sees neither.
+
+Not tested: as for 1.3.0, and the Administration screen on a real phone with a real Google account.

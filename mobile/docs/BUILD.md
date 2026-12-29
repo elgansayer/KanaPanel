@@ -10,7 +10,7 @@ The application ID on both stores is `app.kanapanel.reader`.
   pipeline guide and card payments. Vite replaces those components with stubs, so their code is
   not in the bundle.
 - It does not show comics that a reader added on the website from a publisher's link. Their own comics
-  from the account do open.
+  from the account do open. Only administrators see their link comics, to check them.
 - Like the website, it contains only KanaPanel's own free comics: short stories in ten languages, in
   `public/gallery/`. `npm run gallery` draws them from `mobile/art/gallery-stories.mjs` and writes their list,
   `src/gallery.json`. They open without an account and without a connection. Never add somebody else's comic.
