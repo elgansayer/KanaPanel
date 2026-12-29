@@ -200,7 +200,9 @@ async function changeLetters() {
     for (const [letters, [text, lang]] of Object.entries(others)) {
       await tab.getByTestId('chapter-more-btn').click();
       await fits(tab, `letters-more-${comic}`);
-      await tab.getByTestId(`letters-${letters}`).click();
+      const choice = tab.getByTestId(`letters-${letters}`);
+      if (await choice.count()) await choice.click();
+      else await tab.keyboard.press('Escape'); // The menu omits the current choice.
       await shows(text, lang, 'ltr');
       if (comic === 'ja' && letters === 'printed') {
         await tab.getByRole('button', { name: 'Options', exact: true }).first().click();
@@ -226,7 +228,10 @@ async function changeLetters() {
     // Thai ends in Latin letters, which would also carry over to the next (Arabic) comic.
     if (comic === 'th') {
       await tab.getByTestId('chapter-more-btn').click();
-      await tab.getByTestId('letters-printed').click();
+      await tab.getByTestId('chapter-more').waitFor();
+      const printed = tab.getByTestId('letters-printed');
+      if (await printed.count()) await printed.click();
+      else await tab.keyboard.press('Escape');
       await shows(own[0], comic, own[1]);
     }
     // Each script change restarts the account save timer. Let the final choice reach the account.
