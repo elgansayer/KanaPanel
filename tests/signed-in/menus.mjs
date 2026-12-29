@@ -215,6 +215,8 @@ async function changeLetters() {
         const rain = line.locator('button').filter({ has: tab.locator('ruby') });
         assert.equal(await rain.locator('rt').innerText(), 'あめ');
         assert.equal(await rain.locator('rt').evaluate(el => getComputedStyle(el).fontSize), '31px');
+        assert.equal(await rain.evaluate(el => getComputedStyle(el).textDecorationLine), 'underline');
+        await tab.waitForTimeout(2500); // Let the account save before the next full navigation.
         await rain.tap();
         await tab.getByTestId('inspect-kana').waitFor();
         await tab.keyboard.press('Escape');
