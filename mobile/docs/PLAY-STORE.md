@@ -10,10 +10,10 @@
 | Internal test | <https://play.google.com/apps/internaltest/4700935305817789270> (only the owner's two addresses) |
 | Testers' group | <https://groups.google.com/g/kanapanel-testers> (anyone can join) |
 
-## State on 28 December 2026
+## State on 29 December 2026
 
-**1.2.0 (10200) is live on the closed test (Alpha)** and on the internal testing track, for all countries, with
-the testers' group and TesterBee's group. The 14 days of the closed test run from 27 December 2026 to
+**1.5.0 (10500) is live on the closed test (Alpha)**, for all countries, with the testers' group and TesterBee's group.
+Internal testing has 1.6.0 (10600). The 14 days of the closed test run from 27 December 2026 to
 10 January 2027.
 
 A new version on the closed test does not start the 14 days again: Google counts how long testers stay opted in.
@@ -24,12 +24,11 @@ While a content rating or data safety change waits, the console switches *Save f
 changes can only be sent together.
 
 - [x] Google published 1.2.0 on the closed test, with its store text, content rating and data safety answers.
-- [ ] 1.5.0 (10500) for the closed test. It sells nothing. Submitted for review on 28 December 2026 together with the new
-      store name, texts and pictures and the data safety answers. It took the place of 1.4.0 (10400), which was never
-      sent. The new content rating, without "In-app purchases", was added later that day, so the review started again
-      with 10 changes. See [PLAY-CONSOLE-ANSWERS.md](PLAY-CONSOLE-ANSWERS.md).
-- [ ] 1.6.0 (10600), with the Administration screen, is built and tested but **not uploaded**. It waits for Google's answer
-      about 1.5.0 and for the owner's word. Before sending it, change the answers in
+- [x] Google published 1.5.0 (10500), which sells nothing, on the closed test on 28 December 2026, with the new store name,
+      texts, pictures, data safety answers and content rating.
+- [x] 1.6.0 (10600), with the Administration screen, is on internal testing since 29 December 2026. Only the owner is in
+      that group.
+- [ ] 1.6.0 for the closed test needs the owner's word. Before sending it, change the answers in
       [PLAY-CONSOLE-ANSWERS.md](PLAY-CONSOLE-ANSWERS.md), "For version 1.6.0".
 - [ ] 12 testers stay opted in for 14 days in a row. Then apply for production.
 
