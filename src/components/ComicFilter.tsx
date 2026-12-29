@@ -19,7 +19,8 @@ export function useComicFilter(
   );
   const [showAll, setShowAll] = useState(false);
   const reading = series.find((comic) => comic.series_slug === activeSeriesSlug);
-  const defaultLanguage = preferredLanguage || (reading && seriesLanguage(reading)) || readerLanguage;
+  const initialLanguage = (reading && seriesLanguage(reading)) || readerLanguage;
+  const defaultLanguage = preferredLanguage || initialLanguage;
   const language = showAll ? '' : defaultLanguage;
   const setLanguage = (code: string) => {
     setShowAll(!code);
@@ -29,24 +30,24 @@ export function useComicFilter(
     }
   };
   const found = useMemo(() => findComics(series, language, words), [series, language, words]);
-  const languages = useMemo(
-    () => [defaultLanguage, ...comicLanguages(series, readerLanguage).filter((code) => code !== defaultLanguage)],
-    [series, readerLanguage, defaultLanguage],
-  );
+  const languages = useMemo(() => {
+    const available = comicLanguages(series, initialLanguage);
+    return available.includes(defaultLanguage) ? available : [defaultLanguage, ...available];
+  }, [series, initialLanguage, defaultLanguage]);
   return { words, setWords, language, setLanguage, languages, found, active: Boolean(words.trim()) };
 }
 
 export const ComicFilter: React.FC<{ filter: ReturnType<typeof useComicFilter> }> = ({ filter }) => (
   <div role="search" aria-label={t('Find comics')} className="space-y-3">
     <div role="group" aria-label={t('Language')} data-testid="comic-language" className="flex flex-wrap gap-2">
-      {[...filter.languages, ''].map((code) => (
+      {['', ...filter.languages].map((code) => (
         <button
           key={code}
           type="button"
           aria-pressed={filter.language === code}
           data-testid={`comic-language-${code || 'all'}`}
           onClick={() => filter.setLanguage(code)}
-          className={`button !rounded-full min-w-0 max-w-full break-words ${filter.language === code ? 'button-main' : ''}`}
+          className={`button rounded-full! min-w-0 max-w-full break-words ${filter.language === code ? 'button-main' : ''}`}
         >
           {code ? languageLabel(code) : t('All')}
         </button>

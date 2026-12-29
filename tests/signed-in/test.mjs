@@ -1212,9 +1212,25 @@ try {
   await guest.getByRole('button', { name: 'My comics' }).click();
   await guest.getByRole('heading', { name: 'My comics' }).waitFor();
   await fits(guest, 'app-my-comics');
-  // The free comics need no account, and no answer from the server
-  await guest.getByTestId('comic-language-bn').click();
+  // A new reader sees one language, and All is available when they want a wider search.
+  const englishPill = guest.getByTestId('comic-language-en');
+  const allPill = guest.getByTestId('comic-language-all');
+  const banglaPill = guest.getByTestId('comic-language-bn');
+  const banglaComic = guest.getByTestId('comic-free-lost-hat-bn');
+  await englishPill.and(guest.locator('[aria-pressed="true"]')).waitFor();
+  await guest.getByTestId('comic-free-lost-hat-en').waitFor();
+  assert.equal(await banglaComic.count(), 0);
+  await allPill.click();
+  await allPill.and(guest.locator('[aria-pressed="true"]')).waitFor();
+  await guest.getByTestId('more-free-comics').click();
+  await banglaComic.waitFor();
+
+  // The free comics need no account, and no answer from the server.
+  await banglaPill.click();
   await guest.getByRole('status').filter({ hasText: '3 comics found.' }).waitFor();
+  assert.equal(await guest.getByTestId('comic-free-lost-hat-en').count(), 0);
+  await guest.reload();
+  await banglaPill.and(guest.locator('[aria-pressed="true"]')).waitFor();
   await fits(guest, 'app-free-comics');
   await guest.getByTestId('comic-free-lost-hat-bn').getByRole('button').first().click();
   const bangla = guest.getByTestId('dialogue-text').first();
