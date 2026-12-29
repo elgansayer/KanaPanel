@@ -170,13 +170,13 @@ export const PanelLightbox: React.FC<PanelLightboxProps> = ({ panel, panelNumber
                     key={`lb-d-${idx}`}
                     lang={lang}
                     dir={textDirection(lang)}
-                    className="reader-dialogue text-lg sm:text-xl leading-relaxed text-[#FFE600]"
+                    className="reader-dialogue text-lg sm:text-xl leading-relaxed text-[#FFE600] [--reader-word-alt:#80efff]"
                     style={{ fontFamily: getFontCssFamily(settings.fontFamily, lang) }}
                   >
                     {settings.showSpeakerLabels && d.speaker_id ? `${t(d.speaker_id)}: ` : ''}
                     {dialogueWords(words, settings, lang).map(({ content, style, spaceAfter }, i) => (
                       <React.Fragment key={i}>
-                        <span style={{ ...style, color: style.color && '#80efff' }}>{content}</span>
+                        <span style={style}>{content}</span>
                         {spaceAfter ? ' ' : ''}
                       </React.Fragment>
                     ))}

@@ -202,6 +202,23 @@ async function changeLetters() {
       await fits(tab, `letters-more-${comic}`);
       await tab.getByTestId(`letters-${letters}`).click();
       await shows(text, lang, 'ltr');
+      if (comic === 'ja' && letters === 'printed') {
+        await tab.getByRole('button', { name: 'Options', exact: true }).first().click();
+        const options = tab.getByRole('dialog');
+        await options.getByTestId('options-text').click();
+        for (const [group, name] of [['Kana reading', 'Above kanji'], ['Word spacing', 'Wide'], ['Word boundaries', 'Underline']]) {
+          await options.getByRole('group', { name: group }).getByRole('button', { name, exact: true }).press('Enter');
+        }
+        await options.getByRole('slider', { name: 'Pronunciation size' }).fill('31');
+        await tab.keyboard.press('Escape');
+        await tab.keyboard.press('Escape');
+        const rain = line.locator('button').filter({ has: tab.locator('ruby') });
+        assert.equal(await rain.locator('rt').innerText(), 'あめ');
+        assert.equal(await rain.locator('rt').evaluate(el => getComputedStyle(el).fontSize), '31px');
+        await rain.tap();
+        await tab.getByTestId('inspect-kana').waitFor();
+        await tab.keyboard.press('Escape');
+      }
       await line.scrollIntoViewIfNeeded();
       await fits(tab, `letters-${lang}`);
     }
@@ -229,6 +246,12 @@ async function changeLetters() {
   await tab.getByTestId('comic-language').selectOption('ko');
   await tab.getByTestId('gallery-card-free-rainy-day-cat-ko').getByRole('button').first().click();
   await shows('eo, biga one.', 'ko-Latn', 'ltr');
+  const savedStyle = await line.getByRole('button').nth(1).evaluate(el => {
+    const style = getComputedStyle(el);
+    return [style.textDecorationLine, parseFloat(style.marginInlineEnd) / parseFloat(style.fontSize)];
+  });
+  assert.deepEqual(savedStyle, ['underline', 0.5]);
+  assert.equal(await below.evaluate(el => getComputedStyle(el).fontSize), '31px');
   await context.close();
   step('comics can be shown in kana, kanji, Latin letters and zhuyin, with every word to tap, and the account keeps the choice');
 }

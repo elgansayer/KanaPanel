@@ -17,9 +17,11 @@ export function dialogueWords(words: ShownWord[], settings: ReaderSettings, lang
   const gap = settings.wordSpacing === 'wide' ? 0.5 : settings.wordSpacing === 'small' ? 0.2 : 0;
   return words.map(({ text, word, isPunctuation, spaceAfter }, i) => {
     const known = !isPunctuation && word !== null;
-    const alternate = known && count++ % 2 === 1 && settings.wordBoundaries === 'alternate';
+    const alternate = known && count % 2 === 1 && settings.wordBoundaries === 'alternate';
+    if (known) count++;
     const next = words[i + 1];
-    const spaced = gap && known && next?.word && !next.isPunctuation;
+    // Keep a comma against its word. If a space follows it, widen that gap instead.
+    const spaced = gap && next?.word && !next.isPunctuation && (known || (isPunctuation && spaceAfter && count > 0));
     const ruby = known && lang === JAPANESE && settings.kanaReading === 'above' && rubyReading(text, word.kana);
     const content = ruby ? (
       <>{ruby.before}<ruby>{ruby.base}<rt style={{ fontSize: settings.pronunciationSize, letterSpacing: 'normal' }}>{ruby.sound}</rt></ruby>{ruby.after}</>
@@ -98,7 +100,7 @@ export const ComicLine: React.FC<ComicLineProps> = ({
           return (
             <React.Fragment key={i}>
               {isPunctuation ? (
-                <span>{content}</span>
+                <span style={style}>{content}</span>
               ) : (
                 <button
                   type="button"
