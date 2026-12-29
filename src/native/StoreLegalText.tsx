@@ -25,12 +25,12 @@ export const StorePrivacyText: React.FC = () => (
     </Section>
     <Section title="When you sign in with Google">
       <p>
-        We receive your name, email address, profile photo and account ID. Your settings, reading progress, bookmarks and saved words sync to your private account. Comics you add here stay on this device. Your own comics already in your account can be read here too.
+        We receive your name, email address, profile photo and account ID. Your settings, reading progress, bookmarks and saved words sync to your private account. New comics you add while signed in are saved to your account and can be read on your other devices. Uploaded comics stay on our server until you delete them from your account.
       </p>
     </Section>
     <Section title="AI features">
       <p>
-        When you ask KanaPanel for a translation, a voice or AI reading, that text or those pages go to the KanaPanel server and to Google Gemini. AI-read pages are saved to this device, then deleted from the server. While they are there, the people who run KanaPanel can open them, to keep KanaPanel safe and lawful. In Options you can choose your phone, another company or your own computer instead.
+        When you ask KanaPanel for a translation, a voice or AI reading, that text or those pages go to the KanaPanel server and to Google Gemini. AI-read pages are saved to this device and synced to your account. The temporary conversion copy is then removed. While pages are on our server, the people who run KanaPanel can open them, to keep KanaPanel safe and lawful. In Options you can choose your phone, another company or your own computer instead.
       </p>
     </Section>
     {CAN_REPORT && (

@@ -43,17 +43,16 @@ no data type either. The free comics are files of the app: opening them sends no
 |---|---|
 | Name, email address, user IDs | App functionality, account management |
 | Photos (profile photo; comic pages sent for AI reading) | App functionality, account management |
-| Files and docs (comic files sent for AI reading) | App functionality |
+| Files and docs (comic files synced to an account or sent for AI reading) | App functionality |
 | App interactions (reading progress, bookmarks, conversion count) | App functionality |
 | Other user-generated content (saved words; text sent for translation or audio; reported translations) | App functionality |
 
 "Shared: No" relies on Google Cloud, Firebase and Gemini acting as service providers for the app.
 
-Version 1.0.1 and later delete the server copy of AI-read pages once they are saved on the device, and
-account deletion removes anything left. Version 1.0.0 used temporary server storage instead.
+When a reader adds a comic while signed in, the app uploads the comic and its title to the KanaPanel server for account sync. The server keeps the account copy until the reader deletes it or deletes their account. The temporary AI conversion copy is removed after saving the finished pages.
 
 Signed-in readers can also open the readable chapters saved to their own account on the website. The
-app downloads those pages and sends nothing extra, so no data type is added. The app still cannot add
+app downloads those pages when they are opened. The app still cannot add
 a comic from a publisher link, and it does not list or open the comics that a reader added from such
 links on the website (`isPublisherComic`). They stay on the website.
 

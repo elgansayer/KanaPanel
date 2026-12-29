@@ -145,6 +145,7 @@ import {
   deleteProfileComics,
   findDeviceComics,
   moveGuestComics,
+  uploadDeviceComic,
   type SavedComic,
 } from './native/comicStore';
 import { comicName, GALLERY_COMICS, seriesLanguage } from './utils/gallery';
@@ -1265,10 +1266,8 @@ export default function App() {
   }, [authReady, user]);
 
   useEffect(() => {
-    let hiddenAt = Date.now();
     const onChange = () => {
-      if (document.hidden) hiddenAt = Date.now();
-      else if (Date.now() - hiddenAt > 30_000) {
+      if (!document.hidden) {
         galleryCloudLoadedRef.current = false;
         setLibraryVisit((n) => n + 1);
       }
@@ -1276,6 +1275,10 @@ export default function App() {
     document.addEventListener('visibilitychange', onChange);
     return () => document.removeEventListener('visibilitychange', onChange);
   }, []);
+
+  useEffect(() => {
+    if (activeView === 'gallery') galleryCloudLoadedRef.current = false;
+  }, [activeView]);
 
   // 4. Account comics: read when the library opens, or at once when there is nothing else to read.
   // The phone app has no other list of them, so it always asks.
@@ -1331,7 +1334,7 @@ export default function App() {
       cancelled = true;
       if (!done) galleryCloudLoadedRef.current = false;
     };
-  }, [needsCloudLibrary, libraryVisit, authReady, user, profileReady]);
+  }, [activeView, needsCloudLibrary, libraryVisit, authReady, user, profileReady]);
 
   // 4b. Public Community Gallery query — runs when Gallery opens (or for guests too!) so everyone sees everyone's uploads
   useEffect(() => {
@@ -3590,7 +3593,37 @@ export default function App() {
   );
 
   const handleComicSaved = useCallback(
-    ({ series, manifest: savedManifest, chapter }: SavedComic) => {
+    async (comic: SavedComic) => {
+      const { series, manifest: savedManifest, chapter } = comic;
+      if (user && profileReady) {
+        try {
+          const upload = await uploadDeviceComic(user.uid, comic);
+          const accountSeries: SeriesEntry = {
+            ...series,
+            source_site: 'upload',
+            manifest_url: upload.manifestUrl,
+            cover_image_url: upload.coverImageUrl,
+            is_custom: false,
+          };
+          await publishUserSeriesAndChaptersAtomic(user.uid, accountSeries, upload.chapters.map((item) => ({
+            chapter_id: item.chapter_id,
+            chapter_number: item.chapter_number,
+            title: item.title,
+            title_kana: item.title_kana,
+            panel_count: item.panels.length,
+            data_url: item.data_url,
+            source_uri: item.source_uri,
+            has_spaced_kana: item.panels.some((panel) => panel.dialogues.length > 0),
+          })));
+          setCloudSeries((previous) => [
+            ...previous.filter((item) => item.series_slug !== series.series_slug),
+            accountSeries,
+          ]);
+        } catch (error) {
+          console.warn('Comic account upload failed:', error);
+          setActionNotice({ message: t('Upload failed.') });
+        }
+      }
       setCustomSeries((prev) => [...prev.filter((s) => s.series_slug !== series.series_slug), series]);
       // Replaced chapters must not open from their old copies
       void clearSeriesCaches(series.series_slug, activeProfileId);
@@ -3605,7 +3638,7 @@ export default function App() {
       setActiveView('reader');
       window.scrollTo({ top: 0, behavior: 'auto' });
     },
-    [activeProfileId]
+    [activeProfileId, user, profileReady]
   );
 
   const handleDeleteComic = useCallback(
