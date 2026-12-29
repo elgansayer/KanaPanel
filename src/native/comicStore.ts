@@ -252,15 +252,15 @@ export async function uploadDeviceComic(uid: string, comic: SavedComic) {
   };
   for (const summary of manifest.chapters) {
     const url = summary.data_url;
-    if (!url?.startsWith(DEVICE_PREFIX)) throw new Error('Missing device chapter.');
+    if (!url?.startsWith(DEVICE_PREFIX)) throw new Error(t('Upload failed.'));
     const chapter = imagesBeside(url, JSON.parse(await disk.read(url.slice(DEVICE_PREFIX.length))) as ChapterData);
     const pictures = new Map<string, string>();
     for (const { image_url } of chapter.panels) {
       if (pictures.has(image_url)) continue;
       const local = resolveAppFileUrl(image_url);
-      if (!local) throw new Error('Missing device image.');
+      if (!local) throw new Error(t('Upload failed.'));
       const response = await fetch(local);
-      if (!response.ok) throw new Error('Could not read device image.');
+      if (!response.ok) throw new Error(t('Upload failed.'));
       const name = `page_${paths.length + 1}.${extensionOf(image_url)}`;
       append(`${chapter.chapter_id}/${name}`, await response.blob());
       pictures.set(image_url, name);
@@ -271,7 +271,7 @@ export async function uploadDeviceComic(uid: string, comic: SavedComic) {
   form.set('relativePaths', JSON.stringify(paths));
 
   const current = auth.currentUser;
-  if (current?.uid !== uid) throw new Error('Account changed during upload.');
+  if (current?.uid !== uid) throw new Error(t('Upload failed.'));
   const token = await current.getIdToken();
   const response = await fetch(resolveApiUrl('/api/upload/processed'), {
     method: 'POST',
