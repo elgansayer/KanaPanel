@@ -155,6 +155,8 @@ try {
   await words().waitFor({ state: 'detached' });
   back();
   await nav('My comics').click({ timeout: 5000 });
+  // The Thai filter survives a restart. Show imported comics in other languages too.
+  await id('comic-language-all').click();
   await id('comic-rainy-day-cat').getByRole('button').first().click();
   await counter('2/5');
   // The app opens the comic that was read last, and reading is going to another panel
@@ -209,6 +211,12 @@ try {
     await fits(`the first screen in ${language} at 200% text`);
     await nav(messages['My comics']).click();
     await fits(`My comics in ${language} at 200% text`);
+    await nav(messages['Add a comic']).click();
+    await page.getByText(messages['Add from a link'], { exact: true }).click();
+    await page.locator('input[type=url]').waitFor();
+    await fits(`adding a link in ${language} at 200% text`);
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
     await phone.tap(page, page.locator(`[data-testid="comic-free-lost-hat-${language}"]`).getByRole('button').first());
     // A picture that is on the phone is there at once, and must not stay behind "Loading"
     await page.waitForFunction(() => [...document.querySelectorAll('article img')].some((i) => i.src.includes('/gallery/') && getComputedStyle(i).opacity === '1'));
