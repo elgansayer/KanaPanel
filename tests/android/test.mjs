@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { sampleComicZip } from '../../mobile/store/sample-comic.mjs';
 import { APP, SCREENS, startEmulator } from '../../mobile/store/emulator.mjs';
 import gallery from '../../src/gallery.json' with { type: 'json' };
 
@@ -75,7 +76,24 @@ try {
   await page.getByRole('dialog').waitFor({ state: 'detached' });
   step('a damaged comic file is refused with a message');
 
-  await phone.addSampleComic(page);
+  if (Number(api) === 35) {
+    const url = 'https://comics.example/rainy-day-cat.kanapanel.zip';
+    const body = Buffer.from(await sampleComicZip());
+    await page.route(url, (route) => route.fulfill({
+      contentType: 'application/zip', headers: { 'Access-Control-Allow-Origin': '*' }, body,
+    }));
+    await nav(/Add (a )?comic/).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByText('Add from a link').click();
+    await dialog.locator('input[type=url]').fill(url);
+    await dialog.getByRole('button', { name: 'Read this link' }).click();
+    await dialog.getByText('1 chapter found').waitFor();
+    await dialog.getByRole('button', { name: 'Add comic' }).click();
+    await id('open-chapters-btn').waitFor();
+    step('a direct comic link opens the downloaded comic without signing in');
+  } else {
+    await phone.addSampleComic(page);
+  }
   if (!(await id('panel-lab-counter').count())) await nav(/Panel Lab/).click();
   await counter('1/5');
   await phone.tap(page, id('panel-bubble-hotspot-1-1'));
@@ -137,6 +155,8 @@ try {
   await words().waitFor({ state: 'detached' });
   back();
   await nav('My comics').click({ timeout: 5000 });
+  // The Thai filter survives a restart. Show imported comics in other languages too.
+  await id('comic-language-all').click();
   await id('comic-rainy-day-cat').getByRole('button').first().click();
   await counter('2/5');
   // The app opens the comic that was read last, and reading is going to another panel
@@ -191,6 +211,12 @@ try {
     await fits(`the first screen in ${language} at 200% text`);
     await nav(messages['My comics']).click();
     await fits(`My comics in ${language} at 200% text`);
+    await nav(messages['Add a comic']).click();
+    await page.getByText(messages['Add from a link'], { exact: true }).click();
+    await page.locator('input[type=url]').waitFor();
+    await fits(`adding a link in ${language} at 200% text`);
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
     await phone.tap(page, page.locator(`[data-testid="comic-free-lost-hat-${language}"]`).getByRole('button').first());
     // A picture that is on the phone is there at once, and must not stay behind "Loading"
     await page.waitForFunction(() => [...document.querySelectorAll('article img')].some((i) => i.src.includes('/gallery/') && getComputedStyle(i).opacity === '1'));

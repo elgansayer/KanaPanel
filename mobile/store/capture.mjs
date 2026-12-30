@@ -142,7 +142,15 @@ async function pictures(size) {
   await page.evaluate(() => scrollTo(0, 0));
   await take(page, 'comics', 'Bring your own comics and read them offline');
   await id(page, 'comic-language-th').click();
-  await phone.tap(page, id(page, 'comic-free-lost-hat-th').getByRole('button').first());
+  // On tablets the bottom navigation can cover the centre of a partially visible card.
+  const comic = id(page, 'comic-free-lost-hat-th').getByRole('button').first();
+  await comic.evaluate((button) => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await phone.tap(page, comic);
+  // The reader replaces the previous comic's controls when the new pages arrive.
+  await page.waitForFunction(() => [...document.images].some(
+    (image) => image.src.includes('/gallery/free-lost-hat-th/') && image.naturalWidth > 300
+  ));
+  await settle(page);
   await firstWords(page);
   await options(page, 'text', (dialog) => dialog.getByTestId('show-showTranslation').click());
   await take(page, 'languages', 'Comics in any language, translated into yours');

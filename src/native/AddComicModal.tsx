@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { ImagePlus, LogIn } from 'lucide-react';
+import { ImagePlus, Link, LogIn } from 'lucide-react';
+import { downloadComic } from './downloadComic';
 import { Sheet } from '../components/Sheet';
 import { getFirebaseAuthHeaders } from '../firebase';
 import type { ChapterData, CloudQuotaStatus } from '../types/reader';
@@ -84,6 +85,8 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
   onClose,
 }) => {
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const [link, setLink] = useState('');
+  const [downloading, setDownloading] = useState(false);
   const [method, setMethod] = useState<Method>(initialMethod);
   const [files, setFiles] = useState<File[]>([]);
   const [processed, setProcessed] = useState<ProcessedComic | null>(null);
@@ -157,10 +160,10 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     }
   };
 
-  const pickFiles = (list: FileList | null) => {
+  const pickFiles = (list: FileList | File[] | null, reading = method) => {
     setError(null);
     if (!list || list.length === 0) return;
-    if (method === 'processed') {
+    if (reading === 'processed') {
       void pickProcessed(list[0]);
       return;
     }
@@ -172,9 +175,46 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
       return;
     }
     // Only AI reading can open a PDF. Nothing is sent before the reader presses Add comic.
-    setPdfNote(method === 'plain' && pdfs.length > 0);
+    setPdfNote(reading === 'plain' && pdfs.length > 0);
     if (pdfs.length > 0) setMethod('ai');
     setFiles(pdfs.length > 0 ? pdfs : sortPages(images));
+  };
+
+  const openLink = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (busy || !link.trim()) return;
+    setError(null);
+    setBusy(true);
+    setDownloading(true);
+    const details = event.currentTarget.closest('details');
+    try {
+      const file = await downloadComic(link);
+      setFiles([]);
+      setProcessed(null);
+      setConflict(null);
+      setPdfNote(false);
+      setLink('');
+      if (details) details.open = false;
+      if (method === 'processed') {
+        setTitle('');
+        setAuthor('');
+      }
+      if (file.type === 'application/zip') {
+        setMethod('processed');
+        await pickProcessed(file);
+      } else {
+        const reading = method === 'processed' ? 'plain' : method;
+        setMethod(reading);
+        pickFiles([file], reading);
+      }
+    } catch (err) {
+      setError(err instanceof RangeError
+        ? t('This comic file is too large. Split it into files with fewer chapters.')
+        : t('Cannot open this link. Check that it goes straight to a file and the host allows downloads from other apps.'));
+    } finally {
+      setDownloading(false);
+      setBusy(false);
+    }
   };
 
   /** Asks the server to read the pages, unless it did so before and only saving them failed. */
@@ -311,6 +351,31 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
 
   return (
     <Sheet bar form label={t('Add a comic')} testId="add-comic" busy={busy} onClose={onClose}>
+      <details className="mb-5">
+        <summary className="cursor-pointer text-lg font-bold py-3">
+          <Link aria-hidden="true" className="inline me-2" />
+          {t('Add from a link')}
+        </summary>
+        <form onSubmit={openLink} className="space-y-3">
+          <label className="block space-y-2">
+            <span>{t('Paste a direct HTTPS link to your PDF, PNG, JPG, WebP or .kanapanel.zip file (up to 30 MB).')}</span>
+            <input
+              type="url"
+              dir="ltr"
+              autoComplete="off"
+              placeholder="https://…"
+              value={link}
+              onChange={(event) => setLink(event.target.value)}
+              disabled={busy}
+              className="w-full min-h-[52px] px-4 rounded-xl border text-base"
+              style={fieldStyle}
+            />
+          </label>
+          <button disabled={busy || !link.trim()} className="button button-main w-full min-h-[52px]">
+            {downloading ? t('Downloading…') : t('Read this link')}
+          </button>
+        </form>
+      </details>
       <form onSubmit={submit} className="space-y-5">
         <fieldset className="space-y-2.5" disabled={busy}>
           <legend className="sr-only">{t('How do you want to read it?')}</legend>
@@ -403,6 +468,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
               aria-label={method === 'processed' ? t('Processed comic file') : t('Comic pages')}
             />
             <button
+              ref={files.length || processed ? showMessage : undefined}
               type="button"
               disabled={busy || noneLeft}
               onClick={() => inputRef.current?.click()}
@@ -462,7 +528,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
               disabled={busy || noneLeft}
               className="button button-main w-full min-h-[52px]"
             >
-              {busy ? (method === 'ai' ? t('Reading the pages. This can take a minute...') : t('Saving...')) : t('Add comic')}
+              {downloading ? t('Downloading…') : busy ? (method === 'ai' ? t('Reading the pages. This can take a minute...') : t('Saving...')) : t('Add comic')}
             </button>
           </>
         )}
