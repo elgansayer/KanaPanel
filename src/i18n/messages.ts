@@ -43,13 +43,26 @@ export function chapterName(title: string): string {
   return chapterNumber ? t('Chapter {chapterNumber}', { chapterNumber }) : title;
 }
 
+// Keep story translations separate from the app's controls.
+let storyLanguage = '';
+let storyTexts = new Map<string, string>();
+
+export function setStoryTexts(code: string, texts: Map<string, string>) {
+  storyLanguage = code;
+  storyTexts = texts;
+}
+
+export function storyText(text: string): string {
+  return (storyLanguage === language && storyTexts.get(text)) || t(text);
+}
+
 /**
  * The description of a picture for a screen reader. KanaPanel describes the pages that a reader adds as
  * "My comic, chapter 2, page 3, panel 1" or "Chapter 2 — Page 3, Panel 1", and saves that in English.
  */
 export function pictureText(alt: string): string {
   const own = /^(?:(.*?)(?:, chapter (\d+(?:\.\d+)?),| —) )?page (\d+)(?:, panel (\d+))?$/i.exec(alt);
-  if (!own) return t(alt);
+  if (!own) return storyText(alt);
   const [, title, chapterNumber, pageNumber, panelNumber] = own;
   return [
     title && chapterName(title),

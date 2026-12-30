@@ -22,6 +22,7 @@ dev-dist/
 public/assets/aistudio/
 
 # Runtime generated caches, uploads, billing ledger, and scraped data
+data/gallery/
 data/billing/
 data/cache/
 data/uploads/

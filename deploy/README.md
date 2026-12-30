@@ -121,3 +121,26 @@ hold what is in Firestore: accounts, reading places, bookmarks, saved words and 
 
 To restore, stop the app on the server (`docker compose stop app`), move the damaged `data/` away, unpack a backup in
 `~/website-ops/kanapanel-web/` with `tar -xzf`, and run `docker compose up -d`.
+
+## Publish a free comic
+
+Deploy the gallery reader once with the usual release process. Phone users need a version with this reader.
+Subsequent episodes need only the publishing machine's existing SSH access. Signed-in readers see new
+episodes first in their language after reloading or returning to the app. The bundled gallery still works
+offline. Only bundle a story in a release if it needs to ship offline.
+
+1. In a KanaPanel checkout with dependencies installed, run `npm run gallery:draft -- library-cat`.
+   Use a fresh lowercase story ID. The command creates a separate editable copy at
+   `~/.local/share/kanapanel/stories/library-cat`. Keep and back up this folder for future edits.
+2. In that folder, add the story to `mobile/art/cat-stories.mjs` and its scenes to
+   `mobile/art/make_gallery.py`. Run `npm run gallery`, inspect the rendered panels, and localize
+   the title and panel descriptions with the cat comics skill. Use the same ID throughout.
+3. Back in the checkout, run `npm run gallery:publish -- library-cat` for a local check.
+   Add `--live` to publish. The command validates again and sends only this episode to the server.
+   If SSH disconnects, check the server directory before retrying.
+4. Reload `/app/comics` while signed in and open the episode. Check the title, first panel and speech.
+
+The publisher stages files inside the app container's persistent volume, then renames the folder to
+`data/gallery/library-cat`. Existing IDs cannot be overwritten. To withdraw it, move the whole folder
+out of `data/gallery/` on the server. Cached copies can remain on devices. Use a new ID for a correction.
+The signed-in reader uses `GET /api/gallery?language=th` and `/data/gallery/`. There is no HTTP write route.

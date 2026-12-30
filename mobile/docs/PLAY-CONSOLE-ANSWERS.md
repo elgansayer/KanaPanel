@@ -20,8 +20,9 @@ code. Check it again whenever a network call, permission, SDK or online feature 
 
 ### Sign-in details
 
-Everything except three online features works without an account: reading, adding comics, saved
-words, device speech and display settings. "Read with AI", sentence translation and cloud
+Reading bundled comics, adding your own comics, saved
+words, device speech and display settings work without an account. New online episodes,
+"Read with AI", sentence translation and cloud
 audio need a Google sign-in. Google's reviewers cannot use their own accounts, so the form needs a
 test Google account that has no two-step verification. Never write its password in this repository.
 
@@ -31,6 +32,8 @@ Collects data: **Yes**. Shares data: **No**. Encrypted in transit: **Yes**. Acco
 Deletion page: <https://kanapanel.com/app/account-deletion/>.
 
 All rows are collected, not shared, not ephemeral and optional.
+
+When you sign in, the reader requests the latest free comics and their descriptions in your menu language from our server. It downloads covers and comic files as you browse and read. This uses the existing account session.
 
 Opening a comic from the account can ask the server to cut its pages into panels. This sends the
 addresses of pages that the server already has, so it adds no data type.

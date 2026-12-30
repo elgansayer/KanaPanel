@@ -150,7 +150,7 @@ import {
   type SavedComic,
 } from './native/comicStore';
 import { cleanTags } from './utils/comicTags';
-import { comicName, GALLERY_COMICS, seriesLanguage } from './utils/gallery';
+import { comicName, GALLERY_COMICS, onlineGallery, seriesLanguage } from './utils/gallery';
 import { DEVICE_PREFIX, isInApp, resolveMediaUrl } from './native/devicePaths';
 import { endImageSession, restoreImageSession, startImageSession } from './native/imageSession';
 import { applySystemBars, isNativeApp, onNativeBack } from './native/platform';
@@ -281,7 +281,7 @@ const PanelFocusLab = lazy(() =>
 const inFlightChapterFetches = new Map<string, Promise<ChapterData>>();
 // Only send the account token to KanaPanel, never to an address supplied by a comic.
 function isAccountFile(path: string): boolean {
-  return /^\/data\/(uploads|processed|scraped)\/[^?#]+\.json$/.test(path);
+  return /^\/data\/(uploads|processed|scraped|gallery)\/[^?#]+\.json$/.test(path);
 }
 
 async function fetchComicFile(url: string, path: string, cache?: RequestCache) {
@@ -606,7 +606,7 @@ const OFFLINE_NOTICE = msg('Offline. Saved comics still work.');
 
 export default function App() {
   // Determine initial profile ID synchronously so repeat cold starts load ONLY that profile's snapshot
-  useMenuLanguage();
+  const menuCode = useMenuLanguage();
   const initialProfileIdRef = useRef<string>(
     typeof window !== 'undefined' ? getLastActiveProfileId(window.localStorage) : GUEST_PROFILE_ID
   );
@@ -873,13 +873,31 @@ export default function App() {
   const islandBadgeCount =
     user && profileReady && cloudIslandCounts ? cloudIslandCounts.all : islandItems.length;
 
+  const [published, setPublished] = useState<SeriesEntry[]>([]);
+  useEffect(() => {
+    if (!user || !profileReady) {
+      setPublished(onlineGallery([], menuCode));
+      return;
+    }
+    const controller = new AbortController();
+    const { signal } = controller;
+    void (async () => {
+      const headers = await getFirebaseAuthHeaders();
+      const response = await fetch(resolveApiUrl(`/api/gallery?language=${encodeURIComponent(menuCode)}`), { headers, signal });
+      if (!response.ok) return;
+      const stories = await response.json();
+      if (!signal.aborted) setPublished(onlineGallery(stories, menuCode));
+    })().catch(() => { /* Bundled comics are always available offline. */ });
+    return () => controller.abort();
+  }, [user, profileReady, menuCode, libraryVisit]);
+
   // Merge our own free comics, the bundled library, everyone's community uploads, private user-synced cloud
   // series, and local custom series
   const allSeries = useMemo(() => {
     const map = new Map<string, SeriesEntry>();
     const communityManifestUrls = new Set<string>();
 
-    for (const s of [...GALLERY_COMICS, ...librarySeries]) {
+    for (const s of [...published, ...GALLERY_COMICS, ...librarySeries]) {
       map.set(s.series_slug, s);
     }
     for (const s of communitySeries) {
@@ -932,7 +950,7 @@ export default function App() {
       }
     }
     return Array.from(map.values());
-  }, [librarySeries, communitySeries, cloudSeries, customSeries, activeProfileId]);
+  }, [published, librarySeries, communitySeries, cloudSeries, customSeries, activeProfileId]);
 
   const activeSeries = useMemo(
     () =>

@@ -70,10 +70,32 @@ try {
     assert.ok(i < 120, `the server did not start:\n${serverLog}`);
     await new Promise((r) => setTimeout(r, 500));
   }
+  const slug = 'free-visit-th';
+  const folder = `data/gallery/visit/${slug}`;
+  const base = `/${folder}`;
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync('data/gallery/visit/story.json', JSON.stringify({
+    published: Date.now(), translations: {},
+    editions: [{ slug, title: 'แมว', english: 'A Visit', language: 'th' }],
+  }));
+  for (const file of ['manifest.json', 'chapter.json']) {
+    const contents = fs.readFileSync(`public/gallery/free-lost-hat-th/${file}`, 'utf8');
+    fs.writeFileSync(`${folder}/${file}`, contents.replaceAll('/gallery/free-lost-hat-th', base).replaceAll('free-lost-hat-th', slug));
+  }
+  for (let i = 1; i <= 5; i++) fs.copyFileSync(`public/gallery/free-lost-hat-th/panel_${i}.webp`, `${folder}/panel_${i}.webp`);
+  for (const url of ['/api/gallery', `${base}/manifest.json`, `${base}/panel_1.webp`]) {
+    assert.equal((await fetch(site + url)).status, 401);
+  }
   const [writer, other] = await Promise.all([open('writer'), open('other')]);
 
   await comics(writer);
   const collections = writer.getByTestId('comic-collection-picker');
+  await writer.getByTestId('comic-language-picker').selectOption('th');
+  await writer.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
+  await writer.getByText('Panel 1 / 5').first().waitFor();
+  await writer.waitForFunction(src => [...document.images].some(img => img.src.endsWith(src) && img.naturalWidth > 0), `${base}/panel_1.webp`);
+  step('a newly published Thai story opens with its panels after sign-in');
+  await comics(writer);
   await writer.getByTestId('comic-language-picker').selectOption('th');
   await collections.selectOption({ label: 'Start with cats' });
   const lessons = writer.getByTestId('free-comics').getByRole('listitem');

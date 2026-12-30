@@ -108,6 +108,7 @@ import {
 } from './src/utils/uploadStore.ts';
 import { pruneReplacedPanels, pruneUnownedCuts } from './src/utils/panelCleanup.ts';
 import { forwardAsyncErrors, sendError } from './src/utils/asyncRoutes.ts';
+import { publishedGallery } from './src/utils/publishedGallery.ts';
 import { buildAdminComics, buildAdminLinkComics } from './src/utils/adminComics.ts';
 import { allListingsBelongTo, isListedAdministrator, publicListings, type FirestoreAccess } from './src/utils/communityListings.ts';
 import { readConvertedChapter, slugForEpisode } from './src/utils/convertedChapters.ts';
@@ -2116,6 +2117,15 @@ async function startServer() {
   app.use('/data/processed', createSafeStaticMiddleware(publicProcessedBase));
   app.use('/data/scraped', createSafeStaticMiddleware(localScrapedBase));
   app.use('/data/scraped', createSafeStaticMiddleware(publicScrapedBase));
+  const galleryRoot = path.resolve(__dirname, 'data', 'gallery');
+  app.get('/api/gallery', async (req, res, next) => {
+    try {
+      res.json(await publishedGallery(galleryRoot, String(req.query.language ?? 'en')));
+    } catch (error) {
+      next(error);
+    }
+  });
+  app.use('/data/gallery', createSafeStaticMiddleware(galleryRoot));
   app.use('/data/uploads', createSafeStaticMiddleware(localUploadsBase));
   app.use('/data/cache/panels', createSafeStaticMiddleware(localPanelCacheBase));
 
