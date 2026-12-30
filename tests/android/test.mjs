@@ -133,7 +133,8 @@ try {
   step('without internet, after a restart, the comic opens at the same panel and the word is still saved');
 
   await nav('My comics').click();
-  await id('comic-language-th').click();
+  await id('comic-language-picker').selectOption('*');
+  await id('comic-language-picker').selectOption('th');
   const galleryCount = gallery.filter((comic) => comic.language === 'th').length;
   await page.getByRole('status').filter({ hasText: new RegExp(`^${galleryCount} comics found[.]$`) }).waitFor();
   await phone.tap(page, id('comic-free-lost-hat-th').getByRole('button').first());
@@ -157,7 +158,7 @@ try {
   await nav('My comics').click({ timeout: 5000 });
   // Thai is still selected. Show both comics and check their places independently.
   await id('comic-free-lost-hat-th').getByText('Continue reading · Panel 3').waitFor();
-  await id('comic-language-all').click();
+  await id('comic-language-picker').selectOption('*');
   await id('comic-rainy-day-cat').getByText('Continue reading · Panel 2').click();
   await counter('2/5');
   // The app opens the comic that was read last, and reading is going to another panel

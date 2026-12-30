@@ -141,7 +141,8 @@ async function pictures(size) {
   await page.getByText('The Cat on a Rainy Day').last().waitFor();
   await page.evaluate(() => scrollTo(0, 0));
   await take(page, 'comics', 'Bring your own comics and read them offline');
-  await id(page, 'comic-language-th').click();
+  await id(page, 'comic-language-picker').selectOption('*');
+  await id(page, 'comic-language-picker').selectOption('th');
   // On tablets the bottom navigation can cover the centre of a partially visible card.
   const comic = id(page, 'comic-free-lost-hat-th').getByRole('button').first();
   await comic.evaluate((button) => button.scrollIntoView({ block: 'center', behavior: 'instant' }));

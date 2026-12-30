@@ -238,7 +238,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
         </section>
       )}
 
-      <FreeComics key={filter.language} comics={free.filter((s) => s !== current)} all={filter.active}>
+      <FreeComics key={filter.languages.join(',')} comics={free.filter((s) => s !== current)} all={filter.active}>
         {grid}
       </FreeComics>
 
