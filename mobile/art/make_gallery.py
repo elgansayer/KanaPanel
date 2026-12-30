@@ -325,7 +325,34 @@ def sleepy_cat():
     yield night + '<rect x="629" y="665" width="358" height="324" rx="32" fill="#7bb274" stroke="#141414" stroke-width="8"/>' + asleep(808, 633, .86) + cat(462, 607, 1.14) + bowl(448, 944), (344, 651)
 
 
+def mountain_camping_cat():
+    sky = '<rect width="1000" height="1100" fill="#a9c6dc"/>'
+    ridge = f'<path d="M-40 790L588 265L787 454L913 339L1050 660V985H-40Z" fill="#7fa3bd" stroke="{INK}" stroke-width="8" stroke-linejoin="round"/>'
+    snow = f'<path d="M414 410L588 265L732 402L654 381L611 414L550 377L506 421Z" fill="#fff" stroke="{INK}" stroke-width="7" stroke-linejoin="round"/>'
+    trail = (f'<path d="M0 730Q436 812 1000 644V1100H0Z" fill="#7bb274" stroke="{INK}" stroke-width="8"/>'
+             f'<path d="M210 1100Q323 908 734 733Q653 846 529 1100Z" fill="#e9c79b" stroke="{INK}" stroke-width="7"/>')
+    backpack = f'<rect x="753" y="686" width="125" height="182" rx="40" fill="#62a473" stroke="{INK}" stroke-width="8"/><path d="M825 800h49" stroke="{INK}" stroke-width="7"/>'
+    tent = (f'<g stroke="{INK}" stroke-width="8" stroke-linejoin="round"><path d="M553 556L794 484L958 886L780 967Z" fill="#d33431"/>'
+            '<path d="M553 556L780 967L362 971Z" fill="#e4453a"/><path d="M553 584L676 918L467 922Z" fill="#ffe27a"/>'
+            '<path d="M553 584L568 922" fill="none"/><path d="M395 906L305 989m-16-21l19 35" fill="none"/></g>')
+    clearing = f'<path d="M0 778Q440 690 1000 778V1100H0Z" fill="#7bb274" stroke="{INK}" stroke-width="8"/>'
+    night = '<rect width="1000" height="1100" fill="#34466b"/>'
+    for x, y in [(513, 160), (661, 240), (794, 128), (897, 284), (395, 319)]:
+        night += f'<path d="M{x} {y-24}q4 20 24 24q-20 4-24 24q-4-20-24-24q20-4 24-24Z" fill="#ffe27a"/>'
+
+    yield sky + ridge + snow + trail + backpack + girl(747, 621, .90, gesture="point") + cat(432, 770, .87), (633, 625)
+    yield sky + ridge + snow + trail + cat(636, 643, 1.33), (495, 669)
+    yield sky + ridge + snow + clearing + tent + girl(343, 674, .85, "calm", "reach") + cat(751, 790, .73), (236, 685)
+    yield night + ridge + snow + clearing + tent + cat(314, 758, .94), (209, 789)
+    inside = (f'<rect width="1000" height="1100" fill="#f6d7c3"/><path d="M53 1014L564 40L972 1014Z" fill="#ffe1b7" stroke="{INK}" stroke-width="9"/>'
+              f'<path d="M0 871Q450 906 1000 871V1100H0Z" fill="#e9c79b" stroke="{INK}" stroke-width="8"/>')
+    sleeping_bag = (f'<path d="M370 836Q473 796 670 828Q725 841 741 897L778 983Q794 1043 712 1060H353Q298 1061 314 1000Z" fill="#7bb274" stroke="{INK}" stroke-width="8"/>'
+                    '<path d="M345 912Q527 942 751 922M327 972Q521 1003 769 982" fill="none" stroke="#fff" stroke-width="12"/>')
+    yield inside + girl(793, 578, .91) + cat(514, 680, 1.16, "happy") + sleeping_bag, (386, 710)
+
+
 STORIES = {
+    "mountain-camping-cat": mountain_camping_cat,
     "rainy-day-cat": rainy_day_cat, "hungry-cat": hungry_cat, "lost-hat": lost_hat,
     "hello-cat": hello_cat, "three-fish": three_fish, "red-blue": red_blue, "cat-in-box": cat_in_box,
     "water-please": water_please, "cat-clock": cat_clock, "cat-goes-left": cat_goes_left,
