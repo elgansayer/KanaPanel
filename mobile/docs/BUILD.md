@@ -6,11 +6,12 @@ The application ID on both stores is `app.kanapanel.reader`.
 `vite build --mode mobile` makes the **store edition**. It reads the public settings in
 `.env.mobile` and differs from the website in these ways:
 
-- It leaves out reading from publisher links, the community gallery, the
+- It leaves out the community gallery, the
   pipeline guide and card payments. Vite replaces those components with stubs, so their code is
   not in the bundle.
-- It does not show comics that a reader added on the website from a publisher's link. Their own comics
-  from the account do open. Only administrators see their link comics, to check them.
+- Signed-in readers can paste a free Tonari no Young Jump episode at **Add a comic → Add from a link**.
+  The app uses the website's lookup and AI conversion, and shows these comics in the account on both platforms.
+  Other publishers' link comics remain visible only to administrators in the app.
 - Like the website, it contains only KanaPanel's own free comics: short stories in ten languages, in
   `public/gallery/`. `npm run gallery` draws them from `mobile/art/gallery-stories.mjs` and writes their list,
   `src/gallery.json`. They open without an account and without a connection. Never add somebody else's comic.

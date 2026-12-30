@@ -529,7 +529,7 @@ try {
   await Promise.all(linkComics.map(async (url, i) => {
     const text = {
       seriesSlug: `link-comic-${i}`, ownerId: readerId, englishTitle: `Link Comic ${i}`, japaneseTitle: 'リンク', titleKana: 'リンク',
-      coverImageUrl: '', sourceSite: 'tonarinoyj.jp', startUrl: `https://tonarinoyj.jp/episode/${i}`, sourceType: 'scraped',
+      coverImageUrl: '', sourceSite: 'comic-days.com', startUrl: `https://comic-days.com/episode/${i}`, sourceType: 'scraped',
     };
     const fields = Object.fromEntries(Object.entries(text).map(([k, stringValue]) => [k, { stringValue }]));
     fields.updatedAt = { timestampValue: new Date(Date.now() + 60_000 + i).toISOString() };
@@ -549,7 +549,7 @@ try {
     await app.getByTestId('link-comics-note').evaluate((note) => Boolean(note.compareDocumentPosition(document.querySelector('[data-testid^="comic-free-"]')) & Node.DOCUMENT_POSITION_FOLLOWING)),
     'why a comic is missing is said before the free comics'
   );
-  assert.equal(await app.getByText(/Link Comic/).count(), 0, 'the phone app does not list comics from publishers');
+  assert.equal(await app.getByText(/Link Comic/).count(), 0, 'the phone app does not list comics from other publishers');
   await shot(app, 'app-my-comics');
 
   // An administrator checks link comics in the phone app too
@@ -580,7 +580,7 @@ try {
   await app.getByTestId('account-btn').click();
   assert.equal(await app.getByTestId('open-admin').count(), 0);
   await app.keyboard.press('Escape');
-  step('only administrators see link comics and the Administration screen in the phone app');
+  step('only administrators see other publishers’ comics and the Administration screen in the phone app');
 
   await app.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
   const addComic = app.getByRole('dialog');

@@ -4,8 +4,8 @@ import { t } from '../i18n/messages';
 /**
  * True in the App Store / Google Play edition (`npm run build:mobile`).
  *
- * The store edition reads only comics the user adds. It ships no comics and has no
- * publisher scraping, no community gallery, no Python pipeline guide and
+ * The store edition supports free Tonari episodes, personal files and the built-in gallery.
+ * It has no community gallery, no Python pipeline guide and
  * nothing for sale. Packs of AI conversions are sold only on the website.
  */
 export const STORE_BUILD = isPlayStoreModeFlag(

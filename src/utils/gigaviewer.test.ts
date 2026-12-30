@@ -7,6 +7,7 @@ import {
   parseEpisodeJsonFromHtml,
   seriesSlugForEpisodeUrl,
   toEpisodeJsonUrl,
+  tonariEpisode,
   validateCdnImageUrl,
   isPublisherComic,
   validatePublisherUrl,
@@ -111,4 +112,16 @@ test('isPublisherComic finds comics from a publisher, and leaves the reader\'s o
   assert.equal(isPublisherComic({ start_url: '', source_site: 'Personal upload' }), false);
   assert.equal(isPublisherComic({ start_url: 'https://example.com/my-comic', last_episode_url: '' }), false);
   assert.equal(isPublisherComic({}), false);
+});
+
+test('Tonari links preserve long episode IDs and discard pasted tracking parameters', () => {
+  const episode = 'https://tonarinoyj.jp/episode/13932016480028985383';
+  assert.equal(tonariEpisode(episode), episode);
+  assert.equal(tonariEpisode(` v${episode}/?from=share#page `), episode);
+  for (const invalid of [
+    'http://tonarinoyj.jp/episode/1', 'https://tonarinoyj.jp.example.org/episode/1',
+    'https://name@tonarinoyj.jp/episode/1', 'https://tonarinoyj.jp:8443/episode/1',
+    'https://tonarinoyj.jp/episode/1/extra', 'https://tonarinoyj.jp/episode/not-an-id',
+    'https://comic-days.com/episode/1', 'https://example.org/comic.pdf',
+  ]) assert.equal(tonariEpisode(invalid), null, invalid);
 });

@@ -52,7 +52,15 @@ export function validatePublisherUrl(rawUrl: string): URL | null {
   }
 }
 
-/** True for a comic that was read from a publisher's site. The store apps do not open these. */
+// Keep episode IDs as strings. Some are larger than Number.MAX_SAFE_INTEGER.
+export function tonariEpisode(link: string): string | null {
+  const url = validatePublisherUrl(link.trim().replace(/^v(?=https:\/\/)/i, ''));
+  if (!url || url.origin !== 'https://tonarinoyj.jp' || url.username || url.password) return null;
+  const id = /^\/episode\/(\d+)\/?$/.exec(url.pathname)?.[1];
+  return id ? `${url.origin}/episode/${id}` : null;
+}
+
+/** True for a comic that was read from a publisher's site. */
 export function isPublisherComic(comic: {
   start_url?: string;
   last_episode_url?: string;

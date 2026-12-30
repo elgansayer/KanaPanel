@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { ImagePlus, Link, LogIn } from 'lucide-react';
+import { tonariEpisode } from '../utils/gigaviewer';
 import { downloadComic } from './downloadComic';
 import { Sheet } from '../components/Sheet';
 import { getFirebaseAuthHeaders } from '../firebase';
@@ -47,6 +48,7 @@ interface AddComicModalProps {
   /** What the lines are translated into. */
   readerLanguage: string;
   onSignIn: () => void;
+  onReadFromLink: (url: string, englishTitle: string) => Promise<void>;
   onSaved: (comic: SavedComic) => Promise<void>;
   onClose: () => void;
 }
@@ -81,6 +83,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
   isSignedIn,
   readerLanguage,
   onSignIn,
+  onReadFromLink,
   onSaved,
   onClose,
 }) => {
@@ -180,9 +183,23 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     setFiles(pdfs.length > 0 ? pdfs : sortPages(images));
   };
 
+  const episode = tonariEpisode(link);
   const openLink = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busy || !link.trim()) return;
+    if (episode) {
+      if (!isSignedIn) return onSignIn();
+      setBusy(true);
+      setError(null);
+      try {
+        await onReadFromLink(episode, '');
+      } catch (err) {
+        setError(err instanceof Error ? err.message : t('This link could not be opened.'));
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     setError(null);
     setBusy(true);
     setDownloading(true);
@@ -358,7 +375,8 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
         </summary>
         <form onSubmit={openLink} className="space-y-3">
           <label className="block space-y-2">
-            <span>{t('Paste a direct HTTPS link to your PDF, PNG, JPG, WebP or .kanapanel.zip file (up to 30 MB).')}</span>
+            <span className="block">{t('Paste a free episode link from {publisher}. Sign in to read it with AI. This uses a conversion.', { publisher: 'Tonari no Young Jump' })}</span>
+            <span className="block">{t('Paste a direct HTTPS link to your PDF, PNG, JPG, WebP or .kanapanel.zip file (up to 30 MB).')}</span>
             <input
               type="url"
               dir="ltr"
@@ -372,7 +390,8 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
             />
           </label>
           <button disabled={busy || !link.trim()} className="button button-main w-full min-h-[52px]">
-            {downloading ? t('Downloading…') : t('Read this link')}
+            {episode && !isSignedIn ? t('Sign in with Google')
+              : downloading ? t('Downloading…') : busy ? t('Opening link...') : t('Read this link')}
           </button>
         </form>
       </details>
