@@ -15,7 +15,7 @@ interface EmptyLibraryProps {
 /** Shown in the phone app only. */
 export const LinkComicsNote: React.FC = () => (
   <p data-testid="link-comics-note" className="text-base leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-    {t('Comics added from publisher links open only on the website.')}
+    {t('Some comics from other publishers open only on the website.')}
   </p>
 );
 

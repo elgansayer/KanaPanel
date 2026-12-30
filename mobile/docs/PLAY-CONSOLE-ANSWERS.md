@@ -54,16 +54,17 @@ Readers can request a direct HTTPS download of their own file without signing in
 When a reader adds a comic while signed in, the app uploads the comic and its title to the KanaPanel server for account sync. The server keeps the account copy until the reader deletes it or deletes their account. The temporary AI conversion copy is removed after saving the finished pages.
 
 Signed-in readers can also open the readable chapters saved to their own account on the website. The
-app downloads those pages when they are opened. The app still cannot add
-a comic from a publisher link, and it does not list or open the comics that a reader added from such
-links on the website (`isPublisherComic`). They stay on the website.
+app downloads those pages when they are opened. Signed-in readers can submit a free Tonari no Young Jump episode link.
+KanaPanel sends the URL to its server to retrieve chapter information and pages from the publisher.
+The first free chapter uses AI reading and the result syncs to the account. Review the submitted
+data safety answers and publisher permissions before release.
 
 ### For version 1.6.0: the Administration screen
 
 Administrators (the owner, and people the owner adds) get **Administration** in the account menu. It lists the comics that
 readers uploaded, with the uploader's email address, to remove harmful or unlawful ones, and shows the reports. Only
 administrators also see, in the app, the comics that they added to their own account from publishers' links, to check them.
-For everybody else nothing changes: the app neither lists nor opens such comics.
+Other readers can only add and open publisher episodes from Tonari no Young Jump.
 
 Before sending that version for review:
 

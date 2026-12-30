@@ -188,7 +188,7 @@ import {
   isNewerChapter,
   normalizeChapterData,
 } from './utils/ordering';
-import { isPublisherComic } from './utils/gigaviewer';
+import { isPublisherComic, tonariEpisode } from './utils/gigaviewer';
 import {
   BOOKMARKS_STORAGE_KEY,
   CUSTOM_SERIES_STORAGE_KEY,
@@ -415,12 +415,10 @@ function loadSavedBookmarks(profileId: string): MangaBookmark[] {
   }
 }
 
-/**
- * Comics from publishers' links stay out of the phone app, because of the rules of Google Play. Only
- * administrators see them there, to check them. Remembered for a start without a connection.
- */
-const hidesLinkComics = (profileId: string) =>
-  STORE_BUILD && !readScopedStorage(window.localStorage, ADMIN_STORAGE_KEY, profileId);
+// Tonari episode links are available to all readers. Other publisher imports remain admin-only in the app.
+const hidesLinkComic = (profileId: string, comic: Parameters<typeof isPublisherComic>[0]) =>
+  STORE_BUILD && isPublisherComic(comic) && !tonariEpisode(comic.start_url ?? '') &&
+  !readScopedStorage(window.localStorage, ADMIN_STORAGE_KEY, profileId);
 
 function loadAccountSeries(profileId: string): SeriesEntry[] {
   // Without the token the comics would open without pictures
@@ -428,8 +426,7 @@ function loadAccountSeries(profileId: string): SeriesEntry[] {
   try {
     const saved = JSON.parse(readScopedStorage(window.localStorage, ACCOUNT_SERIES_STORAGE_KEY, profileId) ?? '[]');
     // Version 1.0.1 also kept the comics from publishers' links here
-    const hides = hidesLinkComics(profileId);
-    return Array.isArray(saved) ? (saved as SeriesEntry[]).filter((s) => !hides || !isPublisherComic(s)) : [];
+    return Array.isArray(saved) ? (saved as SeriesEntry[]).filter((s) => !hidesLinkComic(profileId, s)) : [];
   } catch {
     return [];
   }
@@ -443,7 +440,7 @@ async function loadAppSeries(uid: string) {
   do {
     const page = await loadUserSeriesPage(uid, { cursor });
     for (const s of page.items) {
-      if (hidesLinkComics(uid) && isPublisherComic(s)) linkComics = true;
+      if (hidesLinkComic(uid, s)) linkComics = true;
       else items.push(s);
     }
     cursor = page.nextCursor;
@@ -453,7 +450,7 @@ async function loadAppSeries(uid: string) {
 
 function loadStartScreen(profileId: string) {
   const boot = loadBootSnapshot(profileId);
-  return hidesLinkComics(profileId) && isPublisherComic({ start_url: boot?.manifest?.source_url }) ? null : boot;
+  return hidesLinkComic(profileId, { start_url: boot?.manifest?.source_url }) ? null : boot;
 }
 
 /** Asks the account whether this reader is an administrator, and remembers it on this device. */
@@ -1777,7 +1774,7 @@ export default function App() {
     // The app combines the account manifest with chapters stored separately in Firestore.
     const fromAccount = STORE_BUILD && !isInApp(activeSeries.manifest_url);
 
-    const allowEpisodes = isPublisherComic(activeSeries) && !hidesLinkComics(activeProfileId);
+    const allowEpisodes = isPublisherComic(activeSeries) && !hidesLinkComic(activeProfileId, activeSeries);
     const readable = (chapter: ChapterSummary) =>
       chapter.has_panels_doc || isAccountFile(chapter.data_url) ||
       (allowEpisodes && chapter.data_url?.startsWith('/api/gigaviewer/episode?'));
@@ -3034,7 +3031,7 @@ export default function App() {
           try {
             const statusRes = await fetch(
               resolveApiUrl(`/api/series/scrape-status/${encodeURIComponent(slug)}`),
-              { cache: 'no-store' }
+              { cache: 'no-store', headers: await getFirebaseAuthHeaders() }
             );
             if (!statusRes.ok) throw new Error(`No answer (${statusRes.status})`);
             failures = 0;
@@ -3487,8 +3484,9 @@ export default function App() {
   );
 
   const handleReadFromLink = useCallback(
-    async (url: string, englishTitle: string) => {
-      askToNotify();
+    async (link: string, englishTitle: string) => {
+      const url = tonariEpisode(link) ?? link;
+      if (!STORE_BUILD) askToNotify();
       const res = await fetch(resolveApiUrl('/api/series/lookup'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(await getFirebaseAuthHeaders()) },
@@ -3525,6 +3523,7 @@ export default function App() {
           // Saved again when the episode list is ready
         }
       }
+      setIsUploadModalOpen(false);
       await openLinkedSeries(series);
     },
     [user, profileReady, openLinkedSeries]
@@ -5078,6 +5077,7 @@ export default function App() {
             isSignedIn={Boolean(user && profileReady)}
             readerLanguage={settings.readerLanguage}
             onSignIn={() => void handleGoogleSignIn()}
+            onReadFromLink={handleReadFromLink}
             onSaved={handleComicSaved}
             onClose={() => setIsUploadModalOpen(false)}
           />

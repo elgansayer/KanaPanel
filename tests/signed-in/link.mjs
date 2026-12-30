@@ -1,6 +1,6 @@
 // Reads a new account's first comic from a publisher's link. Run with `npm run test:signed-in link`.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
@@ -41,7 +41,7 @@ const server = spawn('npx', ['tsx', '--import', './tests/signed-in/publisher.mjs
 });
 let serverLog = '';
 for (const stream of [server.stdout, server.stderr]) stream.on('data', (d) => (serverLog += d));
-const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' });
+const browser = await chromium.launch({ args: ['--disable-features=LocalNetworkAccessChecks'], executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' });
 
 /** Stands in for Cloudflare, which gives up on a slow answer while the server works on. */
 const proxy = http.createServer(async (req, res) => {
@@ -52,10 +52,12 @@ const proxy = http.createServer(async (req, res) => {
     res.writeHead(answer.statusCode, answer.headers);
     answer.pipe(res);
   });
+  // The website cases exercise a proxy cut. The app checks normal cross-origin requests.
+  const cut = req.url === '/api/series/convert-chapter' && req.headers.origin === site;
   const timer = setTimeout(() => {
     onward.destroy();
     res.writeHead(524, { 'Content-Type': 'text/html' }).end('<html>A timeout occurred</html>');
-  }, req.url === '/api/series/convert-chapter' ? 1000 : 60_000);
+  }, cut ? 1000 : 60_000);
   onward.on('error', () => {
     clearTimeout(timer);
     if (!res.headersSent) res.writeHead(502).end();
@@ -75,7 +77,7 @@ async function newReader() {
 }
 async function addLink(tab, episode) {
   await tab.goto(`${site}/app/comics`);
-  await tab.getByLabel('Chapter link').fill(`https://tonarinoyj.jp/episode/${episode}`);
+  await tab.getByLabel('Chapter link').fill(`${episode === 123 ? 'v' : ''}https://tonarinoyj.jp/episode/${episode}`);
   await tab.getByLabel('Chapter link').press('Enter');
 }
 
@@ -127,6 +129,39 @@ try {
   await back.getByRole('alert').filter({ hasText: 'limit reached' }).waitFor();
   assert.equal(await back.getByText('Loading panels').count(), 0);
   step('a link that cannot be opened says why, instead of loading for ever');
+  await back.context().close();
+
+  // A regular reader, on the store build's own origin with no website cookie.
+  execFileSync('npx', ['vite', 'build', '--mode', 'mobile', '--logLevel', 'error'], {
+    env: { ...process.env, VITE_API_BASE_URL: site, VITE_FIREBASE_EMULATORS: 'true' },
+  });
+  const app = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  app.setDefaultTimeout(30_000);
+  await app.addInitScript(() => localStorage.setItem('test_reader', 'tonari-reader'));
+  await app.route('https://localhost/**', (route) => {
+    const file = `dist-mobile${new URL(route.request().url()).pathname.replace(/\/$/, '/index.html')}`;
+    return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
+  });
+  geminiCalls = 0;
+  geminiMs = 200;
+  await app.goto('https://localhost/');
+  await app.getByRole('button', { name: /^Sign in with Google/ }).first().click();
+  await app.getByTestId('account-btn').waitFor();
+  await app.getByRole('button', { name: 'My comics' }).last().click();
+  await app.getByRole('button', { name: 'Add a comic' }).first().click();
+  await app.getByText('Add from a link').click();
+  const episode = 'https://tonarinoyj.jp/episode/13932016480028985383';
+  await app.locator('input[type=url]').fill('v' + episode);
+  const lookup = app.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/api/series/lookup'));
+  await app.getByRole('button', { name: 'Read this link' }).click();
+  assert.equal((await lookup).postDataJSON().url, episode);
+  await app.getByTestId('action-notice-banner').getByText('Ready to read').waitFor();
+  assert.equal(geminiCalls, 6);
+  await app.reload();
+  await app.getByRole('button', { name: 'My comics' }).last().click();
+  await app.getByTestId('comic-language-all').click();
+  await app.getByTestId('comic-tonarinoyj-jp-13932016480028985383').waitFor();
+  step('a non-admin adds a Tonari episode in the store app and finds it again after restart');
 } catch (err) {
   console.error(serverLog.slice(-3000));
   if (process.env.SCREENSHOTS) for (const c of browser.contexts()) for (const t of c.pages()) await t.screenshot({ path: `${process.env.SCREENSHOTS}/link-failure.png` });
