@@ -29,6 +29,7 @@ interface MangaGalleryViewProps {
   activePlace: string | null;
   progressBySeries: Record<string, SeriesProgressRecord>;
   scrapeJobs: Record<string, ScrapeJobStatus>;
+  onEditSeries: (series: SeriesEntry) => Promise<void>;
   onSelectSeries: (seriesSlug: string) => void;
   onReadFromLink: (url: string, englishTitle: string) => Promise<void>;
   onDeleteOwnSeries: (series: SeriesEntry) => Promise<void>;
@@ -65,6 +66,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   activePlace,
   progressBySeries,
   scrapeJobs,
+  onEditSeries,
   onSelectSeries,
   onReadFromLink,
   onDeleteOwnSeries,
@@ -267,6 +269,9 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       {detailed && (
         <ComicDetails
           series={detailed}
+          seriesList={seriesList}
+          profileId={profileId}
+          onEditSeries={onEditSeries}
           findingChapters={scrapeJobs[detailed.series_slug]?.status === 'running'}
           onClose={() => setDetailsSlug(null)}
           onContinue={progressBySeries[detailed.series_slug]?.lastChapterId ? () => onSelectSeries(detailed.series_slug) : undefined}

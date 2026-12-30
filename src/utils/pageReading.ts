@@ -1,4 +1,5 @@
 import type { DialogueEntry, NormalizedBox2D } from '../types/reader';
+import { cleanTags, COMIC_TAGS } from './comicTags';
 import { normalizeSpacedKana } from './japaneseLanguage';
 import { cleanLanguage, ENGLISH, isReadersLanguage, JAPANESE, languageName, usesLatinLetters, writesWithoutSpaces } from './languages';
 import { normalizeBox2d } from './panelSplitter';
@@ -13,7 +14,11 @@ export interface PageReading {
   /** With boxes on the page. */
   dialogues: DialogueEntry[];
   direction: ReadingDirection;
+  tagSuggestions?: string[];
 }
+
+// A single page does not establish a comic's length or reading level.
+const PAGE_TAGS = COMIC_TAGS.filter((tag) => tag !== 'beginner' && tag !== 'short');
 
 export const PAGE_READING_INSTRUCTION =
   'You are an expert comic panel-segmentation, OCR, and accessibility engine for visually impaired readers. ' +
@@ -39,6 +44,11 @@ export function pageReadingSchema(reader: string) {
   return {
     type: 'object',
     properties: {
+      tags: {
+        type: 'array',
+        description: 'Suggest up to three tags for the main subjects or mood of this page, based on the pictures and dialogue. Use everyday for everyday conversation. Return an empty list if none apply.',
+        items: { type: 'string', enum: PAGE_TAGS },
+      },
       reading_direction: {
         type: 'string',
         enum: ['rtl', 'ltr'],
@@ -104,7 +114,7 @@ export function pageReadingSchema(reader: string) {
         },
       },
     },
-    required: ['reading_direction', 'panels', 'dialogues'],
+    required: ['reading_direction', 'panels', 'dialogues', 'tags'],
   };
 }
 
@@ -147,6 +157,7 @@ function readLine(raw: Record<string, unknown>, index: number, language: string,
 export function parsePageReading(output: string, reader: string): PageReading {
   const parsed = JSON.parse(output.trim() || '{}') as {
     reading_direction?: unknown;
+    tags?: unknown;
     panels?: Array<{ box_2d?: unknown }>;
     dialogues?: Array<Record<string, unknown>>;
   };
@@ -157,12 +168,26 @@ export function parsePageReading(output: string, reader: string): PageReading {
   const languages = lines.map((line) => (HAS_KANA.test(textOf(line.text)) ? JAPANESE : cleanLanguage(line.language)));
   const main = commonest(languages) ?? JAPANESE;
   return {
+    tagSuggestions: cleanTags(parsed.tags).filter((tag) => PAGE_TAGS.includes(tag)).slice(0, 3),
     panelBoxes: parsed.panels
       .map((panel) => normalizeBox2d(panel?.box_2d, 50))
       .filter((box): box is NormalizedBox2D => box !== null),
     dialogues: lines.map((line, i) => readLine(line, i, languages[i] ?? main, reader)),
     direction: parsed.reading_direction === 'ltr' ? 'ltr' : 'rtl',
   };
+}
+
+/** Prefer recurring themes and keep the order stable when pages finish out of order. */
+export function chapterTagSuggestions(pages: Iterable<PageReading>): string[] | undefined {
+  const counts = new Map<string, number>();
+  for (const page of pages) {
+    for (const tag of page.tagSuggestions ?? []) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  }
+  if (!counts.size) return undefined;
+  return [...counts]
+    .sort(([a, first], [b, second]) => second - first || a.localeCompare(b, 'en'))
+    .slice(0, 4)
+    .map(([tag]) => tag);
 }
 
 /** One direction for the whole chapter: a page with a single picture often gives no sign of it. */

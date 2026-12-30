@@ -70,6 +70,7 @@ import { geminiSpeechRequest } from './src/utils/geminiSpeech.ts';
 import { cleanLanguage, ENGLISH, JAPANESE, languageName } from './src/utils/languages.ts';
 import {
   chapterDirection,
+  chapterTagSuggestions,
   PAGE_READING_INSTRUCTION,
   PAGE_READING_PROMPT,
   pageReadingSchema,
@@ -1208,6 +1209,7 @@ async function convertSingleChapterCloud(params: {
     is_live_scraped: false,
     cloud_converted: true,
     panel_split_mode: anyAiSplit ? 'ai' : 'gutter',
+    tag_suggestions: chapterTagSuggestions(ocrByPage.values()),
     updated_at: Date.now(),
     panels: cleanPanels,
   };
@@ -3582,6 +3584,7 @@ async function startServer() {
           masked_bubbles: false,
           cloud_converted: true,
           panel_split_mode: anyAiSplit ? 'ai' : 'gutter',
+          tag_suggestions: chapterTagSuggestions(ocrByPage.values()),
           updated_at: Date.now(),
           panels,
         };
@@ -4112,6 +4115,7 @@ async function startServer() {
       const responsePayload = {
         panels: sortedPanels,
         panelSplitMode: splitMode,
+        tag_suggestions: chapterTagSuggestions(aiByPage.values()),
         originalCount: rawPanels.length,
         panelCount: sortedPanels.length,
         aiFailedPages,

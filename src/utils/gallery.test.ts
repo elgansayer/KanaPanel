@@ -5,6 +5,7 @@ import type { ChapterData, SeriesEntry, SeriesManifest } from '../types/reader';
 import { isSoundDialogue } from './chapterShape';
 import { untranslatedLanguages } from './translateClient';
 import { lineWords, mainLanguage } from './comicLine';
+import { cleanTags, collectionKey, filterByTopics } from "./comicTags";
 import { comicLanguages, findComics, GALLERY_COMICS, readersLanguageFirst, seriesLanguage } from './gallery';
 import { JAPANESE, usesLatinLetters } from './languages';
 
@@ -54,4 +55,23 @@ test('comics are found by language and words together', () => {
   assert.deepEqual(findComics(all, ['th', 'ja'], 'cat'), [thai]);
   assert.deepEqual(findComics(all, ['th', 'ja'], ' แมว '), [old, thai]);
   assert.deepEqual(readersLanguageFirst(all, 'th'), [thai, old, pictures]);
+});
+
+test('the beginner collection has the same lesson order in every language', () => {
+  for (const language of comicLanguages(GALLERY_COMICS, 'th')) {
+    const comics = findComics(GALLERY_COMICS, [language], '');
+    const start = comics.find((comic) => comic.collection_order === 1)!;
+    const selected = filterByTopics(comics, ['cats', 'beginner'], collectionKey(start));
+    assert.deepEqual(selected.map((comic) => comic.collection_order), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    assert.equal(selected[0].english_title, 'Hello, Cat!');
+  }
+});
+
+test('topics intersect, exclude suggestions, and keep collections separate by uploader', () => {
+  const own = { collection: 'My shelf', tags: ['cute', 'cats'], tag_suggestions: ['funny'] } as SeriesEntry;
+  const shared = { ...own, is_community: true, created_by_uid: 'someone' };
+  const another = { ...shared, created_by_uid: 'another' };
+  assert.deepEqual(cleanTags(['cats', null, 'cats', 'unknown']), ['cats']);
+  assert.deepEqual(filterByTopics([own], ['cute', 'funny'], ''), []);
+  assert.deepEqual(filterByTopics([own, shared, another], ['cute', 'cats'], collectionKey(shared)), [shared]);
 });

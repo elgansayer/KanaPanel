@@ -81,6 +81,6 @@ export function filterByTopics(comics: SeriesEntry[], tags: string[], collection
     const assigned = comicTags(comic);
     return tags.every((tag) => assigned.includes(tag));
   });
-  if (collection) matches.sort((a, b) => (a.collection_order ?? Infinity) - (b.collection_order ?? Infinity));
+  if (collection) matches.sort((a, b) => (a.collection_order || Infinity) - (b.collection_order || Infinity));
   return matches;
 }

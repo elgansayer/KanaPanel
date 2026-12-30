@@ -46,6 +46,7 @@ export interface PanelData {
 }
 
 export interface ChapterData {
+  tag_suggestions?: string[];
   chapter_id: string;
   chapter_number: number;
   title: string;
@@ -91,6 +92,13 @@ export interface SeriesManifest {
 export type SeriesSourceType = 'bundled' | 'uploaded' | 'scraped';
 
 export interface SeriesEntry {
+  tags?: string[];
+  tag_suggestions?: string[];
+  description?: string;
+  collection?: string;
+  collection_order?: number;
+  /** Original account slug when this entry has a separate public ID. */
+  account_slug?: string;
   series_slug: string;
   english_title: string;
   series_title: string;

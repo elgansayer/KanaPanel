@@ -1,0 +1,134 @@
+import React, { useId, useState } from 'react';
+import type { SeriesEntry } from '../types/reader';
+import { cleanTags, COMIC_TAGS, tagLabel } from '../utils/comicTags';
+import { t } from '../i18n/messages';
+import { Sheet } from './Sheet';
+
+interface EditComicProps {
+  series: SeriesEntry;
+  collections: string[];
+  onSave: (series: SeriesEntry) => Promise<void>;
+  onClose: () => void;
+}
+
+export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSave, onClose }) => {
+  const formId = useId();
+  const collectionList = useId();
+  const [title, setTitle] = useState(series.english_title);
+  const [author, setAuthor] = useState(series.original_author ?? '');
+  const [publisher, setPublisher] = useState(series.source_publisher ?? '');
+  const [description, setDescription] = useState(series.description ?? '');
+  const [collection, setCollection] = useState(series.collection ?? '');
+  const [position, setPosition] = useState(String(series.collection_order || ''));
+  const [tags, setTags] = useState(() => cleanTags(series.tags));
+  const suggestions = cleanTags(series.tag_suggestions).filter((code) => !series.tags?.includes(code));
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const input = 'block mt-1 w-full min-w-0 min-h-12 rounded-xl border-2 px-3 py-2 bg-[var(--reader-surface)] font-normal';
+
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (saving || !title.trim()) return;
+    setSaving(true);
+    setFailed(false);
+    try {
+      await onSave({
+        ...series,
+        english_title: title.trim(),
+        original_author: author.trim(),
+        source_publisher: publisher.trim(),
+        description: description.trim(),
+        collection: collection.trim(),
+        collection_order: collection.trim() ? Number(position) : 0,
+        tags,
+        tag_suggestions: [],
+      });
+      onClose();
+    } catch {
+      setSaving(false);
+      setFailed(true);
+    }
+  };
+
+  const tagOptions = (codes: readonly string[]) => (
+    <div className="flex flex-wrap gap-2">
+      {codes.map((code) => (
+        <label key={code} className="button min-w-0 max-w-full cursor-pointer text-start wrap-anywhere">
+          <input
+            type="checkbox"
+            value={code}
+            checked={tags.includes(code)}
+            onChange={(event) => setTags(event.target.checked ? [...tags, code] : tags.filter((tag) => tag !== code))}
+            className="size-5 shrink-0 accent-[var(--reader-accent)]"
+          />
+          {tagLabel(code)}
+        </label>
+      ))}
+    </div>
+  );
+
+  return (
+    <Sheet
+      label={t('Edit comic')}
+      testId="edit-comic"
+      bar
+      form
+      busy={saving}
+      onClose={onClose}
+      footer={
+        <div className="space-y-2 p-4 border-t" style={{ borderColor: 'var(--reader-border)' }}>
+          {failed && <p role="alert">{t('The changes could not be saved. Please try again.')}</p>}
+          <button form={formId} type="submit" className="button button-main w-full" disabled={saving || !title.trim()}>
+            {saving ? t('Saving...') : t('Save')}
+          </button>
+        </div>
+      }
+    >
+      <form id={formId} onSubmit={save}>
+        <fieldset className="space-y-4 min-w-0 text-base font-bold" disabled={saving}>
+          <label className="block">
+            {t('Title')}
+            <input className={input} required maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} dir="auto" />
+          </label>
+          <label className="block">
+            {t('Author (optional)')}
+            <input className={input} maxLength={160} value={author} onChange={(e) => setAuthor(e.target.value)} dir="auto" />
+          </label>
+          <label className="block">
+            {t('Publisher / Source Name')}
+            <input className={input} maxLength={160} value={publisher} onChange={(e) => setPublisher(e.target.value)} dir="auto" />
+          </label>
+          <label className="block">
+            {t('Description')}
+            <textarea className={input} rows={3} maxLength={1000} value={description} onChange={(e) => setDescription(e.target.value)} dir="auto" />
+          </label>
+          {suggestions.length > 0 && (
+            <fieldset className="min-w-0">
+              <legend>{t('AI suggestions')}</legend>
+              <p className="font-normal mb-2">{t('Select the tags to keep. Saving dismisses the other suggestions.')}</p>
+              {tagOptions(suggestions)}
+            </fieldset>
+          )}
+          <fieldset className="min-w-0">
+            <legend className="mb-2">{t('Tags')}</legend>
+            {tagOptions(COMIC_TAGS.filter((code) => !suggestions.includes(code)))}
+          </fieldset>
+          <label className="block">
+            {t('Collection')}
+            <input className={input} list={collectionList} maxLength={100} value={collection} onChange={(e) => setCollection(e.target.value)} dir="auto" />
+          </label>
+          <datalist id={collectionList}>
+            {collections.map((name) => <option key={name} value={name} />)}
+          </datalist>
+          {collection.trim() && (
+            <label className="block">
+              {t('Position in collection')}
+              <input className={input} type="number" min={1} max={9999} value={position} onChange={(e) => setPosition(e.target.value)} />
+            </label>
+          )}
+          <p className="font-normal">{t('If this comic is shared, other readers can see these details.')}</p>
+        </fieldset>
+      </form>
+    </Sheet>
+  );
+};

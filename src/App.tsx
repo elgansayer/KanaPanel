@@ -48,6 +48,7 @@ import {
   deleteCloudIslandItem,
   deleteCommunitySeriesAndChapters,
   deleteUserSeriesAndShares,
+  editComicDetails,
   ensureUserProfile,
   loadCommunityChapterPanels,
   loadCommunitySeriesChaptersPage,
@@ -148,6 +149,7 @@ import {
   uploadDeviceComic,
   type SavedComic,
 } from './native/comicStore';
+import { cleanTags } from './utils/comicTags';
 import { comicName, GALLERY_COMICS, seriesLanguage } from './utils/gallery';
 import { DEVICE_PREFIX, isInApp, resolveMediaUrl } from './native/devicePaths';
 import { endImageSession, restoreImageSession, startImageSession } from './native/imageSession';
@@ -460,6 +462,26 @@ async function rememberAdmin(user: User): Promise<AdminRole | null> {
   if (role) window.localStorage.setItem(key, role);
   else window.localStorage.removeItem(key);
   return role;
+}
+
+/** Keep editorial changes when refreshing a manifest or importing another chapter. */
+function withComicDetails(series: SeriesEntry, saved: SeriesEntry | undefined, chapters: ChapterData[] = []): SeriesEntry {
+  const suggestions = cleanTags(chapters.flatMap((chapter) => chapter.tag_suggestions ?? []));
+  const tag_suggestions = suggestions.length ? suggestions : saved?.tag_suggestions ?? series.tag_suggestions;
+  if (!saved?.tags) return { ...series, tag_suggestions };
+  return {
+    ...series,
+    english_title: saved.english_title,
+    series_title: saved.series_title,
+    series_title_kana: saved.series_title_kana,
+    original_author: saved.original_author,
+    source_publisher: saved.source_publisher,
+    description: saved.description,
+    collection: saved.collection,
+    collection_order: saved.collection_order,
+    tags: saved.tags,
+    tag_suggestions,
+  };
 }
 
 function loadCustomSeries(profileId: string): SeriesEntry[] {
@@ -862,7 +884,10 @@ export default function App() {
     }
     for (const s of communitySeries) {
       if (s.manifest_url) communityManifestUrls.add(s.manifest_url);
-      map.set(s.series_slug, { ...s, is_community: true });
+      const privateCopy = s.created_by_uid === activeProfileId
+        ? cloudSeries.find((entry) => entry.series_slug === s.account_slug)
+        : undefined;
+      map.set(s.series_slug, { ...s, is_community: true, tag_suggestions: privateCopy?.tag_suggestions ?? s.tag_suggestions });
     }
     for (const s of cloudSeries) {
       // Skip duplicate private copy if already represented by the uploader's published community entry
@@ -907,7 +932,7 @@ export default function App() {
       }
     }
     return Array.from(map.values());
-  }, [librarySeries, communitySeries, cloudSeries, customSeries]);
+  }, [librarySeries, communitySeries, cloudSeries, customSeries, activeProfileId]);
 
   const activeSeries = useMemo(
     () =>
@@ -1025,7 +1050,12 @@ export default function App() {
         // The files are the truth. The saved list of comics can be lost or old.
         void findDeviceComics(nextProfileId)
           .then((found) => {
-            if (hydratedProfileIdRef.current === nextProfileId) setCustomSeries((prev) => withFoundComics(prev, found));
+            if (hydratedProfileIdRef.current === nextProfileId) {
+              setCustomSeries((prev) => {
+                const saved = new Map(prev.map((s) => [s.series_slug, s]));
+                return withFoundComics(prev, found).map((s) => withComicDetails(s, saved.get(s.series_slug)));
+              });
+            }
           })
           .catch((err) => console.error('The comics on this phone could not be listed:', err));
       }
@@ -3210,7 +3240,7 @@ export default function App() {
       if (!activeSeries || activeSeries.is_community || !user || !profileReady) return true;
       if (!dataUrl && !canStorePanelsDoc(chapter.panels)) return false;
       const updatedSeries: SeriesEntry = {
-        ...activeSeries,
+        ...withComicDetails(activeSeries, activeSeries, [chapter]),
         chapter_count: Math.max(activeSeries.chapter_count, allChapterSummaries.length),
         language: mainLanguage(chapter.panels) ?? activeSeries.language,
       };
@@ -3386,6 +3416,7 @@ export default function App() {
       );
       const payload = (await res.json()) as {
         panels?: PanelData[];
+        tag_suggestions?: string[];
         panelSplitMode?: ChapterData['panel_split_mode'];
         aiFailedPages?: number;
         updatedAt?: number;
@@ -3408,6 +3439,7 @@ export default function App() {
       const nextChapter = normalizeChapterData({
         ...source,
         panels: payload.panels,
+        tag_suggestions: payload.tag_suggestions ?? source.tag_suggestions,
         panel_split_mode: payload.panelSplitMode ?? source.panel_split_mode,
         panel_order: payload.panelSplitMode === 'gutter' ? settings.panelOrder : source.panel_order,
         updated_at: payload.updatedAt,
@@ -3509,7 +3541,8 @@ export default function App() {
         startUrl: url,
       });
       if (validated.ok === false) throw new Error(validated.error);
-      const { series } = validated;
+      const previous = [...cloudSeries, ...customSeries].find((s) => s.series_slug === validated.series.series_slug);
+      const series = withComicDetails(validated.series, previous);
 
       setCustomSeries((prev) => [...prev.filter((s) => s.series_slug !== series.series_slug), series]);
       if (user && profileReady) {
@@ -3526,7 +3559,7 @@ export default function App() {
       setIsUploadModalOpen(false);
       await openLinkedSeries(series);
     },
-    [user, profileReady, openLinkedSeries]
+    [user, profileReady, openLinkedSeries, cloudSeries, customSeries]
   );
 
   // A new link opens on its first episode as soon as that is found, and is then made readable.
@@ -3554,6 +3587,8 @@ export default function App() {
 
   const handleUploadComplete = useCallback(
     async (result: UploadedPipelineResult) => {
+      const previous = [...cloudSeries, ...customSeries].find((s) => s.series_slug === result.series.series_slug);
+      const series = withComicDetails(result.series, previous, result.chapters);
       const publishInputs = result.chapters.map((ch) => ({
         chapter_id: ch.chapter_id,
         chapter_number: ch.chapter_number,
@@ -3566,20 +3601,20 @@ export default function App() {
         fullPanels: ch.panels,
       }));
 
-      let finalActiveSlug = result.series.series_slug;
+      let finalActiveSlug = series.series_slug;
 
       if (user && profileReady) {
         // Save to user's private profile library
-        await publishUserSeriesAndChaptersAtomic(user.uid, result.series, publishInputs);
+        await publishUserSeriesAndChaptersAtomic(user.uid, series, publishInputs);
         for (const ch of result.chapters) {
           cloudChapterPanelsCacheRef.current.set(
-            `${result.series.series_slug}::${ch.chapter_id}`,
+            `${series.series_slug}::${ch.chapter_id}`,
             { panels: ch.panels, updatedAt: ch.updated_at ?? 0 }
           );
         }
         setCloudSeries((prev) => [
-          ...prev.filter((s) => s.series_slug !== result.series.series_slug),
-          result.series,
+          ...prev.filter((s) => s.series_slug !== series.series_slug),
+          series,
         ]);
 
         // Also publish to the public Community Gallery if toggled on
@@ -3587,7 +3622,7 @@ export default function App() {
           try {
             const communityEntry = await publishCommunitySeriesAndChaptersAtomic(
               user,
-              result.series,
+              series,
               publishInputs
             );
             finalActiveSlug = communityEntry.series_slug;
@@ -3612,8 +3647,8 @@ export default function App() {
         }
       } else {
         setCustomSeries((prev) => [
-          ...prev.filter((s) => s.series_slug !== result.series.series_slug),
-          result.series,
+          ...prev.filter((s) => s.series_slug !== series.series_slug),
+          series,
         ]);
       }
 
@@ -3626,12 +3661,14 @@ export default function App() {
       setActiveView('reader');
       window.scrollTo({ top: 0, behavior: 'auto' });
     },
-    [user, profileReady]
+    [user, profileReady, cloudSeries, customSeries]
   );
 
   const handleComicSaved = useCallback(
     async (comic: SavedComic) => {
-      const { series, manifest: savedManifest, chapter } = comic;
+      const { manifest: savedManifest, chapter } = comic;
+      const previous = [...cloudSeries, ...customSeries].find((s) => s.series_slug === comic.series.series_slug);
+      const series = withComicDetails(comic.series, previous, [chapter]);
       if (user && profileReady) {
         try {
           const upload = await uploadDeviceComic(user.uid, comic);
@@ -3675,8 +3712,48 @@ export default function App() {
       setActiveView('reader');
       window.scrollTo({ top: 0, behavior: 'auto' });
     },
-    [activeProfileId, user, profileReady]
+    [activeProfileId, user, profileReady, cloudSeries, customSeries]
   );
+
+  const handleEditSeries = async (edited: SeriesEntry) => {
+    const current = allSeries.find((s) => s.series_slug === edited.series_slug);
+    if (!current || current.is_gallery || current.source_type === 'bundled' ||
+        (current.is_community && (!user || current.created_by_uid !== user.uid))) {
+      throw new Error('Cannot edit this comic');
+    }
+    const slug = current.account_slug ?? current.series_slug;
+    const local = customSeries.some((s) => s.series_slug === slug);
+    const account = current.is_community || cloudSeries.some((s) => s.series_slug === slug);
+    const details = {
+      ...edited,
+      tags: cleanTags(edited.tags),
+      series_title: current.series_title === current.english_title ? edited.english_title : current.series_title,
+      series_title_kana: current.series_title_kana === current.english_title ? edited.english_title : current.series_title_kana,
+    };
+    if (account) {
+      if (!user || !profileReady || user.uid !== activeProfileId) throw new Error('Account unavailable');
+      await editComicDetails(user.uid, details);
+      if (hydratedProfileIdRef.current !== activeProfileId) return;
+    } else if (!local) {
+      throw new Error('Missing submission');
+    }
+    const update = (items: SeriesEntry[]) => items.map((s) =>
+      (s.is_community ? s.created_by_uid === activeProfileId && s.account_slug === slug : s.series_slug === slug)
+        ? withComicDetails(s, details)
+        : s
+    );
+    if (local) {
+      if (!account) {
+        const key = scopedStorageKey(CUSTOM_SERIES_STORAGE_KEY, activeProfileId);
+        window.localStorage.setItem(key, JSON.stringify(update(customSeries)));
+      }
+      setCustomSeries(update);
+    }
+    if (account) {
+      setCloudSeries(update);
+      setCommunitySeries(update);
+    }
+  };
 
   const handleDeleteComic = useCallback(
     async (slug: string) => {
@@ -4526,6 +4603,7 @@ export default function App() {
                 progressBySeries={progressBySeries}
                 onAddComic={() => openUploadModal()}
                 onSelectSeries={handleSelectSeries}
+                onEditSeries={handleEditSeries}
                 onDeleteComic={handleDeleteComic}
               />
             ) : (
@@ -4550,6 +4628,7 @@ export default function App() {
               scrapeJobs={scrapeJobs}
               onSelectSeries={handleSelectSeries}
               onReadFromLink={handleReadFromLink}
+              onEditSeries={handleEditSeries}
               onDeleteOwnSeries={handleDeleteOwnSeries}
               onAutoScrapeSeries={handleAutoScrapeSeries}
               onOpenUploadModal={() => openUploadModal()}

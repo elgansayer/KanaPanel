@@ -190,6 +190,21 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function validComicTags(tags) {
+      return tags is list && tags.size() <= 14 && tags.hasOnly([
+        'cats', 'animals', 'cute', 'funny', 'adventure', 'fantasy', 'friendship',
+        'family', 'food', 'school', 'travel', 'everyday', 'short', 'beginner'
+      ]);
+    }
+
+    function validComicDetails(data) {
+      return (!('tags' in data) || validComicTags(data.tags))
+        && (!('description' in data) || (data.description is string && data.description.size() <= 1000))
+        && (!('collection' in data) || (data.collection is string && data.collection.size() <= 100))
+        && (!('collectionOrder' in data) || data.collectionOrder == null
+          || (data.collectionOrder is int && data.collectionOrder >= 0 && data.collectionOrder <= 9999));
+    }
+
     function isValidUserSeries(data, userId, seriesSlug) {
       return data.keys().hasAll([
           'seriesSlug', 'ownerId', 'englishTitle', 'japaneseTitle', 'titleKana',
@@ -201,8 +216,11 @@ service cloud.firestore {
           'coverImageUrl', 'sourceSite', 'startUrl', 'lastEpisodeUrl',
           'manifestUrl', 'chapterCount', 'sourceType',
           'originalAuthor', 'sourcePublisher', 'sourceAttribution', 'language',
+          'tags', 'description', 'collection', 'collectionOrder', 'tagSuggestions',
           'createdAt', 'updatedAt'
         ])
+        && validComicDetails(data)
+        && (!('tagSuggestions' in data) || validComicTags(data.tagSuggestions))
         && (!('language' in data) || isLanguage(data.language))
         && data.seriesSlug is string && data.seriesSlug == seriesSlug && isValidSlug(data.seriesSlug)
         && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
@@ -281,9 +299,11 @@ service cloud.firestore {
           'englishTitle', 'japaneseTitle', 'titleKana',
           'coverImageUrl', 'sourceSite', 'startUrl',
           'originalAuthor', 'sourcePublisher', 'sourceAttribution', 'language',
+          'tags', 'description', 'collection', 'collectionOrder',
           'manifestUrl', 'chapterCount', 'sourceType', 'visibility',
           'createdAt', 'updatedAt'
         ])
+        && validComicDetails(data)
         && (!('language' in data) || isLanguage(data.language))
         && data.seriesId is string && data.seriesId == seriesId && isValidSlug(data.seriesId)
         && data.seriesSlug is string && isValidSlug(data.seriesSlug)
@@ -474,6 +494,7 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'uploaderName', 'englishTitle', 'japaneseTitle', 'titleKana', 'coverImageUrl',
           'sourceSite', 'startUrl', 'originalAuthor', 'sourcePublisher', 'sourceAttribution',
+          'tags', 'description', 'collection', 'collectionOrder',
           'language', 'manifestUrl', 'chapterCount', 'sourceType', 'updatedAt'
         ]);
 
@@ -717,7 +738,8 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'englishTitle', 'japaneseTitle', 'titleKana', 'coverImageUrl',
             'lastEpisodeUrl', 'manifestUrl', 'chapterCount', 'sourceType',
-            'originalAuthor', 'sourcePublisher', 'sourceAttribution', 'language', 'updatedAt'
+            'originalAuthor', 'sourcePublisher', 'sourceAttribution', 'language',
+            'tags', 'description', 'collection', 'collectionOrder', 'tagSuggestions', 'updatedAt'
           ]);
 
         allow delete: if isValidId(userId) && isValidSlug(seriesSlug) && isOwner(userId)
