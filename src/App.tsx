@@ -62,8 +62,7 @@ import {
   type StoredChapterPanels,
   loadUserIslandPage,
   loadUserProgressPage,
-  loadUserReadableChapters,
-  loadUserSeriesChaptersPage,
+  watchUserChapters,
   loadUserSeriesPage,
   publishCommunitySeriesAndChaptersAtomic,
   publishUserSeriesAndChaptersAtomic,
@@ -278,6 +277,17 @@ const PanelFocusLab = lazy(() =>
 );
 
 const inFlightChapterFetches = new Map<string, Promise<ChapterData>>();
+// Only send the account token to KanaPanel, never to an address supplied by a comic.
+function isAccountFile(path: string): boolean {
+  return /^\/data\/(uploads|processed|scraped)\/[^?#]+\.json$/.test(path);
+}
+
+async function fetchComicFile(url: string, path: string, cache?: RequestCache) {
+  const internal = isAccountFile(path) || path?.startsWith('/api/gigaviewer/episode?');
+  const headers = STORE_BUILD && internal && url === resolveApiUrl(path) ? await getFirebaseAuthHeaders() : undefined;
+  return fetch(url, { headers, cache });
+}
+
 function chapterFetchUrl(slug: string, summary: ChapterSummary): string {
   return resolveApiUrl(
     summary.data_url ||
@@ -1764,9 +1774,15 @@ export default function App() {
       setLoading(true);
     }
 
-    /** In the phone app the chapters of these comics come only from the account. */
+    // The app combines the account manifest with chapters stored separately in Firestore.
     const fromAccount = STORE_BUILD && !isInApp(activeSeries.manifest_url);
 
+    const allowEpisodes = isPublisherComic(activeSeries) && !hidesLinkComics(activeProfileId);
+    const readable = (chapter: ChapterSummary) =>
+      chapter.has_panels_doc || isAccountFile(chapter.data_url) ||
+      (allowEpisodes && chapter.data_url?.startsWith('/api/gigaviewer/episode?'));
+
+    let stopWatching: (() => void) | undefined;
     const loadAllSources = async () => {
       let savedChapters = syncCachedManifest?.manifest?.chapters ?? [];
       // Hydrate from IndexedDB immediately if available while network revalidates
@@ -1781,6 +1797,7 @@ export default function App() {
         }
       }
 
+      if (cancelled) return;
       if (fromAccount && !isSignedInReady) {
         // Not connected yet: show the saved copy. This runs again once the account is there.
         const last =
@@ -1795,8 +1812,8 @@ export default function App() {
       const manifestPromise =
         alreadyBootstrapped && manifest?.series_slug === slug
           ? Promise.resolve(manifest)
-          : activeSeries.manifest_url && !fromAccount
-          ? fetch(resolveApiUrl(activeSeries.manifest_url))
+          : activeSeries.manifest_url && (!fromAccount || isAccountFile(activeSeries.manifest_url))
+          ? fetchComicFile(resolveApiUrl(activeSeries.manifest_url), activeSeries.manifest_url)
               .then((r) => (r.ok ? (r.json() as Promise<SeriesManifest>) : null))
               .catch(() => null)
           : Promise.resolve(null);
@@ -1810,18 +1827,27 @@ export default function App() {
               .then((r) => (r.ok ? (r.json() as Promise<ScrapeJobStatus>) : null))
               .catch(() => null);
 
-      // Load lightweight paginated chapter summaries (community or private user series)
+      // Keep the active private comic up to date while another device adds chapters.
       const noCloudChapters = { items: [] as ChapterSummary[], nextCursor: null as PageCursor, hasMore: false };
+      let latestItems: ChapterSummary[] | undefined;
+      let updateList: ((items: ChapterSummary[]) => void) | undefined;
       const cloudChaptersPromise = activeSeries.is_gallery
         ? Promise.resolve(noCloudChapters)
         : activeSeries.is_community
         ? loadCommunitySeriesChaptersPage(slug).catch(() => noCloudChapters)
-        : isSignedInReady && user && STORE_BUILD
-        ? loadUserReadableChapters(user.uid, slug)
-            .catch(() => savedChapters)
-            .then((items) => ({ items, nextCursor: null as PageCursor, hasMore: false }))
         : isSignedInReady && user
-        ? loadUserSeriesChaptersPage(user.uid, slug).catch(() => noCloudChapters)
+        ? new Promise<typeof noCloudChapters>((resolve) => {
+            stopWatching = watchUserChapters(user.uid, slug, (items) => {
+              latestItems = STORE_BUILD ? items.filter(readable) : items;
+              if (updateList) {
+                updateList(latestItems);
+                const first = latestItems[0];
+                if (first) setCurrentChapterId((current) => current || first.chapter_id);
+              } else {
+                resolve({ ...noCloudChapters, items: latestItems });
+              }
+            }, () => resolve({ ...noCloudChapters, items: savedChapters }));
+          })
         : Promise.resolve(noCloudChapters);
 
       // Single-doc progress read ONLY for the active manga (if not already loaded)
@@ -1860,10 +1886,19 @@ export default function App() {
         chapters: [],
       };
 
-      if (fromAccount) fallbackManifest.chapters = cloudChPage.items;
-      setCachedManifest(slug, fallbackManifest, scrapedData, activeProfileId);
-      setManifest(fallbackManifest);
-      setCloudChapterList({ slug, items: cloudChPage.items });
+      const fileChapters = fromAccount
+        ? (manifestData?.chapters ?? []).filter(readable)
+        : [];
+      updateList = (items) => {
+        if (cancelled) return;
+        const next = fromAccount
+          ? { ...fallbackManifest, chapters: mergeChaptersLists([items, fileChapters]) }
+          : fallbackManifest;
+        setCachedManifest(slug, next, scrapedData, activeProfileId);
+        setManifest(next);
+        setCloudChapterList({ slug, items });
+      };
+      updateList(latestItems ?? cloudChPage.items);
       setCloudChaptersCursor(cloudChPage.nextCursor);
       setCloudChaptersHasMore(cloudChPage.hasMore);
 
@@ -1908,8 +1943,8 @@ export default function App() {
       }
 
       const merged = mergeChaptersLists([
-        fallbackManifest.chapters || [],
-        cloudChPage.items,
+        latestItems ?? cloudChPage.items,
+        fromAccount ? fileChapters : fallbackManifest.chapters || [],
         scrapedData?.chapters ?? [],
         // Found while the answers above were on their way
         scrapeJobsRef.current[slug]?.chapters ?? [],
@@ -1936,6 +1971,7 @@ export default function App() {
 
     return () => {
       cancelled = true;
+      stopWatching?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeSeries?.series_slug, user?.uid, profileReady]);
@@ -1984,10 +2020,10 @@ export default function App() {
         return stored && { ...base, panels: stored.panels, updated_at: stored.updatedAt };
       };
       const fromServer = async (): Promise<ChapterData | null> => {
-        if (STORE_BUILD) return null;
+        if (STORE_BUILD && (!isAccountFile(summary.data_url) || summary.has_panels_doc)) return null;
         const url = chapterFetchUrl(slug, summary);
         if (!url) return null;
-        const res = await fetch(url, { cache: 'no-cache' });
+        const res = await fetchComicFile(url, summary.data_url, 'no-cache');
         return res.ok ? ((await res.json()) as ChapterData) : null;
       };
       const copies = await Promise.all([fromCloud().catch(() => null), fromServer().catch(() => null)]);
@@ -2008,7 +2044,7 @@ export default function App() {
           throw new Error('Chapter data URL is missing.');
         }
 
-        const res = await fetch(fetchUrl);
+        const res = await fetchComicFile(fetchUrl, summary.data_url);
         if (!res.ok) throw new Error(`Failed to load ${summary.title} (${res.status})`);
         const data = imagesBeside(summary.data_url, (await res.json()) as ChapterData);
         const normalized = normalizeChapterData(data);
@@ -2529,17 +2565,12 @@ export default function App() {
   }, [communitySeriesCursor, loadingMoreCommunitySeries]);
 
   const handleLoadMoreCloudChapters = useCallback(async () => {
-    if (!activeSeries || !cloudChaptersCursor || loadingMoreCloudChapters) return;
-    if (!activeSeries.is_community && (!user || !profileReady)) return;
+    if (!activeSeries?.is_community || !cloudChaptersCursor || loadingMoreCloudChapters) return;
     setLoadingMoreCloudChapters(true);
     try {
-      const page = activeSeries.is_community
-        ? await loadCommunitySeriesChaptersPage(activeSeries.series_slug, {
-            cursor: cloudChaptersCursor,
-          })
-        : await loadUserSeriesChaptersPage(user!.uid, activeSeries.series_slug, {
-            cursor: cloudChaptersCursor,
-          });
+      const page = await loadCommunitySeriesChaptersPage(activeSeries.series_slug, {
+        cursor: cloudChaptersCursor,
+      });
       setCloudChapterList((prev) =>
         prev.slug === activeSeries.series_slug
           ? { ...prev, items: mergeChaptersLists([prev.items, page.items]) }
@@ -2552,7 +2583,7 @@ export default function App() {
     } finally {
       setLoadingMoreCloudChapters(false);
     }
-  }, [user, profileReady, activeSeries, cloudChaptersCursor, loadingMoreCloudChapters]);
+  }, [activeSeries, cloudChaptersCursor, loadingMoreCloudChapters]);
 
   const handleLoadMoreBookmarks = useCallback(async () => {
     if (!user || !profileReady || !activeSeries || !activeBookmarksCursor || loadingMoreBookmarks) return;

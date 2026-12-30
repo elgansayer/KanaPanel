@@ -49,6 +49,8 @@ async function open(name) {
 const comics = async (tab) => {
   await tab.goto(`${site}/app/comics`);
   await tab.getByTestId('open-upload-pipeline-btn').waitFor();
+  // The fixtures have no dialogue, so a single-language filter hides them.
+  await tab.getByTestId('comic-language-all').click();
 };
 const shareBox = (tab) => tab.getByRole('checkbox', { name: /^Share with other readers/ });
 async function upload(tab, file, share) {

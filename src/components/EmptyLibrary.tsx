@@ -1,6 +1,5 @@
 import React from 'react';
 import { BookOpen, Plus } from 'lucide-react';
-import { STORE_BUILD } from '../native/storeBuild';
 import { t } from '../i18n/messages';
 
 interface EmptyLibraryProps {
@@ -16,7 +15,7 @@ interface EmptyLibraryProps {
 /** Shown in the phone app only. */
 export const LinkComicsNote: React.FC = () => (
   <p data-testid="link-comics-note" className="text-base leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-    {t('Comics you added from a link open only on the website.')}
+    {t('Comics added from publisher links open only on the website.')}
   </p>
 );
 
@@ -41,7 +40,7 @@ export const EmptyLibrary: React.FC<EmptyLibraryProps> = ({ onAddComic, onOpenGa
       {t('Add a comic')}
     </button>
     <p className="text-lg leading-relaxed">
-      {STORE_BUILD ? t('Use your own PDF or page images.') : t('Use a link, your own PDF or page images.')}
+      {t('Use a link, your own PDF or page images.')}
     </p>
     <button type="button" data-testid="empty-free-comics" onClick={onOpenGallery} className="button w-full min-h-[60px] text-lg">
       <BookOpen aria-hidden="true" />

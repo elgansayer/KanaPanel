@@ -1357,8 +1357,37 @@ try {
   await computer.goBack();
   await computer.getByTestId('chapter-title').waitFor();
   assert.equal(address(), '/app');
-  await computer.context().close();
   step('Back, Forward and reloading work, and the account menu opens under the photo');
+
+  await computer.getByTestId('open-chapters-btn').click();
+  const webDrawer = computer.getByTestId('chapter-drawer');
+  await webDrawer.getByText('Chapter 2', { exact: true }).waitFor();
+
+  // The phone importer publishes a file URL without a separate Firestore panels document.
+  for (let i = 0; i < 4 && await lab(app).count(); i++) {
+    await app.keyboard.press('Escape');
+    await app.waitForTimeout(300);
+  }
+  await app.getByTestId('open-chapters-btn').click();
+  const drawerApp = app.getByTestId('chapter-drawer');
+  await drawerApp.getByText('Chapter 2', { exact: true }).waitFor();
+  const third = { ...chapters[1], chapter_id: 'chapter_0003', chapter_number: 3, title: 'Chapter 3', title_kana: 'Chapter 3',
+    data_url: `/${base}/chapter_0003/data.json` };
+  fs.mkdirSync(`${base}/chapter_0003`);
+  fs.writeFileSync(third.data_url.slice(1), JSON.stringify({ ...second, ...third }));
+  await phone.evaluate(async ([series, chapter]) => {
+    const { publishUserSeriesAndChaptersAtomic } = await import('/src/services/firestoreService.ts');
+    const { auth } = await import('/src/firebase.ts');
+    await publishUserSeriesAndChaptersAtomic(auth.currentUser.uid, series, [chapter]);
+  }, [{ ...names, start_url: '', source_site: 'test', manifest_url: `/${base}/manifest.json`, chapter_count: 3 }, third]);
+  const loadedThird = app.waitForResponse((response) => response.url() === site + third.data_url && response.status() === 200);
+  await drawerApp.getByText('Chapter 3', { exact: true }).click();
+  await loadedThird;
+  await app.getByTestId('chapter-title').getByText('Chapter 3').waitFor();
+  // The app cuts the two pages into eight panels. The open website should see that change.
+  await webDrawer.getByRole('button', { name: /^Chapter 3/ }).filter({ hasText: /8 (pages|panels)/ }).waitFor();
+  await computer.context().close();
+  step('the app opens a new file-backed chapter and the website receives its cut panels');
 
   // --- Sign out ---
   await phone.getByTestId('account-btn').click();
