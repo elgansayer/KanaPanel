@@ -2,8 +2,8 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { flushSync } from 'react-dom';
 import {
   ALargeSmall,
-  Bookmark,
-  BookmarkCheck,
+  Heart,
+  HeartOff,
   BookOpen,
   ChevronDown,
   ChevronLeft,
@@ -843,15 +843,15 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     { icon: Maximize, label: t('Full screen'), testId: 'panel-lab-full-screen', on: fullScreen, onSelect: () => setFullScreen(!fullScreen) },
     { icon: Hash, label: t('Number the bubbles'), testId: 'panel-lab-hints-toggle', on: showBubbleHints, onSelect: () => setShowBubbleHints((v) => !v) },
     {
-      icon: activeIsBookmarked ? BookmarkCheck : Bookmark,
-      label: activeIsBookmarked ? t('Remove bookmark') : t('Bookmark'),
+      icon: activeIsBookmarked ? HeartOff : Heart,
+      label: activeIsBookmarked ? t('Remove from favourites') : t('Add to favourites'),
       testId: 'panel-lab-bookmark-btn',
       onSelect: () => onToggleBookmark(activePanel, safeIndex + 1),
     },
     { icon: ZoomIn, label: t('Zoom'), testId: 'panel-lab-zoom-btn', onSelect: () => onZoomPanel(activePanel, safeIndex + 1) },
     { icon: SkipBack, label: t('Previous chapter'), testId: 'panel-lab-prev-chapter', disabled: !hasPrevChapter, onSelect: onPrevChapter },
     { icon: SkipForward, label: t('Next chapter'), testId: 'panel-lab-next-chapter', disabled: !hasNextChapter, onSelect: onNextChapter },
-    { icon: BookOpen, label: t('Chapters and bookmarks'), testId: 'panel-lab-chapters', onSelect: onOpenChapters },
+    { icon: BookOpen, label: t('Chapters and favourites'), testId: 'panel-lab-chapters', onSelect: onOpenChapters },
     { icon: GalleryVertical, label: t('Scroll'), testId: 'panel-lab-stream', onSelect: onOpenStream },
     ...(!STORE_BUILD && panelWork && fullScreen
       ? [{ icon: Scissors, label: cutLabel, testId: 'panel-lab-cut', disabled: splittingPanels, onSelect: onRequestSplitPanels }]

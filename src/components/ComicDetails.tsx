@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Bookmark, ExternalLink, Flag, RefreshCw, Trash2, type LucideIcon } from 'lucide-react';
-import type { MangaBookmark, SeriesEntry } from '../types/reader';
+import { BookOpen, ExternalLink, Flag, RefreshCw, Trash2, type LucideIcon } from 'lucide-react';
+import type { SeriesEntry } from '../types/reader';
 import { sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
 import { comicName } from '../utils/gallery';
 import { JAPANESE, titleLanguage } from '../utils/languages';
@@ -9,10 +9,9 @@ import { t } from '../i18n/messages';
 
 interface ComicDetailsProps {
   series: SeriesEntry;
-  latestBookmark: MangaBookmark | null;
   findingChapters: boolean;
   onClose: () => void;
-  onJumpToBookmark: (bookmark: MangaBookmark) => void;
+  onContinue?: () => void;
   /** Absent when the comic does not come from a publisher's site. */
   onFindChapters?: () => void;
   /** Absent when the comic is not the reader's to delete. */
@@ -23,10 +22,9 @@ interface ComicDetailsProps {
 /** Who made a comic, and everything that can be done with it besides reading. */
 export const ComicDetails: React.FC<ComicDetailsProps> = ({
   series,
-  latestBookmark,
   findingChapters,
   onClose,
-  onJumpToBookmark,
+  onContinue,
   onFindChapters,
   onDelete,
   onReport,
@@ -111,13 +109,7 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
             <span className="min-w-0">{t('Open the original page')}</span>
           </a>
         )}
-        {latestBookmark &&
-          action(
-            Bookmark,
-            t('Go to bookmark: chapter {chapterNumber}, panel {panelNumber}', { chapterNumber: latestBookmark.chapterNumber, panelNumber: latestBookmark.panelNumber }),
-            `gallery-resume-bookmark-${slug}`,
-            () => onJumpToBookmark(latestBookmark)
-          )}
+        {onContinue && action(BookOpen, t('Continue reading'), `gallery-continue-${slug}`, onContinue)}
         {onFindChapters &&
           action(
             RefreshCw,

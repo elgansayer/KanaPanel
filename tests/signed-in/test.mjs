@@ -473,6 +473,8 @@ try {
     await counter(phone, `${i} / 8`);
   }
   await dialogueText(phone).filter({ hasText: 'ねこ' }).waitFor();
+  await phone.getByTestId('panel-lab-menu-btn').tap();
+  await phone.getByTestId('panel-lab-bookmark-btn').filter({ hasText: 'Add to favourites' }).tap();
   await phone.waitForTimeout(4500);
   await phone.reload();
   await counter(phone, '5 / 8');
@@ -697,8 +699,9 @@ try {
   await shot(phone, 'chapters');
   const drawer = phone.getByRole('dialog', { name: 'Test Comic' });
   assert.equal(await drawer.getByText(/Add a comic|Upload|My comics/).count(), 0, 'comics are added and chosen only in My comics');
-  await phone.getByTestId('drawer-bookmarks-tab').click();
   await phone.getByTestId('auto-bookmark-btn').getByText('Chapter 1 · Panel 7').waitFor();
+  await phone.getByRole('tab', { name: 'Favourites (1)' }).click();
+  await phone.getByTestId('drawer-bookmarks-list').getByText('Panel 5', { exact: true }).waitFor();
   await shot(phone, 'bookmarks');
   await phone.getByTestId('auto-bookmark-btn').click();
   await counter(phone, '7 / 8');
@@ -744,6 +747,10 @@ try {
   await phone.getByRole('button', { name: 'My comics' }).last().click();
   await phone.getByTestId(`comic-more-${SLUG}`).click();
   await shot(phone, 'comic-details');
+  await phone.getByTestId('comic-details').getByRole('button', { name: 'Continue reading' }).click();
+  await counter(phone, '1 / 8');
+  await phone.getByRole('button', { name: 'My comics' }).last().click();
+  await phone.getByTestId(`comic-more-${SLUG}`).click();
   await phone.keyboard.press('Escape');
   await phone.getByTestId('comic-details').waitFor({ state: 'detached' });
   await phone.getByTestId('account-btn').click();

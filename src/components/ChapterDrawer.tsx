@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bookmark,
+  Heart,
   BookOpen,
   Check,
   CheckCircle2,
@@ -248,7 +249,29 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
           )}
 
           {/* Chapters or bookmarks */}
-          <div className="flex flex-wrap gap-2" role="tablist" aria-label={t('Chapters or bookmarks')}>
+          {autoBookmark && (
+            <button
+              type="button"
+              data-testid="auto-bookmark-btn"
+              onClick={() => {
+                onOpenAutoBookmark();
+                onClose();
+              }}
+              className="w-full min-h-[56px] px-4 py-2 rounded-xl border-2 text-start flex items-center justify-between gap-3"
+              style={{ borderColor: 'var(--reader-accent)', backgroundColor: 'var(--reader-surface)' }}
+            >
+              <span>
+                <span className="block text-sm font-bold">{t('Continue where you stopped')}</span>
+                <span className="block text-sm tabular-nums" style={{ color: 'var(--reader-text-muted)' }}>
+                  {chapterName(chapters.find((c) => c.chapter_id === autoBookmark.chapterId)?.title ?? t('Chapter'))} ·{' '}
+                  {t('Panel {panelNumber}', { panelNumber: autoBookmark.panelNumber })}
+                </span>
+              </span>
+              <Bookmark className="w-5 h-5 shrink-0" aria-hidden="true" />
+            </button>
+          )}
+
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label={t('Chapters or favourites')}>
             <button
               type="button"
               role="tab"
@@ -278,35 +301,13 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                 color: drawerTab === 'bookmarks' ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
               }}
             >
-              <Bookmark className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>{t('Bookmarks ({count})', { count: bookmarks.length })}</span>
+              <Heart className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{t('Favourites ({count})', { count: bookmarks.length })}</span>
             </button>
           </div>
 
           {drawerTab === 'bookmarks' ? (
-            <section aria-label={t('Bookmarks')} className="space-y-2.5">
-              {autoBookmark && (
-                <button
-                  type="button"
-                  data-testid="auto-bookmark-btn"
-                  onClick={() => {
-                    onOpenAutoBookmark();
-                    onClose();
-                  }}
-                  className="w-full min-h-[56px] px-4 py-2 rounded-xl border-2 text-start flex items-center justify-between gap-3"
-                  style={{ borderColor: 'var(--reader-accent)', backgroundColor: 'var(--reader-surface)' }}
-                >
-                  <span>
-                    <span className="block text-sm font-bold">{t('Continue where you stopped')}</span>
-                    <span className="block text-sm tabular-nums" style={{ color: 'var(--reader-text-muted)' }}>
-                      {chapterName(chapters.find((c) => c.chapter_id === autoBookmark.chapterId)?.title ?? t('Chapter'))} ·{' '}
-                      {t('Panel {panelNumber}', { panelNumber: autoBookmark.panelNumber })}
-                    </span>
-                  </span>
-                  <Bookmark className="w-5 h-5 shrink-0" aria-hidden="true" />
-                </button>
-              )}
-
+            <section aria-label={t('Favourites')} className="space-y-2.5">
               {bookmarks.length === 0 ? (
                 <div
                   className="rounded-xl border p-4 text-sm"
@@ -316,7 +317,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                     color: 'var(--reader-text-muted)',
                   }}
                 >
-                  {t('No bookmarks yet. Your place is saved by itself. Bookmark a panel to come back to it later.')}
+                  {t('Your place is saved automatically. Add panels to Favourites to find them here.')}
                 </div>
               ) : (
                 <div className="space-y-2" data-testid="drawer-bookmarks-list">
@@ -364,7 +365,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                       <button
                         type="button"
                         onClick={() => onDeleteBookmark(bm.id)}
-                        aria-label={t('Remove bookmark: chapter {chapterNumber}, panel {panelNumber}', { chapterNumber: bm.chapterNumber, panelNumber: bm.panelNumber })}
+                        aria-label={t('Remove from favourites: chapter {chapterNumber}, panel {panelNumber}', { chapterNumber: bm.chapterNumber, panelNumber: bm.panelNumber })}
                         className="min-w-[48px] border-s flex items-center justify-center shrink-0"
                         style={{
                           borderColor: 'var(--reader-border)',
@@ -388,7 +389,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                         className={`shrink-0 ${loadingMoreBookmarks ? 'animate-spin' : ''}`}
                         aria-hidden="true"
                       />
-                      <span>{loadingMoreBookmarks ? t('Loading more bookmarks...') : t('Show more bookmarks')}</span>
+                      <span>{loadingMoreBookmarks ? t('Loading more favourites...') : t('Show more favourites')}</span>
                     </button>
                   )}
                 </div>

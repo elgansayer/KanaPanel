@@ -2327,13 +2327,14 @@ export default function App() {
   const savePendingPlaceRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     const saveNow = () => {
-      if (!document.hidden || !savePendingPlaceRef.current) return;
+      if ((!document.hidden && activeView === 'reader') || !savePendingPlaceRef.current) return;
       if (cloudScrollTimerRef.current !== null) window.clearTimeout(cloudScrollTimerRef.current);
       savePendingPlaceRef.current();
     };
+    saveNow();
     document.addEventListener('visibilitychange', saveNow);
     return () => document.removeEventListener('visibilitychange', saveNow);
-  }, []);
+  }, [activeView]);
 
   // Persist reading progress per profile & debounce sync to Firestore (>= 3s, skipping no-ops & small jitter)
   const persistProgressRecord = useCallback(
@@ -2358,25 +2359,23 @@ export default function App() {
       if (user && profileReady) {
         setCloudProgressMap((prev) => ({ ...prev, [seriesSlug]: nextRecord }));
 
+        // Returning to the saved panel also cancels a pending write for a panel we passed.
+        if (cloudScrollTimerRef.current !== null) {
+          window.clearTimeout(cloudScrollTimerRef.current);
+          cloudScrollTimerRef.current = null;
+          savePendingPlaceRef.current = null;
+        }
         if (!shouldSyncProgressToCloud(lastCloudProgressRef.current[seriesSlug], nextRecord, syncCloudImmediately)) {
           return;
         }
 
         if (syncCloudImmediately) {
-          if (cloudScrollTimerRef.current !== null) {
-            window.clearTimeout(cloudScrollTimerRef.current);
-            cloudScrollTimerRef.current = null;
-          }
-          savePendingPlaceRef.current = null;
           void saveSeriesProgressCloud(user.uid, nextRecord)
             .then(() => {
               lastCloudProgressRef.current[seriesSlug] = nextRecord;
             })
             .catch(() => {});
         } else {
-          if (cloudScrollTimerRef.current !== null) {
-            window.clearTimeout(cloudScrollTimerRef.current);
-          }
           const savePlace = () => {
             cloudScrollTimerRef.current = null;
             savePendingPlaceRef.current = null;
@@ -2785,7 +2784,7 @@ export default function App() {
   useEffect(() => {
     const pending = pendingBookmarkTargetRef.current;
     if (!pending || activeView !== 'reader' || loading || !chapterData || !activeSeries) return;
-    if (pending.seriesSlug !== activeSeries.series_slug || pending.chapterId !== chapterData.chapter_id) {
+    if (pending.seriesSlug !== activeSeries.series_slug || chapterDataSlug !== pending.seriesSlug || pending.chapterId !== chapterData.chapter_id) {
       return;
     }
     pendingBookmarkTargetRef.current = null;
@@ -2795,7 +2794,7 @@ export default function App() {
         scrollToPanelId(pending.panelId);
       });
     });
-  }, [activeView, loading, chapterData, activeSeries, scrollToPanelId]);
+  }, [activeView, loading, chapterData, chapterDataSlug, activeSeries, scrollToPanelId]);
 
   useEffect(() => {
     return () => {
@@ -2812,11 +2811,16 @@ export default function App() {
     setLoadingSpeechId(null);
     pendingScrollRestoreRef.current = null;
     pendingChapterRestoreRef.current = null;
-    pendingBookmarkTargetRef.current = null;
+    // Panel Lab restores savedPanelId itself. The stream also needs to scroll
+    // when reopening an already loaded comic from My comics.
+    const place = progressBySeries[slug];
+    pendingBookmarkTargetRef.current = readerViewMode === 'stream' && place?.lastChapterId && place.panelId
+      ? { seriesSlug: slug, chapterId: place.lastChapterId, panelId: place.panelId }
+      : null;
     setActiveView('reader');
     setActiveSeriesSlug(slug);
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
+  }, [progressBySeries, readerViewMode]);
 
   const handleSelectChapter = useCallback(
     (chapterId: string, markPreviousId?: string) => {
@@ -4511,10 +4515,8 @@ export default function App() {
                   .join(' · ')
               }
               progressBySeries={progressBySeries}
-              bookmarks={bookmarks}
               scrapeJobs={scrapeJobs}
               onSelectSeries={handleSelectSeries}
-              onJumpToBookmark={handleJumpToBookmark}
               onReadFromLink={handleReadFromLink}
               onDeleteOwnSeries={handleDeleteOwnSeries}
               onAutoScrapeSeries={handleAutoScrapeSeries}

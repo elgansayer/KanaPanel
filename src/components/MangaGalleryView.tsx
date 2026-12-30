@@ -2,12 +2,11 @@ import React, { useState } from 'react';
 import type { User } from 'firebase/auth';
 import { BookOpen, MoreHorizontal } from 'lucide-react';
 import type {
-  MangaBookmark,
   ScrapeJobStatus,
   SeriesEntry,
   SeriesProgressRecord,
 } from '../types/reader';
-import { ALLOWED_GIGAVIEWER_HOSTS, getSeriesBookmarks } from '../utils/readerState';
+import { ALLOWED_GIGAVIEWER_HOSTS } from '../utils/readerState';
 import { sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
 import { canDeleteCommunitySeries } from '../utils/moderationHelper';
 import { comicName, readersLanguageFirst } from '../utils/gallery';
@@ -29,10 +28,8 @@ interface MangaGalleryViewProps {
   /** Where reading stopped in the active comic, such as "Chapter 1 · Panel 7". */
   activePlace: string | null;
   progressBySeries: Record<string, SeriesProgressRecord>;
-  bookmarks: MangaBookmark[];
   scrapeJobs: Record<string, ScrapeJobStatus>;
   onSelectSeries: (seriesSlug: string) => void;
-  onJumpToBookmark: (bookmark: MangaBookmark) => void;
   onReadFromLink: (url: string, englishTitle: string) => Promise<void>;
   onDeleteOwnSeries: (series: SeriesEntry) => Promise<void>;
   onAutoScrapeSeries: (series: SeriesEntry) => Promise<void> | void;
@@ -67,10 +64,8 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   activeSeriesSlug,
   activePlace,
   progressBySeries,
-  bookmarks,
   scrapeJobs,
   onSelectSeries,
-  onJumpToBookmark,
   onReadFromLink,
   onDeleteOwnSeries,
   onAutoScrapeSeries,
@@ -268,10 +263,9 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       {detailed && (
         <ComicDetails
           series={detailed}
-          latestBookmark={getSeriesBookmarks(bookmarks, detailed.series_slug)[0] ?? null}
           findingChapters={scrapeJobs[detailed.series_slug]?.status === 'running'}
           onClose={() => setDetailsSlug(null)}
-          onJumpToBookmark={onJumpToBookmark}
+          onContinue={progressBySeries[detailed.series_slug]?.lastChapterId ? () => onSelectSeries(detailed.series_slug) : undefined}
           onFindChapters={hasPublisherPage(detailed) ? () => void onAutoScrapeSeries(detailed) : undefined}
           onDelete={
             detailed.is_community

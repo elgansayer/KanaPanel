@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Bookmark,
+  Heart,
   CheckCircle2,
   ChevronDown,
   Circle,
@@ -193,7 +193,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
               ))}
             {onToggleRead &&
               item(chapterRead ? CheckCircle2 : Circle, chapterRead ? t('Already read') : t('Mark as read'), 'toggle-chapter-read-btn', onToggleRead, chapterRead)}
-            {bookmarkCount > 0 && item(Bookmark, t('Bookmarks ({count})', { count: bookmarkCount }), 'open-bookmarks-drawer-btn', onOpenBookmarks)}
+            {bookmarkCount > 0 && item(Heart, t('Favourites ({count})', { count: bookmarkCount }), 'open-bookmarks-drawer-btn', onOpenBookmarks)}
             {onFindChapters && !findingChapters && item(RefreshCw, t('Look for chapters'), 'reader-auto-scrape-btn', onFindChapters)}
             {original && (
               <a href={original.url} target="_blank" rel="noopener noreferrer" className={row} style={plain}>
