@@ -47,6 +47,7 @@ const topics: Record<string, string[]> = {
   'fish-shop': ['food', 'funny'],
   'sleepy-cat': ['food', 'funny'],
   'mountain-camping-cat': ['adventure', 'travel'],
+  'cafe-cat': ['food', 'funny'],
 };
 
 export function galleryTopics(slug: string, language: string) {
