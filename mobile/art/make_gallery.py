@@ -351,7 +351,35 @@ def mountain_camping_cat():
     yield inside + girl(793, 578, .91) + cat(514, 680, 1.16, "happy") + sleeping_bag, (386, 710)
 
 
+def cafe_cup(x, y, color, drink):
+    return (f'<g transform="translate({x} {y})" stroke="{INK}" stroke-width="7">'
+            '<ellipse cy="50" rx="77" ry="18" fill="#fff"/>'
+            f'<path d="M50 8q53-13 37 28q-7 17-36 16" fill="none"/><path d="M-54 0H54L42 43Q0 68-42 43Z" fill="{color}"/>'
+            f'<ellipse rx="54" ry="15" fill="{drink}"/></g>')
+
+
+def cafe_cat():
+    door = (f'<rect x="590" y="283" width="286" height="585" rx="12" fill="#dba765" stroke="{INK}" stroke-width="9"/>'
+            f'<rect x="619" y="321" width="228" height="305" rx="8" fill="#dff3ff" stroke="{INK}" stroke-width="7"/>')
+    awning = ''.join(f'<path d="M{x} 239l15-90h75l-15 90q-38 31-75 0Z" fill="{color}" stroke="{INK}" stroke-width="6"/>'
+                     for x, color in zip(range(440, 891, 75), ["#e4453a", "#fff"] * 4))
+    yield room("#a9c6dc", "#d5dee4", 853) + door + awning + girl(713, 597, .94, gesture="point") + cat(383, 766, .91), (598, 611)
+    counter = f'<rect x="318" y="792" width="639" height="295" fill="#b98246" stroke="{INK}" stroke-width="8"/><rect x="301" y="773" width="674" height="48" rx="14" fill="#dba765" stroke="{INK}" stroke-width="8"/>'
+    teapot = (f'<g stroke="{INK}" stroke-width="7" fill="#e4453a"><path d="M753 696q91-36 78 20q-6 31-78 32M665 702l-70-41q12 72 69 81"/>'
+              '<ellipse cx="704" cy="721" rx="72" ry="47"/><ellipse cx="704" cy="681" rx="44" ry="14"/><circle cx="704" cy="660" r="11"/></g>')
+    yield room("#f6d7c3") + window(664, 104) + girl(533, 606, .98, "calm", "point") + counter + teapot, (409, 614)
+    interior = room() + window(658, 90)
+    chair = f'<g stroke="{INK}" stroke-width="8" fill="#62a473" stroke-linejoin="round"><rect x="393" y="524" width="250" height="281" rx="40"/><path d="M402 817h30v234h-30zM600 817h30v234h-30z"/><rect x="374" y="786" width="285" height="57" rx="16"/></g>'
+    cafe_table = table(661, 775, 299)
+    water = cafe_cup(740, 714, "#8cc4e2", "#dff3ff")
+    tea = cafe_cup(882, 714, "#fff6d6", "#b98246")
+    yield interior + chair + cat(296, 738, 1.05) + cafe_table, (184, 771)
+    yield interior + chair + girl(782, 545, .93, gesture="reach") + cat(332, 805, .81) + cafe_table + tea + water, (666, 550)
+    yield interior + girl(816, 498, .90) + chair + cat(517, 545, .78, "happy") + cafe_table + tea + water, (432, 585)
+
+
 STORIES = {
+    "cafe-cat": cafe_cat,
     "mountain-camping-cat": mountain_camping_cat,
     "rainy-day-cat": rainy_day_cat, "hungry-cat": hungry_cat, "lost-hat": lost_hat,
     "hello-cat": hello_cat, "three-fish": three_fish, "red-blue": red_blue, "cat-in-box": cat_in_box,
