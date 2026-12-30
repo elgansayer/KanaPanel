@@ -168,7 +168,170 @@ def lost_hat():
            + nest(420, 930, 0.95, cat(420, 760, 0.8, "happy")), (570, 520))
 
 
-STORIES = {"rainy-day-cat": rainy_day_cat, "hungry-cat": hungry_cat, "lost-hat": lost_hat}
+def girl(x, y, s=1.0, mood="happy", gesture=""):
+    arm = ""
+    if gesture:
+        hand = {"wave": (-185, -65), "me": (-24, 88), "reach": (-208, 144), "point": (-208, 45)}[gesture]
+        arm = (f'<path d="M-72 48Q-144 168 {hand[0]} {hand[1]}" fill="none" stroke-width="37"/>'
+               f'<path d="M-72 48Q-144 168 {hand[0]} {hand[1]}" fill="none" stroke="{COAT}" stroke-width="24"/>'
+               f'<circle cx="{hand[0]}" cy="{hand[1]}" r="22" fill="{ink.FILL["skin"]}"/>')
+    return coat(x, y + 128*s, s, arm) + face(x, y, s, mood)
+
+
+def ball(x, y, color="#e4453a", s=1.0):
+    return (f'<g transform="translate({x} {y}) scale({s})"><circle r="72" fill="{color}" stroke="{INK}" stroke-width="8"/>'
+            '<path d="M-63-30Q0 28 63-30" fill="none" stroke="#fff" stroke-width="14"/></g>')
+
+
+def table(x=605, y=670, width=490):
+    return (f'<g stroke="{INK}" stroke-width="8" fill="#b98246"><path d="M{x} {y}v310h36V{y}M{x+width-36} {y}v310h36V{y}"/>'
+            f'<rect x="{x-20}" y="{y}" width="{width+40}" height="44" rx="12" fill="#dba765"/></g>')
+
+
+def cubby(x, y, size, inside):
+    return (f'<ellipse cx="{x}" cy="{y}" rx="{178*size}" ry="{47*size}" fill="#b98246" stroke="{INK}" stroke-width="8"/>'
+            + inside + box(x, y, size))
+
+
+def hello_cat():
+    home = room() + window(650, 85)
+    yield home + cat(370, 710) + girl(735, 580, gesture="wave"), (608, 555)
+    yield home + cat(305, 755, .8) + girl(685, 510, 1.18, gesture="me"), (540, 525)
+    yield room("#f6d7c3") + cat(325, 710) + girl(686, 677, .84, "calm", "reach"), (565, 666)
+    yield home + cat(610, 512, 1.6) + '<path d="M714 955q140 55 128-66q-6-45-42-32" stroke="#141414" stroke-width="21" fill="none" stroke-linecap="round"/>', (454, 559)
+    yield home + girl(704, 600, gesture="reach") + cat(415, 693, 1.02) + f'<ellipse cx="484" cy="868" rx="22" ry="34" fill="#fff" stroke="{INK}" stroke-width="7"/>', (585, 602)
+
+
+def three_fish():
+    fish_layout = [[(0, -23, .86)], [(-68, -22, .49), (62, -26, .49)],
+                   [(-94, -18, .35), (0, -34, .35), (94, -18, .35)]]
+    home = room() + window(658, 75)
+    for count, x, scale in [(1, 665, 1.0), (2, 570, 1.1), (3, 490, 1.2)]:
+        food = ''.join(fish(*p) for p in fish_layout[count - 1])
+        yield home + girl(785, 530, .92, gesture="reach") + cat(340, 633, scale) + bowl(x, 935, 1.13, food), (674, 530)
+    yield home + girl(760, 530, mood="up") + cat(430, 595, 1.16) + bowl(573, 943, 1.17, fish(0, -20, .82)), (641, 542)
+    yield room("#f6d7c3") + cat(621, 480, 1.4, "happy") + bowl(570, 934, 1.5, bones(-60, 0, .47) + bones(8, -25, .52) + bones(70, 0, .47)), (474, 535)
+
+
+def red_blue():
+    home = room("#f6d7c3") + window(655, 95)
+    blue = "#4a86c4"
+    yield home + girl(762, 555, gesture="point") + cat(354, 652, 1.04) + ball(588, 923), (640, 563)
+    yield home + girl(757, 565, gesture="reach") + cat(305, 676) + ball(490, 925) + ball(672, 890, blue), (634, 565)
+    yield home + girl(761, 573, mood="up", gesture="reach") + cat(430, 648) + ball(335, 934) + ball(579, 929, blue), (637, 570)
+    yield room() + cat(572, 527, 1.42) + ball(486, 903, s=1.22) + ball(806, 961, blue, .87), (427, 582)
+    yield room() + cat(617, 570, 1.2, "happy") + ball(532, 901) + ball(686, 892, blue), (490, 610)
+
+
+def cat_in_box():
+    home = room() + table(600, 645, 315)
+    yield home + box(370, 900, .75) + girl(720, 568, .94, "up"), (609, 571)
+    yield room() + girl(799, 540, .93, "calm", "point") + table(413, 664, 430), (682, 548)
+    yield room() + table(549, 595, 374) + girl(447, 654, .87, "up", "reach"), (340, 655)
+    yield home + cubby(550, 889, 1, cat(550, 869, .96)), (454, 850)
+    yield home + girl(748, 550, 1.0) + cubby(479, 884, 1, cat(479, 693, 1.24, "happy")), (622, 550)
+
+
+def water_please():
+    home = room() + window(660, 70)
+    water = '<ellipse rx="131" ry="27" fill="#8cc4e2" stroke-width="4"/>'
+    jug = (f'<g stroke="{INK}" stroke-width="8" transform="translate(586 788) rotate(-28)">'
+           '<path d="M15-65q90-35 68 44q-8 24-52 24" fill="none"/><path d="M-72-90h111L26 59h-72Z" fill="#8cc4e2"/>'
+           '<path d="M-78-91l23 20h94" fill="none"/></g><path d="M481 711q-51 51-36 198" fill="none" stroke="#5f9fc4" stroke-width="18"/>')
+    yield home + cat(607, 514, 1.33) + bowl(583, 946), (467, 545)
+    yield home + girl(789, 587, .91) + cat(449, 655) + bowl(496, 944, .93), (340, 696)
+    yield home + girl(765, 553, 1.06, gesture="reach") + jug + bowl(440, 950, 1, water), (633, 565)
+    yield room("#f6d7c3") + cat(615, 510, 1.4, "happy") + bowl(554, 937, 1.18, water), (473, 520)
+    yield home + girl(732, 584) + cat(357, 695, .98, "happy") + bowl(524, 975, .71, water), (605, 595)
+
+
+def clock(hour):
+    from math import cos, pi, sin
+    marks = ''.join(f'<circle cx="{800 + 105*sin(i*pi/6):.0f}" cy="{248 - 105*cos(i*pi/6):.0f}" r="7"/>' for i in range(12))
+    return (f'<circle cx="800" cy="248" r="134" fill="#fff" stroke="{INK}" stroke-width="10"/><g fill="{INK}">{marks}</g>'
+            f'<path d="M800 161v87" stroke="{INK}" stroke-width="9" stroke-linecap="round"/>'
+            f'<path d="M800 248L{800 + 56*sin(hour*pi/6):.0f} {248 - 56*cos(hour*pi/6):.0f}" stroke="#e4453a" stroke-width="12" stroke-linecap="round"/>')
+
+
+def cat_clock():
+    morning = room() + clock(7)
+    noon = room("#f6d7c3") + clock(12)
+    yield morning + cat(638, 566, 1.4), (492, 604)
+    yield morning + girl(720, 575, gesture="point") + bowl(417, 935, 1, fish(0, -20, .84)), (604, 589)
+    yield morning + cat(564, 488, 1.45, "happy") + bowl(553, 925, 1.12, fish(0, -20, .84)), (410, 540)
+    yield noon + girl(748, 556, 1.03, "up") + bowl(405, 943) + cat(315, 650, .88), (617, 575)
+    yield noon + cat(614, 540, 1.38, "happy") + bowl(601, 945), (465, 572)
+
+
+def door(x, y, open_door=False):
+    return (f'<g stroke="{INK}" stroke-width="8"><rect x="{x}" y="{y}" width="218" height="492" fill="#dba765"/>'
+            + (f'<path d="M{x} {y}l-63 58v435l63-1Z" fill="#b98246"/><path d="M{x} {y}h218v492h-218Z" fill="#ffe1b7"/>'
+               if open_door else f'<circle cx="{x+175}" cy="{y+262}" r="12" fill="#fff"/>') + '</g>')
+
+
+def arrow(x, y, tilt):
+    return (f'<path transform="translate({x} {y}) rotate({tilt})" d="M-82-18h90v-42L89 0 8 60V18h-90Z" '
+            f'fill="#62a473" stroke="{INK}" stroke-width="7" stroke-linejoin="round"/>')
+
+
+def cat_goes_left():
+    hall = room("#bfe3e6", "#e9c79b", 744) + door(350, 278) + door(700, 278, True)
+    yield hall + cat(646, 745, .98), (542, 765)
+    yield hall + arrow(621, 677, -90) + cat(467, 776, .83) + girl(840, 650, .88, gesture="wave"), (734, 659)
+    yield hall + arrow(447, 668, 180) + cat(597, 753, .98) + girl(836, 645, .91, gesture="point"), (725, 655)
+    yield hall + arrow(663, 675, 0) + girl(359, 643, .88) + cat(729, 758, .98), (251, 644)
+    yield room("#f6d7c3") + table(692, 723, 205) + cat(551, 541, 1.36, "happy") + bowl(618, 921, 1.13, fish(0, -20)), (411, 578)
+
+
+def fish_shop():
+    backdrop = room("#d7e5be") + f'<path d="M0 0h1000v132q-62 80-125 0q-62 80-125 0q-62 80-125 0q-62 80-125 0q-62 80-125 0q-62 80-125 0q-62 80-125 0q-62 80-125 0Z" fill="#e4453a" stroke="{INK}" stroke-width="8"/>'
+    counter = table(470, 782, 434)
+    price = (f'<rect x="756" y="634" width="87" height="102" rx="12" fill="#fff" stroke="{INK}" stroke-width="8"/>'
+             f'<path d="M778 658q46-16 40 10q-4 12-25 14q43-4 24 21q-10 12-38 4" fill="none" stroke="{INK}" stroke-width="8" stroke-linecap="round"/>')
+    purse = f'<path d="M790 929q0-83 62-83q70 0 70 83q-60 44-132 0Z" fill="#e4453a" stroke="{INK}" stroke-width="8"/><path d="M816 859q34-20 71 0" stroke="{INK}" stroke-width="10" fill="none"/>'
+    coins = ''.join(f'<ellipse cx="{x}" cy="{y}" rx="27" ry="13" fill="#ffe27a" stroke="{INK}" stroke-width="6"/>' for x, y in [(567, 771), (622, 778), (600, 751)])
+    yield backdrop + cat(480, 722, 1.0) + counter + fish(659, 733, 1.18), (374, 757)
+    yield backdrop + counter + price + fish(706, 748, .88) + girl(431, 558, .93, "up", "me") + purse, (315, 572)
+    yield backdrop + girl(676, 531, .91, "calm", "point") + counter + price + fish(661, 742, 1.06), (567, 545)
+    yield backdrop + girl(781, 551, .96, gesture="reach") + counter + coins + fish(764, 741, .88), (661, 557)
+    yield room() + cat(557, 538, 1.32, "happy") + bowl(559, 929, 1.12, fish(0, -22)) + purse, (418, 563)
+
+
+def windy_day_cat():
+    sunny = room() + window(605, 80)
+    outside = ink.town(738)
+    leaves = ''.join(f'<path d="M{x} {y}q38-43 71-10q-15 41-71 10Z" fill="#7bb274" stroke="{INK}" stroke-width="5"/>'
+                     for x, y in [(160, 719), (805, 330), (585, 436), (785, 827), (276, 917)])
+    gusts = '<path d="M120 566q118 22 202-28M518 325q90 8 138-29M664 749q95 13 183-34" fill="none" stroke="#fff" stroke-width="15" stroke-linecap="round"/>'
+    yield sunny + girl(747, 562, 1.03, "up") + cat(387, 681), (617, 576)
+    yield outside + leaves + gusts + cat(596, 610, 1.32), (461, 650)
+    yield outside + leaves + gusts + girl(727, 600, .97, "up", "wave") + hat(729, 510, .72) + cat(391, 723, .9), (603, 598)
+    yield outside + leaves + gusts + cat(651, 682, 1.1), (532, 725)
+    yield sunny + cushion(612, 915) + cat(609, 597, 1.06, "happy"), (490, 643)
+
+
+def cushion(x, y):
+    return (f'<ellipse cx="{x}" cy="{y}" rx="243" ry="81" fill="#e98a7d" stroke="{INK}" stroke-width="8"/>'
+            f'<path d="M{x-239} {y+2}q239 97 478 0" fill="none" stroke="{INK}" stroke-width="6"/>')
+
+
+def sleepy_cat():
+    home = room() + window(645, 72)
+    night = room("#778bb7", "#9a876d") + f'<circle cx="812" cy="187" r="69" fill="#ffe27a"/><circle cx="843" cy="161" r="64" fill="#778bb7"/>'
+    yield home + girl(748, 571, gesture="wave") + cushion(415, 919) + cat(415, 675, .83, "happy"), (633, 580)
+    yield home + cat(558, 515, 1.38) + bowl(588, 932, 1.14, fish(0, -20)), (415, 566)
+    yield room("#f6d7c3") + cat(539, 551, 1.27) + ball(613, 905) + '<path d="M703 851q53-25 93-13M707 912l66 5" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round"/>', (401, 590)
+    yield room("#eeb39c") + window(644, 81) + cushion(611, 926) + cat(615, 591, 1.12, "happy"), (497, 634)
+    yield night + '<rect x="629" y="665" width="358" height="324" rx="32" fill="#7bb274" stroke="#141414" stroke-width="8"/>' + asleep(808, 633, .86) + cat(462, 607, 1.14) + bowl(448, 944), (344, 651)
+
+
+STORIES = {
+    "rainy-day-cat": rainy_day_cat, "hungry-cat": hungry_cat, "lost-hat": lost_hat,
+    "hello-cat": hello_cat, "three-fish": three_fish, "red-blue": red_blue, "cat-in-box": cat_in_box,
+    "water-please": water_please, "cat-clock": cat_clock, "cat-goes-left": cat_goes_left,
+    "fish-shop": fish_shop, "windy-day-cat": windy_day_cat, "sleepy-cat": sleepy_cat,
+}
+
 
 if __name__ == "__main__":
     out = pathlib.Path(sys.argv[1])

@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { APP, SCREENS, startEmulator } from '../../mobile/store/emulator.mjs';
+import gallery from '../../src/gallery.json' with { type: 'json' };
 
 const [api, apk = path.resolve(import.meta.dirname, '../../android/app/build/outputs/apk/debug/app-debug.apk')] = process.argv.slice(2);
 if (!api) {
@@ -115,7 +116,8 @@ try {
 
   await nav('My comics').click();
   await id('comic-language-th').click();
-  await page.getByRole('status').filter({ hasText: '3 comics found.' }).waitFor();
+  const galleryCount = gallery.filter((comic) => comic.language === 'th').length;
+  await page.getByRole('status').filter({ hasText: new RegExp(`^${galleryCount} comics found[.]$`) }).waitFor();
   await phone.tap(page, id('comic-free-lost-hat-th').getByRole('button').first());
   await counter('1/5');
   await phone.tap(page, id('panel-bubble-hotspot-1-1'));

@@ -6,6 +6,7 @@ import http from 'node:http';
 import { chromium } from 'playwright-core';
 import sharp from 'sharp';
 import { enlargeText, fits } from './largeText.mjs';
+import gallery from '../../src/gallery.json' with { type: 'json' };
 
 const PORT = 3055;
 const GEMINI_PORT = 3056;
@@ -1160,7 +1161,8 @@ try {
   await phone.keyboard.press('Escape'); // the text first, then the full screen
   await phone.getByRole('button', { name: 'My comics' }).last().click();
   await phone.getByTestId('comic-language-ar').click();
-  await phone.getByRole('status').filter({ hasText: '3 comics found.' }).waitFor();
+  const arGalleryCount = gallery.filter((comic) => comic.language === 'ar').length;
+  await phone.getByRole('status').filter({ hasText: new RegExp(`^${arGalleryCount} comics found[.]$`) }).waitFor();
   await fitsPage('free-comics');
   await phone.getByTestId('gallery-card-free-lost-hat-ar').getByRole('button').first().click();
   await counter(phone, '1 / 5');
@@ -1227,7 +1229,8 @@ try {
 
   // The free comics need no account, and no answer from the server.
   await banglaPill.click();
-  await guest.getByRole('status').filter({ hasText: '3 comics found.' }).waitFor();
+  const bnGalleryCount = gallery.filter((comic) => comic.language === 'bn').length;
+  await guest.getByRole('status').filter({ hasText: new RegExp(`^${bnGalleryCount} comics found[.]$`) }).waitFor();
   assert.equal(await guest.getByTestId('comic-free-lost-hat-en').count(), 0);
   await guest.reload();
   await guest.getByRole('button', { name: 'My comics' }).click();
