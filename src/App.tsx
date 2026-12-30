@@ -4492,6 +4492,7 @@ export default function App() {
                 seriesList={allSeries}
                 readerLanguage={settings.readerLanguage}
                 activeSeriesSlug={activeSeries?.series_slug ?? ''}
+                progressBySeries={progressBySeries}
                 onAddComic={() => openUploadModal()}
                 onSelectSeries={handleSelectSeries}
                 onDeleteComic={handleDeleteComic}

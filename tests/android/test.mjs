@@ -137,7 +137,10 @@ try {
   await words().waitFor({ state: 'detached' });
   back();
   await nav('My comics').click({ timeout: 5000 });
-  await id('comic-rainy-day-cat').getByRole('button').first().click();
+  // Thai is still selected. Show both comics and check their places independently.
+  await id('comic-language-all').click();
+  await id('comic-free-lost-hat-th').getByText('Continue reading · Panel 3').waitFor();
+  await id('comic-rainy-day-cat').getByText('Continue reading · Panel 2').click();
   await counter('2/5');
   // The app opens the comic that was read last, and reading is going to another panel
   await phone.swipe(page, id('panel-lab-swipe-stage'), -220);

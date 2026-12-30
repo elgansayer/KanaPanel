@@ -98,7 +98,11 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
     if (job?.status === 'running') return t('Looking for chapters. Found: {count}', { count: job.discoveredCount });
     if (job?.status === 'error') return t('Could not look for chapters: {error}', { error: t(job.error ?? '') });
     const count = chapterCount(s);
-    const read = progressBySeries[s.series_slug]?.readChapters.length ?? 0;
+    const place = progressBySeries[s.series_slug];
+    if (place?.lastChapterId && place.panelNumber) {
+      return [t('Continue reading'), t('Panel {panelNumber}', { panelNumber: place.panelNumber })].join(' · ');
+    }
+    const read = place?.readChapters.length ?? 0;
     if (read > 0) return t('Chapters read: {read} of {count}', { read, count });
     return count > 0 ? plural(count, '{count} chapter', '{count} chapters') : t('No chapters yet');
   };
