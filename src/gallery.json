@@ -852,5 +852,66 @@
     "language": "fr",
     "english": "Camping on the Mountain",
     "title": "Camping à la montagne"
+  },
+  {
+    "slug": "free-cafe-cat-ja",
+    "language": "ja",
+    "english": "Momo at the Café",
+    "title": "もものカフェ",
+    "reading": "もも の かふぇ"
+  },
+  {
+    "slug": "free-cafe-cat-en",
+    "language": "en",
+    "english": "Momo at the Café",
+    "title": "Momo at the Café"
+  },
+  {
+    "slug": "free-cafe-cat-th",
+    "language": "th",
+    "english": "Momo at the Café",
+    "title": "โมโมะไปคาเฟ่"
+  },
+  {
+    "slug": "free-cafe-cat-bn",
+    "language": "bn",
+    "english": "Momo at the Café",
+    "title": "ক্যাফেতে মোমো"
+  },
+  {
+    "slug": "free-cafe-cat-hi",
+    "language": "hi",
+    "english": "Momo at the Café",
+    "title": "कैफ़े में मोमो"
+  },
+  {
+    "slug": "free-cafe-cat-ar",
+    "language": "ar",
+    "english": "Momo at the Café",
+    "title": "مومو في المقهى"
+  },
+  {
+    "slug": "free-cafe-cat-es",
+    "language": "es",
+    "english": "Momo at the Café",
+    "title": "Momo en el café"
+  },
+  {
+    "slug": "free-cafe-cat-ko",
+    "language": "ko",
+    "english": "Momo at the Café",
+    "title": "카페에 간 모모"
+  },
+  {
+    "slug": "free-cafe-cat-zh-hans",
+    "language": "zh-Hans",
+    "english": "Momo at the Café",
+    "title": "桃桃去咖啡馆"
+  },
+  {
+    "slug": "free-cafe-cat-fr",
+    "language": "fr",
+    "english": "Momo at the Café",
+    "title": "Momo au café"
   }
 ]
