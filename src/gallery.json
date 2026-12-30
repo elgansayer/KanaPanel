@@ -791,5 +791,66 @@
     "language": "fr",
     "english": "Momo’s Day",
     "title": "La journée de Momo"
+  },
+  {
+    "slug": "free-mountain-camping-cat-ja",
+    "language": "ja",
+    "english": "Camping on the Mountain",
+    "title": "山でキャンプ",
+    "reading": "やま で きゃんぷ"
+  },
+  {
+    "slug": "free-mountain-camping-cat-en",
+    "language": "en",
+    "english": "Camping on the Mountain",
+    "title": "Camping on the Mountain"
+  },
+  {
+    "slug": "free-mountain-camping-cat-th",
+    "language": "th",
+    "english": "Camping on the Mountain",
+    "title": "ตั้งแคมป์บนภูเขา"
+  },
+  {
+    "slug": "free-mountain-camping-cat-bn",
+    "language": "bn",
+    "english": "Camping on the Mountain",
+    "title": "পাহাড়ে ক্যাম্পিং"
+  },
+  {
+    "slug": "free-mountain-camping-cat-hi",
+    "language": "hi",
+    "english": "Camping on the Mountain",
+    "title": "पहाड़ पर कैंपिंग"
+  },
+  {
+    "slug": "free-mountain-camping-cat-ar",
+    "language": "ar",
+    "english": "Camping on the Mountain",
+    "title": "التخييم في الجبل"
+  },
+  {
+    "slug": "free-mountain-camping-cat-es",
+    "language": "es",
+    "english": "Camping on the Mountain",
+    "title": "De acampada en la montaña"
+  },
+  {
+    "slug": "free-mountain-camping-cat-ko",
+    "language": "ko",
+    "english": "Camping on the Mountain",
+    "title": "산에서 캠핑"
+  },
+  {
+    "slug": "free-mountain-camping-cat-zh-hans",
+    "language": "zh-Hans",
+    "english": "Camping on the Mountain",
+    "title": "山上露营"
+  },
+  {
+    "slug": "free-mountain-camping-cat-fr",
+    "language": "fr",
+    "english": "Camping on the Mountain",
+    "title": "Camping à la montagne"
   }
 ]
