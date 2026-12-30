@@ -8,6 +8,7 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   orderBy,
   query,
   serverTimestamp,
@@ -880,78 +881,33 @@ export async function loadUserSeriesPage(
   }
 }
 
-export async function loadUserSeriesChaptersPage(
+/** Watch lightweight summaries only. A chapter can live in a server file instead of chapterPanels. */
+export function watchUserChapters(
   uid: string,
-  seriesSlug: string,
-  options: { pageSize?: number; cursor?: PageCursor } = {}
-): Promise<PaginatedResult<ChapterSummary>> {
-  if (!/^[a-z0-9-]{2,80}$/.test(seriesSlug)) {
-    return { items: [], nextCursor: null, hasMore: false };
+  slug: string,
+  receive: (items: ChapterSummary[]) => void,
+  failed: () => void
+): () => void {
+  if (!/^[a-z0-9-]{2,80}$/.test(slug)) {
+    failed();
+    return () => {};
   }
-  const path = `users/${uid}/series/${seriesSlug}/chapters`;
-  const pageSize = options.pageSize ?? CHAPTERS_PAGE_SIZE;
-  const colRef = collection(db, 'users', uid, 'series', seriesSlug, 'chapters');
-
-  const constraints: QueryConstraint[] = [
-    where('ownerId', '==', uid),
-    orderBy('chapterNumber', 'asc'),
-    orderBy(documentId(), 'asc'),
-  ];
-  if (options.cursor) {
-    constraints.push(startAfter(options.cursor));
-  }
-  constraints.push(limit(pageSize + 1));
-
-  try {
-    const snap = await getDocs(query(colRef, ...constraints));
-    const hasMore = snap.docs.length > pageSize;
-    const pageDocs = hasMore ? snap.docs.slice(0, pageSize) : snap.docs;
-    for (const d of pageDocs) {
-      knownExistingPaths.add(`users/${uid}/series/${seriesSlug}/chapters/${d.id}`);
-    }
-    return {
-      items: pageDocs.map(mapChapterSummaryDoc),
-      nextCursor: hasMore ? pageDocs[pageDocs.length - 1] ?? null : null,
-      hasMore,
-    };
-  } catch (error) {
-    if (isFirestoreIndexError(error)) {
-      console.warn('[Firestore] Deploy firestore.indexes.json for ordered chapter pagination; using bounded fallback.');
-      try {
-        const fallbackSnap = await getDocs(query(colRef, where('ownerId', '==', uid), limit(pageSize)));
-        const items = fallbackSnap.docs
-          .map(mapChapterSummaryDoc)
-          .sort((a, b) => a.chapter_number - b.chapter_number);
-        for (const d of fallbackSnap.docs) {
-          knownExistingPaths.add(`users/${uid}/series/${seriesSlug}/chapters/${d.id}`);
-        }
-        return { items, nextCursor: null, hasMore: false };
-      } catch (fallbackErr) {
-        handleFirestoreError(fallbackErr, OperationType.LIST, path);
+  const path = `users/${uid}/series/${slug}/chapters`;
+  return onSnapshot(
+    query(collection(db, path), where('ownerId', '==', uid)),
+    { includeMetadataChanges: true },
+    (snap) => {
+      // A partial local query must not replace the last complete offline chapter list.
+      if (snap.metadata.fromCache) {
+        if (!navigator.onLine) failed();
+        return;
       }
-    }
-    handleFirestoreError(error, OperationType.LIST, path);
-  }
-}
-
-/** The phone app shows only chapters that are already made readable, however far into the comic they are. */
-export async function loadUserReadableChapters(uid: string, seriesSlug: string): Promise<ChapterSummary[]> {
-  if (!/^[a-z0-9-]{2,80}$/.test(seriesSlug)) return [];
-  const path = `users/${uid}/series/${seriesSlug}/chapters`;
-  try {
-    const snap = await getDocs(
-      query(
-        collection(db, 'users', uid, 'series', seriesSlug, 'chapters'),
-        where('ownerId', '==', uid),
-        where('hasPanelsDoc', '==', true),
-        limit(500)
-      )
-    );
-    for (const d of snap.docs) knownExistingPaths.add(`${path}/${d.id}`);
-    return snap.docs.map(mapChapterSummaryDoc).sort((a, b) => a.chapter_number - b.chapter_number);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, path);
-  }
+      if (snap.metadata.hasPendingWrites) return;
+      for (const d of snap.docs) knownExistingPaths.add(`${path}/${d.id}`);
+      receive(snap.docs.map(mapChapterSummaryDoc).sort((a, b) => a.chapter_number - b.chapter_number));
+    },
+    failed
+  );
 }
 
 export interface StoredChapterPanels {
