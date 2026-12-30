@@ -24,6 +24,8 @@
     "backup": "bash scripts/backup.sh",
     "reports": "tsx scripts/reports.ts",
     "gallery": "node mobile/art/gallery.mjs",
+    "gallery:draft": "bash scripts/gallery-draft.sh",
+    "gallery:publish": "bash scripts/gallery-publish.sh",
     "menus": "tsx scripts/menus/translate.ts",
     "store:pictures": "node mobile/store/capture.mjs pictures",
     "store:video": "node mobile/store/capture.mjs video",

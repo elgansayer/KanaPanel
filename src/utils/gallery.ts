@@ -5,19 +5,20 @@ import { galleryTopics } from './comicTags';
  */
 import list from '../gallery.json';
 import { GALLERY_PREFIX } from '../native/devicePaths';
-import { menuLanguage, t } from '../i18n/messages';
+import type { PublishedStory } from './publishedGallery';
+import { menuLanguage, setStoryTexts, storyText } from '../i18n/messages';
 import type { SeriesEntry } from '../types/reader';
 import { isReadersLanguage, JAPANESE, languageName, UNKNOWN_LANGUAGE } from './languages';
 
-export const GALLERY_COMICS: readonly SeriesEntry[] = list.map(({ slug, language, english, title, reading }) => ({
+const entries = (rows: typeof list, prefix: string): SeriesEntry[] => rows.map(({ slug, language, english, title, reading }) => ({
   series_slug: slug,
   english_title: english,
   series_title: title,
   series_title_kana: reading ?? title,
-  cover_image_url: `${GALLERY_PREFIX}${slug}/panel_1.webp`,
+  cover_image_url: `${prefix}${slug}/panel_1.webp`,
   source_site: 'KanaPanel',
   start_url: '',
-  manifest_url: `${GALLERY_PREFIX}${slug}/manifest.json`,
+  manifest_url: `${prefix}${slug}/manifest.json`,
   chapter_count: 1,
   source_type: 'bundled',
   original_author: 'KanaPanel',
@@ -26,12 +27,29 @@ export const GALLERY_COMICS: readonly SeriesEntry[] = list.map(({ slug, language
   ...galleryTopics(slug, language),
 }));
 
+export const GALLERY_COMICS: readonly SeriesEntry[] = entries(list, GALLERY_PREFIX);
+const bundled = new Set(list.map(({ slug }) => slug));
+let publishedTitles = new Set<string>();
+
+export function onlineGallery(stories: PublishedStory[], language: string): SeriesEntry[] {
+  const texts = new Map<string, string>();
+  const comics = stories.flatMap(({ id, editions, texts: localized }) => {
+    const fresh = editions.filter(({ slug }) => !bundled.has(slug));
+    if (!fresh.length) return [];
+    for (const [key, value] of Object.entries(localized)) texts.set(key, value);
+    return entries(fresh, `/data/gallery/${id}/`);
+  });
+  publishedTitles = new Set(comics.map((comic) => comic.english_title));
+  setStoryTexts(language, texts);
+  return comics;
+}
+
 const OWN_TITLES = new Set(list.map(({ english }) => english));
 
 /** A comic's title in the menus. KanaPanel's own comics have one in the language of the menus. */
 export function comicName(title: string): string {
-  if (!OWN_TITLES.has(title)) return title;
-  return list.find(({ english, language }) => english === title && language === menuLanguage())?.title ?? t(title);
+  if (!OWN_TITLES.has(title)) return publishedTitles.has(title) ? storyText(title) : title;
+  return list.find(({ english, language }) => english === title && language === menuLanguage())?.title ?? storyText(title);
 }
 
 /** The language of a comic, or null when nobody knows it. Comics from before 1.3.0 are Japanese. */
