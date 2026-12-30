@@ -103,6 +103,7 @@ import {
 } from './utils/clientCache';
 import {
   clearProfileStorage,
+  COMIC_LANGUAGE_STORAGE_KEY,
   getLastActiveProfileId,
   GUEST_PROFILE_ID,
   normalizeProfileId,
@@ -316,6 +317,7 @@ const ADMIN_STORAGE_KEY = 'kanapanel.admin.v1';
 const PLACES_TO_UPLOAD_STORAGE_KEY = 'kanapanel.places_to_upload.v1';
 
 const PROFILE_STORAGE_KEYS = [
+  COMIC_LANGUAGE_STORAGE_KEY,
   SETTINGS_STORAGE_KEY,
   PROGRESS_STORAGE_KEY,
   READ_CHAPTERS_STORAGE_KEY,
@@ -4479,6 +4481,8 @@ export default function App() {
           >
             {STORE_BUILD ? (
               <StoreLibraryView
+                key={activeProfileId}
+                profileId={activeProfileId}
                 signedOut={authReady && !user}
                 linkComics={linkComicsInAccount}
                 seriesList={allSeries}
@@ -4490,6 +4494,8 @@ export default function App() {
               />
             ) : (
             <MangaGalleryView
+              key={activeProfileId}
+              profileId={activeProfileId}
               user={user}
               isAdmin={isAdmin}
               seriesList={allSeries}

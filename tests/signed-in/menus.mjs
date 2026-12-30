@@ -101,7 +101,7 @@ async function walk(language) {
   await close();
 
   // --- A comic, as whole pages and panel by panel ---
-  await tab.getByTestId('comic-language').selectOption('ja');
+  await tab.getByTestId('comic-language-ja').click();
   await tab.getByTestId('gallery-card-free-lost-hat-ja').getByRole('button').first().click();
   await tab.getByTestId('dialogue-text').first().waitFor();
   await tab.evaluate(() => scrollTo(0, 0));
@@ -192,7 +192,7 @@ async function changeLetters() {
     ['ar', ['أوه، إنها تمطر.', 'rtl'], { latin: ['uh, innaha tumtir.', 'ar-Latn'] }],
   ]) {
     await tab.goto(`${site}/app/comics`);
-    await tab.getByTestId('comic-language').selectOption(comic);
+    await tab.getByTestId(`comic-language-${comic}`).click();
     await tab.getByTestId(`gallery-card-free-rainy-day-cat-${comic.toLowerCase()}`).getByRole('button').first().click();
     await shows(own[0], comic, own[1]);
     await tab.waitForFunction(() => getComputedStyle(document.querySelector('article img')).opacity === '1');
@@ -200,7 +200,9 @@ async function changeLetters() {
     for (const [letters, [text, lang]] of Object.entries(others)) {
       await tab.getByTestId('chapter-more-btn').click();
       await fits(tab, `letters-more-${comic}`);
-      await tab.getByTestId(`letters-${letters}`).click();
+      const choice = tab.getByTestId(`letters-${letters}`);
+      if (await choice.count()) await choice.click();
+      else await tab.keyboard.press('Escape'); // The menu omits the current choice.
       await shows(text, lang, 'ltr');
       if (comic === 'ja' && letters === 'printed') {
         await tab.getByRole('button', { name: 'Options', exact: true }).first().click();
@@ -223,8 +225,17 @@ async function changeLetters() {
       await line.scrollIntoViewIfNeeded();
       await fits(tab, `letters-${lang}`);
     }
+    // Thai ends in Latin letters, which would also carry over to the next (Arabic) comic.
+    if (comic === 'th') {
+      await tab.getByTestId('chapter-more-btn').click();
+      await tab.getByTestId('chapter-more').waitFor();
+      const printed = tab.getByTestId('letters-printed');
+      if (await printed.count()) await printed.click();
+      else await tab.keyboard.press('Escape');
+      await shows(own[0], comic, own[1]);
+    }
     // Each script change restarts the account save timer. Let the final choice reach the account.
-    if (comic === 'ja') await tab.waitForTimeout(3000);
+    if (comic === 'ja' || comic === 'th') await tab.waitForTimeout(3000);
   }
 
   // The last comic is Arabic in Latin letters. A tap still asks about the Arabic word, and the line below is Arabic
@@ -246,7 +257,7 @@ async function changeLetters() {
   await tab.waitForTimeout(2500);
   await tab.evaluate(() => { for (const key of Object.keys(localStorage)) if (key !== 'test_reader') localStorage.removeItem(key); });
   await tab.goto(`${site}/app/comics`);
-  await tab.getByTestId('comic-language').selectOption('ko');
+  await tab.getByTestId('comic-language-ko').click();
   await tab.getByTestId('gallery-card-free-rainy-day-cat-ko').getByRole('button').first().click();
   await shows('eo, biga one.', 'ko-Latn', 'ltr');
   const savedStyle = await line.getByRole('button').nth(1).evaluate(el => {

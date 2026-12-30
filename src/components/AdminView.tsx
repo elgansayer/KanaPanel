@@ -10,6 +10,8 @@ import {
   type Administrator,
   type AdminRole,
 } from '../services/administrators';
+import firebaseConfig from '../../firebase-applet-config.json';
+import { AdminAccounts } from './AdminAccounts';
 import { AdminComics } from './AdminComics';
 import { AdminQueue, type AdminQueueProps } from './AdminQueue';
 import { ConfirmButton } from './ConfirmButton';
@@ -113,8 +115,27 @@ export const AdminView: React.FC<AdminViewProps> = ({ user, role, ...queue }) =>
     <h1 className="text-2xl sm:text-3xl font-bold">Administration</h1>
     {role ? (
       <>
+        <nav aria-label="Administration sections" className="flex flex-wrap gap-2">
+          <a className="button" href="#admin-comics-heading">Uploads</a>
+          <a className="button" href="#admin-reports-heading">Moderation</a>
+          {role === 'owner' && <a className="button" href="#admin-accounts-heading">Reader accounts</a>}
+          <a className="button" href="#admin-people-heading">Administrators</a>
+        </nav>
+        <section aria-labelledby="admin-telemetry-heading" className="space-y-3">
+          <h2 id="admin-telemetry-heading" className="text-xl font-bold">Telemetry and reports</h2>
+          <p>PostHog EU holds opt-in usage counts and error reports, as well as problem reports sent by readers.</p>
+          <div className="flex flex-wrap gap-2">
+            <a className="button" href="https://eu.posthog.com/" target="_blank" rel="noopener noreferrer">Open PostHog EU</a>
+            {role === 'owner' && (
+              <a className="button" href={`https://console.firebase.google.com/project/${encodeURIComponent(firebaseConfig.projectId)}/authentication/users`} target="_blank" rel="noopener noreferrer">
+                Open Firebase Authentication
+              </a>
+            )}
+          </div>
+        </section>
         <AdminComics />
         <AdminQueue {...queue} canConvertAll={role === 'owner'} />
+        {role === 'owner' && <AdminAccounts key={user.uid} />}
         <Administrators user={user} />
       </>
     ) : (

@@ -53,6 +53,17 @@ add other administrators by email address.
 - **Other administrators** are added on `/admin` and kept in the Firestore collection `admins`. They pay for AI
   conversions like everybody else.
 
+The administration page links to PostHog EU for opt-in usage counts and errors, and for reader-submitted problem
+reports. Access to PostHog is managed there. `npm run reports` remains available for the same reports in the terminal.
+
+Owners can browse accounts in the **Reader accounts** section. To enable it in production, give a dedicated service
+account a custom IAM role with `firebaseauth.users.get` on the KanaPanel Firebase project. Set
+`GOOGLE_APPLICATION_CREDENTIALS` in `app.env` to the path of its Application Default Credentials configuration
+inside the container. Mount the configuration and any credential files it reads as read-only files accessible to
+container user 1000. Keep them outside the repository and the backed-up `data/` directory. Restart the app after
+setting the environment variable. Owners with access to the Firebase console can also open Authentication directly
+from the administration page.
+
 The address of whoever uploads is kept in `data/private/uploaders/` until their last comic or their account is deleted.
 Readers who uploaded nothing since 29 December 2026 have none.
 

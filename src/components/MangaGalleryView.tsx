@@ -24,6 +24,7 @@ interface MangaGalleryViewProps {
   isAdmin: boolean;
   seriesList: SeriesEntry[];
   readerLanguage: string;
+  profileId: string;
   activeSeriesSlug: string;
   /** Where reading stopped in the active comic, such as "Chapter 1 · Panel 7". */
   activePlace: string | null;
@@ -62,6 +63,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   isAdmin,
   seriesList,
   readerLanguage,
+  profileId,
   activeSeriesSlug,
   activePlace,
   progressBySeries,
@@ -82,7 +84,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   loadingMoreCommunitySeries,
   onLoadMoreCommunitySeries,
 }) => {
-  const filter = useComicFilter(seriesList, readerLanguage);
+  const filter = useComicFilter(seriesList, readerLanguage, activeSeriesSlug, profileId);
   const { found } = filter;
   const [detailsSlug, setDetailsSlug] = useState<string | null>(null);
   const detailed = seriesList.find((s) => s.series_slug === detailsSlug) ?? null;
@@ -237,7 +239,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
         </section>
       )}
 
-      <FreeComics comics={free.filter((s) => s !== current)} all={filter.active}>
+      <FreeComics key={filter.language} comics={free.filter((s) => s !== current)} all={filter.active}>
         {grid}
       </FreeComics>
 

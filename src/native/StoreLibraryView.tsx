@@ -15,6 +15,7 @@ interface StoreLibraryViewProps {
   linkComics: boolean;
   seriesList: SeriesEntry[];
   readerLanguage: string;
+  profileId: string;
   activeSeriesSlug: string;
   onAddComic: () => void;
   onSelectSeries: (slug: string) => void;
@@ -26,13 +27,14 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   linkComics,
   seriesList,
   readerLanguage,
+  profileId,
   activeSeriesSlug,
   onAddComic,
   onSelectSeries,
   onDeleteComic,
 }) => {
   const [error, setError] = useState<string | null>(null);
-  const filter = useComicFilter(seriesList, readerLanguage);
+  const filter = useComicFilter(seriesList, readerLanguage, activeSeriesSlug, profileId);
   const mine = filter.found.filter((s) => !s.is_gallery);
   const free = readersLanguageFirst(filter.found.filter((s) => s.is_gallery), readerLanguage);
 
@@ -142,7 +144,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
 
       {linkComics && <LinkComicsNote />}
 
-      <FreeComics comics={free} all={filter.active}>
+      <FreeComics key={filter.language} comics={free} all={filter.active}>
         {list}
       </FreeComics>
     </div>
