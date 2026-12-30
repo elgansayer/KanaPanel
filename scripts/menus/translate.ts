@@ -30,7 +30,7 @@ const NAMES = [
   'Chapter',
   'Page {pageNumber}',
   'Panel {panelNumber}',
-  'Bookmark',
+  'Favourites',
   'AI conversions',
   'Reader',
   'Voice',

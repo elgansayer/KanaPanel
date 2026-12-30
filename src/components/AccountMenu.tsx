@@ -42,7 +42,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({ user, onOpenAccount, o
         {user.email}
       </p>
       <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
-        {t('Your place, bookmarks, saved words and settings are kept in your account.')}
+        {t('Your place, favourites, saved words and settings are kept in your account.')}
       </p>
       <div className="-mx-1">
         <button type="button" data-testid="open-account" onClick={pick(onOpenAccount)} className={row}>

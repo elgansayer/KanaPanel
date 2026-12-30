@@ -191,7 +191,7 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                         ? STORE_BUILD
                           ? t('Remove the comics and copies saved on this device? What is in your account stays.')
                           : t('Remove the copies saved on this device? What is in your account stays.')
-                        : t('Remove the comics, saved words, bookmarks and settings from this device? This cannot be undone.')
+                        : t('Remove the comics, saved words, favourites and settings from this device? This cannot be undone.')
                     }
                     yes={t('Clear')}
                     testId="clear-local-profile-btn"
@@ -227,7 +227,7 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                     <div className="space-y-1">
                       <h3 className="text-base font-bold">{t('Delete my account')}</h3>
                       <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                        {t('This deletes your account, settings, reading places, bookmarks, Language Island words and the comics you uploaded, from our servers and from this device. It cannot be undone.')}
+                        {t('This deletes your account, settings, reading places, favourites, Language Island words and the comics you uploaded, from our servers and from this device. It cannot be undone.')}
                       </p>
                     </div>
                   </div>

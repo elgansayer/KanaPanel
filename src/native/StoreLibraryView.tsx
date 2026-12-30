@@ -3,7 +3,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { ComicFilter, FreeComics, useComicFilter } from '../components/ComicFilter';
 import { LinkComicsNote } from '../components/EmptyLibrary';
-import type { SeriesEntry } from '../types/reader';
+import type { SeriesEntry, SeriesProgressRecord } from '../types/reader';
 import { comicName, readersLanguageFirst } from '../utils/gallery';
 import { cleanLanguage, JAPANESE, titleLanguage } from '../utils/languages';
 import { languageLabel } from '../i18n/languageNames';
@@ -17,6 +17,7 @@ interface StoreLibraryViewProps {
   readerLanguage: string;
   profileId: string;
   activeSeriesSlug: string;
+  progressBySeries: Record<string, SeriesProgressRecord>;
   onAddComic: () => void;
   onSelectSeries: (slug: string) => void;
   onDeleteComic: (slug: string) => Promise<void>;
@@ -29,6 +30,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   readerLanguage,
   profileId,
   activeSeriesSlug,
+  progressBySeries,
   onAddComic,
   onSelectSeries,
   onDeleteComic,
@@ -51,6 +53,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
     <ul className="space-y-3">
       {comics.map((series) => {
         const onDevice = series.manifest_url.startsWith(DEVICE_PREFIX);
+        const place = progressBySeries[series.series_slug];
         const language = cleanLanguage(series.language);
         return (
           <li
@@ -92,6 +95,12 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
+                {place?.lastChapterId && (
+                  <span className="block mt-1 font-bold break-words tabular-nums">
+                    {t('Continue reading')}
+                    {place.panelNumber && <> · {t('Panel {panelNumber}', { panelNumber: place.panelNumber })}</>}
+                  </span>
+                )}
               </span>
             </button>
 

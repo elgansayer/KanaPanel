@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Bookmark,
-  BookmarkCheck,
+  Heart,
   ImageOff,
   Languages,
   Loader2,
@@ -204,16 +203,12 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
             type="button"
             onClick={() => onToggleBookmark(panel, panelNumber)}
             aria-pressed={isBookmarked}
-            aria-label={t('Bookmark')}
+            aria-label={t('Favourites')}
             data-testid={`bookmark-panel-btn-${panelNumber}`}
             className={iconButton}
             style={isBookmarked ? accentStyle : plainStyle}
           >
-            {isBookmarked ? (
-              <BookmarkCheck className="w-5 h-5" aria-hidden="true" />
-            ) : (
-              <Bookmark className="w-5 h-5" aria-hidden="true" />
-            )}
+            <Heart className="w-5 h-5" fill={isBookmarked ? 'currentColor' : 'none'} aria-hidden="true" />
           </button>
         </div>
 
