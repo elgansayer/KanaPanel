@@ -27,6 +27,8 @@ li{margin:.5rem 0}
 </ul>
 <h2>Without an account</h2>
 <p>Comics you add, settings, reading progress, bookmarks and saved words are stored on your device. We do not receive them. When it starts, the app contacts Google Firebase to see whether you are signed in. Like any request on the internet, that shows Google your IP address.</p>
+<h2>Adding a comic from a file link</h2>
+<p>When you ask the app to download a comic, your device contacts the file host directly. The host receives the requested address and your IP address. The app does not send the download link to KanaPanel. The downloaded file follows the same rules as a file you choose on your device, including account sync and optional AI reading.</p>
 <h2>When you sign in with Google</h2>
 <p>Signing in is optional. We receive your name, email address, profile photo address and account ID from Google. We store these with your settings, reading progress, bookmarks and saved words, so that they sync between your devices. What you saved in the app before signing in is added to the account. We use Google Firebase Authentication and Cloud Firestore for this. New comics added while signed in are uploaded to our server and sync between the app and website. We keep them at unpublished addresses until you delete them from your account. Only the temporary copy used for AI reading is deleted after conversion. Comics you added there from a publisher's link open only on the website. The pages of your own comics are loaded from our server when you open them, and our server cuts them into panels if that was not done yet. Comics saved on your device are cut on your device.</p>
 <h2>Online features</h2>

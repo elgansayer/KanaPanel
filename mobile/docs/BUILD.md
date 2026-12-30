@@ -16,6 +16,9 @@ The application ID on both stores is `app.kanapanel.reader`.
   `src/gallery.json`. They open without an account and without a connection. Never add somebody else's comic.
 - `mobile/store/sample-comic.mjs` makes the ink version of the first story for the store pictures, the front page
   and tests. The same script makes `examples/rainy-day-cat.pdf`, its printed pages, to try the conversion with.
+- **Add from a link** downloads a PDF, PNG, JPG, WebP or processed .kanapanel.zip directly on the device.
+  Host the file at a direct HTTPS URL (no redirects, up to 30 MB). For a public file, serve it with
+  `Access-Control-Allow-Origin: *` so the app can read it. Signed URLs work without cookies.
 - Comics a reader adds are copied to the app's private storage (`src/native/comicStore.ts`).
 - It sells nothing, and packs bought on the website work in it. Google Play lets such an app say in words that the
   website sells packs, but never link to a page where they can be bought. With anything for sale in the app, Google

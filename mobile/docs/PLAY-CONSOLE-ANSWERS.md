@@ -49,6 +49,8 @@ no data type either. The free comics are files of the app: opening them sends no
 
 "Shared: No" relies on Google Cloud, Firebase and Gemini acting as service providers for the app.
 
+Readers can request a direct HTTPS download of their own file without signing in. The device sends the request and its IP address to the chosen host. KanaPanel does not receive the download URL. Adding the downloaded file uses the existing file sync and AI choices below.
+
 When a reader adds a comic while signed in, the app uploads the comic and its title to the KanaPanel server for account sync. The server keeps the account copy until the reader deletes it or deletes their account. The temporary AI conversion copy is removed after saving the finished pages.
 
 Signed-in readers can also open the readable chapters saved to their own account on the website. The
