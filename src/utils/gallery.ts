@@ -1,3 +1,4 @@
+import { galleryTopics } from './comicTags';
 /**
  * KanaPanel's own free comics, which come with the website and with the phone app. `npm run gallery` draws
  * them, and writes `public/gallery/` and the list in `src/gallery.json`.
@@ -22,6 +23,7 @@ export const GALLERY_COMICS: readonly SeriesEntry[] = list.map(({ slug, language
   original_author: 'KanaPanel',
   language,
   is_gallery: true,
+  ...galleryTopics(slug, language),
 }));
 
 const OWN_TITLES = new Set(list.map(({ english }) => english));
