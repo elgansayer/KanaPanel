@@ -86,9 +86,10 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   const [detailsSlug, setDetailsSlug] = useState<string | null>(null);
   const detailed = seriesList.find((s) => s.series_slug === detailsSlug) ?? null;
 
-  const mine = found.filter((s) => !s.is_community && !s.is_gallery);
+  const ownCollection = filter.collection && found.some((s) => !s.is_gallery && !s.is_community);
+  const mine = found.filter((s) => !s.is_gallery && (ownCollection || !s.is_community));
   const free = readersLanguageFirst(found.filter((s) => s.is_gallery), readerLanguage);
-  const shared = found.filter((s) => s.is_community);
+  const shared = ownCollection ? [] : found.filter((s) => s.is_community);
   const current = filter.active ? undefined : found.find((s) => s.series_slug === activeSeriesSlug);
   const others = mine.filter((s) => s !== current);
 

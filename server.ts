@@ -3584,7 +3584,6 @@ async function startServer() {
           masked_bubbles: false,
           cloud_converted: true,
           panel_split_mode: anyAiSplit ? 'ai' : 'gutter',
-          tag_suggestions: chapterTagSuggestions(ocrByPage.values()),
           updated_at: Date.now(),
           panels,
         };
@@ -3657,7 +3656,12 @@ async function startServer() {
           processedPages: pageRecords.length,
           chapterCount: mergedSummaries.length,
           manifest,
-          chapters: [{ ...cleanChapterData, data_url: dataUrl, has_spaced_kana: true }],
+          chapters: [{
+            ...cleanChapterData,
+            tag_suggestions: chapterTagSuggestions(ocrByPage.values()),
+            data_url: dataUrl,
+            has_spaced_kana: true,
+          }],
           quota: cloudCreditLedger.getQuota(verifiedUser.accountId, userIsAdmin),
         });
       } catch (err) {

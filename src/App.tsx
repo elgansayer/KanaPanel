@@ -3719,7 +3719,7 @@ export default function App() {
     const current = allSeries.find((s) => s.series_slug === edited.series_slug);
     if (!current || current.is_gallery || current.source_type === 'bundled' ||
         (current.is_community && (!user || current.created_by_uid !== user.uid))) {
-      throw new Error('Cannot edit this comic');
+      throw new Error('Submission unavailable');
     }
     const slug = current.account_slug ?? current.series_slug;
     const local = customSeries.some((s) => s.series_slug === slug);

@@ -42,18 +42,19 @@ export function useComicFilter(
     }
   };
   const [tags, setTags] = useState<string[]>([]);
-  const [collection, setCollection] = useState('');
+  const [selectedCollection, setCollection] = useState('');
   const collections = new Map<string, string>();
   for (const comic of series) {
-    const key = collectionKey(comic);
+    const key = collectionKey(comic, profileId);
     if (!key || collections.has(key)) continue;
     const name = collectionName(comic);
-    const by = comic.is_community && comic.created_by_name;
+    const by = comic.is_community && comic.created_by_uid !== profileId && comic.created_by_name;
     collections.set(key, by ? `${name} · ${by}` : name);
   }
+  const collection = collections.has(selectedCollection) ? selectedCollection : '';
   const found = useMemo(
-    () => filterByTopics(findComics(series, languages, words), tags, collection),
-    [series, languages, words, tags, collection],
+    () => filterByTopics(findComics(series, languages, words), tags, collection, profileId),
+    [series, languages, words, tags, collection, profileId],
   );
   const remaining = new Set(found.flatMap(comicTags));
   const availableTags = COMIC_TAGS.filter((tag) => remaining.has(tag) && !tags.includes(tag));
@@ -125,7 +126,7 @@ export const ComicFilter: React.FC<{ filter: ReturnType<typeof useComicFilter> }
             aria-label={t('Remove tag {tag}', { tag: tagLabel(code) })}
             onClick={() => {
               filter.setTags(filter.tags.filter((tag) => tag !== code));
-              tagPicker.current?.focus();
+              requestAnimationFrame(() => tagPicker.current?.focus());
             }}
           >
             {tagLabel(code)}
@@ -139,7 +140,7 @@ export const ComicFilter: React.FC<{ filter: ReturnType<typeof useComicFilter> }
             aria-label={t('Add tag')}
             data-testid="comic-tag-picker"
             value=""
-            aria-disabled={!filter.availableTags.length}
+            disabled={!filter.availableTags.length}
             onChange={(event) => filter.setTags([...filter.tags, event.currentTarget.value])}
             className="button max-w-full field-sizing-content appearance-none rounded-full! ps-10! pe-4! disabled:opacity-60"
           >

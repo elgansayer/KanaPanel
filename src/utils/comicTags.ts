@@ -67,17 +67,18 @@ export function collectionName(comic: SeriesEntry): string {
 }
 
 // A reader's collection should never include somebody else's identically named submissions.
-export function collectionKey(comic: SeriesEntry): string {
+export function collectionKey(comic: SeriesEntry, profileId = ''): string {
   const name = comic.collection?.trim();
   if (!name) return '';
-  const owner = comic.is_gallery ? 'gallery' : comic.is_community ? 'shared:' + comic.created_by_uid : 'mine';
+  const own = !comic.is_community || comic.created_by_uid === profileId;
+  const owner = comic.is_gallery ? 'gallery' : own ? 'mine' : 'shared:' + comic.created_by_uid;
   return JSON.stringify([owner, name]);
 }
 
-export function filterByTopics(comics: SeriesEntry[], tags: string[], collection: string): SeriesEntry[] {
+export function filterByTopics(comics: SeriesEntry[], tags: string[], collection: string, profileId = ''): SeriesEntry[] {
   if (!tags.length && !collection) return comics;
   const matches = comics.filter((comic) => {
-    if (collection && collectionKey(comic) !== collection) return false;
+    if (collection && collectionKey(comic, profileId) !== collection) return false;
     const assigned = comicTags(comic);
     return tags.every((tag) => assigned.includes(tag));
   });
