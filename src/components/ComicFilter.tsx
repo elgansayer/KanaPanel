@@ -86,7 +86,7 @@ export const ComicFilter: React.FC<{ filter: ReturnType<typeof useComicFilter> }
               const code = event.currentTarget.value;
               filter.setLanguages(code === '*' ? [] : [...filter.languages, code]);
             }}
-            className="button max-w-full appearance-none rounded-full! ps-10! pe-4!"
+            className="button max-w-full field-sizing-content appearance-none rounded-full! ps-10! pe-4!"
           >
             <option value="" disabled>{t('Add language')}</option>
             {filter.languages.length > 0 && <option value="*">{t('All languages')}</option>}
