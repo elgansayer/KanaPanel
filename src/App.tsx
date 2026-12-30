@@ -2757,7 +2757,7 @@ export default function App() {
     [handleSpeak, chapterData, comicLanguage]
   );
 
-  const scrollToPanelId = useCallback((panelId: string) => {
+  const scrollToPanelId = useCallback((panelId: string, behavior: ScrollBehavior = 'smooth') => {
     if (readerViewMode === 'panel-lab') {
       setLabJump({ panelId });
       return;
@@ -2768,7 +2768,7 @@ export default function App() {
         : panelId.replace(/"/g, '\\"');
     const targetEl = document.querySelector<HTMLElement>(`article[data-panel-id="${escaped}"]`);
     if (targetEl) {
-      targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      targetEl.scrollIntoView({ behavior, block: 'start' });
     }
     setHighlightedPanelId(panelId);
     if (highlightTimerRef.current !== null) {
@@ -2791,7 +2791,8 @@ export default function App() {
     pendingScrollRestoreRef.current = null;
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
-        scrollToPanelId(pending.panelId);
+        // Avoid saving an intermediate panel while restoring a long scroll.
+        scrollToPanelId(pending.panelId, 'instant');
       });
     });
   }, [activeView, loading, chapterData, chapterDataSlug, activeSeries, scrollToPanelId]);

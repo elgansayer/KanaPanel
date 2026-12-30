@@ -599,6 +599,7 @@ try {
   await addComic.waitFor({ state: 'detached' });
   step('the phone app sells nothing, and says in words where more conversions are');
   await Promise.all(linkComics.map((url) => fetch(url, { method: 'DELETE', headers: { Authorization: 'Bearer owner' } })));
+  await app.getByRole('button', { name: /Test Comic/ }).getByText('Continue reading · Panel 7').waitFor();
   await app.getByRole('button', { name: /Test Comic/ }).click();
   await app.getByTestId('reader-mode-switch').click();
   await counter(app, '7 / 8');
