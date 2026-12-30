@@ -1,15 +1,20 @@
 import React, { useState } from 'react';
-import { BookOpen, ExternalLink, Flag, RefreshCw, Trash2, type LucideIcon } from 'lucide-react';
+import { BookOpen, ExternalLink, Flag, Pencil, RefreshCw, Trash2, type LucideIcon } from 'lucide-react';
 import type { SeriesEntry } from '../types/reader';
 import { sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
 import { comicName } from '../utils/gallery';
 import { JAPANESE, titleLanguage } from '../utils/languages';
+import { collectionName, comicTags, tagLabel } from '../utils/comicTags';
+import { EditComic } from './EditComic';
 import { Sheet } from './Sheet';
 import { t } from '../i18n/messages';
 
 interface ComicDetailsProps {
   series: SeriesEntry;
   findingChapters: boolean;
+  profileId: string;
+  onEditSeries: (series: SeriesEntry) => Promise<void>;
+  seriesList: SeriesEntry[];
   onClose: () => void;
   onContinue?: () => void;
   /** Absent when the comic does not come from a publisher's site. */
@@ -23,12 +28,21 @@ interface ComicDetailsProps {
 export const ComicDetails: React.FC<ComicDetailsProps> = ({
   series,
   findingChapters,
+  onEditSeries,
+  seriesList,
+  profileId,
   onClose,
   onContinue,
   onFindChapters,
   onDelete,
   onReport,
 }) => {
+  const [editing, setEditing] = useState(false);
+  const canEdit = (comic: SeriesEntry) =>
+    !comic.is_gallery && comic.source_type !== 'bundled' && (!comic.is_community || comic.created_by_uid === profileId);
+  const editable = canEdit(series);
+  const tags = comicTags(series);
+  const collection = collectionName(series);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -95,7 +109,22 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
         )}
       </div>
 
+      {series.description && <p dir="auto" className="text-base whitespace-pre-line wrap-anywhere">{series.description}</p>}
+      {collection && (
+        <p className="text-base wrap-anywhere">
+          <strong>{t('Collection')}</strong> · <bdi>{collection}</bdi>
+          {Boolean(series.collection_order) && <> · {series.collection_order}</>}
+        </p>
+      )}
+      {tags.length > 0 && (
+        <ul aria-label={t('Tags')} className="flex flex-wrap gap-2">
+          {tags.map((tag) => (
+            <li key={tag} className="text-base rounded-full border px-3 py-1 wrap-anywhere">{tagLabel(tag)}</li>
+          ))}
+        </ul>
+      )}
       <div className="space-y-2">
+        {editable && !confirming && action(Pencil, t('Edit comic'), 'edit-comic-btn', () => setEditing(true))}
         {originalUrl && (
           <a
             href={originalUrl}
@@ -164,6 +193,14 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
         <p role="alert" className="text-base font-bold">
           {t(error)}
         </p>
+      )}
+      {editing && editable && (
+        <EditComic
+          series={series}
+          onClose={() => setEditing(false)}
+          onSave={onEditSeries}
+          collections={[...new Set(seriesList.flatMap((s) => s.collection && canEdit(s) ? [s.collection] : []))]}
+        />
       )}
     </Sheet>
   );

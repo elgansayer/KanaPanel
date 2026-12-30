@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { MoreHorizontal, Plus, Trash2 } from 'lucide-react';
+import { ComicDetails } from '../components/ComicDetails';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { ComicFilter, FreeComics, useComicFilter } from '../components/ComicFilter';
 import { LinkComicsNote } from '../components/EmptyLibrary';
@@ -19,6 +20,7 @@ interface StoreLibraryViewProps {
   activeSeriesSlug: string;
   progressBySeries: Record<string, SeriesProgressRecord>;
   onAddComic: () => void;
+  onEditSeries: (series: SeriesEntry) => Promise<void>;
   onSelectSeries: (slug: string) => void;
   onDeleteComic: (slug: string) => Promise<void>;
 }
@@ -32,10 +34,13 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   activeSeriesSlug,
   progressBySeries,
   onAddComic,
+  onEditSeries,
   onSelectSeries,
   onDeleteComic,
 }) => {
   const [error, setError] = useState<string | null>(null);
+  const [detailsSlug, setDetailsSlug] = useState<string | null>(null);
+  const detailed = seriesList.find((s) => s.series_slug === detailsSlug);
   const filter = useComicFilter(seriesList, readerLanguage, activeSeriesSlug, profileId);
   const mine = filter.found.filter((s) => !s.is_gallery);
   const free = readersLanguageFirst(filter.found.filter((s) => s.is_gallery), readerLanguage);
@@ -104,17 +109,29 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
               </span>
             </button>
 
-            {onDevice && (
-              <ConfirmButton
-                icon={Trash2}
-                label={t('Delete')}
-                name={t('Delete {englishTitle}', { englishTitle: series.english_title })}
-                question={t('Delete this comic from this device?')}
-                yes={t('Delete')}
-                testId={`delete-comic-${series.series_slug}`}
-                onConfirm={() => void remove(series.series_slug)}
-              />
-            )}
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="button"
+                aria-label={t('More about {englishTitle}', { englishTitle: comicName(series.english_title) })}
+                data-testid={`comic-more-${series.series_slug}`}
+                aria-haspopup="dialog"
+                onClick={() => setDetailsSlug(series.series_slug)}
+              >
+                <MoreHorizontal aria-hidden="true" />
+              </button>
+              {onDevice && (
+                <ConfirmButton
+                  icon={Trash2}
+                  label={t('Delete')}
+                  name={t('Delete {englishTitle}', { englishTitle: series.english_title })}
+                  question={t('Delete this comic from this device?')}
+                  yes={t('Delete')}
+                  testId={`delete-comic-${series.series_slug}`}
+                  onConfirm={() => void remove(series.series_slug)}
+                />
+              )}
+            </div>
           </li>
         );
       })}
@@ -156,6 +173,16 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
       <FreeComics key={filter.languages.join(',')} comics={free} all={filter.active}>
         {list}
       </FreeComics>
+      {detailed && (
+        <ComicDetails
+          series={detailed}
+          seriesList={seriesList}
+          profileId={profileId}
+          findingChapters={false}
+          onEditSeries={onEditSeries}
+          onClose={() => setDetailsSlug(null)}
+        />
+      )}
     </div>
   );
 };

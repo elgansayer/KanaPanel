@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { chapterDirection, pageReadingSchema, parsePageReading, type PageReading } from './pageReading';
+import { chapterDirection, chapterTagSuggestions, pageReadingSchema, parsePageReading, type PageReading } from './pageReading';
 
 const page = (dialogues: unknown[], more: Record<string, unknown> = {}) =>
   JSON.stringify({ reading_direction: 'ltr', panels: [{ box_2d: [0, 0, 1000, 1000] }], dialogues, ...more });
@@ -66,4 +66,13 @@ test('a chapter has one direction, and pages with several panels decide', () => 
   assert.equal(chapterDirection([read('ltr', 1), read('ltr', 1), read('rtl', 4)]), 'rtl');
   assert.equal(chapterDirection([read('ltr', 4), read('rtl', 1)]), 'ltr');
   assert.equal(chapterDirection([]), 'rtl');
+});
+
+test('AI tag suggestions stay in the page vocabulary and recurring subjects rank first', () => {
+  const read = (tags?: unknown) => parsePageReading(page([], { tags }), 'en');
+  const first = read(['beginner', 'cats', 'cats', 'short', 'cute', 'invented']);
+  const second = read(['school', 'cute']);
+  assert.deepEqual(chapterTagSuggestions([first, second]), ['cute', 'cats', 'school']);
+  assert.deepEqual(chapterTagSuggestions([second, first]), ['cute', 'cats', 'school']);
+  assert.equal(chapterTagSuggestions([read(), read('cats')]), undefined);
 });

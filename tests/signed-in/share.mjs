@@ -73,6 +73,18 @@ try {
   const [writer, other] = await Promise.all([open('writer'), open('other')]);
 
   await comics(writer);
+  const collections = writer.getByTestId('comic-collection-picker');
+  await writer.getByTestId('comic-language-picker').selectOption('th');
+  await collections.selectOption({ label: 'Start with cats' });
+  const lessons = writer.getByTestId('free-comics').getByRole('listitem');
+  await writer.getByTestId('gallery-card-free-hello-cat-th').waitFor();
+  assert.equal(await lessons.count(), 10);
+  assert.equal(await lessons.first().getAttribute('data-testid'), 'gallery-card-free-hello-cat-th');
+  await writer.getByTestId('comic-tag-picker').selectOption('food');
+  await writer.getByTestId('gallery-card-free-three-fish-th').waitFor();
+  assert.equal(await writer.getByTestId('gallery-card-free-hello-cat-th').count(), 0);
+  await writer.getByRole('button', { name: 'Remove tag Food' }).click();
+  await writer.getByRole('button', { name: 'Clear collection filter' }).click();
   await upload(writer, await comic('shared-cat', 'Shared Cat'), true);
   await comics(writer);
   await upload(writer, await comic('private-cat', 'Private Cat'), false);
@@ -85,6 +97,31 @@ try {
   await other.getByRole('region', { name: 'Shared by other readers' }).getByText('Shared Cat').first().waitFor();
   assert.equal(await other.getByText('Private Cat').count(), 0, 'nobody else sees a comic that is not shared');
   step('another reader sees the shared comic and not the private one');
+
+  const more = (tab, title) => tab.getByRole('button', { name: 'More about ' + title, exact: true }).first();
+  for (const title of ['Private Cat', 'Shared Cat']) {
+    await more(writer, title).click();
+    await writer.getByTestId('edit-comic-btn').click();
+    const form = writer.getByTestId('edit-comic');
+    await form.getByLabel('Title', { exact: true }).fill(title + ' edited');
+    await form.getByLabel('Description').fill('A very sleepy cat');
+    await form.getByLabel('Cats', { exact: true }).check();
+    await form.getByLabel('Collection', { exact: true }).fill('My stories');
+    await form.getByLabel('Position in collection').fill('2');
+    await form.getByRole('button', { name: 'Save', exact: true }).click();
+    await form.waitFor({ state: 'detached' });
+    await writer.keyboard.press('Escape');
+    await comics(writer);
+    await more(writer, title + ' edited').waitFor();
+  }
+  await comics(other);
+  await more(other, 'Shared Cat edited').waitFor();
+  await other.getByTestId('comic-tag-picker').selectOption('cats');
+  await more(other, 'Shared Cat edited').click();
+  await other.getByText('A very sleepy cat').waitFor();
+  assert.equal(await other.getByTestId('edit-comic-btn').count(), 0);
+  assert.equal(await other.getByText('Private Cat edited').count(), 0);
+  step('the owner edits private and shared comics, and other readers can filter only the shared submission');
 } catch (err) {
   console.error(err);
   console.error(serverLog.slice(-2000));

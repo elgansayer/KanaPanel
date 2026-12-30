@@ -29,6 +29,7 @@ interface MangaGalleryViewProps {
   activePlace: string | null;
   progressBySeries: Record<string, SeriesProgressRecord>;
   scrapeJobs: Record<string, ScrapeJobStatus>;
+  onEditSeries: (series: SeriesEntry) => Promise<void>;
   onSelectSeries: (seriesSlug: string) => void;
   onReadFromLink: (url: string, englishTitle: string) => Promise<void>;
   onDeleteOwnSeries: (series: SeriesEntry) => Promise<void>;
@@ -65,6 +66,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   activePlace,
   progressBySeries,
   scrapeJobs,
+  onEditSeries,
   onSelectSeries,
   onReadFromLink,
   onDeleteOwnSeries,
@@ -84,9 +86,10 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   const [detailsSlug, setDetailsSlug] = useState<string | null>(null);
   const detailed = seriesList.find((s) => s.series_slug === detailsSlug) ?? null;
 
-  const mine = found.filter((s) => !s.is_community && !s.is_gallery);
+  const ownCollection = filter.collection && found.some((s) => !s.is_gallery && !s.is_community);
+  const mine = found.filter((s) => !s.is_gallery && (ownCollection || !s.is_community));
   const free = readersLanguageFirst(found.filter((s) => s.is_gallery), readerLanguage);
-  const shared = found.filter((s) => s.is_community);
+  const shared = ownCollection ? [] : found.filter((s) => s.is_community);
   const current = filter.active ? undefined : found.find((s) => s.series_slug === activeSeriesSlug);
   const others = mine.filter((s) => s !== current);
 
@@ -267,6 +270,9 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       {detailed && (
         <ComicDetails
           series={detailed}
+          seriesList={seriesList}
+          profileId={profileId}
+          onEditSeries={onEditSeries}
           findingChapters={scrapeJobs[detailed.series_slug]?.status === 'running'}
           onClose={() => setDetailsSlug(null)}
           onContinue={progressBySeries[detailed.series_slug]?.lastChapterId ? () => onSelectSeries(detailed.series_slug) : undefined}

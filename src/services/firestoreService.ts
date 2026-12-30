@@ -11,6 +11,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   startAfter,
@@ -54,6 +55,7 @@ import {
   sanitizeSettings,
 } from '../utils/readerState';
 import { savedLanguage, UNKNOWN_LANGUAGE } from '../utils/languages';
+import { cleanTags } from '../utils/comicTags';
 import { buildCommunitySeriesId } from '../utils/pdfUploadHelper';
 import { buildCommunityReportId } from '../utils/moderationHelper';
 
@@ -149,9 +151,53 @@ function mapProgressDoc(d: QueryDocumentSnapshot<DocumentData> | { id: string; d
   };
 }
 
+function comicDetails(data: DocumentData) {
+  return {
+    tags: data.tags && cleanTags(data.tags),
+    description: typeof data.description === 'string' ? data.description : undefined,
+    collection: typeof data.collection === 'string' ? data.collection : undefined,
+    collection_order: typeof data.collectionOrder === 'number' ? data.collectionOrder : undefined,
+  };
+}
+
+function listingFields(series: SeriesEntry) {
+  return {
+    tags: cleanTags(series.tags),
+    description: series.description?.trim() ?? '',
+    collection: series.collection?.trim() ?? '',
+    collectionOrder: series.collection_order ?? null,
+  };
+}
+
+/** A submission and its public copy must change together, even when only one was loaded in the gallery. */
+export async function editComicDetails(uid: string, series: SeriesEntry) {
+  const slug = series.account_slug ?? series.series_slug;
+  const publicId = series.is_community ? series.series_slug : buildCommunitySeriesId(uid, slug);
+  const privateRef = doc(db, 'users', uid, 'series', slug);
+  const publicRef = doc(db, 'communitySeries', publicId);
+  const fields = {
+    ...listingFields(series),
+    englishTitle: series.english_title,
+    japaneseTitle: series.series_title,
+    titleKana: series.series_title_kana,
+    originalAuthor: series.original_author ?? '',
+    sourcePublisher: series.source_publisher ?? '',
+    updatedAt: serverTimestamp(),
+  };
+  await runTransaction(db, async (transaction) => {
+    const [personal, shared] = await Promise.all([transaction.get(privateRef), transaction.get(publicRef)]);
+    const hasShare = shared.exists() && shared.data().ownerId === uid && shared.data().seriesSlug === slug;
+    if (series.is_community ? !hasShare : !personal.exists()) throw new Error('Missing submission');
+    if (personal.exists()) transaction.update(privateRef, { ...fields, tagSuggestions: cleanTags(series.tag_suggestions) });
+    if (hasShare) transaction.update(publicRef, fields);
+  });
+}
+
 function mapUserSeriesDoc(d: QueryDocumentSnapshot<DocumentData>): SeriesEntry {
   const data = d.data();
   return {
+    ...comicDetails(data),
+    tag_suggestions: cleanTags(data.tagSuggestions),
     series_slug: String(data.seriesSlug ?? d.id),
     english_title: String(data.englishTitle ?? data.japaneseTitle ?? d.id),
     series_title: String(data.japaneseTitle ?? data.englishTitle ?? d.id),
@@ -177,6 +223,8 @@ function mapUserSeriesDoc(d: QueryDocumentSnapshot<DocumentData>): SeriesEntry {
 function mapCommunitySeriesDoc(d: QueryDocumentSnapshot<DocumentData>): SeriesEntry {
   const data = d.data();
   return {
+    ...comicDetails(data),
+    account_slug: data.seriesSlug,
     series_slug: String(data.seriesId ?? d.id),
     english_title: String(data.englishTitle ?? data.japaneseTitle ?? d.id),
     series_title: String(data.japaneseTitle ?? data.englishTitle ?? d.id),
@@ -1042,6 +1090,7 @@ export async function publishUserSeriesAndChaptersAtomic(
             originalAuthor: cleanAuthor,
             sourcePublisher: cleanPublisher,
             sourceAttribution: cleanAttribution,
+            ...(series.tag_suggestions?.length && { tagSuggestions: cleanTags(series.tag_suggestions) }),
             // Pages that were not read say nothing about the comic's language
             ...(series.language && series.language !== UNKNOWN_LANGUAGE && { language: series.language }),
             updatedAt: serverTimestamp(),
@@ -1050,6 +1099,7 @@ export async function publishUserSeriesAndChaptersAtomic(
           batch.set(seriesRef, {
             seriesSlug: slug,
             ownerId: uid,
+            ...(series.tags && listingFields(series)),
             englishTitle: (series.english_title || series.series_title).slice(0, 160),
             japaneseTitle: (series.series_title || series.english_title).slice(0, 160),
             titleKana: (series.series_title_kana || series.series_title || series.english_title).slice(0, 200),
@@ -1063,6 +1113,7 @@ export async function publishUserSeriesAndChaptersAtomic(
             originalAuthor: cleanAuthor,
             sourcePublisher: cleanPublisher,
             sourceAttribution: cleanAttribution,
+            ...(series.tag_suggestions?.length && { tagSuggestions: cleanTags(series.tag_suggestions) }),
             ...(series.language && { language: series.language }),
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
@@ -1371,6 +1422,7 @@ export async function publishCommunitySeriesAndChaptersAtomic(
         } else {
           batch.set(seriesRef, {
             seriesId: communityId,
+            ...(series.tags && listingFields(series)),
             seriesSlug: series.series_slug,
             ownerId: uid,
             uploaderName,
@@ -1473,6 +1525,7 @@ export async function publishCommunitySeriesAndChaptersAtomic(
   return {
     ...series,
     series_slug: communityId,
+    account_slug: series.series_slug,
     chapter_count: nextCount,
     is_community: true,
     created_by_uid: uid,
