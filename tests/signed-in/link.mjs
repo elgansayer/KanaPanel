@@ -159,7 +159,7 @@ try {
   assert.equal(geminiCalls, 6);
   await app.reload();
   await app.getByRole('button', { name: 'My comics' }).last().click();
-  await app.getByTestId('comic-language-all').click();
+  await app.getByTestId('comic-language-picker').selectOption('*');
   await app.getByTestId('comic-tonarinoyj-jp-13932016480028985383').waitFor();
   step('a non-admin adds a Tonari episode in the store app and finds it again after restart');
 } catch (err) {

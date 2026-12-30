@@ -43,12 +43,12 @@ export function comicLanguages(series: ReadonlyArray<Pick<SeriesEntry, 'language
   return [...languages].sort((a, b) => first(a) - first(b) || languageName(a).localeCompare(languageName(b), 'en'));
 }
 
-/** The comics in a language (empty for all) that have the words in their title, author or publisher. */
-export function findComics(series: readonly SeriesEntry[], language: string, words: string): SeriesEntry[] {
+/** The comics in any selected language (empty for all) that have the words in their title, author or publisher. */
+export function findComics(series: readonly SeriesEntry[], languages: readonly string[], words: string): SeriesEntry[] {
   const query = words.trim().toLowerCase();
   return series.filter(
     (s) =>
-      (!language || seriesLanguage(s) === language) &&
+      (!languages.length || languages.includes(seriesLanguage(s) ?? '')) &&
       [s.english_title, comicName(s.english_title), s.series_title, s.series_title_kana, s.source_site, s.original_author, s.source_publisher, s.created_by_name].some(
         (text) => (text ?? '').toLowerCase().includes(query)
       )

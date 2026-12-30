@@ -47,9 +47,11 @@ test('comics are found by language and words together', () => {
   assert.deepEqual([seriesLanguage(old), seriesLanguage(pictures)], ['ja', null]);
   assert.deepEqual(comicLanguages(all, 'th'), ['th', 'ja']);
   assert.deepEqual(comicLanguages(all, 'en'), ['ja', 'th']);
-  assert.deepEqual(findComics(all, '', ''), all);
-  assert.deepEqual(findComics(all, 'ja', ''), [old]);
-  assert.deepEqual(findComics(all, '', ' แมว '), all);
-  assert.deepEqual(findComics(all, 'th', '2025'), []);
+  assert.deepEqual(findComics(all, [], ''), all);
+  assert.deepEqual(findComics(all, ['ja'], ''), [old]);
+  assert.deepEqual(findComics(all, [], ' แมว '), all);
+  assert.deepEqual(findComics(all, ['th'], '2025'), []);
+  assert.deepEqual(findComics(all, ['th', 'ja'], 'cat'), [thai]);
+  assert.deepEqual(findComics(all, ['th', 'ja'], ' แมว '), [old, thai]);
   assert.deepEqual(readersLanguageFirst(all, 'th'), [thai, old, pictures]);
 });
