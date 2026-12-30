@@ -22,6 +22,7 @@ const gemini = http.createServer((req, res) => {
   geminiCalls += 1;
   const text = JSON.stringify({
     reading_direction: 'rtl',
+    tags: ['cats', 'cute'],
     panels: [{ box_2d: [0, 0, 1000, 1000] }],
     dialogues: [{ speaker_id: 'A', language: 'ja', text: '猫です。', reading: 'ねこ です。', romanization: 'neko desu', translation: 'It is a cat.', box_2d: [80, 780, 140, 860] }],
   });
@@ -162,6 +163,24 @@ try {
   await app.getByTestId('comic-language-picker').selectOption('*');
   await app.getByTestId('comic-tonarinoyj-jp-13932016480028985383').waitFor();
   step('a non-admin adds a Tonari episode in the store app and finds it again after restart');
+  await app.getByTestId('comic-more-tonarinoyj-jp-13932016480028985383').click();
+  await app.getByTestId('edit-comic-btn').click();
+  const edit = app.getByTestId('edit-comic');
+  const suggestions = edit.getByRole('group', { name: 'AI suggestions' });
+  await suggestions.getByLabel('Cats', { exact: true }).check();
+  assert.equal(await suggestions.getByLabel('Cute', { exact: true }).isChecked(), false);
+  await edit.getByRole('button', { name: 'Save', exact: true }).click();
+  await edit.waitFor({ state: 'detached' });
+  await app.reload();
+  await app.getByRole('button', { name: 'My comics' }).last().click();
+  await app.getByTestId('comic-language-picker').selectOption('*');
+  const tags = app.getByTestId('comic-tag-picker');
+  await tags.selectOption('cats');
+  const saved = app.getByTestId('comic-tonarinoyj-jp-13932016480028985383');
+  await saved.waitFor();
+  await tags.selectOption('cute');
+  await saved.waitFor({ state: 'detached' });
+  step('AI tag suggestions survive restart and only accepted tags become filters');
 } catch (err) {
   console.error(serverLog.slice(-3000));
   if (process.env.SCREENSHOTS) for (const c of browser.contexts()) for (const t of c.pages()) await t.screenshot({ path: `${process.env.SCREENSHOTS}/link-failure.png` });
