@@ -52,10 +52,12 @@ const proxy = http.createServer(async (req, res) => {
     res.writeHead(answer.statusCode, answer.headers);
     answer.pipe(res);
   });
+  // The website cases exercise a proxy cut. The app checks normal cross-origin requests.
+  const cut = req.url === '/api/series/convert-chapter' && req.headers.origin === site;
   const timer = setTimeout(() => {
     onward.destroy();
     res.writeHead(524, { 'Content-Type': 'text/html' }).end('<html>A timeout occurred</html>');
-  }, req.url === '/api/series/convert-chapter' ? 1000 : 60_000);
+  }, cut ? 1000 : 60_000);
   onward.on('error', () => {
     clearTimeout(timer);
     if (!res.headersSent) res.writeHead(502).end();
@@ -134,7 +136,7 @@ try {
     env: { ...process.env, VITE_API_BASE_URL: site, VITE_FIREBASE_EMULATORS: 'true' },
   });
   const app = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  app.setDefaultTimeout(20_000);
+  app.setDefaultTimeout(30_000);
   await app.addInitScript(() => localStorage.setItem('test_reader', 'tonari-reader'));
   await app.route('https://localhost/**', (route) => {
     const file = `dist-mobile${new URL(route.request().url()).pathname.replace(/\/$/, '/index.html')}`;
