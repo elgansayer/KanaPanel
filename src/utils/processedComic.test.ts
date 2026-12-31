@@ -6,7 +6,7 @@ import { strToU8, zipSync } from 'fflate';
 import { lineTranslation } from './comicLine';
 import { resolveDialogueTokens } from './japaneseLanguage';
 import { normalizeChapterData } from './ordering';
-import { formatVersionError, PROCESSED_FORMAT_VERSION, readCbzComic, readMokuroComic, readProcessedComic, unzipComic } from './processedComic';
+import { formatVersionError, PROCESSED_FORMAT_VERSION, readCbzComic, readEpubComic, readImageZipComic, readMokuroComic, readProcessedComic, unzipComic } from './processedComic';
 
 const chapter = (n: number, extra: object = {}) => ({
   chapter_id: `chapter_000${n}`,
@@ -75,6 +75,41 @@ test('CBZ alone opens pages in natural order and gives duplicate basenames separ
   assert.deepEqual(comic.chapters[0].panels.map((panel) => panel.page_number), [1, 2, 3]);
   assert.deepEqual([...comic.images.values()].map((bytes) => bytes[0]), [2, 3, 10]);
   assert.equal(new Set(comic.chapters[0].panels.map((panel) => panel.image_url)).size, 3);
+});
+
+test('image ZIP imports pages and ZIP plus Mokuro preserves annotations', () => {
+  const entries = [
+    { path: 'pages/10.jpg', bytes: new Uint8Array([10]) },
+    { path: 'pages/2.jpg', bytes: new Uint8Array([2]) },
+  ] as import('./processedComic').ComicFileEntry[];
+  assert.deepEqual([...readImageZipComic(entries).images.values()].map((bytes) => bytes[0]), [2, 10]);
+  const annotation = { path: 'book.mokuro', bytes: new TextEncoder().encode(JSON.stringify({ pages: [
+    { img_path: 'pages/2.jpg', img_width: 100, img_height: 100, blocks: [{ box: [1, 2, 20, 40], lines: ['猫'] }] },
+  ] })) } as import('./processedComic').ComicFileEntry;
+  const paired = readImageZipComic([...entries, annotation]);
+  assert.equal(paired.chapters[0].panels[0].dialogues[0].original_jp, '猫');
+});
+
+test('EPUB image pages follow OPF spine order and resolve encoded relative image URLs', () => {
+  const entries = [
+    { path: 'META-INF/container.xml', bytes: new TextEncoder().encode('<container><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>') },
+    { path: 'OEBPS/content.opf', bytes: new TextEncoder().encode('<package><manifest><item id="p1" href="text/one.xhtml" media-type="application/xhtml+xml"/><item id="p2" href="text/two.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="p2"/><itemref idref="p1"/></spine></package>') },
+    { path: 'OEBPS/text/one.xhtml', bytes: new TextEncoder().encode('<html><body><img src="../images/page%201.jpg"/></body></html>') },
+    { path: 'OEBPS/text/two.xhtml', bytes: new TextEncoder().encode('<svg><image xlink:href="../images/page2.svg"/></svg>') },
+    { path: 'OEBPS/images/page 1.jpg', bytes: new Uint8Array([1]) },
+    { path: 'OEBPS/images/page2.svg', bytes: new TextEncoder().encode('<svg/>') },
+  ] as import('./processedComic').ComicFileEntry[];
+  const comic = readEpubComic(entries);
+  assert.deepEqual([...comic.images.values()].map((bytes) => bytes[0]), [60, 1]);
+});
+
+test('text-only EPUB explains that it has no supported comic images', () => {
+  const entries = [
+    { path: 'META-INF/container.xml', bytes: new TextEncoder().encode('<rootfile full-path="book.opf"/>') },
+    { path: 'book.opf', bytes: new TextEncoder().encode('<manifest><item id="p" href="page.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="p"/></spine>') },
+    { path: 'page.xhtml', bytes: new TextEncoder().encode('<html><p>Text only</p></html>') },
+  ] as import('./processedComic').ComicFileEntry[];
+  assert.throws(() => readEpubComic(entries), /text pages but no supported page images/);
 });
 
 test('process.py writes the version this reader supports', () => {
