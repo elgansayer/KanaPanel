@@ -90,6 +90,7 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
                 />
                 <button
                   type="button"
+                  data-testid={`transcript-jump-${panel.panel_id}`}
                   onClick={() => onJumpToPanel(panel, lineNumber)}
                   className="min-h-11 px-3 rounded-lg border inline-flex items-center gap-2 font-semibold"
                   style={{ borderColor: 'var(--reader-border)', color: 'var(--reader-text)' }}
