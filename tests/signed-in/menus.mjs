@@ -57,6 +57,10 @@ async function check(tab, language, screen, messages) {
 /** Opens every screen as a new reader whose phone has this language. */
 async function walk(language) {
   const messages = JSON.parse(fs.readFileSync(`public/menus/${language}.json`, 'utf8'));
+  const chapter = JSON.parse(fs.readFileSync('public/gallery/free-lost-hat-ja/chapter.json', 'utf8'));
+  const translatedLine = chapter.panels.flatMap((panel) => panel.dialogues).find((line) => line.original_jp === 'ここにはない。');
+  const translation = translatedLine?.translations?.[language] ?? translatedLine?.translation_en;
+  assert.ok(translation, `the test line has a translation for ${language}`);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block', locale: language });
   context.setDefaultTimeout(20_000);
   await context.addInitScript((name) => localStorage.setItem('test_reader', name), language);
@@ -111,13 +115,12 @@ async function walk(language) {
   const transcriptSearch = tab.getByRole('searchbox', { name: messages['Search this chapter'] });
   await transcriptSearch.fill('ここにはない');
   await tab.getByText('ここにはない。', { exact: true }).waitFor();
-  await transcriptSearch.fill('It is not here.');
+  await transcriptSearch.fill(translation);
   await tab.getByText(messages['No matching lines'], { exact: true }).waitFor();
   await openOptions();
   await inWindow('options-translation').click();
   await inWindow('show-showTranslation').click();
   await close();
-  const translation = language === 'th' ? 'ไม่ได้อยู่ตรงนี้' : language === 'ar' ? 'ليست هنا.' : 'এখানে নেই।';
   await transcriptSearch.fill(translation);
   await tab.getByText('ここにはない。', { exact: true }).waitFor();
   await tab.getByTestId('transcript-jump-free-lost-hat-ja_p2').click();
