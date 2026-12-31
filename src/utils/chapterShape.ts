@@ -21,13 +21,15 @@ function isSoundToken(token: unknown): boolean {
 
 const isTranslations = (value: unknown): value is Record<string, string> =>
   isObject(value) && Object.values(value).every(isText);
+const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean';
 
 export function isSoundDialogue(line: unknown): line is DialogueEntry {
   return (
     isObject(line) &&
     isText(line.spaced_kana) &&
     isText(line.original_jp) &&
-    [line.speaker_id, line.romaji, line.translation_en, line.lang].every((v) => absentOr(v, isText)) &&
+    [line.speaker_id, line.romaji, line.translation_en, line.lang, line.ocr_original_jp, line.ocr_spaced_kana, line.conflict_original_jp, line.conflict_spaced_kana].every((v) => absentOr(v, isText)) &&
+    [line.reader_edited, line.reader_added, line.edit_conflict].every((v) => absentOr(v, isBoolean)) &&
     absentOr(line.translations, isTranslations) &&
     absentOr(line.tokens, (tokens) => Array.isArray(tokens) && tokens.every(isSoundToken)) &&
     absentOr(line.bbox, isBox)
@@ -48,6 +50,7 @@ function repairDialogue(line: unknown): DialogueEntry | null {
   if (isSoundDialogue(line)) return line;
   if (!isObject(line) || !(isText(line.spaced_kana) || isText(line.original_jp))) return null;
   const text = (value: unknown) => (isText(value) ? value : undefined);
+  const flag = (value: unknown) => (isBoolean(value) ? value : undefined);
   return {
     speaker_id: text(line.speaker_id) ?? '',
     lang: text(line.lang),
@@ -58,6 +61,13 @@ function repairDialogue(line: unknown): DialogueEntry | null {
     translations: isTranslations(line.translations) ? line.translations : undefined,
     tokens: Array.isArray(line.tokens) && line.tokens.every(isSoundToken) ? line.tokens : undefined,
     bbox: isBox(line.bbox) ? line.bbox : undefined,
+    reader_edited: flag(line.reader_edited),
+    reader_added: flag(line.reader_added),
+    ocr_original_jp: text(line.ocr_original_jp),
+    ocr_spaced_kana: text(line.ocr_spaced_kana),
+    edit_conflict: flag(line.edit_conflict),
+    conflict_original_jp: text(line.conflict_original_jp),
+    conflict_spaced_kana: text(line.conflict_spaced_kana),
   };
 }
 

@@ -121,7 +121,23 @@ export function isNewerChapter(remote: ChapterData, local: ChapterData): boolean
   if ((remote.updated_at ?? 0) <= (local.updated_at ?? 0)) return false;
   const content = (chapter: ChapterData) =>
     JSON.stringify(
-      chapter.panels.map((p) => [p.image_url, p.dialogues.map((d) => [d.original_jp, d.spaced_kana, d.bbox ?? null])])
+      chapter.panels.map((p) => [
+        p.image_url,
+        p.dialogues.map((d) => [
+          d.original_jp,
+          d.spaced_kana,
+          d.bbox ?? null,
+          d.lang ?? null,
+          d.speaker_id ?? null,
+          d.reader_edited ?? false,
+          d.reader_added ?? false,
+          d.ocr_original_jp ?? null,
+          d.ocr_spaced_kana ?? null,
+          d.edit_conflict ?? false,
+          d.conflict_original_jp ?? null,
+          d.conflict_spaced_kana ?? null,
+        ]),
+      ])
     );
   return content(remote) !== content(local);
 }
