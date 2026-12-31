@@ -113,7 +113,7 @@ function xmlText(bytes: Uint8Array<ArrayBuffer>): string { return new TextDecode
 export function readEpubComic(entries: ComicFileEntry[], title = ''): ProcessedComic {
   const byPath = new Map(entries.map((entry) => [entry.path.replace(/^\.\//, ''), entry]));
   const container = byPath.get('META-INF/container.xml');
-  if (!container) throw new Error('This EPUB is missing META-INF/container.xml.');
+  if (!container) throw new Error(t('This EPUB is missing its book structure file.'));
   const rootfile = /<rootfile\b[^>]*>/i.exec(xmlText(container.bytes))?.[0];
   const opfPath = rootfile ? xmlAttrs(rootfile)['full-path'] : undefined;
   if (!opfPath || !byPath.has(opfPath)) throw new Error('This EPUB has no readable book package.');
