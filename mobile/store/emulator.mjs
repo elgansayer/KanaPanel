@@ -170,7 +170,7 @@ export async function startEmulator({ api = 35, port = 5584, screen = SCREENS.ph
       await page.getByRole('button', { name: 'My comics' }).filter({ visible: true }).first().click();
       await page.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
       await page.getByRole('dialog').getByText('Processed comic', { exact: true }).click();
-      await page.getByLabel('Processed comic file').setInputFiles({
+      await page.getByLabel('Choose comic files').setInputFiles({
         name: 'rainy-day-cat.kanapanel.zip', mimeType: 'application/zip', buffer: Buffer.from(await sampleComicZip()),
       });
       await page.getByRole('dialog').getByRole('button', { name: 'Add comic' }).click();

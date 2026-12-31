@@ -28,11 +28,12 @@ import { useOwnKey } from '../utils/ownKeys';
 import { OwnKey } from './OwnKey';
 import { ConversionProgressBar } from './ConversionProgressBar';
 import { Sheet } from './Sheet';
-import { unzipComic, readProcessedComic } from '../utils/processedComic';
+import { unzipComic, readProcessedComic, readMokuroComic, readCbzComic, readImageZipComic, readEpubComic, type ProcessedComic } from '../utils/processedComic';
 import { mainLanguage } from '../utils/comicLine';
 import { UNKNOWN_LANGUAGE } from '../utils/languages';
 import { MAX_CLOUD_UPLOAD_PAGES, sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
 import { msg, t } from '../i18n/messages';
+import { downloadComic } from '../native/downloadComic';
 
 export interface UploadedPipelineResult {
   series: SeriesEntry;
@@ -67,6 +68,19 @@ interface UploadPipelineModalProps {
 /** The form is taller than a phone screen, so bring a new error to the reader. */
 const showError = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'center' });
 
+/** Convert normalized page data back to the processed upload contract; this path never invokes AI. */
+function filesForProcessedComic(comic: ProcessedComic): Array<{ file: File; path: string }> {
+  const files: Array<{ file: File; path: string }> = [];
+  for (const chapter of comic.chapters) {
+    const path = `${chapter.chapter_id}/data.json`;
+    files.push({ file: new File([JSON.stringify(chapter)], 'data.json', { type: 'application/json' }), path });
+  }
+  for (const [path, bytes] of comic.images) {
+    files.push({ file: new File([bytes], path.split('/').pop() || 'page.jpg'), path });
+  }
+  return files;
+}
+
 export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   initialMode = 'cloud-pdf',
   isSignedIn,
@@ -81,6 +95,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   const imagesInputRef = useRef<HTMLInputElement | null>(null);
   const folderInputRef = useRef<HTMLInputElement | null>(null);
   const filesInputRef = useRef<HTMLInputElement | null>(null);
+  const autoInputRef = useRef<HTMLInputElement | null>(null);
 
   const [mode, setMode] = useState<UploadMode>(initialMode);
   const [englishTitle, setEnglishTitle] = useState('');
@@ -113,6 +128,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   /** The button that is opening Stripe's page. */
   const [opening, setOpening] = useState<string | null>(null);
   const [billingNotice, setBillingNotice] = useState<string | null>(null);
+  const [directUrl, setDirectUrl] = useState('');
 
   const fetchQuota = useCallback(async () => {
     if (!isSignedIn) {
@@ -199,10 +215,11 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     }
   };
 
-  const handleCloudFilesSelected = (fileList: FileList | null) => {
+  const handleCloudFilesSelected = (fileList: FileList | File[] | null) => {
     setError(null);
     setStatusMessage(null);
     if (!fileList || fileList.length === 0) return;
+    setCloudFiles([]);
     const picked = Array.from(fileList).filter((f) =>
       /\.(pdf|png|jpg|jpeg|webp)$/i.test(f.name)
     );
@@ -221,27 +238,156 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     }
   };
 
-  const handlePythonFilesSelected = async (fileList: FileList | null) => {
-    setError(null);
-    setStatusMessage(null);
-    if (!fileList || fileList.length === 0) return;
+  const handleAutoFilesSelected = async (fileList: FileList | File[] | null) => {
+    if (!fileList?.length) return;
     const picked = Array.from(fileList);
-    const zip = picked.find((f) => /\.zip$/i.test(f.name));
-    if (zip) {
+    const archives = picked.filter((file) => /\.(epub|zip|cbz)$/i.test(file.name));
+    const mokuroFiles = picked.filter((file) => /\.mokuro$/i.test(file.name));
+    const pdfs = picked.filter((file) => /\.pdf$/i.test(file.name));
+    const pages = picked.filter((file) => /\.(png|jpe?g|webp)$/i.test(file.name));
+    if (archives.length || mokuroFiles.length) {
+      if (archives.length > 1 || mokuroFiles.length > 1 || (archives.length === 0 && mokuroFiles.length > 0) || picked.length !== archives.length + mokuroFiles.length) {
+        setPythonFiles([]);
+        setCloudFiles([]);
+        setEnglishTitle('');
+        setSeriesSlug('');
+        setOriginalAuthor('');
+        setStartUrl('');
+        setError(t('Choose one EPUB, ZIP, or CBZ file, optionally with its matching Mokuro file.'));
+        return;
+      }
+      setMode('python-folder');
+      setCloudFiles([]);
+      await handlePythonFilesSelected(picked);
+      return;
+    }
+    if (pdfs.length) {
+      if (pdfs.length > 1 || pages.length) {
+        setCloudFiles([]);
+        setPythonFiles([]);
+        setError(t('Choose one PDF or page images, not both.'));
+        return;
+      }
+      setMode('cloud-pdf');
       setPythonFiles([]);
+      handleCloudFilesSelected(picked);
+      return;
+    }
+    if (pages.length) {
+      if (pages.length !== picked.length) {
+        setCloudFiles([]);
+        setPythonFiles([]);
+        setError(t('Choose page images of one kind at a time.'));
+        return;
+      }
+      setError(null);
+      setStatusMessage(null);
       try {
-        const entries = await unzipComic(zip);
-        const comic = readProcessedComic(entries);
-        setPythonFiles(
-          entries.map(({ path, bytes }) => ({ file: new File([bytes], path.split('/').pop() ?? path), path }))
-        );
+        const entries = await Promise.all(pages.map(async (file) => ({
+          path: file.webkitRelativePath || file.name,
+          bytes: new Uint8Array(await file.arrayBuffer()) as Uint8Array<ArrayBuffer>,
+        })));
+        const comic = readImageZipComic(entries, pages[0].name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '));
+        setMode('python-folder');
+        setCloudFiles([]);
+        setPythonFiles(filesForProcessedComic(comic));
         setEnglishTitle((prev) => prev || comic.title);
         setSeriesSlug((prev) => prev || comic.slug);
         setOriginalAuthor((prev) => prev || comic.author);
         setStartUrl((prev) => prev || comic.sourceUrl);
       } catch (err) {
+        setCloudFiles([]);
+        setPythonFiles([]);
+        setEnglishTitle('');
+        setSeriesSlug('');
+        setOriginalAuthor('');
+        setStartUrl('');
         setError(err instanceof Error ? err.message : t('The comic file could not be opened.'));
       }
+      return;
+    }
+    setError(t('Choose a PDF, page images, EPUB, ZIP, CBZ, or Mokuro files.'));
+  };
+
+  const openDirectUrl = async () => {
+    setError(null);
+    try {
+      const file = await downloadComic(directUrl);
+      setDirectUrl('');
+      await handleAutoFilesSelected([file]);
+    } catch (err) {
+      setCloudFiles([]);
+      setPythonFiles([]);
+      setEnglishTitle('');
+      setSeriesSlug('');
+      setOriginalAuthor('');
+      setStartUrl('');
+      setError(err instanceof RangeError
+        ? t('This comic file is too large. Split it into files with fewer chapters.')
+        : t('Cannot open this link. Check that it goes straight to a file and the host allows downloads from other apps.'));
+    }
+  };
+
+  const handlePythonFilesSelected = async (fileList: FileList | File[] | null) => {
+    setError(null);
+    setStatusMessage(null);
+    if (!fileList || fileList.length === 0) return;
+    const picked = Array.from(fileList);
+    setPythonFiles([]);
+    setCloudFiles([]);
+    const archive = picked.find((f) => /\.(zip|cbz|epub)$/i.test(f.name));
+    const mokuro = picked.find((f) => /\.mokuro$/i.test(f.name));
+    if (mokuro && !archive) {
+      setEnglishTitle('');
+      setSeriesSlug('');
+      setOriginalAuthor('');
+      setStartUrl('');
+      setError(t('Choose the matching .zip or .cbz file with this .mokuro file.'));
+      return;
+    }
+    if (archive) {
+      try {
+        const entries = await unzipComic(archive);
+        const isEpub = /\.epub$/i.test(archive.name) || entries.some(({ path }) => /^META-INF\/container\.xml$/i.test(path));
+        const isCbz = /\.cbz$/i.test(archive.name);
+        const hasProcessedData = entries.some(({ path }) => /(?:^|\/)(?:manifest|data)\.json$/i.test(path));
+        const titleFromName = archive.name.replace(/\.(zip|cbz|epub)$/i, '').replace(/[-_]+/g, ' ');
+        const comic = mokuro
+          ? readMokuroComic(JSON.parse(await mokuro.text()), entries)
+          : isEpub
+            ? readEpubComic(entries, titleFromName)
+            : isCbz
+              ? readCbzComic(entries, titleFromName)
+              : hasProcessedData
+                ? readProcessedComic(entries)
+                : readImageZipComic(entries, titleFromName);
+        setPythonFiles(mokuro || isEpub || isCbz || !hasProcessedData
+          ? filesForProcessedComic(comic)
+          : entries.map(({ path, bytes }) => ({ file: new File([bytes], path.split('/').pop() ?? path), path })));
+        setEnglishTitle((prev) => prev || comic.title);
+        setSeriesSlug((prev) => prev || comic.slug);
+        setOriginalAuthor((prev) => prev || comic.author);
+        setStartUrl((prev) => prev || comic.sourceUrl);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : t('The comic file could not be opened.');
+        setPythonFiles([]);
+        setEnglishTitle('');
+        setSeriesSlug('');
+        setOriginalAuthor('');
+        setStartUrl('');
+        setError(message.startsWith('A Mokuro page image is missing:')
+          ? t('A page image listed in the Mokuro file is missing from the archive: {file}', { file: message.slice(message.indexOf(':') + 1).trim() })
+          : message);
+      }
+      return;
+    }
+    if (picked.some((f) => /\.mokuro$/i.test(f.name))) {
+      setPythonFiles([]);
+      setEnglishTitle('');
+      setSeriesSlug('');
+      setOriginalAuthor('');
+      setStartUrl('');
+      setError(t('Choose the matching .zip or .cbz file with this .mokuro file.'));
       return;
     }
     const allowed = picked
@@ -442,6 +588,63 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
 
   return (
     <Sheet bar form label={t('Add a comic')} testId="upload-pipeline-modal" busy={uploading} onClose={onClose}>
+        <div className="rounded-xl border p-4 space-y-3" style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}>
+          <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+            {t('Choose a PDF, page images, EPUB, ZIP, CBZ, or Mokuro files. Page images and comic archives use no AI; PDFs use AI when you submit.')}
+          </p>
+          <input
+            ref={autoInputRef}
+            type="file"
+            multiple
+            accept=".pdf,.png,.jpg,.jpeg,.webp,.epub,.zip,.cbz,.mokuro,application/pdf,image/png,image/jpeg,image/webp,application/epub+zip,application/zip,application/x-zip-compressed,application/octet-stream"
+            onChange={(e) => {
+              void handleAutoFilesSelected(e.target.files);
+              e.target.value = '';
+            }}
+            className="hidden"
+            aria-label={t('Choose comic files')}
+            data-testid="upload-auto-file-input"
+          />
+          <button
+            type="button"
+            disabled={uploading}
+            onClick={() => autoInputRef.current?.click()}
+            className="button button-main w-full"
+            data-testid="upload-auto-file-btn"
+          >
+            <Upload aria-hidden="true" />
+            <span>{t('Choose comic files')}</span>
+          </button>
+          <label className="block space-y-1.5">
+            <span className="block text-sm font-bold">{t('Direct HTTPS file URL')}</span>
+            <div className="flex flex-wrap gap-2">
+              <input
+                type="url"
+                dir="ltr"
+                autoComplete="off"
+                value={directUrl}
+                onChange={(event) => setDirectUrl(event.target.value)}
+                placeholder="https://…"
+                disabled={uploading}
+                className="flex-1 min-w-0 min-h-[48px] px-3 rounded-xl border text-sm"
+                style={{ backgroundColor: 'var(--reader-bg)', borderColor: 'var(--reader-text-muted)', color: 'var(--reader-text)' }}
+                aria-label={t('Direct HTTPS file URL')}
+              />
+              <button type="button" className="button" disabled={uploading || !directUrl.trim()} onClick={() => void openDirectUrl()}>
+                {t('Open file')}
+              </button>
+            </div>
+          </label>
+          {pythonFiles.length > 0 && (
+            <p className="text-sm font-bold tabular-nums">
+              {t('Files ready to upload: {count} (JSON: {json}, images: {images})', {
+                count: pythonFiles.length,
+                json: pythonFiles.filter((f) => f.path.endsWith('.json')).length,
+                images: pythonFiles.filter((f) => !f.path.endsWith('.json')).length,
+              })}
+            </p>
+          )}
+        </div>
         {/* Mode Switcher Tabs */}
         <div
           role="tablist"
@@ -878,16 +1081,12 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               )}
             </div>
           ) : (
-            <div
-              className="rounded-xl border p-4 space-y-3"
-              style={{
-                borderColor: 'var(--reader-border)',
-                backgroundColor: 'var(--reader-surface)',
-              }}
-            >
-              <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                {t('Choose the .kanapanel.zip file that the pipeline made. You can also choose its folder with chapter_XXXX/data.json and the panel_XXX.webp images, or those files.')}
-              </p>
+            <details className="rounded-xl border p-4 space-y-3" style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}>
+              <summary className="cursor-pointer font-bold">{t('Advanced: choose a folder or chapter files')}</summary>
+              <div className="pt-2 space-y-3">
+                <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+                  {t('Choose EPUB, ZIP, CBZ, Mokuro, or processed chapter files.')}
+                </p>
 
               <input
                 ref={folderInputRef}
@@ -902,10 +1101,10 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 ref={filesInputRef}
                 type="file"
                 multiple
-                accept=".zip,.json,.webp,.jpg,.jpeg,.png"
+                accept=".epub,.zip,.cbz,.mokuro,.json,.webp,.jpg,.jpeg,.png,application/epub+zip,application/zip,application/x-zip-compressed,application/octet-stream"
                 onChange={(e) => void handlePythonFilesSelected(e.target.files)}
                 className="hidden"
-                aria-label={t('Select a comic .zip, or processed JSON and image files')}
+                aria-label={t('Select a comic archive or processed files')}
               />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -924,20 +1123,12 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                   className="button"
                 >
                   <Upload aria-hidden="true" />
-                  <span>{t('Choose a .zip or files')}</span>
+                  <span>{t('Choose an archive or chapter files')}</span>
                 </button>
               </div>
 
-              {pythonFiles.length > 0 && (
-                <p className="text-sm font-bold tabular-nums">
-                  {t('Files ready to upload: {count} (JSON: {json}, images: {images})', {
-                    count: pythonFiles.length,
-                    json: pythonFiles.filter((f) => f.path.endsWith('.json')).length,
-                    images: pythonFiles.filter((f) => !f.path.endsWith('.json')).length,
-                  })}
-                </p>
-              )}
-            </div>
+              </div>
+            </details>
           )}
 
           {/* Share to Community Gallery Toggle */}
