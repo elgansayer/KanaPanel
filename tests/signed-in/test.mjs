@@ -1174,6 +1174,7 @@ try {
   await phone.getByRole('status').filter({ hasText: new RegExp(`^${arGalleryCount} comics found[.]$`) }).waitFor();
   await fitsPage('free-comics');
   await phone.getByTestId('gallery-card-free-lost-hat-ar').getByRole('button').first().click();
+  await phone.getByTestId('gallery-guide-read').click();
   await counter(phone, '1 / 5');
   await phone.getByTestId('panel-bubble-hotspot-1-1').tap();
   await dialogueText(phone).filter({ hasText: 'قبعتي' }).waitFor();
@@ -1253,6 +1254,7 @@ try {
   await banglaPill.waitFor();
   await fits(guest, 'app-free-comics');
   await guest.getByTestId('comic-free-lost-hat-bn').getByRole('button').first().click();
+  await guest.getByTestId('gallery-guide-read').click();
   const bangla = guest.getByTestId('dialogue-text').first();
   await bangla.filter({ hasText: 'আমার' }).waitFor();
   assert.equal(await bangla.evaluate((el) => el.closest('[lang]').lang), 'bn');

@@ -17,6 +17,25 @@ test('signed links use the file contents and keep credentials and link details o
   assert.equal(file.type, 'application/pdf');
 });
 
+test('direct archive links keep EPUB and CBZ file types for the import picker', async (t) => {
+  const zipped = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0, 0]);
+  t.mock.method(globalThis, 'fetch', async () => new Response(zipped, { headers: { 'content-type': 'application/octet-stream' } }));
+  const epub = await downloadComic('https://example.com/book.epub?token=secret');
+  assert.equal(epub.name, 'comic.epub');
+  assert.equal(epub.type, 'application/epub+zip');
+  const cbz = await downloadComic('https://example.com/book.cbz?token=secret');
+  assert.equal(cbz.name, 'comic.cbz');
+  assert.equal(cbz.type, 'application/zip');
+  const zip = await downloadComic('https://example.com/download?id=1');
+  assert.equal(zip.name, 'comic.zip');
+});
+
+test('extensionless EPUB links use their EPUB content type', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => new Response(new Uint8Array([0x50, 0x4b, 3, 4]), { headers: { 'content-type': 'application/epub+zip' } }));
+  const file = await downloadComic('https://example.com/download?id=book');
+  assert.equal(file.name, 'comic.epub');
+});
+
 test('insecure and credentialed links are refused before the request', async (t) => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(''));
   for (const link of ['http://example.org', 'file:///comic.pdf', 'https://user:password@example.org']) {

@@ -4,6 +4,7 @@ import {
   ImageOff,
   Languages,
   Loader2,
+  Pencil,
   RefreshCw,
   Square,
   Volume2,
@@ -42,6 +43,8 @@ interface PanelStreamItemProps {
   onZoomPanel: (panel: PanelData, panelNumber: number) => void;
   onInspectWord: (token: LineWord, dialogue: DialogueEntry) => void;
   onInspectSentence: (dialogue: DialogueEntry) => void;
+  onEditDialogue: (panel: PanelData, lineIndex: number) => void;
+  onRevealTranslation: (panelId: string, lineIndex: number, dialogue: DialogueEntry) => Promise<void>;
 }
 
 export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
@@ -61,6 +64,8 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
   onZoomPanel,
   onInspectWord,
   onInspectSentence,
+  onEditDialogue,
+  onRevealTranslation,
 }) => {
   const [retry, setRetry] = useState({ url: '', count: 0 });
   const retryToken = retry.url === panel.image_url ? retry.count : 0;
@@ -245,6 +250,14 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                   <div className="flex items-center gap-2">
                     <span className="flex-1 min-w-0 truncate text-sm font-bold" style={{ color: 'var(--reader-text-muted)' }}>
                       {settings.showSpeakerLabels && line.speaker_id && t(line.speaker_id)}
+                      {line.reader_edited && (
+                        <>
+                          {settings.showSpeakerLabels && line.speaker_id ? ' · ' : ''}
+                          <span data-testid={`edited-line-badge-${panelNumber}-${index + 1}`}>
+                            {line.reader_added ? t('Added bubble') : t('Edited')}
+                          </span>
+                        </>
+                      )}
                     </span>
                     <button
                       type="button"
@@ -283,7 +296,28 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                         <Languages className="w-5 h-5" aria-hidden="true" />
                       </button>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => onEditDialogue(panel, index)}
+                      aria-label={t('Edit text')}
+                      data-testid={`edit-sentence-btn-${panelNumber}-${index + 1}`}
+                      className={iconButton}
+                      style={plainStyle}
+                    >
+                      <Pencil className="w-5 h-5" aria-hidden="true" />
+                    </button>
                   </div>
+
+                  {line.edit_conflict && (
+                    <p
+                      role="status"
+                      data-testid={`edit-conflict-note-${panelNumber}-${index + 1}`}
+                      className="text-sm font-bold"
+                      style={{ color: 'var(--reader-accent)' }}
+                    >
+                      {t('OCR changed this line. Your edit was kept for review.')}
+                    </p>
+                  )}
 
                   <ComicLine
                     line={line}
@@ -293,6 +327,7 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                     testId="dialogue"
                     onInspectWord={onInspectWord}
                     onInspectSentence={onInspectSentence}
+                    onRevealTranslation={(dialogue) => onRevealTranslation(panel.panel_id, index, dialogue)}
                   />
                 </div>
               );
