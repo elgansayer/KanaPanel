@@ -368,7 +368,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
                     <img src={panel.image_url} alt={pictureText(panel.alt)} className="block w-full max-h-[55vh] object-contain" />
                     {sourceText && (
                       <figcaption className="space-y-1 p-4 text-lg leading-relaxed">
-                        {dialogue?.speaker_id && <span className="block text-sm font-semibold" style={{ color: 'var(--reader-text-muted)' }}>{dialogue.speaker_id}</span>}
+                        {dialogue?.speaker_id && <span className="block text-sm font-semibold" style={{ color: 'var(--reader-text-muted)' }}>{t(dialogue.speaker_id)}</span>}
                         <bdi dir="auto" lang={guided.language} className="block">{sourceText}</bdi>
                         {translation && guided.language !== readerLanguage && <bdi dir="auto" className="block text-base" lang={readerLanguage}>{translation}</bdi>}
                       </figcaption>
