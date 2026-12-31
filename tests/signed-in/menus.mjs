@@ -112,7 +112,7 @@ async function walk(language) {
   await transcriptSearch.fill('ここにはない');
   await tab.getByText('ここにはない。', { exact: true }).waitFor();
   await transcriptSearch.fill('It is not here.');
-  await tab.getByRole('status', { name: messages['No matching lines'] }).waitFor();
+  await tab.getByText(messages['No matching lines'], { exact: true }).waitFor();
   await openOptions();
   await inWindow('options-translation').click();
   await inWindow('show-showTranslation').click();
