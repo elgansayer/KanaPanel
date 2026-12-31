@@ -291,7 +291,8 @@ test('a ZIP or CBZ with .mokuro and images unpacks both; an AVIF page is reporte
   });
   const entries = await unzipComic(new Blob([zipped as Uint8Array<ArrayBuffer>]));
   const paths = entries.map((entry) => entry.path).sort();
-  assert.deepEqual(paths, ['vol1/a_first.jpg', 'vol1/vol1.mokuro', 'vol1/z_last.jpg']);
+  // The archive reader keeps every image it can, AVIF included; only PNG, JPG and WebP pages are read.
+  assert.deepEqual(paths, ['vol1/a_first.jpg', 'vol1/extra.avif', 'vol1/vol1.mokuro', 'vol1/z_last.jpg']);
   const mokuroEntry = entries.find((entry) => entry.path.endsWith('.mokuro'))!;
   const raw = JSON.parse(new TextDecoder().decode(mokuroEntry.bytes));
   const built = mokuroToProcessedComic(raw, entries, { chapterNumber: 2, title: 'テスト漫画' });
@@ -314,7 +315,9 @@ test('a ZIP or CBZ with .mokuro and images unpacks both; an AVIF page is reporte
     }) as Uint8Array<ArrayBuffer>])
   );
   const avifRaw = JSON.parse(new TextDecoder().decode(avifEntries.find((e) => e.path.endsWith('.mokuro'))!.bytes));
-  const avif = parseMokuro(avifRaw, avifEntries.filter((e) => !e.path.endsWith('.mokuro')).map((e) => e.path));
+  const supported = avifEntries.filter((e) => /\.(png|jpe?g|webp)$/i.test(e.path)).map((e) => e.path);
+  const avif = parseMokuro(avifRaw, supported);
   assert.equal(avif.preview.importable, false);
   assert.ok(avif.preview.missing.includes('a_first.avif'));
+  assert.throws(() => mokuroToProcessedComic(avifRaw, avifEntries), /cannot be imported/);
 });
