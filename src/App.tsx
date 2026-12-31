@@ -130,6 +130,7 @@ import type {
   LanguageIslandItem,
   LibraryCatalog,
   MangaBookmark,
+  NormalizedBox2D,
   PanelData,
   ReaderSettings,
   ScrapeJobStatus,
@@ -140,6 +141,12 @@ import type {
   VoiceId,
 } from './types/reader';
 import { findWholePageIndexes, orderPanels } from './utils/panelSplitter';
+import {
+  addDialogueLine,
+  editDialogueLine,
+  mergeChapterReaderEdits,
+  moveDialogueLine,
+} from './utils/readerEdits';
 import { imagesBeside } from './native/comicImport';
 import {
   deleteComic,
@@ -232,6 +239,11 @@ import { NOTICE_ID } from './components/Sheet';
 import { ACCOUNT_DELETED_KEY } from './components/SignInGate';
 import { Tooltips } from './components/Tooltips';
 import { InspectionModal, type InspectionTarget } from './components/InspectionModal';
+import {
+  DialogueEditorDialog,
+  type DialogueEditorTarget,
+  type DialogueEditorValues,
+} from './components/DialogueEditorDialog';
 import { TRANSLATOR_READY } from './native/phoneAi';
 import { MakerError } from './utils/makerClient';
 import { clearMakers, loadMakers, modelPickId, useMakers, voicePickId } from './utils/makers';
@@ -241,6 +253,7 @@ import type { FilterMode } from './components/LanguageIslandView';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { PanelStream } from './components/PanelStream';
 import { PanelStreamItem } from './components/PanelStreamItem';
+import { ChapterTranscript } from './components/ChapterTranscript';
 import type { AccountLegalTab } from './components/AccountLegalModal';
 import type { UploadedPipelineResult } from './components/UploadPipelineModal';
 import { loadInitialSettings } from './utils/startSettings';
@@ -317,7 +330,7 @@ function prefetchChapterImages(chapter: ChapterData, limit = 2): void {
   }
 }
 
-type ReaderViewMode = 'stream' | 'panel-lab';
+type ReaderViewMode = 'stream' | 'panel-lab' | 'transcript';
 
 const NO_PROGRESS: ConversionProgress = { done: 0, total: 0 };
 const READER_VIEW_STORAGE_KEY = 'kanapanel.reader_view.v1';
@@ -690,6 +703,7 @@ export default function App() {
   );
   /** The comic that `chapterData` belongs to. The last chapter stays on screen while another comic opens. */
   const [chapterDataSlug, setChapterDataSlug] = useState(() => boot?.activeSeriesSlug ?? '');
+  const [dialogueEditor, setDialogueEditor] = useState<DialogueEditorTarget | null>(null);
   // Chapters converted, uploaded or imported in this session, by series slug and then chapter ID
   const [customChaptersBySeries, setCustomChaptersBySeries] = useState<
     Record<string, Record<string, ChapterData>>
@@ -746,7 +760,8 @@ export default function App() {
   const [chapterConvertError, setChapterConvertError] = useState<string | null>(null);
   const [readerViewMode, setReaderViewMode] = useState<ReaderViewMode>(() => {
     try {
-      return window.localStorage.getItem(READER_VIEW_STORAGE_KEY) === 'panel-lab' ? 'panel-lab' : 'stream';
+      const stored = window.localStorage.getItem(READER_VIEW_STORAGE_KEY);
+      return stored === 'panel-lab' || stored === 'transcript' ? stored : 'stream';
     } catch {
       return 'stream';
     }
@@ -795,6 +810,7 @@ export default function App() {
     tab: AccountLegalTab;
   }>({ open: false, tab: 'account' });
   const [highlightedPanelId, setHighlightedPanelId] = useState<string | null>(null);
+  const [highlightedDialogue, setHighlightedDialogue] = useState<{ panelId: string; index: number } | null>(null);
   const [lightboxState, setLightboxState] = useState<{
     panel: PanelData;
     panelNumber: number;
@@ -2481,7 +2497,7 @@ export default function App() {
   // Track scroll position for reading progress
   useEffect(() => {
     // Panel Lab reports its own panel
-    if (activeView !== 'reader' || readerViewMode === 'panel-lab') return;
+    if (activeView !== 'reader' || readerViewMode !== 'stream') return;
     if (!activeSeries || !currentChapterId || !chapterData) return;
 
     const slug = activeSeries.series_slug;
@@ -2853,6 +2869,7 @@ export default function App() {
     }
     highlightTimerRef.current = window.setTimeout(() => {
       setHighlightedPanelId((cur) => (cur === panelId ? null : cur));
+      setHighlightedDialogue((cur) => (cur?.panelId === panelId ? null : cur));
       highlightTimerRef.current = null;
     }, 2400);
   }, [readerViewMode]);
@@ -3315,7 +3332,24 @@ export default function App() {
         // It ended in another tab, or the server forgot it. A chapter that was finished is on the server.
         const summary = allChapterSummaries.find((c) => c.chapter_id === chapterData.chapter_id);
         const finished = summary && (await loadLatestChapter(activeSeries, summary));
-        if (finished && isOpen()) setChapterData(finished);
+        if (finished) {
+          const merged = mergeChapterReaderEdits(finished, chapterData);
+          if (isOpen()) setChapterData(merged.chapter);
+          if (merged.conflicts > 0) {
+            setActionNotice({
+              message: plural(
+                merged.conflicts,
+                'OCR changed {count} edited line. Your edit was kept for review.',
+                'OCR changed {count} edited lines. Your edit was kept for review.'
+              ),
+            });
+          }
+          if (merged.chapter !== finished) {
+            addCustomChapters(activeSeries.series_slug, [merged.chapter]);
+            setCachedChapter(activeSeries.series_slug, merged.chapter, activeProfileId);
+            await saveChapterToAccount(merged.chapter, summary?.data_url ?? '');
+          }
+        }
         return;
       }
       const res = waited ?? (await runConversion(
@@ -3344,8 +3378,18 @@ export default function App() {
         void notifyInBackground(t('Conversion stopped'), errMsg);
         return;
       }
-      const converted = normalizeChapterData(payload as ChapterData);
+      const merged = mergeChapterReaderEdits(normalizeChapterData(payload as ChapterData), chapterData);
+      const converted = merged.chapter;
       if (isOpen()) setChapterData(converted);
+      if (merged.conflicts > 0) {
+        setActionNotice({
+          message: plural(
+            merged.conflicts,
+            'OCR changed {count} edited line. Your edit was kept for review.',
+            'OCR changed {count} edited lines. Your edit was kept for review.'
+          ),
+        });
+      }
       void announce(t('Ready to read'), t('{title} is converted.', { title: chapterName(converted.title) }));
       addCustomChapters(activeSeries.series_slug, [converted]);
       setCachedChapter(activeSeries.series_slug, converted, activeProfileId);
@@ -3391,9 +3435,20 @@ export default function App() {
     try {
       if (STORE_BUILD && savedDataUrl.startsWith(DEVICE_PREFIX)) {
         const { cutDeviceChapter } = await import('./native/cutPages');
-        const cut = await cutDeviceChapter(chapterData, savedDataUrl, settings.panelOrder, (done, total) => setConversionProgress({ done, total }));
+        const rawCut = await cutDeviceChapter(chapterData, savedDataUrl, settings.panelOrder, (done, total) => setConversionProgress({ done, total }));
+        const mergedCut = mergeChapterReaderEdits(rawCut, chapterData);
+        const cut = mergedCut.chapter;
         if (isOpen()) setChapterData(cut);
         setCachedChapter(slug, cut, activeProfileId);
+        if (mergedCut.conflicts > 0) {
+          setActionNotice({
+            message: plural(
+              mergedCut.conflicts,
+              'OCR changed {count} edited line. Your edit was kept for review.',
+              'OCR changed {count} edited lines. Your edit was kept for review.'
+            ),
+          });
+        }
         return;
       }
       let source = chapterData;
@@ -3455,14 +3510,27 @@ export default function App() {
         setSplitError(t('No panels were returned for this chapter.'));
         return;
       }
-      const nextChapter = normalizeChapterData({
-        ...source,
-        panels: payload.panels,
-        tag_suggestions: payload.tag_suggestions ?? source.tag_suggestions,
-        panel_split_mode: payload.panelSplitMode ?? source.panel_split_mode,
-        panel_order: payload.panelSplitMode === 'gutter' ? settings.panelOrder : source.panel_order,
-        updated_at: payload.updatedAt,
-      });
+      const mergedSplit = mergeChapterReaderEdits(
+        normalizeChapterData({
+          ...source,
+          panels: payload.panels,
+          tag_suggestions: payload.tag_suggestions ?? source.tag_suggestions,
+          panel_split_mode: payload.panelSplitMode ?? source.panel_split_mode,
+          panel_order: payload.panelSplitMode === 'gutter' ? settings.panelOrder : source.panel_order,
+          updated_at: payload.updatedAt,
+        }),
+        source
+      );
+      const nextChapter = mergedSplit.chapter;
+      if (mergedSplit.conflicts > 0) {
+        setActionNotice({
+          message: plural(
+            mergedSplit.conflicts,
+            'OCR changed {count} edited line. Your edit was kept for review.',
+            'OCR changed {count} edited lines. Your edit was kept for review.'
+          ),
+        });
+      }
       if (!isOpen()) {
         // The reader went on to another chapter; the panels are only saved
       } else if (payload.notice) {
@@ -4333,6 +4401,114 @@ export default function App() {
     [user, settings.readerLanguage, activeSeries, activeSeriesTitle, activeChapterTitle, fetchTranslation, checkIslandSavedOnDemand]
   );
 
+  /** Keeps a corrected chapter on this device, in the account and in the open reader. */
+  const saveEditedChapter = useCallback(
+    async (next: ChapterData) => {
+      const slug = activeSeries?.series_slug || chapterDataSlug || 'chapter';
+      if (chapterDataRef.current?.chapter_id === next.chapter_id) {
+        setChapterData(next);
+        setChapterDataSlug(slug);
+      }
+      addCustomChapters(slug, [next]);
+      setCachedChapter(slug, next, activeProfileId);
+      const savedDataUrl = allChapterSummaries.find((c) => c.chapter_id === next.chapter_id)?.data_url ?? '';
+      if (STORE_BUILD && savedDataUrl.startsWith(DEVICE_PREFIX)) {
+        void import('./native/comicStore')
+          .then(({ replaceChapter }) => replaceChapter(next, savedDataUrl))
+          .catch(() => {});
+      }
+      const saved = await saveChapterToAccount(next, savedDataUrl);
+      if (!saved) setActionNotice({ message: t('The correction could not be saved to your account.') });
+    },
+    [activeSeries, activeProfileId, addCustomChapters, allChapterSummaries, chapterDataSlug, saveChapterToAccount]
+  );
+
+  const handleOpenEditDialogue = useCallback(
+    (panel: PanelData, lineIndex: number) => {
+      const currentPanel = chapterData?.panels.find((p) => p.panel_id === panel.panel_id);
+      const line = currentPanel?.dialogues[lineIndex];
+      if (!currentPanel || !line) return;
+      const lang = lineLanguage(line);
+      setDialogueEditor({
+        mode: 'edit',
+        panelId: currentPanel.panel_id,
+        lineIndex,
+        initialText: line.original_jp,
+        initialReading: line.spaced_kana,
+        lang,
+        speakerId: line.speaker_id ?? '',
+        bbox: line.bbox,
+        position: lineIndex + 1,
+        lineCount: currentPanel.dialogues.length,
+        conflictText: line.edit_conflict ? (line.conflict_original_jp ?? '') : undefined,
+        wasSaved: savedItemIds.has(makeIslandItemId('sentence', lineToSave(line), lang)),
+      });
+    },
+    [chapterData, savedItemIds]
+  );
+
+  const handleOpenAddDialogue = useCallback(
+    (panel: PanelData, bbox?: NormalizedBox2D) => {
+      const currentPanel = chapterData?.panels.find((p) => p.panel_id === panel.panel_id);
+      if (!chapterData || !currentPanel) return;
+      setDialogueEditor({
+        mode: 'add',
+        panelId: currentPanel.panel_id,
+        initialText: '',
+        initialReading: '',
+        lang: comicLanguage || JAPANESE,
+        speakerId: '',
+        bbox: bbox ?? [300, 250, 500, 750],
+        position: currentPanel.dialogues.length + 1,
+        lineCount: currentPanel.dialogues.length,
+      });
+    },
+    [chapterData, comicLanguage]
+  );
+
+  const handleSaveDialogueEditor = useCallback(
+    async (values: DialogueEditorValues) => {
+      const target = dialogueEditor;
+      const current = chapterDataRef.current;
+      if (!target || !current) return;
+      const panelIndex = current.panels.findIndex((p) => p.panel_id === target.panelId);
+      if (panelIndex < 0) {
+        setDialogueEditor(null);
+        return;
+      }
+      let next = current;
+      if (target.mode === 'edit' && target.lineIndex !== undefined) {
+        const result = editDialogueLine(current, panelIndex, target.lineIndex, values.originalJp, {
+          spacedKana: values.spacedKana,
+          speakerId: values.speakerId,
+          bbox: values.bbox,
+          now: Date.now(),
+        });
+        next = result.chapter;
+        if (target.lineIndex !== values.position - 1) {
+          next = moveDialogueLine(next, panelIndex, target.lineIndex, values.position - 1, Date.now());
+        }
+        if (result.orphanedItemId && savedItemIds.has(result.orphanedItemId)) {
+          setActionNotice({ message: t('The corrected line is saved. The older saved study item was kept.') });
+        }
+      } else if (target.mode === 'add') {
+        const result = addDialogueLine(current, panelIndex, {
+          originalJp: values.originalJp,
+          spacedKana: values.spacedKana,
+          lang: values.lang,
+          speakerId: values.speakerId,
+          bbox: values.bbox,
+          index: values.position - 1,
+          now: Date.now(),
+        });
+        next = result.chapter;
+      }
+      setDialogueEditor(null);
+      if (next !== current) await saveEditedChapter(next);
+    },
+    [dialogueEditor, savedItemIds, saveEditedChapter]
+  );
+
   const handleToggleSaveInspection = useCallback(
     (target: InspectionTarget) => {
       const id = makeIslandItemId(target.kind, target.kana, target.lang);
@@ -4808,6 +4984,20 @@ export default function App() {
                   findingChapters={activeScrapeJob?.status === 'running'}
                 />
 
+                {chapterData && !chapterData.requires_purchase && (
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setReaderViewMode(readerViewMode === 'transcript' ? 'stream' : 'transcript')}
+                      aria-pressed={readerViewMode === 'transcript'}
+                      className="min-h-11 px-4 rounded-xl border font-bold"
+                      style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)', color: 'var(--reader-text)' }}
+                    >
+                      {readerViewMode === 'transcript' ? t('Return to pages') : t('Chapter transcript')}
+                    </button>
+                  </div>
+                )}
+
                 {activeScrapeJob && activeScrapeJob.status === 'running' && !findingFirstChapter && (
                   <p role="status" className="text-sm font-bold tabular-nums">
                     {t('Loading {title}. Chapters found so far: {count}. Last one: {last}', {
@@ -4936,6 +5126,8 @@ export default function App() {
                     onZoomPanel={(p, num) => setLightboxState({ panel: p, panelNumber: num })}
                     onInspectWord={handleInspectWord}
                     onInspectSentence={handleInspectSentence}
+                    onEditDialogue={handleOpenEditDialogue}
+                    onAddDialogue={handleOpenAddDialogue}
                     hasPrevChapter={Boolean(prevChapter)}
                     hasNextChapter={Boolean(nextChapter)}
                     onPrevChapter={() => {
@@ -4950,6 +5142,22 @@ export default function App() {
                     }}
                   />
                 </Suspense>
+              ) : chapterData && readerViewMode === 'transcript' ? (
+                <ChapterTranscript
+                  key={`${chapterDataSlug}-${chapterData.chapter_id}`}
+                  chapter={chapterData}
+                  settings={settings}
+                  savedItemIds={savedItemIds}
+                  onInspectWord={handleInspectWord}
+                  onInspectSentence={handleInspectSentence}
+                  onJumpToPanel={(panel, lineNumber) => {
+                    setHighlightedDialogue({ panelId: panel.panel_id, index: lineNumber });
+                    setReaderViewMode('stream');
+                    window.requestAnimationFrame(() => {
+                      window.requestAnimationFrame(() => scrollToPanelId(panel.panel_id));
+                    });
+                  }}
+                />
               ) : chapterData ? (
                 <PanelStream>
                   {chapterData.panels.map((panel, index) => (
@@ -4962,6 +5170,7 @@ export default function App() {
                       savedItemIds={savedItemIds}
                       isBookmarked={bookmarkedPanelKeys.has(`${chapterData.chapter_id}::${panel.panel_id}`)}
                       isHighlighted={highlightedPanelId === panel.panel_id}
+                      highlightedDialogueIndex={highlightedDialogue?.panelId === panel.panel_id ? highlightedDialogue.index : null}
                       speakingId={speakingId}
                       activeWordIndex={
                         speakingId && speakingId.startsWith(`panel-${panel.panel_id}-`)
@@ -4974,6 +5183,7 @@ export default function App() {
                       onZoomPanel={(p, num) => setLightboxState({ panel: p, panelNumber: num })}
                       onInspectWord={handleInspectWord}
                       onInspectSentence={handleInspectSentence}
+                      onEditDialogue={handleOpenEditDialogue}
                       onRevealTranslation={revealLineTranslation}
                     />
                   ))}
@@ -5295,6 +5505,15 @@ export default function App() {
             onClose={() => setReportingSeries(null)}
           />
         </Suspense>
+      )}
+
+      {dialogueEditor && (
+        <DialogueEditorDialog
+          key={`${dialogueEditor.mode}-${dialogueEditor.panelId}-${dialogueEditor.lineIndex ?? 'new'}`}
+          target={dialogueEditor}
+          onSave={(values) => void handleSaveDialogueEditor(values)}
+          onClose={() => setDialogueEditor(null)}
+        />
       )}
 
       <Tooltips />

@@ -29,6 +29,14 @@ const NAMES =
 
 const problems = [];
 
+/** Opens a bundled comic through its guide and confirms the guide reaches the reader. */
+async function openGalleryComic(tab, slug) {
+  await tab.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
+  await tab.getByTestId('gallery-guide-read').waitFor();
+  await tab.getByTestId('gallery-guide-read').click();
+  await tab.getByTestId('dialogue-text').first().waitFor();
+}
+
 /** Every screen of the reader fits, and has no English left, except in the technical details of a problem report. */
 async function check(tab, language, screen, messages) {
   const name = `${language}-${screen}`;
@@ -57,6 +65,10 @@ async function check(tab, language, screen, messages) {
 /** Opens every screen as a new reader whose phone has this language. */
 async function walk(language) {
   const messages = JSON.parse(fs.readFileSync(`public/menus/${language}.json`, 'utf8'));
+  const chapter = JSON.parse(fs.readFileSync('public/gallery/free-lost-hat-ja/chapter.json', 'utf8'));
+  const translatedLine = chapter.panels.flatMap((panel) => panel.dialogues).find((line) => line.original_jp === 'ここにはない。');
+  const translation = translatedLine?.translations?.[language] ?? translatedLine?.translation_en;
+  assert.ok(translation, `the test line has a translation for ${language}`);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block', locale: language });
   context.setDefaultTimeout(20_000);
   await context.addInitScript((name) => localStorage.setItem('test_reader', name), language);
@@ -89,6 +101,23 @@ async function walk(language) {
   await tab.getByTestId('open-upload-pipeline-btn').waitFor();
   await enlargeText(tab);
   await look('my-comics');
+  if (language === 'th' || language === 'ar') {
+    await tab.getByTestId('comic-language-picker').selectOption('*');
+    await tab.getByTestId('comic-language-picker').selectOption(language);
+    await tab.getByTestId(`gallery-card-free-hungry-cat-${language}`).getByRole('button').first().click();
+    await tab.getByTestId(`gallery-guide-free-hungry-cat-${language}`).waitFor();
+    await tab.getByTestId('gallery-guide-read').waitFor();
+    await fits(tab, `${language}-gallery-guide`);
+    const guide = tab.getByTestId(`gallery-guide-free-hungry-cat-${language}`);
+    await guide.getByRole('heading', { name: messages['A gentle first read'] }).waitFor();
+    assert.ok((await guide.innerText()).includes(language === 'th' ? 'หิวจัง' : 'أنا جائع.'));
+    assert.ok(((await guide.locator('figure img').getAttribute('alt')) ?? '').length > 10);
+    await look('gallery-guide');
+    await tab.getByTestId('gallery-guide-read').click();
+    await tab.getByTestId('dialogue-text').first().waitFor();
+    await tab.goto(`${site}/app/comics`);
+    await tab.getByTestId('open-upload-pipeline-btn').waitFor();
+  }
   await tab.getByTestId('open-upload-pipeline-btn').click();
   await tab.getByTestId('cloud-quota-summary').waitFor();
   for (const part of ['upload-tab-cloud-pdf', 'upload-tab-python-folder']) {
@@ -103,10 +132,32 @@ async function walk(language) {
   // --- A comic, as whole pages and panel by panel ---
   await tab.getByTestId('comic-language-picker').selectOption('*');
   await tab.getByTestId('comic-language-picker').selectOption('ja');
-  await tab.getByTestId('gallery-card-free-lost-hat-ja').getByRole('button').first().click();
+  await openGalleryComic(tab, 'free-lost-hat-ja');
   await tab.getByTestId('dialogue-text').first().waitFor();
   await tab.evaluate(() => scrollTo(0, 0));
   await look('pages');
+  await tab.getByRole('button', { name: messages['Chapter transcript'], exact: true }).click();
+  const transcriptSearch = tab.getByRole('searchbox', { name: messages['Search this chapter'] });
+  await transcriptSearch.fill('ここにはない');
+  await tab.getByText('ここにはない。', { exact: true }).waitFor();
+  await transcriptSearch.fill(translation);
+  await tab.getByText(messages['No matching lines'], { exact: true }).waitFor();
+  await openOptions();
+  await inWindow('options-translation').click();
+  await inWindow('translate-under-comic').click();
+  await close();
+  await transcriptSearch.fill(translation);
+  await tab.getByText('ここにはない。', { exact: true }).waitFor();
+  await tab.getByTestId('transcript-jump-free-lost-hat-ja_p2').click();
+  await tab.waitForFunction(() => document.activeElement?.getAttribute('role') === 'group');
+  assert.equal(await tab.evaluate(() => document.activeElement?.closest('[data-panel-id]')?.getAttribute('data-panel-id')), 'free-lost-hat-ja_p2');
+  await tab.getByRole('button', { name: messages['Chapter transcript'], exact: true }).click();
+  await tab.getByRole('searchbox', { name: messages['Search this chapter'] }).fill('見なかった');
+  await tab.locator('.reader-word-btn').first().click();
+  await tab.getByTestId('inspect-save-btn').click();
+  await tab.getByTestId('inspect-saved-note').waitFor();
+  await close();
+  step(`${language}: transcript search respects translation visibility, saves a word and returns focus to its panel line`);
   await tab.getByTestId('chapter-more-btn').click();
   await look('chapter-more');
   await close();
@@ -121,6 +172,10 @@ async function walk(language) {
   await tab.getByTestId('panel-lab-hint').getByRole('button').click();
   await tab.getByTestId('panel-lab-text-toggle-btn').click();
   await look('panel-lab-text');
+  await tab.getByTestId('panel-lab-edit-btn').click();
+  await tab.getByTestId('dialogue-editor').waitFor();
+  await look('edit-dialogue');
+  await close();
   await tab.locator('.reader-word-btn').first().click();
   await tab.getByTestId('inspect-kana').waitFor();
   await look('word');
@@ -130,7 +185,10 @@ async function walk(language) {
   await close();
   await tab.getByTestId('panel-lab-menu-btn').click();
   await look('panel-lab-menu');
-  await tab.keyboard.press('Escape');
+  await tab.getByTestId('panel-lab-add-bubble').click();
+  await tab.getByTestId('dialogue-editor').waitFor();
+  await look('add-bubble');
+  await close();
 
   // --- Saved words, options and account ---
   await tab.goto(`${site}/app/island`);
@@ -195,7 +253,7 @@ async function changeLetters() {
     await tab.goto(`${site}/app/comics`);
     await tab.getByTestId('comic-language-picker').selectOption('*');
     await tab.getByTestId('comic-language-picker').selectOption(comic);
-    await tab.getByTestId(`gallery-card-free-rainy-day-cat-${comic.toLowerCase()}`).getByRole('button').first().click();
+    await openGalleryComic(tab, `free-rainy-day-cat-${comic.toLowerCase()}`);
     await shows(own[0], comic, own[1]);
     await tab.waitForFunction(() => getComputedStyle(document.querySelector('article img')).opacity === '1');
     await enlargeText(tab);
@@ -236,8 +294,9 @@ async function changeLetters() {
       else await tab.keyboard.press('Escape');
       await shows(own[0], comic, own[1]);
     }
-    // Each script change restarts the account save timer. Let the final choice reach the account.
-    if (comic === 'ja' || comic === 'th') await tab.waitForTimeout(3000);
+    // Each script change restarts the account save timer, and the next comic starts with a full page
+    // load. Let the final choice reach the account so a stale cloud value cannot win on reload.
+    await tab.waitForTimeout(3000);
   }
 
   // The last comic is Arabic in Latin letters. A tap still asks about the Arabic word, and the line below is Arabic
@@ -261,7 +320,7 @@ async function changeLetters() {
   await tab.goto(`${site}/app/comics`);
   await tab.getByTestId('comic-language-picker').selectOption('*');
   await tab.getByTestId('comic-language-picker').selectOption('ko');
-  await tab.getByTestId('gallery-card-free-rainy-day-cat-ko').getByRole('button').first().click();
+  await openGalleryComic(tab, 'free-rainy-day-cat-ko');
   await shows('eo, biga one.', 'ko-Latn', 'ltr');
   const savedStyle = await line.getByRole('button').nth(1).evaluate(el => {
     const style = getComputedStyle(el);
