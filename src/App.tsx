@@ -855,7 +855,9 @@ export default function App() {
     };
   }, [activeView, activeSeriesSlug]);
   const placeFromAccount = useCallback((profileId: string, cloud: SeriesProgressRecord): SeriesProgressRecord => {
-    const place = newestPlace(profileId, cloud);
+    // Only progress changed during this active reading session can outrank a fresh cloud read.
+    // A timestamp alone must not let an old cached local place replace another device's position.
+    const place = touchedComicRef.current === cloud.seriesSlug ? newestPlace(profileId, cloud) : cloud;
     const here = localProgressRef.current[cloud.seriesSlug];
     if (place !== cloud || touchedComicRef.current !== cloud.seriesSlug || !here?.lastChapterId) return place;
     if (here.lastChapterId === cloud.lastChapterId && here.panelId === cloud.panelId) return place;
@@ -3695,6 +3697,24 @@ export default function App() {
       const { manifest: savedManifest, chapter } = comic;
       const previous = [...cloudSeries, ...customSeries].find((s) => s.series_slug === comic.series.series_slug);
       const series = withComicDetails(comic.series, previous, [chapter]);
+      let savedPlace = progressBySeries[series.series_slug] ?? localProgressMap[series.series_slug];
+      if (user && profileReady) {
+        try {
+          const cloudPlace = await loadSeriesProgressDoc(user.uid, series.series_slug);
+          loadedProgressSlugsRef.current.add(series.series_slug);
+          if (cloudPlace) {
+            lastCloudProgressRef.current[series.series_slug] = cloudPlace;
+            const accountPlace = placeFromAccount(activeProfileId, cloudPlace);
+            savedPlace = accountPlace;
+            setCloudProgressMap((prev) => ({ ...prev, [series.series_slug]: accountPlace }));
+          } else {
+            delete lastCloudProgressRef.current[series.series_slug];
+            savedPlace = localProgressMap[series.series_slug];
+          }
+        } catch {
+          // Keep the already-loaded place on this device; a later chapter open retries the cloud read.
+        }
+      }
       if (user && profileReady && uploadToAccount) {
         try {
           const upload = await uploadDeviceComic(user.uid, comic);
@@ -3735,7 +3755,6 @@ export default function App() {
       setChapterDataSlug(series.series_slug);
       setLoading(false);
       setError(null);
-      const savedPlace = progressBySeries[series.series_slug];
       if (savedPlace?.lastChapterId === chapter.chapter_id && savedPlace.panelId) {
         pendingBookmarkTargetRef.current = {
           seriesSlug: series.series_slug,
@@ -3754,7 +3773,7 @@ export default function App() {
       setActiveView('reader');
       window.scrollTo({ top: 0, behavior: 'auto' });
     },
-    [activeProfileId, user, profileReady, cloudSeries, customSeries, progressBySeries]
+    [activeProfileId, user, profileReady, cloudSeries, customSeries, progressBySeries, localProgressMap, placeFromAccount]
   );
 
   const handleEditSeries = async (edited: SeriesEntry) => {
