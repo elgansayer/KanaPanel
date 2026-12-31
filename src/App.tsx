@@ -253,6 +253,7 @@ import type { FilterMode } from './components/LanguageIslandView';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { PanelStream } from './components/PanelStream';
 import { PanelStreamItem } from './components/PanelStreamItem';
+import { ChapterTranscript } from './components/ChapterTranscript';
 import type { AccountLegalTab } from './components/AccountLegalModal';
 import type { UploadedPipelineResult } from './components/UploadPipelineModal';
 import { loadInitialSettings } from './utils/startSettings';
@@ -329,7 +330,7 @@ function prefetchChapterImages(chapter: ChapterData, limit = 2): void {
   }
 }
 
-type ReaderViewMode = 'stream' | 'panel-lab';
+type ReaderViewMode = 'stream' | 'panel-lab' | 'transcript';
 
 const NO_PROGRESS: ConversionProgress = { done: 0, total: 0 };
 const READER_VIEW_STORAGE_KEY = 'kanapanel.reader_view.v1';
@@ -759,7 +760,8 @@ export default function App() {
   const [chapterConvertError, setChapterConvertError] = useState<string | null>(null);
   const [readerViewMode, setReaderViewMode] = useState<ReaderViewMode>(() => {
     try {
-      return window.localStorage.getItem(READER_VIEW_STORAGE_KEY) === 'panel-lab' ? 'panel-lab' : 'stream';
+      const stored = window.localStorage.getItem(READER_VIEW_STORAGE_KEY);
+      return stored === 'panel-lab' || stored === 'transcript' ? stored : 'stream';
     } catch {
       return 'stream';
     }
@@ -808,6 +810,7 @@ export default function App() {
     tab: AccountLegalTab;
   }>({ open: false, tab: 'account' });
   const [highlightedPanelId, setHighlightedPanelId] = useState<string | null>(null);
+  const [highlightedDialogue, setHighlightedDialogue] = useState<{ panelId: string; index: number } | null>(null);
   const [lightboxState, setLightboxState] = useState<{
     panel: PanelData;
     panelNumber: number;
@@ -2494,7 +2497,7 @@ export default function App() {
   // Track scroll position for reading progress
   useEffect(() => {
     // Panel Lab reports its own panel
-    if (activeView !== 'reader' || readerViewMode === 'panel-lab') return;
+    if (activeView !== 'reader' || readerViewMode !== 'stream') return;
     if (!activeSeries || !currentChapterId || !chapterData) return;
 
     const slug = activeSeries.series_slug;
@@ -2866,6 +2869,7 @@ export default function App() {
     }
     highlightTimerRef.current = window.setTimeout(() => {
       setHighlightedPanelId((cur) => (cur === panelId ? null : cur));
+      setHighlightedDialogue((cur) => (cur?.panelId === panelId ? null : cur));
       highlightTimerRef.current = null;
     }, 2400);
   }, [readerViewMode]);
@@ -4980,6 +4984,20 @@ export default function App() {
                   findingChapters={activeScrapeJob?.status === 'running'}
                 />
 
+                {chapterData && !chapterData.requires_purchase && (
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setReaderViewMode(readerViewMode === 'transcript' ? 'stream' : 'transcript')}
+                      aria-pressed={readerViewMode === 'transcript'}
+                      className="min-h-11 px-4 rounded-xl border font-bold"
+                      style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)', color: 'var(--reader-text)' }}
+                    >
+                      {readerViewMode === 'transcript' ? t('Return to pages') : t('Chapter transcript')}
+                    </button>
+                  </div>
+                )}
+
                 {activeScrapeJob && activeScrapeJob.status === 'running' && !findingFirstChapter && (
                   <p role="status" className="text-sm font-bold tabular-nums">
                     {t('Loading {title}. Chapters found so far: {count}. Last one: {last}', {
@@ -5124,6 +5142,22 @@ export default function App() {
                     }}
                   />
                 </Suspense>
+              ) : chapterData && readerViewMode === 'transcript' ? (
+                <ChapterTranscript
+                  key={`${chapterDataSlug}-${chapterData.chapter_id}`}
+                  chapter={chapterData}
+                  settings={settings}
+                  savedItemIds={savedItemIds}
+                  onInspectWord={handleInspectWord}
+                  onInspectSentence={handleInspectSentence}
+                  onJumpToPanel={(panel, lineNumber) => {
+                    setHighlightedDialogue({ panelId: panel.panel_id, index: lineNumber });
+                    setReaderViewMode('stream');
+                    window.requestAnimationFrame(() => {
+                      window.requestAnimationFrame(() => scrollToPanelId(panel.panel_id));
+                    });
+                  }}
+                />
               ) : chapterData ? (
                 <PanelStream>
                   {chapterData.panels.map((panel, index) => (
@@ -5136,6 +5170,7 @@ export default function App() {
                       savedItemIds={savedItemIds}
                       isBookmarked={bookmarkedPanelKeys.has(`${chapterData.chapter_id}::${panel.panel_id}`)}
                       isHighlighted={highlightedPanelId === panel.panel_id}
+                      highlightedDialogueIndex={highlightedDialogue?.panelId === panel.panel_id ? highlightedDialogue.index : null}
                       speakingId={speakingId}
                       activeWordIndex={
                         speakingId && speakingId.startsWith(`panel-${panel.panel_id}-`)

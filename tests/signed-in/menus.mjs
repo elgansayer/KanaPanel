@@ -65,6 +65,10 @@ async function check(tab, language, screen, messages) {
 /** Opens every screen as a new reader whose phone has this language. */
 async function walk(language) {
   const messages = JSON.parse(fs.readFileSync(`public/menus/${language}.json`, 'utf8'));
+  const chapter = JSON.parse(fs.readFileSync('public/gallery/free-lost-hat-ja/chapter.json', 'utf8'));
+  const translatedLine = chapter.panels.flatMap((panel) => panel.dialogues).find((line) => line.original_jp === 'ここにはない。');
+  const translation = translatedLine?.translations?.[language] ?? translatedLine?.translation_en;
+  assert.ok(translation, `the test line has a translation for ${language}`);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block', locale: language });
   context.setDefaultTimeout(20_000);
   await context.addInitScript((name) => localStorage.setItem('test_reader', name), language);
@@ -132,6 +136,28 @@ async function walk(language) {
   await tab.getByTestId('dialogue-text').first().waitFor();
   await tab.evaluate(() => scrollTo(0, 0));
   await look('pages');
+  await tab.getByRole('button', { name: messages['Chapter transcript'], exact: true }).click();
+  const transcriptSearch = tab.getByRole('searchbox', { name: messages['Search this chapter'] });
+  await transcriptSearch.fill('ここにはない');
+  await tab.getByText('ここにはない。', { exact: true }).waitFor();
+  await transcriptSearch.fill(translation);
+  await tab.getByText(messages['No matching lines'], { exact: true }).waitFor();
+  await openOptions();
+  await inWindow('options-translation').click();
+  await inWindow('translate-under-comic').click();
+  await close();
+  await transcriptSearch.fill(translation);
+  await tab.getByText('ここにはない。', { exact: true }).waitFor();
+  await tab.getByTestId('transcript-jump-free-lost-hat-ja_p2').click();
+  await tab.waitForFunction(() => document.activeElement?.getAttribute('role') === 'group');
+  assert.equal(await tab.evaluate(() => document.activeElement?.closest('[data-panel-id]')?.getAttribute('data-panel-id')), 'free-lost-hat-ja_p2');
+  await tab.getByRole('button', { name: messages['Chapter transcript'], exact: true }).click();
+  await tab.getByRole('searchbox', { name: messages['Search this chapter'] }).fill('見なかった');
+  await tab.locator('.reader-word-btn').first().click();
+  await tab.getByTestId('inspect-save-btn').click();
+  await tab.getByTestId('inspect-saved-note').waitFor();
+  await close();
+  step(`${language}: transcript search respects translation visibility, saves a word and returns focus to its panel line`);
   await tab.getByTestId('chapter-more-btn').click();
   await look('chapter-more');
   await close();
