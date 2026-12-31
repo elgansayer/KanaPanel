@@ -167,6 +167,8 @@ export interface ReaderSettings {
   fontFamily: FontFamilyId;
   theme: ThemeId;
   showOriginalJp: boolean;
+  /** Shows the printed line as one selectable paragraph, for browser dictionaries and copy. */
+  selectableText: boolean;
   showSpeakerLabels: boolean;
   /** Romaji and English under the comic. */
   showRomaji: boolean;

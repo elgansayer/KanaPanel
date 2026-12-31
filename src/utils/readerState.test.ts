@@ -40,6 +40,9 @@ test('default settings keep romaji and translations hidden by default', () => {
   assert.equal(DEFAULT_SETTINGS.showRomaji, false);
   assert.equal(DEFAULT_SETTINGS.showTranslation, false);
   assert.equal(DEFAULT_SETTINGS.showOriginalJp, false);
+  assert.equal(DEFAULT_SETTINGS.selectableText, false);
+  assert.equal(sanitizeSettings({}).selectableText, false);
+  assert.equal(sanitizeSettings({ selectableText: true }).selectableText, true);
 });
 
 test('progress writes require the exact cloud revision observed by this device', () => {
