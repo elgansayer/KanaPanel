@@ -642,6 +642,7 @@
  "{count} files chosen": {
   "other": "{count}個のファイルを選択しました"
  },
+ "Choose a .kanapanel.zip file, a .cbz file, or a matching .cbz and .mokuro pair.": ".kanapanel.zipファイル、.cbzファイル、または対応する.cbzと.mokuroのペアを選択してください。",
  "Pick one PDF, or one or more PNG, JPG or WebP page images.": "PDFを1点、またはPNG、JPG、WebPのページ画像を選択してください。",
  "This comic file is too large. Split it into files with fewer chapters.": "マンガのファイルサイズが大きすぎます。チャプター数を減らしてファイルを分割してください。",
  "Cannot open this link. Check that it goes straight to a file and the host allows downloads from other apps.": "リンクを開けません。ファイルへの直接リンクであることや、提供元が他アプリからのダウンロードを許可しているか確認してください。",
@@ -663,6 +664,7 @@
  "AI conversions left: {remaining}": "AI変換の残り: {remaining}回",
  "Processed comic file": "変換済みマンガファイル",
  "Comic pages": "マンガのページ",
+ "Choose a .kanapanel.zip file, a .cbz file, or matching .cbz and .mokuro files": ".kanapanel.zipファイル、.cbzファイル、または対応する.cbzと.mokuroのファイルを選択",
  "Choose a PDF or images": "PDFまたは画像を選択",
  "Only add comics you own or have permission to use.": "ご自身が所有しているか、利用許可を得ているマンガのみを追加してください。",
  "Reading the pages. This can take a minute...": "ページを読み込んでいます。少々お待ちください...",

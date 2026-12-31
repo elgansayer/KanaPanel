@@ -571,6 +571,7 @@
  "Unable to start checkout right now. Please try again.": "የክፍያ ሂደቱን አሁን መጀመር አልተቻለም። እባክዎ እንደገና ይሞክሩ።",
  "Choose a PDF, or PNG, JPG or WebP page images.": "PDF፣ ወይም PNG፣ JPG ወይም WebP የገጽ ምስሎችን ይምረጡ።",
  "The comic file could not be opened.": "የኮሚክ ፋይሉን መክፈት አልተቻለም።",
+ "Choose the matching .cbz file with this .mokuro file.": "ከዚህ የ.mokuro ፋይል ጋር የሚዛመደውን የ.cbz ፋይል ይምረጡ።",
  "A page image listed in the Mokuro file is missing from the .cbz: {file}": "በሞኩሮ ፋይል ውስጥ የተዘረዘረው የገጽ ምስል በ.cbz ውስጥ የለም፦ {file}",
  "You have used your free AI conversion. Add credits or your own Gemini key above, or upload a comic you processed yourself.": "ነጻ የAI ልወጣዎን ተጠቅመዋል። ከላይ ተጨማሪ ይግዙ፣ የራስዎን Gemini ቁልፍ ያስገቡ ወይም ራስዎ ያዘጋጁትን ኮሚክ ይጫኑ።",
  "Enter the title.": "ርዕሱን ያስገቡ።",
