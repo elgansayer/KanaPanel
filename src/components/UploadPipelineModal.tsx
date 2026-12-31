@@ -96,6 +96,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   const folderInputRef = useRef<HTMLInputElement | null>(null);
   const filesInputRef = useRef<HTMLInputElement | null>(null);
   const autoInputRef = useRef<HTMLInputElement | null>(null);
+  const autoFieldsRef = useRef({ title: true, slug: true, author: true, url: true });
 
   const [mode, setMode] = useState<UploadMode>(initialMode);
   const [englishTitle, setEnglishTitle] = useState('');
@@ -115,6 +116,13 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  const applyArchiveMetadata = (comic: ProcessedComic, fallbackTitle: string) => {
+    if (autoFieldsRef.current.title) setEnglishTitle(comic.title || fallbackTitle);
+    if (autoFieldsRef.current.slug) setSeriesSlug(comic.slug);
+    if (autoFieldsRef.current.author) setOriginalAuthor(comic.author);
+    if (autoFieldsRef.current.url) setStartUrl(comic.sourceUrl);
+  };
 
   // Server-authoritative Cloud AI upload quota & top-up packs
   const [quota, setQuota] = useState<CloudQuotaStatus | null>(null);
@@ -253,6 +261,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         setSeriesSlug('');
         setOriginalAuthor('');
         setStartUrl('');
+        autoFieldsRef.current = { title: true, slug: true, author: true, url: true };
         setError(t('Choose one EPUB, ZIP, or CBZ file, optionally with its matching Mokuro file.'));
         return;
       }
@@ -291,10 +300,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         setMode('python-folder');
         setCloudFiles([]);
         setPythonFiles(filesForProcessedComic(comic));
-        setEnglishTitle((prev) => prev || comic.title);
-        setSeriesSlug((prev) => prev || comic.slug);
-        setOriginalAuthor((prev) => prev || comic.author);
-        setStartUrl((prev) => prev || comic.sourceUrl);
+        applyArchiveMetadata(comic, pages[0].name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '));
       } catch (err) {
         setCloudFiles([]);
         setPythonFiles([]);
@@ -302,6 +308,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         setSeriesSlug('');
         setOriginalAuthor('');
         setStartUrl('');
+        autoFieldsRef.current = { title: true, slug: true, author: true, url: true };
         setError(err instanceof Error ? err.message : t('The comic file could not be opened.'));
       }
       return;
@@ -322,6 +329,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       setSeriesSlug('');
       setOriginalAuthor('');
       setStartUrl('');
+      autoFieldsRef.current = { title: true, slug: true, author: true, url: true };
       setError(err instanceof RangeError
         ? t('This comic file is too large. Split it into files with fewer chapters.')
         : t('Cannot open this link. Check that it goes straight to a file and the host allows downloads from other apps.'));
@@ -342,6 +350,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       setSeriesSlug('');
       setOriginalAuthor('');
       setStartUrl('');
+      autoFieldsRef.current = { title: true, slug: true, author: true, url: true };
       setError(t('Choose the matching .zip or .cbz file with this .mokuro file.'));
       return;
     }
@@ -364,10 +373,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         setPythonFiles(mokuro || isEpub || isCbz || !hasProcessedData
           ? filesForProcessedComic(comic)
           : entries.map(({ path, bytes }) => ({ file: new File([bytes], path.split('/').pop() ?? path), path })));
-        setEnglishTitle((prev) => prev || comic.title);
-        setSeriesSlug((prev) => prev || comic.slug);
-        setOriginalAuthor((prev) => prev || comic.author);
-        setStartUrl((prev) => prev || comic.sourceUrl);
+        applyArchiveMetadata(comic, titleFromName);
       } catch (err) {
         const message = err instanceof Error ? err.message : t('The comic file could not be opened.');
         setPythonFiles([]);
@@ -375,6 +381,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         setSeriesSlug('');
         setOriginalAuthor('');
         setStartUrl('');
+        autoFieldsRef.current = { title: true, slug: true, author: true, url: true };
         setError(message.startsWith('A Mokuro page image is missing:')
           ? t('A page image listed in the Mokuro file is missing from the archive: {file}', { file: message.slice(message.indexOf(':') + 1).trim() })
           : message);
@@ -387,6 +394,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       setSeriesSlug('');
       setOriginalAuthor('');
       setStartUrl('');
+      autoFieldsRef.current = { title: true, slug: true, author: true, url: true };
       setError(t('Choose the matching .zip or .cbz file with this .mokuro file.'));
       return;
     }
@@ -865,7 +873,10 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 type="text"
                 required
                 value={englishTitle}
-                onChange={(e) => setEnglishTitle(e.target.value)}
+                onChange={(e) => {
+                  autoFieldsRef.current.title = false;
+                  setEnglishTitle(e.target.value);
+                }}
                 placeholder={t('e.g. Yotsuba&!')}
                 className="w-full min-h-[48px] px-3 rounded-xl border text-sm"
                 style={{
@@ -905,7 +916,10 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 id="upload-author"
                 type="text"
                 value={originalAuthor}
-                onChange={(e) => setOriginalAuthor(e.target.value)}
+                onChange={(e) => {
+                  autoFieldsRef.current.author = false;
+                  setOriginalAuthor(e.target.value);
+                }}
                 placeholder={t('e.g. Kiyohiko Azuma')}
                 className="w-full min-h-[48px] px-3 rounded-xl border text-sm"
                 style={{
@@ -945,7 +959,10 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 id="upload-start-url"
                 type="url"
                 value={startUrl}
-                onChange={(e) => setStartUrl(e.target.value)}
+                onChange={(e) => {
+                  autoFieldsRef.current.url = false;
+                  setStartUrl(e.target.value);
+                }}
                 placeholder="https://shonenjumpplus.com/..."
                 className="w-full min-h-[48px] px-3 rounded-xl border text-sm"
                 style={{
@@ -964,7 +981,10 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 id="upload-slug"
                 type="text"
                 value={seriesSlug}
-                onChange={(e) => setSeriesSlug(e.target.value.toLowerCase())}
+                onChange={(e) => {
+                  autoFieldsRef.current.slug = false;
+                  setSeriesSlug(e.target.value.toLowerCase());
+                }}
                 placeholder={englishTitle.trim() ? comicSlug(englishTitle) : 'yotsuba'}
                 className="w-full min-h-[48px] px-3 rounded-xl border text-sm font-mono-code"
                 style={{
