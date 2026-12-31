@@ -9,6 +9,8 @@ import {
   clampFontSize,
   clampTranslationScale,
   clampZoom,
+  canApplyProgressWrite,
+  progressRevision,
   DEFAULT_SETTINGS,
   getAdjacentChapters,
   getFontCssFamily,
@@ -38,6 +40,24 @@ test('default settings keep romaji and translations hidden by default', () => {
   assert.equal(DEFAULT_SETTINGS.showRomaji, false);
   assert.equal(DEFAULT_SETTINGS.showTranslation, false);
   assert.equal(DEFAULT_SETTINGS.showOriginalJp, false);
+  assert.equal(DEFAULT_SETTINGS.selectableText, false);
+  assert.equal(sanitizeSettings({}).selectableText, false);
+  assert.equal(sanitizeSettings({ selectableText: true }).selectableText, true);
+});
+
+test('progress writes require the exact cloud revision observed by this device', () => {
+  const older = { seriesSlug: 'local-pages', lastChapterId: 'chapter_0001', scrollY: 120, readChapters: [], updatedAt: 10, revision: 'device-a' };
+  const newer = { ...older, scrollY: 540, updatedAt: 20, revision: 'device-b' };
+  assert.equal(canApplyProgressWrite(progressRevision(older), older), true);
+  assert.equal(canApplyProgressWrite(progressRevision(older), newer), false, 'stale offline device cannot replace newer cloud place');
+  assert.equal(canApplyProgressWrite(null, null), true, 'a device can create a document it observed as missing');
+  assert.equal(canApplyProgressWrite(null, newer), false, 'a missing-doc baseline cannot overwrite a document created elsewhere');
+  const legacy = { ...older, revision: undefined };
+  const legacyUpdated = { ...legacy, updatedAt: 11 };
+  assert.equal(canApplyProgressWrite(progressRevision(legacy), legacyUpdated), false, 'old clients invalidate the full baseline timestamp');
+  const nextWrite = { ...newer, scrollY: 700, updatedAt: 21, revision: 'device-c' };
+  assert.equal(canApplyProgressWrite(progressRevision(newer), nextWrite), false, 'a concurrent device change blocks an older baseline');
+  assert.equal(canApplyProgressWrite(progressRevision(nextWrite), nextWrite), true, 'the writer can make its next save against its own returned token');
 });
 
 test('clampFontSize respects 18px to 96px bounds', () => {

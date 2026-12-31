@@ -187,6 +187,12 @@ export function lineText(line: DialogueEntry, settings: Pick<ReaderSettings, 'sh
   return formatSpacedKanaTokens(resolveDialogueTokens(line));
 }
 
+/** The printed line as one continuous text, for selection and browser dictionaries. */
+export function selectableLine(line: DialogueEntry): { text: string; lang: string; dir: 'ltr' | 'rtl' } {
+  const lang = lineLanguage(line);
+  return { text: lineText(line, { showOriginalJp: true }), lang, dir: textDirection(lang) };
+}
+
 /** The pronunciation in Latin letters. Empty when it is not known, or when the text has Latin letters already. */
 export function linePronunciation(line: DialogueEntry): string {
   return line.romaji?.trim() || (lineLanguage(line) === JAPANESE ? kanaToRomaji(line.spaced_kana) : '');

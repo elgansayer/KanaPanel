@@ -9,6 +9,7 @@ import type {
   ReaderSettings,
   ReadingProgress,
   SeriesEntry,
+  SeriesProgressRecord,
   ThemeId,
 } from '../types/reader';
 import { cleanLanguage, deviceLanguage, ENGLISH, JAPANESE, lettersJoin, menusFor } from './languages';
@@ -45,6 +46,7 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   fontFamily: 'biz-udpgothic',
   theme: 'dark-hc',
   showOriginalJp: false,
+  selectableText: false,
   showSpeakerLabels: true,
   showRomaji: false,
   showTranslation: false,
@@ -234,6 +236,8 @@ export function sanitizeSettings(raw: unknown): ReaderSettings {
       : DEFAULT_SETTINGS.fontFamily,
     theme: VALID_THEMES.has(obj.theme as ThemeId) ? (obj.theme as ThemeId) : DEFAULT_SETTINGS.theme,
     showOriginalJp: typeof obj.showOriginalJp === 'boolean' ? obj.showOriginalJp : DEFAULT_SETTINGS.showOriginalJp,
+    selectableText:
+      typeof obj.selectableText === 'boolean' ? obj.selectableText : DEFAULT_SETTINGS.selectableText,
     showSpeakerLabels:
       typeof obj.showSpeakerLabels === 'boolean' ? obj.showSpeakerLabels : DEFAULT_SETTINGS.showSpeakerLabels,
     showRomaji: typeof obj.showRomaji === 'boolean' ? obj.showRomaji : DEFAULT_SETTINGS.showRomaji,
@@ -321,6 +325,20 @@ export function sanitizeProgress(raw: unknown): ReadingProgress | null {
     readChapters,
     updatedAt,
   };
+}
+
+/** Revision held by one device when it read a progress document. */
+export function progressRevision(record: SeriesProgressRecord | null | undefined): string | null {
+  if (!record) return null;
+  return record.revision ?? (record.updatedAt === undefined ? null : `legacy:${record.updatedAt}`);
+}
+
+/** A write is safe only against the exact cloud state its device observed. */
+export function canApplyProgressWrite(
+  expectedRevision: string | null,
+  current: SeriesProgressRecord | null | undefined,
+): boolean {
+  return expectedRevision === progressRevision(current);
 }
 
 /** The panel part of a saved place; empty when it is missing or damaged. */

@@ -10,6 +10,7 @@ import {
   lineWords,
   mainLanguage,
   needsTranslation,
+  selectableLine,
   shownLine,
   rubyReading,
   shownTranslation,
@@ -57,6 +58,28 @@ test('Thai has tappable words but no spaces that the comic does not have', () =>
   const thai = line('th', 'หนาวใช่ไหม กลับบ้านกันเถอะ!', 'หนาว ใช่ไหม กลับบ้าน กันเถอะ!');
   assert.deepEqual(tappable(thai), ['หนาว', 'ใช่ไหม', 'กลับบ้าน', 'กันเถอะ']);
   assert.equal(shown(thai), 'หนาวใช่ไหม กลับบ้านกันเถอะ!');
+});
+
+test('a selectable Japanese line keeps its printed kanji text', () => {
+  assert.deepEqual(selectableLine(line('ja', '猫です。', 'ねこ です。')), {
+    text: '猫です。',
+    lang: 'ja',
+    dir: 'ltr',
+  });
+});
+
+test('a selectable Arabic line is right to left and keeps its printed text', () => {
+  const arabic = line('ar', 'مرحبا بالعالم');
+  assert.deepEqual(selectableLine(arabic), {
+    text: 'مرحبا بالعالم',
+    lang: 'ar',
+    dir: 'rtl',
+  });
+});
+
+test('a selectable Thai line keeps its own spaces', () => {
+  const thai = line('th', 'หนาวใช่ไหม กลับบ้านกันเถอะ!', 'หนาว ใช่ไหม กลับบ้าน กันเถอะ!');
+  assert.equal(selectableLine(thai).text, 'หนาวใช่ไหม กลับบ้านกันเถอะ!');
 });
 
 test('Thai words are found on the device when the AI did not mark them, or changed the text', () => {
