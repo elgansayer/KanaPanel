@@ -88,6 +88,8 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
   onClose,
 }) => {
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const autoTitleRef = useRef(true);
+  const autoAuthorRef = useRef(true);
   const [link, setLink] = useState('');
   const [downloading, setDownloading] = useState(false);
   const [method, setMethod] = useState<Method>(initialMethod);
@@ -164,12 +166,14 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
             ? readProcessedComic(entries)
             : readImageZipComic(entries, file.name.replace(/\.zip$/i, '').replace(/[-_]+/g, ' '));
       setProcessed(comic);
-      setTitle(comic.title);
-      setAuthor(comic.author);
+      if (autoTitleRef.current) setTitle(comic.title);
+      if (autoAuthorRef.current) setAuthor(comic.author);
     } catch (err) {
       setProcessed(null);
       setTitle('');
       setAuthor('');
+      autoTitleRef.current = true;
+      autoAuthorRef.current = true;
       setError(err instanceof Error ? err.message : t('The comic file could not be opened.'));
     } finally {
       setBusy(false);
@@ -532,7 +536,10 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
               <span className="text-base font-bold">{t('Title')}</span>
               <input
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(e) => {
+                  autoTitleRef.current = false;
+                  setTitle(e.target.value);
+                }}
                 disabled={busy}
                 className="w-full min-h-[52px] px-4 rounded-xl border text-base"
                 style={fieldStyle}
@@ -543,7 +550,10 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
                 <span className="text-base font-bold">{t('Author (optional)')}</span>
                 <input
                   value={author}
-                  onChange={(e) => setAuthor(e.target.value)}
+                  onChange={(e) => {
+                    autoAuthorRef.current = false;
+                    setAuthor(e.target.value);
+                  }}
                   disabled={busy}
                   className="w-full min-h-[52px] px-4 rounded-xl border text-base"
                   style={fieldStyle}
