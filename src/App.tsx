@@ -1538,11 +1538,12 @@ export default function App() {
     }
 
     if (user && profileReady) {
-      if (!hasSettingsChanged(lastCloudSettingsRef.current, settings)) {
-        return;
-      }
       if (settingsSyncTimerRef.current !== null) {
         window.clearTimeout(settingsSyncTimerRef.current);
+        settingsSyncTimerRef.current = null;
+      }
+      if (!hasSettingsChanged(lastCloudSettingsRef.current, settings)) {
+        return;
       }
       const nextSnapshot = { ...settings };
       settingsSyncTimerRef.current = window.setTimeout(() => {
