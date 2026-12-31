@@ -209,6 +209,7 @@ import {
   READ_CHAPTERS_STORAGE_KEY,
   removeBookmark,
   removeIslandItem,
+  progressRevision,
   sanitizeBookmarks,
   sanitizeIslandItems,
   sanitizeProgress,
@@ -570,13 +571,16 @@ async function uploadGuestPlaces(uid: string): Promise<Record<string, SeriesProg
   await Promise.all(
     Object.entries(waiting).map(async ([slug, place]) => {
       places[slug] = place;
+      let cloud: SeriesProgressRecord | null;
       try {
-        places[slug] = mergePlace(await loadSeriesProgressDoc(uid, slug), place);
+        cloud = await loadSeriesProgressDoc(uid, slug);
+        places[slug] = mergePlace(cloud, place);
       } catch {
         return; // Tried again at the next start
       }
-      void saveSeriesProgressCloud(uid, places[slug])
-        .then(() => {
+      void saveSeriesProgressCloud(uid, places[slug], progressRevision(cloud))
+        .then(({ applied }) => {
+          if (!applied) return;
           const { [slug]: _done, ...rest } = loadLocalReadMap(uid, PLACES_TO_UPLOAD_STORAGE_KEY);
           writeScopedStorage(window.localStorage, PLACES_TO_UPLOAD_STORAGE_KEY, uid, JSON.stringify(rest));
         })
@@ -2450,10 +2454,16 @@ export default function App() {
           return;
         }
 
+        const expectedRevision = progressRevision(lastCloudProgressRef.current[seriesSlug]);
+        const save = () => saveSeriesProgressCloud(user.uid, nextRecord, expectedRevision).then((result) => {
+          if (result.record) {
+            lastCloudProgressRef.current[seriesSlug] = result.record;
+            if (!result.applied) setCloudProgressMap((prev) => ({ ...prev, [seriesSlug]: result.record! }));
+          }
+        });
         if (syncCloudImmediately) {
-          void saveSeriesProgressCloud(user.uid, nextRecord)
+          void save()
             .then(() => {
-              lastCloudProgressRef.current[seriesSlug] = nextRecord;
             })
             .catch(() => {});
         } else {
@@ -2463,10 +2473,7 @@ export default function App() {
             if (!shouldSyncProgressToCloud(lastCloudProgressRef.current[seriesSlug], nextRecord, false)) {
               return;
             }
-            void saveSeriesProgressCloud(user.uid, nextRecord)
-              .then(() => {
-                lastCloudProgressRef.current[seriesSlug] = nextRecord;
-              })
+            void save()
               .catch(() => {});
           };
           savePendingPlaceRef.current = savePlace;

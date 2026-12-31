@@ -9,6 +9,7 @@ import {
   clampFontSize,
   clampTranslationScale,
   clampZoom,
+  canApplyProgressWrite,
   DEFAULT_SETTINGS,
   getAdjacentChapters,
   getFontCssFamily,
@@ -38,6 +39,15 @@ test('default settings keep romaji and translations hidden by default', () => {
   assert.equal(DEFAULT_SETTINGS.showRomaji, false);
   assert.equal(DEFAULT_SETTINGS.showTranslation, false);
   assert.equal(DEFAULT_SETTINGS.showOriginalJp, false);
+});
+
+test('progress writes require the exact cloud revision observed by this device', () => {
+  const older = { seriesSlug: 'local-pages', lastChapterId: 'chapter_0001', scrollY: 120, readChapters: [], updatedAt: 10, revision: 'device-a' };
+  const newer = { ...older, scrollY: 540, updatedAt: 20, revision: 'device-b' };
+  assert.equal(canApplyProgressWrite('device-a', older), true);
+  assert.equal(canApplyProgressWrite('device-a', newer), false, 'stale offline device cannot replace newer cloud place');
+  assert.equal(canApplyProgressWrite(null, null), true, 'a device can create a document it observed as missing');
+  assert.equal(canApplyProgressWrite(null, newer), false, 'a missing-doc baseline cannot overwrite a document created elsewhere');
 });
 
 test('clampFontSize respects 18px to 96px bounds', () => {

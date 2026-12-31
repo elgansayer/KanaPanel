@@ -194,6 +194,8 @@ export interface SeriesProgressRecord {
   panelNumber?: number;
   /** When the account's copy was saved. */
   updatedAt?: number;
+  /** Opaque compare-and-set token for cross-device progress writes. */
+  revision?: string;
 }
 
 export interface LanguageIslandItem {
