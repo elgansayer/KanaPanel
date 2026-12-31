@@ -13,7 +13,7 @@ export const PROCESSED_FORMAT_VERSION = 1;
 
 const MAX_UNPACKED_BYTES = 300 * 1024 * 1024;
 const MAX_ENTRIES = 5000;
-const COMIC_FILE = /\.(json|webp|jpe?g|png)$/i;
+const COMIC_FILE = /\.(json|mokuro|webp|jpe?g|png)$/i;
 
 export interface ComicFileEntry {
   path: string;
