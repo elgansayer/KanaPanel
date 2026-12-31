@@ -41,6 +41,7 @@ interface PanelStreamItemProps {
   onZoomPanel: (panel: PanelData, panelNumber: number) => void;
   onInspectWord: (token: LineWord, dialogue: DialogueEntry) => void;
   onInspectSentence: (dialogue: DialogueEntry) => void;
+  onRevealTranslation: (panelId: string, lineIndex: number, dialogue: DialogueEntry) => Promise<void>;
 }
 
 export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
@@ -59,6 +60,7 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
   onZoomPanel,
   onInspectWord,
   onInspectSentence,
+  onRevealTranslation,
 }) => {
   const [retry, setRetry] = useState({ url: '', count: 0 });
   const retryToken = retry.url === panel.image_url ? retry.count : 0;
@@ -278,6 +280,7 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                     testId="dialogue"
                     onInspectWord={onInspectWord}
                     onInspectSentence={onInspectSentence}
+                    onRevealTranslation={(dialogue) => onRevealTranslation(panel.panel_id, index, dialogue)}
                   />
                 </div>
               );

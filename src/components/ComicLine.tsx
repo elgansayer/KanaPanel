@@ -1,8 +1,9 @@
-import React from 'react';
-import { Bookmark } from 'lucide-react';
+import React, { useId, useState } from 'react';
+import { Bookmark, Languages, Loader2 } from 'lucide-react';
 import type { DialogueEntry, ReaderSettings } from '../types/reader';
-import { lineLanguage, linePronunciation, lineText, rubyReading, selectableLine, shownLine, shownTranslation, type ShownWord, type LineWord } from '../utils/comicLine';
-import { JAPANESE, inLatinLetters, textDirection } from '../utils/languages';
+import { lineLanguage, linePronunciation, lineText, lineTranslation, rubyReading, selectableLine, shownLine, shownTranslation, type ShownWord, type LineWord } from '../utils/comicLine';
+import { JAPANESE, inLatinLetters, isReadersLanguage, textDirection } from '../utils/languages';
+import { t } from '../i18n/messages';
 import {
   getFontCssFamily,
   letterSpacingFor,
@@ -53,6 +54,7 @@ interface ComicLineProps {
   testId: string;
   onInspectWord: (word: LineWord, line: DialogueEntry) => void;
   onInspectSentence: (line: DialogueEntry) => void;
+  onRevealTranslation?: (line: DialogueEntry) => Promise<void>;
 }
 
 /**
@@ -67,7 +69,12 @@ export const ComicLine: React.FC<ComicLineProps> = ({
   testId,
   onInspectWord,
   onInspectSentence,
+  onRevealTranslation,
 }) => {
+  const translationId = useId();
+  const [visibilityOverride, setVisibilityOverride] = useState<boolean | null>(null);
+  const [translating, setTranslating] = useState(false);
+  const [translationError, setTranslationError] = useState('');
   const language = lineLanguage(line);
   const { words, lang } = shownLine(line, settings);
   const small = !settings.showRomaji
@@ -76,8 +83,36 @@ export const ComicLine: React.FC<ComicLineProps> = ({
       ? { text: linePronunciation(line), lang: inLatinLetters(language) }
       : { text: lineText(line, settings), lang: language };
   const kana = belowKana(line, settings, lang);
-  const translation = settings.showTranslation ? shownTranslation(line, settings.readerLanguage) : null;
+  const revealedTranslation = lineTranslation(line, settings.readerLanguage);
+  const translation = visibilityOverride === false
+    ? null
+    : visibilityOverride === true
+      ? (revealedTranslation ? { text: revealedTranslation, lang: settings.readerLanguage } : null)
+      : settings.showTranslation ? shownTranslation(line, settings.readerLanguage) : null;
+  const translationVisible = Boolean(translation);
+  const canReveal = Boolean(onRevealTranslation) && !isReadersLanguage(language, settings.readerLanguage);
   const selectable = settings.selectableText ? selectableLine(line) : null;
+
+  const toggleTranslation = async () => {
+    if (translating) return;
+    if (translationVisible) {
+      setVisibilityOverride(false);
+      return;
+    }
+    if (!revealedTranslation) {
+      setTranslating(true);
+      try {
+        await onRevealTranslation?.(line);
+      } catch {
+        setTranslationError(t('Translation unavailable right now.'));
+        setTranslating(false);
+        return;
+      }
+      setTranslating(false);
+    }
+    setTranslationError('');
+    setVisibilityOverride(true);
+  };
 
   return (
     <>
@@ -173,16 +208,43 @@ export const ComicLine: React.FC<ComicLineProps> = ({
         </p>
       )}
 
-      {translation && (
-        <p
-          lang={translation.lang}
-          dir={textDirection(translation.lang)}
-          data-testid={`${testId}-translation`}
-          className="reader-dialogue font-semibold"
-          style={{ color: 'var(--reader-text)', fontSize: `${translationPx(settings)}px`, lineHeight: 1.55 }}
-        >
-          {translation.text}
-        </p>
+      <div id={translationId} hidden={!translation} aria-live="polite">
+        {translation && (
+          <p
+            lang={translation.lang}
+            dir={textDirection(translation.lang)}
+            data-testid={`${testId}-translation`}
+            className="reader-dialogue font-semibold"
+            style={{ color: 'var(--reader-text)', fontSize: `${translationPx(settings)}px`, lineHeight: 1.55 }}
+          >
+            {translation.text}
+          </p>
+        )}
+      </div>
+
+      {canReveal && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            aria-expanded={translationVisible}
+            aria-controls={translationId}
+            aria-disabled={translating}
+            aria-busy={translating}
+            aria-label={translationVisible ? t('Hide translation') : t('Reveal translation')}
+            onClick={() => void toggleTranslation()}
+            data-testid={`${testId}-reveal-translation`}
+            className="min-h-[44px] px-3 rounded-lg border inline-flex items-center gap-2 text-sm font-semibold"
+            style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)', color: 'var(--reader-text)' }}
+          >
+            {translating ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Languages className="w-4 h-4" aria-hidden="true" />}
+            {translationVisible ? t('Hide translation') : translating ? t('Loading translation') : t('Reveal translation')}
+          </button>
+          {translationError && (
+            <span role="alert" className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
+              {translationError}
+            </span>
+          )}
+        </div>
       )}
     </>
   );
