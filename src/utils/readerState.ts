@@ -9,6 +9,7 @@ import type {
   ReaderSettings,
   ReadingProgress,
   SeriesEntry,
+  SeriesProgressRecord,
   ThemeId,
 } from '../types/reader';
 import { cleanLanguage, deviceLanguage, ENGLISH, JAPANESE, lettersJoin, menusFor } from './languages';
@@ -324,6 +325,20 @@ export function sanitizeProgress(raw: unknown): ReadingProgress | null {
     readChapters,
     updatedAt,
   };
+}
+
+/** Revision held by one device when it read a progress document. */
+export function progressRevision(record: SeriesProgressRecord | null | undefined): string | null {
+  if (!record) return null;
+  return record.revision ?? (record.updatedAt === undefined ? null : `legacy:${record.updatedAt}`);
+}
+
+/** A write is safe only against the exact cloud state its device observed. */
+export function canApplyProgressWrite(
+  expectedRevision: string | null,
+  current: SeriesProgressRecord | null | undefined,
+): boolean {
+  return expectedRevision === progressRevision(current);
 }
 
 /** The panel part of a saved place; empty when it is missing or damaged. */

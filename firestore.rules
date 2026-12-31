@@ -143,8 +143,9 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'seriesSlug', 'ownerId', 'lastChapterId', 'scrollY', 'readChapters', 'createdAt', 'updatedAt',
-          'panelId', 'panelNumber'
+          'panelId', 'panelNumber', 'revision'
         ])
+        && (!('revision' in data) || (data.revision is string && data.revision.size() <= 128))
         && (!('panelId' in data) || (data.panelId is string && data.panelId.size() <= 128))
         && (!('panelNumber' in data) || (data.panelNumber is int && data.panelNumber >= 1 && data.panelNumber <= 5000))
         && data.seriesSlug is string && data.seriesSlug == seriesSlug && isValidSlug(data.seriesSlug)
@@ -671,8 +672,13 @@ service cloud.firestore {
           && incoming().seriesSlug == existing().seriesSlug
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
+          // Once a document has a CAS token, clients must rotate it to update the place.
+          // Legacy clients can still update legacy docs, but cannot overwrite upgraded progress.
+          && (!('revision' in existing()) || (
+            'revision' in incoming() && incoming().revision is string && incoming().revision != existing().revision
+          ))
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'lastChapterId', 'scrollY', 'readChapters', 'updatedAt', 'panelId', 'panelNumber'
+            'lastChapterId', 'scrollY', 'readChapters', 'updatedAt', 'panelId', 'panelNumber', 'revision'
           ]);
 
         allow delete: if isValidId(userId) && isValidSlug(seriesSlug) && isOwner(userId)
