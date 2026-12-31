@@ -635,6 +635,15 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               </button>
             </div>
           </label>
+          {pythonFiles.length > 0 && (
+            <p className="text-sm font-bold tabular-nums">
+              {t('Files ready to upload: {count} (JSON: {json}, images: {images})', {
+                count: pythonFiles.length,
+                json: pythonFiles.filter((f) => f.path.endsWith('.json')).length,
+                images: pythonFiles.filter((f) => !f.path.endsWith('.json')).length,
+              })}
+            </p>
+          )}
         </div>
         {/* Mode Switcher Tabs */}
         <div
@@ -1118,15 +1127,6 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 </button>
               </div>
 
-              {pythonFiles.length > 0 && (
-                <p className="text-sm font-bold tabular-nums">
-                  {t('Files ready to upload: {count} (JSON: {json}, images: {images})', {
-                    count: pythonFiles.length,
-                    json: pythonFiles.filter((f) => f.path.endsWith('.json')).length,
-                    images: pythonFiles.filter((f) => !f.path.endsWith('.json')).length,
-                  })}
-                </p>
-              )}
               </div>
             </details>
           )}
