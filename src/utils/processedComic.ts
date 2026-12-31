@@ -67,8 +67,8 @@ export function readMokuroComic(mokuro: unknown, entries: ComicFileEntry[]): Pro
 
 /** Opens a CBZ by itself as a chapter of whole-page images. */
 export function readCbzComic(entries: ComicFileEntry[], title = ''): ProcessedComic {
-  const pages = entries.filter((entry) => /\.(webp|jpe?g|png)$/i.test(entry.path))
-    .sort((a, b) => naturalCompareFilenames(a.path.split('/').pop() ?? a.path, b.path.split('/').pop() ?? b.path));
+  const pages = entries.filter((entry) => /\.(webp|jpe?g|png)$/i.test(entry.path) && !entry.path.replaceAll('\\', '/').startsWith('__MACOSX/'))
+    .sort((a, b) => naturalCompareFilenames(a.path, b.path));
   if (!pages.length) throw new Error('This CBZ has no page images.');
   const images = new Map<string, Uint8Array<ArrayBuffer>>();
   const panels = pages.map((entry, index) => {
@@ -118,11 +118,12 @@ export function readEpubComic(entries: ComicFileEntry[], title = ''): ProcessedC
   const opfPath = rootfile ? xmlAttrs(rootfile)['full-path'] : undefined;
   if (!opfPath || !byPath.has(opfPath)) throw new Error('This EPUB has no readable book package.');
   const opf = xmlText(byPath.get(opfPath)!.bytes);
+  const opfDir = opfPath.includes('/') ? opfPath.slice(0, opfPath.lastIndexOf('/')) : '';
   const manifest = new Map<string, { path: string; type: string }>();
   const itemRegex = /<item\b[^>]*>/gi;
   for (const match of opf.matchAll(itemRegex)) {
     const attr = xmlAttrs(match[0]);
-    if (attr.id && attr.href) manifest.set(attr.id, { path: zipPath(opfPath.slice(0, opfPath.lastIndexOf('/')), attr.href), type: attr['media-type'] ?? '' });
+    if (attr.id && attr.href) manifest.set(attr.id, { path: zipPath(opfDir, attr.href), type: attr['media-type'] ?? '' });
   }
   const spine = /<spine\b[^>]*>([\s\S]*?)<\/spine>/i.exec(opf)?.[1] ?? '';
   const refs = [...spine.matchAll(/<itemref\b[^>]*>/gi)].map((match) => xmlAttrs(match[0])['idref']).filter((id): id is string => !!id);
@@ -132,13 +133,15 @@ export function readEpubComic(entries: ComicFileEntry[], title = ''): ProcessedC
     if (/^image\//i.test(item.type)) { ordered.push(item.path); continue; }
     const doc = byPath.get(item.path); if (!doc || !/xhtml|html/i.test(item.type)) continue;
     const html = xmlText(doc.bytes);
-    for (const match of html.matchAll(/<(?:img|image)\b[^>]*>/gi)) {
+    for (const match of html.matchAll(/<[^>]+>/g)) {
+      const tagName = /^<\s*([\w:.-]+)/.exec(match[0])?.[1].toLowerCase() ?? '';
+      if (tagName !== 'img' && tagName !== 'image' && !tagName.endsWith(':image')) continue;
       const attr = xmlAttrs(match[0]);
       const src = attr.src ?? attr.href ?? attr['xlink:href'];
-      if (src && !/^(?:[a-z]+:|\/\/|data:)/i.test(src)) ordered.push(zipPath(item.path.slice(0, item.path.lastIndexOf('/')), src));
+      if (src && !/^(?:[a-z]+:|\/\/|data:)/i.test(src)) ordered.push(zipPath(item.path.includes('/') ? item.path.slice(0, item.path.lastIndexOf('/')) : '', src));
     }
   }
-  const pages = [...new Set(ordered)].map((path) => byPath.get(path)).filter((entry): entry is ComicFileEntry => !!entry && /\.(?:webp|jpe?g|png|gif|avif|svg)$/i.test(entry.path));
+  const pages = ordered.map((path) => byPath.get(path)).filter((entry): entry is ComicFileEntry => !!entry && /\.(?:webp|jpe?g|png)$/i.test(entry.path));
   if (!pages.length) {
     const hasText = refs.some((id) => /xhtml|html/i.test(manifest.get(id)?.type ?? ''));
     throw new Error(hasText ? 'This EPUB contains text pages but no supported page images.' : 'This EPUB has no supported comic page images.');

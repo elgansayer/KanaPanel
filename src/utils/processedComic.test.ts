@@ -73,8 +73,18 @@ test('CBZ alone opens pages in natural order and gives duplicate basenames separ
     { path: 'c/page_2.jpg', bytes: new Uint8Array([3]) },
   ]);
   assert.deepEqual(comic.chapters[0].panels.map((panel) => panel.page_number), [1, 2, 3]);
-  assert.deepEqual([...comic.images.values()].map((bytes) => bytes[0]), [2, 3, 10]);
+  assert.deepEqual([...comic.images.values()].map((bytes) => bytes[0]), [10, 2, 3]);
   assert.equal(new Set(comic.chapters[0].panels.map((panel) => panel.image_url)).size, 3);
+});
+
+test('CBZ sorts full nested paths and ignores macOS archive metadata', () => {
+  const comic = readCbzComic([
+    { path: 'pages/10.jpg', bytes: new Uint8Array([10]) },
+    { path: '__MACOSX/pages/1.jpg', bytes: new Uint8Array([99]) },
+    { path: 'pages/2.jpg', bytes: new Uint8Array([2]) },
+    { path: 'pages/sub/1.jpg', bytes: new Uint8Array([1]) },
+  ] as import('./processedComic').ComicFileEntry[]);
+  assert.deepEqual([...comic.images.values()].map((bytes) => bytes[0]), [2, 10, 1]);
 });
 
 test('image ZIP imports pages and ZIP plus Mokuro preserves annotations', () => {
@@ -100,7 +110,20 @@ test('EPUB image pages follow OPF spine order and resolve encoded relative image
     { path: 'OEBPS/images/page2.svg', bytes: new TextEncoder().encode('<svg/>') },
   ] as import('./processedComic').ComicFileEntry[];
   const comic = readEpubComic(entries);
-  assert.deepEqual([...comic.images.values()].map((bytes) => bytes[0]), [60, 1]);
+  assert.deepEqual([...comic.images.values()].map((bytes) => bytes[0]), [1]);
+});
+
+test('root-level OPF and HTML pages work, preserve repeated spine references, and skip SVG assets', () => {
+  const entries = [
+    { path: 'META-INF/container.xml', bytes: new TextEncoder().encode('<container><rootfile full-path="book.opf"/></container>') },
+    { path: 'book.opf', bytes: new TextEncoder().encode('<package><manifest><item id="one" href="one.html" media-type="text/html"/><item id="two" href="two.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="one"/><itemref idref="two"/><itemref idref="one"/></spine></package>') },
+    { path: 'one.html', bytes: new TextEncoder().encode('<img src="page.jpg"/>') },
+    { path: 'two.xhtml', bytes: new TextEncoder().encode('<svg:image xlink:href="vector.svg"/><img src="page.jpg"/>') },
+    { path: 'page.jpg', bytes: new Uint8Array([7]) },
+    { path: 'vector.svg', bytes: new TextEncoder().encode('<svg/>') },
+  ] as import('./processedComic').ComicFileEntry[];
+  const comic = readEpubComic(entries);
+  assert.deepEqual([...comic.images.values()].map((bytes) => bytes[0]), [7, 7, 7]);
 });
 
 test('text-only EPUB explains that it has no supported comic images', () => {
