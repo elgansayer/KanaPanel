@@ -28,6 +28,20 @@ export interface DialogueEntry {
   tokens?: WordToken[];
   /** Panel-relative normalized `[ymin, xmin, ymax, xmax]` (0..1000) for tappable speech-bubble overlays. */
   bbox?: NormalizedBox2D;
+  /** True for a line a reader corrected or typed, false or missing for OCR output. */
+  reader_edited?: boolean;
+  /** True for a speech bubble a reader added because OCR missed it. */
+  reader_added?: boolean;
+  /** The OCR text before the first reader edit, kept to notice a later OCR change. */
+  ocr_original_jp?: string;
+  /** The OCR reading before the first reader edit. */
+  ocr_spaced_kana?: string;
+  /** True when later OCR read this line differently; the reader edit was kept for review. */
+  edit_conflict?: boolean;
+  /** The newer OCR text kept for review when `edit_conflict` is true. */
+  conflict_original_jp?: string;
+  /** The newer OCR reading kept for review when `edit_conflict` is true. */
+  conflict_spaced_kana?: string;
 }
 
 export interface PanelData {

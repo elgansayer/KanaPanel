@@ -121,6 +121,10 @@ async function walk(language) {
   await tab.getByTestId('panel-lab-hint').getByRole('button').click();
   await tab.getByTestId('panel-lab-text-toggle-btn').click();
   await look('panel-lab-text');
+  await tab.getByTestId('panel-lab-edit-btn').click();
+  await tab.getByTestId('dialogue-editor').waitFor();
+  await look('edit-dialogue');
+  await close();
   await tab.locator('.reader-word-btn').first().click();
   await tab.getByTestId('inspect-kana').waitFor();
   await look('word');
@@ -130,7 +134,10 @@ async function walk(language) {
   await close();
   await tab.getByTestId('panel-lab-menu-btn').click();
   await look('panel-lab-menu');
-  await tab.keyboard.press('Escape');
+  await tab.getByTestId('panel-lab-add-bubble').click();
+  await tab.getByTestId('dialogue-editor').waitFor();
+  await look('add-bubble');
+  await close();
 
   // --- Saved words, options and account ---
   await tab.goto(`${site}/app/island`);
