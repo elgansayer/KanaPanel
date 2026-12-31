@@ -327,7 +327,7 @@ export function sanitizeProgress(raw: unknown): ReadingProgress | null {
 /** Revision held by one device when it read a progress document. */
 export function progressRevision(record: SeriesProgressRecord | null | undefined): string | null {
   if (!record) return null;
-  return `${record.revision ?? 'legacy'}:${record.updatedAt ?? 'unknown'}`;
+  return record.revision ?? (record.updatedAt === undefined ? null : `legacy:${record.updatedAt}`);
 }
 
 /** A write is safe only against the exact cloud state its device observed. */

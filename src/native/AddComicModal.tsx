@@ -106,6 +106,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pdfNote, setPdfNote] = useState(false);
+  const [uploadPlainToAccount, setUploadPlainToAccount] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -345,7 +346,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
           : method === 'ai'
           ? await convert(meta)
           : await savePlainComic(profileId, meta, files),
-        !relink
+        !relink && (method !== 'plain' || uploadPlainToAccount)
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : t('The comic could not be added.'));
@@ -403,6 +404,17 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
           <p role="status" className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
             {t('Choose the missing chapter pages again in the same order as before. They will be saved on this device.')}
           </p>
+        )}
+        {isSignedIn && method === 'plain' && !relink && (
+          <label className="flex items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              checked={uploadPlainToAccount}
+              onChange={(event) => setUploadPlainToAccount(event.target.checked)}
+              className="mt-1 w-5 h-5 shrink-0"
+            />
+            <span>{t('Save a copy to my account so this comic is available on my other devices.')}</span>
+          </label>
         )}
         <fieldset className="space-y-2.5" disabled={busy}>
           <legend className="sr-only">{t('How do you want to read it?')}</legend>

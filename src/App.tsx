@@ -1975,6 +1975,8 @@ export default function App() {
                   chapterId: place.lastChapterId,
                   panelId: place.panelId,
                 };
+              } else {
+                pendingScrollRestoreRef.current = place.scrollY;
               }
             }
           }
