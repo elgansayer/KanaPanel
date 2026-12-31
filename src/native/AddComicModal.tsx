@@ -7,7 +7,8 @@ import { Sheet } from '../components/Sheet';
 import { getFirebaseAuthHeaders } from '../firebase';
 import type { ChapterData, CloudQuotaStatus } from '../types/reader';
 import { MAX_CLOUD_UPLOAD_PAGES } from '../utils/pdfUploadHelper';
-import { readProcessedComic, unzipComic, type ProcessedComic } from '../utils/processedComic';
+import { readProcessedComic, readCbzComic, readImageZipComic, readEpubComic, unzipComic, type ComicFileEntry, type ProcessedComic } from '../utils/processedComic';
+import { mokuroToProcessedComic, readMokuroJson, type MokuroPageStatus, type MokuroPreview } from '../utils/mokuro';
 import { deleteUploadedComicFiles } from '../utils/uploadedFiles';
 import { menuLanguageName } from '../i18n/languageNames';
 import { resolveApiUrl } from '../utils/profileStorage';
@@ -39,7 +40,16 @@ import {
 } from './unsavedConversions';
 import { plural, t } from '../i18n/messages';
 
-type Method = 'ai' | 'plain' | 'processed';
+type Method = 'ai' | 'plain' | 'processed' | 'mokuro';
+
+/** A .mokuro file with the page images it was made for, and what the page-mapping preview found. */
+interface MokuroDraft {
+  data: unknown;
+  entries: ComicFileEntry[];
+  preview: MokuroPreview;
+  fileName: string;
+  volume: string;
+}
 
 interface AddComicModalProps {
   initialMethod: Method;
@@ -75,6 +85,14 @@ function folderFor(comics: DeviceComics, title: string, fileSlug = ''): string {
   return comicSlug(title);
 }
 
+/** The page-mapping status shown next to each Mokuro page. */
+function pageStatus(status: MokuroPageStatus): string {
+  if (status === 'matched') return t('matched');
+  if (status === 'mismatched') return t('mismatched');
+  if (status === 'duplicate') return t('duplicate');
+  return t('missing');
+}
+
 /** The form is taller than a phone screen, so bring a new message to the reader. */
 const showMessage = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'center' });
 
@@ -90,11 +108,14 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
   onClose,
 }) => {
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const autoTitleRef = useRef(true);
+  const autoAuthorRef = useRef(true);
   const [link, setLink] = useState('');
   const [downloading, setDownloading] = useState(false);
   const [method, setMethod] = useState<Method>(initialMethod);
   const [files, setFiles] = useState<File[]>([]);
   const [processed, setProcessed] = useState<ProcessedComic | null>(null);
+  const [mokuro, setMokuro] = useState<MokuroDraft | null>(null);
   const [title, setTitle] = useState(relink?.title ?? '');
   const [author, setAuthor] = useState('');
   /** Null until the reader types a number: then the next free one is used. */
@@ -126,7 +147,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     comics.get(folderFor(comics, title, method === 'processed' ? processed?.slug : ''))?.chapters ?? []
   );
   const chapter = typedChapter ?? String(freeChapter);
-  const form = `${method}|${title}|${chapter}|${processed?.slug ?? ''}`;
+  const form = `${method}|${title}|${chapter}|${processed?.slug ?? ''}|${mokuro?.fileName ?? ''}`;
 
   const showQuota = (quota: CloudQuotaStatus) =>
     setRemaining(quota.isUnlimitedAdmin ? Infinity : quota.totalRemaining);
@@ -151,14 +172,99 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     };
   }, [isSignedIn]);
 
-  const pickProcessed = async (file: File) => {
+  const loadMokuro = (entries: ComicFileEntry[], jsonText: string, fileName: string) => {
+    const imagePaths = entries.filter((entry) => isPageImage(entry.path)).map((entry) => entry.path);
+    const parsed = readMokuroJson(jsonText, imagePaths);
+    const data = JSON.parse(jsonText) as unknown;
+    setMokuro({ data, entries, preview: parsed.preview, fileName, volume: parsed.meta.volume });
+    setTitle(parsed.meta.title || parsed.meta.volume || fileName.replace(/\.mokuro$/i, ''));
+  };
+
+  const pickProcessed = async (file: File, mokuroFile?: File) => {
     setProcessed(null);
+    setMokuro(null);
+    setFiles([]);
     setBusy(true);
     try {
-      const comic = readProcessedComic(await unzipComic(file));
+      const entries = await unzipComic(file);
+      const embeddedMokuro = entries.find((entry) => /\.mokuro$/i.test(entry.path));
+      const hasProcessedData = entries.some(({ path }) => /(?:^|\/)(?:manifest|data)\.json$/i.test(path));
+      if (mokuroFile || (embeddedMokuro && !hasProcessedData)) {
+        setMethod('mokuro');
+        loadMokuro(
+          entries,
+          mokuroFile ? await mokuroFile.text() : new TextDecoder().decode(embeddedMokuro!.bytes),
+          mokuroFile?.name ?? embeddedMokuro!.path
+        );
+        return;
+      }
+      const comic = /\.epub$/i.test(file.name) || entries.some(({ path }) => /^META-INF\/container\.xml$/i.test(path))
+        ? readEpubComic(entries, file.name.replace(/\.epub$/i, '').replace(/[-_]+/g, ' '))
+        : /\.cbz$/i.test(file.name)
+          ? readCbzComic(entries, file.name.replace(/\.cbz$/i, '').replace(/[-_]+/g, ' '))
+          : hasProcessedData
+            ? readProcessedComic(entries)
+            : readImageZipComic(entries, file.name.replace(/\.zip$/i, '').replace(/[-_]+/g, ' '));
       setProcessed(comic);
-      setTitle(comic.title);
-      setAuthor(comic.author);
+      if (autoTitleRef.current) setTitle(comic.title);
+      if (autoAuthorRef.current) setAuthor(comic.author);
+    } catch (err) {
+      setProcessed(null);
+      setTitle('');
+      setAuthor('');
+      autoTitleRef.current = true;
+      autoAuthorRef.current = true;
+      setError(err instanceof Error ? err.message : t('The comic file could not be opened.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Reads a .mokuro file with its page images, or one ZIP or CBZ that holds both, and previews the mapping. */
+  const pickMokuro = async (picked: File[]) => {
+    setMokuro(null);
+    setBusy(true);
+    setError(null);
+    try {
+      const archives = picked.filter((f) => /\.(zip|cbz)$/i.test(f.name));
+      let entries: ComicFileEntry[];
+      let jsonText: string;
+      let fileName: string;
+      if (archives.length > 0) {
+        if (picked.length > 1) {
+          setError(t('Pick one ZIP or CBZ, or one .mokuro file with its page images.'));
+          return;
+        }
+        const unzipped = await unzipComic(archives[0]);
+        const mokuroEntry = unzipped.find((entry) => /\.mokuro$/i.test(entry.path));
+        if (!mokuroEntry) {
+          setError(t('This archive has no .mokuro file inside.'));
+          return;
+        }
+        entries = unzipped;
+        jsonText = new TextDecoder().decode(mokuroEntry.bytes);
+        fileName = mokuroEntry.path;
+      } else {
+        const mokuroFiles = picked.filter((f) => /\.mokuro$/i.test(f.name));
+        const imageFiles = picked.filter((f) => isPageImage(f.name));
+        if (mokuroFiles.length !== 1) {
+          setError(t('Pick one .mokuro file with its page images.'));
+          return;
+        }
+        if (mokuroFiles.length + imageFiles.length !== picked.length) {
+          setError(t('Pick one .mokuro file with PNG, JPG or WebP page images, or one ZIP or CBZ.'));
+          return;
+        }
+        entries = await Promise.all(
+          imageFiles.map(async (file) => ({
+            path: file.name,
+            bytes: new Uint8Array(await file.arrayBuffer()) as Uint8Array<ArrayBuffer>,
+          }))
+        );
+        jsonText = await mokuroFiles[0].text();
+        fileName = mokuroFiles[0].name;
+      }
+      loadMokuro(entries, jsonText, fileName);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('The comic file could not be opened.'));
     } finally {
@@ -169,11 +275,29 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
   const pickFiles = (list: FileList | File[] | null, reading = method) => {
     setError(null);
     if (!list || list.length === 0) return;
-    if (reading === 'processed') {
-      void pickProcessed(list[0]);
+    if (reading === 'mokuro') {
+      void pickMokuro(Array.from(list));
       return;
     }
     const picked = Array.from(list);
+    const archives = picked.filter((file) => /\.(zip|cbz|epub)$/i.test(file.name));
+    const mokuroFiles = picked.filter((file) => /\.mokuro$/i.test(file.name));
+    const archive = archives[0];
+    const mokuro = mokuroFiles[0];
+    if (archive || mokuro) {
+      if (archives.length > 1 || mokuroFiles.length > 1 || !archive || picked.length !== archives.length + mokuroFiles.length) {
+        setFiles([]);
+        setProcessed(null);
+        setTitle('');
+        setAuthor('');
+        setError(t('Choose one EPUB, ZIP, or CBZ file, optionally with its matching Mokuro file.'));
+        return;
+      }
+      setMethod('processed');
+      void pickProcessed(archive, mokuro);
+      return;
+    }
+    const readingMethod = reading === 'processed' ? 'plain' : reading;
     const pdfs = picked.filter((f) => /\.pdf$/i.test(f.name));
     const images = picked.filter((f) => isPageImage(f.name));
     if (pdfs.length > 0 ? pdfs.length > 1 || images.length > 0 : images.length === 0) {
@@ -181,8 +305,9 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
       return;
     }
     // Only AI reading can open a PDF. Nothing is sent before the reader presses Add comic.
-    setPdfNote(reading === 'plain' && pdfs.length > 0);
+    setPdfNote(readingMethod === 'plain' && pdfs.length > 0);
     if (pdfs.length > 0) setMethod('ai');
+    else if (reading === 'processed') setMethod('plain');
     setFiles(pdfs.length > 0 ? pdfs : sortPages(images));
   };
 
@@ -211,6 +336,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
       const file = await downloadComic(link);
       setFiles([]);
       setProcessed(null);
+      setMokuro(null);
       setConflict(null);
       setPdfNote(false);
       setLink('');
@@ -219,7 +345,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
         setTitle('');
         setAuthor('');
       }
-      if (file.type === 'application/zip') {
+      if (file.type === 'application/zip' || /\.(zip|cbz|epub)$/i.test(file.name)) {
         setMethod('processed');
         await pickProcessed(file);
       } else {
@@ -316,7 +442,11 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     setConflict(null);
     const cleanTitle = title.trim().slice(0, 160);
     const chapterNumber = choice.chapterNumber ?? Number(chapter);
-    if (method === 'processed' ? !processed : files.length === 0) {
+    if (method === 'mokuro' && !mokuro) return setError(t('Choose the comic file first.'));
+    if (method === 'mokuro' && !mokuro!.preview.importable) {
+      return setError(t('Fix the missing or duplicate pages before adding this comic.'));
+    }
+    if (method === 'processed' ? !processed : method === 'mokuro' ? false : files.length === 0) {
       return setError(method === 'processed' ? t('Choose the comic file first.') : t('Choose the pages first.'));
     }
     if (!cleanTitle) return setError(t('Enter a title.'));
@@ -343,6 +473,19 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
       await onSaved(
         method === 'processed' && processed
           ? await saveProcessedComic(profileId, meta, processed)
+          : method === 'mokuro' && mokuro
+          ? await saveProcessedComic(
+              profileId,
+              meta,
+              mokuroToProcessedComic(mokuro.data, mokuro.entries, {
+                chapterNumber,
+                chapterId: chapterIdFor(chapterNumber),
+                chapterTitle: mokuro.volume || `Chapter ${chapterNumber}`,
+                title: cleanTitle,
+                slug: meta.slug,
+                author: meta.author,
+              }).comic
+            )
           : method === 'ai'
           ? await convert(meta)
           : await savePlainComic(profileId, meta, files),
@@ -380,7 +523,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
         <form onSubmit={openLink} className="space-y-3">
           <label className="block space-y-2">
             <span className="block">{t('Paste a free episode link from {publisher}. Sign in to read it with AI. This uses a conversion.', { publisher: 'Tonari no Young Jump' })}</span>
-            <span className="block">{t('Paste a direct HTTPS link to your PDF, PNG, JPG, WebP or .kanapanel.zip file (up to 30 MB).')}</span>
+            <span className="block">{t('Paste a direct HTTPS link to a PDF, page image, EPUB, ZIP, or CBZ file (up to 30 MB).')}</span>
             <input
               type="url"
               dir="ltr"
@@ -431,9 +574,14 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
                 detail: t('Finds the words and translates them into this language: {language}. The pages go to KanaPanel and Google Gemini.', { language: menuLanguageName(readerLanguage) }),
               },
               {
+                id: 'mokuro',
+                label: t('Mokuro file'),
+                detail: t('A .mokuro file with its page images, or a ZIP or CBZ with both. Free and offline.'),
+              },
+              {
                 id: 'processed',
                 label: t('Processed comic'),
-                detail: t('A .kanapanel.zip file made on a computer. Free and offline.'),
+                detail: t('An EPUB, CBZ, ZIP, Mokuro, or processed comic. Free and offline.'),
               },
             ] as const
           ).map((option) => (
@@ -453,6 +601,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
                   setMethod(option.id);
                   setFiles([]);
                   setProcessed(null);
+                  setMokuro(null);
                   setError(null);
                   setPdfNote(false);
                 }}
@@ -491,23 +640,21 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
             <input
               ref={inputRef}
               type="file"
-              multiple={method !== 'processed'}
+              multiple
               // Listing PDF opens the file browser on Android. An image-only list opens the photo picker,
               // which hides downloads and replaces the file names that set the page order.
               accept={
-                method === 'processed'
-                  ? '.zip,application/zip,application/x-zip-compressed,application/octet-stream'
-                  : 'application/pdf,image/png,image/jpeg,image/webp'
+                '.pdf,.png,.jpg,.jpeg,.webp,.epub,.zip,.cbz,.mokuro,application/pdf,image/png,image/jpeg,image/webp,application/epub+zip,application/zip,application/x-zip-compressed,application/octet-stream'
               }
               onChange={(e) => {
                 pickFiles(e.target.files);
                 e.target.value = ''; // Lets the same file be chosen again after an error.
               }}
               className="hidden"
-              aria-label={method === 'processed' ? t('Processed comic file') : t('Comic pages')}
+              aria-label={method === 'mokuro' ? t('Mokuro file and page images') : t('Choose comic files')}
             />
             <button
-              ref={files.length || processed ? showMessage : undefined}
+              ref={files.length || processed || mokuro ? showMessage : undefined}
               type="button"
               disabled={busy || noneLeft}
               onClick={() => inputRef.current?.click()}
@@ -515,21 +662,58 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
               style={fieldStyle}
             >
               <ImagePlus className="w-5 h-5" aria-hidden="true" />
-              {method === 'processed'
-                ? processed
-                  ? plural(processed.chapters.length, '{count} chapter found', '{count} chapters found')
-                  : t('Choose a .kanapanel.zip file')
-                : files.length === 0
-                ? t('Choose a PDF or images')
-                : plural(files.length, '{count} file chosen', '{count} files chosen')}
+              {method === 'mokuro'
+                ? mokuro
+                  ? plural(mokuro.preview.pages.length, '{count} Mokuro page found', '{count} Mokuro pages found')
+                  : t('Choose a .mokuro file, a ZIP or CBZ, or its page images')
+                : method === 'processed' && processed
+                ? plural(processed.chapters.length, '{count} chapter found', '{count} chapters found')
+                : method !== 'processed' && files.length > 0
+                  ? plural(files.length, '{count} file chosen', '{count} files chosen')
+                  : t('Choose comic files')}
             </button>
+            {method === 'mokuro' && mokuro && (
+              <div ref={showMessage} data-testid="mokuro-preview" className="rounded-xl border p-3 space-y-2 text-sm" style={fieldStyle}>
+                <p className="font-bold">
+                  {plural(mokuro.preview.matched, '{count} page image matched', '{count} page images matched')}
+                </p>
+                <ul className="space-y-1" aria-label={t('Page mapping')}>
+                  {mokuro.preview.pages.map((page) => (
+                    <li key={`${page.index}:${page.imgPath}`}>
+                      {t('Page {pageNumber}', { pageNumber: page.index })}: {page.imgPath} → {page.image ?? t('missing')} ({pageStatus(page.status)})
+                    </li>
+                  ))}
+                </ul>
+                {mokuro.preview.missing.length > 0 && (
+                  <p role="alert" className="font-bold">
+                    {t('Missing pages')}: {mokuro.preview.missing.join(', ')}
+                  </p>
+                )}
+                {mokuro.preview.duplicate.length > 0 && (
+                  <p role="alert" className="font-bold">
+                    {t('Duplicate pages')}: {mokuro.preview.duplicate.join(', ')}
+                  </p>
+                )}
+                {mokuro.preview.mismatched.length > 0 && (
+                  <p>
+                    {t('Mismatched pages')}: {mokuro.preview.mismatched.join(', ')}
+                  </p>
+                )}
+                {!mokuro.preview.importable && (
+                  <p role="alert" className="font-bold">{t('Fix the missing or duplicate pages before adding this comic.')}</p>
+                )}
+              </div>
+            )}
 
             <label className="block space-y-1.5">
               <span className="text-base font-bold">{t('Title')}</span>
               <input
                 value={title}
                 readOnly={Boolean(relink)}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(e) => {
+                  autoTitleRef.current = false;
+                  setTitle(e.target.value);
+                }}
                 disabled={busy}
                 className="w-full min-h-[52px] px-4 rounded-xl border text-base"
                 style={fieldStyle}
@@ -540,7 +724,10 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
                 <span className="text-base font-bold">{t('Author (optional)')}</span>
                 <input
                   value={author}
-                  onChange={(e) => setAuthor(e.target.value)}
+                  onChange={(e) => {
+                    autoAuthorRef.current = false;
+                    setAuthor(e.target.value);
+                  }}
                   disabled={busy}
                   className="w-full min-h-[52px] px-4 rounded-xl border text-base"
                   style={fieldStyle}
@@ -566,7 +753,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
             </p>
             <button
               type="submit"
-              disabled={busy || noneLeft}
+              disabled={busy || noneLeft || (method === 'mokuro' && !mokuro?.preview.importable)}
               className="button button-main w-full min-h-[52px]"
             >
               {downloading ? t('Downloading…') : busy ? (method === 'ai' ? t('Reading the pages. This can take a minute...') : t('Saving...')) : t('Add comic')}

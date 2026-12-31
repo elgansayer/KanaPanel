@@ -1,10 +1,17 @@
 const MAX_BYTES = 30 * 1024 * 1024;
 
 // Signed download URLs often have no extension, and a file host may return a login page.
-async function comicFile(blob: Blob): Promise<File> {
+async function comicFile(blob: Blob, url: URL, contentType: string): Promise<File> {
   const header = String.fromCharCode(...new Uint8Array(await blob.slice(0, 12).arrayBuffer()));
   if (header.startsWith('%PDF-')) return new File([blob], 'comic.pdf', { type: 'application/pdf' });
-  if (header.startsWith('PK\x03\x04')) return new File([blob], 'comic.kanapanel.zip', { type: 'application/zip' });
+  if (header.startsWith('PK\x03\x04') || header.startsWith('PK\x05\x06') || header.startsWith('PK\x07\x08')) {
+    const pathname = decodeURIComponent(url.pathname).toLowerCase();
+    const epub = /\.epub$/i.test(pathname) || /application\/epub\+zip/i.test(contentType);
+    const cbz = /\.cbz$/i.test(pathname);
+    return new File([blob], epub ? 'comic.epub' : cbz ? 'comic.cbz' : 'comic.zip', {
+      type: epub ? 'application/epub+zip' : 'application/zip',
+    });
+  }
   if (header.startsWith('\xff\xd8\xff')) return new File([blob], 'page.jpg', { type: 'image/jpeg' });
   if (header.startsWith('\x89PNG\r\n\x1a\n')) return new File([blob], 'page.png', { type: 'image/png' });
   if (header.startsWith('RIFF') && header.slice(8) === 'WEBP') {
@@ -39,7 +46,7 @@ export async function downloadComic(link: string): Promise<File> {
       if (size > MAX_BYTES) throw new RangeError();
       chunks.push(value);
     }
-    return comicFile(new Blob(chunks));
+    return comicFile(new Blob(chunks, { type: response.headers.get('content-type') ?? '' }), url, response.headers.get('content-type') ?? '');
   } finally {
     clearTimeout(timer);
     controller.abort();

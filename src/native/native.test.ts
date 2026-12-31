@@ -4,6 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import type { ChapterData } from '../types/reader';
 import { resolveApiUrl } from '../utils/profileStorage';
+import { mokuroToProcessedComic } from '../utils/mokuro';
 import { validateChapterJson } from '../utils/readerState';
 import {
   buildPlainChapter,
@@ -19,6 +20,7 @@ import {
 import { resolveMediaUrl, setDeviceBase, setImageServer } from './devicePaths';
 import capacitorConfig from '../../capacitor.config';
 import { findProfileComics, moveProfileComics, withFoundComics, writeManifest, type ComicFiles } from './profileComics';
+import { replaceChapterWith, saveChapterWith } from './comicStore';
 import { buildAiReportMailto } from './storeBuild';
 
 const meta = { slug: 'my-comic', title: 'My Comic', author: '', chapterNumber: 2 };
@@ -240,4 +242,81 @@ test('the list of comics is made from the folders, and unfinished imports are re
   assert.equal(list[2].chapter_count, 1);
   assert.equal(await disk.exists('uid/half'), false);
   assert.equal(await disk.exists('uid/broken'), true);
+});
+
+
+const mokuroFixture = {
+  version: '0.2.0',
+  title: 'テスト漫画',
+  title_uuid: '34254370-89cd-4881-bce2-083f09837583',
+  volume: '第1巻',
+  volume_uuid: 'e210bcec-f499-4782-856a-aa6c25052e28',
+  pages: [
+    {
+      img_path: 'z_last.jpg',
+      img_width: 600,
+      img_height: 849,
+      blocks: [
+        { box: [100, 100, 300, 200], vertical: true, lines: ['こんにちは', '世界'] },
+        { box: [50, 400, 250, 500], vertical: false, lines: ['カタカナ'] },
+      ],
+    },
+    {
+      img_path: 'a_first.jpg',
+      img_width: 1600,
+      img_height: 1000,
+      blocks: [{ box: [1000, 200, 1500, 800], vertical: true, lines: ['右のページ'] }],
+    },
+  ],
+};
+
+const mokuroEntries = [
+  { path: 'a_first.jpg', bytes: new Uint8Array([1]) },
+  { path: 'z_last.jpg', bytes: new Uint8Array([2]) },
+];
+
+test('a saved Mokuro chapter has one panel per page, positioned boxes and no conversion request', async (t) => {
+  const calls: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: unknown) => {
+    calls.push(String(url));
+    throw new Error('No network call is expected during a local Mokuro import.');
+  });
+  const disk = new MemoryFiles();
+  const { comic } = mokuroToProcessedComic(mokuroFixture, mokuroEntries, { chapterNumber: 1, title: 'テスト漫画' });
+  const local = new Map<string, string>();
+  for (const path of new Set(comic.chapters[0].panels.map((p) => p.image_url))) {
+    local.set(path, `/device/guest/mokuro/chapter_0001/page_${String(local.size + 1).padStart(3, '0')}.${path.split('.').pop()}`);
+  }
+  const chapter = rewritePanelImages(comic.chapters[0], local);
+  await saveChapterWith(disk, 'guest', { slug: 'mokuro', title: 'テスト漫画', author: '', chapterNumber: 1 }, chapter);
+
+  const stored = JSON.parse(await disk.read('guest/mokuro/chapter_0001/data.json')) as ChapterData;
+  assert.equal(stored.panels.length, 2);
+  assert.deepEqual(stored.panels.map((p) => p.page_number), [1, 2]);
+  assert.deepEqual(stored.panels[0].dialogues.map((d) => d.bbox), [[118, 167, 236, 500], [471, 83, 589, 417]]);
+  assert.equal(stored.panels[0].dialogues[0].vertical, true);
+  assert.deepEqual(stored.panels[1].dialogues[0].bbox, [200, 625, 800, 938]);
+  assert.equal(calls.filter((url) => /\/api\/upload\/cloud-ocr/.test(url)).length, 0);
+  const found = await findProfileComics(disk, 'guest');
+  assert.deepEqual(found.series.map((s) => s.series_slug), ['mokuro']);
+
+  // Saving a changed chapter over the old copy leaves the library readable.
+  const edited = { ...stored, panels: stored.panels.map((p, i) => (i === 0 ? { ...p, dialogues: p.dialogues.slice(0, 1) } : p)) };
+  await replaceChapterWith(disk, edited, '/device/guest/mokuro/chapter_0001/data.json');
+  assert.deepEqual((JSON.parse(await disk.read('guest/mokuro/chapter_0001/data.json')) as ChapterData).panels[0].dialogues.length, 1);
+  assert.deepEqual((await findProfileComics(disk, 'guest')).series.map((s) => s.series_slug), ['mokuro']);
+});
+
+test('a Mokuro volume with a missing page fails before writing anything', async () => {
+  const disk = new MemoryFiles();
+  await disk.addChapter('guest', 'kept', 'Kept', 1, 'existing');
+  const before = JSON.stringify([...disk.files.entries()]);
+  const beforeList = JSON.stringify((await findProfileComics(disk, 'guest')).series.map((s) => s.series_slug));
+  assert.throws(
+    () => mokuroToProcessedComic(mokuroFixture, [mokuroEntries[0]]),
+    /cannot be imported/
+  );
+  assert.equal(JSON.stringify([...disk.files.entries()]), before);
+  assert.equal(JSON.stringify((await findProfileComics(disk, 'guest')).series.map((s) => s.series_slug)), beforeList);
+  assert.deepEqual(beforeList, '["kept"]');
 });

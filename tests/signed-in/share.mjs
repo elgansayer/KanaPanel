@@ -92,6 +92,7 @@ try {
   const collections = writer.getByTestId('comic-collection-picker');
   await writer.getByTestId('comic-language-picker').selectOption('th');
   await writer.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
+  await writer.getByTestId('gallery-guide-read').click();
   await writer.getByText('Panel 1 / 5').first().waitFor();
   await writer.waitForFunction(src => [...document.images].some(img => img.src.endsWith(src) && img.naturalWidth > 0), `${base}/panel_1.webp`);
   step('a newly published Thai story opens with its panels after sign-in');

@@ -30,6 +30,13 @@ const words = () => id('panel-lab-dialogue-text');
 const counter = (text) => id('panel-lab-counter').filter({ hasText: text }).waitFor();
 const back = () => phone.shell('input keyevent KEYCODE_BACK');
 const online = (yes) => phone.shell(`cmd connectivity airplane-mode ${yes ? 'disable' : 'enable'}`);
+async function readGalleryComic(card) {
+  await phone.tap(page, card.getByRole('button').first());
+  await id('gallery-guide-read').waitFor();
+  await fits('the gallery reading guide at 200% text');
+  await phone.tap(page, id('gallery-guide-read'));
+  await id('open-chapters-btn').waitFor();
+}
 async function openAgain() {
   await phone.close();
   page = await phone.open();
@@ -67,7 +74,7 @@ try {
   await nav('My comics').click();
   await page.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
   await page.getByRole('dialog').getByText('Processed comic', { exact: true }).click();
-  await page.getByLabel('Processed comic file').setInputFiles({
+  await page.getByLabel('Choose comic files').setInputFiles({
     name: 'broken.kanapanel.zip', mimeType: 'application/zip', buffer: Buffer.from('this is not a zip file'),
   });
   await page.getByRole('dialog').getByRole('alert').waitFor();
@@ -137,7 +144,7 @@ try {
   await id('comic-language-picker').selectOption('th');
   const galleryCount = gallery.filter((comic) => comic.language === 'th').length;
   await page.getByRole('status').filter({ hasText: new RegExp(`^${galleryCount} comics found[.]$`) }).waitFor();
-  await phone.tap(page, id('comic-free-lost-hat-th').getByRole('button').first());
+  await readGalleryComic(id('comic-free-lost-hat-th'));
   await counter('1/5');
   await phone.tap(page, id('panel-bubble-hotspot-1-1'));
   await words().getByRole('button', { name: 'หมวก' }).waitFor();
@@ -219,7 +226,7 @@ try {
     await fits(`adding a link in ${language} at 200% text`);
     await page.keyboard.press('Escape');
     await page.getByRole('dialog').waitFor({ state: 'detached' });
-    await phone.tap(page, page.locator(`[data-testid="comic-free-lost-hat-${language}"]`).getByRole('button').first());
+    await readGalleryComic(page.locator(`[data-testid="comic-free-lost-hat-${language}"]`));
     // A picture that is on the phone is there at once, and must not stay behind "Loading"
     await page.waitForFunction(() => [...document.querySelectorAll('article img')].some((i) => i.src.includes('/gallery/') && getComputedStyle(i).opacity === '1'));
     await id('reader-mode-switch').click();
