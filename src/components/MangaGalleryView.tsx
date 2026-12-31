@@ -358,7 +358,9 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
               const panel = sampleChapter.panels[0];
               const dialogue = panel.dialogues.find((candidate) => candidate.original_jp || candidate.translation_en || Object.keys(candidate.translations ?? {}).length > 0);
               const sourceText = dialogue?.original_jp ?? '';
-              const translation = dialogue?.translations?.[readerLanguage] ?? dialogue?.translation_en ?? '';
+              const translatedText = dialogue?.translations?.[readerLanguage];
+              const translation = translatedText ?? dialogue?.translation_en ?? '';
+              const translationLanguage = translatedText ? readerLanguage : 'en';
               const hasAid = Boolean(dialogue?.spaced_kana || dialogue?.romaji);
               const panelCount = sampleChapter.panels.length;
               const minutes = Math.max(1, Math.ceil(panelCount / 3));
@@ -370,7 +372,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
                       <figcaption className="space-y-1 p-4 text-lg leading-relaxed">
                         {dialogue?.speaker_id && <span className="block text-sm font-semibold" style={{ color: 'var(--reader-text-muted)' }}>{t(dialogue.speaker_id)}</span>}
                         <bdi dir="auto" lang={guided.language} className="block">{sourceText}</bdi>
-                        {translation && guided.language !== readerLanguage && <bdi dir="auto" className="block text-base" lang={readerLanguage}>{translation}</bdi>}
+                        {translation && guided.language !== readerLanguage && <bdi dir="auto" className="block text-base" lang={translationLanguage}>{translation}</bdi>}
                       </figcaption>
                     )}
                   </figure>
