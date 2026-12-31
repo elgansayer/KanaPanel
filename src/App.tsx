@@ -217,6 +217,7 @@ import {
   READ_CHAPTERS_STORAGE_KEY,
   removeBookmark,
   removeIslandItem,
+  progressRevision,
   sanitizeBookmarks,
   sanitizeIslandItems,
   sanitizeProgress,
@@ -584,13 +585,16 @@ async function uploadGuestPlaces(uid: string): Promise<Record<string, SeriesProg
   await Promise.all(
     Object.entries(waiting).map(async ([slug, place]) => {
       places[slug] = place;
+      let cloud: SeriesProgressRecord | null;
       try {
-        places[slug] = mergePlace(await loadSeriesProgressDoc(uid, slug), place);
+        cloud = await loadSeriesProgressDoc(uid, slug);
+        places[slug] = mergePlace(cloud, place);
       } catch {
         return; // Tried again at the next start
       }
-      void saveSeriesProgressCloud(uid, places[slug])
-        .then(() => {
+      void saveSeriesProgressCloud(uid, places[slug], progressRevision(cloud))
+        .then(({ applied }) => {
+          if (!applied) return;
           const { [slug]: _done, ...rest } = loadLocalReadMap(uid, PLACES_TO_UPLOAD_STORAGE_KEY);
           writeScopedStorage(window.localStorage, PLACES_TO_UPLOAD_STORAGE_KEY, uid, JSON.stringify(rest));
         })
@@ -800,6 +804,7 @@ export default function App() {
   const [isChapterDrawerOpen, setIsChapterDrawerOpen] = useState(false);
   const [chapterDrawerTab, setChapterDrawerTab] = useState<'chapters' | 'bookmarks'>('chapters');
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [relinkTarget, setRelinkTarget] = useState<{ title: string; chapterNumber: number } | null>(null);
   const [uploadMode, setUploadMode] = useState<UploadMode>('cloud-pdf');
   const openUploadModal = useCallback((mode: UploadMode = 'cloud-pdf') => {
     setUploadMode(mode);
@@ -830,6 +835,8 @@ export default function App() {
   const cloudScrollTimerRef = useRef<number | null>(null);
   const lastCloudSettingsRef = useRef<ReaderSettings | null>(null);
   const lastCloudProgressRef = useRef<Record<string, SeriesProgressRecord>>({});
+  const conflictedProgressSlugsRef = useRef(new Set<string>());
+  const locallyEditedProgressSlugsRef = useRef(new Set<string>());
   const checkedCloudIslandIdsRef = useRef<Set<string>>(new Set());
   const loadedProgressSlugsRef = useRef<Set<string>>(new Set());
   const loadedBookmarkSlugsRef = useRef<Set<string>>(new Set());
@@ -867,7 +874,12 @@ export default function App() {
     };
   }, [activeView, activeSeriesSlug]);
   const placeFromAccount = useCallback((profileId: string, cloud: SeriesProgressRecord): SeriesProgressRecord => {
-    const place = newestPlace(profileId, cloud);
+    // Only progress changed during this active reading session can outrank a fresh cloud read.
+    // A timestamp alone must not let an old cached local place replace another device's position.
+    const place = locallyEditedProgressSlugsRef.current.has(cloud.seriesSlug) &&
+      !conflictedProgressSlugsRef.current.has(cloud.seriesSlug)
+      ? newestPlace(profileId, cloud)
+      : cloud;
     const here = localProgressRef.current[cloud.seriesSlug];
     if (place !== cloud || touchedComicRef.current !== cloud.seriesSlug || !here?.lastChapterId) return place;
     if (here.lastChapterId === cloud.lastChapterId && here.panelId === cloud.panelId) return place;
@@ -886,6 +898,16 @@ export default function App() {
       panelId: here.panelId,
       panelNumber: here.panelNumber,
     };
+  }, []);
+  const observeCloudProgress = useCallback((record: SeriesProgressRecord) => {
+    const slug = record.seriesSlug;
+    if (
+      locallyEditedProgressSlugsRef.current.has(slug) &&
+      progressRevision(lastCloudProgressRef.current[slug]) !== progressRevision(record)
+    ) {
+      conflictedProgressSlugsRef.current.add(slug);
+    }
+    if (!conflictedProgressSlugsRef.current.has(slug)) lastCloudProgressRef.current[slug] = record;
   }, []);
   const islandBadgeCount =
     user && profileReady && cloudIslandCounts ? cloudIslandCounts.all : islandItems.length;
@@ -1053,6 +1075,8 @@ export default function App() {
         setCloudChaptersHasMore(false);
         lastCloudSettingsRef.current = null;
         lastCloudProgressRef.current = {};
+        conflictedProgressSlugsRef.current.clear();
+        locallyEditedProgressSlugsRef.current.clear();
         checkedCloudIslandIdsRef.current.clear();
         loadedProgressSlugsRef.current.clear();
         loadedBookmarkSlugsRef.current.clear();
@@ -1383,13 +1407,13 @@ export default function App() {
         setCloudSeriesHasMore(seriesPage.hasMore);
         setLinkComicsInAccount(seriesPage.linkComics);
 
+        for (const rec of progressPage.items) observeCloudProgress(rec);
         const places = progressPage.items.map((rec) => placeFromAccount(user.uid, rec));
         setCloudProgressMap((prev) => {
           const next = { ...prev };
           for (const place of places) next[place.seriesSlug] = place;
           for (const rec of progressPage.items) {
             loadedProgressSlugsRef.current.add(rec.seriesSlug);
-            lastCloudProgressRef.current[rec.seriesSlug] = rec;
           }
           return next;
         });
@@ -1408,7 +1432,7 @@ export default function App() {
       cancelled = true;
       if (!done) galleryCloudLoadedRef.current = false;
     };
-  }, [activeView, needsCloudLibrary, libraryVisit, authReady, user, profileReady]);
+  }, [activeView, needsCloudLibrary, libraryVisit, authReady, user, profileReady, observeCloudProgress]);
 
   // 4b. Public Community Gallery query — runs when Gallery opens (or for guests too!) so everyone sees everyone's uploads
   useEffect(() => {
@@ -1970,7 +1994,7 @@ export default function App() {
       if (progressDoc !== undefined && isSignedInReady) {
         loadedProgressSlugsRef.current.add(slug);
         if (progressDoc) {
-          lastCloudProgressRef.current[slug] = progressDoc;
+          observeCloudProgress(progressDoc);
           // This device may have read on without a connection, or another device may have read further
           const here = loadSavedProgress(activeProfileId);
           const local = here?.seriesSlug === slug ? here : null;
@@ -1987,6 +2011,8 @@ export default function App() {
                   chapterId: place.lastChapterId,
                   panelId: place.panelId,
                 };
+              } else {
+                pendingScrollRestoreRef.current = place.scrollY;
               }
             }
           }
@@ -2438,6 +2464,7 @@ export default function App() {
   const persistProgressRecord = useCallback(
     (seriesSlug: string, nextRecord: SeriesProgressRecord, syncCloudImmediately = false) => {
       const now = Date.now();
+      locallyEditedProgressSlugsRef.current.add(seriesSlug);
       setLocalProgressMap((prev) => ({ ...prev, [seriesSlug]: { ...nextRecord, updatedAt: now } }));
       writeScopedStorage(
         window.localStorage,
@@ -2467,11 +2494,16 @@ export default function App() {
           return;
         }
 
+        const expectedRevision = progressRevision(lastCloudProgressRef.current[seriesSlug]);
+        const save = () => saveSeriesProgressCloud(user.uid, nextRecord, expectedRevision).then((result) => {
+          if (!result.applied) conflictedProgressSlugsRef.current.add(seriesSlug);
+          if (result.record) {
+            if (result.applied) lastCloudProgressRef.current[seriesSlug] = result.record;
+            else setCloudProgressMap((prev) => ({ ...prev, [seriesSlug]: result.record! }));
+          }
+        });
         if (syncCloudImmediately) {
-          void saveSeriesProgressCloud(user.uid, nextRecord)
-            .then(() => {
-              lastCloudProgressRef.current[seriesSlug] = nextRecord;
-            })
+          void save()
             .catch(() => {});
         } else {
           const savePlace = () => {
@@ -2480,10 +2512,7 @@ export default function App() {
             if (!shouldSyncProgressToCloud(lastCloudProgressRef.current[seriesSlug], nextRecord, false)) {
               return;
             }
-            void saveSeriesProgressCloud(user.uid, nextRecord)
-              .then(() => {
-                lastCloudProgressRef.current[seriesSlug] = nextRecord;
-              })
+            void save()
               .catch(() => {});
           };
           savePendingPlaceRef.current = savePlace;
@@ -3752,11 +3781,36 @@ export default function App() {
   );
 
   const handleComicSaved = useCallback(
-    async (comic: SavedComic) => {
+    async (comic: SavedComic, uploadToAccount = true) => {
       const { manifest: savedManifest, chapter } = comic;
       const previous = [...cloudSeries, ...customSeries].find((s) => s.series_slug === comic.series.series_slug);
       const series = withComicDetails(comic.series, previous, [chapter]);
+      let savedPlace: SeriesProgressRecord | undefined =
+        progressBySeries[series.series_slug] ?? localProgressMap[series.series_slug];
       if (user && profileReady) {
+        try {
+          const cloudPlace = await loadSeriesProgressDoc(user.uid, series.series_slug);
+          loadedProgressSlugsRef.current.add(series.series_slug);
+          if (cloudPlace) {
+            observeCloudProgress(cloudPlace);
+            const accountPlace = placeFromAccount(activeProfileId, cloudPlace);
+            savedPlace = accountPlace;
+            setCloudProgressMap((prev) => ({ ...prev, [series.series_slug]: accountPlace }));
+          } else {
+            if (locallyEditedProgressSlugsRef.current.has(series.series_slug) && lastCloudProgressRef.current[series.series_slug]) {
+              conflictedProgressSlugsRef.current.add(series.series_slug);
+            } else {
+              delete lastCloudProgressRef.current[series.series_slug];
+            }
+            savedPlace = conflictedProgressSlugsRef.current.has(series.series_slug)
+              ? undefined
+              : localProgressMap[series.series_slug];
+          }
+        } catch {
+          // Keep the already-loaded place on this device; a later chapter open retries the cloud read.
+        }
+      }
+      if (user && profileReady && uploadToAccount) {
         try {
           const upload = await uploadDeviceComic(user.uid, comic);
           const accountSeries: SeriesEntry = {
@@ -3790,16 +3844,31 @@ export default function App() {
       void clearSeriesCaches(series.series_slug, activeProfileId);
       for (const key of autoCutRef.current) if (key.startsWith(`${series.series_slug}::`)) autoCutRef.current.delete(key);
       setCachedManifest(series.series_slug, savedManifest, null, activeProfileId);
-      setCachedChapter(series.series_slug, normalizeChapterData(chapter), activeProfileId);
+      const restoredChapter = normalizeChapterData(chapter);
+      setCachedChapter(series.series_slug, restoredChapter, activeProfileId);
+      setChapterData(restoredChapter);
+      setChapterDataSlug(series.series_slug);
+      setLoading(false);
+      setError(null);
+      if (savedPlace?.lastChapterId === chapter.chapter_id && savedPlace.panelId) {
+        pendingBookmarkTargetRef.current = {
+          seriesSlug: series.series_slug,
+          chapterId: chapter.chapter_id,
+          panelId: savedPlace.panelId,
+        };
+      } else if (savedPlace?.lastChapterId === chapter.chapter_id) {
+        pendingScrollRestoreRef.current = savedPlace.scrollY;
+      }
       pendingChapterRestoreRef.current = chapter.chapter_id;
       setActiveSeriesSlug(series.series_slug);
       setManifest(savedManifest);
       setCurrentChapterId(chapter.chapter_id);
       setIsUploadModalOpen(false);
+      setRelinkTarget(null);
       setActiveView('reader');
       window.scrollTo({ top: 0, behavior: 'auto' });
     },
-    [activeProfileId, user, profileReady, cloudSeries, customSeries]
+    [activeProfileId, user, profileReady, cloudSeries, customSeries, progressBySeries, localProgressMap, placeFromAccount, observeCloudProgress]
   );
 
   const handleEditSeries = async (edited: SeriesEntry) => {
@@ -5053,6 +5122,22 @@ export default function App() {
                   <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
                     {error}
                   </p>
+                  {STORE_BUILD && activeSeries?.manifest_url.startsWith(DEVICE_PREFIX) &&
+                    /404|not found|missing|does not exist/i.test(error) && currentChapterId &&
+                    !allChapterSummaries.find((item) => item.chapter_id === currentChapterId)?.has_spaced_kana && (
+                    <button
+                      type="button"
+                      className="button button-main"
+                      onClick={() => {
+                        const summary = allChapterSummaries.find((item) => item.chapter_id === currentChapterId);
+                        if (!summary) return;
+                        setRelinkTarget({ title: activeSeries.english_title, chapterNumber: summary.chapter_number });
+                        setIsUploadModalOpen(true);
+                      }}
+                    >
+                      {t('Choose pages again')}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() =>
@@ -5408,14 +5493,18 @@ export default function App() {
       {isUploadModalOpen && STORE_BUILD && (
         <Suspense fallback={null}>
           <AddComicModal
-            initialMethod={uploadMode === 'python-folder' ? 'processed' : 'plain'}
+            initialMethod={relinkTarget ? 'plain' : uploadMode === 'python-folder' ? 'processed' : 'plain'}
+            relink={relinkTarget ?? undefined}
             profileId={activeProfileId}
             isSignedIn={Boolean(user && profileReady)}
             readerLanguage={settings.readerLanguage}
             onSignIn={() => void handleGoogleSignIn()}
             onReadFromLink={handleReadFromLink}
             onSaved={handleComicSaved}
-            onClose={() => setIsUploadModalOpen(false)}
+            onClose={() => {
+              setIsUploadModalOpen(false);
+              setRelinkTarget(null);
+            }}
           />
         </Suspense>
       )}
