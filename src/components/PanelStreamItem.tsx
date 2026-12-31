@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Heart,
   ImageOff,
@@ -26,6 +26,7 @@ interface PanelStreamItemProps {
   savedItemIds: Set<string>;
   isBookmarked: boolean;
   isHighlighted?: boolean;
+  highlightedDialogueIndex?: number | null;
   speakingId: string | null;
   activeWordIndex?: number | null;
   loadingSpeechId: string | null;
@@ -51,6 +52,7 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
   savedItemIds,
   isBookmarked,
   isHighlighted = false,
+  highlightedDialogueIndex = null,
   speakingId,
   activeWordIndex = null,
   loadingSpeechId,
@@ -72,6 +74,11 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const imageLoaded = loadedSrc === effectiveImageSrc;
   const imageError = failedSrc === effectiveImageSrc;
+  const highlightedDialogueRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (highlightedDialogueIndex !== null) highlightedDialogueRef.current?.focus({ preventScroll: true });
+  }, [highlightedDialogueIndex]);
 
   const iconButton = 'min-h-[48px] min-w-[48px] rounded-xl border inline-flex items-center justify-center shrink-0';
   const plainStyle = {
@@ -226,7 +233,15 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
               const isLoadingHere = loadingSpeechId === speechKey;
 
               return (
-                <div key={`${panel.panel_id}-d-${index}`} role="group" aria-label={t('Text {index}', { index: index + 1 })} className="space-y-3 min-w-0 max-w-full">
+                <div
+                  key={`${panel.panel_id}-d-${index}`}
+                  role="group"
+                  aria-label={t('Text {index}', { index: index + 1 })}
+                  className="space-y-3 min-w-0 max-w-full rounded-lg transition-shadow duration-300"
+                  style={{ boxShadow: highlightedDialogueIndex === index ? '0 0 0 3px var(--reader-accent)' : undefined }}
+                  tabIndex={highlightedDialogueIndex === index ? -1 : undefined}
+                  ref={highlightedDialogueIndex === index ? highlightedDialogueRef : undefined}
+                >
                   <div className="flex items-center gap-2">
                     <span className="flex-1 min-w-0 truncate text-sm font-bold" style={{ color: 'var(--reader-text-muted)' }}>
                       {settings.showSpeakerLabels && line.speaker_id && t(line.speaker_id)}
