@@ -4,6 +4,7 @@ import { hasSoundPanelFields, isSoundDialogue } from './chapterShape';
 import { sanitizeAttributionUrl } from './pdfUploadHelper';
 import { t } from '../i18n/messages';
 import { naturalCompareFilenames } from './pdfUploadHelper';
+import { mokuroToProcessedComic } from './mokuro';
 
 /**
  * Version of the processed comic format written by `pipeline/process.py`, stored as `format_version`
@@ -33,36 +34,36 @@ export interface ProcessedComic {
 
 /** Converts a Mokuro annotation file and the matching CBZ pages to the reader's local format. */
 export function readMokuroComic(mokuro: unknown, entries: ComicFileEntry[]): ProcessedComic {
-  const root = mokuro as { title?: unknown; pages?: unknown } | null;
-  if (!root || typeof root !== 'object' || !Array.isArray(root.pages) || !root.pages.length) {
-    throw new Error('This Mokuro file has no pages.');
-  }
-  const files = new Map(entries.map((entry) => [entry.path.replaceAll('\\', '/').toLowerCase(), entry]));
+  const imageEntries = entries.filter((entry) => /\.(webp|jpe?g|png)$/i.test(entry.path));
+  const title = typeof (mokuro as { title?: unknown } | null)?.title === 'string'
+    ? ((mokuro as { title: string }).title)
+    : '';
+  // One parser and one set of dialogue fields for every Mokuro import path.
+  const built = mokuroToProcessedComic(mokuro, imageEntries, {
+    chapterNumber: 1,
+    chapterId: 'chapter_0001',
+    chapterTitle: 'Chapter 1',
+    title,
+  });
+  const byPath = new Map(imageEntries.map((entry) => [entry.path.replaceAll('\\', '/').toLowerCase(), entry]));
   const images = new Map<string, Uint8Array<ArrayBuffer>>();
-  const panels = root.pages.map((raw: any, index: number) => {
-    const imgPath = typeof raw?.img_path === 'string' ? raw.img_path.replaceAll('\\', '/') : '';
-    const name = imgPath.split('/').pop() ?? '';
-    const exact = files.get(imgPath.toLowerCase());
-    const matches = exact ? [exact] : entries.filter((item) => item.path.replaceAll('\\', '/').toLowerCase().endsWith(`/${imgPath.toLowerCase()}`));
-    const entry = matches.length === 1 ? matches[0] : undefined;
-    if (!entry || !/\.(webp|jpe?g|png)$/i.test(name)) throw new Error(`A Mokuro page image is missing: ${name || index + 1}`);
+  const panels = built.comic.chapters[0].panels.map((panel, index) => {
+    const matchedPath = panel.image_url;
+    const name = matchedPath.replaceAll('\\', '/').split('/').pop() || `page_${index + 1}`;
+    const entry = byPath.get(matchedPath.replaceAll('\\', '/').toLowerCase());
+    if (!entry) throw new Error('A page image is missing from this Mokuro file.');
     const imagePath = `chapter_0001/${name}`;
     images.set(imagePath, entry.bytes);
-    const width = Number(raw.img_width) || 1;
-    const height = Number(raw.img_height) || 1;
-    const dialogues = (Array.isArray(raw.blocks) ? raw.blocks : []).flatMap((block: any) => {
-      if (!Array.isArray(block?.lines)) return [];
-      const text = block.lines.filter((line: unknown) => typeof line === 'string').join('\n').trim();
-      if (!text) return [];
-      const box = Array.isArray(block.box) && block.box.length === 4 ? block.box : null;
-      const lang = typeof block.lang === 'string' ? block.lang : typeof raw.lang === 'string' ? raw.lang : undefined;
-      return [{ speaker_id: '', ...(lang ? { lang } : {}), spaced_kana: text, original_jp: text,
-        ...(box ? { bbox: [Math.round(box[1] / height * 1000), Math.round(box[0] / width * 1000), Math.round(box[3] / height * 1000), Math.round(box[2] / width * 1000)] } : {}) }];
-    });
-    return { panel_id: `chapter_0001_p${String(index + 1).padStart(3, '0')}`, page_number: index + 1, image_url: imagePath, dialogues };
+    return { ...panel, image_url: imagePath };
   });
-  return { slug: '', title: typeof root.title === 'string' ? root.title : '', author: '', sourceUrl: '',
-    chapters: [{ chapter_id: 'chapter_0001', chapter_number: 1, title: 'Chapter 1', panels }], images };
+  return {
+    slug: '',
+    title: built.comic.title,
+    author: '',
+    sourceUrl: '',
+    chapters: [{ ...built.comic.chapters[0], chapter_id: 'chapter_0001', chapter_number: 1, title: 'Chapter 1', panels }],
+    images,
+  };
 }
 
 /** Opens a CBZ by itself as a chapter of whole-page images. */

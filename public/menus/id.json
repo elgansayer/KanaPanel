@@ -454,6 +454,9 @@
  "{count} chapters": {
   "other": "{count} bab"
  },
+ "{count} minutes": {
+  "other": "{count} menit"
+ },
  "Looking for chapters. Found: {count}": "Mencari bab. Ditemukan: {count}",
  "Could not look for chapters: {error}": "Tidak dapat mencari bab: {error}",
  "Chapters read: {read} of {count}": "Bab yang sudah dibaca: {read} dari {count}",
@@ -466,6 +469,16 @@
  "Shared by other readers": "Dibagikan oleh pembaca lain",
  "Show more shared comics": "Tampilkan lebih banyak komik bersama",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Komik adalah milik penulis dan penerbitnya masing-masing. Buka <strong>Lainnya</strong> (…) pada komik untuk melihat pembuatnya dan tautan ke halaman asli.",
+ "Reading guide for {title}": "Panduan membaca untuk {title}",
+ "Reading guide": "Panduan membaca",
+ "A gentle first read": "Bacaan awal yang mudah",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Perkiraan editor: cocok untuk pemula. Sampel menggunakan kalimat sehari-hari yang singkat, “{sample}”, dan bab ini memiliki {panels}.",
+ "One short chapter, about {time}": "Satu bab pendek, sekitar {time}",
+ "Reading aids are available in the chapter": "Bantuan membaca tersedia di dalam bab",
+ "Read the dialogue alongside the panel descriptions": "Baca dialog bersamaan dengan deskripsi panel",
+ "This sample is unavailable right now.": "Sampel ini sedang tidak tersedia.",
+ "Loading the first panel...": "Memuat panel pertama...",
+ "Read this comic": "Baca komik ini",
  "Your monthly plan could not be changed now. Please try again.": "Paket bulanan Anda tidak dapat diubah sekarang. Silakan coba lagi.",
  "Monthly plan": "Paket bulanan",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Paket Anda berakhir pada {date}. Anda tidak perlu membayar lagi, dan konversi yang Anda miliki tetap tersimpan.",
@@ -617,6 +630,7 @@
  "Choose comic files": "Pilih file komik",
  "Direct HTTPS file URL": "URL file HTTPS langsung",
  "Open file": "Buka file",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "File siap diunggah: {count} (JSON: {json}, gambar: {images})",
  "Upload method": "Metode pengunggahan",
  "PDF or images": "PDF atau gambar",
  "Processed comic": "Komik yang sudah diproses",
@@ -664,7 +678,6 @@
  "Select a comic archive or processed files": "Pilih arsip komik atau file yang sudah diproses",
  "Choose a folder": "Pilih folder",
  "Choose an archive or chapter files": "Pilih arsip atau file bab",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "File siap diunggah: {count} (JSON: {json}, gambar: {images})",
  "Share with other readers": "Bagikan dengan pembaca lain",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Menampilkan komik ini ke semua pembaca (dengan nama tampilan Anda, kredit kreator asli, dan tautan sumber — email Anda tidak akan pernah ditampilkan). Anda dapat menghapus unggahan Anda kapan saja, dan anggota komunitas dapat melaporkan masalah hak cipta atau keamanan.",
  "Sign in with Google to add comics.": "Masuk dengan Google untuk menambahkan komik.",
@@ -676,15 +689,30 @@
  "Convert (uses 1 conversion)": "Konversi (menggunakan 1 konversi)",
  "Add comic (free)": "Tambahkan komik (gratis)",
  "This text is only in English.": "Teks ini hanya tersedia dalam bahasa Inggris.",
+ "{count} Mokuro pages found": {
+  "other": "{count} halaman Mokuro ditemukan"
+ },
  "{count} chapters found": {
   "other": "{count} bab ditemukan"
  },
  "{count} files chosen": {
   "other": "{count} file dipilih"
  },
+ "{count} page images matched": {
+  "other": "{count} gambar halaman cocok"
+ },
+ "matched": "cocok",
+ "mismatched": "tidak cocok",
+ "duplicate": "duplikat",
+ "missing": "hilang",
+ "Pick one ZIP or CBZ, or one .mokuro file with its page images.": "Pilih satu berkas ZIP atau CBZ, atau satu berkas .mokuro beserta gambar halamannya.",
+ "This archive has no .mokuro file inside.": "Arsip ini tidak berisi berkas .mokuro di dalamnya.",
+ "Pick one .mokuro file with its page images.": "Pilih satu berkas .mokuro beserta gambar halamannya.",
+ "Pick one .mokuro file with PNG, JPG or WebP page images, or one ZIP or CBZ.": "Pilih satu berkas .mokuro dengan gambar halaman PNG, JPG, atau WebP, atau satu berkas ZIP atau CBZ.",
  "Pick one PDF, or one or more PNG, JPG or WebP page images.": "Pilih satu PDF, atau satu atau beberapa gambar halaman PNG, JPG, atau WebP.",
  "AI reading takes up to {count} pages at a time.": "Pembacaan AI menerima hingga {count} halaman sekaligus.",
  "Choose the comic file first.": "Pilih file komik terlebih dahulu.",
+ "Fix the missing or duplicate pages before adding this comic.": "Perbaiki halaman yang hilang atau duplikat sebelum menambahkan komik ini.",
  "Choose the pages first.": "Pilih halaman terlebih dahulu.",
  "Enter a title.": "Masukkan judul.",
  "Enter a chapter number from 1 to 9999.": "Masukkan nomor bab dari 1 hingga 9999.",
@@ -696,9 +724,17 @@
  "Show the pages": "Tampilkan halaman",
  "Free and offline.": "Gratis dan offline.",
  "Finds the words and translates them into this language: {language}. The pages go to KanaPanel and Google Gemini.": "Menemukan kata-kata dan menerjemahkannya ke bahasa ini: {language}. Halaman akan dikirim ke KanaPanel dan Google Gemini.",
+ "Mokuro file": "Berkas Mokuro",
+ "A .mokuro file with its page images, or a ZIP or CBZ with both. Free and offline.": "Berkas .mokuro beserta gambar halamannya, atau ZIP maupun CBZ yang memuat keduanya. Gratis dan luring.",
  "An EPUB, CBZ, ZIP, Mokuro, or processed comic. Free and offline.": "Komik EPUB, CBZ, ZIP, Mokuro, atau komik yang sudah diproses. Gratis dan offline.",
  "A PDF needs AI, so “Read with AI” is now chosen.": "PDF memerlukan AI, jadi “Baca dengan AI” sekarang dipilih.",
  "AI conversions left: {remaining}": "Sisa konversi AI: {remaining}",
+ "Mokuro file and page images": "Berkas Mokuro dan gambar halaman",
+ "Choose a .mokuro file, a ZIP or CBZ, or its page images": "Pilih berkas .mokuro, ZIP, CBZ, atau gambar halamannya",
+ "Page mapping": "Pemetaan halaman",
+ "Missing pages": "Halaman yang hilang",
+ "Duplicate pages": "Halaman duplikat",
+ "Mismatched pages": "Halaman tidak cocok",
  "Only add comics you own or have permission to use.": "Hanya tambahkan komik milik Anda sendiri atau yang izinnya Anda miliki.",
  "Reading the pages. This can take a minute...": "Membaca halaman. Ini mungkin perlu waktu sebentar...",
  "Add comic": "Tambahkan komik",
@@ -808,6 +844,13 @@
  "Another moderation or safety concern.": "Kekhawatiran moderasi atau keamanan lainnya.",
  "Please select a valid report reason.": "Pilih alasan laporan yang valid.",
  "Please provide a brief description (at least 5 characters).": "Berikan deskripsi singkat (minimal 5 karakter).",
+ "This is not a Mokuro file.": "Ini bukan berkas Mokuro.",
+ "This Mokuro file has no pages list.": "Berkas Mokuro ini tidak memiliki daftar halaman.",
+ "This Mokuro file has a page with a damaged block list.": "Berkas Mokuro ini memiliki halaman dengan daftar blok yang rusak.",
+ "A Mokuro page image is missing, so this volume cannot be imported.": "Gambar halaman Mokuro hilang, sehingga volume ini tidak dapat diimpor.",
+ "This Mokuro volume has duplicated pages, so it cannot be imported.": "Volume Mokuro ini memiliki halaman duplikat, sehingga tidak dapat diimpor.",
+ "A page image is missing from this Mokuro file.": "Gambar halaman hilang dari berkas Mokuro ini.",
+ "This page has no recorded image size, so its text boxes cannot be written.": "Halaman ini tidak memiliki ukuran gambar yang tercatat, sehingga kotak teksnya tidak dapat dibuat.",
  "Ep. {episode} (#{number})": "Ep. {episode} (#{number})",
  "Ep. {episode}": "Ep. {episode}",
  "Extra #{number}": "Ekstra #{number}",
@@ -829,7 +872,6 @@
  "An image is missing: {file}": "Ada gambar yang hilang: {file}",
  "Panel {panelNumber} has damaged text: {file}": "Panel {panelNumber} memiliki teks yang rusak: {file}",
  "Panel {panelNumber} is damaged: {file}": "Panel {panelNumber} rusak: {file}",
- "This Mokuro file has no pages.": "File Mokuro ini tidak memiliki halaman.",
  "This CBZ has no page images.": "File CBZ ini tidak memiliki gambar halaman.",
  "The Mokuro file is damaged.": "File Mokuro rusak.",
  "This EPUB has no readable book package.": "File EPUB ini tidak memiliki paket buku yang dapat dibaca.",
@@ -994,18 +1036,5 @@
  "The Cat on a Windy Day": "Kucing di Hari Berangin",
  "Momo’s Day": "Hari Momo",
  "Camping on the Mountain": "Berkemah di Gunung",
- "Momo at the Café": "Momo di Kafe",
- "{count} minutes": {
-  "other": "{count} menit"
- },
- "Reading guide for {title}": "Panduan membaca untuk {title}",
- "Reading guide": "Panduan membaca",
- "A gentle first read": "Bacaan awal yang mudah",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Perkiraan editor: cocok untuk pemula. Sampel menggunakan kalimat sehari-hari yang singkat, “{sample}”, dan bab ini memiliki {panels}.",
- "One short chapter, about {time}": "Satu bab pendek, sekitar {time}",
- "Reading aids are available in the chapter": "Bantuan membaca tersedia di dalam bab",
- "Read the dialogue alongside the panel descriptions": "Baca dialog bersamaan dengan deskripsi panel",
- "This sample is unavailable right now.": "Sampel ini sedang tidak tersedia.",
- "Loading the first panel...": "Memuat panel pertama...",
- "Read this comic": "Baca komik ini"
+ "Momo at the Café": "Momo di Kafe"
 }

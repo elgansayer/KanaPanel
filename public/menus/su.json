@@ -454,6 +454,9 @@
  "{count} chapters": {
   "other": "{count} bab"
  },
+ "{count} minutes": {
+  "other": "{count} menit"
+ },
  "Looking for chapters. Found: {count}": "Milarian bab. Kapendak: {count}",
  "Could not look for chapters: {error}": "Teu tiasa milarian bab: {error}",
  "Chapters read: {read} of {count}": "Bab nu parantos diaos: {read} tina {count}",
@@ -466,6 +469,16 @@
  "Shared by other readers": "Dibagikeun ku pamaca sanés",
  "Show more shared comics": "Témbongkeun deui komik nu dibagikeun",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Komik kagungan pangarang sareng penerbitna. Buka <strong>Langkung Seueur</strong> (…) dina komik kanggo ningal pangarang sareng tautan kana kaca aslina.",
+ "Reading guide for {title}": "Pituduh maca pikeun {title}",
+ "Reading guide": "Pituduh maca",
+ "A gentle first read": "Aos munggaran anu gampang",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Taksiran éditor: cocog pikeun pamula. Conto ieu nganggo kalimah pondok sapopoé, “{sample}”, sareng bab ieu ngandung {panels}.",
+ "One short chapter, about {time}": "Hiji bab pondok, sakitar {time}",
+ "Reading aids are available in the chapter": "Alat bantu maca sayogi dina bab ieu",
+ "Read the dialogue alongside the panel descriptions": "Baca paguneman bareng jeung déskripsi panelna",
+ "This sample is unavailable right now.": "Conto ieu henteu sayogi ayeuna.",
+ "Loading the first panel...": "Ngamuat panel munggaran...",
+ "Read this comic": "Baca komik ieu",
  "Your monthly plan could not be changed now. Please try again.": "Langganan bulanan anjeun teu tiasa dirobih ayeuna. Mangga cobian deui.",
  "Monthly plan": "Langganan bulanan",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Langganan anjeun réngsé dina {date}. Anjeun teu kedah mayar deui, sareng konversi anjeun tetep tiasa dianggo.",
@@ -617,6 +630,7 @@
  "Choose comic files": "Pilih berkas komik",
  "Direct HTTPS file URL": "Tumbu HTTPS langsung berkas",
  "Open file": "Buka berkas",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Berkas siap diunggah: {count} (JSON: {json}, gambar: {images})",
  "Upload method": "Cara ngunggah",
  "PDF or images": "PDF atanapi gambar",
  "Processed comic": "Komik nu parantos diolah",
@@ -664,7 +678,6 @@
  "Select a comic archive or processed files": "Pilih arsip komik atanapi berkas anu parantos diproses",
  "Choose a folder": "Pilih hiji polder",
  "Choose an archive or chapter files": "Pilih arsip atawa berkas bab",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Berkas siap diunggah: {count} (JSON: {json}, gambar: {images})",
  "Share with other readers": "Bagikeun ka pamaca sanés",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Nembongkeun komik ieu ka sadaya pamaca (nganggo nami pintonan anjeun, nami pangarang asli, sarta tautan sumber — email anjeun moal ditampilkeun). Anjeun tiasa ngahapus unggahan sorangan iraha waé, sarta komunitas tiasa ngalaporkeun masalah hak cipta atanapi kaamanan.",
  "Sign in with Google to add comics.": "Asup nganggo Google pikeun nambihan komik.",
@@ -676,15 +689,30 @@
  "Convert (uses 1 conversion)": "Konversi (nganggo 1 konversi)",
  "Add comic (free)": "Tambahkeun komik (gratis)",
  "This text is only in English.": "Téks ieu mung sayagi dina basa Inggris.",
+ "{count} Mokuro pages found": {
+  "other": "{count} kaca Mokuro kapanggih"
+ },
  "{count} chapters found": {
   "other": "{count} bab kapendak"
  },
  "{count} files chosen": {
   "other": "{count} berkas dipilih"
  },
+ "{count} page images matched": {
+  "other": "{count} gambar kaca loyog"
+ },
+ "matched": "cocog",
+ "mismatched": "teu cocog",
+ "duplicate": "duplikat",
+ "missing": "leungit",
+ "Pick one ZIP or CBZ, or one .mokuro file with its page images.": "Pilih hiji berkas ZIP atawa CBZ, atawa hiji berkas .mokuro katut gambar kacana.",
+ "This archive has no .mokuro file inside.": "Arsip ieu teu ngandung berkas .mokuro di jerona.",
+ "Pick one .mokuro file with its page images.": "Pilih hiji berkas .mokuro katut gambar kacana.",
+ "Pick one .mokuro file with PNG, JPG or WebP page images, or one ZIP or CBZ.": "Pilih hiji berkas .mokuro katut gambar kaca PNG, JPG, atawa WebP, atawa hiji ZIP atawa CBZ.",
  "Pick one PDF, or one or more PNG, JPG or WebP page images.": "Pilih hiji PDF, atanapi gambar kaca PNG, JPG, atanapi WebP.",
  "AI reading takes up to {count} pages at a time.": "AI maca dugi ka {count} kaca sakaligus.",
  "Choose the comic file first.": "Pilih heula berkas komikna.",
+ "Fix the missing or duplicate pages before adding this comic.": "Benerkeun kaca nu leungit atawa duplikat saacanna nambahkeun komik ieu.",
  "Choose the pages first.": "Pilih heula kacana.",
  "Enter a title.": "Tuliskeun judul.",
  "Enter a chapter number from 1 to 9999.": "Tuliskeun nomer bab ti 1 dugi ka 9999.",
@@ -696,9 +724,17 @@
  "Show the pages": "Tembongkeun kaca",
  "Free and offline.": "Gratis sarta tiasa tanpa internét.",
  "Finds the words and translates them into this language: {language}. The pages go to KanaPanel and Google Gemini.": "Mendakan kecap sarta narjamahkeun kana basa ieu: {language}. Kaca bakal dikintun ka KanaPanel sarta Google Gemini.",
+ "Mokuro file": "Berkas Mokuro",
+ "A .mokuro file with its page images, or a ZIP or CBZ with both. Free and offline.": "Hiji berkas .mokuro katut gambar kacana, atawa berkas ZIP atawa CBZ nu ngandung duanana. Gratis tur bisa offline.",
  "An EPUB, CBZ, ZIP, Mokuro, or processed comic. Free and offline.": "Komik EPUB, CBZ, ZIP, Mokuro, atawa nu parantos diproses. Gratis sareng tiasa offline.",
  "A PDF needs AI, so “Read with AI” is now chosen.": "PDF peryogi AI, janten ‘Maca nganggo AI’ parantos dipilih.",
  "AI conversions left: {remaining}": "Sésa konversi AI: {remaining}",
+ "Mokuro file and page images": "Berkas Mokuro jeung gambar kaca",
+ "Choose a .mokuro file, a ZIP or CBZ, or its page images": "Pilih berkas .mokuro, berkas ZIP atawa CBZ, atawa gambar kacana",
+ "Page mapping": "Pamaduan kaca",
+ "Missing pages": "Kaca nu leungit",
+ "Duplicate pages": "Kaca duplikat",
+ "Mismatched pages": "Kaca teu loyog",
  "Only add comics you own or have permission to use.": "Mung nambihan komik kagungan nyalira atanapi anu parantos kenging idin.",
  "Reading the pages. This can take a minute...": "Nuju maca kaca. Ieu tiasa sakedap...",
  "Add comic": "Tambahkeun komik",
@@ -808,6 +844,13 @@
  "Another moderation or safety concern.": "Masalah moderasi atawa kaamanan séjénna.",
  "Please select a valid report reason.": "Mangga pilih alesan laporan anu leres.",
  "Please provide a brief description (at least 5 characters).": "Mangga lebetkeun katerangan pondok (sahenteuna 5 aksara).",
+ "This is not a Mokuro file.": "Ieu sanès berkas Mokuro.",
+ "This Mokuro file has no pages list.": "Berkas Mokuro ieu teu ngabogaan daptar kaca.",
+ "This Mokuro file has a page with a damaged block list.": "Berkas Mokuro ieu ngabogaan kaca kalawan daptar blok nu ruksak.",
+ "A Mokuro page image is missing, so this volume cannot be imported.": "Gambar kaca Mokuro leungit, jadi jilid ieu teu bisa diimpor.",
+ "This Mokuro volume has duplicated pages, so it cannot be imported.": "Jilid Mokuro ieu miboga kaca anu duplikat, jadi teu bisa diimpor.",
+ "A page image is missing from this Mokuro file.": "Aya gambar kaca anu leungit tina berkas Mokuro ieu.",
+ "This page has no recorded image size, so its text boxes cannot be written.": "Kaca ieu teu boga catetan ukuran gambar, jadi kotak téksna teu bisa ditulis.",
  "Ep. {episode} (#{number})": "Ép. {episode} (#{number})",
  "Ep. {episode}": "Ép. {episode}",
  "Extra #{number}": "Tambahan #{number}",
@@ -829,7 +872,6 @@
  "An image is missing: {file}": "Gambar ieu leungit: {file}",
  "Panel {panelNumber} has damaged text: {file}": "Panel {panelNumber} ngagaduhan téks anu ruksak: {file}",
  "Panel {panelNumber} is damaged: {file}": "Panel {panelNumber} ruksak: {file}",
- "This Mokuro file has no pages.": "Berkas Mokuro ieu teu aya kancaan.",
  "This CBZ has no page images.": "Berkas CBZ ieu teu aya gambar kacaan.",
  "The Mokuro file is damaged.": "Berkas Mokuro ruksak.",
  "This EPUB has no readable book package.": "EPUB ieu teu gaduh pakét buku anu tiasa dibaca.",
@@ -994,18 +1036,5 @@
  "The Cat on a Windy Day": "Ucing dina Poé Gelebug Angin",
  "Momo’s Day": "Poéan Momo",
  "Camping on the Mountain": "Kémahing di Gunung",
- "Momo at the Café": "Momo di Kafe",
- "{count} minutes": {
-  "other": "{count} menit"
- },
- "Reading guide for {title}": "Pituduh maca pikeun {title}",
- "Reading guide": "Pituduh maca",
- "A gentle first read": "Aos munggaran anu gampang",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Taksiran éditor: cocog pikeun pamula. Conto ieu nganggo kalimah pondok sapopoé, “{sample}”, sareng bab ieu ngandung {panels}.",
- "One short chapter, about {time}": "Hiji bab pondok, sakitar {time}",
- "Reading aids are available in the chapter": "Alat bantu maca sayogi dina bab ieu",
- "Read the dialogue alongside the panel descriptions": "Baca paguneman bareng jeung déskripsi panelna",
- "This sample is unavailable right now.": "Conto ieu henteu sayogi ayeuna.",
- "Loading the first panel...": "Ngamuat panel munggaran...",
- "Read this comic": "Baca komik ieu"
+ "Momo at the Café": "Momo di Kafe"
 }

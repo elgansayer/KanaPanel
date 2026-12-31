@@ -28,6 +28,10 @@ export interface DialogueEntry {
   tokens?: WordToken[];
   /** Panel-relative normalized `[ymin, xmin, ymax, xmax]` (0..1000) for tappable speech-bubble overlays. */
   bbox?: NormalizedBox2D;
+  /** True when the text is set vertically, as in a Mokuro block. */
+  vertical?: boolean;
+  /** Source OCR box in page pixels `[x1, y1, x2, y2]`, from a Mokuro file. */
+  mokuro_box?: [number, number, number, number];
   /** True for a line a reader corrected or typed, false or missing for OCR output. */
   reader_edited?: boolean;
   /** True for a speech bubble a reader added because OCR missed it. */
@@ -57,6 +61,9 @@ export interface PanelData {
   is_panel_cut?: boolean;
   /** The whole page this came from, set while its text could not be read yet so it can be tried again. */
   uncut_image_url?: string;
+  /** Pixel size of the source page image, from a Mokuro file. */
+  img_width?: number;
+  img_height?: number;
 }
 
 export interface ChapterData {

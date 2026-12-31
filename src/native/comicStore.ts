@@ -127,35 +127,48 @@ export function moveGuestComics(profileId: string): Promise<string[]> {
   return inTurn(() => moveProfileComics(disk, GUEST_PROFILE_ID, profileId));
 }
 
-async function saveChapter(profileId: string, meta: ComicMeta, chapter: ChapterData): Promise<SavedComic> {
+/** Saves a chapter's data and manifest entry through any ComicFiles disk. */
+export async function saveChapterWith(
+  files: ComicFiles,
+  profileId: string,
+  meta: ComicMeta,
+  chapter: ChapterData
+): Promise<SavedComic> {
   const folder = comicFolder(profileId, meta.slug);
   const dataRel = `${folder}/${safeSegment(chapter.chapter_id)}/data.json`;
-  await writeText(dataRel, JSON.stringify(chapter));
+  await files.write(dataRel, JSON.stringify(chapter));
   const manifest = mergeChapterIntoManifest(
-    await readManifest(disk, folder).catch(() => null), // Adding the comic again repairs a damaged one
+    await readManifest(files, folder).catch(() => null), // Adding the comic again repairs a damaged one
     meta,
     chapter,
     `${DEVICE_PREFIX}${dataRel}`
   );
-  await writeManifest(disk, folder, manifest);
+  await writeManifest(files, folder, manifest);
   return { series: buildSeriesEntry(profileId, meta, manifest), manifest, chapter };
+}
+
+async function saveChapter(profileId: string, meta: ComicMeta, chapter: ChapterData): Promise<SavedComic> {
+  return saveChapterWith(disk, profileId, meta, chapter);
+}
+
+/** Saves a changed chapter over its old copy through any ComicFiles disk. */
+export async function replaceChapterWith(files: ComicFiles, chapter: ChapterData, dataUrl: string): Promise<void> {
+  const dataRel = dataUrl.slice(DEVICE_PREFIX.length);
+  await files.write(dataRel, JSON.stringify(chapter));
+  const folder = dataRel.split('/').slice(0, 2).join('/');
+  const manifest = await readManifest(files, folder);
+  if (!manifest) return;
+  await writeManifest(files, folder, {
+    ...manifest,
+    chapters: manifest.chapters.map((c) =>
+      c.chapter_id === chapter.chapter_id ? { ...c, panel_count: chapter.panels.length } : c
+    ),
+  });
 }
 
 /** Saves a changed chapter over its old copy. */
 export function replaceChapter(chapter: ChapterData, dataUrl: string): Promise<void> {
-  return inTurn(async () => {
-    const dataRel = dataUrl.slice(DEVICE_PREFIX.length);
-    await writeText(dataRel, JSON.stringify(chapter));
-    const folder = dataRel.split('/').slice(0, 2).join('/');
-    const manifest = await readManifest(disk, folder);
-    if (!manifest) return;
-    await writeManifest(disk, folder, {
-      ...manifest,
-      chapters: manifest.chapters.map((c) =>
-        c.chapter_id === chapter.chapter_id ? { ...c, panel_count: chapter.panels.length } : c
-      ),
-    });
-  });
+  return inTurn(() => replaceChapterWith(disk, chapter, dataUrl));
 }
 
 function extensionOf(name: string): string {

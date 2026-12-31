@@ -454,6 +454,9 @@
  "{count} chapters": {
   "other": "{count}チャプター"
  },
+ "{count} minutes": {
+  "other": "{count}分"
+ },
  "Looking for chapters. Found: {count}": "チャプターを検索中。検出数: {count}",
  "Could not look for chapters: {error}": "チャプターを検索できませんでした: {error}",
  "Chapters read: {read} of {count}": "読了チャプター: {read} / {count}",
@@ -466,6 +469,16 @@
  "Shared by other readers": "他の読者が共有した作品",
  "Show more shared comics": "共有されたマンガをもっと表示",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "マンガの著作権は作者および出版社に帰属します。作者情報や元のページへのリンクは、マンガの<strong>詳細</strong>（…）から確認できます。",
+ "Reading guide for {title}": "{title}の読書ガイド",
+ "Reading guide": "読書ガイド",
+ "A gentle first read": "はじめての読書にもおすすめ",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "難易度の目安：初心者向け。「{sample}」のような身近なセリフがあり、チャプターは{panels}で構成されています。",
+ "One short chapter, about {time}": "短いチャプター1つ（約{time}）",
+ "Reading aids are available in the chapter": "チャプター内で読書サポート機能を利用できます",
+ "Read the dialogue alongside the panel descriptions": "コマの状況説明と一緒にセリフを読む",
+ "This sample is unavailable right now.": "このサンプルは現在利用できません。",
+ "Loading the first panel...": "最初のコマを読み込み中...",
+ "Read this comic": "このマンガを読む",
  "Your monthly plan could not be changed now. Please try again.": "月額プランを変更できませんでした。もう一度お試しください。",
  "Monthly plan": "月額プラン",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "ご利用中のプランは{date}に終了します。追加料金は発生せず、お持ちの変換枠はそのまま残ります。",
@@ -617,6 +630,7 @@
  "Choose comic files": "マンガファイルを選択",
  "Direct HTTPS file URL": "ファイルの直接HTTPS URL",
  "Open file": "ファイルを開く",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "アップロード準備完了: {count} 件（JSON: {json}、画像: {images}）",
  "Upload method": "アップロード方法",
  "PDF or images": "PDFまたは画像",
  "Processed comic": "処理済みマンガ",
@@ -664,7 +678,6 @@
  "Select a comic archive or processed files": "マンガのアーカイブまたは処理済みファイルを選択",
  "Choose a folder": "フォルダーを選択",
  "Choose an archive or chapter files": "アーカイブまたはチャプターファイルを選択",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "アップロード準備完了: {count} 件（JSON: {json}、画像: {images}）",
  "Share with other readers": "ほかの読者と共有する",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "すべての読者にこのマンガを公開します（表示名、原作者のクレジット、出典リンクが表示されます。メールアドレスは公開されません）。アップロードした作品はいつでも削除でき、コミュニティによる著作権や安全性の問題の報告も受け付けます。",
  "Sign in with Google to add comics.": "マンガを追加するにはGoogleでログインしてください。",
@@ -676,15 +689,30 @@
  "Convert (uses 1 conversion)": "変換する（1回分使用）",
  "Add comic (free)": "マンガを追加（無料）",
  "This text is only in English.": "このテキストは英語のみです。",
+ "{count} Mokuro pages found": {
+  "other": "モクロのページが{count}ページ見つかりました"
+ },
  "{count} chapters found": {
   "other": "{count}個のチャプターが見つかりました"
  },
  "{count} files chosen": {
   "other": "{count}個のファイルを選択しました"
  },
+ "{count} page images matched": {
+  "other": "{count}枚のページ画像が一致しました"
+ },
+ "matched": "一致",
+ "mismatched": "不一致",
+ "duplicate": "重複",
+ "missing": "不足",
+ "Pick one ZIP or CBZ, or one .mokuro file with its page images.": "ZIPファイルまたはCBZファイル、あるいはモクロファイルと各ページの画像を選択してください。",
+ "This archive has no .mokuro file inside.": "このアーカイブ内にモクロファイルがありません。",
+ "Pick one .mokuro file with its page images.": "モクロファイルと各ページの画像を選択してください。",
+ "Pick one .mokuro file with PNG, JPG or WebP page images, or one ZIP or CBZ.": "モクロファイルとPNG、JPG、WebP形式のページ画像、またはZIPやCBZを選択してください。",
  "Pick one PDF, or one or more PNG, JPG or WebP page images.": "PDFを1点、またはPNG、JPG、WebPのページ画像を選択してください。",
  "AI reading takes up to {count} pages at a time.": "AI読み込みは一度に最大{count}ページまでです。",
  "Choose the comic file first.": "先にマンガのファイルを選択してください。",
+ "Fix the missing or duplicate pages before adding this comic.": "マンガを追加する前に、不足しているページや重複しているページを修正してください。",
  "Choose the pages first.": "先にページ画像を選択してください。",
  "Enter a title.": "タイトルを入力してください。",
  "Enter a chapter number from 1 to 9999.": "1〜9999のチャプター番号を入力してください。",
@@ -696,9 +724,17 @@
  "Show the pages": "そのまま表示する",
  "Free and offline.": "無料・オフライン対応。",
  "Finds the words and translates them into this language: {language}. The pages go to KanaPanel and Google Gemini.": "文字を検出して次の言語に翻訳します: {language}。ページ画像はKanaPanelとGoogle Geminiに送信されます。",
+ "Mokuro file": "モクロファイル",
+ "A .mokuro file with its page images, or a ZIP or CBZ with both. Free and offline.": "モクロファイルとページ画像、または両方を含むZIPやCBZ。無料かつオフラインで利用できます。",
  "An EPUB, CBZ, ZIP, Mokuro, or processed comic. Free and offline.": "EPUB、CBZ、ZIP、Mokuro、または処理済みのマンガ。無料でオフラインでも利用可能。",
  "A PDF needs AI, so “Read with AI” is now chosen.": "PDFにはAIが必要なため、「AIで読む」が選択されました。",
  "AI conversions left: {remaining}": "AI変換の残り: {remaining}回",
+ "Mokuro file and page images": "モクロファイルとページ画像",
+ "Choose a .mokuro file, a ZIP or CBZ, or its page images": "モクロファイル、ZIP、CBZ、またはページ画像を選択",
+ "Page mapping": "ページの対応付け",
+ "Missing pages": "不足しているページ",
+ "Duplicate pages": "重複しているページ",
+ "Mismatched pages": "一致しないページ",
  "Only add comics you own or have permission to use.": "ご自身が所有しているか、利用許可を得ているマンガのみを追加してください。",
  "Reading the pages. This can take a minute...": "ページを読み込んでいます。少々お待ちください...",
  "Add comic": "マンガを追加",
@@ -808,6 +844,13 @@
  "Another moderation or safety concern.": "その他の管理・安全上の懸念事項。",
  "Please select a valid report reason.": "通報の理由を選択してください。",
  "Please provide a brief description (at least 5 characters).": "簡単な説明を入力してください（5文字以上）。",
+ "This is not a Mokuro file.": "これはモクロファイルではありません。",
+ "This Mokuro file has no pages list.": "このモクロファイルにはページリストがありません。",
+ "This Mokuro file has a page with a damaged block list.": "このMokuroファイルにはブロックリストが破損しているページがあります。",
+ "A Mokuro page image is missing, so this volume cannot be imported.": "Mokuroページの画像が見つからないため、この巻をインポートできません。",
+ "This Mokuro volume has duplicated pages, so it cannot be imported.": "このMokuroの巻には重複するページがあるため、インポートできません。",
+ "A page image is missing from this Mokuro file.": "このMokuroファイルにはページ画像が見つかりません。",
+ "This page has no recorded image size, so its text boxes cannot be written.": "このページには画像のサイズが記録されていないため、テキストボックスを書き込めません。",
  "Ep. {episode} (#{number})": "第{episode}話（#{number}）",
  "Ep. {episode}": "第{episode}話",
  "Extra #{number}": "番外編 #{number}",
@@ -829,7 +872,6 @@
  "An image is missing: {file}": "画像が見つかりません：{file}",
  "Panel {panelNumber} has damaged text: {file}": "コマ {panelNumber}のテキストが破損しています：{file}",
  "Panel {panelNumber} is damaged: {file}": "コマ {panelNumber}が破損しています：{file}",
- "This Mokuro file has no pages.": "このモクロファイルにはページがありません。",
  "This CBZ has no page images.": "このCBZにはページ画像がありません。",
  "The Mokuro file is damaged.": "Mokuroファイルが破損しています。",
  "This EPUB has no readable book package.": "このEPUBには読み込める書籍パッケージが含まれていません。",
@@ -994,18 +1036,5 @@
  "The Cat on a Windy Day": "かぜの ひの ねこ",
  "Momo’s Day": "モモの いちにち",
  "Camping on the Mountain": "山でのキャンプ",
- "Momo at the Café": "もものカフェ",
- "{count} minutes": {
-  "other": "{count}分"
- },
- "Reading guide for {title}": "{title}の読書ガイド",
- "Reading guide": "読書ガイド",
- "A gentle first read": "はじめての読書にもおすすめ",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "難易度の目安：初心者向け。「{sample}」のような身近なセリフがあり、チャプターは{panels}で構成されています。",
- "One short chapter, about {time}": "短いチャプター1つ（約{time}）",
- "Reading aids are available in the chapter": "チャプター内で読書サポート機能を利用できます",
- "Read the dialogue alongside the panel descriptions": "コマの状況説明と一緒にセリフを読む",
- "This sample is unavailable right now.": "このサンプルは現在利用できません。",
- "Loading the first panel...": "最初のコマを読み込み中...",
- "Read this comic": "このマンガを読む"
+ "Momo at the Café": "もものカフェ"
 }

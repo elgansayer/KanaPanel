@@ -454,6 +454,9 @@
  "{count} chapters": {
   "other": "{count} 個章節"
  },
+ "{count} minutes": {
+  "other": "{count} 分鐘"
+ },
  "Looking for chapters. Found: {count}": "正在尋找章節。已找到：{count}",
  "Could not look for chapters: {error}": "無法尋找章節：{error}",
  "Chapters read: {read} of {count}": "已讀章節：{read} / {count}",
@@ -466,6 +469,16 @@
  "Shared by other readers": "其他讀者分享的漫畫",
  "Show more shared comics": "顯示更多分享的漫畫",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "漫畫版權歸原作者及出版商所有。開啟漫畫上的<strong>更多</strong>（…）可查看作者資訊與原文連結。",
+ "Reading guide for {title}": "《{title}》閱讀導引",
+ "Reading guide": "閱讀導引",
+ "A gentle first read": "輕鬆入門初讀",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "編輯推薦：適合初學者。範例包含簡短的日常對話「{sample}」，本章共有 {panels}。",
+ "One short chapter, about {time}": "短篇章節，約需 {time}",
+ "Reading aids are available in the chapter": "本章提供閱讀輔助功能",
+ "Read the dialogue alongside the panel descriptions": "配合分鏡畫面描述閱讀對話",
+ "This sample is unavailable right now.": "目前無法載入此範例。",
+ "Loading the first panel...": "正在載入第一個分鏡…",
+ "Read this comic": "閱讀這本漫畫",
  "Your monthly plan could not be changed now. Please try again.": "目前無法變更您的月費方案，請再試一次。",
  "Monthly plan": "月費方案",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "您的方案將於 {date} 結束。您無須再支付任何費用，並可保留目前剩餘的轉換額度。",
@@ -617,6 +630,7 @@
  "Choose comic files": "選擇漫畫檔案",
  "Direct HTTPS file URL": "直接 HTTPS 檔案網址",
  "Open file": "開啟檔案",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "準備上傳的檔案：{count} 個（JSON：{json}，圖片：{images}）",
  "Upload method": "上傳方式",
  "PDF or images": "PDF 或圖片",
  "Processed comic": "已處理的漫畫",
@@ -664,7 +678,6 @@
  "Select a comic archive or processed files": "選取漫畫壓縮檔或已處理的檔案",
  "Choose a folder": "選擇資料夾",
  "Choose an archive or chapter files": "選擇壓縮檔或章節檔案",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "準備上傳的檔案：{count} 個（JSON：{json}，圖片：{images}）",
  "Share with other readers": "與其他讀者分享",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "將此漫畫公開給所有讀者（會顯示您的暱稱、原作者署名及來源連結，絕不會公開您的電子郵件）。您可以隨時刪除自己上傳的內容，社群成員也可以回報版權或安全性問題。",
  "Sign in with Google to add comics.": "使用 Google 登入以新增漫畫。",
@@ -676,15 +689,30 @@
  "Convert (uses 1 conversion)": "轉換（消耗 1 次轉換）",
  "Add comic (free)": "新增漫畫（免費）",
  "This text is only in English.": "此文字僅提供英文。",
+ "{count} Mokuro pages found": {
+  "other": "找到 {count} 頁漫畫辨識資料"
+ },
  "{count} chapters found": {
   "other": "找到 {count} 個章節"
  },
  "{count} files chosen": {
   "other": "已選取 {count} 個檔案"
  },
+ "{count} page images matched": {
+  "other": "已比對 {count} 張頁面圖片"
+ },
+ "matched": "已相符",
+ "mismatched": "不相符",
+ "duplicate": "重複",
+ "missing": "缺失",
+ "Pick one ZIP or CBZ, or one .mokuro file with its page images.": "請選擇一個 ZIP 或 CBZ 檔，或一個 .mokuro 檔案及其頁面圖片。",
+ "This archive has no .mokuro file inside.": "此壓縮檔內沒有 .mokuro 檔案。",
+ "Pick one .mokuro file with its page images.": "請選擇一個 .mokuro 檔案及其頁面圖片。",
+ "Pick one .mokuro file with PNG, JPG or WebP page images, or one ZIP or CBZ.": "請選擇一個 .mokuro 檔案與 PNG、JPG 或 WebP 頁面圖片，或選擇一個 ZIP 或 CBZ 檔。",
  "Pick one PDF, or one or more PNG, JPG or WebP page images.": "選取 1 個 PDF，或一張以上的 PNG、JPG 或 WebP 頁面圖片。",
  "AI reading takes up to {count} pages at a time.": "AI 一次最多可讀取 {count} 頁。",
  "Choose the comic file first.": "請先選取漫畫檔案。",
+ "Fix the missing or duplicate pages before adding this comic.": "新增此漫畫前，請先修正缺頁或重複頁面問題。",
  "Choose the pages first.": "請先選取頁面。",
  "Enter a title.": "請輸入標題。",
  "Enter a chapter number from 1 to 9999.": "請輸入章節編號（1 到 9999）。",
@@ -696,9 +724,17 @@
  "Show the pages": "直接顯示頁面",
  "Free and offline.": "免費且可離線使用。",
  "Finds the words and translates them into this language: {language}. The pages go to KanaPanel and Google Gemini.": "辨識文字並翻譯為：{language}。頁面將傳送至 KanaPanel 與 Google Gemini。",
+ "Mokuro file": "Mokuro 檔案",
+ "A .mokuro file with its page images, or a ZIP or CBZ with both. Free and offline.": "一個 .mokuro 檔案及其頁面圖片，或包含兩者的 ZIP 或 CBZ 檔。免費且可離線使用。",
  "An EPUB, CBZ, ZIP, Mokuro, or processed comic. Free and offline.": "EPUB、CBZ、ZIP、Mokuro 或已處理的漫畫。免費且支援離線使用。",
  "A PDF needs AI, so “Read with AI” is now chosen.": "PDF 檔案需使用 AI 處理，已自動選取「使用 AI 閱讀」。",
  "AI conversions left: {remaining}": "剩餘 AI 轉換次數：{remaining}",
+ "Mokuro file and page images": "漫畫辨識檔與頁面圖片",
+ "Choose a .mokuro file, a ZIP or CBZ, or its page images": "選擇 .mokuro 檔案、ZIP 或 CBZ，或其頁面圖片",
+ "Page mapping": "頁面對應",
+ "Missing pages": "缺頁",
+ "Duplicate pages": "重複頁面",
+ "Mismatched pages": "未配對的頁面",
  "Only add comics you own or have permission to use.": "請僅新增您擁有或已獲得授權使用的漫畫。",
  "Reading the pages. This can take a minute...": "正在辨識頁面內容，可能需要一分鐘…",
  "Add comic": "新增漫畫",
@@ -808,6 +844,13 @@
  "Another moderation or safety concern.": "其他審核或安全問題。",
  "Please select a valid report reason.": "請選擇有效的檢舉原因。",
  "Please provide a brief description (at least 5 characters).": "請提供簡短描述（至少 5 個字元）。",
+ "This is not a Mokuro file.": "這不是有效的 Mokuro 檔案。",
+ "This Mokuro file has no pages list.": "此 Mokuro 檔案內沒有頁面清單。",
+ "This Mokuro file has a page with a damaged block list.": "此 Mokuro 檔案中有一頁的區塊清單已損毀。",
+ "A Mokuro page image is missing, so this volume cannot be imported.": "缺少 Mokuro 頁面圖片，無法匯入此卷。",
+ "This Mokuro volume has duplicated pages, so it cannot be imported.": "此 Mokuro 卷包含重複頁面，無法匯入。",
+ "A page image is missing from this Mokuro file.": "此 Mokuro 檔案缺少頁面圖片。",
+ "This page has no recorded image size, so its text boxes cannot be written.": "此頁面未記錄圖片尺寸，無法寫入文字框。",
  "Ep. {episode} (#{number})": "第 {episode} 話（#{number}）",
  "Ep. {episode}": "第 {episode} 話",
  "Extra #{number}": "番外篇 #{number}",
@@ -829,7 +872,6 @@
  "An image is missing: {file}": "缺少圖片：{file}",
  "Panel {panelNumber} has damaged text: {file}": "分鏡 {panelNumber} 的文字已損毀：{file}",
  "Panel {panelNumber} is damaged: {file}": "分鏡 {panelNumber} 已損毀：{file}",
- "This Mokuro file has no pages.": "此 Mokuro 檔案沒有任何頁面。",
  "This CBZ has no page images.": "此 CBZ 檔案中沒有頁面圖片。",
  "The Mokuro file is damaged.": "Mokuro 檔案已損毀。",
  "This EPUB has no readable book package.": "此 EPUB 中找不到可讀取的書籍封裝檔案。",
@@ -994,18 +1036,5 @@
  "The Cat on a Windy Day": "起風天的貓咪",
  "Momo’s Day": "桃桃的一天",
  "Camping on the Mountain": "高山露營",
- "Momo at the Café": "桃桃在咖啡館",
- "{count} minutes": {
-  "other": "{count} 分鐘"
- },
- "Reading guide for {title}": "《{title}》閱讀導引",
- "Reading guide": "閱讀導引",
- "A gentle first read": "輕鬆入門初讀",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "編輯推薦：適合初學者。範例包含簡短的日常對話「{sample}」，本章共有 {panels}。",
- "One short chapter, about {time}": "短篇章節，約需 {time}",
- "Reading aids are available in the chapter": "本章提供閱讀輔助功能",
- "Read the dialogue alongside the panel descriptions": "配合分鏡畫面描述閱讀對話",
- "This sample is unavailable right now.": "目前無法載入此範例。",
- "Loading the first panel...": "正在載入第一個分鏡…",
- "Read this comic": "閱讀這本漫畫"
+ "Momo at the Café": "桃桃在咖啡館"
 }
