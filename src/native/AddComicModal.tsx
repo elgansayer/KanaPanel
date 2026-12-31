@@ -53,13 +53,14 @@ interface MokuroDraft {
 
 interface AddComicModalProps {
   initialMethod: Method;
+  relink?: { title: string; chapterNumber: number };
   profileId: string;
   isSignedIn: boolean;
   /** What the lines are translated into. */
   readerLanguage: string;
   onSignIn: () => void;
   onReadFromLink: (url: string, englishTitle: string) => Promise<void>;
-  onSaved: (comic: SavedComic) => Promise<void>;
+  onSaved: (comic: SavedComic, uploadToAccount?: boolean) => Promise<void>;
   onClose: () => void;
 }
 
@@ -97,6 +98,7 @@ const showMessage = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'cen
 
 export const AddComicModal: React.FC<AddComicModalProps> = ({
   initialMethod,
+  relink,
   profileId,
   isSignedIn,
   readerLanguage,
@@ -114,10 +116,10 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
   const [files, setFiles] = useState<File[]>([]);
   const [processed, setProcessed] = useState<ProcessedComic | null>(null);
   const [mokuro, setMokuro] = useState<MokuroDraft | null>(null);
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(relink?.title ?? '');
   const [author, setAuthor] = useState('');
   /** Null until the reader types a number: then the next free one is used. */
-  const [typedChapter, setChapter] = useState<string | null>(null);
+  const [typedChapter, setChapter] = useState<string | null>(relink ? String(relink.chapterNumber) : null);
   const [comics, setComics] = useState<DeviceComics>(() => new Map());
   /** Chapters that would be replaced, for the title and number that were in the form. */
   const [conflict, setConflict] = useState<{ form: string; chapters: number[] } | null>(null);
@@ -125,6 +127,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pdfNote, setPdfNote] = useState(false);
+  const [uploadPlainToAccount, setUploadPlainToAccount] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -485,7 +488,8 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
             )
           : method === 'ai'
           ? await convert(meta)
-          : await savePlainComic(profileId, meta, files)
+          : await savePlainComic(profileId, meta, files),
+        !relink && (method !== 'plain' || uploadPlainToAccount)
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : t('The comic could not be added.'));
@@ -539,6 +543,22 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
         </form>
       </details>
       <form onSubmit={submit} className="space-y-5">
+        {relink && (
+          <p role="status" className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
+            {t('Choose the missing chapter pages again in the same order as before. They will be saved on this device.')}
+          </p>
+        )}
+        {isSignedIn && method === 'plain' && !relink && (
+          <label className="flex items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              checked={uploadPlainToAccount}
+              onChange={(event) => setUploadPlainToAccount(event.target.checked)}
+              className="mt-1 w-5 h-5 shrink-0"
+            />
+            <span>{t('Save a copy to my account so this comic is available on my other devices.')}</span>
+          </label>
+        )}
         <fieldset className="space-y-2.5" disabled={busy}>
           <legend className="sr-only">{t('How do you want to read it?')}</legend>
           {(
@@ -689,6 +709,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
               <span className="text-base font-bold">{t('Title')}</span>
               <input
                 value={title}
+                readOnly={Boolean(relink)}
                 onChange={(e) => {
                   autoTitleRef.current = false;
                   setTitle(e.target.value);
@@ -717,6 +738,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
                   <span className="text-base font-bold">{t('Chapter')}</span>
                   <input
                     value={chapter}
+                    readOnly={Boolean(relink)}
                     onChange={(e) => setChapter(e.target.value)}
                     inputMode="numeric"
                     disabled={busy}
