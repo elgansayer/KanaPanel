@@ -79,6 +79,8 @@
  "Loading pipeline guide...": "Đang tải hướng dẫn quy trình...",
  "Loading Language Island...": "Đang tải Từ vựng của tôi...",
  "Opening your comics...": "Đang mở truyện của bạn...",
+ "Return to pages": "Quay lại trang",
+ "Chapter transcript": "Bản ghi lời thoại chương",
  "Loading {title}. Chapters found so far: {count}. Last one: {last}": "Đang tải {title}. Đã tìm thấy {count} chương. Chương mới nhất: {last}",
  "Converting...": "Đang chuyển đổi...",
  "Read with AI": "Đọc cùng AI",
@@ -276,6 +278,9 @@
  "Mark chapter {chapterNumber} as read": "Đánh dấu chương {chapterNumber} là đã đọc",
  "Loading more chapters...": "Đang tải thêm chương...",
  "Show more chapters": "Hiển thị thêm chương",
+ "Search this chapter": "Tìm kiếm trong chương này",
+ "No matching lines": "Không tìm thấy lời thoại phù hợp",
+ "Page {pageNumber}, panel {panelNumber}": "Trang {pageNumber}, khung hình {panelNumber}",
  "The comic could not be deleted. Please try again.": "Không thể xóa truyện tranh. Vui lòng thử lại.",
  "About {englishTitle}": "Giới thiệu về {englishTitle}",
  "Author:": "Tác giả:",
@@ -454,6 +459,9 @@
  "{count} chapters": {
   "other": "{count} chương"
  },
+ "{count} minutes": {
+  "other": "{count} phút"
+ },
  "Looking for chapters. Found: {count}": "Đang tìm các chương. Đã tìm thấy: {count}",
  "Could not look for chapters: {error}": "Không thể tìm các chương: {error}",
  "Chapters read: {read} of {count}": "Số chương đã đọc: {read} trên {count}",
@@ -466,6 +474,16 @@
  "Shared by other readers": "Được chia sẻ bởi độc giả khác",
  "Show more shared comics": "Xem thêm truyện được chia sẻ",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Truyện tranh thuộc quyền sở hữu của tác giả và nhà xuất bản. Mở <strong>Thêm</strong> (…) trên truyện tranh để xem tác giả và liên kết đến trang gốc.",
+ "Reading guide for {title}": "Hướng dẫn đọc cho {title}",
+ "Reading guide": "Hướng dẫn đọc",
+ "A gentle first read": "Tập đọc mở đầu nhẹ nhàng",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Đánh giá biên tập: phù hợp cho người mới bắt đầu. Đoạn mẫu dùng câu ngắn hằng ngày, “{sample}”, và chương gồm {panels}.",
+ "One short chapter, about {time}": "Một chương ngắn, khoảng {time}",
+ "Reading aids are available in the chapter": "Có sẵn hỗ trợ đọc trong chương",
+ "Read the dialogue alongside the panel descriptions": "Đọc lời thoại kèm theo mô tả khung hình",
+ "This sample is unavailable right now.": "Đoạn mẫu này hiện không khả dụng.",
+ "Loading the first panel...": "Đang tải khung hình đầu tiên...",
+ "Read this comic": "Đọc truyện này",
  "Your monthly plan could not be changed now. Please try again.": "Không thể thay đổi gói hàng tháng lúc này. Vui lòng thử lại.",
  "Monthly plan": "Gói hàng tháng",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Gói của bạn sẽ kết thúc vào {date}. Bạn không phải trả thêm phí và vẫn giữ các lượt chuyển đổi hiện có.",
@@ -617,6 +635,7 @@
  "Choose comic files": "Chọn tệp truyện tranh",
  "Direct HTTPS file URL": "Đường liên kết tệp HTTPS trực tiếp",
  "Open file": "Mở tệp",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Tệp sẵn sàng tải lên: {count} (JSON: {json}, ảnh: {images})",
  "Upload method": "Phương thức tải lên",
  "PDF or images": "PDF hoặc hình ảnh",
  "Processed comic": "Truyện đã xử lý",
@@ -664,7 +683,6 @@
  "Select a comic archive or processed files": "Chọn tệp nén truyện tranh hoặc các tệp đã xử lý",
  "Choose a folder": "Chọn một thư mục",
  "Choose an archive or chapter files": "Chọn tệp lưu trữ hoặc tệp chương",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Tệp sẵn sàng tải lên: {count} (JSON: {json}, ảnh: {images})",
  "Share with other readers": "Chia sẻ với độc giả khác",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Hiển thị truyện này cho mọi độc giả (kèm tên hiển thị của bạn, ghi công tác giả gốc và liên kết nguồn — không bao giờ hiện email của bạn). Bạn có thể xóa bản tải lên của mình bất cứ lúc nào và các thành viên cộng đồng có thể báo cáo các vấn đề về bản quyền hoặc an toàn.",
  "Sign in with Google to add comics.": "Đăng nhập bằng Google để thêm truyện tranh.",
@@ -994,18 +1012,5 @@
  "The Cat on a Windy Day": "Chú mèo ngày lộng gió",
  "Momo’s Day": "Một ngày của Momo",
  "Camping on the Mountain": "Cắm trại trên núi",
- "Momo at the Café": "Momo tại quán cà phê",
- "{count} minutes": {
-  "other": "{count} phút"
- },
- "Reading guide for {title}": "Hướng dẫn đọc cho {title}",
- "Reading guide": "Hướng dẫn đọc",
- "A gentle first read": "Tập đọc mở đầu nhẹ nhàng",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Đánh giá biên tập: phù hợp cho người mới bắt đầu. Đoạn mẫu dùng câu ngắn hằng ngày, “{sample}”, và chương gồm {panels}.",
- "One short chapter, about {time}": "Một chương ngắn, khoảng {time}",
- "Reading aids are available in the chapter": "Có sẵn hỗ trợ đọc trong chương",
- "Read the dialogue alongside the panel descriptions": "Đọc lời thoại kèm theo mô tả khung hình",
- "This sample is unavailable right now.": "Đoạn mẫu này hiện không khả dụng.",
- "Loading the first panel...": "Đang tải khung hình đầu tiên...",
- "Read this comic": "Đọc truyện này"
+ "Momo at the Café": "Momo tại quán cà phê"
 }

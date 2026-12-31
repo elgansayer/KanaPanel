@@ -79,6 +79,8 @@
  "Loading pipeline guide...": "載入緊流程指南...",
  "Loading Language Island...": "載入緊我嘅生字...",
  "Opening your comics...": "開緊你嘅漫畫...",
+ "Return to pages": "返回頁面",
+ "Chapter transcript": "章節文字對白",
  "Loading {title}. Chapters found so far: {count}. Last one: {last}": "載入緊《{title}》。暫時搵到 {count} 個章節，最新係：{last}",
  "Converting...": "轉換緊...",
  "Read with AI": "用 AI 閱讀",
@@ -276,6 +278,9 @@
  "Mark chapter {chapterNumber} as read": "將第 {chapterNumber} 章標記為睇咗",
  "Loading more chapters...": "載入緊更多章節...",
  "Show more chapters": "顯示更多章節",
+ "Search this chapter": "搜尋呢一章",
+ "No matching lines": "搵唔到相符嘅對白",
+ "Page {pageNumber}, panel {panelNumber}": "第 {pageNumber} 頁，第 {panelNumber} 格",
  "The comic could not be deleted. Please try again.": "刪除唔到漫畫。請再試一次。",
  "About {englishTitle}": "關於 {englishTitle}",
  "Author:": "作者：",
@@ -454,6 +459,9 @@
  "{count} chapters": {
   "other": "{count} 個章節"
  },
+ "{count} minutes": {
+  "other": "{count} 分鐘"
+ },
  "Looking for chapters. Found: {count}": "搵緊章節。搵到：{count}",
  "Could not look for chapters: {error}": "搵唔到章節：{error}",
  "Chapters read: {read} of {count}": "已讀章節：{read} / {count}",
@@ -466,6 +474,16 @@
  "Shared by other readers": "其他讀者分享",
  "Show more shared comics": "顯示更多分享漫畫",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "漫畫版權歸原作者同出版社所有。撳漫畫嘅<strong>更多</strong>（…）可以睇作者資料同前往原網站連結。",
+ "Reading guide for {title}": "《{title}》閱讀指引",
+ "Reading guide": "閱讀指引",
+ "A gentle first read": "輕鬆入門初讀",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "編輯推薦：適合新手。試閱用咗一句簡短嘅日常句子「{sample}」，呢個章節共有 {panels}。",
+ "One short chapter, about {time}": "一個簡短章節，大約 {time}",
+ "Reading aids are available in the chapter": "章節內提供輔助閱讀功能",
+ "Read the dialogue alongside the panel descriptions": "一邊睇對話，一邊睇畫面描述",
+ "This sample is unavailable right now.": "暫時無法提供呢段試閱。",
+ "Loading the first panel...": "正在載入第一格……",
+ "Read this comic": "閱讀呢本漫畫",
  "Your monthly plan could not be changed now. Please try again.": "暫時無法更改你嘅月費計劃，請再試一次。",
  "Monthly plan": "月費計劃",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "你嘅計劃將會喺 {date} 結束。你唔使再畀錢，而現有嘅轉換次數亦會保留。",
@@ -617,6 +635,7 @@
  "Choose comic files": "揀選漫畫檔案",
  "Direct HTTPS file URL": "直接嘅 HTTPS 檔案網址",
  "Open file": "開啟檔案",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "準備好上載嘅檔案：{count}（JSON：{json}，圖片：{images}）",
  "Upload method": "上載方式",
  "PDF or images": "PDF 或圖片",
  "Processed comic": "整好嘅漫畫",
@@ -664,7 +683,6 @@
  "Select a comic archive or processed files": "選擇漫畫壓縮檔或者處理好嘅檔案",
  "Choose a folder": "揀資料夾",
  "Choose an archive or chapter files": "揀選壓縮檔或章節檔案",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "準備好上載嘅檔案：{count}（JSON：{json}，圖片：{images}）",
  "Share with other readers": "分享畀其他讀者",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "將呢部漫畫公開畀所有讀者睇（會顯示你嘅暱稱、原作者署名同來源連結——絕唔會顯示你嘅電郵地址）。你可以隨時刪除自己上載嘅內容，社群成員亦都可以舉報版權或不當內容問題。",
  "Sign in with Google to add comics.": "用 Google 登入嚟新增漫畫。",
@@ -994,18 +1012,5 @@
  "The Cat on a Windy Day": "大風日嘅貓咪",
  "Momo’s Day": "桃桃嘅一日",
  "Camping on the Mountain": "高山露營記",
- "Momo at the Café": "小桃喺咖啡室",
- "{count} minutes": {
-  "other": "{count} 分鐘"
- },
- "Reading guide for {title}": "《{title}》閱讀指引",
- "Reading guide": "閱讀指引",
- "A gentle first read": "輕鬆入門初讀",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "編輯推薦：適合新手。試閱用咗一句簡短嘅日常句子「{sample}」，呢個章節共有 {panels}。",
- "One short chapter, about {time}": "一個簡短章節，大約 {time}",
- "Reading aids are available in the chapter": "章節內提供輔助閱讀功能",
- "Read the dialogue alongside the panel descriptions": "一邊睇對話，一邊睇畫面描述",
- "This sample is unavailable right now.": "暫時無法提供呢段試閱。",
- "Loading the first panel...": "正在載入第一格……",
- "Read this comic": "閱讀呢本漫畫"
+ "Momo at the Café": "小桃喺咖啡室"
 }

@@ -79,6 +79,8 @@
  "Loading pipeline guide...": "パイプラインの案内を読み込み中...",
  "Loading Language Island...": "単語帳を読み込み中...",
  "Opening your comics...": "マイマンガを開いています...",
+ "Return to pages": "ページ一覧に戻る",
+ "Chapter transcript": "チャプターの文字起こし",
  "Loading {title}. Chapters found so far: {count}. Last one: {last}": "{title}を読み込み中。見つかったチャプター: {count}件。最新: {last}",
  "Converting...": "変換中...",
  "Read with AI": "AIで読む",
@@ -276,6 +278,9 @@
  "Mark chapter {chapterNumber} as read": "チャプター {chapterNumber} を既読にする",
  "Loading more chapters...": "チャプターを読み込み中...",
  "Show more chapters": "チャプターをもっと見る",
+ "Search this chapter": "このチャプター内を検索",
+ "No matching lines": "一致するセリフはありません",
+ "Page {pageNumber}, panel {panelNumber}": "{pageNumber}ページ、コマ {panelNumber}",
  "The comic could not be deleted. Please try again.": "マンガを削除できませんでした。もう一度お試しください。",
  "About {englishTitle}": "{englishTitle}について",
  "Author:": "作者:",
@@ -454,6 +459,9 @@
  "{count} chapters": {
   "other": "{count}チャプター"
  },
+ "{count} minutes": {
+  "other": "{count}分"
+ },
  "Looking for chapters. Found: {count}": "チャプターを検索中。検出数: {count}",
  "Could not look for chapters: {error}": "チャプターを検索できませんでした: {error}",
  "Chapters read: {read} of {count}": "読了チャプター: {read} / {count}",
@@ -466,6 +474,16 @@
  "Shared by other readers": "他の読者が共有した作品",
  "Show more shared comics": "共有されたマンガをもっと表示",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "マンガの著作権は作者および出版社に帰属します。作者情報や元のページへのリンクは、マンガの<strong>詳細</strong>（…）から確認できます。",
+ "Reading guide for {title}": "{title}の読書ガイド",
+ "Reading guide": "読書ガイド",
+ "A gentle first read": "はじめての読書にもおすすめ",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "難易度の目安：初心者向け。「{sample}」のような身近なセリフがあり、チャプターは{panels}で構成されています。",
+ "One short chapter, about {time}": "短いチャプター1つ（約{time}）",
+ "Reading aids are available in the chapter": "チャプター内で読書サポート機能を利用できます",
+ "Read the dialogue alongside the panel descriptions": "コマの状況説明と一緒にセリフを読む",
+ "This sample is unavailable right now.": "このサンプルは現在利用できません。",
+ "Loading the first panel...": "最初のコマを読み込み中...",
+ "Read this comic": "このマンガを読む",
  "Your monthly plan could not be changed now. Please try again.": "月額プランを変更できませんでした。もう一度お試しください。",
  "Monthly plan": "月額プラン",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "ご利用中のプランは{date}に終了します。追加料金は発生せず、お持ちの変換枠はそのまま残ります。",
@@ -617,6 +635,7 @@
  "Choose comic files": "マンガファイルを選択",
  "Direct HTTPS file URL": "ファイルの直接HTTPS URL",
  "Open file": "ファイルを開く",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "アップロード準備完了: {count} 件（JSON: {json}、画像: {images}）",
  "Upload method": "アップロード方法",
  "PDF or images": "PDFまたは画像",
  "Processed comic": "処理済みマンガ",
@@ -664,7 +683,6 @@
  "Select a comic archive or processed files": "マンガのアーカイブまたは処理済みファイルを選択",
  "Choose a folder": "フォルダーを選択",
  "Choose an archive or chapter files": "アーカイブまたはチャプターファイルを選択",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "アップロード準備完了: {count} 件（JSON: {json}、画像: {images}）",
  "Share with other readers": "ほかの読者と共有する",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "すべての読者にこのマンガを公開します（表示名、原作者のクレジット、出典リンクが表示されます。メールアドレスは公開されません）。アップロードした作品はいつでも削除でき、コミュニティによる著作権や安全性の問題の報告も受け付けます。",
  "Sign in with Google to add comics.": "マンガを追加するにはGoogleでログインしてください。",
@@ -994,18 +1012,5 @@
  "The Cat on a Windy Day": "かぜの ひの ねこ",
  "Momo’s Day": "モモの いちにち",
  "Camping on the Mountain": "山でのキャンプ",
- "Momo at the Café": "もものカフェ",
- "{count} minutes": {
-  "other": "{count}分"
- },
- "Reading guide for {title}": "{title}の読書ガイド",
- "Reading guide": "読書ガイド",
- "A gentle first read": "はじめての読書にもおすすめ",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "難易度の目安：初心者向け。「{sample}」のような身近なセリフがあり、チャプターは{panels}で構成されています。",
- "One short chapter, about {time}": "短いチャプター1つ（約{time}）",
- "Reading aids are available in the chapter": "チャプター内で読書サポート機能を利用できます",
- "Read the dialogue alongside the panel descriptions": "コマの状況説明と一緒にセリフを読む",
- "This sample is unavailable right now.": "このサンプルは現在利用できません。",
- "Loading the first panel...": "最初のコマを読み込み中...",
- "Read this comic": "このマンガを読む"
+ "Momo at the Café": "もものカフェ"
 }

@@ -79,6 +79,8 @@
  "Loading pipeline guide...": "파이프라인 안내 불러오는 중...",
  "Loading Language Island...": "단어장 불러오는 중...",
  "Opening your comics...": "내 만화 여는 중...",
+ "Return to pages": "페이지 목록으로 돌아가기",
+ "Chapter transcript": "이번 화 대사 목록",
  "Loading {title}. Chapters found so far: {count}. Last one: {last}": "{title} 불러오는 중. 지금까지 찾은 화: {count}개. 마지막 화: {last}",
  "Converting...": "변환 중...",
  "Read with AI": "AI로 읽기",
@@ -276,6 +278,9 @@
  "Mark chapter {chapterNumber} as read": "{chapterNumber}화를 읽음으로 표시",
  "Loading more chapters...": "화 더 불러오는 중...",
  "Show more chapters": "화 더 보기",
+ "Search this chapter": "이번 화에서 검색",
+ "No matching lines": "일치하는 대사 없음",
+ "Page {pageNumber}, panel {panelNumber}": "{pageNumber}페이지, {panelNumber}번째 컷",
  "The comic could not be deleted. Please try again.": "만화를 삭제할 수 없습니다. 다시 시도해 주세요.",
  "About {englishTitle}": "{englishTitle} 정보",
  "Author:": "작가:",
@@ -454,6 +459,9 @@
  "{count} chapters": {
   "other": "{count}개 화"
  },
+ "{count} minutes": {
+  "other": "{count}분"
+ },
  "Looking for chapters. Found: {count}": "화를 찾는 중입니다. 발견됨: {count}",
  "Could not look for chapters: {error}": "화를 찾을 수 없습니다: {error}",
  "Chapters read: {read} of {count}": "읽은 화: {read}/{count}",
@@ -466,6 +474,16 @@
  "Shared by other readers": "다른 독자가 공유한 만화",
  "Show more shared comics": "공유된 만화 더 보기",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "만화의 저작권은 작가 및 출판사에 있습니다. 작가 정보와 원본 링크는 만화의 <strong>더보기</strong>(…)에서 확인하세요.",
+ "Reading guide for {title}": "{title} 감상 안내",
+ "Reading guide": "감상 안내",
+ "A gentle first read": "처음 읽기 좋은 작품",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "난이도 평가: 초급자 맞춤. 미리보기에 “{sample}” 같은 짧은 일상 대화가 나오며, 이 화는 {panels}로 구성되어 있습니다.",
+ "One short chapter, about {time}": "짧은 단편 한 편, 약 {time}",
+ "Reading aids are available in the chapter": "이 화에서 읽기 보조 기능을 이용할 수 있습니다",
+ "Read the dialogue alongside the panel descriptions": "컷 설명과 함께 대사 읽기",
+ "This sample is unavailable right now.": "현재 미리보기를 이용할 수 없습니다.",
+ "Loading the first panel...": "첫 번째 컷 불러오는 중...",
+ "Read this comic": "이 만화 읽기",
  "Your monthly plan could not be changed now. Please try again.": "지금은 월간 플랜을 변경할 수 없습니다. 다시 시도해 주세요.",
  "Monthly plan": "월간 플랜",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "플랜이 {date}에 종료됩니다. 추가 요금은 발생하지 않으며, 보유 중인 변환 작업은 그대로 유지됩니다.",
@@ -617,6 +635,7 @@
  "Choose comic files": "만화 파일 선택",
  "Direct HTTPS file URL": "직접 연결되는 HTTPS 파일 URL",
  "Open file": "파일 열기",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "업로드할 파일 준비 완료: {count}개 (JSON: {json}, 이미지: {images})",
  "Upload method": "업로드 방식",
  "PDF or images": "PDF 또는 이미지",
  "Processed comic": "직접 변환한 만화",
@@ -664,7 +683,6 @@
  "Select a comic archive or processed files": "만화 압축 파일 또는 변환된 파일 선택",
  "Choose a folder": "폴더 선택",
  "Choose an archive or chapter files": "압축 파일 또는 화 파일 선택",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "업로드할 파일 준비 완료: {count}개 (JSON: {json}, 이미지: {images})",
  "Share with other readers": "다른 독자와 공유",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "모든 독자에게 이 만화를 공개합니다(표시 이름, 원작자 출처, 링크가 함께 표시되며 이메일은 절대 공개되지 않습니다). 업로드한 파일은 언제든 삭제할 수 있으며 커뮤니티 회원이 저작권이나 안전 문제를 신고할 수 있습니다.",
  "Sign in with Google to add comics.": "만화를 추가하려면 Google 계정으로 로그인하세요.",
@@ -994,18 +1012,5 @@
  "The Cat on a Windy Day": "바람 부는 날의 고양이",
  "Momo’s Day": "모모의 하루",
  "Camping on the Mountain": "산에서의 캠핑",
- "Momo at the Café": "카페에 간 모모",
- "{count} minutes": {
-  "other": "{count}분"
- },
- "Reading guide for {title}": "{title} 감상 안내",
- "Reading guide": "감상 안내",
- "A gentle first read": "처음 읽기 좋은 작품",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "난이도 평가: 초급자 맞춤. 미리보기에 “{sample}” 같은 짧은 일상 대화가 나오며, 이 화는 {panels}로 구성되어 있습니다.",
- "One short chapter, about {time}": "짧은 단편 한 편, 약 {time}",
- "Reading aids are available in the chapter": "이 화에서 읽기 보조 기능을 이용할 수 있습니다",
- "Read the dialogue alongside the panel descriptions": "컷 설명과 함께 대사 읽기",
- "This sample is unavailable right now.": "현재 미리보기를 이용할 수 없습니다.",
- "Loading the first panel...": "첫 번째 컷 불러오는 중...",
- "Read this comic": "이 만화 읽기"
+ "Momo at the Café": "카페에 간 모모"
 }

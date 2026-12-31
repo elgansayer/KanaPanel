@@ -79,6 +79,8 @@
  "Loading pipeline guide...": "正在加载流程指南…",
  "Loading Language Island...": "正在加载生词句库…",
  "Opening your comics...": "正在打开我的漫画…",
+ "Return to pages": "返回整页",
+ "Chapter transcript": "章节台词文本",
  "Loading {title}. Chapters found so far: {count}. Last one: {last}": "正在加载《{title}》。已找到 {count} 个章节。最新：{last}",
  "Converting...": "正在转换…",
  "Read with AI": "用 AI 阅读",
@@ -276,6 +278,9 @@
  "Mark chapter {chapterNumber} as read": "将第 {chapterNumber} 章标记为已读",
  "Loading more chapters...": "正在加载更多章节…",
  "Show more chapters": "显示更多章节",
+ "Search this chapter": "搜索本章",
+ "No matching lines": "无匹配台词",
+ "Page {pageNumber}, panel {panelNumber}": "第 {pageNumber} 页，分镜 {panelNumber}",
  "The comic could not be deleted. Please try again.": "无法删除该漫画，请重试。",
  "About {englishTitle}": "关于 {englishTitle}",
  "Author:": "作者：",
@@ -454,6 +459,9 @@
  "{count} chapters": {
   "other": "{count} 个章节"
  },
+ "{count} minutes": {
+  "other": "{count} 分钟"
+ },
  "Looking for chapters. Found: {count}": "正在查找章节。已找到：{count}",
  "Could not look for chapters: {error}": "无法查找章节：{error}",
  "Chapters read: {read} of {count}": "已读章节：{read} / {count}",
@@ -466,6 +474,16 @@
  "Shared by other readers": "其他读者分享的漫画",
  "Show more shared comics": "显示更多分享的漫画",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "漫画版权归原作者及出版方所有。点击漫画上的<strong>更多</strong>（…）可查看作者及原作链接。",
+ "Reading guide for {title}": "《{title}》阅读指南",
+ "Reading guide": "阅读指南",
+ "A gentle first read": "适合初次阅读",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "编辑推荐：适合初学者。试读内容包含日常短句“{sample}”，本章节共 {panels}。",
+ "One short chapter, about {time}": "一个短章节，约需 {time}",
+ "Reading aids are available in the chapter": "本章节提供阅读辅助",
+ "Read the dialogue alongside the panel descriptions": "对照分镜描述阅读对话",
+ "This sample is unavailable right now.": "此试读暂不可用。",
+ "Loading the first panel...": "正在载入首个分镜...",
+ "Read this comic": "阅读这部漫画",
  "Your monthly plan could not be changed now. Please try again.": "当前无法更改您的按月订阅方案。请稍后重试。",
  "Monthly plan": "按月订阅方案",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "您的方案将于 {date} 结束。您无需支付额外费用，并可继续保留现有的转换额度。",
@@ -617,6 +635,7 @@
  "Choose comic files": "选择漫画文件",
  "Direct HTTPS file URL": "文件的直链 HTTPS 网址",
  "Open file": "打开文件",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "准备上传的文件：{count}（JSON：{json}，图片：{images}）",
  "Upload method": "上传方式",
  "PDF or images": "PDF 或图片",
  "Processed comic": "已处理好的漫画",
@@ -664,7 +683,6 @@
  "Select a comic archive or processed files": "选择漫画压缩包或已处理的文件",
  "Choose a folder": "选择文件夹",
  "Choose an archive or chapter files": "选择压缩包或章节文件",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "准备上传的文件：{count}（JSON：{json}，图片：{images}）",
  "Share with other readers": "与其他读者分享",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "向所有读者展示此漫画（包含您的昵称、原作者署名及来源链接——绝不公开您的邮箱）。您可以随时删除自己上传的内容，社区成员也可以举报版权或不良内容问题。",
  "Sign in with Google to add comics.": "使用 Google 登录以添加漫画。",
@@ -994,18 +1012,5 @@
  "The Cat on a Windy Day": "风天里的猫咪",
  "Momo’s Day": "莫莫的一天",
  "Camping on the Mountain": "高山露营",
- "Momo at the Café": "桃桃去咖啡馆",
- "{count} minutes": {
-  "other": "{count} 分钟"
- },
- "Reading guide for {title}": "《{title}》阅读指南",
- "Reading guide": "阅读指南",
- "A gentle first read": "适合初次阅读",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "编辑推荐：适合初学者。试读内容包含日常短句“{sample}”，本章节共 {panels}。",
- "One short chapter, about {time}": "一个短章节，约需 {time}",
- "Reading aids are available in the chapter": "本章节提供阅读辅助",
- "Read the dialogue alongside the panel descriptions": "对照分镜描述阅读对话",
- "This sample is unavailable right now.": "此试读暂不可用。",
- "Loading the first panel...": "正在载入首个分镜...",
- "Read this comic": "阅读这部漫画"
+ "Momo at the Café": "桃桃去咖啡馆"
 }

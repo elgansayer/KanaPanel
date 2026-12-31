@@ -79,6 +79,8 @@
  "Loading pipeline guide...": "กำลังโหลดคู่มือกระบวนการทำงาน...",
  "Loading Language Island...": "กำลังโหลดคลังคำศัพท์...",
  "Opening your comics...": "กำลังเปิดการ์ตูนของคุณ...",
+ "Return to pages": "กลับไปยังหน้าทั้งหมด",
+ "Chapter transcript": "ข้อความถอดเสียงประจำตอน",
  "Loading {title}. Chapters found so far: {count}. Last one: {last}": "กำลังโหลด {title} พบแล้ว {count} ตอน ล่าสุด: {last}",
  "Converting...": "กำลังแปลงข้อมูล...",
  "Read with AI": "อ่านด้วย AI",
@@ -276,6 +278,9 @@
  "Mark chapter {chapterNumber} as read": "ทำเครื่องหมายตอนที่ {chapterNumber} ว่าอ่านแล้ว",
  "Loading more chapters...": "กำลังโหลดตอนเพิ่มเติม...",
  "Show more chapters": "แสดงตอนเพิ่มเติม",
+ "Search this chapter": "ค้นหาในตอนนี้",
+ "No matching lines": "ไม่พบบรรทัดที่ตรงกัน",
+ "Page {pageNumber}, panel {panelNumber}": "หน้า {pageNumber} ช่อง {panelNumber}",
  "The comic could not be deleted. Please try again.": "ไม่สามารถลบการ์ตูนเรื่องนี้ได้ โปรดลองอีกครั้ง",
  "About {englishTitle}": "เกี่ยวกับ {englishTitle}",
  "Author:": "ผู้แต่ง:",
@@ -454,6 +459,9 @@
  "{count} chapters": {
   "other": "{count} ตอน"
  },
+ "{count} minutes": {
+  "other": "{count} นาที"
+ },
  "Looking for chapters. Found: {count}": "กำลังค้นหาตอน พบ: {count}",
  "Could not look for chapters: {error}": "ไม่สามารถค้นหาตอนได้: {error}",
  "Chapters read: {read} of {count}": "ตอนที่อ่านแล้ว: {read} จาก {count}",
@@ -466,6 +474,16 @@
  "Shared by other readers": "แชร์โดยผู้อ่านคนอื่น",
  "Show more shared comics": "แสดงการ์ตูนที่แชร์เพิ่มเติม",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "การ์ตูนเป็นลิขสิทธิ์ของผู้แต่งและผู้จัดพิมพ์ เปิด <strong>เพิ่มเติม</strong> (…) บนการ์ตูนเพื่อดูชื่อผู้แต่งและลิงก์ไปยังต้นฉบับ",
+ "Reading guide for {title}": "คู่มือการอ่านสำหรับ {title}",
+ "Reading guide": "คู่มือการอ่าน",
+ "A gentle first read": "เหมาะสำหรับเริ่มอ่าน",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "ประเมินโดยกองบรรณาธิการ: เหมาะสำหรับผู้เริ่มต้น ตัวอย่างใช้ประโยคสั้นๆ ในชีวิตประจำวัน เช่น “{sample}” และตอนนี้มี {panels}",
+ "One short chapter, about {time}": "หนึ่งตอนสั้นๆ ใช้เวลาประมาณ {time}",
+ "Reading aids are available in the chapter": "มีตัวช่วยอ่านในตอนนี้",
+ "Read the dialogue alongside the panel descriptions": "อ่านบทสนทนาไปพร้อมกับคำบรรยายภาพในช่อง",
+ "This sample is unavailable right now.": "ตัวอย่างนี้ไม่พร้อมใช้งานในขณะนี้",
+ "Loading the first panel...": "กำลังโหลดช่องแรก...",
+ "Read this comic": "อ่านการ์ตูนเรื่องนี้",
  "Your monthly plan could not be changed now. Please try again.": "ไม่สามารถเปลี่ยนแผนรายเดือนของคุณได้ในขณะนี้ โปรดลองอีกครั้ง",
  "Monthly plan": "แผนรายเดือน",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "แผนของคุณจะสิ้นสุดในวันที่ {date} คุณไม่ต้องจ่ายเพิ่ม และยังคงสิทธิ์การแปลงที่คุณมีไว้ได้",
@@ -617,6 +635,7 @@
  "Choose comic files": "เลือกไฟล์การ์ตูน",
  "Direct HTTPS file URL": "URL ไฟล์ HTTPS แบบตรง",
  "Open file": "เปิดไฟล์",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "ไฟล์ที่พร้อมอัปโหลด: {count} (JSON: {json}, รูปภาพ: {images})",
  "Upload method": "วิธีอัปโหลด",
  "PDF or images": "PDF หรือรูปภาพ",
  "Processed comic": "การ์ตูนที่ประมวลผลแล้ว",
@@ -664,7 +683,6 @@
  "Select a comic archive or processed files": "เลือกไฟล์บีบอัดของการ์ตูนหรือไฟล์ที่ประมวลผลแล้ว",
  "Choose a folder": "เลือกโฟลเดอร์",
  "Choose an archive or chapter files": "เลือกไฟล์บีบอัดหรือไฟล์ตอน",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "ไฟล์ที่พร้อมอัปโหลด: {count} (JSON: {json}, รูปภาพ: {images})",
  "Share with other readers": "แบ่งปันกับผู้อ่านคนอื่น",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "แสดงการ์ตูนนี้ให้ผู้อ่านทุกคนเห็น (พร้อมชื่อที่แสดงของคุณ เครดิตผู้สร้างต้นฉบับ และลิงก์แหล่งที่มา — อีเมลของคุณจะไม่ปรากฏ) คุณสามารถลบการ์ตูนที่อัปโหลดได้ตลอดเวลา และสมาชิกชุมชนสามารถรายงานปัญหาลิขสิทธิ์หรือความปลอดภัยได้",
  "Sign in with Google to add comics.": "ลงชื่อเข้าใช้ด้วย Google เพื่อเพิ่มการ์ตูน",
@@ -994,18 +1012,5 @@
  "The Cat on a Windy Day": "แมวในวันลมแรง",
  "Momo’s Day": "หนึ่งวันของโมโมะ",
  "Camping on the Mountain": "ตั้งแคมป์บนภูเขา",
- "Momo at the Café": "โมโมะไปคาเฟ่",
- "{count} minutes": {
-  "other": "{count} นาที"
- },
- "Reading guide for {title}": "คู่มือการอ่านสำหรับ {title}",
- "Reading guide": "คู่มือการอ่าน",
- "A gentle first read": "เหมาะสำหรับเริ่มอ่าน",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "ประเมินโดยกองบรรณาธิการ: เหมาะสำหรับผู้เริ่มต้น ตัวอย่างใช้ประโยคสั้นๆ ในชีวิตประจำวัน เช่น “{sample}” และตอนนี้มี {panels}",
- "One short chapter, about {time}": "หนึ่งตอนสั้นๆ ใช้เวลาประมาณ {time}",
- "Reading aids are available in the chapter": "มีตัวช่วยอ่านในตอนนี้",
- "Read the dialogue alongside the panel descriptions": "อ่านบทสนทนาไปพร้อมกับคำบรรยายภาพในช่อง",
- "This sample is unavailable right now.": "ตัวอย่างนี้ไม่พร้อมใช้งานในขณะนี้",
- "Loading the first panel...": "กำลังโหลดช่องแรก...",
- "Read this comic": "อ่านการ์ตูนเรื่องนี้"
+ "Momo at the Café": "โมโมะไปคาเฟ่"
 }

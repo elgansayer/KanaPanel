@@ -79,6 +79,8 @@
  "Loading pipeline guide...": "Ngamot pandhuan pipeline...",
  "Loading Language Island...": "Ngamot Tembungku...",
  "Opening your comics...": "Mbukak komikmu...",
+ "Return to pages": "Bali menyang kaca",
+ "Chapter transcript": "Transkrip bab",
  "Loading {title}. Chapters found so far: {count}. Last one: {last}": "Ngamot {title}. Bab sing ditemokake nganti saiki: {count}. Sing pungkasan: {last}",
  "Converting...": "Ngonversi...",
  "Read with AI": "Waca nganggo AI",
@@ -276,6 +278,9 @@
  "Mark chapter {chapterNumber} as read": "Tandhaing bab {chapterNumber} wis diwaca",
  "Loading more chapters...": "Ngamot bab liyane...",
  "Show more chapters": "Tampilake bab liyane",
+ "Search this chapter": "Golèk ing bab iki",
+ "No matching lines": "Ora ana ukara sing cocog",
+ "Page {pageNumber}, panel {panelNumber}": "Kaca {pageNumber}, panel {panelNumber}",
  "The comic could not be deleted. Please try again.": "Komik ora bisa dibusak. Mangga jajal maneh.",
  "About {englishTitle}": "Babagan {englishTitle}",
  "Author:": "Pangripta:",
@@ -454,6 +459,9 @@
  "{count} chapters": {
   "other": "{count} bab"
  },
+ "{count} minutes": {
+  "other": "{count} menit"
+ },
  "Looking for chapters. Found: {count}": "Nggoleki bab. Ditemokake: {count}",
  "Could not look for chapters: {error}": "Ora bisa nggoleki bab: {error}",
  "Chapters read: {read} of {count}": "Bab sing wis diwaca: {read} saka {count}",
@@ -466,6 +474,16 @@
  "Shared by other readers": "Dibagekake dening pamaca liyane",
  "Show more shared comics": "Tampilake komik sing dibagekake liyane",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Komik iku duweke panganggit lan penerbite. Bukak <strong>Liyane</strong> (…) ing komik kanggo ndeleng panganggit lan tautan kaca asline.",
+ "Reading guide for {title}": "Pandhuan maca kanggo {title}",
+ "Reading guide": "Pandhuan maca",
+ "A gentle first read": "Wacan wiwitan sing gampang",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Prakiran redaksi: cocok kanggo pamula. Tuladhane nganggo ukara sedina-dina sing ringkes, “{sample}”, lan bunderane ana {panels}.",
+ "One short chapter, about {time}": "Sak bab cendhak, watara {time}",
+ "Reading aids are available in the chapter": "Bantuan maca sumadya ing bab iki",
+ "Read the dialogue alongside the panel descriptions": "Waca pacelathon bareng katrangan panel",
+ "This sample is unavailable right now.": "Tuladha iki durung sumadya saiki.",
+ "Loading the first panel...": "Ngamot panel kapisan...",
+ "Read this comic": "Waca komik iki",
  "Your monthly plan could not be changed now. Please try again.": "Pakèt bulanan panjenengan ora bisa diowahi saiki. Coba manèh mengko.",
  "Monthly plan": "Pakèt bulanan",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Pakèt panjenengan rampung tanggal {date}. Panjenengan ora mbayar manèh, lan sisa konversi tetep dadi duwèk panjenengan.",
@@ -617,6 +635,7 @@
  "Choose comic files": "Pilih berkas komik",
  "Direct HTTPS file URL": "Tautan HTTPS langsung menyang berkas",
  "Open file": "Bukak berkas",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Berkas siyap diunggah: {count} (JSON: {json}, gambar: {images})",
  "Upload method": "Cara ngunggah",
  "PDF or images": "PDF utawa gambar",
  "Processed comic": "Komik sing wis diproses",
@@ -664,7 +683,6 @@
  "Select a comic archive or processed files": "Pilih arsip komik utawa berkas sing wis diproses",
  "Choose a folder": "Pilih folder",
  "Choose an archive or chapter files": "Pilih arsip utawa berkas bab",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Berkas siyap diunggah: {count} (JSON: {json}, gambar: {images})",
  "Share with other readers": "Bagi menyang pamaca liyane",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Nuduhake komik iki marang kabeh pamaca (kalebu jeneng panjenengan, panulis asli, lan pranala sumber — email panjenengan ora bakal diketokake). Panjenengan bisa mbusak unggahan iki kapan wae, lan warga komunitas bisa nglapurake bab hak cipta utawa kaamanan.",
  "Sign in with Google to add comics.": "Mlebu nganggo Google kanggo nambah komik.",
@@ -994,18 +1012,5 @@
  "The Cat on a Windy Day": "Kucing ing Dina Sing Angine Banter",
  "Momo’s Day": "Dina kanggo Momo",
  "Camping on the Mountain": "Kemah ing Gunung",
- "Momo at the Café": "Momo ing Kafe",
- "{count} minutes": {
-  "other": "{count} menit"
- },
- "Reading guide for {title}": "Pandhuan maca kanggo {title}",
- "Reading guide": "Pandhuan maca",
- "A gentle first read": "Wacan wiwitan sing gampang",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Prakiran redaksi: cocok kanggo pamula. Tuladhane nganggo ukara sedina-dina sing ringkes, “{sample}”, lan bunderane ana {panels}.",
- "One short chapter, about {time}": "Sak bab cendhak, watara {time}",
- "Reading aids are available in the chapter": "Bantuan maca sumadya ing bab iki",
- "Read the dialogue alongside the panel descriptions": "Waca pacelathon bareng katrangan panel",
- "This sample is unavailable right now.": "Tuladha iki durung sumadya saiki.",
- "Loading the first panel...": "Ngamot panel kapisan...",
- "Read this comic": "Waca komik iki"
+ "Momo at the Café": "Momo ing Kafe"
 }

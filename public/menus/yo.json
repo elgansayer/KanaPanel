@@ -79,6 +79,8 @@
  "Loading pipeline guide...": "Ń gbé ìtọ́sọ́nà wọlé...",
  "Loading Language Island...": "Ń gbé Àwọn ọ̀rọ̀ mi wọlé...",
  "Opening your comics...": "Ń ṣí àwọn àwòkẹ́kọ̀ọ́ rẹ...",
+ "Return to pages": "Padà sí àwọn ojú ewé",
+ "Chapter transcript": "Àkọsílẹ̀ orí yìí",
  "Loading {title}. Chapters found so far: {count}. Last one: {last}": "Ń gbé {title} wọlé. Àwọn orí tí a rí: {count}. Èyí tó kẹ́yìn: {last}",
  "Converting...": "Ń yípadà...",
  "Read with AI": "Kà pẹ̀lú AI",
@@ -276,6 +278,9 @@
  "Mark chapter {chapterNumber} as read": "Sàmìsí orí {chapterNumber} pé a ti kà á",
  "Loading more chapters...": "Àwọn orí mìíràn ń bọ̀ wá...",
  "Show more chapters": "Ṣàfihàn àwọn orí síwájú sí i",
+ "Search this chapter": "Wá nínú orí yìí",
+ "No matching lines": "Kò sí ìlà tó bá a mu",
+ "Page {pageNumber}, panel {panelNumber}": "Ojú ewé {pageNumber}, àwòrán {panelNumber}",
  "The comic could not be deleted. Please try again.": "Kò lè pa àwòkẹ́kọ̀ọ́ yìí rẹ́. Jọ̀wọ́ tún gbìyànjú.",
  "About {englishTitle}": "Nípa {englishTitle}",
  "Author:": "Òǹkọ̀wé:",
@@ -454,6 +459,9 @@
  "{count} chapters": {
   "other": "Orí {count}"
  },
+ "{count} minutes": {
+  "other": "Ìṣẹ́jú {count}"
+ },
  "Looking for chapters. Found: {count}": "N wá àwọn orí. A rí: {count}",
  "Could not look for chapters: {error}": "Kò lè wá àwọn orí: {error}",
  "Chapters read: {read} of {count}": "Àwọn orí tí a ti kà: {read} nínú {count}",
@@ -466,6 +474,16 @@
  "Shared by other readers": "Èyí tí àwọn olùkàwé mìíràn pín",
  "Show more shared comics": "Fi púpọ̀ sí i nínú àwọn àwòkẹ́kọ̀ọ́ tí a pín hàn",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Àwọn àwòkẹ́kọ̀ọ́ jẹ́ ti àwọn ònkọ̀wé àti àwọn olùtẹ̀wé wọn. Ṣí <strong>Púpọ̀ sí i</strong> (…) lórí àwòkẹ́kọ̀ọ́ fún ònkọ̀wé rẹ̀ àti ọ̀nà àbáwọlé sí ojú ewé àtìbẹ̀rẹ̀.",
+ "Reading guide for {title}": "Ìtọ́sọ́nà kíkà fún {title}",
+ "Reading guide": "Ìtọ́sọ́nà kíkà",
+ "A gentle first read": "Àkọ́kà tó rọrùn fún ìbẹ̀rẹ̀",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Àyẹ̀wò olóòtú: ó rọrùn fún olùbẹ̀rẹ̀. Àpẹẹrẹ náà lo gbólóhùn kúkúrú ojoojúmọ́, “{sample}”, orí náà sì ní {panels}.",
+ "One short chapter, about {time}": "Orí kúkúrú kan, bíi {time}",
+ "Reading aids are available in the chapter": "Àwọn ìrànwọ́ kíkà wà nínú orí yìí",
+ "Read the dialogue alongside the panel descriptions": "Ka àwọn ọ̀rọ̀ àsọjáde pẹ̀lú àpèjúwe àwòrán",
+ "This sample is unavailable right now.": "Àpẹẹrẹ yìí kò sí nígbà báyìí.",
+ "Loading the first panel...": "Ń gbé àwòrán àkọ́kọ́ wá...",
+ "Read this comic": "Ka àwòkẹ́kọ̀ọ́ yìí",
  "Your monthly plan could not be changed now. Please try again.": "Kò ṣeé ṣe láti yí ètò oṣooṣù rẹ padà ní báyìí. Jọ̀wọ́ tún gbìyànjú lẹ́ẹ̀kan síi.",
  "Monthly plan": "Ètò oṣooṣù",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Ètò rẹ yóò parí ní {date}. O kò ní san owó kankan mọ́, gbogbo ìyípadà tó kù yóò sì jẹ́ tìrẹ.",
@@ -617,6 +635,7 @@
  "Choose comic files": "Yan àwọn fáìlì àwòkẹ́kọ̀ọ́",
  "Direct HTTPS file URL": "Àdírẹ́sì URL fáìlì HTTPS tààrà",
  "Open file": "Ṣí fáìlì",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Àwọn fáìlì tí ó ti ṣetán láti gbégun: {count} (JSON: {json}, àwọn àwòrán: {images})",
  "Upload method": "Ọ̀nà ìgbéwọlé",
  "PDF or images": "PDF tàbí àwọn àwòrán",
  "Processed comic": "Àwòkẹ́kọ̀ọ́ tí a ti ṣiṣẹ́ lórí rẹ̀",
@@ -664,7 +683,6 @@
  "Select a comic archive or processed files": "Yan àkójọpọ̀ fáìlì àwòkẹ́kọ̀ọ́ tàbí àwọn fáìlì tí a ti ṣe ìyípadà wọn",
  "Choose a folder": "Yan folda kan",
  "Choose an archive or chapter files": "Yan àkójọ kan tàbí àwọn fáìlì orí",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Àwọn fáìlì tí ó ti ṣetán láti gbégun: {count} (JSON: {json}, àwọn àwòrán: {images})",
  "Share with other readers": "Pín pẹ̀lú àwọn olùkàwé míràn",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Yóò fi àwòkẹ́kọ̀ọ́ yìí han gbogbo olùkàwé (pẹ̀lú orúkọ rẹ, orúkọ ẹni tó kọ ọ́, àti àtọ́ka orísun rẹ̀ — a kò ní fi ímeèlì rẹ hàn láéláé). O lè pa ohun tí o gbégun rẹ́ nígbàkúgbà, àwọn ẹlòmíràn sì lè jákèjádò ròyìn nípa ẹ̀tọ́ àwòkọ tàbí ààbò.",
  "Sign in with Google to add comics.": "Wọle pẹ̀lú Google láti fi àwọn àwòkẹ́kọ̀ọ́ kún un.",
@@ -994,18 +1012,5 @@
  "The Cat on a Windy Day": "Ológbò lórí Ọjọ́ tí Afẹ́fẹ́ ń fẹ́",
  "Momo’s Day": "Ọjọ́ Momo",
  "Camping on the Mountain": "Ìpàgọ́ lórí Òkè",
- "Momo at the Café": "Momo ní káfé",
- "{count} minutes": {
-  "other": "Ìṣẹ́jú {count}"
- },
- "Reading guide for {title}": "Ìtọ́sọ́nà kíkà fún {title}",
- "Reading guide": "Ìtọ́sọ́nà kíkà",
- "A gentle first read": "Àkọ́kà tó rọrùn fún ìbẹ̀rẹ̀",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Àyẹ̀wò olóòtú: ó rọrùn fún olùbẹ̀rẹ̀. Àpẹẹrẹ náà lo gbólóhùn kúkúrú ojoojúmọ́, “{sample}”, orí náà sì ní {panels}.",
- "One short chapter, about {time}": "Orí kúkúrú kan, bíi {time}",
- "Reading aids are available in the chapter": "Àwọn ìrànwọ́ kíkà wà nínú orí yìí",
- "Read the dialogue alongside the panel descriptions": "Ka àwọn ọ̀rọ̀ àsọjáde pẹ̀lú àpèjúwe àwòrán",
- "This sample is unavailable right now.": "Àpẹẹrẹ yìí kò sí nígbà báyìí.",
- "Loading the first panel...": "Ń gbé àwòrán àkọ́kọ́ wá...",
- "Read this comic": "Ka àwòkẹ́kọ̀ọ́ yìí"
+ "Momo at the Café": "Momo ní káfé"
 }
