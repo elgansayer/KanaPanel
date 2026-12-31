@@ -957,5 +957,8 @@
  "Momo asks for water beside the café table.": "モモはカフェテーブルの隣で水を頼んでいる。",
  "Choose pages again": "ページを再選択",
  "Choose the missing chapter pages again in the same order as before. They will be saved on this device.": "不足しているチャプターのページを、前と同じ順序で選び直してください。この端末に保存されます。",
- "Save a copy to my account so this comic is available on my other devices.": "アカウントにコピーを保存して、ほかの端末でも読めるようにする。"
+ "Save a copy to my account so this comic is available on my other devices.": "アカウントにコピーを保存して、ほかの端末でも読めるようにする。",
+ "Hide translation": "訳を隠す",
+ "Reveal translation": "訳を表示",
+ "Loading translation": "翻訳を読み込み中"
 }

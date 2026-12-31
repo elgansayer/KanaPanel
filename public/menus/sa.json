@@ -965,5 +965,8 @@
  "Momo sits in Hana’s chair with both cups on the table.": "मेजे उभयोः पात्राणां स्थिते हानायाः आसने मोमः उपविशति।",
  "Choose pages again": "पृष्ठानि पुनः चिनोतु",
  "Choose the missing chapter pages again in the same order as before. They will be saved on this device.": "अध्यायस्य लुप्यमानानि पृष्ठानि पूर्वक्रमेणैव पुनः चिनोतु। तानि अस्मिन् उपकरणे रक्षिष्यन्ते।",
- "Save a copy to my account so this comic is available on my other devices.": "मम खातायां प्रतिलिपिं रक्षतु येन इयं चित्रकथा मम अन्योपकरणेष्वपि उपलभ्या भवेत्।"
+ "Save a copy to my account so this comic is available on my other devices.": "मम खातायां प्रतिलिपिं रक्षतु येन इयं चित्रकथा मम अन्योपकरणेष्वपि उपलभ्या भवेत्।",
+ "Hide translation": "अनुवादं गोपयतु",
+ "Reveal translation": "अनुवादं दर्शयतु",
+ "Loading translation": "अनुवादः आरोप्यते"
 }

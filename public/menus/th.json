@@ -957,5 +957,8 @@
  "Momo sits in Hana’s chair with both cups on the table.": "โมโมะนั่งบนเก้าอี้ของฮานะ แก้วทั้งสองใบอยู่บนโต๊ะ",
  "Choose pages again": "เลือกหน้าใหม่อีกครั้ง",
  "Choose the missing chapter pages again in the same order as before. They will be saved on this device.": "เลือกหน้าที่ขาดหายไปของตอนอีกครั้งตามลำดับเดิม ระบบจะบันทึกไว้ในอุปกรณ์นี้",
- "Save a copy to my account so this comic is available on my other devices.": "บันทึกสำเนาลงในบัญชีของฉัน เพื่อให้อ่านการ์ตูนเรื่องนี้บนอุปกรณ์อื่นได้"
+ "Save a copy to my account so this comic is available on my other devices.": "บันทึกสำเนาลงในบัญชีของฉัน เพื่อให้อ่านการ์ตูนเรื่องนี้บนอุปกรณ์อื่นได้",
+ "Hide translation": "ซ่อนคำแปล",
+ "Reveal translation": "แสดงคำแปล",
+ "Loading translation": "กำลังโหลดคำแปล"
 }

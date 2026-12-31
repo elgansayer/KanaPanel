@@ -965,5 +965,8 @@
  "Momo sits in Hana’s chair with both cups on the table.": "މޯމޯ ހަނާގެ ކުރީގައި އިށީނދެ، މޭޒުގައި ދެބޭސްވެސް އެކުލެވޭ.",
  "Choose pages again": "އަލުން ސަފްޙާތައް ޚިޔާރުކުރައްވާ",
  "Choose the missing chapter pages again in the same order as before. They will be saved on this device.": "މަދުވާ ބާބުގެ ސަފްޙާތައް ކުރިން ހުރި ތަރުތީބުން އަލުން ޚިޔާރުކުރައްވާ. އެ ސަފްޙާތައް މި ޑިވައިސްގައި ރައްކާކުރެވޭނެއެވެ.",
- "Save a copy to my account so this comic is available on my other devices.": "މި ކޮމިކް އަނެއް ޑިވައިސްތަކުން ވެސް ފެންނާނެހެން މަގޭ އެކައުންޓަށް ކޮޕީއެއް ރައްކާކުރޭ."
+ "Save a copy to my account so this comic is available on my other devices.": "މި ކޮމިކް އަނެއް ޑިވައިސްތަކުން ވެސް ފެންނާނެހެން މަގޭ އެކައުންޓަށް ކޮޕީއެއް ރައްކާކުރޭ.",
+ "Hide translation": "ތަރުޖަމާ ފޮރުވާ",
+ "Reveal translation": "ތަރުޖަމާ ދައްކާ",
+ "Loading translation": "ތަރުޖަމާ ލޯޑުވަނީ"
 }

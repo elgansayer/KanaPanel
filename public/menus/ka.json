@@ -965,5 +965,8 @@
  "Momo sits in Hana’s chair with both cups on the table.": "მომო ზის ჰანის სკამზე, ორივე თასი მაგიდაზე.",
  "Choose pages again": "გვერდების ხელახლა არჩევა",
  "Choose the missing chapter pages again in the same order as before. They will be saved on this device.": "თავიდან აირჩიეთ თავის გამოტოვებული გვერდები იმავე თანმიმდევრობით. ისინი შეინახება ამ მოწყობილობაზე.",
- "Save a copy to my account so this comic is available on my other devices.": "ასლის შენახვა ჩემს ანგარიშზე, რათა ეს კომიქსი ხელმისაწვდომი იყოს ჩემს სხვა მოწყობილობებზეც."
+ "Save a copy to my account so this comic is available on my other devices.": "ასლის შენახვა ჩემს ანგარიშზე, რათა ეს კომიქსი ხელმისაწვდომი იყოს ჩემს სხვა მოწყობილობებზეც.",
+ "Hide translation": "თარგმანის დამალვა",
+ "Reveal translation": "თარგმანის ჩვენება",
+ "Loading translation": "თარგმანი იტვირთება"
 }
