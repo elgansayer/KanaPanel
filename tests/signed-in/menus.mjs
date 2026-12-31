@@ -124,7 +124,7 @@ async function walk(language) {
   await transcriptSearch.fill(translation);
   await tab.getByText('ここにはない。', { exact: true }).waitFor();
   await tab.getByTestId('transcript-jump-free-lost-hat-ja_p2').click();
-  await tab.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Text 1');
+  await tab.waitForFunction(() => document.activeElement?.getAttribute('role') === 'group');
   assert.equal(await tab.evaluate(() => document.activeElement?.closest('[data-panel-id]')?.getAttribute('data-panel-id')), 'free-lost-hat-ja_p2');
   await tab.getByRole('button', { name: messages['Chapter transcript'], exact: true }).click();
   await tab.getByRole('searchbox', { name: messages['Search this chapter'] }).fill('ここにはない');
