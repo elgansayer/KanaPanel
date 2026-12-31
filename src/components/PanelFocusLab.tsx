@@ -16,6 +16,8 @@ import {
   Maximize,
   Menu,
   MessageSquareText,
+  Pencil,
+  Plus,
   MoveHorizontal,
   MoveVertical,
   Scissors,
@@ -25,7 +27,7 @@ import {
   Volume2,
   ZoomIn,
 } from 'lucide-react';
-import type { ChapterData, DialogueEntry, PanelData, ReaderSettings } from '../types/reader';
+import type { ChapterData, DialogueEntry, NormalizedBox2D, PanelData, ReaderSettings } from '../types/reader';
 import { resolveMediaUrl } from '../native/devicePaths';
 import { STORE_BUILD } from '../native/storeBuild';
 import { lineLanguage, lineSyncTokens, lineText, lineToSave, pageSide, type LineWord } from '../utils/comicLine';
@@ -37,7 +39,7 @@ import { ComicLine } from './ComicLine';
 import { ConversionProgressBar } from './ConversionProgressBar';
 import { lockScroll } from './Sheet';
 import { PanelLabMenu, type PanelLabMenuItem } from './PanelLabMenu';
-import { findPanelIndex, pendingPanelWork, resolveBubbleHotspots } from '../utils/panelSplitter';
+import { findPanelIndex, normalizeBox2d, pendingPanelWork, resolveBubbleHotspots } from '../utils/panelSplitter';
 import type { SyncTokenInput } from '../utils/speechSync';
 import {
   makeIslandItemId,
@@ -89,6 +91,8 @@ interface PanelFocusLabProps {
   onZoomPanel: (panel: PanelData, panelNumber: number) => void;
   onInspectWord: (token: LineWord, dialogue: DialogueEntry) => void;
   onInspectSentence: (dialogue: DialogueEntry) => void;
+  onEditDialogue: (panel: PanelData, lineIndex: number) => void;
+  onAddDialogue: (panel: PanelData, bbox?: NormalizedBox2D) => void;
   hasPrevChapter: boolean;
   hasNextChapter: boolean;
   onPrevChapter: () => void;
@@ -129,6 +133,8 @@ interface InteractivePanelCanvasProps {
   onZoom: (zoom: PanelZoom) => void;
   onPinchEnd: () => void;
   onSelectBubble: (dialogueIndex: number, e: React.MouseEvent) => void;
+  drawingBubble: boolean;
+  onBubbleBox: (box: NormalizedBox2D) => void;
 }
 
 /**
@@ -149,11 +155,61 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
   onZoom,
   onPinchEnd,
   onSelectBubble,
+  drawingBubble,
+  onBubbleBox,
 }) => {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<{ url: string; image: Size } | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const slideRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+  const drawStartRef = useRef<{ pointerId: number; x: number; y: number; rect: DOMRect } | null>(null);
+  const [drawnBox, setDrawnBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+
+  useEffect(() => {
+    if (!drawingBubble) {
+      drawStartRef.current = null;
+      setDrawnBox(null);
+    }
+  }, [drawingBubble]);
+
+  const onDrawStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!e.isPrimary) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const rect = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drawStartRef.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, rect };
+    setDrawnBox({ left: e.clientX - rect.left, top: e.clientY - rect.top, width: 0, height: 0 });
+  };
+
+  const onDrawMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const start = drawStartRef.current;
+    if (!start || start.pointerId !== e.pointerId) return;
+    const x = Math.max(0, Math.min(start.rect.width, e.clientX - start.rect.left));
+    const y = Math.max(0, Math.min(start.rect.height, e.clientY - start.rect.top));
+    const x0 = Math.max(0, Math.min(start.rect.width, start.x - start.rect.left));
+    const y0 = Math.max(0, Math.min(start.rect.height, start.y - start.rect.top));
+    setDrawnBox({ left: Math.min(x0, x), top: Math.min(y0, y), width: Math.abs(x - x0), height: Math.abs(y - y0) });
+  };
+
+  const onDrawEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    const start = drawStartRef.current;
+    if (!start || start.pointerId !== e.pointerId) return;
+    drawStartRef.current = null;
+    const endX = Math.max(0, Math.min(start.rect.width, e.clientX - start.rect.left));
+    const endY = Math.max(0, Math.min(start.rect.height, e.clientY - start.rect.top));
+    const startX = Math.max(0, Math.min(start.rect.width, start.x - start.rect.left));
+    const startY = Math.max(0, Math.min(start.rect.height, start.y - start.rect.top));
+    const box = normalizeBox2d([
+      (Math.min(startY, endY) / start.rect.height) * 1000,
+      (Math.min(startX, endX) / start.rect.width) * 1000,
+      (Math.max(startY, endY) / start.rect.height) * 1000,
+      (Math.max(startX, endX) / start.rect.width) * 1000,
+    ]);
+    setDrawnBox(null);
+    if (box) onBubbleBox(box);
+  };
 
   const noteLoaded = useCallback(() => {
     const img = imgRef.current;
@@ -259,10 +315,37 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
         </div>
       )}
       <div
+        ref={canvasRef}
         data-testid={`panel-canvas-${panelNumber}`}
         className={`relative shrink-0 m-auto ${pinched ? '' : 'transition-transform duration-200 motion-reduce:transition-none'} ${image ? '' : 'hidden'}`}
         style={{ width: size?.width, height: size?.height, transform: zoomTransform }}
       >
+        {drawingBubble && (
+          <div
+            data-testid={`panel-draw-layer-${panelNumber}`}
+            className="absolute inset-0 z-20 cursor-crosshair touch-none"
+            onPointerDown={onDrawStart}
+            onPointerMove={onDrawMove}
+            onPointerUp={onDrawEnd}
+            onPointerCancel={onDrawEnd}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {drawnBox && (
+              <div
+                aria-hidden="true"
+                className="absolute rounded-lg pointer-events-none"
+                style={{
+                  left: drawnBox.left,
+                  top: drawnBox.top,
+                  width: drawnBox.width,
+                  height: drawnBox.height,
+                  border: '2px dashed var(--reader-accent)',
+                  backgroundColor: 'rgba(255, 214, 10, 0.18)',
+                }}
+              />
+            )}
+          </div>
+        )}
         <img
           ref={imgRef}
           src={resolveMediaUrl(panel.image_url)}
@@ -361,6 +444,8 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   onZoomPanel,
   onInspectWord,
   onInspectSentence,
+  onEditDialogue,
+  onAddDialogue,
   hasPrevChapter,
   hasNextChapter,
   onPrevChapter,
@@ -373,6 +458,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   const [activeIndex, setActiveIndex] = useState(0);
   const [selectedDialogueIndex, setSelectedDialogueIndex] = useState<number | null>(null);
   const [showBubbleHints, setShowBubbleHints] = useState(true);
+  const [drawingBubble, setDrawingBubble] = useState(false);
   const [dragOffsetX, setDragOffsetX] = useState(0);
   /** Only for the panel it was made for, so the next panel starts whole. */
   const [zoomed, setZoomed] = useState<{ panelId: string; zoom: PanelZoom } | null>(null);
@@ -444,6 +530,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     (index: number) => {
       movedRef.current = true;
       textClosedRef.current = false;
+      setDrawingBubble(false);
       setZoomed(null);
       setActiveIndex(index);
       const panel = panels[index];
@@ -571,7 +658,8 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     const target = e.target instanceof HTMLElement ? e.target : null;
     if (target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? '')) return;
     if (e.key === 'Escape') {
-      if (textOpen) closeText();
+      if (drawingBubble) setDrawingBubble(false);
+      else if (textOpen) closeText();
       else if (fullScreen) setFullScreen(false);
     } else if (e.key === 'ArrowRight') {
       e.preventDefault();
@@ -848,6 +936,8 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
       testId: 'panel-lab-bookmark-btn',
       onSelect: () => onToggleBookmark(activePanel, safeIndex + 1),
     },
+    { icon: Plus, label: t('Add speech bubble'), testId: 'panel-lab-add-bubble', onSelect: () => onAddDialogue(activePanel) },
+    { icon: Plus, label: t('Draw missing bubble'), testId: 'panel-lab-draw-bubble', onSelect: () => setDrawingBubble(true) },
     { icon: ZoomIn, label: t('Zoom'), testId: 'panel-lab-zoom-btn', onSelect: () => onZoomPanel(activePanel, safeIndex + 1) },
     { icon: SkipBack, label: t('Previous chapter'), testId: 'panel-lab-prev-chapter', disabled: !hasPrevChapter, onSelect: onPrevChapter },
     { icon: SkipForward, label: t('Next chapter'), testId: 'panel-lab-next-chapter', disabled: !hasNextChapter, onSelect: onNextChapter },
@@ -939,6 +1029,11 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                   onZoom={(zoom) => setZoomed(zoom === null ? null : { panelId: activePanel.panel_id, zoom })}
                   onPinchEnd={startReading}
                   onSelectBubble={(dIdx, e) => handleArtTap(e, activePanel, () => openText(dIdx))}
+                  drawingBubble={drawingBubble}
+                  onBubbleBox={(box) => {
+                    setDrawingBubble(false);
+                    onAddDialogue(activePanel, box);
+                  }}
                 />
               </div>
             </div>
@@ -976,9 +1071,37 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                         openText(dIdx);
                       })
                     }
+                    drawingBubble={drawingBubble && idx === safeIndex}
+                    onBubbleBox={(box) => {
+                      if (idx !== safeIndex) moveTo(idx);
+                      setDrawingBubble(false);
+                      onAddDialogue(panel, box);
+                    }}
                   />
                 </div>
               ))}
+            </div>
+          )}
+          {drawingBubble && (
+            <div
+              role="status"
+              data-testid="panel-lab-draw-hint"
+              className="absolute top-3 inset-x-3 z-30 flex flex-wrap items-center gap-2 rounded-xl border-2 p-3 text-sm font-bold shadow-lg"
+              style={{
+                borderColor: 'var(--reader-accent)',
+                backgroundColor: 'var(--reader-bg)',
+                color: 'var(--reader-text)',
+              }}
+            >
+              <span className="flex-1 min-w-0">{t('Drag on the panel to draw the missing speech bubble.')}</span>
+              <button
+                type="button"
+                onClick={() => setDrawingBubble(false)}
+                className="min-h-[44px] px-3 rounded-xl border text-sm font-bold"
+                style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
+              >
+                {t('Cancel')}
+              </button>
             </div>
           )}
           {showHint && (
@@ -1074,14 +1197,20 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
         >
         {activeDialogue && selectedDialogueIndex !== null && (
           <div data-testid="panel-lab-text-sheet" className="px-4 sm:px-6 py-3 space-y-2">
-            {(activeDialogues.length > 1 || (settings.showSpeakerLabels && activeDialogue.speaker_id)) && (
+            {(activeDialogues.length > 1 || (settings.showSpeakerLabels && activeDialogue.speaker_id) || activeDialogue.reader_edited) && (
               <p className="text-sm font-bold tabular-nums" style={{ color: 'var(--reader-text-muted)' }}>
                 {[
                   settings.showSpeakerLabels && activeDialogue.speaker_id && t(activeDialogue.speaker_id),
+                  activeDialogue.reader_edited && (activeDialogue.reader_added ? t('Added bubble') : t('Edited')),
                   activeDialogues.length > 1 && t('{number} of {total}', { number: selectedDialogueIndex + 1, total: activeDialogues.length }),
                 ]
                   .filter(Boolean)
                   .join(' · ')}
+              </p>
+            )}
+            {activeDialogue.edit_conflict && (
+              <p role="status" data-testid="panel-lab-edit-conflict" className="text-sm font-bold" style={{ color: 'var(--reader-accent)' }}>
+                {t('OCR changed this line. Your edit was kept for review.')}
               </p>
             )}
 
@@ -1159,6 +1288,16 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                   <Languages className="w-5 h-5" aria-hidden="true" />
                 </button>
               )}
+              <button
+                type="button"
+                data-testid="panel-lab-edit-btn"
+                aria-label={t('Edit text')}
+                onClick={() => selectedDialogueIndex !== null && onEditDialogue(activePanel, selectedDialogueIndex)}
+                className={iconButton}
+                style={plainStyle}
+              >
+                <Pencil className="w-5 h-5" aria-hidden="true" />
+              </button>
               <button
                 type="button"
                 data-testid="panel-lab-hide-text-btn"
