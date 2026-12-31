@@ -7,8 +7,8 @@ import { Sheet } from '../components/Sheet';
 import { getFirebaseAuthHeaders } from '../firebase';
 import type { ChapterData, CloudQuotaStatus } from '../types/reader';
 import { MAX_CLOUD_UPLOAD_PAGES } from '../utils/pdfUploadHelper';
-import { readProcessedComic, readMokuroComic, readCbzComic, readImageZipComic, readEpubComic, unzipComic, type ComicFileEntry, type ProcessedComic } from '../utils/processedComic';
-import { mokuroToProcessedComic, parseMokuro, type MokuroPreview } from '../utils/mokuro';
+import { readProcessedComic, readCbzComic, readImageZipComic, readEpubComic, unzipComic, type ComicFileEntry, type ProcessedComic } from '../utils/processedComic';
+import { mokuroToProcessedComic, readMokuroJson, type MokuroPageStatus, type MokuroPreview } from '../utils/mokuro';
 import { deleteUploadedComicFiles } from '../utils/uploadedFiles';
 import { menuLanguageName } from '../i18n/languageNames';
 import { resolveApiUrl } from '../utils/profileStorage';
@@ -82,6 +82,14 @@ function folderFor(comics: DeviceComics, title: string, fileSlug = ''): string {
   const key = comicTitleKey(title);
   for (const [slug, comic] of comics) if (comicTitleKey(comic.series_title) === key) return slug;
   return comicSlug(title);
+}
+
+/** The page-mapping status shown next to each Mokuro page. */
+function pageStatus(status: MokuroPageStatus): string {
+  if (status === 'matched') return t('matched');
+  if (status === 'mismatched') return t('mismatched');
+  if (status === 'duplicate') return t('duplicate');
+  return t('missing');
 }
 
 /** The form is taller than a phone screen, so bring a new message to the reader. */
@@ -159,6 +167,14 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     };
   }, [isSignedIn]);
 
+  const loadMokuro = (entries: ComicFileEntry[], jsonText: string, fileName: string) => {
+    const imagePaths = entries.filter((entry) => isPageImage(entry.path)).map((entry) => entry.path);
+    const parsed = readMokuroJson(jsonText, imagePaths);
+    const data = JSON.parse(jsonText) as unknown;
+    setMokuro({ data, entries, preview: parsed.preview, fileName, volume: parsed.meta.volume });
+    setTitle(parsed.meta.title || parsed.meta.volume || fileName.replace(/\.mokuro$/i, ''));
+  };
+
   const pickProcessed = async (file: File, mokuroFile?: File) => {
     setProcessed(null);
     setMokuro(null);
@@ -166,13 +182,22 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     setBusy(true);
     try {
       const entries = await unzipComic(file);
-      const comic = mokuroFile
-        ? readMokuroComic(JSON.parse(await mokuroFile.text()), entries)
-        : /\.epub$/i.test(file.name) || entries.some(({ path }) => /^META-INF\/container\.xml$/i.test(path))
-          ? readEpubComic(entries, file.name.replace(/\.epub$/i, '').replace(/[-_]+/g, ' '))
+      const embeddedMokuro = entries.find((entry) => /\.mokuro$/i.test(entry.path));
+      const hasProcessedData = entries.some(({ path }) => /(?:^|\/)(?:manifest|data)\.json$/i.test(path));
+      if (mokuroFile || (embeddedMokuro && !hasProcessedData)) {
+        setMethod('mokuro');
+        loadMokuro(
+          entries,
+          mokuroFile ? await mokuroFile.text() : new TextDecoder().decode(embeddedMokuro!.bytes),
+          mokuroFile?.name ?? embeddedMokuro!.path
+        );
+        return;
+      }
+      const comic = /\.epub$/i.test(file.name) || entries.some(({ path }) => /^META-INF\/container\.xml$/i.test(path))
+        ? readEpubComic(entries, file.name.replace(/\.epub$/i, '').replace(/[-_]+/g, ' '))
         : /\.cbz$/i.test(file.name)
           ? readCbzComic(entries, file.name.replace(/\.cbz$/i, '').replace(/[-_]+/g, ' '))
-          : entries.some(({ path }) => /(?:^|\/)(?:manifest|data)\.json$/i.test(path))
+          : hasProcessedData
             ? readProcessedComic(entries)
             : readImageZipComic(entries, file.name.replace(/\.zip$/i, '').replace(/[-_]+/g, ' '));
       setProcessed(comic);
@@ -232,16 +257,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
         jsonText = await mokuroFiles[0].text();
         fileName = mokuroFiles[0].name;
       }
-      let data: unknown;
-      try {
-        data = JSON.parse(jsonText);
-      } catch {
-        throw new Error('This .mokuro file is not valid JSON.');
-      }
-      const imagePaths = entries.filter((entry) => isPageImage(entry.path)).map((entry) => entry.path);
-      const parsed = parseMokuro(data, imagePaths);
-      setMokuro({ data, entries, preview: parsed.preview, fileName, volume: parsed.meta.volume });
-      setTitle(parsed.meta.title || parsed.meta.volume || fileName.replace(/\.mokuro$/i, ''));
+      loadMokuro(entries, jsonText, fileName);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('The comic file could not be opened.'));
     } finally {
@@ -640,7 +656,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
                 <ul className="space-y-1" aria-label={t('Page mapping')}>
                   {mokuro.preview.pages.map((page) => (
                     <li key={`${page.index}:${page.imgPath}`}>
-                      {t('Page {pageNumber}', { pageNumber: page.index })}: {page.imgPath} → {page.image ?? t('missing')} ({page.status})
+                      {t('Page {pageNumber}', { pageNumber: page.index })}: {page.imgPath} → {page.image ?? t('missing')} ({pageStatus(page.status)})
                     </li>
                   ))}
                 </ul>

@@ -15,7 +15,7 @@ import {
 } from './mokuro';
 import { normalizeChapterData } from './ordering';
 import { validateChapterJson } from './readerState';
-import { unzipComic } from './processedComic';
+import { readMokuroComic, unzipComic } from './processedComic';
 import { prepareSpeechText } from './speech';
 
 /**
@@ -156,6 +156,8 @@ test('the preview reports missing, duplicate and extension-mismatched pages with
   const duplicate = previewMokuro(duplicateDoc, imagePaths);
   assert.equal(duplicate.importable, false);
   assert.ok(duplicate.duplicate.length > 0);
+  assert.deepEqual(duplicate.pages.map((p) => p.status), ['matched', 'duplicate']);
+  assert.equal(duplicate.matched, 1, 'a duplicated page is not counted as a matched page image');
 
   const mismatched = parseMokuro(verticalJapanese, ['/pages/z_last.webp', '/pages/a_first.webp']);
   assert.equal(mismatched.preview.importable, true);
@@ -320,4 +322,26 @@ test('a ZIP or CBZ with .mokuro and images unpacks both; an AVIF page is reporte
   assert.equal(avif.preview.importable, false);
   assert.ok(avif.preview.missing.includes('a_first.avif'));
   assert.throws(() => mokuroToProcessedComic(avifRaw, avifEntries), /cannot be imported/);
+});
+
+test('the processed-comic Mokuro reader uses the same parser and keeps vertical flags and source boxes', () => {
+  const entries = [
+    { path: '/pages/a_first.jpg', bytes: new Uint8Array([1]) },
+    { path: '/pages/z_last.jpg', bytes: new Uint8Array([2]) },
+  ];
+  const legacy = readMokuroComic(verticalJapanese, entries);
+  const direct = mokuroToProcessedComic(verticalJapanese, entries).comic;
+  assert.equal(legacy.chapters[0].panels.length, 2);
+  assert.deepEqual(legacy.chapters[0].panels.map((p) => p.page_number), [1, 2]);
+  const legacyDialogue = legacy.chapters[0].panels[0].dialogues[0];
+  const directDialogue = direct.chapters[0].panels[0].dialogues[0];
+  assert.equal(legacyDialogue.vertical, directDialogue.vertical);
+  assert.deepEqual(legacyDialogue.mokuro_box, directDialogue.mokuro_box);
+  assert.deepEqual(legacyDialogue.bbox, directDialogue.bbox);
+  assert.equal(legacyDialogue.original_jp, directDialogue.original_jp);
+  assert.equal(legacy.images.get('chapter_0001/z_last.jpg')?.[0], 2);
+  assert.throws(
+    () => readMokuroComic(verticalJapanese, [entries[1]]),
+    /page image is missing/
+  );
 });

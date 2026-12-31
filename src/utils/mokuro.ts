@@ -129,11 +129,11 @@ export function readMokuroDocument(raw: unknown): ParsedMokuro {
   };
   const pages: ParsedPage[] = raw.pages.map((page, pageIndex) => {
     if (!isObject(page) || !text(page.img_path).trim()) {
-      throw new Error(`Page ${pageIndex + 1} of this Mokuro file has no image path.`);
+      throw new Error('This Mokuro file has a page with no image path.');
     }
     const rawBlocks = page.blocks;
     if (rawBlocks != null && !Array.isArray(rawBlocks)) {
-      throw new Error(`Page ${pageIndex + 1} of this Mokuro file has a damaged block list.`);
+      throw new Error('This Mokuro file has a page with a damaged block list.');
     }
     const blocks = (Array.isArray(rawBlocks) ? rawBlocks : []).flatMap((block) => {
       if (!isObject(block)) return [];
@@ -276,7 +276,7 @@ function matchPages(document: ParsedMokuro, imagePaths: readonly string[]): Moku
   return {
     importable: document.pages.length > 0 && missing.length === 0 && duplicate.length === 0,
     pages,
-    matched: pages.filter((page) => page.image !== null).length,
+    matched: pages.filter((page) => page.image !== null && page.status !== 'duplicate').length,
     missing,
     duplicate,
     mismatched,
@@ -396,15 +396,17 @@ export function mokuroToProcessedComic(
   const imagePaths = imageEntries.map((entry) => entry.path);
   const parsed = parseMokuro(raw, imagePaths, options);
   if (!parsed.preview.importable) {
-    const problem = parsed.preview.missing[0] ?? parsed.preview.duplicate[0] ?? 'page mapping is incomplete';
-    throw new Error(`This Mokuro volume cannot be imported: ${problem}`);
+    if (parsed.preview.missing.length > 0) {
+      throw new Error('A Mokuro page image is missing, so this volume cannot be imported.');
+    }
+    throw new Error('This Mokuro volume has duplicated pages, so it cannot be imported.');
   }
   const byPath = new Map(imageEntries.map((entry) => [entry.path, entry.bytes]));
   const images = new Map<string, Uint8Array<ArrayBuffer>>();
   for (const page of parsed.preview.pages) {
     if (!page.image) continue;
     const bytes = byPath.get(page.image);
-    if (!bytes) throw new Error(`A page image is missing: ${page.imgPath}`);
+    if (!bytes) throw new Error('A page image is missing from this Mokuro file.');
     images.set(page.image, bytes);
   }
   const title = options.title?.trim() || parsed.meta.title || parsed.meta.volume || 'Mokuro comic';
@@ -434,13 +436,13 @@ export function writeMokuro(chapter: ChapterData, options: MokuroWriteOptions = 
     const height = panel.img_height;
     const blocks: MokuroBlockWrite[] = panel.dialogues.map((dialogue) => {
       let box: MokuroBox | undefined;
-      if (dialogue.bbox) {
+      if (dialogue.mokuro_box) {
+        box = dialogue.mokuro_box;
+      } else if (dialogue.bbox) {
         if (!width || !height) {
-          throw new Error(`Page ${panelIndex + 1} has no recorded image size, so its text boxes cannot be written.`);
+          throw new Error('This page has no recorded image size, so its text boxes cannot be written.');
         }
         box = normalizedToMokuroBox(dialogue.bbox, width, height);
-      } else if (dialogue.mokuro_box) {
-        box = dialogue.mokuro_box;
       }
       return {
         ...(box ? { box } : {}),
