@@ -430,6 +430,9 @@
  "{count} chapters": {
   "other": "{count}개 화"
  },
+ "{count} minutes": {
+  "other": "{count}분"
+ },
  "Looking for chapters. Found: {count}": "화를 찾는 중입니다. 발견됨: {count}",
  "Could not look for chapters: {error}": "화를 찾을 수 없습니다: {error}",
  "Chapters read: {read} of {count}": "읽은 화: {read}/{count}",
@@ -442,6 +445,16 @@
  "Shared by other readers": "다른 독자가 공유한 만화",
  "Show more shared comics": "공유된 만화 더 보기",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "만화의 저작권은 작가 및 출판사에 있습니다. 작가 정보와 원본 링크는 만화의 <strong>더보기</strong>(…)에서 확인하세요.",
+ "Reading guide for {title}": "{title} 감상 안내",
+ "Reading guide": "감상 안내",
+ "A gentle first read": "처음 읽기 좋은 작품",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "난이도 평가: 초급자 맞춤. 미리보기에 “{sample}” 같은 짧은 일상 대화가 나오며, 이 화는 {panels}로 구성되어 있습니다.",
+ "One short chapter, about {time}": "짧은 단편 한 편, 약 {time}",
+ "Reading aids are available in the chapter": "이 화에서 읽기 보조 기능을 이용할 수 있습니다",
+ "Read the dialogue alongside the panel descriptions": "컷 설명과 함께 대사 읽기",
+ "This sample is unavailable right now.": "현재 미리보기를 이용할 수 없습니다.",
+ "Loading the first panel...": "첫 번째 컷 불러오는 중...",
+ "Read this comic": "이 만화 읽기",
  "Your monthly plan could not be changed now. Please try again.": "지금은 월간 플랜을 변경할 수 없습니다. 다시 시도해 주세요.",
  "Monthly plan": "월간 플랜",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "플랜이 {date}에 종료됩니다. 추가 요금은 발생하지 않으며, 보유 중인 변환 작업은 그대로 유지됩니다.",
@@ -863,10 +876,15 @@
  "Please provide a valid word.": "올바른 단어를 입력해 주세요.",
  "These lines are in your language already.": "이미 설정된 언어로 작성된 문장입니다.",
  "The translation did not work. Please try again.": "번역하지 못했습니다. 다시 시도해 주세요.",
- "The cat looks up at a clock showing seven.": "고양이가 7시를 가리키는 시계를 올려다봅니다.",
- "Cat": "고양이",
- "The girl stands by the clock. A fish waits in the bowl.": "소녀가 시계 옆에 서 있습니다. 그릇에는 물고기가 담겨 있습니다.",
+ "Hana and Momo arrive at a café with a striped awning.": "하나와 모모가 줄무늬 천막이 있는 카페에 도착합니다.",
  "Girl": "소녀",
+ "Hana orders at the counter beside a red teapot.": "하나는 빨간 주전자 옆의 카운터에서 주문합니다.",
+ "Momo asks for water beside the café table.": "모모는 카페 테이블 옆에서 물을 요청합니다.",
+ "Cat": "고양이",
+ "Hana sets a blue cup of water on the table for Momo.": "하나가 모모를 위해 물이 담긴 파란 컵을 탁자에 놓습니다.",
+ "Momo sits in Hana’s chair with both cups on the table.": "모모가 하나의 의자에 앉아 있습니다. 두 컵은 탁자 위에 있습니다.",
+ "The cat looks up at a clock showing seven.": "고양이가 7시를 가리키는 시계를 올려다봅니다.",
+ "The girl stands by the clock. A fish waits in the bowl.": "소녀가 시계 옆에 서 있습니다. 그릇에는 물고기가 담겨 있습니다.",
  "The cat beams beside the breakfast bowl.": "고양이가 아침밥 그릇 옆에서 활짝 웃습니다.",
  "At noon, the girl looks from the clock to the cat’s empty bowl.": "정오가 되자 소녀는 시계를 보더니 고양이의 빈 그릇을 쳐다봅니다.",
  "The cat sits up eagerly beside the bowl at noon.": "정오에 고양이가 그릇 옆에 기대에 차 앉아 있습니다.",
@@ -949,10 +967,5 @@
  "The Cat on a Windy Day": "바람 부는 날의 고양이",
  "Momo’s Day": "모모의 하루",
  "Camping on the Mountain": "산에서의 캠핑",
- "Momo at the Café": "카페에 간 모모",
- "Hana and Momo arrive at a café with a striped awning.": "하나와 모모가 줄무늬 천막이 있는 카페에 도착합니다.",
- "Hana orders at the counter beside a red teapot.": "하나는 빨간 주전자 옆의 카운터에서 주문합니다.",
- "Momo asks for water beside the café table.": "모모는 카페 테이블 옆에서 물을 요청합니다.",
- "Hana sets a blue cup of water on the table for Momo.": "하나가 모모를 위해 물이 담긴 파란 컵을 탁자에 놓습니다.",
- "Momo sits in Hana’s chair with both cups on the table.": "모모가 하나의 의자에 앉아 있습니다. 두 컵은 탁자 위에 있습니다."
+ "Momo at the Café": "카페에 간 모모"
 }

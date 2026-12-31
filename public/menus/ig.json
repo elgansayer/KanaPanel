@@ -430,6 +430,9 @@
  "{count} chapters": {
   "other": "Isi nke {count}"
  },
+ "{count} minutes": {
+  "other": "Nkeji {count}"
+ },
  "Looking for chapters. Found: {count}": "Na-achọ isi dị iche iche. Achọtara: {count}",
  "Could not look for chapters: {error}": "Enweghị ike ịchọ isi: {error}",
  "Chapters read: {read} of {count}": "Isi ndị a gụrụ: {read} n'ime {count}",
@@ -442,6 +445,16 @@
  "Shared by other readers": "Nke ndị na-agụ ndị ọzọ kesara",
  "Show more shared comics": "Gosi kọmiks ndị ọzọ e kesara",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Kọmiks bụ nke ndị dere ha na ndị bipụtara ha. Mepee <strong>Ọzọ</strong> (…) na kọmiks maka onye dere ya na njikọ gaa na peeji mbụ.",
+ "Reading guide for {title}": "Ntuziaka ọgụgụ maka {title}",
+ "Reading guide": "Ntuziaka ọgụgụ",
+ "A gentle first read": "Ọgụgụ mbụ dị mfe",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Ntụle ndị nchịkọta akụkọ: ọ dị mfe maka ndị mbido. Ihe nlereanya ahụ na-eji obere ahịrịokwu a na-ahụ kwa ụbọchị, “{sample}”, ma isi nke ahụ nwere {panels}.",
+ "One short chapter, about {time}": "Otu obere isi, ihe dị ka {time}",
+ "Reading aids are available in the chapter": "Ngwa enyemaka ọgụgụ dị na isi nke a",
+ "Read the dialogue alongside the panel descriptions": "Gụọ mkparịta ụka ahụ n'akụkụ nkọwa foto",
+ "This sample is unavailable right now.": "Ihe nlereanya a adịghị ugbu a.",
+ "Loading the first panel...": "Na-ebudata foto nke mbụ...",
+ "Read this comic": "Gụọ kọmiks a",
  "Your monthly plan could not be changed now. Please try again.": "Enweghị ike ịgbanwe atụmatụ ọnwa gị ugbu a. Biko nwaa ọzọ.",
  "Monthly plan": "Atụmatụ ọnwa",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Atụmatụ gị na-agwụ na {date}. Ị gaghị akwụ ụgwọ ọ bụla ọzọ, ma ị ga-ejigide mmegharị AI ndị i nwere.",
@@ -863,10 +876,15 @@
  "Please provide a valid word.": "Biko tinye okwu ziri ezi.",
  "These lines are in your language already.": "Ahịrị okwu ndị a adịlarị n'asụsụ gị.",
  "The translation did not work. Please try again.": "Nsụgharị ahụ agaghị nke ọma. Biko nwaa ọzọ.",
- "The cat looks up at a clock showing seven.": "Nwamba ahụ na-ele anya n'elu n'otu elekere na-egosi elekere asaa.",
- "Cat": "Nwamba",
- "The girl stands by the clock. A fish waits in the bowl.": "Nwa agbọghọ ahụ kwụ n'akụkụ elekere ahụ. Otu azụ dị na efere ahụ.",
+ "Hana and Momo arrive at a café with a striped awning.": "Hana na Momo bịarutere n'ụlọ mmanya nwere akwa ọnụ na-acha odo na acha uhie uhie.",
  "Girl": "Nwa agbọghọ",
+ "Hana orders at the counter beside a red teapot.": "Hana zụtara ihe n'akụkụ teapot na-acha ọbara ọbara.",
+ "Momo asks for water beside the café table.": "Momo rịọrọ mmiri n'akụkụ tebụl ụlọ mmanya ahụ.",
+ "Cat": "Nwamba",
+ "Hana sets a blue cup of water on the table for Momo.": "Hana tinyere kọp mmiri na-acha anụnụ anụnụ n'elu tebụl maka Momo.",
+ "Momo sits in Hana’s chair with both cups on the table.": "Momo nọdụrụ ala n'okwute Hana nwere kọp abụọ n'elu tebụl.",
+ "The cat looks up at a clock showing seven.": "Nwamba ahụ na-ele anya n'elu n'otu elekere na-egosi elekere asaa.",
+ "The girl stands by the clock. A fish waits in the bowl.": "Nwa agbọghọ ahụ kwụ n'akụkụ elekere ahụ. Otu azụ dị na efere ahụ.",
  "The cat beams beside the breakfast bowl.": "Nwamba ahụ na-amụmụ ọnụ ọchị n'akụkụ efere nri ụtụtụ ya.",
  "At noon, the girl looks from the clock to the cat’s empty bowl.": "N'ehihie, nwa agbọghọ ahụ si n'elekere lee efere nwamba ahụ na-enweghị ihe dị n'ime ya.",
  "The cat sits up eagerly beside the bowl at noon.": "Nwamba ahụ nọdụrụ n'ọchịchọ dị ukwuu n'akụkụ efere ahụ n'ehihie.",
@@ -949,10 +967,5 @@
  "The Cat on a Windy Day": "Nwamba ahụ n'Ụbọchị Ikuku Na-efe",
  "Momo’s Day": "Ụbọchị Momo",
  "Camping on the Mountain": "Ịma Ụlọikwuu n'Ugwu",
- "Momo at the Café": "Momo n'ụlọ mmanya",
- "Hana and Momo arrive at a café with a striped awning.": "Hana na Momo bịarutere n'ụlọ mmanya nwere akwa ọnụ na-acha odo na acha uhie uhie.",
- "Hana orders at the counter beside a red teapot.": "Hana zụtara ihe n'akụkụ teapot na-acha ọbara ọbara.",
- "Momo asks for water beside the café table.": "Momo rịọrọ mmiri n'akụkụ tebụl ụlọ mmanya ahụ.",
- "Hana sets a blue cup of water on the table for Momo.": "Hana tinyere kọp mmiri na-acha anụnụ anụnụ n'elu tebụl maka Momo.",
- "Momo sits in Hana’s chair with both cups on the table.": "Momo nọdụrụ ala n'okwute Hana nwere kọp abụọ n'elu tebụl."
+ "Momo at the Café": "Momo n'ụlọ mmanya"
 }

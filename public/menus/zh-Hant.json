@@ -430,6 +430,9 @@
  "{count} chapters": {
   "other": "{count} 個章節"
  },
+ "{count} minutes": {
+  "other": "{count} 分鐘"
+ },
  "Looking for chapters. Found: {count}": "正在尋找章節。已找到：{count}",
  "Could not look for chapters: {error}": "無法尋找章節：{error}",
  "Chapters read: {read} of {count}": "已讀章節：{read} / {count}",
@@ -442,6 +445,16 @@
  "Shared by other readers": "其他讀者分享的漫畫",
  "Show more shared comics": "顯示更多分享的漫畫",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "漫畫版權歸原作者及出版商所有。開啟漫畫上的<strong>更多</strong>（…）可查看作者資訊與原文連結。",
+ "Reading guide for {title}": "《{title}》閱讀導引",
+ "Reading guide": "閱讀導引",
+ "A gentle first read": "輕鬆入門初讀",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "編輯推薦：適合初學者。範例包含簡短的日常對話「{sample}」，本章共有 {panels}。",
+ "One short chapter, about {time}": "短篇章節，約需 {time}",
+ "Reading aids are available in the chapter": "本章提供閱讀輔助功能",
+ "Read the dialogue alongside the panel descriptions": "配合分鏡畫面描述閱讀對話",
+ "This sample is unavailable right now.": "目前無法載入此範例。",
+ "Loading the first panel...": "正在載入第一個分鏡…",
+ "Read this comic": "閱讀這本漫畫",
  "Your monthly plan could not be changed now. Please try again.": "目前無法變更您的月費方案，請再試一次。",
  "Monthly plan": "月費方案",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "您的方案將於 {date} 結束。您無須再支付任何費用，並可保留目前剩餘的轉換額度。",
@@ -863,10 +876,15 @@
  "Please provide a valid word.": "請提供有效的單字。",
  "These lines are in your language already.": "這些文字已經是您的語言了。",
  "The translation did not work. Please try again.": "翻譯失敗。請再試一次。",
- "The cat looks up at a clock showing seven.": "貓咪抬頭看著指著七點的時鐘。",
- "Cat": "貓咪",
- "The girl stands by the clock. A fish waits in the bowl.": "女孩站在時鐘旁。碗裡放著一條魚。",
+ "Hana and Momo arrive at a café with a striped awning.": "哈娜和桃桃來到一家有條紋遮陽篷的咖啡館。",
  "Girl": "女孩",
+ "Hana orders at the counter beside a red teapot.": "哈娜在紅色茶壺旁的櫃檯點餐。",
+ "Momo asks for water beside the café table.": "桃桃在咖啡館桌旁要求喝水。",
+ "Cat": "貓咪",
+ "Hana sets a blue cup of water on the table for Momo.": "哈娜將一杯藍色的水放在桌上給桃桃。",
+ "Momo sits in Hana’s chair with both cups on the table.": "桃桃坐在哈娜的椅子上，桌上擺著兩杯飲料。",
+ "The cat looks up at a clock showing seven.": "貓咪抬頭看著指著七點的時鐘。",
+ "The girl stands by the clock. A fish waits in the bowl.": "女孩站在時鐘旁。碗裡放著一條魚。",
  "The cat beams beside the breakfast bowl.": "貓咪在早餐碗旁笑逐顏開。",
  "At noon, the girl looks from the clock to the cat’s empty bowl.": "中午時，女孩看了看時鐘，又看了看貓咪空空的碗。",
  "The cat sits up eagerly beside the bowl at noon.": "中午時，貓咪滿懷期待地在碗旁坐直身子。",
@@ -949,10 +967,5 @@
  "The Cat on a Windy Day": "起風天的貓咪",
  "Momo’s Day": "桃桃的一天",
  "Camping on the Mountain": "高山露營",
- "Momo at the Café": "桃桃在咖啡館",
- "Hana and Momo arrive at a café with a striped awning.": "哈娜和桃桃來到一家有條紋遮陽篷的咖啡館。",
- "Hana orders at the counter beside a red teapot.": "哈娜在紅色茶壺旁的櫃檯點餐。",
- "Momo asks for water beside the café table.": "桃桃在咖啡館桌旁要求喝水。",
- "Hana sets a blue cup of water on the table for Momo.": "哈娜將一杯藍色的水放在桌上給桃桃。",
- "Momo sits in Hana’s chair with both cups on the table.": "桃桃坐在哈娜的椅子上，桌上擺著兩杯飲料。"
+ "Momo at the Café": "桃桃在咖啡館"
 }

@@ -430,6 +430,9 @@
  "{count} chapters": {
   "other": "{count} ជំពូក"
  },
+ "{count} minutes": {
+  "other": "{count} នាទី"
+ },
  "Looking for chapters. Found: {count}": "កំពុងស្វែងរកជំពូក។ រកឃើញ៖ {count}",
  "Could not look for chapters: {error}": "មិនអាចស្វែងរកជំពូកបានទេ៖ {error}",
  "Chapters read: {read} of {count}": "ជំពូកដែលបានអាន៖ {read} ក្នុងចំណោម {count}",
@@ -442,6 +445,16 @@
  "Shared by other readers": "ចែករំលែកដោយអ្នកអានផ្សេងទៀត",
  "Show more shared comics": "បង្ហាញរឿងកំប្លែងដែលបានចែករំលែកបន្ថែម",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "រឿងកំប្លែងជាកម្មសិទ្ធិរបស់អ្នកនិពន្ធ និងអ្នកបោះពុម្ពផ្សាយ។ បើក <strong>ច្រើនទៀត</strong> (…) លើរឿងកំប្លែង ដើម្បីមើលអ្នកនិពន្ធ និងតំណទៅកាន់ទំព័រដើម។",
+ "Reading guide for {title}": "ការណែនាំអំពីការអានសម្រាប់ {title}",
+ "Reading guide": "ការណែនាំអំពីការអាន",
+ "A gentle first read": "ការអានដំបូងដ៏ងាយស្រួល",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "ការវាយតម្លៃរបស់អ្នកកែសម្រួល៖ សមស្របសម្រាប់អ្នកចាប់ផ្តើមដំបូង។ គំរូនេះប្រើប្រយោគប្រចាំថ្ងៃខ្លីៗ “{sample}” ហើយជំពូកនេះមាន {panels}។",
+ "One short chapter, about {time}": "ជំពូកខ្លីមួយ ប្រហែល {time}",
+ "Reading aids are available in the chapter": "ជំនួយក្នុងការអានមាននៅក្នុងជំពូកនេះ",
+ "Read the dialogue alongside the panel descriptions": "អានការសន្ទនាទន្ទឹមនឹងការពិពណ៌នាអំពីផ្ទាំង",
+ "This sample is unavailable right now.": "គំរូនេះមិនមាននៅពេលនេះទេ។",
+ "Loading the first panel...": "កំពុងផ្ទុកផ្ទាំងដំបូង...",
+ "Read this comic": "អានរឿងកំប្លែងនេះ",
  "Your monthly plan could not be changed now. Please try again.": "មិនអាចផ្លាស់ប្តូរកញ្ចប់ប្រចាំខែរបស់អ្នកបានទេនៅពេលនេះ។ សូមព្យាយាមម្តងទៀត។",
  "Monthly plan": "កញ្ចប់ប្រចាំខែ",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "កញ្ចប់របស់អ្នកនឹងផុតកំណត់នៅថ្ងៃទី {date}។ អ្នកមិនបាច់បង់ប្រាក់បន្ថែមទេ ហើយនៅតែអាចរក្សាទុកការបម្លែងដែលអ្នកមានដដែល។",
@@ -863,10 +876,15 @@
  "Please provide a valid word.": "សូមផ្តល់ពាក្យឱ្យបានត្រឹមត្រូវ។",
  "These lines are in your language already.": "បន្ទាត់ទាំងនេះជាភាសារបស់អ្នករួចហើយ។",
  "The translation did not work. Please try again.": "ការបកប្រែមិនដំណើរការទេ។ សូមព្យាយាមម្តងទៀត។",
- "The cat looks up at a clock showing seven.": "ឆ្មាមើលទៅនាឡិកាដែលចង្អុលម៉ោងប្រាំពីរ។",
- "Cat": "ឆ្មា",
- "The girl stands by the clock. A fish waits in the bowl.": "ក្មេងស្រីឈរក្បែរនាឡិកា។ មានត្រីមួយក្បាលនៅក្នុងចាន។",
+ "Hana and Momo arrive at a café with a striped awning.": "ហាណា និង ម៉ូម៉ូ មកដល់កាហ្វេមួយដែលមានអង្គុយពណ៌សខ្មៅ។",
  "Girl": "ក្មេងស្រី",
+ "Hana orders at the counter beside a red teapot.": "ហាណា បញ្ជាទិញនៅតុជាប់ចានតែពណ៌ក្រហម។",
+ "Momo asks for water beside the café table.": "ម៉ូម៉ូ សុំទឹកនៅជាប់តុកាហ្វេ។",
+ "Cat": "ឆ្មា",
+ "Hana sets a blue cup of water on the table for Momo.": "ហាណា ដាក់ពែងទឹកពណ៌ខៀវលើតុសម្រាប់ម៉ូម៉ូ។",
+ "Momo sits in Hana’s chair with both cups on the table.": "ម៉ូម៉ូ អង្គុយលើកៅអីរបស់ហាណា ដោយមានពែងទាំងពីរនៅលើតុ។",
+ "The cat looks up at a clock showing seven.": "ឆ្មាមើលទៅនាឡិកាដែលចង្អុលម៉ោងប្រាំពីរ។",
+ "The girl stands by the clock. A fish waits in the bowl.": "ក្មេងស្រីឈរក្បែរនាឡិកា។ មានត្រីមួយក្បាលនៅក្នុងចាន។",
  "The cat beams beside the breakfast bowl.": "ឆ្មាញញឹមយ៉ាងរីករាយនៅក្បែរចានអាហារពេលព្រឹក។",
  "At noon, the girl looks from the clock to the cat’s empty bowl.": "នៅពេលថ្ងៃត្រង់ ក្មេងស្រីមើលពីនាឡិកាទៅចានទទេរបស់ឆ្មា។",
  "The cat sits up eagerly beside the bowl at noon.": "ឆ្មាអង្គុយយ៉ាងអន្ទះសាក្បែរចាននៅពេលថ្ងៃត្រង់។",
@@ -949,10 +967,5 @@
  "The Cat on a Windy Day": "ឆ្មានៅថ្ងៃដែលមានខ្យល់ខ្លាំង",
  "Momo’s Day": "មួយថ្ងៃរបស់ម៉ូម៉ូ",
  "Camping on the Mountain": "ការបោះតង់នៅលើភ្នំ",
- "Momo at the Café": "ម៉ូម៉ូ នៅកាហ្វេ",
- "Hana and Momo arrive at a café with a striped awning.": "ហាណា និង ម៉ូម៉ូ មកដល់កាហ្វេមួយដែលមានអង្គុយពណ៌សខ្មៅ។",
- "Hana orders at the counter beside a red teapot.": "ហាណា បញ្ជាទិញនៅតុជាប់ចានតែពណ៌ក្រហម។",
- "Momo asks for water beside the café table.": "ម៉ូម៉ូ សុំទឹកនៅជាប់តុកាហ្វេ។",
- "Hana sets a blue cup of water on the table for Momo.": "ហាណា ដាក់ពែងទឹកពណ៌ខៀវលើតុសម្រាប់ម៉ូម៉ូ។",
- "Momo sits in Hana’s chair with both cups on the table.": "ម៉ូម៉ូ អង្គុយលើកៅអីរបស់ហាណា ដោយមានពែងទាំងពីរនៅលើតុ។"
+ "Momo at the Café": "ម៉ូម៉ូ នៅកាហ្វេ"
 }

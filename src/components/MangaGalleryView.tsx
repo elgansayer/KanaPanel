@@ -14,8 +14,9 @@ import { cleanLanguage } from '../utils/languages';
 import { languageLabel } from '../i18n/languageNames';
 import { AddComicBar } from './AddComicBar';
 import { ComicDetails } from './ComicDetails';
+import { Sheet } from './Sheet';
 import { ComicFilter, FreeComics, useComicFilter } from './ComicFilter';
-import { plural, t } from '../i18n/messages';
+import { pictureText, plural, t } from '../i18n/messages';
 import { rich } from '../i18n/rich';
 
 interface MangaGalleryViewProps {
@@ -119,7 +120,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
     const chapterUrl = guided.manifest_url.replace(/manifest\.json(?:\?.*)?$/, 'chapter.json');
     void fetch(chapterUrl)
       .then((response) => {
-        if (!response.ok) throw new Error('Gallery chapter unavailable');
+        if (!response.ok) throw new Error();
         return response.json() as Promise<GallerySampleChapter>;
       })
       .then((chapter) => {
@@ -344,49 +345,40 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       )}
 
       {guided && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 p-3 sm:p-6" role="presentation" onMouseDown={(event) => {
-          if (event.target === event.currentTarget) setGuideSlug(null);
-        }}>
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="gallery-guide-title"
-            data-testid={`gallery-guide-${guided.series_slug}`}
-            className="mx-auto my-4 w-full max-w-2xl rounded-2xl border p-4 sm:p-6 space-y-4"
-            style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)', color: 'var(--reader-text)' }}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-sm font-semibold" style={{ color: 'var(--reader-text-muted)' }}>{t('Reading guide')}</p>
-                <h2 id="gallery-guide-title" className="text-2xl font-bold leading-snug">{comicName(guided.english_title)}</h2>
-                <p className="text-base" style={{ color: 'var(--reader-text-muted)' }}>{languageLabel(guided.language ?? '')}</p>
-              </div>
-              <button type="button" className="button min-h-12" onClick={() => setGuideSlug(null)}>{t('Close')}</button>
-            </div>
+        <Sheet
+          label={t('Reading guide for {title}', { title: comicName(guided.english_title) })}
+          testId={`gallery-guide-${guided.series_slug}`}
+          onClose={() => setGuideSlug(null)}
+        >
+          <div className="p-4 sm:p-6 space-y-4 overflow-y-auto">
+            <p className="text-sm font-semibold" style={{ color: 'var(--reader-text-muted)' }}>{t('Reading guide')}</p>
+            <h2 className="pe-14 text-2xl font-bold leading-snug">{comicName(guided.english_title)}</h2>
+            <p className="text-base" style={{ color: 'var(--reader-text-muted)' }}>{languageLabel(guided.language ?? '')}</p>
             {sampleChapter?.panels[0] ? (() => {
               const panel = sampleChapter.panels[0];
-              const dialogue = panel.dialogues[0];
+              const dialogue = panel.dialogues.find((candidate) => candidate.original_jp || candidate.translation_en || Object.keys(candidate.translations ?? {}).length > 0);
               const sourceText = dialogue?.original_jp ?? '';
               const translation = dialogue?.translations?.[readerLanguage] ?? dialogue?.translation_en ?? '';
               const hasAid = Boolean(dialogue?.spaced_kana || dialogue?.romaji);
               const panelCount = sampleChapter.panels.length;
+              const minutes = Math.max(1, Math.ceil(panelCount / 3));
               return (
                 <>
                   <figure className="overflow-hidden rounded-xl border" style={{ borderColor: 'var(--reader-border)' }}>
-                    <img src={panel.image_url} alt={panel.alt} className="block w-full max-h-[55vh] object-contain" />
+                    <img src={panel.image_url} alt={pictureText(panel.alt)} className="block w-full max-h-[55vh] object-contain" />
                     {sourceText && (
                       <figcaption className="space-y-1 p-4 text-lg leading-relaxed">
                         {dialogue?.speaker_id && <span className="block text-sm font-semibold" style={{ color: 'var(--reader-text-muted)' }}>{dialogue.speaker_id}</span>}
-                        <span lang={guided.language} className="block">{sourceText}</span>
-                        {translation && guided.language !== readerLanguage && <span className="block text-base" lang={readerLanguage}>{translation}</span>}
+                        <bdi dir="auto" lang={guided.language} className="block">{sourceText}</bdi>
+                        {translation && guided.language !== readerLanguage && <bdi dir="auto" className="block text-base" lang={readerLanguage}>{translation}</bdi>}
                       </figcaption>
                     )}
                   </figure>
                   <div className="space-y-2 text-base leading-relaxed">
                     <h3 className="text-lg font-bold">{t('A gentle first read')}</h3>
-                    <p>{t('Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {count} panels.', { sample: sourceText, count: panelCount })}</p>
+                    <p>{t('Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.', { sample: sourceText, panels: plural(panelCount, '{count} panel', '{count} panels') })}</p>
                     <ul className="list-disc ps-6">
-                      <li>{t('One short chapter, about {minutes} minutes', { minutes: Math.max(1, Math.ceil(panelCount / 3)) })}</li>
+                      <li>{t('One short chapter, about {time}', { time: plural(minutes, '{count} minute', '{count} minutes') })}</li>
                       <li>{hasAid ? t('Reading aids are available in the chapter') : t('Read the dialogue alongside the panel descriptions')}</li>
                     </ul>
                   </div>
@@ -409,8 +401,8 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
             >
               {t('Read this comic')}
             </button>
-          </section>
-        </div>
+          </div>
+        </Sheet>
       )}
     </div>
   );

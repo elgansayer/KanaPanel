@@ -430,6 +430,9 @@
  "{count} chapters": {
   "other": "{count} bab"
  },
+ "{count} minutes": {
+  "other": "{count} minit"
+ },
  "Looking for chapters. Found: {count}": "Mencari bab. Dijumpai: {count}",
  "Could not look for chapters: {error}": "Tidak dapat mencari bab: {error}",
  "Chapters read: {read} of {count}": "Bab yang telah dibaca: {read} daripada {count}",
@@ -442,6 +445,16 @@
  "Shared by other readers": "Dikongsi oleh pembaca lain",
  "Show more shared comics": "Tunjukkan lagi komik yang dikongsi",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Komik adalah hak milik pengarang dan penerbit masing-masing. Buka <strong>Lagi</strong> (…) pada sesebuah komik untuk maklumat pengarang dan pautan ke halaman asal.",
+ "Reading guide for {title}": "Panduan membaca untuk {title}",
+ "Reading guide": "Panduan membaca",
+ "A gentle first read": "Sesuai untuk bacaan pertama",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Anggaran editor: mesra pemula. Sampel menggunakan ayat harian pendek, “{sample}”, dan bab ini mengandungi {panels}.",
+ "One short chapter, about {time}": "Satu bab pendek, kira-kira {time}",
+ "Reading aids are available in the chapter": "Bantuan membaca tersedia dalam bab ini",
+ "Read the dialogue alongside the panel descriptions": "Baca dialog bersama penerangan panel",
+ "This sample is unavailable right now.": "Sampel ini tidak tersedia sekarang.",
+ "Loading the first panel...": "Memuatkan panel pertama...",
+ "Read this comic": "Baca komik ini",
  "Your monthly plan could not be changed now. Please try again.": "Pelan bulanan anda tidak dapat ditukar sekarang. Sila cuba lagi.",
  "Monthly plan": "Pelan bulanan",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Pelan anda tamat pada {date}. Tiada bayaran lanjut dikenakan, dan baki penukaran anda akan kekal.",
@@ -863,10 +876,15 @@
  "Please provide a valid word.": "Sila masukkan perkataan yang sah.",
  "These lines are in your language already.": "Baris ini sudah berada dalam bahasa anda.",
  "The translation did not work. Please try again.": "Terjemahan tidak berjaya. Sila cuba lagi.",
- "The cat looks up at a clock showing seven.": "Kucing itu melihat jam yang menunjukkan pukul tujuh.",
- "Cat": "Kucing",
- "The girl stands by the clock. A fish waits in the bowl.": "Kanak-kanak perempuan itu berdiri dekat jam. Seekor ikan menunggu di dalam mangkuk.",
+ "Hana and Momo arrive at a café with a striped awning.": "Hana dan Momo tiba di sebuah kafe dengan kanopi berjalur.",
  "Girl": "Budak perempuan",
+ "Hana orders at the counter beside a red teapot.": "Hana membuat pesanan di kaunter berhampiran teko merah.",
+ "Momo asks for water beside the café table.": "Momo meminta air minum di sebelah meja kafe.",
+ "Cat": "Kucing",
+ "Hana sets a blue cup of water on the table for Momo.": "Hana meletakkan cawan biru berisi air di atas meja untuk Momo.",
+ "Momo sits in Hana’s chair with both cups on the table.": "Momo duduk di kerusi Hana dengan kedua-dua cawan di atas meja.",
+ "The cat looks up at a clock showing seven.": "Kucing itu melihat jam yang menunjukkan pukul tujuh.",
+ "The girl stands by the clock. A fish waits in the bowl.": "Kanak-kanak perempuan itu berdiri dekat jam. Seekor ikan menunggu di dalam mangkuk.",
  "The cat beams beside the breakfast bowl.": "Kucing itu tersenyum riang di sebelah mangkuk sarapannya.",
  "At noon, the girl looks from the clock to the cat’s empty bowl.": "Pada tengah hari, kanak-kanak perempuan itu memandang jam lalu melihat mangkuk kucing yang kosong.",
  "The cat sits up eagerly beside the bowl at noon.": "Kucing itu duduk tegak dengan teruja di sebelah mangkuk pada tengah hari.",
@@ -949,10 +967,5 @@
  "The Cat on a Windy Day": "Kucing pada Hari Berangin",
  "Momo’s Day": "Hari Momo",
  "Camping on the Mountain": "Berkhemah di Gunung",
- "Momo at the Café": "Momo di Kafe",
- "Hana and Momo arrive at a café with a striped awning.": "Hana dan Momo tiba di sebuah kafe dengan kanopi berjalur.",
- "Hana orders at the counter beside a red teapot.": "Hana membuat pesanan di kaunter berhampiran teko merah.",
- "Momo asks for water beside the café table.": "Momo meminta air minum di sebelah meja kafe.",
- "Hana sets a blue cup of water on the table for Momo.": "Hana meletakkan cawan biru berisi air di atas meja untuk Momo.",
- "Momo sits in Hana’s chair with both cups on the table.": "Momo duduk di kerusi Hana dengan kedua-dua cawan di atas meja."
+ "Momo at the Café": "Momo di Kafe"
 }
