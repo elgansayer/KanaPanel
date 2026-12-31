@@ -50,6 +50,8 @@ import {
   makeBookmarkId,
   islandLanguages,
   makeIslandItemId,
+  canApplyProgressWrite,
+  progressRevision,
   sanitizePanelPlace,
   sanitizeReadChapters,
   sanitizeSettings,
@@ -148,6 +150,7 @@ function mapProgressDoc(d: QueryDocumentSnapshot<DocumentData> | { id: string; d
     readChapters: sanitizeReadChapters(data.readChapters),
     ...sanitizePanelPlace(data),
     updatedAt: typeof data.updatedAt?.toMillis === 'function' ? data.updatedAt.toMillis() : undefined,
+    revision: typeof data.revision === 'string' ? data.revision : undefined,
   };
 }
 
@@ -658,39 +661,44 @@ export async function loadUserProgressPage(
 
 export async function saveSeriesProgressCloud(
   uid: string,
-  record: SeriesProgressRecord
-): Promise<void> {
-  if (!/^[a-z0-9-]{2,80}$/.test(record.seriesSlug)) return;
-  const path = `users/${uid}/progress/${record.seriesSlug}`;
+  record: SeriesProgressRecord,
+  expectedRevision: string | null
+): Promise<{ applied: boolean; record: SeriesProgressRecord | null }> {
+  if (!/^[a-z0-9-]{2,80}$/.test(record.seriesSlug)) return { applied: false, record: null };
   const ref = doc(db, 'users', uid, 'progress', record.seriesSlug);
   const cleanRead = sanitizeReadChapters(record.readChapters);
   const cleanScroll = Math.max(0, Math.min(1000000, Math.round(record.scrollY || 0)));
   const cleanChapterId = (record.lastChapterId || '').slice(0, 128);
   const place = { panelId: '', panelNumber: 1, ...sanitizePanelPlace({ ...record }) };
 
-  await smartUpsertDoc({
-    path,
-    ref,
-    // The rules refuse an update of a missing document, so a new comic must be created first.
-    preferCreate: true,
-    updatePayload: {
-      lastChapterId: cleanChapterId,
-      scrollY: cleanScroll,
-      readChapters: cleanRead,
-      ...place,
-      updatedAt: serverTimestamp(),
-    },
-    createPayload: {
-      seriesSlug: record.seriesSlug,
-      ownerId: uid,
-      lastChapterId: cleanChapterId,
-      scrollY: cleanScroll,
-      readChapters: cleanRead,
-      ...place,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    },
-  });
+  const revision = crypto.randomUUID();
+  try {
+    const result = await runTransaction(db, async (transaction) => {
+      const snap = await transaction.get(ref);
+      const current = snap.exists() ? mapProgressDoc(snap) : null;
+      if (!canApplyProgressWrite(expectedRevision, current)) return { applied: false, record: current };
+      const common = {
+        lastChapterId: cleanChapterId,
+        scrollY: cleanScroll,
+        readChapters: cleanRead,
+        ...place,
+        revision,
+        updatedAt: serverTimestamp(),
+      };
+      if (snap.exists()) transaction.update(ref, common);
+      else transaction.set(ref, {
+        seriesSlug: record.seriesSlug,
+        ownerId: uid,
+        ...common,
+        createdAt: serverTimestamp(),
+      });
+      return { applied: true, record: { ...record, ...place, revision, updatedAt: Date.now() } };
+    });
+    return result;
+  } catch {
+    // Offline transactions fail without queuing a stale position for a later overwrite.
+    return { applied: false, record: null };
+  }
 }
 
 // --- 4. Per-Manga Bookmarks (Scoped by Active Series + Paginated Gallery View) ---
