@@ -28,7 +28,7 @@ import { useOwnKey } from '../utils/ownKeys';
 import { OwnKey } from './OwnKey';
 import { ConversionProgressBar } from './ConversionProgressBar';
 import { Sheet } from './Sheet';
-import { unzipComic, readProcessedComic } from '../utils/processedComic';
+import { unzipComic, readProcessedComic, readMokuroComic, readCbzComic, type ProcessedComic } from '../utils/processedComic';
 import { mainLanguage } from '../utils/comicLine';
 import { UNKNOWN_LANGUAGE } from '../utils/languages';
 import { MAX_CLOUD_UPLOAD_PAGES, sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
@@ -66,6 +66,19 @@ interface UploadPipelineModalProps {
 
 /** The form is taller than a phone screen, so bring a new error to the reader. */
 const showError = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'center' });
+
+/** Convert normalized page data back to the processed upload contract; this path never invokes AI. */
+function filesForProcessedComic(comic: ProcessedComic): Array<{ file: File; path: string }> {
+  const files: Array<{ file: File; path: string }> = [];
+  for (const chapter of comic.chapters) {
+    const path = `${chapter.chapter_id}/data.json`;
+    files.push({ file: new File([JSON.stringify(chapter)], 'data.json', { type: 'application/json' }), path });
+  }
+  for (const [path, bytes] of comic.images) {
+    files.push({ file: new File([bytes], path.split('/').pop() || 'page.jpg'), path });
+  }
+  return files;
+}
 
 export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   initialMode = 'cloud-pdf',
@@ -235,6 +248,42 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         setPythonFiles(
           entries.map(({ path, bytes }) => ({ file: new File([bytes], path.split('/').pop() ?? path), path }))
         );
+        setEnglishTitle((prev) => prev || comic.title);
+        setSeriesSlug((prev) => prev || comic.slug);
+        setOriginalAuthor((prev) => prev || comic.author);
+        setStartUrl((prev) => prev || comic.sourceUrl);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : t('The comic file could not be opened.'));
+      }
+      return;
+    }
+    const cbz = picked.find((f) => /\.cbz$/i.test(f.name));
+    const mokuro = picked.find((f) => /\.mokuro$/i.test(f.name));
+    if (mokuro && !cbz) {
+      setPythonFiles([]);
+      setError(t('Choose the matching .cbz file with this .mokuro file.'));
+      return;
+    }
+    if (cbz && mokuro) {
+      try {
+        const comic = readMokuroComic(JSON.parse(await mokuro.text()), await unzipComic(cbz));
+        setPythonFiles(filesForProcessedComic(comic));
+        setEnglishTitle((prev) => prev || comic.title);
+        setSeriesSlug((prev) => prev || comic.slug);
+        setOriginalAuthor((prev) => prev || comic.author);
+        setStartUrl((prev) => prev || comic.sourceUrl);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : t('The comic file could not be opened.');
+        setError(message.startsWith('A Mokuro page image is missing:')
+          ? t('A page image listed in the Mokuro file is missing from the .cbz: {file}', { file: message.slice(message.indexOf(':') + 1).trim() })
+          : message);
+      }
+      return;
+    }
+    if (cbz) {
+      try {
+        const comic = readCbzComic(await unzipComic(cbz), cbz.name.replace(/\.cbz$/i, '').replace(/[-_]+/g, ' '));
+        setPythonFiles(filesForProcessedComic(comic));
         setEnglishTitle((prev) => prev || comic.title);
         setSeriesSlug((prev) => prev || comic.slug);
         setOriginalAuthor((prev) => prev || comic.author);
@@ -886,7 +935,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               }}
             >
               <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                {t('Choose the .kanapanel.zip file that the pipeline made. You can also choose its folder with chapter_XXXX/data.json and the panel_XXX.webp images, or those files.')}
+                {t('Choose a .kanapanel.zip file, a .cbz file, a .cbz with its .mokuro file, or processed chapter files.')}
               </p>
 
               <input
@@ -902,10 +951,10 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 ref={filesInputRef}
                 type="file"
                 multiple
-                accept=".zip,.json,.webp,.jpg,.jpeg,.png"
+                accept=".zip,.cbz,.mokuro,.json,.webp,.jpg,.jpeg,.png"
                 onChange={(e) => void handlePythonFilesSelected(e.target.files)}
                 className="hidden"
-                aria-label={t('Select a comic .zip, or processed JSON and image files')}
+                aria-label={t('Select a comic archive or processed files')}
               />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
