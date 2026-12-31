@@ -43,13 +43,14 @@ type Method = 'ai' | 'plain' | 'processed';
 
 interface AddComicModalProps {
   initialMethod: Method;
+  relink?: { title: string; chapterNumber: number };
   profileId: string;
   isSignedIn: boolean;
   /** What the lines are translated into. */
   readerLanguage: string;
   onSignIn: () => void;
   onReadFromLink: (url: string, englishTitle: string) => Promise<void>;
-  onSaved: (comic: SavedComic) => Promise<void>;
+  onSaved: (comic: SavedComic, uploadToAccount?: boolean) => Promise<void>;
   onClose: () => void;
 }
 
@@ -79,6 +80,7 @@ const showMessage = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'cen
 
 export const AddComicModal: React.FC<AddComicModalProps> = ({
   initialMethod,
+  relink,
   profileId,
   isSignedIn,
   readerLanguage,
@@ -93,10 +95,10 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
   const [method, setMethod] = useState<Method>(initialMethod);
   const [files, setFiles] = useState<File[]>([]);
   const [processed, setProcessed] = useState<ProcessedComic | null>(null);
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(relink?.title ?? '');
   const [author, setAuthor] = useState('');
   /** Null until the reader types a number: then the next free one is used. */
-  const [typedChapter, setChapter] = useState<string | null>(null);
+  const [typedChapter, setChapter] = useState<string | null>(relink ? String(relink.chapterNumber) : null);
   const [comics, setComics] = useState<DeviceComics>(() => new Map());
   /** Chapters that would be replaced, for the title and number that were in the form. */
   const [conflict, setConflict] = useState<{ form: string; chapters: number[] } | null>(null);
@@ -342,7 +344,8 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
           ? await saveProcessedComic(profileId, meta, processed)
           : method === 'ai'
           ? await convert(meta)
-          : await savePlainComic(profileId, meta, files)
+          : await savePlainComic(profileId, meta, files),
+        !relink
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : t('The comic could not be added.'));
@@ -396,6 +399,11 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
         </form>
       </details>
       <form onSubmit={submit} className="space-y-5">
+        {relink && (
+          <p role="status" className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
+            {t('Choose the missing chapter pages again in the same order as before. They will be saved on this device.')}
+          </p>
+        )}
         <fieldset className="space-y-2.5" disabled={busy}>
           <legend className="sr-only">{t('How do you want to read it?')}</legend>
           {(
@@ -508,6 +516,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
               <span className="text-base font-bold">{t('Title')}</span>
               <input
                 value={title}
+                readOnly={Boolean(relink)}
                 onChange={(e) => setTitle(e.target.value)}
                 disabled={busy}
                 className="w-full min-h-[52px] px-4 rounded-xl border text-base"
@@ -530,6 +539,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
                   <span className="text-base font-bold">{t('Chapter')}</span>
                   <input
                     value={chapter}
+                    readOnly={Boolean(relink)}
                     onChange={(e) => setChapter(e.target.value)}
                     inputMode="numeric"
                     disabled={busy}

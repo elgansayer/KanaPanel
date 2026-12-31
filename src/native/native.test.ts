@@ -69,6 +69,11 @@ test('pages sort naturally and make a readable chapter', () => {
   const chapter = buildPlainChapter(meta, ['/device/a', '/device/b']);
   assert.equal(chapter.chapter_id, 'chapter_0002');
   assert.deepEqual(chapter.panels.map((p) => p.page_number), [1, 2]);
+  assert.deepEqual(
+    buildPlainChapter(meta, ['/device/reimport-a', '/device/reimport-b']).panels.map((p) => p.panel_id),
+    chapter.panels.map((p) => p.panel_id),
+    'the same chapter number and sorted page order keep page identities across reimports and devices'
+  );
 });
 
 test('adding chapters keeps earlier ones, in order, and replaces a repeat', () => {

@@ -788,6 +788,7 @@ export default function App() {
   const [isChapterDrawerOpen, setIsChapterDrawerOpen] = useState(false);
   const [chapterDrawerTab, setChapterDrawerTab] = useState<'chapters' | 'bookmarks'>('chapters');
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [relinkTarget, setRelinkTarget] = useState<{ title: string; chapterNumber: number } | null>(null);
   const [uploadMode, setUploadMode] = useState<UploadMode>('cloud-pdf');
   const openUploadModal = useCallback((mode: UploadMode = 'cloud-pdf') => {
     setUploadMode(mode);
@@ -2457,14 +2458,12 @@ export default function App() {
         const expectedRevision = progressRevision(lastCloudProgressRef.current[seriesSlug]);
         const save = () => saveSeriesProgressCloud(user.uid, nextRecord, expectedRevision).then((result) => {
           if (result.record) {
-            lastCloudProgressRef.current[seriesSlug] = result.record;
-            if (!result.applied) setCloudProgressMap((prev) => ({ ...prev, [seriesSlug]: result.record! }));
+            if (result.applied) lastCloudProgressRef.current[seriesSlug] = result.record;
+            else setCloudProgressMap((prev) => ({ ...prev, [seriesSlug]: result.record! }));
           }
         });
         if (syncCloudImmediately) {
           void save()
-            .then(() => {
-            })
             .catch(() => {});
         } else {
           const savePlace = () => {
@@ -3690,11 +3689,11 @@ export default function App() {
   );
 
   const handleComicSaved = useCallback(
-    async (comic: SavedComic) => {
+    async (comic: SavedComic, uploadToAccount = true) => {
       const { manifest: savedManifest, chapter } = comic;
       const previous = [...cloudSeries, ...customSeries].find((s) => s.series_slug === comic.series.series_slug);
       const series = withComicDetails(comic.series, previous, [chapter]);
-      if (user && profileReady) {
+      if (user && profileReady && uploadToAccount) {
         try {
           const upload = await uploadDeviceComic(user.uid, comic);
           const accountSeries: SeriesEntry = {
@@ -3728,16 +3727,32 @@ export default function App() {
       void clearSeriesCaches(series.series_slug, activeProfileId);
       for (const key of autoCutRef.current) if (key.startsWith(`${series.series_slug}::`)) autoCutRef.current.delete(key);
       setCachedManifest(series.series_slug, savedManifest, null, activeProfileId);
-      setCachedChapter(series.series_slug, normalizeChapterData(chapter), activeProfileId);
+      const restoredChapter = normalizeChapterData(chapter);
+      setCachedChapter(series.series_slug, restoredChapter, activeProfileId);
+      setChapterData(restoredChapter);
+      setChapterDataSlug(series.series_slug);
+      setLoading(false);
+      setError(null);
+      const savedPlace = progressBySeries[series.series_slug];
+      if (savedPlace?.lastChapterId === chapter.chapter_id && savedPlace.panelId) {
+        pendingBookmarkTargetRef.current = {
+          seriesSlug: series.series_slug,
+          chapterId: chapter.chapter_id,
+          panelId: savedPlace.panelId,
+        };
+      } else if (savedPlace?.lastChapterId === chapter.chapter_id) {
+        pendingScrollRestoreRef.current = savedPlace.scrollY;
+      }
       pendingChapterRestoreRef.current = chapter.chapter_id;
       setActiveSeriesSlug(series.series_slug);
       setManifest(savedManifest);
       setCurrentChapterId(chapter.chapter_id);
       setIsUploadModalOpen(false);
+      setRelinkTarget(null);
       setActiveView('reader');
       window.scrollTo({ top: 0, behavior: 'auto' });
     },
-    [activeProfileId, user, profileReady, cloudSeries, customSeries]
+    [activeProfileId, user, profileReady, cloudSeries, customSeries, progressBySeries]
   );
 
   const handleEditSeries = async (edited: SeriesEntry) => {
@@ -4842,6 +4857,22 @@ export default function App() {
                   <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
                     {error}
                   </p>
+                  {STORE_BUILD && activeSeries?.manifest_url.startsWith(DEVICE_PREFIX) &&
+                    /404|not found|missing|does not exist/i.test(error) && currentChapterId &&
+                    !allChapterSummaries.find((item) => item.chapter_id === currentChapterId)?.has_spaced_kana && (
+                    <button
+                      type="button"
+                      className="button button-main"
+                      onClick={() => {
+                        const summary = allChapterSummaries.find((item) => item.chapter_id === currentChapterId);
+                        if (!summary) return;
+                        setRelinkTarget({ title: activeSeries.english_title, chapterNumber: summary.chapter_number });
+                        setIsUploadModalOpen(true);
+                      }}
+                    >
+                      {t('Choose pages again')}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() =>
@@ -5176,14 +5207,18 @@ export default function App() {
       {isUploadModalOpen && STORE_BUILD && (
         <Suspense fallback={null}>
           <AddComicModal
-            initialMethod={uploadMode === 'python-folder' ? 'processed' : 'plain'}
+            initialMethod={relinkTarget ? 'plain' : uploadMode === 'python-folder' ? 'processed' : 'plain'}
+            relink={relinkTarget ?? undefined}
             profileId={activeProfileId}
             isSignedIn={Boolean(user && profileReady)}
             readerLanguage={settings.readerLanguage}
             onSignIn={() => void handleGoogleSignIn()}
             onReadFromLink={handleReadFromLink}
             onSaved={handleComicSaved}
-            onClose={() => setIsUploadModalOpen(false)}
+            onClose={() => {
+              setIsUploadModalOpen(false);
+              setRelinkTarget(null);
+            }}
           />
         </Suspense>
       )}
