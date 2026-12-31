@@ -127,7 +127,7 @@ async function walk(language) {
   await tab.waitForFunction(() => document.activeElement?.getAttribute('role') === 'group');
   assert.equal(await tab.evaluate(() => document.activeElement?.closest('[data-panel-id]')?.getAttribute('data-panel-id')), 'free-lost-hat-ja_p2');
   await tab.getByRole('button', { name: messages['Chapter transcript'], exact: true }).click();
-  await tab.getByRole('searchbox', { name: messages['Search this chapter'] }).fill('ここにはない');
+  await tab.getByRole('searchbox', { name: messages['Search this chapter'] }).fill('見なかった');
   await tab.locator('.reader-word-btn').first().click();
   await tab.getByTestId('inspect-save-btn').click();
   await tab.getByTestId('inspect-saved-note').waitFor();
