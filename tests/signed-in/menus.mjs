@@ -119,7 +119,7 @@ async function walk(language) {
   await tab.getByText(messages['No matching lines'], { exact: true }).waitFor();
   await openOptions();
   await inWindow('options-translation').click();
-  await inWindow('show-showTranslation').click();
+  await inWindow('translate-under-comic').click();
   await close();
   await transcriptSearch.fill(translation);
   await tab.getByText('ここにはない。', { exact: true }).waitFor();
