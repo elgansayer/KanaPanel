@@ -6,7 +6,7 @@ import { strToU8, zipSync } from 'fflate';
 import { lineTranslation } from './comicLine';
 import { resolveDialogueTokens } from './japaneseLanguage';
 import { normalizeChapterData } from './ordering';
-import { formatVersionError, PROCESSED_FORMAT_VERSION, readMokuroComic, readProcessedComic, unzipComic } from './processedComic';
+import { formatVersionError, PROCESSED_FORMAT_VERSION, readCbzComic, readMokuroComic, readProcessedComic, unzipComic } from './processedComic';
 
 const chapter = (n: number, extra: object = {}) => ({
   chapter_id: `chapter_000${n}`,
@@ -64,6 +64,17 @@ test('Mokuro pages pair with CBZ page images and preserve Japanese text and boun
   assert.deepEqual(comic.chapters[0].panels[0].dialogues[0].bbox, [100, 100, 400, 500]);
   assert.equal(comic.images.get('chapter_0001/0001.webp')?.[0], 8);
   assert.throws(() => readMokuroComic({ pages: [{ img_path: 'missing.webp' }] }, []), /page image is missing/);
+});
+
+test('CBZ alone opens pages in natural order and gives duplicate basenames separate paths', () => {
+  const comic = readCbzComic([
+    { path: 'a/page_10.jpg', bytes: new Uint8Array([10]) },
+    { path: 'b/page_2.jpg', bytes: new Uint8Array([2]) },
+    { path: 'c/page_2.jpg', bytes: new Uint8Array([3]) },
+  ]);
+  assert.deepEqual(comic.chapters[0].panels.map((panel) => panel.page_number), [1, 2, 3]);
+  assert.deepEqual([...comic.images.values()].map((bytes) => bytes[0]), [2, 3, 10]);
+  assert.equal(new Set(comic.chapters[0].panels.map((panel) => panel.image_url)).size, 3);
 });
 
 test('process.py writes the version this reader supports', () => {

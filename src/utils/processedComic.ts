@@ -3,6 +3,7 @@ import type { ChapterData } from '../types/reader';
 import { hasSoundPanelFields, isSoundDialogue } from './chapterShape';
 import { sanitizeAttributionUrl } from './pdfUploadHelper';
 import { t } from '../i18n/messages';
+import { naturalCompareFilenames } from './pdfUploadHelper';
 
 /**
  * Version of the processed comic format written by `pipeline/process.py`, stored as `format_version`
@@ -36,11 +37,14 @@ export function readMokuroComic(mokuro: unknown, entries: ComicFileEntry[]): Pro
   if (!root || typeof root !== 'object' || !Array.isArray(root.pages) || !root.pages.length) {
     throw new Error('This Mokuro file has no pages.');
   }
-  const files = new Map(entries.map((entry) => [entry.path.split('/').pop()?.toLowerCase(), entry]));
+  const files = new Map(entries.map((entry) => [entry.path.replaceAll('\\', '/').toLowerCase(), entry]));
   const images = new Map<string, Uint8Array<ArrayBuffer>>();
   const panels = root.pages.map((raw: any, index: number) => {
-    const name = typeof raw?.img_path === 'string' ? raw.img_path.split('/').pop() : '';
-    const entry = files.get(name.toLowerCase());
+    const imgPath = typeof raw?.img_path === 'string' ? raw.img_path.replaceAll('\\', '/') : '';
+    const name = imgPath.split('/').pop() ?? '';
+    const exact = files.get(imgPath.toLowerCase());
+    const matches = exact ? [exact] : entries.filter((item) => item.path.replaceAll('\\', '/').toLowerCase().endsWith(`/${imgPath.toLowerCase()}`));
+    const entry = matches.length === 1 ? matches[0] : undefined;
     if (!entry || !/\.(webp|jpe?g|png)$/i.test(name)) throw new Error(`A Mokuro page image is missing: ${name || index + 1}`);
     const imagePath = `chapter_0001/${name}`;
     images.set(imagePath, entry.bytes);
@@ -51,12 +55,30 @@ export function readMokuroComic(mokuro: unknown, entries: ComicFileEntry[]): Pro
       const text = block.lines.filter((line: unknown) => typeof line === 'string').join('\n').trim();
       if (!text) return [];
       const box = Array.isArray(block.box) && block.box.length === 4 ? block.box : null;
-      return [{ speaker_id: '', lang: 'ja', spaced_kana: text, original_jp: text,
+      const lang = typeof block.lang === 'string' ? block.lang : typeof raw.lang === 'string' ? raw.lang : undefined;
+      return [{ speaker_id: '', ...(lang ? { lang } : {}), spaced_kana: text, original_jp: text,
         ...(box ? { bbox: [Math.round(box[1] / height * 1000), Math.round(box[0] / width * 1000), Math.round(box[3] / height * 1000), Math.round(box[2] / width * 1000)] } : {}) }];
     });
     return { panel_id: `chapter_0001_p${String(index + 1).padStart(3, '0')}`, page_number: index + 1, image_url: imagePath, dialogues };
   });
   return { slug: '', title: typeof root.title === 'string' ? root.title : '', author: '', sourceUrl: '',
+    chapters: [{ chapter_id: 'chapter_0001', chapter_number: 1, title: 'Chapter 1', panels }], images };
+}
+
+/** Opens a CBZ by itself as a chapter of whole-page images. */
+export function readCbzComic(entries: ComicFileEntry[], title = ''): ProcessedComic {
+  const pages = entries.filter((entry) => /\.(webp|jpe?g|png)$/i.test(entry.path))
+    .sort((a, b) => naturalCompareFilenames(a.path.split('/').pop() ?? a.path, b.path.split('/').pop() ?? b.path));
+  if (!pages.length) throw new Error('This CBZ has no page images.');
+  const images = new Map<string, Uint8Array<ArrayBuffer>>();
+  const panels = pages.map((entry, index) => {
+    const name = entry.path.split('/').pop() ?? `page_${index + 1}.jpg`;
+    const imagePath = `chapter_0001/${String(index + 1).padStart(4, '0')}_${name}`;
+    images.set(imagePath, entry.bytes);
+    return { panel_id: `chapter_0001_p${String(index + 1).padStart(3, '0')}`, page_number: index + 1,
+      image_url: imagePath, dialogues: [] };
+  });
+  return { slug: '', title, author: '', sourceUrl: '',
     chapters: [{ chapter_id: 'chapter_0001', chapter_number: 1, title: 'Chapter 1', panels }], images };
 }
 
