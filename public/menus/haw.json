@@ -235,6 +235,8 @@
  "About this chapter": "Mōʻaukala o kēia mokuna",
  "Close": "Pani",
  "By {author}": "Na {author}",
+ "Remember this layout for this comic": "Hoʻomanaʻo i kēia hoʻonohonoho no kēia kōmike",
+ "Use my usual layout": "E hoʻohana i kaʻu hoʻonohonoho maʻamau",
  "Letters: {letters}": "Nā hua palapala: {letters}",
  "Already read": "Ua heluhelu ʻia",
  "Mark as read": "Kaha i mea i heluhelu ʻia",
@@ -461,6 +463,10 @@
   "other": "{count} mau mokuna",
   "one": "{count} mokuna"
  },
+ "{count} minutes": {
+  "other": "{count} minuke",
+  "one": "{count} minuke"
+ },
  "Looking for chapters. Found: {count}": "Ke ʻimi nei i nā mokuna. Loaʻa: {count}",
  "Could not look for chapters: {error}": "ʻAʻole i hiki ke ʻimi i nā mokuna: {error}",
  "Chapters read: {read} of {count}": "Nā mokuna i heluhelu ʻia: {read} o {count}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Kaʻana ʻia e nā mea heluhelu ʻē aʻe",
  "Show more shared comics": "Hōʻike mai i nā kōmike kaʻana hou aku",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Na ko lākou poʻe haku a me nā mea hoʻopuka nā kōmike. E wehe iā <strong>Nā mea ʻē aʻe</strong> (…) ma kekahi kōmike no ka mea haku a me kahi loulou i ka ʻaoʻao kumu.",
+ "Reading guide for {title}": "Kūmole heluhelu no {title}",
+ "Reading guide": "Kūmole heluhelu",
+ "A gentle first read": "He heluhelu mua maʻalahi",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Manaʻo o ka luna hoʻoponopono: maʻalahi no nā mea hoʻomaka. Aia ma ka laʻana he lālani maʻamau pōkole, “{sample}”, a he {panels} ko kēia mokuna.",
+ "One short chapter, about {time}": "Hoʻokahi mokuna pōkole, ma kahi o {time}",
+ "Reading aids are available in the chapter": "Loaʻa nā kōkua heluhelu ma loko o ka mokuna",
+ "Read the dialogue alongside the panel descriptions": "E heluhelu i nā kamaʻilio pū me nā wehewehe kiʻi",
+ "This sample is unavailable right now.": "ʻAʻole hiki ke kiʻi i kēia laʻana i kēia manawa.",
+ "Loading the first panel...": "Ke hoʻouka nei i ke kiʻi mua...",
+ "Read this comic": "E heluhelu i kēia kōmike",
  "Your monthly plan could not be changed now. Please try again.": "ʻAʻole hiki ke hoʻololi i kāu papa hana o kēlā me kēia mahina i kēia manawa. E ʻoluʻolu, e hoʻāʻo hou.",
  "Monthly plan": "Papa hana o kēlā me kēia mahina",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Pau kāu papa hana ma {date}. ʻAʻohe uku hou aʻe, a e mālama mau nō ʻoe i kāu mau hoʻololi.",
@@ -624,6 +640,7 @@
  "Choose comic files": "E koho i nā waihona kōmike",
  "Direct HTTPS file URL": "Wahi pūnaewele HTTPS pololei o ka waihona",
  "Open file": "Wehe i ka waihona",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Nā waihona mākaukau e hoʻouka: {count} (JSON: {json}, kiʻi: {images})",
  "Upload method": "Ke ʻano hoʻouka",
  "PDF or images": "PDF a kiʻi paha",
  "Processed comic": "Kōmike i hana mua ʻia",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "E koho i kekahi pūʻolo kōmike a i ʻole nā waihona i hoʻoponopono ʻia",
  "Choose a folder": "Koho i kekahi pūʻulu waihona",
  "Choose an archive or chapter files": "E koho i kahi pūʻulu waihona a i ʻole nā waihona mokuna",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Nā waihona mākaukau e hoʻouka: {count} (JSON: {json}, kiʻi: {images})",
  "Share with other readers": "Kaʻana me nā mea heluhelu ʻē aʻe",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Hōʻike i kēia kōmike i kēlā me kēia mea heluhelu (me kou inoa hōʻike, ka mahalo i ka mea hana mua, a me ka loulou kumu — ʻaʻole e hōʻike ʻia kāu leka uila). Hiki iā ʻoe ke holoi i kāu mea i hoʻouka ai i kēlā me kēia manawa, a hiki i ka poʻe o ke kaiāulu ke hōʻike i nā pilikia kuleana kope a palekana paha.",
  "Sign in with Google to add comics.": "E ʻeʻe me Google no ka hoʻohui ʻana i nā kōmike.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "Ka Pōpoki i ka Lā Makani",
  "Momo’s Day": "Ko Momo Lā",
  "Camping on the Mountain": "Hoʻomoana ma ka Mauna",
- "Momo at the Café": "ʻO Momo ma ka Kafe",
- "{count} minutes": {
-  "other": "{count} minuke",
-  "one": "{count} minuke"
- },
- "Reading guide for {title}": "Kūmole heluhelu no {title}",
- "Reading guide": "Kūmole heluhelu",
- "A gentle first read": "He heluhelu mua maʻalahi",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Manaʻo o ka luna hoʻoponopono: maʻalahi no nā mea hoʻomaka. Aia ma ka laʻana he lālani maʻamau pōkole, “{sample}”, a he {panels} ko kēia mokuna.",
- "One short chapter, about {time}": "Hoʻokahi mokuna pōkole, ma kahi o {time}",
- "Reading aids are available in the chapter": "Loaʻa nā kōkua heluhelu ma loko o ka mokuna",
- "Read the dialogue alongside the panel descriptions": "E heluhelu i nā kamaʻilio pū me nā wehewehe kiʻi",
- "This sample is unavailable right now.": "ʻAʻole hiki ke kiʻi i kēia laʻana i kēia manawa.",
- "Loading the first panel...": "Ke hoʻouka nei i ke kiʻi mua...",
- "Read this comic": "E heluhelu i kēia kōmike"
+ "Momo at the Café": "ʻO Momo ma ka Kafe"
 }

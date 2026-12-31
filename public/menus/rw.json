@@ -235,6 +235,8 @@
  "About this chapter": "Kuri iki gice",
  "Close": "Funga",
  "By {author}": "Cya {author}",
+ "Remember this layout for this comic": "Bika imigaragarire y'iki gifoto",
+ "Use my usual layout": "Koresha imigaragarire yanjye isanzwe",
  "Letters: {letters}": "Inyuguti: {letters}",
  "Already read": "Ibyasomwe",
  "Mark as read": "Shyiraho ko cyasomwe",
@@ -461,6 +463,10 @@
   "one": "Igice {count}",
   "other": "Ibice {count}"
  },
+ "{count} minutes": {
+  "other": "Iminota {count}",
+  "one": "Umunota {count}"
+ },
  "Looking for chapters. Found: {count}": "Gushakisha ibice. Ibibonetse: {count}",
  "Could not look for chapters: {error}": "Ntibyakunze gushaka ibice: {error}",
  "Chapters read: {read} of {count}": "Ibice byasomwe: {read} kuri {count}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Ibisangiwe n'abandi basomyi",
  "Show more shared comics": "Erekana ibindi bifoto bisangiwe",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Ibifoto ni iby'ababyanditse n'ababikwirakwiza. Kanda kuri <strong>Ibindi</strong> (…) ku gifoto ubone uwacyanditse n'ipaji y'umwimerere.",
+ "Reading guide for {title}": "Ubuyobozi bwo gusoma {title}",
+ "Reading guide": "Ubuyobozi bwo gusoma",
+ "A gentle first read": "Icyoroshye gusomwa bwa mbere",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Icyegeranyo cy'abanditsi: cyoroshye ku batangiye. Urugero rurimo interuro ngufi yo mu buzima busanzwe, “{sample}”, kandi iki gice kirimo {panels}.",
+ "One short chapter, about {time}": "Igice kimwe kigufi, nka {time}",
+ "Reading aids are available in the chapter": "Ubufasha bwo gusoma buraboneka muri iki gice",
+ "Read the dialogue alongside the panel descriptions": "Soma ibivugwa hamwe n'ibisobanuro by'agace",
+ "This sample is unavailable right now.": "Urugero ntiruboneka muri aka kanya.",
+ "Loading the first panel...": "Agace ka mbere karacyashyirwamo...",
+ "Read this comic": "Soma ibi bifoto",
  "Your monthly plan could not be changed now. Please try again.": "Guhindura ifatabuguzi rya buri kwezi ntibikunze. Ongera ugerageze.",
  "Monthly plan": "Ifatabuguzi rya buri kwezi",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Ifatabuguzi ryawe rizarangira ku wa {date}. Nta kindi wishyura, kandi ubigumana ibihindurwa na AI byose usanganywe.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Hitamo dosiye z'ibifoto",
  "Direct HTTPS file URL": "Aderesi itaziguye ya HTTPS ya dosiye",
  "Open file": "Fungura dosiye",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Dosi ziteguye koherezwa: {count} (JSON: {json}, amashusho: {images})",
  "Upload method": "Uburyo bwo kohereza",
  "PDF or images": "PDF cyangwa amashusho",
  "Processed comic": "Igifoto cyatunganyijwe",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Hitamo ububiko bw'ibifoto cyangwa dosiye zakozweho",
  "Choose a folder": "Hitamo ububiko",
  "Choose an archive or chapter files": "Hitamo ububiko cyangwa dosiye z'ibice",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Dosi ziteguye koherezwa: {count} (JSON: {json}, amashusho: {images})",
  "Share with other readers": "Sangiza abandi basomyi",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Ibi bituma buri musomyi abona iki gishushanyo (hamwe n'izina ryawe, uwagikoze bwa mbere, n'aho byavuye — imeri yawe ntijya igaragara). Ushobora gusiba ibyo wohereje igihe icyo ari cyo cyose, kandi abandi bashobora kumenyesha ibyerekeye uburenganzira bw'umuhanzi cyangwa umutekano.",
  "Sign in with Google to add comics.": "Injira ukoresheje Google kugira ngo wongereho ibifoto.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "Injangwe ku Munsi w'Umuyaga",
  "Momo’s Day": "Umunsi wa Momo",
  "Camping on the Mountain": "Gukambika ku Musozi",
- "Momo at the Café": "Momo ku isoko ry'ikawa",
- "{count} minutes": {
-  "other": "Iminota {count}",
-  "one": "Umunota {count}"
- },
- "Reading guide for {title}": "Ubuyobozi bwo gusoma {title}",
- "Reading guide": "Ubuyobozi bwo gusoma",
- "A gentle first read": "Icyoroshye gusomwa bwa mbere",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Icyegeranyo cy'abanditsi: cyoroshye ku batangiye. Urugero rurimo interuro ngufi yo mu buzima busanzwe, “{sample}”, kandi iki gice kirimo {panels}.",
- "One short chapter, about {time}": "Igice kimwe kigufi, nka {time}",
- "Reading aids are available in the chapter": "Ubufasha bwo gusoma buraboneka muri iki gice",
- "Read the dialogue alongside the panel descriptions": "Soma ibivugwa hamwe n'ibisobanuro by'agace",
- "This sample is unavailable right now.": "Urugero ntiruboneka muri aka kanya.",
- "Loading the first panel...": "Agace ka mbere karacyashyirwamo...",
- "Read this comic": "Soma ibi bifoto"
+ "Momo at the Café": "Momo ku isoko ry'ikawa"
 }

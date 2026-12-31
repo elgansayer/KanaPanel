@@ -235,6 +235,8 @@
  "About this chapter": "इस अध्याय बारे",
  "Close": "बंद करो",
  "By {author}": "{author} आसेआ",
+ "Remember this layout for this comic": "इस कामिक लेई एह लेआउट याद रक्खो",
+ "Use my usual layout": "मेरा आम लेआउट बरतो",
  "Letters: {letters}": "अक्खर: {letters}",
  "Already read": "पैहले गै पढ़ेशिआ",
  "Mark as read": "पढ़ेशिआ निशान लाओ",
@@ -461,6 +463,10 @@
   "one": "{count} अध्याय",
   "other": "{count} अध्याय"
  },
+ "{count} minutes": {
+  "one": "{count} मिनट",
+  "other": "{count} मिनट"
+ },
  "Looking for chapters. Found: {count}": "अध्यायें दी खोज जारी ऐ। लब्भे: {count}",
  "Could not look for chapters: {error}": "अध्यायें दी खोज नेईं होई सकी: {error}",
  "Chapters read: {read} of {count}": "पढ़े गेदे अध्याय: {count} चों {read}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "दूए पाठकों आसेआ सांझी कीती गेदी",
  "Show more shared comics": "होर सांझी कीती गेदी कामिक्स दस्सो",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "कामिक्स अपने लेखकें ते प्रकाशकें दियां न। लेखक ते मूल सफ़े दे लिंक लेई कामिक पर <strong>होर</strong> (…) खोल्हो।",
+ "Reading guide for {title}": "{title} लेई पढ़ाई मार्गदर्शिका",
+ "Reading guide": "पढ़ाई मार्गदर्शिका",
+ "A gentle first read": "सजली पैह्‌ली पढ़ाई",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "संपादकीय अंदाज़ा: नौसिखुएं लेई सोखा। इस नमूने च इक निक्का रोजमर्रा दा जुमला ऐ, “{sample}”, ते इस अध्याय च {panels} न।",
+ "One short chapter, about {time}": "इक निक्का अध्याय, लगभग {time}",
+ "Reading aids are available in the chapter": "अध्याय च पढ़ाई च मदद उपलब्ध ऐ",
+ "Read the dialogue alongside the panel descriptions": "पैनल दे ब्योरे कन्नै-कन्नै संवाद पढ़ो",
+ "This sample is unavailable right now.": "एह् नमूना इस बेल्लै उपलब्ध नेईं ऐ।",
+ "Loading the first panel...": "पैह्‌ला पैनल लोड होआ करदा ऐ...",
+ "Read this comic": "एह् कामिक पढ़ो",
  "Your monthly plan could not be changed now. Please try again.": "तुंदा म्हीने दा प्लान इस बेल्लै बदलेआ नेईं जाई सकेआ। किरपा करियै परतियै जतन करो।",
  "Monthly plan": "म्हीने दा प्लान",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "तुंदा प्लान {date} गी खत्म होग। तुसेंगी होर किश नेईं देना पौग, ते तुंदे कोल मौजूद रूपांतरण तुंदे कोल गै रौह्वङगे।",
@@ -624,6 +640,7 @@
  "Choose comic files": "कामिक फ़ाइलां चुनो",
  "Direct HTTPS file URL": "सीधी HTTPS फ़ाइल URL",
  "Open file": "फ़ाइल खोल्लो",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "अपलोड आस्तै तैआर फ़ाइलें: {count} (JSON: {json}, फोटो: {images})",
  "Upload method": "अपलोड दा तरीका",
  "PDF or images": "PDF या फोटो",
  "Processed comic": "प्रोसेस कीती दी कामिक",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "कामिक आर्काइव या तैयार कीतियां गेदियां फ़ाइलें चुनो",
  "Choose a folder": "फ़ोल्डर चुनो",
  "Choose an archive or chapter files": "कोई आर्काइव जां अध्याय फ़ाइलां चुनो",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "अपलोड आस्तै तैआर फ़ाइलें: {count} (JSON: {json}, फोटो: {images})",
  "Share with other readers": "होर पढ़ने आह्‌लें कन्ने सांझा करो",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "एह कामिक हर पढ़ने आह्‌ले गी दिक्खदी ऐ (थुआढ़े नां, मूल लेखक दे श्रेय, ते स्रोत दे लिंक कन्ने — थुआढ़ी ईमेल कदे नेईं दिक्खदी)। तुस अपनी अपलोड कीती दी सामग्री कदे बी हटा सकदे ओ, ते समुदाय दे सदस्य कॉपीराइट या सुरक्षा संबन्धी शिकायत करी सकदे न।",
  "Sign in with Google to add comics.": "कामिक्स जोड़ने आस्तै Google कन्ने साइन इन करो।",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "झक्खड़ आह्‌ले दिने बिल्ला",
  "Momo’s Day": "मोमो दा दिन",
  "Camping on the Mountain": "पहाड़ पर कैंपिंग",
- "Momo at the Café": "मोमो कैफे च",
- "{count} minutes": {
-  "one": "{count} मिनट",
-  "other": "{count} मिनट"
- },
- "Reading guide for {title}": "{title} लेई पढ़ाई मार्गदर्शिका",
- "Reading guide": "पढ़ाई मार्गदर्शिका",
- "A gentle first read": "सजली पैह्‌ली पढ़ाई",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "संपादकीय अंदाज़ा: नौसिखुएं लेई सोखा। इस नमूने च इक निक्का रोजमर्रा दा जुमला ऐ, “{sample}”, ते इस अध्याय च {panels} न।",
- "One short chapter, about {time}": "इक निक्का अध्याय, लगभग {time}",
- "Reading aids are available in the chapter": "अध्याय च पढ़ाई च मदद उपलब्ध ऐ",
- "Read the dialogue alongside the panel descriptions": "पैनल दे ब्योरे कन्नै-कन्नै संवाद पढ़ो",
- "This sample is unavailable right now.": "एह् नमूना इस बेल्लै उपलब्ध नेईं ऐ।",
- "Loading the first panel...": "पैह्‌ला पैनल लोड होआ करदा ऐ...",
- "Read this comic": "एह् कामिक पढ़ो"
+ "Momo at the Café": "मोमो कैफे च"
 }

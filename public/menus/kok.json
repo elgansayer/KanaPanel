@@ -235,6 +235,8 @@
  "About this chapter": "ह्या प्रकरणा विशीं",
  "Close": "धांपात",
  "By {author}": "लेखक: {author}",
+ "Remember this layout for this comic": "ह्या कॉमिक खातीर ही रचणूक याद दवरात",
+ "Use my usual layout": "म्हजी नेमाची रचणूक वापरा",
  "Letters: {letters}": "अक्षरां: {letters}",
  "Already read": "पयलींच वाचलां",
  "Mark as read": "वाचलां म्हणून खूण करात",
@@ -461,6 +463,10 @@
   "one": "{count} प्रकरण",
   "other": "{count} प्रकरणां"
  },
+ "{count} minutes": {
+  "one": "{count} मिनूट",
+  "other": "{count} मिण्टां"
+ },
  "Looking for chapters. Found: {count}": "प्रकरणां सोदता. मेळ्ळीं: {count}",
  "Could not look for chapters: {error}": "प्रकरणां सोदूंक जालें ना: {error}",
  "Chapters read: {read} of {count}": "वाचिल्लीं प्रकरणां: {count} तलीं {read}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "हेर वाचकांनी वांटिल्लीं",
  "Show more shared comics": "आनीक वांटिल्लीं कॉमिक्स दाखयात",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "कॉमिक्स तांच्या लेखकांचीं आनी प्रकाशकांचीं आसात. लेखकाची म्हायती आनी मूळ पानाची लिंक पळोवंक कॉमिक्सार <strong>आनीक</strong> (…) उकडात.",
+ "Reading guide for {title}": "{title} खातीर वाचन मार्गदर्शक",
+ "Reading guide": "वाचन मार्गदर्शक",
+ "A gentle first read": "संवय जावंक पयली सादी वाचन",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "संपादकाचो अदमास: नवशिक्यांक सोपें. नमुन्यांत सादी दैनंदिन ओळ “{sample}” आसा, आनी प्रकरणांत {panels} आसात.",
+ "One short chapter, about {time}": "एक ल्हान प्रकरण, सुमार {time}",
+ "Reading aids are available in the chapter": "प्रकरणांत वाचन मजत मेळटा",
+ "Read the dialogue alongside the panel descriptions": "पॅनल विवरणा सयत संवाद वाचात",
+ "This sample is unavailable right now.": "हो नमुनो सध्या उपलब्ध ना.",
+ "Loading the first panel...": "पयलें पॅनल लोड जाता...",
+ "Read this comic": "हें कॉमिक वाचात",
  "Your monthly plan could not be changed now. Please try again.": "तुमची म्हयन्याची येवजण आतां बदलूंक जाली ना. उपकार करून परतून यत्न करात.",
  "Monthly plan": "म्हयन्याची येवजण",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "तुमची येवजण {date} दिसा सोंपता. तुमी फुडें कांयच भरचें पडचें ना, आनी उरिल्लीं रुपांतरां तुमचींच उरतलीं.",
@@ -624,6 +640,7 @@
  "Choose comic files": "कॉमिक्स फायली वेंचून काढा",
  "Direct HTTPS file URL": "थेट HTTPS फायल URL",
  "Open file": "फायल उगडा",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "अपलोड करपाक तयार आशिल्ल्यो फायली: {count} (JSON: {json}, चित्रां: {images})",
  "Upload method": "अपलोड करपाची पद्दत",
  "PDF or images": "PDF वा चित्रां",
  "Processed comic": "प्रक्रिया केल्लें कॉमिक",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "कॉमिक अर्कायव्ह वा प्रक्रिया केल्ल्यो फायली विणचात",
  "Choose a folder": "फोल्डर वेंचून काढात",
  "Choose an archive or chapter files": "एक आर्काय्व वा प्रकरण फायली वेंचून काढा",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "अपलोड करपाक तयार आशिल्ल्यो फायली: {count} (JSON: {json}, चित्रां: {images})",
  "Share with other readers": "हेर वाचकांक वांटून घेयात",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "हें कॉमिक दर एका वाचकाक दाखयता (तुमचें नांव, मूळ निर्मात्याक श्रेय आनी स्त्रोताची लिंक हांचे सयत — तुमचो ईमेल केन्नाच दाखयनात). तुमी अपलोड केल्लें केन्नाय काडून उडोवं येतात, आनी समाजांतले वांगडी हक्कांची वा सुरक्षेची तक्रार नोंदवं येतात.",
  "Sign in with Google to add comics.": "कॉमिक्स जोडपाक Google वरवीं साइन इन करात.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "वाऱ्याच्या दिसा माजर",
  "Momo’s Day": "मोमोचो दीस",
  "Camping on the Mountain": "पर्वताचेर कॅम्पिंग",
- "Momo at the Café": "मोमो कॅफेत",
- "{count} minutes": {
-  "one": "{count} मिनूट",
-  "other": "{count} मिण्टां"
- },
- "Reading guide for {title}": "{title} खातीर वाचन मार्गदर्शक",
- "Reading guide": "वाचन मार्गदर्शक",
- "A gentle first read": "संवय जावंक पयली सादी वाचन",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "संपादकाचो अदमास: नवशिक्यांक सोपें. नमुन्यांत सादी दैनंदिन ओळ “{sample}” आसा, आनी प्रकरणांत {panels} आसात.",
- "One short chapter, about {time}": "एक ल्हान प्रकरण, सुमार {time}",
- "Reading aids are available in the chapter": "प्रकरणांत वाचन मजत मेळटा",
- "Read the dialogue alongside the panel descriptions": "पॅनल विवरणा सयत संवाद वाचात",
- "This sample is unavailable right now.": "हो नमुनो सध्या उपलब्ध ना.",
- "Loading the first panel...": "पयलें पॅनल लोड जाता...",
- "Read this comic": "हें कॉमिक वाचात"
+ "Momo at the Café": "मोमो कॅफेत"
 }

@@ -235,6 +235,8 @@
  "About this chapter": "A fejezet adatai",
  "Close": "Bezárás",
  "By {author}": "Szerző: {author}",
+ "Remember this layout for this comic": "Elrendezés megjegyzése ennél a képregénynél",
+ "Use my usual layout": "Szokásos elrendezésem használata",
  "Letters: {letters}": "Írásmód: {letters}",
  "Already read": "Már elolvasva",
  "Mark as read": "Megjelölés olvasottként",
@@ -461,6 +463,10 @@
   "one": "{count} fejezet",
   "other": "{count} fejezet"
  },
+ "{count} minutes": {
+  "other": "{count} perc",
+  "one": "{count} perc"
+ },
  "Looking for chapters. Found: {count}": "Fejezetek keresése. Találat: {count}",
  "Could not look for chapters: {error}": "Nem sikerült keresni a fejezeteket: {error}",
  "Chapters read: {read} of {count}": "Elolvasott fejezetek: {read} / {count}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Más olvasók által megosztva",
  "Show more shared comics": "További megosztott képregények",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "A képregények a szerzőik és kiadóik tulajdonát képezik. A szerzőért és az eredeti oldal hivatkozásáért nyisd meg a <strong>Továbbiak</strong> (…) menüt egy képregényen.",
+ "Reading guide for {title}": "Olvasási útmutató ehhez: {title}",
+ "Reading guide": "Olvasási útmutató",
+ "A gentle first read": "Könnyed első olvasmány",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Szerkesztői ajánlás: kezdőknek ideális. A minta egy egyszerű mindennapi mondatot használ: „{sample}”, a fejezet pedig {panels}.",
+ "One short chapter, about {time}": "Egy rövid fejezet, kb. {time}",
+ "Reading aids are available in the chapter": "Olvasási segédletek elérhetők a fejezetben",
+ "Read the dialogue alongside the panel descriptions": "Olvasd a párbeszédeket a képkockák leírásával együtt",
+ "This sample is unavailable right now.": "Ez a minta jelenleg nem érhető el.",
+ "Loading the first panel...": "Az első képkocka betöltése...",
+ "Read this comic": "Képregény olvasása",
  "Your monthly plan could not be changed now. Please try again.": "A havi előfizetést most nem sikerült módosítani. Kérjük, próbáld újra.",
  "Monthly plan": "Havi előfizetés",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Az előfizetésed {date} napján jár le. További díjat nem vonunk le, és a meglévő átalakításaid megmaradnak.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Képregényfájlok kiválasztása",
  "Direct HTTPS file URL": "Közvetlen HTTPS fájl-URL",
  "Open file": "Fájl megnyitása",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Feltöltésre kész fájlok: {count} (JSON: {json}, képek: {images})",
  "Upload method": "Feltöltés módja",
  "PDF or images": "PDF vagy képek",
  "Processed comic": "Feldolgozott képregény",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Képregényarchívum vagy feldolgozott fájlok kiválasztása",
  "Choose a folder": "Mappa kiválasztása",
  "Choose an archive or chapter files": "Archívum vagy fejezetfájlok kiválasztása",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Feltöltésre kész fájlok: {count} (JSON: {json}, képek: {images})",
  "Share with other readers": "Megosztás más olvasókkal",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Minden olvasó láthatja ezt a képregényt (a megjelenített neveddel, az eredeti készítő nevével és a forrás hivatkozásával — az e-mail-címed sosem látható). A saját feltöltésedet bármikor törölheted, a közösség tagjai pedig jelenthetik a szerzői jogi vagy biztonsági problémákat.",
  "Sign in with Google to add comics.": "Jelentkezz be a Google-fiókoddal képregények hozzáadásához.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "A cica egy szeles napon",
  "Momo’s Day": "Momo napja",
  "Camping on the Mountain": "Kempingezés a hegyen",
- "Momo at the Café": "Momo a kávézóban",
- "{count} minutes": {
-  "other": "{count} perc",
-  "one": "{count} perc"
- },
- "Reading guide for {title}": "Olvasási útmutató ehhez: {title}",
- "Reading guide": "Olvasási útmutató",
- "A gentle first read": "Könnyed első olvasmány",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Szerkesztői ajánlás: kezdőknek ideális. A minta egy egyszerű mindennapi mondatot használ: „{sample}”, a fejezet pedig {panels}.",
- "One short chapter, about {time}": "Egy rövid fejezet, kb. {time}",
- "Reading aids are available in the chapter": "Olvasási segédletek elérhetők a fejezetben",
- "Read the dialogue alongside the panel descriptions": "Olvasd a párbeszédeket a képkockák leírásával együtt",
- "This sample is unavailable right now.": "Ez a minta jelenleg nem érhető el.",
- "Loading the first panel...": "Az első képkocka betöltése...",
- "Read this comic": "Képregény olvasása"
+ "Momo at the Café": "Momo a kávézóban"
 }

@@ -235,6 +235,8 @@
  "About this chapter": "Այս գլխի մասին",
  "Close": "Փակել",
  "By {author}": "Հեղինակ՝ {author}",
+ "Remember this layout for this comic": "Հիշել այս դասավորությունը այս կոմիքսի համար",
+ "Use my usual layout": "Օգտագործել իմ սովորական դասավորությունը",
  "Letters: {letters}": "Տառեր՝ {letters}",
  "Already read": "Արդեն կարդացված է",
  "Mark as read": "Նշել որպես կարդացված",
@@ -461,6 +463,10 @@
   "one": "{count} գլուխ",
   "other": "{count} գլուխ"
  },
+ "{count} minutes": {
+  "one": "{count} րոպե",
+  "other": "{count} րոպե"
+ },
  "Looking for chapters. Found: {count}": "Գլուխների որոնում։ Գտնվել է՝ {count}",
  "Could not look for chapters: {error}": "Չհաջողվեց որոնել գլուխները՝ {error}",
  "Chapters read: {read} of {count}": "Ընթերցված գլուխներ՝ {read} {count}-ից",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Կիսվել են այլ ընթերցողներ",
  "Show more shared comics": "Ցուցադրել ավելի շատ հանրային կոմիքսներ",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Կոմիքսները պատկանում են իրենց հեղինակներին և հրատարակիչներին։ Բացեք <strong>Ավելին</strong> (…) կոմիքսի վրա՝ հեղինակի և սկզբնաղբյուրի հղումը տեսնելու համար։",
+ "Reading guide for {title}": "Ընթերցանության ուղեցույց՝ {title}",
+ "Reading guide": "Ընթերցանության ուղեցույց",
+ "A gentle first read": "Հարմար է սկսնակների համար",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Խմբագրի գնահատական՝ հեշտ է սկսնակների համար։ Նմուշում օգտագործվում է կարճ առօրյա նախադասություն՝ «{sample}», իսկ գլուխն ունի {panels}։",
+ "One short chapter, about {time}": "Մեկ կարճ գլուխ, մոտ {time}",
+ "Reading aids are available in the chapter": "Գլխում հասանելի են ընթերցանության օգնական գործիքներ",
+ "Read the dialogue alongside the panel descriptions": "Կարդացեք երկխոսությունը կադրի նկարագրության հետ միասին",
+ "This sample is unavailable right now.": "Այս նմուշն այս պահին հասանելի չէ։",
+ "Loading the first panel...": "Առաջին կադրը բեռնվում է...",
+ "Read this comic": "Կարդալ այս կոմիքսը",
  "Your monthly plan could not be changed now. Please try again.": "Ամսական փաթեթը չհաջողվեց փոխել: Խնդրում ենք նորից փորձել:",
  "Monthly plan": "Ամսական փաթեթ",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Ձեր փաթեթն ավարտվում է {date}-ին: Այլևս չեք վճարելու, իսկ եղած վերափոխումները կմնան ձեզ:",
@@ -624,6 +640,7 @@
  "Choose comic files": "Ընտրել կոմիքսի ֆայլեր",
  "Direct HTTPS file URL": "Ֆայլի ուղիղ HTTPS հղում",
  "Open file": "Բացել ֆայլը",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Վերբեռնելու պատրաստ ֆայլեր՝ {count} (JSON՝ {json}, նկարներ՝ {images})",
  "Upload method": "Վերբեռնման եղանակ",
  "PDF or images": "PDF կամ նկարներ",
  "Processed comic": "Մշակված կոմիքս",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Ընտրեք կոմիքսի արխիվ կամ մշակված ֆայլեր",
  "Choose a folder": "Ընտրել պանակ",
  "Choose an archive or chapter files": "Ընտրել արխիվ կամ գլուխների ֆայլեր",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Վերբեռնելու պատրաստ ֆայլեր՝ {count} (JSON՝ {json}, նկարներ՝ {images})",
  "Share with other readers": "Կիսվել այլ ընթերցողների հետ",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Ցուցադրում է այս կոմիքսը բոլոր ընթերցողներին (ձեր անվամբ, հեղինակի հիշատակմամբ և աղբյուրի հղմամբ — ձեր էլ. հասցեն երբեք չի ցուցադրվում)։ Դուք կարող եք ցանկացած պահի ջնջել ձեր վերբեռնածը, իսկ համայնքի անդամները կարող են հայտնել հեղինակային իրավունքների կամ անվտանգության խնդիրների մասին։",
  "Sign in with Google to add comics.": "Մուտք գործեք Google-ով՝ կոմիքսներ ավելացնելու համար։",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "Կատուն քամոտ օրը",
  "Momo’s Day": "Մոմոյի օրը",
  "Camping on the Mountain": "Արշավ լեռներում",
- "Momo at the Café": "Մոմոն սրճարանում",
- "{count} minutes": {
-  "one": "{count} րոպե",
-  "other": "{count} րոպե"
- },
- "Reading guide for {title}": "Ընթերցանության ուղեցույց՝ {title}",
- "Reading guide": "Ընթերցանության ուղեցույց",
- "A gentle first read": "Հարմար է սկսնակների համար",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Խմբագրի գնահատական՝ հեշտ է սկսնակների համար։ Նմուշում օգտագործվում է կարճ առօրյա նախադասություն՝ «{sample}», իսկ գլուխն ունի {panels}։",
- "One short chapter, about {time}": "Մեկ կարճ գլուխ, մոտ {time}",
- "Reading aids are available in the chapter": "Գլխում հասանելի են ընթերցանության օգնական գործիքներ",
- "Read the dialogue alongside the panel descriptions": "Կարդացեք երկխոսությունը կադրի նկարագրության հետ միասին",
- "This sample is unavailable right now.": "Այս նմուշն այս պահին հասանելի չէ։",
- "Loading the first panel...": "Առաջին կադրը բեռնվում է...",
- "Read this comic": "Կարդալ այս կոմիքսը"
+ "Momo at the Café": "Մոմոն սրճարանում"
 }

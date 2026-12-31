@@ -235,6 +235,8 @@
  "About this chapter": "অধ্যায় অসিগী মরমদা",
  "Close": "থিংশিনবা",
  "By {author}": "{author} না ইবা",
+ "Remember this layout for this comic": "কমিক অসিবু লোয়ননা লেআউট অসি নীংশিংদুনা থম্মু",
+ "Use my usual layout": "ঐগী তোইনা শীজিন্নবা লেআউট শীজিন্নৌ",
  "Letters: {letters}": "ময়েক: {letters}",
  "Already read": "পাবা লোইরে",
  "Mark as read": "পাবা লোইরে হায়না মশক তাকউ",
@@ -461,6 +463,10 @@
   "other": "অধ্যায় {count}",
   "one": "অধ্যায় {count}"
  },
+ "{count} minutes": {
+  "other": "মিনিট {count}",
+  "one": "মিনিট {count}"
+ },
  "Looking for chapters. Found: {count}": "অধ্যায়শিং থিরি। ফংলে: {count}",
  "Could not look for chapters: {error}": "অধ্যায়শিং থিবা ঙমদে: {error}",
  "Chapters read: {read} of {count}": "পাখিবা অধ্যায়শিং: {count}গী মনুংদা {read}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "অতোপ্পা পারিবশিংনা শিয়র তৌরকপা",
  "Show more shared comics": "শিয়র তৌরকপা কমিকশিং হেন্না তাকউ",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "কমিকশিং অসি মখোয়গী ইবশিং অমসুং ফোঙবশিংগীনি। ইবা মী অমসুং অশেংবা লমাইগী লিঙ্ক খঙনবা কমিক অমদা লৈবা <strong>হেন্না</strong> (…) হাংদোকউ।",
+ "Reading guide for {title}": "{title} পাবগী লমজিং",
+ "Reading guide": "পাবগী লমজিং",
+ "A gentle first read": "অহানবা ওইনা পনাবা লাইবা",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "এডিটরগী চাংচৎ: অনৌবশিংগীদমক লাইবা। সেম্পল অসিনা নুমিৎ খুদিংগী শিজিন্নবা অকনবা ৱাহৈ “{sample}” শিজিন্নৈ, অমসুং অধ্যায় অসিদা পেনেল {panels} য়াওই।",
+ "One short chapter, about {time}": "অতেনবা অধ্যায় অমা, চাউরাক্না {time}",
+ "Reading aids are available in the chapter": "অধ্যায় অসিদা পাবদা মতেং পাংবা পোৎলমশিং ফংই",
+ "Read the dialogue alongside the panel descriptions": "পেনেলগী শন্দোক্না তাকপগা লোয়ননা ৱাতানবা ৱাহৈশিং পাবা",
+ "This sample is unavailable right now.": "সেম্পল অসি হৌজিক ফংদ্রে।",
+ "Loading the first panel...": "অহানবা পেনেল হাপ্লি...",
+ "Read this comic": "কমিক অসি পাহৌরো",
  "Your monthly plan could not be changed now. Please try again.": "নহাক্কী থাগী প্লান অসি হৌজিক হোংদোকপা ঙমদ্রে। চানবীদুনা অমুক হন্না হোৎনবীয়ু।",
  "Monthly plan": "থাগী প্লান",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "নহাক্কী প্লান {date} দা লোইশিনগনি। নহাক্না অমুক হন্না শেল পীবা তাদ্রে, অমসুং নহাক্কী লৈরিবা ওন্থোকপশিং অদু লেংদনা লৈগনি।",
@@ -624,6 +640,7 @@
  "Choose comic files": "কমিক ফাইলশিং খল্লু",
  "Direct HTTPS file URL": "দাইরেক্ট HTTPS ফাইল URL",
  "Open file": "ফাইল হাংদোকউ",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "অপলোড তৌনবা শেম-শারবা ফায়িলশিং: {count} (JSON: {json}, ফোতোশিং: {images})",
  "Upload method": "অপলোড তৌবগী পাম্বৈ",
  "PDF or images": "PDF নত্রগা ফোতোশিং",
  "Processed comic": "শেম-শাবা কমিক",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "কমিক আরকাইভ অমা নত্রগা প্রোসেস তৌরবা ফাইলশিং খনবীয়ু",
  "Choose a folder": "ফোল্ডার অমা খল্লু",
  "Choose an archive or chapter files": "আরকাইভ অমা নত্রগা অধ্যায়গী ফাইলশিং খল্লু",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "অপলোড তৌনবা শেম-শারবা ফায়িলশিং: {count} (JSON: {json}, ফোতোশিং: {images})",
  "Share with other readers": "অতোপ্পা পারিবশিংগা শিয়র তৌয়ু",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "কমিক অসি পারিবা খুদিংমক্তা উৎলি (নহাক্কী উৎলিবা মমিং, অশেংবা শেম্লিবগী মমিং, অমসুং হৌরকফমগী লিঙ্ককা লোয়ননা — নহাক্কী ইমেইল কৈদৌনুংদা উৎতোইদে)। নহাক্না মশানা অপলোড তৌখিবা অদু কয়াদাসু মুথত্থবা য়াই, অমসুং কম্যুনিটিগী মীওইশিংনা কোপিরাইট নত্রগা অকায়বা লৈবগী মতাংদা রিপোর্ত তৌবা য়াই।",
  "Sign in with Google to add comics.": "কমিকশিং হাপচিন্নবা Google না সাইন ইন তৌবীয়ু।",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "নুংশিৎ শিৎপা নুমিৎ অমদা হৌদোং",
  "Momo’s Day": "মোমোগী নুমিৎ",
  "Camping on the Mountain": "চীংদা তেম্বু শাদুনা লৈবা",
- "Momo at the Café": "মোমোনা কফি শপদা লৈরি",
- "{count} minutes": {
-  "other": "মিনিট {count}",
-  "one": "মিনিট {count}"
- },
- "Reading guide for {title}": "{title} পাবগী লমজিং",
- "Reading guide": "পাবগী লমজিং",
- "A gentle first read": "অহানবা ওইনা পনাবা লাইবা",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "এডিটরগী চাংচৎ: অনৌবশিংগীদমক লাইবা। সেম্পল অসিনা নুমিৎ খুদিংগী শিজিন্নবা অকনবা ৱাহৈ “{sample}” শিজিন্নৈ, অমসুং অধ্যায় অসিদা পেনেল {panels} য়াওই।",
- "One short chapter, about {time}": "অতেনবা অধ্যায় অমা, চাউরাক্না {time}",
- "Reading aids are available in the chapter": "অধ্যায় অসিদা পাবদা মতেং পাংবা পোৎলমশিং ফংই",
- "Read the dialogue alongside the panel descriptions": "পেনেলগী শন্দোক্না তাকপগা লোয়ননা ৱাতানবা ৱাহৈশিং পাবা",
- "This sample is unavailable right now.": "সেম্পল অসি হৌজিক ফংদ্রে।",
- "Loading the first panel...": "অহানবা পেনেল হাপ্লি...",
- "Read this comic": "কমিক অসি পাহৌরো"
+ "Momo at the Café": "মোমোনা কফি শপদা লৈরি"
 }

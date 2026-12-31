@@ -235,6 +235,8 @@
  "About this chapter": "Kuhusu sura hii",
  "Close": "Funga",
  "By {author}": "Kazi ya {author}",
+ "Remember this layout for this comic": "Kumbuka mpangilio huu kwa kichekesho hiki",
+ "Use my usual layout": "Tumia mpangilio wangu wa kawaida",
  "Letters: {letters}": "Maandishi: {letters}",
  "Already read": "Imeshasomwa",
  "Mark as read": "Weka alama kuwa imesomwa",
@@ -461,6 +463,10 @@
   "one": "Sura {count}",
   "other": "Sura {count}"
  },
+ "{count} minutes": {
+  "other": "Dakika {count}",
+  "one": "Dakika {count}"
+ },
  "Looking for chapters. Found: {count}": "Inatafuta sura. Zimepatikana: {count}",
  "Could not look for chapters: {error}": "Haikuweza kutafuta sura: {error}",
  "Chapters read: {read} of {count}": "Sura zilizosomwa: {read} kati ya {count}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Vilivyoshirikiwa na wasomaji wengine",
  "Show more shared comics": "Onyesha vichekesho zaidi vilivyoshirikiwa",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Vichekesho ni mali ya waandishi na wachapishaji wao. Fungua <strong>Zaidi</strong> (…) kwenye kichekesho ili kuona mwandishi wake na kiungo cha ukurasa asilia.",
+ "Reading guide for {title}": "Mwongozo wa usomaji wa {title}",
+ "Reading guide": "Mwongozo wa usomaji",
+ "A gentle first read": "Usomaji rahisi wa kuanzia",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Tathmini ya mhariri: inafaa kwa wanaoanza. Sampuli inatumia sentensi fupi ya kila siku, “{sample}”, na sura hii ina {panels}.",
+ "One short chapter, about {time}": "Sura moja fupi, takriban {time}",
+ "Reading aids are available in the chapter": "Visaidizi vya kusoma vinapatikana ndani ya sura",
+ "Read the dialogue alongside the panel descriptions": "Soma mazungumzo pamoja na maelezo ya picha",
+ "This sample is unavailable right now.": "Sampuli hii haipatikani kwa sasa.",
+ "Loading the first panel...": "Picha ya kwanza inapakia...",
+ "Read this comic": "Soma kichekesho hiki",
  "Your monthly plan could not be changed now. Please try again.": "Mpango wako wa kila mwezi haukuweza kubadilishwa sasa. Tafadhali jaribu tena.",
  "Monthly plan": "Mpango wa kila mwezi",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Mpango wako unaisha tarehe {date}. Hutalipa zaidi, na unabaki na ubadilishaji ulionao.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Chagua faili za vichekesho",
  "Direct HTTPS file URL": "Kiungo cha moja kwa moja cha HTTPS cha faili",
  "Open file": "Fungua faili",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Faili zilizo tayari kupakiwa: {count} (JSON: {json}, picha: {images})",
  "Upload method": "Njia ya kupakia",
  "PDF or images": "PDF au picha",
  "Processed comic": "Kichekesho kilichochakatwa",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Chagua kumbukumbu ya vichekesho au faili zilizochakatwa",
  "Choose a folder": "Chagua folda",
  "Choose an archive or chapter files": "Chagua faili ya kumbukumbu au faili za sura",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Faili zilizo tayari kupakiwa: {count} (JSON: {json}, picha: {images})",
  "Share with other readers": "Shiriki na wasomaji wengine",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Huonyesha kichekesho hiki kwa kila msomaji (pamoja na jina lako linaloonekana, jina la mtunzi asilia, na kiungo cha chanzo — barua pepe yako haionyeshwi kamwe). Unaweza kufuta ulichopakia wakati wowote, na wanajamii wanaweza kuripoti masuala ya hakimiliki au usalama.",
  "Sign in with Google to add comics.": "Ingia na Google ili kuongeza vichekesho.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "Paka Katika Siku ya Upepo",
  "Momo’s Day": "Siku ya Momo",
  "Camping on the Mountain": "Kupiga Kambi Mlimani",
- "Momo at the Café": "Momo katika Kafe",
- "{count} minutes": {
-  "other": "Dakika {count}",
-  "one": "Dakika {count}"
- },
- "Reading guide for {title}": "Mwongozo wa usomaji wa {title}",
- "Reading guide": "Mwongozo wa usomaji",
- "A gentle first read": "Usomaji rahisi wa kuanzia",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Tathmini ya mhariri: inafaa kwa wanaoanza. Sampuli inatumia sentensi fupi ya kila siku, “{sample}”, na sura hii ina {panels}.",
- "One short chapter, about {time}": "Sura moja fupi, takriban {time}",
- "Reading aids are available in the chapter": "Visaidizi vya kusoma vinapatikana ndani ya sura",
- "Read the dialogue alongside the panel descriptions": "Soma mazungumzo pamoja na maelezo ya picha",
- "This sample is unavailable right now.": "Sampuli hii haipatikani kwa sasa.",
- "Loading the first panel...": "Picha ya kwanza inapakia...",
- "Read this comic": "Soma kichekesho hiki"
+ "Momo at the Café": "Momo katika Kafe"
 }

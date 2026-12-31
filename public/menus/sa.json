@@ -235,6 +235,8 @@
  "About this chapter": "अमुम् अध्यायं वर्णयतु",
  "Close": "पिदधातु",
  "By {author}": "लेखकः: {author}",
+ "Remember this layout for this comic": "अस्यै चित्रकथायै एतं विन्यासम् स्मरतु",
+ "Use my usual layout": "मम सामान्यविन्यासः प्रयुज्यताम्",
  "Letters: {letters}": "अक्षराणि: {letters}",
  "Already read": "पठितम्",
  "Mark as read": "पठितम् इति चिह्नीकरोतु",
@@ -461,6 +463,10 @@
   "other": "{count} अध्यायाः",
   "one": "{count} अध्यायः"
  },
+ "{count} minutes": {
+  "other": "{count} निमेषाः",
+  "one": "{count} निमेषः"
+ },
  "Looking for chapters. Found: {count}": "अध्यायाः अन्विष्यन्ते। प्राप्ताः: {count}",
  "Could not look for chapters: {error}": "अध्यायानाम् अन्वेषणं कर्तुं न शक्तम्: {error}",
  "Chapters read: {read} of {count}": "पठिताः अध्यायाः: {count} मध्ये {read}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "अन्यपाठकैः सहभाजिताः",
  "Show more shared comics": "अधिकाः सहभाजिताः चित्रकथाः दर्शयतु",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "चित्रकथाः स्वानां लेखकानां प्रकाशकानां च सन्ति। लेखकस्य मूलपृष्ठस्य च सम्पर्कसूत्रार्थं चित्रकथायां <strong>अधिकम्</strong> (…) उद्घाटयतु।",
+ "Reading guide for {title}": "{title} इत्यस्य पठनमार्गदर्शिका",
+ "Reading guide": "पठनमार्गदर्शिका",
+ "A gentle first read": "सरलं प्रथमपठनम्",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "सम्पादकीय-अनुमानम्: आरम्भकानां सुलभम्। अस्य उदाहरणे \"{sample}\" इति लघु दैनिकवाक्यम् अस्ति, अध्याये च {panels} सन्ति।",
+ "One short chapter, about {time}": "एकः लघुरध्यायः, प्रायः {time}",
+ "Reading aids are available in the chapter": "अध्याये पठनसाहाय्यानि उपलभ्यन्ते",
+ "Read the dialogue alongside the panel descriptions": "फलकविवरणैः सह सम्भाषणं पठतु",
+ "This sample is unavailable right now.": "इदम् उदाहरणम् अधुना नोपलभ्यते।",
+ "Loading the first panel...": "प्रथमं फलकम् आरोप्यते...",
+ "Read this comic": "इमां चित्रकथां पठतु",
  "Your monthly plan could not be changed now. Please try again.": "भवतः मासिकयोजना इदानीं परिवर्तयितुं न शक्यते। कृपया पुनः प्रयतताम्।",
  "Monthly plan": "मासिकयोजना",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "भवतः योजना {date} दिनाङ्के समाप्यते। भवता अधिकं किमपि न देयम्, अवशिष्टानि रूपान्तराणि च भवतः एव तिष्ठन्ति।",
@@ -624,6 +640,7 @@
  "Choose comic files": "चित्रकथासञ्चिकाः चिनोतु",
  "Direct HTTPS file URL": "प्रत्यक्षं HTTPS सञ्चिकासङ्केतः",
  "Open file": "सञ्चिकाम् उद्घाटयतु",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "आरोपणाय सञ्चिकाः सिद्धाः: {count} (JSON: {json}, चित्राणि: {images})",
  "Upload method": "आरोपणविधिः",
  "PDF or images": "PDF वा चित्राणि वा",
  "Processed comic": "संस्करोपिता चित्रकथा",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "चित्रकथासङ्ग्रहः अथवा संस्करिताः सञ्चिकाः चिनोतु",
  "Choose a folder": "सम्पुटं वृणुध्वम्",
  "Choose an archive or chapter files": "सङ्ग्रहम् अथवा अध्यायसञ्चिकाः चिनोतु",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "आरोपणाय सञ्चिकाः सिद्धाः: {count} (JSON: {json}, चित्राणि: {images})",
  "Share with other readers": "अन्यपाठकैः सह संविभज्यताम्",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "सर्वेभ्यः पाठकेभ्यः इयं चित्रकथा दृश्यते (भवतः दृश्यनाम्ना, मूलरचयितुः उल्लेगेन, स्रोतसङ्केतेन च सह — भवतः विद्युत्पत्रं कदापि न प्रकाश्यते)। भवान् स्वारोपितं कदापि लोपयितुं शक्नोति, पाठकाः च स्वामित्वापत्तिं सुरक्षासमस्यां वा सूचयितुं शक्नुवन्ति।",
  "Sign in with Google to add comics.": "चित्रकथाः योजयितुं Google-माध्यमेन प्रविशतु।",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "वातदिने मार्जारी",
  "Momo’s Day": "मोमो-महोदयायाः दिनम्",
  "Camping on the Mountain": "पर्वते शिबिरवासः",
- "Momo at the Café": "मोमः कफे-गृहे",
- "{count} minutes": {
-  "other": "{count} निमेषाः",
-  "one": "{count} निमेषः"
- },
- "Reading guide for {title}": "{title} इत्यस्य पठनमार्गदर्शिका",
- "Reading guide": "पठनमार्गदर्शिका",
- "A gentle first read": "सरलं प्रथमपठनम्",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "सम्पादकीय-अनुमानम्: आरम्भकानां सुलभम्। अस्य उदाहरणे \"{sample}\" इति लघु दैनिकवाक्यम् अस्ति, अध्याये च {panels} सन्ति।",
- "One short chapter, about {time}": "एकः लघुरध्यायः, प्रायः {time}",
- "Reading aids are available in the chapter": "अध्याये पठनसाहाय्यानि उपलभ्यन्ते",
- "Read the dialogue alongside the panel descriptions": "फलकविवरणैः सह सम्भाषणं पठतु",
- "This sample is unavailable right now.": "इदम् उदाहरणम् अधुना नोपलभ्यते।",
- "Loading the first panel...": "प्रथमं फलकम् आरोप्यते...",
- "Read this comic": "इमां चित्रकथां पठतु"
+ "Momo at the Café": "मोमः कफे-गृहे"
 }

@@ -235,6 +235,8 @@
  "About this chapter": "Mabapi le kgaolo ena",
  "Close": "Kwala",
  "By {author}": "Ka {author}",
+ "Remember this layout for this comic": "Hopola sebopeho sena bakeng sa khathunu ena",
+ "Use my usual layout": "Sebedisa sebopeho sa ka se tlwaelehileng",
  "Letters: {letters}": "Ditlhaku: {letters}",
  "Already read": "E se e badilwe",
  "Mark as read": "Tshwaya e le e badilweng",
@@ -461,6 +463,10 @@
   "one": "kgaolo e {count}",
   "other": "dikgaolo tse {count}"
  },
+ "{count} minutes": {
+  "other": "Metsotso e {count}",
+  "one": "Motsotso o {count}"
+ },
  "Looking for chapters. Found: {count}": "Ho batlwa dikgaolo. Ho fumanwe: {count}",
  "Could not look for chapters: {error}": "Ho sitilwe ho batla dikgaolo: {error}",
  "Chapters read: {read} of {count}": "Dikgaolo tse badilweng: {read} ho tse {count}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "E arolelanwe ke babadi ba bang",
  "Show more shared comics": "Bontsha dikhathunu tse arolelanweng tse ding",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Dikhathunu ke tsa bangodi le baphatlalatsi ba tsona. Bula <strong>Tse ding</strong> (…) hodima khathunu bakeng sa mongodi le sehokelo sa leqephe la mantlha.",
+ "Reading guide for {title}": "Tataiso ya ho bala bakeng sa {title}",
+ "Reading guide": "Tataiso ya ho bala",
+ "A gentle first read": "Ho qala ho bala ka bonolo",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Kakanyo ya bahlophisi: e bonolo ho ba qalang. Mohlala o sebedisa mola o mokgutshwane wa letsatsi le letsatsi, \"{sample}\", mme kgaolo e na le {panels}.",
+ "One short chapter, about {time}": "Kgaolo e le nngwe e kgutshwane, e ka bang {time}",
+ "Reading aids are available in the chapter": "Dithuso tsa ho bala di teng kgaolong",
+ "Read the dialogue alongside the panel descriptions": "Bala dipuisano mmoho le ditlhaloso tsa ditshwantsho",
+ "This sample is unavailable right now.": "Mohlala ona ha o fumanehe ha jwale.",
+ "Loading the first panel...": "E laolla setshwantsho sa pele...",
+ "Read this comic": "Bala khathunu ena",
  "Your monthly plan could not be changed now. Please try again.": "Moralo wa hao wa kgwedi le kgwedi o sitilwe ho fetolwa hona jwale. Ka kopo leka hape.",
  "Monthly plan": "Moralo wa kgwedi le kgwedi",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Moralo wa hao o fela ka {date}. Ha ho letho leo o tlang ho le lefa hape, mme o boloka diphetolelo tseo o nang le tsona.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Kgetha difaele tsa dikhathunu",
  "Direct HTTPS file URL": "URL e otlolohileng ya faele ya HTTPS",
  "Open file": "Bula faele",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Difaele tse loketseng ho kenngwa: {count} (JSON: {json}, ditshwantsho: {images})",
  "Upload method": "Mokgwa wa ho kenya",
  "PDF or images": "PDF kapa ditshwantsho",
  "Processed comic": "Khathunu e lokisitsweng",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Kgetha polokelo ya khathunu kapa difaele tse lokisitsweng",
  "Choose a folder": "Kgetha foldara",
  "Choose an archive or chapter files": "Kgetha polokelo kapa difaele tsa kgaolo",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Difaele tse loketseng ho kenngwa: {count} (JSON: {json}, ditshwantsho: {images})",
  "Share with other readers": "Arolelana le babali ba bang",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "E bontsha khathunu ena ho mobali e mong le e mong (le lebitso la hao, lebitso la moetsi wa yona, le sehokelo sa moo e tswang teng — imeili ya hao ha e ke e bontshwa). O ka hlakola seo o se kentseng ka nako efe kapa efe, mme ditho tsa setjhaba di ka tlaleha ditaba tsa tokelo ya molao kapa tsa polokeho.",
  "Sign in with Google to add comics.": "Kena ka Google ho kenya dikhathunu.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "Katse Letsatsing la Moya",
  "Momo’s Day": "Letsatsi la Momo",
  "Camping on the Mountain": "Ho hloma diahelo Thabeng",
- "Momo at the Café": "Momo kafe",
- "{count} minutes": {
-  "other": "Metsotso e {count}",
-  "one": "Motsotso o {count}"
- },
- "Reading guide for {title}": "Tataiso ya ho bala bakeng sa {title}",
- "Reading guide": "Tataiso ya ho bala",
- "A gentle first read": "Ho qala ho bala ka bonolo",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Kakanyo ya bahlophisi: e bonolo ho ba qalang. Mohlala o sebedisa mola o mokgutshwane wa letsatsi le letsatsi, \"{sample}\", mme kgaolo e na le {panels}.",
- "One short chapter, about {time}": "Kgaolo e le nngwe e kgutshwane, e ka bang {time}",
- "Reading aids are available in the chapter": "Dithuso tsa ho bala di teng kgaolong",
- "Read the dialogue alongside the panel descriptions": "Bala dipuisano mmoho le ditlhaloso tsa ditshwantsho",
- "This sample is unavailable right now.": "Mohlala ona ha o fumanehe ha jwale.",
- "Loading the first panel...": "E laolla setshwantsho sa pele...",
- "Read this comic": "Bala khathunu ena"
+ "Momo at the Café": "Momo kafe"
 }

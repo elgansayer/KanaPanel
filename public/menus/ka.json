@@ -235,6 +235,8 @@
  "About this chapter": "ამ თავის შესახებ",
  "Close": "დახურვა",
  "By {author}": "ავტორი: {author}",
+ "Remember this layout for this comic": "ამ განლაგების დამახსოვრება ამ კომიქსისთვის",
+ "Use my usual layout": "ჩემი ჩვეული განლაგების გამოყენება",
  "Letters: {letters}": "დამწერლობა: {letters}",
  "Already read": "წაკითხულია",
  "Mark as read": "მონიშნეთ როგორც წაკითხული",
@@ -461,6 +463,10 @@
   "one": "{count} თავი",
   "other": "{count} თავი"
  },
+ "{count} minutes": {
+  "other": "{count} წუთი",
+  "one": "{count} წუთი"
+ },
  "Looking for chapters. Found: {count}": "თავების ძიება. ნაპოვნია: {count}",
  "Could not look for chapters: {error}": "თავების მოძიება ვერ მოხერხდა: {error}",
  "Chapters read: {read} of {count}": "წაკითხული თავები: {read} / {count}-დან",
@@ -473,6 +479,16 @@
  "Shared by other readers": "გაზიარებული სხვა მკითხველების მიერ",
  "Show more shared comics": "მეტი გაზიარებული კომიქსის ჩვენება",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "კომიქსები ეკუთვნით მათ ავტორებსა და გამომცემლებს. გახსენით <strong>მეტი</strong> (…) კომიქსზე მისი ავტორისა და ორიგინალი გვერდის ბმულის სანახავად.",
+ "Reading guide for {title}": "საკითხავი გზამკვლევი: {title}",
+ "Reading guide": "საკითხავი გზამკვლევი",
+ "A gentle first read": "მარტივი პირველი საკითხავი",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "რედაქციის შეფასება: მარტივი დამწყებთათვის. ნაწყვეტი შეიცავს მოკლე ყოველდღიურ ფრაზას — „{sample}“, ხოლო თავში არის {panels}.",
+ "One short chapter, about {time}": "ერთი მოკლე თავი, დაახლოებით {time}",
+ "Reading aids are available in the chapter": "დამხმარე ხელსაწყოები ხელმისაწვდომია თავში",
+ "Read the dialogue alongside the panel descriptions": "წაიკითხეთ დიალოგი კადრის აღწერასთან ერთად",
+ "This sample is unavailable right now.": "ეს ნაწყვეტი ამჟამად მიუწვდომელია.",
+ "Loading the first panel...": "იტვირთება პირველი კადრი...",
+ "Read this comic": "ამ კომიქსის წაკითხვა",
  "Your monthly plan could not be changed now. Please try again.": "თქვენი ყოველთვიური გეგმის შეცვლა ვერ მოხერხდა. გთხოვთ, სცადოთ ისევ.",
  "Monthly plan": "ყოველთვიური გეგმა",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "თქვენი გეგმა სრულდება {date}-ს. მეტს აღარ გადაიხდით, დარჩენილი კონვერტაციები კი შეგენახებათ.",
@@ -624,6 +640,7 @@
  "Choose comic files": "აირჩიეთ კომიქსის ფაილები",
  "Direct HTTPS file URL": "პირდაპირი HTTPS ბმული ფაილზე",
  "Open file": "ფაილის გახსნა",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "ატვირთვისთვის მზად არის ფაილები: {count} (JSON: {json}, სურათები: {images})",
  "Upload method": "ატვირთვის ხერხი",
  "PDF or images": "PDF ან სურათები",
  "Processed comic": "დამუშავებული კომიქსი",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "აირჩიეთ კომიქსის არქივი ან დამუშავებული ფაილები",
  "Choose a folder": "აირჩიეთ საქაღალდე",
  "Choose an archive or chapter files": "აირჩიეთ არქივი ან თავის ფაილები",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "ატვირთვისთვის მზად არის ფაილები: {count} (JSON: {json}, სურათები: {images})",
  "Share with other readers": "სხვა მკითხველებისთვის გაზიარება",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "ეს კომიქსი გამოჩნდება ყველა მკითხველისთვის (თქვენი სახელით, ავტორის მითითებითა და წყაროს ბმულით — თქვენი ელფოსტა არასოდეს გამოჩნდება). შეგიძლიათ წაშალოთ თქვენ მიერ ატვირთული კომიქსი ნებისმიერ დროს, ხოლო საზოგადოების წევრებს შეუძლიათ შეგვატყობინონ საავტორო უფლებების ან უსაფრთხოების დარღვევის შესახებ.",
  "Sign in with Google to add comics.": "კომიქსების დასამატებლად შედით Google-ით.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "კატა ქარიან დღეს",
  "Momo’s Day": "მომოს დღე",
  "Camping on the Mountain": "კემპინგი მთაში",
- "Momo at the Café": "მომო კაფეში",
- "{count} minutes": {
-  "other": "{count} წუთი",
-  "one": "{count} წუთი"
- },
- "Reading guide for {title}": "საკითხავი გზამკვლევი: {title}",
- "Reading guide": "საკითხავი გზამკვლევი",
- "A gentle first read": "მარტივი პირველი საკითხავი",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "რედაქციის შეფასება: მარტივი დამწყებთათვის. ნაწყვეტი შეიცავს მოკლე ყოველდღიურ ფრაზას — „{sample}“, ხოლო თავში არის {panels}.",
- "One short chapter, about {time}": "ერთი მოკლე თავი, დაახლოებით {time}",
- "Reading aids are available in the chapter": "დამხმარე ხელსაწყოები ხელმისაწვდომია თავში",
- "Read the dialogue alongside the panel descriptions": "წაიკითხეთ დიალოგი კადრის აღწერასთან ერთად",
- "This sample is unavailable right now.": "ეს ნაწყვეტი ამჟამად მიუწვდომელია.",
- "Loading the first panel...": "იტვირთება პირველი კადრი...",
- "Read this comic": "ამ კომიქსის წაკითხვა"
+ "Momo at the Café": "მომო კაფეში"
 }

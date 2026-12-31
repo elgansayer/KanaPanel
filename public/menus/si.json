@@ -235,6 +235,8 @@
  "About this chapter": "මෙම පරිච්ඡේදය ගැන",
  "Close": "වසන්න",
  "By {author}": "කර්තෘ: {author}",
+ "Remember this layout for this comic": "මෙම චිත්‍රකථාව සඳහා මෙම පිරිසැලසුම මතක තබාගන්න",
+ "Use my usual layout": "මගේ සුපුරුදු පිරිසැලසුම භාවිතා කරන්න",
  "Letters: {letters}": "අකුරු වර්ගය: {letters}",
  "Already read": "දැනටමත් කියවා ඇත",
  "Mark as read": "කියවූ ලෙස සලකුණු කරන්න",
@@ -461,6 +463,10 @@
   "one": "පරිච්ඡේදය {count}",
   "other": "පරිච්ඡේද {count}"
  },
+ "{count} minutes": {
+  "one": "මිනිත්තු {count}යි",
+  "other": "මිනිත්තු {count}යි"
+ },
  "Looking for chapters. Found: {count}": "පරිච්ඡේද සොයමින්. හමු වූ ගණන: {count}",
  "Could not look for chapters: {error}": "පරිච්ඡේද සෙවීමට නොහැකි විය: {error}",
  "Chapters read: {read} of {count}": "කියවූ පරිච්ඡේද: {count}න් {read}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "අනෙක් කියවන්නන් බෙදාගත් ඒවා",
  "Show more shared comics": "බෙදාගත් තවත් චිත්‍රකථා පෙන්වන්න",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "චිත්‍රකථාවල අයිතිය ඒවායේ කතුවරුන්ට සහ ප්‍රකාශකයන්ට හිමි වේ. කතුවරයා සහ මුල් පිටුවට සබැඳිය බැලීමට චිත්‍රකථාවක <strong>තවත්</strong> (…) විවෘත කරන්න.",
+ "Reading guide for {title}": "{title} සඳහා කියවීමේ මඟපෙන්වීම",
+ "Reading guide": "කියවීමේ මඟපෙන්වීම",
+ "A gentle first read": "ආරම්භකයින්ට පහසු පළමු කියවීම",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "සංස්කාරක නිර්දේශය: ආරම්භකයින්ට පහසුයි. නියැදියෙහි “{sample}” වැනි කෙටි එදිනෙදා වැකියක් අඩංගු වන අතර, පරිච්ඡේදයේ {panels} ඇත.",
+ "One short chapter, about {time}": "එක් කෙටි පරිච්ඡේදයක්, {time}ක් පමණ වේ",
+ "Reading aids are available in the chapter": "පරිච්ඡේදය තුළ කියවීමේ ආධාරක ඇත",
+ "Read the dialogue alongside the panel descriptions": "රාමු විස්තර සමඟ දෙබස් කියවන්න",
+ "This sample is unavailable right now.": "මෙම නියැදිය දැනට ලබාගත නොහැක.",
+ "Loading the first panel...": "පළමු රාමුව පූරණය වෙමින් පවතී...",
+ "Read this comic": "මෙම චිත්‍රකථාව කියවන්න",
  "Your monthly plan could not be changed now. Please try again.": "ඔබගේ මාසික සැලසුම දැන් වෙනස් කළ නොහැකි විය. කරුණාකර නැවත උත්සාහ කරන්න.",
  "Monthly plan": "මාසික සැලසුම",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "ඔබගේ සැලසුම {date} දිනෙන් අවසන් වේ. ඔබ තවදුරටත් කිසිවක් නොගෙවන අතර, ඔබට ඇති පරිවර්තන එලෙසම පවතී.",
@@ -624,6 +640,7 @@
  "Choose comic files": "චිත්‍රකථා ගොනු තෝරන්න",
  "Direct HTTPS file URL": "සෘජු HTTPS ගොනු URL එක",
  "Open file": "ගොනුව විවෘත කරන්න",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "උඩුගත කිරීමට සූදානම් ගොනු: {count} (JSON: {json}, පින්තූර: {images})",
  "Upload method": "උඩුගත කරන ක්‍රමය",
  "PDF or images": "PDF හෝ පින්තූර",
  "Processed comic": "සකසන ලද චිත්‍රකථාව",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "චිත්‍රකථා ලේඛනාගාරයක් හෝ සකසන ලද ගොනු තෝරන්න",
  "Choose a folder": "ෆෝල්ඩරයක් තෝරන්න",
  "Choose an archive or chapter files": "සංරක්ෂිත ගොනුවක් හෝ පරිච්ඡේද ගොනු තෝරන්න",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "උඩුගත කිරීමට සූදානම් ගොනු: {count} (JSON: {json}, පින්තූර: {images})",
  "Share with other readers": "අනෙක් කියවන්නන් සමඟ බෙදාගන්න",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "මෙම චිත්‍රකථාව සියලු කියවන්නන්ට පෙන්වයි (ඔබගේ නම, මුල් නිර්මාණකරුගේ නම සහ මූලාශ්‍ර සබැඳිය සහිතව — ඔබගේ විද්‍යුත් තැපෑල කිසිවිටෙකත් නොපෙන්වයි). ඔබ උඩුගත කළ දෑ ඕනෑම වේලාවක මැකිය හැකි අතර, ප්‍රකාශන හිමිකම් හෝ ආරක්ෂක ගැටලු ගැන වෙනත් පරිශීලකයින්ට වාර්තා කළ හැක.",
  "Sign in with Google to add comics.": "චිත්‍රකථා එක් කිරීමට Google හරහා පුරන්න.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "සුළං සහිත දිනක බළලා",
  "Momo’s Day": "මෝමෝගේ දිනය",
  "Camping on the Mountain": "කන්ද උඩ කඳවුරු බැඳීම",
- "Momo at the Café": "මෝමෝ කැෆේයේ",
- "{count} minutes": {
-  "one": "මිනිත්තු {count}යි",
-  "other": "මිනිත්තු {count}යි"
- },
- "Reading guide for {title}": "{title} සඳහා කියවීමේ මඟපෙන්වීම",
- "Reading guide": "කියවීමේ මඟපෙන්වීම",
- "A gentle first read": "ආරම්භකයින්ට පහසු පළමු කියවීම",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "සංස්කාරක නිර්දේශය: ආරම්භකයින්ට පහසුයි. නියැදියෙහි “{sample}” වැනි කෙටි එදිනෙදා වැකියක් අඩංගු වන අතර, පරිච්ඡේදයේ {panels} ඇත.",
- "One short chapter, about {time}": "එක් කෙටි පරිච්ඡේදයක්, {time}ක් පමණ වේ",
- "Reading aids are available in the chapter": "පරිච්ඡේදය තුළ කියවීමේ ආධාරක ඇත",
- "Read the dialogue alongside the panel descriptions": "රාමු විස්තර සමඟ දෙබස් කියවන්න",
- "This sample is unavailable right now.": "මෙම නියැදිය දැනට ලබාගත නොහැක.",
- "Loading the first panel...": "පළමු රාමුව පූරණය වෙමින් පවතී...",
- "Read this comic": "මෙම චිත්‍රකථාව කියවන්න"
+ "Momo at the Café": "මෝමෝ කැෆේයේ"
 }

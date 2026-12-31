@@ -235,6 +235,8 @@
  "About this chapter": "Maipapan iti daytoy a kapitulo",
  "Close": "Iserra",
  "By {author}": "Inaramid ni {author}",
+ "Remember this layout for this comic": "Lagipen daytoy a pannakaurnos para iti daytoy a komiks",
+ "Use my usual layout": "Usaren ti gagangay a pannakaurnosko",
  "Letters: {letters}": "Dagiti letra: {letters}",
  "Already read": "Nabasadan",
  "Mark as read": "Markaan kas nabasa",
@@ -461,6 +463,10 @@
   "other": "{count} a kapitulo",
   "one": "{count} a kapitulo"
  },
+ "{count} minutes": {
+  "other": "{count} a minuto",
+  "one": "{count} a minuto"
+ },
  "Looking for chapters. Found: {count}": "Agsapsapul kadagiti kapitulo. Nabirukan: {count}",
  "Could not look for chapters: {error}": "Saan a makasapul kadagiti kapitulo: {error}",
  "Chapters read: {read} of {count}": "Dagiti nabasa a kapitulo: {read} iti {count}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Imbingay dagiti dadduma nga agbasa",
  "Show more shared comics": "Ipakita ti adu pay a naimbeng a komiks",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Kukua dagiti autor ken nangipablaak dagiti komiks. Luktan ti <strong>Adu pay</strong> (…) iti maysa a komiks para iti autorna ken ti silpo iti orihinal a panid.",
+ "Reading guide for {title}": "Giya iti panagbasa para iti {title}",
+ "Reading guide": "Giya iti panagbasa",
+ "A gentle first read": "Nalaka a panangrugi nga agbasa",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Karkulo: nalaka para kadagiti agsursuro. Agus-usar ti pagarigan iti ababa nga inaldaw a sao, “{sample}”, ket addaan ti kapitulo iti {panels}.",
+ "One short chapter, about {time}": "Maysa nga ababa a kapitulo, agarup {time}",
+ "Reading aids are available in the chapter": "Adda dagiti tulong iti panagbasa iti daytoy a kapitulo",
+ "Read the dialogue alongside the panel descriptions": "Basaen ti saritaan a kadua ti panangiladawan iti panel",
+ "This sample is unavailable right now.": "Saan a magun-od daytoy a pagarigan ita.",
+ "Loading the first panel...": "Karkargaan ti umuna a panel...",
+ "Read this comic": "Basaen daytoy a komiks",
  "Your monthly plan could not be changed now. Please try again.": "Saan a mabaliwan ti binulan a plan-mo ita. Pangaasim ta padasem manen.",
  "Monthly plan": "Binulan a plano",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Agpatingga ti plan-mo inton {date}. Awanen ti bayadam, ket kukuam latta dagiti panangibalbaliw a nabatit kenka.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Pumili kadagiti file ti komiks",
  "Direct HTTPS file URL": "Direkta a HTTPS URL ti file",
  "Open file": "Lukatan ti file",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Naisagana a maikabil a file: {count} (JSON: {json}, ladladawan: {images})",
  "Upload method": "Wagas ti panangikabil",
  "PDF or images": "PDF wenno ladladawan",
  "Processed comic": "Naisagana a komiks",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Piliem ti maysa nga archive ti komiks wenno dagiti naproseso a file",
  "Choose a folder": "Pumili iti folder",
  "Choose an archive or chapter files": "Pumili iti archive wenno dagiti file ti kapitulo",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Naisagana a maikabil a file: {count} (JSON: {json}, ladladawan: {images})",
  "Share with other readers": "Ibinglay kadagiti sabali nga agbasa",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Ipakita daytoy a komiks iti tunggal agbasa (agraman ti display name-mo, pammadayaw iti kasisigud a namarsua, ken link ti nagtaudan — saan pulos a maipakita ti email-mo). Mabalinmo nga ikkaten ti bukodmo nga inkabil iti aniaman nga oras, ken dagiti kameng ti komunidad ket mabalin nga agireport kadagiti isyu ti copyright wenno kinatalged.",
  "Sign in with Google to add comics.": "Ag-sign in iti Google tapno manginayon kadagiti komiks.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "Ti Pusa iti Naangin nga Aldaw",
  "Momo’s Day": "Ti Aldaw ni Momo",
  "Camping on the Mountain": "Panag-camping iti Bantay",
- "Momo at the Café": "Ni Momo iti Kafe",
- "{count} minutes": {
-  "other": "{count} a minuto",
-  "one": "{count} a minuto"
- },
- "Reading guide for {title}": "Giya iti panagbasa para iti {title}",
- "Reading guide": "Giya iti panagbasa",
- "A gentle first read": "Nalaka a panangrugi nga agbasa",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Karkulo: nalaka para kadagiti agsursuro. Agus-usar ti pagarigan iti ababa nga inaldaw a sao, “{sample}”, ket addaan ti kapitulo iti {panels}.",
- "One short chapter, about {time}": "Maysa nga ababa a kapitulo, agarup {time}",
- "Reading aids are available in the chapter": "Adda dagiti tulong iti panagbasa iti daytoy a kapitulo",
- "Read the dialogue alongside the panel descriptions": "Basaen ti saritaan a kadua ti panangiladawan iti panel",
- "This sample is unavailable right now.": "Saan a magun-od daytoy a pagarigan ita.",
- "Loading the first panel...": "Karkargaan ti umuna a panel...",
- "Read this comic": "Basaen daytoy a komiks"
+ "Momo at the Café": "Ni Momo iti Kafe"
 }

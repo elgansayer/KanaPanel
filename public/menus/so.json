@@ -235,6 +235,8 @@
  "About this chapter": "Ku saabsan cutubkan",
  "Close": "Xidh",
  "By {author}": "Waxa qoray {author}",
+ "Remember this layout for this comic": "U xasuuso qaab-dhismeedkan koomikgan",
+ "Use my usual layout": "Isticmaal qaab-dhismeedkayga caadiga ah",
  "Letters: {letters}": "Xarfaha: {letters}",
  "Already read": "Hore loo akhriyay",
  "Mark as read": "Calaamadee in la akhriyay",
@@ -461,6 +463,10 @@
   "one": "{count} cutub",
   "other": "{count} cutubyo"
  },
+ "{count} minutes": {
+  "other": "{count} daqiiqo",
+  "one": "{count} daqiiqo"
+ },
  "Looking for chapters. Found: {count}": "Raadinta cutubyada. La helay: {count}",
  "Could not look for chapters: {error}": "Lama raadin karin cutubyada: {error}",
  "Chapters read: {read} of {count}": "Cutubyada la akhriyay: {read} ka mid ah {count}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Waxaa la wadaagay akhristayaal kale",
  "Show more shared comics": "Muuji koomiksyada kale ee la wadaagay",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Koomiksyada waxaa iska leh qorayaashooda iyo dabacadooda. Ka fur <strong>Dheeraad</strong> (…) koomik kasta si aad u aragto qoraaga iyo barta asalka ah.",
+ "Reading guide for {title}": "Tilmaamaha akhriska ee {title}",
+ "Reading guide": "Tilmaamaha akhriska",
+ "A gentle first read": "Akhris fudud oo bilow ah",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Qiyaasta tifaftirka: wuxuu ku habboon yahay bilowga. Muunaddu waxay isticmaashaa weedh maalinle ah oo gaaban, “{sample}”, cutubkuna wuxuu leeyahay {panels}.",
+ "One short chapter, about {time}": "Hal cutub oo gaaban, qiyaastii {time}",
+ "Reading aids are available in the chapter": "Kaalmada akhriska ayaa laga heli karaa cutubka dhexdiisa",
+ "Read the dialogue alongside the panel descriptions": "Akhri wada-hadalka oo ay weheliyaan faahfaahinta muuqaalka",
+ "This sample is unavailable right now.": "Muunaddan hadda lama heli karo.",
+ "Loading the first panel...": "Waxaa la soo gelinayaa muuqaalka koowaad...",
+ "Read this comic": "Akhri koomiksan",
  "Your monthly plan could not be changed now. Please try again.": "Qorshahaaga bishii hadda lama beddeli karin. Fadlan mar kale isku day.",
  "Monthly plan": "Qorshaha bishii",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Qorshahaagu wuxuu ku eg yahay {date}. Wax kale ma bixinaysid, beddelidda aad haysatana adigaa iska leh.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Dooro faylasha koomiksyada",
  "Direct HTTPS file URL": "Xiriirka tooska ah ee HTTPS ee faylka",
  "Open file": "Fur faylka",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Faylasha diyaar u ah gelinta: {count} (JSON: {json}, sawirro: {images})",
  "Upload method": "Habka soo gelinta",
  "PDF or images": "PDF ama sawirro",
  "Processed comic": "Koomiks la habeeyay",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Dooro kayd koomik ama faylal la habeeyay",
  "Choose a folder": "Dooro gal",
  "Choose an archive or chapter files": "Dooro kayd ama faylasha cutubka",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Faylasha diyaar u ah gelinta: {count} (JSON: {json}, sawirro: {images})",
  "Share with other readers": "La wadaag akhristayaasha kale",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Wuxuu tusayaa koomikigan akhriste kasta (iyadoo la raacinayo magacaaga, xuquuqda qoraagii asalka ahaa, iyo xiriiriyaha meesha laga keenay — iimaylkaaga marna lama tuso). Waxaad tirtiri kartaa waxa aad gelisay wakhti kasta, dadkuna waxay soo sheegi karaan arrimaha xuquuqda qoraalka ama bedqabka.",
  "Sign in with Google to add comics.": "Kula gal Google si aad koomiksyada ugu darto.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "Bisadda Maalin Dabayshu Jirto",
  "Momo’s Day": "Maalinta Momo",
  "Camping on the Mountain": "Kaambiyeynta Buurta dusheeda",
- "Momo at the Café": "Momo ee Qaahwaha",
- "{count} minutes": {
-  "other": "{count} daqiiqo",
-  "one": "{count} daqiiqo"
- },
- "Reading guide for {title}": "Tilmaamaha akhriska ee {title}",
- "Reading guide": "Tilmaamaha akhriska",
- "A gentle first read": "Akhris fudud oo bilow ah",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Qiyaasta tifaftirka: wuxuu ku habboon yahay bilowga. Muunaddu waxay isticmaashaa weedh maalinle ah oo gaaban, “{sample}”, cutubkuna wuxuu leeyahay {panels}.",
- "One short chapter, about {time}": "Hal cutub oo gaaban, qiyaastii {time}",
- "Reading aids are available in the chapter": "Kaalmada akhriska ayaa laga heli karaa cutubka dhexdiisa",
- "Read the dialogue alongside the panel descriptions": "Akhri wada-hadalka oo ay weheliyaan faahfaahinta muuqaalka",
- "This sample is unavailable right now.": "Muunaddan hadda lama heli karo.",
- "Loading the first panel...": "Waxaa la soo gelinayaa muuqaalka koowaad...",
- "Read this comic": "Akhri koomiksan"
+ "Momo at the Café": "Momo ee Qaahwaha"
 }

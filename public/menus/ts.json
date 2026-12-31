@@ -235,6 +235,8 @@
  "About this chapter": "Mayelana na ndzima leyi",
  "Close": "Pfhala",
  "By {author}": "Hi {author}",
+ "Remember this layout for this comic": "Tsundzuka maendlelo lawa eka khomiki leyi",
+ "Use my usual layout": "Tirhisa maendlelo ya ntolovelo",
  "Letters: {letters}": "Maletere: {letters}",
  "Already read": "Yi hlayiwile khale",
  "Mark as read": "Mfungho tanihi leyi hlayiweke",
@@ -461,6 +463,10 @@
   "other": "Tindzima ta {count}",
   "one": "Ndzima ya {count}"
  },
+ "{count} minutes": {
+  "other": "timinete ta {count}",
+  "one": "minete ya {count}"
+ },
  "Looking for chapters. Found: {count}": "Ku laviwa tindzima. Ku kumekile: {count}",
  "Could not look for chapters: {error}": "A swi kotekanga ku lava tindzima: {error}",
  "Chapters read: {read} of {count}": "Tindzima leti hlayiweke: {read} eka {count}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Leswi avelaniweke hi vahlayi van'wana",
  "Show more shared comics": "Kombisa tikhomiki tin'wana leti avelaniweke",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Tikhomiki i ta vatsari na vakandziyisi va tona. Pfula <strong>Swo tala</strong> (…) eka khomiki ku vona mutsari wa yona na linki yo ya eka tluka ra ntiyiso.",
+ "Reading guide for {title}": "Xiletelo xo hlaya xa {title}",
+ "Reading guide": "Xiletelo xo hlaya",
+ "A gentle first read": "Ku hlaya ko olova ro sungula",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Mimpimanyeto: swi olovele va sunguri. Xikombiso xi tirhisa ntsila wo koma wa siku na siku, “{sample}”, naswona ndzima yi na {panels}.",
+ "One short chapter, about {time}": "Ndzima yin'we yo koma, kwalomu ka {time}",
+ "Reading aids are available in the chapter": "Mpfuno wo hlaya wa kumeka eka ndzima",
+ "Read the dialogue alongside the panel descriptions": "Hlaya mbulavurisano xikan'we na tinhlamuselo ta tiphaneli",
+ "This sample is unavailable right now.": "Xikombiso lexi a xi kumeki sweswi.",
+ "Loading the first panel...": "Ku layicha phaneli yo sungula...",
+ "Read this comic": "Hlaya khomiki leyi",
  "Your monthly plan could not be changed now. Please try again.": "Pulanete ya wena ya n'hweti a yi swi kotanga ku cinciwa sweswi. Ringeta nakambe.",
  "Monthly plan": "Pulanete ya n'hweti",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Pulanete ya wena yi hela hi {date}. A wu hakeli nchumu nakambe, naswona u hlayisa ku hundzuluxa loku u nga na kona.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Hlawula tifayili ta khomiki",
  "Direct HTTPS file URL": "URL yo kongoma ya fayili ya HTTPS",
  "Open file": "Pfula fayili",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Tifayili leti lunghekeleke ku layichiwa: {count} (JSON: {json}, swifaniso: {images})",
  "Upload method": "Ndlela yo layicha",
  "PDF or images": "PDF kumbe swifaniso",
  "Processed comic": "Khomiki leyi lulamisiweke",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Hlawula nkwama wa khomiki kumbe tifayili leti lulamisiweke",
  "Choose a folder": "Hlawula folda",
  "Choose an archive or chapter files": "Hlawula arkhevhe kumbe tifayili ta tindzima",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Tifayili leti lunghekeleke ku layichiwa: {count} (JSON: {json}, swifaniso: {images})",
  "Share with other readers": "Avelana na vahlayi van'wana",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Kombisa khomiki leyi eka muhlayi un'wana na un'wana (yi ri na vito ra wena leri kombisiwaka, vito ra musunguri wa ntiyiso, na xihlanganisi xa xihlovo — imeyili ya wena a yi kombisiwi). U nga susa leswi u swi layicheke nkarhi wun'wana na wun'wana, naswona vanhu va vaaki va nga vika swiphiqo swa timfanelo ta vutsari kumbe swa vuhlayiseki.",
  "Sign in with Google to add comics.": "Pfula hi Google ku engetela tikhomiki.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "Magele hi Siku ra Mheho",
  "Momo’s Day": "Siku ra Momo",
  "Camping on the Mountain": "Ku Dzima Kampa eNtshaveni",
- "Momo at the Café": "Momo eka kafe",
- "{count} minutes": {
-  "other": "timinete ta {count}",
-  "one": "minete ya {count}"
- },
- "Reading guide for {title}": "Xiletelo xo hlaya xa {title}",
- "Reading guide": "Xiletelo xo hlaya",
- "A gentle first read": "Ku hlaya ko olova ro sungula",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Mimpimanyeto: swi olovele va sunguri. Xikombiso xi tirhisa ntsila wo koma wa siku na siku, “{sample}”, naswona ndzima yi na {panels}.",
- "One short chapter, about {time}": "Ndzima yin'we yo koma, kwalomu ka {time}",
- "Reading aids are available in the chapter": "Mpfuno wo hlaya wa kumeka eka ndzima",
- "Read the dialogue alongside the panel descriptions": "Hlaya mbulavurisano xikan'we na tinhlamuselo ta tiphaneli",
- "This sample is unavailable right now.": "Xikombiso lexi a xi kumeki sweswi.",
- "Loading the first panel...": "Ku layicha phaneli yo sungula...",
- "Read this comic": "Hlaya khomiki leyi"
+ "Momo at the Café": "Momo eka kafe"
 }

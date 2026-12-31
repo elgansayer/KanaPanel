@@ -235,6 +235,8 @@
  "About this chapter": "ਇਸ ਅਧਿਆਇ ਬਾਰੇ",
  "Close": "ਬੰਦ ਕਰੋ",
  "By {author}": "ਲੇਖਕ: {author}",
+ "Remember this layout for this comic": "ਇਸ ਕਾਮਿਕ ਲਈ ਇਹ ਖਾਕਾ ਯਾਦ ਰੱਖੋ",
+ "Use my usual layout": "ਮੇਰਾ ਆਮ ਖਾਕਾ ਵਰਤੋ",
  "Letters: {letters}": "ਅੱਖਰ: {letters}",
  "Already read": "ਪਹਿਲਾਂ ਹੀ ਪੜ੍ਹਿਆ ਹੋਇਆ",
  "Mark as read": "ਪੜ੍ਹਿਆ ਵਜੋਂ ਨਿਸ਼ਾਨ ਲਗਾਓ",
@@ -461,6 +463,10 @@
   "one": "{count} ਅਧਿਆਇ",
   "other": "{count} ਅਧਿਆਇ"
  },
+ "{count} minutes": {
+  "one": "{count} ਮਿੰਟ",
+  "other": "{count} ਮਿੰਟ"
+ },
  "Looking for chapters. Found: {count}": "ਅਧਿਆਇ ਲੱਭੇ ਜਾ ਰਹੇ ਹਨ। ਮਿਲੇ: {count}",
  "Could not look for chapters: {error}": "ਅਧਿਆਇ ਲੱਭੇ ਨਹੀਂ ਜਾ ਸਕੇ: {error}",
  "Chapters read: {read} of {count}": "ਪੜ੍ਹੇ ਗਏ ਅਧਿਆਇ: {count} ਵਿੱਚੋਂ {read}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "ਹੋਰ ਪਾਠਕਾਂ ਦੁਆਰਾ ਸਾਂਝੀਆਂ ਕੀਤੀਆਂ ਗਈਆਂ",
  "Show more shared comics": "ਹੋਰ ਸਾਂਝੀਆਂ ਕੀਤੀਆਂ ਕਾਮਿਕਸ ਦਿਖਾਓ",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "ਕਾਮਿਕਸ ਉਹਨਾਂ ਦੇ ਲੇਖਕਾਂ ਅਤੇ ਪ੍ਰਕਾਸ਼ਕਾਂ ਦੀਆਂ ਹਨ। ਲੇਖਕ ਅਤੇ ਅਸਲ ਸਫ਼ੇ ਦੇ ਲਿੰਕ ਲਈ ਕਾਮਿਕ 'ਤੇ <strong>ਹੋਰ</strong> (…) ਖੋਲ੍ਹੋ।",
+ "Reading guide for {title}": "{title} ਲਈ ਪੜ੍ਹਨ ਗਾਈਡ",
+ "Reading guide": "ਪੜ੍ਹਨ ਗਾਈਡ",
+ "A gentle first read": "ਸ਼ੁਰੂਆਤ ਲਈ ਆਸਾਨ ਪੜ੍ਹਤ",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "ਸੰਪਾਦਕੀ ਅੰਦਾਜ਼ਾ: ਸ਼ੁਰੂਆਤ ਕਰਨ ਵਾਲਿਆਂ ਲਈ ਆਸਾਨ। ਨਮੂਨੇ ਵਿੱਚ ਆਮ ਬੋਲਚਾਲ ਦੀ ਇੱਕ ਛੋਟੀ ਸਤਰ ਹੈ, \"{sample}\", ਅਤੇ ਅਧਿਆਇ ਵਿੱਚ {panels} ਹਨ।",
+ "One short chapter, about {time}": "ਇੱਕ ਛੋਟਾ ਅਧਿਆਇ, ਲਗਭਗ {time}",
+ "Reading aids are available in the chapter": "ਅਧਿਆਇ ਵਿੱਚ ਪੜ੍ਹਨ ਸਹਾਇਤਾ ਉਪਲਬਧ ਹੈ",
+ "Read the dialogue alongside the panel descriptions": "ਪੈਨਲ ਦੇ ਵੇਰਵੇ ਦੇ ਨਾਲ-ਨਾਲ ਸੰਵਾਦ ਪੜ੍ਹੋ",
+ "This sample is unavailable right now.": "ਇਹ ਨਮੂਨਾ ਇਸ ਸਮੇਂ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।",
+ "Loading the first panel...": "ਪਹਿਲਾ ਪੈਨਲ ਲੋਡ ਹੋ ਰਿਹਾ ਹੈ...",
+ "Read this comic": "ਇਹ ਕਾਮਿਕ ਪੜ੍ਹੋ",
  "Your monthly plan could not be changed now. Please try again.": "ਤੁਹਾਡਾ ਮਹੀਨਾਵਾਰ ਪਲਾਨ ਹੁਣ ਨਹੀਂ ਬਦਲਿਆ ਜਾ ਸਕਿਆ। ਕਿਰਪਾ ਕਰਕੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
  "Monthly plan": "ਮਹੀਨਾਵਾਰ ਪਲਾਨ",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "ਤੁਹਾਡਾ ਪਲਾਨ {date} ਨੂੰ ਖ਼ਤਮ ਹੋ ਜਾਵੇਗਾ। ਤੁਹਾਨੂੰ ਕੋਈ ਹੋਰ ਭੁਗਤਾਨ ਨਹੀਂ ਕਰਨਾ ਪਵੇਗਾ, ਅਤੇ ਤੁਹਾਡੇ ਕੋਲ ਬਾਕੀ ਬਚੇ ਪਰਿਵਰਤਨ ਰਹਿਣਗੇ।",
@@ -624,6 +640,7 @@
  "Choose comic files": "ਕਾਮਿਕ ਫ਼ਾਈਲਾਂ ਚੁਣੋ",
  "Direct HTTPS file URL": "ਸਿੱਧਾ HTTPS ਫ਼ਾਈਲ URL",
  "Open file": "ਫ਼ਾਈਲ ਖੋਲ੍ਹੋ",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "ਅੱਪਲੋਡ ਲਈ ਤਿਆਰ ਫ਼ਾਈਲਾਂ: {count} (JSON: {json}, ਤਸਵੀਰਾਂ: {images})",
  "Upload method": "ਅੱਪਲੋਡ ਕਰਨ ਦਾ ਤਰੀਕਾ",
  "PDF or images": "PDF ਜਾਂ ਤਸਵੀਰਾਂ",
  "Processed comic": "ਪ੍ਰੋਸੈਸ ਕੀਤੀ ਕਾਮਿਕ",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "ਕਾਮਿਕ ਆਰਕਾਈਵ ਜਾਂ ਪ੍ਰੋਸੈਸ ਕੀਤੀਆਂ ਫ਼ਾਈਲਾਂ ਚੁਣੋ",
  "Choose a folder": "ਫ਼ੋਲਡਰ ਚੁਣੋ",
  "Choose an archive or chapter files": "ਇੱਕ ਪੁਰਾਲੇਖ ਜਾਂ ਅਧਿਆਇ ਫ਼ਾਈਲਾਂ ਚੁਣੋ",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "ਅੱਪਲੋਡ ਲਈ ਤਿਆਰ ਫ਼ਾਈਲਾਂ: {count} (JSON: {json}, ਤਸਵੀਰਾਂ: {images})",
  "Share with other readers": "ਹੋਰ ਪਾਠਕਾਂ ਨਾਲ ਸਾਂਝਾ ਕਰੋ",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "ਇਹ ਕਾਮਿਕ ਹਰ ਪਾਠਕ ਨੂੰ ਦਿਖਾਉਂਦਾ ਹੈ (ਤੁਹਾਡੇ ਨਾਮ, ਮੂਲ ਰਚਨਾਕਾਰ ਦੇ ਕ੍ਰੈਡਿਟ ਅਤੇ ਸਰੋਤ ਲਿੰਕ ਸਮੇਤ — ਤੁਹਾਡੀ ਈਮੇਲ ਕਦੇ ਨਹੀਂ ਦਿਖਾਈ ਜਾਵੇਗੀ)। ਤੁਸੀਂ ਕਦੇ ਵੀ ਆਪਣੀ ਅੱਪਲੋਡ ਮਿਟਾ ਸਕਦੇ ਹੋ, ਅਤੇ ਭਾਈਚਾਰੇ ਦੇ ਮੈਂਬਰ ਕਾਪੀਰਾਈਟ ਜਾਂ ਸੁਰੱਖਿਆ ਸੰਬੰਧੀ ਸਮੱਸਿਆਵਾਂ ਦੀ ਰਿਪੋਰਟ ਕਰ ਸਕਦੇ ਹਨ।",
  "Sign in with Google to add comics.": "ਕਾਮਿਕਸ ਜੋੜਨ ਲਈ Google ਨਾਲ ਸਾਈਨ-ਇਨ ਕਰੋ।",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "ਹਵਾ ਵਾਲੇ ਦਿਨ ਬਿੱਲੀ",
  "Momo’s Day": "ਮੋਮੋ ਦਾ ਦਿਨ",
  "Camping on the Mountain": "ਪਹਾੜ 'ਤੇ ਕੈਂਪਿੰਗ",
- "Momo at the Café": "ਮੋਮੋ ਕੈਫ਼ੇ ਵਿੱਚ",
- "{count} minutes": {
-  "one": "{count} ਮਿੰਟ",
-  "other": "{count} ਮਿੰਟ"
- },
- "Reading guide for {title}": "{title} ਲਈ ਪੜ੍ਹਨ ਗਾਈਡ",
- "Reading guide": "ਪੜ੍ਹਨ ਗਾਈਡ",
- "A gentle first read": "ਸ਼ੁਰੂਆਤ ਲਈ ਆਸਾਨ ਪੜ੍ਹਤ",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "ਸੰਪਾਦਕੀ ਅੰਦਾਜ਼ਾ: ਸ਼ੁਰੂਆਤ ਕਰਨ ਵਾਲਿਆਂ ਲਈ ਆਸਾਨ। ਨਮੂਨੇ ਵਿੱਚ ਆਮ ਬੋਲਚਾਲ ਦੀ ਇੱਕ ਛੋਟੀ ਸਤਰ ਹੈ, \"{sample}\", ਅਤੇ ਅਧਿਆਇ ਵਿੱਚ {panels} ਹਨ।",
- "One short chapter, about {time}": "ਇੱਕ ਛੋਟਾ ਅਧਿਆਇ, ਲਗਭਗ {time}",
- "Reading aids are available in the chapter": "ਅਧਿਆਇ ਵਿੱਚ ਪੜ੍ਹਨ ਸਹਾਇਤਾ ਉਪਲਬਧ ਹੈ",
- "Read the dialogue alongside the panel descriptions": "ਪੈਨਲ ਦੇ ਵੇਰਵੇ ਦੇ ਨਾਲ-ਨਾਲ ਸੰਵਾਦ ਪੜ੍ਹੋ",
- "This sample is unavailable right now.": "ਇਹ ਨਮੂਨਾ ਇਸ ਸਮੇਂ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।",
- "Loading the first panel...": "ਪਹਿਲਾ ਪੈਨਲ ਲੋਡ ਹੋ ਰਿਹਾ ਹੈ...",
- "Read this comic": "ਇਹ ਕਾਮਿਕ ਪੜ੍ਹੋ"
+ "Momo at the Café": "ਮੋਮੋ ਕੈਫ਼ੇ ਵਿੱਚ"
 }

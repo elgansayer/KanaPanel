@@ -235,6 +235,8 @@
  "About this chapter": "Bob haqida",
  "Close": "Yopish",
  "By {author}": "Muallif: {author}",
+ "Remember this layout for this comic": "Ushbu komiks uchun ushbu ko‘rinish eslab qolinsin",
+ "Use my usual layout": "Odatdagi ko‘rinishdan foydalanish",
  "Letters: {letters}": "Yozuv turi: {letters}",
  "Already read": "O‘qilgan",
  "Mark as read": "O‘qilgan deb belgilash",
@@ -461,6 +463,10 @@
   "one": "{count} ta bob",
   "other": "{count} ta bob"
  },
+ "{count} minutes": {
+  "other": "{count} daqiqa",
+  "one": "{count} daqiqa"
+ },
  "Looking for chapters. Found: {count}": "Boblar qidirilmoqda. Topildi: {count}",
  "Could not look for chapters: {error}": "Boblarni qidirib bo‘lmadi: {error}",
  "Chapters read: {read} of {count}": "O‘qilgan boblar: {read} / {count}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Boshqa kitobxonlar ulashgan",
  "Show more shared comics": "Ulashilgan komikslardan ko‘proq ko‘rsatish",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Komikslar mualliflari va noshirlariga tegishli. Muallif va asl sahifaga havola uchun komiksdagi <strong>Ko‘proq</strong> (…) tugmasini oching.",
+ "Reading guide for {title}": "{title} uchun mutolaa yo‘riqnomasi",
+ "Reading guide": "Mutolaa yo‘riqnomasi",
+ "A gentle first read": "Boshlovchilar uchun oson mutolaa",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Tahririyat bahosi: yangi boshlovchilar uchun qulay. Namunada qisqa kundalik gap (“{sample}”) keltirilgan, bobda esa {panels} bor.",
+ "One short chapter, about {time}": "Bitta qisqa bob, taxminan {time}",
+ "Reading aids are available in the chapter": "Bobda o‘qishga yordam beruvchi vositalar mavjud",
+ "Read the dialogue alongside the panel descriptions": "Dialoglarni kadr tavsiflari bilan birga o‘qing",
+ "This sample is unavailable right now.": "Bu namuna hozircha mavjud emas.",
+ "Loading the first panel...": "Birinchi kadr yuklanmoqda...",
+ "Read this comic": "Komiksni o‘qish",
  "Your monthly plan could not be changed now. Please try again.": "Oylik obunangizni hozir o‘zgartirib bo‘lmadi. Qaytadan urinib ko‘ring.",
  "Monthly plan": "Oylik obuna",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Obunangiz {date} sanasida tugaydi. Boshqa to‘lov olinmaydi va mavjud tahlillaringiz saqlanib qoladi.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Komiks fayllarini tanlash",
  "Direct HTTPS file URL": "To‘g‘ridan-to‘g‘ri HTTPS fayl havolasi",
  "Open file": "Faylni ochish",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Yuklashga tayyor fayllar: {count} (JSON: {json}, rasmlar: {images})",
  "Upload method": "Yuklash usuli",
  "PDF or images": "PDF yoki rasmlar",
  "Processed comic": "Tayyorlangan komiks",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Komiks arxivi yoki tahlil qilingan fayllarni tanlang",
  "Choose a folder": "Jildni tanlash",
  "Choose an archive or chapter files": "Arxiv yoki bob fayllarini tanlang",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Yuklashga tayyor fayllar: {count} (JSON: {json}, rasmlar: {images})",
  "Share with other readers": "Boshqa kitobxonlar bilan ulashish",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Bu komiksni barcha kitobxonlarga ko‘rsatadi (ismingiz, asl muallif va manba havolasi bilan — emailingiz hech qachon ko‘rsatilmaydi). Yuklagan narsangizni istalgan vaqtda o‘chirishingiz mumkin, shuningdek, boshqalar mualliflik huquqi yoki xavfsizlik muammolari haqida xabar bera oladi.",
  "Sign in with Google to add comics.": "Komikslar qo‘shish uchun Google orqali kiring.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "Shamolli kundagi mushuk",
  "Momo’s Day": "Momoning bir kuni",
  "Camping on the Mountain": "Tog‘dagi chodirli hordiq",
- "Momo at the Café": "Momo kafedada",
- "{count} minutes": {
-  "other": "{count} daqiqa",
-  "one": "{count} daqiqa"
- },
- "Reading guide for {title}": "{title} uchun mutolaa yo‘riqnomasi",
- "Reading guide": "Mutolaa yo‘riqnomasi",
- "A gentle first read": "Boshlovchilar uchun oson mutolaa",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Tahririyat bahosi: yangi boshlovchilar uchun qulay. Namunada qisqa kundalik gap (“{sample}”) keltirilgan, bobda esa {panels} bor.",
- "One short chapter, about {time}": "Bitta qisqa bob, taxminan {time}",
- "Reading aids are available in the chapter": "Bobda o‘qishga yordam beruvchi vositalar mavjud",
- "Read the dialogue alongside the panel descriptions": "Dialoglarni kadr tavsiflari bilan birga o‘qing",
- "This sample is unavailable right now.": "Bu namuna hozircha mavjud emas.",
- "Loading the first panel...": "Birinchi kadr yuklanmoqda...",
- "Read this comic": "Komiksni o‘qish"
+ "Momo at the Café": "Momo kafedada"
 }

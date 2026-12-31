@@ -235,6 +235,8 @@
  "About this chapter": "هن باب بابت",
  "Close": "بند ڪريو",
  "By {author}": "ليکڪ: {author}",
+ "Remember this layout for this comic": "هن ڪامڪ لاءِ هي لي آئوٽ ياد رکو",
+ "Use my usual layout": "منهنجو عام لي آئوٽ استعمال ڪريو",
  "Letters: {letters}": "اکر: {letters}",
  "Already read": "پڙهيل",
  "Mark as read": "پڙهيل طور نشان لڳايو",
@@ -461,6 +463,10 @@
   "one": "{count} باب",
   "other": "{count} باب"
  },
+ "{count} minutes": {
+  "other": "{count} منٽ",
+  "one": "{count} منٽ"
+ },
  "Looking for chapters. Found: {count}": "باب ڳولي رھيا آھيون. مليا: {count}",
  "Could not look for chapters: {error}": "باب ڳولي نه سگهيا: {error}",
  "Chapters read: {read} of {count}": "پڙھيل باب: {count} مان {read}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "ٻين پڙهندڙن پاران شيئر ڪيل",
  "Show more shared comics": "وڌيڪ شيئر ڪيل ڪامڪس ڏيکاريو",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "ڪامڪس پنهنجن ليکڪن ۽ پبلشرن جي ملڪيت آهن. ليکڪ ۽ اصل صفحي جي لنڪ ڏسڻ لاءِ ڪامڪ تي <strong>وڌيڪ</strong> (…) کوليو.",
+ "Reading guide for {title}": "{title} لاءِ پڙهڻ جي رهنمائي",
+ "Reading guide": "پڙهڻ جي رهنمائي",
+ "A gentle first read": "شروعات لاءِ هڪ سولي پڙهائي",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "ايڊيٽر جو اندازو: نون سکندڙن لاءِ آسان. نموني ۾ روزانو ڳالهائجندڙ مختصر جملو “{sample}” آهي، ۽ باب ۾ {panels} شامل آهن.",
+ "One short chapter, about {time}": "هڪ مختصر باب، تقريبن {time}",
+ "Reading aids are available in the chapter": "باب ۾ پڙهڻ ۾ مددگار سهولتون موجود آهن",
+ "Read the dialogue alongside the panel descriptions": "پينل جي تفصيل سان گڏ ڊائلاگ پڙهو",
+ "This sample is unavailable right now.": "اهو نمونو هن وقت دستياب ناهي.",
+ "Loading the first panel...": "پهريون پينل لوڊ ٿي رهيو آهي...",
+ "Read this comic": "هي ڪامڪ پڙهو",
  "Your monthly plan could not be changed now. Please try again.": "توهان جو مهيني وارو پلان هن وقت تبديل نه ٿي سگهيو. مهرباني ڪري ٻيهر ڪوشش ڪريو.",
  "Monthly plan": "مهيني وارو پلان",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "توهان جو پلان {date} تي ختم ٿي ويندو. توهان کان وڌيڪ ڪجهه به نه ورتو ويندو، ۽ توهان جون موجوده تبديليون قائم رهنديون.",
@@ -624,6 +640,7 @@
  "Choose comic files": "ڪامڪ فائيلز چونڊيو",
  "Direct HTTPS file URL": "سڌو HTTPS فائيل URL",
  "Open file": "فائيل کوليو",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "اپ لوڊ ڪرڻ لاءِ تيار فائلون: {count} (JSON: {json}، تصويرون: {images})",
  "Upload method": "اپلوڊ جو طريقو",
  "PDF or images": "PDF يا تصويرون",
  "Processed comic": "تيار ڪيل ڪامڪ",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "ڪامڪ آرڪائيو يا پروسيس ٿيل فائيلون چونڊيو",
  "Choose a folder": "فولڊر چونڊيو",
  "Choose an archive or chapter files": "آرڪائيو يا بابن جون فائيلز چونڊيو",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "اپ لوڊ ڪرڻ لاءِ تيار فائلون: {count} (JSON: {json}، تصويرون: {images})",
  "Share with other readers": "ٻين پڙهندڙن سان شيئر ڪريو",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "هي ڪامڪ هر پڙهندڙ کي ڏيکاري ٿو (توهان جي نالي، اصل تخليقڪار جي ڪريڊٽ ۽ ذريعي جي لنڪ سان — توهان جو اي ميل ڪڏهن به نٿو ڏيکاريو وڃي). توهان پنهنجو اپ لوڊ ڪيل مواد ڪنهن به وقت ڊليٽ ڪري سگهو ٿا، ۽ ڪميونٽي ميمبر حق اشاعت يا حفاظت بابت شڪايت ڪري سگهن ٿا.",
  "Sign in with Google to add comics.": "ڪامڪس شامل ڪرڻ لاءِ Google سان سائن ان ڪريو.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "هوائن واري ڏينهن تي ٻلي",
  "Momo’s Day": "مومو جو ڏينهن",
  "Camping on the Mountain": "جبل تي ڪئمپنگ",
- "Momo at the Café": "مومو ڪافي هائوس تي",
- "{count} minutes": {
-  "other": "{count} منٽ",
-  "one": "{count} منٽ"
- },
- "Reading guide for {title}": "{title} لاءِ پڙهڻ جي رهنمائي",
- "Reading guide": "پڙهڻ جي رهنمائي",
- "A gentle first read": "شروعات لاءِ هڪ سولي پڙهائي",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "ايڊيٽر جو اندازو: نون سکندڙن لاءِ آسان. نموني ۾ روزانو ڳالهائجندڙ مختصر جملو “{sample}” آهي، ۽ باب ۾ {panels} شامل آهن.",
- "One short chapter, about {time}": "هڪ مختصر باب، تقريبن {time}",
- "Reading aids are available in the chapter": "باب ۾ پڙهڻ ۾ مددگار سهولتون موجود آهن",
- "Read the dialogue alongside the panel descriptions": "پينل جي تفصيل سان گڏ ڊائلاگ پڙهو",
- "This sample is unavailable right now.": "اهو نمونو هن وقت دستياب ناهي.",
- "Loading the first panel...": "پهريون پينل لوڊ ٿي رهيو آهي...",
- "Read this comic": "هي ڪامڪ پڙهو"
+ "Momo at the Café": "مومو ڪافي هائوس تي"
 }

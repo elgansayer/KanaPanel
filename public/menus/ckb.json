@@ -235,6 +235,8 @@
  "About this chapter": "دەربارەی ئەم بەشە",
  "Close": "داخستن",
  "By {author}": "لەلایەن {author}",
+ "Remember this layout for this comic": "ئەم ڕێکخستنە بۆ ئەم کۆمیکە لەبیر بهێڵەرەوە",
+ "Use my usual layout": "ڕێکخستنە هەمیشەییەکەم بەکاربهێنە",
  "Letters: {letters}": "پیتەکان: {letters}",
  "Already read": "خوێندراوەتەوە",
  "Mark as read": "نیشانەکردن وەک خوێندراوەتەوە",
@@ -461,6 +463,10 @@
   "other": "{count} بەش",
   "one": "{count} بەش"
  },
+ "{count} minutes": {
+  "other": "{count} خولەک",
+  "one": "{count} خولەک"
+ },
  "Looking for chapters. Found: {count}": "گەڕان بەدوای بەشەکاندا. دۆزرایەوە: {count}",
  "Could not look for chapters: {error}": "نەتوانرا بەدوای بەشەکاندا بگەڕێت: {error}",
  "Chapters read: {read} of {count}": "بەشە خوێندراوەکان: {read} لە {count}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "هاوبەشیکراو لەلایەن خوێنەرانی ترەوە",
  "Show more shared comics": "کۆمیکی هاوبەشکراوی زیاتر نیشان بدە",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "مافی کۆمیکەکان بۆ نووسەران و بڵاوکەرەوەکانیان دەگەڕێتەوە. بۆ زانینی نووسەر و بەستەری لاپەڕەی سەرەکی، <strong>زیاتر</strong> (…) لەسەر کۆمیکەکە بکەرەوە.",
+ "Reading guide for {title}": "ڕێبەری خوێندنەوە بۆ {title}",
+ "Reading guide": "ڕێبەری خوێندنەوە",
+ "A gentle first read": "خوێندنەوەیەکی سەرەتایی ئاسان",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "خەمڵاندنی دەستەی نووسەران: گونجاوە بۆ دەستپێکەران. نموونەکە دێڕێکی کورتی ڕۆژانە بەکاردەهێنێت، «{sample}»، و بەشەکە {panels}ـی تێدایە.",
+ "One short chapter, about {time}": "یەک بەشی کورت، نزیکەی {time}",
+ "Reading aids are available in the chapter": "یارمەتیدەرەکانی خوێندنەوە لەم بەشەدا بەردەستن",
+ "Read the dialogue alongside the panel descriptions": "دیالۆگەکە لەگەڵ وەسفی پانێڵەکاندا بخوێنەرەوە",
+ "This sample is unavailable right now.": "ئەم نموونەیە لە ئێستادا بەردەست نییە.",
+ "Loading the first panel...": "پانێڵی یەکەم باردەکرێت...",
+ "Read this comic": "ئەم کۆمیکە بخوێنەرەوە",
  "Your monthly plan could not be changed now. Please try again.": "پلانی مانگانەکەت ئێستا نەگۆڕدرا. تکایە دووبارە هەوڵ بدەرەوە.",
  "Monthly plan": "پلانی مانگانە",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "پلانەکەت لە {date} کۆتایی دێت. هیچی تر نادەیت، و ئەو گۆڕینانەی هەتن دەمێننەوە.",
@@ -624,6 +640,7 @@
  "Choose comic files": "پەڕگەکانی کۆمیک هەڵبژێرە",
  "Direct HTTPS file URL": "بەستەری ڕاستەوخۆی پەڕگەی HTTPS",
  "Open file": "کردنەوەی پەڕگە",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "پەڕگەکان ئامادەن بۆ بارکردن: {count} (JSON: {json}، وێنەکان: {images})",
  "Upload method": "شێوازی بارکردن",
  "PDF or images": "PDF یان وێنەکان",
  "Processed comic": "کۆمیکی ئامادەکراو",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "ئەرشیڤێکی کۆمیک یان پەڕگە پرۆسەکراوەکان هەڵبژێرە",
  "Choose a folder": "بوخچەیەک هەڵبژێرە",
  "Choose an archive or chapter files": "ئەرشیڤێک یان پەڕگەکانی بەش هەڵبژێرە",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "پەڕگەکان ئامادەن بۆ بارکردن: {count} (JSON: {json}، وێنەکان: {images})",
  "Share with other readers": "هاوبەشیکردن لەگەڵ خوێنەرانی تر",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "ئەم کۆمیکە بۆ هەموو خوێنەرێک نیشان دەدات (لەگەڵ ناوی پیشاندراوت، ناوی دروستکەری سەرەکی، و بەستەری سەرچاوە — ئیمەیڵەکەت هەرگیز نیشان نادرێت). هەر کاتێک بتەوێت دەتوانیت بارکراوەکەی خۆت بسڕیتەوە، و بەشداربووان دەتوانن کێشەی مافی لەبەرگرتنەوە یان سەلامەتی ڕابگەیەنن.",
  "Sign in with Google to add comics.": "بۆ زیادکردنی کۆمیک لەڕێگەی Google بچۆ ژوورەوە.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "پشیلە لە ڕۆژێکی بەهێزدا",
  "Momo’s Day": "ڕۆژەکەی مۆمۆ",
  "Camping on the Mountain": "کەمپین لەسەر چیا",
- "Momo at the Café": "مۆمۆ لە کافێکەدا",
- "{count} minutes": {
-  "other": "{count} خولەک",
-  "one": "{count} خولەک"
- },
- "Reading guide for {title}": "ڕێبەری خوێندنەوە بۆ {title}",
- "Reading guide": "ڕێبەری خوێندنەوە",
- "A gentle first read": "خوێندنەوەیەکی سەرەتایی ئاسان",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "خەمڵاندنی دەستەی نووسەران: گونجاوە بۆ دەستپێکەران. نموونەکە دێڕێکی کورتی ڕۆژانە بەکاردەهێنێت، «{sample}»، و بەشەکە {panels}ـی تێدایە.",
- "One short chapter, about {time}": "یەک بەشی کورت، نزیکەی {time}",
- "Reading aids are available in the chapter": "یارمەتیدەرەکانی خوێندنەوە لەم بەشەدا بەردەستن",
- "Read the dialogue alongside the panel descriptions": "دیالۆگەکە لەگەڵ وەسفی پانێڵەکاندا بخوێنەرەوە",
- "This sample is unavailable right now.": "ئەم نموونەیە لە ئێستادا بەردەست نییە.",
- "Loading the first panel...": "پانێڵی یەکەم باردەکرێت...",
- "Read this comic": "ئەم کۆمیکە بخوێنەرەوە"
+ "Momo at the Café": "مۆمۆ لە کافێکەدا"
 }

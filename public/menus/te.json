@@ -235,6 +235,8 @@
  "About this chapter": "ఈ అధ్యాయం గురించి",
  "Close": "మూసివేయండి",
  "By {author}": "రచయిత {author}",
+ "Remember this layout for this comic": "ఈ కామిక్ కోసం ఈ లేఅవుట్‌ను గుర్తుంచుకో",
+ "Use my usual layout": "నా సాధారణ లేఅవుట్‌ను ఉపయోగించు",
  "Letters: {letters}": "అక్షరాలు: {letters}",
  "Already read": "ఇప్పటికే చదివారు",
  "Mark as read": "చదివినట్లు గుర్తు పెట్టు",
@@ -461,6 +463,10 @@
   "one": "{count} అధ్యాయం",
   "other": "{count} అధ్యాయాలు"
  },
+ "{count} minutes": {
+  "other": "{count} నిమిషాలు",
+  "one": "{count} నిమిషం"
+ },
  "Looking for chapters. Found: {count}": "అధ్యాయాల కోసం వెతుకుతోంది. దొరికినవి: {count}",
  "Could not look for chapters: {error}": "అధ్యాయాల కోసం వెతకడం సాధ్యం కాలేదు: {error}",
  "Chapters read: {read} of {count}": "చదివిన అధ్యాయాలు: {count}లో {read}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "ఇతర పాఠకులు పంచుకున్నవి",
  "Show more shared comics": "పంచుకున్న మరిన్ని కామిక్స్ చూపించు",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "కామిక్స్ వాటి రచయితలు మరియు ప్రచురణకర్తలకు చెందినవి. రచయిత మరియు అసలు పేజీ లింక్ కోసం కామిక్ పై <strong>మరిన్ని</strong> (…) తెరవండి.",
+ "Reading guide for {title}": "{title} కోసం పఠన మార్గదర్శి",
+ "Reading guide": "పఠన మార్గదర్శి",
+ "A gentle first read": "మొదటిసారి చదవడానికి సులభమైనది",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "సంపాదకీయ అంచనా: ప్రారంభకులకు అనువైనది. ఈ నమూనాలో “{sample}” అనే ఒక చిన్న సాధారణ వాక్యం ఉంది, అలాగే అధ్యాయంలో {panels} ఉన్నాయి.",
+ "One short chapter, about {time}": "ఒక చిన్న అధ్యాయం, సుమారు {time}",
+ "Reading aids are available in the chapter": "అధ్యాయంలో పఠన సహాయకాలు అందుబాటులో ఉన్నాయి",
+ "Read the dialogue alongside the panel descriptions": "ప్యానెల్ వివరణలతో పాటు సంభాషణను చదవండి",
+ "This sample is unavailable right now.": "ఈ నమూనా ప్రస్తుతం అందుబాటులో లేదు.",
+ "Loading the first panel...": "మొదటి ప్యానెల్ లోడ్ అవుతోంది...",
+ "Read this comic": "ఈ కామిక్ చదవండి",
  "Your monthly plan could not be changed now. Please try again.": "మీ నెలవారీ ప్లాన్ ప్రస్తుతం మార్చబడలేదు. దయచేసి మళ్లీ ప్రయత్నించండి.",
  "Monthly plan": "నెలవారీ ప్లాన్",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "మీ ప్లాన్ {date}న ముగుస్తుంది. మీరు ఇకపై ఏమీ చెల్లించాల్సిన అవసరం లేదు, మరియు మీ వద్ద ఉన్న మార్పిడులు మీ వద్దే ఉంటాయి.",
@@ -624,6 +640,7 @@
  "Choose comic files": "కామిక్ ఫైళ్లను ఎంచుకోండి",
  "Direct HTTPS file URL": "డైరెక్ట్ HTTPS ఫైల్ URL",
  "Open file": "ఫైల్ తెరవండి",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "అప్‌లోడ్ చేయడానికి సిద్ధంగా ఉన్న ఫైళ్లు: {count} (JSON: {json}, చిత్రాలు: {images})",
  "Upload method": "అప్‌లోడ్ విధానం",
  "PDF or images": "PDF లేదా చిత్రాలు",
  "Processed comic": "ప్రాసెస్ చేసిన కామిక్",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "కామిక్ ఆర్కైవ్ లేదా ప్రాసెస్ చేసిన ఫైళ్లను ఎంచుకోండి",
  "Choose a folder": "ఫోల్డర్‌ను ఎంచుకోండి",
  "Choose an archive or chapter files": "ఒక ఆర్కైవ్ లేదా అధ్యాయం ఫైళ్లను ఎంచుకోండి",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "అప్‌లోడ్ చేయడానికి సిద్ధంగా ఉన్న ఫైళ్లు: {count} (JSON: {json}, చిత్రాలు: {images})",
  "Share with other readers": "ఇతర రీడర్‌లతో పంచుకోండి",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "ఈ కామిక్‌ను ప్రతి రీడర్‌కు చూపిస్తుంది (మీ ప్రదర్శన పేరు, అసలు సృష్టికర్త గుర్తింపు, మూల లింక్‌తో సహా — మీ ఇమెయిల్ ఎప్పుడూ చూపించబడదు). మీరు అప్‌లోడ్ చేసినదాన్ని ఎప్పుడైనా తొలగించవచ్చు, అలాగే కమ్యూనిటీ సభ్యులు కాపీరైట్ లేదా భద్రతా సమస్యలను నివేదించవచ్చు.",
  "Sign in with Google to add comics.": "కామిక్స్ జోడించడానికి Google తో సైన్ ఇన్ చేయండి.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "గాలి వీచే రోజున పిల్లి",
  "Momo’s Day": "మోమో రోజంతా",
  "Camping on the Mountain": "పర్వతంపై క్యాంపింగ్",
- "Momo at the Café": "మోమో కేఫ్‌లో",
- "{count} minutes": {
-  "other": "{count} నిమిషాలు",
-  "one": "{count} నిమిషం"
- },
- "Reading guide for {title}": "{title} కోసం పఠన మార్గదర్శి",
- "Reading guide": "పఠన మార్గదర్శి",
- "A gentle first read": "మొదటిసారి చదవడానికి సులభమైనది",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "సంపాదకీయ అంచనా: ప్రారంభకులకు అనువైనది. ఈ నమూనాలో “{sample}” అనే ఒక చిన్న సాధారణ వాక్యం ఉంది, అలాగే అధ్యాయంలో {panels} ఉన్నాయి.",
- "One short chapter, about {time}": "ఒక చిన్న అధ్యాయం, సుమారు {time}",
- "Reading aids are available in the chapter": "అధ్యాయంలో పఠన సహాయకాలు అందుబాటులో ఉన్నాయి",
- "Read the dialogue alongside the panel descriptions": "ప్యానెల్ వివరణలతో పాటు సంభాషణను చదవండి",
- "This sample is unavailable right now.": "ఈ నమూనా ప్రస్తుతం అందుబాటులో లేదు.",
- "Loading the first panel...": "మొదటి ప్యానెల్ లోడ్ అవుతోంది...",
- "Read this comic": "ఈ కామిక్ చదవండి"
+ "Momo at the Café": "మోమో కేఫ్‌లో"
 }

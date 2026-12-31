@@ -235,6 +235,8 @@
  "About this chapter": "Um þennan kafla",
  "Close": "Loka",
  "By {author}": "Eftir {author}",
+ "Remember this layout for this comic": "Muna þetta útlit fyrir þessa myndasögu",
+ "Use my usual layout": "Nota vanalegt útlit",
  "Letters: {letters}": "Leturgerð: {letters}",
  "Already read": "Búin að lesa",
  "Mark as read": "Merkja sem lesið",
@@ -461,6 +463,10 @@
   "one": "{count} kafli",
   "other": "{count} kaflar"
  },
+ "{count} minutes": {
+  "other": "{count} mínútur",
+  "one": "{count} mínúta"
+ },
  "Looking for chapters. Found: {count}": "Leita að köflum. Fundust: {count}",
  "Could not look for chapters: {error}": "Gat ekki leitað að köflum: {error}",
  "Chapters read: {read} of {count}": "Lesnir kaflar: {read} af {count}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Deilt af öðrum lesendum",
  "Show more shared comics": "Sýna fleiri samnýttar myndasögur",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Myndasögur eru eign höfunda og útgefenda. Opnaðu <strong>Meira</strong> (…) á myndasögu til að sjá höfund og tengil á upprunalegu síðuna.",
+ "Reading guide for {title}": "Lestrarleiðbeiningar fyrir {title}",
+ "Reading guide": "Lestrarleiðbeiningar",
+ "A gentle first read": "Auðveldur fyrsti lestur",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Mat ritstjórnar: hentugt fyrir byrjendur. Sýnishornið inniheldur stutta hversdagslega setningu, „{sample}“, og kaflinn hefur {panels}.",
+ "One short chapter, about {time}": "Einn stuttur kafli, um það bil {time}",
+ "Reading aids are available in the chapter": "Lestrarhjálp er í boði í kaflanum",
+ "Read the dialogue alongside the panel descriptions": "Lestu samtölin samhliða rammalýsingunum",
+ "This sample is unavailable right now.": "Þetta sýnishorn er ekki tiltækt sem stendur.",
+ "Loading the first panel...": "Hleður fyrsta ramma...",
+ "Read this comic": "Lesa þessa myndasögu",
  "Your monthly plan could not be changed now. Please try again.": "Ekki tókst að breyta mánaðaráskriftinni þinni núna. Reyndu aftur.",
  "Monthly plan": "Mánaðaráskrift",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Áskriftin rennur út {date}. Þú greiðir ekkert meira og heldur þeirri vinnslu sem þú átt.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Veldu myndasöguskrár",
  "Direct HTTPS file URL": "Bein HTTPS-slóð á skrá",
  "Open file": "Opna skrá",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Skrár tilbúnar til að senda: {count} (JSON: {json}, myndir: {images})",
  "Upload method": "Upphleðslumáti",
  "PDF or images": "PDF eða myndir",
  "Processed comic": "Unnin myndasaga",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Veldu myndasögusafnskrá eða unnar skrár",
  "Choose a folder": "Veldu möppu",
  "Choose an archive or chapter files": "Veldu safnskrá eða kaflaskrár",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Skrár tilbúnar til að senda: {count} (JSON: {json}, myndir: {images})",
  "Share with other readers": "Deila með öðrum lesendum",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Birtir myndasöguna öllum lesendum (með notandanafni þínu, nafni höfundar og tengli á uppruna — netfangið þitt er aldrei sýnt). Þú getur eytt sögunni hvenær sem er og samfélagið getur tilkynnt höfundarréttar- eða öryggisbrot.",
  "Sign in with Google to add comics.": "Skráðu þig inn með Google til að bæta við myndasögum.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "Kötturinn í rokinu",
  "Momo’s Day": "Dagur í lífi Momo",
  "Camping on the Mountain": "Tjaldferð á fjallinu",
- "Momo at the Café": "Momo á kaffihúsinu",
- "{count} minutes": {
-  "other": "{count} mínútur",
-  "one": "{count} mínúta"
- },
- "Reading guide for {title}": "Lestrarleiðbeiningar fyrir {title}",
- "Reading guide": "Lestrarleiðbeiningar",
- "A gentle first read": "Auðveldur fyrsti lestur",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Mat ritstjórnar: hentugt fyrir byrjendur. Sýnishornið inniheldur stutta hversdagslega setningu, „{sample}“, og kaflinn hefur {panels}.",
- "One short chapter, about {time}": "Einn stuttur kafli, um það bil {time}",
- "Reading aids are available in the chapter": "Lestrarhjálp er í boði í kaflanum",
- "Read the dialogue alongside the panel descriptions": "Lestu samtölin samhliða rammalýsingunum",
- "This sample is unavailable right now.": "Þetta sýnishorn er ekki tiltækt sem stendur.",
- "Loading the first panel...": "Hleður fyrsta ramma...",
- "Read this comic": "Lesa þessa myndasögu"
+ "Momo at the Café": "Momo á kaffihúsinu"
 }

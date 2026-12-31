@@ -235,6 +235,8 @@
  "About this chapter": "Aka jaljat yatiña",
  "Close": "Jist'antaña",
  "By {author}": "{author} jupan qillqata",
+ "Remember this layout for this comic": "Aka comic-taki aka uñstayawi amtaña",
+ "Use my usual layout": "Suma uñstawijampi apnaqaña",
  "Letters: {letters}": "Qillqanaka: {letters}",
  "Already read": "Ullatäxiwa",
  "Mark as read": "Ullatjam chimpuña",
@@ -461,6 +463,10 @@
   "other": "{count} jaljanaka",
   "one": "{count} jalja"
  },
+ "{count} minutes": {
+  "other": "{count} minutu",
+  "one": "{count} minutu"
+ },
  "Looking for chapters. Found: {count}": "Jaljanak thaqhasiski. Jikxatata: {count}",
  "Could not look for chapters: {error}": "Jaljanaka janiw thaqhañjamäkiti: {error}",
  "Chapters read: {read} of {count}": "Jaljanak uñt’ata: {read} aka {count}-ta",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Yaqha ullirinakan jaljatanakapata",
  "Show more shared comics": "Yaqha comics jaljatanaka uñacht'ayaña",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Comics luririnakankiwa. Comic tuqit <strong>Juk’ampi</strong> (…) ch'iqt'am luririt yatxatañataki ukat uka chiqar sarañataki.",
+ "Reading guide for {title}": "{title} ullañataki irpiri",
+ "Reading guide": "Ullañ irpiri",
+ "A gentle first read": "Nayrïr jasaki ullaña",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Qalltirinakatakix wali askiwa. Uñacht'awix sapa uru parlata jisk'a aruchampiwa: “{sample}”, akïr jaljasti {panels} ukanïwa.",
+ "One short chapter, about {time}": "Mä jisk'a jalja, niyas {time}",
+ "Reading aids are available in the chapter": "Ullañ yanapanakax aka jaljan utjiwa",
+ "Read the dialogue alongside the panel descriptions": "Parlatanaka paneli qhanañchäwinakamp chika ullama",
+ "This sample is unavailable right now.": "Aka uñacht'awixa janiw jichhax utjkiti.",
+ "Loading the first panel...": "Nayrïr panela apkatasiski...",
+ "Read this comic": "Aka comic ullama",
  "Your monthly plan could not be changed now. Please try again.": "Phaxsinkir planamax janiw jichhax mayjt'ayaskiti. Mirä, mayamp yant'am.",
  "Monthly plan": "Phaxsinkir plan",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Planamax {date} urun tukusi. Janiw yaqha pagarxätati, ukat AI mayjt'ayatanakamax jumankaskakiwa.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Comic qillqanaka ajlliña",
  "Direct HTTPS file URL": "Chiqa HTTPS qillqa URL",
  "Open file": "Qillqa jist'araña",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Apanukuñtak qillqatanak wakicht'ata: {count} (JSON: {json}, jamuqanaka: {images})",
  "Upload method": "Apanukuñ thaki",
  "PDF or images": "PDF jan ukax jamuqanaka",
  "Processed comic": "Wakichat comic",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Comic q'ipi jan ukax wakicht'at q'ipinaka ajllt'am",
  "Choose a folder": "Mä q'ipi ajllim",
  "Choose an archive or chapter files": "Mä archive jan ukax jalja qillqanaka ajlliña",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Apanukuñtak qillqatanak wakicht'ata: {count} (JSON: {json}, jamuqanaka: {images})",
  "Share with other readers": "Yaqha ullirinakamp payilt'asiña",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Aka comic taqpach ullirinakaruw uñacht'ayi (sutimampi, luririn sutipampi, ukat kawkit jutir ch'oqt'awimpi — correomax janiw uñstkiti). Kuna pachas chhaqtayasmawa, ukat yaqha jaqinakax pantjasiwita yatiyapxaspawa.",
  "Sign in with Google to add comics.": "Comics yapxatañatakix Google ukamp mantañamawa.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "Thayani Urun Phisi",
  "Momo’s Day": "Momon Urupa",
  "Camping on the Mountain": "Qulluna carpachaña",
- "Momo at the Café": "Momoxa cafaxa",
- "{count} minutes": {
-  "other": "{count} minutu",
-  "one": "{count} minutu"
- },
- "Reading guide for {title}": "{title} ullañataki irpiri",
- "Reading guide": "Ullañ irpiri",
- "A gentle first read": "Nayrïr jasaki ullaña",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Qalltirinakatakix wali askiwa. Uñacht'awix sapa uru parlata jisk'a aruchampiwa: “{sample}”, akïr jaljasti {panels} ukanïwa.",
- "One short chapter, about {time}": "Mä jisk'a jalja, niyas {time}",
- "Reading aids are available in the chapter": "Ullañ yanapanakax aka jaljan utjiwa",
- "Read the dialogue alongside the panel descriptions": "Parlatanaka paneli qhanañchäwinakamp chika ullama",
- "This sample is unavailable right now.": "Aka uñacht'awixa janiw jichhax utjkiti.",
- "Loading the first panel...": "Nayrïr panela apkatasiski...",
- "Read this comic": "Aka comic ullama"
+ "Momo at the Café": "Momoxa cafaxa"
 }

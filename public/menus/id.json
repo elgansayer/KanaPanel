@@ -232,6 +232,8 @@
  "About this chapter": "Tentang bab ini",
  "Close": "Tutup",
  "By {author}": "Oleh {author}",
+ "Remember this layout for this comic": "Ingat tata letak ini untuk komik ini",
+ "Use my usual layout": "Gunakan tata letak biasa saya",
  "Letters: {letters}": "Huruf: {letters}",
  "Already read": "Sudah dibaca",
  "Mark as read": "Tandai sudah dibaca",
@@ -454,6 +456,9 @@
  "{count} chapters": {
   "other": "{count} bab"
  },
+ "{count} minutes": {
+  "other": "{count} menit"
+ },
  "Looking for chapters. Found: {count}": "Mencari bab. Ditemukan: {count}",
  "Could not look for chapters: {error}": "Tidak dapat mencari bab: {error}",
  "Chapters read: {read} of {count}": "Bab yang sudah dibaca: {read} dari {count}",
@@ -466,6 +471,16 @@
  "Shared by other readers": "Dibagikan oleh pembaca lain",
  "Show more shared comics": "Tampilkan lebih banyak komik bersama",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Komik adalah milik penulis dan penerbitnya masing-masing. Buka <strong>Lainnya</strong> (…) pada komik untuk melihat pembuatnya dan tautan ke halaman asli.",
+ "Reading guide for {title}": "Panduan membaca untuk {title}",
+ "Reading guide": "Panduan membaca",
+ "A gentle first read": "Bacaan awal yang mudah",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Perkiraan editor: cocok untuk pemula. Sampel menggunakan kalimat sehari-hari yang singkat, “{sample}”, dan bab ini memiliki {panels}.",
+ "One short chapter, about {time}": "Satu bab pendek, sekitar {time}",
+ "Reading aids are available in the chapter": "Bantuan membaca tersedia di dalam bab",
+ "Read the dialogue alongside the panel descriptions": "Baca dialog bersamaan dengan deskripsi panel",
+ "This sample is unavailable right now.": "Sampel ini sedang tidak tersedia.",
+ "Loading the first panel...": "Memuat panel pertama...",
+ "Read this comic": "Baca komik ini",
  "Your monthly plan could not be changed now. Please try again.": "Paket bulanan Anda tidak dapat diubah sekarang. Silakan coba lagi.",
  "Monthly plan": "Paket bulanan",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Paket Anda berakhir pada {date}. Anda tidak perlu membayar lagi, dan konversi yang Anda miliki tetap tersimpan.",
@@ -617,6 +632,7 @@
  "Choose comic files": "Pilih file komik",
  "Direct HTTPS file URL": "URL file HTTPS langsung",
  "Open file": "Buka file",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "File siap diunggah: {count} (JSON: {json}, gambar: {images})",
  "Upload method": "Metode pengunggahan",
  "PDF or images": "PDF atau gambar",
  "Processed comic": "Komik yang sudah diproses",
@@ -664,7 +680,6 @@
  "Select a comic archive or processed files": "Pilih arsip komik atau file yang sudah diproses",
  "Choose a folder": "Pilih folder",
  "Choose an archive or chapter files": "Pilih arsip atau file bab",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "File siap diunggah: {count} (JSON: {json}, gambar: {images})",
  "Share with other readers": "Bagikan dengan pembaca lain",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Menampilkan komik ini ke semua pembaca (dengan nama tampilan Anda, kredit kreator asli, dan tautan sumber — email Anda tidak akan pernah ditampilkan). Anda dapat menghapus unggahan Anda kapan saja, dan anggota komunitas dapat melaporkan masalah hak cipta atau keamanan.",
  "Sign in with Google to add comics.": "Masuk dengan Google untuk menambahkan komik.",
@@ -994,18 +1009,5 @@
  "The Cat on a Windy Day": "Kucing di Hari Berangin",
  "Momo’s Day": "Hari Momo",
  "Camping on the Mountain": "Berkemah di Gunung",
- "Momo at the Café": "Momo di Kafe",
- "{count} minutes": {
-  "other": "{count} menit"
- },
- "Reading guide for {title}": "Panduan membaca untuk {title}",
- "Reading guide": "Panduan membaca",
- "A gentle first read": "Bacaan awal yang mudah",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Perkiraan editor: cocok untuk pemula. Sampel menggunakan kalimat sehari-hari yang singkat, “{sample}”, dan bab ini memiliki {panels}.",
- "One short chapter, about {time}": "Satu bab pendek, sekitar {time}",
- "Reading aids are available in the chapter": "Bantuan membaca tersedia di dalam bab",
- "Read the dialogue alongside the panel descriptions": "Baca dialog bersamaan dengan deskripsi panel",
- "This sample is unavailable right now.": "Sampel ini sedang tidak tersedia.",
- "Loading the first panel...": "Memuat panel pertama...",
- "Read this comic": "Baca komik ini"
+ "Momo at the Café": "Momo di Kafe"
 }

@@ -235,6 +235,8 @@
  "About this chapter": "Der barê vê beşê de",
  "Close": "Bigire",
  "By {author}": "Ji hêla {author}",
+ "Remember this layout for this comic": "Vê rêzkirinê ji bo vê xêzeromanê bîne bîra xwe",
+ "Use my usual layout": "Rêzkirina min a asayî bi kar bîne",
  "Letters: {letters}": "Tîp: {letters}",
  "Already read": "Hatiye xwendin",
  "Mark as read": "Wekî xwendî nîşan bike",
@@ -461,6 +463,10 @@
   "one": "{count} beş",
   "other": "{count} beş"
  },
+ "{count} minutes": {
+  "other": "{count} deqîqe",
+  "one": "{count} deqîqe"
+ },
  "Looking for chapters. Found: {count}": "Li beşên nû digere. Hat dîtin: {count}",
  "Could not look for chapters: {error}": "Lêgerîna beşan pêk nehat: {error}",
  "Chapters read: {read} of {count}": "Beşên hatine xwendin: {read} ji {count}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Ji hêla xwendevanên din ve hatiye parvekirin",
  "Show more shared comics": "Zêdetir xêzeromanên parvekirî nîşan bide",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Xêzeroman aîdî nivîskar û weşangerên xwe ne. Ji bo nivîskar û lînka rûpela resen, li ser xêzeromanê <strong>Zêdetir</strong> (…) veke.",
+ "Reading guide for {title}": "Rêberê xwendinê bo {title}",
+ "Reading guide": "Rêberê xwendinê",
+ "A gentle first read": "Xwendineke hêsan a destpêkê",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Nirxandina edîtoriyê: Ji bo destpêkê hêsan e. Mînak hevokeke rojane ya kurt bi kar tîne, \"{sample}\", û di beşê de {panels} hene.",
+ "One short chapter, about {time}": "Beşekî kurt, nêzîkî {time}",
+ "Reading aids are available in the chapter": "Alîkariyên xwendinê di beşê de hene",
+ "Read the dialogue alongside the panel descriptions": "Diyalogan li kêleka ravekirina panelan bixwîne",
+ "This sample is unavailable right now.": "Ev mînak niha ne amade ye.",
+ "Loading the first panel...": "Panela yekem tê barkirin...",
+ "Read this comic": "Vê xêzeromanê bixwîne",
  "Your monthly plan could not be changed now. Please try again.": "Pakêta te ya mehane niha nehate guhertin. Ji kerema xwe dîsa biceribîne.",
  "Monthly plan": "Pakêta mehane",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Pakêta te di {date} de bi dawî dibe. Tu tiştekî zêdetir nadî, û veguherînên te yên heyî ji bo te dimînin.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Pelên xêzeromanê hilbijêre",
  "Direct HTTPS file URL": "Girêdana rasterast a pelê HTTPS",
  "Open file": "Pelî veke",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Pelên ji bo barkirinê amade ne: {count} (JSON: {json}, wêne: {images})",
  "Upload method": "Rêbaza barkirinê",
  "PDF or images": "PDF an wêne",
  "Processed comic": "Xêzeromana amadekirî",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Arşîveke xêzeromanê an pelên pêvajokirî hilbijêre",
  "Choose a folder": "Peldankekê hilbijêre",
  "Choose an archive or chapter files": "Arşîvekê an pelên beşan hilbijêre",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Pelên ji bo barkirinê amade ne: {count} (JSON: {json}, wêne: {images})",
  "Share with other readers": "Bi xwendevanên din re parve bike",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Vê xêzeromanê nîşanî her xwendevanî dide (bi navê te yê xuyayî, navê çêkerê xwerû, û lînka çavkaniyê — e-peyama te qet nayê nîşandan). Tu dikarî her gav barkirina xwe jê bibî, û endamên civakê dikarin pirsgirêkên mafê daneriyê an ewlehiyê rapor bikin.",
  "Sign in with Google to add comics.": "Ji bo zêdekirina xêzeromanan bi Googleê têkeve.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "Pisîk di Roja Bayî de",
  "Momo’s Day": "Roja Momoyê",
  "Camping on the Mountain": "Wargeha li ser Çiyê",
- "Momo at the Café": "Momo li Kafeyê",
- "{count} minutes": {
-  "other": "{count} deqîqe",
-  "one": "{count} deqîqe"
- },
- "Reading guide for {title}": "Rêberê xwendinê bo {title}",
- "Reading guide": "Rêberê xwendinê",
- "A gentle first read": "Xwendineke hêsan a destpêkê",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Nirxandina edîtoriyê: Ji bo destpêkê hêsan e. Mînak hevokeke rojane ya kurt bi kar tîne, \"{sample}\", û di beşê de {panels} hene.",
- "One short chapter, about {time}": "Beşekî kurt, nêzîkî {time}",
- "Reading aids are available in the chapter": "Alîkariyên xwendinê di beşê de hene",
- "Read the dialogue alongside the panel descriptions": "Diyalogan li kêleka ravekirina panelan bixwîne",
- "This sample is unavailable right now.": "Ev mînak niha ne amade ye.",
- "Loading the first panel...": "Panela yekem tê barkirin...",
- "Read this comic": "Vê xêzeromanê bixwîne"
+ "Momo at the Café": "Momo li Kafeyê"
 }

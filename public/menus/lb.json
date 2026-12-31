@@ -235,6 +235,8 @@
  "About this chapter": "Iwwer dëst Kapitel",
  "Close": "Zoumaachen",
  "By {author}": "Vum {author}",
+ "Remember this layout for this comic": "Dëse Layout fir dëse Comic mierken",
+ "Use my usual layout": "Mäin normale Layout benotzen",
  "Letters: {letters}": "Schrëft: {letters}",
  "Already read": "Scho gelies",
  "Mark as read": "Als gelies markéieren",
@@ -461,6 +463,10 @@
   "one": "{count} Kapitel",
   "other": "{count} Kapitelen"
  },
+ "{count} minutes": {
+  "other": "{count} Minutten",
+  "one": "{count} Minutt"
+ },
  "Looking for chapters. Found: {count}": "Kapitelen gi gesicht. Fonnt: {count}",
  "Could not look for chapters: {error}": "Kapitele konnten net gesicht ginn: {error}",
  "Chapters read: {read} of {count}": "Kapitelen gelies: {read} vu(n) {count}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Vun anere Lieser gedeelt",
  "Show more shared comics": "Méi gedeelt Comics weisen",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Comics gehéieren hiren Auteuren a Verlagen. Maacht <strong>Méi</strong> (…) bei engem Comic op, fir den Auteur an e Link op d'Originalsäit ze gesinn.",
+ "Reading guide for {title}": "Lieshëllef fir {title}",
+ "Reading guide": "Lieshëllef",
+ "A gentle first read": "Eng einfach éischt Liesung",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Redaktiounsbewäertung: Ufängersëcher. D'Prouf benotzt en einfache Saz aus dem Alldag, „{sample}“, an d'Kapitel huet {panels}.",
+ "One short chapter, about {time}": "E kuerzt Kapitel, ongeféier {time}",
+ "Reading aids are available in the chapter": "Lieshëllefen sinn am Kapitel verfügbar",
+ "Read the dialogue alongside the panel descriptions": "Liest den Dialog nieft de Panel-Beschreiwungen",
+ "This sample is unavailable right now.": "Dës Prouf ass den Ament net disponibel.",
+ "Loading the first panel...": "Den éischte Panel gëtt gelueden...",
+ "Read this comic": "Dëse Comic liesen",
  "Your monthly plan could not be changed now. Please try again.": "Däi Mountsabo konnt elo net geännert ginn. Probéier et wgl. nach eng Kéier.",
  "Monthly plan": "Mountsabo",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Däin Abo leeft den {date} of. Du bezuels näischt méi, an d'Ëmwandlungen, déi s du hues, behäls du.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Comic-Dateien auswielen",
  "Direct HTTPS file URL": "Direkten HTTPS-Dateilink",
  "Open file": "Datei opmaachen",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Dateie prett fir eropzelueden: {count} (JSON: {json}, Biller: {images})",
  "Upload method": "Aart vum Eroplueden",
  "PDF or images": "PDF oder Biller",
  "Processed comic": "Beaarbechte Comic",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "E Comic-Archiv oder veraarbecht Dateie wielen",
  "Choose a folder": "Dossier auswielen",
  "Choose an archive or chapter files": "En Archiv oder Kapiteldateien auswielen",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Dateie prett fir eropzelueden: {count} (JSON: {json}, Biller: {images})",
  "Share with other readers": "Mat anere Lieser deelen",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Weist dëse Comic all Lieser (mat dengem Numm, Quell an Auteur — deng E-Mail gëtt ni gewisen). Du kanns deng Saachen zu all Moment läschen, an d'Gemeinschaft ka Problemer mellen.",
  "Sign in with Google to add comics.": "Mell dech mat Google un, fir Comics derbäizesetzen.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "D'Kaz op engem lëftegen Dag",
  "Momo’s Day": "Dem Momo säin Dag",
  "Camping on the Mountain": "Campen um Bierg",
- "Momo at the Café": "Momo am Café",
- "{count} minutes": {
-  "other": "{count} Minutten",
-  "one": "{count} Minutt"
- },
- "Reading guide for {title}": "Lieshëllef fir {title}",
- "Reading guide": "Lieshëllef",
- "A gentle first read": "Eng einfach éischt Liesung",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Redaktiounsbewäertung: Ufängersëcher. D'Prouf benotzt en einfache Saz aus dem Alldag, „{sample}“, an d'Kapitel huet {panels}.",
- "One short chapter, about {time}": "E kuerzt Kapitel, ongeféier {time}",
- "Reading aids are available in the chapter": "Lieshëllefen sinn am Kapitel verfügbar",
- "Read the dialogue alongside the panel descriptions": "Liest den Dialog nieft de Panel-Beschreiwungen",
- "This sample is unavailable right now.": "Dës Prouf ass den Ament net disponibel.",
- "Loading the first panel...": "Den éischte Panel gëtt gelueden...",
- "Read this comic": "Dëse Comic liesen"
+ "Momo at the Café": "Momo am Café"
 }

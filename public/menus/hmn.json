@@ -235,6 +235,8 @@
  "About this chapter": "Txog tshooj no",
  "Close": "Kaw",
  "By {author}": "Sau los ntawm {author}",
+ "Remember this layout for this comic": "Nco tseg qhov chaw teeb duab no rau zaj ntawv no",
+ "Use my usual layout": "Siv qhov chaw teeb duab ib txwm muaj",
  "Letters: {letters}": "Cov tsiaj ntawv: {letters}",
  "Already read": "Nyeem tag lawm",
  "Mark as read": "Kos npe tias nyeem tag",
@@ -461,6 +463,10 @@
   "other": "{count} tshooj",
   "one": "{count} tshooj"
  },
+ "{count} minutes": {
+  "other": "{count} feeb",
+  "one": "{count} feeb"
+ },
  "Looking for chapters. Found: {count}": "Tab tom nrhiav cov tshooj. Pom muaj: {count}",
  "Could not look for chapters: {error}": "Nrhiav tsis tau cov tshooj: {error}",
  "Chapters read: {read} of {count}": "Cov tshooj nyeem lawm: {read} ntawm {count}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Lwm tus nyeem muab faib",
  "Show more shared comics": "Qhia ntxiv cov ntawv tas luav faib",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Ntawv tas luav yog cov sau thiab cov luam tawm li khoom. Qhib <strong>Ntxiv</strong> (…) ntawm ib phau ntawv kom paub tus sau thiab mus rau nplooj ntawv qub.",
+ "Reading guide for {title}": "Kev qhia nyeem rau {title}",
+ "Reading guide": "Kev qhia nyeem",
+ "A gentle first read": "Pib nyeem tau yooj yim",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Kev ntsuas: yooj yim rau cov pib kawm tshiab. Qauv lus siv cov lus yooj yim txhua hnub, “{sample}”, thiab tshooj no muaj {panels}.",
+ "One short chapter, about {time}": "Ib tshooj luv, siv sijhawm li {time}",
+ "Reading aids are available in the chapter": "Muaj kev pab nyeem nyob hauv tshooj no",
+ "Read the dialogue alongside the panel descriptions": "Nyeem cov lus sib tham nrog rau kev piav qhia ntawm daim duab",
+ "This sample is unavailable right now.": "Tsis muaj tus qauv no thaum lub sijhawm no.",
+ "Loading the first panel...": "Tab tom thauj thawj daim duab...",
+ "Read this comic": "Nyeem phau ntawv tas luav no",
  "Your monthly plan could not be changed now. Please try again.": "Hloov tsis tau koj txoj phiaj xwm txhua hli rau tam sim no. Thov sim dua.",
  "Monthly plan": "Phiaj xwm txhua hli",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Koj txoj phiaj xwm yuav xaus rau {date}. Koj tsis tas them dab tsi ntxiv lawm, thiab koj cov kev hloov uas muaj tseem yog koj li.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Xaiv cov ntaub ntawv ntawv tas luav",
  "Direct HTTPS file URL": "Chaw nyob URL HTTPS ncaj qha rau cov ntaub ntawv",
  "Open file": "Qhib cov ntaub ntawv",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Cov ntaub ntawv txhij xa mus: {count} (JSON: {json}, cov duab: {images})",
  "Upload method": "Txoj kev xa mus",
  "PDF or images": "PDF lossis tej duab",
  "Processed comic": "Ntawv tas luav tau hloov tas lawm",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Xaiv ntawv tas luav ntim lossis cov ntaub ntawv uas tau ua tiav",
  "Choose a folder": "Xaiv ib lub nplaub tshev",
  "Choose an archive or chapter files": "Xaiv ib daim ntawv tais ceev los sis cov ntaub ntawv tshooj",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Cov ntaub ntawv txhij xa mus: {count} (JSON: {json}, cov duab: {images})",
  "Share with other readers": "Qhia rau lwm tus nyeem",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Qhia phau ntawv tas luav no rau txhua tus nyeem (nrog rau koj lub npe, npe tus tsim thawj zaug, thiab qhov link — yuav tsis qhia koj tus email). Koj rho tawm tau txhua lub sijhawm, thiab cov neeg siv tuaj yeem ceeb toom txog teeb meem tswj txoj cai lossis kev nyab xeeb.",
  "Sign in with Google to add comics.": "Nkag mus nrog Google thiaj ntxiv tau ntawv tas luav.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "Tus Miv Rau Hnub Cua Hlob",
  "Momo’s Day": "Momo Hnub",
  "Camping on the Mountain": "Pw Tom Hav Zoov Saum Roob",
- "Momo at the Café": "Momo ntawm lub chav ua qab txiv hmab txiv ntoo",
- "{count} minutes": {
-  "other": "{count} feeb",
-  "one": "{count} feeb"
- },
- "Reading guide for {title}": "Kev qhia nyeem rau {title}",
- "Reading guide": "Kev qhia nyeem",
- "A gentle first read": "Pib nyeem tau yooj yim",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Kev ntsuas: yooj yim rau cov pib kawm tshiab. Qauv lus siv cov lus yooj yim txhua hnub, “{sample}”, thiab tshooj no muaj {panels}.",
- "One short chapter, about {time}": "Ib tshooj luv, siv sijhawm li {time}",
- "Reading aids are available in the chapter": "Muaj kev pab nyeem nyob hauv tshooj no",
- "Read the dialogue alongside the panel descriptions": "Nyeem cov lus sib tham nrog rau kev piav qhia ntawm daim duab",
- "This sample is unavailable right now.": "Tsis muaj tus qauv no thaum lub sijhawm no.",
- "Loading the first panel...": "Tab tom thauj thawj daim duab...",
- "Read this comic": "Nyeem phau ntawv tas luav no"
+ "Momo at the Café": "Momo ntawm lub chav ua qab txiv hmab txiv ntoo"
 }

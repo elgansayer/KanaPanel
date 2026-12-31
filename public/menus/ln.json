@@ -235,6 +235,8 @@
  "About this chapter": "Malamu koyeba na mokapo oyo",
  "Close": "Kanga",
  "By {author}": "Ekomami na {author}",
+ "Remember this layout for this comic": "Bomba libongisi oyo mpo na bande desine oyo",
+ "Use my usual layout": "Salelá libongisi na ngai ya momeseno",
  "Letters: {letters}": "Makomi: {letters}",
  "Already read": "Etángami kala",
  "Mark as read": "Tyá elembo ete etángami",
@@ -461,6 +463,10 @@
   "one": "Mokapo {count}",
   "other": "M波動 {count}"
  },
+ "{count} minutes": {
+  "one": "Miniti {count}",
+  "other": "Baminiti {count}"
+ },
  "Looking for chapters. Found: {count}": "Koluka mikapo. Ezwi: {count}",
  "Could not look for chapters: {error}": "Ekoki koluka mikapo te: {error}",
  "Chapters read: {read} of {count}": "Miapo etángami: {read} na kati ya {count}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Ekabolami na batángi mosúsu",
  "Show more shared comics": "Lakisa babande desine mosúsu ekabolami",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Babande desine ezali ya bakomi mpe babimisi na yango. Fungola <strong>Mosúsu</strong> (…) na bande desine moko mpo na komona mokomi mpe nkásá ya ebandeli.",
+ "Reading guide for {title}": "Mokanda ya motambwisi mpo na {title}",
+ "Reading guide": "Mokanda ya motambwisi",
+ "A gentle first read": "Botángi ya pɛtɛɛ ya liboso",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Kokanisa ya bakomi: ezali pɛtɛɛ mpo na babandeli. Ndakisa esaleli liloba mokuse ya mikolo nyonso, \"{sample}\", mpe mokapo ezali na {panels}.",
+ "One short chapter, about {time}": "Mokapo moko ya mokuse, soki {time}",
+ "Reading aids are available in the chapter": "Bisaleli ya botángi bizali na kati ya mokapo",
+ "Read the dialogue alongside the panel descriptions": "Tángá masolo elongo na ndimbola ya bitánda",
+ "This sample is unavailable right now.": "Ndakisa oyo ezali te sikoyo.",
+ "Loading the first panel...": "Kozwa etánda ya liboso...",
+ "Read this comic": "Tángá bande desine oyo",
  "Your monthly plan could not be changed now. Please try again.": "Kobosola abonema ya sanza elongoli te sikoyo. Meká lisusu.",
  "Monthly plan": "Abonema ya sanza",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Abonema na yo ekosila na {date}. Okofuta lisusu eloko te, mpe okobatela babongoli na yo.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Pɔná bafisyé ya bande desine",
  "Direct HTTPS file URL": "Adɛlɛ́sɛ HTTPS ya fisyé mbala mɔ̌kɔ́",
  "Open file": "Fungola fisyé",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Bafisyé bilɛngɛmi mpo na kozongisa: {count} (JSON: {json}, bililingi: {images})",
  "Upload method": "Lolenge ya kozongisa",
  "PDF or images": "PDF to bililingi",
  "Processed comic": "Bande desine ebongisami",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Pona fofolo ya bande desine to bafisie oyo esili kobongisama",
  "Choose a folder": "Pona dósyé",
  "Choose an archive or chapter files": "Pɔná dosiyé ya kobómba tǒ bafisyé ya mikapo",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Bafisyé bilɛngɛmi mpo na kozongisa: {count} (JSON: {json}, bililingi: {images})",
  "Share with other readers": "Kabola na batángi mosusu",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Ekolakisa bande desine oyo epai ya batángi nyonso (na kombo na yo, nkombo ya mokeli ya ebandeli, mpe adresi ya esika euti — imeli na yo ekolakisama soki moke te). Okoki kolongola eloko ozongisaki ntango nyonso, mpe bato ya lisangá bakoki koyebisa mikakatano ya lotomo to ya bokengi.",
  "Sign in with Google to add comics.": "Kota na Google mpo na kobakisa babande desine.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "Nyau na mokolo ya mopɛpɛ",
  "Momo’s Day": "Mokolo ya Momo",
  "Camping on the Mountain": "Kotonga hema na ngomba",
- "Momo at the Café": "Momo na káfe",
- "{count} minutes": {
-  "one": "Miniti {count}",
-  "other": "Baminiti {count}"
- },
- "Reading guide for {title}": "Mokanda ya motambwisi mpo na {title}",
- "Reading guide": "Mokanda ya motambwisi",
- "A gentle first read": "Botángi ya pɛtɛɛ ya liboso",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Kokanisa ya bakomi: ezali pɛtɛɛ mpo na babandeli. Ndakisa esaleli liloba mokuse ya mikolo nyonso, \"{sample}\", mpe mokapo ezali na {panels}.",
- "One short chapter, about {time}": "Mokapo moko ya mokuse, soki {time}",
- "Reading aids are available in the chapter": "Bisaleli ya botángi bizali na kati ya mokapo",
- "Read the dialogue alongside the panel descriptions": "Tángá masolo elongo na ndimbola ya bitánda",
- "This sample is unavailable right now.": "Ndakisa oyo ezali te sikoyo.",
- "Loading the first panel...": "Kozwa etánda ya liboso...",
- "Read this comic": "Tángá bande desine oyo"
+ "Momo at the Café": "Momo na káfe"
 }

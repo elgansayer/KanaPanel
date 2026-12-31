@@ -235,6 +235,8 @@
  "About this chapter": "Kapitulu honi buruz",
  "Close": "Itxi",
  "By {author}": "Egilea: {author}",
+ "Remember this layout for this comic": "Gogoratu diseinu hau komiki honetarako",
+ "Use my usual layout": "Erabili nire ohiko diseinua",
  "Letters: {letters}": "Idazkera: {letters}",
  "Already read": "Irakurrita dagoeneko",
  "Mark as read": "Markatu irakurrita bezala",
@@ -461,6 +463,10 @@
   "one": "Kapitulu {count}",
   "other": "{count} kapitulu"
  },
+ "{count} minutes": {
+  "other": "{count} minutu",
+  "one": "minutu {count}"
+ },
  "Looking for chapters. Found: {count}": "Kapituluak bilatzen. Aurkituta: {count}",
  "Could not look for chapters: {error}": "Ezin izan dira kapituluak bilatu: {error}",
  "Chapters read: {read} of {count}": "Irakurritako kapituluak: {read} / {count}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Beste irakurleek partekatuta",
  "Show more shared comics": "Erakutsi partekatutako komiki gehiago",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Komikiak beren egile eta argitaletxeenak dira. Egilea eta jatorrizko orrialderako esteka ikusteko, ireki komiki bateko <strong>Gehiago</strong> (…).",
+ "Reading guide for {title}": "{title}(r)en irakurketa-gida",
+ "Reading guide": "Irakurketa-gida",
+ "A gentle first read": "Lehen irakurketa erraza",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Maila-estimazioa: hasiberrientzat egokia. Adibideak eguneroko esaldi labur bat darabil: “{sample}”, eta kapituluak {panels} ditu.",
+ "One short chapter, about {time}": "Kapitulu labur bat, {time} inguru",
+ "Reading aids are available in the chapter": "Irakurketa-laguntzak eskuragarri daude kapituluan",
+ "Read the dialogue alongside the panel descriptions": "Irakurri elkarrizketak bineten deskribapenekin batera",
+ "This sample is unavailable right now.": "Lagin hau ez dago eskuragarri oraintxe bertan.",
+ "Loading the first panel...": "Lehen bineta kargatzen...",
+ "Read this comic": "Irakurri komiki hau",
  "Your monthly plan could not be changed now. Please try again.": "Ezin izan da zure hileko plana aldatu. Saiatu berriro, mesedez.",
  "Monthly plan": "Hileko plana",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Zure plana {date} egunean amaituko da. Ez duzu ezer gehiago ordainduko, eta dauzkazun bihurketak gordeko dituzu.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Aukeratu komiki-fitxategiak",
  "Direct HTTPS file URL": "Fitxategiaren HTTPS URL zuzena",
  "Open file": "Ireki fitxategia",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Igotzeko prest dauden fitxategiak: {count} (JSON: {json}, irudiak: {images})",
  "Upload method": "Igotzeko modua",
  "PDF or images": "PDFa edo irudiak",
  "Processed comic": "Prozesatutako komikia",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Hautatu komiki-artxibo bat edo prozesatutako fitxategiak",
  "Choose a folder": "Hautatu karpeta bat",
  "Choose an archive or chapter files": "Aukeratu artxibo bat edo kapitulu-fitxategiak",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Igotzeko prest dauden fitxategiak: {count} (JSON: {json}, irudiak: {images})",
  "Share with other readers": "Partekatu beste irakurle batzuekin",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Komiki hau irakurle guztiei erakusten die (zure izenarekin, jatorrizko egilearen aipamenarekin eta iturriaren estekarekin; zure helbide elektronikoa ez da inoiz erakusten). Zuk igotakoa edozein unetan ezaba dezakezu, eta komunitateko kideek egile-eskubideen edo segurtasunaren inguruko arazoen berri eman dezakete.",
  "Sign in with Google to add comics.": "Hasi saioa Google-rekin komikiak gehitzeko.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "Katua haize-egun batean",
  "Momo’s Day": "Momoren eguna",
  "Camping on the Mountain": "Mendian kanpatzen",
- "Momo at the Café": "Momo kafetegian",
- "{count} minutes": {
-  "other": "{count} minutu",
-  "one": "minutu {count}"
- },
- "Reading guide for {title}": "{title}(r)en irakurketa-gida",
- "Reading guide": "Irakurketa-gida",
- "A gentle first read": "Lehen irakurketa erraza",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Maila-estimazioa: hasiberrientzat egokia. Adibideak eguneroko esaldi labur bat darabil: “{sample}”, eta kapituluak {panels} ditu.",
- "One short chapter, about {time}": "Kapitulu labur bat, {time} inguru",
- "Reading aids are available in the chapter": "Irakurketa-laguntzak eskuragarri daude kapituluan",
- "Read the dialogue alongside the panel descriptions": "Irakurri elkarrizketak bineten deskribapenekin batera",
- "This sample is unavailable right now.": "Lagin hau ez dago eskuragarri oraintxe bertan.",
- "Loading the first panel...": "Lehen bineta kargatzen...",
- "Read this comic": "Irakurri komiki hau"
+ "Momo at the Café": "Momo kafetegian"
 }

@@ -235,6 +235,8 @@
  "About this chapter": "Rreth këtij kapitulli",
  "Close": "Mbyll",
  "By {author}": "Nga {author}",
+ "Remember this layout for this comic": "Kujto këtë pamje për këtë komik",
+ "Use my usual layout": "Përdor pamjen time të zakonshme",
  "Letters: {letters}": "Shkronjat: {letters}",
  "Already read": "E lexuar",
  "Mark as read": "Shënoje si të lexuar",
@@ -461,6 +463,10 @@
   "one": "{count} kapitull",
   "other": "{count} kapituj"
  },
+ "{count} minutes": {
+  "other": "{count} minuta",
+  "one": "{count} minutë"
+ },
  "Looking for chapters. Found: {count}": "Po kërkohen kapitujt. U gjetën: {count}",
  "Could not look for chapters: {error}": "Nuk mund të kërkoheshin kapitujt: {error}",
  "Chapters read: {read} of {count}": "Kapituj të lexuar: {read} nga {count}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Të ndara nga lexues të tjerë",
  "Show more shared comics": "Shfaq më shumë komiqe të ndara",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Komiqet u përkasin autorëve dhe botuesve të tyre. Hapni <strong>Më shumë</strong> (…) te një komik për autorin dhe një lidhje te faqja origjinale.",
+ "Reading guide for {title}": "Udhëzues leximi për {title}",
+ "Reading guide": "Udhëzues leximi",
+ "A gentle first read": "Një lexim i lehtë për fillestarët",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Vlerësim redaksional: i përshtatshëm për fillestarë. Shembulli përdor një fjali të shkurtër të përditshme, “{sample}”, dhe kapitulli ka {panels}.",
+ "One short chapter, about {time}": "Një kapitull i shkurtër, rreth {time}",
+ "Reading aids are available in the chapter": "Ndihmat për lexim janë të disponueshme në kapitull",
+ "Read the dialogue alongside the panel descriptions": "Lexoni dialogun bashkë me përshkrimet e paneleve",
+ "This sample is unavailable right now.": "Ky shembull nuk është i disponueshëm për momentin.",
+ "Loading the first panel...": "Po ngarkohet paneli i parë...",
+ "Read this comic": "Lexo këtë komik",
  "Your monthly plan could not be changed now. Please try again.": "Plani juaj mujor nuk mund të ndryshohej tani. Ju lutemi provoni përsëri.",
  "Monthly plan": "Plani mujor",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Plani juaj përfundon më {date}. Nuk paguani më asgjë dhe mbani konvertimet që keni.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Zgjidhni skedarë komiku",
  "Direct HTTPS file URL": "Lidhje e drejtpërdrejtë HTTPS e skedarit",
  "Open file": "Hap skedarin",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Skedarë gati për ngarkim: {count} (JSON: {json}, imazhe: {images})",
  "Upload method": "Mënyra e ngarkimit",
  "PDF or images": "PDF ose imazhe",
  "Processed comic": "Komik i përpunuar",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Zgjidhni një arkivë komiku ose skedarë të përpunuar",
  "Choose a folder": "Zgjidh një dosje",
  "Choose an archive or chapter files": "Zgjidhni një arkiv ose skedarë kapitujsh",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Skedarë gati për ngarkim: {count} (JSON: {json}, imazhe: {images})",
  "Share with other readers": "Ndaj me lexuesit e tjerë",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Ia shfaq këtë komik çdo lexuesi (me emrin tënd të profilit, autorin origjinal dhe lidhjen e burimit — emaili yt nuk shfaqet kurrë). Mund ta fshish ngarkimin tënd në çdo kohë, dhe anëtarët e komunitetit mund të raportojnë çështje të së drejtës së autorit ose të sigurisë.",
  "Sign in with Google to add comics.": "Identifikohu me Google për të shtuar komiqe.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "Macja në një ditë me erë",
  "Momo’s Day": "Dita e Momos",
  "Camping on the Mountain": "Kamping në mal",
- "Momo at the Café": "Momo në Kafe",
- "{count} minutes": {
-  "other": "{count} minuta",
-  "one": "{count} minutë"
- },
- "Reading guide for {title}": "Udhëzues leximi për {title}",
- "Reading guide": "Udhëzues leximi",
- "A gentle first read": "Një lexim i lehtë për fillestarët",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Vlerësim redaksional: i përshtatshëm për fillestarë. Shembulli përdor një fjali të shkurtër të përditshme, “{sample}”, dhe kapitulli ka {panels}.",
- "One short chapter, about {time}": "Një kapitull i shkurtër, rreth {time}",
- "Reading aids are available in the chapter": "Ndihmat për lexim janë të disponueshme në kapitull",
- "Read the dialogue alongside the panel descriptions": "Lexoni dialogun bashkë me përshkrimet e paneleve",
- "This sample is unavailable right now.": "Ky shembull nuk është i disponueshëm për momentin.",
- "Loading the first panel...": "Po ngarkohet paneli i parë...",
- "Read this comic": "Lexo këtë komik"
+ "Momo at the Café": "Momo në Kafe"
 }

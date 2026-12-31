@@ -235,6 +235,8 @@
  "About this chapter": "Ebikwata ku ssuula eno",
  "Close": "Ggalawo",
  "By {author}": "Wandikiddwa {author}",
+ "Remember this layout for this comic": "Kuumira enteekateeka eno ku kitabo kino",
+ "Use my usual layout": "Kozesa enteekateeka yange eya bulijjo",
  "Letters: {letters}": "Ennukuta: {letters}",
  "Already read": "Wasomeddwa dda",
  "Mark as read": "Lamba nti essomeddwa",
@@ -461,6 +463,10 @@
   "other": "Essuula {count}",
   "one": "Essuula {count}"
  },
+ "{count} minutes": {
+  "other": "Ddakika {count}",
+  "one": "Ddakika {count}"
+ },
  "Looking for chapters. Found: {count}": "Kinoonya essuula. Ezizuuliddwa: {count}",
  "Could not look for chapters: {error}": "Tewasobodde kunoonyezebwa ssuula: {error}",
  "Chapters read: {read} of {count}": "Essuula ezisomeddwa: {read} ku {count}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Ebyagabanyiziddwa abasomi abalala",
  "Show more shared comics": "Laga ebitabo ebyagabanyiziddwa ebirala",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Ebitabo by'ebifaananyi bya bannannyini byo. Ggulawo <strong>Ebirala</strong> (…) ku kitabo okulaba omwandisi n'enyingo egenda ku muko gwennyini.",
+ "Reading guide for {title}": "Okulungamya kw'okusoma {title}",
+ "Reading guide": "Okulungamya kw'okusoma",
+ "A gentle first read": "Okusoma okw'angu okutandikirwako",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Kuteeberezebwa: kyangu eri abatandisi. Ekyokulabirako kikozesa olunyiriri olumanyiddwa, \"{sample}\", era essuula erimu {panels}.",
+ "One short chapter, about {time}": "Essuula emu ennyimpi, nga ya {time}",
+ "Reading aids are available in the chapter": "Obuyambi bw'okusoma bubaawo mu ssuula",
+ "Read the dialogue alongside the panel descriptions": "Soma emboozi wamu n'ennyonyola y'obutundu",
+ "This sample is unavailable right now.": "Ekyokulabirako kino tekiriwo ku kaseera kano.",
+ "Loading the first panel...": "Akatundu akasooka kakyayingira...",
+ "Read this comic": "Soma ekitabo kino eky'ebifaananyi",
  "Your monthly plan could not be changed now. Please try again.": "Enteekateeka yo ey'omwezi tesobodde kukyusibwa kati. Nsaba ozzeemu ogezeeko.",
  "Monthly plan": "Enteekateeka ey'omwezi",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Enteekateeka yo ekomoza ku {date}. Tosasula birala, era empindula zo ozikuumirawo.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Londa fayiro z'ebitabo by'ebifaananyi",
  "Direct HTTPS file URL": "Endagiriro ya fayiro eya HTTPS ebutereevu",
  "Open file": "Bikkula fayiro",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Fayiro zeetegekedde okussaako: {count} (JSON: {json}, ebifaananyi: {images})",
  "Upload method": "Engeri y'okuteekako",
  "PDF or images": "PDF oba ebifaananyi",
  "Processed comic": "Ekitabo ekyakolwako dda",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Londa etterekero ly'ebitabo by'ebifaananyi oba fayiro ezikoleddwako",
  "Choose a folder": "Londa ffolder",
  "Choose an archive or chapter files": "Londa eterekero oba fayiro z'essuula",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Fayiro zeetegekedde okussaako: {count} (JSON: {json}, ebifaananyi: {images})",
  "Share with other readers": "Gabanako n'abasomi abalala",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Kiraga ekitabo kino eri buli musomi (nga kuliko erinnya lyo erirabika, ettendo ly'omutonzi eyasooka, n'enkolagana ey'ensibuko — i-meyiro yo teragibwa n'akatono). Osobola okuggyawo kye wataddeko essaawa yonna, era ab'omu kitundu basobola okuloopa ebizibu by'obwannannyini oba eby'obukuumi.",
  "Sign in with Google to add comics.": "Yingira ne Google okugattako ebitabo by'ebifaananyi.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "Kkapa ku Lunaku olw'Empewo",
  "Momo’s Day": "Olunaku lwa Momo",
  "Camping on the Mountain": "Okusiisira ku Lusozi",
- "Momo at the Café": "Momo ku kafe",
- "{count} minutes": {
-  "other": "Ddakika {count}",
-  "one": "Ddakika {count}"
- },
- "Reading guide for {title}": "Okulungamya kw'okusoma {title}",
- "Reading guide": "Okulungamya kw'okusoma",
- "A gentle first read": "Okusoma okw'angu okutandikirwako",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Kuteeberezebwa: kyangu eri abatandisi. Ekyokulabirako kikozesa olunyiriri olumanyiddwa, \"{sample}\", era essuula erimu {panels}.",
- "One short chapter, about {time}": "Essuula emu ennyimpi, nga ya {time}",
- "Reading aids are available in the chapter": "Obuyambi bw'okusoma bubaawo mu ssuula",
- "Read the dialogue alongside the panel descriptions": "Soma emboozi wamu n'ennyonyola y'obutundu",
- "This sample is unavailable right now.": "Ekyokulabirako kino tekiriwo ku kaseera kano.",
- "Loading the first panel...": "Akatundu akasooka kakyayingira...",
- "Read this comic": "Soma ekitabo kino eky'ebifaananyi"
+ "Momo at the Café": "Momo ku kafe"
 }

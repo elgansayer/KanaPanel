@@ -232,6 +232,8 @@
  "About this chapter": "ກ່ຽວກັບຕອນນີ້",
  "Close": "ປິດ",
  "By {author}": "ໂດຍ {author}",
+ "Remember this layout for this comic": "ຈື່ຮູບແບບນີ້ໄວ້ສຳລັບກາຕູນເລື່ອງນີ້",
+ "Use my usual layout": "ໃຊ້ຮູບແບບປົກກະຕິຂອງຂ້ອຍ",
  "Letters: {letters}": "ຮູບແບບຕົວອັກສອນ: {letters}",
  "Already read": "ອ່ານແລ້ວ",
  "Mark as read": "ໝາຍວ່າອ່ານແລ້ວ",
@@ -454,6 +456,9 @@
  "{count} chapters": {
   "other": "{count} ຕອນ"
  },
+ "{count} minutes": {
+  "other": "{count} ນາທີ"
+ },
  "Looking for chapters. Found: {count}": "ກຳລັງຊອກຫາຕອນ. ພົບ: {count}",
  "Could not look for chapters: {error}": "ບໍ່ສາມາດຊອກຫາຕອນໄດ້: {error}",
  "Chapters read: {read} of {count}": "ຕອນທີ່ອ່ານແລ້ວ: {read} ຈາກທັງໝົດ {count}",
@@ -466,6 +471,16 @@
  "Shared by other readers": "ແບ່ງປັນໂດຍຜູ້ອ່ານຄົນອື່ນ",
  "Show more shared comics": "ສະແດງກາຕູນທີ່ແບ່ງປັນເພີ່ມເຕີມ",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "ກາຕູນເປັນລິຂະສິດຂອງຜູ້ແຕ່ງ ແລະ ຜູ້ຈັດພິມ. ເປີດ <strong>ເພີ່ມເຕີມ</strong> (…) ຢູ່ກາຕູນເພື່ອເບິ່ງຊື່ຜູ້ແຕ່ງ ແລະ ລິ້ງໄປຫາໜ້າຕົ້ນສະບັບ.",
+ "Reading guide for {title}": "ຄຳແນະນຳການອ່ານສຳລັບ {title}",
+ "Reading guide": "ຄຳແນະນຳການອ່ານ",
+ "A gentle first read": "ເລີ່ມຕົ້ນອ່ານແບບງ່າຍໆ",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "ປະເມີນໂດຍບັນນາທິການ: ເໝາະສຳລັບຜູ້ເລີ່ມຕົ້ນ. ຕົວຢ່າງໃຊ້ປະໂຫຍກສັ້ນໆ ໃນຊີວິດປະຈຳວັນ, “{sample}”, ແລະ ຕອນນີ້ມີ {panels}.",
+ "One short chapter, about {time}": "ຕອນສັ້ນໆ 1 ຕອນ, ປະມານ {time}",
+ "Reading aids are available in the chapter": "ມີເຄື່ອງມືຊ່ວຍອ່ານໃນຕອນນີ້",
+ "Read the dialogue alongside the panel descriptions": "ອ່ານບົດສົນທະນາພ້ອມກັບຄຳອະທິບາຍຊ່ອງຮູບ",
+ "This sample is unavailable right now.": "ຕົວຢ່າງນີ້ຍັງບໍ່ພ້ອມໃຫ້ນຳໃຊ້ໃນຕອນນີ້.",
+ "Loading the first panel...": "ກຳລັງໂຫຼດຊ່ອງຮູບທຳອິດ...",
+ "Read this comic": "ອ່ານກາຕູນເລື່ອງນີ້",
  "Your monthly plan could not be changed now. Please try again.": "ບໍ່ສາມາດປ່ຽນແພັກເກດລາຍເດືອນຂອງທ່ານໄດ້ໃນຕອນນີ້. ກະລຸນາລອງໃໝ່ອີກຄັ້ງ.",
  "Monthly plan": "ແພັກເກດລາຍເດືອນ",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "ແພັກເກດຂອງທ່ານຈະໝົດອາຍຸໃນວັນທີ {date}. ທ່ານບໍ່ຕ້ອງຈ່າຍຫຍັງເພີ່ມອີກ ແລະ ຍັງໃຊ້ການແປງທີ່ເຫຼືອໄດ້ຢູ່.",
@@ -617,6 +632,7 @@
  "Choose comic files": "ເລືອກໄຟລ໌ກາຕູນ",
  "Direct HTTPS file URL": "URL ໄຟລ໌ HTTPS ໂດຍກົງ",
  "Open file": "ເປີດໄຟລ໌",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "ໄຟລ໌ທີ່ພ້ອມອັບໂຫຼດ: {count} (JSON: {json}, ຮູບພາບ: {images})",
  "Upload method": "ວິທີອັບໂຫຼດ",
  "PDF or images": "PDF ຫຼື ຮູບພາບ",
  "Processed comic": "ກາຕູນທີ່ແປງສຳເລັດແລ້ວ",
@@ -664,7 +680,6 @@
  "Select a comic archive or processed files": "ເລືອກໄຟລ໌ແຟ້ມຈັດເກັບກາຕູນ ຫຼື ໄຟລ໌ທີ່ປະມວນຜົນແລ້ວ",
  "Choose a folder": "ເລືອກໂຟນເດີ",
  "Choose an archive or chapter files": "ເລືອກໄຟລ໌ບີບອັດ ຫຼື ໄຟລ໌ຕອນ",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "ໄຟລ໌ທີ່ພ້ອມອັບໂຫຼດ: {count} (JSON: {json}, ຮູບພາບ: {images})",
  "Share with other readers": "ແບ່ງປັນກັບຜູ້ອ່ານຄົນອື່ນ",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "ສະແດງກາຕູນເລື່ອງນີ້ໃຫ້ຜູ້ອ່ານທຸກຄົນເຫັນ (ພ້ອມຊື່ທີ່ສະແດງຂອງທ່ານ, ເຄຣດິດຜູ້ສ້າງຕົ້ນສະບັບ ແລະ ລິ້ງທີ່ມາ — ອີເມວຂອງທ່ານຈະບໍ່ຖືກສະແດງເລີຍ). ທ່ານສາມາດລຶບສິ່ງທີ່ທ່ານອັບໂຫຼດໄດ້ທຸກເວລາ, ແລະ ສະມາຊິກຊຸມຊົນສາມາດລາຍງານບັນຫາເລື່ອງລິຂະສິດ ຫຼື ຄວາມປອດໄພໄດ້.",
  "Sign in with Google to add comics.": "ລົງຊື່ເຂົ້າໃຊ້ດ້ວຍ Google ເພື່ອເພີ່ມກາຕູນ.",
@@ -994,18 +1009,5 @@
  "The Cat on a Windy Day": "ແມວໃນມື້ລົມພັດ",
  "Momo’s Day": "ມື້ໜຶ່ງຂອງໂມໂມະ",
  "Camping on the Mountain": "ຕັ້ງແຄັມເທິງພູ",
- "Momo at the Café": "ໂມໂມ ຢູ່ຮ້ານກາເຟ",
- "{count} minutes": {
-  "other": "{count} ນາທີ"
- },
- "Reading guide for {title}": "ຄຳແນະນຳການອ່ານສຳລັບ {title}",
- "Reading guide": "ຄຳແນະນຳການອ່ານ",
- "A gentle first read": "ເລີ່ມຕົ້ນອ່ານແບບງ່າຍໆ",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "ປະເມີນໂດຍບັນນາທິການ: ເໝາະສຳລັບຜູ້ເລີ່ມຕົ້ນ. ຕົວຢ່າງໃຊ້ປະໂຫຍກສັ້ນໆ ໃນຊີວິດປະຈຳວັນ, “{sample}”, ແລະ ຕອນນີ້ມີ {panels}.",
- "One short chapter, about {time}": "ຕອນສັ້ນໆ 1 ຕອນ, ປະມານ {time}",
- "Reading aids are available in the chapter": "ມີເຄື່ອງມືຊ່ວຍອ່ານໃນຕອນນີ້",
- "Read the dialogue alongside the panel descriptions": "ອ່ານບົດສົນທະນາພ້ອມກັບຄຳອະທິບາຍຊ່ອງຮູບ",
- "This sample is unavailable right now.": "ຕົວຢ່າງນີ້ຍັງບໍ່ພ້ອມໃຫ້ນຳໃຊ້ໃນຕອນນີ້.",
- "Loading the first panel...": "ກຳລັງໂຫຼດຊ່ອງຮູບທຳອິດ...",
- "Read this comic": "ອ່ານກາຕູນເລື່ອງນີ້"
+ "Momo at the Café": "ໂມໂມ ຢູ່ຮ້ານກາເຟ"
 }

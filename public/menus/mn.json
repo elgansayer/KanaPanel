@@ -235,6 +235,8 @@
  "About this chapter": "Энэ бүлгийн тухай",
  "Close": "Хаах",
  "By {author}": "Зохиогч: {author}",
+ "Remember this layout for this comic": "Энэ комикт уг харагдацыг санах",
+ "Use my usual layout": "Ердийн харагдацыг ашиглах",
  "Letters: {letters}": "Бичиг: {letters}",
  "Already read": "Уншсан",
  "Mark as read": "Уншсанаар тэмдэглэх",
@@ -461,6 +463,10 @@
   "one": "{count} бүлэг",
   "other": "{count} бүлэг"
  },
+ "{count} minutes": {
+  "other": "{count} минут",
+  "one": "{count} минут"
+ },
  "Looking for chapters. Found: {count}": "Бүлгүүдийг хайж байна. Олдсон: {count}",
  "Could not look for chapters: {error}": "Бүлгүүдийг хайж чадсангүй: {error}",
  "Chapters read: {read} of {count}": "Уншсан бүлэг: {count}-с {read}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Бусад уншигчдын хуваалцсан",
  "Show more shared comics": "Хуваалцсан комикуудаас цааш үзэх",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Комикууд нь зохиогч болон хэвлэн нийтлэгчийн өмч юм. Зохиогчийн мэдээлэл болон эх хуудасны холбоосыг харахын тулд комик дээрх <strong>Дэлгэрэнгүй</strong> (…) хэсгийг нээнэ үү.",
+ "Reading guide for {title}": "{title}-г унших заавар",
+ "Reading guide": "Унших заавар",
+ "A gentle first read": "Эхлэн уншихад тохиромжтой",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Редакторын үнэлгээ: анхан шатанд тохиромжтой. Дээжид өдөр тутмын товч хэллэг “{sample}” ашигласан бөгөөд энэ бүлэг {panels}-тэй.",
+ "One short chapter, about {time}": "Нэг богино бүлэг, ойролцоогоор {time}",
+ "Reading aids are available in the chapter": "Бүлэгт уншихад туслах хэрэгслүүд бий",
+ "Read the dialogue alongside the panel descriptions": "Кадрын тайлбартай хамт яриаг нь уншаарай",
+ "This sample is unavailable right now.": "Энэ дээжийг одоогоор үзэх боломжгүй байна.",
+ "Loading the first panel...": "Эхний кадрыг ачаалж байна...",
+ "Read this comic": "Энэ комикийг унших",
  "Your monthly plan could not be changed now. Please try again.": "Таны сарын багцыг өөрчилж чадсангүй. Дахин оролдоно уу.",
  "Monthly plan": "Сарын багц",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Таны багц {date} өдөр дуусна. Та дахин төлбөр төлөхгүй бөгөөд одоо байгаа хөрвүүлэлтүүдээ хадгалж үлдэнэ.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Комик файлууд сонгох",
  "Direct HTTPS file URL": "Файлын шууд HTTPS холбоос",
  "Open file": "Файл нээх",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Хуулахад бэлэн файлууд: {count} (JSON: {json}, зураг: {images})",
  "Upload method": "Оруулах арга",
  "PDF or images": "PDF эсвэл зураг",
  "Processed comic": "Боловсруулсан комик",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Комик архив эсвэл боловсруулсан файл сонгох",
  "Choose a folder": "Хавтас сонгох",
  "Choose an archive or chapter files": "Архив эсвэл бүлгийн файл сонгох",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Хуулахад бэлэн файлууд: {count} (JSON: {json}, зураг: {images})",
  "Share with other readers": "Бусад уншигчидтай хуваалцах",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Энэ комикийг уншигч бүрд харуулна (таны харагдах нэр, зохиогчийн нэр, эх холбоос харагдах ба таны и-мэйл хэзээ ч харагдахгүй). Та өөрийн оруулсан зүйлээ хүссэн үедээ устгаж болох ба хэрэглэгчид зохиогчийн эрх болон аюулгүй байдлын талаар мэдээлэх боломжтой.",
  "Sign in with Google to add comics.": "Комик нэмэхийн тулд Google-ээр нэвтэрнэ үү.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "Салхитай өдрийн муур",
  "Momo’s Day": "Момогийн нэг өдөр",
  "Camping on the Mountain": "Ууланд аялсан нь",
- "Momo at the Café": "Момо кафе дээр",
- "{count} minutes": {
-  "other": "{count} минут",
-  "one": "{count} минут"
- },
- "Reading guide for {title}": "{title}-г унших заавар",
- "Reading guide": "Унших заавар",
- "A gentle first read": "Эхлэн уншихад тохиромжтой",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Редакторын үнэлгээ: анхан шатанд тохиромжтой. Дээжид өдөр тутмын товч хэллэг “{sample}” ашигласан бөгөөд энэ бүлэг {panels}-тэй.",
- "One short chapter, about {time}": "Нэг богино бүлэг, ойролцоогоор {time}",
- "Reading aids are available in the chapter": "Бүлэгт уншихад туслах хэрэгслүүд бий",
- "Read the dialogue alongside the panel descriptions": "Кадрын тайлбартай хамт яриаг нь уншаарай",
- "This sample is unavailable right now.": "Энэ дээжийг одоогоор үзэх боломжгүй байна.",
- "Loading the first panel...": "Эхний кадрыг ачаалж байна...",
- "Read this comic": "Энэ комикийг унших"
+ "Momo at the Café": "Момо кафе дээр"
 }

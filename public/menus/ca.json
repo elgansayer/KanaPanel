@@ -237,6 +237,8 @@
  "About this chapter": "Sobre aquest capítol",
  "Close": "Tanca",
  "By {author}": "De {author}",
+ "Remember this layout for this comic": "Recorda aquest disseny per a aquest còmic",
+ "Use my usual layout": "Fes servir el disseny habitual",
  "Letters: {letters}": "Lletres: {letters}",
  "Already read": "Ja llegit",
  "Mark as read": "Marca com a llegit",
@@ -464,6 +466,10 @@
   "other": "{count} capítols",
   "one": "{count} capítol"
  },
+ "{count} minutes": {
+  "other": "{count} minuts",
+  "one": "{count} minut"
+ },
  "Looking for chapters. Found: {count}": "Buscant capítols. Trobats: {count}",
  "Could not look for chapters: {error}": "No s'han pogut buscar capítols: {error}",
  "Chapters read: {read} of {count}": "Capítols llegits: {read} de {count}",
@@ -476,6 +482,16 @@
  "Shared by other readers": "Compartits per altres lectors",
  "Show more shared comics": "Mostra més còmics compartits",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Els còmics pertanyen als seus autors i editorials. Obre <strong>Més</strong> (…) en un còmic per veure l'autor i un enllaç a la pàgina original.",
+ "Reading guide for {title}": "Guia de lectura de {title}",
+ "Reading guide": "Guia de lectura",
+ "A gentle first read": "Una primera lectura senzilla",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Estimació editorial: apte per a principiants. La mostra conté una frase curta i quotidiana, «{sample}», i el capítol té {panels}.",
+ "One short chapter, about {time}": "Un capítol curt, uns {time}",
+ "Reading aids are available in the chapter": "El capítol inclou ajudes per a la lectura",
+ "Read the dialogue alongside the panel descriptions": "Llegeix el diàleg juntament amb les descripcions de les vinyetes",
+ "This sample is unavailable right now.": "Aquesta mostra no està disponible ara mateix.",
+ "Loading the first panel...": "S'està carregant la primera vinyeta...",
+ "Read this comic": "Llegeix aquest còmic",
  "Your monthly plan could not be changed now. Please try again.": "No s'ha pogut canviar el pla mensual en aquests moments. Torneu-ho a provar.",
  "Monthly plan": "Pla mensual",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "El vostre pla finalitza el {date}. No pagareu res més i conservareu les conversions que teniu.",
@@ -627,6 +643,7 @@
  "Choose comic files": "Tria fitxers de còmic",
  "Direct HTTPS file URL": "Enllaç HTTPS directe al fitxer",
  "Open file": "Obre el fitxer",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Fitxers a punt per pujar: {count} (JSON: {json}, imatges: {images})",
  "Upload method": "Mètode de pujada",
  "PDF or images": "PDF o imatges",
  "Processed comic": "Còmic processat",
@@ -674,7 +691,6 @@
  "Select a comic archive or processed files": "Selecciona un arxiu de còmic o fitxers processats",
  "Choose a folder": "Trieu una carpeta",
  "Choose an archive or chapter files": "Tria un arxiu o fitxers de capítol",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Fitxers a punt per pujar: {count} (JSON: {json}, imatges: {images})",
  "Share with other readers": "Comparteix amb altres lectors",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Mostra aquest còmic a tothom (amb el teu nom visible, el reconeixement a l'autor original i l'enllaç d'origen; la teva adreça electrònica no es mostra mai). Pots suprimir la teva càrrega quan vulguis, i la comunitat pot informar de problemes de drets d'autor o de seguretat.",
  "Sign in with Google to add comics.": "Inicia la sessió amb Google per afegir còmics.",
@@ -1008,19 +1024,5 @@
  "The Cat on a Windy Day": "El gat en un dia de vent",
  "Momo’s Day": "El dia de la Momo",
  "Camping on the Mountain": "D'acampada a la muntanya",
- "Momo at the Café": "Momo al cafè",
- "{count} minutes": {
-  "other": "{count} minuts",
-  "one": "{count} minut"
- },
- "Reading guide for {title}": "Guia de lectura de {title}",
- "Reading guide": "Guia de lectura",
- "A gentle first read": "Una primera lectura senzilla",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Estimació editorial: apte per a principiants. La mostra conté una frase curta i quotidiana, «{sample}», i el capítol té {panels}.",
- "One short chapter, about {time}": "Un capítol curt, uns {time}",
- "Reading aids are available in the chapter": "El capítol inclou ajudes per a la lectura",
- "Read the dialogue alongside the panel descriptions": "Llegeix el diàleg juntament amb les descripcions de les vinyetes",
- "This sample is unavailable right now.": "Aquesta mostra no està disponible ara mateix.",
- "Loading the first panel...": "S'està carregant la primera vinyeta...",
- "Read this comic": "Llegeix aquest còmic"
+ "Momo at the Café": "Momo al cafè"
 }

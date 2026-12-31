@@ -235,6 +235,8 @@
  "About this chapter": "Konsènan chapit sa a",
  "Close": "Fèmen",
  "By {author}": "Pa {author}",
+ "Remember this layout for this comic": "Sonje fòma sa a pou komik sa a",
+ "Use my usual layout": "Itilize fòma abityèl mwen an",
  "Letters: {letters}": "Lèt: {letters}",
  "Already read": "Li deja",
  "Mark as read": "Make kòm li",
@@ -461,6 +463,10 @@
   "one": "{count} chapit",
   "other": "{count} chapit"
  },
+ "{count} minutes": {
+  "other": "{count} minit",
+  "one": "{count} minit"
+ },
  "Looking for chapters. Found: {count}": "N ap chèche chapit yo. Nou jwenn: {count}",
  "Could not look for chapters: {error}": "Pa t kapab chèche chapit yo: {error}",
  "Chapters read: {read} of {count}": "Chapit ou li: {read} sou {count}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Lòt lektè pataje",
  "Show more shared comics": "Montre plis komik lòt moun pataje",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Komik yo se pou otè ak editè yo. Louvri <strong>Plis</strong> (…) sou yon komik pou w wè otè a ak lyen paj orijinal la.",
+ "Reading guide for {title}": "Gid lekti pou {title}",
+ "Reading guide": "Gid lekti",
+ "A gentle first read": "Yon premye lekti fasil",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Nivo estimasyon: bon pou kòmansan. Echantiyon an sèvi ak yon fraz kout toulejou, “{sample}”, epi chapit la gen {panels}.",
+ "One short chapter, about {time}": "Yon ti chapit kout, anviwon {time}",
+ "Reading aids are available in the chapter": "Gen èd pou lekti ki disponib nan chapit la",
+ "Read the dialogue alongside the panel descriptions": "Li dyalòg yo ansanm ak deskripsyon kare yo",
+ "This sample is unavailable right now.": "Echantiyon sa a pa disponib kounye a.",
+ "Loading the first panel...": "Premye kare a ap chaje...",
+ "Read this comic": "Li komik sa a",
  "Your monthly plan could not be changed now. Please try again.": "Nou pa t ka chanje abònman chak mwa w la kounye a. Tanpri reyeseye.",
  "Monthly plan": "Abònman chak mwa",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Abònman w lan ap fini nan dat {date}. Ou pa gen anyen ankò pou w peye, epi w ap toujou kenbe konvèsyon ou deja genyen yo.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Chwazi fichye komik",
  "Direct HTTPS file URL": "Lyen URL HTTPS dirèk pou fichye a",
  "Open file": "Louvri fichye a",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Fichye ki pare pou televès: {count} (JSON: {json}, imaj: {images})",
  "Upload method": "Fason pou telechaje",
  "PDF or images": "PDF oswa imaj",
  "Processed comic": "Komik ki deja prepare",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Chwazi yon achiv komik oswa fichye ki trete",
  "Choose a folder": "Chwazi yon dosye",
  "Choose an archive or chapter files": "Chwazi yon achiv oswa fichye chapit",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Fichye ki pare pou televès: {count} (JSON: {json}, imaj: {images})",
  "Share with other readers": "Pataje ak lòt lektè",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Montre komik sa a bay chak lektè (ak non ou chwazi a, non kreyatè orijinal la, ak lyen sous la — imel ou p ap janm parèt). Ou ka efase sa ou televèse a nenpòt ki lè, epi manm kominote a ka rapòte pwoblèm dwa otè oswa sekirite.",
  "Sign in with Google to add comics.": "Konekte ak Google pou ajoute komik.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "Chat la nan yon jou van",
  "Momo’s Day": "Jounen Momo",
  "Camping on the Mountain": "Kanping sou mòn lan",
- "Momo at the Café": "Momo nan kafe a",
- "{count} minutes": {
-  "other": "{count} minit",
-  "one": "{count} minit"
- },
- "Reading guide for {title}": "Gid lekti pou {title}",
- "Reading guide": "Gid lekti",
- "A gentle first read": "Yon premye lekti fasil",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Nivo estimasyon: bon pou kòmansan. Echantiyon an sèvi ak yon fraz kout toulejou, “{sample}”, epi chapit la gen {panels}.",
- "One short chapter, about {time}": "Yon ti chapit kout, anviwon {time}",
- "Reading aids are available in the chapter": "Gen èd pou lekti ki disponib nan chapit la",
- "Read the dialogue alongside the panel descriptions": "Li dyalòg yo ansanm ak deskripsyon kare yo",
- "This sample is unavailable right now.": "Echantiyon sa a pa disponib kounye a.",
- "Loading the first panel...": "Premye kare a ap chaje...",
- "Read this comic": "Li komik sa a"
+ "Momo at the Café": "Momo nan kafe a"
 }

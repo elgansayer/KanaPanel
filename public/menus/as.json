@@ -235,6 +235,8 @@
  "About this chapter": "এই অধ্যায়ৰ বিষয়ে",
  "Close": "বন্ধ কৰক",
  "By {author}": "{author}-ৰ দ্বাৰা",
+ "Remember this layout for this comic": "এই কমিকখনৰ বাবে এই বিন্যাস মনত ৰাখক",
+ "Use my usual layout": "মোৰ নিয়মীয়া বিন্যাস ব্যৱহাৰ কৰক",
  "Letters: {letters}": "লিপি: {letters}",
  "Already read": "ইতিমধ্যে পঢ়া হ'ল",
  "Mark as read": "পঢ়া হৈ গ'ল বুলি চিহ্নিত কৰক",
@@ -461,6 +463,10 @@
   "one": "{count} টা অধ্যায়",
   "other": "{count} টা অধ্যায়"
  },
+ "{count} minutes": {
+  "one": "{count} মিনিট",
+  "other": "{count} মিনিট"
+ },
  "Looking for chapters. Found: {count}": "অধ্যায়সমূহ বিচৰা হৈছে। পোৱা গ'ল: {count}",
  "Could not look for chapters: {error}": "অধ্যায়সমূহ বিচাৰিব পৰা নগ'ল: {error}",
  "Chapters read: {read} of {count}": "পঢ়া অধ্যায়: {count} টাৰ ভিতৰত {read} টা",
@@ -473,6 +479,16 @@
  "Shared by other readers": "অন্যান্য পঢ়ুৱৈয়ে শ্বেয়াৰ কৰা",
  "Show more shared comics": "শ্বেয়াৰ কৰা আৰু অধিক কমিকছ দেখুৱাওক",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "কমিকছসমূহৰ স্বত্বাধিকাৰী তেওঁলোকৰ লেখক আৰু প্ৰকাশকসকল। লেখক আৰু মূল পৃষ্ঠাৰ লিংক চাবলৈ কমিকৰ <strong>অধিক</strong> (…) বিকল্প খোলক।",
+ "Reading guide for {title}": "{title}ৰ বাবে পঢ়াৰ নিৰ্দেশিকা",
+ "Reading guide": "পঢ়াৰ নিৰ্দেশিকা",
+ "A gentle first read": "প্ৰথমবাৰৰ বাবে সহজ পঠন",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "সম্পাদকীয় অনুমান: নতুন শিকাৰুৰ বাবে সহজ। নমুনাটোত এটা চুটি দৈনন্দিন বাক্য ব্যৱহাৰ কৰা হৈছে, “{sample}”, আৰু অধ্যায়টোত {panels} আছে।",
+ "One short chapter, about {time}": "এটা চুটি অধ্যায়, প্ৰায় {time}",
+ "Reading aids are available in the chapter": "অধ্যায়টোত পঢ়াৰ সহায়ক সুবিধা উপলব্ধ",
+ "Read the dialogue alongside the panel descriptions": "পেনেলৰ বিৱৰণৰ সৈতে সংলাপবোৰ পঢ়ক",
+ "This sample is unavailable right now.": "এই নমুনাটো এই মুহূৰ্তত উপলব্ধ নহয়।",
+ "Loading the first panel...": "প্ৰথম পেনেল লোড হৈ আছে...",
+ "Read this comic": "এই কমিকছখন পঢ়ক",
  "Your monthly plan could not be changed now. Please try again.": "আপোনাৰ মাহেকীয়া প্লেন এই মুহূৰ্তত সলনি কৰিব পৰা নগ'ল। অনুগ্ৰহ কৰি আকৌ চেষ্টা কৰক।",
  "Monthly plan": "মাহেকীয়া প্লেন",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "আপোনাৰ প্লেনৰ ম্যাদ {date} তাৰিখে শেষ হ'ব। আপুনি আৰু একো দিব নালাগে, আৰু আপোনাৰ বাকী থকা ৰূপান্তৰসমূহ আপোনাৰ লগতেই থাকিব।",
@@ -624,6 +640,7 @@
  "Choose comic files": "কমিক ফাইলসমূহ বাছক",
  "Direct HTTPS file URL": "পোনপটীয়া HTTPS ফাইলৰ URL",
  "Open file": "ফাইল খোলক",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "আপল’ডৰ বাবে সাজু থকা ফাইল: {count} (JSON: {json}, ছবি: {images})",
  "Upload method": "আপলোড পদ্ধতি",
  "PDF or images": "PDF বা ছবিসমূহ",
  "Processed comic": "প্ৰস্তুত কৰা কমিকছ",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "কমিক আৰ্কাইভ বা প্ৰক্ৰিয়াকৰণ কৰা ফাইল বাছক",
  "Choose a folder": "এটা ফোল্ডাৰ বাছক",
  "Choose an archive or chapter files": "এটা আৰ্কাইভ বা অধ্যায়ৰ ফাইলসমূহ বাছক",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "আপল’ডৰ বাবে সাজু থকা ফাইল: {count} (JSON: {json}, ছবি: {images})",
  "Share with other readers": "অন্য পাঠকসকলৰ সৈতে শ্বেয়াৰ কৰক",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "এই কমিকখন প্ৰতিজন পাঠকক দেখুৱায় (আপোনাৰ প্ৰদৰ্শন নাম, মূল সৃষ্টিকৰ্তাৰ স্বীকৃতি আৰু উৎসৰ লিংকৰ সৈতে — আপোনাৰ ইমেইল কেতিয়াও দেখুওৱা নহয়)। আপুনি নিজৰ আপল’ড যিকোনো সময়তে মচি পেলাব পাৰে, আৰু সম্প্ৰদায়ৰ সদস্যসকলে কপিৰাইট বা সুৰক্ষা সম্বন্ধীয় সমস্যাবোৰ ৰিপ’ৰ্ট কৰিব পাৰে।",
  "Sign in with Google to add comics.": "কমিক যোগ কৰিবলৈ Google-ৰ সৈতে ছাইন ইন কৰক।",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "বতাহৰ দিনটোত মেকুৰীটো",
  "Momo’s Day": "মমোৰ দিনটো",
  "Camping on the Mountain": "পৰ্বতত কেম্পিং",
- "Momo at the Café": "মমো কফি হাউচত",
- "{count} minutes": {
-  "one": "{count} মিনিট",
-  "other": "{count} মিনিট"
- },
- "Reading guide for {title}": "{title}ৰ বাবে পঢ়াৰ নিৰ্দেশিকা",
- "Reading guide": "পঢ়াৰ নিৰ্দেশিকা",
- "A gentle first read": "প্ৰথমবাৰৰ বাবে সহজ পঠন",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "সম্পাদকীয় অনুমান: নতুন শিকাৰুৰ বাবে সহজ। নমুনাটোত এটা চুটি দৈনন্দিন বাক্য ব্যৱহাৰ কৰা হৈছে, “{sample}”, আৰু অধ্যায়টোত {panels} আছে।",
- "One short chapter, about {time}": "এটা চুটি অধ্যায়, প্ৰায় {time}",
- "Reading aids are available in the chapter": "অধ্যায়টোত পঢ়াৰ সহায়ক সুবিধা উপলব্ধ",
- "Read the dialogue alongside the panel descriptions": "পেনেলৰ বিৱৰণৰ সৈতে সংলাপবোৰ পঢ়ক",
- "This sample is unavailable right now.": "এই নমুনাটো এই মুহূৰ্তত উপলব্ধ নহয়।",
- "Loading the first panel...": "প্ৰথম পেনেল লোড হৈ আছে...",
- "Read this comic": "এই কমিকছখন পঢ়ক"
+ "Momo at the Café": "মমো কফি হাউচত"
 }

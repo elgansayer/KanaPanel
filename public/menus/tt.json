@@ -235,6 +235,8 @@
  "About this chapter": "Бу бүлек турында",
  "Close": "Ябу",
  "By {author}": "Авторы: {author}",
+ "Remember this layout for this comic": "Бу комикс өчен бу урнашуны истә калдырырга",
+ "Use my usual layout": "Гадәти урнашуны кулланырга",
  "Letters: {letters}": "Хәрефләр: {letters}",
  "Already read": "Укылган инде",
  "Mark as read": "Укылган дип билгеләү",
@@ -461,6 +463,10 @@
   "other": "{count} бүлек",
   "one": "{count} бүлек"
  },
+ "{count} minutes": {
+  "other": "{count} минут",
+  "one": "{count} минут"
+ },
  "Looking for chapters. Found: {count}": "Бүлекләр эзләнә. Табылды: {count}",
  "Could not look for chapters: {error}": "Бүлекләрне эзләп булмады: {error}",
  "Chapters read: {read} of {count}": "Укылган бүлекләр: {count} эченнән {read}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Башка укучылар уртаклашкан",
  "Show more shared comics": "Уртаклашылган комиксларны күбрәк күрсәтү",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Комикслар үз авторларына һәм нәширләренә карый. Авторы һәм чыганак сылтамасы өчен комикста <strong>Күбрәк</strong> (…) төймәсенә басыгыз.",
+ "Reading guide for {title}": "«{title}» өчен уку кулланмасы",
+ "Reading guide": "Уку кулланмасы",
+ "A gentle first read": "Башлап укучылар өчен җиңел",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Редакция бәяләмәсе: яңа башлаучылар өчен кулай. Өземтәдә гади сүзләр кулланыла («{sample}»), ә бүлектә барлыгы {panels}.",
+ "One short chapter, about {time}": "Бер кыска бүлек, якынча {time}",
+ "Reading aids are available in the chapter": "Бүлектә ярдәмче кораллар бар",
+ "Read the dialogue alongside the panel descriptions": "Диалогларны кадр тасвирламалары белән бергә укыгыз",
+ "This sample is unavailable right now.": "Бу өземтә әлегә ачылмый.",
+ "Loading the first panel...": "Беренче кадр йөкләнә...",
+ "Read this comic": "Бу комиксны уку",
  "Your monthly plan could not be changed now. Please try again.": "Айлык тарифыгызны әлегә үзгәртеп булмады. Кабатлап карагыз.",
  "Monthly plan": "Айлык тариф",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Тарифыгыз {date} көнендә тәмамлана. Сездән башка акча алынмый, ә булган эшкәртүләрегез саклана.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Комикс файлларын сайлау",
  "Direct HTTPS file URL": "Файлга туры HTTPS сылтамасы",
  "Open file": "Файлны ачу",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Йөкләргә әзер файллар: {count} (JSON: {json}, рәсемнәр: {images})",
  "Upload method": "Йөкләү ысулы",
  "PDF or images": "PDF яки рәсемнәр",
  "Processed comic": "Эшкәртелгән комикс",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Комикс архивын яки эшкәртелгән файлларны сайлау",
  "Choose a folder": "Папка сайлау",
  "Choose an archive or chapter files": "Архивны яки бүлек файлларын сайлау",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Йөкләргә әзер файллар: {count} (JSON: {json}, рәсемнәр: {images})",
  "Share with other readers": "Башка укучылар белән уртаклашу",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Бу комиксны һәр укучыга күрсәтә (күрсәтелә торган исемегез, авторга сылтама һәм чыганак белән — электрон почтагыз беркайчан да күрсәтелми). Үзегез йөкләүне теләсә кайсы вакытта бетерә аласыз, һәм башка кулланучылар авторлык хокуклары яки куркынычсызлык проблемалары турында хәбәр итә ала.",
  "Sign in with Google to add comics.": "Комикслар өстәү өчен Google аша керегез.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "Җилле көндә мәче",
  "Momo’s Day": "Момоның көне",
  "Camping on the Mountain": "Тауда походта",
- "Momo at the Café": "Момо кафедә",
- "{count} minutes": {
-  "other": "{count} минут",
-  "one": "{count} минут"
- },
- "Reading guide for {title}": "«{title}» өчен уку кулланмасы",
- "Reading guide": "Уку кулланмасы",
- "A gentle first read": "Башлап укучылар өчен җиңел",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Редакция бәяләмәсе: яңа башлаучылар өчен кулай. Өземтәдә гади сүзләр кулланыла («{sample}»), ә бүлектә барлыгы {panels}.",
- "One short chapter, about {time}": "Бер кыска бүлек, якынча {time}",
- "Reading aids are available in the chapter": "Бүлектә ярдәмче кораллар бар",
- "Read the dialogue alongside the panel descriptions": "Диалогларны кадр тасвирламалары белән бергә укыгыз",
- "This sample is unavailable right now.": "Бу өземтә әлегә ачылмый.",
- "Loading the first panel...": "Беренче кадр йөкләнә...",
- "Read this comic": "Бу комиксны уку"
+ "Momo at the Café": "Момо кафедә"
 }

@@ -235,6 +235,8 @@
  "About this chapter": "Informazioni sul capitolo",
  "Close": "Chiudi",
  "By {author}": "Di {author}",
+ "Remember this layout for this comic": "Ricorda questo layout per questo fumetto",
+ "Use my usual layout": "Usa il mio solito layout",
  "Letters: {letters}": "Caratteri: {letters}",
  "Already read": "Già letto",
  "Mark as read": "Segna come letto",
@@ -465,6 +467,10 @@
   "many": "{count} capitoli",
   "other": "{count} capitoli"
  },
+ "{count} minutes": {
+  "other": "{count} minuti",
+  "one": "{count} minuto"
+ },
  "Looking for chapters. Found: {count}": "Ricerca capitoli in corso. Trovati: {count}",
  "Could not look for chapters: {error}": "Impossibile cercare i capitoli: {error}",
  "Chapters read: {read} of {count}": "Capitoli letti: {read} su {count}",
@@ -477,6 +483,16 @@
  "Shared by other readers": "Condivisi da altri lettori",
  "Show more shared comics": "Mostra altri fumetti condivisi",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "I fumetti appartengono ai rispettivi autori ed editori. Apri <strong>Altro</strong> (…) su un fumetto per vederne l'autore e il link alla pagina originale.",
+ "Reading guide for {title}": "Guida alla lettura per {title}",
+ "Reading guide": "Guida alla lettura",
+ "A gentle first read": "Una lettura semplice per iniziare",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Livello stimato: adatto ai principianti. L'estratto include una breve frase comune, “{sample}”, e il capitolo ha {panels}.",
+ "One short chapter, about {time}": "Un capitolo breve, circa {time}",
+ "Reading aids are available in the chapter": "Supporti di lettura disponibili nel capitolo",
+ "Read the dialogue alongside the panel descriptions": "Leggi i dialoghi insieme alle descrizioni delle vignette",
+ "This sample is unavailable right now.": "Questo estratto non è al momento disponibile.",
+ "Loading the first panel...": "Caricamento della prima vignetta...",
+ "Read this comic": "Leggi questo fumetto",
  "Your monthly plan could not be changed now. Please try again.": "Impossibile modificare il piano mensile adesso. Riprova.",
  "Monthly plan": "Piano mensile",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Il tuo piano termina il giorno {date}. Non pagherai altro e manterrai le conversioni che hai.",
@@ -628,6 +644,7 @@
  "Choose comic files": "Scegli i file del fumetto",
  "Direct HTTPS file URL": "URL HTTPS diretto del file",
  "Open file": "Apri file",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "File pronti da caricare: {count} (JSON: {json}, immagini: {images})",
  "Upload method": "Metodo di caricamento",
  "PDF or images": "PDF o immagini",
  "Processed comic": "Fumetto elaborato",
@@ -675,7 +692,6 @@
  "Select a comic archive or processed files": "Seleziona un archivio del fumetto o i file elaborati",
  "Choose a folder": "Scegli una cartella",
  "Choose an archive or chapter files": "Scegli un archivio o i file dei capitoli",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "File pronti da caricare: {count} (JSON: {json}, immagini: {images})",
  "Share with other readers": "Condividi con altri lettori",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Mostra questo fumetto a tutti i lettori (con il tuo nome visualizzato, i crediti all'autore originale e il link alla fonte; la tua email non viene mai mostrata). Puoi eliminare il tuo caricamento in qualsiasi momento, e la community può segnalare problemi di copyright o sicurezza.",
  "Sign in with Google to add comics.": "Accedi con Google per aggiungere fumetti.",
@@ -1009,19 +1025,5 @@
  "The Cat on a Windy Day": "Il gatto in un giorno di vento",
  "Momo’s Day": "La giornata di Momo",
  "Camping on the Mountain": "Campeggio in montagna",
- "Momo at the Café": "Momo al Caffè",
- "{count} minutes": {
-  "other": "{count} minuti",
-  "one": "{count} minuto"
- },
- "Reading guide for {title}": "Guida alla lettura per {title}",
- "Reading guide": "Guida alla lettura",
- "A gentle first read": "Una lettura semplice per iniziare",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Livello stimato: adatto ai principianti. L'estratto include una breve frase comune, “{sample}”, e il capitolo ha {panels}.",
- "One short chapter, about {time}": "Un capitolo breve, circa {time}",
- "Reading aids are available in the chapter": "Supporti di lettura disponibili nel capitolo",
- "Read the dialogue alongside the panel descriptions": "Leggi i dialoghi insieme alle descrizioni delle vignette",
- "This sample is unavailable right now.": "Questo estratto non è al momento disponibile.",
- "Loading the first panel...": "Caricamento della prima vignetta...",
- "Read this comic": "Leggi questo fumetto"
+ "Momo at the Café": "Momo al Caffè"
 }

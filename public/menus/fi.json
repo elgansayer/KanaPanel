@@ -235,6 +235,8 @@
  "About this chapter": "Tietoja tästä luvusta",
  "Close": "Sulje",
  "By {author}": "Tekijältä {author}",
+ "Remember this layout for this comic": "Muista tämä asettelu tälle sarjakuvalle",
+ "Use my usual layout": "Käytä oletusasettelua",
  "Letters: {letters}": "Kirjoitusjärjestelmä: {letters}",
  "Already read": "Luettu",
  "Mark as read": "Merkitse luetuksi",
@@ -461,6 +463,10 @@
   "one": "{count} luku",
   "other": "{count} lukua"
  },
+ "{count} minutes": {
+  "other": "{count} minuuttia",
+  "one": "{count} minuutti"
+ },
  "Looking for chapters. Found: {count}": "Etsitään lukuja. Löydetty: {count}",
  "Could not look for chapters: {error}": "Lukujen etsiminen epäonnistui: {error}",
  "Chapters read: {read} of {count}": "Luettu: {read} / {count} lukua",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Muiden lukijoiden jakamat",
  "Show more shared comics": "Näytä lisää jaettuja sarjakuvia",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Sarjakuvat kuuluvat tekijöilleen ja julkaisijoilleen. Avaa sarjakuvan kohdalta <strong>Lisää</strong> (…) nähdäksesi tekijän ja linkin alkuperäiselle sivulle.",
+ "Reading guide for {title}": "Lukuopas teokselle {title}",
+ "Reading guide": "Lukuopas",
+ "A gentle first read": "Helppo aloitus lukemiseen",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Toimituksen arvio: sopii aloittelijoille. Näytteessä on lyhyt arkipäiväinen lause, ”{sample}”, ja luvussa on {panels}.",
+ "One short chapter, about {time}": "Yksi lyhyt luku, noin {time}",
+ "Reading aids are available in the chapter": "Luvussa on saatavilla lukemisen apuvälineitä",
+ "Read the dialogue alongside the panel descriptions": "Lue vuoropuhelu yhdessä ruutujen kuvauksien kanssa",
+ "This sample is unavailable right now.": "Tämä näyte ei ole juuri nyt saatavilla.",
+ "Loading the first panel...": "Ladataan ensimmäistä ruutua...",
+ "Read this comic": "Lue tämä sarjakuva",
  "Your monthly plan could not be changed now. Please try again.": "Kuukausitilausta ei voitu muuttaa nyt. Yritä uudelleen.",
  "Monthly plan": "Kuukausitilaus",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Tilauksesi päättyy {date}. Sinulta ei veloiteta enempää, ja säilytät nykyiset muunnoksesi.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Valitse sarjakuvatiedostoja",
  "Direct HTTPS file URL": "Suora HTTPS-tiedosto-osoite",
  "Open file": "Avaa tiedosto",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Tiedostoja valmiina lähetettäväksi: {count} (JSON: {json}, kuvat: {images})",
  "Upload method": "Lataustapa",
  "PDF or images": "PDF tai kuvat",
  "Processed comic": "Käsitelty sarjakuva",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Valitse sarjakuva-arkisto tai käsitellyt tiedostot",
  "Choose a folder": "Valitse kansio",
  "Choose an archive or chapter files": "Valitse arkisto tai lukutiedostoja",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Tiedostoja valmiina lähetettäväksi: {count} (JSON: {json}, kuvat: {images})",
  "Share with other readers": "Jaa muiden lukijoiden kanssa",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Näyttää tämän sarjakuvan kaikille lukijoille (nimimerkkisi, tekijätiedot ja lähdelinkki näkyvät – sähköpostiasi ei näytetä koskaan). Voit poistaa latauksesi milloin vain, ja yhteisö voi ilmoittaa tekijänoikeus- tai turvallisuusongelmista.",
  "Sign in with Google to add comics.": "Kirjaudu sisään Googlella lisätäksesi sarjakuvia.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "Kissa tuulisena päivänä",
  "Momo’s Day": "Momon päivä",
  "Camping on the Mountain": "Telttailua vuorella",
- "Momo at the Café": "Momo kahvilassa",
- "{count} minutes": {
-  "other": "{count} minuuttia",
-  "one": "{count} minuutti"
- },
- "Reading guide for {title}": "Lukuopas teokselle {title}",
- "Reading guide": "Lukuopas",
- "A gentle first read": "Helppo aloitus lukemiseen",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Toimituksen arvio: sopii aloittelijoille. Näytteessä on lyhyt arkipäiväinen lause, ”{sample}”, ja luvussa on {panels}.",
- "One short chapter, about {time}": "Yksi lyhyt luku, noin {time}",
- "Reading aids are available in the chapter": "Luvussa on saatavilla lukemisen apuvälineitä",
- "Read the dialogue alongside the panel descriptions": "Lue vuoropuhelu yhdessä ruutujen kuvauksien kanssa",
- "This sample is unavailable right now.": "Tämä näyte ei ole juuri nyt saatavilla.",
- "Loading the first panel...": "Ladataan ensimmäistä ruutua...",
- "Read this comic": "Lue tämä sarjakuva"
+ "Momo at the Café": "Momo kahvilassa"
 }

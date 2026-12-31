@@ -235,6 +235,8 @@
  "About this chapter": "اس باب کے بارے میں",
  "Close": "بند کریں",
  "By {author}": "از {author}",
+ "Remember this layout for this comic": "اس کامک کے لیے یہ لے آؤٹ یاد رکھیں",
+ "Use my usual layout": "میرا عام لے آؤٹ استعمال کریں",
  "Letters: {letters}": "رسم الخط: {letters}",
  "Already read": "پہلے سے پڑھا ہوا",
  "Mark as read": "پڑھا ہوا نشان زد کریں",
@@ -461,6 +463,10 @@
   "one": "{count} باب",
   "other": "{count} ابواب"
  },
+ "{count} minutes": {
+  "other": "{count} منٹ",
+  "one": "{count} منٹ"
+ },
  "Looking for chapters. Found: {count}": "ابواب تلاش کیے جا رہے ہیں۔ ملے: {count}",
  "Could not look for chapters: {error}": "ابواب تلاش نہیں کیے جا سکے: {error}",
  "Chapters read: {read} of {count}": "پڑھے گئے ابواب: {count} میں سے {read}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "دیگر قارئین کے شیئر کردہ",
  "Show more shared comics": "مزید شیئر کردہ کامکس دکھائیں",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "کامکس اپنے مصنفین اور پبلشرز کی ملکیت ہیں۔ مصنف اور اصل صفحے کے لنک کے لیے کامک پر <strong>مزید</strong> (…) کھولیں۔",
+ "Reading guide for {title}": "برائے {title} مطالعہ گائیڈ",
+ "Reading guide": "مطالعہ گائیڈ",
+ "A gentle first read": "پہلی بار پڑھنے والوں کے لیے آسان",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "ادارتی اندازہ: مبتدیوں کے لیے موزوں۔ نمونے میں ایک مختصر روزمرہ جملہ، ”{sample}“ استعمال ہوا ہے، اور باب میں {panels} ہیں۔",
+ "One short chapter, about {time}": "ایک مختصر باب، تقریباً {time}",
+ "Reading aids are available in the chapter": "باب میں مطالعے کی معاونت دستیاب ہے",
+ "Read the dialogue alongside the panel descriptions": "مکالموں کے ساتھ پینل کی تفصیل بھی پڑھیں",
+ "This sample is unavailable right now.": "یہ نمونہ فی الحال دستیاب نہیں ہے۔",
+ "Loading the first panel...": "پہلا پینل لوڈ ہو رہا ہے...",
+ "Read this comic": "یہ کامک پڑھیں",
  "Your monthly plan could not be changed now. Please try again.": "اس وقت آپ کا ماہانہ پلان تبدیل نہیں کیا جا سکا۔ براہِ کرم دوبارہ کوشش کریں۔",
  "Monthly plan": "ماہانہ پلان",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "آپ کا پلان {date} کو ختم ہو جائے گا۔ آپ کو مزید کچھ ادا نہیں کرنا ہوگا، اور آپ کی تبدیلیاں محفوظ رہیں گی۔",
@@ -624,6 +640,7 @@
  "Choose comic files": "کامک فائلیں منتخب کریں",
  "Direct HTTPS file URL": "براہِ راست HTTPS فائل کا URL",
  "Open file": "فائل کھولیں",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "اپ لوڈ کے لیے تیار فائلیں: {count} (JSON: {json}، تصاویر: {images})",
  "Upload method": "اپ لوڈ کا طریقہ",
  "PDF or images": "PDF یا تصاویر",
  "Processed comic": "پروسیس شدہ کامک",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "کامک آرکائیو یا پروسیس شدہ فائلیں منتخب کریں",
  "Choose a folder": "فولڈر منتخب کریں",
  "Choose an archive or chapter files": "آرکائیو یا ابواب کی فائلیں منتخب کریں",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "اپ لوڈ کے لیے تیار فائلیں: {count} (JSON: {json}، تصاویر: {images})",
  "Share with other readers": "دیگر قارئین کے ساتھ شیئر کریں",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "یہ کامک ہر قاری کو دکھاتا ہے (آپ کے نام، اصل تخلیق کار کے کریڈٹ اور سورس کے لنک کے ساتھ — آپ کا ای میل کبھی ظاہر نہیں کیا جاتا)۔ آپ اپنی اپ لوڈ کردہ فائل کسی بھی وقت حذف کر سکتے ہیں، اور برادری کے ارکان کاپی رائٹ یا حفاظتی مسائل کی اطلاع دے سکتے ہیں۔",
  "Sign in with Google to add comics.": "کامکس شامل کرنے کے لیے Google سے سائن ان کریں۔",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "ہوا کے دن بلی",
  "Momo’s Day": "مومو کا دن",
  "Camping on the Mountain": "پہاڑ پر کیمپنگ",
- "Momo at the Café": "مومو کافے میں",
- "{count} minutes": {
-  "other": "{count} منٹ",
-  "one": "{count} منٹ"
- },
- "Reading guide for {title}": "برائے {title} مطالعہ گائیڈ",
- "Reading guide": "مطالعہ گائیڈ",
- "A gentle first read": "پہلی بار پڑھنے والوں کے لیے آسان",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "ادارتی اندازہ: مبتدیوں کے لیے موزوں۔ نمونے میں ایک مختصر روزمرہ جملہ، ”{sample}“ استعمال ہوا ہے، اور باب میں {panels} ہیں۔",
- "One short chapter, about {time}": "ایک مختصر باب، تقریباً {time}",
- "Reading aids are available in the chapter": "باب میں مطالعے کی معاونت دستیاب ہے",
- "Read the dialogue alongside the panel descriptions": "مکالموں کے ساتھ پینل کی تفصیل بھی پڑھیں",
- "This sample is unavailable right now.": "یہ نمونہ فی الحال دستیاب نہیں ہے۔",
- "Loading the first panel...": "پہلا پینل لوڈ ہو رہا ہے...",
- "Read this comic": "یہ کامک پڑھیں"
+ "Momo at the Café": "مومو کافے میں"
 }

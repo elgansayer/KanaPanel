@@ -235,6 +235,8 @@
  "About this chapter": "د دې څپرکي په اړه",
  "Close": "بندول",
  "By {author}": "د {author} لخوا",
+ "Remember this layout for this comic": "د دې کامیک لپاره دا ترتیب په یاد وساتئ",
+ "Use my usual layout": "زما عادي بڼه وکاروئ",
  "Letters: {letters}": "توري: {letters}",
  "Already read": "لوستل شوی",
  "Mark as read": "د لوستل شوي په توګه نښه کړئ",
@@ -461,6 +463,10 @@
   "one": "{count} څپرکی",
   "other": "{count} څپرکي"
  },
+ "{count} minutes": {
+  "other": "{count} دقیقې",
+  "one": "{count} دقیقه"
+ },
  "Looking for chapters. Found: {count}": "د څپرکو لټون روان دی. وموندل شول: {count}",
  "Could not look for chapters: {error}": "د څپرکو لټون ونه شو: {error}",
  "Chapters read: {read} of {count}": "لوستل شوي څپرکي: له {count} څخه {read}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "د نورو لوستونکو لخوا شریک شوي",
  "Show more shared comics": "نور شریک شوي کامیکونه وښایه",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "کامیکونه د هغوی د لیکوالانو او خپروونکو دي. د لیکوال او اصلي مخ ته د تړوني لپاره په کامیک کې <strong>نور</strong> (…) پرانیزئ.",
+ "Reading guide for {title}": "د {title} د لوستلو لارښود",
+ "Reading guide": "د لوستلو لارښود",
+ "A gentle first read": "د پیل لپاره یو اسانه لوست",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "د کتنپلاوي اټکل: د نویو زده کوونکو لپاره اسانه. په بېلګه کې یوه لنډه ورځنۍ جمله کارول شوې، «{sample}»، او څپرکی {panels} لري.",
+ "One short chapter, about {time}": "یو لنډ څپرکی، شاوخوا {time}",
+ "Reading aids are available in the chapter": "په څپرکي کې د لوستلو مرستندویه وسایل شته",
+ "Read the dialogue alongside the panel descriptions": "خبرې اترې د پینل له تشریحاتو سره یوځای ولولئ",
+ "This sample is unavailable right now.": "دا بېلګه دا مهال شتون نلري.",
+ "Loading the first panel...": "لومړی پینل راښکته کیږي...",
+ "Read this comic": "دا کامیک ولولئ",
  "Your monthly plan could not be changed now. Please try again.": "ستاسو میاشتنۍ بڼه اوس نه شي بدلېدلی. مهرباني وکړئ بیا هڅه وکړئ.",
  "Monthly plan": "میاشتنی پلان",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "ستاسو پلان په {date} پای ته رسیږي. تاسو نور هیڅ نه ورکوئ، او خپل شته بدلول له ځان سره ساتئ.",
@@ -624,6 +640,7 @@
  "Choose comic files": "د کامیک فایلونه وټاکئ",
  "Direct HTTPS file URL": "مستقیم HTTPS فایل لینک",
  "Open file": "فایل پرانیستل",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "د پورته کولو لپاره چمتو فایلونه: {count} (JSON: {json}، انځورونه: {images})",
  "Upload method": "د پورته کولو لاره",
  "PDF or images": "PDF یا انځورونه",
  "Processed comic": "چمتو شوی کامیک",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "د کامیک آرشیف یا پروسس شوې دوتنې وټاکئ",
  "Choose a folder": "یو فولډر وټاکئ",
  "Choose an archive or chapter files": "یو آرشیف یا د څپرکو فایلونه وټاکئ",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "د پورته کولو لپاره چمتو فایلونه: {count} (JSON: {json}، انځورونه: {images})",
  "Share with other readers": "له نورو لوستونکو سره شریکول",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "دا کامیک هر لوستونکي ته ښيي (ستاسو د ښودلو نوم، د اصلي جوړوونکي نوم، او د سرچینې لینک سره — ستاسو برېښنالیک هېڅکله نه ښودل کېږي). تاسو کولی شئ خپله پورته شوې بڼه هر وخت ړنګه کړئ، او د ټولنې غړي کولی شي د کاپي حق یا خوندیتوب ستونزې راپور کړي.",
  "Sign in with Google to add comics.": "د کامیکونو زیاتولو لپاره په Google ننوځئ.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "پیشو په باد لرونکې ورځ کې",
  "Momo’s Day": "د مومو ورځ",
  "Camping on the Mountain": "په غره کې خېمه وهل",
- "Momo at the Café": "مومو په کافه کې",
- "{count} minutes": {
-  "other": "{count} دقیقې",
-  "one": "{count} دقیقه"
- },
- "Reading guide for {title}": "د {title} د لوستلو لارښود",
- "Reading guide": "د لوستلو لارښود",
- "A gentle first read": "د پیل لپاره یو اسانه لوست",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "د کتنپلاوي اټکل: د نویو زده کوونکو لپاره اسانه. په بېلګه کې یوه لنډه ورځنۍ جمله کارول شوې، «{sample}»، او څپرکی {panels} لري.",
- "One short chapter, about {time}": "یو لنډ څپرکی، شاوخوا {time}",
- "Reading aids are available in the chapter": "په څپرکي کې د لوستلو مرستندویه وسایل شته",
- "Read the dialogue alongside the panel descriptions": "خبرې اترې د پینل له تشریحاتو سره یوځای ولولئ",
- "This sample is unavailable right now.": "دا بېلګه دا مهال شتون نلري.",
- "Loading the first panel...": "لومړی پینل راښکته کیږي...",
- "Read this comic": "دا کامیک ولولئ"
+ "Momo at the Café": "مومو په کافه کې"
 }

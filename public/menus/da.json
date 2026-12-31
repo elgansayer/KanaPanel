@@ -235,6 +235,8 @@
  "About this chapter": "Om dette kapitel",
  "Close": "Luk",
  "By {author}": "Af {author}",
+ "Remember this layout for this comic": "Husk dette layout til denne tegneserie",
+ "Use my usual layout": "Brug mit sædvanlige layout",
  "Letters: {letters}": "Skrift: {letters}",
  "Already read": "Allerede læst",
  "Mark as read": "Markér som læst",
@@ -461,6 +463,10 @@
   "one": "{count} kapitel",
   "other": "{count} kapitler"
  },
+ "{count} minutes": {
+  "other": "{count} minutter",
+  "one": "{count} minut"
+ },
  "Looking for chapters. Found: {count}": "Søger efter kapitler. Fundet: {count}",
  "Could not look for chapters: {error}": "Kunne ikke søge efter kapitler: {error}",
  "Chapters read: {read} of {count}": "Læste kapitler: {read} af {count}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Delt af andre læsere",
  "Show more shared comics": "Vis flere delte tegneserier",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Tegneserier tilhører deres forfattere og udgivere. Åbn <strong>Mere</strong> (…) på en tegneserie for forfatter og link til den oprindelige side.",
+ "Reading guide for {title}": "Læsevejledning til {title}",
+ "Reading guide": "Læsevejledning",
+ "A gentle first read": "En god begyndelse",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Redaktionens vurdering: velegnet til begyndere. Prøven bruger en kort hverdagsreplik, »{sample}«, og kapitlet har {panels}.",
+ "One short chapter, about {time}": "Et kort kapitel, cirka {time}",
+ "Reading aids are available in the chapter": "Læsehjælp er tilgængelig i kapitlet",
+ "Read the dialogue alongside the panel descriptions": "Læs dialogen sammen med billedbeskrivelserne",
+ "This sample is unavailable right now.": "Denne smagsprøve er ikke tilgængelig lige nu.",
+ "Loading the first panel...": "Henter det første billede...",
+ "Read this comic": "Læs denne tegneserie",
  "Your monthly plan could not be changed now. Please try again.": "Dit månedlige abonnement kunne ikke ændres lige nu. Prøv venligst igen.",
  "Monthly plan": "Månedligt abonnement",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Dit abonnement udløber den {date}. Du betaler ikke mere, og du beholder de konverteringer, du har.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Vælg tegneseriefiler",
  "Direct HTTPS file URL": "Direkte HTTPS-filadresse",
  "Open file": "Åbn fil",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Filer klar til overførsel: {count} (JSON: {json}, billeder: {images})",
  "Upload method": "Uploadmetode",
  "PDF or images": "PDF eller billeder",
  "Processed comic": "Behandlet tegneserie",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Vælg et tegneseriearkiv eller behandlede filer",
  "Choose a folder": "Vælg en mappe",
  "Choose an archive or chapter files": "Vælg et arkiv eller kapitelfiler",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Filer klar til overførsel: {count} (JSON: {json}, billeder: {images})",
  "Share with other readers": "Del med andre læsere",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Viser denne tegneserie til alle læsere (med dit viste navn, kreditering af den oprindelige skaber og kildelink – din e-mailadresse vises aldrig). Du kan til enhver tid slette det, du selv har lagt op, og brugere kan anmelde ophavsret eller bekymringer om indholdet.",
  "Sign in with Google to add comics.": "Log ind med Google for at tilføje tegneserier.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "Katten på en blæsevejrsdag",
  "Momo’s Day": "Momos dag",
  "Camping on the Mountain": "Lejrliv på bjerget",
- "Momo at the Café": "Momo på caféen",
- "{count} minutes": {
-  "other": "{count} minutter",
-  "one": "{count} minut"
- },
- "Reading guide for {title}": "Læsevejledning til {title}",
- "Reading guide": "Læsevejledning",
- "A gentle first read": "En god begyndelse",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Redaktionens vurdering: velegnet til begyndere. Prøven bruger en kort hverdagsreplik, »{sample}«, og kapitlet har {panels}.",
- "One short chapter, about {time}": "Et kort kapitel, cirka {time}",
- "Reading aids are available in the chapter": "Læsehjælp er tilgængelig i kapitlet",
- "Read the dialogue alongside the panel descriptions": "Læs dialogen sammen med billedbeskrivelserne",
- "This sample is unavailable right now.": "Denne smagsprøve er ikke tilgængelig lige nu.",
- "Loading the first panel...": "Henter det første billede...",
- "Read this comic": "Læs denne tegneserie"
+ "Momo at the Café": "Momo på caféen"
 }

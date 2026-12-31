@@ -235,6 +235,8 @@
  "About this chapter": "Mayelana nalesi sahluko",
  "Close": "Vala",
  "By {author}": "Ibhalwe ngu-{author}",
+ "Remember this layout for this comic": "Khumbula lesi sakhiwo saleli hlaya",
+ "Use my usual layout": "Sebenzisa isakhiwo sami esijwayelekile",
  "Letters: {letters}": "Izinhlamvu zombhalo: {letters}",
  "Already read": "Kufundiwe kakade",
  "Mark as read": "Maka njengokufundiwe",
@@ -461,6 +463,10 @@
   "one": "Isahluko esingu-{count}",
   "other": "Izahluko ezingu-{count}"
  },
+ "{count} minutes": {
+  "one": "Iminithi elingu-{count}",
+  "other": "Amaminithi angu-{count}"
+ },
  "Looking for chapters. Found: {count}": "Ithungatha izahluko. Kutholwe: {count}",
  "Could not look for chapters: {error}": "Yehlulekile ukuthungatha izahluko: {error}",
  "Chapters read: {read} of {count}": "Izahluko ezifundiwe: {read} kwezingu-{count}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Abiwe abanye abafundi",
  "Show more shared comics": "Bonisa amanye amahlaya abiwe",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Amahlaya angawabalobi nabashicileli bawo. Vula u-<strong>Okuningi</strong> (…) ehlayeni ukuze ubone umlobi walo nesixhumanisi sekhasi langempela.",
+ "Reading guide for {title}": "Umhlahlandlela wokufunda we-{title}",
+ "Reading guide": "Umhlahlandlela wokufunda",
+ "A gentle first read": "Ukufunda kokuqala okulula",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Ukuhlaziya komhleli: kulungele abaqalayo. Isampula lisebenzisa umusho omfushane wansuku zonke, “{sample}”, futhi isahluko sinezithombe eziyi-{panels}.",
+ "One short chapter, about {time}": "Isahluko esisodwa esifushane, cishe {time}",
+ "Reading aids are available in the chapter": "Izinsiza-kufunda ziyatholakala kulesi sahluko",
+ "Read the dialogue alongside the panel descriptions": "Funda inkhulumomphendvulwano kanye nezincazelo zezithombe",
+ "This sample is unavailable right now.": "Lesi sampula asitholakali okwamanje.",
+ "Loading the first panel...": "Kulayishwa isithombe sokuqala...",
+ "Read this comic": "Funda lawa mahlaya",
  "Your monthly plan could not be changed now. Please try again.": "Uhlelo lwakho lwenyanga alukwazanga ukushintshwa manje. Sicela uzame futhi.",
  "Monthly plan": "Uhlelo lwenyanga",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Uhlelo lwakho luphela ngo-{date}. Awukhokhi lutho olunye, futhi ugcina ukuguqulwa onakho.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Khetha amafayela ehlaya",
  "Direct HTTPS file URL": "I-URL eqondile ye-HTTPS yefayela",
  "Open file": "Vula ifayela",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Amafayela alungele ukufakwa: {count} (i-JSON: {json}, izithombe: {images})",
  "Upload method": "Indlela yokulayisha",
  "PDF or images": "I-PDF noma izithombe",
  "Processed comic": "Amahlaya acutshunguliwe",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Khetha ingobo yomlando yamahlaya noma amafayela aseqediwe",
  "Choose a folder": "Khetha ifolda",
  "Choose an archive or chapter files": "Khetha ingobo yomlando noma amafayela ezahluko",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Amafayela alungele ukufakwa: {count} (i-JSON: {json}, izithombe: {images})",
  "Share with other readers": "Yabelana nabanye abafundi",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Ibonisa leli hlaya kubo bonke abafundi (inegama lakho lokubonisa, igama lomdali wokuqala, nesixhumanisi somthombo — i-imeyili yakho ayiveziwe neze). Ungasusa okufakile noma nini, futhi amalungu omphakathi angabika izinkinga ze-copyright noma zokuphepha.",
  "Sign in with Google to add comics.": "Ngena ngemvume nge-Google ukuze ungeze amahlaya.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "Ikati Losuku Lomoya",
  "Momo’s Day": "Usuku Luka-Momo",
  "Camping on the Mountain": "Ukukhempa Entabeni",
- "Momo at the Café": "UMomo eKafé",
- "{count} minutes": {
-  "one": "Iminithi elingu-{count}",
-  "other": "Amaminithi angu-{count}"
- },
- "Reading guide for {title}": "Umhlahlandlela wokufunda we-{title}",
- "Reading guide": "Umhlahlandlela wokufunda",
- "A gentle first read": "Ukufunda kokuqala okulula",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Ukuhlaziya komhleli: kulungele abaqalayo. Isampula lisebenzisa umusho omfushane wansuku zonke, “{sample}”, futhi isahluko sinezithombe eziyi-{panels}.",
- "One short chapter, about {time}": "Isahluko esisodwa esifushane, cishe {time}",
- "Reading aids are available in the chapter": "Izinsiza-kufunda ziyatholakala kulesi sahluko",
- "Read the dialogue alongside the panel descriptions": "Funda inkhulumomphendvulwano kanye nezincazelo zezithombe",
- "This sample is unavailable right now.": "Lesi sampula asitholakali okwamanje.",
- "Loading the first panel...": "Kulayishwa isithombe sokuqala...",
- "Read this comic": "Funda lawa mahlaya"
+ "Momo at the Café": "UMomo eKafé"
 }

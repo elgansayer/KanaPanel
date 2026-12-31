@@ -235,6 +235,8 @@
  "About this chapter": "Bu fəsil haqqında",
  "Close": "Bağlayın",
  "By {author}": "Müəllif: {author}",
+ "Remember this layout for this comic": "Bu komiks üçün bu düzülüşü yadda saxla",
+ "Use my usual layout": "Həmişəki düzülüşümdən istifadə et",
  "Letters: {letters}": "Hərflər: {letters}",
  "Already read": "Artıq oxunub",
  "Mark as read": "Oxunmuş kimi qeyd edin",
@@ -461,6 +463,10 @@
   "one": "{count} fəsil",
   "other": "{count} fəsil"
  },
+ "{count} minutes": {
+  "other": "{count} dəqiqə",
+  "one": "{count} dəqiqə"
+ },
  "Looking for chapters. Found: {count}": "Fəsillər axtarılır. Tapıldı: {count}",
  "Could not look for chapters: {error}": "Fəsilləri axtarmaq mümkün olmadı: {error}",
  "Chapters read: {read} of {count}": "Oxunmuş fəsillər: {read} / {count}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Digər oxucuların paylaşdıqları",
  "Show more shared comics": "Daha çox paylaşılan komiks göstər",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Komikslər müəlliflərinə və naşirlərinə məxsusdur. Müəllifi və əsl səhifəyə keçidi görmək üçün komiksdəki <strong>Daha çox</strong> (…) düyməsinə toxunun.",
+ "Reading guide for {title}": "«{title}» üçün oxuma bələdçisi",
+ "Reading guide": "Oxuma bələdçisi",
+ "A gentle first read": "İlk oxu üçün asan seçim",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Redaksiya rəyi: yeni başlayanlar üçün uyğundur. Nümunədə qısa, gündəlik bir cümlə işlənir: «{sample}» və fəsildə {panels} var.",
+ "One short chapter, about {time}": "Bir qısa fəsil, təxminən {time}",
+ "Reading aids are available in the chapter": "Fəsildə oxuma köməkçiləri mövcuddur",
+ "Read the dialogue alongside the panel descriptions": "Dialoqu kadr təsvirləri ilə yanaşı oxuyun",
+ "This sample is unavailable right now.": "Bu nümunə hazırda əlçatan deyil.",
+ "Loading the first panel...": "İlk kadr yüklənir...",
+ "Read this comic": "Bu komiksi oxu",
  "Your monthly plan could not be changed now. Please try again.": "Aylıq planınızı indi dəyişmək olmadı. Zəhmət olmasa, yenidən cəhd edin.",
  "Monthly plan": "Aylıq plan",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Planınız {date} tarixində bitir. Əlavə heç nə ödəmirsiniz və mövcud çevirmələriniz sizdə qalır.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Komiks fayllarını seçin",
  "Direct HTTPS file URL": "Birbaşa HTTPS fayl linki",
  "Open file": "Faylı açın",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Yüklənməyə hazır fayllar: {count} (JSON: {json}, şəkillər: {images})",
  "Upload method": "Yükləmə üsulu",
  "PDF or images": "PDF və ya şəkillər",
  "Processed comic": "Hazırlanmış komiks",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Komiks arxivini və ya emal edilmiş faylları seçin",
  "Choose a folder": "Qovluq seçin",
  "Choose an archive or chapter files": "Arxiv və ya fəsil fayllarını seçin",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Yüklənməyə hazır fayllar: {count} (JSON: {json}, şəkillər: {images})",
  "Share with other readers": "Digər oxucularla bölüş",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Bu komiksi bütün oxuculara göstərir (adınız, müəllifə istinad və mənbə keçidi ilə birlikdə — e-poçtunuz heç vaxt göstərilmir). Yüklədiyiniz komiksi istənilən vaxt silə bilərsiniz və digər istifadəçilər müəllif hüququ və ya təhlükəsizlik problemlərini bildirə bilərlər.",
  "Sign in with Google to add comics.": "Komiks əlavə etmək üçün Google ilə daxil olun.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "Küləkli gündə pişik",
  "Momo’s Day": "Momonun bir günü",
  "Camping on the Mountain": "Dağda düşərgə",
- "Momo at the Café": "Momo kafedə",
- "{count} minutes": {
-  "other": "{count} dəqiqə",
-  "one": "{count} dəqiqə"
- },
- "Reading guide for {title}": "«{title}» üçün oxuma bələdçisi",
- "Reading guide": "Oxuma bələdçisi",
- "A gentle first read": "İlk oxu üçün asan seçim",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Redaksiya rəyi: yeni başlayanlar üçün uyğundur. Nümunədə qısa, gündəlik bir cümlə işlənir: «{sample}» və fəsildə {panels} var.",
- "One short chapter, about {time}": "Bir qısa fəsil, təxminən {time}",
- "Reading aids are available in the chapter": "Fəsildə oxuma köməkçiləri mövcuddur",
- "Read the dialogue alongside the panel descriptions": "Dialoqu kadr təsvirləri ilə yanaşı oxuyun",
- "This sample is unavailable right now.": "Bu nümunə hazırda əlçatan deyil.",
- "Loading the first panel...": "İlk kadr yüklənir...",
- "Read this comic": "Bu komiksi oxu"
+ "Momo at the Café": "Momo kafedə"
 }

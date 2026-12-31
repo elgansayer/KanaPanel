@@ -235,6 +235,8 @@
  "About this chapter": "Tungkol sa kabanatang ito",
  "Close": "Isara",
  "By {author}": "Gawa ni {author}",
+ "Remember this layout for this comic": "Tandaan ang layout na ito para sa komiks na ito",
+ "Use my usual layout": "Gamitin ang aking karaniwang layout",
  "Letters: {letters}": "Titik: {letters}",
  "Already read": "Nasaulo na",
  "Mark as read": "Markahan bilang nabasa na",
@@ -461,6 +463,10 @@
   "one": "{count} kabanata",
   "other": "{count} na kabanata"
  },
+ "{count} minutes": {
+  "one": "{count} minuto",
+  "other": "{count} na minuto"
+ },
  "Looking for chapters. Found: {count}": "Naghahanap ng mga kabanata. Nahanap: {count}",
  "Could not look for chapters: {error}": "Hindi mahanap ang mga kabanata: {error}",
  "Chapters read: {read} of {count}": "Nabasa nang kabanata: {read} sa {count}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Ibinahagi ng ibang mga mambabasa",
  "Show more shared comics": "Magpakita pa ng ibinahaging komiks",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Pag-aari ng mga may-akda at publisher ang mga komiks. Buksan ang <strong>Higit pa</strong> (…) sa isang komiks para sa may-akda nito at link sa orihinal na pahina.",
+ "Reading guide for {title}": "Gabay sa pagbabasa para sa {title}",
+ "Reading guide": "Gabay sa pagbabasa",
+ "A gentle first read": "Madaling unang basahin",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Tantiya ng patnugot: madali para sa nagsisimula. Gumagamit ang sampol ng maikling pang-araw-araw na linya, “{sample}”, at may {panels} ang kabanata.",
+ "One short chapter, about {time}": "Isang maikling kabanata, humigit-kumulang {time}",
+ "Reading aids are available in the chapter": "May mga tulong sa pagbabasa sa kabanata",
+ "Read the dialogue alongside the panel descriptions": "Basahin ang diyalogo kasabay ng mga paglalarawan ng bawat panel",
+ "This sample is unavailable right now.": "Hindi available ang sampol na ito ngayon.",
+ "Loading the first panel...": "Ikinakarga ang unang panel...",
+ "Read this comic": "Basahin ang komiks na ito",
  "Your monthly plan could not be changed now. Please try again.": "Hindi mabago ang iyong buwanang plano ngayon. Pakisubukang muli.",
  "Monthly plan": "Buwanang plano",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Magtatapos ang iyong plano sa {date}. Wala ka nang babayaran pa, at mananatili sa iyo ang mga conversion na mayroon ka.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Pumili ng mga file ng komiks",
  "Direct HTTPS file URL": "Direktang HTTPS URL ng file",
  "Open file": "Buksan ang file",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Mga file na handa nang i-upload: {count} (JSON: {json}, mga larawan: {images})",
  "Upload method": "Paraan ng pag-upload",
  "PDF or images": "PDF o mga larawan",
  "Processed comic": "Naprosesong komiks",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Pumili ng archive ng komiks o mga naprosesong file",
  "Choose a folder": "Pumili ng folder",
  "Choose an archive or chapter files": "Pumili ng archive o mga file ng kabanata",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Mga file na handa nang i-upload: {count} (JSON: {json}, mga larawan: {images})",
  "Share with other readers": "Ibahagi sa iba pang mambabasa",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Ipinapakita ang komiks na ito sa bawat mambabasa (kasama ang iyong display name, kredito sa orihinal na may-akda, at link sa pinagmulan — hindi kailanman ipapakita ang iyong email). Maaari mong burahin ang sarili mong upload anumang oras, at maaaring mag-ulat ang komunidad ng mga isyu sa karapatang-ari o kaligtasan.",
  "Sign in with Google to add comics.": "Mag-sign in gamit ang Google upang magdagdag ng mga komiks.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "Ang Pusa sa Mahanging Araw",
  "Momo’s Day": "Ang Araw ni Momo",
  "Camping on the Mountain": "Pagka-camping sa Bundok",
- "Momo at the Café": "Si Momo sa Kapehan",
- "{count} minutes": {
-  "one": "{count} minuto",
-  "other": "{count} na minuto"
- },
- "Reading guide for {title}": "Gabay sa pagbabasa para sa {title}",
- "Reading guide": "Gabay sa pagbabasa",
- "A gentle first read": "Madaling unang basahin",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Tantiya ng patnugot: madali para sa nagsisimula. Gumagamit ang sampol ng maikling pang-araw-araw na linya, “{sample}”, at may {panels} ang kabanata.",
- "One short chapter, about {time}": "Isang maikling kabanata, humigit-kumulang {time}",
- "Reading aids are available in the chapter": "May mga tulong sa pagbabasa sa kabanata",
- "Read the dialogue alongside the panel descriptions": "Basahin ang diyalogo kasabay ng mga paglalarawan ng bawat panel",
- "This sample is unavailable right now.": "Hindi available ang sampol na ito ngayon.",
- "Loading the first panel...": "Ikinakarga ang unang panel...",
- "Read this comic": "Basahin ang komiks na ito"
+ "Momo at the Café": "Si Momo sa Kapehan"
 }

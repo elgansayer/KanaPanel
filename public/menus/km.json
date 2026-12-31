@@ -232,6 +232,8 @@
  "About this chapter": "អំពីជំពូកនេះ",
  "Close": "បិទ",
  "By {author}": "ដោយ {author}",
+ "Remember this layout for this comic": "ចងចាំប្លង់នេះសម្រាប់រឿងកំប្លែងនេះ",
+ "Use my usual layout": "ប្រើប្លង់ធម្មតារបស់ខ្ញុំ",
  "Letters: {letters}": "តួអក្សរ៖ {letters}",
  "Already read": "បានអានរួច",
  "Mark as read": "សម្គាល់ថាបានអាន",
@@ -454,6 +456,9 @@
  "{count} chapters": {
   "other": "{count} ជំពូក"
  },
+ "{count} minutes": {
+  "other": "{count} នាទី"
+ },
  "Looking for chapters. Found: {count}": "កំពុងស្វែងរកជំពូក។ រកឃើញ៖ {count}",
  "Could not look for chapters: {error}": "មិនអាចស្វែងរកជំពូកបានទេ៖ {error}",
  "Chapters read: {read} of {count}": "ជំពូកដែលបានអាន៖ {read} ក្នុងចំណោម {count}",
@@ -466,6 +471,16 @@
  "Shared by other readers": "ចែករំលែកដោយអ្នកអានផ្សេងទៀត",
  "Show more shared comics": "បង្ហាញរឿងកំប្លែងដែលបានចែករំលែកបន្ថែម",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "រឿងកំប្លែងជាកម្មសិទ្ធិរបស់អ្នកនិពន្ធ និងអ្នកបោះពុម្ពផ្សាយ។ បើក <strong>ច្រើនទៀត</strong> (…) លើរឿងកំប្លែង ដើម្បីមើលអ្នកនិពន្ធ និងតំណទៅកាន់ទំព័រដើម។",
+ "Reading guide for {title}": "ការណែនាំអំពីការអានសម្រាប់ {title}",
+ "Reading guide": "ការណែនាំអំពីការអាន",
+ "A gentle first read": "ការអានដំបូងដ៏ងាយស្រួល",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "ការវាយតម្លៃរបស់អ្នកកែសម្រួល៖ សមស្របសម្រាប់អ្នកចាប់ផ្តើមដំបូង។ គំរូនេះប្រើប្រយោគប្រចាំថ្ងៃខ្លីៗ “{sample}” ហើយជំពូកនេះមាន {panels}។",
+ "One short chapter, about {time}": "ជំពូកខ្លីមួយ ប្រហែល {time}",
+ "Reading aids are available in the chapter": "ជំនួយក្នុងការអានមាននៅក្នុងជំពូកនេះ",
+ "Read the dialogue alongside the panel descriptions": "អានការសន្ទនាទន្ទឹមនឹងការពិពណ៌នាអំពីផ្ទាំង",
+ "This sample is unavailable right now.": "គំរូនេះមិនមាននៅពេលនេះទេ។",
+ "Loading the first panel...": "កំពុងផ្ទុកផ្ទាំងដំបូង...",
+ "Read this comic": "អានរឿងកំប្លែងនេះ",
  "Your monthly plan could not be changed now. Please try again.": "មិនអាចផ្លាស់ប្តូរកញ្ចប់ប្រចាំខែរបស់អ្នកបានទេនៅពេលនេះ។ សូមព្យាយាមម្តងទៀត។",
  "Monthly plan": "កញ្ចប់ប្រចាំខែ",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "កញ្ចប់របស់អ្នកនឹងផុតកំណត់នៅថ្ងៃទី {date}។ អ្នកមិនបាច់បង់ប្រាក់បន្ថែមទេ ហើយនៅតែអាចរក្សាទុកការបម្លែងដែលអ្នកមានដដែល។",
@@ -617,6 +632,7 @@
  "Choose comic files": "ជ្រើសរើសឯកសាររឿងកំប្លែង",
  "Direct HTTPS file URL": "តំណភ្ជាប់ឯកសារ HTTPS ផ្ទាល់",
  "Open file": "បើកឯកសារ",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "ឯកសាររួចរាល់សម្រាប់បង្ហោះ៖ {count} (JSON៖ {json}, រូបភាព៖ {images})",
  "Upload method": "វិធីបង្ហោះ",
  "PDF or images": "PDF ឬរូបភាព",
  "Processed comic": "រឿងកំប្លែងដែលបានដំណើរការរួច",
@@ -664,7 +680,6 @@
  "Select a comic archive or processed files": "ជ្រើសរើសកញ្ចប់ឯកសាររឿងកំប្លែង ឬឯកសារដែលបានដំណើរការរួច",
  "Choose a folder": "ជ្រើសរើសថត",
  "Choose an archive or chapter files": "ជ្រើសរើសបណ្ណសារ ឬឯកសារជំពូក",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "ឯកសាររួចរាល់សម្រាប់បង្ហោះ៖ {count} (JSON៖ {json}, រូបភាព៖ {images})",
  "Share with other readers": "ចែករំលែកជាមួយអ្នកអានដទៃទៀត",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "បង្ហាញរឿងកំប្លែងនេះទៅកាន់អ្នកអានគ្រប់គ្នា (រួមជាមួយឈ្មោះបង្ហាញរបស់អ្នក ការបញ្ជាក់ម្ចាស់ដើម និងតំណប្រភព — មិនបង្ហាញអ៊ីមែលរបស់អ្នកឡើយ)។ អ្នកអាចលុបអ្វីដែលបានបង្ហោះនៅពេលណាក៏បាន ហើយសមាជិកសហគមន៍អាចរាយការណ៍អំពីបញ្ហាកម្មសិទ្ធិបញ្ញា ឬសុវត្ថិភាព។",
  "Sign in with Google to add comics.": "ចូលគណនីជាមួយ Google ដើម្បីបន្ថែមរឿងកំប្លែង។",
@@ -994,18 +1009,5 @@
  "The Cat on a Windy Day": "ឆ្មានៅថ្ងៃដែលមានខ្យល់ខ្លាំង",
  "Momo’s Day": "មួយថ្ងៃរបស់ម៉ូម៉ូ",
  "Camping on the Mountain": "ការបោះតង់នៅលើភ្នំ",
- "Momo at the Café": "ម៉ូម៉ូ នៅកាហ្វេ",
- "{count} minutes": {
-  "other": "{count} នាទី"
- },
- "Reading guide for {title}": "ការណែនាំអំពីការអានសម្រាប់ {title}",
- "Reading guide": "ការណែនាំអំពីការអាន",
- "A gentle first read": "ការអានដំបូងដ៏ងាយស្រួល",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "ការវាយតម្លៃរបស់អ្នកកែសម្រួល៖ សមស្របសម្រាប់អ្នកចាប់ផ្តើមដំបូង។ គំរូនេះប្រើប្រយោគប្រចាំថ្ងៃខ្លីៗ “{sample}” ហើយជំពូកនេះមាន {panels}។",
- "One short chapter, about {time}": "ជំពូកខ្លីមួយ ប្រហែល {time}",
- "Reading aids are available in the chapter": "ជំនួយក្នុងការអានមាននៅក្នុងជំពូកនេះ",
- "Read the dialogue alongside the panel descriptions": "អានការសន្ទនាទន្ទឹមនឹងការពិពណ៌នាអំពីផ្ទាំង",
- "This sample is unavailable right now.": "គំរូនេះមិនមាននៅពេលនេះទេ។",
- "Loading the first panel...": "កំពុងផ្ទុកផ្ទាំងដំបូង...",
- "Read this comic": "អានរឿងកំប្លែងនេះ"
+ "Momo at the Café": "ម៉ូម៉ូ នៅកាហ្វេ"
 }

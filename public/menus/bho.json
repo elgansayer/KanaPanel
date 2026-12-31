@@ -235,6 +235,8 @@
  "About this chapter": "ई अध्याय के बारे में",
  "Close": "बंद करीं",
  "By {author}": "{author} द्वारा",
+ "Remember this layout for this comic": "एह कॉमिक खातिर ई लेआउट याद रखीं",
+ "Use my usual layout": "हमार आम लेआउट इस्तेमाल करीं",
  "Letters: {letters}": "अक्षर: {letters}",
  "Already read": "पढ़ल जा चुकल बा",
  "Mark as read": "पढ़ल के निशान लगाईं",
@@ -461,6 +463,10 @@
   "one": "{count} अध्याय",
   "other": "{count} अध्याय"
  },
+ "{count} minutes": {
+  "one": "{count} मिनट",
+  "other": "{count} मिनट"
+ },
  "Looking for chapters. Found: {count}": "अध्याय खोजल जा रहल बा। मिलल: {count}",
  "Could not look for chapters: {error}": "अध्याय ना खोजल जा सकल: {error}",
  "Chapters read: {read} of {count}": "पढ़ल अध्याय: {count} में से {read}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "दूसर पढ़इया लोगन द्वारा साझा कइल",
  "Show more shared comics": "अउर साझा कइल कॉमिक्स देखाईं",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "कॉमिक्स पर उनके लेखकन आ प्रकाशकन के अधिकार बा। लेखक के नाम आ मूल पन्ना के लिंक खातिर कॉमिक्स पर <strong>अउर</strong> (…) खोलीं।",
+ "Reading guide for {title}": "{title} खातिर पढ़े के मार्गदर्शिका",
+ "Reading guide": "पढ़े के मार्गदर्शिका",
+ "A gentle first read": "सुरुआत खातिर आसान पढ़ाइ",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "संपादकीय राय: नया सीखे वालन खातिर आसान। नमूना में रोजमर्रा के छोट वाक्य बा, “{sample}”, आ एह अध्याय में {panels} बा।",
+ "One short chapter, about {time}": "एक ठो छोट अध्याय, करीब {time}",
+ "Reading aids are available in the chapter": "अध्याय में पढ़े के मदद उपलब्ध बा",
+ "Read the dialogue alongside the panel descriptions": "पैनल के बिबरन के साथे-साथे बातचीत पढ़ीं",
+ "This sample is unavailable right now.": "ई नमूना अभी उपलब्ध नइखे।",
+ "Loading the first panel...": "पहिला पैनल लोड होत बा...",
+ "Read this comic": "ई कॉमिक पढ़ीं",
  "Your monthly plan could not be changed now. Please try again.": "रउआ महीनावार प्लान अभी ना बदलल जा सकल। कृपया फेर से कोशिश करीं।",
  "Monthly plan": "महीनावार प्लान",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "रउआ प्लान {date} के खतम हो जाई। रउआ कुछ अउरी ना देवे के होई, आ जेतना बदलाव बा उ रउवे रही।",
@@ -624,6 +640,7 @@
  "Choose comic files": "कॉमिक्स फाइल चुनीं",
  "Direct HTTPS file URL": "सीधा HTTPS फाइल URL",
  "Open file": "फाइल खोलीं",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "अपलोड खातिर फाइल तैयार बा: {count} (JSON: {json}, फोटो: {images})",
  "Upload method": "अपलोड के तरीका",
  "PDF or images": "PDF चाहे फोटो",
  "Processed comic": "तैयार कइल कॉमिक्स",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "कॉमिक्स संग्रह भा प्रोसेस कइल फाइल चुनीं",
  "Choose a folder": "फोल्डर चुनीं",
  "Choose an archive or chapter files": "एगो आर्काइव भा अध्याय के फाइल चुनीं",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "अपलोड खातिर फाइल तैयार बा: {count} (JSON: {json}, फोटो: {images})",
  "Share with other readers": "दोसर पढ़इया लोगन से साझा करीं",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "ई कॉमिक्स हर पढ़इया के देखाई (रउआ नाम, मूल रचयिता के श्रेय, आ स्रोत के लिंक के साथ — रउआ ईमेल कबो ना देखावल जाई)। रउआ आपन अपलोड कइल चीज कबो भी मिटा सकत बाड़ी, आ समुदाय के सदस्य कॉपीराइट चाहे सुरक्षा संबंधी शिकायत कर सकत बाड़े।",
  "Sign in with Google to add comics.": "कॉमिक्स जोड़े खातिर Google से साइन इन करीं।",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "हवा वाला दिन में बिलार",
  "Momo’s Day": "मोमो के दिन",
  "Camping on the Mountain": "पहाड़ पर कैंपिंग",
- "Momo at the Café": "मोमो कैफे में",
- "{count} minutes": {
-  "one": "{count} मिनट",
-  "other": "{count} मिनट"
- },
- "Reading guide for {title}": "{title} खातिर पढ़े के मार्गदर्शिका",
- "Reading guide": "पढ़े के मार्गदर्शिका",
- "A gentle first read": "सुरुआत खातिर आसान पढ़ाइ",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "संपादकीय राय: नया सीखे वालन खातिर आसान। नमूना में रोजमर्रा के छोट वाक्य बा, “{sample}”, आ एह अध्याय में {panels} बा।",
- "One short chapter, about {time}": "एक ठो छोट अध्याय, करीब {time}",
- "Reading aids are available in the chapter": "अध्याय में पढ़े के मदद उपलब्ध बा",
- "Read the dialogue alongside the panel descriptions": "पैनल के बिबरन के साथे-साथे बातचीत पढ़ीं",
- "This sample is unavailable right now.": "ई नमूना अभी उपलब्ध नइखे।",
- "Loading the first panel...": "पहिला पैनल लोड होत बा...",
- "Read this comic": "ई कॉमिक पढ़ीं"
+ "Momo at the Café": "मोमो कैफे में"
 }

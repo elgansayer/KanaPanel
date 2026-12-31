@@ -235,6 +235,8 @@
  "About this chapter": "Over dit hoofdstuk",
  "Close": "Sluiten",
  "By {author}": "Door {author}",
+ "Remember this layout for this comic": "Deze indeling onthouden voor deze strip",
+ "Use my usual layout": "Mijn gebruikelijke indeling gebruiken",
  "Letters: {letters}": "Schrift: {letters}",
  "Already read": "Al gelezen",
  "Mark as read": "Markeren als gelezen",
@@ -461,6 +463,10 @@
   "one": "{count} hoofdstuk",
   "other": "{count} hoofdstukken"
  },
+ "{count} minutes": {
+  "other": "{count} minuten",
+  "one": "{count} minuut"
+ },
  "Looking for chapters. Found: {count}": "Zoeken naar hoofdstukken. Gevonden: {count}",
  "Could not look for chapters: {error}": "Kon niet zoeken naar hoofdstukken: {error}",
  "Chapters read: {read} of {count}": "Gelezen hoofdstukken: {read} van {count}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Gedeeld door andere lezers",
  "Show more shared comics": "Meer gedeelde strips tonen",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Strips zijn het eigendom van de auteurs en uitgevers. Open <strong>Meer</strong> (…) bij een strip voor de auteur en een link naar de originele pagina.",
+ "Reading guide for {title}": "Leeshulp voor {title}",
+ "Reading guide": "Leeshulp",
+ "A gentle first read": "Ideaal om mee te beginnen",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Inschatting van de redactie: geschikt voor beginners. Het voorbeeld bevat een korte alledaagse zin, “{sample}”, en het hoofdstuk telt {panels}.",
+ "One short chapter, about {time}": "Eén kort hoofdstuk, ongeveer {time}",
+ "Reading aids are available in the chapter": "Hulpmiddelen bij het lezen zijn beschikbaar in het hoofdstuk",
+ "Read the dialogue alongside the panel descriptions": "Lees de dialogen samen met de beschrijvingen van de plaatjes",
+ "This sample is unavailable right now.": "Dit voorbeeld is momenteel niet beschikbaar.",
+ "Loading the first panel...": "Eerste plaatje laden...",
+ "Read this comic": "Deze strip lezen",
  "Your monthly plan could not be changed now. Please try again.": "Je maandabonnement kon nu niet worden gewijzigd. Probeer het opnieuw.",
  "Monthly plan": "Maandabonnement",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Je abonnement stopt op {date}. Je betaalt niets meer en je behoudt je resterende conversies.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Kies stripbestanden",
  "Direct HTTPS file URL": "Directe HTTPS-bestands-URL",
  "Open file": "Bestand openen",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Bestanden gereed voor uploaden: {count} (JSON: {json}, afbeeldingen: {images})",
  "Upload method": "Uploadmethode",
  "PDF or images": "Pdf of afbeeldingen",
  "Processed comic": "Verwerkte strip",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Selecteer een striparchief of verwerkte bestanden",
  "Choose a folder": "Kies een map",
  "Choose an archive or chapter files": "Kies een archief of hoofdstukbestanden",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Bestanden gereed voor uploaden: {count} (JSON: {json}, afbeeldingen: {images})",
  "Share with other readers": "Delen met andere lezers",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Maakt deze strip zichtbaar voor elke lezer (met je weergavenaam, vermelding van de maker en bronlink — je e-mailadres is nooit zichtbaar). Je kunt je eigen upload altijd verwijderen, en leden van de community kunnen auteursrechten- of veiligheidsproblemen melden.",
  "Sign in with Google to add comics.": "Log in met Google om strips toe te voegen.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "De kat op een winderige dag",
  "Momo’s Day": "De dag van Momo",
  "Camping on the Mountain": "Kamperen op de berg",
- "Momo at the Café": "Momo bij het café",
- "{count} minutes": {
-  "other": "{count} minuten",
-  "one": "{count} minuut"
- },
- "Reading guide for {title}": "Leeshulp voor {title}",
- "Reading guide": "Leeshulp",
- "A gentle first read": "Ideaal om mee te beginnen",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Inschatting van de redactie: geschikt voor beginners. Het voorbeeld bevat een korte alledaagse zin, “{sample}”, en het hoofdstuk telt {panels}.",
- "One short chapter, about {time}": "Eén kort hoofdstuk, ongeveer {time}",
- "Reading aids are available in the chapter": "Hulpmiddelen bij het lezen zijn beschikbaar in het hoofdstuk",
- "Read the dialogue alongside the panel descriptions": "Lees de dialogen samen met de beschrijvingen van de plaatjes",
- "This sample is unavailable right now.": "Dit voorbeeld is momenteel niet beschikbaar.",
- "Loading the first panel...": "Eerste plaatje laden...",
- "Read this comic": "Deze strip lezen"
+ "Momo at the Café": "Momo bij het café"
 }

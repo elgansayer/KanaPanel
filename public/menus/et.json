@@ -235,6 +235,8 @@
  "About this chapter": "Selle peatüki kohta",
  "Close": "Sule",
  "By {author}": "Autor: {author}",
+ "Remember this layout for this comic": "Jäta see paigutus selle koomiksi jaoks meelde",
+ "Use my usual layout": "Kasuta minu tavalist paigutust",
  "Letters: {letters}": "Kiri: {letters}",
  "Already read": "Juba loetud",
  "Mark as read": "Märgi loetuks",
@@ -461,6 +463,10 @@
   "one": "{count} peatükk",
   "other": "{count} peatükki"
  },
+ "{count} minutes": {
+  "other": "{count} minutit",
+  "one": "{count} minut"
+ },
  "Looking for chapters. Found: {count}": "Peatükkide otsimine. Leitud: {count}",
  "Could not look for chapters: {error}": "Peatükke ei saanud otsida: {error}",
  "Chapters read: {read} of {count}": "Loetud peatükke: {read}/{count}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "Teiste lugejate jagatud",
  "Show more shared comics": "Kuva rohkem jagatud koomikseid",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "Koomiksid kuuluvad nende autoritele ja kirjastajatele. Autori ja algse lehe lingi nägemiseks ava koomiksi juures <strong>Rohkem</strong> (…).",
+ "Reading guide for {title}": "Lugemisjuhend teosele {title}",
+ "Reading guide": "Lugemisjuhend",
+ "A gentle first read": "Mõnus esimene lugemine",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Toimetaja hinnang: sobib algajale. Näites on lühike igapäevane lause „{sample}“ ning peatükis on {panels}.",
+ "One short chapter, about {time}": "Üks lühike peatükk, umbes {time}",
+ "Reading aids are available in the chapter": "Peatükis on saadaval lugemisabilised",
+ "Read the dialogue alongside the panel descriptions": "Loe dialoogi koos piltide kirjeldustega",
+ "This sample is unavailable right now.": "See näidis pole praegu saadaval.",
+ "Loading the first panel...": "Esimese pildi laadimine...",
+ "Read this comic": "Loe seda koomiksit",
  "Your monthly plan could not be changed now. Please try again.": "Kuupaketti ei saanud praegu muuta. Palun proovi uuesti.",
  "Monthly plan": "Kuupakett",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "Sinu pakett lõpeb kuupäeval {date}. Sa ei pea rohkem maksma ja allesjäänud teisendused jäävad sulle alles.",
@@ -624,6 +640,7 @@
  "Choose comic files": "Vali koomiksifailid",
  "Direct HTTPS file URL": "Faili otsene HTTPS-link",
  "Open file": "Ava fail",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "Failid üleslaadimiseks valmis: {count} (JSON: {json}, pildid: {images})",
  "Upload method": "Üleslaadimise viis",
  "PDF or images": "PDF või pildid",
  "Processed comic": "Töödeldud koomiks",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "Vali koomiksiarhiiv või töödeldud failid",
  "Choose a folder": "Vali kaust",
  "Choose an archive or chapter files": "Vali arhiiv või peatükifailid",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "Failid üleslaadimiseks valmis: {count} (JSON: {json}, pildid: {images})",
  "Share with other readers": "Jaga teiste lugejatega",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "Näitab seda koomiksit kõigile lugejatele (koos sinu kuvatava nime, algse autori ja allika lingiga — sinu e-posti aadressi ei näidata kunagi). Saad oma üleslaaditud koomiksi igal ajal kustutada ning kogukonna liikmed saavad teatada autoriõiguste või turvalisuse probleemidest.",
  "Sign in with Google to add comics.": "Koomiksite lisamiseks logi Google'iga sisse.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "Kass tuulisel päeval",
  "Momo’s Day": "Momo päev",
  "Camping on the Mountain": "Telkimine mägedes",
- "Momo at the Café": "Momo kohvikus",
- "{count} minutes": {
-  "other": "{count} minutit",
-  "one": "{count} minut"
- },
- "Reading guide for {title}": "Lugemisjuhend teosele {title}",
- "Reading guide": "Lugemisjuhend",
- "A gentle first read": "Mõnus esimene lugemine",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Toimetaja hinnang: sobib algajale. Näites on lühike igapäevane lause „{sample}“ ning peatükis on {panels}.",
- "One short chapter, about {time}": "Üks lühike peatükk, umbes {time}",
- "Reading aids are available in the chapter": "Peatükis on saadaval lugemisabilised",
- "Read the dialogue alongside the panel descriptions": "Loe dialoogi koos piltide kirjeldustega",
- "This sample is unavailable right now.": "See näidis pole praegu saadaval.",
- "Loading the first panel...": "Esimese pildi laadimine...",
- "Read this comic": "Loe seda koomiksit"
+ "Momo at the Café": "Momo kohvikus"
 }

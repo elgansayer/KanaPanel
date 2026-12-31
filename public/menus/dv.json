@@ -235,6 +235,8 @@
  "About this chapter": "މި ބާބާ ބެހޭގޮތުން",
  "Close": "ލައްޕާ",
  "By {author}": "ލިޔުނީ: {author}",
+ "Remember this layout for this comic": "މި ކޮމިކަށް މި ލޭއައުޓް ހަނދާން ބަހައްޓާ",
+ "Use my usual layout": "އާންމުކޮށް ބޭނުންކުރާ ލޭއައުޓް ނަގާ",
  "Letters: {letters}": "އަކުރުތައް: {letters}",
  "Already read": "ކިޔާ ނިމިފައި",
  "Mark as read": "ކިޔާ ނިމުނު ކަމަށް ފާހަގަކުރޭ",
@@ -461,6 +463,10 @@
   "other": "{count} ބާބު",
   "one": "{count} ބާބު"
  },
+ "{count} minutes": {
+  "other": "{count} މިނެޓު",
+  "one": "{count} މިނެޓު"
+ },
  "Looking for chapters. Found: {count}": "ބާބުތައް ހޯދަނީ. ފެނުނީ: {count}",
  "Could not look for chapters: {error}": "ބާބުތަކެއް ނުހޯދުނު: {error}",
  "Chapters read: {read} of {count}": "ކިޔާފައިވާ ބާބު: {count} ގެ ތެރެއިން {read}",
@@ -473,6 +479,16 @@
  "Shared by other readers": "އެހެން ކިޔުންތެރިން ހިއްސާކޮށްފައިވާ",
  "Show more shared comics": "އިތުރު ހިއްސާކޮށްފައިވާ ކޮމިކްތައް ދައްކާ",
  "Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.": "ކޮމިކްތަކުގެ މިލްކުވެރިންނަކީ އެ އެއްޗެހީގެ ލިޔުންތެރިންނާއި ޝާއިޢުކުރި ފަރާތްތަކެވެ. ލިޔުންތެރިޔާ ބަލާލުމަށާއި އަސްލު ޞަފްޙާގެ ލިންކު ހޯދުމަށް ކޮމިކެއްގެ <strong>އިތުރު</strong> (…) އަށް ފިއްތާލާށެވެ.",
+ "Reading guide for {title}": "{title} ކިޔުމުގެ އިރުޝާދު",
+ "Reading guide": "ކިޔުމުގެ އިރުޝާދު",
+ "A gentle first read": "ފަށައިގަންނަން ފަސޭހަ ކިޔުމެއް",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "އެޑިޓަރުގެ ލަފާ: ފަށައިގަންނަ ފަރާތްތަކަށް ފަސޭހަ. ސާމްޕަލްގައި ބޭނުންކޮށްފައިވަނީ އާންމު ކުރު ޖުމުލައެއް ކަމަށްވާ “{sample}”، އަދި ބާބުގައި ހިމެނެނީ {panels}.",
+ "One short chapter, about {time}": "ކުރު އެއް ބާބު، ގާތްގަނޑަކަށް {time}",
+ "Reading aids are available in the chapter": "ކިޔަން އެހީތެރިވާ ވަސީލަތްތައް ބާބުގައި ލިބެން ހުންނާނެ",
+ "Read the dialogue alongside the panel descriptions": "ޕެނަލްތަކުގެ ތަފްސީލާ އެކު ވާހަކަދެއްކުންތައް ކިޔާލައްވާ",
+ "This sample is unavailable right now.": "މި ސާމްޕަލް މިވަގުތު ލިބޭކަށް ނެތް.",
+ "Loading the first panel...": "ފުރަތަމަ ޕެނަލް ލޯޑުވަނީ...",
+ "Read this comic": "މި ކޮމިކް ކިޔާ",
  "Your monthly plan could not be changed now. Please try again.": "މިވަގުތު ތިޔަބޭފުޅާގެ މަހު ޕްލޭން ބަދަލެއް ނުކުރެވުނު. އަލުން މަސައްކަތްކޮށްލައްވާ.",
  "Monthly plan": "މަހު ޕްލޭން",
  "Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.": "ތިޔަބޭފުޅާގެ ޕްލޭން ހަމަވާނީ {date} ގައެވެ. އިތުރު ފައިސާއެއް ނުނަގާނެ، އަދި މިހާރު ހުރި ބަދަލުކުރުންތައް އެގޮތުގައި ދެމިއޮންނާނެއެވެ.",
@@ -624,6 +640,7 @@
  "Choose comic files": "ކޮމިކް ފައިލްތައް ޚިޔާރުކުރައްވާ",
  "Direct HTTPS file URL": "ސީދާ HTTPS ފައިލް ޔޫ.އާރް.އެލް",
  "Open file": "ފައިލް ހުޅުވާ",
+ "Files ready to upload: {count} (JSON: {json}, images: {images})": "އަޕްލޯޑަށް ތައްޔާރުވެފައިވާ ފައިލް: {count} (JSON: {json}، ފޮޓޯ: {images})",
  "Upload method": "އަޕްލޯޑްކުރާ ގޮތް",
  "PDF or images": "PDF ނުވަތަ ފޮޓޯތައް",
  "Processed comic": "ތައްޔާރުކޮށްފައިވާ ކޮމިކް",
@@ -671,7 +688,6 @@
  "Select a comic archive or processed files": "ކޮމިކް އަރކައިވެއް ނުވަތަ ތައްޔާރުކޮށްފައިވާ ފައިލްތައް ޚިޔާރުކުރައްވާ",
  "Choose a folder": "ފޯލްޑަރެއް ޚިޔާރުކުރޭ",
  "Choose an archive or chapter files": "އާކައިވެއް ނުވަތަ ބާބުގެ ފައިލްތައް ޚިޔާރުކުރައްވާ",
- "Files ready to upload: {count} (JSON: {json}, images: {images})": "އަޕްލޯޑަށް ތައްޔާރުވެފައިވާ ފައިލް: {count} (JSON: {json}، ފޮޓޯ: {images})",
  "Share with other readers": "އެހެން ކިޔުންތެރިންނާ ހިއްސާކުރޭ",
  "Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.": "މި ކޮމިކް ހުރިހާ ކިޔުންތެރިންނަށް ދައްކާނެއެވެ (ތިބާގެ ނަމާއި، އަސްލު އުފެއްދި ފަރާތާއި، އަދި ލިންކާއެކު — އީމެއިލް އެއްގޮތަކަށްވެސް ނުދައްކާނެއެވެ). ތިބާ އަޕްލޯޑްކުރި ތަކެތި ކޮންމެ ވަގުތަކުވެސް ޑިލީޓްކުރެވޭނެއެވެ، އަދި ކޮޕީރައިޓް މައްސަލަތައް އެހެން ފަރާތްތަކަށް ރިޕޯޓްކުރެވޭނެއެވެ.",
  "Sign in with Google to add comics.": "ކޮމިކް އިތުރުކުރުމަށް Google އިން ސައިން އިން ވާށެވެ.",
@@ -1003,19 +1019,5 @@
  "The Cat on a Windy Day": "ވަޔާ ދުވަހެއްގައި ބުޅާ",
  "Momo’s Day": "މޯމޯގެ ދުވަސް",
  "Camping on the Mountain": "ފަރުބަދަމަތީގައި ކޭމްޕުކުރުން",
- "Momo at the Café": "މޯމޯ ކެފޭގައި",
- "{count} minutes": {
-  "other": "{count} މިނެޓު",
-  "one": "{count} މިނެޓު"
- },
- "Reading guide for {title}": "{title} ކިޔުމުގެ އިރުޝާދު",
- "Reading guide": "ކިޔުމުގެ އިރުޝާދު",
- "A gentle first read": "ފަށައިގަންނަން ފަސޭހަ ކިޔުމެއް",
- "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "އެޑިޓަރުގެ ލަފާ: ފަށައިގަންނަ ފަރާތްތަކަށް ފަސޭހަ. ސާމްޕަލްގައި ބޭނުންކޮށްފައިވަނީ އާންމު ކުރު ޖުމުލައެއް ކަމަށްވާ “{sample}”، އަދި ބާބުގައި ހިމެނެނީ {panels}.",
- "One short chapter, about {time}": "ކުރު އެއް ބާބު، ގާތްގަނޑަކަށް {time}",
- "Reading aids are available in the chapter": "ކިޔަން އެހީތެރިވާ ވަސީލަތްތައް ބާބުގައި ލިބެން ހުންނާނެ",
- "Read the dialogue alongside the panel descriptions": "ޕެނަލްތަކުގެ ތަފްސީލާ އެކު ވާހަކަދެއްކުންތައް ކިޔާލައްވާ",
- "This sample is unavailable right now.": "މި ސާމްޕަލް މިވަގުތު ލިބޭކަށް ނެތް.",
- "Loading the first panel...": "ފުރަތަމަ ޕެނަލް ލޯޑުވަނީ...",
- "Read this comic": "މި ކޮމިކް ކިޔާ"
+ "Momo at the Café": "މޯމޯ ކެފޭގައި"
 }
