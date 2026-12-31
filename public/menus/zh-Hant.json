@@ -994,5 +994,18 @@
  "The Cat on a Windy Day": "起風天的貓咪",
  "Momo’s Day": "桃桃的一天",
  "Camping on the Mountain": "高山露營",
- "Momo at the Café": "桃桃在咖啡館"
+ "Momo at the Café": "桃桃在咖啡館",
+ "{count} minutes": {
+  "other": "{count} 分鐘"
+ },
+ "Reading guide for {title}": "《{title}》閱讀導引",
+ "Reading guide": "閱讀導引",
+ "A gentle first read": "輕鬆入門初讀",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "編輯推薦：適合初學者。範例包含簡短的日常對話「{sample}」，本章共有 {panels}。",
+ "One short chapter, about {time}": "短篇章節，約需 {time}",
+ "Reading aids are available in the chapter": "本章提供閱讀輔助功能",
+ "Read the dialogue alongside the panel descriptions": "配合分鏡畫面描述閱讀對話",
+ "This sample is unavailable right now.": "目前無法載入此範例。",
+ "Loading the first panel...": "正在載入第一個分鏡…",
+ "Read this comic": "閱讀這本漫畫"
 }

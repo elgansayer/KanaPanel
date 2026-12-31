@@ -994,5 +994,18 @@
  "The Cat on a Windy Day": "바람 부는 날의 고양이",
  "Momo’s Day": "모모의 하루",
  "Camping on the Mountain": "산에서의 캠핑",
- "Momo at the Café": "카페에 간 모모"
+ "Momo at the Café": "카페에 간 모모",
+ "{count} minutes": {
+  "other": "{count}분"
+ },
+ "Reading guide for {title}": "{title} 감상 안내",
+ "Reading guide": "감상 안내",
+ "A gentle first read": "처음 읽기 좋은 작품",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "난이도 평가: 초급자 맞춤. 미리보기에 “{sample}” 같은 짧은 일상 대화가 나오며, 이 화는 {panels}로 구성되어 있습니다.",
+ "One short chapter, about {time}": "짧은 단편 한 편, 약 {time}",
+ "Reading aids are available in the chapter": "이 화에서 읽기 보조 기능을 이용할 수 있습니다",
+ "Read the dialogue alongside the panel descriptions": "컷 설명과 함께 대사 읽기",
+ "This sample is unavailable right now.": "현재 미리보기를 이용할 수 없습니다.",
+ "Loading the first panel...": "첫 번째 컷 불러오는 중...",
+ "Read this comic": "이 만화 읽기"
 }

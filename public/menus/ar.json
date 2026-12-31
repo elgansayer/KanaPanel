@@ -1039,5 +1039,23 @@
  "The Cat on a Windy Day": "القطة في يوم عاصف",
  "Momo’s Day": "يوم مومو",
  "Camping on the Mountain": "التخييم على الجبل",
- "Momo at the Café": "مومو في المقهى"
+ "Momo at the Café": "مومو في المقهى",
+ "{count} minutes": {
+  "zero": "{count} دقيقة",
+  "one": "دقيقة واحدة",
+  "two": "دقيقتان",
+  "few": "{count} دقائق",
+  "many": "{count} دقيقة",
+  "other": "{count} دقيقة"
+ },
+ "Reading guide for {title}": "دليل القراءة لـ {title}",
+ "Reading guide": "دليل القراءة",
+ "A gentle first read": "بداية سهلة ومناسبة للقراءة",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "تقييم المحرر: مناسب للمبتدئين. تستخدم العينة عبارة يومية قصيرة، «{sample}»، ويحتوي الفصل على {panels}.",
+ "One short chapter, about {time}": "فصل واحد قصير، يستغرق نحو {time}",
+ "Reading aids are available in the chapter": "أدوات مساعدة القراءة متوفرة في الفصل",
+ "Read the dialogue alongside the panel descriptions": "اقرأ الحوار بجانب وصف الإطارات",
+ "This sample is unavailable right now.": "هذه العينة غير متوفرة حاليًا.",
+ "Loading the first panel...": "جارٍ تحميل الإطار الأول...",
+ "Read this comic": "اقرأ هذه القصة المصورة"
 }

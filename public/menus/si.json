@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "සුළං සහිත දිනක බළලා",
  "Momo’s Day": "මෝමෝගේ දිනය",
  "Camping on the Mountain": "කන්ද උඩ කඳවුරු බැඳීම",
- "Momo at the Café": "මෝමෝ කැෆේයේ"
+ "Momo at the Café": "මෝමෝ කැෆේයේ",
+ "{count} minutes": {
+  "one": "මිනිත්තු {count}යි",
+  "other": "මිනිත්තු {count}යි"
+ },
+ "Reading guide for {title}": "{title} සඳහා කියවීමේ මඟපෙන්වීම",
+ "Reading guide": "කියවීමේ මඟපෙන්වීම",
+ "A gentle first read": "ආරම්භකයින්ට පහසු පළමු කියවීම",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "සංස්කාරක නිර්දේශය: ආරම්භකයින්ට පහසුයි. නියැදියෙහි “{sample}” වැනි කෙටි එදිනෙදා වැකියක් අඩංගු වන අතර, පරිච්ඡේදයේ {panels} ඇත.",
+ "One short chapter, about {time}": "එක් කෙටි පරිච්ඡේදයක්, {time}ක් පමණ වේ",
+ "Reading aids are available in the chapter": "පරිච්ඡේදය තුළ කියවීමේ ආධාරක ඇත",
+ "Read the dialogue alongside the panel descriptions": "රාමු විස්තර සමඟ දෙබස් කියවන්න",
+ "This sample is unavailable right now.": "මෙම නියැදිය දැනට ලබාගත නොහැක.",
+ "Loading the first panel...": "පළමු රාමුව පූරණය වෙමින් පවතී...",
+ "Read this comic": "මෙම චිත්‍රකථාව කියවන්න"
 }

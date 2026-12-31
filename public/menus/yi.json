@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "די קאַץ אין אַ ווינטיקן טאָג",
  "Momo’s Day": "מאָמאָס טאָג",
  "Camping on the Mountain": "קעמפּינג אויפֿן באַרג",
- "Momo at the Café": "מאָמאָ בײַם קאַפּע"
+ "Momo at the Café": "מאָמאָ בײַם קאַפּע",
+ "{count} minutes": {
+  "other": "{count} מינוט",
+  "one": "{count} מינוט"
+ },
+ "Reading guide for {title}": "לייען־וועגווײַזער פֿאַר {title}",
+ "Reading guide": "לייען־וועגווײַזער",
+ "A gentle first read": "אַ גרינגער ערשטער לייענען",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "רעדאַקציע־אָפּשאַצונג: גרינג פֿאַר אָנהייבערס. דער מוסטער ניצט אַ קורץ טאָג־טעגלעך שורעלע, „{sample}‟, און דאָס קאַפּיטל האָט {panels}.",
+ "One short chapter, about {time}": "איין קורץ קאַפּיטל, אומגעפֿער {time}",
+ "Reading aids are available in the chapter": "לייען־הילף איז פֿאַראַן אינעם קאַפּיטל",
+ "Read the dialogue alongside the panel descriptions": "לייענט דעם דיאַלאָג צוזאַמען מיט די קעסטל־באַשרײַבונגען",
+ "This sample is unavailable right now.": "דער מוסטער איז איצט ניט בנימצא.",
+ "Loading the first panel...": "לאָדנט דאָס ערשטע קעסטל...",
+ "Read this comic": "לייענען דעם קאָמיקס"
 }

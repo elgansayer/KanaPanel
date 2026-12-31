@@ -994,5 +994,18 @@
  "The Cat on a Windy Day": "Kucing ing Dina Sing Angine Banter",
  "Momo’s Day": "Dina kanggo Momo",
  "Camping on the Mountain": "Kemah ing Gunung",
- "Momo at the Café": "Momo ing Kafe"
+ "Momo at the Café": "Momo ing Kafe",
+ "{count} minutes": {
+  "other": "{count} menit"
+ },
+ "Reading guide for {title}": "Pandhuan maca kanggo {title}",
+ "Reading guide": "Pandhuan maca",
+ "A gentle first read": "Wacan wiwitan sing gampang",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Prakiran redaksi: cocok kanggo pamula. Tuladhane nganggo ukara sedina-dina sing ringkes, “{sample}”, lan bunderane ana {panels}.",
+ "One short chapter, about {time}": "Sak bab cendhak, watara {time}",
+ "Reading aids are available in the chapter": "Bantuan maca sumadya ing bab iki",
+ "Read the dialogue alongside the panel descriptions": "Waca pacelathon bareng katrangan panel",
+ "This sample is unavailable right now.": "Tuladha iki durung sumadya saiki.",
+ "Loading the first panel...": "Ngamot panel kapisan...",
+ "Read this comic": "Waca komik iki"
 }

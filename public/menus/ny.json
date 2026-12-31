@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Mphaka pa Tsiku la Mphepo",
  "Momo’s Day": "Tsiku la Momo",
  "Camping on the Mountain": "Kukwera ndi Kugona M'phiri",
- "Momo at the Café": "Momo ku kafé"
+ "Momo at the Café": "Momo ku kafé",
+ "{count} minutes": {
+  "other": "Mphindi {count}",
+  "one": "Mphindi {count}"
+ },
+ "Reading guide for {title}": "Malangizo owerenga {title}",
+ "Reading guide": "Malangizo owerenga",
+ "A gentle first read": "Chosavuta kwa oyamba kumene",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Kulingalira kwa akonzi: n'chosavuta kwa oyamba kumene. Chitsanzocho chili ndi mzere waufupi wa tsiku ndi tsiku, \"{sample}\", ndipo mutuwu uli ndi {panels}.",
+ "One short chapter, about {time}": "Mutu umodzi waufupi, pafupifupi {time}",
+ "Reading aids are available in the chapter": "Zothandizira kuwerenga zilipo m'mutuwu",
+ "Read the dialogue alongside the panel descriptions": "Werengani zokambirana pamodzi ndi mafotokozedwe a chithunzi",
+ "This sample is unavailable right now.": "Chitsanzochi sichikupezeka panopa.",
+ "Loading the first panel...": "Kukonza chithunzi choyamba...",
+ "Read this comic": "Werengani bukuli"
 }

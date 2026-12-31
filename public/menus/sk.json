@@ -1020,5 +1020,20 @@
  "The Cat on a Windy Day": "Mačka vo veternom dni",
  "Momo’s Day": "Momin deň",
  "Camping on the Mountain": "Stanovanie na hore",
- "Momo at the Café": "Momo v kaviarni"
+ "Momo at the Café": "Momo v kaviarni",
+ "{count} minutes": {
+  "other": "{count} minút",
+  "one": "{count} minúta",
+  "few": "{count} minúty"
+ },
+ "Reading guide for {title}": "Sprievodca čítaním diela {title}",
+ "Reading guide": "Sprievodca čítaním",
+ "A gentle first read": "Nenáročné prvé čítanie",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Odhad redakcie: vhodné pre začiatočníkov. Ukážka obsahuje krátku bežnú vetu „{sample}“ a kapitola má {panels}.",
+ "One short chapter, about {time}": "Jedna krátka kapitola, približne {time}",
+ "Reading aids are available in the chapter": "Pomôcky na čítanie sú k dispozícii v kapitole",
+ "Read the dialogue alongside the panel descriptions": "Čítajte dialógy spolu s popismi panelov",
+ "This sample is unavailable right now.": "Táto ukážka momentálne nie je k dispozícii.",
+ "Loading the first panel...": "Načítava sa prvý panel...",
+ "Read this comic": "Čítať tento komiks"
 }

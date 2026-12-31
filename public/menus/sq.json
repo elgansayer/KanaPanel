@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Macja në një ditë me erë",
  "Momo’s Day": "Dita e Momos",
  "Camping on the Mountain": "Kamping në mal",
- "Momo at the Café": "Momo në Kafe"
+ "Momo at the Café": "Momo në Kafe",
+ "{count} minutes": {
+  "other": "{count} minuta",
+  "one": "{count} minutë"
+ },
+ "Reading guide for {title}": "Udhëzues leximi për {title}",
+ "Reading guide": "Udhëzues leximi",
+ "A gentle first read": "Një lexim i lehtë për fillestarët",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Vlerësim redaksional: i përshtatshëm për fillestarë. Shembulli përdor një fjali të shkurtër të përditshme, “{sample}”, dhe kapitulli ka {panels}.",
+ "One short chapter, about {time}": "Një kapitull i shkurtër, rreth {time}",
+ "Reading aids are available in the chapter": "Ndihmat për lexim janë të disponueshme në kapitull",
+ "Read the dialogue alongside the panel descriptions": "Lexoni dialogun bashkë me përshkrimet e paneleve",
+ "This sample is unavailable right now.": "Ky shembull nuk është i disponueshëm për momentin.",
+ "Loading the first panel...": "Po ngarkohet paneli i parë...",
+ "Read this comic": "Lexo këtë komik"
 }

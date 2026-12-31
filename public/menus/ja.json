@@ -994,5 +994,18 @@
  "The Cat on a Windy Day": "かぜの ひの ねこ",
  "Momo’s Day": "モモの いちにち",
  "Camping on the Mountain": "山でのキャンプ",
- "Momo at the Café": "もものカフェ"
+ "Momo at the Café": "もものカフェ",
+ "{count} minutes": {
+  "other": "{count}分"
+ },
+ "Reading guide for {title}": "{title}の読書ガイド",
+ "Reading guide": "読書ガイド",
+ "A gentle first read": "はじめての読書にもおすすめ",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "難易度の目安：初心者向け。「{sample}」のような身近なセリフがあり、チャプターは{panels}で構成されています。",
+ "One short chapter, about {time}": "短いチャプター1つ（約{time}）",
+ "Reading aids are available in the chapter": "チャプター内で読書サポート機能を利用できます",
+ "Read the dialogue alongside the panel descriptions": "コマの状況説明と一緒にセリフを読む",
+ "This sample is unavailable right now.": "このサンプルは現在利用できません。",
+ "Loading the first panel...": "最初のコマを読み込み中...",
+ "Read this comic": "このマンガを読む"
 }

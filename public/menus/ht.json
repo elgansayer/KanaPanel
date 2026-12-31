@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Chat la nan yon jou van",
  "Momo’s Day": "Jounen Momo",
  "Camping on the Mountain": "Kanping sou mòn lan",
- "Momo at the Café": "Momo nan kafe a"
+ "Momo at the Café": "Momo nan kafe a",
+ "{count} minutes": {
+  "other": "{count} minit",
+  "one": "{count} minit"
+ },
+ "Reading guide for {title}": "Gid lekti pou {title}",
+ "Reading guide": "Gid lekti",
+ "A gentle first read": "Yon premye lekti fasil",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Nivo estimasyon: bon pou kòmansan. Echantiyon an sèvi ak yon fraz kout toulejou, “{sample}”, epi chapit la gen {panels}.",
+ "One short chapter, about {time}": "Yon ti chapit kout, anviwon {time}",
+ "Reading aids are available in the chapter": "Gen èd pou lekti ki disponib nan chapit la",
+ "Read the dialogue alongside the panel descriptions": "Li dyalòg yo ansanm ak deskripsyon kare yo",
+ "This sample is unavailable right now.": "Echantiyon sa a pa disponib kounye a.",
+ "Loading the first panel...": "Premye kare a ap chaje...",
+ "Read this comic": "Li komik sa a"
 }

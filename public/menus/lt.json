@@ -1020,5 +1020,20 @@
  "The Cat on a Windy Day": "Katė vėjuotą dieną",
  "Momo’s Day": "Momo diena",
  "Camping on the Mountain": "Stovyklavimas kalnuose",
- "Momo at the Café": "Momo kavinėje"
+ "Momo at the Café": "Momo kavinėje",
+ "{count} minutes": {
+  "other": "{count} minučių",
+  "one": "{count} minutė",
+  "few": "{count} minutės"
+ },
+ "Reading guide for {title}": "Skaitymo gidas: {title}",
+ "Reading guide": "Skaitymo gidas",
+ "A gentle first read": "Paprasta pirma pažintis",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Redaktorių vertinimas: tinka pradedantiesiems. Pavyzdyje naudojama trumpa kasdienė frazė: „{sample}“, o skyriuje yra {panels}.",
+ "One short chapter, about {time}": "Vienas trumpas skyrius, apie {time}",
+ "Reading aids are available in the chapter": "Skyriuje prieinama skaitymo pagalba",
+ "Read the dialogue alongside the panel descriptions": "Skaitykite dialogą kartu su kadrų aprašymais",
+ "This sample is unavailable right now.": "Ši ištrauka šiuo metu nepasiekiama.",
+ "Loading the first panel...": "Įkeliamas pirmas kadras...",
+ "Read this comic": "Skaityti šį komiksą"
 }

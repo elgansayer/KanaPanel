@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "La kato en venta tago",
  "Momo’s Day": "La tago de Momo",
  "Camping on the Mountain": "Tendumi sur la monto",
- "Momo at the Café": "Momo ĉe la kafo"
+ "Momo at the Café": "Momo ĉe la kafo",
+ "{count} minutes": {
+  "other": "{count} minutoj",
+  "one": "{count} minuto"
+ },
+ "Reading guide for {title}": "Legogvidilo por {title}",
+ "Reading guide": "Legogvidilo",
+ "A gentle first read": "Facila unua legaĵo",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Rekomendo de redaktoro: taŭga por komencantoj. La provaĵo uzas mallongan ĉiutagan frazon, «{sample}», kaj la ĉapitro havas {panels}.",
+ "One short chapter, about {time}": "Unu mallonga ĉapitro, ĉirkaŭ {time}",
+ "Reading aids are available in the chapter": "Legohelpiloj haveblas en la ĉapitro",
+ "Read the dialogue alongside the panel descriptions": "Legu la dialogon kune kun la bilderaj priskriboj",
+ "This sample is unavailable right now.": "Tiu ĉi provaĵo ne estas disponebla nuntempe.",
+ "Loading the first panel...": "Ŝargas la unuan bilderon...",
+ "Read this comic": "Legi ĉi tiun bildstrion"
 }

@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "پیشو په باد لرونکې ورځ کې",
  "Momo’s Day": "د مومو ورځ",
  "Camping on the Mountain": "په غره کې خېمه وهل",
- "Momo at the Café": "مومو په کافه کې"
+ "Momo at the Café": "مومو په کافه کې",
+ "{count} minutes": {
+  "other": "{count} دقیقې",
+  "one": "{count} دقیقه"
+ },
+ "Reading guide for {title}": "د {title} د لوستلو لارښود",
+ "Reading guide": "د لوستلو لارښود",
+ "A gentle first read": "د پیل لپاره یو اسانه لوست",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "د کتنپلاوي اټکل: د نویو زده کوونکو لپاره اسانه. په بېلګه کې یوه لنډه ورځنۍ جمله کارول شوې، «{sample}»، او څپرکی {panels} لري.",
+ "One short chapter, about {time}": "یو لنډ څپرکی، شاوخوا {time}",
+ "Reading aids are available in the chapter": "په څپرکي کې د لوستلو مرستندویه وسایل شته",
+ "Read the dialogue alongside the panel descriptions": "خبرې اترې د پینل له تشریحاتو سره یوځای ولولئ",
+ "This sample is unavailable right now.": "دا بېلګه دا مهال شتون نلري.",
+ "Loading the first panel...": "لومړی پینل راښکته کیږي...",
+ "Read this comic": "دا کامیک ولولئ"
 }

@@ -994,5 +994,18 @@
  "The Cat on a Windy Day": "Ucing dina Poé Gelebug Angin",
  "Momo’s Day": "Poéan Momo",
  "Camping on the Mountain": "Kémahing di Gunung",
- "Momo at the Café": "Momo di Kafe"
+ "Momo at the Café": "Momo di Kafe",
+ "{count} minutes": {
+  "other": "{count} menit"
+ },
+ "Reading guide for {title}": "Pituduh maca pikeun {title}",
+ "Reading guide": "Pituduh maca",
+ "A gentle first read": "Aos munggaran anu gampang",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Taksiran éditor: cocog pikeun pamula. Conto ieu nganggo kalimah pondok sapopoé, “{sample}”, sareng bab ieu ngandung {panels}.",
+ "One short chapter, about {time}": "Hiji bab pondok, sakitar {time}",
+ "Reading aids are available in the chapter": "Alat bantu maca sayogi dina bab ieu",
+ "Read the dialogue alongside the panel descriptions": "Baca paguneman bareng jeung déskripsi panelna",
+ "This sample is unavailable right now.": "Conto ieu henteu sayogi ayeuna.",
+ "Loading the first panel...": "Ngamuat panel munggaran...",
+ "Read this comic": "Baca komik ieu"
 }

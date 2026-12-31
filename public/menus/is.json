@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Kötturinn í rokinu",
  "Momo’s Day": "Dagur í lífi Momo",
  "Camping on the Mountain": "Tjaldferð á fjallinu",
- "Momo at the Café": "Momo á kaffihúsinu"
+ "Momo at the Café": "Momo á kaffihúsinu",
+ "{count} minutes": {
+  "other": "{count} mínútur",
+  "one": "{count} mínúta"
+ },
+ "Reading guide for {title}": "Lestrarleiðbeiningar fyrir {title}",
+ "Reading guide": "Lestrarleiðbeiningar",
+ "A gentle first read": "Auðveldur fyrsti lestur",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Mat ritstjórnar: hentugt fyrir byrjendur. Sýnishornið inniheldur stutta hversdagslega setningu, „{sample}“, og kaflinn hefur {panels}.",
+ "One short chapter, about {time}": "Einn stuttur kafli, um það bil {time}",
+ "Reading aids are available in the chapter": "Lestrarhjálp er í boði í kaflanum",
+ "Read the dialogue alongside the panel descriptions": "Lestu samtölin samhliða rammalýsingunum",
+ "This sample is unavailable right now.": "Þetta sýnishorn er ekki tiltækt sem stendur.",
+ "Loading the first panel...": "Hleður fyrsta ramma...",
+ "Read this comic": "Lesa þessa myndasögu"
 }

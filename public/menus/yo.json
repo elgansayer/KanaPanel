@@ -994,5 +994,18 @@
  "The Cat on a Windy Day": "Ológbò lórí Ọjọ́ tí Afẹ́fẹ́ ń fẹ́",
  "Momo’s Day": "Ọjọ́ Momo",
  "Camping on the Mountain": "Ìpàgọ́ lórí Òkè",
- "Momo at the Café": "Momo ní káfé"
+ "Momo at the Café": "Momo ní káfé",
+ "{count} minutes": {
+  "other": "Ìṣẹ́jú {count}"
+ },
+ "Reading guide for {title}": "Ìtọ́sọ́nà kíkà fún {title}",
+ "Reading guide": "Ìtọ́sọ́nà kíkà",
+ "A gentle first read": "Àkọ́kà tó rọrùn fún ìbẹ̀rẹ̀",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Àyẹ̀wò olóòtú: ó rọrùn fún olùbẹ̀rẹ̀. Àpẹẹrẹ náà lo gbólóhùn kúkúrú ojoojúmọ́, “{sample}”, orí náà sì ní {panels}.",
+ "One short chapter, about {time}": "Orí kúkúrú kan, bíi {time}",
+ "Reading aids are available in the chapter": "Àwọn ìrànwọ́ kíkà wà nínú orí yìí",
+ "Read the dialogue alongside the panel descriptions": "Ka àwọn ọ̀rọ̀ àsọjáde pẹ̀lú àpèjúwe àwòrán",
+ "This sample is unavailable right now.": "Àpẹẹrẹ yìí kò sí nígbà báyìí.",
+ "Loading the first panel...": "Ń gbé àwòrán àkọ́kọ́ wá...",
+ "Read this comic": "Ka àwòkẹ́kọ̀ọ́ yìí"
 }

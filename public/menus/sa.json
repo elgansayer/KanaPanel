@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "वातदिने मार्जारी",
  "Momo’s Day": "मोमो-महोदयायाः दिनम्",
  "Camping on the Mountain": "पर्वते शिबिरवासः",
- "Momo at the Café": "मोमः कफे-गृहे"
+ "Momo at the Café": "मोमः कफे-गृहे",
+ "{count} minutes": {
+  "other": "{count} निमेषाः",
+  "one": "{count} निमेषः"
+ },
+ "Reading guide for {title}": "{title} इत्यस्य पठनमार्गदर्शिका",
+ "Reading guide": "पठनमार्गदर्शिका",
+ "A gentle first read": "सरलं प्रथमपठनम्",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "सम्पादकीय-अनुमानम्: आरम्भकानां सुलभम्। अस्य उदाहरणे \"{sample}\" इति लघु दैनिकवाक्यम् अस्ति, अध्याये च {panels} सन्ति।",
+ "One short chapter, about {time}": "एकः लघुरध्यायः, प्रायः {time}",
+ "Reading aids are available in the chapter": "अध्याये पठनसाहाय्यानि उपलभ्यन्ते",
+ "Read the dialogue alongside the panel descriptions": "फलकविवरणैः सह सम्भाषणं पठतु",
+ "This sample is unavailable right now.": "इदम् उदाहरणम् अधुना नोपलभ्यते।",
+ "Loading the first panel...": "प्रथमं फलकम् आरोप्यते...",
+ "Read this comic": "इमां चित्रकथां पठतु"
 }

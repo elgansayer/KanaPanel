@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "კატა ქარიან დღეს",
  "Momo’s Day": "მომოს დღე",
  "Camping on the Mountain": "კემპინგი მთაში",
- "Momo at the Café": "მომო კაფეში"
+ "Momo at the Café": "მომო კაფეში",
+ "{count} minutes": {
+  "other": "{count} წუთი",
+  "one": "{count} წუთი"
+ },
+ "Reading guide for {title}": "საკითხავი გზამკვლევი: {title}",
+ "Reading guide": "საკითხავი გზამკვლევი",
+ "A gentle first read": "მარტივი პირველი საკითხავი",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "რედაქციის შეფასება: მარტივი დამწყებთათვის. ნაწყვეტი შეიცავს მოკლე ყოველდღიურ ფრაზას — „{sample}“, ხოლო თავში არის {panels}.",
+ "One short chapter, about {time}": "ერთი მოკლე თავი, დაახლოებით {time}",
+ "Reading aids are available in the chapter": "დამხმარე ხელსაწყოები ხელმისაწვდომია თავში",
+ "Read the dialogue alongside the panel descriptions": "წაიკითხეთ დიალოგი კადრის აღწერასთან ერთად",
+ "This sample is unavailable right now.": "ეს ნაწყვეტი ამჟამად მიუწვდომელია.",
+ "Loading the first panel...": "იტვირთება პირველი კადრი...",
+ "Read this comic": "ამ კომიქსის წაკითხვა"
 }

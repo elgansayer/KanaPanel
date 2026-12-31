@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Katsi Pazuva Rine Mhepo",
  "Momo’s Day": "Zuva raMomo",
  "Camping on the Mountain": "Kudzika Musasa Mugomo",
- "Momo at the Café": "Momo kuCafé"
+ "Momo at the Café": "Momo kuCafé",
+ "{count} minutes": {
+  "other": "Maminitsi {count}",
+  "one": "Miniti {count}"
+ },
+ "Reading guide for {title}": "Gwaro rekuverenga re{title}",
+ "Reading guide": "Gwaro rekuverenga",
+ "A gentle first read": "Kuverenga kwekutanga kuri nyore",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Kufungidzira kwevapepeti: kwakarerukira vatangi. Muenzaniso unoshandisa mutsara mupfupi wemazuva ose, “{sample}”, uye chitsauko chine mifananidzo inosvika {panels}.",
+ "One short chapter, about {time}": "Chitsauko chimwe chipfupi, zvinotora anenge {time}",
+ "Reading aids are available in the chapter": "Zvokubatsira kuverenga zviripo muchitsauko",
+ "Read the dialogue alongside the panel descriptions": "Verenga zvinotaurwa pamwe chete netsanangudzo dzemifananidzo",
+ "This sample is unavailable right now.": "Muenzaniso uyu hausi kuwanikwa pari zvino.",
+ "Loading the first panel...": "Kuvhura mufananidzo wekutanga...",
+ "Read this comic": "Verenga bhuku iri"
 }

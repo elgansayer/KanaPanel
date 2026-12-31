@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Ti Pusa iti Naangin nga Aldaw",
  "Momo’s Day": "Ti Aldaw ni Momo",
  "Camping on the Mountain": "Panag-camping iti Bantay",
- "Momo at the Café": "Ni Momo iti Kafe"
+ "Momo at the Café": "Ni Momo iti Kafe",
+ "{count} minutes": {
+  "other": "{count} a minuto",
+  "one": "{count} a minuto"
+ },
+ "Reading guide for {title}": "Giya iti panagbasa para iti {title}",
+ "Reading guide": "Giya iti panagbasa",
+ "A gentle first read": "Nalaka a panangrugi nga agbasa",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Karkulo: nalaka para kadagiti agsursuro. Agus-usar ti pagarigan iti ababa nga inaldaw a sao, “{sample}”, ket addaan ti kapitulo iti {panels}.",
+ "One short chapter, about {time}": "Maysa nga ababa a kapitulo, agarup {time}",
+ "Reading aids are available in the chapter": "Adda dagiti tulong iti panagbasa iti daytoy a kapitulo",
+ "Read the dialogue alongside the panel descriptions": "Basaen ti saritaan a kadua ti panangiladawan iti panel",
+ "This sample is unavailable right now.": "Saan a magun-od daytoy a pagarigan ita.",
+ "Loading the first panel...": "Karkargaan ti umuna a panel...",
+ "Read this comic": "Basaen daytoy a komiks"
 }

@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Agyinamoa Wɔ Mframa Da Mu",
  "Momo’s Day": "Momo Da",
  "Camping on the Mountain": "Nsrasoɔ a Wɔbɔɔ Wɔ Bepɔ So",
- "Momo at the Café": "Momo wɔ kafe no mu"
+ "Momo at the Café": "Momo wɔ kafe no mu",
+ "{count} minutes": {
+  "one": "Sima {count}",
+  "other": "Sima {count}"
+ },
+ "Reading guide for {title}": "Akenkan akwankyerɛ ma {title}",
+ "Reading guide": "Akenkan akwankyerɛ",
+ "A gentle first read": "Akenkan a edi kan a ɛnyɛ den koraa",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Nsusuwii: ɛyɛ mmerɛw ma ahyɛsefo. Nhwɛso no de da biara asɛm tiawa bi di dwuma, “{sample}”, na ti no wɔ {panels}.",
+ "One short chapter, about {time}": "Ti tiawa baako, bɛyɛ {time}",
+ "Reading aids are available in the chapter": "Akenkan mmoa wɔ hɔ wɔ ti no mu",
+ "Read the dialogue alongside the panel descriptions": "Kenkan nkɔmbɔbɔ no ka mfonini no ho nkyerɛkyerɛmu ho",
+ "This sample is unavailable right now.": "Saa nhwɛso yi nna hɔ seesei.",
+ "Loading the first panel...": "Mfonini a edi kan no reyɛ krado...",
+ "Read this comic": "Kenkan saa mfonini nwoma yi"
 }

@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Katten på en blæsevejrsdag",
  "Momo’s Day": "Momos dag",
  "Camping on the Mountain": "Lejrliv på bjerget",
- "Momo at the Café": "Momo på caféen"
+ "Momo at the Café": "Momo på caféen",
+ "{count} minutes": {
+  "other": "{count} minutter",
+  "one": "{count} minut"
+ },
+ "Reading guide for {title}": "Læsevejledning til {title}",
+ "Reading guide": "Læsevejledning",
+ "A gentle first read": "En god begyndelse",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Redaktionens vurdering: velegnet til begyndere. Prøven bruger en kort hverdagsreplik, »{sample}«, og kapitlet har {panels}.",
+ "One short chapter, about {time}": "Et kort kapitel, cirka {time}",
+ "Reading aids are available in the chapter": "Læsehjælp er tilgængelig i kapitlet",
+ "Read the dialogue alongside the panel descriptions": "Læs dialogen sammen med billedbeskrivelserne",
+ "This sample is unavailable right now.": "Denne smagsprøve er ikke tilgængelig lige nu.",
+ "Loading the first panel...": "Henter det første billede...",
+ "Read this comic": "Læs denne tegneserie"
 }

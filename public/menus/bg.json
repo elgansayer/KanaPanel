@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Котката във ветровит ден",
  "Momo’s Day": "Денят на Момо",
  "Camping on the Mountain": "Къмпинг в планината",
- "Momo at the Café": "Момо в кафенето"
+ "Momo at the Café": "Момо в кафенето",
+ "{count} minutes": {
+  "other": "{count} минути",
+  "one": "{count} минута"
+ },
+ "Reading guide for {title}": "Ръководство за четене за {title}",
+ "Reading guide": "Ръководство за четене",
+ "A gentle first read": "Лесно първо четене",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Редакторска оценка: подходящо за начинаещи. Примерът съдържа кратка ежедневна фраза: „{sample}“, а главата има {panels}.",
+ "One short chapter, about {time}": "Една кратка глава, около {time}",
+ "Reading aids are available in the chapter": "В главата има помощни средства за четене",
+ "Read the dialogue alongside the panel descriptions": "Четете диалозите заедно с описанията на панелите",
+ "This sample is unavailable right now.": "Тази откъс не е наличен в момента.",
+ "Loading the first panel...": "Зареждане на първия панел...",
+ "Read this comic": "Прочети този комикс"
 }

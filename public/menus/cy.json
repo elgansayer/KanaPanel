@@ -1039,5 +1039,23 @@
  "The Cat on a Windy Day": "Y Gath ar Ddiwrnod Gwyntog",
  "Momo’s Day": "Diwrnod Momo",
  "Camping on the Mountain": "Gwersylla ar y Mynydd",
- "Momo at the Café": "Momo yn y Caff"
+ "Momo at the Café": "Momo yn y Caff",
+ "{count} minutes": {
+  "zero": "{count} munud",
+  "one": "{count} munud",
+  "two": "{count} funud",
+  "few": "{count} munud",
+  "other": "{count} munud",
+  "many": "{count} munud"
+ },
+ "Reading guide for {title}": "Canllaw darllen ar gyfer {title}",
+ "Reading guide": "Canllaw darllen",
+ "A gentle first read": "Darlleniad cyntaf hawdd",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Amcangyfrif y golygydd: hawdd i ddechreuwyr. Mae'r sampl yn defnyddio llinell fer bob dydd, “{sample}”, ac mae gan y bennod {panels}.",
+ "One short chapter, about {time}": "Un bennod fer, tua {time}",
+ "Reading aids are available in the chapter": "Mae cymhorthion darllen ar gael yn y bennod",
+ "Read the dialogue alongside the panel descriptions": "Darllenwch y deialog ochr yn ochr â disgrifiadau'r panel",
+ "This sample is unavailable right now.": "Nid yw'r sampl hon ar gael ar hyn o bryd.",
+ "Loading the first panel...": "Wrthi'n llwytho'r panel cyntaf...",
+ "Read this comic": "Darllen y comic hwn"
 }

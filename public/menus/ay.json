@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Thayani Urun Phisi",
  "Momo’s Day": "Momon Urupa",
  "Camping on the Mountain": "Qulluna carpachaña",
- "Momo at the Café": "Momoxa cafaxa"
+ "Momo at the Café": "Momoxa cafaxa",
+ "{count} minutes": {
+  "other": "{count} minutu",
+  "one": "{count} minutu"
+ },
+ "Reading guide for {title}": "{title} ullañataki irpiri",
+ "Reading guide": "Ullañ irpiri",
+ "A gentle first read": "Nayrïr jasaki ullaña",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Qalltirinakatakix wali askiwa. Uñacht'awix sapa uru parlata jisk'a aruchampiwa: “{sample}”, akïr jaljasti {panels} ukanïwa.",
+ "One short chapter, about {time}": "Mä jisk'a jalja, niyas {time}",
+ "Reading aids are available in the chapter": "Ullañ yanapanakax aka jaljan utjiwa",
+ "Read the dialogue alongside the panel descriptions": "Parlatanaka paneli qhanañchäwinakamp chika ullama",
+ "This sample is unavailable right now.": "Aka uñacht'awixa janiw jichhax utjkiti.",
+ "Loading the first panel...": "Nayrïr panela apkatasiski...",
+ "Read this comic": "Aka comic ullama"
 }

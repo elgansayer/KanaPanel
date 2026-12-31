@@ -1021,5 +1021,21 @@
  "The Cat on a Windy Day": "An Cat air Latha Gaothach",
  "Momo’s Day": "Latha Mhòmo",
  "Camping on the Mountain": "A' campachadh air a' bheinn",
- "Momo at the Café": "Momo aig a' chafaidh"
+ "Momo at the Café": "Momo aig a' chafaidh",
+ "{count} minutes": {
+  "other": "{count} mionaid",
+  "one": "{count} mhionaid",
+  "two": "{count} mhionaid",
+  "few": "{count} mionaidean"
+ },
+ "Reading guide for {title}": "Stiùireadh leughaidh airson {title}",
+ "Reading guide": "Stiùireadh leughaidh",
+ "A gentle first read": "A' chiad leughadh furasta",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Tuairmse luchd-deasachaidh: math do luchd-tòiseachaidh. Tha loidhne ghoirid làitheil san eisimpleir, “{sample}”, agus tha {panels} anns a' chaibideil.",
+ "One short chapter, about {time}": "Aon chaibideil ghoirid, timcheall air {time}",
+ "Reading aids are available in the chapter": "Tha goireasan leughaidh rim faighinn sa chaibideil",
+ "Read the dialogue alongside the panel descriptions": "Leugh an còmhradh còmhla ri tuairisgeulan nam panailean",
+ "This sample is unavailable right now.": "Chan eil an t-eisimpleir seo ri fhaighinn an-dràsta.",
+ "Loading the first panel...": "A' luchdachadh a' chiad phanaile...",
+ "Read this comic": "Leugh an leabhar-stiall seo"
 }

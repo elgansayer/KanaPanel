@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "గాలి వీచే రోజున పిల్లి",
  "Momo’s Day": "మోమో రోజంతా",
  "Camping on the Mountain": "పర్వతంపై క్యాంపింగ్",
- "Momo at the Café": "మోమో కేఫ్‌లో"
+ "Momo at the Café": "మోమో కేఫ్‌లో",
+ "{count} minutes": {
+  "other": "{count} నిమిషాలు",
+  "one": "{count} నిమిషం"
+ },
+ "Reading guide for {title}": "{title} కోసం పఠన మార్గదర్శి",
+ "Reading guide": "పఠన మార్గదర్శి",
+ "A gentle first read": "మొదటిసారి చదవడానికి సులభమైనది",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "సంపాదకీయ అంచనా: ప్రారంభకులకు అనువైనది. ఈ నమూనాలో “{sample}” అనే ఒక చిన్న సాధారణ వాక్యం ఉంది, అలాగే అధ్యాయంలో {panels} ఉన్నాయి.",
+ "One short chapter, about {time}": "ఒక చిన్న అధ్యాయం, సుమారు {time}",
+ "Reading aids are available in the chapter": "అధ్యాయంలో పఠన సహాయకాలు అందుబాటులో ఉన్నాయి",
+ "Read the dialogue alongside the panel descriptions": "ప్యానెల్ వివరణలతో పాటు సంభాషణను చదవండి",
+ "This sample is unavailable right now.": "ఈ నమూనా ప్రస్తుతం అందుబాటులో లేదు.",
+ "Loading the first panel...": "మొదటి ప్యానెల్ లోడ్ అవుతోంది...",
+ "Read this comic": "ఈ కామిక్ చదవండి"
 }

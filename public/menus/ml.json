@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "കാറ്റുള്ള ദിവസത്തിൽ പൂച്ച",
  "Momo’s Day": "മോമോയുടെ ദിവസം",
  "Camping on the Mountain": "മലമുകളിലെ ക്യാമ്പിംഗ്",
- "Momo at the Café": "മൊമോ കാഫിയിൽ"
+ "Momo at the Café": "മൊമോ കാഫിയിൽ",
+ "{count} minutes": {
+  "other": "{count} മിനിറ്റ്",
+  "one": "{count} മിനിറ്റ്"
+ },
+ "Reading guide for {title}": "{title} വായനാ സഹായി",
+ "Reading guide": "വായനാ സഹായി",
+ "A gentle first read": "തുടക്കക്കാർക്ക് എളുപ്പമുള്ള വായന",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "എഡിറ്റോറിയൽ അനുമാനം: തുടക്കക്കാർക്ക് അനുയോജ്യം. സാമ്പിളിൽ “{sample}” എന്ന ചെറിയൊരു നിത്യോപയോഗ വാചകമുണ്ട്, കൂടാതെ ഈ അധ്യായത്തിൽ {panels} ഉണ്ട്.",
+ "One short chapter, about {time}": "ഒരു ചെറിയ അധ്യായം, ഏകദേശം {time}",
+ "Reading aids are available in the chapter": "ഈ അധ്യായത്തിൽ വായനാ സഹായങ്ങൾ ലഭ്യമാണ്",
+ "Read the dialogue alongside the panel descriptions": "പാനൽ വിവരണങ്ങൾക്കൊപ്പം സംഭാഷണങ്ങളും വായിക്കുക",
+ "This sample is unavailable right now.": "ഈ സാമ്പിൾ ഇപ്പോൾ ലഭ്യമല്ല.",
+ "Loading the first panel...": "ആദ്യ പാനൽ ലോഡ് ചെയ്യുന്നു...",
+ "Read this comic": "ഈ കോമിക് വായിക്കുക"
 }

@@ -1012,5 +1012,20 @@
  "The Cat on a Windy Day": "Pisica pe timp de vânt",
  "Momo’s Day": "Ziua lui Momo",
  "Camping on the Mountain": "Cu cortul pe munte",
- "Momo at the Café": "Momo la cafenea"
+ "Momo at the Café": "Momo la cafenea",
+ "{count} minutes": {
+  "few": "{count} minute",
+  "one": "{count} minut",
+  "other": "{count} de minute"
+ },
+ "Reading guide for {title}": "Ghid de lectură pentru {title}",
+ "Reading guide": "Ghid de lectură",
+ "A gentle first read": "O primă lectură accesibilă",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Evaluare editorială: accesibil pentru începători. Exemplul folosește o replică scurtă uzuală, „{sample}”, iar capitolul are {panels}.",
+ "One short chapter, about {time}": "Un capitol scurt, aproximativ {time}",
+ "Reading aids are available in the chapter": "Ajutoarele de lectură sunt disponibile în capitol",
+ "Read the dialogue alongside the panel descriptions": "Citește replicile împreună cu descrierile cadrelor",
+ "This sample is unavailable right now.": "Acest fragment nu este disponibil acum.",
+ "Loading the first panel...": "Se încarcă primul cadru...",
+ "Read this comic": "Citește această bandă desenată"
 }

@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "ድመቷ በነፋሻማ ቀን",
  "Momo’s Day": "የሞሞ ቀን",
  "Camping on the Mountain": "በተራራው ላይ ካምፕ ማድረግ",
- "Momo at the Café": "ሞሞ በቁጥፋ ቤት ላይ"
+ "Momo at the Café": "ሞሞ በቁጥፋ ቤት ላይ",
+ "{count} minutes": {
+  "one": "{count} ደቂቃ",
+  "other": "{count} ደቂቃዎች"
+ },
+ "Reading guide for {title}": "የ{title} የማንበቢያ መመሪያ",
+ "Reading guide": "የማንበቢያ መመሪያ",
+ "A gentle first read": "ቀለል ያለ የመጀመሪያ ንባብ",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "የአዘጋጅ ግምት፦ ለጀማሪዎች ተስማሚ። ናሙናው “{sample}” የሚለውን አጭር የዕለት ተዕለት አነጋገር ይጠቀማል፣ ምዕራፉም {panels} አሉት።",
+ "One short chapter, about {time}": "አንድ አጭር ምዕራፍ፣ ወደ {time} አካባቢ",
+ "Reading aids are available in the chapter": "በምዕራፉ ውስጥ የማንበቢያ ድጋፎች ይገኛሉ",
+ "Read the dialogue alongside the panel descriptions": "ውይይቱን ከምስል ማብራሪያዎች ጋር ጎን ለጎን ያንብቡ",
+ "This sample is unavailable right now.": "ይህ ናሙና በአሁኑ ጊዜ አይገኝም።",
+ "Loading the first panel...": "የመጀመሪያው ምስል በመጫን ላይ ነው...",
+ "Read this comic": "ይህን ኮሚክ አንብብ"
 }

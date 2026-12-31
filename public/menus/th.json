@@ -994,5 +994,18 @@
  "The Cat on a Windy Day": "แมวในวันลมแรง",
  "Momo’s Day": "หนึ่งวันของโมโมะ",
  "Camping on the Mountain": "ตั้งแคมป์บนภูเขา",
- "Momo at the Café": "โมโมะไปคาเฟ่"
+ "Momo at the Café": "โมโมะไปคาเฟ่",
+ "{count} minutes": {
+  "other": "{count} นาที"
+ },
+ "Reading guide for {title}": "คู่มือการอ่านสำหรับ {title}",
+ "Reading guide": "คู่มือการอ่าน",
+ "A gentle first read": "เหมาะสำหรับเริ่มอ่าน",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "ประเมินโดยกองบรรณาธิการ: เหมาะสำหรับผู้เริ่มต้น ตัวอย่างใช้ประโยคสั้นๆ ในชีวิตประจำวัน เช่น “{sample}” และตอนนี้มี {panels}",
+ "One short chapter, about {time}": "หนึ่งตอนสั้นๆ ใช้เวลาประมาณ {time}",
+ "Reading aids are available in the chapter": "มีตัวช่วยอ่านในตอนนี้",
+ "Read the dialogue alongside the panel descriptions": "อ่านบทสนทนาไปพร้อมกับคำบรรยายภาพในช่อง",
+ "This sample is unavailable right now.": "ตัวอย่างนี้ไม่พร้อมใช้งานในขณะนี้",
+ "Loading the first panel...": "กำลังโหลดช่องแรก...",
+ "Read this comic": "อ่านการ์ตูนเรื่องนี้"
 }

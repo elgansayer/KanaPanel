@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Гурба дар рӯзи шамолӣ",
  "Momo’s Day": "Рӯзи Момо",
  "Camping on the Mountain": "Истироҳат дар кӯҳ",
- "Momo at the Café": "Момот дар кафеларо"
+ "Momo at the Café": "Момот дар кафеларо",
+ "{count} minutes": {
+  "other": "{count} дақиқа",
+  "one": "{count} дақиқа"
+ },
+ "Reading guide for {title}": "Дастури мутолиа барои {title}",
+ "Reading guide": "Дастури мутолиа",
+ "A gentle first read": "Мутолиаи осон барои оғоз",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Баҳодиҳии муҳаррир: барои навкорон мувофиқ аст. Дар намуна ҷумлаи кӯтоҳи рӯзмарраи «{sample}» истифода шудааст ва боб аз {panels} иборат аст.",
+ "One short chapter, about {time}": "Як боби кӯтоҳ, тақрибан {time}",
+ "Reading aids are available in the chapter": "Дар боб маводҳои ёрирасон барои хониш дастрасанд",
+ "Read the dialogue alongside the panel descriptions": "Муколамаро дар якҷоягӣ бо тавсифи кадрҳо хонед",
+ "This sample is unavailable right now.": "Ин намуна айни ҳол дастрас нест.",
+ "Loading the first panel...": "Кадри аввал боргирӣ шуда истодааст...",
+ "Read this comic": "Хондани ин комикс"
 }

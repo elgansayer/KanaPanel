@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Nyau na mokolo ya mopɛpɛ",
  "Momo’s Day": "Mokolo ya Momo",
  "Camping on the Mountain": "Kotonga hema na ngomba",
- "Momo at the Café": "Momo na káfe"
+ "Momo at the Café": "Momo na káfe",
+ "{count} minutes": {
+  "one": "Miniti {count}",
+  "other": "Baminiti {count}"
+ },
+ "Reading guide for {title}": "Mokanda ya motambwisi mpo na {title}",
+ "Reading guide": "Mokanda ya motambwisi",
+ "A gentle first read": "Botángi ya pɛtɛɛ ya liboso",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Kokanisa ya bakomi: ezali pɛtɛɛ mpo na babandeli. Ndakisa esaleli liloba mokuse ya mikolo nyonso, \"{sample}\", mpe mokapo ezali na {panels}.",
+ "One short chapter, about {time}": "Mokapo moko ya mokuse, soki {time}",
+ "Reading aids are available in the chapter": "Bisaleli ya botángi bizali na kati ya mokapo",
+ "Read the dialogue alongside the panel descriptions": "Tángá masolo elongo na ndimbola ya bitánda",
+ "This sample is unavailable right now.": "Ndakisa oyo ezali te sikoyo.",
+ "Loading the first panel...": "Kozwa etánda ya liboso...",
+ "Read this comic": "Tángá bande desine oyo"
 }

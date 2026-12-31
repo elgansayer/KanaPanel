@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Կատուն քամոտ օրը",
  "Momo’s Day": "Մոմոյի օրը",
  "Camping on the Mountain": "Արշավ լեռներում",
- "Momo at the Café": "Մոմոն սրճարանում"
+ "Momo at the Café": "Մոմոն սրճարանում",
+ "{count} minutes": {
+  "one": "{count} րոպե",
+  "other": "{count} րոպե"
+ },
+ "Reading guide for {title}": "Ընթերցանության ուղեցույց՝ {title}",
+ "Reading guide": "Ընթերցանության ուղեցույց",
+ "A gentle first read": "Հարմար է սկսնակների համար",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Խմբագրի գնահատական՝ հեշտ է սկսնակների համար։ Նմուշում օգտագործվում է կարճ առօրյա նախադասություն՝ «{sample}», իսկ գլուխն ունի {panels}։",
+ "One short chapter, about {time}": "Մեկ կարճ գլուխ, մոտ {time}",
+ "Reading aids are available in the chapter": "Գլխում հասանելի են ընթերցանության օգնական գործիքներ",
+ "Read the dialogue alongside the panel descriptions": "Կարդացեք երկխոսությունը կադրի նկարագրության հետ միասին",
+ "This sample is unavailable right now.": "Այս նմուշն այս պահին հասանելի չէ։",
+ "Loading the first panel...": "Առաջին կադրը բեռնվում է...",
+ "Read this comic": "Կարդալ այս կոմիքսը"
 }

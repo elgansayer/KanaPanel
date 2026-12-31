@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Kissa tuulisena päivänä",
  "Momo’s Day": "Momon päivä",
  "Camping on the Mountain": "Telttailua vuorella",
- "Momo at the Café": "Momo kahvilassa"
+ "Momo at the Café": "Momo kahvilassa",
+ "{count} minutes": {
+  "other": "{count} minuuttia",
+  "one": "{count} minuutti"
+ },
+ "Reading guide for {title}": "Lukuopas teokselle {title}",
+ "Reading guide": "Lukuopas",
+ "A gentle first read": "Helppo aloitus lukemiseen",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Toimituksen arvio: sopii aloittelijoille. Näytteessä on lyhyt arkipäiväinen lause, ”{sample}”, ja luvussa on {panels}.",
+ "One short chapter, about {time}": "Yksi lyhyt luku, noin {time}",
+ "Reading aids are available in the chapter": "Luvussa on saatavilla lukemisen apuvälineitä",
+ "Read the dialogue alongside the panel descriptions": "Lue vuoropuhelu yhdessä ruutujen kuvauksien kanssa",
+ "This sample is unavailable right now.": "Tämä näyte ei ole juuri nyt saatavilla.",
+ "Loading the first panel...": "Ladataan ensimmäistä ruutua...",
+ "Read this comic": "Lue tämä sarjakuva"
 }

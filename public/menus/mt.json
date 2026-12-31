@@ -1030,5 +1030,22 @@
  "The Cat on a Windy Day": "Il-Qattus f'Jum bir-Riħ",
  "Momo’s Day": "Il-Jum ta' Momo",
  "Camping on the Mountain": "Kampeġġ fuq il-Muntanja",
- "Momo at the Café": "Momo fil-Kafè"
+ "Momo at the Café": "Momo fil-Kafè",
+ "{count} minutes": {
+  "few": "{count} minuti",
+  "one": "minuta ({count})",
+  "two": "{count} minuti",
+  "many": "{count}-il minuta",
+  "other": "{count} minuta"
+ },
+ "Reading guide for {title}": "Gwida tal-qari għal {title}",
+ "Reading guide": "Gwida tal-qari",
+ "A gentle first read": "L-ewwel qari faċli",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Stima editorjali: tajjeb għall-bidu. Il-kampjun juża frażi qasira ta' kuljum, “{sample}”, u l-kapitlu fih {panels}.",
+ "One short chapter, about {time}": "Kapitlu qasir wieħed, madwar {time}",
+ "Reading aids are available in the chapter": "Għajnuniet għall-qari huma disponibbli fil-kapitlu",
+ "Read the dialogue alongside the panel descriptions": "Aqra d-djalogu flimkien mad-deskrizzjonijiet tal-istampi",
+ "This sample is unavailable right now.": "Dan il-kampjun mhux disponibbli bħalissa.",
+ "Loading the first panel...": "Qed titgħabba l-ewwel stampa...",
+ "Read this comic": "Aqra dan il-komik"
 }

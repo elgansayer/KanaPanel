@@ -994,5 +994,18 @@
  "The Cat on a Windy Day": "လေပြင်းတိုက်သောနေ့က ကြောင်လေး",
  "Momo’s Day": "မိုမို၏ တစ်နေ့တာ",
  "Camping on the Mountain": "တောင်ပေါ်တွင် စခန်းချခြင်း",
- "Momo at the Café": "မိုမို ဟင်းလင်းပြင် ကော်ဖီဆိုင်"
+ "Momo at the Café": "မိုမို ဟင်းလင်းပြင် ကော်ဖီဆိုင်",
+ "{count} minutes": {
+  "other": "{count} မိနစ်"
+ },
+ "Reading guide for {title}": "{title} အတွက် ဖတ်ရှုရန် လမ်းညွှန်",
+ "Reading guide": "ဖတ်ရှုရန် လမ်းညွှန်",
+ "A gentle first read": "စတင်ဖတ်ရှုသူများအတွက် အထူးသင့်လျော်ပါသည်",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "အယ်ဒီတာ့ သုံးသပ်ချက်- စတင်လေ့လာသူများအတွက် လွယ်ကူသည်။ နမူနာတွင် “{sample}” ဟူသော နေ့စဉ်သုံး စကားတိုလေးကို သုံးထားပြီး ဤအခန်းတွင် {panels} ပါဝင်သည်။",
+ "One short chapter, about {time}": "အခန်းတိုတစ်ခန်း၊ ကြာချိန် {time} ခန့်",
+ "Reading aids are available in the chapter": "ဤအခန်းတွင် စာဖတ်အထောက်အကူပြု ကိရိယာများကို ရယူနိုင်သည်",
+ "Read the dialogue alongside the panel descriptions": "ပုံကွက်ဖော်ပြချက်များနှင့်အတူ စကားပြောများကိုပါ ဖတ်ရှုပါ",
+ "This sample is unavailable right now.": "ဤနမူနာကို လောလောဆယ် မရရှိနိုင်ပါ။",
+ "Loading the first panel...": "ပထမဆုံး ပုံကွက်ကို ဖွင့်နေသည်...",
+ "Read this comic": "ဤကာတွန်းကို ဖတ်ရှုရန်"
 }

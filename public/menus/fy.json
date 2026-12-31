@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "De kat op in waarige dei",
  "Momo’s Day": "Momo syn dei",
  "Camping on the Mountain": "Kampearje op 'e berch",
- "Momo at the Café": "Momo yn it kafee"
+ "Momo at the Café": "Momo yn it kafee",
+ "{count} minutes": {
+  "other": "{count} minuten",
+  "one": "{count} minút"
+ },
+ "Reading guide for {title}": "Lêsgids foar {title}",
+ "Reading guide": "Lêsgids",
+ "A gentle first read": "In tagonklike earste kear lêzen",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Ynskatting: maklik foar begjinnende lêzers. De stekproef brûkt in koarte deistige sin, \"{sample}\", en it haadstik hat {panels}.",
+ "One short chapter, about {time}": "Ien koart haadstik, sawat {time}",
+ "Reading aids are available in the chapter": "Lêshellen binne beskikber yn it haadstik",
+ "Read the dialogue alongside the panel descriptions": "Lês de dialooch neist de plaatsjebeskriuwingen",
+ "This sample is unavailable right now.": "Dizze stekproef is op it stuit net beskikber.",
+ "Loading the first panel...": "Earste plaatsje lade...",
+ "Read this comic": "Lês dizze strip"
 }

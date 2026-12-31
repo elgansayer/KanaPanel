@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "D'Kaz op engem lëftegen Dag",
  "Momo’s Day": "Dem Momo säin Dag",
  "Camping on the Mountain": "Campen um Bierg",
- "Momo at the Café": "Momo am Café"
+ "Momo at the Café": "Momo am Café",
+ "{count} minutes": {
+  "other": "{count} Minutten",
+  "one": "{count} Minutt"
+ },
+ "Reading guide for {title}": "Lieshëllef fir {title}",
+ "Reading guide": "Lieshëllef",
+ "A gentle first read": "Eng einfach éischt Liesung",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Redaktiounsbewäertung: Ufängersëcher. D'Prouf benotzt en einfache Saz aus dem Alldag, „{sample}“, an d'Kapitel huet {panels}.",
+ "One short chapter, about {time}": "E kuerzt Kapitel, ongeféier {time}",
+ "Reading aids are available in the chapter": "Lieshëllefen sinn am Kapitel verfügbar",
+ "Read the dialogue alongside the panel descriptions": "Liest den Dialog nieft de Panel-Beschreiwungen",
+ "This sample is unavailable right now.": "Dës Prouf ass den Ament net disponibel.",
+ "Loading the first panel...": "Den éischte Panel gëtt gelueden...",
+ "Read this comic": "Dëse Comic liesen"
 }

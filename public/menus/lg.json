@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Kkapa ku Lunaku olw'Empewo",
  "Momo’s Day": "Olunaku lwa Momo",
  "Camping on the Mountain": "Okusiisira ku Lusozi",
- "Momo at the Café": "Momo ku kafe"
+ "Momo at the Café": "Momo ku kafe",
+ "{count} minutes": {
+  "other": "Ddakika {count}",
+  "one": "Ddakika {count}"
+ },
+ "Reading guide for {title}": "Okulungamya kw'okusoma {title}",
+ "Reading guide": "Okulungamya kw'okusoma",
+ "A gentle first read": "Okusoma okw'angu okutandikirwako",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Kuteeberezebwa: kyangu eri abatandisi. Ekyokulabirako kikozesa olunyiriri olumanyiddwa, \"{sample}\", era essuula erimu {panels}.",
+ "One short chapter, about {time}": "Essuula emu ennyimpi, nga ya {time}",
+ "Reading aids are available in the chapter": "Obuyambi bw'okusoma bubaawo mu ssuula",
+ "Read the dialogue alongside the panel descriptions": "Soma emboozi wamu n'ennyonyola y'obutundu",
+ "This sample is unavailable right now.": "Ekyokulabirako kino tekiriwo ku kaseera kano.",
+ "Loading the first panel...": "Akatundu akasooka kakyayingira...",
+ "Read this comic": "Soma ekitabo kino eky'ebifaananyi"
 }

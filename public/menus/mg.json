@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Ilay saka amin'ny andro misy rivotra",
  "Momo’s Day": "Ny andron'i Momo",
  "Camping on the Mountain": "Miantoby eny An-tendrombohitra",
- "Momo at the Café": "Momo tao amin'ny kaominina"
+ "Momo at the Café": "Momo tao amin'ny kaominina",
+ "{count} minutes": {
+  "one": "{count} minitra",
+  "other": "{count} minitra"
+ },
+ "Reading guide for {title}": "Torolalana famakiana ho an'i {title}",
+ "Reading guide": "Torolalana famakiana",
+ "A gentle first read": "Fanombohana malefaka",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Tombana: mety amin'ny vao manomboka. Mampiasa fehezanteny fohy andavanandro ny santionany, “{sample}”, ary misy {panels} ity toko ity.",
+ "One short chapter, about {time}": "Toko fohy iray, eo amin'ny {time}",
+ "Reading aids are available in the chapter": "Misy fitaovana manampy amin'ny famakiana ao anatin'ny toko",
+ "Read the dialogue alongside the panel descriptions": "Vakio ny resaka miaraka amin'ny famaritana ny sary",
+ "This sample is unavailable right now.": "Tsy azo ampiasaina ity santionany ity amin'izao fotoana izao.",
+ "Loading the first panel...": "Mampiditra ny sary voalohany...",
+ "Read this comic": "Vakio ity boky sariitatra ity"
 }

@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "U ghjattu ind'un ghjornu di ventu",
  "Momo’s Day": "A ghjurnata di Momo",
  "Camping on the Mountain": "Campà in muntagna",
- "Momo at the Café": "Momo à u Cafè"
+ "Momo at the Café": "Momo à u Cafè",
+ "{count} minutes": {
+  "other": "{count} minuti",
+  "one": "{count} minutu"
+ },
+ "Reading guide for {title}": "Guida di lettura per {title}",
+ "Reading guide": "Guida di lettura",
+ "A gentle first read": "Una prima lettura faciule",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Valutazione editoriale: adatta per i principianti. L'esempiu adopra una frasa corta di tutti i ghjorni, « {sample} », è u capitulu cuntene {panels}.",
+ "One short chapter, about {time}": "Un capitulu cortu, circa {time}",
+ "Reading aids are available in the chapter": "Aiuti di lettura dispunibili in u capitulu",
+ "Read the dialogue alongside the panel descriptions": "Leghjite i dialoghi accantu à e descrizzioni di i ritratti",
+ "This sample is unavailable right now.": "Issu campionu ùn hè micca dispunibile avale.",
+ "Loading the first panel...": "Caricamentu di u primu ritrattu...",
+ "Read this comic": "Leghje issu fumettu"
 }

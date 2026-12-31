@@ -994,5 +994,18 @@
  "The Cat on a Windy Day": "Jakuma fiɲɛ don fɛ",
  "Momo’s Day": "Momo ka don",
  "Camping on the Mountain": "Sigili kulu kan",
- "Momo at the Café": "Momo ka kafe la"
+ "Momo at the Café": "Momo ka kafe la",
+ "{count} minutes": {
+  "other": "miniti {count}"
+ },
+ "Reading guide for {title}": "{title} kalan ɲɛminɛlan",
+ "Reading guide": "Kalan ɲɛminɛlan",
+ "A gentle first read": "Kalanden kura fɔlɔ kalan nɔgɔman",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Kalan nɔgɔman dɔnnen don kalanden kura fɛ. Misali in bɛ kumasen surun dɔ kɛ tele kelen-kelen kɔnɔ, \"{sample}\", ani kalanboloda kɔnɔ ja {panels} bɛ yen.",
+ "One short chapter, about {time}": "Kalanboloda surun kelen, i n'a fɔ {time}",
+ "Reading aids are available in the chapter": "Kalanso dɛmɛnankow bɛ sɔrɔ kalanboloda kɔnɔ",
+ "Read the dialogue alongside the panel descriptions": "Kumaw kalan ja ɲɛfɔliw kɛrɛfɛ",
+ "This sample is unavailable right now.": "Nin misali tɛ sɔrɔ sisan.",
+ "Loading the first panel...": "Ja fɔlɔ bɛ kalata la...",
+ "Read this comic": "Nin bato kalan"
 }

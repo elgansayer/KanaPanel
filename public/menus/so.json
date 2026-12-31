@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Bisadda Maalin Dabayshu Jirto",
  "Momo’s Day": "Maalinta Momo",
  "Camping on the Mountain": "Kaambiyeynta Buurta dusheeda",
- "Momo at the Café": "Momo ee Qaahwaha"
+ "Momo at the Café": "Momo ee Qaahwaha",
+ "{count} minutes": {
+  "other": "{count} daqiiqo",
+  "one": "{count} daqiiqo"
+ },
+ "Reading guide for {title}": "Tilmaamaha akhriska ee {title}",
+ "Reading guide": "Tilmaamaha akhriska",
+ "A gentle first read": "Akhris fudud oo bilow ah",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Qiyaasta tifaftirka: wuxuu ku habboon yahay bilowga. Muunaddu waxay isticmaashaa weedh maalinle ah oo gaaban, “{sample}”, cutubkuna wuxuu leeyahay {panels}.",
+ "One short chapter, about {time}": "Hal cutub oo gaaban, qiyaastii {time}",
+ "Reading aids are available in the chapter": "Kaalmada akhriska ayaa laga heli karaa cutubka dhexdiisa",
+ "Read the dialogue alongside the panel descriptions": "Akhri wada-hadalka oo ay weheliyaan faahfaahinta muuqaalka",
+ "This sample is unavailable right now.": "Muunaddan hadda lama heli karo.",
+ "Loading the first panel...": "Waxaa la soo gelinayaa muuqaalka koowaad...",
+ "Read this comic": "Akhri koomiksan"
 }

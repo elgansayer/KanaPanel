@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "گربه در روز بادی",
  "Momo’s Day": "یک روز با مومو",
  "Camping on the Mountain": "کمپینگ در کوهستان",
- "Momo at the Café": "مومو در کافه"
+ "Momo at the Café": "مومو در کافه",
+ "{count} minutes": {
+  "one": "{count} دقیقه",
+  "other": "{count} دقیقه"
+ },
+ "Reading guide for {title}": "راهنمای خواندن {title}",
+ "Reading guide": "راهنمای خواندن",
+ "A gentle first read": "شروعی ساده و روان",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "ارزیابی: مناسب برای مبتدیان. نمونه دارای جمله‌ای کوتاه و روزمره است: «{sample}» و این فصل {panels} دارد.",
+ "One short chapter, about {time}": "یک فصل کوتاه، حدود {time}",
+ "Reading aids are available in the chapter": "ابزارهای کمکی خواندن در این فصل موجود است",
+ "Read the dialogue alongside the panel descriptions": "خواندن گفتگوها در کنار توضیحات تصویر",
+ "This sample is unavailable right now.": "این نمونه در حال حاضر در دسترس نیست.",
+ "Loading the first panel...": "در حال بارگذاری نخستین تصویر...",
+ "Read this comic": "خواندن این کمیک"
 }

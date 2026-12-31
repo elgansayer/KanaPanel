@@ -1030,5 +1030,22 @@
  "The Cat on a Windy Day": "An Cat ar Lá Gaofar",
  "Momo’s Day": "Lá Momo",
  "Camping on the Mountain": "Ag Campáil ar an Sliabh",
- "Momo at the Café": "Momo ag an gcaifé"
+ "Momo at the Café": "Momo ag an gcaifé",
+ "{count} minutes": {
+  "other": "{count} nóiméad",
+  "one": "{count} nóiméad",
+  "two": "{count} nóiméad",
+  "few": "{count} nóiméad",
+  "many": "{count} nóiméad"
+ },
+ "Reading guide for {title}": "Treoir léitheoireachta do {title}",
+ "Reading guide": "Treoir léitheoireachta",
+ "A gentle first read": "Tús deas réidh",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Meastachán: oiriúnach d'fhoghlaimeoirí tosaigh. Baintear úsáid as líne ghearr laethúil sa sampla, “{sample}”, agus tá {panels} sa chaibidil.",
+ "One short chapter, about {time}": "Caibidil ghearr amháin, thart ar {time}",
+ "Reading aids are available in the chapter": "Tá áiseanna léitheoireachta ar fáil sa chaibidil",
+ "Read the dialogue alongside the panel descriptions": "Léigh an comhrá in éineacht le tuairiscí na bpainéal",
+ "This sample is unavailable right now.": "Níl an sampla seo ar fáil faoi láthair.",
+ "Loading the first panel...": "An chéad phainéal á lódáil...",
+ "Read this comic": "Léigh an greannán seo"
 }

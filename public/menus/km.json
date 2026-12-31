@@ -994,5 +994,18 @@
  "The Cat on a Windy Day": "ឆ្មានៅថ្ងៃដែលមានខ្យល់ខ្លាំង",
  "Momo’s Day": "មួយថ្ងៃរបស់ម៉ូម៉ូ",
  "Camping on the Mountain": "ការបោះតង់នៅលើភ្នំ",
- "Momo at the Café": "ម៉ូម៉ូ នៅកាហ្វេ"
+ "Momo at the Café": "ម៉ូម៉ូ នៅកាហ្វេ",
+ "{count} minutes": {
+  "other": "{count} នាទី"
+ },
+ "Reading guide for {title}": "ការណែនាំអំពីការអានសម្រាប់ {title}",
+ "Reading guide": "ការណែនាំអំពីការអាន",
+ "A gentle first read": "ការអានដំបូងដ៏ងាយស្រួល",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "ការវាយតម្លៃរបស់អ្នកកែសម្រួល៖ សមស្របសម្រាប់អ្នកចាប់ផ្តើមដំបូង។ គំរូនេះប្រើប្រយោគប្រចាំថ្ងៃខ្លីៗ “{sample}” ហើយជំពូកនេះមាន {panels}។",
+ "One short chapter, about {time}": "ជំពូកខ្លីមួយ ប្រហែល {time}",
+ "Reading aids are available in the chapter": "ជំនួយក្នុងការអានមាននៅក្នុងជំពូកនេះ",
+ "Read the dialogue alongside the panel descriptions": "អានការសន្ទនាទន្ទឹមនឹងការពិពណ៌នាអំពីផ្ទាំង",
+ "This sample is unavailable right now.": "គំរូនេះមិនមាននៅពេលនេះទេ។",
+ "Loading the first panel...": "កំពុងផ្ទុកផ្ទាំងដំបូង...",
+ "Read this comic": "អានរឿងកំប្លែងនេះ"
 }

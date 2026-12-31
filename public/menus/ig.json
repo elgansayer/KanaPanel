@@ -994,5 +994,18 @@
  "The Cat on a Windy Day": "Nwamba ahụ n'Ụbọchị Ikuku Na-efe",
  "Momo’s Day": "Ụbọchị Momo",
  "Camping on the Mountain": "Ịma Ụlọikwuu n'Ugwu",
- "Momo at the Café": "Momo n'ụlọ mmanya"
+ "Momo at the Café": "Momo n'ụlọ mmanya",
+ "{count} minutes": {
+  "other": "Nkeji {count}"
+ },
+ "Reading guide for {title}": "Ntuziaka ọgụgụ maka {title}",
+ "Reading guide": "Ntuziaka ọgụgụ",
+ "A gentle first read": "Ọgụgụ mbụ dị mfe",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Ntụle ndị nchịkọta akụkọ: ọ dị mfe maka ndị mbido. Ihe nlereanya ahụ na-eji obere ahịrịokwu a na-ahụ kwa ụbọchị, “{sample}”, ma isi nke ahụ nwere {panels}.",
+ "One short chapter, about {time}": "Otu obere isi, ihe dị ka {time}",
+ "Reading aids are available in the chapter": "Ngwa enyemaka ọgụgụ dị na isi nke a",
+ "Read the dialogue alongside the panel descriptions": "Gụọ mkparịta ụka ahụ n'akụkụ nkọwa foto",
+ "This sample is unavailable right now.": "Ihe nlereanya a adịghị ugbu a.",
+ "Loading the first panel...": "Na-ebudata foto nke mbụ...",
+ "Read this comic": "Gụọ kọmiks a"
 }

@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Dadi La Le Yagbe Gbemame",
  "Momo’s Day": "Momo ƒe Ŋkeke",
  "Camping on the Mountain": "Agbadɔtutu le To dzi",
- "Momo at the Café": "Momo le kafe la me"
+ "Momo at the Café": "Momo le kafe la me",
+ "{count} minutes": {
+  "other": "aɖabaƒoƒo {count}",
+  "one": "aɖabaƒoƒo {count}"
+ },
+ "Reading guide for {title}": "Nuxlemɔfiame na {title}",
+ "Reading guide": "Nuxlemɔfiame",
+ "A gentle first read": "Gɔmedzedze bɔbɔe",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Eŋutinunya: enyo na gɔmedzelawo. Kpɔɖeŋua zã gbesiagbenya kpui aɖe, “{sample}”, eye nɔnɔmetata {panels} le ta sia me.",
+ "One short chapter, about {time}": "Ta kpui ɖeka, anɔ {time} lɔƒo",
+ "Reading aids are available in the chapter": "Kpekpeɖeŋununyawo li le ta sia me",
+ "Read the dialogue alongside the panel descriptions": "Xlẽ dzeɖoɖoa kpe ɖe nɔnɔmetata me nyawo ŋu",
+ "This sample is unavailable right now.": "Kpɔɖeŋu sia meli fifia o.",
+ "Loading the first panel...": "Ele nɔnɔmetata gbãtɔ lɔm...",
+ "Read this comic": "Xlẽ nɔnɔmetata sia"
 }

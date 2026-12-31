@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "ވަޔާ ދުވަހެއްގައި ބުޅާ",
  "Momo’s Day": "މޯމޯގެ ދުވަސް",
  "Camping on the Mountain": "ފަރުބަދަމަތީގައި ކޭމްޕުކުރުން",
- "Momo at the Café": "މޯމޯ ކެފޭގައި"
+ "Momo at the Café": "މޯމޯ ކެފޭގައި",
+ "{count} minutes": {
+  "other": "{count} މިނެޓު",
+  "one": "{count} މިނެޓު"
+ },
+ "Reading guide for {title}": "{title} ކިޔުމުގެ އިރުޝާދު",
+ "Reading guide": "ކިޔުމުގެ އިރުޝާދު",
+ "A gentle first read": "ފަށައިގަންނަން ފަސޭހަ ކިޔުމެއް",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "އެޑިޓަރުގެ ލަފާ: ފަށައިގަންނަ ފަރާތްތަކަށް ފަސޭހަ. ސާމްޕަލްގައި ބޭނުންކޮށްފައިވަނީ އާންމު ކުރު ޖުމުލައެއް ކަމަށްވާ “{sample}”، އަދި ބާބުގައި ހިމެނެނީ {panels}.",
+ "One short chapter, about {time}": "ކުރު އެއް ބާބު، ގާތްގަނޑަކަށް {time}",
+ "Reading aids are available in the chapter": "ކިޔަން އެހީތެރިވާ ވަސީލަތްތައް ބާބުގައި ލިބެން ހުންނާނެ",
+ "Read the dialogue alongside the panel descriptions": "ޕެނަލްތަކުގެ ތަފްސީލާ އެކު ވާހަކަދެއްކުންތައް ކިޔާލައްވާ",
+ "This sample is unavailable right now.": "މި ސާމްޕަލް މިވަގުތު ލިބޭކަށް ނެތް.",
+ "Loading the first panel...": "ފުރަތަމަ ޕެނަލް ލޯޑުވަނީ...",
+ "Read this comic": "މި ކޮމިކް ކިޔާ"
 }

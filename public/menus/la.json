@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Feles die ventoso",
  "Momo’s Day": "Dies Momo",
  "Camping on the Mountain": "Mansio in monte",
- "Momo at the Café": "Momo ad cauponam"
+ "Momo at the Café": "Momo ad cauponam",
+ "{count} minutes": {
+  "other": "{count} minuta",
+  "one": "{count} minutum"
+ },
+ "Reading guide for {title}": "Index legendi pro {title}",
+ "Reading guide": "Index legendi",
+ "A gentle first read": "Lectio prima facilis",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Aestimatio: facilis tironibus. Exemplum sententiola cotidiana utitur: «{sample}», et capitulum habet {panels}.",
+ "One short chapter, about {time}": "Unum breve capitulum, fere {time}",
+ "Reading aids are available in the chapter": "Adiumenta lectionis in capitulo praesto sunt",
+ "Read the dialogue alongside the panel descriptions": "Lege conloquia una cum descriptionibus quadrorum",
+ "This sample is unavailable right now.": "Hoc exemplum nunc praesto non est.",
+ "Loading the first panel...": "Primum quadrum oneratur...",
+ "Read this comic": "Hunc librum pictum lege"
 }

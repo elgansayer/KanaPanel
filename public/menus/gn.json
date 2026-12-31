@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Mbarakaja yvytu jave",
  "Momo’s Day": "Momo ára",
  "Camping on the Mountain": "Jekaru yvyty ru'ãme",
- "Momo at the Café": "Momo oikóva kafepe"
+ "Momo at the Café": "Momo oikóva kafepe",
+ "{count} minutes": {
+  "other": "{count} aravo'i",
+  "one": "{count} aravo'i"
+ },
+ "Reading guide for {title}": "Moñe'ẽ mbohapeha {title}-pe g̃uarã",
+ "Reading guide": "Moñe'ẽ mbohapeha",
+ "A gentle first read": "Peteĩ ñemoñe'ẽ peteĩha ndahasyietéva",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Ñemomaiteíva: oñepyrũvape g̃uarãichagua. Pe techapyrã oipuru peteĩ ñe'ẽ mbykymi opa aragua, “{sample}”, ha ko vore oreko {panels}.",
+ "One short chapter, about {time}": "Peteĩ vore mbykymi, amo {time} rupi",
+ "Reading aids are available in the chapter": "Oĩ pytyvõrã moñe'ẽrã ko vorépe",
+ "Read the dialogue alongside the panel descriptions": "Emoñe'ẽ pe ñomongeta ta'anga ñemombe'u ykére",
+ "This sample is unavailable right now.": "Ko techapyrã ndaikatúi ko'ág̃aite.",
+ "Loading the first panel...": "Omyenyhẽhína pe ta'anga peteĩha...",
+ "Read this comic": "Emoñe'ẽ ko ta'angamimi"
 }

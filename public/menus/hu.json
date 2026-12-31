@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "A cica egy szeles napon",
  "Momo’s Day": "Momo napja",
  "Camping on the Mountain": "Kempingezés a hegyen",
- "Momo at the Café": "Momo a kávézóban"
+ "Momo at the Café": "Momo a kávézóban",
+ "{count} minutes": {
+  "other": "{count} perc",
+  "one": "{count} perc"
+ },
+ "Reading guide for {title}": "Olvasási útmutató ehhez: {title}",
+ "Reading guide": "Olvasási útmutató",
+ "A gentle first read": "Könnyed első olvasmány",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Szerkesztői ajánlás: kezdőknek ideális. A minta egy egyszerű mindennapi mondatot használ: „{sample}”, a fejezet pedig {panels}.",
+ "One short chapter, about {time}": "Egy rövid fejezet, kb. {time}",
+ "Reading aids are available in the chapter": "Olvasási segédletek elérhetők a fejezetben",
+ "Read the dialogue alongside the panel descriptions": "Olvasd a párbeszédeket a képkockák leírásával együtt",
+ "This sample is unavailable right now.": "Ez a minta jelenleg nem érhető el.",
+ "Loading the first panel...": "Az első képkocka betöltése...",
+ "Read this comic": "Képregény olvasása"
 }

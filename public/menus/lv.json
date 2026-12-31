@@ -1012,5 +1012,20 @@
  "The Cat on a Windy Day": "Kaķis vējainā dienā",
  "Momo’s Day": "Momo diena",
  "Camping on the Mountain": "Kempings kalnos",
- "Momo at the Café": "Momo kafejnīcā"
+ "Momo at the Café": "Momo kafejnīcā",
+ "{count} minutes": {
+  "zero": "{count} minūšu",
+  "one": "{count} minūte",
+  "other": "{count} minūtes"
+ },
+ "Reading guide for {title}": "Lasīšanas ceļvedis komiksam {title}",
+ "Reading guide": "Lasīšanas ceļvedis",
+ "A gentle first read": "Viegli lasāms iesācējiem",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Redakcijas vērtējums: piemērots iesācējiem. Paraugā ir īsa ikdienas frāze “{sample}”, un nodaļā ir {panels}.",
+ "One short chapter, about {time}": "Viena īsa nodaļa, aptuveni {time}",
+ "Reading aids are available in the chapter": "Nodaļā ir pieejami lasīšanas palīglīdzekļi",
+ "Read the dialogue alongside the panel descriptions": "Lasiet dialogus kopā ar kadru aprakstiem",
+ "This sample is unavailable right now.": "Šis paraugs pašlaik nav pieejams.",
+ "Loading the first panel...": "Ielādē pirmo kadru...",
+ "Read this comic": "Lasīt šo komiksu"
 }

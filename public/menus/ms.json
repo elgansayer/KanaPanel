@@ -994,5 +994,18 @@
  "The Cat on a Windy Day": "Kucing pada Hari Berangin",
  "Momo’s Day": "Hari Momo",
  "Camping on the Mountain": "Berkhemah di Gunung",
- "Momo at the Café": "Momo di Kafe"
+ "Momo at the Café": "Momo di Kafe",
+ "{count} minutes": {
+  "other": "{count} minit"
+ },
+ "Reading guide for {title}": "Panduan membaca untuk {title}",
+ "Reading guide": "Panduan membaca",
+ "A gentle first read": "Sesuai untuk bacaan pertama",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Anggaran editor: mesra pemula. Sampel menggunakan ayat harian pendek, “{sample}”, dan bab ini mengandungi {panels}.",
+ "One short chapter, about {time}": "Satu bab pendek, kira-kira {time}",
+ "Reading aids are available in the chapter": "Bantuan membaca tersedia dalam bab ini",
+ "Read the dialogue alongside the panel descriptions": "Baca dialog bersama penerangan panel",
+ "This sample is unavailable right now.": "Sampel ini tidak tersedia sekarang.",
+ "Loading the first panel...": "Memuatkan panel pertama...",
+ "Read this comic": "Baca komik ini"
 }

@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Injangwe ku Munsi w'Umuyaga",
  "Momo’s Day": "Umunsi wa Momo",
  "Camping on the Mountain": "Gukambika ku Musozi",
- "Momo at the Café": "Momo ku isoko ry'ikawa"
+ "Momo at the Café": "Momo ku isoko ry'ikawa",
+ "{count} minutes": {
+  "other": "Iminota {count}",
+  "one": "Umunota {count}"
+ },
+ "Reading guide for {title}": "Ubuyobozi bwo gusoma {title}",
+ "Reading guide": "Ubuyobozi bwo gusoma",
+ "A gentle first read": "Icyoroshye gusomwa bwa mbere",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Icyegeranyo cy'abanditsi: cyoroshye ku batangiye. Urugero rurimo interuro ngufi yo mu buzima busanzwe, “{sample}”, kandi iki gice kirimo {panels}.",
+ "One short chapter, about {time}": "Igice kimwe kigufi, nka {time}",
+ "Reading aids are available in the chapter": "Ubufasha bwo gusoma buraboneka muri iki gice",
+ "Read the dialogue alongside the panel descriptions": "Soma ibivugwa hamwe n'ibisobanuro by'agace",
+ "This sample is unavailable right now.": "Urugero ntiruboneka muri aka kanya.",
+ "Loading the first panel...": "Agace ka mbere karacyashyirwamo...",
+ "Read this comic": "Soma ibi bifoto"
 }

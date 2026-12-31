@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Pisîk di Roja Bayî de",
  "Momo’s Day": "Roja Momoyê",
  "Camping on the Mountain": "Wargeha li ser Çiyê",
- "Momo at the Café": "Momo li Kafeyê"
+ "Momo at the Café": "Momo li Kafeyê",
+ "{count} minutes": {
+  "other": "{count} deqîqe",
+  "one": "{count} deqîqe"
+ },
+ "Reading guide for {title}": "Rêberê xwendinê bo {title}",
+ "Reading guide": "Rêberê xwendinê",
+ "A gentle first read": "Xwendineke hêsan a destpêkê",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Nirxandina edîtoriyê: Ji bo destpêkê hêsan e. Mînak hevokeke rojane ya kurt bi kar tîne, \"{sample}\", û di beşê de {panels} hene.",
+ "One short chapter, about {time}": "Beşekî kurt, nêzîkî {time}",
+ "Reading aids are available in the chapter": "Alîkariyên xwendinê di beşê de hene",
+ "Read the dialogue alongside the panel descriptions": "Diyalogan li kêleka ravekirina panelan bixwîne",
+ "This sample is unavailable right now.": "Ev mînak niha ne amade ye.",
+ "Loading the first panel...": "Panela yekem tê barkirin...",
+ "Read this comic": "Vê xêzeromanê bixwîne"
 }

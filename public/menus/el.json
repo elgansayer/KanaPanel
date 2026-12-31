@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Η γάτα μια μέρα με άνεμο",
  "Momo’s Day": "Η μέρα του Μόμο",
  "Camping on the Mountain": "Κάμπινγκ στο βουνό",
- "Momo at the Café": "Η Μόμο στο καφέ"
+ "Momo at the Café": "Η Μόμο στο καφέ",
+ "{count} minutes": {
+  "other": "{count} λεπτά",
+  "one": "{count} λεπτό"
+ },
+ "Reading guide for {title}": "Οδηγός ανάγνωσης για: {title}",
+ "Reading guide": "Οδηγός ανάγνωσης",
+ "A gentle first read": "Μια εύκολη πρώτη ανάγνωση",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Εκτίμηση σύνταξης: κατάλληλο για αρχάριους. Το δείγμα περιέχει μια απλή καθημερινή φράση («{sample}») και το κεφάλαιο έχει {panels}.",
+ "One short chapter, about {time}": "Ένα σύντομο κεφάλαιο, περίπου {time}",
+ "Reading aids are available in the chapter": "Βοηθήματα ανάγνωσης διαθέσιμα στο κεφάλαιο",
+ "Read the dialogue alongside the panel descriptions": "Διαβάστε τους διαλόγους μαζί με τις περιγραφές των καρέ",
+ "This sample is unavailable right now.": "Αυτό το δείγμα δεν είναι διαθέσιμο αυτή τη στιγμή.",
+ "Loading the first panel...": "Φόρτωση πρώτου καρέ...",
+ "Read this comic": "Ανάγνωση κόμικ"
 }

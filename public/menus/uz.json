@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Shamolli kundagi mushuk",
  "Momo’s Day": "Momoning bir kuni",
  "Camping on the Mountain": "Tog‘dagi chodirli hordiq",
- "Momo at the Café": "Momo kafedada"
+ "Momo at the Café": "Momo kafedada",
+ "{count} minutes": {
+  "other": "{count} daqiqa",
+  "one": "{count} daqiqa"
+ },
+ "Reading guide for {title}": "{title} uchun mutolaa yo‘riqnomasi",
+ "Reading guide": "Mutolaa yo‘riqnomasi",
+ "A gentle first read": "Boshlovchilar uchun oson mutolaa",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Tahririyat bahosi: yangi boshlovchilar uchun qulay. Namunada qisqa kundalik gap (“{sample}”) keltirilgan, bobda esa {panels} bor.",
+ "One short chapter, about {time}": "Bitta qisqa bob, taxminan {time}",
+ "Reading aids are available in the chapter": "Bobda o‘qishga yordam beruvchi vositalar mavjud",
+ "Read the dialogue alongside the panel descriptions": "Dialoglarni kadr tavsiflari bilan birga o‘qing",
+ "This sample is unavailable right now.": "Bu namuna hozircha mavjud emas.",
+ "Loading the first panel...": "Birinchi kadr yuklanmoqda...",
+ "Read this comic": "Komiksni o‘qish"
 }

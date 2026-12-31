@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Ikati Losuku Lomoya",
  "Momo’s Day": "Usuku Luka-Momo",
  "Camping on the Mountain": "Ukukhempa Entabeni",
- "Momo at the Café": "UMomo eKafé"
+ "Momo at the Café": "UMomo eKafé",
+ "{count} minutes": {
+  "one": "Iminithi elingu-{count}",
+  "other": "Amaminithi angu-{count}"
+ },
+ "Reading guide for {title}": "Umhlahlandlela wokufunda we-{title}",
+ "Reading guide": "Umhlahlandlela wokufunda",
+ "A gentle first read": "Ukufunda kokuqala okulula",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Ukuhlaziya komhleli: kulungele abaqalayo. Isampula lisebenzisa umusho omfushane wansuku zonke, “{sample}”, futhi isahluko sinezithombe eziyi-{panels}.",
+ "One short chapter, about {time}": "Isahluko esisodwa esifushane, cishe {time}",
+ "Reading aids are available in the chapter": "Izinsiza-kufunda ziyatholakala kulesi sahluko",
+ "Read the dialogue alongside the panel descriptions": "Funda inkhulumomphendvulwano kanye nezincazelo zezithombe",
+ "This sample is unavailable right now.": "Lesi sampula asitholakali okwamanje.",
+ "Loading the first panel...": "Kulayishwa isithombe sokuqala...",
+ "Read this comic": "Funda lawa mahlaya"
 }

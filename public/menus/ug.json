@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "شاماللىق كۈندىكى مۈشۈك",
  "Momo’s Day": "مومونىڭ بىر كۈنى",
  "Camping on the Mountain": "تاغدا قونۇش",
- "Momo at the Café": "مومو كاپېدا"
+ "Momo at the Café": "مومو كاپېدا",
+ "{count} minutes": {
+  "other": "{count} مىنۇت",
+  "one": "{count} مىنۇت"
+ },
+ "Reading guide for {title}": "«{title}» نى ئوقۇش قوللانمىسى",
+ "Reading guide": "ئوقۇش قوللانمىسى",
+ "A gentle first read": "باشلىغۇچىلار ئۈچۈن قولايلىق",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "مۇھەررىر تەۋسىيەسى: باشلىغۇچىلارغا ماس كېلىدۇ. ئۈلگە جۈملە قىسقا ھەم ئاددىي («{sample}»)، بابتا جەمئىي {panels} بار.",
+ "One short chapter, about {time}": "بىر قىسقا باب، تەخمىنەن {time}",
+ "Reading aids are available in the chapter": "بۇ بابتا ئوقۇش ياردەمچىلىرى بار",
+ "Read the dialogue alongside the panel descriptions": "سۆزلەشمىلەرنى رەسىم چۈشەندۈرۈشى بىلەن بىللە ئوقۇڭ",
+ "This sample is unavailable right now.": "بۇ ئۈلگىنى ھازىرچە كۆرگىلى بولمايدۇ.",
+ "Loading the first panel...": "بىرىنچى رەسىم يۈكلىنىۋاتىدۇ...",
+ "Read this comic": "بۇ ھەجۋىي رەسىمنى ئوقۇش"
 }

@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Şemally gündäki pişik",
  "Momo’s Day": "Momonyň bir güni",
  "Camping on the Mountain": "Dagdaky dynç alyş",
- "Momo at the Café": "Momo kafede"
+ "Momo at the Café": "Momo kafede",
+ "{count} minutes": {
+  "other": "{count} minut",
+  "one": "{count} minut"
+ },
+ "Reading guide for {title}": "«{title}» üçin okamak gollanmasy",
+ "Reading guide": "Okamak gollanmasy",
+ "A gentle first read": "Täze başlaýanlar üçin aňsat okalyş",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Redaksiýanyň bahasy: başlaýanlar üçin amatly. Nusgada gysga gündelik «{sample}» jümlesi ulanylýar we bapda {panels} bar.",
+ "One short chapter, about {time}": "Bir gysga bap, takmynan {time}",
+ "Reading aids are available in the chapter": "Bapda okamaga kömekçi serişdeler elýeterli",
+ "Read the dialogue alongside the panel descriptions": "Gepleşikleri panel düşündirişleri bilen bilelikde okaň",
+ "This sample is unavailable right now.": "Bu nusga häzirlikçe elýeterli däl.",
+ "Loading the first panel...": "Birinji panel ýüklenýär...",
+ "Read this comic": "Bu komiksi okaň"
 }

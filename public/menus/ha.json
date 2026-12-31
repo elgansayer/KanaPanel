@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Kyanwar a Ranar Iska",
  "Momo’s Day": "Yinin Momo",
  "Camping on the Mountain": "Yin sansani a kan dutse",
- "Momo at the Café": "Momo a gidan sha"
+ "Momo at the Café": "Momo a gidan sha",
+ "{count} minutes": {
+  "other": "Minti {count}",
+  "one": "Minti {count}"
+ },
+ "Reading guide for {title}": "Jagorar karatu don {title}",
+ "Reading guide": "Jagorar karatu",
+ "A gentle first read": "Sauƙin karantawa na farko",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Ƙiyasin edita: ya dace da sababbin shiga. Misalin yana ɗauke da gajeriyar jimlar yau da kullum, \"{sample}\", kuma babin yana da {panels}.",
+ "One short chapter, about {time}": "Gajeren babi ɗaya, kusan {time}",
+ "Reading aids are available in the chapter": "Akwai kayan taimakon karatu a cikin babin",
+ "Read the dialogue alongside the panel descriptions": "Karanta tattaunawar tare da bayanin kowane hoto",
+ "This sample is unavailable right now.": "Wannan samfurin ba ya samuwa a yanzu.",
+ "Loading the first panel...": "Ana loda hoton farko...",
+ "Read this comic": "Karanta wannan kwamiks"
 }

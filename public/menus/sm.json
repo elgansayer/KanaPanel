@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Le Pusi i se Aso Matagi",
  "Momo’s Day": "Le Aso o Momo",
  "Camping on the Mountain": "Tolauapiga i luga o le Mauga",
- "Momo at the Café": "Momo i le Kafe"
+ "Momo at the Café": "Momo i le Kafe",
+ "{count} minutes": {
+  "other": "{count} minute",
+  "one": "{count} minute"
+ },
+ "Reading guide for {title}": "Taʻiala faitau mo le {title}",
+ "Reading guide": "Taʻiala faitau",
+ "A gentle first read": "O se faitauga faigofie muamua",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Faʻatatau faʻatonu: faigofie mo tagata amata. O le faʻataʻitaʻiga o loʻo faʻaaogaina se faʻamatalaga masani puupuu, \"{sample}\", ma o le mataupu e iai {panels}.",
+ "One short chapter, about {time}": "Tasi le mataupu puupuu, pe tusa ma le {time}",
+ "Reading aids are available in the chapter": "O loʻo avanoa fesoasoani mo le faitau i totonu o le mataupu",
+ "Read the dialogue alongside the panel descriptions": "Faitau talanoaga faʻatasi ma faʻamatalaga o ata",
+ "This sample is unavailable right now.": "E le o avanoa lenei faʻataʻitaʻiga i le taimi nei.",
+ "Loading the first panel...": "O loʻo laʻuina le ata muamua...",
+ "Read this comic": "Faitau lenei tusi ata"
 }

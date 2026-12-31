@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Misi wayra p'unchawpi",
  "Momo’s Day": "Momopa p'unchawnin",
  "Camping on the Mountain": "Urqupi karpay",
- "Momo at the Café": "Momoqa kafeteriapi"
+ "Momo at the Café": "Momoqa kafeteriapi",
+ "{count} minutes": {
+  "other": "{count} chinini",
+  "one": "{count} chinini"
+ },
+ "Reading guide for {title}": "{title} ñawinchanapaq pusana",
+ "Reading guide": "Ñawinchanapaq pusana",
+ "A gentle first read": "Qallariqpaq sumaq ñawinchana",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Allichaqpa yuyasqan: qallariqpaq facil-lla. Kay k'uskiy rikuchin pisi sapa punchaw rimayta: “{sample}”, chaymantapas kay rakiqa {panels} wankiyuqmi.",
+ "One short chapter, about {time}": "Huk uchuy raki, yaqa {time}",
+ "Reading aids are available in the chapter": "Kay rakipi ñawinchanapaq yanapakuykuna kanmi",
+ "Read the dialogue alongside the panel descriptions": "Rimayta wankikunapa sut'inchasqanwan kuskata ñawinchay",
+ "This sample is unavailable right now.": "Kay k'uskiyqa manam kunan kanchu.",
+ "Loading the first panel...": "Ñawpaq kaq wankitam kargaspa kachkan...",
+ "Read this comic": "Kay qillqasqata ñawinchay"
 }

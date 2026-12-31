@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "हवा बला दिन मे बिलाई",
  "Momo’s Day": "मोमोक दिन",
  "Camping on the Mountain": "पहाड़ पर कैंपिंग",
- "Momo at the Café": "मोमो कैफे मे"
+ "Momo at the Café": "मोमो कैफे मे",
+ "{count} minutes": {
+  "other": "{count} मिनट",
+  "one": "{count} मिनट"
+ },
+ "Reading guide for {title}": "{title} केर लेल पठन गाइड",
+ "Reading guide": "पठन गाइड",
+ "A gentle first read": "शुरुआत करबाक लेल सरल",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "संपादकीय अनुमान: शुरुआती लोकनि लेल आसान। नमूनामे एकटा छोट दैनिक संवाद अछि, “{sample}”, आओर अहि अध्यायमे {panels} अछि।",
+ "One short chapter, about {time}": "एकटा छोट अध्याय, लगभग {time}",
+ "Reading aids are available in the chapter": "अध्यायमे पठन सहायता उपलब्ध अछि",
+ "Read the dialogue alongside the panel descriptions": "पैनल विवरणक संगहि संवाद पढ़ू",
+ "This sample is unavailable right now.": "ई नमूना अखन उपलब्ध नहि अछि।",
+ "Loading the first panel...": "पहिल पैनल लोड भऽ रहल अछि...",
+ "Read this comic": "ई कॉमिक्स पढ़ू"
 }

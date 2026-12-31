@@ -994,5 +994,18 @@
  "The Cat on a Windy Day": "ແມວໃນມື້ລົມພັດ",
  "Momo’s Day": "ມື້ໜຶ່ງຂອງໂມໂມະ",
  "Camping on the Mountain": "ຕັ້ງແຄັມເທິງພູ",
- "Momo at the Café": "ໂມໂມ ຢູ່ຮ້ານກາເຟ"
+ "Momo at the Café": "ໂມໂມ ຢູ່ຮ້ານກາເຟ",
+ "{count} minutes": {
+  "other": "{count} ນາທີ"
+ },
+ "Reading guide for {title}": "ຄຳແນະນຳການອ່ານສຳລັບ {title}",
+ "Reading guide": "ຄຳແນະນຳການອ່ານ",
+ "A gentle first read": "ເລີ່ມຕົ້ນອ່ານແບບງ່າຍໆ",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "ປະເມີນໂດຍບັນນາທິການ: ເໝາະສຳລັບຜູ້ເລີ່ມຕົ້ນ. ຕົວຢ່າງໃຊ້ປະໂຫຍກສັ້ນໆ ໃນຊີວິດປະຈຳວັນ, “{sample}”, ແລະ ຕອນນີ້ມີ {panels}.",
+ "One short chapter, about {time}": "ຕອນສັ້ນໆ 1 ຕອນ, ປະມານ {time}",
+ "Reading aids are available in the chapter": "ມີເຄື່ອງມືຊ່ວຍອ່ານໃນຕອນນີ້",
+ "Read the dialogue alongside the panel descriptions": "ອ່ານບົດສົນທະນາພ້ອມກັບຄຳອະທິບາຍຊ່ອງຮູບ",
+ "This sample is unavailable right now.": "ຕົວຢ່າງນີ້ຍັງບໍ່ພ້ອມໃຫ້ນຳໃຊ້ໃນຕອນນີ້.",
+ "Loading the first panel...": "ກຳລັງໂຫຼດຊ່ອງຮູບທຳອິດ...",
+ "Read this comic": "ອ່ານກາຕູນເລື່ອງນີ້"
 }

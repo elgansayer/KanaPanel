@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Paka Katika Siku ya Upepo",
  "Momo’s Day": "Siku ya Momo",
  "Camping on the Mountain": "Kupiga Kambi Mlimani",
- "Momo at the Café": "Momo katika Kafe"
+ "Momo at the Café": "Momo katika Kafe",
+ "{count} minutes": {
+  "other": "Dakika {count}",
+  "one": "Dakika {count}"
+ },
+ "Reading guide for {title}": "Mwongozo wa usomaji wa {title}",
+ "Reading guide": "Mwongozo wa usomaji",
+ "A gentle first read": "Usomaji rahisi wa kuanzia",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Tathmini ya mhariri: inafaa kwa wanaoanza. Sampuli inatumia sentensi fupi ya kila siku, “{sample}”, na sura hii ina {panels}.",
+ "One short chapter, about {time}": "Sura moja fupi, takriban {time}",
+ "Reading aids are available in the chapter": "Visaidizi vya kusoma vinapatikana ndani ya sura",
+ "Read the dialogue alongside the panel descriptions": "Soma mazungumzo pamoja na maelezo ya picha",
+ "This sample is unavailable right now.": "Sampuli hii haipatikani kwa sasa.",
+ "Loading the first panel...": "Picha ya kwanza inapakia...",
+ "Read this comic": "Soma kichekesho hiki"
 }

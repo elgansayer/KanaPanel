@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Te ngeru i te rā haumiri",
  "Momo’s Day": "Te rā o Momo",
  "Camping on the Mountain": "Noho puni i runga maunga",
- "Momo at the Café": "Ko Momo ki te Kāhui Kai"
+ "Momo at the Café": "Ko Momo ki te Kāhui Kai",
+ "{count} minutes": {
+  "other": "Tēnei {count} meneti",
+  "one": "{count} meneti"
+ },
+ "Reading guide for {title}": "Aratohu pānui mō {title}",
+ "Reading guide": "Aratohu pānui",
+ "A gentle first read": "He pānuitanga tuatahi ngāwari",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Whakataunga: he pai mō te hunga tīmata. He rerenga māmā noa iho te tauira, “{sample}”, ā, e {panels} kei te wāhanga.",
+ "One short chapter, about {time}": "Kotahi te wāhanga poto, tata ki te {time}",
+ "Reading aids are available in the chapter": "E wātea ana he āwhina pānui i roto i te wāhanga",
+ "Read the dialogue alongside the panel descriptions": "Pānuitia ngā kōrero tahi me ngā whakamārama o ia pikitia",
+ "This sample is unavailable right now.": "Kāore tēnei tauira i te wātea i tēnei wā.",
+ "Loading the first panel...": "E uta ana i te pikitia tuatahi...",
+ "Read this comic": "Pānuitia tēnei pukapuka kōmeke"
 }

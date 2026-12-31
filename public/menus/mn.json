@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Салхитай өдрийн муур",
  "Momo’s Day": "Момогийн нэг өдөр",
  "Camping on the Mountain": "Ууланд аялсан нь",
- "Momo at the Café": "Момо кафе дээр"
+ "Momo at the Café": "Момо кафе дээр",
+ "{count} minutes": {
+  "other": "{count} минут",
+  "one": "{count} минут"
+ },
+ "Reading guide for {title}": "{title}-г унших заавар",
+ "Reading guide": "Унших заавар",
+ "A gentle first read": "Эхлэн уншихад тохиромжтой",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Редакторын үнэлгээ: анхан шатанд тохиромжтой. Дээжид өдөр тутмын товч хэллэг “{sample}” ашигласан бөгөөд энэ бүлэг {panels}-тэй.",
+ "One short chapter, about {time}": "Нэг богино бүлэг, ойролцоогоор {time}",
+ "Reading aids are available in the chapter": "Бүлэгт уншихад туслах хэрэгслүүд бий",
+ "Read the dialogue alongside the panel descriptions": "Кадрын тайлбартай хамт яриаг нь уншаарай",
+ "This sample is unavailable right now.": "Энэ дээжийг одоогоор үзэх боломжгүй байна.",
+ "Loading the first panel...": "Эхний кадрыг ачаалж байна...",
+ "Read this comic": "Энэ комикийг унших"
 }

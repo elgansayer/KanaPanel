@@ -1021,5 +1021,21 @@
  "The Cat on a Windy Day": "Кіт у вітряний день",
  "Momo’s Day": "День Момо",
  "Camping on the Mountain": "Кемпінг у горах",
- "Momo at the Café": "Момо в кав'ярні"
+ "Momo at the Café": "Момо в кав'ярні",
+ "{count} minutes": {
+  "many": "{count} хвилин",
+  "one": "{count} хвилина",
+  "few": "{count} хвилини",
+  "other": "{count} хвилини"
+ },
+ "Reading guide for {title}": "Посібник із читання для «{title}»",
+ "Reading guide": "Посібник із читання",
+ "A gentle first read": "Просте перше читання",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Оцінка редакції: підходить для початківців. У зразку використано коротку щоденну фразу «{sample}», а розділ містить {panels}.",
+ "One short chapter, about {time}": "Один короткий розділ, приблизно {time}",
+ "Reading aids are available in the chapter": "У розділі доступні підказки для читання",
+ "Read the dialogue alongside the panel descriptions": "Читайте діалоги разом з описами панелей",
+ "This sample is unavailable right now.": "Цей зразок зараз недоступний.",
+ "Loading the first panel...": "Завантаження першої панелі...",
+ "Read this comic": "Читати цей комікс"
 }

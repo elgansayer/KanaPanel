@@ -1021,5 +1021,21 @@
  "The Cat on a Windy Day": "Кот в ветреный день",
  "Momo’s Day": "День Момо",
  "Camping on the Mountain": "Кемпинг в горах",
- "Momo at the Café": "Мома в кафе"
+ "Momo at the Café": "Мома в кафе",
+ "{count} minutes": {
+  "many": "{count} минут",
+  "one": "{count} минута",
+  "few": "{count} минуты",
+  "other": "{count} минуты"
+ },
+ "Reading guide for {title}": "Руководство по чтению: {title}",
+ "Reading guide": "Руководство по чтению",
+ "A gentle first read": "Подходит для лёгкого старта",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Оценка редакции: подходит для начинающих. В отрывке простая фраза из жизни: «{sample}», а всего в главе кадров: {panels}.",
+ "One short chapter, about {time}": "Одна короткая глава, около {time}",
+ "Reading aids are available in the chapter": "В главе есть подсказки для чтения",
+ "Read the dialogue alongside the panel descriptions": "Читайте реплики вместе с описанием кадров",
+ "This sample is unavailable right now.": "Этот фрагмент сейчас недоступен.",
+ "Loading the first panel...": "Загрузка первого кадра...",
+ "Read this comic": "Читать этот комикс"
 }

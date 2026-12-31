@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Kass tuulisel päeval",
  "Momo’s Day": "Momo päev",
  "Camping on the Mountain": "Telkimine mägedes",
- "Momo at the Café": "Momo kohvikus"
+ "Momo at the Café": "Momo kohvikus",
+ "{count} minutes": {
+  "other": "{count} minutit",
+  "one": "{count} minut"
+ },
+ "Reading guide for {title}": "Lugemisjuhend teosele {title}",
+ "Reading guide": "Lugemisjuhend",
+ "A gentle first read": "Mõnus esimene lugemine",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Toimetaja hinnang: sobib algajale. Näites on lühike igapäevane lause „{sample}“ ning peatükis on {panels}.",
+ "One short chapter, about {time}": "Üks lühike peatükk, umbes {time}",
+ "Reading aids are available in the chapter": "Peatükis on saadaval lugemisabilised",
+ "Read the dialogue alongside the panel descriptions": "Loe dialoogi koos piltide kirjeldustega",
+ "This sample is unavailable right now.": "See näidis pole praegu saadaval.",
+ "Loading the first panel...": "Esimese pildi laadimine...",
+ "Read this comic": "Loe seda koomiksit"
 }

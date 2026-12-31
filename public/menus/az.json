@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Küləkli gündə pişik",
  "Momo’s Day": "Momonun bir günü",
  "Camping on the Mountain": "Dağda düşərgə",
- "Momo at the Café": "Momo kafedə"
+ "Momo at the Café": "Momo kafedə",
+ "{count} minutes": {
+  "other": "{count} dəqiqə",
+  "one": "{count} dəqiqə"
+ },
+ "Reading guide for {title}": "«{title}» üçün oxuma bələdçisi",
+ "Reading guide": "Oxuma bələdçisi",
+ "A gentle first read": "İlk oxu üçün asan seçim",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Redaksiya rəyi: yeni başlayanlar üçün uyğundur. Nümunədə qısa, gündəlik bir cümlə işlənir: «{sample}» və fəsildə {panels} var.",
+ "One short chapter, about {time}": "Bir qısa fəsil, təxminən {time}",
+ "Reading aids are available in the chapter": "Fəsildə oxuma köməkçiləri mövcuddur",
+ "Read the dialogue alongside the panel descriptions": "Dialoqu kadr təsvirləri ilə yanaşı oxuyun",
+ "This sample is unavailable right now.": "Bu nümunə hazırda əlçatan deyil.",
+ "Loading the first panel...": "İlk kadr yüklənir...",
+ "Read this comic": "Bu komiksi oxu"
 }

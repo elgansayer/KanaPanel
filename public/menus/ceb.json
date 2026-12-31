@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Ang Iring sa Adlaw nga Mahangin",
  "Momo’s Day": "Ang Adlaw ni Momo",
  "Camping on the Mountain": "Pagkamping sa Bukid",
- "Momo at the Café": "Si Momo sa Kapehan"
+ "Momo at the Café": "Si Momo sa Kapehan",
+ "{count} minutes": {
+  "one": "{count} ka minuto",
+  "other": "{count} ka mga minuto"
+ },
+ "Reading guide for {title}": "Giya sa pagbasa para sa {title}",
+ "Reading guide": "Giya sa pagbasa",
+ "A gentle first read": "Sayon nga unang basahon",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Banabana sa editor: maayo para sa bag-ohan. Ang sampol naggamit og mubo nga adlaw-adlaw nga linya, “{sample}”, ug ang kapitulo adunay {panels}.",
+ "One short chapter, about {time}": "Usa ka mubo nga kapitulo, mga {time}",
+ "Reading aids are available in the chapter": "Adunay mga tabang sa pagbasa sulod sa kapitulo",
+ "Read the dialogue alongside the panel descriptions": "Basaha ang panag-istoryahanay dungan sa mga paghulagway sa panel",
+ "This sample is unavailable right now.": "Dili magamit kini nga sampol karon.",
+ "Loading the first panel...": "Gikarga ang unang panel...",
+ "Read this comic": "Basaha kini nga komiks"
 }

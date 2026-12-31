@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Die kat op ’n winderige dag",
  "Momo’s Day": "Momo se dag",
  "Camping on the Mountain": "Kamp op die berg",
- "Momo at the Café": "Momo by die kafee"
+ "Momo at the Café": "Momo by die kafee",
+ "{count} minutes": {
+  "other": "{count} minute",
+  "one": "{count} minuut"
+ },
+ "Reading guide for {title}": "Leesgids vir {title}",
+ "Reading guide": "Leesgids",
+ "A gentle first read": "'n Maklike eerste lees",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Redaksionele skatting: beginnersvriendelik. Die voorbeeld gebruik 'n kort alledaagse sin, “{sample}”, en die hoofstuk het {panels}.",
+ "One short chapter, about {time}": "Een kort hoofstuk, ongeveer {time}",
+ "Reading aids are available in the chapter": "Leeshulp is in die hoofstuk beskikbaar",
+ "Read the dialogue alongside the panel descriptions": "Lees die dialoog saam met die paneelbeskrywings",
+ "This sample is unavailable right now.": "Hierdie voorbeeld is tans nie beskikbaar nie.",
+ "Loading the first panel...": "Laai die eerste paneel tans...",
+ "Read this comic": "Lees hierdie strokiesprent"
 }

@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Thlipui Ni a Zawhte",
  "Momo’s Day": "Momo Ni Khat",
  "Camping on the Mountain": "Tlang Chunga Riah Buk Khuar",
- "Momo at the Café": "Momo chu cafêah"
+ "Momo at the Café": "Momo chu cafêah",
+ "{count} minutes": {
+  "other": "Minute {count}",
+  "one": "Minute {count}"
+ },
+ "Reading guide for {title}": "{title} chhiar dan kaihhruaina",
+ "Reading guide": "Chhiar dan kaihhruaina",
+ "A gentle first read": "Chhiar ṭan nan a awlsam",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Editor ngaihdan: bul ṭan nan a awlsam. Entirna hian nitin ṭawngkam tawi, “{sample}” a hmang a, bung hian {panels} a nei bawk.",
+ "One short chapter, about {time}": "Bung tawi pakhat, minute {time} vel",
+ "Reading aids are available in the chapter": "Bung chhungah hian chhiar ṭanpuitu hman theihin a awm",
+ "Read the dialogue alongside the panel descriptions": "Panel hrilhfiahna rualin inbiaknate chhiar rawh",
+ "This sample is unavailable right now.": "He entirna hi tunah hian hman theih a ni rih lo.",
+ "Loading the first panel...": "Panel hmasa ber a load mek...",
+ "Read this comic": "He comic hi chhiar rawh"
 }

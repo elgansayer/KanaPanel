@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "هوائن واري ڏينهن تي ٻلي",
  "Momo’s Day": "مومو جو ڏينهن",
  "Camping on the Mountain": "جبل تي ڪئمپنگ",
- "Momo at the Café": "مومو ڪافي هائوس تي"
+ "Momo at the Café": "مومو ڪافي هائوس تي",
+ "{count} minutes": {
+  "other": "{count} منٽ",
+  "one": "{count} منٽ"
+ },
+ "Reading guide for {title}": "{title} لاءِ پڙهڻ جي رهنمائي",
+ "Reading guide": "پڙهڻ جي رهنمائي",
+ "A gentle first read": "شروعات لاءِ هڪ سولي پڙهائي",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "ايڊيٽر جو اندازو: نون سکندڙن لاءِ آسان. نموني ۾ روزانو ڳالهائجندڙ مختصر جملو “{sample}” آهي، ۽ باب ۾ {panels} شامل آهن.",
+ "One short chapter, about {time}": "هڪ مختصر باب، تقريبن {time}",
+ "Reading aids are available in the chapter": "باب ۾ پڙهڻ ۾ مددگار سهولتون موجود آهن",
+ "Read the dialogue alongside the panel descriptions": "پينل جي تفصيل سان گڏ ڊائلاگ پڙهو",
+ "This sample is unavailable right now.": "اهو نمونو هن وقت دستياب ناهي.",
+ "Loading the first panel...": "پهريون پينل لوڊ ٿي رهيو آهي...",
+ "Read this comic": "هي ڪامڪ پڙهو"
 }

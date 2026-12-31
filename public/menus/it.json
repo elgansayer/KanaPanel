@@ -1009,5 +1009,19 @@
  "The Cat on a Windy Day": "Il gatto in un giorno di vento",
  "Momo’s Day": "La giornata di Momo",
  "Camping on the Mountain": "Campeggio in montagna",
- "Momo at the Café": "Momo al Caffè"
+ "Momo at the Café": "Momo al Caffè",
+ "{count} minutes": {
+  "other": "{count} minuti",
+  "one": "{count} minuto"
+ },
+ "Reading guide for {title}": "Guida alla lettura per {title}",
+ "Reading guide": "Guida alla lettura",
+ "A gentle first read": "Una lettura semplice per iniziare",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Livello stimato: adatto ai principianti. L'estratto include una breve frase comune, “{sample}”, e il capitolo ha {panels}.",
+ "One short chapter, about {time}": "Un capitolo breve, circa {time}",
+ "Reading aids are available in the chapter": "Supporti di lettura disponibili nel capitolo",
+ "Read the dialogue alongside the panel descriptions": "Leggi i dialoghi insieme alle descrizioni delle vignette",
+ "This sample is unavailable right now.": "Questo estratto non è al momento disponibile.",
+ "Loading the first panel...": "Caricamento della prima vignetta...",
+ "Read this comic": "Leggi questo fumetto"
 }

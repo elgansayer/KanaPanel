@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Di Pus na Briz De",
  "Momo’s Day": "Momo in De",
  "Camping on the Mountain": "Kam-sayt na di Mawntin",
- "Momo at the Café": "Momo na di Kafe"
+ "Momo at the Café": "Momo na di Kafe",
+ "{count} minutes": {
+  "other": "{count} minit",
+  "one": "{count} minit"
+ },
+ "Reading guide for {title}": "Gayd fɔ rid {title}",
+ "Reading guide": "Gayd fɔ rid",
+ "A gentle first read": "I izi fɔ bigin rid",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Ɛdita tɔk: i izi fɔ bigin-man. Di sampul yuz smɔl ɛvride tɔk, “{sample}”, ɛn di chaptɔ gɛt {panels}.",
+ "One short chapter, about {time}": "Wan shɔt chaptɔ, bɔt {time}",
+ "Reading aids are available in the chapter": "Tin dɛn we go ɛp yu rid de na di chaptɔ",
+ "Read the dialogue alongside the panel descriptions": "Rid wetin dɛn de tɔk wit di tin dɛn we de sho wetin de na di panel",
+ "This sample is unavailable right now.": "Dis sampul nɔ de naw.",
+ "Loading the first panel...": "De lod di fɔs panel...",
+ "Read this comic": "Rid dis kɔmik"
 }

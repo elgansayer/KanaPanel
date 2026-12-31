@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "پشیلە لە ڕۆژێکی بەهێزدا",
  "Momo’s Day": "ڕۆژەکەی مۆمۆ",
  "Camping on the Mountain": "کەمپین لەسەر چیا",
- "Momo at the Café": "مۆمۆ لە کافێکەدا"
+ "Momo at the Café": "مۆمۆ لە کافێکەدا",
+ "{count} minutes": {
+  "other": "{count} خولەک",
+  "one": "{count} خولەک"
+ },
+ "Reading guide for {title}": "ڕێبەری خوێندنەوە بۆ {title}",
+ "Reading guide": "ڕێبەری خوێندنەوە",
+ "A gentle first read": "خوێندنەوەیەکی سەرەتایی ئاسان",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "خەمڵاندنی دەستەی نووسەران: گونجاوە بۆ دەستپێکەران. نموونەکە دێڕێکی کورتی ڕۆژانە بەکاردەهێنێت، «{sample}»، و بەشەکە {panels}ـی تێدایە.",
+ "One short chapter, about {time}": "یەک بەشی کورت، نزیکەی {time}",
+ "Reading aids are available in the chapter": "یارمەتیدەرەکانی خوێندنەوە لەم بەشەدا بەردەستن",
+ "Read the dialogue alongside the panel descriptions": "دیالۆگەکە لەگەڵ وەسفی پانێڵەکاندا بخوێنەرەوە",
+ "This sample is unavailable right now.": "ئەم نموونەیە لە ئێستادا بەردەست نییە.",
+ "Loading the first panel...": "پانێڵی یەکەم باردەکرێت...",
+ "Read this comic": "ئەم کۆمیکە بخوێنەرەوە"
 }

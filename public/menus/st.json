@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Katse Letsatsing la Moya",
  "Momo’s Day": "Letsatsi la Momo",
  "Camping on the Mountain": "Ho hloma diahelo Thabeng",
- "Momo at the Café": "Momo kafe"
+ "Momo at the Café": "Momo kafe",
+ "{count} minutes": {
+  "other": "Metsotso e {count}",
+  "one": "Motsotso o {count}"
+ },
+ "Reading guide for {title}": "Tataiso ya ho bala bakeng sa {title}",
+ "Reading guide": "Tataiso ya ho bala",
+ "A gentle first read": "Ho qala ho bala ka bonolo",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Kakanyo ya bahlophisi: e bonolo ho ba qalang. Mohlala o sebedisa mola o mokgutshwane wa letsatsi le letsatsi, \"{sample}\", mme kgaolo e na le {panels}.",
+ "One short chapter, about {time}": "Kgaolo e le nngwe e kgutshwane, e ka bang {time}",
+ "Reading aids are available in the chapter": "Dithuso tsa ho bala di teng kgaolong",
+ "Read the dialogue alongside the panel descriptions": "Bala dipuisano mmoho le ditlhaloso tsa ditshwantsho",
+ "This sample is unavailable right now.": "Mohlala ona ha o fumanehe ha jwale.",
+ "Loading the first panel...": "E laolla setshwantsho sa pele...",
+ "Read this comic": "Bala khathunu ena"
 }

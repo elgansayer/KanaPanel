@@ -1003,5 +1003,19 @@
  "The Cat on a Windy Day": "Adurree Guyyaa Bubbee",
  "Momo’s Day": "Guyyaa Momoo",
  "Camping on the Mountain": "Tulluurratti Dunkaana Dhaabachuu",
- "Momo at the Café": "Moomoon Kaffee irratti"
+ "Momo at the Café": "Moomoon Kaffee irratti",
+ "{count} minutes": {
+  "other": "daqiiqaa {count}",
+  "one": "daqiiqaa {count}"
+ },
+ "Reading guide for {title}": "Qajeelfama dubbisaa: {title}",
+ "Reading guide": "Qajeelfama dubbisaa",
+ "A gentle first read": "Dubbisa jalqabaa salphaa",
+ "Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.": "Tilmaama gulaalaa: jalqabdootaaf kan mijatu. Fakkeenyi kun hima gabaabaa guyyaa guyyaa “{sample}” fayyadama, boqonnichi immoo {panels} qaba.",
+ "One short chapter, about {time}": "Boqonnaa gabaabaa tokko, naannoo {time}",
+ "Reading aids are available in the chapter": "Gargaartonni dubbisaa boqonnicha keessatti ni argamu",
+ "Read the dialogue alongside the panel descriptions": "Ibsa paanaalichaa wajjin wal-dubbisa dubbisi",
+ "This sample is unavailable right now.": "Fakkeenyi kun amma hin jiru.",
+ "Loading the first panel...": "Paanaalii jalqabaa fe'aa jira...",
+ "Read this comic": "Koomikii kana dubbisi"
 }
