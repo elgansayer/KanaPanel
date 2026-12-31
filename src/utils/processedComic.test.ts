@@ -6,7 +6,7 @@ import { strToU8, zipSync } from 'fflate';
 import { lineTranslation } from './comicLine';
 import { resolveDialogueTokens } from './japaneseLanguage';
 import { normalizeChapterData } from './ordering';
-import { formatVersionError, PROCESSED_FORMAT_VERSION, readProcessedComic, unzipComic } from './processedComic';
+import { formatVersionError, PROCESSED_FORMAT_VERSION, readMokuroComic, readProcessedComic, unzipComic } from './processedComic';
 
 const chapter = (n: number, extra: object = {}) => ({
   chapter_id: `chapter_000${n}`,
@@ -54,6 +54,16 @@ test('damaged comics are refused before anything is saved', async () => {
   await assert.rejects(read(files({ panels: [{ image_url: 'panel_001.webp', dialogues: [null] }] })), /damaged text/);
   await assert.rejects(read({ 'a.txt': new Uint8Array([1]) }), /No processed chapters/);
   await assert.rejects(unzipComic(new Blob(['not a zip'])), /not a readable/);
+});
+
+test('Mokuro pages pair with CBZ page images and preserve Japanese text and bounding boxes', () => {
+  const comic = readMokuroComic({ title: 'ヒナまつり', pages: [{ img_path: '0001.webp', img_width: 100, img_height: 200,
+    blocks: [{ box: [10, 20, 50, 80], lines: ['こんにちは'] }] }] },
+  [{ path: 'ヒナまつり/0001.webp', bytes: new Uint8Array([8]) } as import('./processedComic').ComicFileEntry]);
+  assert.equal(comic.chapters[0].panels[0].dialogues[0].original_jp, 'こんにちは');
+  assert.deepEqual(comic.chapters[0].panels[0].dialogues[0].bbox, [100, 100, 400, 500]);
+  assert.equal(comic.images.get('chapter_0001/0001.webp')?.[0], 8);
+  assert.throws(() => readMokuroComic({ pages: [{ img_path: 'missing.webp' }] }, []), /page image is missing/);
 });
 
 test('process.py writes the version this reader supports', () => {

@@ -30,6 +30,36 @@ export interface ProcessedComic {
   images: Map<string, Uint8Array<ArrayBuffer>>;
 }
 
+/** Converts a Mokuro annotation file and the matching CBZ pages to the reader's local format. */
+export function readMokuroComic(mokuro: unknown, entries: ComicFileEntry[]): ProcessedComic {
+  const root = mokuro as { title?: unknown; pages?: unknown } | null;
+  if (!root || typeof root !== 'object' || !Array.isArray(root.pages) || !root.pages.length) {
+    throw new Error('This Mokuro file has no pages.');
+  }
+  const files = new Map(entries.map((entry) => [entry.path.split('/').pop()?.toLowerCase(), entry]));
+  const images = new Map<string, Uint8Array<ArrayBuffer>>();
+  const panels = root.pages.map((raw: any, index: number) => {
+    const name = typeof raw?.img_path === 'string' ? raw.img_path.split('/').pop() : '';
+    const entry = files.get(name.toLowerCase());
+    if (!entry || !/\.(webp|jpe?g|png)$/i.test(name)) throw new Error(`A Mokuro page image is missing: ${name || index + 1}`);
+    const imagePath = `chapter_0001/${name}`;
+    images.set(imagePath, entry.bytes);
+    const width = Number(raw.img_width) || 1;
+    const height = Number(raw.img_height) || 1;
+    const dialogues = (Array.isArray(raw.blocks) ? raw.blocks : []).flatMap((block: any) => {
+      if (!Array.isArray(block?.lines)) return [];
+      const text = block.lines.filter((line: unknown) => typeof line === 'string').join('\n').trim();
+      if (!text) return [];
+      const box = Array.isArray(block.box) && block.box.length === 4 ? block.box : null;
+      return [{ speaker_id: '', lang: 'ja', spaced_kana: text, original_jp: text,
+        ...(box ? { bbox: [Math.round(box[1] / height * 1000), Math.round(box[0] / width * 1000), Math.round(box[3] / height * 1000), Math.round(box[2] / width * 1000)] } : {}) }];
+    });
+    return { panel_id: `chapter_0001_p${String(index + 1).padStart(3, '0')}`, page_number: index + 1, image_url: imagePath, dialogues };
+  });
+  return { slug: '', title: typeof root.title === 'string' ? root.title : '', author: '', sourceUrl: '',
+    chapters: [{ chapter_id: 'chapter_0001', chapter_number: 1, title: 'Chapter 1', panels }], images };
+}
+
 /** Explains why a file of this format version cannot be opened, or returns null when it can. */
 export function formatVersionError(json: unknown): string | null {
   const version = (json as { format_version?: unknown } | null)?.format_version ?? 1;
