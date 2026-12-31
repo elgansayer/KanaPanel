@@ -65,7 +65,7 @@ service cloud.firestore {
         && s.keys().hasOnly([
           'kanaReading', 'wordSpacing', 'wordBoundaries', 'pronunciationSize',
           'fontSize', 'translationScale', 'lineHeight', 'letterSpacing', 'fontFamily',
-          'theme', 'showOriginalJp', 'showSpeakerLabels', 'showRomaji', 'showTranslation',
+          'theme', 'showOriginalJp', 'selectableText', 'showSpeakerLabels', 'showRomaji', 'showTranslation',
           'ttsVoice', 'ttsRate', 'panelSwipeNext', 'panelZoomToBubble', 'panelKeepControls',
           'wordRomaji', 'wordEnglish', 'sentenceRomaji', 'sentenceEnglish',
           'readerLanguage', 'menusInEnglish', 'letters', 'panelOrder'
@@ -81,6 +81,7 @@ service cloud.firestore {
         && s.fontFamily is string && s.fontFamily in ['biz-udpgothic', 'noto-sans-jp', 'system-sans']
         && s.theme is string && s.theme in ['dark-hc', 'yellow-black', 'light-hc', 'sepia']
         && s.showOriginalJp is bool
+        && (!('selectableText' in s) || s.selectableText is bool)
         && s.showSpeakerLabels is bool
         && s.showRomaji is bool
         && s.showTranslation is bool

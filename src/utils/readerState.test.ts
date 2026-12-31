@@ -38,6 +38,9 @@ test('default settings keep romaji and translations hidden by default', () => {
   assert.equal(DEFAULT_SETTINGS.showRomaji, false);
   assert.equal(DEFAULT_SETTINGS.showTranslation, false);
   assert.equal(DEFAULT_SETTINGS.showOriginalJp, false);
+  assert.equal(DEFAULT_SETTINGS.selectableText, false);
+  assert.equal(sanitizeSettings({}).selectableText, false);
+  assert.equal(sanitizeSettings({ selectableText: true }).selectableText, true);
 });
 
 test('clampFontSize respects 18px to 96px bounds', () => {

@@ -332,6 +332,27 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
             );
           })}
 
+          <button
+            type="button"
+            role="switch"
+            data-testid="show-selectableText"
+            aria-checked={settings.selectableText}
+            onClick={() => update('selectableText', !settings.selectableText)}
+            className="min-h-[52px] w-full px-3 py-2 rounded-xl border text-start text-sm font-bold flex items-center gap-2.5"
+            style={{
+              borderColor: settings.selectableText ? 'var(--reader-accent)' : 'var(--reader-border)',
+              backgroundColor: settings.selectableText ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
+              color: settings.selectableText ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
+            }}
+          >
+            {settings.selectableText ? (
+              <Eye className="w-5 h-5 shrink-0" aria-hidden="true" />
+            ) : (
+              <EyeOff className="w-5 h-5 shrink-0" aria-hidden="true" />
+            )}
+            {t('Text you can select')}
+          </button>
+
           {/* 2b. Translation & Popup Font Scale (80% - 200%) */}
           <SliderControl
             valueTestId="translation-scale-value"

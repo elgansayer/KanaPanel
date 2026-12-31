@@ -1,7 +1,7 @@
 import React from 'react';
 import { Bookmark } from 'lucide-react';
 import type { DialogueEntry, ReaderSettings } from '../types/reader';
-import { lineLanguage, linePronunciation, lineText, rubyReading, shownLine, shownTranslation, type ShownWord, type LineWord } from '../utils/comicLine';
+import { lineLanguage, linePronunciation, lineText, rubyReading, selectableLine, shownLine, shownTranslation, type ShownWord, type LineWord } from '../utils/comicLine';
 import { JAPANESE, inLatinLetters, textDirection } from '../utils/languages';
 import {
   getFontCssFamily,
@@ -77,9 +77,29 @@ export const ComicLine: React.FC<ComicLineProps> = ({
       : { text: lineText(line, settings), lang: language };
   const kana = belowKana(line, settings, lang);
   const translation = settings.showTranslation ? shownTranslation(line, settings.readerLanguage) : null;
+  const selectable = settings.selectableText ? selectableLine(line) : null;
 
   return (
     <>
+      {selectable && (
+        <p
+          lang={selectable.lang}
+          dir={selectable.dir}
+          data-testid={`${testId}-selectable`}
+          className="reader-dialogue font-normal w-full min-w-0 max-w-full"
+          style={{
+            fontSize: `${settings.fontSize}px`,
+            lineHeight: LINE_HEIGHT_VALUES[settings.lineHeight],
+            letterSpacing: letterSpacingFor(settings, selectable.lang),
+            fontFamily: getFontCssFamily(settings.fontFamily, selectable.lang),
+            color: 'var(--reader-text)',
+            userSelect: 'text',
+          }}
+        >
+          {selectable.text}
+        </p>
+      )}
+
       <p
         lang={lang}
         dir={textDirection(lang)}
