@@ -221,10 +221,6 @@ async function changeLetters() {
     await tab.getByTestId('comic-language-picker').selectOption('*');
     await tab.getByTestId('comic-language-picker').selectOption(comic);
     await openGalleryComic(tab, `free-rainy-day-cat-${comic.toLowerCase()}`);
-    await tab.getByTestId('chapter-more-btn').click();
-    const baselineLetters = tab.getByTestId(`letters-${comic === 'ja' ? 'kana' : 'printed'}`);
-    if (await baselineLetters.count()) await baselineLetters.click();
-    else await tab.keyboard.press('Escape');
     await shows(own[0], comic, own[1]);
     await tab.waitForFunction(() => getComputedStyle(document.querySelector('article img')).opacity === '1');
     await enlargeText(tab);
@@ -265,8 +261,9 @@ async function changeLetters() {
       else await tab.keyboard.press('Escape');
       await shows(own[0], comic, own[1]);
     }
-    // Each script change restarts the account save timer. Let the final choice reach the account.
-    if (comic === 'ja' || comic === 'th') await tab.waitForTimeout(3000);
+    // Each script change restarts the account save timer, and the next comic starts with a full page
+    // load. Let the final choice reach the account so a stale cloud value cannot win on reload.
+    await tab.waitForTimeout(3000);
   }
 
   // The last comic is Arabic in Latin letters. A tap still asks about the Arabic word, and the line below is Arabic

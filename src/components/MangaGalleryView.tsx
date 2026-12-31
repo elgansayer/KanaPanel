@@ -10,6 +10,7 @@ import { ALLOWED_GIGAVIEWER_HOSTS } from '../utils/readerState';
 import { sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
 import { canDeleteCommunitySeries } from '../utils/moderationHelper';
 import { comicName, readersLanguageFirst } from '../utils/gallery';
+import { readingGuide, type GallerySampleChapter } from '../utils/readingGuide';
 import { cleanLanguage } from '../utils/languages';
 import { languageLabel } from '../i18n/languageNames';
 import { AddComicBar } from './AddComicBar';
@@ -44,23 +45,6 @@ interface MangaGalleryViewProps {
   hasMoreCommunitySeries: boolean;
   loadingMoreCommunitySeries: boolean;
   onLoadMoreCommunitySeries: () => void;
-}
-
-interface GallerySamplePanel {
-  alt: string;
-  image_url: string;
-  dialogues: Array<{
-    speaker_id?: string;
-    original_jp?: string;
-    translation_en?: string;
-    translations?: Record<string, string>;
-    spaced_kana?: string;
-    romaji?: string;
-  }>;
-}
-
-interface GallerySampleChapter {
-  panels: GallerySamplePanel[];
 }
 
 /** Only comics from a publisher's site have more chapters to look for. */
@@ -107,6 +91,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   const [sampleFailed, setSampleFailed] = useState(false);
   const detailed = seriesList.find((s) => s.series_slug === detailsSlug) ?? null;
   const guided = seriesList.find((s) => s.series_slug === guideSlug && s.is_gallery) ?? null;
+  const sampleGuide = readingGuide(sampleChapter, readerLanguage);
 
   useEffect(() => {
     if (!guided) {
@@ -354,23 +339,15 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
             <p className="text-sm font-semibold" style={{ color: 'var(--reader-text-muted)' }}>{t('Reading guide')}</p>
             <h2 className="pe-14 text-2xl font-bold leading-snug">{comicName(guided.english_title)}</h2>
             <p className="text-base" style={{ color: 'var(--reader-text-muted)' }}>{languageLabel(guided.language ?? '')}</p>
-            {sampleChapter?.panels[0] ? (() => {
-              const panel = sampleChapter.panels[0];
-              const dialogue = panel.dialogues.find((candidate) => candidate.original_jp || candidate.translation_en || Object.keys(candidate.translations ?? {}).length > 0);
-              const sourceText = dialogue?.original_jp ?? '';
-              const translatedText = dialogue?.translations?.[readerLanguage];
-              const translation = translatedText ?? dialogue?.translation_en ?? '';
-              const translationLanguage = translatedText ? readerLanguage : 'en';
-              const hasAid = Boolean(dialogue?.spaced_kana || dialogue?.romaji);
-              const panelCount = sampleChapter.panels.length;
-              const minutes = Math.max(1, Math.ceil(panelCount / 3));
+            {sampleGuide ? (() => {
+              const { panel, speakerId, sourceText, translation, translationLanguage, hasAid, panelCount, minutes } = sampleGuide;
               return (
                 <>
                   <figure className="overflow-hidden rounded-xl border" style={{ borderColor: 'var(--reader-border)' }}>
                     <img src={panel.image_url} alt={pictureText(panel.alt)} className="block w-full max-h-[55vh] object-contain" />
                     {sourceText && (
                       <figcaption className="space-y-1 p-4 text-lg leading-relaxed">
-                        {dialogue?.speaker_id && <span className="block text-sm font-semibold" style={{ color: 'var(--reader-text-muted)' }}>{t(dialogue.speaker_id)}</span>}
+                        {speakerId && <span className="block text-sm font-semibold" style={{ color: 'var(--reader-text-muted)' }}>{t(speakerId)}</span>}
                         <bdi dir="auto" lang={guided.language} className="block">{sourceText}</bdi>
                         {translation && guided.language !== readerLanguage && <bdi dir="auto" className="block text-base" lang={translationLanguage}>{translation}</bdi>}
                       </figcaption>
