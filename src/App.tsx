@@ -187,6 +187,7 @@ import {
   lineTranslation,
   mainLanguage,
   needsTranslation,
+  withTranslation,
   type LineWord,
 } from './utils/comicLine';
 import { ENGLISH, JAPANESE } from './utils/languages';
@@ -4182,6 +4183,33 @@ export default function App() {
     return () => window.removeEventListener(TRANSLATOR_READY, tryAgain);
   }, [chapterDataSlug, chapterData?.chapter_id, settings.showTranslation, settings.readerLanguage, makers, user, isOnline]);
 
+  const revealLineTranslation = async (panelId: string, lineIndex: number, line: DialogueEntry) => {
+    if (!chapterData || !needsTranslation(line, settings.readerLanguage)) return;
+    const requestedChapterId = chapterData.chapter_id;
+    if (!STORE_BUILD && !(user && profileReady)) throw new SignInNeeded('Sign in with Google to translate.');
+    const result = await translateText({
+      kind: 'sentence',
+      text: line.original_jp || line.spaced_kana,
+      sentenceJp: line.original_jp || line.spaced_kana,
+      source: lineLanguage(line),
+      target: settings.readerLanguage,
+    });
+    const currentChapter = chapterDataRef.current;
+    if (!currentChapter || currentChapter.chapter_id !== requestedChapterId) return;
+    const next = {
+      ...currentChapter,
+      panels: currentChapter.panels.map((panel) => panel.panel_id !== panelId ? panel : {
+        ...panel,
+        dialogues: panel.dialogues.map((current, index) => index === lineIndex
+          ? withTranslation(current, settings.readerLanguage, result.translation)
+          : current),
+      }),
+    };
+    chapterDataRef.current = next;
+    setChapterData(next);
+    setCachedChapter(chapterDataSlug, next, activeProfileId);
+  };
+
   // Lines that have no translation into the reader's language yet, some at a time: every answer changes the
   // chapter, which starts this again until nothing is missing.
   useEffect(() => {
@@ -5121,6 +5149,7 @@ export default function App() {
                       onInspectWord={handleInspectWord}
                       onInspectSentence={handleInspectSentence}
                       onEditDialogue={handleOpenEditDialogue}
+                      onRevealTranslation={revealLineTranslation}
                     />
                   ))}
                 </PanelStream>

@@ -1,7 +1,7 @@
 {
  "OCR changed {count} edited lines. Your edit was kept for review.": {
-  "other": "Tekstintunnistus muutti {count} muokattua riviä. Muokkauksesi säilytettiin tarkistettavaksi.",
-  "one": "Tekstintunnistus muutti {count} muokatun rivin. Muokkauksesi säilytettiin tarkistettavaksi."
+  "other": "Tekstintunnistus muutti {count} muokattua riviä. Muokkauksesi säilytettiin tarkistusta varten.",
+  "one": "Tekstintunnistus muutti {count} muokatun rivin. Muokkauksesi säilytettiin tarkistusta varten."
  },
  "Text on {count} pages could not be read. Try again in a few minutes.": {
   "one": "Tekstiä sivulla {count} ei voitu lukea. Yritä muutaman minuutin kuluttua uudelleen.",
@@ -112,6 +112,7 @@
  "Google could not confirm that it is you. Nothing was deleted. Please try again.": "Google ei voinut vahvistaa henkilöllisyyttäsi. Mitään ei poistettu. Yritä uudelleen.",
  "Some of your data could not be deleted, so your account is still there. Check your connection and try again.": "Kaikkia tietojasi ei voitu poistaa, joten tilisi on yhä olemassa. Tarkista yhteys ja yritä uudelleen.",
  "Sign in with Google to submit a report.": "Kirjaudu sisään Google-tilillä lähettääksesi ilmoituksen.",
+ "Sign in with Google to translate.": "Kirjaudu sisään Google-tilillä kääntääksesi.",
  "Compact": "Tiivis",
  "Comfort": "Mukava",
  "Extra": "Erittäin suuri",
@@ -316,6 +317,9 @@
  "No comics found.": "Sarjakuvia ei löytynyt.",
  "Free comics": "Ilmaiset sarjakuvat",
  "Show all {count}": "Näytä kaikki {count}",
+ "Hide translation": "Piilota käännös",
+ "Reveal translation": "Näytä käännös",
+ "Loading translation": "Ladataan käännöstä",
  "Preparing pages...": "Valmistellaan sivuja...",
  "Pages read: {done} of {total}": "Sivuja luettu: {done} / {total}",
  "Cutting panels...": "Leikataan ruutuja...",
@@ -329,7 +333,7 @@
  "Save": "Tallenna",
  "OCR now reads: {text}": "Tekstintunnistus lukee nyt: {text}",
  "Its saved study item stays under the old text.": "Sen tallennettu opiskelukohde säilyy vanhalla tekstillä.",
- "Reading in kana": "Lukutapa kanoilla",
+ "Reading in kana": "Lukutapa kanoina",
  "Speaker": "Puhuja",
  "Position in reading order": "Sijainti lukujärjestyksessä",
  "Speech bubble box": "Puhekuplan laatikko",
@@ -509,7 +513,7 @@
  "Added bubble": "Lisätty kupla",
  "Edited": "Muokattu",
  "{number} of {total}": "{number} / {total}",
- "OCR changed this line. Your edit was kept for review.": "Tekstintunnistus muutti tämän rivin. Muokkauksesi säilytettiin tarkistettavaksi.",
+ "OCR changed this line. Your edit was kept for review.": "Tekstintunnistus muutti tämän rivin. Muokkauksesi säilytettiin tarkistusta varten.",
  "Reader menu": "Lukijan valikko",
  "Translate (saved)": "Käännä (tallennettu)",
  "Translate": "Käännä",
@@ -855,7 +859,6 @@
  "Audio generation limit reached. Cached clips still play freely.": "Äänen luontiraja on saavutettu. Välimuistissa olevia pätkiä voi yhä toistaa vapaasti.",
  "You can choose another voice in the options.": "Voit valita toisen äänen asetuksista.",
  "Audio element playback failed.": "Äänitoisto epäonnistui.",
- "Sign in with Google to translate.": "Kirjaudu sisään Google-tilillä kääntääksesi.",
  "KanaPanel did not answer. Check your connection.": "KanaPanel ei vastannut. Tarkista verkkoyhteys.",
  "An upload can be at most 60 MB. Upload chapters in smaller batches.": "Tiedostokoko voi olla enintään 60 Mt. Lähetä luvut pienemmissä erissä.",
  "A user ID is required.": "Käyttäjätunnus vaaditaan.",
