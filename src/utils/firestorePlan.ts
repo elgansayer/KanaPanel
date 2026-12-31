@@ -99,6 +99,7 @@ export function hasSettingsChanged(prev: ReaderSettings | null, next: ReaderSett
     prev.fontFamily !== next.fontFamily ||
     prev.theme !== next.theme ||
     prev.showOriginalJp !== next.showOriginalJp ||
+    prev.selectableText !== next.selectableText ||
     prev.showSpeakerLabels !== next.showSpeakerLabels ||
     prev.showRomaji !== next.showRomaji ||
     prev.showTranslation !== next.showTranslation ||
