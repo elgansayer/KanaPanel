@@ -3514,11 +3514,12 @@ export default function App() {
   const autoCutRef = useRef(new Set<string>());
 
   /** `auto` is the cut that runs by itself when a chapter opens. It never uses up a conversion. */
-  const handleSplitCurrentChapterPanels = useCallback(async (auto = false) => {
+  const handleSplitCurrentChapterPanels = useCallback(async (auto = false, retry?: 'page' | 'chapter', panelIndex?: number) => {
     if (!chapterData || chapterData.panels.length === 0) return;
     const slug = activeSeries?.series_slug || activeSeriesSlug || 'chapter';
     const isOpen = () => openChapterRef.current === `${slug}::${chapterData.chapter_id}`;
     const savedDataUrl = allChapterSummaries.find((c) => c.chapter_id === chapterData.chapter_id)?.data_url ?? '';
+    setConversionProgress(NO_PROGRESS);
     setSplittingPanels(true);
     setSplitError(null);
     try {
@@ -3568,6 +3569,8 @@ export default function App() {
             chapterId: chapterData.chapter_id,
             chapterTitle: chapterData.title,
             panels: source.panels,
+            retry,
+            panelIndex,
             useAi: Boolean(user),
             auto,
             language: settings.readerLanguage,
@@ -5299,6 +5302,7 @@ export default function App() {
                       setComicViewMode('stream');
                     }}
                     isSignedIn={Boolean(user)}
+                    onRetryOcr={chapterConverting ? undefined : (scope, index) => void handleSplitCurrentChapterPanels(false, scope, index)}
                     onRequestSplitPanels={() => void handleSplitCurrentChapterPanels()}
                     onSpeakText={handleSpeak}
                     onToggleBookmark={handleTogglePanelBookmark}
