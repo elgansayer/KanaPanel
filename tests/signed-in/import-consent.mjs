@@ -176,6 +176,8 @@ try {
   const recoverConsent = recoveredQueue.getByRole('checkbox', { name: 'Check for the finished conversion' });
   await recoverConsent.waitFor();
   assert.equal(await recoverConsent.isChecked(), false, 'restart does not restore AI consent');
+  assert.equal(await recoveredQueue.getByRole('radio', { name: /^Show the pages/ }).isDisabled(), true,
+    'a paid operation cannot be switched to a free import while awaiting recovery');
   let backupAttempts = 0;
   await phone.route(`${site}/api/upload/processed`, async (route) => {
     if (route.request().method() !== 'POST') return route.continue();

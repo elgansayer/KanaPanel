@@ -245,7 +245,7 @@ try {
   step('reopening the queue preserves the pages and manual edits without restarting the import');
 
   const storage = await page.evaluate(async () => {
-    const { createImportDraftStore, clearImportDrafts, DRAFT_LIFETIME } = await import('/src/utils/importDrafts.ts');
+    const { createImportDraftStore, clearImportDrafts, DRAFT_LIFETIME, MAX_DRAFT_BYTES } = await import('/src/utils/importDrafts.ts');
     const owner = createImportDraftStore('draft-test-a');
     const other = createImportDraftStore('draft-test-b');
     const page = new File(['page bytes'], 'page_001.webp', { type: 'image/webp' });
@@ -268,13 +268,21 @@ try {
     await clearImportDrafts('draft-test-a');
     const oldOwnerCanWrite = await owner.save(draft, [page]);
     const afterClearCount = (await createImportDraftStore('draft-test-a').load()).length;
-    return { peerCount, relativePath, sourceText, expired, oldOwnerCanWrite, afterClearCount };
+    const largePage = new File(['page bytes'], 'large.webp', { type: 'image/webp' });
+    Object.defineProperty(largePage, 'size', { value: MAX_DRAFT_BYTES + 1 });
+    const overflow = createImportDraftStore('draft-test-overflow');
+    const paid = { ...draft, ai: true, state: 'saving', attempted: ['ai'] };
+    const allFilesKept = await overflow.save(paid, [largePage]);
+    const partial = (await overflow.load())[0];
+    return { peerCount, relativePath, sourceText, expired, oldOwnerCanWrite, afterClearCount,
+      allFilesKept, overflowFiles: partial.files.length, overflowAttempt: partial.draft.attempted };
   });
   assert.deepEqual(storage, {
     peerCount: 0, relativePath: 'Collected/Chapter 2/page_001.webp', sourceText: 'page bytes',
     expired: 0, oldOwnerCanWrite: false, afterClearCount: 0,
+    allFilesKept: false, overflowFiles: 0, overflowAttempt: ['ai'],
   });
-  step('queue storage preserves folder paths, expires drafts, and rejects stale writes after profile cleanup');
+  step('queue storage preserves paths and receipts, enforces its file limit and expiry, and rejects stale writes after cleanup');
 
 } catch (error) {
   if (shots) await screenshot(page, 'import-test-failure');

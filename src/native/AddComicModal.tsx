@@ -381,12 +381,12 @@ export function AddComicModal({
         {active?.state === 'ready' && mayUseAi && <fieldset disabled={committing} className="space-y-2">
           <legend className="font-bold">{t('How do you want to read it?')}</legend>
           <label className="flex gap-2 min-h-[44px] items-center">
-            <input type="radio" name="import-reading-method" className="h-5 w-5 shrink-0" checked={!active.ai}
+            <input type="radio" name="import-reading-method" className="h-5 w-5 shrink-0" checked={!active.ai} disabled={activeCanRecover}
               onChange={() => { queue.patch(active.id, { ai: false }); setAiConsent(null); }} />
             {t('Show the pages')} · {t('Free and offline.')}
           </label>
           <label className="flex gap-2 min-h-[44px] items-center">
-            <input type="radio" name="import-reading-method" className="h-5 w-5 shrink-0" checked={active.ai}
+            <input type="radio" name="import-reading-method" className="h-5 w-5 shrink-0" checked={active.ai} disabled={activeCanRecover}
               onChange={() => { queue.patch(active.id, { ai: true }); setAiConsent(null); }} />
             {t('Read with AI')}
           </label>
@@ -395,7 +395,7 @@ export function AddComicModal({
             {isSignedIn && (!noneLeft || activeCanRecover) && <label className="flex gap-2 min-h-[44px] items-center">
               <input type="checkbox" className="h-5 w-5 shrink-0" checked={aiConsent === active.id}
                 onChange={(event) => setAiConsent(event.target.checked ? active.id : null)} />
-              {active.restored && active.attempted?.includes('ai') ? t('Check for the finished conversion')
+              {activeCanRecover ? t('Check for the finished conversion')
                 : hasOwnKey ? t('Convert with my key') : t('Convert (uses 1 conversion)')}
             </label>}
             {!isSignedIn && <button type="button" className="button" onClick={onSignIn}>

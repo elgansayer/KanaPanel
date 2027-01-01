@@ -399,6 +399,7 @@ export function UploadPipelineModal({
   }
 
   const canRecoverAi = (item: ImportItem) => Boolean(item.attempted?.includes('ai')) || uploadedAwaitingPublish.current.has(item.id);
+  const activeRecoveringAi = Boolean(active?.attempted?.includes('ai'));
   const canUseAi = Boolean(active && isUnprocessedImport(active) && active.duplicate?.kind !== 'replace' && active.duplicate?.kind !== 'metadata');
   useEffect(() => setAiConsent(null), [active?.id, active?.ai, profileId, ownKey]);
   const maySubmit = Boolean(active?.state === 'ready' && !queue.paused && !identifying && !uploading &&
@@ -463,12 +464,12 @@ export function UploadPipelineModal({
         {active?.state === 'ready' && canUseAi && <fieldset disabled={uploading} className="space-y-2">
           <legend className="font-bold">{t('How do you want to read it?')}</legend>
           <label className="flex gap-2 min-h-[44px] items-center">
-            <input type="radio" name="upload-reading-method" className="h-5 w-5 shrink-0" checked={!active.ai}
+            <input type="radio" name="upload-reading-method" className="h-5 w-5 shrink-0" checked={!active.ai} disabled={activeRecoveringAi}
               onChange={() => { queue.patch(active.id, { ai: false }); setAiConsent(null); }} />
             {t('Show the pages')} · {t('Free and offline.')}
           </label>
           <label className="flex gap-2 min-h-[44px] items-center">
-            <input type="radio" name="upload-reading-method" className="h-5 w-5 shrink-0" checked={active.ai}
+            <input type="radio" name="upload-reading-method" className="h-5 w-5 shrink-0" checked={active.ai} disabled={activeRecoveringAi}
               onChange={() => { queue.patch(active.id, { ai: true }); setAiConsent(null); }} />
             {t('Read with AI')}
           </label>
@@ -477,7 +478,7 @@ export function UploadPipelineModal({
             <label className="flex gap-2 min-h-[44px] items-center">
               <input type="checkbox" className="h-5 w-5 shrink-0" checked={aiConsent === active.id}
                 onChange={(event) => setAiConsent(event.target.checked ? active.id : null)} />
-              {active.restored && active.attempted?.includes('ai') ? t('Check for the finished conversion')
+              {activeRecoveringAi ? t('Check for the finished conversion')
                 : ownKey ? t('Convert with my key') : t('Convert (uses 1 conversion)')}
             </label>
             {!isSignedIn && <button type="button" className="button" onClick={onSignIn}>

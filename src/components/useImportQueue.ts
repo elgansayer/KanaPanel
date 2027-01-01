@@ -107,7 +107,12 @@ export function useImportQueue(library: readonly LibraryIdentificationEntry[] = 
   }
 
   function patch(id: number, change: Partial<ImportItem> | ((item: ImportItem) => Partial<ImportItem>), persistent = true) {
-    update((prev) => prev.map((item) => item.id === id ? { ...item, ...(typeof change === 'function' ? change(item) : change) } : item), persistent);
+    update((prev) => prev.map((item) => {
+      if (item.id !== id) return item;
+      const updated = { ...item, ...(typeof change === 'function' ? change(item) : change) };
+      if (updated.attempted?.includes('ai')) updated.ai = true;
+      return updated;
+    }), persistent);
   }
 
   async function markAttempt(id: number, kind: UploadReceiptKind, active: boolean) {
@@ -260,7 +265,7 @@ export function useImportQueue(library: readonly LibraryIdentificationEntry[] = 
     identifying.current?.abort();
     if (writes.current) {
       writes.current.pending = [];
-      if (!inProgress?.ai) writes.current.controller.abort();
+      if (!inProgress?.ai && !inProgress?.attempted?.includes('ai')) writes.current.controller.abort();
     }
     if (!inProgress) {
       writes.current = null;
@@ -270,7 +275,7 @@ export function useImportQueue(library: readonly LibraryIdentificationEntry[] = 
     setPaused(false);
     update((prev) => prev.map((item) => {
       if (item.state === 'saved' || item.state === 'saving' || item.state === 'skipped') return item;
-      if (item.ai && item.attempted?.includes('ai')) return { ...item, state: 'failed', selected: false };
+      if (item.attempted?.includes('ai')) return { ...item, ai: true, state: 'failed', selected: false };
       return { ...item, state: 'skipped', selected: false, files: [] };
     }));
   }
@@ -290,6 +295,7 @@ export function useImportQueue(library: readonly LibraryIdentificationEntry[] = 
           const failed = interrupted || draft.state === 'failed' || sourceMissing;
           return {
             ...draft,
+            ai: draft.ai || Boolean(draft.attempted?.includes('ai')),
             id: ++nextId.current,
             files,
             restored: true,

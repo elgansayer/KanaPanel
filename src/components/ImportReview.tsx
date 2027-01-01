@@ -125,7 +125,8 @@ export function ImportQueueList({ queue, duplicateWarnings, onSave, canSave, con
   const skipped = queue.items.filter((item) => item.state === 'skipped').length;
   const total = queue.items.length;
   const aiItems = ready.filter((item) => item.ai);
-  const aiSelection = aiItems.map((item) => item.id).join(',');
+  const newConversions = aiItems.filter((item) => !item.attempted?.includes('ai')).length;
+  const aiSelection = aiItems.map((item) => `${item.id}:${Boolean(item.attempted?.includes('ai'))}`).join(',');
   const reviewedSelection = `${consentScope}:${ready.map((item) => item.id).join(',')}:${aiSelection}`;
   useEffect(() => setConsented(''), [reviewedSelection]);
   const finished = saved + skipped + failed;
@@ -215,7 +216,9 @@ export function ImportQueueList({ queue, duplicateWarnings, onSave, canSave, con
       {aiSelection && <label className="flex gap-3 items-start">
         <input type="checkbox" className="h-5 w-5 mt-1 shrink-0" checked={consented === reviewedSelection}
           onChange={(event) => setConsented(event.target.checked ? reviewedSelection : '')} />
-        {t('Send the selected pages to KanaPanel and Google Gemini for AI reading. This can use up to {count} conversions.', { count: aiItems.length })}
+        {newConversions > 0
+          ? t('Send the selected pages to KanaPanel and Google Gemini for AI reading. This can use up to {count} conversions.', { count: newConversions })
+          : t('Check for the finished conversion')}
       </label>}
       {needsReview && <p>{t('Review missing titles and possible duplicates before adding the selected comics.')}</p>}
       <button type="button" className="button button-main w-full" data-testid="import-save-selected"

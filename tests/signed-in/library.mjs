@@ -168,6 +168,7 @@ try {
   await refreshed.page.getByRole('checkbox', { name: /^Save a copy to my account/ }).setChecked(true);
   await refreshed.page.getByTestId('upload-submit-btn').click();
   await refreshed.page.getByRole('button', { name: 'Undo replacement' }).waitFor();
+  await refreshed.page.getByText('Import finished. Added 1, skipped 0, failed 0.', { exact: true }).waitFor();
   await refreshed.page.keyboard.press('Escape');
   await refreshed.page.getByTestId('upload-pipeline-modal').waitFor({ state: 'detached' });
 
