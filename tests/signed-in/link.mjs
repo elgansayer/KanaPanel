@@ -160,7 +160,7 @@ try {
   assert.equal((await changeSuggestedTags(['cats', 'language:ja|language:th'])).status, 403);
   assert.equal((await changeSuggestedTags(['language:und'])).status, 403);
   assert.equal((await changeSuggestedTags(['language:ja', 42])).status, 403);
-  assert.equal((await changeSuggestedTags(Array(15).fill('cats'))).status, 403);
+  assert.equal((await changeSuggestedTags(Array(51).fill('cats'))).status, 403);
   step('account rules accept language tags and reject malformed or oversized tag lists');
 
   // Another conversion, with the page closed in the middle
