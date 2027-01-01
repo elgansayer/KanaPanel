@@ -4,12 +4,12 @@ import type { SeriesEntry } from '../types/reader';
 import { comicLanguages, findComics, seriesLanguage } from '../utils/gallery';
 import { COMIC_LANGUAGE_STORAGE_KEY, readScopedStorage, writeScopedStorage } from '../utils/profileStorage';
 import { makeSmartCollection, readSmartCollections, writeSmartCollections, type SmartCollection } from '../utils/smartCollections';
-import { COMIC_TAGS, collectionKey, collectionName, comicTags, filterByTopics, tagLabel } from '../utils/comicTags';
+import { COMIC_READING_LEVELS, COMIC_TAGS, collectionKey, collectionName, comicTags, filterByTopics, tagLabel } from '../utils/comicTags';
 import { menuLanguageName } from '../i18n/languageNames';
 import { plural, t } from '../i18n/messages';
 
 const advancedFilterTags = {
-  difficulty: ['beginner', 'intermediate', 'advanced'],
+  difficulty: COMIC_READING_LEVELS,
   direction: ['reading-ltr', 'reading-rtl', 'reading-down', 'reading-vertical'],
   accessibility: ['large-text', 'short-conversation', 'light-text', 'moderate-text', 'dialogue-heavy', 'furigana', 'translations', 'romanisation'],
   vocabulary: ['everyday-vocabulary', 'food-vocabulary', 'transport-vocabulary'],

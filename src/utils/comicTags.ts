@@ -214,12 +214,33 @@ export function collectionKey(comic: SeriesEntry, profileId = ''): string {
   return JSON.stringify([owner, name]);
 }
 
+export const COMIC_READING_LEVELS = ['beginner', 'intermediate', 'advanced'] as const;
+type ReadingLevel = (typeof COMIC_READING_LEVELS)[number];
+
+/** Applied reader choices take priority over a single, undismissed estimate. */
+export function comicReadingLevel(comic: SeriesEntry): ReadingLevel | undefined {
+  const tags = cleanTags(comic.tags);
+  const applied = COMIC_READING_LEVELS.filter((level) => tags.includes(level));
+  if (applied.length) return applied.length === 1 ? applied[0] : undefined;
+  const hints = cleanTags(comic.tag_suggestions);
+  const removed = cleanTags(comic.removed_tags);
+  const estimated = COMIC_READING_LEVELS.filter((level) => hints.includes(level) && !removed.includes(level));
+  return estimated.length === 1 ? estimated[0] : undefined;
+}
+
 export function filterByTopics(comics: SeriesEntry[], tags: string[], collection: string, profileId = ''): SeriesEntry[] {
   if (!tags.length && !collection) return comics;
+  const isDifficulty = (tag: string) => COMIC_READING_LEVELS.some((level) => level === tag);
+  const topics = tags.filter((tag) => !isDifficulty(tag));
+  const difficulties = tags.filter(isDifficulty);
   const matches = comics.filter((comic) => {
     if (collection && collectionKey(comic, profileId) !== collection) return false;
     const assigned = comicTags(comic);
-    return tags.every((tag) => assigned.includes(tag));
+    if (!topics.every((tag) => assigned.includes(tag))) return false;
+    if (!difficulties.length) return true;
+    const applied = cleanTags(comic.tags);
+    const level = comicReadingLevel(comic);
+    return difficulties.every((tag) => applied.includes(tag) || level === tag);
   });
   if (collection) matches.sort((a, b) => (a.collection_order || Infinity) - (b.collection_order || Infinity));
   return matches;

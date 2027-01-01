@@ -22,7 +22,7 @@ import {
 import { resolveMediaUrl, setDeviceBase, setImageServer } from './devicePaths';
 import capacitorConfig from '../../capacitor.config';
 import { findProfileComics, moveProfileComics, withFoundComics, writeManifest, type ComicFiles } from './profileComics';
-import { replaceChapterWith, saveChapterWith } from './comicStore';
+import { replaceChapterWith, saveChapterWith, saveImportedChaptersWith } from './comicStore';
 import { buildAiReportMailto } from './storeBuild';
 
 const meta = { slug: 'my-comic', title: 'My Comic', author: '', chapterNumber: 2 };
@@ -379,4 +379,81 @@ test('a Mokuro volume with a missing page fails before writing anything', async 
   assert.equal(JSON.stringify([...disk.files.entries()]), before);
   assert.equal(JSON.stringify((await findProfileComics(disk, 'guest')).series.map((s) => s.series_slug)), beforeList);
   assert.deepEqual(beforeList, '["kept"]');
+});
+
+const importFixture = (chapterNumber: number, name: string, problem?: Error) => ({
+  chapterId: `chapter_${String(chapterNumber).padStart(4, '0')}`,
+  async prepare(writePage: (filename: string, image: Blob) => Promise<string>) {
+    const image = await writePage('page_001.jpg', new Blob([name]));
+    if (problem) throw problem;
+    return buildPlainChapter({ ...meta, chapterNumber }, [image]);
+  },
+});
+
+test('local replacements leave the previous comic intact when preparing any chapter fails', async () => {
+  const disk = new MemoryFiles();
+  await disk.addChapter('guest', meta.slug, meta.title, 1, 'original');
+  const original = [...disk.files].map(([file, value]) => [file, value.text]).sort();
+  await assert.rejects(saveImportedChaptersWith(
+    disk,
+    async (folder, name, image) => disk.write(`${folder}/${name}`, await image.text()),
+    'guest',
+    meta,
+    [importFixture(1, 'replacement'), importFixture(2, 'incomplete', new Error('Missing next page'))],
+  ), /Missing next page/);
+  assert.deepEqual([...disk.files].map(([file, value]) => [file, value.text]).sort(), original);
+});
+
+test('local replacements restore old files if publishing the manifest fails and can retry', async (t) => {
+  const disk = new MemoryFiles();
+  await disk.addChapter('guest', meta.slug, meta.title, 1, 'original');
+  const oldManifest = await disk.read(`guest/${meta.slug}/manifest.json`);
+  const oldChapter = await disk.read(`guest/${meta.slug}/chapter_0001/data.json`);
+  const move = disk.move.bind(disk);
+  let failOnce = true;
+  t.mock.method(disk, 'move', async (from: string, to: string) => {
+    if (failOnce && to.endsWith('/manifest.json')) {
+      failOnce = false;
+      await disk.write(to, 'interrupted write');
+      throw new Error('Could not publish the manifest');
+    }
+    await move(from, to);
+  });
+  const save = () => saveImportedChaptersWith(
+    disk,
+    async (folder, name, image) => disk.write(`${folder}/${name}`, await image.text()),
+    'guest',
+    meta,
+    [importFixture(1, 'replacement'), importFixture(2, 'added')],
+  );
+  await assert.rejects(save(), /Could not publish the manifest/);
+  assert.equal(await disk.read(`guest/${meta.slug}/manifest.json`), oldManifest);
+  assert.equal(await disk.read(`guest/${meta.slug}/chapter_0001/data.json`), oldChapter);
+  assert.equal(await disk.read(`guest/${meta.slug}/chapter_0001/page_001.png`), 'original');
+  assert.equal(await disk.exists(`guest/${meta.slug}/chapter_0002`), false);
+  const saved = await save();
+  assert.deepEqual(saved.addedChapterIds, ['chapter_0001', 'chapter_0002']);
+  assert.equal(saved.manifest.cover_image_url, `/device/guest/${meta.slug}/chapter_0001/page_001.jpg`);
+  assert.equal(await disk.read(`guest/${meta.slug}/chapter_0001/page_001.jpg`), 'replacement');
+  assert.equal(await disk.read(`guest/${meta.slug}/chapter_0002/page_001.jpg`), 'added');
+  assert.equal([...disk.files.keys()].some((file) => file.includes('/.import-')), false);
+});
+
+test('local replacement stops before staging if the previous manifest cannot be read', async (t) => {
+  const disk = new MemoryFiles();
+  await disk.addChapter('guest', meta.slug, meta.title, 1, 'original');
+  const original = [...disk.files];
+  const read = disk.read.bind(disk);
+  t.mock.method(disk, 'read', async (file: string) => {
+    if (file.endsWith('/manifest.json')) throw new Error('Storage is unreadable');
+    return read(file);
+  });
+  await assert.rejects(saveImportedChaptersWith(
+    disk,
+    async () => assert.fail('No pages should be staged'),
+    'guest',
+    meta,
+    [importFixture(1, 'replacement')],
+  ), /Storage is unreadable/);
+  assert.deepEqual([...disk.files], original);
 });

@@ -100,3 +100,12 @@ test('advanced search combines metadata facets with evidenced secondary language
   assert.deepEqual(filterByTopics(findComics(library, ['ar'], ''), tags.slice(1), ''), [match]);
   assert.deepEqual(filterByTopics(findComics(library, ['ar'], 'strip'), ['webtoon'], ''), []);
 });
+
+test('advanced difficulty includes a single undismissed estimate with other chosen filters', () => {
+  const estimate = comic('Arabic estimate', 'ar', ['webtoon'], { tag_suggestions: ['intermediate'], });
+  const dismissed = comic('Dismissed', 'ar', ['webtoon'], { tag_suggestions: ['intermediate'], removed_tags: ['intermediate'] });
+  const ambiguous = comic('Conflicting', 'ar', ['webtoon'], { tag_suggestions: ['advanced', 'intermediate'] });
+  const override = comic('Reader choice', 'ar', ['webtoon', 'advanced'], { tag_suggestions: ['intermediate'] });
+  assert.deepEqual(filterByTopics([dismissed, estimate, ambiguous, override], ['webtoon', 'intermediate'], ''), [estimate]);
+  assert.deepEqual(filterByTopics([dismissed, estimate, ambiguous, override], ['webtoon', 'advanced'], ''), [override]);
+});

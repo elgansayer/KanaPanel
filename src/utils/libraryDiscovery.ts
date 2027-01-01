@@ -1,13 +1,13 @@
 import type { ChapterData, LanguageIslandItem, SeriesEntry, SeriesProgressRecord } from '../types/reader';
-import { cleanTags } from './comicTags';
+import { cleanTags, COMIC_READING_LEVELS as LEVELS, comicReadingLevel } from './comicTags';
+export { comicReadingLevel } from './comicTags';
 import { lineLanguage, lineWords } from './comicLine';
 import { comicLanguageCodes } from './gallery';
 import { cleanLanguage, JAPANESE } from './languages';
 import { readScopedStorage, writeScopedStorage, type StorageLike } from './profileStorage';
 
 type Progress = Readonly<Record<string, SeriesProgressRecord>>;
-type ReadingLevel = 'beginner' | 'intermediate' | 'advanced';
-const LEVELS: readonly ReadingLevel[] = ['beginner', 'intermediate', 'advanced'];
+type ReadingLevel = (typeof LEVELS)[number];
 
 const read = (comic: SeriesEntry, progress: Progress) => progress[comic.series_slug] ?? (
   comic.account_slug ? progress[comic.account_slug] : undefined
@@ -46,16 +46,6 @@ export function recommendations(
     const score = tags.reduce((sum, tag) => sum + (interests.get(tag) ?? 0), languageScore);
     return score ? [{ comic, tags: tags.slice(0, 3), language: languageScore ? language : undefined, score }] : [];
   }).sort((a, b) => b.score - a.score).slice(0, 6).map(({ comic, tags, language }) => ({ comic, tags, language }));
-}
-
-export function comicReadingLevel(comic: SeriesEntry): ReadingLevel | undefined {
-  const tags = cleanTags(comic.tags);
-  const applied = LEVELS.filter((level) => tags.includes(level));
-  if (applied.length) return applied.length === 1 ? applied[0] : undefined;
-  const hints = cleanTags(comic.tag_suggestions);
-  const removed = cleanTags(comic.removed_tags);
-  const estimated = LEVELS.filter((level) => hints.includes(level) && !removed.includes(level));
-  return estimated.length === 1 ? estimated[0] : undefined;
 }
 
 /** The highest level supported by completed chapters in this language. */

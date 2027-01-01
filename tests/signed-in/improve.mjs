@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
 import { enlargeText, fits } from './largeText.mjs';
+import gallery from '../../src/gallery.json' with { type: 'json' };
 
 const PORT = 3063;
 const site = `http://127.0.0.1:${PORT}`;
@@ -74,7 +75,9 @@ const readFreeComic = async (tab) => {
   await picker.waitFor();
   if (await picker.locator('option[value="*"]').count()) await picker.selectOption('*');
   await picker.selectOption('ja');
-  await tab.getByTestId('gallery-card-free-lost-hat-ja').getByRole('button').first().click();
+  const slug = 'free-lost-hat-ja';
+  await tab.getByRole('searchbox').fill(gallery.find((comic) => comic.slug === slug).english);
+  await tab.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
   await tab.getByTestId('gallery-guide-read').click();
   await tab.getByTestId('dialogue-text').first().waitFor();
 };
@@ -127,6 +130,7 @@ async function saysNo() {
   assert.equal(state.requests, 0, 'nothing is sent after No');
   assert.ok(!scripts.some((url) => /improveClient|posthog/.test(url)), 'the code that sends is not even loaded');
   await comics(tab);
+  await tab.getByTestId('comic-filter-toggle').click();
   await tab.getByTestId('comic-language').waitFor();
   assert.equal(await question.count(), 0, 'KanaPanel does not ask again');
   await context.close();
