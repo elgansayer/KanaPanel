@@ -8,6 +8,7 @@ import { chromium } from 'playwright-core';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import sharp from 'sharp';
 import { sampleComicZip } from '../../mobile/store/sample-comic.mjs';
+import { exerciseImportAcceptance } from './acceptance.mjs';
 
 const local = 'http://127.0.0.1:3085';
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' });
@@ -84,7 +85,7 @@ try {
     assert.ok(n < 60 && server.exitCode === null, log);
     await wait(500);
   }
-  await page.goto(local);
+  await page.goto(local, { timeout: 60000 });
   await page.getByRole('button', { name: 'My comics', exact: true }).filter({ visible: true }).first().click();
   await open();
   assert.equal(await dialog.getByRole('button', { name: 'Choose comic files', exact: true }).count(), 1);
@@ -445,6 +446,7 @@ try {
     await localized.close();
   }
   step('localized queue progress names and publication-date correction work in Arabic and Thai at 200% text');
+  await exerciseImportAcceptance(browser, local, step, screenshot);
 
 } catch (error) {
   if (shots) await screenshot(page, 'import-test-failure');
