@@ -175,7 +175,7 @@ function intersectionRatio(a: NormalizedBox2D, b: NormalizedBox2D): number {
   return overlap / smallest;
 }
 
-function panelBoxToPage(lineBox: NormalizedBox2D, panelBox: NormalizedBox2D): NormalizedBox2D {
+export function panelBoxToPage(lineBox: NormalizedBox2D, panelBox: NormalizedBox2D): NormalizedBox2D {
   const height = panelBox[2] - panelBox[0];
   const width = panelBox[3] - panelBox[1];
   if (height <= 0 || width <= 0) return lineBox;
@@ -234,7 +234,7 @@ function locateLine(
   return { target: fallback, line, oldLineIndex };
 }
 
-function matchesOcrBaseline(edited: DialogueEntry, ocrLine: DialogueEntry): boolean {
+export function matchesOcrBaseline(edited: DialogueEntry, ocrLine: DialogueEntry): boolean {
   const baseOriginal = edited.ocr_original_jp ?? edited.original_jp;
   const baseSpaced = edited.ocr_spaced_kana ?? edited.spaced_kana;
   return ocrLine.original_jp === baseOriginal && ocrLine.spaced_kana === baseSpaced;

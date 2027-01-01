@@ -242,6 +242,12 @@ export function mainLanguage(panels: ReadonlyArray<{ dialogues: ReadonlyArray<Pi
 export const lineToSave = (line: DialogueEntry): string =>
   lineLanguage(line) === JAPANESE ? line.spaced_kana : line.original_jp;
 
+/** The printed line as text to copy, with its language and direction. */
+export function lineToCopy(line: DialogueEntry): { text: string; lang: string; dir: 'ltr' | 'rtl' } {
+  const { text, lang, dir } = selectableLine(line);
+  return { text: text.trim(), lang, dir };
+}
+
 /** The words to mark while the line is read aloud: as many as `shownLine` has, but in the letters that are spoken. */
 export function lineSyncTokens(line: DialogueEntry, settings: LetterSettings): SyncTokenInput[] {
   if (showsKanji(line, settings)) return printedWords(line).map(({ text, isPunctuation, spaceAfter }) => ({ text, isPunctuation, spaceAfter }));

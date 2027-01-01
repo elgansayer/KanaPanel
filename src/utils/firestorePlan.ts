@@ -115,7 +115,9 @@ export function hasSettingsChanged(prev: ReaderSettings | null, next: ReaderSett
     prev.readerLanguage !== next.readerLanguage ||
     prev.menusInEnglish !== next.menusInEnglish ||
     prev.letters !== next.letters ||
-    prev.panelOrder !== next.panelOrder
+    prev.panelOrder !== next.panelOrder ||
+    prev.pageLayout !== next.pageLayout ||
+    prev.pageFit !== next.pageFit
   );
 }
 

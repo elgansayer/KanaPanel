@@ -848,6 +848,64 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               {t('For comics without AI. The AI finds this out by itself.')}
             </p>
           </section>
+
+          {/* 9. One page or two pages side by side */}
+          <section aria-labelledby="ctrl-page-layout-heading">
+            <h3 id="ctrl-page-layout-heading" className="text-sm font-bold mb-2.5" style={{ color: 'var(--reader-text)' }}>
+              {t('Page layout')}
+            </h3>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15ch),1fr))] gap-2">
+              {(['single', 'spread'] as const).map((layout) => {
+                const selected = settings.pageLayout === layout;
+                return (
+                  <button
+                    key={layout}
+                    type="button"
+                    aria-pressed={selected}
+                    data-testid={layout === 'single' ? 'page-layout-single' : 'page-layout-spread'}
+                    onClick={() => update('pageLayout', layout)}
+                    className="min-h-[48px] px-3 rounded-xl border text-sm font-bold"
+                    style={{
+                      borderColor: selected ? 'var(--reader-accent)' : 'var(--reader-border)',
+                      backgroundColor: selected ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
+                      color: selected ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
+                    }}
+                  >
+                    {layout === 'single' ? t('One page') : t('Two pages')}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 10. Whole page or page width */}
+          <section aria-labelledby="ctrl-page-fit-heading">
+            <h3 id="ctrl-page-fit-heading" className="text-sm font-bold mb-2.5" style={{ color: 'var(--reader-text)' }}>
+              {t('Zoom')}
+            </h3>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15ch),1fr))] gap-2">
+              {(['page', 'width'] as const).map((fit) => {
+                const selected = settings.pageFit === fit;
+                return (
+                  <button
+                    key={fit}
+                    type="button"
+                    aria-pressed={selected}
+                    data-testid={`options-page-fit-${fit}`}
+                    onClick={() => update('pageFit', fit)}
+                    className="min-h-[48px] px-3 rounded-xl border text-sm font-bold"
+                    style={{
+                      borderColor: selected ? 'var(--reader-accent)' : 'var(--reader-border)',
+                      backgroundColor: selected ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
+                      color: selected ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
+                    }}
+                  >
+                    {fit === 'page' ? t('Whole picture') : t('Wide')}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
         </>
       )}
       {page === 'improve' && <ImproveChoices />}

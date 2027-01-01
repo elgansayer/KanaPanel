@@ -166,7 +166,7 @@ import {
   type SavedComic,
 } from './native/comicStore';
 import { ProgressQueue } from './utils/progressQueue';
-import { cleanTags, uploadHints } from './utils/comicTags';
+import { autoUploadTags, cleanTags, uploadLanguageTags, uploadHints } from './utils/comicTags';
 import { comicName, GALLERY_COMICS, onlineGallery, seriesLanguage } from './utils/gallery';
 import { DEVICE_PREFIX, isInApp, resolveMediaUrl } from './native/devicePaths';
 import { endImageSession, restoreImageSession, startImageSession } from './native/imageSession';
@@ -200,7 +200,7 @@ import {
   withTranslation,
   type LineWord,
 } from './utils/comicLine';
-import { ENGLISH, JAPANESE } from './utils/languages';
+import { ENGLISH, JAPANESE, textDirection, UNKNOWN_LANGUAGE } from './utils/languages';
 import { lettersShown, withLetters } from './utils/letters';
 import {
   formatChapterOrderLabel,
@@ -262,8 +262,9 @@ import { SignInNeeded, translateNextLines, translateText, untranslatedLanguages 
 import { clearOwnKeys } from './utils/ownKeys';
 import type { FilterMode } from './components/LanguageIslandView';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
-import { PanelStream } from './components/PanelStream';
+import { PanelStream, PanelSpreadRow } from './components/PanelStream';
 import { PanelStreamItem } from './components/PanelStreamItem';
+import { pageSpreads } from './utils/pageSpreads';
 import { ChapterTranscript } from './components/ChapterTranscript';
 import type { AccountLegalTab } from './components/AccountLegalModal';
 import type { UploadedPipelineResult } from './components/UploadPipelineModal';
@@ -492,13 +493,21 @@ async function rememberAdmin(user: User): Promise<AdminRole | null> {
 /** Keep editorial changes when refreshing a manifest or importing another chapter. */
 function withComicDetails(series: SeriesEntry, saved: SeriesEntry | undefined, chapters: ChapterData[] = []): SeriesEntry {
   const hints = uploadHints(series.english_title, chapters.flatMap((chapter) => chapter.panels));
+  const detectedLanguage = hints.language ?? (series.language !== UNKNOWN_LANGUAGE ? series.language : undefined);
+  const languageTags = uploadLanguageTags(detectedLanguage);
   const tag_suggestions = cleanTags([
     ...(saved?.tag_suggestions ?? []), ...(series.tag_suggestions ?? []),
-    ...chapters.flatMap((chapter) => chapter.tag_suggestions ?? []), ...hints.tags,
+    ...chapters.flatMap((chapter) => chapter.tag_suggestions ?? []), ...hints.tags, ...languageTags,
   ]);
   if (hints.language) series = { ...series, language: hints.language };
   else if (series.language === 'und' && saved?.language) series = { ...series, language: saved.language };
-  if (!saved?.tags) return { ...series, tag_suggestions };
+  if (!saved?.tags) return {
+    ...series,
+    tags: !saved && series.source_type === 'uploaded'
+      ? autoUploadTags(series.tags, tag_suggestions, detectedLanguage)
+      : cleanTags(series.tags),
+    tag_suggestions,
+  };
   return {
     ...series,
     english_title: saved.english_title,
@@ -1011,10 +1020,6 @@ export default function App() {
       map.set(s.series_slug, { ...s, is_community: true, tag_suggestions: privateCopy?.tag_suggestions ?? s.tag_suggestions });
     }
     for (const s of cloudSeries) {
-      // Skip duplicate private copy if already represented by the uploader's published community entry
-      if (s.manifest_url && communityManifestUrls.has(s.manifest_url) && !map.has(s.series_slug)) {
-        continue;
-      }
       const prev = map.get(s.series_slug);
       if (!prev) {
         map.set(s.series_slug, s);
@@ -5340,34 +5345,59 @@ export default function App() {
                   }}
                 />
               ) : chapterData ? (
-                <PanelStream>
-                  {chapterData.panels.map((panel, index) => (
-                    <PanelStreamItem
-                      key={panel.panel_id}
-                      panel={panel}
-                      panelNumber={index + 1}
-                      totalPanels={chapterData.panels.length}
-                      settings={readerSettings}
-                      savedItemIds={savedItemIds}
-                      isBookmarked={bookmarkedPanelKeys.has(`${chapterData.chapter_id}::${panel.panel_id}`)}
-                      isHighlighted={highlightedPanelId === panel.panel_id}
-                      highlightedDialogueIndex={highlightedDialogue?.panelId === panel.panel_id ? highlightedDialogue.index : null}
-                      speakingId={speakingId}
-                      activeWordIndex={
-                        speakingId && speakingId.startsWith(`panel-${panel.panel_id}-`)
-                          ? speakingWordIndex
-                          : null
+                <PanelStream settings={readerSettings} onChange={changeReaderSettings}>
+                  {(() => {
+                    const renderPanel = (panel: PanelData, panelNumber: number) => (
+                      <PanelStreamItem
+                        key={panel.panel_id}
+                        panel={panel}
+                        panelNumber={panelNumber}
+                        totalPanels={chapterData.panels.length}
+                        settings={readerSettings}
+                        savedItemIds={savedItemIds}
+                        isBookmarked={bookmarkedPanelKeys.has(`${chapterData.chapter_id}::${panel.panel_id}`)}
+                        isHighlighted={highlightedPanelId === panel.panel_id}
+                        highlightedDialogueIndex={highlightedDialogue?.panelId === panel.panel_id ? highlightedDialogue.index : null}
+                        speakingId={speakingId}
+                        activeWordIndex={
+                          speakingId && speakingId.startsWith(`panel-${panel.panel_id}-`)
+                            ? speakingWordIndex
+                            : null
+                        }
+                        loadingSpeechId={loadingSpeechId}
+                        onSpeakText={handleSpeak}
+                        onToggleBookmark={handleTogglePanelBookmark}
+                        onZoomPanel={(p, num) => setLightboxState({ panel: p, panelNumber: num })}
+                        onInspectWord={handleInspectWord}
+                        onInspectSentence={handleInspectSentence}
+                        onEditDialogue={handleOpenEditDialogue}
+                        onRevealTranslation={revealLineTranslation}
+                      />
+                    );
+                    if (readerSettings.pageLayout !== 'spread') {
+                      return chapterData.panels.map((panel, index) => renderPanel(panel, index + 1));
+                    }
+                    const direction = chapterData.panel_order ?? readerSettings.panelOrder;
+                    const sizeOf = (panel: PanelData) =>
+                      panel.img_width && panel.img_height
+                        ? { width: panel.img_width, height: panel.img_height }
+                        : undefined;
+                    const pageDir = textDirection(menuCode);
+                    return pageSpreads(chapterData.panels, direction, sizeOf).map((row) => {
+                      if (row.length < 2) {
+                        return row[0].panels.map(({ panel, panelNumber }) => renderPanel(panel, panelNumber));
                       }
-                      loadingSpeechId={loadingSpeechId}
-                      onSpeakText={handleSpeak}
-                      onToggleBookmark={handleTogglePanelBookmark}
-                      onZoomPanel={(p, num) => setLightboxState({ panel: p, panelNumber: num })}
-                      onInspectWord={handleInspectWord}
-                      onInspectSentence={handleInspectSentence}
-                      onEditDialogue={handleOpenEditDialogue}
-                      onRevealTranslation={revealLineTranslation}
-                    />
-                  ))}
+                      return (
+                        <PanelSpreadRow key={row.map((page) => page.panel.panel_id).join('--')}>
+                          {row.map((page) => (
+                            <div key={page.panel.panel_id} dir={pageDir} className="min-w-0 space-y-8">
+                              {page.panels.map(({ panel, panelNumber }) => renderPanel(panel, panelNumber))}
+                            </div>
+                          ))}
+                        </PanelSpreadRow>
+                      );
+                    });
+                  })()}
                 </PanelStream>
               ) : (
                 <div
