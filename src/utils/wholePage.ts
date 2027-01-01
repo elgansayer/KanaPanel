@@ -1,4 +1,4 @@
-import type { DialogueEntry, NormalizedBox2D, PanelData } from '../types/reader';
+import { PAGE_IMAGE_FIELDS, type DialogueEntry, type NormalizedBox2D, type PanelData } from '../types/reader';
 import {
   normalizeBox2d,
   resolveBubbleHotspots,
@@ -113,12 +113,12 @@ export function wholePageOwnerPanel(whole: WholePage | null, selectedPanelId?: s
 
 /** Finds the original image saved by the gallery, converter or a whole-page import. */
 export function wholePageImageUrl(panels: PanelData[]): string | undefined {
-  for (const field of ['page_image_url', 'source_page_url', 'uncut_image_url'] as const) {
+  for (const field of PAGE_IMAGE_FIELDS) {
     const original = panels.find((panel) => typeof panel[field] === 'string' && panel[field].trim())?.[field];
     if (original) return original;
   }
   const [panel] = panels;
-  if (panels.length !== 1 || panel.is_panel_cut || (panel.panel_index ?? 1) !== 1) return;
+  if (panels.length !== 1 || panel.is_panel_cut || ![0, 1].includes(panel.panel_index ?? 1)) return;
   const box = panel.panel_bbox;
   if (!box || sameBox(box, [0, 0, 1000, 1000])) return panel.image_url;
 }

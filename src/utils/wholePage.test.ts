@@ -120,6 +120,7 @@ test('buildWholePage shows a whole image from a single-page import and uses its 
   });
   const page = buildWholePage([source], 'ltr');
   assert.equal(page?.imageUrl, source.image_url);
+  assert.equal(buildWholePage([{ ...source, panel_index: 0 }], 'ltr')?.imageUrl, source.image_url);
   assert.equal(page?.hotspots[0].hasExactBox, true);
   assert.equal(page?.hotspots[0].leftPct, 20);
   assert.equal(buildWholePage([{ ...source, panel_bbox: [100, 100, 900, 900] }], 'ltr'), null);
