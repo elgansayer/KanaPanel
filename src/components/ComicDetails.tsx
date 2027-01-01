@@ -97,7 +97,7 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
         <p>
           <strong>{t('Source:')}</strong> {t(series.source_publisher || series.source_site)}
         </p>
-        {series.created_by_name && (
+        {series.created_by_name && series.created_by_uid !== profileId && (
           <p>
             <strong>{t('Shared by:')}</strong> {t(series.created_by_name)}
           </p>

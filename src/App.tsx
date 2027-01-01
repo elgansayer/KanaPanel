@@ -166,7 +166,7 @@ import {
   type SavedComic,
 } from './native/comicStore';
 import { ProgressQueue } from './utils/progressQueue';
-import { cleanTags, uploadHints } from './utils/comicTags';
+import { autoUploadTags, cleanTags, uploadLanguageTags, uploadHints } from './utils/comicTags';
 import { comicName, GALLERY_COMICS, onlineGallery, seriesLanguage } from './utils/gallery';
 import { DEVICE_PREFIX, isInApp, resolveMediaUrl } from './native/devicePaths';
 import { endImageSession, restoreImageSession, startImageSession } from './native/imageSession';
@@ -200,7 +200,7 @@ import {
   withTranslation,
   type LineWord,
 } from './utils/comicLine';
-import { ENGLISH, JAPANESE, textDirection } from './utils/languages';
+import { ENGLISH, JAPANESE, textDirection, UNKNOWN_LANGUAGE } from './utils/languages';
 import { lettersShown, withLetters } from './utils/letters';
 import {
   formatChapterOrderLabel,
@@ -497,13 +497,21 @@ async function rememberAdmin(user: User): Promise<AdminRole | null> {
 /** Keep editorial changes when refreshing a manifest or importing another chapter. */
 function withComicDetails(series: SeriesEntry, saved: SeriesEntry | undefined, chapters: ChapterData[] = []): SeriesEntry {
   const hints = uploadHints(series.english_title, chapters.flatMap((chapter) => chapter.panels));
+  const detectedLanguage = hints.language ?? (series.language !== UNKNOWN_LANGUAGE ? series.language : undefined);
+  const languageTags = uploadLanguageTags(detectedLanguage);
   const tag_suggestions = cleanTags([
     ...(saved?.tag_suggestions ?? []), ...(series.tag_suggestions ?? []),
-    ...chapters.flatMap((chapter) => chapter.tag_suggestions ?? []), ...hints.tags,
+    ...chapters.flatMap((chapter) => chapter.tag_suggestions ?? []), ...hints.tags, ...languageTags,
   ]);
   if (hints.language) series = { ...series, language: hints.language };
   else if (series.language === 'und' && saved?.language) series = { ...series, language: saved.language };
-  if (!saved?.tags) return { ...series, tag_suggestions };
+  if (!saved?.tags) return {
+    ...series,
+    tags: !saved && series.source_type === 'uploaded'
+      ? autoUploadTags(series.tags, tag_suggestions, detectedLanguage)
+      : cleanTags(series.tags),
+    tag_suggestions,
+  };
   return {
     ...series,
     english_title: saved.english_title,
@@ -1018,10 +1026,6 @@ export default function App() {
       map.set(s.series_slug, { ...s, is_community: true, tag_suggestions: privateCopy?.tag_suggestions ?? s.tag_suggestions });
     }
     for (const s of cloudSeries) {
-      // Skip duplicate private copy if already represented by the uploader's published community entry
-      if (s.manifest_url && communityManifestUrls.has(s.manifest_url) && !map.has(s.series_slug)) {
-        continue;
-      }
       const prev = map.get(s.series_slug);
       if (!prev) {
         map.set(s.series_slug, s);

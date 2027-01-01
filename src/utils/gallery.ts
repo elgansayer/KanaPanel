@@ -75,6 +75,22 @@ export function findComics(series: readonly SeriesEntry[], languages: readonly s
   );
 }
 
+/** Put a reader's own shared uploads with their profile comics, showing only one copy when synced. */
+export function partitionProfileComics(series: readonly SeriesEntry[], profileId: string): {
+  mine: SeriesEntry[];
+  shared: SeriesEntry[];
+} {
+  const privateSlugs = new Set(series.filter((item) => !item.is_gallery && !item.is_community).map((item) => item.series_slug));
+  return {
+    mine: series.filter((item) =>
+      !item.is_gallery && (!item.is_community || (
+        item.created_by_uid === profileId && !privateSlugs.has(item.account_slug ?? '')
+      ))
+    ),
+    shared: series.filter((item) => item.is_community && item.created_by_uid !== profileId),
+  };
+}
+
 /** Comics that the reader can read without a translation come first. */
 export function readersLanguageFirst(series: readonly SeriesEntry[], reader: string): SeriesEntry[] {
   const order = comicLanguages(series, reader);
