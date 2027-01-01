@@ -124,6 +124,7 @@ export async function saveOfflineChapter(
   chapter: ChapterData,
   resolveImage: (url: string) => string,
   signal: AbortSignal,
+  latestChapter?: () => ChapterData | undefined,
 ): Promise<void> {
   if (chapter.requires_purchase || chapter.chapter_id !== summary.chapter_id || !chapter.panels.length) {
     throw new Error('This chapter cannot be downloaded.');
@@ -139,6 +140,11 @@ export async function saveOfflineChapter(
 
   const db = await openDatabase();
   signal.throwIfAborted();
+  // Translation can finish while the images are downloading. Save the latest text when it uses these images.
+  const latest = latestChapter?.();
+  const downloadedUrls = new Set(images.map(([url]) => url));
+  const snapshot = latest?.chapter_id === chapter.chapter_id && !latest.requires_purchase && latest.panels.length &&
+    studyImageUrls(latest).every((url) => downloadedUrls.has(url)) ? latest : chapter;
   const key = keyFor(profile, series.series_slug, chapter.chapter_id);
   const tx = db.transaction([DOWNLOADS, CHAPTERS, IMAGES], 'readwrite');
   const done = completed(tx);
@@ -149,7 +155,7 @@ export async function saveOfflineChapter(
   try {
     const { panels: _panels, ...metadata } = summary;
     tx.objectStore(DOWNLOADS).put({ profile, series, summary: metadata } satisfies OfflineDownload, key);
-    tx.objectStore(CHAPTERS).put(chapter, key);
+    tx.objectStore(CHAPTERS).put(snapshot, key);
     tx.objectStore(IMAGES).put(images, key);
     await done;
   } finally {

@@ -1,13 +1,32 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { auth } from '../firebase.ts';
 import type { ChapterData, DialogueEntry } from '../types/reader';
+import { setLocalLineTranslation } from './localLineCache';
+import { loadMakers } from './makers';
 import { SignInNeeded, translateNextLines, translateText, untranslatedLanguages } from './translateClient';
 
 const line = (text: string, over: Partial<DialogueEntry> = {}): DialogueEntry => ({ speaker_id: 'A', original_jp: text, spaced_kana: text, romaji: '', translation_en: '', lang: 'bn', ...over });
 const chapterOf = (...dialogues: DialogueEntry[]) =>
   ({ chapter_id: 'c', chapter_number: 1, title: '', panels: [{ panel_id: 'p', image_url: '', alt: '', dialogues }] }) as unknown as ChapterData;
 const user = (value: unknown) => Object.defineProperty(auth, 'currentUser', { configurable: true, value });
+
+function stubGlobal(t: TestContext, key: string, value: unknown) {
+  const prior = Object.getOwnPropertyDescriptor(globalThis, key);
+  Object.defineProperty(globalThis, key, { configurable: true, value });
+  t.after(() => {
+    if (prior) Object.defineProperty(globalThis, key, prior);
+    else Reflect.deleteProperty(globalThis, key);
+  });
+}
+
+function useTranslationMaker(t: TestContext, settings: object) {
+  const storage = new Map<string, string>();
+  const select = (choice: object) => storage.set('kanapanel.makers.v1', JSON.stringify(choice));
+  stubGlobal(t, 'window', { localStorage: { getItem: storage.get.bind(storage), setItem: storage.set.bind(storage) } });
+  select(settings);
+  return select;
+}
 
 test('a chapter gets the translations it does not have, and keeps what changed meanwhile', async (t) => {
   user({ getIdToken: async () => 'x' });
@@ -45,4 +64,55 @@ test('a visitor is told to sign in, and a short or empty answer is an error', as
   await assert.rejects(translateText({ kind: 'sentence', text: 'ঘ', source: 'bn', target: 'th' }), /unavailable/);
   fetched.mock.mockImplementation(async () => Response.json({ translations: [' '] }));
   await assert.rejects(translateNextLines(chapterOf(line('ঙ')), 'th', 'bn'), /unavailable/);
+});
+
+test('a downloaded browser model translates offline and the saved line works after the model goes missing', async (t) => {
+  useTranslationMaker(t, { translation: 'device' });
+  const fetched = t.mock.method(globalThis, 'fetch', async () => { throw new Error('offline'); });
+  const create = t.mock.fn(async () => ({ translate: async (text: string) => {
+    assert.equal(text, 'สวัสดี');
+    return 'مرحبًا';
+  }, destroy() {} }));
+  let available = true;
+  stubGlobal(t, 'Translator', {
+    async availability(pair: object) {
+      assert.deepEqual(pair, { sourceLanguage: 'th', targetLanguage: 'ar' });
+      return available ? 'available' : 'downloadable';
+    },
+    create,
+  });
+  assert.deepEqual(await translateText({ kind: 'sentence', text: 'สวัสดี', source: 'th', target: 'ar' }), { translation: 'مرحبًا', kanji: '' });
+  available = false;
+
+  const saved = chapterOf(line('สวัสดี', { lang: 'th' }));
+  const change = await translateNextLines(saved, 'ar', 'th');
+  assert.equal(change(saved).panels[0].dialogues[0].translations?.ar, 'مرحبًا');
+  const missing = chapterOf(line('แมว', { lang: 'th' }));
+  await assert.rejects(translateNextLines(missing, 'ar', 'th'), /Download the offline translator/);
+  assert.equal(create.mock.callCount(), 1, 'a missing model does not start a download in the background');
+  assert.equal(fetched.mock.callCount(), 0, 'the selected device maker never falls back to a server');
+  assert.equal(loadMakers().translation, 'device');
+});
+
+test('a cached line translated by the phone keeps its Google Translate attribution', async (t) => {
+  useTranslationMaker(t, { translation: 'device' });
+  setLocalLineTranslation('device|translation:gemini|fr>en|Bonjour.', { translation: 'Hello.', googleTranslate: true });
+  const start = chapterOf(line('Bonjour.', { lang: 'fr' }));
+  const updated = (await translateNextLines(start, 'en', 'fr'))(start);
+  assert.equal(updated.panels[0].dialogues[0].translation_en, 'Hello.');
+  assert.deepEqual(updated.panels[0].dialogues[0].google_translated_languages, ['en']);
+});
+
+test('changing the model on an explicit local server bypasses the old model’s sentence cache', async (t) => {
+  const select = useTranslationMaker(t, { translation: 'local', aiUrl: 'https://localhost', picks: { 'translation:local': { id: 'first' } } });
+  const fetched = t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    assert.equal(url, 'https://localhost/v1/chat/completions');
+    const { model } = JSON.parse(String(init.body));
+    return Response.json({ choices: [{ message: { content: JSON.stringify({ translation: model }) } }] });
+  });
+  const request = { kind: 'sentence' as const, text: '雨。', source: 'ja', target: 'en' };
+  assert.equal((await translateText(request)).translation, 'first');
+  select({ translation: 'local', aiUrl: 'https://localhost', picks: { 'translation:local': { id: 'second' } } });
+  assert.equal((await translateText(request)).translation, 'second');
+  assert.equal(fetched.mock.callCount(), 2);
 });

@@ -5545,7 +5545,11 @@ export default function App() {
             ? chapterData
             : customChapters[summary.chapter_id] ?? await loadLatestChapter(activeSeries, summary) ??
               await fetchChapterAndCache(slug, summary, activeProfileId);
-          await saveOfflineChapter(activeProfileId, activeSeries, summary, chapter, resolveMediaUrl, signal);
+          const beforeDownload = getCachedChapterSync(slug, summary.chapter_id, activeProfileId);
+          await saveOfflineChapter(activeProfileId, activeSeries, summary, chapter, resolveMediaUrl, signal, () => {
+            const latest = getCachedChapterSync(slug, summary.chapter_id, activeProfileId);
+            return latest === beforeDownload ? undefined : latest ?? undefined;
+          });
         }
       }
     } catch {
