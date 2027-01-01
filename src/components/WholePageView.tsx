@@ -11,7 +11,6 @@ import {
   Volume2,
 } from 'lucide-react';
 import type { ChapterData, DialogueEntry, PanelData, ReaderSettings } from '../types/reader';
-import { resolveMediaUrl } from '../native/devicePaths';
 import { lineLanguage, lineSyncTokens, lineToSave, shownLine, type LineWord } from '../utils/comicLine';
 import { isReadersLanguage, readingDirection } from '../utils/languages';
 import { fitPanel, type Size } from '../utils/panelFit';
@@ -25,7 +24,9 @@ import {
   wholePageOwnerPanel,
   type WholePageHotspot,
 } from '../utils/wholePage';
+import { ComicImage } from './ComicImage';
 import { ComicLine } from './ComicLine';
+import { useStudyImageUrl } from './OfflineStudy';
 import { pictureText, t } from '../i18n/messages';
 import { Button, IconButton } from '../ui/components';
 
@@ -167,7 +168,8 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
     };
   }, []);
 
-  const imageUrl = whole?.imageUrl;
+  const studyImageUrl = useStudyImageUrl();
+  const imageUrl = whole ? studyImageUrl(whole.imageUrl) : undefined;
   const noteLoaded = useCallback(() => {
     const img = imgRef.current;
     if (img?.complete && img.naturalWidth > 0) {
@@ -301,15 +303,15 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
           className={`relative shrink-0 m-auto ${image ? '' : 'hidden'}`}
           style={{ width: size?.width, height: size?.height }}
         >
-            <img
+            <ComicImage
               ref={imgRef}
               data-testid="whole-page-image"
-              src={resolveMediaUrl(whole.imageUrl)}
+              src={imageUrl}
               alt={(page[0]?.alt && pictureText(page[0].alt)) || t('Page {pageNumber}', { pageNumber })}
               draggable={false}
               referrerPolicy="no-referrer"
               onLoad={noteLoaded}
-              onError={() => setFailedUrl(whole.imageUrl)}
+              onError={() => setFailedUrl(imageUrl ?? null)}
               className="block w-full h-full"
             />
             {image && hotspots.filter((spot) => spot.hasExactBox).map((spot) => {

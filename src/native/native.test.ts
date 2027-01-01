@@ -143,6 +143,20 @@ test('a converted chapter is rejected unless every image was saved', () => {
   assert.deepEqual(ok.panels.map((p) => p.image_url), ['/device/1', '/device/2']);
 });
 
+test('the original page follows its crop when images are saved or the comic moves', () => {
+  const chapter = buildPlainChapter(meta, ['/data/crop.webp']);
+  chapter.panels[0].source_page_url = '/data/full.webp';
+  chapter.panels[0].is_panel_cut = true;
+  const local = rewritePanelImages(chapter, new Map([
+    ['/data/crop.webp', '/device/guest/comic/crop.webp'],
+    ['/data/full.webp', '/device/guest/comic/full.webp'],
+  ]));
+  assert.equal(local.panels[0].source_page_url, '/device/guest/comic/full.webp');
+  const moved = imagesBeside('/device/account/comic/data.json', local);
+  assert.equal(moved.panels[0].image_url, '/device/account/comic/crop.webp');
+  assert.equal(moved.panels[0].source_page_url, '/device/account/comic/full.webp');
+});
+
 test('AI reports carry the reported text', () => {
   const url = new URL(buildAiReportMailto({ kana: 'ねこ & いぬ', original: '猫', translation: 'cat' }));
   assert.equal(url.protocol, 'mailto:');

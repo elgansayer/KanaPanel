@@ -1,5 +1,5 @@
 import { unzipSync } from 'fflate';
-import type { ChapterData } from '../types/reader';
+import { PAGE_IMAGE_FIELDS, type ChapterData } from '../types/reader';
 import { hasSoundPanelFields, isSoundDialogue } from './chapterShape';
 import { sanitizeAttributionUrl } from './pdfUploadHelper';
 import { t } from '../i18n/messages';
@@ -30,7 +30,7 @@ export interface ProcessedComic<Image extends ComicImageSource = Uint8Array<Arra
   title: string;
   author: string;
   sourceUrl: string;
-  /** Panels' `image_url` values are paths into `images`. */
+  /** Panel and original page image URLs are paths into `images`. */
   chapters: ChapterData[];
   images: Map<string, Image>;
 }
@@ -270,18 +270,29 @@ export function readProcessedComic<Image extends ComicImageSource>(entries: Comi
     if (!Array.isArray(json.panels) || json.panels.length === 0) throw new Error(t('This file has no panels: {file}', { file: entry.path }));
 
     const folder = entry.path.slice(0, slash);
+    const imageName = (url: unknown) => typeof url === 'string'
+      ? url.split(/[?#]/)[0].replaceAll('\\', '/').split('/').pop() ?? ''
+      : '';
+    const keepImage = (name: string) => {
+      const path = folder + name;
+      const data = COMIC_FILE.test(name) && !/\.json$/i.test(name) ? byPath.get(path) : undefined;
+      if (!data) return;
+      images.set(path, data);
+      return path;
+    };
     const panels = json.panels.map((panel: Record<string, unknown> | null, i) => {
-      const file = String(panel?.image_url ?? '').split(/[?#]/)[0].split('/').pop() ?? '';
-      const path = folder + file;
-      const data = COMIC_FILE.test(file) && !/\.json$/i.test(file) ? byPath.get(path) : undefined;
-      if (!data) throw new Error(t('An image is missing: {file}', { file: `${folder}${file || i + 1}` }));
+      const file = imageName(panel?.image_url);
+      const path = keepImage(file);
+      if (!path) throw new Error(t('An image is missing: {file}', { file: `${folder}${file || i + 1}` }));
       if (!Array.isArray(panel?.dialogues) || !panel.dialogues.every(isSoundDialogue)) {
         throw new Error(t('Panel {panelNumber} has damaged text: {file}', { panelNumber: i + 1, file: entry.path }));
       }
       if (!hasSoundPanelFields(panel)) throw new Error(t('Panel {panelNumber} is damaged: {file}', { panelNumber: i + 1, file: entry.path }));
-      images.set(path, data);
+      const originals = Object.fromEntries(PAGE_IMAGE_FIELDS.filter((field) => field in panel)
+        .map((field) => [field, keepImage(imageName(panel[field]))]));
       return {
         ...panel,
+        ...originals,
         panel_id: text(panel.panel_id, 200) || `${id}_p${String(i + 1).padStart(3, '0')}`,
         image_url: path,
       };
