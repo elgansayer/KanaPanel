@@ -2,7 +2,7 @@ import type { ChapterData, ChapterSummary, SeriesEntry, SeriesManifest } from '.
 import { makeFirestoreSafeId } from '../utils/gigaviewer';
 import { mainLanguage } from '../utils/comicLine';
 import { UNKNOWN_LANGUAGE } from '../utils/languages';
-import { cleanIdentification, mergeStoredIdentification, withIdentification, type StoredComicIdentification } from '../utils/libraryIdentification';
+import { cleanIdentification, mergeImportedIdentification, withIdentification, type StoredComicIdentification } from '../utils/libraryIdentification';
 import { ALLOWED_RAW_IMAGE_EXTS, naturalCompareFilenames } from '../utils/pdfUploadHelper';
 import { DEVICE_PREFIX } from './devicePaths';
 
@@ -116,7 +116,7 @@ export function mergeChapterIntoManifest(
     ...(previous?.chapters ?? []).filter((c) => c.chapter_id !== summary.chapter_id),
     summary,
   ].sort((a, b) => a.chapter_number - b.chapter_number);
-  const identification = mergeStoredIdentification(previous?.identification, meta.identification);
+  const identification = mergeImportedIdentification(previous?.identification, meta.identification);
   return {
     series_slug: meta.slug,
     english_title: meta.title,

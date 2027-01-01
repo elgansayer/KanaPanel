@@ -62,7 +62,7 @@ import { savedLanguage, UNKNOWN_LANGUAGE } from '../utils/languages';
 import { accountComicTags, autoUploadTags, cleanTags } from '../utils/comicTags';
 import { buildCommunitySeriesId } from '../utils/pdfUploadHelper';
 import { buildCommunityReportId } from '../utils/moderationHelper';
-import { decodeIdentification, encodeIdentification, mergeStoredIdentification, validCoverDataUrl } from '../utils/libraryIdentification';
+import { decodeIdentification, encodeIdentification, mergeImportedIdentification, validCoverDataUrl, withIdentification } from '../utils/libraryIdentification';
 
 export type PageCursor = QueryDocumentSnapshot<DocumentData> | null;
 
@@ -1061,8 +1061,9 @@ export async function publishUserSeriesAndChaptersAtomic(
       handleFirestoreError(err, OperationType.GET, seriesPath);
     }
   }
-  const identification = mergeStoredIdentification(existingIdentification, series.identification);
-  const privateIdentification = identificationFields({ ...series, identification });
+  const identification = mergeImportedIdentification(existingIdentification, series.identification);
+  series = withIdentification(series, identification);
+  const privateIdentification = identificationFields(series);
 
   const startUrl = series.start_url.startsWith('https://')
     ? series.start_url.slice(0, 500)

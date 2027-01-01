@@ -134,6 +134,16 @@ export function metadataFromSeries(series: SeriesEntry): ComicIdentificationMeta
   };
 }
 
+/** Relinking and reimporting cannot change an already confirmed manual edit. */
+export function mergeImportedIdentification(previous: StoredComicIdentification | undefined, incoming: StoredComicIdentification | undefined) {
+  if (!previous || !incoming) return mergeStoredIdentification(previous, incoming);
+  const editable = (field: Field) => !previous.manual?.includes(field) && previous.provenance?.[field]?.source !== 'manual';
+  const keys = identificationFields.filter(editable);
+  const metadata = Object.fromEntries(keys.map((field) => [field, incoming.metadata[field]]));
+  const provenance = Object.fromEntries(keys.map((field) => [field, incoming.provenance?.[field]]));
+  return mergeStoredIdentification(previous, { ...incoming, metadata, provenance, manual: incoming.manual?.filter(editable) });
+}
+
 /** Older entries have no provenance. A lookup may fill gaps without changing any existing details. */
 export function previewLibraryIdentification(
   series: SeriesEntry,

@@ -126,7 +126,13 @@ try {
   await upload(changed.page, archive(7), false);
   assert.equal(uploads.length, before, 'storing in this browser does not upload the comic');
   await changed.page.goto(`${site}/app/comics`);
-  await changed.page.locator('[data-testid^="gallery-card-"]').filter({ hasText: titleOf(7) }).getByRole('button', { name: /River Cats 7/ }).click();
+  await changed.page.getByTestId('continue-reading').getByText(titleOf(7), { exact: true }).waitFor();
+  // Preload the reader modules before disconnecting the development server.
+  await changed.page.getByTestId('continue-reading-btn').click();
+  await changed.page.locator('img[src^="blob:"]').first().waitFor();
+  await changed.page.getByRole('button', { name: 'My comics', exact: true }).last().click();
+  await changed.context.setOffline(true);
+  await changed.page.getByTestId('continue-reading-btn').click();
   await changed.page.locator('img[src^="blob:"]').first().waitFor();
   await changed.page.waitForFunction(() => [...document.querySelectorAll('img[src^="blob:"]')]
     .some((image) => image.complete && image.naturalWidth > 0));

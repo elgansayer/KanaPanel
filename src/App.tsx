@@ -11,7 +11,7 @@ import {
   waitForConversion,
   type ConversionProgress,
 } from './utils/conversionClient';
-import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
@@ -169,7 +169,7 @@ import {
 } from './native/comicStore';
 import { ProgressQueue } from './utils/progressQueue';
 import { autoUploadTags, cleanTags, uploadLanguageTags, uploadHints } from './utils/comicTags';
-import { identifyExistingDuplicate, mergeStoredIdentification, withIdentification, type StoredComicIdentification } from './utils/libraryIdentification';
+import { cleanIdentification, identifyExistingDuplicate, mergeImportedIdentification, mergeStoredIdentification, withIdentification, type StoredComicIdentification } from './utils/libraryIdentification';
 import { isBrowserComicFile, readBrowserComicFile, setBrowserComicProfile } from './native/browserComicFiles';
 import { comicName, GALLERY_COMICS, onlineGallery, seriesLanguage } from './utils/gallery';
 import { DEVICE_PREFIX, isInApp, resolveMediaUrl } from './native/devicePaths';
@@ -458,7 +458,8 @@ function loadAccountSeries(profileId: string): SeriesEntry[] {
   try {
     const saved = JSON.parse(readScopedStorage(window.localStorage, ACCOUNT_SERIES_STORAGE_KEY, profileId) ?? '[]');
     // Version 1.0.1 also kept the comics from publishers' links here
-    return Array.isArray(saved) ? (saved as SeriesEntry[]).filter((s) => !hidesLinkComic(s)) : [];
+    return Array.isArray(saved) ? (saved as SeriesEntry[]).filter((s) => !hidesLinkComic(s))
+      .map((s) => ({ ...s, identification: cleanIdentification(s.identification) })) : [];
   } catch {
     return [];
   }
@@ -487,7 +488,7 @@ function loadStartScreen(profileId: string) {
 
 /** Keep editorial changes when refreshing a manifest or importing another chapter. */
 function withComicDetails(series: SeriesEntry, saved: SeriesEntry | undefined, chapters: ChapterData[] = []): SeriesEntry {
-  const identification = mergeStoredIdentification(saved?.identification, series.identification);
+  const identification = mergeImportedIdentification(saved?.identification, series.identification);
   const hints = uploadHints(series.english_title, chapters.flatMap((chapter) => chapter.panels));
   const detectedLanguage = hints.language ?? (series.language !== UNKNOWN_LANGUAGE ? series.language : undefined);
   const languageTags = uploadLanguageTags(detectedLanguage);
@@ -527,6 +528,7 @@ function loadCustomSeries(profileId: string): SeriesEntry[] {
     if (!Array.isArray(parsed)) return [];
     return (parsed as SeriesEntry[]).map((s) => ({
       ...s,
+      identification: cleanIdentification(s.identification),
       english_title: s.english_title || s.series_title,
       cover_image_url: s.cover_image_url || '',
     }));
@@ -653,7 +655,7 @@ export default function App() {
 
   const [activeProfileId, setActiveProfileId] = useState<string>(initialProfileIdRef.current);
   const hydratedProfileIdRef = useRef<string>(initialProfileIdRef.current);
-  useEffect(() => setBrowserComicProfile(initialProfileIdRef.current), []);
+  useLayoutEffect(() => setBrowserComicProfile(initialProfileIdRef.current), []);
 
   const makers = useMakers();
   const [settings, setSettings] = useState<ReaderSettings>(() =>
