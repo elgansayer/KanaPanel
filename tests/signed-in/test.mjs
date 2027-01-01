@@ -62,6 +62,42 @@ const chapters = [1, 2].map((n) => {
 const names = { series_slug: SLUG, language: 'ja', english_title: 'Test Comic', series_title: 'テスト', series_title_kana: 'テスト', cover_image_url: `/${base}/chapter_0001/page_001.webp` };
 fs.writeFileSync(`${base}/manifest.json`, JSON.stringify({ ...names, source_url: '', chapters }));
 
+// --- A comic with uncut page images, so the Whole page layout and its fallback can be read ---
+const wholeSlug = 'whole-page-comic';
+const wholeBase = `data/processed/${wholeSlug}`;
+const wholeChapterId = 'chapter_0001';
+fs.mkdirSync(`${wholeBase}/${wholeChapterId}`, { recursive: true });
+for (const name of ['page_1.webp', 'page_2.webp', 'panel_3.webp']) fs.writeFileSync(`${wholeBase}/${wholeChapterId}/${name}`, pageImage);
+const wholeLine = (text, pageBox) => ({
+  speaker_id: 'A', spaced_kana: text, original_jp: text, bbox: [100, 100, 300, 400], page_bbox: pageBox,
+});
+const wholePage = (id, pageNumber, panelIndex, image, pageImage, text, pageBox) => ({
+  panel_id: `${wholeSlug}_${id}`, page_number: pageNumber, panel_index: panelIndex,
+  image_url: `/${wholeBase}/${wholeChapterId}/${image}`,
+  ...(pageImage ? { page_image_url: `/${wholeBase}/${wholeChapterId}/${pageImage}` } : {}),
+  is_panel_cut: true, dialogues: [wholeLine(text, pageBox)],
+});
+const wholePanels = [
+  wholePage('p1', 1, 1, 'page_1.webp', 'page_1.webp', 'ねこ です。', [100, 100, 300, 400]),
+  wholePage('p2', 1, 2, 'page_1.webp', 'page_1.webp', 'いぬ です。', [100, 500, 300, 800]),
+  wholePage('p3', 2, 1, 'page_2.webp', 'page_2.webp', 'みかん です。', [100, 100, 300, 400]),
+  wholePage('p4', 2, 2, 'page_2.webp', 'page_2.webp', 'ぶどう です。', [100, 500, 300, 800]),
+  wholePage('p5', 3, 1, 'panel_3.webp', null, 'もも です。', [100, 100, 300, 400]),
+  wholePage('p6', 3, 2, 'panel_3.webp', null, 'なし です。', [100, 500, 300, 800]),
+];
+const wholeChapter = { chapter_id: wholeChapterId, chapter_number: 1, title: 'Whole Page Chapter', title_kana: 'Whole Page Chapter' };
+fs.writeFileSync(`${wholeBase}/${wholeChapterId}/data.json`, JSON.stringify({ ...wholeChapter, source_uri: '', panels: wholePanels }));
+fs.writeFileSync(`${wholeBase}/manifest.json`, JSON.stringify({
+  series_slug: wholeSlug, english_title: 'Whole Page Comic', series_title: 'ホールページ', series_title_kana: 'ホールページ',
+  cover_image_url: `/${wholeBase}/${wholeChapterId}/page_1.webp`, source_url: '',
+  chapters: [{ ...wholeChapter, panel_count: wholePanels.length, data_url: `/${wholeBase}/${wholeChapterId}/data.json`, has_spaced_kana: true }],
+}));
+const wholeSeries = {
+  series_slug: wholeSlug, english_title: 'Whole Page Comic', series_title: 'ホールページ', series_title_kana: 'ホールページ',
+  cover_image_url: `/${wholeBase}/${wholeChapterId}/page_1.webp`, source_site: 'test', start_url: '',
+  manifest_url: `/${wholeBase}/manifest.json`, chapter_count: 1,
+};
+
 // --- Two five-page comics for whole-page layout and fit: tall portrait pages and one landscape page ---
 const tallPage = await sharp(
   Buffer.from(
@@ -121,7 +157,7 @@ const streamSeries = [
 fs.writeFileSync(
   'data/processed/library.json',
   JSON.stringify({ default_series: SLUG, series: [{ ...names, source_site: 'test', start_url: '', manifest_url: `/${base}/manifest.json`, chapter_count: 2 },
-    ...streamSeries,
+    wholeSeries, ...streamSeries,
     ...['A second comic with quite a long name that needs several lines', 'Third'].map((title, i) => ({
       ...names, series_slug: `other-${i}`, english_title: title, original_author: 'Author Name', source_site: 'test', start_url: '', manifest_url: '', chapter_count: 105 * i,
     })),
@@ -1376,6 +1412,45 @@ try {
   await desktop.getByRole('button', { name: 'My comics' }).first().click();
   await desktop.getByTestId('continue-reading').waitFor();
   await shot(desktop, 'desktop-my-comics');
+  // --- Whole page: the chosen bubble's text is under the complete page, and the page stays across modes ---
+  const wholeCard = desktop.getByTestId('gallery-card-whole-page-comic');
+  await wholeCard.scrollIntoViewIfNeeded();
+  await wholeCard.getByRole('button').first().click();
+  await desktop.getByTestId('panel-stream').waitFor();
+  await desktop.locator('article[data-panel-id="whole-page-comic_p4"]').evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  // Straight after scrolling, the page of the panel in view opens (clicked in place, as the bar is above the page).
+  await desktop.getByTestId('reader-mode-whole-page').evaluate((el) => el.click());
+  const wholeImage = desktop.getByTestId('whole-page-image');
+  await wholeImage.waitFor();
+  await desktop.waitForFunction((el) => el.naturalWidth > 100, await wholeImage.elementHandle());
+  assert.match((await wholeImage.getAttribute('src')) ?? '', /page_2\.webp$/, 'Whole page opens on the page being read');
+  const wholeText = desktop.getByTestId('whole-page-text');
+  await wholeText.getByText('Page 2', { exact: true }).first().waitFor();
+  await desktop.getByTestId('whole-page-dialogue-text').filter({ hasText: 'ぶどう' }).waitFor();
+  const wholePicture = await wholeImage.boundingBox();
+  const wholeTextArea = await wholeText.boundingBox();
+  assert.ok(wholeTextArea.y >= wholePicture.y + wholePicture.height - 2, 'the bubble text is under the complete page');
+  await desktop.getByTestId('whole-page-bubble-1').click();
+  await desktop.getByTestId('whole-page-dialogue-text').filter({ hasText: 'みかん' }).waitFor();
+  await shot(desktop, 'whole-page');
+  // Going back to the scrolling pages keeps the same page and panel.
+  await desktop.getByTestId('reader-mode-stream').click();
+  await desktop.getByTestId('panel-stream').waitFor();
+  await desktop.waitForFunction(() => {
+    const r = document.querySelector('article[data-panel-id="whole-page-comic_p3"]')?.getBoundingClientRect();
+    return Boolean(r && r.top < innerHeight / 2 && r.bottom > 0);
+  }, { timeout: 5000 });
+  // The next page has no uncut image, so the panel view shows its first panel there.
+  await desktop.getByTestId('reader-mode-whole-page').evaluate((el) => el.click());
+  await desktop.getByTestId('whole-page-image').waitFor();
+  await desktop.getByTestId('whole-page-next-btn').click();
+  await desktop.getByTestId('panel-stream').waitFor();
+  assert.equal(await desktop.getByTestId('reader-mode-stream').getAttribute('aria-pressed'), 'true');
+  await desktop.waitForFunction(() => {
+    const r = document.querySelector('article[data-panel-id="whole-page-comic_p5"]')?.getBoundingClientRect();
+    return Boolean(r && r.top < innerHeight / 2 && r.bottom > 0);
+  }, { timeout: 5000 });
+  step('the Whole page layout shows the chosen bubble under the complete page and keeps the page across mode switches');
   await phone.getByTestId('open-upload-pipeline-btn').click();
   await phone.getByText('AI conversions left: 0').waitFor();
   await fitsPage('upload');
