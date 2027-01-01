@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ChapterData, DialogueEntry, PanelData, ReaderSettings } from '../types/reader';
-import { searchTranscriptLines, transcriptKey, transcriptLines, transcriptMarks, transcriptText } from './chapterTranscript';
+import { chapterWordCounts, searchTranscriptLines, transcriptKey, transcriptLines, transcriptMarks, transcriptText, wordCountsAreReliable } from './chapterTranscript';
 import { addDialogueLine, editDialogueLine, mergeChapterReaderEdits } from './readerEdits';
 
 const line = (lang: string | undefined, text: string, spaced = text, more: Partial<DialogueEntry> = {}): DialogueEntry => ({
@@ -151,6 +151,88 @@ test('a reader-added bubble appears at its inserted index and matches its own te
   assert.equal(found.length, 1);
   assert.equal(found[0].panel.panel_id, 'p1');
   assert.equal(found[0].lineNumber, 1);
+});
+
+test('chapterWordCounts counts Japanese words as lineWords() gives them', () => {
+  const lines = transcriptLines({
+    ...chapter,
+    panels: [panel('jp', [line(undefined, '猫です。', 'ねこ です。')])],
+  });
+  const counts = chapterWordCounts(lines);
+  assert.equal(counts.length, 2);
+  assert.deepEqual(counts.find((entry) => entry.word === 'ねこ'), {
+    word: 'ねこ',
+    language: 'ja',
+    count: 1,
+    lines: [lines[0]],
+  });
+  assert.deepEqual(counts.find((entry) => entry.word === 'です。'), {
+    word: 'です。',
+    language: 'ja',
+    count: 1,
+    lines: [lines[0]],
+  });
+});
+
+test('chapterWordCounts counts Thai words from the AI spacing and leaves out punctuation', () => {
+  const lines = transcriptLines({
+    ...chapter,
+    panels: [panel('th', [line('th', 'หนาวใช่ไหม กลับบ้านกันเถอะ!', 'หนาว ใช่ไหม กลับบ้าน กันเถอะ!')])],
+  });
+  const counts = chapterWordCounts(lines);
+  assert.deepEqual(counts.map((entry) => entry.word).sort(), ['กลับบ้าน', 'กันเถอะ', 'หนาว', 'ใช่ไหม'].sort());
+  assert.ok(counts.every((entry) => entry.count === 1 && entry.language === 'th'));
+  assert.ok(!counts.some((entry) => entry.word === '!'));
+});
+
+test('chapterWordCounts counts Arabic words while wordCountsAreReliable reports Arabic as unreliable', () => {
+  const lines = transcriptLines({
+    ...chapter,
+    panels: [panel('ar', [line('ar', 'أين قبعتي؟')])],
+  });
+  const counts = chapterWordCounts(lines);
+  assert.deepEqual(counts.map((entry) => entry.word).sort(), ['أين', 'قبعتي'].sort());
+  assert.ok(counts.every((entry) => entry.count === 1 && entry.language === 'ar'));
+  assert.ok(!counts.some((entry) => entry.word === '؟'));
+  assert.equal(wordCountsAreReliable('ar'), false);
+  assert.equal(wordCountsAreReliable('th'), true);
+  assert.equal(wordCountsAreReliable('ja'), true);
+});
+
+test('chapterWordCounts skips every punctuation token', () => {
+  const lines = transcriptLines({
+    ...chapter,
+    panels: [
+      panel('jp', [line('ja', '猫。', 'ねこ 。')]),
+      panel('th', [line('th', 'หนาว!', 'หนาว !')]),
+      panel('ar', [line('ar', 'أين؟')]),
+    ],
+  });
+  const words = chapterWordCounts(lines).map((entry) => entry.word);
+  assert.ok(words.includes('ねこ'));
+  assert.ok(words.includes('หนาว'));
+  assert.ok(words.includes('أين'));
+  assert.ok(!words.some((word) => ['。', '!', '؟'].includes(word)));
+});
+
+test('chapterWordCounts returns nothing for an empty chapter', () => {
+  assert.deepEqual(chapterWordCounts(transcriptLines({ ...chapter, panels: [] })), []);
+  assert.deepEqual(chapterWordCounts([]), []);
+});
+
+test('chapterWordCounts puts the most frequent word first and keeps each line once', () => {
+  const first = panel('p1', [line('ja', '猫', 'ねこ'), line('ja', '犬', 'いぬ')]);
+  const second = panel('p2', [line('ja', '猫', 'ねこ')]);
+  const lines = transcriptLines({ ...chapter, panels: [first, second] });
+  const counts = chapterWordCounts(lines);
+  assert.equal(counts[0].word, 'ねこ');
+  assert.equal(counts[0].count, 2);
+  assert.deepEqual(counts[0].lines.map((entry) => [entry.panel.panel_id, entry.lineNumber]), [['p1', 0], ['p2', 0]]);
+
+  const repeated = transcriptLines({ ...chapter, panels: [panel('p3', [line('en', 'cat cat')])] });
+  const repeatedCounts = chapterWordCounts(repeated);
+  assert.equal(repeatedCounts.find((entry) => entry.word === 'cat')?.count, 2);
+  assert.equal(repeatedCounts.find((entry) => entry.word === 'cat')?.lines.length, 1);
 });
 
 test('a conflicted line keeps and searches the reader text, not the newer OCR text', () => {
