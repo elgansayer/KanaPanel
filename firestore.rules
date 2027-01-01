@@ -108,7 +108,7 @@ service cloud.firestore {
         && (!('letters' in s) || s.letters in ['own', 'latin', 'zhuyin'])
         && (!('panelOrder' in s) || s.panelOrder in ['rtl', 'ltr'])
         && (!('pageLayout' in s) || s.pageLayout in ['single', 'spread'])
-        && (!('pageFit' in s) || s.pageFit in ['width', 'page'])
+        && (!('pageFit' in s) || s.pageFit in ['page', 'width'])
         && (!('ttsRate' in s) || (s.ttsRate is number && s.ttsRate >= 0.6 && s.ttsRate <= 1.5));
     }
 
@@ -250,8 +250,8 @@ service cloud.firestore {
         && (!('description' in data) || (data.description is string && data.description.size() <= 1000))
         && (!('collection' in data) || (data.collection is string && data.collection.size() <= 100))
         && (!('customTags' in data) || (data.customTags is list && data.customTags.size() <= 20))
-        && (!('languageTags' in data) || (data.languageTags is list && data.languageTags.size() <= 20))
-        && (!('removedLanguageTags' in data) || (data.removedLanguageTags is list && data.removedLanguageTags.size() <= 20))
+        && (!('languageTags' in data) || (data.languageTags is list && data.languageTags.size() <= 303))
+        && (!('removedLanguageTags' in data) || (data.removedLanguageTags is list && data.removedLanguageTags.size() <= 303))
         && (!('collectionOrder' in data) || data.collectionOrder == null
           || (data.collectionOrder is int && data.collectionOrder >= 0 && data.collectionOrder <= 9999));
     }

@@ -4,10 +4,18 @@ import type { SeriesEntry } from '../types/reader';
 import { comicLanguages, findComics, seriesLanguage } from '../utils/gallery';
 import { COMIC_LANGUAGE_STORAGE_KEY, readScopedStorage, writeScopedStorage } from '../utils/profileStorage';
 import { makeSmartCollection, readSmartCollections, writeSmartCollections, type SmartCollection } from '../utils/smartCollections';
-import { COMIC_TAGS, collectionKey, collectionName, comicTags, filterByTopics, tagLabel } from '../utils/comicTags';
+import { COMIC_READING_LEVELS, COMIC_TAGS, collectionKey, collectionName, comicTags, filterByTopics, tagLabel } from '../utils/comicTags';
 import { menuLanguageName } from '../i18n/languageNames';
 import { plural, t } from '../i18n/messages';
 import { Button, IconButton, Select, Status, TextField } from '../ui/components';
+
+const advancedFilterTags = {
+  difficulty: COMIC_READING_LEVELS,
+  direction: ['reading-ltr', 'reading-rtl', 'reading-down', 'reading-vertical'],
+  accessibility: ['large-text', 'short-conversation', 'light-text', 'moderate-text', 'dialogue-heavy', 'furigana', 'translations', 'romanisation'],
+  vocabulary: ['everyday-vocabulary', 'food-vocabulary', 'transport-vocabulary'],
+  format: ['manga', 'webtoon', 'comic-strip'],
+};
 
 /** What the reader looks for in the list of comics, on the website and in the phone app. */
 export function useComicFilter(
@@ -82,12 +90,14 @@ export function useComicFilter(
     const next = [...profileSmartCollections, item];
     setSmartCollections(next);
     writeSmartCollections(window.localStorage, profileId, next);
+    setWords('');
+    setCollection('');
     setSmartCollectionId(item.id);
   };
   const selectSmartCollection = (id: string) => {
     setSmartCollectionId(id);
     const item = profileSmartCollections.find((entry) => entry.id === id);
-    if (item) { setTags(item.tags); setLanguages(item.languages); setCollection(''); }
+    if (item) { setTags(item.tags); setLanguages(item.languages); setWords(''); setCollection(''); }
     else { setTags([]); setLanguages([]); }
   };
   const deleteSmartCollection = (id: string) => {
@@ -260,6 +270,35 @@ export const ComicFilter: React.FC<{ filter: ReturnType<typeof useComicFilter> }
             {filter.availableTags.map((code) => <option key={code} value={code}>{tagLabel(code)}</option>)}
           </Select>
         </div>
+        <details className="w-full min-w-0">
+          <summary className="min-h-[48px] py-3 text-base font-bold underline underline-offset-4 cursor-pointer">
+            {t('Advanced search')}
+          </summary>
+          <div className="grid max-w-full grid-cols-1 gap-2 min-[480px]:grid-cols-2">
+            {([
+              ['difficulty', t('Reading difficulty')],
+              ['direction', t('Reading direction')],
+              ['accessibility', t('Accessibility')],
+              ['vocabulary', t('Vocabulary')],
+              ['format', t('Comic format')],
+            ] as const).map(([axis, label]) => (
+              <label className="grid min-w-0 gap-1 text-base" key={axis}>
+                <span>{label}</span>
+                <select
+                  data-testid={'advanced-comic-' + axis}
+                  value=""
+                  className="button w-full min-w-0 max-w-full"
+                  onChange={(event) => filter.setTags([...filter.tags, event.currentTarget.value])}
+                >
+                  <option value="" disabled>{t('Add tag')}</option>
+                  {advancedFilterTags[axis].map((tag) => (
+                    <option key={tag} value={tag} disabled={filter.tags.includes(tag)}>{tagLabel(tag)}</option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
+        </details>
         {(filter.collections.size > 0 || filter.collection) && (
           <div className="relative min-w-0 w-full sm:w-auto max-w-full">
             <Library className="pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2" aria-hidden="true" />

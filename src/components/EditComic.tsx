@@ -1,6 +1,6 @@
 import React, { useId, useState } from 'react';
 import type { SeriesEntry } from '../types/reader';
-import { cleanTags, COMIC_TAGS, customTag, tagLabel } from '../utils/comicTags';
+import { cleanTags, COMIC_TAGS, customTag, editTagCorrections, MAX_CUSTOM_COMIC_TAGS, tagLabel } from '../utils/comicTags';
 import { t } from '../i18n/messages';
 import { Sheet } from './Sheet';
 import { Button, TextField } from '../ui/components';
@@ -23,7 +23,12 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
   const [position, setPosition] = useState(String(series.collection_order || ''));
   const [tags, setTags] = useState(() => cleanTags(series.tags));
   const [newTag, setNewTag] = useState('');
-  const suggestions = cleanTags(series.tag_suggestions).filter((code) => !series.tags?.includes(code));
+  const [renamingTag, setRenamingTag] = useState('');
+  const [renamedTag, setRenamedTag] = useState('');
+  const customLimitReached = tags.filter((tag) => tag.startsWith('custom:')).length >= MAX_CUSTOM_COMIC_TAGS;
+  const customLimitId = useId();
+  const suggestions = cleanTags(series.tag_suggestions).filter((code) =>
+    !series.tags?.includes(code) && !series.removed_tags?.includes(code));
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const input = 'block mt-1 w-full min-w-0 min-h-12 rounded-xl border-2 px-3 py-2 bg-[var(--reader-surface)] font-normal';
@@ -43,8 +48,7 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
         collection: collection.trim(),
         collection_order: collection.trim() ? Number(position) : 0,
         tags,
-        removed_tags: cleanTags([...(series.removed_tags ?? []), ...(series.tags ?? [])]
-          .filter((code) => !tags.includes(code))),
+        removed_tags: editTagCorrections(series, tags),
         tag_suggestions: [],
       });
       onClose();
@@ -57,16 +61,24 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
   const tagOptions = (codes: readonly string[]) => (
     <div className="flex flex-wrap gap-2">
       {codes.map((code) => (
-        <label key={code} className="button min-w-0 max-w-full cursor-pointer text-start wrap-anywhere">
-          <input
-            type="checkbox"
-            value={code}
-            checked={tags.includes(code)}
-            onChange={(event) => setTags(event.target.checked ? [...tags, code] : tags.filter((tag) => tag !== code))}
-            className="size-5 shrink-0 accent-[var(--reader-accent)]"
-          />
-          {tagLabel(code)}
-        </label>
+        <div key={code} className="flex flex-wrap gap-1 min-w-0 max-w-full">
+          <label className="button min-w-0 max-w-full cursor-pointer text-start wrap-anywhere">
+            <input
+              type="checkbox"
+              value={code}
+              checked={tags.includes(code)}
+              onChange={(event) => setTags(event.target.checked ? [...tags, code] : tags.filter((tag) => tag !== code))}
+              className="size-5 shrink-0 accent-[var(--reader-accent)]"
+            />
+            {tagLabel(code)}
+          </label>
+          {code.startsWith('custom:') && tags.includes(code) && (
+            <button type="button" className="button min-w-0 max-w-full text-start wrap-anywhere" onClick={() => {
+              setRenamingTag(code);
+              setRenamedTag(tagLabel(code));
+            }}>{t('Rename tag {tag}', { tag: tagLabel(code) })}</button>
+          )}
+        </div>
       ))}
     </div>
   );
@@ -115,18 +127,40 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
           )}
           <fieldset className="min-w-0">
             <legend className="mb-2">{t('Tags')}</legend>
-            {tagOptions([...new Set([...COMIC_TAGS, ...tags])].filter((code) => !suggestions.includes(code)))}
+            {tagOptions([...new Set([
+              ...COMIC_TAGS, ...tags, ...cleanTags(series.removed_tags).filter((code) => code.startsWith('language:')),
+            ])].filter((code) => !suggestions.includes(code)))}
+            {renamingTag && tags.includes(renamingTag) && (
+              <div className="flex flex-wrap items-end gap-2 mt-3">
+                <label className="min-w-0 flex-1">
+                  {t('New tag name')}
+                  <input autoFocus className={input} maxLength={48} value={renamedTag} dir="auto"
+                    onChange={(event) => setRenamedTag(event.target.value)} />
+                </label>
+                <button type="button" className="button" disabled={!customTag(renamedTag)} onClick={() => {
+                  const tag = customTag(renamedTag);
+                  if (!tag) return;
+                  setTags((current) => cleanTags(current.map((code) => code === renamingTag ? tag : code)));
+                  setRenamingTag('');
+                }}>{t('Done')}</button>
+                <button type="button" className="button" onClick={() => setRenamingTag('')}>{t('Cancel')}</button>
+              </div>
+            )}
             <label className="block mt-3">
               {t('Add a custom tag')}
               <span className="flex gap-2">
-                <TextField className={input} maxLength={48} value={newTag} onChange={(event) => setNewTag(event.target.value)} dir="auto" />
-                <Button type="button" className="shrink-0" onPress={() => {
+                <TextField className={input} maxLength={48} value={newTag} onChange={(event) => setNewTag(event.target.value)} dir="auto"
+                  aria-describedby={customLimitId} disabled={customLimitReached} />
+                <Button type="button" className="shrink-0" disabled={customLimitReached} onPress={() => {
                   const tag = customTag(newTag);
                   if (tag) setTags((current) => cleanTags([...current, tag]));
                   setNewTag('');
                 }}>{t('Add tag')}</Button>
               </span>
             </label>
+            <p id={customLimitId} role="status" className="mt-2 text-sm font-normal">
+              {customLimitReached ? t('You can add up to {count} custom tags to each comic.', { count: MAX_CUSTOM_COMIC_TAGS }) : ''}
+            </p>
           </fieldset>
           <label className="block">
             {t('Collection')}

@@ -19,6 +19,7 @@ import type {
   SeriesUpdateResult,
 } from '../types/reader';
 import { formatChapterOrderLabel } from '../utils/ordering';
+import { chapterVolume } from '../utils/uploadSuggestions';
 import { STORE_BUILD } from '../native/storeBuild';
 import { comicName } from '../utils/gallery';
 import { JAPANESE, titleLanguage } from '../utils/languages';
@@ -463,6 +464,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                     const active = ch.chapter_id === currentChapterId;
                     const isRead = readSet.has(ch.chapter_id);
                     const displayTitle = !showOriginalJp && ch.title_kana ? ch.title_kana : ch.title;
+                    const volume = chapterVolume(ch.chapter_id);
                     return (
                       <div
                         key={ch.chapter_id}
@@ -487,6 +489,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                               <bdi>{displayTitle}</bdi>
                             </div>
                             <div className="text-sm opacity-85 tabular-nums flex flex-wrap items-center gap-1.5">
+                              {volume && <span>{t('Volume {volume}', { volume })}</span>}
                               <span>{formatChapterOrderLabel(ch)}</span>
                               <span aria-hidden="true">·</span>
                               <span>
