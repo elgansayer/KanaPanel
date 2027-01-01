@@ -1,6 +1,7 @@
 import test from 'node:test';
+import type { SeriesEntry } from '../types/reader.ts';
 import assert from 'node:assert/strict';
-import { uploadHints, comicTags, cleanTags, languageTag, tagLabel, uploadLanguageTags, autoUploadTags } from './comicTags.ts';
+import { uploadHints, comicTags, cleanTags, languageTag, tagLabel, uploadLanguageTags, autoUploadTags, customTag, inferTags, mergeAutoTags } from './comicTags.ts';
 
 test('derive topics from titles or repeated lines, and prefer explicit fixes', () => {
   const hints = uploadHints('School', [{ dialogues: [{ original_jp: '猫です' }, { original_jp: 'ねこ' }] }]);
@@ -25,4 +26,55 @@ test('language tags accept canonical languages, display their names, and ignore 
   assert.deepEqual(uploadLanguageTags('und'), []);
   assert.deepEqual(autoUploadTags(['school'], ['cats', 'language:fr'], 'fr'), ['school', 'cats', 'language:fr']);
   assert.deepEqual(autoUploadTags([], ['food'], 'und'), ['food']);
+});
+
+test('custom tags normalize reader labels and reject empty or unsafe values', () => {
+  assert.equal(customTag('  Café & Cats! '), 'custom:café-cats');
+  assert.equal(customTag('   '), undefined);
+  assert.deepEqual(cleanTags(['custom:café-cats', 'custom:', 'custom:a'.repeat(60)]), ['custom:café-cats']);
+  assert.equal(tagLabel('custom:café-cats'), 'café cats');
+});
+
+test('automatic tags respect dismissals without removing saved reader choices', () => {
+  assert.deepEqual(mergeAutoTags(['cats'], ['school', 'food'], ['school']), ['cats', 'food']);
+  assert.deepEqual(mergeAutoTags(['school'], ['school'], ['school']), ['school']);
+});
+
+test('inference applies repeated or direct signals and keeps weaker signals as suggestions', () => {
+  const series = { english_title: 'School manga', series_slug: 'school', language: 'und' } as SeriesEntry;
+  const chapter = (tag_suggestions: string[]) => ({
+    chapter_id: '1', chapter_number: 1, title: 'First', panels: [], tag_suggestions,
+  });
+  const inferred = inferTags(series, [chapter(['family']), chapter(['family', 'romance'])]);
+  assert.ok(inferred.applied.includes('school'));
+  assert.ok(inferred.applied.includes('manga'));
+  assert.ok(inferred.applied.includes('family'));
+  assert.ok(inferred.suggestions.includes('romance'));
+});
+
+test('inference keeps every evidenced language, including Thai and Arabic', () => {
+  const series = { english_title: 'Visit', series_slug: 'visit', language: 'und' } as SeriesEntry;
+  const chapter = {
+    chapter_id: '1', chapter_number: 1, title: 'Visit', panels: [{ panel_id: 'a', image_url: '', dialogues: [
+      { speaker_id: 'A', lang: 'th', original_jp: 'สวัสดี', spaced_kana: 'สวัสดี' },
+      { speaker_id: 'B', lang: 'ar', original_jp: 'مرحبا', spaced_kana: 'مرحبا' },
+      { speaker_id: 'C', lang: 'und', original_jp: '', spaced_kana: '' },
+    ] }],
+  };
+  const inferred = inferTags(series, [chapter]);
+  assert.ok(inferred.applied.includes('language:th'));
+  assert.ok(inferred.applied.includes('language:ar'));
+  assert.ok(inferred.suggestions.includes('multilingual'));
+});
+
+test('high AI confidence is applied while weaker model guesses remain suggestions', () => {
+  const series = { english_title: 'A story', series_slug: 'story', language: 'und' } as SeriesEntry;
+  const chapter = {
+    chapter_id: '1', chapter_number: 1, title: 'Story', panels: [],
+    tag_suggestions: ['romance', 'horror'], tag_confidence: { romance: 0.91, horror: 0.62 },
+  };
+  const inferred = inferTags(series, [chapter]);
+  assert.ok(inferred.applied.includes('romance'));
+  assert.ok(!inferred.suggestions.includes('romance'));
+  assert.ok(inferred.suggestions.includes('horror'));
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { chapterDirection, chapterTagSuggestions, pageReadingSchema, parsePageReading, type PageReading } from './pageReading';
+import { chapterDirection, chapterTagConfidence, chapterTagSuggestions, pageReadingSchema, parsePageReading, type PageReading } from './pageReading';
 
 const page = (dialogues: unknown[], more: Record<string, unknown> = {}) =>
   JSON.stringify({ reading_direction: 'ltr', panels: [{ box_2d: [0, 0, 1000, 1000] }], dialogues, ...more });
@@ -75,4 +75,29 @@ test('AI tag suggestions stay in the page vocabulary and recurring subjects rank
   assert.deepEqual(chapterTagSuggestions([first, second]), ['cute', 'cats', 'school']);
   assert.deepEqual(chapterTagSuggestions([second, first]), ['cute', 'cats', 'school']);
   assert.equal(chapterTagSuggestions([read(), read('cats')]), undefined);
+});
+
+test('AI tag confidence is bounded, retained for comic-level application, and rejects weak signals', () => {
+  const parsed = parsePageReading(page([], { tags: [
+    { code: 'family', confidence: 0.9 },
+    { code: 'romance', confidence: 0.7 },
+    { code: 'cats', confidence: 0.4 },
+    { code: 'school', confidence: 1.2 },
+    { code: 'invented', confidence: 0.99 },
+  ] }), 'en');
+  assert.deepEqual(parsed.tagSuggestions, ['family', 'romance']);
+  assert.deepEqual(parsed.tagConfidence, { family: 0.9, romance: 0.7 });
+  assert.deepEqual(chapterTagConfidence([parsed]), { family: 0.9, romance: 0.7 });
+  const tags = pageReadingSchema('en').properties.tags;
+  assert.equal(tags.maxItems, 8);
+  assert.ok(tags.items.properties.confidence);
+});
+
+test('chapter progression tags are separate from vertical text and use multi-panel evidence', () => {
+  const ltr = parsePageReading(page([], { reading_direction: 'ltr' }), 'en');
+  const rtlMany = parsePageReading(page([], { reading_direction: 'rtl', panels: [
+    { box_2d: [0, 0, 400, 400] }, { box_2d: [500, 500, 1000, 1000] },
+  ] }), 'en');
+  assert.deepEqual(chapterTagConfidence([ltr]), {});
+  assert.deepEqual(chapterTagConfidence([rtlMany]), { 'reading-rtl': 0.9 });
 });
