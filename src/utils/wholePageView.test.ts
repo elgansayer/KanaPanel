@@ -11,6 +11,7 @@ const panel = (id: string, extra: Partial<PanelData> = {}): PanelData => ({
   panel_id: id,
   image_url: `/panels/${id}.webp`,
   page_image_url: `/pages/${id}.webp`,
+  is_panel_cut: true,
   dialogues: [line(id)],
   ...extra,
 });

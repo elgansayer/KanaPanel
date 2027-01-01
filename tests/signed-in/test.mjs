@@ -68,23 +68,25 @@ const wholeSlug = 'whole-page-comic';
 const wholeBase = `data/processed/${wholeSlug}`;
 const wholeChapterId = 'chapter_0001';
 fs.mkdirSync(`${wholeBase}/${wholeChapterId}`, { recursive: true });
-for (const name of ['page_1.webp', 'page_2.webp', 'panel_3.webp']) fs.writeFileSync(`${wholeBase}/${wholeChapterId}/${name}`, pageImage);
+for (const name of ['page_1.webp', 'page_2.webp']) fs.writeFileSync(`${wholeBase}/${wholeChapterId}/${name}`, pageImage);
+const cropImage = await sharp(pageImage).extract({ left: 100, top: 100, width: 300, height: 200 }).webp().toBuffer();
+fs.writeFileSync(`${wholeBase}/${wholeChapterId}/panel_3.webp`, cropImage);
 const wholeLine = (text, pageBox) => ({
   speaker_id: 'A', spaced_kana: text, original_jp: text, bbox: [100, 100, 300, 400], page_bbox: pageBox,
 });
-const wholePage = (id, pageNumber, panelIndex, image, pageImage, text, pageBox) => ({
+const wholePage = (id, pageNumber, panelIndex, pageImage, text, pageBox) => ({
   panel_id: `${wholeSlug}_${id}`, page_number: pageNumber, panel_index: panelIndex,
-  image_url: `/${wholeBase}/${wholeChapterId}/${image}`,
-  ...(pageImage ? { page_image_url: `/${wholeBase}/${wholeChapterId}/${pageImage}` } : {}),
+  image_url: `/${wholeBase}/${wholeChapterId}/panel_3.webp`,
+  ...(pageImage ? { source_page_url: `/${wholeBase}/${wholeChapterId}/${pageImage}` } : {}),
   is_panel_cut: true, dialogues: [wholeLine(text, pageBox)],
 });
 const wholePanels = [
-  wholePage('p1', 1, 1, 'page_1.webp', 'page_1.webp', 'ねこ です。', [100, 100, 300, 400]),
-  wholePage('p2', 1, 2, 'page_1.webp', 'page_1.webp', 'いぬ です。', [100, 500, 300, 800]),
-  wholePage('p3', 2, 1, 'page_2.webp', 'page_2.webp', 'みかん です。', [100, 100, 300, 400]),
-  wholePage('p4', 2, 2, 'page_2.webp', 'page_2.webp', 'ぶどう です。', [100, 500, 300, 800]),
-  wholePage('p5', 3, 1, 'panel_3.webp', null, 'もも です。', [100, 100, 300, 400]),
-  wholePage('p6', 3, 2, 'panel_3.webp', null, 'なし です。', [100, 500, 300, 800]),
+  wholePage('p1', 1, 1, 'page_1.webp', 'ねこ です。', [100, 100, 300, 400]),
+  wholePage('p2', 1, 2, 'page_1.webp', 'いぬ です。', [100, 500, 300, 800]),
+  wholePage('p3', 2, 1, 'page_2.webp', 'みかん です。', [100, 100, 300, 400]),
+  wholePage('p4', 2, 2, 'page_2.webp', 'ぶどう です。', [100, 500, 300, 800]),
+  wholePage('p5', 3, 1, null, 'もも です。', [100, 100, 300, 400]),
+  wholePage('p6', 3, 2, null, 'なし です。', [100, 500, 300, 800]),
 ];
 const wholeChapter = { chapter_id: wholeChapterId, chapter_number: 1, title: 'Whole Page Chapter', title_kana: 'Whole Page Chapter' };
 fs.writeFileSync(`${wholeBase}/${wholeChapterId}/data.json`, JSON.stringify({ ...wholeChapter, source_uri: '', panels: wholePanels }));
@@ -1533,8 +1535,14 @@ try {
   await desktop.getByTestId('reader-mode-whole-page').evaluate((el) => el.click());
   const wholeImage = desktop.getByTestId('whole-page-image');
   await wholeImage.waitFor();
-  await desktop.waitForFunction((el) => el.naturalWidth > 100, await wholeImage.elementHandle());
-  assert.match((await wholeImage.getAttribute('src')) ?? '', /page_2\.webp$/, 'Whole page opens on the page being read');
+  await desktop.waitForFunction((el) => el.naturalWidth > 300, await wholeImage.elementHandle());
+  assert.match((await wholeImage.getAttribute('src')) ?? '', /page_2\.webp$/, 'Whole page opens the original image for the page being read');
+  const { width, height } = await sharp(pageImage).metadata();
+  const originalSize = await wholeImage.evaluate((image) => ({
+    width: image.naturalWidth, height: image.naturalHeight, ratio: image.clientWidth / image.clientHeight,
+  }));
+  assert.deepEqual([originalSize.width, originalSize.height], [width, height], 'the displayed image has the complete original dimensions');
+  assert.ok(Math.abs(originalSize.ratio - width / height) < 0.01, 'the original page aspect ratio is preserved');
   const wholeText = desktop.getByTestId('whole-page-text');
   await wholeText.getByText('Page 2', { exact: true }).first().waitFor();
   await desktop.getByTestId('whole-page-dialogue-text').filter({ hasText: 'ぶどう' }).waitFor();
