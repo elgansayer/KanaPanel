@@ -5288,6 +5288,7 @@ export default function App() {
                   savedItemIds={savedItemIds}
                   onInspectWord={handleInspectWord}
                   onInspectSentence={handleInspectSentence}
+                  onRevealTranslation={revealLineTranslation}
                   onJumpToPanel={(panel, lineNumber) => {
                     setHighlightedDialogue({ panelId: panel.panel_id, index: lineNumber });
                     usualViewModeRef.current = 'stream';
