@@ -723,7 +723,9 @@ function inspectionTranslationRequest(target: InspectionTarget, again = false): 
     written: target.studyText,
     contextual: again && Boolean(target.dictionary),
     sentenceKana: target.contextSentenceKana,
-    sentenceJp: target.kind === 'word' ? target.contextSentenceJp : target.originalJp,
+    sentenceJp: target.kind === 'word'
+      ? target.contextSentenceJp?.trim() || (target.lang !== JAPANESE ? target.contextSentenceKana : undefined)
+      : target.originalJp,
     sentenceTranslation: target.contextSentenceTranslation,
   };
 }

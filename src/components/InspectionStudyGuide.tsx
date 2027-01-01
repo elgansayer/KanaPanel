@@ -93,7 +93,7 @@ export function InspectionStudyGuide({
     ),
   } : {};
   const missingIpa = showIpa && !pronunciation;
-  const excerpt = word && (target.contextSentenceJp || target.contextSentenceKana);
+  const excerpt = word && (target.contextSentenceJp?.trim() || target.contextSentenceKana?.trim());
   const exampleIsExcerpt = requested?.example?.trim() === excerpt;
   const meaning = showMeaning && requested?.meaning?.toLocaleLowerCase() !== target.translation.trim().toLocaleLowerCase()
     ? requested?.meaning

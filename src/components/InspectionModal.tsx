@@ -182,11 +182,14 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
   const canTranslateAgain =
     Boolean(target.translation) && !target.translating && !target.dictionary && makers.translation !== 'kanapanel' && onRetryTranslation;
 
-  const meaning = showEnglish && !target.translating ? target.translation : '';
+  const meaning = showEnglish && (!target.translating || target.dictionary) ? target.translation : '';
 
   const label = isWord ? t('Word translation') : t('Sentence translation');
-  const excerpt = isWord ? (target.contextSentenceJp || target.contextSentenceKana) : undefined;
+  const excerpt = isWord ? (target.contextSentenceJp?.trim() || target.contextSentenceKana?.trim()) : undefined;
   const dictionaryAvailable = isWord && canUseDictionary(target.lang, target.translationLang);
+  const canExplainInPanel = Boolean(meaning && excerpt && target.dictionary && onRetryTranslation);
+  const contextualSignIn = target.translationRequiresAuth ? onSignIn : undefined;
+  const ContextActionIcon = target.translating ? Loader2 : contextualSignIn ? LogIn : Sparkles;
 
   function listen({ id, kana, originalJp, kind, slow = false, context = false }: {
     id: string;
@@ -287,15 +290,26 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
           kind: 'sentence',
           context: true,
         })}
-        contextAction={meaning && target.dictionary && onRetryTranslation && (
-          <Button
-            type="button"
-            className="inspection-control inspection-explain w-full"
-            onClick={() => onRetryTranslation(target)}
-          >
-            <Sparkles aria-hidden="true" />
-            {t('Explain in this panel')}
-          </Button>
+        contextAction={canExplainInPanel && (
+          <>
+            <Button
+              type="button"
+              data-testid="inspect-explain-in-panel"
+              className="inspection-control inspection-explain w-full"
+              aria-busy={target.translating}
+              aria-disabled={target.translating}
+              onClick={target.translating ? undefined : contextualSignIn ?? (() => onRetryTranslation?.(target))}
+            >
+              <ContextActionIcon className={target.translating ? 'animate-spin' : undefined} aria-hidden="true" />
+              {target.translating ? t('Translating...') : contextualSignIn ? t('Sign in with Google') : t('Explain in this panel')}
+            </Button>
+            {target.translationError && (
+              <p role="status" data-testid="inspect-context-error" className="inspection-warning">
+                <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
+                {t(target.translationError)}
+              </p>
+            )}
+          </>
         )}
         renderMain={({ button, panel }) => (
           <>
@@ -444,7 +458,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
             signedIn={Boolean(uid)}
           />
         )}
-        {target.translation && !target.translating && target.translationError && (
+        {!canExplainInPanel && target.translation && !target.translating && target.translationError && (
           <p role="status" className="inspection-warning">
             <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
             {t(target.translationError)}
@@ -464,7 +478,7 @@ function InspectionMeaning({ target, showMeaning, size, statusSize, onShowMeanin
   onSignIn?: () => void;
   onRetry?: () => void;
 }) {
-  if (target.translating) {
+  if (target.translating && !target.dictionary) {
     return (
       <div role="status" data-testid="inspect-translation-loading" className="inspection-card inspection-status" style={{ fontSize: statusSize }}>
         <span className="flex items-center gap-2">

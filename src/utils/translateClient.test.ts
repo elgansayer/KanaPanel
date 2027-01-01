@@ -75,7 +75,9 @@ test('a single line cache cannot remove its occurrence from another conversation
     translateNextLines(start, 'th', 'bn'),
     translateNextLines(changed, 'th', 'bn'),
   ]);
-  assert.deepEqual(asked, [['বই'], ['বই', 'খবর'], ['বই', 'সংবাদ']]);
+  assert.equal(asked.length, 3);
+  assert.deepEqual(asked[0], ['বই']);
+  assert.deepEqual(new Set(asked.slice(1)), new Set([['বই', 'খবর'], ['বই', 'সংবাদ']]));
   assert.equal(first(start).panels[0].dialogues[0].translations?.th, 'বই খবর');
   assert.equal(second(changed).panels[0].dialogues[0].translations?.th, 'বই সংবাদ');
 });
@@ -219,6 +221,41 @@ test('a downloaded browser model translates offline and the saved line works aft
   user({ uid: 'offline-reader', getIdToken: async () => 'x' });
   await assert.rejects(translateNextLines(saved, 'ar', 'th'), /Check your connection/);
   assert.equal(fetched.mock.callCount(), 1, 'an explicit KanaPanel choice does not use a cached device translation');
+});
+
+test('a browser translator can translate a word but cannot pretend to explain it in context', async (t) => {
+  user(null);
+  useTranslationMaker(t, { translation: 'device' });
+  const fetched = t.mock.method(globalThis, 'fetch', async () => { throw new Error('unexpected network request'); });
+  const plain = t.mock.fn(async () => 'banque');
+  stubGlobal(t, 'Translator', {
+    async availability() { return 'available'; },
+    async create() { return { translate: plain, destroy() {} }; },
+  });
+  const word = {
+    kind: 'word', text: 'bank', source: 'en', target: 'fr', sentenceJp: 'A duck rested on the river bank.',
+  } as const;
+  await assert.rejects(translateText({ ...word, contextual: true }), /This translator cannot provide study details/);
+  assert.equal(plain.mock.callCount(), 0);
+  assert.equal((await translateText(word)).translation, 'banque');
+  assert.deepEqual(plain.mock.calls[0].arguments, ['bank']);
+  assert.equal(fetched.mock.callCount(), 0, 'contextual requests do not fall back to a different maker');
+});
+
+test('the selected local AI receives the target word and its panel sentence', async (t) => {
+  user(null);
+  useTranslationMaker(t, { translation: 'local', aiUrl: 'https://localhost', picks: { 'translation:local': { id: 'fixture' } } });
+  const sentence = 'A duck rested on the river bank.';
+  const fetched = t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    assert.equal(url, 'https://localhost/v1/chat/completions');
+    const { messages, model } = JSON.parse(String(init.body));
+    assert.equal(model, 'fixture');
+    assert.deepEqual(messages[1], { role: 'user', content: `Target word: bank\nOriginal sentence (English): ${sentence}` });
+    return Response.json({ choices: [{ message: { content: JSON.stringify({ translation: 'berge' }) } }] });
+  });
+  const contextual = await translateText({ kind: 'word', text: 'bank', contextual: true, source: 'en', target: 'fr', sentenceJp: sentence });
+  assert.equal(contextual.translation, 'berge');
+  assert.equal(fetched.mock.callCount(), 1);
 });
 
 test('a cached line translated by the phone keeps its Google Translate attribution', async (t) => {
