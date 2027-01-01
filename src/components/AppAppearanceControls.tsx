@@ -2,9 +2,11 @@ import { menuLanguage, t } from '../i18n/messages';
 import { languageLabel, menuLanguageName } from '../i18n/languageNames';
 import type { ThemeId } from '../types/reader';
 import { Select } from '../ui/components';
-import { ACCENT_OPTIONS, DENSITY_OPTIONS, MENU_TEXT_SIZES, type AppAppearance } from '../utils/appAppearance';
+import { ACCENT_OPTIONS, DENSITY_OPTIONS, type AppAppearance } from '../utils/appAppearance';
 import { THEME_OPTIONS } from '../utils/readerState';
 import { readerLanguages } from '../utils/languages';
+
+const MENU_TEXT_SIZES = Array.from({ length: 24 }, (_, index) => 85 + index * 5);
 
 export function StudyLanguageControl({ languages, language, onChange }: {
   languages: readonly string[];
@@ -54,8 +56,8 @@ export function DisplaySizeControls({ appearance, onChange }: {
   const percent = new Intl.NumberFormat(menuLanguage(), { style: 'percent' });
   return (
     <>
-      <Select label={t('Menu text size')} value={appearance.textScale}
-        onChange={event => onChange({ ...appearance, textScale: Number(event.currentTarget.value) as AppAppearance['textScale'] })}
+      <Select label={t('Menu text size')} value={appearance.menuScale}
+        onChange={event => onChange({ ...appearance, menuScale: Number(event.currentTarget.value) as AppAppearance['menuScale'] })}
         data-testid="app-text-scale">
         {MENU_TEXT_SIZES.map(size => <option key={size} value={size}>{percent.format(size / 100)}</option>)}
       </Select>

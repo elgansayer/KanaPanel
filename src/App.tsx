@@ -1860,10 +1860,10 @@ export default function App() {
     root.dataset.theme = visibleTheme;
     root.dataset.density = visibleAppearance.density;
     root.dataset.accent = visibleAppearance.accent;
-    if (visibleAppearance.textScale === DEFAULT_APPEARANCE.textScale) {
+    if (visibleAppearance.menuScale === DEFAULT_APPEARANCE.menuScale) {
       root.style.removeProperty('--app-text-scale');
     } else {
-      root.style.setProperty('--app-text-scale', `${visibleAppearance.textScale}%`);
+      root.style.setProperty('--app-text-scale', `${visibleAppearance.menuScale}%`);
     }
     const activeTheme = THEME_OPTIONS.find((theme) => theme.id === visibleTheme);
     if (activeTheme) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', activeTheme.themeColor);
