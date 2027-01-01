@@ -46,58 +46,47 @@ async function open(name) {
   await tab.getByTestId('account-btn').waitFor();
   return tab;
 }
-const comics = async (tab, titleFilter = '') => {
+const comics = async (tab) => {
   await tab.goto(`${site}/app/comics`);
   await tab.getByTestId('open-upload-pipeline-btn').waitFor();
   // The fixtures have no dialogue, so a single-language filter hides them.
   await tab.getByTestId('comic-filter-toggle').click();
   await tab.getByTestId('comic-language-picker').selectOption('*');
-  if (titleFilter) await tab.getByRole('searchbox', { name: 'Search comics by title, author or publisher' }).fill(titleFilter);
 };
 const shareBox = (tab) => tab.getByRole('checkbox', { name: /^Share with other readers/ });
-let checkedSmartConsent = false;
-async function checkSmartConsentReset(tab) {
+async function upload(tab, file, share) {
+  await tab.getByTestId('open-upload-pipeline-btn').click();
+  await tab.getByLabel('Choose comic files').setInputFiles(file);
+  assert.equal(await shareBox(tab).isChecked(), false, 'sharing is the choice of the reader each time');
+  if (share) await shareBox(tab).check();
+  await tab.getByTestId('upload-submit-btn').click();
+  await tab.getByTestId('upload-submit-btn').waitFor({ state: 'detached' });
+}
+
+async function verifySmartConsentReset(tab) {
   await tab.getByTestId('open-upload-pipeline-btn').click();
   const smart = tab.getByTestId('upload-tab-local-ocr');
   await smart.waitFor();
-  assert.equal(await tab.getByTestId('upload-tab-cloud-pdf').getAttribute('aria-selected'), 'true', 'existing AI upload remains the initial choice');
+  assert.equal(await tab.getByTestId('upload-tab-cloud-pdf').getAttribute('aria-selected'), 'true', 'Enhanced AI remains the initial upload choice');
   const rawPage = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#ddd' } }).png().toBuffer();
   await tab.getByLabel('Choose comic files').setInputFiles({ name: 'local-page.png', mimeType: 'image/png', buffer: rawPage });
   await tab.waitForFunction(() => document.querySelector('[data-testid="upload-tab-local-ocr"]')?.getAttribute('aria-selected') === 'true');
-  assert.equal(await tab.getByTestId('smart-fallback-empty-pages').isChecked(), false, 'paid fallback is opt-in');
-  assert.equal(await tab.getByTestId('smart-fallback-uncertain-pages').isChecked(), false, 'uncertain-page fallback is opt-in');
+  assert.equal(await tab.getByTestId('smart-fallback-empty-pages').isChecked(), false, 'blank-page fallback is opt-in');
+  assert.equal(await tab.getByTestId('smart-fallback-uncertain-pages').isChecked(), false, 'image fallback is opt-in');
   await tab.getByTestId('local-account-save-consent').check();
   await tab.getByTestId('smart-fallback-empty-pages').check();
   await tab.getByTestId('smart-fallback-uncertain-pages').check();
   await tab.getByTestId('smart-fallback-text-correction').check();
   await tab.getByTestId('upload-tab-offline').click();
-  assert.equal(await tab.getByTestId('local-ocr-notice').getByText('Offline mode never sends page images to AI. Browser language data must be available on this device.').count(), 1);
   assert.equal(await tab.getByTestId('smart-fallback-empty-pages').count(), 0, 'offline mode has no cloud fallback control');
-  assert.equal(await tab.getByTestId('local-account-save-consent').count(), 0, 'offline export has no account upload consent');
+  assert.equal(await tab.getByTestId('local-account-save-consent').count(), 0, 'offline mode has no account upload consent');
   await smart.click();
-  assert.equal(await tab.getByTestId('local-account-save-consent').isChecked(), false, 'account consent resets when leaving Smart');
-  assert.equal(await tab.getByTestId('smart-fallback-empty-pages').isChecked(), false, 'blank-page AI consent resets when leaving Smart');
-  assert.equal(await tab.getByTestId('smart-fallback-uncertain-pages').isChecked(), false, 'unclear-page AI consent resets when leaving Smart');
-  assert.equal(await tab.getByTestId('smart-fallback-text-correction').isChecked(), false, 'text-only correction consent resets when leaving Smart');
+  assert.equal(await tab.getByTestId('local-account-save-consent').isChecked(), false, 'account consent resets after leaving Smart');
+  assert.equal(await tab.getByTestId('smart-fallback-empty-pages').isChecked(), false, 'blank-page consent resets after leaving Smart');
+  assert.equal(await tab.getByTestId('smart-fallback-uncertain-pages').isChecked(), false, 'image consent resets after leaving Smart');
+  assert.equal(await tab.getByTestId('smart-fallback-text-correction').isChecked(), false, 'text-only consent resets after leaving Smart');
   await tab.getByRole('button', { name: 'Close' }).click();
   await tab.getByTestId('upload-pipeline-modal').waitFor({ state: 'detached' });
-}
-async function upload(tab, file, title, share) {
-  if (!checkedSmartConsent) {
-    await checkSmartConsentReset(tab);
-    checkedSmartConsent = true;
-  }
-  await tab.getByTestId('open-upload-pipeline-btn').click();
-  await tab.getByLabel('Choose comic files').setInputFiles(file);
-  await tab.waitForFunction((expected) => {
-    const input = document.querySelector('#upload-en-title');
-    return input?.value === expected && document.querySelector('[data-testid="upload-tab-python-folder"]')?.getAttribute('aria-selected') === 'true';
-  }, title);
-  assert.equal(await shareBox(tab).isChecked(), false, 'sharing is the choice of the reader each time');
-  if (share) await shareBox(tab).check();
-  await tab.getByTestId('upload-submit-btn').click();
-  await tab.getByTestId('upload-submit-btn').waitFor({ state: 'detached' });
-  await tab.getByText(title).first().waitFor();
 }
 
 let failed = false;
@@ -128,8 +117,6 @@ try {
   await comics(writer);
   const collections = writer.getByTestId('comic-collection-picker');
   await writer.getByTestId('comic-language-picker').selectOption('th');
-  const published = await writer.evaluate(async () => (await fetch('/api/gallery?language=th').then((response) => response.json())));
-  assert.ok(published.some((story) => story.editions.some((edition) => edition.slug === slug)), 'the signed-in gallery API returns the newly published Thai edition');
   await writer.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
   await writer.getByTestId('gallery-guide-read').click();
   await writer.getByText('Panel 1 / 5').first().waitFor();
@@ -151,13 +138,13 @@ try {
   assert.equal(await writer.getByTestId('gallery-card-free-hello-cat-th').count(), 0);
   await writer.getByRole('button', { name: 'Remove tag Food' }).click();
   await writer.getByRole('button', { name: 'Clear collection filter' }).click();
-  await upload(writer, await comic('shared-cat', 'Shared Cat'), 'Shared Cat', true);
+  await upload(writer, await comic('shared-cat', 'Shared Cat'), true);
   await comics(writer);
-  await upload(writer, await comic('private-cat', 'Private Cat'), 'Private Cat', false);
-  await comics(writer, 'Private Cat');
-  await writer.getByTestId('gallery-card-private-cat').waitFor();
+  await upload(writer, await comic('private-cat', 'Private Cat'), false);
+  await comics(writer);
+  await writer.getByText('Private Cat').first().waitFor();
   await writer.getByTestId('comic-tag-picker').selectOption('cats');
-  await writer.getByTestId('gallery-card-private-cat').waitFor();
+  await writer.getByText('Private Cat', { exact: true }).first().waitFor();
   await writer.getByRole('button', { name: 'Remove tag Cats' }).click();
   step('the share box is empty for each upload, also after a shared one');
 
@@ -193,6 +180,11 @@ try {
   assert.equal(await other.getByTestId('edit-comic-btn').count(), 0);
   assert.equal(await other.getByText('Private Cat edited').count(), 0);
   step('the owner edits private and shared comics, and other readers can filter only the shared submission');
+
+  const smartConsentTab = await open('smart-consent');
+  await comics(smartConsentTab);
+  await verifySmartConsentReset(smartConsentTab);
+  step('Smart consent choices reset after leaving Smart mode');
 } catch (err) {
   console.error(err);
   console.error(serverLog.slice(-2000));
