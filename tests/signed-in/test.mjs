@@ -586,7 +586,9 @@ try {
 
   await app.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
   const addComic = app.getByRole('dialog');
-  await addComic.getByText('Read with AI', { exact: true }).click();
+  await addComic.getByLabel('Choose comic files').setInputFiles('examples/rainy-day-cat.pdf');
+  assert.equal(await addComic.getByRole('radio', { name: /^Show the pages/ }).isChecked(), true);
+  await addComic.getByRole('radio', { name: /^Read with AI/ }).click();
   await addComic.getByTestId('none-left').getByText('You can buy more on our website, kanapanel.com, and use them here with the same account.').waitFor();
   assert.equal(await addComic.locator('a[href]').count(), 0, 'Google Play forbids a link to where packs are sold');
   assert.equal(await addComic.getByRole('button', { name: /[$£€]|buy/i }).count(), 0, 'the phone app sells nothing');
@@ -1213,12 +1215,14 @@ try {
   await guest.getByTestId('empty-add-comic').tap();
   await guest.getByTestId('add-comic').waitFor();
   await fits(guest, 'app-add-comic');
-  const pdf = { name: 'comic.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') };
-  await guest.getByTestId('add-comic').locator('input[type=file]').setInputFiles(pdf);
+  await guest.getByLabel('Choose comic files').setInputFiles('examples/rainy-day-cat.pdf');
+  assert.equal(await guest.getByRole('radio', { name: /^Show the pages/ }).isChecked(), true);
+  await guest.getByRole('radio', { name: /^Read with AI/ }).click();
   await guest.getByRole('radio', { name: /^Read with AI/ }).and(guest.locator(':checked')).waitFor();
   assert.equal(await guest.getByRole('alert').count(), 0, 'a PDF is not an error');
   await fits(guest, 'app-add-pdf');
   await guest.getByRole('radio', { name: /^Show the pages/ }).click();
+  await guest.getByText('Edit details', { exact: true }).click();
   await guest.getByRole('textbox', { name: 'Title' }).scrollIntoViewIfNeeded();
   await fits(guest, 'app-add-fields');
   await guest.keyboard.press('Escape');
@@ -1426,11 +1430,12 @@ try {
     await tab.getByRole('button', { name: 'My comics' }).last().click();
     await tab.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
     const sheet = tab.getByRole('dialog');
-    await sheet.getByRole('radio', { name: /^Show the pages/ }).click();
-    await sheet.getByLabel('Title').fill('Test Comic');
-    await sheet.getByLabel('Chapter').fill('1');
-    await sheet.locator('input[type=file]').setInputFiles(plainPages);
-    assert.equal(await sheet.getByRole('checkbox').isChecked(), false, 'the plain chapter stays on this device');
+    await sheet.getByLabel('Choose comic files').setInputFiles(plainPages);
+    assert.equal(await sheet.getByRole('radio', { name: /^Show the pages/ }).isChecked(), true);
+    await sheet.getByText('Edit details', { exact: true }).click();
+    await sheet.getByLabel('Title', { exact: true }).fill('Test Comic');
+    await sheet.getByLabel('Chapter', { exact: true }).fill('1');
+    assert.equal(await sheet.getByRole('checkbox', { name: /^Save a copy to my account/ }).isChecked(), false, 'the plain chapter stays on this device');
     await sheet.getByRole('button', { name: 'Add comic' }).click();
     await sheet.waitFor({ state: 'detached' });
     await tab.getByTestId('reader-mode-switch').waitFor();

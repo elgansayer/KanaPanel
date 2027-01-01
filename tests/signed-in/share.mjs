@@ -61,6 +61,8 @@ async function upload(tab, file, share) {
   if (share) await shareBox(tab).check();
   await tab.getByTestId('upload-submit-btn').click();
   await tab.getByTestId('upload-submit-btn').waitFor({ state: 'detached' });
+  // Saving replaces the submit button before the account write finishes.
+  await tab.getByTestId('upload-pipeline-modal').waitFor({ state: 'detached' });
 }
 
 let failed = false;
@@ -88,7 +90,14 @@ try {
   }
   const [writer, other] = await Promise.all([open('writer'), open('other')]);
 
-  await comics(writer);
+  // The bundled gallery is visible before the signed-in profile and published stories load.
+  const [gallery] = await Promise.all([
+    writer.waitForResponse(response => new URL(response.url()).pathname === '/api/gallery'),
+    comics(writer),
+  ]);
+  assert.equal(gallery.status(), 200, 'the signed-in reader can fetch published stories');
+  assert.ok((await gallery.json()).some(story => story.editions.some(edition => edition.slug === slug)),
+    'the published Thai edition is in the gallery response');
   const collections = writer.getByTestId('comic-collection-picker');
   await writer.getByTestId('comic-language-picker').selectOption('th');
   await writer.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();

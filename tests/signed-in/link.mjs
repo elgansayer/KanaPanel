@@ -16,7 +16,8 @@ fs.mkdirSync('data/processed', { recursive: true });
 fs.writeFileSync('data/processed/library.json', JSON.stringify({ default_series: '', series: [] }));
 
 let geminiCalls = 0;
-let geminiMs = 1500;
+// Hold the mock response until the browser has observed progress, even on slow CI hosts.
+let conversion = Promise.withResolvers();
 const gemini = http.createServer((req, res) => {
   req.resume();
   geminiCalls += 1;
@@ -26,10 +27,10 @@ const gemini = http.createServer((req, res) => {
     panels: [{ box_2d: [0, 0, 1000, 1000] }],
     dialogues: [{ speaker_id: 'A', language: 'ja', text: '猫です。', reading: 'ねこ です。', romanization: 'neko desu', translation: 'It is a cat.', box_2d: [80, 780, 140, 860] }],
   });
-  setTimeout(() => {
+  Promise.all([conversion.promise, new Promise(resolve => setTimeout(resolve, 1500))]).then(() => {
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({ id: 'test', status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'text', text }] }] }));
-  }, geminiMs);
+  });
 });
 await new Promise((resolve) => gemini.listen(GEMINI_PORT, '127.0.0.1', resolve));
 fs.writeFileSync('.env', `GEMINI_API_KEY=server-test-key-000000000000\nGOOGLE_GEMINI_BASE_URL=http://127.0.0.1:${GEMINI_PORT}\n`);
@@ -93,8 +94,9 @@ try {
   tab.on('request', (request) => request.url().includes('/api/panels/split-chapter') && cuts.push(request.url()));
 
   await addLink(tab, 123);
-  await tab.getByTestId('conversion-progress').getByText(/of 6$/).waitFor();
+  await tab.getByTestId('conversion-progress').getByRole('progressbar').and(tab.locator('[aria-valuemax="6"]')).waitFor();
   await tab.getByTestId('conversion-progress').getByText('come back later').waitFor();
+  conversion.resolve();
   step('the first comic from a link opens, and says that it takes a while');
 
   await tab.getByTestId('action-notice-banner').getByText('Ready to read').waitFor();
@@ -107,16 +109,17 @@ try {
 
   // Another conversion, with the page closed in the middle
   geminiCalls = 0;
-  geminiMs = 3000;
+  conversion = Promise.withResolvers();
   await tab.context().close();
   const second = await newReader();
   await addLink(second, 456);
-  await second.getByTestId('conversion-progress').getByText(/of 6$/).waitFor();
+  await second.getByTestId('conversion-progress').getByRole('progressbar').and(second.locator('[aria-valuemax="6"]')).waitFor();
   await second.close();
   const back = await second.context().newPage();
   await back.goto(`${site}/app`);
-  await back.getByTestId('conversion-progress').getByText(/of 6$/).waitFor();
+  await back.getByTestId('conversion-progress').getByRole('progressbar').and(back.locator('[aria-valuemax="6"]')).waitFor();
   if (process.env.SCREENSHOTS) await back.screenshot({ path: `${process.env.SCREENSHOTS}/link-progress.png` });
+  conversion.resolve();
   step('coming back while it works shows the progress again');
   await back.getByTestId('action-notice-banner').getByText('Ready to read').waitFor({ timeout: 25_000 });
   assert.equal(geminiCalls, 6, 'coming back does not start it again');
@@ -144,7 +147,6 @@ try {
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
   geminiCalls = 0;
-  geminiMs = 200;
   await app.goto('https://localhost/');
   await app.getByRole('button', { name: /^Sign in with Google/ }).first().click();
   await app.getByTestId('account-btn').waitFor();
@@ -160,6 +162,7 @@ try {
   assert.equal(geminiCalls, 6);
   await app.reload();
   await app.getByRole('button', { name: 'My comics' }).last().click();
+  await app.getByTestId('comic-filter-toggle').click();
   await app.getByTestId('comic-language-picker').selectOption('*');
   await app.getByTestId('comic-tonarinoyj-jp-13932016480028985383').waitFor();
   step('a non-admin adds a Tonari episode in the store app and finds it again after restart');
@@ -173,6 +176,7 @@ try {
   await edit.waitFor({ state: 'detached' });
   await app.reload();
   await app.getByRole('button', { name: 'My comics' }).last().click();
+  await app.getByTestId('comic-filter-toggle').click();
   await app.getByTestId('comic-language-picker').selectOption('*');
   const tags = app.getByTestId('comic-tag-picker');
   await tags.selectOption('cats');

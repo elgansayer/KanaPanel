@@ -223,6 +223,8 @@ try {
   assert.equal(subscriptions.size, 0);
   step('nobody can buy the monthly plan while it is off');
 
+  // Disconnect the Vite client so it cannot reload the tab during the server restart.
+  await tab.goto('about:blank');
   await stopServer();
   await startServer('SELL_MONTHLY_PLAN=true\n');
   await tab.goto(`${site}/app`);

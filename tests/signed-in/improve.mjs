@@ -66,11 +66,14 @@ async function open(name, { privacyControl = false } = {}) {
 const comics = async (tab) => {
   await tab.goto(`${site}/app/comics`);
   await tab.getByTestId('open-upload-pipeline-btn').waitFor();
+  await tab.getByTestId('comic-filter-toggle').click();
 };
 const readFreeComic = async (tab) => {
   await comics(tab);
   await tab.getByTestId('comic-language-picker').selectOption('*');
   await tab.getByTestId('comic-language-picker').selectOption('ja');
+  // Searching also lists the current comic, which otherwise moves to Continue reading.
+  await tab.getByRole('searchbox').fill('Where Is My Hat?');
   await tab.getByTestId('gallery-card-free-lost-hat-ja').getByRole('button').first().click();
   await tab.getByTestId('gallery-guide-read').click();
   await tab.getByTestId('dialogue-text').first().waitFor();
