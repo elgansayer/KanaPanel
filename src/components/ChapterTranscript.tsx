@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowUpRight, Search } from 'lucide-react';
 import type { ChapterData, DialogueEntry, PanelData, ReaderSettings } from '../types/reader';
-import { lineLanguage, lineText, lineTranslation, shownTranslation, type LineWord } from '../utils/comicLine';
+import { lineLanguage, lineText, type LineWord } from '../utils/comicLine';
+import { searchTranscriptLines, transcriptKey, transcriptLines, type TranscriptLine } from '../utils/chapterTranscript';
 import { textDirection } from '../utils/languages';
 import { ComicLine } from './ComicLine';
 import { t } from '../i18n/messages';
@@ -14,13 +15,6 @@ interface ChapterTranscriptProps {
   onInspectSentence: (line: DialogueEntry) => void;
   onJumpToPanel: (panel: PanelData, lineNumber: number) => void;
   onRevealTranslation: (panelId: string, lineIndex: number, line: DialogueEntry) => Promise<void>;
-}
-
-interface TranscriptLine {
-  panel: PanelData;
-  panelNumber: number;
-  line: DialogueEntry;
-  lineNumber: number;
 }
 
 export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
@@ -43,28 +37,11 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
       return next;
     });
   };
-  const lines = useMemo(
-    () => chapter.panels.flatMap((panel, index) => panel.dialogues.map((line, lineNumber) => ({
-      panel,
-      panelNumber: index + 1,
-      line,
-      lineNumber,
-    }))),
-    [chapter.panels]
+  const lines = useMemo(() => transcriptLines(chapter), [chapter.panels]);
+  const visibleLines = useMemo(
+    () => searchTranscriptLines(lines, query, settings, shownKeys),
+    [lines, query, settings.readerLanguage, settings.showTranslation, settings.showOriginalJp, shownKeys]
   );
-  const visibleLines = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase();
-    if (!needle) return lines;
-    return lines.filter(({ panel, line, lineNumber }) => {
-      const searchable = [line.original_jp, line.spaced_kana];
-      if (settings.showTranslation) {
-        searchable.push(shownTranslation(line, settings.readerLanguage)?.text ?? '');
-      } else if (shownKeys.has(`${panel.panel_id}-${lineNumber}`)) {
-        searchable.push(lineTranslation(line, settings.readerLanguage));
-      }
-      return searchable.some((value) => value.toLocaleLowerCase().includes(needle));
-    });
-  }, [lines, query, settings.readerLanguage, settings.showTranslation, shownKeys]);
 
   return (
     <section className="px-3 sm:px-6 py-5 space-y-5" aria-label={t('Chapter transcript')}>
@@ -88,7 +65,7 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
         <ol className="space-y-3">
           {visibleLines.map(({ panel, panelNumber, line, lineNumber }) => {
             const language = lineLanguage(line);
-            const key = `${panel.panel_id}-${lineNumber}`;
+            const key = transcriptKey(panel.panel_id, lineNumber);
             return (
               <li key={`${panel.panel_id}-${lineNumber}`} className="rounded-2xl border p-4 space-y-3" style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}>
                 <p lang={language} dir={textDirection(language)} className="reader-dialogue select-text" style={{ color: 'var(--reader-text)', fontSize: `${settings.fontSize}px`, lineHeight: 1.5 }}>
