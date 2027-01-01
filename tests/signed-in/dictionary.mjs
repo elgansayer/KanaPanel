@@ -250,11 +250,37 @@ try {
 
   const explain = inspect.getByTestId('inspect-explain-in-panel');
   assert.equal(await explain.getAttribute('aria-busy'), 'false');
-  const waitForExplanation = () => page.waitForResponse((reply) => reply.url().endsWith('/api/translate/word') &&
-    reply.request().postDataJSON().contextual === true);
+  const isExplanation = (request) => request.url().endsWith('/api/translate/word') &&
+    request.method() === 'POST' && request.postDataJSON().contextual === true;
+  const waitForExplanation = () => page.waitForResponse((reply) => isExplanation(reply.request()));
+  let explanationRequests = 0;
+  page.on('request', (request) => { if (isExplanation(request)) explanationRequests += 1; });
+  const authMessage = 'Sign in with Google to translate uncached words.';
+  await page.route('**/api/translate/word', (route) => route.fulfill({
+    status: 401, json: { error: authMessage },
+  }), { times: 2 });
+  const rejectedToken = waitForExplanation();
+  await explain.click();
+  assert.equal((await rejectedToken).status(), 401);
+  const signIn = inspect.getByRole('button', { name: 'Sign in with Google', exact: true });
+  const authError = inspect.getByTestId('inspect-context-error').filter({ hasText: authMessage });
+  await signIn.waitFor();
+  await authError.waitFor();
+  await dictionaryMeaning.waitFor();
+
+  const stillRejected = waitForExplanation();
+  await signIn.click();
+  const unauthorized = await stillRejected;
+  assert.equal(unauthorized.status(), 401);
+  assert.equal(unauthorized.request().postDataJSON().sentenceJp, panelSentence);
+  await signIn.waitFor();
+  await authError.waitFor();
+  await assert.rejects(page.waitForRequest(isExplanation, { timeout: 500 }), /Timeout/);
+  assert.equal(explanationRequests, 2);
+
   unavailableTranslation = Promise.withResolvers();
   const failure = waitForExplanation();
-  await explain.click();
+  await signIn.click();
   try {
     await inspect.getByText('Translating...', { exact: true }).waitFor();
     assert.equal(await explain.getAttribute('aria-busy'), 'true');
@@ -281,8 +307,9 @@ try {
   await notice.waitFor({ state: 'detached' });
   await page.keyboard.press('Escape');
   await inspect.waitFor({ state: 'detached' });
+  assert.equal(explanationRequests, 4);
   assert.equal(aiCalls, 3);
-  console.log('ok - Explain in this panel reports an outage, keeps the offline definition, and can retry');
+  console.log('ok - Explain in this panel resumes after sign-in, reports an outage, and retries with the offline definition still visible');
 
   // The account button appears before the app has created the reader profile in Firestore.
   const { headers, uid } = await page.evaluate(async () => {
