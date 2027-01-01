@@ -195,6 +195,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
         >
           <div className="space-y-2">
             {item(other.Icon, other.label, 'chapter-more-layout', other.choose)}
+            {item(BookOpen, t('Whole page'), 'chapter-more-whole-page', () => onViewMode('whole-page'), viewMode === 'whole-page')}
             {onRememberLayout && item(RectangleHorizontal, t('Remember this layout for this comic'), 'remember-layout-btn', onRememberLayout)}
             {onResetLayout && item(RefreshCw, t('Use my usual layout'), 'reset-layout-btn', onResetLayout)}
             {letterChoices(language)

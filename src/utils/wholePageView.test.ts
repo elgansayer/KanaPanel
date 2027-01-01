@@ -104,6 +104,15 @@ test('the chapter bar offers the whole page layout', () => {
   assert.match(source, /['"]reader-mode-stream['"]/, 'the scroll layout is still there');
   assert.match(source, /['"]reader-mode-panel-lab['"]/, 'Panel Lab is still there');
   assert.match(source, /['"]reader-mode-switch['"]/, 'the small screen switch is unchanged');
+  assert.match(source, /['"]chapter-more-layout['"]/, 'the small screen layout toggle is preserved');
+  assert.match(source, /['"]chapter-more-whole-page['"]/, 'a small screen has its own Whole page choice');
+});
+
+test('the whole page layout falls back to the scrolling panels on a page without an image', () => {
+  const app = fs.readFileSync('src/App.tsx', 'utf8');
+  assert.match(app, /effectiveViewMode !== 'stream'/, 'scrolling progress follows the fallback panel view');
+  assert.match(app, /if \(comicViewMode === 'whole-page'\) \{[\s\S]*?scrollStreamToPanelWhenReady\(panelId\)/, 'the fallback waits for the panels to mount before scrolling');
+  assert.match(app, /if \(comicViewMode !== 'whole-page' \|\| wholePageStart\?\.available\) return;/, 'an imageless place switches to the panel view');
 });
 
 test('the app and the preferences keep the whole page layout', () => {

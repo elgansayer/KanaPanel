@@ -1118,6 +1118,21 @@ export default function App() {
     [activeSeriesBookmarks]
   );
 
+  /** Where the whole page layout opens: the page of the panel being read, when that page has an uncut image. */
+  const wholePageStart = useMemo(() => {
+    if (!chapterData) return null;
+    const direction = chapterData.panel_order ?? settings.panelOrder;
+    const panelId =
+      (shownPanel?.chapterId === chapterData.chapter_id ? shownPanel.panelId : undefined) ??
+      labJump?.panelId ??
+      (autoBookmark?.chapterId === chapterData.chapter_id ? autoBookmark.panelId : undefined);
+    const index = pageIndexOfPanel(chapterData.panels, panelId, direction);
+    return { direction, panelId, available: wholePageAt(chapterData.panels, index, direction) !== null };
+  }, [chapterData, shownPanel, labJump, autoBookmark, settings.panelOrder]);
+  /** The layout in effect: a page without an uncut image falls back to the scrolling panels. */
+  const effectiveViewMode: ReaderViewMode =
+    comicViewMode === 'whole-page' && chapterData && !wholePageStart?.available ? 'stream' : comicViewMode;
+
   // 1. Firebase Auth listener + strict per-profile isolation & ensureUserProfile gate
   useEffect(() => {
     const openProfile = (firebaseUser: User | null, movedComics: string[] = []) => {
@@ -2605,7 +2620,7 @@ export default function App() {
   // Track scroll position for reading progress
   useEffect(() => {
     // Panel Lab reports its own panel
-    if (activeView !== 'reader' || comicViewMode !== 'stream') return;
+    if (activeView !== 'reader' || effectiveViewMode !== 'stream') return;
     if (!activeSeries || !currentChapterId || !chapterData) return;
 
     const slug = activeSeries.series_slug;
@@ -2646,7 +2661,7 @@ export default function App() {
       window.removeEventListener('scroll', onScroll);
       if (timer !== null) window.clearTimeout(timer);
     };
-  }, [activeView, comicViewMode, activeSeries, currentChapterId, chapterData, chapterDataSlug, progressBySeries, persistProgressRecord]);
+  }, [activeView, effectiveViewMode, activeSeries, currentChapterId, chapterData, chapterDataSlug, progressBySeries, persistProgressRecord]);
 
   /** Automatic bookmark while reading in Panel Lab. */
   const handlePanelShown = useCallback(
@@ -2985,15 +3000,6 @@ export default function App() {
     }, 2400);
   }, []);
 
-  const scrollToPanelId = useCallback((panelId: string, behavior: ScrollBehavior = 'smooth') => {
-    if (chapterData) setShownPanel({ chapterId: chapterData.chapter_id, panelId });
-    if (comicViewMode === 'panel-lab') {
-      setLabJump({ panelId });
-      return;
-    }
-    scrollStreamToPanelId(panelId, behavior);
-  }, [comicViewMode, chapterData, scrollStreamToPanelId]);
-
   /** Keeps a panel at the top while its pictures finish loading and the page grows. */
   const streamScrollCancelRef = useRef<(() => void) | null>(null);
   const scrollStreamToPanelWhenReady = useCallback((panelId: string) => {
@@ -3043,6 +3049,29 @@ export default function App() {
     streamScrollCancelRef.current = stop;
   }, []);
 
+  const scrollToPanelId = useCallback(
+    (panelId: string, behavior: ScrollBehavior = 'smooth') => {
+      if (chapterData) setShownPanel({ chapterId: chapterData.chapter_id, panelId });
+      if (comicViewMode === 'panel-lab') {
+        setLabJump({ panelId });
+        return;
+      }
+      if (comicViewMode === 'whole-page') {
+        const direction = chapterData ? chapterData.panel_order ?? settings.panelOrder : settings.panelOrder;
+        const pageAvailable = chapterData
+          ? wholePageAt(chapterData.panels, pageIndexOfPanel(chapterData.panels, panelId, direction), direction) !== null
+          : false;
+        if (pageAvailable) return;
+        // A page without an uncut image shows the scrolling panels, so wait for them to mount.
+        setComicViewMode('stream');
+        scrollStreamToPanelWhenReady(panelId);
+        return;
+      }
+      scrollStreamToPanelId(panelId, behavior);
+    },
+    [comicViewMode, chapterData, scrollStreamToPanelId, scrollStreamToPanelWhenReady, settings.panelOrder]
+  );
+
   /** The panel whose place the scrolling view shows now. */
   const streamPanelIdInView = useCallback((): string | undefined => {
     if (!chapterData) return undefined;
@@ -3050,17 +3079,13 @@ export default function App() {
     return panelId && chapterData.panels.some((panel) => panel.panel_id === panelId) ? panelId : undefined;
   }, [chapterData]);
 
-  /** Where the whole page layout opens: the page of the panel being read, when that page has an uncut image. */
-  const wholePageStart = useMemo(() => {
-    if (!chapterData) return null;
-    const direction = chapterData.panel_order ?? settings.panelOrder;
-    const panelId =
-      (shownPanel?.chapterId === chapterData.chapter_id ? shownPanel.panelId : undefined) ??
-      labJump?.panelId ??
-      (autoBookmark?.chapterId === chapterData.chapter_id ? autoBookmark.panelId : undefined);
-    const index = pageIndexOfPanel(chapterData.panels, panelId, direction);
-    return { direction, panelId, available: wholePageAt(chapterData.panels, index, direction) !== null };
-  }, [chapterData, shownPanel, labJump, autoBookmark, settings.panelOrder]);
+  useEffect(() => {
+    if (activeView !== 'reader' || loading || !chapterData) return;
+    if (comicViewMode !== 'whole-page' || wholePageStart?.available) return;
+    // Opening a place on a page without an uncut image shows the scrolling panels and follows the place.
+    setComicViewMode('stream');
+    if (wholePageStart?.panelId) scrollStreamToPanelWhenReady(wholePageStart.panelId);
+  }, [activeView, loading, chapterData, comicViewMode, wholePageStart, scrollStreamToPanelWhenReady]);
   /** A page without an uncut image has no whole page view, so the panel view shows its first panel. */
   const leaveWholePage = useCallback(
     (panel: PanelData, panelNumber: number) => {
@@ -5194,7 +5219,7 @@ export default function App() {
                   author={activeSeries?.original_author}
                   original={chapterOriginal}
                   viewMode={
-                    comicViewMode === 'panel-lab' || comicViewMode === 'whole-page' ? comicViewMode : 'stream'
+                    effectiveViewMode === 'panel-lab' || effectiveViewMode === 'whole-page' ? effectiveViewMode : 'stream'
                   }
                   onViewMode={(next) => {
                     if (next === 'panel-lab') count('feature used', { feature: 'panel-lab' });
@@ -5202,7 +5227,7 @@ export default function App() {
                       (shownPanel && shownPanel.chapterId === chapterData?.chapter_id ? shownPanel.panelId : undefined) ??
                       labJump?.panelId ??
                       (autoBookmark && autoBookmark.chapterId === chapterData?.chapter_id ? autoBookmark.panelId : undefined);
-                    if (comicViewMode === 'stream') {
+                    if (effectiveViewMode === 'stream') {
                       const inView = streamPanelIdInView();
                       if (inView && chapterData) {
                         panelId = inView;
@@ -5216,7 +5241,7 @@ export default function App() {
                     const scrollStreamTo =
                       chapterData && panelId &&
                       ((next === 'whole-page' && !nextPageAvailable) ||
-                        (next === 'stream' && comicViewMode === 'whole-page'))
+                        (next === 'stream' && effectiveViewMode === 'whole-page'))
                         ? panelId
                         : undefined;
                     usualViewModeRef.current = next;
@@ -5603,7 +5628,7 @@ export default function App() {
               )}
 
               {/* Large Touch-Target Chapter Footer Navigation (Stream mode only; Panel Lab has its own bottom bar) */}
-              {chapterData && comicViewMode === 'stream' && (
+              {chapterData && effectiveViewMode === 'stream' && (
                 <nav aria-label={t('Chapter navigation')} className="px-4 sm:px-6 py-10 space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <button
