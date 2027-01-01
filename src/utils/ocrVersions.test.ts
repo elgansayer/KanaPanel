@@ -1,0 +1,205 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import type { ChapterData, DialogueEntry, PanelData } from '../types/reader';
+import { diffOcrVersions } from './ocrVersions';
+
+/**
+ * Every fixture in this file is synthetic. No real two-pass capture exists in this checkout
+ * (there is no `data/` directory and no `GEMINI_API_KEY`), so the counts asserted below are
+ * checks of the comparison logic, not measurements of real OCR quality.
+ */
+
+const verticalJapanese: DialogueEntry = {
+  speaker_id: 'Girl',
+  lang: 'ja',
+  original_jp: '猫です。',
+  spaced_kana: 'ねこ です。',
+  vertical: true,
+  bbox: [80, 620, 920, 790],
+};
+
+const thai: DialogueEntry = {
+  speaker_id: 'A',
+  lang: 'th',
+  original_jp: 'ฝนตก',
+  spaced_kana: 'ฝน ตก',
+  bbox: [100, 120, 800, 700],
+};
+
+const arabic: DialogueEntry = {
+  speaker_id: 'B',
+  lang: 'ar',
+  original_jp: 'أين قبعتي؟',
+  spaced_kana: 'أين قبعتي؟',
+  bbox: [120, 200, 840, 800],
+};
+
+const japanese: DialogueEntry = {
+  speaker_id: 'Girl',
+  original_jp: '犬です。',
+  spaced_kana: 'いぬ です。',
+  bbox: [100, 500, 400, 800],
+};
+
+const secondJapanese: DialogueEntry = {
+  speaker_id: 'Boy',
+  original_jp: '元気？',
+  spaced_kana: 'げんき？',
+  bbox: [500, 500, 800, 800],
+};
+
+const panel = (panelId: string, dialogues: DialogueEntry[], extra: Partial<PanelData> = {}): PanelData => ({
+  panel_id: panelId,
+  image_url: `/${panelId}.webp`,
+  dialogues,
+  ...extra,
+});
+
+function chapter(panels: PanelData[]): ChapterData {
+  return {
+    chapter_id: 'chapter_0001',
+    chapter_number: 1,
+    title: 'Chapter 1',
+    title_kana: 'Chapter 1',
+    updated_at: 1000,
+    panels,
+  };
+}
+
+test('identical chapter reports zero changes, including vertical Japanese, Thai and Arabic lines', () => {
+  const panels = [panel('p1', [verticalJapanese, thai, arabic])];
+  const diff = diffOcrVersions(chapter(panels), chapter(structuredClone(panels)));
+  assert.deepEqual(diff.summary, {
+    textChanged: 0,
+    boxMoved: 0,
+    reordered: 0,
+    added: 0,
+    removed: 0,
+    bookkeepingChanged: 0,
+    linesAdded: 0,
+    linesRemoved: 0,
+  });
+  assert.equal(diff.panels.length, 1);
+  const change = diff.panels[0];
+  assert.equal(change.matchedBy, 'panel_id');
+  assert.equal(change.textChanged, false);
+  assert.equal(change.boxMoved, false);
+  assert.equal(change.reordered, false);
+  assert.equal(change.added, false);
+  assert.equal(change.removed, false);
+  assert.equal(change.linesAdded, 0);
+  assert.equal(change.linesRemoved, 0);
+  assert.equal(change.bookkeepingChanged, false);
+  assert.equal(change.previousBox, null);
+  assert.equal(change.nextBox, null);
+});
+
+test('printed text changes in vertical Japanese, Thai and Arabic lines are reported', () => {
+  const previous = chapter([panel('p1', [verticalJapanese, thai, arabic])]);
+  const changedJapanese = { ...verticalJapanese, original_jp: '犬です。', spaced_kana: 'いぬ です。' };
+  const changedThai = { ...thai, original_jp: 'แดดออก', spaced_kana: 'แดด ออก' };
+  const changedArabic = { ...arabic, original_jp: 'أين كتابي؟', spaced_kana: 'أين كتابي؟' };
+  const next = chapter([panel('p1', [changedJapanese, changedThai, changedArabic])]);
+  const diff = diffOcrVersions(previous, next);
+  assert.equal(diff.summary.textChanged, 1);
+  assert.equal(diff.panels[0].textChanged, true);
+  assert.equal(diff.panels[0].boxMoved, false);
+  assert.equal(diff.panels[0].added, false);
+  assert.equal(diff.panels[0].removed, false);
+  assert.equal(diff.panels[0].linesAdded, 0);
+  assert.equal(diff.panels[0].linesRemoved, 0);
+});
+
+test('a moved bubble box is reported with both boxes and is not a text change', () => {
+  const previous = chapter([panel('p1', [japanese])]);
+  const moved = { ...japanese, bbox: [150, 500, 450, 800] as [number, number, number, number] };
+  const next = chapter([panel('p1', [moved])]);
+  const diff = diffOcrVersions(previous, next);
+  assert.equal(diff.summary.boxMoved, 1);
+  assert.equal(diff.summary.textChanged, 0);
+  const change = diff.panels[0];
+  assert.equal(change.boxMoved, true);
+  assert.equal(change.textChanged, false);
+  assert.deepEqual(change.previousBox, [100, 500, 400, 800]);
+  assert.deepEqual(change.nextBox, [150, 500, 450, 800]);
+  assert.equal(change.linesAdded, 0);
+  assert.equal(change.linesRemoved, 0);
+});
+
+test('same lines in a different index order reports a reading-order change', () => {
+  const previous = chapter([panel('p1', [japanese, secondJapanese])]);
+  const next = chapter([panel('p1', [secondJapanese, japanese])]);
+  const diff = diffOcrVersions(previous, next);
+  assert.equal(diff.summary.reordered, 1);
+  assert.equal(diff.summary.textChanged, 0);
+  assert.equal(diff.summary.boxMoved, 0);
+  assert.equal(diff.panels[0].reordered, true);
+  assert.equal(diff.panels[0].textChanged, false);
+  assert.equal(diff.panels[0].boxMoved, false);
+});
+
+test('a new panel is reported as added', () => {
+  const previous = chapter([panel('p1', [japanese])]);
+  const next = chapter([panel('p1', [japanese]), panel('p2', [secondJapanese])]);
+  const diff = diffOcrVersions(previous, next);
+  assert.equal(diff.summary.added, 1);
+  assert.equal(diff.summary.removed, 0);
+  const added = diff.panels.find((change) => change.key === 'p2');
+  assert.ok(added);
+  assert.equal(added.added, true);
+  assert.equal(added.removed, false);
+  assert.equal(added.matchedBy, null);
+  assert.equal(added.linesAdded, 1);
+});
+
+test('a missing panel is reported as removed', () => {
+  const previous = chapter([panel('p1', [japanese]), panel('p2', [secondJapanese])]);
+  const next = chapter([panel('p1', [japanese])]);
+  const diff = diffOcrVersions(previous, next);
+  assert.equal(diff.summary.removed, 1);
+  assert.equal(diff.summary.added, 0);
+  const removed = diff.panels.find((change) => change.key === 'p2');
+  assert.ok(removed);
+  assert.equal(removed.removed, true);
+  assert.equal(removed.added, false);
+  assert.equal(removed.matchedBy, null);
+  assert.equal(removed.linesRemoved, 1);
+});
+
+test('reader-edit bookkeeping alone is reported separately and is not an OCR change', () => {
+  const previous = chapter([panel('p1', [japanese])]);
+  const bookkept = {
+    ...japanese,
+    reader_edited: true,
+    ocr_original_jp: '猫です。',
+    ocr_spaced_kana: 'ねこ です。',
+  };
+  const next = chapter([panel('p1', [bookkept])]);
+  const diff = diffOcrVersions(previous, next);
+  assert.equal(diff.panels[0].textChanged, false);
+  assert.equal(diff.panels[0].boxMoved, false);
+  assert.equal(diff.panels[0].reordered, false);
+  assert.equal(diff.panels[0].bookkeepingChanged, true);
+  assert.equal(diff.summary.textChanged, 0);
+  assert.equal(diff.summary.boxMoved, 0);
+  assert.equal(diff.summary.reordered, 0);
+  assert.equal(diff.summary.bookkeepingChanged, 1);
+  assert.equal(diff.summary.linesAdded, 0);
+  assert.equal(diff.summary.linesRemoved, 0);
+});
+
+test('panels match by image_url and page_number plus panel_index when panel_id differs', () => {
+  const previous = chapter([
+    panel('old-1', [japanese], { image_url: '/same.webp', page_number: 1, panel_index: 0 }),
+    panel('old-2', [secondJapanese], { image_url: '/other.webp', page_number: 1, panel_index: 1 }),
+  ]);
+  const next = chapter([
+    panel('new-1', [japanese], { image_url: '/same.webp', page_number: 1, panel_index: 0 }),
+    panel('new-2', [secondJapanese], { image_url: '/different.webp', page_number: 1, panel_index: 1 }),
+  ]);
+  const diff = diffOcrVersions(previous, next);
+  assert.equal(diff.summary.added, 0);
+  assert.equal(diff.summary.removed, 0);
+  assert.equal(diff.panels.find((change) => change.key === 'new-1')?.matchedBy, 'image_url');
+  assert.equal(diff.panels.find((change) => change.key === 'new-2')?.matchedBy, 'page_index');
+});
