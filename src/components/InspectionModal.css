@@ -43,6 +43,12 @@
   container-type: inline-size;
 }
 
+@media (width < 40rem) {
+  .inspection-actions {
+    gap: 4px;
+  }
+}
+
 .inspection-control.button {
   max-inline-size: 100%;
   min-inline-size: var(--ui-control-min-size);
