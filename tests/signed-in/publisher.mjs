@@ -1,41 +1,46 @@
 // Loaded into the test server with --import. Answers for one publisher, so nothing leaves this computer.
-import sharp from 'sharp';
+import { readFile } from 'node:fs/promises';
 
-const PAGES = 6;
-const comic = (episodeId) => JSON.stringify({
+const pageNames = ['page_1.webp', ...Array.from({ length: 5 }, (_, i) => `panel_${i + 1}.webp`)];
+// The progress tests need six distinct non-blank pages per episode. A new episode uses different
+// KanaPanel art so re-opening from the same account tests a new conversion rather than a cache hit.
+const editionByEpisode = new Map([
+  ['123', 'free-cat-clock-ja'],
+  ['456', 'free-hungry-cat-ja'],
+  // Metadata lookup succeeds before the test blocks the chapter listing.
+  ['789', 'free-cat-in-box-ja'],
+  ['13932016480028985383', 'free-lost-hat-ja'],
+]);
+const comicFor = (episode) => JSON.stringify({
   readableProduct: {
-    title: `[第${episodeId}話] リンク`,
+    title: '[第1話] リンク',
     isPublic: true,
     series: { title: 'リンクのまんが' },
     pageStructure: {
       choJuGiga: 'none',
-      pages: Array.from({ length: PAGES }, (_, index) => ({
-        type: 'main',
-        src: `https://cdn-img.tonarinoyj.jp/public/page/${episodeId}/${index}`,
-      })),
+      pages: pageNames.map((_, i) => ({ type: 'main', src: `https://cdn-img.tonarinoyj.jp/public/page/2/${episode}/${i}` })),
     },
   },
 });
-
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   const url = new URL(input instanceof Request ? input.url : input);
   if (url.hostname === 'cdn-img.tonarinoyj.jp') {
-    const [episodeId, indexText] = url.pathname.split('/').slice(-2);
-    const left = 50 + Number(episodeId.slice(-3)) % 300;
-    const top = 50 + Number(indexText) * 80;
-    const panel = Buffer.from(`<svg width="800" height="1200"><rect x="${left}" y="${top}" width="300" height="350" fill="#333"/></svg>`);
-    const image = await sharp({ create: { width: 800, height: 1200, channels: 3, background: '#ddd' } })
-      .composite([{ input: panel }]).webp().toBuffer();
-    return new Response(image, { headers: { 'Content-Type': 'image/webp' } });
+    const [, episode, index] = url.pathname.match(/^\/public\/page\/2\/(\d+)\/(\d+)$/) ?? [];
+    const edition = editionByEpisode.get(episode);
+    const pageName = pageNames[Number(index)];
+    if (!edition || !pageName) return new Response(null, { status: 404 });
+    const page = await readFile(new URL(`../../public/gallery/${edition}/${pageName}`, import.meta.url));
+    return new Response(page, { headers: { 'Content-Type': 'image/webp' } });
   }
   if (url.hostname !== 'tonarinoyj.jp') return realFetch(input, init);
-  const episodeId = /episode\/(?:v)?(\d+)/.exec(url.pathname)?.[1] ?? '123';
-  const payload = comic(episodeId);
+  const [, episode] = url.pathname.match(/^\/episode\/(\d+)(?:\.json)?$/) ?? [];
+  if (!editionByEpisode.has(episode)) return new Response(null, { status: 404 });
   // The chapter list is not there at once, as with the real publisher.
   await new Promise((resolve) => setTimeout(resolve, 700));
-  if (url.pathname.endsWith('.json')) return new Response(payload, { headers: { 'Content-Type': 'application/json' } });
-  return new Response(`<html><script id="episode-json" data-value="${payload.replaceAll('"', '&quot;')}"></script></html>`, {
+  const comic = comicFor(episode);
+  if (url.pathname.endsWith('.json')) return new Response(comic, { headers: { 'Content-Type': 'application/json' } });
+  return new Response(`<html><script id="episode-json" data-value="${comic.replaceAll('"', '&quot;')}"></script></html>`, {
     headers: { 'Content-Type': 'text/html' },
   });
 };

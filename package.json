@@ -23,6 +23,8 @@
     "deploy:stripe": "bash scripts/deploy-stripe.sh",
     "backup": "bash scripts/backup.sh",
     "reports": "tsx scripts/reports.ts",
+    "ocr:gallery-batch": "tsx scripts/ocr-gallery-batch.ts",
+    "ocr:benchmark": "tsx scripts/ocr-benchmark.ts",
     "gallery": "node mobile/art/gallery.mjs",
     "gallery:draft": "bash scripts/gallery-draft.sh",
     "gallery:publish": "bash scripts/gallery-publish.sh",

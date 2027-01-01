@@ -3,6 +3,8 @@ import type { ChapterData, DialogueEntry } from '../types/reader';
 import { coalesceInFlight, getLruMapEntry, setLruMapEntry, wordCacheKey, type CachedWordTranslation } from './cacheKeys';
 import { setCachedWordTranslation } from './clientCache';
 import { lineLanguage, needsTranslation, withTranslation } from './comicLine';
+import { cleanDictionaryAttribution } from './dictionary';
+import { lookupDownloadedDictionary } from './dictionaryClient';
 import { MakerError, studyGuideWith, translateWith } from './makerClient';
 import { loadMakers, modelPickId } from './makers';
 import { resolveApiUrl } from './profileStorage';
@@ -41,8 +43,10 @@ async function linesFromServer(lines: string[], source: string, target: string):
 }
 
 async function wordFromServer(req: TranslationRequest): Promise<CachedWordTranslation> {
-  const { translation, kanji, reading } = await askServer<Partial<CachedWordTranslation> & { error?: string }>('/api/translate/word', {
+  const { translation, kanji, reading, dictionary: attribution } = await askServer<Partial<CachedWordTranslation> & { error?: string }>('/api/translate/word', {
     word: req.text,
+    written: req.written ?? '',
+    contextual: req.contextual === true,
     source: req.source,
     target: req.target,
     sentenceKana: req.sentenceKana ?? '',
@@ -50,11 +54,12 @@ async function wordFromServer(req: TranslationRequest): Promise<CachedWordTransl
     sentenceTranslation: req.sentenceTranslation ?? '',
   });
   if (!translation) throw new MakerError('Translation unavailable right now.');
-  return { translation: translation.trim(), kanji: (kanji ?? '').trim(), ...(reading && { reading }) };
+  const dictionary = cleanDictionaryAttribution(attribution);
+  return { translation: translation.trim(), kanji: (kanji ?? '').trim(), ...(reading && { reading }), ...(dictionary && { dictionary }) };
 }
 
 const inFlight = new Map<string, Promise<CachedWordTranslation>>();
-const inFlightLines = new Map<string, Promise<string[]>>();
+const inFlightLines = new Map<string, Promise<CachedWordTranslation[]>>();
 
 /** One word or sentence. Words are remembered on this device. */
 export function translateText(req: TranslationRequest): Promise<CachedWordTranslation> {
@@ -63,13 +68,22 @@ export function translateText(req: TranslationRequest): Promise<CachedWordTransl
   const lineKey = req.kind === 'sentence' ? `${maker}|${model}|${req.source}>${req.target}|${req.sentenceJp || req.text}` : '';
   const cachedLine = lineKey ? getLocalLineTranslation(lineKey) : undefined;
   if (cachedLine) return Promise.resolve({ translation: cachedLine, kanji: '' });
-  const key = `${maker}|${model}|${req.kind}|${req.source}>${req.target}|${req.text}`;
+  const key = JSON.stringify([maker, model, req.kind, req.source, req.target, req.text,
+    req.written, req.contextual && [req.sentenceKana, req.sentenceJp, req.sentenceTranslation]]);
   return coalesceInFlight(inFlight, key, async () => {
-    const made = maker === 'kanapanel' && req.kind === 'sentence'
-      ? { translation: (await linesFromServer([req.sentenceJp || req.text], req.source, req.target))[0], kanji: '' }
-      : maker === 'kanapanel' ? await wordFromServer(req) : await translateWith(maker, req);
-    if (lineKey && made.translation.trim()) setLocalLineTranslation(lineKey, made.translation);
-    if (req.kind === 'word') setCachedWordTranslation(wordCacheKey(req.text, req.source, req.target), made);
+    if (maker === 'kanapanel' && req.kind === 'sentence') {
+      const made = { translation: (await linesFromServer([req.sentenceJp || req.text], req.source, req.target))[0], kanji: '' };
+      if (lineKey && made.translation.trim()) setLocalLineTranslation(lineKey, made.translation);
+      return made;
+    }
+    if (req.kind === 'word' && !req.contextual) {
+      const definition = await lookupDownloadedDictionary(req.text, req.written ?? '', req.source, req.target);
+      if (definition) return definition;
+    }
+    const made = maker === 'kanapanel' ? await wordFromServer(req) : await translateWith(maker, req);
+    if (req.kind === 'word' && !made.dictionary && !req.contextual) {
+      setCachedWordTranslation(wordCacheKey(req.text, req.source, req.target), made);
+    }
     return made;
   });
 }
@@ -148,18 +162,19 @@ export async function translateNextLines(
   const lineCacheKey = (text: string) => `${maker}|${model}|${source}>${reader}|${text}`;
   const cached = new Map(texts.map((text) => [text, getLocalLineTranslation(lineCacheKey(text))]));
   const missing = texts.filter((text) => !cached.get(text));
-  // The chapter can change while the answer is on its way, which asks for the same lines again
-  const fetched = missing.length === 0 ? [] : await coalesceInFlight(inFlightLines, `${maker}|${model}|${source}>${reader}|${missing.join('\n')}`, () =>
-    maker === 'kanapanel'
-      ? linesFromServer(missing.map((text) => text.slice(0, 600)), source, reader)
-      : Promise.all(
-          missing.map(async (text) => (await translateText({ kind: 'sentence', text, sentenceJp: text, source, target: reader })).translation)
-        )
+  // The chapter can change while the answer is on its way, which asks for the same lines again.
+  const fetched = missing.length === 0 ? [] : await coalesceInFlight<CachedWordTranslation[]>(
+    inFlightLines,
+    JSON.stringify([maker, model, source, reader, missing]),
+    async () => maker === 'kanapanel'
+      ? (await linesFromServer(missing.map((text) => text.slice(0, 600)), source, reader))
+          .map((translation) => ({ translation, kanji: '' }))
+      : Promise.all(missing.map((text) => translateText({ kind: 'sentence', text, sentenceJp: text, source, target: reader })))
   );
-  missing.forEach((text, index) => setLocalLineTranslation(lineCacheKey(text), fetched[index]));
+  missing.forEach((text, index) => setLocalLineTranslation(lineCacheKey(text), fetched[index].translation));
   const made = texts.map((text) => cached.get(text) || fetched[missing.indexOf(text)]);
-  // An empty answer would be asked for again and again
-  if (!made.every((translation) => translation?.trim())) throw new MakerError('Translation unavailable right now.');
+  // An empty answer would be asked for again and again.
+  if (!made.every((entry) => entry?.translation?.trim())) throw new MakerError('Translation unavailable right now.');
   const found = new Map(texts.map((text, i) => [text, made[i]]));
   return (current) => ({
     ...current,
@@ -167,7 +182,7 @@ export async function translateNextLines(
       ...panel,
       dialogues: panel.dialogues.map((line) => {
         const translation = lineLanguage(line) === source && needsTranslation(line, reader) ? found.get(textOf(line)) : undefined;
-        return translation ? withTranslation(line, reader, translation) : line;
+        return translation ? withTranslation(line, reader, translation.translation, translation.googleTranslate) : line;
       }),
     })),
   });

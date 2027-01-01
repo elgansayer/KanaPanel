@@ -2,7 +2,7 @@ import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { PanelData, ReaderSettings } from '../types/reader';
-import { resolveMediaUrl } from '../native/devicePaths';
+import { useStudyImageUrl } from './OfflineStudy';
 import { belowKana, dialogueWords } from './ComicLine';
 import { shownLine } from '../utils/comicLine';
 import { textDirection } from '../utils/languages';
@@ -31,6 +31,7 @@ const ARROWS: Record<string, [number, number]> = {
 
 /** One panel on black, up to its largest size. The enlarged picture scrolls like any page. */
 export const PanelLightbox: React.FC<PanelLightboxProps> = ({ panel, panelNumber, settings, onClose }) => {
+  const studyImageUrl = useStudyImageUrl();
   const [zoom, setZoom] = useState(1);
   const [showText, setShowText] = useState(true);
   const [image, setImage] = useState<Size | null>(null);
@@ -136,7 +137,7 @@ export const PanelLightbox: React.FC<PanelLightboxProps> = ({ panel, panelNumber
       >
         <img
           ref={imgRef}
-          src={resolveMediaUrl(panel.image_url)}
+          src={studyImageUrl(panel.image_url)}
           alt={(panel.alt && pictureText(panel.alt)) || t('Panel {panelNumber}', { panelNumber })}
           draggable={false}
           referrerPolicy="no-referrer"
