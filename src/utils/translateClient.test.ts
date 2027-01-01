@@ -157,6 +157,30 @@ test('a visitor is told to sign in, and a short or empty answer is an error', as
   await assert.rejects(translateNextLines(chapterOf(line('ঙ')), 'th', 'bn'), /unavailable/);
 });
 
+test('a refused hosted explanation can be retried with refreshed authentication and the same context', async (t) => {
+  let token = 'expired';
+  user({ uid: 'hosted-context-reader', getIdToken: async () => token });
+  const sent: Array<{ auth: string | null; body: Record<string, unknown> }> = [];
+  const fetched = t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    assert.equal(url, '/api/translate/word');
+    const auth = new Headers(init.headers).get('Authorization');
+    sent.push({ auth, body: JSON.parse(String(init.body)) });
+    return auth === 'Bearer expired'
+      ? Response.json({ error: 'Sign in with Google to translate.' }, { status: 401 })
+      : Response.json({ translation: 'bridge', kanji: '橋' });
+  });
+  const sentenceKana = 'はし を わたる。';
+  const request = { kind: 'word', text: 'はし', source: 'ja', target: 'en', contextual: true, sentenceKana } as const;
+  await assert.rejects(translateText(request, { refresh: true }), SignInNeeded);
+  assert.equal(fetched.mock.callCount(), 1);
+  token = 'refreshed';
+  assert.equal((await translateText(request, { refresh: true })).translation, 'bridge');
+  assert.deepEqual(sent.map(({ auth }) => auth), ['Bearer expired', 'Bearer refreshed']);
+  assert.deepEqual(sent[0].body, sent[1].body);
+  assert.equal(sent[1].body.contextual, true);
+  assert.equal(sent[1].body.sentenceKana, sentenceKana);
+});
+
 test('a saved dictionary gloss keeps its credit and matches only the printed word and language pair', async () => {
   user(null);
   const dictionary = { snapshot: '2026-10-01', words: ['独楽'] };

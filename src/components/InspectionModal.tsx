@@ -65,6 +65,7 @@ export interface InspectionTarget extends StudyGuide {
   translating?: boolean;
   translationError?: string;
   translationRequiresAuth?: boolean;
+  retryContextAfterSignIn?: boolean;
   contextSentenceKana?: string;
   contextSentenceJp?: string;
   contextSentenceTranslation?: string;
