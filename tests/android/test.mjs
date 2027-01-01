@@ -35,7 +35,7 @@ async function readGalleryComic(card) {
   const guide = id('gallery-guide-read');
   const entry = await Promise.any([
     guide.waitFor({ state: 'visible' }).then(() => 'guide'),
-    counter('1/5').then(() => 'reader'),
+    id('reader-mode-switch').waitFor({ state: 'visible' }).then(() => 'reader'),
   ]);
   if (entry === 'guide') {
     await fits('the gallery reading guide at 200% text');

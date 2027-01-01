@@ -3,6 +3,7 @@ import { performance } from 'node:perf_hooks';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import { createWorker } from 'tesseract.js';
 import { drawPanels, PANELS } from '../mobile/store/sample-comic.mjs';
@@ -30,15 +31,42 @@ const images = await drawPanels();
 images.forEach((image, index) => fs.writeFileSync(path.join(fixtureDir, `comic-page-${index + 1}.webp`), image));
 const startedAt = performance.now();
 const pageResults = [];
+const repeatCloudCache = new Map();
+const repeatImportReplay = {
+  imports: 2,
+  pagesPerImport: images.length,
+  fallbackPolicy: 'exact-match oracle; not the production confidence/consent policy',
+  cachePolicy: 'in-memory Map replay with account/language/prompt/image-shaped hash; not OcrPageCache itself',
+  actualLocalOcrRuns: 0,
+  elapsedMsByImport: [],
+  initialMockCloudCalls: 0,
+  repeatCacheHits: 0,
+  repeatMockCloudCalls: 0,
+};
 const japaneseWorker = await createWorker('jpn', 1, { logger: () => {}, cachePath });
 try {
-  for (let index = 0; index < images.length; index += 1) {
-    const result = await japaneseWorker.recognize(images[index]);
-    pageResults.push({
-      page: index + 1,
-      exactMatch: normalize(result.data.text).includes(normalize(PANELS[index].original)),
-      confidence: Math.round(result.data.confidence),
-    });
+  for (let importIndex = 0; importIndex < repeatImportReplay.imports; importIndex += 1) {
+    const importStartedAt = performance.now();
+    for (let index = 0; index < images.length; index += 1) {
+      const result = await japaneseWorker.recognize(images[index]);
+      const exactMatch = normalize(result.data.text).includes(normalize(PANELS[index].original));
+      repeatImportReplay.actualLocalOcrRuns += 1;
+      if (importIndex === 0) {
+        pageResults.push({ page: index + 1, exactMatch, confidence: Math.round(result.data.confidence) });
+      }
+      if (exactMatch) continue;
+      const cacheKey = createHash('sha256').update('reader-scope\0ja\0page-reading-v2\0').update(images[index]).digest('hex');
+      if (importIndex === 0) {
+        // Instrumented mock provider: one successful page response is stored per cache key.
+        repeatImportReplay.initialMockCloudCalls += 1;
+        repeatCloudCache.set(cacheKey, { mock: true });
+      } else if (repeatCloudCache.has(cacheKey)) {
+        repeatImportReplay.repeatCacheHits += 1;
+      } else {
+        repeatImportReplay.repeatMockCloudCalls += 1;
+      }
+    }
+    repeatImportReplay.elapsedMsByImport.push(Math.round(performance.now() - importStartedAt));
   }
 } finally {
   await japaneseWorker.terminate();
@@ -72,6 +100,12 @@ console.log(JSON.stringify({
     : null,
   elapsedMs: Math.round(performance.now() - startedAt),
   pageResults,
+  repeatedImportMockCloudReplay: {
+    ...repeatImportReplay,
+    mockCloudCallsSavedOnRepeat: repeatImportReplay.initialMockCloudCalls - repeatImportReplay.repeatMockCloudCalls,
+    dollarCost: null,
+    costNote: 'Mock calls have no provider price or token billing data.',
+  },
   syntheticScriptFixtures: scriptResults,
   syntheticExactMatches: scriptResults.filter((result) => result.exactMatch).length,
   syntheticFixtureCount: scriptResults.length,

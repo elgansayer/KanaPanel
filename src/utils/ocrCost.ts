@@ -5,6 +5,24 @@ export interface OcrModelUsage {
   knownUsageCalls: number;
 }
 
+export function recordOcrModelCall(usageByModel: Record<string, OcrModelUsage>, model: string): void {
+  const usage = usageByModel[model] ??= { calls: 0, inputTokens: 0, outputTokens: 0, knownUsageCalls: 0 };
+  usage.calls += 1;
+}
+
+export function recordOcrModelUsage(
+  usageByModel: Record<string, OcrModelUsage>,
+  model: string,
+  inputTokens: number | undefined,
+  outputTokens: number | undefined
+): void {
+  if (!Number.isFinite(inputTokens) || !Number.isFinite(outputTokens) || inputTokens! < 0 || outputTokens! < 0) return;
+  const usage = usageByModel[model] ??= { calls: 0, inputTokens: 0, outputTokens: 0, knownUsageCalls: 0 };
+  usage.inputTokens += inputTokens!;
+  usage.outputTokens += outputTokens!;
+  usage.knownUsageCalls += 1;
+}
+
 export interface OcrModelRates {
   inputUsdPerMillion: number;
   outputUsdPerMillion: number;

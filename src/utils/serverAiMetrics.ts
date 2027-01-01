@@ -1,4 +1,4 @@
-export type AiFeature = 'ocr' | 'word' | 'lines' | 'speech' | 'study';
+export type AiFeature = 'ocr' | 'ocrCorrection' | 'word' | 'lines' | 'speech' | 'study';
 type KeyOwner = 'server' | 'reader';
 type CacheFeature = AiFeature | 'ocrPage';
 type CacheResult = 'hit' | 'miss' | 'coalesced' | 'dictionary' | 'blank';
@@ -124,6 +124,10 @@ export class ServerAiMetrics {
     const attempts = [...this.attempts.values()].filter((row) => row.attempts > 0)
       .map((row) => ({ ...row, estimatedUsd: estimatedUsd(row) }));
     const ocr = attempts.filter((row) => row.feature === 'ocr' && row.keyOwner === 'server');
+    const ocrCorrections = attempts.filter((row) => row.feature === 'ocrCorrection' && row.keyOwner === 'server');
+    const ocrCorrectionEstimatedUsd = ocrCorrections.length && ocrCorrections.every((row) => row.estimatedUsd !== null)
+      ? ocrCorrections.reduce((sum, row) => sum + (row.estimatedUsd ?? 0), 0)
+      : null;
     const ocrUniquePagesCompleted = ocr.reduce((sum, row) => sum + row.completed, 0);
     const ocr100PageEstimatedUsd = ocrUniquePagesCompleted && ocr.every((row) => row.estimatedUsd !== null)
       ? 100 * ocr.reduce((sum, row) => sum + (row.estimatedUsd ?? 0), 0) / ocrUniquePagesCompleted
@@ -134,6 +138,7 @@ export class ServerAiMetrics {
       ocrUniquePagesCompleted,
       ocrPageRetries: this.ocrPageRetries,
       ocr100PageEstimatedUsd,
+      ocrCorrectionEstimatedUsd,
     };
   }
 }

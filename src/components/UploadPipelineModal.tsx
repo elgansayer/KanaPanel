@@ -919,7 +919,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
             aria-selected={mode === 'offline'}
             data-testid="upload-tab-offline"
             disabled={uploading}
-            onClick={() => { modeChosenRef.current = true; setMode('offline'); setLocalUploadConsent(false); setAllowCloudFallback(false); setAllowUncertainAiFallback(false); setError(null); }}
+            onClick={() => { modeChosenRef.current = true; setMode('offline'); setLocalUploadConsent(false); setAllowCloudFallback(false); setAllowUncertainAiFallback(false); setAllowTextCorrection(false); setError(null); }}
             className="flex-1 min-h-[48px] px-2 text-sm font-bold border-b-2 inline-flex items-center justify-center gap-1.5 en:whitespace-nowrap"
             style={{
               borderBottomColor: mode === 'offline' ? 'var(--reader-accent)' : 'transparent',

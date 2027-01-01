@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { MoreHorizontal, Plus, Search, Trash2 } from 'lucide-react';
 import { ComicDetails } from '../components/ComicDetails';
 import { ConfirmButton } from '../components/ConfirmButton';
@@ -52,6 +52,14 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   const pageKey = JSON.stringify([filter.words, filter.languages, filter.tags, filter.collection]);
   const mine = filter.found.filter((s) => !s.is_gallery);
   const free = readersLanguageFirst(filter.found.filter((s) => s.is_gallery), readerLanguage);
+
+  useEffect(() => {
+    const available = new Set(seriesList.map((series) => series.series_slug));
+    setTextMatches((matches) => {
+      const next = matches.filter((match) => available.has(match.seriesSlug));
+      return next.length === matches.length ? matches : next;
+    });
+  }, [seriesList]);
 
   const remove = async (slug: string) => {
     setError(null);
