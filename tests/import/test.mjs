@@ -90,10 +90,30 @@ try {
   assert.equal(await dialog.getByRole('button', { name: 'Choose comic files', exact: true }).count(), 1);
   await picker.setInputFiles(broken);
   await dialog.getByRole('alert').filter({ hasText: /readable .zip file/ }).waitFor();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached' });
+  const linkedComic = 'https://comics.example/a-reading-day.cbz';
+  const linkedPage = await sharp(picture).flip().webp().toBuffer();
+  await page.route(linkedComic, (route) => route.fulfill({
+    contentType: 'application/zip', headers: { 'Access-Control-Allow-Origin': '*' },
+    body: Buffer.from(zipSync({ 'page_001.webp': linkedPage })),
+  }));
+  await open();
+  await dialog.getByText('Unfinished imports are ready for review.').waitFor();
+  await dialog.getByText('Add from a link').click();
+  await dialog.locator('input[type=url]').fill(linkedComic);
+  await dialog.getByRole('button', { name: 'Read this link' }).click();
+  await dialog.getByText('1 chapter found').waitFor();
+  await dialog.getByRole('button', { name: 'Add comic', exact: true }).click();
+  await dialog.waitFor({ state: 'detached' });
+  await page.getByTestId('open-chapters-btn').waitFor();
+  await page.getByRole('button', { name: 'My comics', exact: true }).filter({ visible: true }).first().click();
+  await open();
+  await dialog.getByRole('alert').filter({ hasText: /readable .zip file/ }).waitFor();
   await dialog.getByRole('button', { name: 'Skip', exact: true }).click();
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached' });
-  step('malformed archives expose an accessible error');
+  step('a direct link opens the single ready comic and keeps a failed draft with its accessible error');
 
   await open();
   await picker.setInputFiles([pdf, cbz, epub, processed, loose, zipped]);

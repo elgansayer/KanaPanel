@@ -323,7 +323,7 @@ export function UploadPipelineModal({
   function save(ids: number[], approvedAi: readonly number[] = []) {
     const approved = new Set(approvedAi);
     setAiConsent(null);
-    const open = queue.items.length === 1;
+    const open = ids.length === 1 && !queue.items.some((item) => item.state === 'ready' && item.selected && item.id !== ids[0]);
     queue.save(ids, async (item, { signal, progress: itemProgress, complete }) => {
       const currentLibrary = [...visibleLibrary.current, ...recent.current.filter((comic) =>
         !visibleLibrary.current.some((entry) => entry.series_slug === comic.series_slug))];
