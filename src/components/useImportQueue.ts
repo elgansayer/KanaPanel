@@ -18,7 +18,7 @@ export interface ImportItem extends ImportSource, ImportDraft {
 type SaveItem = (item: ImportItem, operation: {
   signal: AbortSignal;
   progress: (done: number, total: number) => void;
-  complete: () => Promise<void>;
+  complete: (options?: { remove?: boolean }) => Promise<void>;
 }) => Promise<void | 'review'>;
 
 export function coverDataUrl(cover: Blob): Promise<string> {
@@ -190,12 +190,16 @@ export function useImportQueue(library: readonly LibraryIdentificationEntry[] = 
     if (!item) return writeNext();
     patch(id, { state: 'saving', error: undefined, progress: undefined });
     let completion: Promise<void> | undefined;
-    const complete = () => {
+    const complete = (options?: { remove?: boolean }) => {
       if (!completion) {
-        if (writes.current === run) {
+        if (writes.current === run && !options?.remove) {
           patch(id, { state: 'saved', selected: false, files: [], progress: undefined });
           completion = durableWrites.current;
         } else {
+          if (writes.current === run) {
+            update((previous) => previous.filter((entry) => entry.id !== id), false);
+            setActiveId((selected) => selected === id ? current.current.find((entry) => entry.state === 'ready')?.id : selected);
+          }
           completion = persist({ ...item, state: 'saved' });
         }
       }
