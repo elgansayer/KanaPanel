@@ -1,5 +1,7 @@
 import type { SeriesEntry } from '../types/reader';
 import { msg, t } from '../i18n/messages';
+import { cleanLanguage } from './languages';
+import { languageLabel } from '../i18n/languageNames';
 
 const names: Record<string, string> = {
   cats: msg('Cats'),
@@ -19,11 +21,31 @@ const names: Record<string, string> = {
 };
 
 export const COMIC_TAGS: readonly string[] = Object.keys(names);
-export const tagLabel = (code: string): string => t(names[code]);
+export const languageTag = (code: unknown): string | undefined => {
+  const language = cleanLanguage(code);
+  return language ? `language:${language}` : undefined;
+};
+export const uploadLanguageTags = (code: unknown): string[] => {
+  const tag = languageTag(code);
+  return tag ? [tag] : [];
+};
+export const autoUploadTags = (tags: unknown, suggestions: unknown, language: unknown): string[] =>
+  cleanTags([
+    ...(Array.isArray(tags) ? tags : []),
+    ...(Array.isArray(suggestions) ? suggestions : []),
+    ...uploadLanguageTags(language),
+  ]);
+
+export const tagLabel = (code: string): string => {
+  if (code.startsWith('language:')) return t('Language: {language}', { language: languageLabel(code.slice('language:'.length)) });
+  return names[code] ? t(names[code]) : code;
+};
 
 export function cleanTags(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
-  return [...new Set(value.filter((id): id is string => COMIC_TAGS.includes(id)))];
+  return [...new Set(value.filter((id): id is string =>
+    typeof id === 'string' && (COMIC_TAGS.includes(id) || languageTag(id.slice('language:'.length)) === id)
+  ))];
 }
 
 // The same reading order applies to each translation. Start with greetings and counting.
