@@ -63,12 +63,12 @@ async function open(name) {
   });
   const page = await context.newPage();
   page.on('request', (request) => { if (request.method() === 'POST' && request.url().includes('/api/upload/')) uploads.push(request.url()); });
-  await page.goto(`${site}/app`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+  await page.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
   const signIn = page.getByTestId('gate-sign-in');
   await signIn.click({ timeout: 60_000 });
   await page.getByTestId('account-btn').waitFor();
-  await page.goto(`${site}/app/comics`);
   await page.getByTestId('open-upload-pipeline-btn').waitFor();
+  assert.equal(new URL(page.url()).pathname, '/app/comics');
   return { page, context };
 }
 
@@ -185,6 +185,7 @@ try {
   assert.equal(JSON.parse(replacement.identification.stringValue).editionPreference.previousSlug, slug);
   assert.equal(replacement.originalAuthor.stringValue, 'Reader correction');
   assert.notEqual(replacement.manifestUrl.stringValue, unchanged.manifestUrl.stringValue);
+  await history.scrollIntoViewIfNeeded();
   await capture(accountCopy.page, 'earlier-editions');
   await history.getByTestId('restore-earlier-edition').click();
   await history.getByTestId('restore-earlier-edition').waitFor({ state: 'detached' });
@@ -198,6 +199,7 @@ try {
 
   const changed = await open('library-other');
   assert.equal(await changed.page.getByTestId('library-series').count(), 0, 'a different account cannot see private metadata');
+  await upload(changed.page, archive(8), true);
   const before = uploads.length;
   await upload(changed.page, archive(7), false);
   assert.equal(uploads.length, before, 'storing in this browser does not upload the comic');
@@ -215,6 +217,39 @@ try {
   assert.equal(await changed.page.locator('img[src^="blob:"]').first().evaluate((image) => image.complete && image.naturalWidth > 0), true);
   await capture(changed.page, 'offline');
   console.log('ok - a comic saved in this browser opens from disk after reload');
+  await changed.context.setOffline(false);
+  const localFiles = await changed.page.evaluate(async (title) => {
+    const { auth } = await import('/src/firebase.ts');
+    const { findDeviceComics } = await import('/src/native/comicStore.ts');
+    const { readBrowserComicFile } = await import('/src/native/browserComicFiles.ts');
+    const { series, manifests } = await findDeviceComics(auth.currentUser.uid);
+    const comic = series.find((entry) => entry.english_title === title);
+    const chapterUrl = manifests.get(comic.series_slug).chapters[0].data_url;
+    const chapter = JSON.parse(await (await readBrowserComicFile(chapterUrl)).text());
+    return [comic.manifest_url, chapterUrl, chapter.panels[0].image_url];
+  }, titleOf(7));
+  assert.ok(localFiles.every((url) => url.startsWith('/device/')));
+  await changed.page.getByTestId('account-btn').click();
+  await changed.page.getByRole('button', { name: 'Account and privacy' }).click();
+  const privacy = changed.page.getByTestId('account-legal-modal');
+  await privacy.getByTestId('clear-local-profile-btn').click();
+  await privacy.getByTestId('clear-local-profile-btn-yes').click();
+  await privacy.getByTestId('clear-local-status').getByText('This device is cleared.').waitFor();
+  await changed.page.goto(`${site}/app/comics`);
+  await changed.page.getByTestId('open-upload-pipeline-btn').waitFor();
+  await changed.page.getByText(titleOf(8), { exact: true }).first().waitFor();
+  assert.equal(await changed.page.getByText(titleOf(7), { exact: true }).count(), 0);
+  const cleared = await changed.page.evaluate(async (previousUrls) => {
+    const { auth } = await import('/src/firebase.ts');
+    const { findDeviceComics } = await import('/src/native/comicStore.ts');
+    const { readBrowserComicFile } = await import('/src/native/browserComicFiles.ts');
+    const { series } = await findDeviceComics(auth.currentUser.uid);
+    const filesPresent = await Promise.all(previousUrls.map((url) => readBrowserComicFile(url).then(() => true, () => false)));
+    return { manifestCount: series.length, filesPresent };
+  }, localFiles);
+  assert.deepEqual(cleared, { manifestCount: 0, filesPresent: [false, false, false] });
+  console.log('ok - clearing this browser removes local comics and files across reloads, and keeps the account library');
+
 } catch (error) {
   console.error(log);
   for (const context of browser.contexts()) for (const page of context.pages()) {

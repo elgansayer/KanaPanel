@@ -72,7 +72,6 @@ const comics = async (tab, restart = false) => {
 };
 const readFreeComic = async (tab) => {
   await comics(tab);
-  await tab.getByTestId('comic-filter-toggle').click();
   await tab.getByTestId('comic-language-picker').selectOption('*');
   await tab.getByTestId('comic-language-picker').selectOption('ja');
   // Searching also lists the current comic, which otherwise moves to Continue reading.

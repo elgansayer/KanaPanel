@@ -3731,7 +3731,7 @@ export default function App() {
 
   // Whole pages are too small to read on a phone, so they are cut as soon as a chapter opens
   useEffect(() => {
-    if (readingDirection === 'vertical') return;
+    if (activeView !== 'reader' || readingDirection === 'vertical') return;
     if (!chapterData || chapterData.chapter_id !== currentChapterId || splittingPanels || chapterConverting) return;
     if (chapterDataSlug !== (activeSeries?.series_slug || 'default')) return; // Still the comic that was open before
     const onDevice = chapterData.panels[0]?.image_url.startsWith(DEVICE_PREFIX);
@@ -3742,7 +3742,7 @@ export default function App() {
     if (autoCutRef.current.has(openChapterRef.current) || findWholePageIndexes(chapterData.panels).size === 0) return;
     autoCutRef.current.add(openChapterRef.current);
     void handleSplitCurrentChapterPanels(true);
-  }, [chapterData, chapterDataSlug, activeSeries, currentChapterId, splittingPanels, chapterConverting, user, profileReady, activeProfileId, readingDirection, handleSplitCurrentChapterPanels]);
+  }, [chapterData, chapterDataSlug, activeSeries, currentChapterId, splittingPanels, chapterConverting, user, profileReady, activeProfileId, activeView, readingDirection, handleSplitCurrentChapterPanels]);
 
   // Panels that were cut without AI follow the reader's choice at once
   useEffect(() => {
@@ -3965,10 +3965,12 @@ export default function App() {
   );
 
   const handleComicSaved = useCallback(
-    async (comic: SavedComic, uploadToAccount = true, open = true, signal?: AbortSignal, beforeOpen?: () => Promise<void>) => {
+    async (comic: SavedComic, uploadToAccount = true, open = true, signal?: AbortSignal, beforeOpen?: () => Promise<void>,
+      requireAccountSync = false) => {
       const uid = user?.uid ?? null;
       const verify = () => assertFirebaseAccount(uid, signal);
       verify();
+      if (requireAccountSync && (!user || !profileReady)) throw new Error(t('Upload failed.'));
       const { manifest: savedManifest, chapter } = comic;
       const previous = [...cloudSeries, ...customSeries].find((s) => s.series_slug === comic.series.series_slug);
       const profileAtStart = activeProfileId;
@@ -4031,7 +4033,7 @@ export default function App() {
             data_url: item.data_url,
             source_uri: item.source_uri,
             has_spaced_kana: item.panels.some((panel) => panel.dialogues.length > 0),
-          })), undefined, Boolean(series.identification?.editionPreference), signal);
+          })), undefined, requireAccountSync || Boolean(series.identification?.editionPreference), signal);
           verify();
           setCloudSeries((previous) => [
             ...previous.filter((item) => item.series_slug !== series.series_slug),
@@ -4040,6 +4042,7 @@ export default function App() {
         } catch (error) {
           verify();
           console.warn('Comic account upload failed:', error);
+          if (requireAccountSync) throw new Error(t('The pages uploaded, but account sync did not finish. Retry to finish saving.'));
           setActionNotice({ message: t('Upload failed.') });
         }
       }
@@ -4280,6 +4283,11 @@ export default function App() {
 
   const handleClearLocalProfileData = useCallback(async () => {
     const profileToClear = activeProfileId;
+    const uid = user?.uid ?? null;
+    assertFirebaseAccount(uid);
+    if (hydratedProfileIdRef.current !== profileToClear || normalizeProfileId(uid) !== profileToClear) {
+      throw new Error(t('This device could not be cleared. Try again.'));
+    }
     setIsUploadModalOpen(false);
     clearProfileStorage(window.localStorage, profileToClear, PROFILE_STORAGE_KEYS);
     forgetAllUnsavedConversions(profileToClear);
@@ -4287,8 +4295,8 @@ export default function App() {
     clearMakers();
     await clearImportDrafts(user?.uid ?? GUEST_PROFILE_ID).catch(() => {});
     await clearProfileCaches(profileToClear);
-    if (isNativeApp) await deleteProfileComics(profileToClear);
-    if (hydratedProfileIdRef.current !== profileToClear || (auth.currentUser?.uid ?? null) !== (user?.uid ?? null)) return;
+    await deleteProfileComics(profileToClear);
+    if (hydratedProfileIdRef.current !== profileToClear || (auth.currentUser?.uid ?? null) !== uid) return;
     setCustomSeries([]);
     setCustomChaptersBySeries({});
     setLocalIslandItems([]);
@@ -4311,9 +4319,11 @@ export default function App() {
     // A reading place that still waits to be saved would come back after the deletion
     progressQueue.current.reset();
     setIsUploadModalOpen(false);
+    assertFirebaseAccount(uid);
     // 2. Delete uploaded comics and all user-owned Firestore documents while still authenticated
     try {
       await deleteAllUploadedComicFiles();
+      assertFirebaseAccount(uid);
       await deleteAllUserCloudData(uid);
     } catch (err) {
       console.error('Account deletion stopped:', err);
@@ -4323,8 +4333,9 @@ export default function App() {
     clearProfileStorage(window.localStorage, uid, PROFILE_STORAGE_KEYS);
     await clearImportDrafts(uid).catch(() => {});
     await clearProfileCaches(uid);
-    if (isNativeApp) await deleteProfileComics(uid);
+    await deleteProfileComics(uid);
     // 4. Permanently delete the Firebase Auth account
+    assertFirebaseAccount(uid);
     if (!STORE_BUILD) window.sessionStorage.setItem(ACCOUNT_DELETED_KEY, '1');
     try {
       await deleteCurrentAuthUser();
