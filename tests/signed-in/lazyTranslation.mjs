@@ -10,15 +10,14 @@ const slug = 'test-comic';
 const base = `data/processed/${slug}`;
 const gallery = 'public/gallery/free-lost-hat-ja';
 
-const chapters = [1, 2, 3].map((number) => {
+const chapters = [1, 2].map((number) => {
   const chapterId = `chapter_000${number}`;
   const title = `Chapter ${number}`;
   const directory = `${base}/${chapterId}`;
   fs.mkdirSync(directory, { recursive: true });
   const panels = [1, 2].map((page) => {
     const file = `page_00${page}.webp`;
-    const picture = number === 3 ? page : 2 * (number - 1) + page;
-    fs.copyFileSync(`${gallery}/panel_${picture}.webp`, `${directory}/${file}`);
+    fs.copyFileSync(`${gallery}/panel_${2 * (number - 1) + page}.webp`, `${directory}/${file}`);
     return {
       panel_id: `${chapterId}_p${page}`,
       page_number: page,
@@ -41,7 +40,7 @@ const names = {
 fs.writeFileSync(`${base}/manifest.json`, JSON.stringify({ ...names, source_url: '', chapters }));
 fs.writeFileSync('data/processed/library.json', JSON.stringify({
   default_series: slug,
-  series: [{ ...names, source_site: 'test', start_url: '', manifest_url: `/${base}/manifest.json`, chapter_count: chapters.length }],
+  series: [{ ...names, source_site: 'test', start_url: '', manifest_url: `/${base}/manifest.json`, chapter_count: 2 }],
 }));
 fs.writeFileSync('.env', 'GEMINI_API_KEY=server-test-key-000000000000\nGOOGLE_GEMINI_BASE_URL=http://127.0.0.1:9\n');
 
@@ -72,16 +71,26 @@ try {
   await context.addInitScript(() => localStorage.setItem('test_reader', 'lazy-translation'));
   const tab = await context.newPage();
   const requests = [];
-  const error = 'The translation did not work. Please try again.';
-  let failNextTranslation = false;
+  const targets = [];
+  let failFirstFrench = true;
+  let failEditedFrench = true;
+  const serviceError = 'The translation service is not available.';
+  const pendingFrench = Promise.withResolvers();
   await tab.route('**/api/translate/lines', async (route) => {
-    const { lines } = route.request().postDataJSON();
+    const { lines, target } = route.request().postDataJSON();
     requests.push(lines);
-    if (failNextTranslation) {
-      failNextTranslation = false;
-      await route.fulfill({ status: 502, json: { error } });
+    targets.push(target);
+    if (target === 'fr' && lines.includes('2話の1番。') && failFirstFrench) {
+      failFirstFrench = false;
+      await route.fulfill({ status: 503 });
       return;
     }
+    if (target === 'fr' && lines.includes('直した文。') && failEditedFrench) {
+      failEditedFrench = false;
+      await route.fulfill({ status: 503, json: { error: serviceError } });
+      return;
+    }
+    if (target === 'fr' && lines.includes('2話の2番。')) await pendingFrench.promise;
     await route.fulfill({ json: { translations: lines.map((line) => `Translated ${line}`) } });
   });
   await tab.goto(`${site}/app`);
@@ -92,6 +101,9 @@ try {
     setComicPreference(localStorage, auth.currentUser.uid, 'test-comic', { showTranslation: true });
   });
   await tab.getByTestId('account-btn').waitFor();
+  await tab.getByTestId('dialogue-text').first().waitFor();
+  assert.equal(await tab.getByTestId('dialogue-translation-toggle').count(), 0, 'original only has no translation controls');
+  assert.deepEqual(requests, []);
   await tab.reload();
   await tab.getByText('Translated 1話の1番。', { exact: true }).waitFor();
   assert.deepEqual(requests, [['1話の1番。', '1話の2番。']]);
@@ -123,24 +135,77 @@ try {
   assert.equal(requests.length, 2);
   console.log('ok - translation waits for the current chapter and warms the next only near the end, using its cache on open');
 
-  await tab.getByRole('button', { name: 'Options', exact: true }).first().click();
-  const options = tab.getByTestId('options-window');
+  // Choose another reading language so the hide-until-tapped mode must fetch just the tapped line.
+  const options = tab.locator('aside').filter({ has: tab.getByRole('heading', { name: 'Options', exact: true }) });
   await options.getByTestId('options-translation').click();
   await options.getByTestId('hide-translation-until-tapped').click();
-  await options.getByRole('button', { name: 'Close', exact: true }).click();
-  await options.waitFor({ state: 'detached' });
-  await tab.getByTestId('open-chapters-btn').click();
-  await tab.getByTestId('chapter-drawer').getByRole('button', { name: /^Chapter 3/ }).click();
-  const reveal = tab.getByTestId('dialogue-translation-toggle').first();
-  failNextTranslation = true;
-  await reveal.click();
-  const message = tab.getByRole('alert').filter({ hasText: error });
-  await message.waitFor();
-  await reveal.click();
-  await tab.getByText('Translated 3話の1番。', { exact: true }).waitFor();
-  await message.waitFor({ state: 'detached' });
-  assert.deepEqual(requests.slice(2), [['3話の1番。'], ['3話の1番。']]);
-  console.log('ok - revealing a line shows the translation service error and lets the reader retry successfully');
+  await options.getByTestId('reader-language').selectOption('fr');
+  await tab.locator('html[lang="fr"]').waitFor({ state: 'attached' });
+  await options.getByTestId('menus-in-english').click();
+  await tab.locator('html[lang="en"]').waitFor({ state: 'attached' });
+  await tab.locator('aside').getByTestId('options-back').click();
+
+  const first = tab.locator('[data-panel-id="chapter_0002_p1"]');
+  const second = tab.locator('[data-panel-id="chapter_0002_p2"]');
+  const firstTranslation = first.getByTestId('dialogue-translation-toggle');
+  const secondTranslation = second.getByTestId('dialogue-translation-toggle');
+  await firstTranslation.waitFor();
+  assert.equal(await firstTranslation.getAttribute('aria-expanded'), 'false');
+  assert.equal(await secondTranslation.getAttribute('aria-expanded'), 'false');
+  assert.equal(requests.length, 2, 'hidden translations do not start a batch');
+  await firstTranslation.press('Enter');
+  const firstText = first.getByTestId('dialogue-translation');
+  await firstText.waitFor();
+  assert.equal(await firstText.getAttribute('lang'), 'en', 'an unavailable translation falls back to bundled text');
+  await firstTranslation.press('Enter');
+  await firstText.waitFor({ state: 'detached' });
+  await firstTranslation.press('Enter');
+  await firstText.and(first.locator('[lang="fr"]')).waitFor();
+  assert.equal(await firstTranslation.getAttribute('aria-expanded'), 'true');
+  assert.equal(await first.getByTestId('dialogue-translation').getAttribute('lang'), 'fr');
+  assert.equal(await firstTranslation.evaluate((button) => document.activeElement === button), true);
+  assert.equal(await second.getByTestId('dialogue-translation').count(), 0);
+  assert.deepEqual(requests.at(-1), ['2話の1番。']);
+  assert.equal(targets.at(-1), 'fr');
+
+  await tab.getByTestId('reader-mode-panel-lab').click();
+  await tab.getByTestId('panel-focus-lab').waitFor();
+  assert.equal(await counter(), '1/2');
+  const openText = tab.getByTestId('panel-lab-text-toggle-btn');
+  if (await openText.isVisible()) await openText.click();
+  const labTranslation = tab.getByTestId('panel-lab-dialogue-translation-toggle');
+  await tab.getByTestId('panel-lab-dialogue-translation').waitFor();
+  assert.equal(await labTranslation.getAttribute('aria-expanded'), 'true');
+  await labTranslation.click();
+  assert.equal(await labTranslation.getAttribute('aria-expanded'), 'false');
+  await tab.getByTestId('panel-lab-next-btn').click();
+  assert.equal(await counter(), '2/2');
+  assert.equal(await labTranslation.getAttribute('aria-expanded'), 'false');
+  try {
+    const requested = tab.waitForRequest((request) => request.url().endsWith('/api/translate/lines') &&
+      request.postDataJSON().lines.includes('2話の2番。'));
+    await labTranslation.click();
+    await requested;
+    await tab.getByTestId('panel-lab-edit-btn').click();
+    await tab.getByTestId('dialogue-editor-text').fill('直した文。');
+    await tab.getByTestId('dialogue-editor-save').click();
+    await tab.getByTestId('dialogue-editor').waitFor({ state: 'detached' });
+    pendingFrench.resolve();
+    await labTranslation.and(tab.locator('[aria-busy="false"]')).waitFor();
+    assert.equal(await labTranslation.getAttribute('aria-expanded'), 'false', 'an old reply cannot reveal an edited line');
+    assert.equal(await tab.getByTestId('panel-lab-dialogue-translation').count(), 0);
+    await labTranslation.click();
+    const failure = tab.getByRole('alert').filter({ hasText: serviceError });
+    await failure.waitFor();
+    await labTranslation.click();
+    await tab.getByTestId('panel-lab-dialogue-translation').waitFor();
+    await failure.waitFor({ state: 'detached' });
+    assert.deepEqual(requests.slice(-2), [['直した文。'], ['直した文。']]);
+  } finally {
+    pendingFrench.resolve();
+  }
+  assert.deepEqual(targets, ['en', 'en', 'fr', 'fr', 'fr', 'fr', 'fr']);
+  console.log('ok - Scroll and Panel Lab share per-sentence reveals, with keyboard activation, translation fallback, stale-reply protection and service error recovery');
 
   const downloadContext = await browser.newContext({ locale: 'en-GB', serviceWorkers: 'block' });
   const downloadTab = await downloadContext.newPage();
