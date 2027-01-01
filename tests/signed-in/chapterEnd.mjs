@@ -489,6 +489,7 @@ try {
     const { context, tab } = await newPage('gallery');
     await signInAndOpen(tab);
     await tab.goto(`${site}/app/comics`);
+    await tab.getByTestId('comic-filter-toggle').click();
     await tab.getByTestId('comic-language-picker').selectOption('*');
     await tab.getByTestId('comic-language-picker').selectOption('ja');
     await openGalleryComic(tab, 'free-lost-hat-ja');

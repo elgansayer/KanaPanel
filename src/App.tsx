@@ -400,19 +400,6 @@ function rememberProgressRevision(profileId: string, record: SeriesProgressRecor
     JSON.stringify({ ...saved, [record.seriesSlug]: revision }));
 }
 
-/** The place saved in the account, or the one on this device if the reader went on without a connection. */
-function newestPlace(profileId: string, cloud: SeriesProgressRecord): SeriesProgressRecord {
-  const here = loadSavedProgress(profileId);
-  if (here?.seriesSlug !== cloud.seriesSlug || here.updatedAt <= (cloud.updatedAt ?? 0)) return cloud;
-  return {
-    ...cloud,
-    lastChapterId: here.chapterId,
-    scrollY: here.scrollY,
-    panelId: here.panelId,
-    panelNumber: here.panelNumber,
-  };
-}
-
 function loadLocalReadMap(profileId: string, key = READ_CHAPTERS_STORAGE_KEY): Record<string, SeriesProgressRecord> {
   try {
     const raw = readScopedStorage(window.localStorage, key, profileId);
@@ -981,12 +968,18 @@ export default function App() {
   const placeFromAccount = useCallback((profileId: string, cloud: SeriesProgressRecord): SeriesProgressRecord => {
     // An offline place can survive a reload if the account is still at the revision it was based on.
     const saved = loadSavedProgress(profileId);
-    const pendingOffline = saved?.seriesSlug === cloud.seriesSlug &&
-      saved.offlineBaseRevision === progressRevision(cloud);
-    const place = (pendingOffline || locallyEditedProgressSlugsRef.current.has(cloud.seriesSlug)) &&
-      !conflictedProgressSlugsRef.current.has(cloud.seriesSlug)
-      ? newestPlace(profileId, cloud)
-      : cloud;
+    const sameComic = saved?.seriesSlug === cloud.seriesSlug;
+    const canUseLocal = sameComic && !conflictedProgressSlugsRef.current.has(cloud.seriesSlug) && (
+      saved.offlineBaseRevision === progressRevision(cloud) ||
+      (locallyEditedProgressSlugsRef.current.has(cloud.seriesSlug) && saved.updatedAt > (cloud.updatedAt ?? 0))
+    );
+    const place = canUseLocal ? {
+      ...cloud,
+      lastChapterId: saved.chapterId,
+      scrollY: saved.scrollY,
+      panelId: saved.panelId,
+      panelNumber: saved.panelNumber,
+    } : cloud;
     const here = localProgressRef.current[cloud.seriesSlug];
     if (place !== cloud || touchedComicRef.current !== cloud.seriesSlug || !here?.lastChapterId) return place;
     if (here.lastChapterId === cloud.lastChapterId && here.panelId === cloud.panelId) return place;

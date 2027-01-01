@@ -74,6 +74,8 @@ const readFreeComic = async (tab) => {
   if (!(await picker.isVisible())) await tab.getByTestId('comic-filter-toggle').click();
   await picker.selectOption('*');
   await picker.selectOption('ja');
+  // Search also includes the current comic, which otherwise moves to Continue reading.
+  await tab.getByRole('searchbox', { name: 'Search comics by title, author or publisher' }).fill('Where Is My Hat?');
   await tab.getByTestId('gallery-card-free-lost-hat-ja').getByRole('button').first().click();
   await tab.getByTestId('gallery-guide-read').click();
   await tab.getByTestId('dialogue-text').first().waitFor();
