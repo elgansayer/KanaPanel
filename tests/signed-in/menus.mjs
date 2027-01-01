@@ -29,7 +29,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/
 
 /** Words that stay as they are in every language. */
 const NAMES =
-  /kanapanel\.com|KanaPanel|Google( Play| Sheets| Colab)?|Colab|Linux|Gemini|OpenAI|ElevenLabs|Azure|Claude|Ollama|LM Studio|VOICEVOX|AivisSpeech|Anki(Droid)?|Tailscale|GitHub|PostHog|Android|Python|Chrome|Safari|Shima Sanpo|Renshuu( Islands)?|Test Reader|Excel|(Shonen )?Jump\+|Kiyohiko Azuma|yotsuba|BIZ UDPGothic|Noto Sans( JP)?|Kore|Zephyr|Puck|Charon|Fenrir|DELETE|Mokuro|HTTPS(?!:)|\d+px|\S+\.(?:py|txt|md|json|webp|kanapanel\.zip)|chapter_XXXX|https?:\S+|\S+@\S+|(?<![a-z])(PDF|ZIP|CBZ|EPUB|CSV|TSV|JSON|WebP|PNG|JPE?G|OCR|TTS|AI|API|URL|USD|MB|PC|UD|EU|Aa)(?![a-z])/gi;
+  /kanapanel\.com|KanaPanel|Google( Play| Sheets| Colab)?|Colab|Linux|Gemini|OpenAI|ElevenLabs|Azure|Claude|Ollama|LM Studio|VOICEVOX|AivisSpeech|Anki(Droid)?|Tailscale|GitHub|PostHog|Android|Python|Chrome|Safari|Shima Sanpo|Renshuu( Islands)?|Test Reader|Excel|(Shonen )?Jump\+|Kiyohiko Azuma|yotsuba|BIZ UDPGothic|Noto Sans( JP)?|Kore|Zephyr|Puck|Charon|Fenrir|DELETE|Mokuro|HTTPS(?!:)|\d+px|\S+\.(?:py|txt|md|json|webp|kanapanel\.zip)|chapter_XXXX|https?:\S+|\S+@\S+|(?<![a-z])(PDF|ZIP|CBZ|EPUB|CSV|TSV|JSON|WebP|PNG|JPE?G|OCR|TTS|IPA|AI|API|URL|USD|MB|PC|UD|EU|Aa)(?![a-z])/gi;
 
 const problems = [];
 
@@ -324,16 +324,40 @@ async function changeLetters() {
         for (const [group, name] of [['Kana reading', 'Above kanji'], ['Word spacing', 'Wide'], ['Word boundaries', 'Underline']]) {
           await options.getByRole('group', { name: group }).getByRole('button', { name, exact: true }).press('Enter');
         }
-        await options.getByRole('slider', { name: 'Pronunciation size' }).fill('31');
+        await options.getByRole('slider', { name: 'Reading aid text size' }).fill('31');
+        await options.getByRole('slider', { name: 'Pitch line thickness' }).fill('5');
+        const romanization = options.getByTestId('show-showRomaji');
+        assert.equal(await romanization.innerText(), 'Rōmaji');
+        assert.equal(await romanization.getAttribute('aria-checked'), 'false');
+        await options.getByTestId('show-showPronunciationGuide').click();
+        await options.getByTestId('show-wordRomaji').click();
         await tab.keyboard.press('Escape');
         await tab.keyboard.press('Escape');
         const rain = line.locator('button').filter({ has: tab.locator('ruby') });
         assert.equal(await rain.locator('rt').innerText(), 'あめ');
         assert.equal(await rain.locator('rt').evaluate(el => getComputedStyle(el).fontSize), '31px');
         assert.equal(await rain.evaluate(el => getComputedStyle(el).textDecorationLine), 'underline');
+        const pitch = tab.getByTestId('pronunciation-guide-inline').locator('polyline').first();
+        assert.equal(await pitch.getAttribute('stroke-width'), '5');
+        assert.equal(await tab.getByTestId('dialogue-romaji').count(), 0);
         await rain.tap();
         await tab.getByTestId('inspect-kana').waitFor();
+        await tab.getByTestId('pronunciation-guide').getByText('Tokyo pitch accent', { exact: true }).waitFor();
+        assert.equal(await tab.getByTestId('inspect-romaji').count(), 0);
         await tab.keyboard.press('Escape');
+      }
+      if (comic === 'zh-Hans' && letters === 'zhuyin') {
+        await tab.getByRole('button', { name: 'Options', exact: true }).first().click();
+        const options = tab.getByRole('dialog');
+        await options.getByTestId('options-text').click();
+        const pinyin = options.getByTestId('show-showRomaji');
+        assert.equal(await pinyin.innerText(), 'Pinyin');
+        await pinyin.click();
+        await tab.keyboard.press('Escape');
+        await tab.keyboard.press('Escape');
+        const aid = tab.getByTestId('dialogue-romaji').first();
+        assert.equal(await aid.getAttribute('lang'), 'zh-Latn');
+        assert.equal(await aid.innerText(), 'ā, xiàyǔ le');
       }
       await line.scrollIntoViewIfNeeded();
       await fits(tab, `letters-${lang}`);

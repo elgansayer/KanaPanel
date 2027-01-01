@@ -77,3 +77,6 @@ change and share it. If you run a changed version as a website, you must offer i
 
 The licence does not cover comics that readers add. The fonts in `site/fonts/` have their own licence, in
 [`site/fonts/LICENCE.txt`](site/fonts/LICENCE.txt).
+
+Japanese pitch accent data is by Uros O. ([Kanjium](https://github.com/mifunetoshiro/kanjium)), under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). A compact copy of the data ships with KanaPanel.

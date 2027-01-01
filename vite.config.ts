@@ -65,10 +65,10 @@ function mobilePlugins(): Plugin[] {
       },
     },
     {
-      // KanaPanel's own free comics and the texts of its menus, the only files of `public/` that the app has
+      // The app includes KanaPanel's free comics, translated menus and third-party data notices.
       name: 'mobile-public-files',
       generateBundle() {
-        for (const dir of ['gallery', 'menus']) {
+        for (const dir of ['gallery', 'menus', 'licenses']) {
           for (const file of fs.readdirSync(`public/${dir}`, { recursive: true, encoding: 'utf8' })) {
             const from = path.join('public', dir, file);
             if (fs.statSync(from).isFile()) this.emitFile({ type: 'asset', fileName: `${dir}/${file}`, source: fs.readFileSync(from) });
@@ -159,7 +159,7 @@ export default defineConfig(({ mode }) => {
           // One file that cannot be loaded stops the whole service worker, and /data needs a sign-in
           // Free comics, menus in other languages and parts of the fonts are saved when they are used, not all of them for every visitor
           globIgnores: ['**/node_modules/**/*', 'data/**', 'gallery/**', 'menus/**', 'assets/{biz-udpgothic,noto-sans-jp,jetbrains-mono}-*', 'play-store-feature-graphic.png'],
-          globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,jpg,webp,json,woff,woff2,bcmap,pfb,ttf,wasm}'],
+          globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,jpg,webp,json,woff,woff2,bcmap,pfb,ttf,wasm}', 'licenses/*.txt'],
           runtimeCaching: [
             {
               urlPattern: /\/menus\/.*/i,

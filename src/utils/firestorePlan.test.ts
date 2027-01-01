@@ -141,6 +141,12 @@ test('hasSettingsChanged detects identical vs modified settings accurately', () 
   assert.equal(hasSettingsChanged(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, panelSwipeNext: 'right' }), true);
   assert.equal(hasSettingsChanged(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, selectableText: true }), true);
   assert.equal(hasSettingsChanged(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, pageFit: 'page' }), true);
+  for (const setting of [
+    'showIpa', 'wordIpa', 'sentenceIpa', 'showPronunciationGuide', 'wordPronunciationGuide', 'sentencePronunciationGuide',
+  ] as const) {
+    assert.equal(hasSettingsChanged(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, [setting]: !DEFAULT_SETTINGS[setting] }), true);
+  }
+  assert.equal(hasSettingsChanged(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, pronunciationStroke: 4 }), true);
   assert.equal(hasSettingsChanged(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, fontWeight: 700 }), true);
   assert.equal(hasSettingsChanged(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, wordTypeColours: { noun: 'green' } }), true);
   assert.equal(hasSettingsChanged(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, wordTypeColours: {} }), false);
