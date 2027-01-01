@@ -208,7 +208,7 @@ import {
 } from './utils/japaneseLanguage';
 import {
   lineLanguage,
-  linePronunciation,
+  lineRomanization,
   lineToSave,
   lineTranslation,
   mainLanguage,
@@ -4918,7 +4918,7 @@ export default function App() {
         kind: 'sentence',
         kana: lineToSave(dialogue),
         originalJp: dialogue.original_jp,
-        romaji: linePronunciation(dialogue),
+        romaji: lineRomanization(dialogue),
         studyText: dialogue.original_jp || dialogue.spaced_kana,
         dialogue,
         pronunciation: dialogue.pronunciation,

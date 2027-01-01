@@ -509,7 +509,7 @@ try {
   await shot(phone, 'menu');
   await phone.getByRole('button', { name: 'Close menu' }).tap();
   await phone.getByTestId('panel-lab-display').tap();
-  await phone.getByRole('dialog').getByText('Text Size').waitFor();
+  await phone.getByRole('dialog').getByRole('slider', { name: 'Text size', exact: true }).waitFor();
   await phone.waitForTimeout(300);
   await shot(phone, 'text-options');
   // Switches keep the focus, and Tab stays in the window
@@ -528,7 +528,7 @@ try {
     assert.ok(i < 59, 'Tab comes round to Close again');
   }
   await phone.keyboard.press('Escape');
-  await phone.getByText('Text Size').waitFor({ state: 'hidden' });
+  await phone.getByRole('slider', { name: 'Text size', exact: true }).waitFor({ state: 'hidden' });
   assert.equal(await focused(phone), 'panel-lab-display', 'closing gives the focus back');
   assert.equal(await phone.evaluate(() => document.getElementById('root').inert), false);
   await dialogueText(phone).waitFor();
@@ -1109,7 +1109,7 @@ try {
   await phone.getByRole('button', { name: 'Options', exact: true }).click();
   await fitsPage('options');
   await openPage(phone, 'text');
-  await phone.getByRole('dialog').getByText('Text Size').waitFor();
+  await phone.getByRole('dialog').getByRole('slider', { name: 'Text size', exact: true }).waitFor();
   await fitsPage('text-options');
   for (const page of ['colours', 'panels', 'voice']) {
     await openPage(phone, page);

@@ -50,7 +50,7 @@ export function renderNotFoundHtml(): string {
 export function renderPrivacyPolicyHtml(): string {
   return renderLegalLayout(
     'Privacy Policy',
-    'Last updated: 29 December 2026 · For the KanaPanel website at kanapanel.com, made by Elgan Sayer.',
+    'Last updated: 1 January 2027 · For the KanaPanel website at kanapanel.com, made by Elgan Sayer.',
     `
     <section class="card">
       <strong>Summary:</strong> KanaPanel is an open-source comic reader for accessibility and language study. We collect only the minimum account and study data needed to sync your reading progress, vocabulary cards, and comic uploads. We never sell personal data and never display ads.
@@ -66,6 +66,7 @@ export function renderPrivacyPolicyHtml(): string {
       <li><strong>Cloud AI Processing Allowance &amp; Purchases:</strong> We track your Cloud AI comic processing credit balance (1 free conversion + optional one-time top-up packs), stored with a code made from your Google account ID with a secret key, and verified Stripe purchase transaction IDs to fulfill credits and prevent duplicate billing. Payment card numbers are handled exclusively by Stripe and are never seen or stored by KanaPanel.</li>
       <li><strong>Background conversion:</strong> If you choose this option, your page images wait in a private job on our server and go to Google Gemini in a batch. We remove staged images when the job ends, expires after two days or you delete your account. We request deletion of the Gemini batch when the job ends or you delete your account. The finished comic is kept like other uploads, and the result stays in the background list until you save it or delete your account.</li>
       <li><strong>Offline dictionaries and comics.</strong> A dictionary download requests a language pack using your KanaPanel session. It includes no comic text. Words found in the downloaded dictionary stay on your device. When you use KanaPanel for an online word lookup, our server can check a dictionary before contacting Google Gemini. You can save and remove offline copies of comic chapter images and study text on your device.</li>
+      <li><strong>Pronunciation practice (optional).</strong> You can give the web reader microphone access to record yourself and listen back. The recording stays in your browser's memory until you close the practice view or replace the recording. KanaPanel sends no recording anywhere and saves no recording to your device or account.</li>
       <li><strong>Your Own Keys (Optional):</strong> If you use your own key for Google Gemini, OpenAI, Anthropic, OpenRouter, Mistral, DeepSeek, Groq, xAI, ElevenLabs or Microsoft Azure, it is kept in your browser and removed when you sign out. For voices and translations, your browser sends the key and the text straight to that company, under its terms. Only a Gemini key also reaches our server, with the comics you convert; it is passed on to Google, and never saved or logged by us.</li>
       <li><strong>Your Own Computer or Device (Optional):</strong> You can choose the voice or translator of your device, or a program such as VOICEVOX or Ollama at an address you enter. The text then goes only there, not to us. These choices are kept on your device.</li>
     </ul>
