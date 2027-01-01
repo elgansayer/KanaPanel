@@ -96,9 +96,9 @@ import {
   getCachedChapter,
   getCachedChaptersForSeries,
   getCachedChapterSync,
+  getCachedInspectionTranslation,
   getCachedManifest,
   getCachedManifestSync,
-  getCachedWordTranslation,
   hasCachedWordTranslation,
   loadBootSnapshot,
   saveBootSnapshot,
@@ -4936,10 +4936,9 @@ export default function App() {
       });
     };
 
-    // Identical words never translate twice, whatever sentence they are in
     const cachedHit =
       target.kind === 'word' && !again
-        ? getCachedWordTranslation(wordCacheKey(target.kana, target.lang, target.translationLang))
+        ? getCachedInspectionTranslation(target.kana, target.studyText, target.lang, target.translationLang)
         : null;
     if (cachedHit) {
       showResult(cachedHit);
@@ -5092,8 +5091,8 @@ export default function App() {
     setActionNotice(null);
     if (inspectionTarget?.translationRequiresAuth) {
       if (inspectionTarget.kind === 'word') {
-        const { kana, lang, translationLang } = inspectionTarget;
-        const cached = getCachedWordTranslation(wordCacheKey(kana, lang, translationLang));
+        const { kana, studyText, lang, translationLang } = inspectionTarget;
+        const cached = getCachedInspectionTranslation(kana, studyText, lang, translationLang);
         const dictHit = lang === JAPANESE && translationLang === ENGLISH ? lookupWordGloss(kana) : { gloss: '', kanji: '' };
         const resolved = cached?.translation || dictHit.gloss || '';
         if (resolved) {
@@ -5103,6 +5102,9 @@ export default function App() {
                   ...prev,
                   translation: resolved,
                   originalJp: cached?.kanji || dictHit.kanji || prev.originalJp,
+                  romaji: cached?.reading || prev.romaji,
+                  googleTranslate: cached?.googleTranslate,
+                  dictionary: cached?.dictionary,
                   translating: false,
                   translationError: undefined,
                   translationRequiresAuth: false,
@@ -5153,6 +5155,7 @@ export default function App() {
 
   const handleInspectWord = useCallback(
     (word: LineWord, dialogue: DialogueEntry) => {
+      ++wordTranslateReqRef.current;
       count('feature used', { feature: 'word' });
       const lang = lineLanguage(dialogue);
       const translationLang = settings.readerLanguage;
@@ -5185,9 +5188,8 @@ export default function App() {
       }
 
       checkIslandSavedOnDemand('word', word.kana, lang);
-      // Look up by normalized word ONLY (independent of sentence) so identical words never translate twice
       const cacheKey = wordCacheKey(word.kana, lang, translationLang);
-      let known = getCachedWordTranslation(cacheKey);
+      let known = getCachedInspectionTranslation(word.kana, target.studyText, lang, translationLang);
       // The words that comics and the app come with are explained in English
       if (!known && word.gloss && translationLang === ENGLISH) {
         known = { translation: word.gloss, kanji: word.surface || '' };
@@ -5199,6 +5201,8 @@ export default function App() {
             translation: known.translation,
             originalJp: known.kanji || target.originalJp,
             romaji: known.reading || target.romaji,
+            googleTranslate: known.googleTranslate,
+            dictionary: known.dictionary,
           }
         : { ...target, translating: true };
       setInspectionTarget(nextTarget);
