@@ -51,7 +51,7 @@ export function WordBoundaryEditor({ line, onSave }: WordBoundaryEditorProps) {
                 key={part.start}
                 type="button"
                 aria-pressed={part.start === selectedStart}
-                className="button min-h-[44px] min-w-[44px] rounded-lg px-2"
+                className={`button min-h-[44px] min-w-[44px] max-w-full rounded-lg px-2 [overflow-wrap:anywhere] ${part.start === selectedStart ? 'button-main' : ''}`}
                 onClick={() => setSelectedStart(part.start)}
                 data-testid="word-boundary-word"
               >

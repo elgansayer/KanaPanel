@@ -194,11 +194,19 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function validComicLanguageTags(tags) {
+      let joined = tags.join(',');
+      return tags.size() == 0
+        || (joined.matches('^language:[a-z]{2,3}(-[A-Za-z]{4})?(,language:[a-z]{2,3}(-[A-Za-z]{4})?)*$')
+          && joined.split(',') == tags);
+    }
+
     function validComicTags(tags) {
-      return tags is list && tags.size() <= 14 && tags.hasOnly([
+      let topics = [
         'cats', 'animals', 'cute', 'funny', 'adventure', 'fantasy', 'friendship',
         'family', 'food', 'school', 'travel', 'everyday', 'short', 'beginner'
-      ]);
+      ];
+      return tags is list && tags.size() <= 14 && validComicLanguageTags(tags.removeAll(topics));
     }
 
     function validComicDetails(data) {

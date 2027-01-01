@@ -373,7 +373,9 @@ export function shownLine(line: DialogueEntry, settings: LetterSettings): { word
       lang,
     };
   }
-  // The AI divided the sound in another way than the text, so nobody knows which word is which
+  // A manual split may leave the new words without a reading. Keep the corrected taps available.
+  if (line.word_boundaries) return own;
+  // The AI divided the sound in another way than the text, so nobody knows which word is which.
   const sounds = linePronunciation(line).split(/\s+/).filter(Boolean);
   if (sounds.length === 0) return own;
   return { words: sounds.map((text) => ({ text, isPunctuation: false, spaceAfter: true, word: null })), lang: inLatinLetters(language) };

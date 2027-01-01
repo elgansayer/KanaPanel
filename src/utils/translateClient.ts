@@ -85,7 +85,7 @@ function prepareStudyGuideRequest(req: StudyGuideRequest) {
 }
 
 export function getCachedStudyGuide(req: StudyGuideRequest): StudyGuide | undefined {
-  return getLruMapEntry(studyGuides, prepareStudyGuideRequest(req).key);
+  return studyGuides.get(prepareStudyGuideRequest(req).key);
 }
 
 /** Study notes depend on the chosen maker and the full context, unlike the word translation cache. */

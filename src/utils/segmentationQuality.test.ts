@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { DialogueEntry } from '../types/reader';
-import { lineWords } from './comicLine';
+import { readFileSync } from 'node:fs';
+import type { ChapterData, DialogueEntry } from '../types/reader';
+import { lineSyncTokens, lineWords, shownLine } from './comicLine';
 
 const line = (lang: string, text: string, spaced = text): DialogueEntry => ({
   speaker_id: 'Girl',
@@ -73,3 +74,26 @@ test('Thai without usable AI spacing falls back to Intl.Segmenter and still cove
     .join('');
   assert.equal(joined, thai.original_jp.replace(/\s+/g, ''));
 });
+
+const galleryCases = [
+  ['ja', 'いっしょに帰ろう！', ['いっしょに', '帰ろう']],
+  ['zh-hans', '我们一起回家吧！', ['我们', '一起', '回家', '吧']],
+  ['th', 'กลับบ้านด้วยกันนะ!', ['กลับ', 'บ้าน', 'ด้วยกัน', 'นะ']],
+  ['ko', '같이 집에 가자!', ['같이', '집에', '가자']],
+  ['ar', 'لنذهب إلى البيت معًا!', ['لنذهب', 'إلى', 'البيت', 'معًا']],
+] as const;
+
+for (const [language, printed, expected] of galleryCases) {
+  test(`Rainy Day Cat gallery words, pronunciation and speech targets agree in ${language}`, () => {
+    const path = new URL(`../../public/gallery/free-rainy-day-cat-${language}/chapter.json`, import.meta.url);
+    const chapter = JSON.parse(readFileSync(path, 'utf8')) as ChapterData;
+    const entry = chapter.panels.flatMap(({ dialogues }) => dialogues).find(({ original_jp }) => original_jp === printed);
+    assert.ok(entry, `missing gallery speech bubble in ${language}`);
+    const settings = { letters: 'own', showOriginalJp: true } as const;
+    const words = shownLine(entry, settings).words;
+    assert.equal(words.map(({ text, spaceAfter }) => text + (spaceAfter ? ' ' : '')).join(''), printed);
+    assert.deepEqual(words.filter(({ isPunctuation }) => !isPunctuation).map(({ text }) => text), expected);
+    assert.ok(words.every(({ isPunctuation, word }) => isPunctuation || word?.romaji));
+    assert.equal(lineSyncTokens(entry, settings).length, words.length);
+  });
+}

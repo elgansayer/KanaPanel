@@ -157,6 +157,7 @@ import {
   mergeChapterReaderEdits,
   moveDialogueLine,
 } from './utils/readerEdits';
+import { restoreLocalWordBoundaryCorrections, saveLocalWordBoundaryCorrection, WORD_BOUNDARY_STORAGE_KEY } from './utils/wordBoundaryStorage';
 import { imagesBeside, relinkTitle } from './native/comicImport';
 import {
   deleteComic,
@@ -357,6 +358,7 @@ const ADMIN_STORAGE_KEY = 'kanapanel.admin.v1';
 const PLACES_TO_UPLOAD_STORAGE_KEY = 'kanapanel.places_to_upload.v1';
 
 const PROFILE_STORAGE_KEYS = [
+  WORD_BOUNDARY_STORAGE_KEY,
   COMIC_LANGUAGE_STORAGE_KEY,
   SETTINGS_STORAGE_KEY,
   PROGRESS_STORAGE_KEY,
@@ -2227,7 +2229,8 @@ export default function App() {
 
     const slug = activeSeries?.series_slug || 'default';
     const showChapter = (chapter: ChapterData) => {
-      setChapterData(chapter);
+      const published = Boolean(activeSeries?.is_gallery || activeSeries?.is_community);
+      setChapterData(restoreLocalWordBoundaryCorrections(window.localStorage, activeProfileId, slug, chapter, published));
       setChapterDataSlug(slug);
     };
 
@@ -2408,7 +2411,9 @@ export default function App() {
       const last = chapterSyncedAtRef.current.get(key) ?? 0;
       if (document.hidden || !navigator.onLine || Date.now() - last < CHAPTER_SYNC_INTERVAL_MS) return;
       chapterSyncedAtRef.current.set(key, Date.now());
-      const latest = await loadLatestChapter(activeSeries, summary);
+      const remote = await loadLatestChapter(activeSeries, summary);
+      const published = Boolean(activeSeries.is_gallery || activeSeries.is_community);
+      const latest = remote && restoreLocalWordBoundaryCorrections(window.localStorage, activeProfileId, slug, remote, published);
       const open = chapterDataRef.current;
       if (cancelled) {
         // The answer was not used, so the next run must ask again.
@@ -4545,7 +4550,7 @@ export default function App() {
 
   /** Keeps a corrected chapter on this device, in the account and in the open reader. */
   const saveEditedChapter = useCallback(
-    async (next: ChapterData) => {
+    async (next: ChapterData, sync = true) => {
       const slug = activeSeries?.series_slug || chapterDataSlug || 'chapter';
       if (chapterDataRef.current?.chapter_id === next.chapter_id) {
         setChapterData(next);
@@ -4559,7 +4564,7 @@ export default function App() {
           .then(({ replaceChapter }) => replaceChapter(next, savedDataUrl))
           .catch(() => {});
       }
-      const saved = await saveChapterToAccount(next, savedDataUrl);
+      const saved = !sync || await saveChapterToAccount(next, savedDataUrl);
       if (!saved) setActionNotice({ message: t('The correction could not be saved to your account.') });
     },
     [activeSeries, activeProfileId, addCustomChapters, allChapterSummaries, chapterDataSlug, saveChapterToAccount]
@@ -4592,12 +4597,14 @@ export default function App() {
       const next = editDialogueWordBoundaries(chapter, panelIndex, lineIndex, boundaries);
       if (next !== chapter) {
         chapterDataRef.current = next;
+        const slug = activeSeries?.series_slug || chapterDataSlug || 'chapter';
+        saveLocalWordBoundaryCorrection(window.localStorage, activeProfileId, slug, next, panelId, lineIndex);
         setLightboxState((open) => open?.panel.panel_id === panelId ? { ...open, panel: next.panels[panelIndex] } : open);
-        void saveEditedChapter(next);
+        void saveEditedChapter(next, !activeSeries?.is_gallery);
       }
       setInspectionTarget(null);
     },
-    [inspectedDialogue, saveEditedChapter, wordBoundaryLocation]
+    [activeProfileId, activeSeries, chapterDataSlug, inspectedDialogue, saveEditedChapter, wordBoundaryLocation]
   );
 
   const handleOpenEditDialogue = useCallback(
