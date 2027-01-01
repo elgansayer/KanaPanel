@@ -147,10 +147,12 @@ interface ComicFilterProps {
   filter: ReturnType<typeof useComicFilter>;
   extraFilters?: React.ReactNode;
   collapseOnDesktop?: boolean;
+  collapseOnFreeSelection?: boolean;
 }
 
-export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters, collapseOnDesktop = false }) => {
+export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters, collapseOnDesktop = false, collapseOnFreeSelection = false }) => {
   const search = useRef<HTMLInputElement>(null);
+  const filterToggle = useRef<HTMLButtonElement>(null);
   const picker = useRef<HTMLSelectElement>(null);
   const tagPicker = useRef<HTMLSelectElement>(null);
   const collectionPicker = useRef<HTMLSelectElement>(null);
@@ -159,23 +161,32 @@ export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters, 
   const id = React.useId();
   const count = filter.languages.length + filter.tags.length + Number(Boolean(filter.collection)) + Number(filter.freeOnly);
   const filtered = filter.languages.length > 0 || filter.active;
+  const toggleFreeComics = () => {
+    filter.setFreeOnly(!filter.freeOnly);
+    if (!filter.freeOnly && collapseOnFreeSelection && filterToggle.current?.getClientRects().length) {
+      filterToggle.current.focus({ preventScroll: true });
+      setExpanded(false);
+    }
+  };
 
   return (
     <div role="search" aria-label={t('Find comics')} className="min-w-0 space-y-2">
-      <div className={`grid grid-cols-[minmax(0,1fr)_auto] gap-2 ${collapseOnDesktop ? '' : 'sm:block'}`}>
-        <div className="flex min-w-0 items-center rounded-xl border border-[var(--reader-text-muted)] bg-[var(--reader-surface)] has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-[var(--reader-focus)]">
-          <label className="flex min-w-0 flex-1 items-center gap-2 ps-3">
-            <Search className="size-5 shrink-0 text-[var(--reader-text-muted)]" aria-hidden="true" />
-            <TextField
-              ref={search}
-              type="search"
-              value={filter.words}
-              onChange={(event) => filter.setWords(event.target.value)}
-              placeholder={t('Search')}
-              aria-label={t('Search comics by title, author or publisher')}
-              className="min-h-12 w-full min-w-0 bg-transparent px-1 text-base focus-visible:outline-none [&::-webkit-search-cancel-button]:appearance-none"
-            />
-          </label>
+      <div className={`grid grid-cols-[minmax(0,1fr)_auto] gap-[8px] ${collapseOnDesktop ? '' : 'sm:block'}`}>
+        <div
+          data-testid="comic-search-field"
+          className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-[8px] rounded-xl border-2 ps-[12px] pe-[2px] min-[360px]:grid-cols-[auto_minmax(0,1fr)_auto]"
+          style={{ backgroundColor: 'var(--reader-surface)', borderColor: 'var(--reader-text-muted)' }}
+        >
+          <Search className="hidden size-[20px] text-[var(--reader-text-muted)] min-[360px]:block" aria-hidden="true" />
+          <TextField
+            ref={search}
+            type="search"
+            value={filter.words}
+            onChange={(e) => filter.setWords(e.target.value)}
+            placeholder={t('Search')}
+            aria-label={t('Search comics by title, author or publisher')}
+            className="w-full min-w-0 min-h-[48px] rounded-md bg-transparent text-base text-[var(--reader-text)] [&::-webkit-search-cancel-button]:appearance-none"
+          />
           {filter.words && (
             <Button
               type="button"
@@ -188,19 +199,19 @@ export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters, 
                 search.current?.focus();
               }}
             >
-              <X className="size-5" aria-hidden="true" />
+              <X className="size-[20px]" aria-hidden="true" />
             </Button>
           )}
         </div>
-        <Button type="button" className={`min-w-[48px] gap-1 px-2 ${collapseOnDesktop ? '' : 'sm:hidden!'}`} data-testid="comic-filter-toggle" aria-expanded={expanded}
+        <Button ref={filterToggle} type="button" className={`min-h-[52px] min-w-[48px] gap-[6px] px-[10px] [&>svg]:size-[20px] ${collapseOnDesktop ? '' : 'sm:hidden!'}`} data-testid="comic-filter-toggle" aria-expanded={expanded}
           aria-controls={id} onPress={() => setExpanded(!expanded)}>
           <SlidersHorizontal aria-hidden="true" />
-          <span className="sr-only">{t('Find comics')} </span>{count > 0 && <bdi>{count}</bdi>}
+          <span className="sr-only">{t('Find comics')} </span>{count > 0 && <bdi className="text-sm tabular-nums">{count}</bdi>}
         </Button>
       </div>
       <div id={id} className={`min-w-0 max-w-full flex-wrap items-center gap-2 ${expanded ? 'flex' : collapseOnDesktop ? 'hidden' : 'hidden sm:flex'}`}>
         <Button type="button" variant={filter.freeOnly ? 'primary' : 'default'} aria-pressed={filter.freeOnly}
-          data-testid="comic-free-filter" onPress={() => filter.setFreeOnly(!filter.freeOnly)}>
+          data-testid="comic-free-filter" onPress={toggleFreeComics}>
           {t('Free comics')}
         </Button>
         {count > 0 && <Button type="button" className="wrap-anywhere" onPress={() => {
@@ -371,14 +382,15 @@ export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters, 
 interface ComicsPageProps {
   comics: SeriesEntry[];
   children: (comics: SeriesEntry[]) => React.ReactNode;
+  size?: number;
   free?: boolean;
+  compact?: boolean;
 }
 
 /** Keep the number of mounted covers bounded, even in search results. */
-export const ComicsPage: React.FC<ComicsPageProps> = ({ comics, children, free = false }) => {
+export const ComicsPage: React.FC<ComicsPageProps> = ({ comics, children, size = 12, free, compact }) => {
   const [index, setIndex] = useState(0);
   const start = useRef<HTMLDivElement>(null);
-  const size = free ? 6 : 12;
   const pages = Math.ceil(comics.length / size);
   const page = Math.min(index, Math.max(0, pages - 1));
   const go = (next: number) => {
@@ -389,31 +401,36 @@ export const ComicsPage: React.FC<ComicsPageProps> = ({ comics, children, free =
     });
   };
   const label = (n: number) => t('Page {pageNumber}', { pageNumber: n + 1 });
-  if (!comics.length) return null;
+  const range = pages > 1 && (
+    <Status as="p" className="text-center tabular-nums"><bdi>{page * size + 1}–{Math.min((page + 1) * size, comics.length)} / {comics.length}</bdi></Status>
+  );
+  const navigation = (bottom: boolean) => pages > 1 && (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button type="button" disabled={!page} aria-label={label(Math.max(0, page - 1))}
+        onPress={() => go(page - 1)}><span className="rtl:rotate-180">←</span></Button>
+      <Select className="button min-w-0 max-w-full flex-1" aria-label={label(page)} value={page}
+        onChange={(event) => go(Number(event.target.value))}>
+        {Array.from({ length: pages }, (_, i) => <option key={i} value={i}>{label(i)} / {pages}</option>)}
+      </Select>
+      <Button type="button" disabled={page + 1 >= pages} aria-label={t('Next')}
+        data-testid={bottom && free ? 'more-free-comics' : undefined}
+        onPress={() => go(page + 1)}><span className="rtl:rotate-180">→</span></Button>
+      {bottom && compact && range}
+    </div>
+  );
   return (
-    <div
-      className="min-w-0 space-y-3 scroll-mt-24"
-      ref={start}
-      tabIndex={-1}
-      role={free ? 'region' : undefined}
-      aria-label={free ? t('Free comics') : undefined}
-      data-testid={free ? 'free-comics' : undefined}
-    >
+    <div className="min-w-0 space-y-3 scroll-mt-24" ref={start} tabIndex={-1}>
+      {!compact && <>{navigation(false)}{range}</>}
       {children(comics.slice(page * size, (page + 1) * size))}
-      {pages > 1 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" disabled={!page} aria-label={label(Math.max(0, page - 1))}
-            onPress={() => go(page - 1)}><span className="rtl:rotate-180">←</span></Button>
-          <Select className="button min-w-0 max-w-full flex-1" aria-label={label(page)} value={page}
-            onChange={(event) => go(Number(event.target.value))}>
-            {Array.from({ length: pages }, (_, i) => <option key={i} value={i}>{label(i)} / {pages}</option>)}
-          </Select>
-          <Button type="button" disabled={page + 1 >= pages} aria-label={t('Next')}
-            data-testid={free ? 'more-free-comics' : undefined}
-            onPress={() => go(page + 1)}><span className="rtl:rotate-180">→</span></Button>
-          <Status as="p" className="text-center tabular-nums"><bdi>{page * size + 1}–{Math.min((page + 1) * size, comics.length)} / {comics.length}</bdi></Status>
-        </div>
-      )}
+      {navigation(true)}
     </div>
   );
 };
+
+export const FreeComics: React.FC<Pick<ComicsPageProps, 'comics' | 'children' | 'compact'>> = ({ comics, children, compact }) =>
+  comics.length ? (
+    <section aria-label={t('Free comics')} data-testid="free-comics" className={compact ? undefined : 'space-y-3'}>
+      {!compact && <h2 className="text-xl font-bold">{t('Free comics')}</h2>}
+      <ComicsPage comics={comics} size={6} free compact={compact}>{children}</ComicsPage>
+    </section>
+  ) : null;

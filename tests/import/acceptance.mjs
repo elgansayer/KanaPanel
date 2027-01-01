@@ -13,6 +13,50 @@ const panel = (width, height, background) =>
 
 const lockedPdf = new URL('./locked-page.pdf', import.meta.url);
 // A generated blank rectangle with a test password. Generated with Ghostscript pdfwrite.
+const firebase = JSON.parse(await readFile(new URL('../../firebase-applet-config.json', import.meta.url), 'utf8'));
+const database = `projects/${firebase.projectId}/databases/${firebase.firestoreDatabaseId || '(default)'}`;
+const privateFixtureValues = ['Garden Almanac', 'Reader correction', 'Local Editor', 'Greenhouse.opf', 'Private cover.png'];
+
+function singleParameters(parameters, keys) {
+  assert.deepEqual([...parameters.keys()].sort(), keys.sort());
+  return Object.fromEntries(parameters);
+}
+
+function assertFirebaseStartup(target, method, body) {
+  assert.equal(method, 'POST');
+  const query = singleParameters(target.searchParams, ['VER', 'database', 'RID', 'CVER', 'X-HTTP-Session-Id', 'zx', 't']);
+  assert.equal(query.database, database);
+  assert.equal(query['X-HTTP-Session-Id'], 'gsessionid');
+  for (const key of ['VER', 'RID', 'CVER', 't']) assert.ok(/^\d{1,12}$/.test(query[key]));
+  assert.ok(/^[a-z0-9]{1,32}$/.test(query.zx));
+  assert.ok(typeof body === 'string' && body.length < 4096);
+  const form = singleParameters(new URLSearchParams(body), ['headers', 'count', 'ofs', 'req0___data__']);
+  assert.equal(form.count, '1');
+  assert.ok(/^\d{1,12}$/.test(form.ofs));
+  for (const privateValue of privateFixtureValues) {
+    const escaped = encodeURIComponent(privateValue);
+    assert.ok(![privateValue, escaped, encodeURIComponent(escaped), privateValue.replaceAll(' ', '+')]
+      .some((value) => form.headers.includes(value)), 'blocked Firebase startup headers must omit private comic details');
+  }
+  const headerEntries = form.headers.trim().split(/\r?\n/).map((line) => {
+    const separator = line.indexOf(':');
+    assert.ok(separator > 0, 'Firebase startup headers must have a name and a value');
+    return [line.slice(0, separator).toLowerCase(), line.slice(separator + 1).trim()];
+  });
+  assert.deepEqual(headerEntries.map(([name]) => name).sort(),
+    ['content-type', 'x-firebase-gmpid', 'x-goog-api-client', 'x-goog-api-key']);
+  const headers = new Map(headerEntries);
+  assert.equal(headers.get('content-type'), 'text/plain');
+  assert.ok(headers.get('x-firebase-gmpid') === firebase.appId);
+  assert.match(headers.get('x-goog-api-client'), /^gl-js\/\s+fire\/\d+\.\d+\.\d+$/);
+  assert.ok(headers.get('x-goog-api-key') === firebase.apiKey);
+  const request = JSON.parse(form.req0___data__);
+  assert.ok(Number.isSafeInteger(request.addTarget?.targetId));
+  assert.deepEqual(request, {
+    database,
+    addTarget: { documents: { documents: [`${database}/documents/test/connection`] }, targetId: request.addTarget.targetId },
+  });
+}
 
 export async function exerciseImportAcceptance(browser, local, step, screenshot) {
   const context = await browser.newContext({
@@ -20,20 +64,15 @@ export async function exerciseImportAcceptance(browser, local, step, screenshot)
   });
   context.setDefaultTimeout(15000);
   const attempted = [];
-  const guestStartup = new Map([
-    ['https://firestore.googleapis.com/google.firestore.v1.Firestore/Listen/channel', new Set(['GET', 'POST'])],
-    ['https://www.google.com/images/cleardot.gif', new Set(['GET'])],
-  ]);
-  const privateFixtureValues = ['Garden Almanac', 'Reader correction', 'Local Editor', 'Greenhouse.opf', 'Private cover.png'];
-  let offline = false;
   await context.route('**/*', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     if (url.origin === local && !url.pathname.startsWith('/api/')) {
       // The store edition reads bundled resources locally. Playwright supplies our development
       // modules over loopback even while the WebView's simulated network is offline.
-      if (offline) return route.fulfill({ response: await route.fetch({ maxRedirects: 0 }) });
-      return route.continue();
+      const response = await route.fetch({ maxRedirects: 0 });
+      if (response.headers().location) return route.abort();
+      return route.fulfill({ response });
     }
     attempted.push({ url: request.url(), method: request.method(), body: request.postData() });
     return route.abort();
@@ -44,16 +83,17 @@ export async function exerciseImportAcceptance(browser, local, step, screenshot)
       const target = new URL(url);
       if (target.origin === local) continue;
       const endpoint = target.origin + target.pathname;
-      if (guestStartup.get(endpoint)?.has(method)) {
-        const values = target.search + (body ?? '');
-        for (const privateValue of privateFixtureValues) {
-          const escaped = encodeURIComponent(privateValue);
-          assert.ok(![privateValue, escaped, encodeURIComponent(escaped), privateValue.replaceAll(' ', '+')]
-            .some((value) => values.includes(value)), 'blocked Firebase startup requests must omit private comic details');
-        }
+      if (endpoint === 'https://firestore.googleapis.com/google.firestore.v1.Firestore/Listen/channel') {
+        assertFirebaseStartup(target, method, body);
         continue;
       }
-      applicationRequests.push({ endpoint, parameters: Object.fromEntries(target.searchParams), method, body });
+      if (endpoint === 'https://www.google.com/images/cleardot.gif') {
+        assert.equal(method, 'GET');
+        assert.equal(body, null);
+        assert.ok(/^[a-z0-9]{1,32}$/.test(singleParameters(target.searchParams, ['zx']).zx));
+        continue;
+      }
+      applicationRequests.push({ endpoint, parameters: [...target.searchParams].sort(), method, body });
     }
     assert.deepEqual(applicationRequests.map(({ endpoint, method }) => [endpoint, method]),
       expected.map(({ endpoint, method }) => [endpoint, method]));
@@ -101,7 +141,7 @@ export async function exerciseImportAcceptance(browser, local, step, screenshot)
       opf('Twin.opf', '<dc:publisher>Ambiguous choice</dc:publisher>'),
       archive('No external references.cbz', { '001.png': custom }),
       file('No external references.opf', 'application/oebps-package+xml', '<!DOCTYPE package>'
-        + '<package><metadata><dc:title>Ignore declared metadata</dc:title></metadata></package>'),
+        + '<package xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><dc:title>Ignore declared metadata</dc:title></metadata></package>'),
       file('Sidecar for PDF.pdf', 'application/pdf', await readFile('examples/rainy-day-cat.pdf')),
       opf('Sidecar for PDF.opf', '<dc:publisher>Local PDF Press</dc:publisher>'),
     ]);
@@ -137,7 +177,7 @@ export async function exerciseImportAcceptance(browser, local, step, screenshot)
     await preview.getByText('Reader correction', { exact: true }).waitFor();
     const approvedLookup = {
       endpoint: 'https://openlibrary.org/search.json',
-      parameters: { title: 'Garden Almanac', fields: 'key,title,author_name,first_publish_year', limit: '12' },
+      parameters: [['fields', 'key,title,author_name,first_publish_year'], ['limit', '12'], ['title', 'Garden Almanac']],
       method: 'GET',
       body: null,
     };
@@ -159,7 +199,6 @@ export async function exerciseImportAcceptance(browser, local, step, screenshot)
     assert.ok(customCover.pixel[2] > 140 && customCover.pixel[0] < 50, 'the custom image replaced the chosen page');
     await screenshot(page, 'local-custom-cover');
 
-    offline = true;
     await context.setOffline(true);
     await queue.getByRole('button', { name: 'Add 5 selected comics', exact: true }).click();
     await dialog.getByText('Import finished. Added 5, skipped 0, failed 0.', { exact: true }).waitFor({ timeout: 60000 });
@@ -200,7 +239,7 @@ export async function exerciseImportAcceptance(browser, local, step, screenshot)
     assert.equal(attempted.filter(({ url }) => /\/api\/(?:upload\/|identify-cover)/.test(new URL(url).pathname)).length, 0);
     step('the 501st draft is refused while existing files, paid receipts and saved comics stay intact');
   } catch (error) {
-    await screenshot(page, 'acceptance-failure').catch(() => {});
+    try { await screenshot(page, 'acceptance-failure'); } catch { /* Keep the original test error. */ }
     throw error;
   } finally {
     await context.close();

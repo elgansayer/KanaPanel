@@ -3,6 +3,8 @@ import test from 'node:test';
 import { strToU8, zipSync } from 'fflate';
 import { repairPanels } from './chapterShape';
 import { normalizeChapterData } from './ordering';
+import { studyImageUrls } from './offlineStudy';
+import { wholePageAt } from './wholePage';
 import { readProcessedComic, unzipComic } from './processedComic';
 
 const line = { speaker_id: 'A', spaced_kana: 'ねこ', original_jp: '猫' };
@@ -18,6 +20,7 @@ const files = (panels: object[]) => ({
   ),
   'my-manga/chapter_0001/data.json': strToU8(JSON.stringify(chapter(panels))),
   'my-manga/chapter_0001/panel_001.webp': new Uint8Array([1]),
+  'my-manga/chapter_0001/page_001.webp': new Uint8Array([2]),
 });
 const read = async (panels: object[]) =>
   readProcessedComic(await unzipComic(new Blob([zipSync(files(panels)) as Uint8Array<ArrayBuffer>])));
@@ -31,11 +34,32 @@ test('whole-page geometry round-trips through import and repair without changing
   };
   const comic = await read([panel]);
   const imported = comic.chapters[0].panels[0];
-  assert.equal(imported.page_image_url, panel.page_image_url);
+  assert.equal(imported.page_image_url, 'my-manga/chapter_0001/page_001.webp');
+  assert.deepEqual(comic.images.get(imported.page_image_url!), new Uint8Array([2]));
   assert.deepEqual(imported.dialogues[0].bbox, [10, 20, 30, 40]);
   assert.deepEqual(imported.dialogues[0].page_bbox, [100, 200, 300, 400]);
   const repaired = repairPanels(comic.chapters[0].panels, comic.chapters[0].chapter_id);
   assert.deepEqual(repaired, comic.chapters[0].panels);
+});
+
+test('only archived originals become available for local and offline reading', async () => {
+  const comic = await read([
+    { panel_id: 'p1', page_number: 1, is_panel_cut: true, image_url: 'panel_001.webp',
+      source_page_url: '/old/path/page_001.webp', dialogues: [line] },
+    { panel_id: 'p2', page_number: 2, is_panel_cut: true, image_url: 'panel_001.webp',
+      page_image_url: 'https://example.com/missing.webp', dialogues: [line] },
+  ]);
+  const chapter = comic.chapters[0];
+  const original = 'my-manga/chapter_0001/page_001.webp';
+  assert.equal(wholePageAt(chapter.panels, 0, 'ltr')?.imageUrl, original);
+  assert.equal(wholePageAt(chapter.panels, 1, 'ltr'), null);
+  assert.deepEqual(studyImageUrls(chapter), ['my-manga/chapter_0001/panel_001.webp', original]);
+});
+
+test('offline image collection ignores malformed optional original addresses', () => {
+  const bad = { panel_id: 'p1', image_url: '/crop.webp', source_page_url: 8, uncut_image_url: ' ', dialogues: [] };
+  const opened = normalizeChapterData(chapter([bad]) as never);
+  assert.deepEqual(studyImageUrls(opened), ['/crop.webp']);
 });
 
 test('a stored chapter drops only the malformed page geometry fields', () => {

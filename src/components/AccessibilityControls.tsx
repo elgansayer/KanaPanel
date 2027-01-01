@@ -395,6 +395,9 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
             <details className="min-w-0">
               <summary className="min-h-12 py-3 cursor-pointer text-sm font-bold">{t('Word type colours')}</summary>
               <p className="mb-3 text-sm" style={{ color: 'var(--reader-text-muted)' }}>{t('Only words with a known type are coloured.')}</p>
+              <div className="mb-3 rounded-xl border border-[var(--reader-border)] bg-[var(--reader-surface)] p-3">
+                <ReadingPreview language={comicLanguage === UNKNOWN_LANGUAGE ? ENGLISH : comicLanguage} settings={settings} testId="word-type-preview" />
+              </div>
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20ch),1fr))] gap-3">
                 {WORD_TYPE_IDS.map((type) => (
                   <label key={type} className="flex min-w-0 flex-col gap-1 text-sm">

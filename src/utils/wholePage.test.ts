@@ -13,6 +13,7 @@ const line = (text: string, extra: Partial<DialogueEntry> = {}): DialogueEntry =
 const panel = (id: string, extra: Partial<PanelData> = {}): PanelData => ({
   panel_id: id,
   image_url: `/panels/${id}.webp`,
+  is_panel_cut: true,
   page_image_url: '/pages/page_001.webp',
   dialogues: [],
   ...extra,
@@ -98,6 +99,33 @@ test('buildWholePage returns null when no panel of the page has a page image', (
   const emptyUrl = panel('p2', { page_image_url: '' });
   assert.equal(buildWholePage([noUrl], 'rtl'), null);
   assert.equal(buildWholePage([noUrl, emptyUrl], 'ltr'), null);
+});
+
+test('buildWholePage uses the converter’s original page across all of its crops', () => {
+  const left = panel('left', { page_image_url: undefined, panel_bbox: [100, 100, 900, 450] });
+  const right = panel('right', {
+    page_image_url: undefined,
+    source_page_url: '/converted/original.webp',
+    panel_bbox: [100, 550, 900, 900],
+  });
+  assert.equal(buildWholePage([left, right], 'ltr')?.imageUrl, '/converted/original.webp');
+  assert.equal(buildWholePage([left, { ...right, source_page_url: undefined, uncut_image_url: '/ocr/pending.webp' }], 'rtl')?.imageUrl,
+    '/ocr/pending.webp');
+});
+
+test('buildWholePage shows a whole image from a single-page import and uses its bubble coordinates', () => {
+  const source = panel('page', {
+    image_url: '/device/pages/page.png', page_image_url: undefined, is_panel_cut: undefined, panel_index: 1,
+    dialogues: [line('on the original', { bbox: [100, 200, 300, 400] })],
+  });
+  const page = buildWholePage([source], 'ltr');
+  assert.equal(page?.imageUrl, source.image_url);
+  assert.equal(buildWholePage([{ ...source, panel_index: 0 }], 'ltr')?.imageUrl, source.image_url);
+  assert.equal(page?.hotspots[0].hasExactBox, true);
+  assert.equal(page?.hotspots[0].leftPct, 20);
+  assert.equal(buildWholePage([{ ...source, panel_bbox: [100, 100, 900, 900] }], 'ltr'), null);
+  assert.equal(buildWholePage([{ ...source, panel_index: 2 }], 'ltr'), null);
+  assert.equal(buildWholePage([source, { ...source, panel_id: 'other' }], 'ltr'), null);
 });
 
 test('groupPanelsIntoPages groups by page_number and gives unnumbered panels their own page', () => {
