@@ -91,18 +91,32 @@ export async function removeDictionary(source: string): Promise<void> {
   });
 }
 
+async function readWordShards(language: DictionaryLanguage, numbers: Set<number>) {
+  const db = await openDictionaries();
+  return new Promise<{ snapshot?: string; shards: Map<number, DictionaryIndex | undefined> }>((resolve, reject) => {
+    const transaction = db.transaction(STORE);
+    const store = transaction.objectStore(STORE);
+    const snapshot = store.get(dateKey(language));
+    const reads = [...numbers].map((number) => [number, store.get(shardKey(language, number))] as const);
+    transaction.oncomplete = () => resolve({
+      snapshot: snapshot.result as string | undefined,
+      shards: new Map(reads.map(([number, request]) => [number, request.result as DictionaryIndex | undefined])),
+    });
+    transaction.onabort = () => reject(transaction.error);
+  });
+}
+
 export async function lookupDownloadedDictionary(text: string, written: string, source: string, target: string) {
   if (!canUseDictionary(source, target)) return null;
   const language = dictionaryLanguage(source)!;
+  const keys = dictionaryKeys(text, written, language);
+  if (!keys.length) return null;
   try {
-    const snapshot = await read<string>(dateKey(language));
+    const { snapshot, shards } = await readWordShards(language, new Set(keys.map(dictionaryShard)));
     if (!snapshot) return null;
-    const loaded = new Map<number, DictionaryIndex>();
-    for (const key of dictionaryKeys(text, written, language)) {
-      const number = dictionaryShard(key);
-      const index = loaded.get(number) ?? await read<DictionaryIndex>(shardKey(language, number));
+    for (const key of keys) {
+      const index = shards.get(dictionaryShard(key));
       if (!index) continue;
-      loaded.set(number, index);
       const definitions = dictionaryEntries(index, key);
       if (!definitions) continue;
       const found = dictionaryReply(definitions, snapshot);

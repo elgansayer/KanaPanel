@@ -7,6 +7,7 @@ import { createGunzip } from 'node:zlib';
 import {
   DICTIONARY_LANGUAGES,
   dictionaryLanguage,
+  WIKTIONARY_LICENSE,
   type DictionaryLanguage,
   type DictionaryPack,
 } from '../src/utils/dictionary';
@@ -57,6 +58,12 @@ for (const [source, builder] of builders) {
       source,
       target: 'en',
       snapshot,
+      attribution: {
+        contributor: 'English Wiktionary contributors',
+        sourceUrl: 'https://en.wiktionary.org/',
+        licenseUrl: WIKTIONARY_LICENSE,
+        changes: 'Selected and indexed glosses and word forms from Kaikki data.',
+      },
       shards: offlineDictionaryShards(shards, 24 * 1024 * 1024),
     };
     await writeFile(path.join(stage, 'pack.json'), JSON.stringify(pack));

@@ -105,8 +105,11 @@ try {
   await page.getByTestId('open-upload-pipeline-btn').waitFor();
   const saved = await page.evaluate(async (definition) => {
     const { auth } = await import('/src/firebase.ts');
-    const { loadUserIslandPage, upsertCloudIslandItem } = await import('/src/services/firestoreService.ts');
-    const uid = auth.currentUser.uid;
+    const { DEFAULT_SETTINGS } = await import('/src/utils/readerState.ts');
+    const { ensureUserProfile, loadUserIslandPage, upsertCloudIslandItem } = await import('/src/services/firestoreService.ts');
+    const user = auth.currentUser;
+    await ensureUserProfile(user, DEFAULT_SETTINGS);
+    const uid = user.uid;
     await upsertCloudIslandItem(uid, {
       id: 'dictionary-example', kind: 'word', kana: 'こま', originalJp: '独楽', romaji: 'koma',
       translation: definition.translation, dictionary: definition.dictionary, seriesTitle: '', chapterTitle: '',

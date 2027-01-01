@@ -22,6 +22,8 @@ export interface DictionaryPack {
   target: 'en';
   /** The date of the Wiktionary dump, for attribution and reproducible updates. */
   snapshot: string;
+  /** Included in files distributed outside the reader. V1 packs made before this field still open. */
+  attribution?: { contributor: string; sourceUrl: string; licenseUrl: string; changes: string };
   shards: DictionaryIndex[];
 }
 
