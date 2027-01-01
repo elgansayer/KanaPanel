@@ -69,6 +69,8 @@ async function verify(language, dir) {
   await tab.getByTestId('app-density').selectOption('compact');
   await tab.keyboard.press('Escape');
   await tab.keyboard.press('Escape');
+  await tab.getByTestId('options-window').waitFor({ state: 'detached' });
+  await tab.waitForFunction(() => !history.state?.over);
   console.log('ok - ' + language + ' setup, live preview, persistence and display options');
 
   await openLibrary(tab);
