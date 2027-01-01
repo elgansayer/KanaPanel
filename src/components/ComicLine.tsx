@@ -86,8 +86,8 @@ interface ComicLineProps {
   onTranslationVisibilityChange?: (visible: boolean) => void;
 }
 
-/** One line of a comic with words to tap, with optional reading aids and translation underneath. */
-export const ComicLine: React.FC<ComicLineProps> = ({
+/** The selectable copy and tappable words, shared by the reader and saved study cards. */
+export function ComicLineText({
   line,
   settings,
   savedItemIds,
@@ -95,51 +95,11 @@ export const ComicLine: React.FC<ComicLineProps> = ({
   testId,
   onInspectWord,
   onInspectSentence,
-  onRevealTranslation,
-  onTranslationVisibilityChange,
-}) => {
-  const translationId = useId();
-  const [visibilityOverride, setVisibilityOverride] = useState<boolean | null>(null);
-  const [translating, setTranslating] = useState(false);
-  const [translationError, setTranslationError] = useState('');
+  showAids = true,
+}: Omit<ComicLineProps, 'onRevealTranslation' | 'onTranslationVisibilityChange'> & { showAids?: boolean }) {
   const language = lineLanguage(line);
   const { words, lang } = shownLine(line, settings);
-  const revealedTranslation = lineTranslation(line, settings.readerLanguage);
-  const translation = visibilityOverride === false
-    ? null
-    : visibilityOverride === true
-      ? (revealedTranslation ? { text: revealedTranslation, lang: settings.readerLanguage } : null)
-      : settings.showTranslation ? shownTranslation(line, settings.readerLanguage) : null;
-  const translationVisible = Boolean(translation);
-  const visibilityChangeRef = useRef(onTranslationVisibilityChange);
-  visibilityChangeRef.current = onTranslationVisibilityChange;
-  useEffect(() => {
-    visibilityChangeRef.current?.(translationVisible);
-  }, [translationVisible]);
-  const canReveal = Boolean(onRevealTranslation) && !isReadersLanguage(language, settings.readerLanguage);
   const selectable = settings.selectableText ? selectableLine(line) : null;
-
-  const toggleTranslation = async () => {
-    if (translating) return;
-    if (translationVisible) {
-      setVisibilityOverride(false);
-      return;
-    }
-    if (!revealedTranslation) {
-      setTranslating(true);
-      try {
-        await onRevealTranslation?.(line);
-      } catch {
-        setTranslationError(t('Translation unavailable right now.'));
-        setTranslating(false);
-        return;
-      }
-      setTranslating(false);
-    }
-    setTranslationError('');
-    setVisibilityOverride(true);
-  };
-
   return (
     <>
       {selectable && (
@@ -198,20 +158,97 @@ export const ComicLine: React.FC<ComicLineProps> = ({
           );
         })}
       </ReadingText>
+      {showAids && <ComicLineAids line={line} lang={lang} settings={settings} testId={testId} />}
+    </>
+  );
+}
 
-      <ComicLineAids line={line} lang={lang} settings={settings} testId={testId} />
+export function ComicLineTranslation({ text, lang, settings, testId }: {
+  text: string;
+  lang: string;
+  settings: ReaderSettings;
+  testId: string;
+}) {
+  return (
+    <p
+      lang={lang}
+      dir={readingDirection(lang, text)}
+      data-testid={`${testId}-translation`}
+      className="reader-dialogue font-semibold"
+      style={{ color: 'var(--reader-text)', fontSize: `${translationPx(settings)}px`, lineHeight: 1.55 }}
+    >
+      {text}
+    </p>
+  );
+}
+
+/** One line of a comic with words to tap, with optional reading aids and translation underneath. */
+export const ComicLine: React.FC<ComicLineProps> = ({
+  line,
+  settings,
+  savedItemIds,
+  spokenWordIndex,
+  testId,
+  onInspectWord,
+  onInspectSentence,
+  onRevealTranslation,
+  onTranslationVisibilityChange,
+}) => {
+  const translationId = useId();
+  const [visibilityOverride, setVisibilityOverride] = useState<boolean | null>(null);
+  const [translating, setTranslating] = useState(false);
+  const [translationError, setTranslationError] = useState('');
+  const language = lineLanguage(line);
+  const revealedTranslation = lineTranslation(line, settings.readerLanguage);
+  const translation = visibilityOverride === false
+    ? null
+    : visibilityOverride === true
+      ? (revealedTranslation ? { text: revealedTranslation, lang: settings.readerLanguage } : null)
+      : settings.showTranslation ? shownTranslation(line, settings.readerLanguage) : null;
+  const translationVisible = Boolean(translation);
+  const visibilityChangeRef = useRef(onTranslationVisibilityChange);
+  visibilityChangeRef.current = onTranslationVisibilityChange;
+  useEffect(() => {
+    visibilityChangeRef.current?.(translationVisible);
+  }, [translationVisible]);
+  const canReveal = Boolean(onRevealTranslation) && !isReadersLanguage(language, settings.readerLanguage);
+
+  const toggleTranslation = async () => {
+    if (translating) return;
+    if (translationVisible) {
+      setVisibilityOverride(false);
+      return;
+    }
+    if (!revealedTranslation) {
+      setTranslating(true);
+      try {
+        await onRevealTranslation?.(line);
+      } catch {
+        setTranslationError(t('Translation unavailable right now.'));
+        setTranslating(false);
+        return;
+      }
+      setTranslating(false);
+    }
+    setTranslationError('');
+    setVisibilityOverride(true);
+  };
+
+  return (
+    <>
+      <ComicLineText
+        line={line}
+        settings={settings}
+        savedItemIds={savedItemIds}
+        spokenWordIndex={spokenWordIndex}
+        testId={testId}
+        onInspectWord={onInspectWord}
+        onInspectSentence={onInspectSentence}
+      />
 
       <div id={translationId} hidden={!translation} aria-live="polite">
         {translation && (
-          <p
-            lang={translation.lang}
-            dir={readingDirection(translation.lang, translation.text)}
-            data-testid={`${testId}-translation`}
-            className="reader-dialogue font-semibold"
-            style={{ color: 'var(--reader-text)', fontSize: `${translationPx(settings)}px`, lineHeight: 1.55 }}
-          >
-            {translation.text}
-          </p>
+          <ComicLineTranslation text={translation.text} lang={translation.lang} settings={settings} testId={testId} />
         )}
         {translation && line.google_translated_languages?.some((language) => isReadersLanguage(language, translation.lang)) && (
           <GoogleTranslationAttribution />

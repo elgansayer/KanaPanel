@@ -396,7 +396,7 @@
  "Clear collection filter": "Borrar filtro de colecciones",
  "No comics found.": "No se encontraron cómics.",
  "Next": "Siguiente",
- "Free comics": "Cómics gratis",
+ "KanaPanel comics": "Cómics de KanaPanel",
  "Hide translation": "Ocultar traducción",
  "Reveal translation": "Mostrar traducción",
  "Loading translation": "Cargando traducción",
@@ -1487,5 +1487,12 @@
  "Momo’s Day": "El día de Momo",
  "Camping on the Mountain": "Acampada en la montaña",
  "Momo at the Café": "Momo en el café",
- "Reduce motion": "Reducir movimiento"
+ "Reduce motion": "Reducir movimiento",
+ "Display size": "Tamaño de la interfaz",
+ "What language do you want to learn?": "¿Qué idioma quieres aprender?",
+ "Accent colour": "Color de énfasis",
+ "Menu text size": "Tamaño del texto de los menús",
+ "Set up KanaPanel": "Configurar KanaPanel",
+ "Standard": "Estándar",
+ "Large": "Grande"
 }

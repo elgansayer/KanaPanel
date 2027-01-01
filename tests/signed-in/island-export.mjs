@@ -115,7 +115,11 @@ try {
   await search.fill('Synthetic example 0');
   await tab.getByText('Nothing matches.', { exact: true }).waitFor();
   await more.click();
-  await tab.getByText('Synthetic example 0', { exact: true }).waitFor();
+  const answer = tab.getByText('Synthetic example 0', { exact: true });
+  await answer.waitFor({ state: 'attached' });
+  assert.equal(await answer.isVisible(), false, 'the saved result follows the reader translation setting');
+  await tab.getByTestId('island-list').getByRole('button', { name: 'Reveal translation', exact: true }).click();
+  await answer.waitFor();
   await search.clear();
   console.log('ok - an empty loaded search can keep paging to reach an older saved item');
 
@@ -177,7 +181,13 @@ try {
   // Use app navigation to remount the Island without clearing the previous reader's in-memory controls.
   await tab.getByRole('button', { name: /^My comics$/ }).first().click();
   await tab.getByRole('button', { name: /^Island/ }).first().click();
-  await tab.getByText('Second reader example 29', { exact: true }).waitFor();
+  const secondReaderAnswer = tab.getByText('Second reader example 29', { exact: true });
+  await secondReaderAnswer.waitFor({ state: 'attached' });
+  assert.equal(await secondReaderAnswer.isVisible(), false, 'the second reader’s translation starts hidden');
+  await tab.getByRole('article').filter({ has: secondReaderAnswer })
+    .getByRole('button', { name: 'Reveal translation', exact: true }).click();
+  await secondReaderAnswer.waitFor();
+  assert.equal(await tab.getByText('Synthetic example 29', { exact: true }).count(), 0);
   await open();
   await languageFilter.locator('option[value="th"]').waitFor({ state: 'attached' });
   assert.equal(await languageFilter.inputValue(), '');

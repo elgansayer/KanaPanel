@@ -7,7 +7,7 @@ interface SwitchProps extends Omit<ButtonProps, 'onClick' | 'onPress' | 'type' |
   onChange: (checked: boolean) => void;
 }
 
-const switchClasses = 'w-full min-h-12 px-3 py-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-start text-sm font-semibold';
+const switchClasses = 'w-full min-h-[var(--ui-control-min-size)] px-3 py-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-start text-sm font-semibold';
 
 /** A button with switch semantics also exposes its whole visible row to keyboard and touch users. */
 export function Switch({ checked, indicator = true, onChange, className, style, children, title, ...props }: SwitchProps) {

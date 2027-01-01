@@ -42,7 +42,7 @@ import {
   mapPageBubbleToPanelBox,
   sortPanelBoxes,
 } from './src/utils/panelSplitter.ts';
-import type { DialogueEntry, NormalizedBox2D } from './src/types/reader.ts';
+import { PAGE_IMAGE_FIELDS, type DialogueEntry, type NormalizedBox2D } from './src/types/reader.ts';
 import {
   isAdminUser,
   parseAdminEmails,
@@ -3899,8 +3899,14 @@ async function startServer() {
               savedImageMap.get(chapterKey) ||
               savedImageMap.get(baseName) ||
               safeOrigUrl;
+            const originals = Object.fromEntries(PAGE_IMAGE_FIELDS.filter((field) => field in panel).map((field) => {
+              const reference = panel[field];
+              const name = typeof reference === 'string' ? path.basename(reference.split(/[?#]/)[0]) : '';
+              return [field, name ? savedImageMap.get(`${chapterId}/${name}`) : undefined];
+            }));
             return {
               ...panel,
+              ...originals,
               panel_id: String(panel.panel_id || `${chapterId}_panel_${String(pIdx + 1).padStart(3, '0')}`),
               image_url: resolvedImg,
               dialogues: Array.isArray(panel.dialogues) ? panel.dialogues : [],

@@ -1,4 +1,4 @@
-import type { ChapterData, ChapterSummary, SeriesEntry, SeriesManifest } from '../types/reader';
+import { PAGE_IMAGE_FIELDS, type ChapterData, type ChapterSummary, type PanelData, type SeriesEntry, type SeriesManifest } from '../types/reader';
 import { makeFirestoreSafeId } from '../utils/gigaviewer';
 import { mainLanguage } from '../utils/comicLine';
 import { UNKNOWN_LANGUAGE } from '../utils/languages';
@@ -162,6 +162,14 @@ export function nextChapterNumber(chapters: { chapter_number: number }[]): numbe
   return Math.min(9999, chapters.reduce((max, c) => Math.max(max, Math.floor(c.chapter_number)), 0) + 1);
 }
 
+function rewriteOriginalImages(panel: PanelData, rewrite: (url: string) => string | undefined): PanelData {
+  for (const field of PAGE_IMAGE_FIELDS) {
+    const url = panel[field];
+    if (typeof url === 'string' && url) panel[field] = rewrite(url);
+  }
+  return panel;
+}
+
 /**
  * A chapter's pictures are always beside its `data.json`. Their saved addresses may be old, because a
  * comic moves into the account when the reader signs in.
@@ -169,24 +177,24 @@ export function nextChapterNumber(chapters: { chapter_number: number }[]): numbe
 export function imagesBeside(dataUrl: string, chapter: ChapterData): ChapterData {
   if (!dataUrl.startsWith(DEVICE_PREFIX) || !Array.isArray(chapter.panels)) return chapter;
   const folder = dataUrl.slice(0, dataUrl.lastIndexOf('/') + 1);
+  const beside = (url: string): string =>
+    url.startsWith(DEVICE_PREFIX) ? folder + url.slice(url.lastIndexOf('/') + 1) : url;
   return {
     ...chapter,
-    panels: chapter.panels.map((p) =>
-      typeof p?.image_url === 'string' && p.image_url.startsWith(DEVICE_PREFIX)
-        ? { ...p, image_url: folder + p.image_url.slice(p.image_url.lastIndexOf('/') + 1) }
-        : p
-    ),
+    panels: chapter.panels.map((panel) => typeof panel?.image_url === 'string'
+      ? rewriteOriginalImages({ ...panel, image_url: beside(panel.image_url) }, beside)
+      : panel),
   };
 }
 
-/** Replaces server image URLs with their saved copies. Every image must have one. */
+/** Replaces image URLs with their saved copies. The reader's panel pictures are required. */
 export function rewritePanelImages(chapter: ChapterData, saved: Map<string, string>): ChapterData {
   return {
     ...chapter,
     panels: chapter.panels.map((panel) => {
       const local = saved.get(panel.image_url);
       if (!local) throw new Error('A page image was not saved on this device.');
-      return { ...panel, image_url: local };
+      return rewriteOriginalImages({ ...panel, image_url: local }, (url) => saved.get(url));
     }),
   };
 }

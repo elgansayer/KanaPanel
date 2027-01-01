@@ -385,7 +385,7 @@
  "Clear collection filter": "清除合集筛选",
  "No comics found.": "未找到漫画。",
  "Next": "下一步",
- "Free comics": "免费漫画",
+ "KanaPanel comics": "KanaPanel 漫画",
  "Hide translation": "隐藏翻译",
  "Reveal translation": "显示翻译",
  "Loading translation": "正在加载翻译",
@@ -1468,5 +1468,12 @@
  "Momo’s Day": "莫莫的一天",
  "Camping on the Mountain": "高山露营",
  "Momo at the Café": "桃桃去咖啡馆",
- "Reduce motion": "减少动态效果"
+ "Reduce motion": "减少动态效果",
+ "Display size": "界面大小",
+ "What language do you want to learn?": "你想学哪种语言？",
+ "Accent colour": "强调色",
+ "Menu text size": "菜单文字大小",
+ "Set up KanaPanel": "设置 KanaPanel",
+ "Standard": "标准",
+ "Large": "大"
 }

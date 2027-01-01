@@ -1,11 +1,13 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useImperativeHandle, useRef } from 'react';
 import type { ReaderSettings } from '../types/reader';
 import { pageFitZoom, type Size } from '../utils/panelFit';
 import { pagePanStep } from '../utils/pageScroll';
 import { clampZoom, MAX_ZOOM, MIN_ZOOM } from '../utils/readerState';
 import { usePinch } from '../utils/usePinch';
-import { t } from '../i18n/messages';
-import { Button } from '../ui/components';
+
+export interface PanelStreamHandle {
+  chooseFit: (fit: ReaderSettings['pageFit']) => void;
+}
 
 const PAGE_ZOOM_STORAGE_KEY = 'kanapanel.page_zoom.v1';
 
@@ -73,11 +75,12 @@ export const PanelSpreadRow: React.FC<{ children: React.ReactNode }> = ({ childr
  * chapter. The size is a CSS variable, so that a pinch does not draw the whole app again.
  */
 export const PanelStream: React.FC<{
+  ref?: React.Ref<PanelStreamHandle>;
   children: React.ReactNode;
   settings: ReaderSettings;
   onChange: (next: ReaderSettings) => void;
   onInteraction: () => void;
-}> = ({ children, settings, onChange, onInteraction }) => {
+}> = ({ ref, children, settings, onChange, onInteraction }) => {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const firstZoom = useRef(savedPageZoom());
   const zoomRef = useRef(firstZoom.current);
@@ -202,21 +205,20 @@ export const PanelStream: React.FC<{
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const chooseFit = (fit: ReaderSettings['pageFit']) => {
-    zoomRef.current = 1;
-    clearSavedPageZoom();
-    const root = rootRef.current;
-    if (root) root.style.setProperty('--page-zoom', String(fitZoom(root, fit)));
-    if (fit !== settings.pageFit) onChange({ ...settings, pageFit: fit });
-  };
+  useImperativeHandle(ref, () => ({
+    chooseFit(fit) {
+      if (fit !== settings.pageFit) {
+        onChange({ ...settings, pageFit: fit });
+        return;
+      }
 
-  const resetZoom = () => {
-    zoomRef.current = 1;
-    clearSavedPageZoom();
-    const root = rootRef.current;
-    if (root) root.style.setProperty('--page-zoom', String(fitZoom(root, 'width')));
-    if (settings.pageFit !== 'width') onChange({ ...settings, pageFit: 'width' });
-  };
+      const keep = firstPageInView(rootRef.current) ?? placeRef.current;
+      zoomRef.current = 1;
+      clearSavedPageZoom();
+      applyZoom();
+      if (keep) scheduleRestore(keep);
+    },
+  }));
 
   usePinch(rootRef, {
     onPinch: (factor, x, y, target) => {
@@ -252,31 +254,6 @@ export const PanelStream: React.FC<{
       className="w-full space-y-8 sm:space-y-10"
       style={{ '--page-zoom': firstZoom.current } as React.CSSProperties}
     >
-      <div className="flex flex-wrap items-center gap-2" data-testid="page-fit-controls">
-        {(['page', 'width'] as const).map((fit) => {
-          const selected = settings.pageFit === fit;
-          return (
-            <Button variant="unstyled"
-              key={fit}
-              type="button"
-              aria-pressed={selected}
-              data-testid={`page-fit-${fit}`}
-              onClick={() => chooseFit(fit)}
-              className="min-h-[48px] px-3 rounded-xl border text-sm font-bold"
-              style={{
-                borderColor: selected ? 'var(--reader-accent)' : 'var(--reader-border)',
-                backgroundColor: selected ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
-                color: selected ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
-              }}
-            >
-              {fit === 'page' ? t('Whole picture') : t('Wide')}
-            </Button>
-          );
-        })}
-        <Button type="button" aria-label={t('Reset')} onClick={resetZoom}>
-          <span>{t('Reset')}</span>
-        </Button>
-      </div>
       {children}
     </div>
   );

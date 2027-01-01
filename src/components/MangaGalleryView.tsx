@@ -34,6 +34,7 @@ interface MangaGalleryViewProps {
   isAdmin: boolean;
   seriesList: SeriesEntry[];
   readerLanguage: string;
+  studyLanguage: string;
   profileId: string;
   activeSeriesSlug: string;
   /** Where reading stopped in the active comic, such as "Chapter 1 · Panel 7". */
@@ -77,6 +78,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   isAdmin,
   seriesList,
   readerLanguage,
+  studyLanguage,
   profileId,
   activeSeriesSlug,
   activePlace,
@@ -102,7 +104,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   loadingMoreCommunitySeries,
   onLoadMoreCommunitySeries,
 }) => {
-  const filter = useComicFilter(seriesList, readerLanguage, activeSeriesSlug, profileId);
+  const filter = useComicFilter(seriesList, readerLanguage, activeSeriesSlug, profileId, studyLanguage);
   const { found } = filter;
   const pageKey = JSON.stringify([filter.words, filter.languages, filter.tags, filter.collection]);
   const [detailsSlug, setDetailsSlug] = useState<string | null>(null);
@@ -179,7 +181,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   }, [editions.archived, profileId, seriesList]);
 
   const grid = (list: SeriesEntry[]) => (
-    <ul className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(150px,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))]">
+    <ul className="grid gap-[var(--ui-card-gap)] grid-cols-[repeat(auto-fill,minmax(min(100%,var(--ui-gallery-column)),1fr))] sm:grid-cols-[repeat(auto-fill,minmax(min(100%,var(--ui-gallery-wide-column)),1fr))]">
       {list.map((s) => (
         <li
           key={s.series_slug}
@@ -189,7 +191,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
         >
           <Button variant="unstyled" type="button" aria-haspopup={s.is_gallery ? 'dialog' : undefined} onClick={() => openComic(s)} className="flex-1 w-full flex flex-col text-start">
             {cover(s, 'w-full aspect-[4/5]')}
-            <span className="block px-3 pt-3 text-base font-bold leading-snug line-clamp-3 break-words">
+            <span className="block px-[var(--ui-card-padding)] pt-[var(--ui-card-padding)] text-base font-bold leading-snug line-clamp-3 break-words">
               {comicName(s.english_title)}
             </span>
             {(s.original_author || s.source_publisher) && (
@@ -269,7 +271,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
         profileId={profileId}
         progress={progressBySeries}
         savedItems={savedItems}
-        preferredLanguages={filter.languages}
+        preferredLanguages={filter.discoveryLanguages}
         readerLanguage={readerLanguage}
         onSelect={openComic}
       />} />
@@ -311,7 +313,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
         </>
       )}
 
-      {filter.freeOnly && <FreeComics key={`free:${pageKey}`} comics={free} all>{grid}</FreeComics>}
+      {filter.freeOnly && <FreeComics key={`free:${pageKey}`} comics={free}>{grid}</FreeComics>}
 
       <p data-testid="gallery-legal-notice" className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
         {rich('Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.', {
