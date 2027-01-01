@@ -302,6 +302,7 @@
  "Word counts are not reliable for this language": "Jumlah kata tidak akurat untuk bahasa ini",
  "No matching lines": "Tidak ada baris yang cocok",
  "Edited": "Diedit",
+ "Show bubble image (this device only)": "Tampilkan gambar balon percakapan (hanya di perangkat ini)",
  "Added bubble": "Balon ditambahkan",
  "OCR changed this line. Your edit was kept for review.": "OCR mengubah baris ini. Editan Anda disimpan untuk ditinjau.",
  "Page {pageNumber}, panel {panelNumber}": "Halaman {pageNumber}, panel {panelNumber}",

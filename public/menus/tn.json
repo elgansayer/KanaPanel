@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Palo ya mafoko ga e a ikanyega mo puong e",
  "No matching lines": "Ga go na mela e e tshwanang",
  "Edited": "E baakantswe",
+ "Show bubble image (this device only)": "Bontsha setshwantsho sa pudula ya puo (mo sedirisiweng seno fela)",
  "Added bubble": "Lephukphukhu le le tsentsweng",
  "OCR changed this line. Your edit was kept for review.": "OCR e fetotse mola ono. Diphetolo tsa gago di boloketswe go tlhatlhobiwa.",
  "Page {pageNumber}, panel {panelNumber}": "Tsebe {pageNumber}, karolo {panelNumber}",

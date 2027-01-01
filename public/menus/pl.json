@@ -317,6 +317,7 @@
  "Word counts are not reliable for this language": "Liczba słów może być niedokładna dla tego języka",
  "No matching lines": "Brak pasujących kwestii",
  "Edited": "Edytowano",
+ "Show bubble image (this device only)": "Pokaż obraz dymku z tekstem (tylko na tym urządzeniu)",
  "Added bubble": "Dodany dymek",
  "OCR changed this line. Your edit was kept for review.": "OCR zmieniło tę linijkę. Twoja wersja została zachowana do sprawdzenia.",
  "Page {pageNumber}, panel {panelNumber}": "Strona {pageNumber}, kadr {panelNumber}",

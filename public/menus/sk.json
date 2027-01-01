@@ -316,6 +316,7 @@
  "Word counts are not reliable for this language": "Počty slov nie sú pre tento jazyk spoľahlivé",
  "No matching lines": "Žiadne zodpovedajúce riadky",
  "Edited": "Upravené",
+ "Show bubble image (this device only)": "Zobraziť obrázok bubliny s textom (len v tomto zariadení)",
  "Added bubble": "Pridaná bublina",
  "OCR changed this line. Your edit was kept for review.": "OCR zmenilo tento riadok. Vaša úprava bola ponechaná na kontrolu.",
  "Page {pageNumber}, panel {panelNumber}": "Strana {pageNumber}, panel {panelNumber}",

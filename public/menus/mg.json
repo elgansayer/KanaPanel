@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Tsy azo antoka tsara ny isan'ny teny amin'ity fiteny ity",
  "No matching lines": "Tsy misy andalana mifanaraka",
  "Edited": "Voaova",
+ "Show bubble image (this device only)": "Asehoy ny sarin’ny baolina misy resaka (amin’ity fitaovana ity ihany)",
  "Added bubble": "Bibilava nampidirina",
  "OCR changed this line. Your edit was kept for review.": "Nanova ity andalana ity ny OCR. Notanana mba hojerenao ny fanovanao.",
  "Page {pageNumber}, panel {panelNumber}": "Pejy {pageNumber}, sary {panelNumber}",

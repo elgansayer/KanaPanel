@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Numerus verborum huic linguae fidus non est",
  "No matching lines": "Nulli versus reperti",
  "Edited": "Emendatum",
+ "Show bubble image (this device only)": "Imaginem bullae loquentis ostende (hoc tantum in instrumento)",
  "Added bubble": "Bulla addita",
  "OCR changed this line. Your edit was kept for review.": "Agnitio litterarum hunc versum mutavit. Emendatio tua ad inspiciendum servata est.",
  "Page {pageNumber}, panel {panelNumber}": "Pagina {pageNumber}, quadrum {panelNumber}",

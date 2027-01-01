@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "මෙම භාෂාව සඳහා වචන ගණනය කිරීම් නිවැරදි නොවිය හැක",
  "No matching lines": "ගැළපෙන පේළි කිසිවක් නැත",
  "Edited": "සංස්කරණය කළා",
+ "Show bubble image (this device only)": "කතා බුබුලේ රූපය පෙන්වන්න (මෙම උපාංගයේ පමණි)",
  "Added bubble": "එක් කළ බුබුල",
  "OCR changed this line. Your edit was kept for review.": "OCR මඟින් මෙම පේළිය වෙනස් කර ඇත. ඔබ කළ සංස්කරණය සමාලෝචනය සඳහා තබා ගන්නා ලදී.",
  "Page {pageNumber}, panel {panelNumber}": "පිටුව {pageNumber}, රාමුව {panelNumber}",

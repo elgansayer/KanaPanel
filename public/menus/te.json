@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "ఈ భాషకు పదాల గణనలు ఖచ్చితమైనవి కావు",
  "No matching lines": "సరిపోలే పంక్తులు ఏవీ లేవు",
  "Edited": "సవరించబడింది",
+ "Show bubble image (this device only)": "మాటల బుడగ చిత్రాన్ని చూపించండి (ఈ పరికరంలో మాత్రమే)",
  "Added bubble": "జోడించిన బబుల్",
  "OCR changed this line. Your edit was kept for review.": "OCR ఈ లైన్‌ను మార్చింది. మీ సవరణ సమీక్ష కోసం ఉంచబడింది.",
  "Page {pageNumber}, panel {panelNumber}": "పేజీ {pageNumber}, ప్యానెల్ {panelNumber}",

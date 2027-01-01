@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Palo ya mantšu ga e a tshepega go leleme le",
  "No matching lines": "Ga go methalo ye e nyalanago",
  "Edited": "E rulagantšwe",
+ "Show bubble image (this device only)": "Bontšha seswantšho sa pudula ya polelo (mo sedirišweng se fela)",
  "Added bubble": "Pudula ye e tsentšhitšwego",
  "OCR changed this line. Your edit was kept for review.": "OCR e fetotše mothaladi wo. Phetolo ya gago e boloketšwe go hlahlobja.",
  "Page {pageNumber}, panel {panelNumber}": "Letlakala {pageNumber}, karolwana {panelNumber}",

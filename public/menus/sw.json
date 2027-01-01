@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Hesabu za maneno si za kuaminika kwa lugha hii",
  "No matching lines": "Hakuna mistari inayolingana",
  "Edited": "Imehaririwa",
+ "Show bubble image (this device only)": "Onyesha picha ya kiputo cha mazungumzo (kwenye kifaa hiki tu)",
  "Added bubble": "Kiputo kilichoongezwa",
  "OCR changed this line. Your edit was kept for review.": "OCR imebadilisha mstari huu. Hariri yako imehifadhiwa ili ikaguliwe.",
  "Page {pageNumber}, panel {panelNumber}": "Ukurasa wa {pageNumber}, picha ya {panelNumber}",

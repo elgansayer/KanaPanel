@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Бројот на зборови не е сигурен за овој јазик",
  "No matching lines": "Нема соодветни редови",
  "Edited": "Уредено",
+ "Show bubble image (this device only)": "Прикажи слика од облачето со текст (само на овој уред)",
  "Added bubble": "Додадено облаче",
  "OCR changed this line. Your edit was kept for review.": "OCR го промени овој ред. Вашата измена е зачувана за преглед.",
  "Page {pageNumber}, panel {panelNumber}": "Страница {pageNumber}, кадар {panelNumber}",

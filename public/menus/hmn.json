@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Kev suav cov lus tsis tshua muaj tseeb rau hom lus no",
  "No matching lines": "Tsis muaj kab lus phim",
  "Edited": "Kho lawm",
+ "Show bubble image (this device only)": "Qhia daim duab ntawm lub npuas lus (hauv lub ntaus ntawv no xwb)",
  "Added bubble": "Npuas lus uas nyuam qhuav ntxiv",
  "OCR changed this line. Your edit was kept for review.": "OCR tau hloov kab lus no. Khaws cia koj qhov kev kho kom koj rov xyuas tau.",
  "Page {pageNumber}, panel {panelNumber}": "Nplooj {pageNumber}, daim duab {panelNumber}",

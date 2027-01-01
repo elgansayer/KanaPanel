@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "މި ބަހުގައި ބަސްތަކުގެ އަދަދު ކަށަވަރެއް ނޫން",
  "No matching lines": "ގުޅޭ އެއްވެސް ލައިނެއް ނުފެނުނު",
  "Edited": "ބަދަލުކުރެވިފައި",
+ "Show bubble image (this device only)": "ވާހަކަ ފުއްޕޮޅުގެ ފޮޓޯ ދައްކާ (މި ޑިވައިސްގައި އެކަނި)",
  "Added bubble": "އިތުރުކުރެވުނު ބަބުލް",
  "OCR changed this line. Your edit was kept for review.": "OCR އިން މި ލައިން ބަދަލުކޮށްފިއެވެ. ބަލައިލުމަށްޓަކައި ތިބާގެ ބަދަލުކުރުން ވަނީ ރައްކާކުރެވިފައެވެ.",
  "Page {pageNumber}, panel {panelNumber}": "ސަފްޙާ {pageNumber}، ޕެނަލް {panelNumber}",

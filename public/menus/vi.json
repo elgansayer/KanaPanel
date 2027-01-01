@@ -302,6 +302,7 @@
  "Word counts are not reliable for this language": "Số lượng từ đếm được có thể không chính xác đối với ngôn ngữ này",
  "No matching lines": "Không có lời thoại phù hợp",
  "Edited": "Đã chỉnh sửa",
+ "Show bubble image (this device only)": "Hiện hình ảnh bong bóng thoại (chỉ trên thiết bị này)",
  "Added bubble": "Bong bóng thoại đã thêm",
  "OCR changed this line. Your edit was kept for review.": "OCR đã thay đổi dòng này. Bản chỉnh sửa của bạn được giữ lại để xem lại.",
  "Page {pageNumber}, panel {panelNumber}": "Trang {pageNumber}, khung hình {panelNumber}",

@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Okubala ebigambo si kw'esigika mu lulimi luno",
  "No matching lines": "Tewali nnyiriri zifaanana",
  "Edited": "Kikyusiddwa",
+ "Show bubble image (this device only)": "Laga ekifaananyi ky’akabokisi k’ebigambo (ku kyuma kino kyokka)",
  "Added bubble": "Akabokisi kayongezeddwamu",
  "OCR changed this line. Your edit was kept for review.": "OCR ekyusizza olunyiriri luno. Bye wandise birindiridwa okwekebejjebwa.",
  "Page {pageNumber}, panel {panelNumber}": "Omuko {pageNumber}, akatundu {panelNumber}",

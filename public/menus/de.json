@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Wortanzahlen sind für diese Sprache nicht zuverlässig",
  "No matching lines": "Keine passenden Zeilen",
  "Edited": "Bearbeitet",
+ "Show bubble image (this device only)": "Bild der Sprechblase anzeigen (nur auf diesem Gerät)",
  "Added bubble": "Hinzugefügte Sprechblase",
  "OCR changed this line. Your edit was kept for review.": "Die Texterkennung hat diese Zeile geändert. Ihre Bearbeitung wurde zur Überprüfung beibehalten.",
  "Page {pageNumber}, panel {panelNumber}": "Seite {pageNumber}, Panel {panelNumber}",

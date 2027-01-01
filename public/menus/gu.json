@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "આ ભાષા માટે શબ્દોની ગણતરી વિશ્વસનીય નથી",
  "No matching lines": "કોઈ મેળ ખાતી પંક્તિ નથી",
  "Edited": "ફેરફાર કરેલ",
+ "Show bubble image (this device only)": "વાતચીતના બબલની છબી બતાવો (ફક્ત આ ઉપકરણ પર)",
  "Added bubble": "ઉમેરેલ બબલ",
  "OCR changed this line. Your edit was kept for review.": "OCR દ્વારા આ લીટી બદલાઈ છે. તમારા ફેરફારને સમીક્ષા માટે રાખવામાં આવ્યો છે.",
  "Page {pageNumber}, panel {panelNumber}": "પાનું {pageNumber}, પેનલ {panelNumber}",

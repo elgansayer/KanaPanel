@@ -302,6 +302,7 @@
  "Word counts are not reliable for this language": "ការរាប់ចំនួនពាក្យមិនសូវត្រឹមត្រូវទេសម្រាប់ភាសានេះ",
  "No matching lines": "គ្មានបន្ទាត់ដែលត្រូវគ្នាទេ",
  "Edited": "បានកែសម្រួល",
+ "Show bubble image (this device only)": "បង្ហាញរូបភាពពពុះសម្ដី (តែលើឧបករណ៍នេះប៉ុណ្ណោះ)",
  "Added bubble": "បានបន្ថែមប្រអប់សន្ទនា",
  "OCR changed this line. Your edit was kept for review.": "OCR បានផ្លាស់ប្តូរបន្ទាត់នេះ។ ការកែសម្រួលរបស់អ្នកត្រូវបានរក្សាទុកសម្រាប់ពិនិត្យឡើងវិញ។",
  "Page {pageNumber}, panel {panelNumber}": "ទំព័រ {pageNumber} ផ្ទាំង {panelNumber}",

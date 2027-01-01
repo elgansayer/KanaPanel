@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Kāore e tino tika te tatau kupu mō tēnei reo",
  "No matching lines": "Kāore he rārangi e rite ana",
  "Edited": "Kua whakatikaina",
+ "Show bubble image (this device only)": "Whakaatu i te atahanga o te mirumiru kōrero (i tēnei pūrere anake)",
  "Added bubble": "Mirumiru kua tāpiria",
  "OCR changed this line. Your edit was kept for review.": "Kua hurihia tēnei rārangi e te OCR. I tiakina tō whakatikanga kia arotakengia.",
  "Page {pageNumber}, panel {panelNumber}": "Whārangi {pageNumber}, pikitia {panelNumber}",

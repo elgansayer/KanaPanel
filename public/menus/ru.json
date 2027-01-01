@@ -317,6 +317,7 @@
  "Word counts are not reliable for this language": "Подсчёт слов для этого языка неточен",
  "No matching lines": "Ничего не найдено",
  "Edited": "Изменено",
+ "Show bubble image (this device only)": "Показывать изображение облачка с репликой (только на этом устройстве)",
  "Added bubble": "Добавленный пузырь",
  "OCR changed this line. Your edit was kept for review.": "Распознавание текста затронуло эту строку. Ваши правки сохранены для проверки.",
  "Page {pageNumber}, panel {panelNumber}": "Страница {pageNumber}, кадр {panelNumber}",

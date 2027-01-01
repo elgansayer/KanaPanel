@@ -327,6 +327,7 @@
  "Word counts are not reliable for this language": "عدد الكلمات غير دقيق لهذه اللغة",
  "No matching lines": "لا توجد أسطر مطابقة",
  "Edited": "معدلة",
+ "Show bubble image (this device only)": "عرض صورة فقاعة الكلام (على هذا الجهاز فقط)",
  "Added bubble": "فقاعة مضافة",
  "OCR changed this line. Your edit was kept for review.": "غيّر التعرف الضوئي هذا السطر. تم الاحتفاظ بتعديلك للمراجعة.",
  "Page {pageNumber}, panel {panelNumber}": "الصفحة {pageNumber}، الإطار {panelNumber}",

@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Kuwanda kwemashoko hakuna kunyatsonaka mumutauro uyu",
  "No matching lines": "Hapana mitsara yawanikwa",
  "Edited": "Zvakagadziriswa",
+ "Show bubble image (this device only)": "Ratidza mufananidzo webhabhu rekutaura (pamudziyo uyu chete)",
  "Added bubble": "Kadenderedzwa kakaiswa",
  "OCR changed this line. Your edit was kept for review.": "OCR yachinja mutsara uyu. Magadzirisiro ako achengetwa kuti aongororwe.",
  "Page {pageNumber}, panel {panelNumber}": "Peji {pageNumber}, mufananidzo {panelNumber}",

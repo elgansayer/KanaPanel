@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Sanamäärät eivät ole luotettavia tälle kielelle",
  "No matching lines": "Ei vastaavia rivejä",
  "Edited": "Muokattu",
+ "Show bubble image (this device only)": "Näytä puhekuplan kuva (vain tällä laitteella)",
  "Added bubble": "Lisätty kupla",
  "OCR changed this line. Your edit was kept for review.": "Tekstintunnistus muutti tämän rivin. Muokkauksesi säilytettiin tarkistusta varten.",
  "Page {pageNumber}, panel {panelNumber}": "Sivu {pageNumber}, ruutu {panelNumber}",

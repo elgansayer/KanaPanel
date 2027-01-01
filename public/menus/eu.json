@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Hitz-zenbaketak ez dira fidagarriak hizkuntza honetarako",
  "No matching lines": "Ez dago bat datorren lerrorik",
  "Edited": "Editatua",
+ "Show bubble image (this device only)": "Erakutsi hizketa-bunbuiloaren irudia (gailu honetan soilik)",
  "Added bubble": "Gehitutako bunbuiloa",
  "OCR changed this line. Your edit was kept for review.": "OCRk lerro hau aldatu du. Zure edizioa gorde egin da, berrikusteko.",
  "Page {pageNumber}, panel {panelNumber}": "{pageNumber}. orrialdea, {panelNumber}. bineta",

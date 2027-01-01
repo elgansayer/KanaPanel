@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "এই ভাষার ক্ষেত্রে শব্দের সংখ্যা পুরোপুরি নির্ভরযোগ্য নয়",
  "No matching lines": "কোনো মিল পাওয়া যায়নি",
  "Edited": "সম্পাদিত",
+ "Show bubble image (this device only)": "কথার বুদ্‌বুদের ছবি দেখান (শুধু এই ডিভাইসে)",
  "Added bubble": "যোগ করা বাবল",
  "OCR changed this line. Your edit was kept for review.": "OCR এই লাইনটি পরিবর্তন করেছে। পর্যালোচনার জন্য আপনার সম্পাদনাটি রাখা হয়েছে।",
  "Page {pageNumber}, panel {panelNumber}": "পৃষ্ঠা {pageNumber}, প্যানেল {panelNumber}",

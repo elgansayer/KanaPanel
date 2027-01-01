@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Numërimi i fjalëve nuk është i saktë për këtë gjuhë",
  "No matching lines": "Nuk u gjet asnjë rresht",
  "Edited": "U redaktua",
+ "Show bubble image (this device only)": "Shfaq figurën e flluskës së dialogut (vetëm në këtë pajisje)",
  "Added bubble": "Flluskë e shtuar",
  "OCR changed this line. Your edit was kept for review.": "OCR-i e ndryshoi këtë rresht. Redaktimi yt u ruajt për shqyrtim.",
  "Page {pageNumber}, panel {panelNumber}": "Faqja {pageNumber}, paneli {panelNumber}",

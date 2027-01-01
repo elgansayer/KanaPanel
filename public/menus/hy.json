@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Բառերի քանակը հավաստի չէ այս լեզվի համար",
  "No matching lines": "Համընկնող տողեր չկան",
  "Edited": "Խմբագրված է",
+ "Show bubble image (this device only)": "Ցուցադրել խոսքի պղպջակի պատկերը (միայն այս սարքում)",
  "Added bubble": "Ավելացված պղպջակ",
  "OCR changed this line. Your edit was kept for review.": "OCR-ը փոխել է այս տողը: Ձեր խմբագրումը պահպանվել է վերանայման համար:",
  "Page {pageNumber}, panel {panelNumber}": "Էջ {pageNumber}, կադր {panelNumber}",

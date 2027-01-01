@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "एह भाषा खातिर शब्द गिनती पर भरोसा ना कइल जा सकेला",
  "No matching lines": "कोई मेल खात पंक्ति नइखे",
  "Edited": "सुधारल गइल",
+ "Show bubble image (this device only)": "बोली के बुलबुला के तस्वीर देखाईं (खाली एह डिवाइस पर)",
  "Added bubble": "जोड़ल बबल",
  "OCR changed this line. Your edit was kept for review.": "OCR ई लाइन बदल दिहलस। रउआ सुधार जाँचे खातिर रखल गइल बा।",
  "Page {pageNumber}, panel {panelNumber}": "पन्ना {pageNumber}, पैनल {panelNumber}",
