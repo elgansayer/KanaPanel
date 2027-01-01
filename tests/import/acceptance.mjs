@@ -15,6 +15,7 @@ const lockedPdf = new URL('./locked-page.pdf', import.meta.url);
 // A generated blank rectangle with a test password. Generated with Ghostscript pdfwrite.
 const firebase = JSON.parse(await readFile(new URL('../../firebase-applet-config.json', import.meta.url), 'utf8'));
 const database = `projects/${firebase.projectId}/databases/${firebase.firestoreDatabaseId || '(default)'}`;
+const privateFixtureValues = ['Garden Almanac', 'Reader correction', 'Local Editor', 'Greenhouse.opf', 'Private cover.png'];
 
 function singleParameters(parameters, keys) {
   assert.deepEqual([...parameters.keys()].sort(), keys.sort());
@@ -32,11 +33,19 @@ function assertFirebaseStartup(target, method, body) {
   const form = singleParameters(new URLSearchParams(body), ['headers', 'count', 'ofs', 'req0___data__']);
   assert.equal(form.count, '1');
   assert.ok(/^\d{1,12}$/.test(form.ofs));
-  const headers = new Map(form.headers.trim().split(/\r?\n/).map((line) => {
+  for (const privateValue of privateFixtureValues) {
+    const escaped = encodeURIComponent(privateValue);
+    assert.ok(![privateValue, escaped, encodeURIComponent(escaped), privateValue.replaceAll(' ', '+')]
+      .some((value) => form.headers.includes(value)), 'blocked Firebase startup headers must omit private comic details');
+  }
+  const headerEntries = form.headers.trim().split(/\r?\n/).map((line) => {
     const separator = line.indexOf(':');
+    assert.ok(separator > 0, 'Firebase startup headers must have a name and a value');
     return [line.slice(0, separator).toLowerCase(), line.slice(separator + 1).trim()];
-  }));
-  assert.deepEqual([...headers.keys()].sort(), ['content-type', 'x-firebase-gmpid', 'x-goog-api-client', 'x-goog-api-key']);
+  });
+  assert.deepEqual(headerEntries.map(([name]) => name).sort(),
+    ['content-type', 'x-firebase-gmpid', 'x-goog-api-client', 'x-goog-api-key']);
+  const headers = new Map(headerEntries);
   assert.equal(headers.get('content-type'), 'text/plain');
   assert.ok(headers.get('x-firebase-gmpid') === firebase.appId);
   assert.match(headers.get('x-goog-api-client'), /^gl-js\/\s+fire\/\d+\.\d+\.\d+$/);
@@ -227,7 +236,7 @@ export async function exerciseImportAcceptance(browser, local, step, screenshot)
     assert.equal(attempted.filter(({ url }) => /\/api\/(?:upload\/|identify-cover)/.test(new URL(url).pathname)).length, 0);
     step('the 501st draft is refused while existing files, paid receipts and saved comics stay intact');
   } catch (error) {
-    await screenshot(page, 'acceptance-failure').catch(() => {});
+    try { await screenshot(page, 'acceptance-failure'); } catch { /* Keep the original test error. */ }
     throw error;
   } finally {
     await context.close();
