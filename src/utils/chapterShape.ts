@@ -21,6 +21,8 @@ function isSoundToken(token: unknown): boolean {
 
 const isTranslations = (value: unknown): value is Record<string, string> =>
   isObject(value) && Object.values(value).every(isText);
+const isWordBoundaries = (value: unknown): value is number[] =>
+  Array.isArray(value) && value.every((offset, i) => Number.isSafeInteger(offset) && offset > (value[i - 1] ?? 0));
 const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean';
 
 export function isSoundDialogue(line: unknown): line is DialogueEntry {
@@ -31,6 +33,7 @@ export function isSoundDialogue(line: unknown): line is DialogueEntry {
     [line.speaker_id, line.romaji, line.pronunciation, line.translation_en, line.lang, line.ocr_original_jp, line.ocr_spaced_kana, line.conflict_original_jp, line.conflict_spaced_kana].every((v) => absentOr(v, isText)) &&
     [line.reader_edited, line.reader_added, line.edit_conflict].every((v) => absentOr(v, isBoolean)) &&
     absentOr(line.translations, isTranslations) &&
+    absentOr(line.word_boundaries, isWordBoundaries) &&
     absentOr(line.tokens, (tokens) => Array.isArray(tokens) && tokens.every(isSoundToken)) &&
     absentOr(line.bbox, isBox) &&
     absentOr(line.page_bbox, isBox)
@@ -61,6 +64,7 @@ function repairDialogue(line: unknown): DialogueEntry | null {
     pronunciation: text(line.pronunciation),
     translation_en: text(line.translation_en),
     translations: isTranslations(line.translations) ? line.translations : undefined,
+    word_boundaries: isWordBoundaries(line.word_boundaries) ? line.word_boundaries : undefined,
     tokens: Array.isArray(line.tokens) && line.tokens.every(isSoundToken) ? line.tokens : undefined,
     bbox: isBox(line.bbox) ? line.bbox : undefined,
     page_bbox: isBox(line.page_bbox) ? line.page_bbox : undefined,

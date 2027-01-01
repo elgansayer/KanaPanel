@@ -72,8 +72,7 @@ export function translateText(req: TranslationRequest): Promise<CachedWordTransl
 const studyGuides = new Map<string, StudyGuide>();
 const inFlightStudyGuides = new Map<string, Promise<StudyGuide>>();
 
-/** Study notes depend on the chosen maker and the full context, unlike the word translation cache. */
-export function fetchStudyGuide(req: StudyGuideRequest): Promise<StudyGuide> {
+function prepareStudyGuideRequest(req: StudyGuideRequest) {
   const makers = loadMakers();
   const request = {
     ...req,
@@ -82,12 +81,22 @@ export function fetchStudyGuide(req: StudyGuideRequest): Promise<StudyGuide> {
     reading: req.reading?.trim().slice(0, MAX_STUDY_WORD),
   };
   const key = JSON.stringify([makers.translation, makers.translationService, makers.aiUrl, makers.picks[modelPickId(makers)]?.id, request]);
+  return { key, request, maker: makers.translation };
+}
+
+export function getCachedStudyGuide(req: StudyGuideRequest): StudyGuide | undefined {
+  return getLruMapEntry(studyGuides, prepareStudyGuideRequest(req).key);
+}
+
+/** Study notes depend on the chosen maker and the full context, unlike the word translation cache. */
+export function fetchStudyGuide(req: StudyGuideRequest): Promise<StudyGuide> {
+  const { key, request, maker } = prepareStudyGuideRequest(req);
   const known = getLruMapEntry(studyGuides, key);
   if (known) return Promise.resolve(known);
   return coalesceInFlight(inFlightStudyGuides, key, async () => {
-    const result = makers.translation === 'kanapanel'
+    const result = maker === 'kanapanel'
       ? cleanStudyGuide(await askServer<StudyGuide & { error?: string }>('/api/translate/study', request), req.kind)
-      : await studyGuideWith(makers.translation, request);
+      : await studyGuideWith(maker, request);
     setLruMapEntry(studyGuides, key, result, 250);
     return result;
   });

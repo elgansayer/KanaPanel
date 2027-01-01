@@ -153,6 +153,7 @@ import { findWholePageIndexes, orderPanels } from './utils/panelSplitter';
 import {
   addDialogueLine,
   editDialogueLine,
+  editDialogueWordBoundaries,
   mergeChapterReaderEdits,
   moveDialogueLine,
 } from './utils/readerEdits';
@@ -250,6 +251,7 @@ import { NOTICE_ID } from './components/Sheet';
 import { ACCOUNT_DELETED_KEY } from './components/SignInGate';
 import { Tooltips } from './components/Tooltips';
 import { InspectionModal, type InspectionTarget } from './components/InspectionModal';
+import { WordBoundaryEditor } from './components/WordBoundaryEditor';
 import {
   DialogueEditorDialog,
   type DialogueEditorTarget,
@@ -4459,6 +4461,7 @@ export default function App() {
         originalJp: word.surface || word.kana,
         romaji: word.romaji,
         studyText: word.surface || word.kana,
+        dialogue,
         pronunciation: word.pronunciation,
         dictionaryForm: word.dictionaryForm,
         partOfSpeech: word.partOfSpeech,
@@ -4514,6 +4517,7 @@ export default function App() {
         originalJp: dialogue.original_jp,
         romaji: linePronunciation(dialogue),
         studyText: dialogue.original_jp || dialogue.spaced_kana,
+        dialogue,
         pronunciation: dialogue.pronunciation,
         translation,
         lang,
@@ -4559,6 +4563,41 @@ export default function App() {
       if (!saved) setActionNotice({ message: t('The correction could not be saved to your account.') });
     },
     [activeSeries, activeProfileId, addCustomChapters, allChapterSummaries, chapterDataSlug, saveChapterToAccount]
+  );
+
+  const inspectedDialogue = inspectionTarget?.dialogue;
+  const wordBoundaryLocation = useMemo(() => {
+    const chapter = chapterDataRef.current;
+    if (!chapter || !inspectedDialogue) return null;
+    for (const panel of chapter.panels) {
+      const lineIndex = panel.dialogues.indexOf(inspectedDialogue);
+      if (lineIndex >= 0) return { chapterId: chapter.chapter_id, panelId: panel.panel_id, lineIndex };
+    }
+    return null;
+  }, [inspectedDialogue]);
+
+  const handleSaveWordBoundaries = useCallback(
+    (boundaries: readonly number[] | undefined) => {
+      const chapter = chapterDataRef.current;
+      if (!chapter || !wordBoundaryLocation || !inspectedDialogue) return;
+      const { chapterId, panelId, lineIndex } = wordBoundaryLocation;
+      const panelIndex = chapter.panels.findIndex((panel) => panel.panel_id === panelId);
+      const panel = chapter.panels[panelIndex];
+      const line = panel?.dialogues[lineIndex];
+      if (chapter.chapter_id !== chapterId || !line || line.original_jp !== inspectedDialogue.original_jp ||
+          line.spaced_kana !== inspectedDialogue.spaced_kana || lineLanguage(line) !== lineLanguage(inspectedDialogue)) {
+        setActionNotice({ message: t('The line changed. Open it again to fix its words.') });
+        return;
+      }
+      const next = editDialogueWordBoundaries(chapter, panelIndex, lineIndex, boundaries);
+      if (next !== chapter) {
+        chapterDataRef.current = next;
+        setLightboxState((open) => open?.panel.panel_id === panelId ? { ...open, panel: next.panels[panelIndex] } : open);
+        void saveEditedChapter(next);
+      }
+      setInspectionTarget(null);
+    },
+    [inspectedDialogue, saveEditedChapter, wordBoundaryLocation]
   );
 
   const handleOpenEditDialogue = useCallback(
@@ -5667,6 +5706,9 @@ export default function App() {
         speakingId={speakingId}
         loadingSpeechId={loadingSpeechId}
         speechNotice={actionNotice}
+        wordBoundaryEditor={inspectedDialogue && wordBoundaryLocation ? (
+          <WordBoundaryEditor line={inspectedDialogue} onSave={handleSaveWordBoundaries} />
+        ) : null}
         onSpeakText={handleSpeak}
         onRetryTranslation={(t) => void fetchTranslation(t, true)}
         onSignIn={() => void handleGoogleSignIn()}

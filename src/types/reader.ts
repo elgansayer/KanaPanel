@@ -33,6 +33,8 @@ export interface DialogueEntry {
   /** Translations into languages other than English, by language. */
   translations?: Record<string, string>;
   tokens?: WordToken[];
+  /** Reader-selected word starts, as UTF-16 offsets into the trimmed printed text. */
+  word_boundaries?: number[];
   /** Panel-relative normalized `[ymin, xmin, ymax, xmax]` (0..1000) for tappable speech-bubble overlays. */
   bbox?: NormalizedBox2D;
   /** Page-relative normalized `[ymin, xmin, ymax, xmax]` (0..1000) for tappable speech-bubble overlays on the uncut page. */
