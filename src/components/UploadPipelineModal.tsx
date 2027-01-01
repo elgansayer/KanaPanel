@@ -31,7 +31,7 @@ import { Sheet } from './Sheet';
 import { unzipComic, readProcessedComic, readMokuroComic, readCbzComic, readImageZipComic, readEpubComic, type ProcessedComic } from '../utils/processedComic';
 import { mainLanguage } from '../utils/comicLine';
 import { UNKNOWN_LANGUAGE } from '../utils/languages';
-import { MAX_CLOUD_UPLOAD_PAGES, sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
+import { sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
 import { msg, t } from '../i18n/messages';
 import { downloadComic } from '../native/downloadComic';
 
@@ -725,7 +725,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
                   {ownKey
                     ? t('Google bills your key directly. KanaPanel credits are not used.')
-                    : t('One conversion is one chapter of up to 40 pages. The first is free. If it fails, you get it back.')}
+                    : t('Your first AI conversion is free')}
                 </p>
               </div>
 
@@ -1049,7 +1049,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               }}
             >
               <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                {t('Choose one chapter: a PDF of up to 35 MB and {count} pages, or up to {count} page images (.png, .jpg, .webp). This uses 1 AI conversion. If it fails, you get it back.', { count: MAX_CLOUD_UPLOAD_PAGES })}
+                {t('Choose a PDF or page images.')}
               </p>
 
               <input
