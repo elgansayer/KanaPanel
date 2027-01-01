@@ -1,7 +1,7 @@
 // Run with npm run test:signed-in library. Catalogue responses and comic artwork are fixtures.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { zipSync } from 'fflate';
 import { chromium } from 'playwright-core';
@@ -9,6 +9,8 @@ import sharp from 'sharp';
 
 const port = 3066;
 const site = `http://127.0.0.1:${port}`;
+const { projectId, firestoreDatabaseId } = JSON.parse(await readFile('firebase-applet-config.json', 'utf8'));
+const database = `projects/${projectId}/databases/${firestoreDatabaseId}`;
 const server = spawn('npx', ['tsx', 'server.ts'], {
   env: {
     ...process.env,
@@ -103,6 +105,24 @@ try {
   await capture(page, 'series');
 
   const two = shelf.locator('[data-testid^="gallery-card-"]').filter({ hasText: titleOf(2) });
+  const slug = (await two.getAttribute('data-testid')).slice('gallery-card-'.length);
+  const credentials = await page.evaluate(async () => {
+    const { auth } = await import('/src/firebase.ts');
+    return { uid: auth.currentUser.uid, token: await auth.currentUser.getIdToken() };
+  });
+  const checkRejectedTags = async (field, array) => {
+    const response = await fetch(`http://127.0.0.1:8085/v1/${database}/documents:commit`, {
+      method: 'POST', headers: { Authorization: `Bearer ${credentials.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ writes: [{
+        update: { name: `${database}/documents/users/${credentials.uid}/series/${slug}`, fields: { [field]: {
+          arrayValue: { values: array.map((stringValue) => ({ stringValue })) },
+        } } }, updateMask: { fieldPaths: [field] }, updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
+      }] }),
+    });
+    assert.equal(response.status, 403, await response.text());
+  };
+  await checkRejectedTags('tagSuggestions', ['custom:unrecognised']);
+  await checkRejectedTags('tagCorrections', Array.from({ length: 51 }, () => 'cats'));
   await two.getByRole('button', { name: /^More about/ }).click();
   const details = page.getByTestId('comic-details');
   await details.getByTestId('edit-comic-btn').click();

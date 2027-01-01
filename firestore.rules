@@ -194,8 +194,8 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function validComicTags(tags) {
-      return tags is list && tags.size() <= 50 && tags.hasOnly([
+    function comicTagCodes() {
+      return [
         'cats', 'animals', 'cute', 'funny', 'adventure', 'fantasy', 'friendship',
         'family', 'food', 'school', 'travel', 'everyday', 'short', 'beginner',
         'comedy', 'romance', 'horror', 'multilingual', 'intermediate', 'advanced',
@@ -203,17 +203,32 @@ service cloud.firestore {
         'reading-rtl', 'reading-ltr', 'reading-vertical', 'reading-down', 'colour', 'monochrome',
         'light-text', 'dialogue-heavy', 'moderate-text', 'short-conversation', 'large-text',
         'furigana', 'translations', 'romanisation'
-      ]);
+      ];
+    }
+
+    function boundedComicTags(tags) {
+      return tags is list && tags.size() <= 50;
+    }
+
+    function validComicTags(tags) {
+      return boundedComicTags(tags) && tags.hasOnly(comicTagCodes());
+    }
+
+    function validPrivateComicTags(data) {
+      let tags = data.get('tags', []);
+      let suggestions = data.get('tagSuggestions', []);
+      let corrections = data.get('tagCorrections', []);
+      // Check the fixed vocabulary once while retaining the separate limits for each field.
+      return boundedComicTags(tags) && boundedComicTags(suggestions) && boundedComicTags(corrections)
+        && tags.concat(suggestions).concat(corrections).hasOnly(comicTagCodes());
     }
 
     function validComicDetails(data) {
-      return (!('tags' in data) || validComicTags(data.tags))
-        && (!('description' in data) || (data.description is string && data.description.size() <= 1000))
+      return (!('description' in data) || (data.description is string && data.description.size() <= 1000))
         && (!('collection' in data) || (data.collection is string && data.collection.size() <= 100))
         && (!('customTags' in data) || (data.customTags is list && data.customTags.size() <= 20))
         && (!('languageTags' in data) || (data.languageTags is list && data.languageTags.size() <= 20))
         && (!('removedLanguageTags' in data) || (data.removedLanguageTags is list && data.removedLanguageTags.size() <= 20))
-        && (!('tagCorrections' in data) || validComicTags(data.tagCorrections))
         && (!('collectionOrder' in data) || data.collectionOrder == null
           || (data.collectionOrder is int && data.collectionOrder >= 0 && data.collectionOrder <= 9999));
     }
@@ -235,11 +250,10 @@ service cloud.firestore {
           'createdAt', 'updatedAt'
         ])
         && validComicDetails(data)
+        && validPrivateComicTags(data)
         && (!('identification' in data) || (data.identification is string && data.identification.size() <= 16000))
         && (!('identificationCover' in data) || (data.identificationCover is string && data.identificationCover.size() <= 100000
           && data.identificationCover.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$')))
-        && (!('tagSuggestions' in data) || validComicTags(data.tagSuggestions))
-        && (!('tagCorrections' in data) || validComicTags(data.tagCorrections))
         && (!('language' in data) || isLanguage(data.language))
         && data.seriesSlug is string && data.seriesSlug == seriesSlug && isValidSlug(data.seriesSlug)
         && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
@@ -323,6 +337,7 @@ service cloud.firestore {
           'createdAt', 'updatedAt'
         ])
         && validComicDetails(data)
+        && (!('tags' in data) || validComicTags(data.tags))
         && (!('language' in data) || isLanguage(data.language))
         && data.seriesId is string && data.seriesId == seriesId && isValidSlug(data.seriesId)
         && data.seriesSlug is string && isValidSlug(data.seriesSlug)
