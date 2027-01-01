@@ -21,6 +21,7 @@ import {
   where,
   writeBatch,
   type DocumentData,
+  type DocumentReference,
   type QueryConstraint,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
@@ -60,7 +61,7 @@ import {
   sanitizeSettings,
 } from '../utils/readerState';
 import { savedLanguage, UNKNOWN_LANGUAGE } from '../utils/languages';
-import { cleanTags, restoreUserTagFields, serializeUserTagFields } from '../utils/comicTags';
+import { cleanTags, mergeInferredTagFields, publicTagCodes, restoreUserTagFields, serializeUserTagFields } from '../utils/comicTags';
 import { buildCommunitySeriesId } from '../utils/pdfUploadHelper';
 import { buildCommunityReportId } from '../utils/moderationHelper';
 
@@ -162,17 +163,17 @@ function mapProgressDoc(d: QueryDocumentSnapshot<DocumentData> | { id: string; d
 function comicDetails(data: DocumentData, includeCustomTags = true) {
   const privateTags = restoreUserTagFields(data);
   return {
-    tags: data.tags && (includeCustomTags ? privateTags.tags : cleanTags(data.tags)),
+    tags: data.tags && (includeCustomTags ? privateTags.tags : publicTagCodes(data.tags)),
     description: typeof data.description === 'string' ? data.description : undefined,
     collection: typeof data.collection === 'string' ? data.collection : undefined,
     collection_order: typeof data.collectionOrder === 'number' ? data.collectionOrder : undefined,
-    removed_tags: includeCustomTags ? privateTags.removed_tags : cleanTags(data.tagCorrections),
+    ...(includeCustomTags && { removed_tags: privateTags.removed_tags }),
   };
 }
 
 function listingFields(series: SeriesEntry, includeCustomTags = true) {
   return {
-    ...(includeCustomTags ? serializeUserTagFields(series.tags, series.removed_tags) : { tags: cleanTags(series.tags).filter((tag) => !tag.startsWith('custom:') && !tag.startsWith('language:')) }),
+    ...(includeCustomTags ? serializeUserTagFields(series.tags, series.removed_tags) : { tags: publicTagCodes(series.tags) }),
     description: series.description?.trim() ?? '',
     collection: series.collection?.trim() ?? '',
     collectionOrder: series.collection_order ?? null,
@@ -196,9 +197,10 @@ export async function editComicDetails(uid: string, series: SeriesEntry) {
   };
   await runTransaction(db, async (transaction) => {
     const [personal, shared] = await Promise.all([transaction.get(privateRef), transaction.get(publicRef)]);
-    const hasShare = shared.exists() && shared.data().ownerId === uid && shared.data().seriesSlug === slug;
+    const hasShare = shared?.exists() && shared.data().ownerId === uid && shared.data().seriesSlug === slug;
     if (series.is_community ? !hasShare : !personal.exists()) throw new Error('Missing submission');
-    if (personal.exists()) transaction.update(privateRef, { ...fields, tagSuggestions: cleanTags(series.tag_suggestions).filter((tag) => !tag.startsWith('custom:') && !tag.startsWith('language:')) });
+    if (!personal.exists() && 'customTags' in fields && fields.customTags.length) throw new Error('Missing submission');
+    if (personal.exists()) transaction.update(privateRef, { ...fields, tagSuggestions: publicTagCodes(series.tag_suggestions) });
     if (hasShare) transaction.update(publicRef, {
       ...listingFields(series, false),
       englishTitle: series.english_title,
@@ -211,7 +213,34 @@ export async function editComicDetails(uid: string, series: SeriesEntry) {
   });
 }
 
-function mapUserSeriesDoc(d: QueryDocumentSnapshot<DocumentData>): SeriesEntry {
+/** Retag the private account copy without overwriting concurrent edits or publishing personal data. */
+export async function retagAccountComic(
+  uid: string,
+  slug: string,
+  titleAtStart: string,
+  inferred: Parameters<typeof mergeInferredTagFields>[1],
+) {
+  const ref = doc(db, 'users', uid, 'series', slug);
+  return runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    if (!snapshot.exists()) return undefined;
+    const previous = snapshot.data();
+    if (previous.englishTitle !== titleAtStart) return undefined;
+    const saved = { ...restoreUserTagFields(previous), tag_suggestions: cleanTags(previous.tagSuggestions) };
+    const tags = mergeInferredTagFields(saved, inferred);
+    if (JSON.stringify(tags.tags) !== JSON.stringify(saved.tags) ||
+        JSON.stringify(tags.tag_suggestions) !== JSON.stringify(saved.tag_suggestions)) {
+      transaction.update(ref, {
+        ...serializeUserTagFields(tags.tags, tags.removed_tags),
+        tagSuggestions: publicTagCodes(tags.tag_suggestions),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return tags;
+  });
+}
+
+function mapUserSeriesDoc(d: { id: string; data: () => DocumentData }): SeriesEntry {
   const data = d.data();
   return {
     ...comicDetails(data),
@@ -687,7 +716,7 @@ export async function saveSeriesProgressCloud(
   uid: string,
   record: SeriesProgressRecord,
   expectedRevision: string | null
-): Promise<{ applied: boolean; record: SeriesProgressRecord | null }> {
+): Promise<{ applied: boolean; record: SeriesProgressRecord | null; conflict?: boolean }> {
   if (!/^[a-z0-9-]{2,80}$/.test(record.seriesSlug)) return { applied: false, record: null };
   const ref = doc(db, 'users', uid, 'progress', record.seriesSlug);
   const cleanRead = sanitizeReadChapters(record.readChapters);
@@ -700,7 +729,7 @@ export async function saveSeriesProgressCloud(
     const result = await runTransaction(db, async (transaction) => {
       const snap = await transaction.get(ref);
       const current = snap.exists() ? mapProgressDoc(snap) : null;
-      if (!canApplyProgressWrite(expectedRevision, current)) return { applied: false, record: current };
+      if (!canApplyProgressWrite(expectedRevision, current)) return { applied: false, record: current, conflict: true };
       const common = {
         lastChapterId: cleanChapterId,
         scrollY: cleanScroll,
@@ -910,6 +939,12 @@ export async function deleteCloudBookmark(uid: string, id: string): Promise<void
 
 // --- 5. Private User Series, Lightweight Paginated Chapters & On-Demand Chapter Panels ---
 
+/** Load the owner's private fields even if this comic is past the first page of their library. */
+export async function loadOwnComicDetails(uid: string, slug: string): Promise<SeriesEntry | undefined> {
+  const record = await getDoc(doc(db, 'users', uid, 'series', slug));
+  return record.exists() ? mapUserSeriesDoc(record) : undefined;
+}
+
 export async function loadUserSeriesPage(
   uid: string,
   options: { pageSize?: number; cursor?: PageCursor } = {}
@@ -1031,8 +1066,9 @@ export async function publishUserSeriesAndChaptersAtomic(
   uid: string,
   series: SeriesEntry,
   chapters: PublishChapterInput[] = [],
-  existingChapterIds: ReadonlySet<string> = new Set()
-): Promise<void> {
+  existingChapterIds: ReadonlySet<string> = new Set(),
+  inferred?: Parameters<typeof mergeInferredTagFields>[1],
+): Promise<SeriesEntry> {
   const slug = series.series_slug;
   if (!/^[a-z0-9-]{2,80}$/.test(slug)) {
     throw new Error('Invalid series slug format.');
@@ -1100,10 +1136,11 @@ export async function publishUserSeriesAndChaptersAtomic(
 
   const batches = planSeriesPublishBatches({ seriesSlug: slug, chapters });
 
+  let published = series;
   for (const plannedOps of batches) {
-    let createdPathsInBatch: string[];
+    let committed: { paths: string[]; series: SeriesEntry };
     try {
-      createdPathsInBatch = await retryTransientFirestoreWrite(async (attempt) => {
+      committed = await retryTransientFirestoreWrite(async (attempt) => {
         if (attempt > 1) {
           const parent = await getDoc(seriesRef);
           seriesExists = parent.exists();
@@ -1125,133 +1162,171 @@ export async function publishUserSeriesAndChaptersAtomic(
             else { confirmedExistingPanels.delete(id); knownExistingPaths.delete(panelsPath); }
           }
         }
-        const batch = writeBatch(db);
-        const createdPathsInBatch: string[] = [];
+        const write = (batch: {
+          set(ref: DocumentReference, data: DocumentData): void;
+          update(ref: DocumentReference, data: DocumentData): void;
+        }, current?: SeriesEntry) => {
+          const createdPathsInBatch: string[] = [];
+          let stored = published;
 
-        for (const op of plannedOps) {
-          if (op.kind === 'series') {
-            const cleanAuthor = (series.original_author ?? '').trim().slice(0, 160);
-            const cleanPublisher = (series.source_publisher ?? '').trim().slice(0, 160);
-            const cleanAttribution = (series.source_attribution ?? '').trim().slice(0, 500);
-            if (seriesExists) {
-              batch.update(seriesRef, {
-                englishTitle: (series.english_title || series.series_title).slice(0, 160),
-                japaneseTitle: (series.series_title || series.english_title).slice(0, 160),
-                titleKana: (series.series_title_kana || series.series_title || series.english_title).slice(0, 200),
-                coverImageUrl: safeUrl(series.cover_image_url, 1000),
-                lastEpisodeUrl: safeUrl(series.last_episode_url, 500),
-                manifestUrl: safeUrl(series.manifest_url, 500),
-                chapterCount: nextCount,
-                sourceType: series.source_type ?? 'scraped',
-                originalAuthor: cleanAuthor,
-                sourcePublisher: cleanPublisher,
-                sourceAttribution: cleanAttribution,
-                ...listingFields(series),
-                tagSuggestions: cleanTags(series.tag_suggestions).filter((tag) => !tag.startsWith('custom:') && !tag.startsWith('language:')),
-                // Pages that were not read say nothing about the comic's language
-                ...(series.language && series.language !== UNKNOWN_LANGUAGE && { language: series.language }),
-                updatedAt: serverTimestamp(),
-              });
-            } else {
-              batch.set(seriesRef, {
-                seriesSlug: slug,
-                ownerId: uid,
-                ...(series.tags && listingFields(series)),
-                englishTitle: (series.english_title || series.series_title).slice(0, 160),
-                japaneseTitle: (series.series_title || series.english_title).slice(0, 160),
-                titleKana: (series.series_title_kana || series.series_title || series.english_title).slice(0, 200),
-                coverImageUrl: safeUrl(series.cover_image_url, 1000),
-                sourceSite: (series.source_site || 'Personal upload').slice(0, 120),
-                startUrl,
-                lastEpisodeUrl: safeUrl(series.last_episode_url, 500),
-                manifestUrl: safeUrl(series.manifest_url, 500),
-                chapterCount: nextCount,
-                sourceType: series.source_type ?? 'scraped',
-                originalAuthor: cleanAuthor,
-                sourcePublisher: cleanPublisher,
-                sourceAttribution: cleanAttribution,
-                tagSuggestions: cleanTags(series.tag_suggestions).filter((tag) => !tag.startsWith('custom:') && !tag.startsWith('language:')),
-                ...(series.language && { language: series.language }),
-                createdAt: serverTimestamp(),
-                updatedAt: serverTimestamp(),
-              });
-              createdPathsInBatch.push(seriesPath);
-            }
-          } else if (op.kind === 'chapterSummary') {
-            const ch = op.chapter;
-            const chPath = `users/${uid}/series/${slug}/chapters/${op.chapterId}`;
-            const chRef = doc(db, 'users', uid, 'series', slug, 'chapters', op.chapterId);
-            const isExisting =
-              confirmedExistingChapters.has(op.chapterId) || knownExistingPaths.has(chPath);
+          for (const op of plannedOps) {
+            if (op.kind === 'series') {
+              const cleanAuthor = (series.original_author ?? '').trim().slice(0, 160);
+              const cleanPublisher = (series.source_publisher ?? '').trim().slice(0, 160);
+              const cleanAttribution = (series.source_attribution ?? '').trim().slice(0, 500);
+              if (current) {
+                const editorial = inferred ? current : series;
+                const merged = inferred ? mergeInferredTagFields(current, inferred) : current;
+                stored = {
+                  ...series,
+                  english_title: editorial.english_title,
+                  series_title: editorial.series_title,
+                  series_title_kana: editorial.series_title_kana,
+                  original_author: editorial.original_author,
+                  source_publisher: editorial.source_publisher,
+                  description: current.description,
+                  collection: current.collection,
+                  collection_order: current.collection_order,
+                  tags: merged.tags,
+                  tag_suggestions: merged.tag_suggestions,
+                  removed_tags: merged.removed_tags,
+                  chapter_count: Math.max(nextCount, current.chapter_count),
+                  language: series.language && series.language !== UNKNOWN_LANGUAGE ? series.language : current.language,
+                };
+                batch.update(seriesRef, {
+                  englishTitle: (stored.english_title || stored.series_title).slice(0, 160),
+                  japaneseTitle: (stored.series_title || stored.english_title).slice(0, 160),
+                  titleKana: (stored.series_title_kana || stored.series_title || stored.english_title).slice(0, 200),
+                  coverImageUrl: safeUrl(series.cover_image_url, 1000),
+                  lastEpisodeUrl: safeUrl(series.last_episode_url, 500),
+                  manifestUrl: safeUrl(series.manifest_url, 500),
+                  chapterCount: stored.chapter_count,
+                  sourceType: series.source_type ?? 'scraped',
+                  originalAuthor: (stored.original_author ?? '').trim().slice(0, 160),
+                  sourcePublisher: (stored.source_publisher ?? '').trim().slice(0, 160),
+                  sourceAttribution: cleanAttribution,
+                  ...(inferred && {
+                    ...serializeUserTagFields(stored.tags, stored.removed_tags),
+                    tagSuggestions: publicTagCodes(stored.tag_suggestions),
+                  }),
+                  // Pages that were not read say nothing about the comic's language
+                  ...(series.language && series.language !== UNKNOWN_LANGUAGE && { language: series.language }),
+                  updatedAt: serverTimestamp(),
+                });
+              } else {
+                stored = series;
+                batch.set(seriesRef, {
+                  seriesSlug: slug,
+                  ownerId: uid,
+                  ...(series.tags && listingFields(series)),
+                  englishTitle: (series.english_title || series.series_title).slice(0, 160),
+                  japaneseTitle: (series.series_title || series.english_title).slice(0, 160),
+                  titleKana: (series.series_title_kana || series.series_title || series.english_title).slice(0, 200),
+                  coverImageUrl: safeUrl(series.cover_image_url, 1000),
+                  sourceSite: (series.source_site || 'Personal upload').slice(0, 120),
+                  startUrl,
+                  lastEpisodeUrl: safeUrl(series.last_episode_url, 500),
+                  manifestUrl: safeUrl(series.manifest_url, 500),
+                  chapterCount: nextCount,
+                  sourceType: series.source_type ?? 'scraped',
+                  originalAuthor: cleanAuthor,
+                  sourcePublisher: cleanPublisher,
+                  sourceAttribution: cleanAttribution,
+                  tagSuggestions: publicTagCodes(series.tag_suggestions),
+                  ...(series.language && { language: series.language }),
+                  createdAt: serverTimestamp(),
+                  updatedAt: serverTimestamp(),
+                });
+                createdPathsInBatch.push(seriesPath);
+              }
+            } else if (op.kind === 'chapterSummary') {
+              const ch = op.chapter;
+              const chPath = `users/${uid}/series/${slug}/chapters/${op.chapterId}`;
+              const chRef = doc(db, 'users', uid, 'series', slug, 'chapters', op.chapterId);
+              const isExisting =
+                confirmedExistingChapters.has(op.chapterId) || knownExistingPaths.has(chPath);
 
-            if (isExisting) {
-              batch.update(chRef, {
-                chapterNumber: Math.max(0, Math.min(10000, Number(ch.chapter_number) || 0)),
-                title: (ch.title || `Chapter ${ch.chapter_number}`).slice(0, 200),
-                titleKana: (ch.title_kana || ch.title || '').slice(0, 250),
-                sourceUri: safeUrl(ch.source_uri, 500),
-                dataUrl: safeUrl(ch.data_url, 500),
-                panelCount: Math.max(0, Math.min(500, Number(ch.panel_count) || 0)),
-                hasSpacedKana: Boolean(ch.has_spaced_kana),
-                hasPanelsDoc: op.hasPanelsDoc,
-                updatedAt: serverTimestamp(),
-              });
-            } else {
-              batch.set(chRef, {
-                chapterId: op.chapterId,
-                ownerId: uid,
-                seriesSlug: slug,
-                chapterNumber: Math.max(0, Math.min(10000, Number(ch.chapter_number) || 0)),
-                title: (ch.title || `Chapter ${ch.chapter_number}`).slice(0, 200),
-                titleKana: (ch.title_kana || ch.title || '').slice(0, 250),
-                sourceUri: safeUrl(ch.source_uri, 500),
-                dataUrl: safeUrl(ch.data_url, 500),
-                panelCount: Math.max(0, Math.min(500, Number(ch.panel_count) || 0)),
-                hasSpacedKana: Boolean(ch.has_spaced_kana),
-                hasPanelsDoc: op.hasPanelsDoc,
-                createdAt: serverTimestamp(),
-                updatedAt: serverTimestamp(),
-              });
-              createdPathsInBatch.push(chPath);
-            }
-          } else if (op.kind === 'chapterPanels') {
-            const panelsPath = `users/${uid}/series/${slug}/chapterPanels/${op.chapterId}`;
-            const panelsRef = doc(db, 'users', uid, 'series', slug, 'chapterPanels', op.chapterId);
-            const isExisting =
-              confirmedExistingPanels.has(op.chapterId) || knownExistingPaths.has(panelsPath);
+              if (isExisting) {
+                batch.update(chRef, {
+                  chapterNumber: Math.max(0, Math.min(10000, Number(ch.chapter_number) || 0)),
+                  title: (ch.title || `Chapter ${ch.chapter_number}`).slice(0, 200),
+                  titleKana: (ch.title_kana || ch.title || '').slice(0, 250),
+                  sourceUri: safeUrl(ch.source_uri, 500),
+                  dataUrl: safeUrl(ch.data_url, 500),
+                  panelCount: Math.max(0, Math.min(500, Number(ch.panel_count) || 0)),
+                  hasSpacedKana: Boolean(ch.has_spaced_kana),
+                  hasPanelsDoc: op.hasPanelsDoc,
+                  updatedAt: serverTimestamp(),
+                });
+              } else {
+                batch.set(chRef, {
+                  chapterId: op.chapterId,
+                  ownerId: uid,
+                  seriesSlug: slug,
+                  chapterNumber: Math.max(0, Math.min(10000, Number(ch.chapter_number) || 0)),
+                  title: (ch.title || `Chapter ${ch.chapter_number}`).slice(0, 200),
+                  titleKana: (ch.title_kana || ch.title || '').slice(0, 250),
+                  sourceUri: safeUrl(ch.source_uri, 500),
+                  dataUrl: safeUrl(ch.data_url, 500),
+                  panelCount: Math.max(0, Math.min(500, Number(ch.panel_count) || 0)),
+                  hasSpacedKana: Boolean(ch.has_spaced_kana),
+                  hasPanelsDoc: op.hasPanelsDoc,
+                  createdAt: serverTimestamp(),
+                  updatedAt: serverTimestamp(),
+                });
+                createdPathsInBatch.push(chPath);
+              }
+            } else if (op.kind === 'chapterPanels') {
+              const panelsPath = `users/${uid}/series/${slug}/chapterPanels/${op.chapterId}`;
+              const panelsRef = doc(db, 'users', uid, 'series', slug, 'chapterPanels', op.chapterId);
+              const isExisting =
+                confirmedExistingPanels.has(op.chapterId) || knownExistingPaths.has(panelsPath);
 
-            if (isExisting) {
-              batch.update(panelsRef, {
-                panelCount: op.panels.length,
-                panels: op.panels,
-                updatedAt: serverTimestamp(),
-              });
-            } else {
-              batch.set(panelsRef, {
-                chapterId: op.chapterId,
-                ownerId: uid,
-                seriesSlug: slug,
-                panelCount: op.panels.length,
-                panels: op.panels,
-                createdAt: serverTimestamp(),
-                updatedAt: serverTimestamp(),
-              });
-              createdPathsInBatch.push(panelsPath);
+              if (isExisting) {
+                batch.update(panelsRef, {
+                  panelCount: op.panels.length,
+                  panels: op.panels,
+                  updatedAt: serverTimestamp(),
+                });
+              } else {
+                batch.set(panelsRef, {
+                  chapterId: op.chapterId,
+                  ownerId: uid,
+                  seriesSlug: slug,
+                  panelCount: op.panels.length,
+                  panels: op.panels,
+                  createdAt: serverTimestamp(),
+                  updatedAt: serverTimestamp(),
+                });
+                createdPathsInBatch.push(panelsPath);
+              }
             }
           }
-        }
 
+          return { paths: createdPathsInBatch, series: stored };
+        };
+        if (plannedOps.some((op) => op.kind === 'series')) {
+          // Firestore retries when another device edits the parent while this chapter is being saved.
+          return runTransaction(db, async (transaction) => {
+            const current = await transaction.get(seriesRef);
+            return write(transaction, current.exists() ? mapUserSeriesDoc(current) : undefined);
+          });
+        }
+        const batch = writeBatch(db);
+        const written = write(batch);
         await batch.commit();
-        return createdPathsInBatch;
+        return written;
       });
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, `users/${uid}/series/${slug}`);
     }
-    for (const p of createdPathsInBatch) {
+    for (const p of committed.paths) {
       knownExistingPaths.add(p);
     }
+    published = committed.series;
     seriesExists = true;
   }
+  return published;
 }
 
 // --- 5b. Public Community Gallery (Everyone's Shared Uploads) ---
@@ -1494,7 +1569,7 @@ export async function publishCommunitySeriesAndChaptersAtomic(
             originalAuthor: cleanAuthor,
             sourcePublisher: cleanPublisher,
             sourceAttribution: cleanAttribution,
-            ...listingFields(series, false),
+            ...(series.tags && listingFields(series, false)),
             // Pages that were not read say nothing about the comic's language
             ...(series.language && series.language !== UNKNOWN_LANGUAGE && { language: series.language }),
             manifestUrl: safeUrl(series.manifest_url, 500),
@@ -1608,6 +1683,9 @@ export async function publishCommunitySeriesAndChaptersAtomic(
 
   return {
     ...series,
+    tags: publicTagCodes(series.tags),
+    removed_tags: undefined,
+    tag_suggestions: undefined,
     series_slug: communityId,
     account_slug: series.series_slug,
     chapter_count: nextCount,

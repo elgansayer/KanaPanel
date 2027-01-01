@@ -186,7 +186,7 @@ async function pressStart(tab) {
 const focused = (tab) => tab.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.getAttribute('aria-label'));
 async function until(check, what) {
   for (let i = 0; i < 100; i++) {
-    if (check()) return;
+    if (await check()) return;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   assert.fail(what);
@@ -336,7 +336,8 @@ try {
   await shot(phone, 'cut-by-itself');
   step('pages are cut into panels as soon as the chapter opens');
   await phone.getByTestId('split-chapter-panels-btn').click();
-  await phone.getByText('Pages read: 0 of 2').waitFor();
+  await phone.getByTestId('conversion-progress').getByRole('progressbar', { name: 'Pages read' })
+    .and(phone.locator('[aria-valuemax="2"][aria-valuenow="0"]')).waitFor();
   await shot(phone, 'progress');
   await counter(phone, '1 / 8');
   await phone.getByTestId('action-notice-banner').getByText('Panels are ready').waitFor();
@@ -851,10 +852,30 @@ try {
   await app.getByTestId('account-btn').waitFor();
   await app.waitForTimeout(1500);
   await counter(app, '8 / 8');
-  // The place from another device arrives while the reader is touching the comic: it is only offered
+  const restoredPlaceUrl = 'http://127.0.0.1:8085/v1/projects/' + projectId + '/databases/' + firestoreDatabaseId +
+    '/documents/users/' + readerId + '/progress/' + SLUG;
+  const restoredPlace = async () => {
+    const response = await fetch(restoredPlaceUrl, { headers: asOwner });
+    assert.equal(response.status, 200);
+    const { fields } = await response.json();
+    return { panel: Number(fields.panelNumber.integerValue), revision: fields.revision.stringValue };
+  };
+  await until(async () => (await restoredPlace()).panel === 8, 'the account records the offline position after reconnecting');
+  const onlinePosition = await restoredPlace();
+  await counter(phone, '7 / 8');
   await phone.getByTestId('panel-lab-prev-btn').click();
   await counter(phone, '6 / 8');
   await phone.waitForTimeout(4500);
+  assert.deepEqual(await restoredPlace(), onlinePosition, 'a stale second device cannot replace the synced position');
+  // Start from the synced offline place before making a deliberate change on the other device.
+  await phone.reload();
+  await counter(phone, '8 / 8');
+  // The place from another device arrives while the reader is touching the comic: it is only offered
+  await phone.getByTestId('panel-lab-prev-btn').click();
+  await counter(phone, '7 / 8');
+  await phone.getByTestId('panel-lab-prev-btn').click();
+  await counter(phone, '6 / 8');
+  await until(async () => (await restoredPlace()).panel === 6, 'the account accepts the second device after it refreshes');
   for (const port of [9099, 8085]) {
     await app.route(`http://127.0.0.1:${port}/**`, (route) => setTimeout(() => route.continue().catch(() => {}), 1200));
   }
@@ -927,19 +948,19 @@ try {
   await phone.getByTestId('auto-bookmark-btn').click();
   await counter(phone, '7 / 8');
   await phone.getByTestId('reader-mode-switch').click();
-  const page = phone.locator('[data-page-slide] img').first();
-  await page.scrollIntoViewIfNeeded();
+  const pageImage = phone.locator('[data-page-slide] img').first();
+  await pageImage.scrollIntoViewIfNeeded();
   await phone.waitForTimeout(500);
-  const narrow = await page.boundingBox();
+  const narrow = await pageImage.boundingBox();
   await pinch(phone, { x: 195, y: narrow.y + narrow.height / 2 }, 60, 150);
-  const wide = await page.boundingBox();
+  const wide = await pageImage.boundingBox();
   assert.ok(Math.abs(wide.width / narrow.width - 2.5) < 0.15, `pages grow with two fingers, not ${wide.width / narrow.width}`);
   assert.ok(Math.abs(wide.y + wide.height / 2 - (narrow.y + narrow.height / 2)) < 30, 'and stay under them');
   assert.equal(await phone.getByRole('dialog').count(), 0, 'a pinch does not open the page');
   assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth), 390, 'only the page slides sideways');
   await shot(phone, 'scroll-pinched');
   await pinch(phone, { x: 195, y: 400 }, 250, 40);
-  assert.equal(Math.round((await page.boundingBox()).width), Math.round(narrow.width));
+  assert.equal(Math.round((await pageImage.boundingBox()).width), Math.round(narrow.width));
   await phone.getByTestId('reader-mode-switch').click();
   await counter(phone, '1 / 8');
   await phone.getByTestId('panel-bubble-hotspot-1-1').waitFor();
@@ -1474,7 +1495,12 @@ try {
   const arGalleryCount = gallery.filter((comic) => comic.language === 'ar').length;
   await phone.getByRole('status').filter({ hasText: new RegExp(`^${arGalleryCount} comics found[.]$`) }).waitFor();
   await fitsPage('free-comics');
-  await phone.getByTestId('gallery-card-free-lost-hat-ar').getByRole('button').first().click();
+  const arabicHat = phone.getByTestId('gallery-card-free-lost-hat-ar');
+  if (!(await arabicHat.count())) {
+    await phone.getByRole('searchbox', { name: 'Search comics by title, author or publisher' })
+      .fill(gallery.find((comic) => comic.slug === 'free-lost-hat-ar').english);
+  }
+  await arabicHat.getByRole('button').first().click();
   await phone.getByTestId('gallery-guide-read').click();
   await counter(phone, '1 / 5');
   await phone.getByTestId('panel-bubble-hotspot-1-1').tap();
@@ -1514,19 +1540,25 @@ try {
   await guest.getByTestId('add-comic').waitFor();
   await fits(guest, 'app-add-comic');
   const pdf = { name: 'comic.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') };
-  const guestUpload = guest.getByTestId('add-comic');
-  await guestUpload.getByLabel('Choose comic files').setInputFiles(pdf);
-  await guestUpload.getByRole('button', { name: 'Sign in with Google', exact: true }).waitFor();
-  assert.equal(await guest.getByRole('alert').count(), 0, 'a PDF asks for sign-in without showing an error');
+  const guestFileInput = guest.getByTestId('add-comic').locator('input[type=file]');
+  const pdfNotice = guest.getByText('A PDF needs AI, so “Read with AI” is now chosen.');
+  await guestFileInput.setInputFiles(pdf);
+  await pdfNotice.waitFor();
+  await guestFileInput.setInputFiles({ ...pdf, name: 'another-comic.pdf' });
+  await pdfNotice.waitFor();
+  assert.equal(await guest.getByRole('alert').count(), 0, 'a PDF is not an error');
+  await guest.getByTestId('add-comic').getByRole('button', { name: 'Sign in with Google' }).waitFor();
+  assert.equal(await guest.getByTestId('add-comic').locator('button[type=submit]').count(), 0, 'a guest cannot start AI conversion');
   await fits(guest, 'app-add-pdf');
-  await guest.keyboard.press('Escape');
-  await guestUpload.waitFor({ state: 'detached' });
-  await guest.getByTestId('empty-add-comic').tap();
-  await guestUpload.getByLabel('Choose comic files').setInputFiles({
+  await guestFileInput.setInputFiles({
     name: 'page.webp', mimeType: 'image/webp', buffer: fs.readFileSync('public/gallery/free-cat-clock-en/panel_1.webp'),
   });
-  await guestUpload.getByRole('button', { name: /^Show the pages/, pressed: true }).waitFor();
-  await guestUpload.getByRole('textbox', { name: 'Title' }).scrollIntoViewIfNeeded();
+  const pagesOnly = guest.getByRole('button', { name: /^Show the pages/ });
+  await pagesOnly.waitFor();
+  assert.equal(await pagesOnly.getAttribute('aria-pressed'), 'true', 'switching to an image restores offline import');
+  await pagesOnly.click();
+  assert.equal(await pagesOnly.getAttribute('aria-pressed'), 'true');
+  await guest.getByRole('textbox', { name: 'Title' }).scrollIntoViewIfNeeded();
   await fits(guest, 'app-add-fields');
   await guest.keyboard.press('Escape');
   await guest.getByRole('button', { name: 'My comics' }).click();
@@ -1564,7 +1596,12 @@ try {
   await guest.getByTestId('comic-filter-toggle').click();
   await banglaPill.waitFor();
   await fits(guest, 'app-free-comics');
-  await guest.getByTestId('comic-free-lost-hat-bn').getByRole('button').first().click();
+  if (!(await banglaComic.count())) {
+    await guest.getByRole('searchbox', { name: 'Search comics by title, author or publisher' })
+      .fill(gallery.find((comic) => comic.slug === 'free-lost-hat-bn').english);
+  }
+  await banglaComic.getByRole('button').first().click();
+  await guest.getByTestId('gallery-guide-read').click();
   const bangla = guest.getByTestId('dialogue-text').first();
   await bangla.filter({ hasText: 'আমার' }).waitFor();
   assert.equal(await bangla.evaluate((el) => el.closest('[lang]').lang), 'bn');

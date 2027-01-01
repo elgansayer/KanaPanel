@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getCachedChaptersForSeries, setCachedChapter } from './clientCache.ts';
+import { getCachedChaptersForProfile, getCachedChaptersForSeries, setCachedChapter } from './clientCache.ts';
 
 test('retagging reads only chapters already cached for the selected profile and series', async () => {
   const chapter = (chapter_id: string) => ({
@@ -17,4 +17,9 @@ test('retagging reads only chapters already cached for the selected profile and 
     (await getCachedChaptersForSeries('retag-series', 'retag-profile')).map((item) => item.chapter_id),
     ['one'],
   );
+  const grouped = await getCachedChaptersForProfile('retag-profile');
+  assert.deepEqual([...grouped].map(([slug, chapters]) => [slug, chapters.map((item) => item.chapter_id)]), [
+    ['retag-series', ['one']],
+    ['retag-series-else', ['three']],
+  ]);
 });
