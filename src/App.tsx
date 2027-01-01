@@ -4971,6 +4971,22 @@ export default function App() {
     }
   };
 
+  const offlineControls = activeSeries && chapterData?.chapter_id === currentChapterId && chapterDataSlug === activeSeries.series_slug &&
+    !chapterData.requires_purchase && !isPublisherComic(activeSeries) && !activeSeries.is_community &&
+    !(STORE_BUILD && isInApp(activeSeries.manifest_url)) && (
+      <OfflineDownloadControls
+        chapterSaved={savedChapters.has(chapterData.chapter_id)}
+        comicSaved={comicSaved}
+        chapterCount={canSaveWholeComic ? allChapterSummaries.length : 1}
+        online={isOnline}
+        progress={offlineProgress}
+        error={offlineError}
+        onSave={(wholeComic) => void toggleDownload(wholeComic, false)}
+        onRemove={(wholeComic) => void toggleDownload(wholeComic, true)}
+        onCancel={() => offlineOperation.current?.abort()}
+      />
+    );
+
   const inspectionIsSaved = inspectionTarget
     ? savedItemIds.has(makeIslandItemId(inspectionTarget.kind, inspectionTarget.kana, inspectionTarget.lang))
     : false;
@@ -5361,21 +5377,7 @@ export default function App() {
                   findingChapters={activeScrapeJob?.status === 'running'}
                 />
 
-                {activeSeries && chapterData?.chapter_id === currentChapterId && chapterDataSlug === activeSeries.series_slug &&
-                  !chapterData.requires_purchase && !isPublisherComic(activeSeries) && !activeSeries.is_community &&
-                  !(STORE_BUILD && isInApp(activeSeries.manifest_url)) && (
-                    <OfflineDownloadControls
-                      chapterSaved={savedChapters.has(chapterData.chapter_id)}
-                      comicSaved={comicSaved}
-                      chapterCount={canSaveWholeComic ? allChapterSummaries.length : 1}
-                      online={isOnline}
-                      progress={offlineProgress}
-                      error={offlineError}
-                      onSave={(wholeComic) => void toggleDownload(wholeComic, false)}
-                      onRemove={(wholeComic) => void toggleDownload(wholeComic, true)}
-                      onCancel={() => offlineOperation.current?.abort()}
-                    />
-                  )}
+                {comicViewMode !== 'panel-lab' && offlineControls}
 
                 {chapterData && !chapterData.requires_purchase && (
                   <div className="pt-1">
@@ -5560,6 +5562,7 @@ export default function App() {
                       }
                     }}
                   />
+                  {offlineControls && <div className="mx-4 py-3 sm:mx-6">{offlineControls}</div>}
                 </Suspense>
               ) : chapterData && comicViewMode === 'transcript' ? (
                 <ChapterTranscript
