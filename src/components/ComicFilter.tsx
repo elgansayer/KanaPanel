@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Library, Plus, Search, Tag, X } from 'lucide-react';
+import { SlidersHorizontal, Library, Plus, Search, Tag, X } from 'lucide-react';
 import type { SeriesEntry } from '../types/reader';
 import { comicLanguages, findComics, seriesLanguage } from '../utils/gallery';
 import { COMIC_LANGUAGE_STORAGE_KEY, readScopedStorage, writeScopedStorage } from '../utils/profileStorage';
@@ -73,12 +73,48 @@ export const ComicFilter: React.FC<{ filter: ReturnType<typeof useComicFilter> }
   const picker = useRef<HTMLSelectElement>(null);
   const tagPicker = useRef<HTMLSelectElement>(null);
   const collectionPicker = useRef<HTMLSelectElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const id = React.useId();
+  const count = filter.languages.length + filter.tags.length + Number(Boolean(filter.collection));
   const filtered = filter.languages.length > 0 || filter.active;
 
   return (
-    <div role="search" aria-label={t('Find comics')} className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <div role="group" aria-label={t('Language')} data-testid="comic-language" className="flex flex-wrap items-center gap-2 min-w-0">
+    <div role="search" aria-label={t('Find comics')} className="min-w-0 space-y-3">
+      <div className="relative">
+        <Search
+          className="w-5 h-5 absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+          style={{ color: 'var(--reader-text-muted)' }}
+          aria-hidden="true"
+        />
+        <input
+          type="search"
+          value={filter.words}
+          onChange={(e) => filter.setWords(e.target.value)}
+          placeholder={t('Search')}
+          aria-label={t('Search comics by title, author or publisher')}
+          className="w-full min-h-[52px] ps-11 pe-4 rounded-xl border-2 text-base"
+          style={{
+            backgroundColor: 'var(--reader-surface)',
+            borderColor: 'var(--reader-text-muted)',
+            color: 'var(--reader-text)',
+          }}
+        />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="button min-w-0 flex-1 sm:hidden! wrap-anywhere" aria-expanded={expanded}
+          aria-controls={id} onClick={() => setExpanded(!expanded)}>
+          <SlidersHorizontal aria-hidden="true" /> {t('Find comics')} ({count})
+        </button>
+        {filtered && <button type="button" className="button wrap-anywhere" onClick={() => {
+          filter.setLanguages([]);
+          filter.setTags([]);
+          filter.setCollection('');
+          filter.setWords('');
+        }}>{t('Clear')}</button>}
+      </div>
+      <div id={id} className={expanded ? 'block' : 'hidden sm:block'}>
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 min-w-0 max-w-full">
+        <div role="group" aria-label={t('Language')} data-testid="comic-language" className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
           {filter.languages.map((code) => {
             const name = menuLanguageName(code);
             return (
@@ -99,7 +135,7 @@ export const ComicFilter: React.FC<{ filter: ReturnType<typeof useComicFilter> }
             );
           })}
           {filter.languages.length === 0 && <span className="text-base font-semibold">{t('All languages')}</span>}
-          <div className="relative max-w-full">
+          <div className="relative min-w-0 w-full sm:w-auto max-w-full">
             <Plus className="pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2" aria-hidden="true" />
             <select
               ref={picker}
@@ -110,7 +146,7 @@ export const ComicFilter: React.FC<{ filter: ReturnType<typeof useComicFilter> }
                 const code = event.currentTarget.value;
                 filter.setLanguages(code === '*' ? [] : [...filter.languages, code]);
               }}
-              className="button max-w-full field-sizing-content appearance-none rounded-full! ps-10! pe-4!"
+              className="button w-full sm:w-auto min-w-0 max-w-full truncate sm:field-sizing-content appearance-none rounded-full! ps-10! pe-4!"
             >
               <option value="" disabled>{t('Add language')}</option>
               {filter.languages.length > 0 && <option value="*">{t('All languages')}</option>}
@@ -133,7 +169,7 @@ export const ComicFilter: React.FC<{ filter: ReturnType<typeof useComicFilter> }
             <X aria-hidden="true" className="shrink-0" />
           </button>
         ))}
-        <div className="relative max-w-full">
+        <div className="relative min-w-0 w-full sm:w-auto max-w-full">
           <Tag className="pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2" aria-hidden="true" />
           <select
             ref={tagPicker}
@@ -142,14 +178,14 @@ export const ComicFilter: React.FC<{ filter: ReturnType<typeof useComicFilter> }
             value=""
             disabled={!filter.availableTags.length}
             onChange={(event) => filter.setTags([...filter.tags, event.currentTarget.value])}
-            className="button max-w-full field-sizing-content appearance-none rounded-full! ps-10! pe-4! disabled:opacity-60"
+            className="button w-full sm:w-auto min-w-0 max-w-full truncate sm:field-sizing-content appearance-none rounded-full! ps-10! pe-4! disabled:opacity-60"
           >
             <option value="" disabled>{t('Add tag')}</option>
             {filter.availableTags.map((code) => <option key={code} value={code}>{tagLabel(code)}</option>)}
           </select>
         </div>
         {(filter.collections.size > 0 || filter.collection) && (
-          <div className="relative max-w-full">
+          <div className="relative min-w-0 w-full sm:w-auto max-w-full">
             <Library className="pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2" aria-hidden="true" />
             <select
               ref={collectionPicker}
@@ -157,7 +193,7 @@ export const ComicFilter: React.FC<{ filter: ReturnType<typeof useComicFilter> }
               data-testid="comic-collection-picker"
               value={filter.collection}
               onChange={(event) => filter.setCollection(event.currentTarget.value)}
-              className="button max-w-full field-sizing-content rounded-full! ps-10!"
+              className="button w-full sm:w-auto min-w-0 max-w-full truncate sm:field-sizing-content rounded-full! ps-10!"
             >
               <option value="">{filter.collection ? t('All collections') : t('Collections')}</option>
               {Array.from(filter.collections, ([key, label]) => <option key={key} value={key}>{label}</option>)}
@@ -178,25 +214,6 @@ export const ComicFilter: React.FC<{ filter: ReturnType<typeof useComicFilter> }
           </button>
         )}
       </div>
-      <div className="relative">
-        <Search
-          className="w-5 h-5 absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-          style={{ color: 'var(--reader-text-muted)' }}
-          aria-hidden="true"
-        />
-        <input
-          type="search"
-          value={filter.words}
-          onChange={(e) => filter.setWords(e.target.value)}
-          placeholder={t('Search')}
-          aria-label={t('Search comics by title, author or publisher')}
-          className="w-full min-h-[52px] ps-11 pe-4 rounded-xl border-2 text-base"
-          style={{
-            backgroundColor: 'var(--reader-surface)',
-            borderColor: 'var(--reader-text-muted)',
-            color: 'var(--reader-text)',
-          }}
-        />
       </div>
       {/* Always there, because a screen reader says only what changes in it */}
       <p role="status" className={filtered ? 'text-base font-semibold' : 'sr-only'}>
@@ -210,32 +227,54 @@ export const ComicFilter: React.FC<{ filter: ReturnType<typeof useComicFilter> }
   );
 };
 
-/** How many free comics to show before the button for the rest. */
-const FIRST_FREE = 6;
-
-interface FreeComicsProps {
+interface ComicsPageProps {
   comics: SeriesEntry[];
-  /** Shows every comic that was found. */
-  all: boolean;
   children: (comics: SeriesEntry[]) => React.ReactNode;
+  size?: number;
+  free?: boolean;
 }
 
-/** The comics that come with KanaPanel. */
-export const FreeComics: React.FC<FreeComicsProps> = ({ comics, all, children }) => {
-  const [open, setOpen] = useState(false);
-  if (comics.length === 0) return null;
-  const shown = all || open ? comics : comics.slice(0, FIRST_FREE);
+/** Keep the number of mounted covers bounded, even in search results. */
+export const ComicsPage: React.FC<ComicsPageProps> = ({ comics, children, size = 12, free }) => {
+  const [index, setIndex] = useState(0);
+  const start = useRef<HTMLDivElement>(null);
+  const pages = Math.ceil(comics.length / size);
+  const page = Math.min(index, Math.max(0, pages - 1));
+  const go = (next: number) => {
+    setIndex(next);
+    requestAnimationFrame(() => {
+      start.current?.focus({ preventScroll: true });
+      start.current?.scrollIntoView({ block: 'start' });
+    });
+  };
+  const label = (n: number) => t('Page {pageNumber}', { pageNumber: n + 1 });
+  const navigation = (bottom: boolean) => pages > 1 && (
+    <div className="flex flex-wrap items-center gap-2">
+      <button type="button" className="button" disabled={!page} aria-label={label(Math.max(0, page - 1))}
+        onClick={() => go(page - 1)}><span className="rtl:rotate-180">←</span></button>
+      <select className="button min-w-0 max-w-full flex-1" aria-label={label(page)} value={page}
+        onChange={(event) => go(Number(event.target.value))}>
+        {Array.from({ length: pages }, (_, i) => <option key={i} value={i}>{label(i)} / {pages}</option>)}
+      </select>
+      <button type="button" className="button" disabled={page + 1 >= pages} aria-label={t('Next')}
+        data-testid={bottom && free ? 'more-free-comics' : undefined}
+        onClick={() => go(page + 1)}><span className="rtl:rotate-180">→</span></button>
+    </div>
+  );
   return (
-    <section aria-labelledby="free-comics-heading" data-testid="free-comics" className="space-y-3">
-      <h2 id="free-comics-heading" className="text-xl font-bold">
-        {t('Free comics')}
-      </h2>
-      {children(shown)}
-      {shown.length < comics.length && (
-        <button type="button" data-testid="more-free-comics" onClick={() => setOpen(true)} className="button w-full sm:w-auto">
-          {t('Show all {count}', { count: comics.length })}
-        </button>
-      )}
-    </section>
+    <div className="min-w-0 space-y-3 scroll-mt-24" ref={start} tabIndex={-1}>
+      {navigation(false)}
+      {pages > 1 && <p role="status" className="text-center tabular-nums"><bdi>{page * size + 1}–{Math.min((page + 1) * size, comics.length)} / {comics.length}</bdi></p>}
+      {children(comics.slice(page * size, (page + 1) * size))}
+      {navigation(true)}
+    </div>
   );
 };
+
+export const FreeComics: React.FC<ComicsPageProps & { all: boolean }> = ({ comics, children }) =>
+  comics.length ? (
+    <section aria-labelledby="free-comics-heading" data-testid="free-comics" className="space-y-3">
+      <h2 id="free-comics-heading" className="text-xl font-bold">{t('Free comics')}</h2>
+      <ComicsPage comics={comics} size={6} free>{children}</ComicsPage>
+    </section>
+  ) : null;
