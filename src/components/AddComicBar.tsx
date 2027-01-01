@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { FileUp } from 'lucide-react';
 import { PUBLISHER_NAMES } from '../utils/gigaviewer';
 import { t } from '../i18n/messages';
+import { Button } from '../ui/components';
 
 const SITES = Object.values(PUBLISHER_NAMES)
   .map((name) => name.replace(/ \(.*/, ''))
@@ -97,15 +98,15 @@ export const AddComicBar: React.FC<AddComicBarProps> = ({ onReadFromLink, onOpen
         )}
       </form>
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-start gap-x-5 gap-y-1">
-      <button
+      <Button
         type="button"
         onClick={onOpenUploadModal}
         data-testid="open-upload-pipeline-btn"
-        className="button w-full sm:w-auto min-h-[52px]"
+        className="w-full sm:w-auto min-h-[52px]"
       >
         <FileUp aria-hidden="true" />
         {t('Upload a PDF or images')}
-      </button>
+      </Button>
       <details id="gallery-link-sites" className="text-base leading-relaxed sm:flex-1">
         <summary className="min-h-[48px] inline-flex items-center font-semibold underline underline-offset-4 cursor-pointer">
           {t('Which links work?')}

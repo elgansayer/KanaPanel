@@ -32,3 +32,41 @@ One run used Tesseract 5.5.0 and [tessdata_fast at 88169441a5](https://github.co
 | Arabic | 90.6% | 58.5% |
 
 This is one authored layout across four languages. It does not measure accuracy on scanned comics, dense captions or mixed-script pages. Text quality was too variable to replace cloud OCR. Before promoting a local path, compare it against the cloud conversion on representative owned pages for each enabled language. Measure missing dialogue, transcription and panel order, and verify that speaker assignment, readings and speech still work end to end.
+
+### PaddleOCR comparison
+
+The local benchmark has a PaddleOCR option. Install `paddleocr==3.3.1` and
+`paddlepaddle==3.2.0` in a Python 3.12 environment with the [PaddleOCR CPU setup](https://www.paddleocr.ai/v3.3.1/en/quick_start.html).
+
+```sh
+npm run ocr:benchmark -- --paddle /path/to/venv/bin/python
+```
+
+The first run downloads the PP-OCRv5 mobile detector and recognizers for the selected languages. The Japanese edition uses the server recognition model locally. No page image is sent to the model distributor. The script reports the page and bubble-crop inference times separately from initialization and model download.
+
+A four-thread CPU run on a Ryzen 9 7950X3D used the same owned gallery images and 1000-pixel-wide input as the Tesseract test.
+
+| Edition | PaddleOCR full-page character error | PaddleOCR known bubble crop character error | Full-page inference |
+| --- | ---: | ---: | ---: |
+| English | 0.0% | 43.6% | 7.8 s |
+| Japanese | 7.7% | 96.2% | 29.1 s |
+| Thai | 0.0% | 53.0% | 10.1 s |
+| Arabic | 3.8% | 52.8% | 19.9 s |
+
+The full-page pipeline detects text lines. The known-crop result passes an entire bubble to a single-line recognizer, which can miss lines in a multiline bubble. The character comparison also penalizes different reading order. PaddleOCR supplies text and boxes. A complete KanaPanel conversion still needs comic reading order, speaker assignment, readings and an accessible result. These fixtures cover one authored layout and give no processor or memory estimate for the production server.
+
+## Comparing Gemini OCR models
+
+Use `npm run ocr:benchmark -- --gemini` to send the four owned clock editions to Gemini Helium, Gemini 3.5 Flash-Lite and Gemini 3.1 Flash-Lite. Set `GEMINI_API_KEY` in the process environment. The command performs input token checks, caps generation, and uses estimates derived from the [Gemini Developer API paid rates](https://aistudio.google.com/docs/pricing). It permits at most four fixed gallery pages and reserves less than $0.25 at those rates. API spend and latency are reported per page. An attempt without provider usage has an unknown cost.
+
+The same page-reading instruction and response schema are used for all three models, including English translations when appropriate. Character error is measured on the source transcriptions. Panel matching uses an intersection-over-union threshold of 0.5 and measures order as returned by the model. A rate or quality decision also needs speaker, reading and translation checks on varied layouts.
+
+The January 1, 2027 pilot produced these results. Every returned page had all five expected dialogue lines and 0% normalized transcription error. Helium returned no usable result or token report for the English page. The pilot used the SDK's default continuation behavior. The benchmark command now disables continuation and automatic retries to keep future runs bounded.
+
+| Model | Pages returned | Panels matched on returned pages | Pages with complete panel order | Reported-token estimate |
+| --- | ---: | ---: | ---: | ---: |
+| Gemini Helium | 3/4 | 15/15 | 3/3 | $0.03394, plus 1 unknown request |
+| Gemini 3.5 Flash-Lite | 4/4 | 20/20 | 4/4 | $0.01102 |
+| Gemini 3.1 Flash-Lite | 4/4 | 18/20 | 3/4 | $0.00660 |
+
+The known usage across the pilot was $0.05155 at standard paid rates. On the same three pages Helium returned, Gemini 3.5 Flash-Lite had the same panel matches and used 75% less in reported-token estimates. Its four requests took 2.6–4.1 seconds. Gemini 3.1 Flash-Lite took 1.8–3.3 seconds and missed two panel matches on the Japanese edition. Keep the production model order while checking these outcomes on a larger set of owned layouts and accessibility tasks.

@@ -236,6 +236,78 @@ describe('CloudCreditLedger', () => {
     }
   });
 
+  it('does not return a paid background hold reclaimed by a refund, once or after restart', () => {
+    const { dir, file } = makeTempLedgerPath();
+    try {
+      const account = 'paid-reader';
+      const ledger = new CloudCreditLedger(file);
+      ledger.reserveCredit(account); // Free conversion used.
+      ledger.grantPurchasedCredits({ uid: account, packId: 'pack_2', paymentRef: 'cs_paid', provider: 'stripe', paymentIntent: 'pi_hold_full' });
+      assert.equal(ledger.reserveCredit(account).ok, true);
+      assert.equal(ledger.reserveBackground(account, 'last-credit', 1, false), true);
+      ledger.reversePayment('pi_hold_full', { refunded: 1 });
+
+      const restarted = new CloudCreditLedger(file);
+      restarted.refundBackground(account, 'last-credit');
+      restarted.refundBackground(account, 'last-credit');
+      assert.equal(restarted.getQuota(account).paidCredits, 0);
+      assert.equal(restarted.getQuota(account).totalProcessed, 2);
+      assert.equal(restarted.backgroundQuote(account, false), null);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('restores a held credit exactly once when a dispute is won before or after release', () => {
+    for (const winBeforeRelease of [true, false]) {
+      const { dir, file } = makeTempLedgerPath();
+      try {
+        const account = 'dispute-reader';
+        const ledger = new CloudCreditLedger(file);
+        ledger.reserveCredit(account);
+        ledger.grantPurchasedCredits({ uid: account, packId: 'pack_2', paymentRef: 'cs_dispute', provider: 'stripe', paymentIntent: 'pi_hold_dispute' });
+        assert.equal(ledger.reserveBackground(account, 'background-job', 1, false), true);
+        ledger.reversePayment('pi_hold_dispute', { dispute: 'open' });
+        assert.equal(ledger.getQuota(account).paidCredits, 0);
+
+        const restarted = new CloudCreditLedger(file);
+        if (winBeforeRelease) {
+          restarted.reversePayment('pi_hold_dispute', { dispute: 'won' });
+          assert.equal(restarted.getQuota(account).paidCredits, 1, 'the recovered hold stays reserved');
+          restarted.refundBackground(account, 'background-job');
+        } else {
+          restarted.refundBackground(account, 'background-job');
+          assert.equal(restarted.getQuota(account).paidCredits, 0, 'a failed disputed hold remains reclaimed');
+          restarted.reversePayment('pi_hold_dispute', { dispute: 'won' });
+        }
+        restarted.reversePayment('pi_hold_dispute', { dispute: 'won' });
+        restarted.refundBackground(account, 'background-job');
+        assert.equal(new CloudCreditLedger(file).getQuota(account).paidCredits, 2);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it('counts a job completed during a dispute as used and grants no extra conversion', () => {
+    const { dir, file } = makeTempLedgerPath();
+    try {
+      const account = 'settled-reader';
+      const ledger = new CloudCreditLedger(file);
+      ledger.reserveCredit(account);
+      ledger.grantPurchasedCredits({ uid: account, packId: 'pack_2', paymentRef: 'cs_settled', provider: 'stripe', paymentIntent: 'pi_hold_settled' });
+      assert.equal(ledger.reserveBackground(account, 'background-job', 1, false), true);
+      ledger.reversePayment('pi_hold_settled', { dispute: 'open' });
+      ledger.settleBackground(account, 'background-job', ['/unread-page']);
+      assert.equal(ledger.backgroundQuote(account, false), null);
+      assert.equal(ledger.reservePages(account, ['/unread-page']).ok, false);
+      ledger.reversePayment('pi_hold_settled', { dispute: 'won' });
+      assert.equal(new CloudCreditLedger(file).getQuota(account).paidCredits, 1);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('adds each paid month once, takes a refunded one back, and keeps the plan when the user ID changes', () => {
     const { dir, file } = makeTempLedgerPath();
     try {

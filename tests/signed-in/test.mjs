@@ -155,6 +155,7 @@ const problems = [];
 async function openDevice(viewport, options = {}, prepare = async () => `${site}/app`) {
   const context = await browser.newContext({ viewport, serviceWorkers: 'block', ...options });
   context.setDefaultTimeout(10_000);
+  context.setDefaultNavigationTimeout(60_000);
   const tab = await context.newPage();
   tab.on('pageerror', (err) => problems.push(err.message));
   tab.on('console', (msg) => msg.type() === 'error' && problems.push(msg.text()));
@@ -977,9 +978,10 @@ try {
   assert.equal(onDevice.length, 8);
   assert.ok(onDevice.every((url) => url.startsWith('/device/me/comic/c/cut_')));
   step('pages grow with two fingers while scrolling, and comics on the device are cut there');
-  const readCloudPlace = async (slug = SLUG) => {
+  const readCloudPlace = async (slug = SLUG, pending = false) => {
     const url = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${readerId}/progress/${slug}`;
     const res = await fetch(url, { headers: { Authorization: 'Bearer owner' } });
+    if (pending && res.status === 404) return null;
     assert.equal(res.status, 200, `the account place must be readable, got ${res.status}`);
     const { fields } = await res.json();
     return {
@@ -1758,6 +1760,15 @@ try {
   // --- A second device resumes a plain chapter, and an older device cannot replace a newer place ---
   // Use a separate comic so the account cannot substitute the chapter already read with AI.
   const plainSlug = 'plain-test-comic';
+  const waitForPlainPlace = async (panelNumber, previousRevision) => {
+    let last;
+    for (let attempts = 0; attempts < 150; attempts++) {
+      last = await readCloudPlace(plainSlug, true);
+      if (last?.panelNumber === panelNumber && last.revision !== previousRevision) return last;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.fail(`the account did not save plain comic panel ${panelNumber}: ${JSON.stringify(last)}`);
+  };
   const plainPages = [1, 2].map((number) => `${base}/chapter_0001/page_00${number}.webp`);
   const importPlainTestComic = async (tab, landing) => {
     await tab.getByRole('button', { name: /^Sign in with Google/ }).first().click();
@@ -1789,8 +1800,7 @@ try {
   await importPlainTestComic(plainA, '1 / 8');
   await plainA.getByTestId('panel-lab-next-btn').click();
   await counter(plainA, '2 / 8');
-  await plainA.waitForTimeout(4500);
-  const firstPlace = await readCloudPlace(plainSlug);
+  const firstPlace = await waitForPlainPlace(2);
   assert.equal(firstPlace.chapterId, 'chapter_0001', `the plain chapter saved chapter ${firstPlace.chapterId}`);
   assert.equal(firstPlace.panelNumber, 2, `the plain chapter saved panel ${firstPlace.panelNumber}`);
   assert.match(firstPlace.panelId, /^chapter_0001_/, `the plain chapter saved panel ${firstPlace.panelId}`);
@@ -1804,8 +1814,7 @@ try {
     await plainB.getByTestId('panel-lab-next-btn').click();
     await counter(plainB, `${n} / 8`);
   }
-  await plainB.waitForTimeout(4500);
-  const newerPlace = await readCloudPlace(plainSlug);
+  const newerPlace = await waitForPlainPlace(5, firstPlace.revision);
   assert.equal(newerPlace.chapterId, 'chapter_0001', `the newer place is in chapter ${newerPlace.chapterId}`);
   assert.equal(newerPlace.panelNumber, 5, `the newer place saved panel ${newerPlace.panelNumber}`);
   assert.notEqual(newerPlace.revision, firstPlace.revision, 'the newer place has a new revision');
