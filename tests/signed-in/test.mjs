@@ -434,7 +434,7 @@ try {
   await playStudyAudio(false, 3);
   await playStudyAudio(true, 4);
   assert.deepEqual(await phone.evaluate(() => window.studyPlaybackRates), [1, 0.75, 1, 0.75]);
-  assert.deepEqual(studyAudio, [['word', 'ねこ'], ['sentence', '猫です。']], 'the two speeds use the same audio');
+  assert.deepEqual(studyAudio, [['word', '猫'], ['sentence', '猫です。']], 'the two speeds use the same audio');
   await phone.evaluate(() => window.restoreStudyAudio());
   await phone.unroute('**/api/tts/speak');
   await phone.getByTestId('inspection-window').getByRole('button', { name: 'Close', exact: true }).click();
