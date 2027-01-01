@@ -32,10 +32,18 @@ const back = () => phone.shell('input keyevent KEYCODE_BACK');
 const online = (yes) => phone.shell(`cmd connectivity airplane-mode ${yes ? 'disable' : 'enable'}`);
 async function readGalleryComic(card) {
   await phone.tap(page, card.getByRole('button').first());
-  await id('gallery-guide-read').waitFor();
-  await fits('the gallery reading guide at 200% text');
-  await phone.tap(page, id('gallery-guide-read'));
-  await id('open-chapters-btn').waitFor();
+  const guide = id('gallery-guide-read');
+  const entry = await Promise.any([
+    guide.waitFor({ state: 'visible' }).then(() => 'guide'),
+    counter('1/5').then(() => 'reader'),
+  ]);
+  if (entry === 'guide') {
+    await fits('the gallery reading guide at 200% text');
+    await phone.tap(page, guide);
+    await id('open-chapters-btn').waitFor();
+  } else if (entry !== 'reader') {
+    throw new Error('The gallery comic opened neither its reading guide nor its first page.');
+  }
 }
 async function openAgain() {
   await phone.close();
@@ -140,8 +148,13 @@ try {
   step('without internet, after a restart, the comic opens at the same panel and the word is still saved');
 
   await nav('My comics').click();
-  await id('comic-language-picker').selectOption('*');
-  await id('comic-language-picker').selectOption('th');
+  const languagePicker = id('comic-language-picker');
+  if (!(await languagePicker.isVisible())) {
+    await id('comic-filter-toggle').filter({ visible: true }).first().click();
+  }
+  await languagePicker.waitFor({ state: 'visible' });
+  await languagePicker.selectOption('*');
+  await languagePicker.selectOption('th');
   const galleryCount = gallery.filter((comic) => comic.language === 'th').length;
   await page.getByRole('status').filter({ hasText: new RegExp(`^${galleryCount} comics found[.]$`) }).waitFor();
   await readGalleryComic(id('comic-free-lost-hat-th'));

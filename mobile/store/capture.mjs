@@ -141,14 +141,29 @@ async function pictures(size) {
   await page.getByText('The Cat on a Rainy Day').last().waitFor();
   await page.evaluate(() => scrollTo(0, 0));
   await take(page, 'comics', 'Bring your own comics and read them offline');
-  await id(page, 'comic-language-picker').selectOption('*');
-  await id(page, 'comic-language-picker').selectOption('th');
+  const languagePicker = id(page, 'comic-language-picker');
+  if (!(await languagePicker.isVisible())) {
+    await id(page, 'comic-filter-toggle').filter({ visible: true }).first().click();
+    await id(page, 'comic-filter-toggle').filter({ visible: true }).first().waitFor({ state: 'visible' });
+  }
+  await languagePicker.waitFor({ state: 'visible' });
+  await languagePicker.selectOption('*');
+  await languagePicker.selectOption('th');
   // On tablets the bottom navigation can cover the centre of a partially visible card.
   const comic = id(page, 'comic-free-lost-hat-th').getByRole('button').first();
   await comic.evaluate((button) => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await phone.tap(page, comic);
-  await id(page, 'gallery-guide-read').click();
-  await id(page, 'open-chapters-btn').waitFor();
+  const guide = id(page, 'gallery-guide-read');
+  const entry = await Promise.any([
+    guide.waitFor({ state: 'visible' }).then(() => 'guide'),
+    id(page, 'panel-lab-counter').filter({ hasText: '1/5' }).waitFor().then(() => 'reader'),
+  ]);
+  if (entry === 'guide') {
+    await guide.click();
+    await id(page, 'open-chapters-btn').waitFor();
+  } else if (entry !== 'reader') {
+    throw new Error('The gallery comic opened neither its reading guide nor its first page.');
+  }
   // The reader replaces the previous comic's controls when the new pages arrive.
   await page.waitForFunction(() => [...document.images].some(
     (image) => image.src.includes('/gallery/free-lost-hat-th/') && image.naturalWidth > 300
