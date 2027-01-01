@@ -24,10 +24,12 @@ function sessionAgeMs(uid: string): number {
 async function startSession(user: User): Promise<string | null> {
   let res: Response;
   try {
-    res = await fetch(resolveApiUrl('/api/session'), { method: 'POST', headers: await getFirebaseAuthHeaders() });
+    const headers = await getFirebaseAuthHeaders(user.uid);
+    res = await fetch(resolveApiUrl('/api/session'), { method: 'POST', headers });
   } catch {
     return null; // Offline: comics saved on this device still open
   }
+  if (auth.currentUser !== user) return null;
   if (res.ok) {
     window.localStorage.setItem(SESSION_STORAGE_KEY, `${user.uid}:${Date.now()}`);
     return null;
@@ -75,7 +77,7 @@ export const SignInGate: React.FC<{ children: React.ReactNode }> = ({ children }
         setError(null);
         if (sessionAgeMs(user.uid) < TRUST_FOR_MS) setState('signed-in');
         const refused = await startSession(user);
-        if (userRef.current !== user) return;
+        if (userRef.current !== user || auth.currentUser !== user) return;
         if (refused) {
           await signOutUser().catch(() => {});
           setError(refused);

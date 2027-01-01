@@ -65,6 +65,43 @@ async function galleryAuth(gallery) {
   return { uid, authorization };
 }
 
+async function checkPersistedSession() {
+  const { tab, gallery } = await open('renew-session');
+  const { uid } = await galleryAuth(gallery);
+  const tokenRefresh = (url) => url.pathname.endsWith('/securetoken.googleapis.com/v1/token');
+  await tab.route(tokenRefresh, (route) => route.abort('internetdisconnected'));
+  await tab.evaluate(async () => {
+    const { auth } = await import('/src/firebase.ts');
+    const user = auth.currentUser;
+    user.stsTokenManager.expirationTime = Date.now() - 60_000;
+    await auth.updateCurrentUser(user);
+    localStorage.removeItem('kanapanel.session.v1');
+  });
+  let unauthenticatedSessions = 0;
+  tab.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/session' && request.method() === 'POST' && !request.headers().authorization) {
+      unauthenticatedSessions++;
+    }
+  });
+  const refresh = tab.waitForRequest((request) => tokenRefresh(new URL(request.url())));
+  await tab.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
+  await refresh;
+  await tab.getByTestId('account-btn').or(tab.getByTestId('gate-sign-in')).waitFor();
+  assert.equal(await tab.getByTestId('account-btn').count(), 1, 'a temporary token refresh failure preserves the signed-in reader');
+  assert.equal(unauthenticatedSessions, 0, 'the reader never starts a session without their token');
+  await tab.unroute(tokenRefresh);
+
+  const renewed = tab.waitForResponse((response) =>
+    new URL(response.url()).pathname === '/api/session' && response.request().method() === 'POST' && response.status() === 200);
+  await tab.evaluate(() => window.dispatchEvent(new Event('online')));
+  await renewed;
+  await tab.reload({ waitUntil: 'domcontentloaded' });
+  await tab.getByTestId('open-upload-pipeline-btn').waitFor();
+  const rememberedUid = await tab.evaluate(async () => (await import('/src/firebase.ts')).auth.currentUser.uid);
+  assert.equal(rememberedUid, uid, 'the same authenticated account survives a direct address and reload');
+  await tab.context().close();
+}
+
 async function checkPageSettings({ uid, authorization }) {
   const save = (pageLayout, pageFit) => fetch(`${documents}:commit`, {
     method: 'POST',
@@ -161,6 +198,8 @@ try {
   const otherAuth = await galleryAuth(otherGallery);
   await checkPageSettings(writerAuth);
   step('a new account saves supported page settings and rejects invalid values');
+  await checkPersistedSession();
+  step('a failed token refresh keeps the bound account and the session renews when the connection returns');
 
   // The bundled gallery is visible before the signed-in profile and published stories load.
   const [gallery] = await Promise.all([
