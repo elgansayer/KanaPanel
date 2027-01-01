@@ -14,11 +14,11 @@ export async function initNativeApp(): Promise<void> {
   await initComicStore();
 }
 
-/** Android back: close the open dialog, then return to the reader, then leave the app. */
+/** Android back: close the open dialog or menu, then return to the reader, then leave the app. */
 export function onNativeBack(goBack: () => boolean): () => void {
   if (!isNativeApp) return () => {};
   const handle = NativeApp.addListener('backButton', () => {
-    if (document.querySelector('[role="dialog"]')) {
+    if (document.querySelector('[role="dialog"], [role="menu"]')) {
       pressEscape();
       return;
     }
