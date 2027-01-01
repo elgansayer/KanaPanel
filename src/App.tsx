@@ -212,6 +212,7 @@ import {
 } from './utils/japaneseLanguage';
 import {
   islandSourceDialogue,
+  islandStudyTranslation,
   lineLanguage,
   lineRomanization,
   lineToSave,
@@ -5240,6 +5241,7 @@ export default function App() {
     ++wordTranslateReqRef.current;
     const lang = lineLanguage(dialogue);
     const studyText = item.originalJp || item.kana;
+    const answer = islandStudyTranslation(item, dialogue, settings.readerLanguage);
     const target: InspectionTarget = {
       ...islandSourceFields(item),
       kind: item.kind,
@@ -5249,14 +5251,14 @@ export default function App() {
       studyText,
       dialogue,
       pronunciation: dialogue.pronunciation,
-      translation: item.translation,
-      translationLang: item.translation ? (item.translationLang ?? ENGLISH) : settings.readerLanguage,
+      translation: answer.text,
+      translationLang: answer.lang,
       lang,
       dictionary: item.dictionary,
       seriesTitle: item.seriesTitle,
       chapterTitle: item.chapterTitle,
     };
-    if (!item.translation && !user && !STORE_BUILD) {
+    if (!target.translation && !user && !STORE_BUILD) {
       setInspectionTarget({
         ...target,
         translationError: item.kind === 'word'
