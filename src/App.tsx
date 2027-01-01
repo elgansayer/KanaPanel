@@ -83,7 +83,6 @@ import {
 } from './services/firestoreService';
 import {
   coalesceInFlight,
-  wordCacheKey,
   type CachedWordTranslation,
 } from './utils/cacheKeys';
 import {
@@ -92,9 +91,10 @@ import {
   getCachedChapter,
   getCachedChaptersForSeries,
   getCachedChapterSync,
+  getCachedInspectionTranslation,
   getCachedManifest,
   getCachedManifestSync,
-  getCachedWordTranslation,
+  getSavedDictionaryTranslation,
   loadBootSnapshot,
   saveBootSnapshot,
   setCachedChapter,
@@ -700,6 +700,14 @@ function inspectionTranslationRequest(target: InspectionTarget, again = false): 
     sentenceJp: target.kind === 'word' ? target.contextSentenceJp : target.originalJp,
     sentenceTranslation: target.contextSentenceTranslation,
   };
+}
+
+function cachedInspectionTranslation(target: InspectionTarget, again = false): CachedWordTranslation | null {
+  if (target.kind !== 'word' || again) return null;
+  // Saved dictionary matches use the printed spelling; the shared word cache only holds context-free answers.
+  return isContextFreeWord(inspectionTranslationRequest(target))
+    ? getCachedInspectionTranslation(target.kana, target.studyText, target.lang, target.translationLang)
+    : getSavedDictionaryTranslation(target.studyText || target.kana, target.lang, target.translationLang);
 }
 
 export default function App() {
@@ -4902,10 +4910,7 @@ export default function App() {
     };
 
     const request = inspectionTranslationRequest(target, again);
-    // The generic cache has no sentence or alternate written form in its key.
-    const cachedHit = !again && isContextFreeWord(request)
-      ? getCachedWordTranslation(wordCacheKey(target.kana, target.lang, target.translationLang))
-      : null;
+    const cachedHit = cachedInspectionTranslation(target, again);
     if (cachedHit) {
       showResult(cachedHit);
       return;
@@ -5047,9 +5052,7 @@ export default function App() {
     if (inspectionTarget?.translationRequiresAuth) {
       if (inspectionTarget.kind === 'word') {
         const { kana, lang, translationLang } = inspectionTarget;
-        const cached = isContextFreeWord(inspectionTranslationRequest(inspectionTarget))
-          ? getCachedWordTranslation(wordCacheKey(kana, lang, translationLang))
-          : null;
+        const cached = cachedInspectionTranslation(inspectionTarget);
         const dictHit = lang === JAPANESE && translationLang === ENGLISH ? lookupWordGloss(kana) : { gloss: '', kanji: '' };
         const resolved = cached?.translation || dictHit.gloss || '';
         if (resolved) {
@@ -5059,6 +5062,9 @@ export default function App() {
                   ...prev,
                   translation: resolved,
                   originalJp: cached?.kanji || dictHit.kanji || prev.originalJp,
+                  romaji: cached?.reading || prev.romaji,
+                  googleTranslate: cached?.googleTranslate,
+                  dictionary: cached?.dictionary,
                   translating: false,
                   translationError: undefined,
                   translationRequiresAuth: false,
@@ -5109,6 +5115,7 @@ export default function App() {
 
   const handleInspectWord = useCallback(
     (word: LineWord, dialogue: DialogueEntry) => {
+      ++wordTranslateReqRef.current;
       count('feature used', { feature: 'word' });
       const lang = lineLanguage(dialogue);
       const translationLang = settings.readerLanguage;
@@ -5141,8 +5148,7 @@ export default function App() {
       }
 
       checkIslandSavedOnDemand('word', word.kana, lang);
-      const cacheKey = wordCacheKey(word.kana, lang, translationLang);
-      let known = isContextFreeWord(inspectionTranslationRequest(target)) ? getCachedWordTranslation(cacheKey) : null;
+      let known = cachedInspectionTranslation(target);
       // The words that comics and the app come with are explained in English
       if (word.gloss && translationLang === ENGLISH) {
         known = { translation: word.gloss, kanji: word.surface || '' };
@@ -5153,6 +5159,8 @@ export default function App() {
             translation: known.translation,
             originalJp: known.kanji || target.originalJp,
             romaji: known.reading || target.romaji,
+            googleTranslate: known.googleTranslate,
+            dictionary: known.dictionary,
           }
         : { ...target, translating: true };
       setInspectionTarget(nextTarget);

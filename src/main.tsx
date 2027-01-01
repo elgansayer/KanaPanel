@@ -27,3 +27,12 @@ void Promise.all([storage, menus]).then(() => {
     </ErrorBoundary>
   );
 });
+
+if (import.meta.env.DEV && import.meta.env.VITE_UI_FEEDBACK === 'true' &&
+    ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)) {
+  void import('agentation').then(({ Agentation }) => {
+    const toolbar = document.createElement('div');
+    document.body.append(toolbar);
+    createRoot(toolbar).render(<Agentation appName="KanaPanel" enableKeyboardShortcuts={false} />);
+  }).catch((error) => console.warn('Could not load the UI feedback toolbar:', error));
+}

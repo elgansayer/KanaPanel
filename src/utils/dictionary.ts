@@ -124,9 +124,11 @@ export function dictionaryReply(
 ): CachedWordTranslation | null {
   const words = new Set<string>();
   const glosses = new Set<string>();
-  for (const entry of entries) {
-    for (const gloss of entry.glosses) {
+  // Show one sense from each possible lemma before filling in additional senses.
+  for (let index = 0; index < 3 && glosses.size < 3; index += 1) {
+    for (const entry of entries) {
       if (glosses.size === 3) break;
+      const gloss = entry.glosses[index];
       if (gloss && !glosses.has(gloss)) {
         glosses.add(gloss);
         words.add(entry.word);

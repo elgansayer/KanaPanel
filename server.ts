@@ -5617,8 +5617,9 @@ async function startServer() {
 
   app.use(sendError);
 
-  httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`KanaPanel server running at http://0.0.0.0:${PORT}`);
+  const host = !IS_PROD && process.env.VITE_UI_FEEDBACK === 'true' ? '127.0.0.1' : '0.0.0.0';
+  httpServer.listen(PORT, host, () => {
+    console.log(`KanaPanel server running at http://${host}:${PORT}`);
     const runCleanup = () => {
       if (backgroundOcr) {
         try { cloudCreditLedger.pruneBackgroundReceipts(); }
