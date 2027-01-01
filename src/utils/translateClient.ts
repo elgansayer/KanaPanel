@@ -160,7 +160,10 @@ export async function translateNextLines(
   const maker = loadMakers().translation;
   const model = modelPickId(loadMakers());
   const lineCacheKey = (text: string) => `${maker}|${model}|${source}>${reader}|${text}`;
-  const cached = new Map(texts.map((text) => [text, getLocalLineTranslation(lineCacheKey(text))]));
+  const cached = new Map(texts.map((text) => {
+    const translation = getLocalLineTranslation(lineCacheKey(text));
+    return [text, translation ? { translation, kanji: '' } : undefined] as const;
+  }));
   const missing = texts.filter((text) => !cached.get(text));
   // The chapter can change while the answer is on its way, which asks for the same lines again.
   const fetched = missing.length === 0 ? [] : await coalesceInFlight<CachedWordTranslation[]>(
