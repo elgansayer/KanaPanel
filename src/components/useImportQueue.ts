@@ -7,6 +7,7 @@ import { declaredImportSlug } from '../utils/prepareComicImport';
 import { createImportDraftStore, type ImportDraft } from '../utils/importDrafts';
 import type { UploadReceiptKind } from '../utils/uploadReceipt';
 import { editImportMetadata, splitComicSelection, type ImportSource } from '../utils/importQueue';
+import { yieldToMainThread } from '../utils/importYield';
 
 export interface ImportItem extends ImportSource, ImportDraft {
   restored?: boolean;
@@ -235,7 +236,12 @@ export function useImportQueue(library: readonly LibraryIdentificationEntry[] = 
               : error instanceof Error ? error.message : t('The comic could not be added.'),
           });
     } finally {
-      if (writes.current === run) void writeNext();
+      if (writes.current === run) {
+        if (run.pending.length > 0 && !pausedRef.current && !run.controller.signal.aborted) {
+          await yieldToMainThread();
+        }
+        if (writes.current === run && !pausedRef.current) void writeNext();
+      }
     }
   }
 

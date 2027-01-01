@@ -242,8 +242,9 @@ export function AddComicModal({
     setAiConsent(null);
     const open = ids.length === 1 && !queue.items.some((item) => item.state === 'ready' && item.selected && item.id !== ids[0]);
     queue.save(ids, async (item, { signal, progress, complete }) => {
+      const occupiedSlugs = new Set(occupied.current.map((entry) => entry.series_slug));
       const currentLibrary = [...occupied.current, ...justSaved.current.filter((comic) =>
-        !occupied.current.some((entry) => entry.series_slug === comic.series_slug))];
+        !occupiedSlugs.has(comic.series_slug))];
       assertFirebaseAccount(profileUid, signal);
       if (item.sourceMissing && !item.ai) throw new Error(t('Choose the original files again to add this comic.'));
       if (item.ai && !approved.has(item.id)) throw new Error(t('Review the AI conversion cost before adding this comic.'));
