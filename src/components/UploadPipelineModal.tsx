@@ -708,13 +708,12 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* What an AI conversion costs, and the ways to pay for it */}
-          {mode === 'cloud-pdf' ? (
-            <section
-              aria-label={t('AI conversions')}
-              data-testid="cloud-ai-cost-notice"
-              className="rounded-2xl border p-4 space-y-4"
-              style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
-            >
+          <section
+            aria-label={t('AI conversions')}
+            data-testid="cloud-ai-cost-notice"
+            className="rounded-2xl border p-4 space-y-4"
+            style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
+          >
               <div data-testid="cloud-quota-summary" className="space-y-1">
                 <h3 className="text-base font-bold tabular-nums">
                   {ownKey
@@ -835,8 +834,8 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                   </div>
                 </details>
               )}
-            </section>
-          ) : (
+          </section>
+          {mode === 'python-folder' && (
             <div
               data-testid="unlimited-python-banner"
               className="rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
