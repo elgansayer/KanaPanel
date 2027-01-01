@@ -59,7 +59,8 @@ export const PanelStream: React.FC<{
   children: React.ReactNode;
   settings: ReaderSettings;
   onChange: (next: ReaderSettings) => void;
-}> = ({ children, settings, onChange }) => {
+  onInteraction: () => void;
+}> = ({ children, settings, onChange, onInteraction }) => {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const firstZoom = useRef(savedPageZoom());
   const zoomRef = useRef(firstZoom.current);
@@ -140,6 +141,9 @@ export const PanelStream: React.FC<{
     <div
       ref={rootRef}
       data-testid="panel-stream"
+      onPointerDownCapture={onInteraction}
+      onWheelCapture={onInteraction}
+      onKeyDownCapture={onInteraction}
       className="w-full space-y-8 sm:space-y-10"
       style={{ '--page-zoom': firstZoom.current } as React.CSSProperties}
     >

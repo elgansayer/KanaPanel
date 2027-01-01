@@ -1,4 +1,4 @@
-import { galleryTopics } from './comicTags';
+import { cleanTags, galleryTopics } from './comicTags';
 /**
  * KanaPanel's own free comics, which come with the website and with the phone app. `npm run gallery` draws
  * them, and writes `public/gallery/` and the list in `src/gallery.json`.
@@ -56,9 +56,15 @@ export function comicName(title: string): string {
 export const seriesLanguage = (series: Pick<SeriesEntry, 'language'>): string | null =>
   series.language === UNKNOWN_LANGUAGE ? null : series.language || JAPANESE;
 
+export function comicLanguageCodes(series: Pick<SeriesEntry, 'language' | 'tags'>): string[] {
+  const primary = seriesLanguage(series);
+  const additional = cleanTags(series.tags).flatMap((tag) => tag.startsWith('language:') ? [tag.slice(9)] : []);
+  return [...new Set(primary ? [primary, ...additional] : additional)];
+}
+
 /** The languages of these comics, by name, with the reader's own one first. */
-export function comicLanguages(series: ReadonlyArray<Pick<SeriesEntry, 'language'>>, reader: string): string[] {
-  const languages = new Set(series.map(seriesLanguage).filter((code) => code !== null));
+export function comicLanguages(series: ReadonlyArray<Pick<SeriesEntry, 'language' | 'tags'>>, reader: string): string[] {
+  const languages = new Set(series.flatMap(comicLanguageCodes));
   const first = (code: string) => (isReadersLanguage(code, reader) ? 0 : 1);
   return [...languages].sort((a, b) => first(a) - first(b) || languageName(a).localeCompare(languageName(b), 'en'));
 }
@@ -68,7 +74,7 @@ export function findComics(series: readonly SeriesEntry[], languages: readonly s
   const query = words.trim().toLowerCase();
   return series.filter(
     (s) =>
-      (!languages.length || languages.includes(seriesLanguage(s) ?? '')) &&
+      (!languages.length || comicLanguageCodes(s).some((language) => languages.includes(language))) &&
       [s.english_title, comicName(s.english_title), s.series_title, s.series_title_kana, s.source_site, s.original_author, s.source_publisher, s.created_by_name].some(
         (text) => (text ?? '').toLowerCase().includes(query)
       )

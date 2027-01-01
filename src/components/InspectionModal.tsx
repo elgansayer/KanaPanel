@@ -49,6 +49,11 @@ export interface InspectionTarget extends StudyGuide {
   translationLang: string;
   seriesTitle: string;
   chapterTitle: string;
+  sourceSeriesSlug?: string;
+  sourceChapterId?: string;
+  sourcePanelId?: string;
+  sourcePageNumber?: number;
+  sourceBubbleIndex?: number;
   googleTranslate?: boolean;
   dictionary?: DictionaryAttribution;
   translating?: boolean;

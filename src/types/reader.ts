@@ -25,6 +25,8 @@ export interface DialogueEntry {
   speaker_id: string;
   /** Language of the text, as in `languages.ts`. Missing for Japanese. */
   lang?: string;
+  /** OCR language evidence when the display language alone is ambiguous. */
+  ocr_lang?: string;
   /** Japanese: the reading in spaced kana. Others: the text, with spaces between words if the language has none. */
   spaced_kana: string;
   /** The text as printed, in any language. */
@@ -272,6 +274,12 @@ export interface LanguageIslandItem {
   translationLang?: string;
   seriesTitle: string;
   chapterTitle: string;
+  /** Where the saved line came from, when the reader was open in a comic. */
+  sourceSeriesSlug?: string;
+  sourceChapterId?: string;
+  sourcePanelId?: string;
+  sourcePageNumber?: number;
+  sourceBubbleIndex?: number;
   savedAt: number;
 }
 

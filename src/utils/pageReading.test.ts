@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chapterDirection, chapterTagConfidence, chapterTagSuggestions, PAGE_TRANSCRIPTION_PROMPT, pageReadingSchema, parsePageReading, type PageReading } from './pageReading';
+import { inferTags, uploadHints } from './comicTags';
 import { lineWords, shownLine } from './comicLine';
 
 const page = (dialogues: unknown[], more: Record<string, unknown> = {}) =>
@@ -60,7 +61,7 @@ test('page tagging distinguishes everyday vocabulary and downward reading progre
 test('Japanese for an English reader is kept as apps before 1.3.0 know it', () => {
   const { dialogues } = parsePageReading(page([line({})]), 'en');
   assert.deepEqual(dialogues, [
-    { speaker_id: 'A', original_jp: '猫だ', spaced_kana: 'ねこ だ', romaji: 'neko da', translation_en: 'It is a cat', bbox: [100, 100, 200, 200] },
+    { speaker_id: 'A', original_jp: '猫だ', spaced_kana: 'ねこ だ', romaji: 'neko da', translation_en: 'It is a cat', bbox: [100, 100, 200, 200], ocr_lang: 'ja' },
   ]);
 });
 
@@ -100,16 +101,55 @@ test('words that are not in the text are not used, and a line in no language get
   assert.deepEqual(dialogues.map((d) => [d.lang, d.spaced_kana]), [['th', 'ฝนตก'], ['th', 'แมว'], ['th', '…!?']]);
 });
 
+test('explicit kanji-only Japanese is evidence and guessed display languages are not', () => {
+  const { dialogues } = parsePageReading(page([
+    line({ language: 'ja', text: '誕生日', reading: 'たんじょうび' }),
+    line({ language: 'ja', text: '電話', reading: 'でんわ' }),
+    line({ language: 'th', text: 'สวัสดี', reading: 'สวัสดี', romanization: 'sawatdi' }),
+    line({ language: 'und', text: 'XYZ', reading: 'XYZ' }),
+  ]), 'en');
+  assert.equal(dialogues[0].lang, undefined);
+  assert.equal(dialogues[0].ocr_lang, 'ja');
+  assert.equal(dialogues[3].lang, undefined);
+  assert.equal(dialogues[3].ocr_lang, 'und');
+  const chapters = [{ chapter_id: 'chapter_0001', panels: [{ dialogues }] }];
+  const { applied, suggestions } = inferTags({ english_title: 'Test', language: 'und' }, chapters);
+  assert.ok(applied.includes('language:ja'));
+  assert.ok(applied.includes('language:th'));
+  assert.ok(suggestions.includes('multilingual'));
+  assert.ok(!applied.includes('multilingual'));
+  const nonJapanese = parsePageReading(page([
+    line({ language: 'ar', text: 'مرحبًا', reading: '' }),
+    line({ language: 'und', text: 'XYZ', reading: '' }),
+    line({ language: 'und', text: 'ABC', reading: '' }),
+    line({ language: 'th', text: 'สวัสดี', reading: '' }),
+  ]), 'en');
+  assert.deepEqual(nonJapanese.dialogues.map(({ lang }) => lang), ['ar', 'ar', 'ar', 'th']);
+  assert.equal(uploadHints('Test', [nonJapanese]).language, undefined, 'display fallback does not break the tie');
+});
+
 test('an answer without panels or lines is an error, so that the page is not paid for', () => {
   assert.throws(() => parsePageReading('{"dialogues":[]}', 'en'));
   assert.throws(() => parsePageReading('', 'en'));
 });
 
 test('a chapter has one direction, and pages with several panels decide', () => {
-  const read = (direction: 'rtl' | 'ltr', panels: number): PageReading => ({ direction, dialogues: [], panelBoxes: Array(panels).fill([0, 0, 1, 1]) });
+  const read = (direction: 'rtl' | 'ltr', panels: number): PageReading => ({ direction, directionEvidence: direction, dialogues: [], panelBoxes: Array(panels).fill([0, 0, 1, 1]) });
   assert.equal(chapterDirection([read('ltr', 1), read('ltr', 1), read('rtl', 4)]), 'rtl');
   assert.equal(chapterDirection([read('ltr', 4), read('rtl', 1)]), 'ltr');
   assert.equal(chapterDirection([]), 'rtl');
+});
+
+test('two OCR panels without an explicit direction do not provide RTL evidence', () => {
+  const panels = [{ box_2d: [0, 0, 400, 400] }, { box_2d: [500, 500, 1000, 1000] }];
+  const missing = parsePageReading(page([], { reading_direction: undefined, panels }), 'en');
+  const malformed = parsePageReading(page([], { reading_direction: 'diagonal', panels }), 'en');
+  const ltr = parsePageReading(page([], { reading_direction: 'ltr', panels }), 'en');
+  assert.equal(missing.direction, 'rtl');
+  assert.equal(chapterDirection([missing, malformed]), 'rtl');
+  assert.deepEqual(chapterTagConfidence([missing, malformed]), {});
+  assert.equal(chapterDirection([missing, malformed, ltr]), 'ltr');
+  assert.deepEqual(chapterTagConfidence([missing, malformed, ltr]), { 'reading-ltr': 0.9 });
 });
 
 test('AI tag suggestions stay in the page vocabulary and recurring subjects rank first', () => {

@@ -16,10 +16,11 @@ import type {
   SeriesEntry,
   SeriesManifest,
 } from '../types/reader';
-import { comicSlug } from '../native/comicImport';
+import { comicSlug, comicTitleKey } from '../native/comicImport';
 import { resolveApiUrl } from '../utils/profileStorage';
 import { MonthlyPlan } from './MonthlyPlan';
 import { auth, getFirebaseAuthHeaders } from '../firebase';
+import { loadOwnComicDetails } from '../services/firestoreService';
 import { notifyInBackground, runConversion, type ConversionProgress } from '../utils/conversionClient';
 import { useOwnKey } from '../utils/ownKeys';
 import { OwnKey } from './OwnKey';
@@ -29,7 +30,7 @@ import { unzipComic, readProcessedComic, readMokuroComic, readCbzComic, readImag
 import { mainLanguage } from '../utils/comicLine';
 import { UNKNOWN_LANGUAGE } from '../utils/languages';
 import { MAX_CLOUD_UPLOAD_PAGES, MAX_PDF_BYTES, sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
-import { suggestComicMetadata } from '../utils/uploadSuggestions';
+import { groupUploadPages, hasPossibleDuplicateFiles, placeUploadedChapter, suggestComicGrouping, suggestComicMetadata, validVolume } from '../utils/uploadSuggestions';
 import { msg, t } from '../i18n/messages';
 import { downloadComic } from '../native/downloadComic';
 
@@ -72,8 +73,9 @@ const DEFAULT_CREDIT_PACKS: CreditPackInfo[] = [
 interface UploadPipelineModalProps {
   initialMode?: UploadMode;
   isSignedIn: boolean;
+  userId: string | null;
   /** Slugs of the comics that the reader already has. */
-  ownSlugs: string[];
+  ownSeries: readonly SeriesEntry[];
   /** What the lines are translated into. */
   readerLanguage: string;
   onSignIn?: () => void;
@@ -90,10 +92,21 @@ function filesForProcessedComic(comic: ProcessedComic): Array<{ file: File; path
   const files: Array<{ file: File; path: string }> = [];
   for (const chapter of comic.chapters) {
     const path = `${chapter.chapter_id}/data.json`;
-    files.push({ file: new File([JSON.stringify(chapter)], 'data.json', { type: 'application/json' }), path });
-  }
-  for (const [path, bytes] of comic.images) {
-    files.push({ file: new File([bytes], path.split('/').pop() || 'page.jpg'), path });
+    const assigned = new Map<string, string>();
+    const panels = chapter.panels.map((panel) => {
+      const bytes = comic.images.get(panel.image_url);
+      if (!bytes) return panel;
+      let imagePath = assigned.get(panel.image_url);
+      if (!imagePath) {
+        const sourceName = panel.image_url.split('/').pop() || 'page.jpg';
+        const name = `${assigned.size + 1}_${sourceName}`;
+        imagePath = `${chapter.chapter_id}/${name}`;
+        assigned.set(panel.image_url, imagePath);
+        files.push({ file: new File([bytes], name), path: imagePath });
+      }
+      return { ...panel, image_url: imagePath };
+    });
+    files.push({ file: new File([JSON.stringify({ ...chapter, panels })], 'data.json', { type: 'application/json' }), path });
   }
   return files;
 }
@@ -101,7 +114,8 @@ function filesForProcessedComic(comic: ProcessedComic): Array<{ file: File; path
 export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   initialMode = 'cloud-pdf',
   isSignedIn,
-  ownSlugs,
+  userId,
+  ownSeries,
   readerLanguage,
   onSignIn,
   onOpenPipelineGuide,
@@ -112,6 +126,12 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   const filesInputRef = useRef<HTMLInputElement | null>(null);
   const autoInputRef = useRef<HTMLInputElement | null>(null);
   const autoFieldsRef = useRef({ title: true, slug: true, author: true, url: true });
+  const groupingEdited = useRef({ chapter: false, volume: false });
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   const [mode, setMode] = useState<UploadMode>(initialMode);
   const [englishTitle, setEnglishTitle] = useState('');
@@ -121,8 +141,12 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   const [sourcePublisher, setSourcePublisher] = useState('');
   const [startUrl, setStartUrl] = useState('');
   const [chapterNumber, setChapterNumber] = useState('1');
+  const [volume, setVolume] = useState('');
+  const [groupableComic, setGroupableComic] = useState<ProcessedComic | null>(null);
+  const [duplicateFiles, setDuplicateFiles] = useState(false);
   /** The comic and chapter that the reader agreed to add to a comic they already have. */
   const agreedRef = useRef('');
+  const replaceRef = useRef('');
   const [chapterTitle, setChapterTitle] = useState('');
   const [shareToCommunity, setShareToCommunity] = useState(false);
 
@@ -133,6 +157,20 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  const applyGrouping = (files: File[], editableNumbers: boolean) => {
+    agreedRef.current = '';
+    replaceRef.current = '';
+    setDuplicateFiles(hasPossibleDuplicateFiles(files));
+    const grouping = suggestComicGrouping(files.map((file) => file.webkitRelativePath || file.name));
+    if (autoFieldsRef.current.title && grouping.title) setEnglishTitle(grouping.title.slice(0, 160));
+    if (autoFieldsRef.current.author && grouping.author) setOriginalAuthor(grouping.author);
+    if (editableNumbers) {
+      if (!groupingEdited.current.chapter) setChapterNumber(String(grouping.chapter ?? 1));
+      if (!groupingEdited.current.volume) setVolume(grouping.volume ? String(grouping.volume) : '');
+    }
+    return grouping;
+  };
 
   const applyArchiveMetadata = (comic: ProcessedComic, fallbackTitle: string) => {
     if (autoFieldsRef.current.title) setEnglishTitle(comic.title || fallbackTitle);
@@ -289,13 +327,8 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     }
     setCloudFiles(picked);
 
-    if (autoFieldsRef.current.title && picked[0]) {
-      const suggestion = suggestComicMetadata(picked[0].name);
-      if (!/^page\s*\d+$/i.test(suggestion.title)) {
-        setEnglishTitle(suggestion.title.slice(0, 80));
-      }
-      if (autoFieldsRef.current.author && suggestion.author) setOriginalAuthor(suggestion.author);
-    }
+    setGroupableComic(null);
+    applyGrouping(picked, true);
   };
 
   const handleAutoFilesSelected = async (fileList: FileList | File[] | null) => {
@@ -351,14 +384,15 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
           path: file.webkitRelativePath || file.name,
           bytes: new Uint8Array(await file.arrayBuffer()) as Uint8Array<ArrayBuffer>,
         })));
-        const suggestedTitle = suggestComicMetadata(pages[0].name).title;
+        const grouping = applyGrouping(pages, true);
+        const suggestedTitle = grouping.title;
         const comic = readImageZipComic(entries, suggestedTitle);
         setMode('python-folder');
         setCloudFiles([]);
+        setGroupableComic(comic.chapters.length === 1 ? comic : null);
         setPythonFiles(filesForProcessedComic(comic));
         applyArchiveMetadata(comic, suggestedTitle);
-        const suggestion = suggestComicMetadata(pages[0].name);
-        if (autoFieldsRef.current.author && !comic.author && suggestion.author) setOriginalAuthor(suggestion.author);
+        if (autoFieldsRef.current.author && !comic.author && grouping.author) setOriginalAuthor(grouping.author);
       } catch (err) {
         setCloudFiles([]);
         setPythonFiles([]);
@@ -401,8 +435,16 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     const picked = Array.from(fileList);
     setPythonFiles([]);
     setCloudFiles([]);
-    const archive = picked.find((f) => /\.(zip|cbz|epub)$/i.test(f.name));
-    const mokuro = picked.find((f) => /\.mokuro$/i.test(f.name));
+    setGroupableComic(null);
+    applyGrouping(picked, false);
+    const archives = picked.filter((file) => /\.(zip|cbz|epub)$/i.test(file.name));
+    const mokuroFiles = picked.filter((file) => /\.mokuro$/i.test(file.name));
+    if (archives.length && (archives.length > 1 || mokuroFiles.length > 1 || picked.length !== archives.length + mokuroFiles.length)) {
+      setError(t('Choose one EPUB, ZIP, or CBZ file, optionally with its matching Mokuro file.'));
+      return;
+    }
+    const [archive] = archives;
+    const [mokuro] = mokuroFiles;
     if (mokuro && !archive) {
       setEnglishTitle('');
       setSeriesSlug('');
@@ -418,7 +460,8 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         const isEpub = /\.epub$/i.test(archive.name) || entries.some(({ path }) => /^META-INF\/container\.xml$/i.test(path));
         const isCbz = /\.cbz$/i.test(archive.name);
         const hasProcessedData = entries.some(({ path }) => /(?:^|\/)(?:manifest|data)\.json$/i.test(path));
-        const titleFromName = suggestComicMetadata(archive.name).title;
+        const grouping = suggestComicGrouping([archive.name]);
+        const titleFromName = grouping.title || suggestComicMetadata(archive.name).title;
         const comic = mokuro
           ? readMokuroComic(JSON.parse(await mokuro.text()), entries)
           : isEpub
@@ -431,6 +474,11 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         setPythonFiles(mokuro || isEpub || isCbz || !hasProcessedData
           ? filesForProcessedComic(comic)
           : entries.map(({ path, bytes }) => ({ file: new File([bytes], path.split('/').pop() ?? path), path })));
+        if ((mokuro || isEpub || isCbz || !hasProcessedData) && comic.chapters.length === 1) {
+          setGroupableComic(comic);
+          applyGrouping([archive], true);
+          if (!groupingEdited.current.chapter && !grouping.chapter) setChapterNumber(String(comic.chapters[0].chapter_number));
+        }
         applyArchiveMetadata(comic, titleFromName);
         const suggestion = suggestComicMetadata(archive.name);
         if (autoFieldsRef.current.author && !comic.author && suggestion.author) setOriginalAuthor(suggestion.author);
@@ -531,6 +579,8 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const isCurrentUser = () => mounted.current && auth.currentUser?.uid === userId;
+    if (uploading || !isSignedIn || !userId || !isCurrentUser()) return;
     setError(null);
     setStatusMessage(null);
 
@@ -546,7 +596,9 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       setError(t('Enter the title.'));
       return;
     }
-    const finalSlug = comicSlug(seriesSlug.trim() || cleanEnglish);
+    const matchingSeries = ownSeries.filter((series) =>
+      [series.english_title, series.series_title].some((title) => comicTitleKey(title) === comicTitleKey(cleanEnglish)));
+    const finalSlug = comicSlug(seriesSlug.trim() || (matchingSeries.length === 1 ? matchingSeries[0].series_slug : cleanEnglish));
     if (activeFiles.length === 0) {
       setError(
         mode === 'cloud-pdf'
@@ -555,32 +607,52 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       );
       return;
     }
-
-    const joining = `${finalSlug}|${chapterNumber}`;
-    if (!useBackground && ownSlugs.includes(finalSlug) && agreedRef.current !== joining) {
-      agreedRef.current = joining;
-      setError(
-        mode === 'cloud-pdf'
-          ? t('You already have this comic. This adds chapter {chapterNumber} to it. If it has a chapter {chapterNumber}, that one is replaced. Press the button again to go on, or change the chapter number.', { chapterNumber })
-          : t('You already have this comic. This adds the chapters to it, and replaces chapters that have the same number. Press the button again to go on.')
-      );
+    if (mode === 'cloud-pdf' &&
+        groupUploadPages(cloudFiles, (file) => file.webkitRelativePath || file.name).hasMixedChapters) {
+      setError(t('The selected pages may belong to different chapters. Choose pages for one chapter at a time when using AI.'));
       return;
     }
 
+    const chapterVolume = validVolume(volume);
+    if (volume.trim() && !chapterVolume && (mode === 'cloud-pdf' || groupableComic)) {
+      setError(t('Enter a volume number from 1 to 9999.'));
+      return;
+    }
+    const joining = `${finalSlug}|${chapterNumber}|${volume}`;
     const cleanAuthor = originalAuthor.trim().slice(0, 160);
     const cleanPublisher = sourcePublisher.trim().slice(0, 160);
     const cleanSourceUrl = sanitizeAttributionUrl(startUrl, 500);
 
     setUploading(true);
-    setStatusMessage(
-      useBackground
-        ? t('Uploading pages for background conversion…')
-        : mode === 'cloud-pdf'
-        ? t('Uploading, and reading the pages with AI. This can take a minute. Files: {count}', { count: activeFiles.length })
-        : t('Uploading. Files: {count}', { count: activeFiles.length })
-    );
 
     try {
+      // The library is paginated and its in-flight read may predate a recent upload.
+      const alreadySaved = ownSeries.some((series) => series.series_slug === finalSlug) ||
+        Boolean(await loadOwnComicDetails(userId, finalSlug));
+      if (!isCurrentUser()) return;
+      const confirmReplacement = !useBackground && alreadySaved && replaceRef.current !== joining;
+      const confirmFiles = duplicateFiles && agreedRef.current !== joining;
+      if (confirmReplacement || confirmFiles) {
+        if (confirmReplacement) replaceRef.current = joining;
+        if (confirmFiles) agreedRef.current = joining;
+        setError(
+          [
+            confirmReplacement && (mode === 'cloud-pdf' || groupableComic
+              ? t('You already have this comic. This adds chapter {chapterNumber} to it. If it has a chapter {chapterNumber}, that one is replaced. Press the button again to go on, or change the chapter number.', { chapterNumber })
+              : t('You already have this comic. This adds the chapters to it, and replaces chapters that have the same number. Press the button again to go on.')),
+            confirmFiles && t('Some selected files may be duplicates. Submit again to keep them all.'),
+          ].filter(Boolean).join(' ')
+        );
+        return;
+      }
+      setStatusMessage(
+        useBackground
+          ? t('Uploading pages for background conversion…')
+          : mode === 'cloud-pdf'
+          ? t('Uploading, and reading the pages with AI. This can take a minute. Files: {count}', { count: activeFiles.length })
+          : t('Uploading. Files: {count}', { count: activeFiles.length })
+      );
+
       const formData = new FormData();
       formData.append('seriesSlug', finalSlug);
       formData.append('englishTitle', cleanEnglish);
@@ -590,19 +662,24 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       formData.append('sourcePublisher', cleanPublisher);
       formData.append('startUrl', cleanSourceUrl);
       formData.append('language', readerLanguage);
+      formData.append('replaceChapters', String(replaceRef.current === joining));
 
+      const safeChNum = validVolume(chapterNumber) ?? 1;
       if (mode === 'cloud-pdf') {
         formData.append('deferTranslation', 'true');
-        const parsedChNum = Number.parseInt(chapterNumber, 10);
-        const safeChNum = Number.isFinite(parsedChNum) && parsedChNum >= 1 ? parsedChNum : 1;
         formData.append('chapterNumber', String(safeChNum));
+        if (chapterVolume) formData.append('volume', String(chapterVolume));
         formData.append('chapterTitle', chapterTitle.trim() || `Chapter ${safeChNum}`);
         for (const file of cloudFiles) {
           formData.append('files', file, file.name);
         }
       } else {
-        formData.append('relativePaths', JSON.stringify(pythonFiles.map((f) => f.path)));
-        for (const { file } of pythonFiles) {
+        const filesToUpload = groupableComic ? filesForProcessedComic({
+          ...groupableComic,
+          chapters: [placeUploadedChapter(groupableComic.chapters[0], safeChNum, chapterVolume)],
+        }) : pythonFiles;
+        formData.append('relativePaths', JSON.stringify(filesToUpload.map((f) => f.path)));
+        for (const { file } of filesToUpload) {
           formData.append('files', file, file.name);
         }
       }
@@ -616,19 +693,26 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       }
 
       const endpoint = mode === 'cloud-pdf' ? '/api/upload/cloud-ocr' : '/api/upload/processed';
+      const headers = mode === 'cloud-pdf' ? undefined : await getFirebaseAuthHeaders();
+      if (!isCurrentUser()) return;
       const res =
         mode === 'cloud-pdf'
-          ? await runConversion(endpoint, { body: formData }, setProgress)
-          : await fetch(resolveApiUrl(endpoint), {
-              method: 'POST',
-              headers: await getFirebaseAuthHeaders(),
-              body: formData,
-            });
+          ? await runConversion(endpoint, { body: formData }, (progress) => {
+              if (isCurrentUser()) setProgress(progress);
+            })
+          : await fetch(resolveApiUrl(endpoint), { method: 'POST', headers, body: formData });
+      if (!isCurrentUser()) return;
       const payload = await res.json();
+      if (!isCurrentUser()) return;
       if (payload.quota) {
         setQuota(payload.quota as CloudQuotaStatus);
       }
       if (!res.ok) {
+        if (res.status === 409 && payload.code === 'CHAPTER_EXISTS') {
+          replaceRef.current = joining;
+          setError(t('You already have this comic. This adds the chapters to it, and replaces chapters that have the same number. Press the button again to go on.'));
+          return;
+        }
         const backgroundError = useBackground ? ({
           BACKGROUND_QUOTE_CHANGED: t('The background price changed. Check the price and submit again.'),
           BACKGROUND_BUSY: t('Finish your pending background conversion before sending another.'),
@@ -638,7 +722,6 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         if (useBackground) await fetchBackground();
         setError(backgroundError || payload.error || t('Upload failed.'));
         if (!useBackground && mode === 'cloud-pdf') void notifyInBackground(t('Conversion stopped'), payload.error || t('Upload failed.'));
-        setUploading(false);
         return;
       }
 
@@ -708,6 +791,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         uploadedImageCount: payload.uploadedImageCount,
         shareToCommunity,
       });
+      if (!isCurrentUser()) return;
 
       if (mode === 'cloud-pdf') void notifyInBackground(t('Ready to read'), t('{cleanEnglish} is converted.', { cleanEnglish }));
 
@@ -720,13 +804,14 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       setSourcePublisher('');
       setStartUrl('');
       setChapterNumber('1');
+      setVolume('');
       setChapterTitle('');
       setShareToCommunity(false);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('Upload failed.'));
+      if (isCurrentUser()) setError(err instanceof Error ? err.message : t('Upload failed.'));
     } finally {
-      setUploading(false);
+      if (isCurrentUser()) setUploading(false);
     }
   };
 
@@ -1161,8 +1246,13 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
             </div>
           </div>
 
-          {mode === 'cloud-pdf' && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {mode === 'python-folder' && pythonFiles.filter(({ path }) => /(?:^|\/)data\.json$/i.test(path)).length > 1 && (
+            <p role="status" className="text-sm">
+              {t('To change chapter or volume numbers, choose the pages for one chapter at a time.')}
+            </p>
+          )}
+          {(mode === 'cloud-pdf' || groupableComic) && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <label htmlFor="upload-chapter-number" className="block text-sm font-bold">
                   {t('Chapter #')}
@@ -1171,9 +1261,9 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                   id="upload-chapter-number"
                   type="number"
                   min={1}
-                  max={10000}
+                  max={9999}
                   value={chapterNumber}
-                  onChange={(e) => setChapterNumber(e.target.value)}
+                  onChange={(e) => { groupingEdited.current.chapter = true; setChapterNumber(e.target.value); }}
                   className="w-full min-h-[48px] px-3 rounded-xl border text-sm tabular-nums"
                   style={{
                     backgroundColor: 'var(--reader-surface)',
@@ -1183,7 +1273,14 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 />
               </div>
 
-              <div className="space-y-1 sm:col-span-2">
+              <div className="space-y-1">
+                <label htmlFor="upload-volume" className="block text-sm font-bold">{t('Volume (optional)')}</label>
+                <input id="upload-volume" type="number" min={1} max={9999} value={volume}
+                  onChange={(e) => { groupingEdited.current.volume = true; setVolume(e.target.value); }}
+                  className="w-full min-h-[48px] px-3 rounded-xl border text-sm tabular-nums"
+                  style={{ backgroundColor: 'var(--reader-surface)', borderColor: 'var(--reader-text-muted)', color: 'var(--reader-text)' }} />
+              </div>
+              {mode === 'cloud-pdf' && <div className="space-y-1 sm:col-span-2">
                 <label htmlFor="upload-chapter-title" className="block text-sm font-bold">
                   {t('Chapter Title (optional)')}
                 </label>
@@ -1200,7 +1297,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                     color: 'var(--reader-text)',
                   }}
                 />
-              </div>
+              </div>}
             </div>
           )}
 

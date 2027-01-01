@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import { MoreHorizontal, Plus, Trash2 } from 'lucide-react';
 import { ComicDetails } from '../components/ComicDetails';
+import { GalleryReadingGuide } from '../components/GalleryReadingGuide';
+import { LibraryDiscovery } from '../components/LibraryDiscovery';
+import { RetagLibraryButton } from '../components/RetagLibraryButton';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { ComicFilter, ComicsPage, FreeComics, useComicFilter } from '../components/ComicFilter';
 import { LinkComicsNote } from '../components/EmptyLibrary';
-import type { SeriesEntry, SeriesProgressRecord } from '../types/reader';
+import type { LanguageIslandItem, SeriesEntry, SeriesProgressRecord } from '../types/reader';
 import { comicName, readersLanguageFirst } from '../utils/gallery';
 import { cleanLanguage, JAPANESE, titleLanguage } from '../utils/languages';
 import { languageLabel } from '../i18n/languageNames';
@@ -19,10 +22,12 @@ interface StoreLibraryViewProps {
   profileId: string;
   activeSeriesSlug: string;
   progressBySeries: Record<string, SeriesProgressRecord>;
+  savedItems: readonly LanguageIslandItem[];
   onAddComic: () => void;
   onEditSeries: (series: SeriesEntry) => Promise<void>;
   onSelectSeries: (slug: string) => void;
   onDeleteComic: (slug: string) => Promise<void>;
+  onRetag?: () => Promise<void>;
 }
 
 export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
@@ -33,14 +38,18 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   profileId,
   activeSeriesSlug,
   progressBySeries,
+  savedItems,
   onAddComic,
   onEditSeries,
   onSelectSeries,
   onDeleteComic,
+  onRetag,
 }) => {
   const [error, setError] = useState<string | null>(null);
   const [detailsSlug, setDetailsSlug] = useState<string | null>(null);
+  const [guideSlug, setGuideSlug] = useState<string | null>(null);
   const detailed = seriesList.find((s) => s.series_slug === detailsSlug);
+  const guided = seriesList.find((s) => s.series_slug === guideSlug && s.is_gallery);
   const filter = useComicFilter(seriesList, readerLanguage, activeSeriesSlug, profileId);
   const pageKey = JSON.stringify([filter.words, filter.languages, filter.tags, filter.collection]);
   const mine = filter.found.filter((s) => !s.is_gallery);
@@ -53,6 +62,11 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
     } catch {
       setError(t('The comic could not be deleted. Please try again.'));
     }
+  };
+
+  const openComic = (comic: SeriesEntry) => {
+    if (comic.is_gallery) setGuideSlug(comic.series_slug);
+    else onSelectSeries(comic.series_slug);
   };
 
   const list = (comics: SeriesEntry[]) => (
@@ -74,7 +88,8 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
           >
             <button
               type="button"
-              onClick={() => onSelectSeries(series.series_slug)}
+              aria-haspopup={series.is_gallery ? 'dialog' : undefined}
+              onClick={() => openComic(series)}
               className="w-full flex items-center gap-4 text-start"
             >
               {series.cover_image_url && (
@@ -160,6 +175,16 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
       )}
 
       <ComicFilter filter={filter} />
+      {!filter.active && <LibraryDiscovery
+        library={seriesList}
+        profileId={profileId}
+        progress={progressBySeries}
+        savedItems={savedItems}
+        preferredLanguages={filter.languages}
+        readerLanguage={readerLanguage}
+        onSelect={openComic}
+      />}
+      {onRetag && <RetagLibraryButton update={onRetag} />}
 
       {!filter.active && mine.length === 0 && (
         <p className="text-lg leading-relaxed">
@@ -174,6 +199,11 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
       <FreeComics key={`free:${pageKey}`} comics={free} all={filter.active}>
         {list}
       </FreeComics>
+      {guided && (
+        <GalleryReadingGuide key={guided.series_slug} comic={guided} readerLanguage={readerLanguage}
+          onClose={() => setGuideSlug(null)}
+          onRead={() => { setGuideSlug(null); onSelectSeries(guided.series_slug); }} />
+      )}
       {detailed && (
         <ComicDetails
           series={detailed}
@@ -182,6 +212,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
           findingChapters={false}
           onEditSeries={onEditSeries}
           onClose={() => setDetailsSlug(null)}
+          onSelectSeries={openComic}
         />
       )}
     </div>

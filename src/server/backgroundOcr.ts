@@ -26,6 +26,7 @@ export interface BackgroundComic {
   sourcePublisher: string;
   cleanStartUrl: string;
   chapterNumber: number;
+  volume?: number;
   chapterTitle: string;
   language: string | null;
 }
