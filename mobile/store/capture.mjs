@@ -52,10 +52,10 @@ async function firstWords(page) {
   const stage = id(page, 'panel-lab-swipe-stage');
   if (!(await stage.count())) await shown(id(page, 'reader-mode-switch').or(page.getByRole('button', { name: 'Panel Lab' }))).click();
   await stage.waitFor();
-  const start = id(page, 'panel-lab-hint').getByRole('button');
-  if (await start.isVisible()) await phone.tap(page, start);
-  await phone.tap(page, id(page, 'panel-bubble-hotspot-1-1'));
-  await id(page, 'panel-lab-dialogue-text').waitFor();
+  await page.evaluate(() => document.querySelector('[data-testid="panel-lab-hint"] button')?.click());
+  const dialogue = id(page, 'panel-lab-dialogue-text');
+  if (!(await dialogue.isVisible())) await phone.tap(page, id(page, 'panel-bubble-hotspot-1-1'));
+  await dialogue.waitFor();
   // A phone goes to full screen by itself, a large tablet does not
   if (!(await id(page, 'panel-lab-display').count())) {
     await phone.tap(page, id(page, 'panel-lab-menu-btn'));
