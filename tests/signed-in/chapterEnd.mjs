@@ -1,6 +1,7 @@
 // Read-only observations of chapter-end navigation: focus, right-to-left reading, a missing
 // next chapter, offline, and a single-chapter gallery comic. It changes no reader behaviour.
 // Run with `npm run test:signed-in chapterEnd`.
+import { showFreeComics } from './freeComics.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -199,6 +200,7 @@ const blurFocus = (tab) =>
 
 /** Opens a bundled comic through its guide and confirms the guide reaches the reader. */
 async function openGalleryComic(tab, slug) {
+  await showFreeComics(tab);
   await tab.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
   await tab.getByTestId('gallery-guide-read').waitFor();
   await tab.getByTestId('gallery-guide-read').click();

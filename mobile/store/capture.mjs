@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 import sharp from 'sharp';
-import { APP, SCREENS, openComicFilters, startEmulator } from './emulator.mjs';
+import { APP, SCREENS, setFreeComicFilter, startEmulator } from './emulator.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const at = (...p) => path.join(root, ...p);
@@ -153,7 +153,7 @@ async function pictures(size) {
     window.scrollBy({ top: Math.max(0, hidden + 12), behavior: 'instant' });
   });
   await take(page, 'comics', 'Bring your own comics and read them offline');
-  await openComicFilters(page);
+  await setFreeComicFilter(page, true);
   const picker = id(page, 'comic-language-picker');
   if (await picker.locator('option[value="*"]').count()) await picker.selectOption('*');
   await picker.selectOption('th');

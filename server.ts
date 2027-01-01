@@ -5581,9 +5581,12 @@ async function startServer() {
   });
 
   const httpServer = http.createServer(app);
+  const uiFeedback = !IS_PROD && process.env.VITE_UI_FEEDBACK === 'true';
 
   if (!IS_PROD) {
     const vite = await createViteServer({
+      // Separate dependency caches when multiple preview ports are in use.
+      cacheDir: uiFeedback ? `node_modules/.vite-feedback-${PORT}` : undefined,
       server: {
         middlewareMode: true,
         ws: { server: httpServer },
@@ -5617,7 +5620,7 @@ async function startServer() {
 
   app.use(sendError);
 
-  const host = !IS_PROD && process.env.VITE_UI_FEEDBACK === 'true' ? '127.0.0.1' : '0.0.0.0';
+  const host = uiFeedback ? '127.0.0.1' : '0.0.0.0';
   httpServer.listen(PORT, host, () => {
     console.log(`KanaPanel server running at http://${host}:${PORT}`);
     const runCleanup = () => {

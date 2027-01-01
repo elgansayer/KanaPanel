@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { sampleComicZip } from '../../mobile/store/sample-comic.mjs';
-import { APP, SCREENS, chooseComicLanguage, startEmulator } from '../../mobile/store/emulator.mjs';
+import { APP, SCREENS, chooseComicLanguage, setFreeComicFilter, startEmulator } from '../../mobile/store/emulator.mjs';
 import gallery from '../../src/gallery.json' with { type: 'json' };
 
 const [api, apk = path.resolve(import.meta.dirname, '../../android/app/build/outputs/apk/debug/app-debug.apk')] = process.argv.slice(2);
@@ -173,6 +173,8 @@ try {
   step('without internet, after a restart, the comic opens at the same panel and the word is still saved');
 
   await nav('My comics').click();
+  assert.equal(await id('free-comics').count(), 0, 'the default library excludes free comics');
+  await setFreeComicFilter(page, true);
   await chooseComicLanguage(page, 'th');
   const galleryCount = gallery.filter((comic) => comic.language === 'th').length;
   await page.getByRole('status').filter({ hasText: new RegExp(`^${galleryCount} comics found[.]$`) }).waitFor();
@@ -196,8 +198,10 @@ try {
   await page.keyboard.press('Escape');
   await page.locator('[data-testid="panel-focus-lab"][data-full-screen="false"]').waitFor();
   await nav('My comics').click();
-  // Thai is still selected. Show both comics and check their places independently.
+  // Thai is still selected. Check progress from each library filter.
+  await setFreeComicFilter(page, true);
   await id('comic-free-lost-hat-th').getByText('Continue reading · Panel 3').waitFor();
+  await setFreeComicFilter(page, false);
   await chooseComicLanguage(page);
   await id('comic-rainy-day-cat').getByText('Continue reading · Panel 2').click();
   await counter('2/5');

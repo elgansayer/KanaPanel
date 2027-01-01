@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { MoreHorizontal, Plus, Search, Trash2 } from 'lucide-react';
 import { ComicDetails } from '../components/ComicDetails';
 import { GalleryReadingGuide } from '../components/GalleryReadingGuide';
@@ -70,6 +70,10 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   const filter = useComicFilter(seriesList, readerLanguage, activeSeriesSlug, profileId);
   const pageKey = JSON.stringify([filter.words, filter.languages, filter.tags, filter.collection]);
   const editions = useLibraryEditions(seriesList);
+  const availableComics = useMemo(
+    () => seriesList.filter((comic) => !editions.archived.has(comic.series_slug)),
+    [seriesList, editions.archived],
+  );
   const mine = filter.found.filter((s) => !s.is_gallery && !editions.archived.has(s.series_slug));
   const { groups, grouped } = useLibrarySeries(mine, progressBySeries);
   const ungrouped = mine.filter((comic) => !grouped.has(comic.series_slug));
@@ -201,44 +205,12 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
     </ul>
   );
 
-  return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-5">
-      <h1 className="text-2xl sm:text-3xl font-bold">{t('My comics')}</h1>
-
-      <Button variant="unstyled"
-        type="button"
-        onClick={onAddComic}
-        className="w-full sm:w-auto min-h-[56px] px-6 rounded-xl font-bold text-lg inline-flex items-center justify-center gap-2"
-        style={{ backgroundColor: 'var(--reader-accent)', color: 'var(--reader-accent-fg)' }}
-      >
-        <Plus className="w-6 h-6 shrink-0" aria-hidden="true" />
-        {t('Add a comic')}
-      </Button>
-
-      {error && (
-        <p role="alert" className="text-base font-bold">
-          {t(error)}
-        </p>
-      )}
-
-      <ComicFilter filter={filter} />
-      {!filter.active && <LibraryDiscovery
-        library={seriesList.filter((comic) => !editions.archived.has(comic.series_slug))}
-        profileId={profileId}
-        progress={progressBySeries}
-        savedItems={savedItems}
-        preferredLanguages={filter.languages}
-        readerLanguage={readerLanguage}
-        onSelect={openComic}
-      />}
-      {onRetag && <RetagLibraryButton update={onRetag} />}
-      <IdentifyLibraryButton comics={mine} onSave={onEditSeries} />
-      <LibrarySeries groups={groups} onOpen={onSelectSeries} render={list} />
-      <LibraryEditionHistory groups={editions.groups} compatible={mine.filter((comic) => comic.can_restore_pages)}
-        onOpen={onSelectSeries} onSetPreferredEdition={onSetPreferredEdition} onRestoreEarlierPages={onRestoreEarlierPages} />
-
-      <section className="rounded-2xl border p-4 space-y-3" aria-labelledby="local-comic-text-search" data-testid="local-comic-text-search" style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}>
-        <h2 id="local-comic-text-search" className="font-semibold">{t('Search text in saved comics')}</h2>
+  const savedTextSearch = (
+    <details className="min-w-0" data-testid="local-comic-text-search">
+      <summary className="min-h-12 py-3 font-bold underline underline-offset-4 cursor-pointer wrap-anywhere">
+        {t('Search text in saved comics')}
+      </summary>
+      <div className="space-y-3 pb-3">
         <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>{t('Search stays on this device and includes original text, translations and reader corrections.')}</p>
         <form onSubmit={(event) => void searchText(event)} className="flex flex-wrap gap-2">
           <label className="sr-only" htmlFor="saved-comic-text-query">{t('Search saved comic text')}</label>
@@ -259,7 +231,49 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
             ))}
           </ol>
         ) : textQuery && !searchingText ? <p role="status">{t('No matching text in saved comics.')}</p> : null}
-      </section>
+      </div>
+    </details>
+  );
+
+  return (
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+      <h1 className="text-2xl sm:text-3xl font-bold">{t('My comics')}</h1>
+
+      <Button variant="unstyled"
+        type="button"
+        onClick={onAddComic}
+        className="w-full sm:w-auto min-h-[56px] px-6 rounded-xl font-bold text-lg inline-flex items-center justify-center gap-2"
+        style={{ backgroundColor: 'var(--reader-accent)', color: 'var(--reader-accent-fg)' }}
+      >
+        <Plus className="w-6 h-6 shrink-0" aria-hidden="true" />
+        {t('Add a comic')}
+      </Button>
+
+      {error && (
+        <p role="alert" className="text-base font-bold">
+          {t(error)}
+        </p>
+      )}
+
+      <ComicFilter filter={filter} extraFilters={<>
+        {savedTextSearch}
+        <LibraryDiscovery
+          library={availableComics}
+          profileId={profileId}
+          progress={progressBySeries}
+          savedItems={savedItems}
+          preferredLanguages={filter.languages}
+          readerLanguage={readerLanguage}
+          onSelect={openComic}
+        />
+      </>} />
+      {!filter.freeOnly && <>
+        {onRetag && <RetagLibraryButton update={onRetag} />}
+        <IdentifyLibraryButton comics={mine} onSave={onEditSeries} />
+        <LibrarySeries groups={groups} onOpen={onSelectSeries} render={list} />
+        <LibraryEditionHistory groups={editions.groups} compatible={mine.filter((comic) => comic.can_restore_pages)}
+          onOpen={onSelectSeries} onSetPreferredEdition={onSetPreferredEdition} onRestoreEarlierPages={onRestoreEarlierPages} />
+      </>}
 
       {!filter.active && mine.length === 0 && (
         <p className="text-lg leading-relaxed">
@@ -271,9 +285,9 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
 
       {linkComics && <LinkComicsNote />}
 
-      <FreeComics key={`free:${pageKey}`} comics={free} all={filter.active}>
+      {filter.freeOnly && <FreeComics key={`free:${pageKey}`} comics={free} all>
         {list}
-      </FreeComics>
+      </FreeComics>}
       {guided && (
         <GalleryReadingGuide key={guided.series_slug} comic={guided} readerLanguage={readerLanguage}
           onClose={() => setGuideSlug(null)}

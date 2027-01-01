@@ -5917,7 +5917,6 @@ export default function App() {
           <EmptyLibrary
             signedOut={!user}
             linkComics={linkComicsInAccount}
-            onOpenGallery={() => setActiveView('gallery')}
             onAddComic={() => {
               // On the website, links and files are added at the top of My comics
               if (STORE_BUILD) openUploadModal();

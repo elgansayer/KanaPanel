@@ -1,12 +1,10 @@
 import React from 'react';
-import { BookOpen, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { t } from '../i18n/messages';
 import { Button, EmptyState } from '../ui/components';
 
 interface EmptyLibraryProps {
   onAddComic: () => void;
-  /** Opens the list with KanaPanel's own free comics. */
-  onOpenGallery: () => void;
   /** Comics may be waiting in an account. The button for that is in the top bar. */
   signedOut: boolean;
   /** The account has comics that only the website opens. */
@@ -21,7 +19,7 @@ export const LinkComicsNote: React.FC = () => (
 );
 
 /** First screen when the reader has no comics. */
-export const EmptyLibrary: React.FC<EmptyLibraryProps> = ({ onAddComic, onOpenGallery, signedOut, linkComics }) => (
+export const EmptyLibrary: React.FC<EmptyLibraryProps> = ({ onAddComic, signedOut, linkComics }) => (
   <EmptyState
     title={t('No comics yet')}
     headingAs="h1"
@@ -39,13 +37,6 @@ export const EmptyLibrary: React.FC<EmptyLibraryProps> = ({ onAddComic, onOpenGa
     >
       <Plus className="w-7 h-7 shrink-0" aria-hidden="true" />
       {t('Add a comic')}
-    </Button>
-    <p className="text-lg leading-relaxed">
-      {t('Use a link, your own PDF or page images.')}
-    </p>
-    <Button type="button" data-testid="empty-free-comics" onClick={onOpenGallery} className="w-full min-h-[60px] text-lg">
-      <BookOpen aria-hidden="true" />
-      {t('Free comics')}
     </Button>
     {signedOut && (
       <p className="text-base leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>

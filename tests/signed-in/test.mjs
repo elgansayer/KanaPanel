@@ -1,4 +1,5 @@
 // Run with `npm run test:signed-in`.
+import { showFreeComics } from './freeComics.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -1089,10 +1090,12 @@ try {
   await appComic.getByText('In your account').waitFor();
   await app.waitForFunction(() => [...document.querySelectorAll('main img')].some((el) => el.naturalWidth > 0));
   await app.getByTestId('link-comics-note').waitFor();
+  await showFreeComics(app);
   assert.ok(
-    await app.getByTestId('link-comics-note').evaluate((note) => Boolean(note.compareDocumentPosition(document.querySelector('[data-testid^="comic-free-"]')) & Node.DOCUMENT_POSITION_FOLLOWING)),
+    await app.getByTestId('link-comics-note').evaluate((note) => Boolean(note.compareDocumentPosition(document.querySelector('[data-testid="free-comics"]')) & Node.DOCUMENT_POSITION_FOLLOWING)),
     'why a comic is missing is said before the free comics'
   );
+  await app.getByTestId('comic-free-filter').click();
   const appPublisherComics = app.getByRole('button', { name: /^Link Comic / });
   assert.equal(await appPublisherComics.count(), 0, 'the phone app does not list comics from other publishers');
   await shot(app, 'app-my-comics');
@@ -1871,6 +1874,7 @@ try {
   await phone.getByTestId('comic-filter-toggle').click();
   await phone.getByTestId('comic-language-picker').selectOption('*');
   await phone.getByTestId('comic-language-picker').selectOption('ar');
+  await showFreeComics(phone);
   const arGalleryCount = gallery.filter((comic) => comic.language === 'ar').length;
   await phone.getByRole('status').filter({ hasText: new RegExp(`^${arGalleryCount} comics found[.]$`) }).waitFor();
   await fitsPage('free-comics');
@@ -1966,6 +1970,8 @@ try {
   const banglaComic = guest.getByTestId('comic-free-lost-hat-bn');
   await guest.getByTestId('comic-filter-toggle').click();
   await englishPill.waitFor();
+  assert.equal(await guest.getByTestId('free-comics').count(), 0, 'free comics stay out of My comics until selected');
+  await showFreeComics(guest);
   await guest.getByTestId('comic-free-lost-hat-en').waitFor();
   assert.equal(await banglaPill.count(), 0);
   assert.equal(await banglaComic.count(), 0);
@@ -1990,6 +1996,7 @@ try {
   await guest.getByRole('button', { name: 'My comics' }).click();
   await guest.getByTestId('comic-filter-toggle').click();
   await banglaPill.waitFor();
+  await showFreeComics(guest);
   await fits(guest, 'app-free-comics');
   if (!(await banglaComic.count())) {
     await guest.getByRole('searchbox', { name: 'Search comics by title, author or publisher' })

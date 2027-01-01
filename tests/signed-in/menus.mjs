@@ -1,5 +1,6 @@
 // Opens every screen with the menus in other languages and with 200% text, and shows comics in other letters. Run with `npm run test:signed-in menus`,
 // or in other languages with `MENUS=de,ta npm run test:signed-in menus`.
+import { showFreeComics } from './freeComics.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -58,6 +59,7 @@ async function noteReadiness(tab, slug, phase, started) {
 }
 
 async function openGalleryComic(tab, slug) {
+  await showFreeComics(tab);
   const started = performance.now();
   await tab.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
   await tab.getByTestId('gallery-guide-read').waitFor();
@@ -143,6 +145,7 @@ async function walk(language) {
     await tab.getByTestId('comic-filter-toggle').click();
     await tab.getByTestId('comic-language-picker').selectOption('*');
     await tab.getByTestId('comic-language-picker').selectOption(language);
+    await showFreeComics(tab);
     await tab.getByTestId(`gallery-card-free-hungry-cat-${language}`).getByRole('button').first().click();
     await tab.getByTestId(`gallery-guide-free-hungry-cat-${language}`).waitFor();
     await tab.getByTestId('gallery-guide-read').waitFor();
@@ -184,12 +187,12 @@ async function walk(language) {
   await addFromLink.click();
   await look('add-comic-link');
   await close();
+  await showFreeComics(tab);
   await tab.locator('[data-testid^="comic-more-"]').first().click();
   await look('comic-details');
   await close();
 
   // --- A comic, as whole pages and panel by panel ---
-  await tab.getByTestId('comic-filter-toggle').click();
   await tab.getByTestId('comic-language-picker').selectOption('*');
   await tab.getByTestId('comic-language-picker').selectOption('ja');
   await openGalleryComic(tab, 'free-lost-hat-ja');

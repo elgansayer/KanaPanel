@@ -1,4 +1,5 @@
 // An uploaded comic is private unless its reader shares it. Run with `npm run test:signed-in share`.
+import { showFreeComics } from './freeComics.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -284,6 +285,7 @@ try {
     'the published Thai edition is in the gallery response');
   const collections = writer.getByTestId('comic-collection-picker');
   await writer.getByTestId('comic-language-picker').selectOption('th');
+  await showFreeComics(writer);
   await writer.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
   const guide = writer.getByTestId(`gallery-guide-${slug}`);
   await guide.getByRole('heading', { name: 'A gentle first read' }).waitFor();
@@ -297,6 +299,7 @@ try {
   step('a newly published Thai story opens with its panels after sign-in');
   await comics(writer);
   await writer.getByTestId('comic-language-picker').selectOption('th');
+  await showFreeComics(writer);
   await collections.selectOption({ label: 'Start with cats' });
   const lessons = writer.getByTestId('free-comics').getByRole('listitem');
   await writer.getByTestId('gallery-card-free-hello-cat-th').waitFor();
@@ -311,6 +314,7 @@ try {
   assert.equal(await writer.getByTestId('gallery-card-free-hello-cat-th').count(), 0);
   await writer.getByRole('button', { name: 'Remove tag Food' }).click();
   await writer.getByRole('button', { name: 'Clear collection filter' }).click();
+  await writer.getByTestId('comic-free-filter').click();
   await upload(writer, await comic('shared-cat', sharedTitle, 1, 'ltr'), true);
   await comics(writer);
   await upload(writer, await comic('private-cat', 'Private Cat'), false);
