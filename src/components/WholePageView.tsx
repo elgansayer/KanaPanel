@@ -93,6 +93,11 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
   const pagePanels = whole?.panels ?? [];
   const hotspots = whole?.hotspots ?? [];
 
+  // A chapter with fewer pages than the one before it must not leave the reader past its last page.
+  useEffect(() => {
+    setPageIndex((current) => Math.min(current, Math.max(0, pages.length - 1)));
+  }, [pages]);
+
   // A page without an uncut image cannot be shown whole; the panel view shows it instead.
   const unavailableRef = useRef(onPageUnavailable);
   unavailableRef.current = onPageUnavailable;

@@ -5357,7 +5357,7 @@ export default function App() {
                 >
                   <WholePageView
                     // Chapters of different comics can have the same ID and as many panels
-                    key={chapterDataSlug}
+                    key={`${chapterDataSlug}-${chapterData.chapter_id}`}
                     chapter={chapterData}
                     settings={readerSettings}
                     savedItemIds={savedItemIds}
