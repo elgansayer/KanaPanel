@@ -312,7 +312,7 @@ try {
   const forbidden = await fetch(privateComicUrl, { headers: { authorization: otherAuth.authorization } });
   assert.equal(forbidden.status, 403, 'another reader cannot download the private metadata');
   step('the owner edits private and shared comics, and other readers can filter only the shared submission');
-  const smartConsentTab = await open('smart-consent');
+  const { tab: smartConsentTab } = await open('smart-consent');
   await comics(smartConsentTab);
   await verifySmartConsentReset(smartConsentTab);
   step('Smart consent choices reset after leaving Smart mode');
