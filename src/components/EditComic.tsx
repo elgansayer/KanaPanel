@@ -111,7 +111,7 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
           )}
           <fieldset className="min-w-0">
             <legend className="mb-2">{t('Tags')}</legend>
-            {tagOptions(COMIC_TAGS.filter((code) => !suggestions.includes(code)))}
+            {tagOptions([...new Set([...COMIC_TAGS, ...tags])].filter((code) => !suggestions.includes(code)))}
           </fieldset>
           <label className="block">
             {t('Collection')}

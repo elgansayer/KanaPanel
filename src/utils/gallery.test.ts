@@ -7,7 +7,7 @@ import { mapPageBubbleToPanelBox } from './panelSplitter';
 import { untranslatedLanguages } from './translateClient';
 import { lineWords, mainLanguage } from './comicLine';
 import { cleanTags, collectionKey, filterByTopics } from './comicTags';
-import { comicLanguages, findComics, GALLERY_COMICS, readersLanguageFirst, seriesLanguage } from './gallery';
+import { comicLanguages, findComics, GALLERY_COMICS, partitionProfileComics, readersLanguageFirst, seriesLanguage } from './gallery';
 import { JAPANESE, usesLatinLetters } from './languages';
 
 const file = (url: string) => new URL(`../../public${url}`, import.meta.url);
@@ -72,6 +72,27 @@ test('comics are found by language and words together', () => {
   assert.deepEqual(readersLanguageFirst(all, 'th'), [thai, old, pictures]);
 });
 
+test('a reader sees their shared upload in their profile, with no duplicate after account sync', () => {
+  const privateCopy = { series_slug: 'my-comic', manifest_url: '/data/uploads/me/my-comic/manifest.json' } as SeriesEntry;
+  const sharedCopy = {
+    series_slug: 'user-my-comic',
+    account_slug: 'my-comic',
+    manifest_url: privateCopy.manifest_url,
+    is_community: true,
+    created_by_uid: 'me',
+  } as SeriesEntry;
+  const otherCopy = { series_slug: 'other-comic', account_slug: 'other-comic', is_community: true, created_by_uid: 'someone-else' } as SeriesEntry;
+
+  assert.deepEqual(partitionProfileComics([privateCopy, sharedCopy, otherCopy], 'me'), {
+    mine: [privateCopy],
+    shared: [otherCopy],
+  });
+  assert.deepEqual(partitionProfileComics([sharedCopy, otherCopy], 'me'), {
+    mine: [sharedCopy],
+    shared: [otherCopy],
+  });
+});
+
 test('the beginner collection has the same lesson order in every language', () => {
   for (const language of comicLanguages(GALLERY_COMICS, 'th')) {
     const comics = findComics(GALLERY_COMICS, [language], '');
@@ -90,4 +111,10 @@ test('topics intersect, exclude suggestions, and keep collections separate by up
   assert.deepEqual(cleanTags(['cats', null, 'cats', 'unknown']), ['cats']);
   assert.deepEqual(filterByTopics([own], ['cute', 'funny'], ''), []);
   assert.deepEqual(filterByTopics([own, shared, another], ['cute', 'cats'], collectionKey(shared)), [shared]);
+});
+
+test('language tags can filter comics', () => {
+  const thai = { series_slug: 'thai', tags: ['language:th'] } as SeriesEntry;
+  const french = { series_slug: 'french', tags: ['language:fr'] } as SeriesEntry;
+  assert.deepEqual(filterByTopics([thai, french], ['language:th'], ''), [thai]);
 });
