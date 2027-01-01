@@ -74,6 +74,7 @@ async function verify(language, dir) {
   console.log('ok - ' + language + ' setup, live preview, persistence and display options');
 
   await openLibrary(tab);
+  assert.equal(await tab.locator('html').getAttribute('data-theme'), 'light-hc', 'setup theme survives reload and account hydration');
   assert.equal(await tab.locator('html').getAttribute('dir'), dir);
 
   const recommendations = tab.getByTestId('library-recommendations');

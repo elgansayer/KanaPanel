@@ -301,7 +301,7 @@ import type { UploadedPipelineResult } from './components/UploadPipelineModal';
 import { loadInitialSettings } from './utils/startSettings';
 import { SetupWizard, type SetupPreview } from './components/SetupWizard';
 import {
-  APPEARANCE_KEY, SETUP_KEY, STUDY_LANGUAGE_KEY, loadAppearance, loadStudyLanguage,
+  APPEARANCE_KEY, SETUP_KEY, SETUP_THEME_KEY, STUDY_LANGUAGE_KEY, loadAppearance, loadStudyLanguage,
   needsSetup, saveDevicePreference, type AppAppearance,
 } from './utils/appAppearance';
 import gallery from './gallery.json';
@@ -408,6 +408,7 @@ const PROFILE_STORAGE_KEYS = [
   WORD_BOUNDARY_STORAGE_KEY,
   COMIC_LANGUAGE_STORAGE_KEY,
   STUDY_LANGUAGE_KEY,
+  SETUP_THEME_KEY,
   VOCABULARY_STORAGE_KEY,
   SMART_COLLECTIONS_KEY,
   SETTINGS_STORAGE_KEY,
@@ -763,6 +764,10 @@ export default function App() {
   const finishSetup = (preview: SetupPreview, language: string) => {
     updateAppearance(preview.appearance);
     updateStudyLanguage(language);
+    if (user && preview.theme !== settings.theme) {
+      // Keep the choice until it reaches the account, even if the app closes before the next sync.
+      writeScopedStorage(window.localStorage, SETUP_THEME_KEY, activeProfileId, preview.theme);
+    }
     setSettings(current => ({ ...current, theme: preview.theme }));
     setShowSetup(false);
   };
@@ -925,6 +930,9 @@ export default function App() {
   /** Applies option changes, keeping a comic's translation override on that comic instead of the usual setting. */
   const changeReaderSettings = useCallback(
     (next: ReaderSettings) => {
+      if (next.theme !== latestSettingsRef.current.theme) {
+        removeScopedStorage(window.localStorage, SETUP_THEME_KEY, activeProfileId);
+      }
       const override = activeSeriesSlug ? comicPrefs[activeSeriesSlug]?.showTranslation : undefined;
       if (override === undefined) {
         setSettings(next);
@@ -1509,7 +1517,11 @@ export default function App() {
         await Promise.all(waiting.map((slug) => syncPendingReadingPlace(uid, profileId, slug, isCurrent)));
         if (!isCurrent()) return;
         lastCloudSettingsRef.current = cloudSettings;
-        setSettings((now) => keepRecentSettings(settingsAtOpenRef.current, now, cloudSettings));
+        const pendingTheme = readScopedStorage(window.localStorage, SETUP_THEME_KEY, profileId);
+        const setupTheme = THEME_OPTIONS.find(({ id }) => id === pendingTheme)?.id;
+        if (setupTheme === cloudSettings.theme) removeScopedStorage(window.localStorage, SETUP_THEME_KEY, profileId);
+        const accountSettings = setupTheme ? { ...cloudSettings, theme: setupTheme } : cloudSettings;
+        setSettings((now) => keepRecentSettings(settingsAtOpenRef.current, now, accountSettings));
         setCloudProgressMap((prev) => ({ ...prev, ...places }));
         setAuthError(null);
         setProfileReady(true);
@@ -1877,7 +1889,12 @@ export default function App() {
           settingsWritesRef.current.add(user.uid);
           let saved = false;
           void saveUserSettingsCloud(user, snapshot).then(() => {
-            if (current()) lastCloudSettingsRef.current = snapshot;
+            if (current()) {
+              lastCloudSettingsRef.current = snapshot;
+              if (readScopedStorage(window.localStorage, SETUP_THEME_KEY, activeProfileId) === snapshot.theme) {
+                removeScopedStorage(window.localStorage, SETUP_THEME_KEY, activeProfileId);
+              }
+            }
             saved = true;
           }).catch(() => {}).finally(() => {
             settingsWritesRef.current.delete(user.uid);

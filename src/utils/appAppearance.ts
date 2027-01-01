@@ -5,6 +5,7 @@ import { SETTINGS_STORAGE_KEY } from './readerState';
 
 export const APPEARANCE_KEY = 'kanapanel.appearance.v1';
 export const SETUP_KEY = 'kanapanel.setup.v1';
+export const SETUP_THEME_KEY = 'kanapanel.setup_theme.v1';
 export const STUDY_LANGUAGE_KEY = 'kanapanel.study_language.v1';
 
 export const DENSITY_OPTIONS = [
