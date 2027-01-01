@@ -1,14 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { uploadHints, comicTags } from './comicTags.ts';
-import type { SeriesEntry } from '../types/reader';
 
 test('derive topics from titles or repeated lines, and prefer explicit fixes', () => {
   const hints = uploadHints('School', [{ dialogues: [{ original_jp: '猫です' }, { original_jp: 'ねこ' }] }]);
   assert.equal(hints.language, 'ja');
   assert.deepEqual(hints.tags, ['school', 'cats', 'animals']);
-  assert.deepEqual(comicTags({ tag_suggestions: hints.tags } as SeriesEntry), hints.tags);
-  assert.deepEqual(comicTags({ tags: [], tag_suggestions: hints.tags } as SeriesEntry), []);
+  assert.deepEqual(comicTags({ tag_suggestions: hints.tags }), hints.tags);
+  assert.deepEqual(comicTags({ tags: [], tag_suggestions: hints.tags }), []);
 });
 
 test('language votes use OCR codes and abstain on ties or empty pages', () => {

@@ -60,7 +60,7 @@ export function galleryTopics(slug: string, language: string) {
   return { tags: [...tags, 'beginner'], collection: msg('Start with cats'), collection_order: position + 1 };
 }
 
-export const comicTags = (comic: SeriesEntry) => cleanTags(comic.tags ?? comic.tag_suggestions);
+export const comicTags = (comic: Pick<SeriesEntry, 'tags' | 'tag_suggestions'>) => cleanTags(comic.tags ?? comic.tag_suggestions);
 
 export function collectionName(comic: SeriesEntry): string {
   const name = comic.collection?.trim() ?? '';
