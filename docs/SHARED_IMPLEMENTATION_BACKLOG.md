@@ -8,8 +8,8 @@ The audit inspected KanaPanel at `13a716b4b3b3dce968ecc70523d2527c9a5093db` and 
 
 | Priority | Work | Scheduling |
 | --- | --- | --- |
-| P0 | Establish a parity ledger, prove Island Pack v1 conformance, and record locale and token contracts. | Start SH-01 and SH-02 together. SH-03 and SH-04 can proceed independently once the baseline is recorded. |
-| P1 | Prove reproducible cross-repo consumption, share a small Kotlin module, and run an accessible Compose pilot. | Start SH-05 after SH-02. SH-06 starts once SH-02 and SH-04 are ready and uses SH-05 for any published dependency. |
+| P0 | Establish a parity ledger, prove Island Pack v1 conformance, and record locale and token contracts. | Confirm the relevant revisions and supported paths in SH-01. Then start SH-02, SH-03 and SH-04. |
+| P1 | Prove reproducible cross-repo consumption, share a small Kotlin module, and run an accessible Compose pilot. | Start SH-05 after SH-02. After SH-01 and SH-04, a local SH-06 preview can use mock settings. Add localized copy after SH-03 and use SH-05 for any published dependency. |
 | P2 | Expand into language-learning services, reader and offline flows, and migration of connected features. | Use the dependency lists below. Ship independent, reversible PRs. |
 | P3 | Verify distribution and recoverability, decide the repository structure from usage, and enable targets independently. | Keep each app releasable throughout. |
 
@@ -24,7 +24,7 @@ The audit inspected KanaPanel at `13a716b4b3b3dce968ecc70523d2527c9a5093db` and 
 
 ### SH-02 Pin and exercise Island Pack v1
 
-- **Owner and dependencies** — Interchange maintainer with both app maintainers reviewing. Start with SH-01.
+- **Owner and dependencies** — Interchange maintainer with both app maintainers reviewing. SH-01 baseline confirmation.
 - **Scope and paths** — Use Shima's `spec/island-pack/{README.md,island-pack.schema.json,examples/}` as the v1 source. At the audit revisions, all four example files in KanaPanel `src/utils/fixtures/island-pack/` matched Shima's copies byte for byte. Record source revision, copy procedure, provenance and a CI comparison that can run offline after checkout. Exercise KanaPanel's `src/utils/islandPack.ts`, `src/utils/islandPack.test.ts` and the export in `src/components/LanguageIslandView.tsx` against Shima's `web/src/pack.js`, `web/tests/pack.test.mjs` and Android `core/interop/IslandPack.kt` and `IslandPackTest.kt`.
 - **Acceptance** — A synthetic Japanese saved line exported through KanaPanel imports into Shima Android and browser. Import twice without duplicates, re-export, and compare stable origin identity and Anki GUID. Verify that a Thai KanaPanel v1 export is rejected by both Shima v1 readers, which accept Japanese. Test both golden Anki outputs, max bounds, duplicate IDs, unknown extensions, missing translations, malformed and unsupported versions, and Unicode escaping. Compare expected rejection or preservation per consumer and payload. Document KanaPanel's current export direction and app-specific admission rules. Block unpublished format changes on conformance failures.
 - **Rollback and blockers** — Keep shipping v1 writers during this slice. A consumer can pin the last accepted fixture revision and retain its current codec while a difference is resolved. A public reverse import into KanaPanel needs its own design for admission, deduplication and permissions. SH-08 covers a future multilingual v2 export through Shima’s modern library importers.
@@ -134,4 +134,4 @@ The audit inspected KanaPanel at `13a716b4b3b3dce968ecc70523d2527c9a5093db` and 
 | Renshuu-Islands | Run `./.factory/verify.sh` and maintain `SHA256SUMS` for tracked inputs covered by it. For SH-02, run `node --test tests/pack.test.mjs` in `web/` and `./gradlew :core:test --tests '*IslandPackTest'` in `android/` with the configured JDK. For Android changes, use `make test`, `make build` and `make test-device SERIAL=…` on a disposable emulator. For publishing changes, add `make test-publish`. |
 | Both | Record exact tested commits, dependency and fixture versions, commands, observed outcomes and any external blocker in each PR. Run the current repo instructions when tools or commands have moved. |
 
-Start with SH-02. Its first PR can pin the existing examples, cover one missing conformance case, and prove an ordinary Japanese KanaPanel export in both Shima clients. That gives the next Kotlin and Compose slices a concrete shared contract and a test both apps can keep running.
+Confirm the baseline in SH-01, then start SH-02. Its first PR can pin the existing examples, cover one missing conformance case, and prove an ordinary Japanese KanaPanel export in both Shima clients. That gives the next Kotlin and Compose slices a concrete shared contract and a test both apps can keep running.
