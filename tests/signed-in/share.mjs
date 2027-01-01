@@ -29,7 +29,7 @@ for (const stream of [server.stdout, server.stderr]) stream.on('data', (d) => (s
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' });
 
 /** A comic with one empty panel, as the pipeline makes it. */
-async function comic(slug, title, chapterNumber = 1) {
+async function comic(slug, title, chapterNumber = 1, panelOrder) {
   const image = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#ddd' } }).webp().toBuffer();
   const chapter = {
     chapter_id: 'chapter_' + String(chapterNumber).padStart(4, '0'),
@@ -40,7 +40,7 @@ async function comic(slug, title, chapterNumber = 1) {
   const panel = { panel_id: `${slug}_p001`, page_number: 1, panel_index: 1, is_panel_cut: true, image_url: 'panel_001.webp', dialogues: [] };
   const files = {
     [`${slug}/${chapter.chapter_id}/panel_001.webp`]: image,
-    [`${slug}/${chapter.chapter_id}/data.json`]: json({ ...chapter, source_uri: '', panels: [panel] }),
+    [`${slug}/${chapter.chapter_id}/data.json`]: json({ ...chapter, source_uri: '', panel_order: panelOrder, panels: [panel] }),
     [`${slug}/manifest.json`]: json({ series_slug: slug, series_title: title, original_author: 'KanaPanel', source_url: '', chapters: [{ ...chapter, panel_count: 1 }] }),
   };
   return { name: `${slug}.kanapanel.zip`, mimeType: 'application/zip', buffer: Buffer.from(zipSync(files)) };
@@ -137,6 +137,12 @@ try {
   const collections = writer.getByTestId('comic-collection-picker');
   await writer.getByTestId('comic-language-picker').selectOption('th');
   await writer.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
+  const guide = writer.getByTestId(`gallery-guide-${slug}`);
+  await guide.getByRole('heading', { name: 'A gentle first read' }).waitFor();
+  await writer.waitForFunction(({ testId, src }) => {
+    const img = document.querySelector(`[data-testid="${testId}"] figure img`);
+    return img?.src.endsWith(src) && img.naturalWidth > 0 && Boolean(img.alt);
+  }, { testId: `gallery-guide-${slug}`, src: `${base}/panel_1.webp` });
   await writer.getByTestId('gallery-guide-read').click();
   await writer.getByText('Panel 1 / 5').first().waitFor();
   await writer.waitForFunction(src => [...document.images].some(img => img.src.endsWith(src) && img.naturalWidth > 0), `${base}/panel_1.webp`);
@@ -157,7 +163,7 @@ try {
   assert.equal(await writer.getByTestId('gallery-card-free-hello-cat-th').count(), 0);
   await writer.getByRole('button', { name: 'Remove tag Food' }).click();
   await writer.getByRole('button', { name: 'Clear collection filter' }).click();
-  await upload(writer, await comic('shared-cat', sharedTitle), true);
+  await upload(writer, await comic('shared-cat', sharedTitle, 1, 'ltr'), true);
   await comics(writer);
   await upload(writer, await comic('private-cat', 'Private Cat'), false);
   await comics(writer);
@@ -190,6 +196,8 @@ try {
     await form.getByLabel('Description').fill('A very sleepy cat');
     await form.getByLabel('Cats', { exact: true }).check();
     if (title === sharedTitle) {
+      assert.equal(await form.getByLabel('Left-to-right page progression', { exact: true }).isChecked(), true,
+        'processed archives preserve validated reading direction for tagging');
       const school = form.getByLabel('School', { exact: true });
       assert.equal(await school.isChecked(), true, 'the import worker applies the school tag from the title');
       await school.uncheck();

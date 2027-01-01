@@ -13,6 +13,7 @@ export type UploadTagChapter = Pick<ChapterData, 'chapter_id' | 'chapter_number'
     dialogues: Array<{
       original_jp: string;
       lang?: string;
+      ocr_lang?: string;
       vertical?: boolean;
       hasRomanisation?: boolean;
       hasTranslation?: boolean;
@@ -56,6 +57,7 @@ function minimalInput(series: SeriesEntry, chapters: readonly ChapterData[]): Up
           return {
             original_jp,
             lang: line.lang,
+            ocr_lang: line.ocr_lang,
             ...(line.vertical && { vertical: true }),
             ...(hasFuriganaForTagging(line) && { hasFurigana: true }),
             ...((line.romaji?.trim() || line.tokens?.some((token) => token.romaji?.trim())) && { hasRomanisation: true }),

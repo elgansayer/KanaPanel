@@ -1,7 +1,7 @@
 import type { DialogueEntry, NormalizedBox2D } from '../types/reader';
-import { cleanTags, COMIC_TAGS } from './comicTags';
+import { cleanTags, COMIC_TAGS, recognizedLanguage } from './comicTags';
 import { normalizeSpacedKana } from './japaneseLanguage';
-import { cleanLanguage, ENGLISH, isReadersLanguage, JAPANESE, languageName, usesLatinLetters, writesWithoutSpaces } from './languages';
+import { ENGLISH, isReadersLanguage, JAPANESE, languageName, UNKNOWN_LANGUAGE, usesLatinLetters, writesWithoutSpaces } from './languages';
 import { normalizeBox2d } from './panelSplitter';
 
 /** What the AI is asked when it reads one page of a comic in any language, and how its answer is checked. */
@@ -14,6 +14,8 @@ export interface PageReading {
   /** With boxes on the page. */
   dialogues: DialogueEntry[];
   direction: ReadingDirection;
+  /** An explicit direction in the OCR reply. A rendering fallback supplies no evidence. */
+  directionEvidence?: ReadingDirection;
   tagSuggestions?: string[];
   tagConfidence?: Record<string, number>;
 }
@@ -133,10 +135,10 @@ const HAS_KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
 const withoutSpaces = (value: string) => value.replace(/\s+/g, '');
 
 /** The language with the most lines, for lines such as "…!?" that are in no language. */
-function commonest(languages: ReadonlyArray<string | null>): string | null {
+function commonest(languages: ReadonlyArray<string | undefined>): string | undefined {
   const count = new Map<string, number>();
   for (const language of languages) if (language) count.set(language, (count.get(language) ?? 0) + 1);
-  return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  return [...count].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
 function readLine(raw: Record<string, unknown>, index: number, language: string, reader: string): DialogueEntry {
@@ -175,8 +177,11 @@ export function parsePageReading(output: string, reader: string): PageReading {
     throw new Error('Cloud OCR returned an incomplete page.');
   }
   const lines = parsed.dialogues.filter((line) => textOf(line?.text) || textOf(line?.reading));
-  const languages = lines.map((line) => (HAS_KANA.test(textOf(line.text)) ? JAPANESE : cleanLanguage(line.language)));
+  const languages = lines.map((line) =>
+    HAS_KANA.test(textOf(line.text) || textOf(line.reading)) ? JAPANESE : recognizedLanguage(line.language));
   const main = commonest(languages) ?? JAPANESE;
+  const { reading_direction: direction } = parsed;
+  const directionEvidence = direction === 'ltr' || direction === 'rtl' ? direction : undefined;
   const tagConfidence: Record<string, number> = {};
   const tagCodes = Array.isArray(parsed.tags) ? parsed.tags.flatMap((value) => {
     if (typeof value === 'string') {
@@ -197,8 +202,13 @@ export function parsePageReading(output: string, reader: string): PageReading {
     panelBoxes: parsed.panels
       .map((panel) => normalizeBox2d(panel?.box_2d, 50))
       .filter((box): box is NormalizedBox2D => box !== null),
-    dialogues: lines.map((line, i) => readLine(line, i, languages[i] ?? main, reader)),
-    direction: parsed.reading_direction === 'ltr' ? 'ltr' : 'rtl',
+    dialogues: lines.map((line, i) => {
+      const language = languages[i];
+      const displayed = readLine(line, i, language ?? main, reader);
+      return displayed.lang && language ? displayed : { ...displayed, ocr_lang: language ?? UNKNOWN_LANGUAGE };
+    }),
+    direction: directionEvidence ?? 'rtl',
+    ...(directionEvidence && { directionEvidence }),
   };
 }
 
@@ -221,8 +231,8 @@ export function chapterTagConfidence(pages: Iterable<PageReading>): Record<strin
       }
     }
     if (page.panelBoxes.length > 1) {
-      if (page.direction === 'ltr') ltr += 1;
-      else rtl += 1;
+      if (page.directionEvidence === 'ltr') ltr += 1;
+      if (page.directionEvidence === 'rtl') rtl += 1;
     }
   }
   const candidates = progressionTags.flatMap((tag) => {
@@ -258,8 +268,8 @@ export function chapterDirection(pages: Iterable<PageReading>): ReadingDirection
   for (const page of pages) {
     // Pages with several panels are the ones where the AI could see the order
     const weight = page.panelBoxes.length > 1 ? 3 : 1;
-    if (page.direction === 'ltr') ltr += weight;
-    else rtl += weight;
+    if (page.directionEvidence === 'ltr') ltr += weight;
+    if (page.directionEvidence === 'rtl') rtl += weight;
   }
   return ltr > rtl ? 'ltr' : 'rtl';
 }

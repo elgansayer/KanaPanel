@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { languageLabel } from '../i18n/languageNames';
 import { pictureText, plural, t } from '../i18n/messages';
+import { resolveMediaUrl } from '../native/devicePaths';
 import type { SeriesEntry } from '../types/reader';
+import { fetchComicFile } from '../utils/comicFiles';
 import { comicName } from '../utils/gallery';
+import { resolveApiUrl } from '../utils/profileStorage';
 import { readingGuide, type GallerySampleChapter } from '../utils/readingGuide';
 import { Sheet } from './Sheet';
 
@@ -19,7 +22,7 @@ export function GalleryReadingGuide({ comic, readerLanguage, onClose, onRead }: 
   useEffect(() => {
     const controller = new AbortController();
     const chapterUrl = comic.manifest_url.replace(/manifest\.json(?:\?.*)?$/, 'chapter.json');
-    void fetch(chapterUrl, { signal: controller.signal })
+    void fetchComicFile(resolveApiUrl(chapterUrl), chapterUrl, undefined, controller.signal)
       .then((response) => {
         if (!response.ok) throw new Error();
         return response.json() as Promise<GallerySampleChapter>;
@@ -40,7 +43,7 @@ export function GalleryReadingGuide({ comic, readerLanguage, onClose, onRead }: 
         {sample ? (
           <>
             <figure className="overflow-hidden rounded-xl border" style={{ borderColor: 'var(--reader-border)' }}>
-              <img src={sample.panel.image_url} alt={pictureText(sample.panel.alt)} className="block w-full max-h-[55vh] object-contain" />
+              <img src={resolveMediaUrl(sample.panel.image_url)} alt={pictureText(sample.panel.alt)} className="block w-full max-h-[55vh] object-contain" />
               {sample.sourceText && (
                 <figcaption className="space-y-1 p-4 text-lg leading-relaxed">
                   {sample.speakerId && <span className="block text-sm font-semibold" style={{ color: 'var(--reader-text-muted)' }}>{t(sample.speakerId)}</span>}

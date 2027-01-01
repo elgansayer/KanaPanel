@@ -52,7 +52,7 @@ export const MAX_CUSTOM_COMIC_TAGS = 20;
 /** Enough room for every language currently offered in the reader. */
 export const MAX_COMIC_LANGUAGE_TAGS = 303;
 
-function recognizedLanguage(code: unknown): string | undefined {
+export function recognizedLanguage(code: unknown): string | undefined {
   const language = cleanLanguage(code);
   return language && languageName(language) !== language ? language : undefined;
 }
@@ -226,10 +226,11 @@ export function filterByTopics(comics: SeriesEntry[], tags: string[], collection
 }
 
 /** Prefer OCR language codes. Only infer an unlabelled line from distinctive script or several words. */
-function evidenceLanguage(line: { original_jp?: string; lang?: string }): string | undefined {
+function evidenceLanguage(line: { original_jp?: string; lang?: string; ocr_lang?: string }): string | undefined {
   const text = line.original_jp?.trim();
-  if (!text) return undefined;
-  if (line.lang && line.lang !== 'und') return recognizedLanguage(line.lang);
+  if (!text || !/\p{L}/u.test(text)) return undefined;
+  const language = line.ocr_lang ?? line.lang;
+  if (language && language !== 'und') return recognizedLanguage(language);
   if (/[ぁ-ヿ]/u.test(text)) return 'ja';
   if (/[가-힣]/u.test(text)) return 'ko';
   if (/\p{Script=Thai}/u.test(text)) return 'th';
@@ -237,7 +238,7 @@ function evidenceLanguage(line: { original_jp?: string; lang?: string }): string
   return new Set(text.toLowerCase().match(/\b(the|and|you|this|that|are|with|have|what|your)\b/g)).size >= 2 ? 'en' : undefined;
 }
 
-export function uploadHints(title: string, panels: readonly { dialogues: readonly { original_jp?: string; lang?: string }[] }[]) {
+export function uploadHints(title: string, panels: readonly { dialogues: readonly { original_jp?: string; lang?: string; ocr_lang?: string }[] }[]) {
   const votes = new Map<string, number>();
   const tags = new Set<string>();
   const topics: Array<[string, RegExp]> = [
@@ -279,7 +280,7 @@ export function uploadHints(title: string, panels: readonly { dialogues: readonl
   return { language: first && first[1] !== second?.[1] ? first[0] : undefined, tags: [...tags] };
 }
 
-type TaggingLine = Pick<ChapterData['panels'][number]['dialogues'][number], 'original_jp' | 'lang'> & {
+type TaggingLine = Pick<ChapterData['panels'][number]['dialogues'][number], 'original_jp' | 'lang' | 'ocr_lang'> & {
   vertical?: boolean;
   hasRomanisation?: boolean;
   hasTranslation?: boolean;

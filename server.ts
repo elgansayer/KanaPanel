@@ -3339,6 +3339,7 @@ async function startServer() {
           title_kana: String(ch.title_kana || ch.title || `Chapter ${chapterNumber}`).slice(0, 250),
           source_uri: typeof ch.source_uri === 'string' ? ch.source_uri.slice(0, 500) : '',
           masked_bubbles: Boolean(ch.masked_bubbles),
+          ...(ch.panel_order === 'rtl' || ch.panel_order === 'ltr' ? { panel_order: ch.panel_order } : {}),
           panels: rewrittenPanels,
         };
 

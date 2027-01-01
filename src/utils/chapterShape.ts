@@ -28,7 +28,7 @@ export function isSoundDialogue(line: unknown): line is DialogueEntry {
     isObject(line) &&
     isText(line.spaced_kana) &&
     isText(line.original_jp) &&
-    [line.speaker_id, line.romaji, line.translation_en, line.lang, line.ocr_original_jp, line.ocr_spaced_kana, line.conflict_original_jp, line.conflict_spaced_kana].every((v) => absentOr(v, isText)) &&
+    [line.speaker_id, line.romaji, line.translation_en, line.lang, line.ocr_lang, line.ocr_original_jp, line.ocr_spaced_kana, line.conflict_original_jp, line.conflict_spaced_kana].every((v) => absentOr(v, isText)) &&
     [line.reader_edited, line.reader_added, line.edit_conflict].every((v) => absentOr(v, isBoolean)) &&
     absentOr(line.translations, isTranslations) &&
     absentOr(line.tokens, (tokens) => Array.isArray(tokens) && tokens.every(isSoundToken)) &&
@@ -55,6 +55,7 @@ function repairDialogue(line: unknown): DialogueEntry | null {
   return {
     speaker_id: text(line.speaker_id) ?? '',
     lang: text(line.lang),
+    ocr_lang: text(line.ocr_lang),
     spaced_kana: text(line.spaced_kana) ?? text(line.original_jp) ?? '',
     original_jp: text(line.original_jp) ?? text(line.spaced_kana) ?? '',
     romaji: text(line.romaji),

@@ -587,7 +587,9 @@ try {
 
   await app.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
   const addComic = app.getByRole('dialog');
-  await addComic.getByText('Read with AI', { exact: true }).click();
+  const imageFile = { name: 'comic.webp', mimeType: 'image/webp', buffer: page };
+  await addComic.locator('input[type="file"]').setInputFiles(imageFile);
+  await addComic.getByRole('button', { name: 'Read with AI', exact: true }).click();
   await addComic.getByTestId('none-left').getByText('You can buy more on our website, kanapanel.com, and use them here with the same account.').waitFor();
   assert.equal(await addComic.locator('a[href]').count(), 0, 'Google Play forbids a link to where packs are sold');
   assert.equal(await addComic.getByRole('button', { name: /[$£€]|buy/i }).count(), 0, 'the phone app sells nothing');
@@ -1216,10 +1218,13 @@ try {
   await fits(guest, 'app-add-comic');
   const pdf = { name: 'comic.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') };
   await guest.getByTestId('add-comic').locator('input[type=file]').setInputFiles(pdf);
-  await guest.getByRole('radio', { name: /^Read with AI/ }).and(guest.locator(':checked')).waitFor();
+  await guest.getByText('A PDF needs AI, so “Read with AI” is now chosen.').waitFor();
   assert.equal(await guest.getByRole('alert').count(), 0, 'a PDF is not an error');
   await fits(guest, 'app-add-pdf');
-  await guest.getByRole('radio', { name: /^Show the pages/ }).click();
+  await guest.getByTestId('add-comic').locator('input[type=file]').setInputFiles(imageFile);
+  const pagesOnly = guest.getByRole('button', { name: /^Show the pages/ });
+  await pagesOnly.click();
+  assert.equal(await pagesOnly.getAttribute('aria-pressed'), 'true');
   await guest.getByRole('textbox', { name: 'Title' }).scrollIntoViewIfNeeded();
   await fits(guest, 'app-add-fields');
   await guest.keyboard.press('Escape');
