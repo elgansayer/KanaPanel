@@ -2,24 +2,30 @@ import { useEffect, useRef, useState } from 'react';
 import { Flag } from 'lucide-react';
 import { t } from '../i18n/messages';
 import { STORE_BUILD } from '../native/storeBuild';
-import { inLatinLetters, textDirection, UNKNOWN_LANGUAGE } from '../utils/languages';
+import { inLatinLetters, JAPANESE, textDirection, UNKNOWN_LANGUAGE, usesLatinLetters } from '../utils/languages';
 import { MakerError } from '../utils/makerClient';
 import { useMakers } from '../utils/makers';
 import { MAX_STUDY_SENTENCE, MAX_STUDY_WORD, type StudyGuide, type StudyGuideRequest } from '../utils/studyGuide';
 import { fetchStudyGuide, getCachedStudyGuide, SignInNeeded } from '../utils/translateClient';
+import { hasPronunciationGuide } from '../utils/pronunciation';
 import type { InspectionTarget } from './InspectionModal';
+import { IpaTranscription, LinePronunciationGuides } from './ComicLine';
+import { PronunciationGuide } from './PronunciationGuide';
 import { ReportTranslation } from './ReportTranslation';
 
 interface Props {
   target: InspectionTarget;
-  showPronunciation: boolean;
+  showRomanization: boolean;
+  showPronunciationGuide: boolean;
+  showIpa: boolean;
   showMeaning: boolean;
   size: number;
+  stroke: number;
   uid: string | null;
   onSignIn?: () => void;
 }
 
-export function InspectionStudyGuide({ target, showPronunciation, showMeaning, size, uid, onSignIn }: Props) {
+export function InspectionStudyGuide({ target, showRomanization, showPronunciationGuide, showIpa, showMeaning, size, stroke, uid, onSignIn }: Props) {
   const makers = useMakers();
   const word = target.kind === 'word';
   const request: StudyGuideRequest = {
@@ -46,18 +52,18 @@ export function InspectionStudyGuide({ target, showPronunciation, showMeaning, s
   const dictionaryForm = target.dictionaryForm || requested?.dictionaryForm;
   const partOfSpeech = target.partOfSpeech || requested?.partOfSpeech;
   const tagLanguage = target.partOfSpeech ? target.lang : target.translationLang;
-  const missingPronunciation = showPronunciation && !pronunciation && !target.romaji;
+  const missingIpa = showIpa && !pronunciation;
   const excerpt = word && (target.contextSentenceJp || target.contextSentenceKana);
   const exampleIsExcerpt = requested?.example?.trim() === excerpt;
   const meaning = showMeaning && requested?.meaning?.toLocaleLowerCase() !== target.translation.trim().toLocaleLowerCase()
     ? requested?.meaning
     : '';
   const canRequest =
-    !requested && (missingPronunciation || word) && target.lang !== UNKNOWN_LANGUAGE &&
+    !requested && (missingIpa || word) && target.lang !== UNKNOWN_LANGUAGE &&
     target.studyText.trim().length <= (word ? MAX_STUDY_WORD : MAX_STUDY_SENTENCE) && /\p{L}/u.test(target.studyText);
   const textStyle = { color: 'var(--reader-text-muted)', fontSize: size };
   const reportableText = [
-    showPronunciation && !target.pronunciation && requested?.pronunciation,
+    (showIpa || showPronunciationGuide) && !target.pronunciation && requested?.pronunciation,
     !target.dictionaryForm && requested?.dictionaryForm,
     !target.partOfSpeech && requested?.partOfSpeech,
     meaning,
@@ -84,17 +90,22 @@ export function InspectionStudyGuide({ target, showPronunciation, showMeaning, s
 
   return (
     <div className="space-y-1.5">
-      {showPronunciation && target.romaji && (
+      {showRomanization && target.romaji && !usesLatinLetters(target.lang) && (
         <p lang={inLatinLetters(target.lang)} dir="ltr" data-testid="inspect-romaji" className="reader-dialogue font-semibold tracking-wide leading-snug" style={textStyle}>
           {target.romaji}
         </p>
       )}
       <div ref={results} tabIndex={-1} className="space-y-2 wrap-break-word" aria-live="polite">
-        {showPronunciation && pronunciation && (
-          <p data-testid="inspect-pronunciation" style={textStyle}>
-            <span className="sr-only">{t('Pronunciation')} </span>
-            <bdi lang={`${target.lang}-fonipa`} dir="ltr">/{pronunciation.replace(/^\/+|\/+$/g, '')}/</bdi>
-          </p>
+        {showPronunciationGuide && hasPronunciationGuide(target.lang) && (
+          <>
+            {!word && target.dialogue && <LinePronunciationGuides line={target.dialogue} size={size} stroke={stroke} />}
+            <PronunciationGuide lang={target.lang} text={target.studyText}
+              reading={target.lang === JAPANESE ? target.kana : undefined} romanization={target.romaji}
+              ipa={pronunciation} scope={target.kind} size={size} stroke={stroke} />
+          </>
+        )}
+        {showIpa && pronunciation && (
+          <IpaTranscription lang={target.lang} ipa={pronunciation} size={size} testId="inspect-pronunciation" />
         )}
         {word && (dictionaryForm || partOfSpeech) && (
           <dl className="space-y-1" style={textStyle}>
@@ -156,7 +167,7 @@ export function InspectionStudyGuide({ target, showPronunciation, showMeaning, s
           aria-disabled={loading}
           onClick={loading ? undefined : needsSignIn && onSignIn ? onSignIn : () => void load()}
         >
-          {loading ? t('Loading...') : needsSignIn && onSignIn ? t('Sign in with Google') : word ? t('Word details') : t('Show pronunciation')}
+          {loading ? t('Loading...') : needsSignIn && onSignIn ? t('Sign in with Google') : word ? t('Word details') : t('Show IPA transcription')}
         </button>
       )}
       {STORE_BUILD && reportableText && (

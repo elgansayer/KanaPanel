@@ -59,6 +59,8 @@ import {
   naturalCompareFilenames,
   sanitizeAttributionUrl,
 } from './src/utils/pdfUploadHelper.ts';
+import { chapterVolume, uploadChapterId, validVolume } from './src/utils/uploadSuggestions.ts';
+import { publishStagedUpload, readPriorUploadManifest, resolveUploadFile, UploadRollbackError } from './src/utils/stagedUpload.ts';
 import {
   renderAccountDeletionHtml,
   renderNotFoundHtml,
@@ -74,15 +76,23 @@ import {
   chapterTagSuggestions,
   PAGE_READING_INSTRUCTION,
   PAGE_READING_PROMPT,
+  PAGE_TRANSCRIPTION_PROMPT,
   pageReadingSchema,
   parsePageReading,
   type PageReading,
   type ReadingDirection,
 } from './src/utils/pageReading.ts';
-import { lineTranslationBatchKey, SavedTranslations } from './src/utils/serverTranslationCache.ts';
-import { ServerAiMetrics } from './src/utils/serverAiMetrics.ts';
+import { lineTranslationBatchKey, MAX_SAVED_WORD_TRANSLATIONS, SavedTranslations } from './src/utils/serverTranslationCache.ts';
+import { AiRequestCost, ServerAiMetrics } from './src/utils/serverAiMetrics.ts';
+import { ServerAiCosts } from './src/utils/serverAiCosts.ts';
+import { canUseDictionary } from './src/utils/dictionary.ts';
 import { createDictionaryStore } from './src/server/dictionaries.ts';
 import { MAX_STUDY_SENTENCE, MAX_STUDY_WORD, parseStudyGuide, studyGuidePrompt } from './src/utils/studyGuide.ts';
+import {
+  BackgroundOcrQueue, MAX_BACKGROUND_PAGES, isBackgroundJobId,
+  type BackgroundComic, type BackgroundJob, type BatchCost,
+} from './src/server/backgroundOcr.ts';
+import { createReaderBatchProvider } from './src/server/readerOcrBatch.ts';
 import { isNearlyBlankPage, OcrPageCache } from './src/utils/ocrPageCache.ts';
 import {
   buildLinesPrompt,
@@ -120,6 +130,7 @@ import { readConvertedChapter, slugForEpisode } from './src/utils/convertedChapt
 import { readIdenticalOcrPage } from './src/utils/ocrPageReuse.ts';
 import { DiskCache } from './src/utils/diskCache.ts';
 import { FrontPage } from './src/utils/frontPage.ts';
+import { VIEW_PATHS } from './src/utils/appView.ts';
 import {
   isPathTooLong,
   MAX_DATA_JSON_BYTES,
@@ -159,8 +170,6 @@ const creditAccountSecret = loadOrCreateSecret(path.join(BILLING_DIR, 'account-s
 const MAX_IMAGE_PIXELS = 64_000_000;
 const openImage = (input: Buffer) => sharp(input, { limitInputPixels: MAX_IMAGE_PIXELS });
 const openImageFile = (inputPath: string) => sharp(inputPath, { limitInputPixels: MAX_IMAGE_PIXELS });
-/** Page images one request may hold in memory. Pages beyond it stay uncut and can be cut next time. */
-const MAX_SPLIT_BYTES = 100 * 1024 * 1024;
 
 function loadFirebaseConfigValues(): { projectId: string; authDomain: string; databaseId: string } {
   const envProjectId = (process.env.FIREBASE_PROJECT_ID || '').trim();
@@ -307,6 +316,7 @@ const USER_AGENT =
 
 const RESOLVED_GEMINI_KEY = (process.env.GEMINI_API_KEY || '').trim();
 const HAS_VALID_GEMINI_KEY = Boolean(RESOLVED_GEMINI_KEY && RESOLVED_GEMINI_KEY !== 'MY_GEMINI_API_KEY');
+const BACKGROUND_OCR_ENABLED = process.env.KANAPANEL_BACKGROUND_OCR === '1';
 
 const audioAi = HAS_VALID_GEMINI_KEY
   ? new GoogleGenAI({
@@ -327,11 +337,12 @@ const inFlightTts = new Map<string, Promise<Buffer>>();
 const MAX_TTS_CACHE_ITEMS = 50;
 
 const TRANSLATIONS_DIR = path.resolve(__dirname, 'data', 'cache', 'translations');
-const wordTranslations = new SavedTranslations(path.join(TRANSLATIONS_DIR, 'words.json'), 20_000, 200);
+const wordTranslations = new SavedTranslations(path.join(TRANSLATIONS_DIR, 'words.json'), MAX_SAVED_WORD_TRANSLATIONS, 200);
 const lineTranslations = new SavedTranslations(path.join(TRANSLATIONS_DIR, 'lines.json'), 20_000, 1000);
 const inFlightWordTranslations = new Map<string, Promise<CachedWordTranslation>>();
 const inFlightLineTranslations = new Map<string, Promise<string[]>>();
-const aiMetrics = new ServerAiMetrics();
+const aiCosts = new ServerAiCosts(path.join(BILLING_DIR, 'ai-costs.json'));
+const aiMetrics = new ServerAiMetrics((estimate) => aiCosts.attempt(estimate));
 const dictionaries = createDictionaryStore(process.env.KANAPANEL_DICTIONARIES_DIR || path.resolve(__dirname, 'data', 'dictionaries'));
 
 const EPISODE_CACHE_DIR = path.resolve(__dirname, 'data', 'cache', 'episodes');
@@ -643,6 +654,8 @@ function sortRawChaptersInOrder<T extends Record<string, unknown>>(chapters: T[]
   return [...chapters].sort((a, b) => {
     const idA = typeof a.chapter_id === 'string' ? a.chapter_id : '';
     const idB = typeof b.chapter_id === 'string' ? b.chapter_id : '';
+    const volumeOrder = (chapterVolume(idA) ?? 0) - (chapterVolume(idB) ?? 0);
+    if (volumeOrder) return volumeOrder;
     const numA =
       typeof a.chapter_number === 'number' && Number.isFinite(a.chapter_number)
         ? a.chapter_number
@@ -928,7 +941,13 @@ async function slicePageIntoCroppedPanels(params: {
 }
 
 /** Reads one page. Several pages in one request made the model misplace panels and bubbles. */
-async function ocrMangaPageWithGemini(pageBuffer: Buffer, readerKey: string | null, language: string, onModelCall?: (model: string) => void): Promise<PageReading> {
+async function ocrMangaPageWithGemini(
+  pageBuffer: Buffer,
+  readerKey: string | null,
+  language: string | null,
+  onModelCall?: (model: string) => void,
+  cost?: AiRequestCost,
+): Promise<PageReading> {
   const geminiClient = getGeminiClient(readerKey);
   if (!geminiClient) {
     throw new Error('Server GEMINI_API_KEY is not configured for cloud OCR conversion.');
@@ -943,7 +962,7 @@ async function ocrMangaPageWithGemini(pageBuffer: Buffer, readerKey: string | nu
     | { type: 'image'; mime_type: 'image/jpeg'; data: string }
   > = [
     { type: 'image', mime_type: 'image/jpeg', data: jpegBuf.toString('base64') },
-    { type: 'text', text: PAGE_READING_PROMPT },
+    { type: 'text', text: language ? PAGE_READING_PROMPT : PAGE_TRANSCRIPTION_PROMPT },
   ];
 
   const modelsToTry: Array<{ model: string; thinking: 'minimal' | 'low' }> = [
@@ -959,7 +978,7 @@ async function ocrMangaPageWithGemini(pageBuffer: Buffer, readerKey: string | nu
     try {
       onModelCall?.(cfg.model);
       return await aiMetrics.run(
-        { feature: 'ocr', model: cfg.model, keyOwner: readerKey ? 'reader' : 'server', fallback: attempt > 0 },
+        { feature: 'ocr', model: cfg.model, keyOwner: readerKey ? 'reader' : 'server', fallback: attempt > 0, cost },
         () => geminiClient.interactions.create({
           model: cfg.model,
           system_instruction: PAGE_READING_INSTRUCTION,
@@ -997,7 +1016,8 @@ async function ocrMangaPageWithGemini(pageBuffer: Buffer, readerKey: string | nu
 async function askTranslator<T>(
   feature: 'word' | 'lines' | 'study',
   question: { instruction: string; input: string; schema: Record<string, unknown> },
-  read: (reply: string) => T
+  read: (reply: string) => T,
+  cost?: AiRequestCost
 ): Promise<T> {
   const geminiClient = getGeminiClient();
   if (!geminiClient) throw new Error('The translation service is not available.');
@@ -1008,7 +1028,7 @@ async function askTranslator<T>(
   ] as const) {
     try {
       return await aiMetrics.run(
-        { feature, model, fallback: model === 'gemini-4-hydrogen' },
+        { feature, model, fallback: model === 'gemini-4-hydrogen', cost },
         () => geminiClient.interactions.create({
           model,
           system_instruction: question.instruction,
@@ -1028,15 +1048,16 @@ async function askTranslator<T>(
 
 const OCR_PAGE_CONCURRENCY = 4;
 const OCR_PAGE_CACHE = new OcrPageCache<PageReading>(1_000, 24 * HOUR_MS);
-const OCR_CACHE_PROMPT_REVISION = 'page-reading-v1';
+const OCR_CACHE_PROMPT_REVISION = 'page-reading-v2';
 
 interface OcrRun {
   readerKey?: string | null;
   /** Authenticated account scope prevents one reader's OCR result being reused by another. */
   cacheScope?: string;
-  /** What the text is translated into. */
-  language?: string;
+  /** What the text is translated into, or null to defer translation to the reader. */
+  language?: string | null;
   onProgress?: (done: number, total: number) => void;
+  cost?: AiRequestCost;
 }
 
 const READER_KEY_REFUSED = 'Google did not accept your Gemini key. Check it in the upload window, then try again.';
@@ -1069,7 +1090,7 @@ async function ocrMangaPages<K>(
                 .createHash('sha256')
                 .update(cacheScope)
                 .update('\0')
-                .update(language)
+                .update(language ?? 'transcription-only')
                 .update('\0')
                 .update(OCR_CACHE_PROMPT_REVISION)
                 .update('\0')
@@ -1098,7 +1119,7 @@ async function ocrMangaPages<K>(
               const reading = await ocrMangaPageWithGemini(pageBuffer, readerKey, language, (model) => {
                 modelCalls += 1;
                 callsByModel[model] = (callsByModel[model] ?? 0) + 1;
-              });
+              }, run.cost);
               successfulPages += 1;
               if (cacheKey) OCR_PAGE_CACHE.set(cacheKey, structuredClone(reading));
               return reading;
@@ -1292,8 +1313,6 @@ async function convertSingleChapterCloud(params: {
     is_live_scraped: false,
     cloud_converted: true,
     panel_split_mode: anyAiSplit ? 'ai' : 'gutter',
-    tag_suggestions: chapterTagSuggestions(ocrByPage.values()),
-    tag_confidence: chapterTagConfidence(ocrByPage.values()),
     updated_at: Date.now(),
     panels: cleanPanels,
   };
@@ -1302,7 +1321,11 @@ async function convertSingleChapterCloud(params: {
   fs.writeFileSync(cachePath, JSON.stringify(chapterResult, null, 2), 'utf-8');
   invalidateScrapedStatusCache(seriesSlug);
   return {
-    chapter: chapterResult,
+    chapter: {
+      ...chapterResult,
+      tag_suggestions: chapterTagSuggestions(ocrByPage.values()),
+      tag_confidence: chapterTagConfidence(ocrByPage.values()),
+    },
     failedPages: pageEntries.filter((entry) => !ocrByPage.has(entry.pageNumber)).map((entry) => entry.imageUrl),
   };
 }
@@ -1482,6 +1505,135 @@ async function runAutoScrapeJob(params: {
   }
 }
 
+type CloudUploadPage = { pageNumber: number; file: string; imageUrl: string };
+
+async function writeCloudComic(
+  comic: BackgroundComic,
+  seriesUploadDir: string,
+  seriesUploadUrl: string,
+  pageRecords: CloudUploadPage[],
+  ocrByPage: Map<number, PageReading>,
+  destinations?: { chapterDir: string; manifestPath: string },
+) {
+  const { seriesSlug, englishTitle, japaneseTitle, titleKana, originalAuthor, sourcePublisher, cleanStartUrl, chapterNumber, chapterTitle, volume } = comic;
+  const chapterId = uploadChapterId(chapterNumber, volume);
+  const chapterDir = destinations?.chapterDir ?? path.join(seriesUploadDir, chapterId);
+  const uploadUrlPrefix = `${seriesUploadUrl}/${chapterId}`;
+  const slicedPanels: Array<Record<string, unknown>> = [];
+  let anyAiSplit = false;
+  const direction = chapterDirection(ocrByPage.values());
+
+  for (const p of pageRecords) {
+    const sliced = await slicePageIntoCroppedPanels({
+      pageBuffer: await fs.promises.readFile(p.file),
+      pageNumber: p.pageNumber,
+      chapterId,
+      chapterTitle,
+      aiResult: ocrByPage.get(p.pageNumber),
+      direction,
+      textPending: !ocrByPage.has(p.pageNumber),
+      fallbackImageUrl: p.imageUrl,
+      destDir: chapterDir,
+      destUrlPrefix: uploadUrlPrefix,
+      filePrefix: `page_${String(p.pageNumber).padStart(3, '0')}`,
+    });
+    if (sliced.splitMode === 'ai') anyAiSplit = true;
+    slicedPanels.push(...sliced.panels);
+  }
+
+  const panels = sortRawPanelsInReadingOrder(slicedPanels);
+
+  const dataUrl = `${seriesUploadUrl}/${chapterId}/data.json`;
+  const cleanChapterData = {
+    chapter_id: chapterId,
+    chapter_number: chapterNumber,
+    title: chapterTitle,
+    title_kana: chapterTitle,
+    source_uri: cleanStartUrl,
+    masked_bubbles: false,
+    cloud_converted: true,
+    panel_split_mode: anyAiSplit ? 'ai' : 'gutter',
+    updated_at: Date.now(),
+    panels,
+  };
+
+  await fs.promises.writeFile(
+    path.join(chapterDir, 'data.json'),
+    JSON.stringify(cleanChapterData, null, 2),
+    'utf-8'
+  );
+
+  // Merge with existing manifest if user already uploaded other chapters for this series
+  const existingManifestPath = path.join(seriesUploadDir, 'manifest.json');
+  const manifestPath = destinations?.manifestPath ?? existingManifestPath;
+  let existingSummaries: Array<Record<string, unknown>> = [];
+  let existingCover = '';
+  if (fs.existsSync(existingManifestPath)) {
+    try {
+      const prev = JSON.parse(await fs.promises.readFile(existingManifestPath, 'utf-8')) as Record<string, unknown>;
+      if (Array.isArray(prev.chapters)) {
+        existingSummaries = prev.chapters as Array<Record<string, unknown>>;
+      }
+      if (typeof prev.cover_image_url === 'string') {
+        existingCover = prev.cover_image_url;
+      }
+    } catch {
+      // Start fresh manifest
+    }
+  }
+
+  const nextSummary = {
+    chapter_id: chapterId,
+    chapter_number: chapterNumber,
+    title: chapterTitle,
+    title_kana: chapterTitle,
+    panel_count: panels.length,
+    data_url: dataUrl,
+    source_uri: cleanStartUrl,
+    has_spaced_kana: true,
+  };
+
+  const mergedSummaries = sortRawChaptersInOrder([
+    ...existingSummaries.filter((c) => c.chapter_id !== chapterId),
+    nextSummary,
+  ]);
+
+  const coverImageUrl = (existingCover.startsWith(uploadUrlPrefix + '/') ? '' : existingCover) || pageRecords[0]?.imageUrl || '';
+  const manifest = {
+    series_slug: seriesSlug,
+    english_title: englishTitle,
+    series_title: japaneseTitle,
+    series_title_kana: titleKana,
+    cover_image_url: coverImageUrl,
+    source_url: cleanStartUrl,
+    original_author: originalAuthor || undefined,
+    source_publisher: sourcePublisher || undefined,
+    generated_at: new Date().toISOString(),
+    chapters: mergedSummaries,
+  };
+
+  await fs.promises.writeFile(manifestPath, JSON.stringify(manifest, null, 2), 'utf-8');
+
+  return {
+    seriesSlug,
+    manifestUrl: `${seriesUploadUrl}/manifest.json`,
+    coverImageUrl,
+    uploadedImageCount: pageRecords.length,
+    processedPages: pageRecords.length,
+    chapterCount: mergedSummaries.length,
+    manifest,
+    chapters: [{
+      ...cleanChapterData,
+      tag_suggestions: chapterTagSuggestions(ocrByPage.values()),
+      tag_confidence: chapterTagConfidence(ocrByPage.values()),
+      data_url: dataUrl,
+      has_spaced_kana: true,
+    }],
+  };
+}
+
+type CloudUploadResult = Awaited<ReturnType<typeof writeCloudComic>>;
+
 async function startServer() {
   const app = express();
   forwardAsyncErrors(app);
@@ -1489,10 +1641,13 @@ async function startServer() {
   app.disable('x-powered-by');
 
   // Security headers + strict allowlisted CORS (no wildcard on authenticated APIs)
+  const appPagePaths = new Set(Object.values(VIEW_PATHS));
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    // Only the reader's app shell can request microphone permission for local pronunciation practice.
+    const microphone = appPagePaths.has(req.path.replace(/\/+$/, '')) ? '(self)' : '()';
+    res.setHeader('Permissions-Policy', `camera=(), microphone=${microphone}, geolocation=()`);
     if (!req.path.startsWith('/api/')) {
       // Allow Firebase signInWithPopup to retain window.opener across mobile & desktop browsers
       res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
@@ -1776,8 +1931,6 @@ async function startServer() {
     }
   );
 
-  app.use(express.json({ limit: '512kb' }));
-
   app.get('/api/health', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json({
@@ -1843,6 +1996,9 @@ async function startServer() {
     next();
   });
 
+  // Only signed-in routes use this parser. A chapter with many panels and lines can be large.
+  const readAppJson = express.json({ limit: Infinity });
+
   // How far a conversion has got, and its answer for an hour after it ends. Cloudflare ends a request
   // after 100 seconds, which is less than a long chapter takes, and the server cannot tell whether an
   // answer arrived. Kept in memory only.
@@ -1856,8 +2012,10 @@ async function startServer() {
   /** Links a conversion to the job ID the browser chose, so the browser can ask how far it is. */
   const trackConversion = (req: express.Request, res: express.Response): OcrRun => {
     const readerKey = readerGeminiKey(req);
-    // Apps before 1.3.0 do not send a language and show English
-    const language = cleanLanguage((req.body as Record<string, unknown> | undefined)?.language) ?? ENGLISH;
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    // Older apps and conversions paid for with a reader's own key include translations in OCR.
+    const deferTranslation = !readerKey && (body.deferTranslation === true || body.deferTranslation === 'true');
+    const language = deferTranslation ? null : cleanLanguage(body.language) ?? ENGLISH;
     const jobId = req.get('x-job-id') || '';
     if (!/^[0-9a-f-]{36}$/.test(jobId)) return { readerKey, language, cacheScope: String(res.locals.uid ?? '') || undefined };
     const key = `${res.locals.uid}:${jobId}`;
@@ -1945,7 +2103,7 @@ async function startServer() {
     });
   });
 
-  app.post('/api/billing/create-checkout-session', async (req, res) => {
+  app.post('/api/billing/create-checkout-session', readAppJson, async (req, res) => {
     const verifiedUser = await requireVerifiedUser(
       req,
       res,
@@ -2056,7 +2214,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/billing/verify-session', async (req, res) => {
+  app.post('/api/billing/verify-session', readAppJson, async (req, res) => {
     const verifiedUser = await requireVerifiedUser(
       req,
       res,
@@ -2152,7 +2310,7 @@ async function startServer() {
   });
 
   // Stops the monthly plan at the end of the month that is paid for, or lets it go on after all
-  app.post('/api/billing/plan', async (req, res) => {
+  app.post('/api/billing/plan', readAppJson, async (req, res) => {
     const verifiedUser = await requireVerifiedUser(req, res, 'Sign in with Google to change your monthly plan.');
     if (!verifiedUser) return;
     const { stopping } = (req.body ?? {}) as Record<string, unknown>;
@@ -2195,6 +2353,87 @@ async function startServer() {
     path.resolve(__dirname, 'data', 'private', 'uploaders')
   );
   const convertedBases = [localProcessedBase, publicProcessedBase];
+
+  const backgroundRoot = path.resolve(__dirname, 'data', 'private', 'background-ocr');
+  const backgroundResult = (job: BackgroundJob) => path.join(backgroundRoot, job.id, 'result.json');
+  const batchCostMark = (kind: 'spend' | 'comic', id: string) =>
+    crypto.createHmac('sha256', creditAccountSecret).update(`ai-cost:${kind}:${id}`).digest('hex');
+  const recordBatchComic = (job: BackgroundJob, pages: number, cost?: BatchCost) =>
+    aiCosts.batchComic(batchCostMark('comic', job.id), pages, cost ?? { spendUsd: 0, unpricedAttempts: pages });
+  const readBackgroundResult = async (job: BackgroundJob) => JSON.parse(await fs.promises.readFile(backgroundResult(job), 'utf8')) as {
+    result: CloudUploadResult; failedPages: string[]; cost?: BatchCost;
+  };
+  const backgroundOcr = BACKGROUND_OCR_ENABLED || fs.existsSync(backgroundRoot) ? new BackgroundOcrQueue(
+    backgroundRoot,
+    cloudCreditLedger,
+    createReaderBatchProvider(getGeminiClient, (id, cost) => aiCosts.batchSpend(batchCostMark('spend', id), cost)),
+    async (job, readings, cost) => {
+      const location = uploadStore.locate(job.uid, job.comic.seriesSlug);
+      const seriesPath = uploadStore.dirOf(location);
+      const seriesUrl = uploadStore.urlOf(location);
+      const chapterId = uploadChapterId(job.comic.chapterNumber, job.comic.volume);
+      const jobDir = path.join(backgroundRoot, job.id);
+      const stage = path.join(jobDir, 'work', 'series');
+      const stagedChapter = path.join(stage, chapterId);
+      await fs.promises.mkdir(stagedChapter, { recursive: true });
+      const pages: CloudUploadPage[] = [];
+      for (let pageNumber = 1; pageNumber <= job.pages; pageNumber++) {
+        const name = `page_${String(pageNumber).padStart(3, '0')}.webp`;
+        const file = path.join(stagedChapter, name);
+        await fs.promises.copyFile(path.join(jobDir, 'work', name), file);
+        pages.push({ pageNumber, file, imageUrl: `${seriesUrl}/${chapterId}/${name}` });
+      }
+      const result = await writeCloudComic(job.comic, stage, seriesUrl, pages, readings);
+      const failedPages = pages.filter((page) => !readings.has(page.pageNumber)).map((page) => page.imageUrl);
+      await fs.promises.writeFile(backgroundResult(job), JSON.stringify({ result, failedPages, cost }), { mode: 0o600, flush: true });
+      await fs.promises.mkdir(path.dirname(seriesPath), { recursive: true });
+      await fs.promises.rename(stage, seriesPath);
+      recordBatchComic(job, readings.size, cost);
+      return failedPages;
+    },
+    async (job) => {
+      const location = uploadStore.locate(job.uid, job.comic.seriesSlug);
+      const manifestPath = path.join(uploadStore.dirOf(location), 'manifest.json');
+      if (!fs.existsSync(manifestPath) || !fs.existsSync(backgroundResult(job))) return null;
+      const receipt = await readBackgroundResult(job);
+      const manifest = JSON.parse(await fs.promises.readFile(manifestPath, 'utf8')) as typeof receipt.result.manifest;
+      if (manifest.generated_at !== receipt.result.manifest.generated_at) return null;
+      recordBatchComic(job, job.pages - receipt.failedPages.length, receipt.cost);
+      return receipt.failedPages;
+    },
+  ) : null;
+
+  app.get('/api/upload/background', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const user = await requireVerifiedUser(req, res, 'Sign in with Google to see background conversions.');
+    if (!user) return;
+    const enabled = BACKGROUND_OCR_ENABLED && HAS_VALID_GEMINI_KEY;
+    const jobs = backgroundOcr?.list(user.uid).map(({ id, comic, phase, quote }) => ({ id, title: comic.englishTitle, phase, quote })) ?? [];
+    const quote = enabled ? cloudCreditLedger.backgroundQuote(user.accountId, isAdminUser(user, ADMIN_EMAILS)) : null;
+    res.json({ enabled, quote, maxPages: MAX_BACKGROUND_PAGES, jobs });
+  });
+
+  app.get('/api/upload/background/:id', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const user = await requireVerifiedUser(req, res, 'Sign in with Google to see background conversions.');
+    if (!user) return;
+    const job = backgroundOcr?.find(user.uid, req.params.id);
+    if (!job || job.phase !== 'ready') {
+      res.sendStatus(404);
+      return;
+    }
+    res.json((await readBackgroundResult(job)).result);
+  });
+
+  app.delete('/api/upload/background/:id', async (req, res) => {
+    const user = await requireVerifiedUser(req, res, 'Sign in with Google to clear background conversions.');
+    if (!user) return;
+    if (!backgroundOcr?.acknowledge(user.uid, req.params.id)) {
+      res.sendStatus(404);
+      return;
+    }
+    res.sendStatus(204);
+  });
 
   app.use('/data/processed', createSafeStaticMiddleware(localProcessedBase));
   app.use('/data/processed', createSafeStaticMiddleware(publicProcessedBase));
@@ -2737,10 +2976,10 @@ async function startServer() {
       const message = err instanceof Error ? err.message : 'Cloud chapter conversion failed.';
       res.status(502).json({ error: message });
     }
-  }));
+  }, readAppJson));
 
   // 3b. Look up the title and creator credit behind a pasted publisher link
-  app.post('/api/series/lookup', async (req, res) => {
+  app.post('/api/series/lookup', readAppJson, async (req, res) => {
     if (rejectIfPlayStoreMode(res)) return;
     const verifiedUser = await requireVerifiedUser(req, res, 'Sign in with Google to read from a link.');
     if (!verifiedUser) return;
@@ -2795,7 +3034,7 @@ async function startServer() {
   });
 
   // 4. Backend Auto-Scrape Crawler (requires sign-in + hourly quota)
-  app.post('/api/series/auto-scrape', async (req, res) => {
+  app.post('/api/series/auto-scrape', readAppJson, async (req, res) => {
     if (rejectIfPlayStoreMode(res)) return;
     const verifiedUser = await requireVerifiedUser(
       req,
@@ -2872,7 +3111,7 @@ async function startServer() {
   });
 
   // 5. Cloud Batch Convert All Manga (Admin-only to prevent public API quota drain)
-  app.post('/api/series/convert-all', async (req, res) => {
+  app.post('/api/series/convert-all', readAppJson, async (req, res) => {
     if (rejectIfPlayStoreMode(res)) return;
     const verifiedUser = await requireVerifiedUser(
       req,
@@ -3092,6 +3331,9 @@ async function startServer() {
   });
 
   // 7. Upload Local Python Pipeline Output Folder (UNLIMITED & FREE for signed-in users; 0 AI credits used)
+  const activeComicUploads = new Set<string>();
+  const replacementError = 'You already have this comic. This adds the chapters to it, and replaces chapters that have the same number. Press the button again to go on.';
+  const normalizedUploadChapterId = (value: string) => value.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
   const upload = multer({
     storage: uploadTempDiskStorage(),
     limits: {
@@ -3225,22 +3467,49 @@ async function startServer() {
       const uploadLocation = uploadStore.locate(verifiedUser.uid, seriesSlug);
       const seriesUploadDir = uploadStore.dirOf(uploadLocation);
       const seriesUploadUrl = uploadStore.urlOf(uploadLocation);
-      fs.mkdirSync(seriesUploadDir, { recursive: true });
-      await uploadStore.noteUploader(verifiedUser.uid, verifiedUser.email);
-
+      if (activeComicUploads.has(seriesUploadDir)) {
+        res.status(409).json({ code: 'UPLOAD_BUSY', error: 'Uploading...' });
+        return;
+      }
+      activeComicUploads.add(seriesUploadDir);
+      let staging: string | undefined;
+      try {
+      const chapterIds = [...chapterFiles.values()].map((chapter) => normalizedUploadChapterId(String(chapter.chapter_id)));
+      if (!chapterIds.length) {
+        res.status(400).json({
+          error: 'No valid chapter data.json files found in the uploaded folder. Run process.py first, then upload the data/processed/<series_slug> folder.',
+        });
+        return;
+      }
+      if (chapterIds.some((id) => !id) || new Set(chapterIds).size !== chapterIds.length) {
+        res.status(400).json({ code: 'DUPLICATE_FILES', error: 'Fix the missing or duplicate pages before adding this comic.' });
+        return;
+      }
+      if (body.replaceChapters !== 'true' && chapterIds.some((id) => fs.existsSync(path.join(seriesUploadDir, id, 'data.json')))) {
+        res.status(409).json({ code: 'CHAPTER_EXISTS', error: replacementError });
+        return;
+      }
+      const manifestPath = path.join(seriesUploadDir, 'manifest.json');
+      let previous: ReturnType<typeof readPriorUploadManifest>;
+      try {
+        previous = readPriorUploadManifest(manifestPath);
+      } catch (error) {
+        console.warn('Could not read an existing upload manifest:', error);
+        res.status(409).json({ error: 'Upload failed.' });
+        return;
+      }
       const savedImageMap = new Map<string, string>();
       const parsedChapters: Array<Record<string, unknown>> = [];
       let firstImageUrl = '';
       let coverUploadUrl = '';
 
-      for (let i = 0; i < uploadedFiles.length; i += 1) {
-        const file = uploadedFiles[i];
+      const pathsToSave = uploadedFiles.flatMap((_file, i) => {
         const relRaw = relativePathOf(i);
         const ext = path.extname(relRaw).toLowerCase();
-        if (!ALLOWED_UPLOAD_EXTS.has(ext)) continue;
+        if (!ALLOWED_UPLOAD_EXTS.has(ext) || (ext === '.json' && !chapterFiles.has(i))) return [];
 
         const segments = segmentsOf(relRaw);
-        if (segments.length === 0) continue;
+        if (segments.length === 0) return [];
 
         const chapterSegIdx = segments.findIndex((s) => /^chapter_\d+/i.test(s));
         const cleanRel =
@@ -3248,16 +3517,38 @@ async function startServer() {
             ? segments.slice(chapterSegIdx).join('/')
             : segments[segments.length - 1];
 
-        const destPath = path.resolve(seriesUploadDir, cleanRel);
-        if (!destPath.startsWith(seriesUploadDir + path.sep)) continue;
+        return [{ i, cleanRel, ext }];
+      });
+      if (new Set(pathsToSave.map(({ cleanRel }) => cleanRel)).size !== pathsToSave.length) {
+        res.status(400).json({ code: 'DUPLICATE_FILES', error: 'Fix the missing or duplicate pages before adding this comic.' });
+        return;
+      }
+      if (pathsToSave.some(({ cleanRel, ext }) => {
+        if (ext === '.json' || !fs.existsSync(path.join(seriesUploadDir, cleanRel))) return false;
+        const chapterId = cleanRel.split('/')[0];
+        return body.replaceChapters !== 'true' || !chapterIds.includes(chapterId);
+      })) {
+        res.status(400).json({ code: 'DUPLICATE_FILES', error: 'Fix the missing or duplicate pages before adding this comic.' });
+        return;
+      }
 
-        fs.mkdirSync(path.dirname(destPath), { recursive: true });
-
+      const stagingBase = path.join(path.dirname(localUploadsBase), 'uploads-staging');
+      await fs.promises.mkdir(stagingBase, { recursive: true, mode: 0o700 });
+      const prepared = await fs.promises.mkdtemp(path.join(stagingBase, 'processed-'));
+      staging = prepared;
+      const pending = path.join(prepared, 'pending');
+      const preparedFiles: string[] = [];
+      await uploadStore.noteUploader(verifiedUser.uid, verifiedUser.email);
+      for (const { i, cleanRel, ext } of pathsToSave) {
         if (ext === '.json') {
           const parsed = chapterFiles.get(i);
           if (parsed) parsedChapters.push({ ...parsed, __relPath: cleanRel });
         } else {
-          await fs.promises.copyFile(file.path, destPath);
+          resolveUploadFile(seriesUploadDir, cleanRel);
+          const destPath = resolveUploadFile(pending, cleanRel);
+          await fs.promises.mkdir(path.dirname(destPath), { recursive: true });
+          await fs.promises.copyFile(uploadedFiles[i].path, destPath);
+          preparedFiles.push(cleanRel);
           const publicUrl = `${seriesUploadUrl}/${cleanRel}`;
           savedImageMap.set(cleanRel, publicUrl);
           savedImageMap.set(path.basename(cleanRel), publicUrl);
@@ -3268,22 +3559,12 @@ async function startServer() {
         }
       }
 
-      if (parsedChapters.length === 0) {
-        res.status(400).json({
-          error:
-            'No valid chapter data.json files found in the uploaded folder. Run process.py first, then upload the data/processed/<series_slug> folder.',
-        });
-        return;
-      }
-
       const chapterSummaries: Array<Record<string, unknown>> = [];
       const fullChapters: Array<Record<string, unknown>> = [];
 
       for (let idx = 0; idx < parsedChapters.length; idx += 1) {
         const ch = parsedChapters[idx];
-        const chapterId = String(ch.chapter_id || `chapter_${String(idx + 1).padStart(4, '0')}`)
-          .replace(/[^a-zA-Z0-9_-]/g, '_')
-          .slice(0, 80);
+        const chapterId = normalizedUploadChapterId(String(ch.chapter_id));
         const chapterNumber =
           typeof ch.chapter_number === 'number' && Number.isFinite(ch.chapter_number)
             ? ch.chapter_number
@@ -3315,9 +3596,9 @@ async function startServer() {
           })
         );
 
-        const chapterDir = path.resolve(seriesUploadDir, chapterId);
-        if (!chapterDir.startsWith(seriesUploadDir + path.sep)) continue;
-        fs.mkdirSync(chapterDir, { recursive: true });
+        resolveUploadFile(seriesUploadDir, chapterId);
+        const chapterDir = resolveUploadFile(pending, chapterId);
+        await fs.promises.mkdir(chapterDir, { recursive: true });
 
         const cleanChapterData = {
           chapter_id: chapterId,
@@ -3326,6 +3607,7 @@ async function startServer() {
           title_kana: String(ch.title_kana || ch.title || `Chapter ${chapterNumber}`).slice(0, 250),
           source_uri: typeof ch.source_uri === 'string' ? ch.source_uri.slice(0, 500) : '',
           masked_bubbles: Boolean(ch.masked_bubbles),
+          ...(ch.panel_order === 'rtl' || ch.panel_order === 'ltr' ? { panel_order: ch.panel_order } : {}),
           panels: rewrittenPanels,
         };
 
@@ -3335,6 +3617,7 @@ async function startServer() {
           'utf-8'
         );
 
+        preparedFiles.push(chapterId + '/data.json');
         const dataUrl = `${seriesUploadUrl}/${chapterId}/data.json`;
         chapterSummaries.push({
           chapter_id: chapterId,
@@ -3349,10 +3632,14 @@ async function startServer() {
         fullChapters.push({ ...cleanChapterData, data_url: dataUrl, has_spaced_kana: true });
       }
 
-      const sortedSummaries = sortRawChaptersInOrder(chapterSummaries);
+      const incomingIds = new Set(chapterSummaries.map((chapter) => chapter.chapter_id));
+      const sortedSummaries = sortRawChaptersInOrder([
+        ...previous.chapters.filter((chapter) => !incomingIds.has(chapter.chapter_id)),
+        ...chapterSummaries,
+      ]);
       const sortedFullChapters = sortRawChaptersInOrder(fullChapters);
 
-      const coverImageUrl = coverUploadUrl || firstImageUrl;
+      const coverImageUrl = coverUploadUrl || previous.cover_image_url || firstImageUrl;
       const manifest = {
         series_slug: seriesSlug,
         english_title: englishTitle,
@@ -3364,11 +3651,16 @@ async function startServer() {
         chapters: sortedSummaries,
       };
 
-      fs.writeFileSync(
-        path.join(seriesUploadDir, 'manifest.json'),
-        JSON.stringify(manifest, null, 2),
-        'utf-8'
-      );
+      await fs.promises.writeFile(path.join(pending, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf-8');
+      try {
+        publishStagedUpload(prepared, seriesUploadDir, [...preparedFiles, 'manifest.json']);
+      } catch (error) {
+        if (error instanceof UploadRollbackError) {
+          staging = undefined;
+          console.error('Keeping the previous upload in', error.stagingDirectory, error);
+        }
+        throw error;
+      }
 
       res.json({
         seriesSlug,
@@ -3379,6 +3671,10 @@ async function startServer() {
         manifest,
         chapters: sortedFullChapters,
       });
+      } finally {
+        activeComicUploads.delete(seriesUploadDir);
+        if (staging) await fs.promises.rm(staging, { recursive: true, force: true }).catch(() => {});
+      }
     }, upload.array('files', 250))
   );
 
@@ -3463,6 +3759,7 @@ async function startServer() {
         typeof body.chapterTitle === 'string' && body.chapterTitle.trim()
           ? body.chapterTitle.trim().slice(0, 200)
           : `Chapter ${chapterNumber}`;
+      const volume = validVolume(body.volume);
 
       if (!englishTitle) {
         res.status(400).json({ error: 'Please enter a title.' });
@@ -3505,7 +3802,75 @@ async function startServer() {
         }
       }
 
-      const chapterId = `chapter_${String(chapterNumber).padStart(4, '0')}`;
+      const comic: BackgroundComic = {
+        seriesSlug, englishTitle, japaneseTitle, titleKana, originalAuthor,
+        sourcePublisher, cleanStartUrl, chapterNumber, chapterTitle, volume,
+        language: run.language === undefined ? cleanLanguage(body.language) ?? ENGLISH : run.language,
+      };
+      if (body.background === 'true') {
+        if (!BACKGROUND_OCR_ENABLED || !backgroundOcr || !HAS_VALID_GEMINI_KEY || run.readerKey) {
+          res.status(409).json({ code: 'BACKGROUND_UNAVAILABLE' });
+          return;
+        }
+        const id = body.backgroundId;
+        const quote = body.backgroundQuote === '0' ? 0 : body.backgroundQuote === '1' ? 1 : null;
+        if (!isBackgroundJobId(id) || quote === null) {
+          res.status(400).json({ code: 'BACKGROUND_QUOTE_CHANGED' });
+          return;
+        }
+        const previous = backgroundOcr.find(verifiedUser.uid, id);
+        if (previous) {
+          res.status(202).json({ backgroundId: id });
+          return;
+        }
+        if (classification.mode !== 'images' || classification.imageIndices.length > MAX_BACKGROUND_PAGES) {
+          res.status(413).json({ code: 'BACKGROUND_IMAGE_LIMIT' });
+          return;
+        }
+        const isAdmin = isAdminUser(verifiedUser, ADMIN_EMAILS);
+        if (cloudCreditLedger.backgroundQuote(verifiedUser.accountId, isAdmin) !== quote) {
+          res.status(409).json({ code: 'BACKGROUND_QUOTE_CHANGED' });
+          return;
+        }
+        const refusal = await uploadStore.refusalFor(verifiedUser.uid, totalBytes);
+        if (refusal) {
+          res.status(507).json({ error: refusal });
+          return;
+        }
+        const job = backgroundOcr.begin({
+          id, quote, uid: verifiedUser.uid, accountId: verifiedUser.accountId, admin: isAdmin,
+          pages: classification.imageIndices.length,
+          comic: { ...comic, seriesSlug: `${seriesSlug.slice(0, 23).replace(/-+$/, '')}-${id}` },
+        });
+        if (!job) {
+          res.status(409).json({ code: 'BACKGROUND_BUSY' });
+          return;
+        }
+        try {
+          const staged = await backgroundOcr.stage(job, async () => {
+            await fs.promises.mkdir(backgroundOcr.workDir(id), { mode: 0o700 });
+            for (const [pageIndex, fileIndex] of classification.imageIndices.entries()) {
+              const input = uploadedFiles[fileIndex];
+              await openImageFile(input.path).rotate().resize({ width: 1400, withoutEnlargement: true })
+                .webp({ quality: 84 }).toFile(backgroundOcr.pageFile(id, pageIndex + 1));
+            }
+            await uploadStore.noteUploader(verifiedUser.uid, verifiedUser.email);
+          });
+          if (!staged) {
+            res.status(409).json({ code: 'BACKGROUND_QUOTE_CHANGED' });
+            return;
+          }
+          res.status(202).json({ backgroundId: id });
+          void backgroundOcr.tick().catch(() => console.warn('Background OCR reconciliation could not finish.'));
+        } catch {
+          res.status(500).json({ code: 'BACKGROUND_UPLOAD_FAILED' });
+        } finally {
+          backgroundOcr.discardStaging(job);
+        }
+        return;
+      }
+
+      const chapterId = uploadChapterId(chapterNumber, volume);
       const uploadLocation = uploadStore.locate(verifiedUser.uid, seriesSlug);
       const seriesUploadDir = uploadStore.dirOf(uploadLocation);
       const seriesUploadUrl = uploadStore.urlOf(uploadLocation);
@@ -3516,6 +3881,17 @@ async function startServer() {
         res.status(507).json({ error: refusal });
         return;
       }
+
+      if (activeComicUploads.has(seriesUploadDir)) {
+        res.status(409).json({ code: 'UPLOAD_BUSY', error: 'Uploading...' });
+        return;
+      }
+      if (body.replaceChapters !== 'true' && fs.existsSync(path.join(chapterDir, 'data.json'))) {
+        res.status(409).json({ code: 'CHAPTER_EXISTS', error: replacementError });
+        return;
+      }
+      activeComicUploads.add(seriesUploadDir);
+      try {
 
       // One credit per comic, taken before any AI work and returned if it fails. Own keys need none.
       const userIsAdmin = isAdminUser(verifiedUser, ADMIN_EMAILS);
@@ -3533,14 +3909,21 @@ async function startServer() {
         cloudCreditLedger.refundPages(accountId, reservation.source, [], userIsAdmin);
       };
 
+      const comicCost = run.readerKey ? undefined : new AiRequestCost();
       let tempWorkDir: string | null = null;
+      let uploadStaging: string | null = null;
       try {
         const pageRecords: Array<{ pageNumber: number; file: string; imageUrl: string }> = [];
-        await fs.promises.mkdir(chapterDir, { recursive: true });
+        const stagingBase = path.join(path.dirname(localUploadsBase), 'uploads-staging');
+        await fs.promises.mkdir(stagingBase, { recursive: true, mode: 0o700 });
+        const stage = await fs.promises.mkdtemp(path.join(stagingBase, 'chapter-'));
+        uploadStaging = stage;
+        const pendingChapter = path.join(stage, 'chapter');
+        await fs.promises.mkdir(pendingChapter);
         const savePage = async (buffer: Buffer) => {
           const pageNumber = pageRecords.length + 1;
           const name = `page_${String(pageNumber).padStart(3, '0')}.webp`;
-          const file = path.join(chapterDir, name);
+          const file = path.join(pendingChapter, name);
           await fs.promises.writeFile(file, buffer);
           pageRecords.push({ pageNumber, file, imageUrl: `${seriesUploadUrl}/${chapterId}/${name}` });
         };
@@ -3630,13 +4013,12 @@ async function startServer() {
           return;
         }
 
-        await fs.promises.mkdir(chapterDir, { recursive: true });
         await uploadStore.noteUploader(verifiedUser.uid, verifiedUser.email);
 
         const { results: ocrByPage, lastError } = await ocrMangaPages(
           pageRecords.map((p) => ({ key: p.pageNumber, buffer: () => fs.promises.readFile(p.file) })),
           `${seriesSlug}/${chapterId}`,
-          run
+          { ...run, cost: comicCost }
         );
         if (pageRecords.length > 0 && ocrByPage.size === 0) {
           refundReservedCreditOnce();
@@ -3647,122 +4029,40 @@ async function startServer() {
           return;
         }
 
-        const uploadUrlPrefix = `${seriesUploadUrl}/${chapterId}`;
-        const slicedPanels: Array<Record<string, unknown>> = [];
-        let anyAiSplit = false;
-        const direction = chapterDirection(ocrByPage.values());
-
-        for (const p of pageRecords) {
-          const sliced = await slicePageIntoCroppedPanels({
-            pageBuffer: await fs.promises.readFile(p.file),
-            pageNumber: p.pageNumber,
-            chapterId,
-            chapterTitle,
-            aiResult: ocrByPage.get(p.pageNumber),
-            direction,
-            textPending: !ocrByPage.has(p.pageNumber),
-            fallbackImageUrl: p.imageUrl,
-            destDir: chapterDir,
-            destUrlPrefix: uploadUrlPrefix,
-            filePrefix: `page_${String(p.pageNumber).padStart(3, '0')}`,
-          });
-          if (sliced.splitMode === 'ai') anyAiSplit = true;
-          slicedPanels.push(...sliced.panels);
-        }
-
-        const panels = sortRawPanelsInReadingOrder(slicedPanels);
-
-        const dataUrl = `${seriesUploadUrl}/${chapterId}/data.json`;
-        const cleanChapterData = {
-          chapter_id: chapterId,
-          chapter_number: chapterNumber,
-          title: chapterTitle,
-          title_kana: chapterTitle,
-          source_uri: cleanStartUrl,
-          masked_bubbles: false,
-          cloud_converted: true,
-          panel_split_mode: anyAiSplit ? 'ai' : 'gutter',
-          updated_at: Date.now(),
-          panels,
-        };
-
-        await fs.promises.writeFile(
-          path.join(chapterDir, 'data.json'),
-          JSON.stringify(cleanChapterData, null, 2),
-          'utf-8'
-        );
-
-        // Merge with existing manifest if user already uploaded other chapters for this series
+        const result = await writeCloudComic(comic, seriesUploadDir, seriesUploadUrl, pageRecords, ocrByPage, {
+          chapterDir: pendingChapter,
+          manifestPath: path.join(stage, 'manifest.json'),
+        });
         const manifestPath = path.join(seriesUploadDir, 'manifest.json');
-        let existingSummaries: Array<Record<string, unknown>> = [];
-        let existingCover = '';
-        if (fs.existsSync(manifestPath)) {
-          try {
-            const prev = JSON.parse(await fs.promises.readFile(manifestPath, 'utf-8')) as Record<string, unknown>;
-            if (Array.isArray(prev.chapters)) {
-              existingSummaries = prev.chapters as Array<Record<string, unknown>>;
-            }
-            if (typeof prev.cover_image_url === 'string') {
-              existingCover = prev.cover_image_url;
-            }
-          } catch {
-            // Start fresh manifest
+        const pendingManifest = path.join(stage, 'manifest.json');
+        await fs.promises.mkdir(seriesUploadDir, { recursive: true });
+        const previousChapter = path.join(stage, 'previous-chapter');
+        let originalMoved = false;
+        let replacementMoved = false;
+        try {
+          if (fs.existsSync(chapterDir)) {
+            fs.renameSync(chapterDir, previousChapter);
+            originalMoved = true;
           }
+          fs.renameSync(pendingChapter, chapterDir);
+          replacementMoved = true;
+          fs.renameSync(pendingManifest, manifestPath);
+        } catch (error) {
+          try {
+            if (replacementMoved) fs.renameSync(chapterDir, pendingChapter);
+            if (originalMoved) fs.renameSync(previousChapter, chapterDir);
+          } catch (restoreError) {
+            uploadStaging = null;
+            console.error('Could not restore the previous chapter. Keeping its files in', stage, restoreError);
+          }
+          throw error;
         }
-
-        const nextSummary = {
-          chapter_id: chapterId,
-          chapter_number: chapterNumber,
-          title: chapterTitle,
-          title_kana: chapterTitle,
-          panel_count: panels.length,
-          data_url: dataUrl,
-          source_uri: cleanStartUrl,
-          has_spaced_kana: true,
-        };
-
-        const mergedSummaries = sortRawChaptersInOrder([
-          ...existingSummaries.filter((c) => c.chapter_id !== chapterId),
-          nextSummary,
-        ]);
-
-        const coverImageUrl = existingCover || pageRecords[0]?.imageUrl || '';
-        const manifest = {
-          series_slug: seriesSlug,
-          english_title: englishTitle,
-          series_title: japaneseTitle,
-          series_title_kana: titleKana,
-          cover_image_url: coverImageUrl,
-          source_url: cleanStartUrl,
-          original_author: originalAuthor || undefined,
-          source_publisher: sourcePublisher || undefined,
-          generated_at: new Date().toISOString(),
-          chapters: mergedSummaries,
-        };
-
-        await fs.promises.writeFile(manifestPath, JSON.stringify(manifest, null, 2), 'utf-8');
-
         if (reservation?.ok) {
           const failedPages = pageRecords.filter((p) => !ocrByPage.has(p.pageNumber)).map((p) => p.imageUrl);
           cloudCreditLedger.settlePages(accountId, reservation.source, [], failedPages);
         }
-        res.json({
-          seriesSlug,
-          manifestUrl: `${seriesUploadUrl}/manifest.json`,
-          coverImageUrl,
-          uploadedImageCount: pageRecords.length,
-          processedPages: pageRecords.length,
-          chapterCount: mergedSummaries.length,
-          manifest,
-          chapters: [{
-            ...cleanChapterData,
-            tag_suggestions: chapterTagSuggestions(ocrByPage.values()),
-            tag_confidence: chapterTagConfidence(ocrByPage.values()),
-            data_url: dataUrl,
-            has_spaced_kana: true,
-          }],
-          quota: cloudCreditLedger.getQuota(verifiedUser.accountId, userIsAdmin),
-        });
+        if (comicCost) aiCosts.comicUploaded(ocrByPage.size, comicCost);
+        res.json({ ...result, quota: cloudCreditLedger.getQuota(verifiedUser.accountId, userIsAdmin) });
       } catch (err) {
         refundReservedCreditOnce();
         const message = err instanceof Error ? err.message : 'Cloud PDF/image processing failed.';
@@ -3774,6 +4074,12 @@ async function startServer() {
         if (tempWorkDir) {
           await fs.promises.rm(tempWorkDir, { recursive: true, force: true }).catch(() => {});
         }
+        if (uploadStaging) {
+          await fs.promises.rm(uploadStaging, { recursive: true, force: true }).catch(() => {});
+        }
+      }
+      } finally {
+        activeComicUploads.delete(seriesUploadDir);
       }
     }, cloudOcrUpload.array('files', MAX_CLOUD_UPLOAD_PAGES))
   );
@@ -3825,6 +4131,7 @@ async function startServer() {
     try {
       // Only somebody who deletes their account comes here, and nobody could stop their plan after that
       await stripePlans.endNow(verifiedUser.accountId);
+      await backgroundOcr?.deleteUser(verifiedUser.uid);
       await uploadStore.deleteUser(verifiedUser.uid);
       res.json({ ok: true });
     } catch {
@@ -3846,6 +4153,12 @@ async function startServer() {
     res.status(403).json({ error: 'Only administrators can do this.' });
     return false;
   };
+
+  app.get('/api/admin/ai-costs', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!(await requireAdministrator(req, res))) return;
+    res.json(aiCosts.report());
+  });
 
   app.get('/api/admin/users', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -4001,7 +4314,6 @@ async function startServer() {
       pageNumber: number;
       imageUrl: string;
       replaces: number[];
-      buffer: Buffer | null;
     }
     const retry = !auto && (body.retry === 'chapter' || body.retry === 'page');
     const selected = retry && body.retry === 'page' ? rawPanels[Number(body.panelIndex)] : undefined;
@@ -4028,7 +4340,6 @@ async function startServer() {
           pageNumber: typeof p.page_number === 'number' && Number.isFinite(p.page_number) ? p.page_number : i + 1,
           imageUrl: uncutUrl || String(p.image_url || ''),
           replaces: [i],
-          buffer: null,
         };
         pages.push(input);
         if (uncutUrl) pendingByUrl.set(uncutUrl, input);
@@ -4111,22 +4422,24 @@ async function startServer() {
       return;
     }
 
-    let heldBytes = 0;
-    const loadSafePanelBuffer = async (imageUrl: string): Promise<Buffer | null> => {
+    interface PageImage {
+      byteLength: number;
+      read: () => Promise<Buffer>;
+    }
+    const findPageImage = async (imageUrl: string): Promise<PageImage | null> => {
       const cleanUrl = imageUrl.trim();
       if (!cleanUrl) return null;
 
       if (cleanUrl.startsWith('/api/gigaviewer/page?')) {
-        try {
-          const u = new URL(cleanUrl, 'http://localhost');
-          const rawSrc = u.searchParams.get('src') || '';
-          const scramble = u.searchParams.get('scramble') === 'none' ? 'none' : 'baku';
-          const validSrc = validateCdnImageUrl(rawSrc);
-          if (!validSrc) return null;
-          return await descramblePageToWebp(validSrc, scramble);
-        } catch {
-          return null;
-        }
+        const u = new URL(cleanUrl, 'http://localhost');
+        const rawSrc = u.searchParams.get('src') || '';
+        const scramble = u.searchParams.get('scramble') === 'none' ? 'none' : 'baku';
+        const validSrc = validateCdnImageUrl(rawSrc);
+        if (!validSrc) return null;
+        const read = () => descramblePageToWebp(validSrc, scramble);
+        const buffer = await read();
+        await openImage(buffer).metadata();
+        return { byteLength: buffer.length, read };
       }
 
       const candidates: Array<{ prefix: string; bases: string[] }> = [
@@ -4142,8 +4455,10 @@ async function startServer() {
         for (const base of group.bases) {
           const resolved = path.resolve(base, rel);
           if (resolved.startsWith(base + path.sep) && fs.existsSync(resolved)) {
-            heldBytes += (await fs.promises.stat(resolved)).size;
-            return heldBytes > MAX_SPLIT_BYTES ? null : await fs.promises.readFile(resolved);
+            const stat = await fs.promises.stat(resolved);
+            if (!stat.isFile()) continue;
+            await openImageFile(resolved).metadata();
+            return { byteLength: stat.size, read: () => fs.promises.readFile(resolved) };
           }
         }
       }
@@ -4151,28 +4466,21 @@ async function startServer() {
     };
 
     try {
-      await Promise.all(
-        pageInputs.map(async (item) => {
-          try {
-            const buffer = await loadSafePanelBuffer(item.imageUrl);
-            // A damaged image must be found before the AI is paid for reading the others.
-            if (buffer) await openImage(buffer).metadata();
-            item.buffer = buffer;
-          } catch {
-            item.buffer = null;
-          }
-        })
-      );
-      const loaded = pageInputs.filter((item): item is typeof item & { buffer: Buffer } => item.buffer !== null);
-      if (pageInputs.length > 0 && loaded.length === 0) {
+      // Check the pages before asking AI to read them. Keep only their descriptors between steps.
+      const pageImages: Array<PageInput & PageImage> = [];
+      for (const item of pageInputs) {
+        const image = await findPageImage(item.imageUrl).catch(() => null);
+        if (image) pageImages.push({ ...item, ...image });
+      }
+      if (pageInputs.length > 0 && pageImages.length === 0) {
         refund();
         res.status(502).json({ error: 'The page images could not be loaded. Please try again.' });
         return;
       }
       // The panels of a page take about as much room as the page.
       const refusal =
-        loaded.length > 0
-          ? await uploadStore.refusalFor(verifiedUser.uid, loaded.reduce((sum, item) => sum + item.buffer.length, 0))
+        pageImages.length > 0
+          ? await uploadStore.refusalFor(verifiedUser.uid, pageImages.reduce((sum, item) => sum + item.byteLength, 0))
           : null;
       if (refusal) {
         refund();
@@ -4182,7 +4490,7 @@ async function startServer() {
 
       const ocr = useAi
         ? await ocrMangaPages(
-            loaded.map((item) => ({ key: item.imageUrl, buffer: item.buffer })),
+            pageImages.map((item) => ({ key: item.imageUrl, buffer: item.read })),
             `${seriesSlug}/${chapterId}`,
             run
           )
@@ -4195,7 +4503,7 @@ async function startServer() {
         return;
       }
       const aiFailedPages = useAi ? pageInputs.filter((item) => !aiByPage.has(item.imageUrl)).length : 0;
-      const successful = retry ? loaded.filter((item) => aiByPage.has(item.imageUrl)) : loaded;
+      const successful = retry ? pageImages.filter((item) => aiByPage.has(item.imageUrl)) : pageImages;
       if (retry && !successful.length) {
         res.status(502).json({ error: 'The conversion did not work.' });
         return;
@@ -4211,7 +4519,7 @@ async function startServer() {
         const existingDialogues =
           !original.uncut_image_url && Array.isArray(original.dialogues) ? (original.dialogues as DialogueEntry[]) : [];
         const sliced = await slicePageIntoCroppedPanels({
-          pageBuffer: item.buffer,
+          pageBuffer: await item.read(),
           pageNumber: item.pageNumber,
           chapterId,
           chapterTitle,
@@ -4243,7 +4551,7 @@ async function startServer() {
       };
 
       // A partial result is not cached, so trying again can finish it.
-      if (loaded.length > 0 && loaded.length === pageInputs.length && aiFailedPages === 0) {
+      if (pageImages.length > 0 && pageImages.length === pageInputs.length && aiFailedPages === 0) {
         await fs.promises.mkdir(cuts.dir, { recursive: true });
         await fs.promises.writeFile(path.join(cuts.dir, 'result.json'), JSON.stringify(responsePayload), 'utf-8');
       }
@@ -4258,10 +4566,10 @@ async function startServer() {
       const msg = err instanceof Error ? err.message : 'Failed to split chapter into panels.';
       res.status(500).json({ error: msg });
     }
-  }));
+  }, readAppJson));
 
   // 8. Live GigaViewer update checker endpoint (requires sign-in + hourly quota)
-  app.post('/api/series/check-updates', async (req, res) => {
+  app.post('/api/series/check-updates', readAppJson, async (req, res) => {
     if (rejectIfPlayStoreMode(res)) return;
     const verifiedUser = await requireVerifiedUser(
       req,
@@ -4338,7 +4646,7 @@ async function startServer() {
   });
 
   // 9. Pronunciation in every language via Gemini TTS (strictly login-only; cached hits do not consume quota)
-  app.post('/api/tts/speak', async (req, res) => {
+  app.post('/api/tts/speak', readAppJson, async (req, res) => {
     const verifiedUser = await requireVerifiedUser(
       req,
       res,
@@ -4455,7 +4763,7 @@ async function startServer() {
   // 10a. Batch Word Translation Cache Warm-Up (login-only; 0 Gemini calls — returns already-cached translations)
   wordTranslations.load();
   lineTranslations.load();
-  app.post('/api/translate/words/cache-lookup', async (req, res) => {
+  app.post('/api/translate/words/cache-lookup', readAppJson, async (req, res) => {
     const verifiedUser = await requireVerifiedUser(
       req,
       res,
@@ -4478,11 +4786,11 @@ async function startServer() {
     const user = await requireVerifiedUser(req, res, 'Sign in with Google to download a dictionary.');
     if (!user) return;
     if (!enforceRateLimit(res, `dictionary:hr:${user.accountId}`, 12, HOUR_MS, 'Please wait before downloading more dictionaries.')) return;
-    await dictionaries.download(req.params.source, res).catch(next);
+    await dictionaries.download(req.params.source, req.query.target ?? 'en', res).catch(next);
   });
 
   // 10b. Dictionary or Gemini word lookup (cached hits and dictionary results do not consume quota)
-  app.post('/api/translate/word', async (req, res) => {
+  app.post('/api/translate/word', readAppJson, async (req, res) => {
     const verifiedUser = await requireVerifiedUser(
       req,
       res,
@@ -4518,7 +4826,16 @@ async function startServer() {
       return;
     }
 
-    const definition = !contextual && await dictionaries.lookup(word, written, source, target);
+    const dictionaryEligible = !contextual && canUseDictionary(source, target);
+    const definition = dictionaryEligible && await dictionaries.lookup(word, written, source, target);
+    const cached = !contextual && wordTranslations.get(cacheKey);
+    if (dictionaryEligible) {
+      const wouldCallAi = definition && HAS_VALID_GEMINI_KEY && !cached && !inFlightWordTranslations.has(cacheKey);
+      const avoidedKey = wouldCallAi
+        ? crypto.createHmac('sha256', creditAccountSecret).update(`dictionary-cost:${cacheKey}`).digest('hex')
+        : undefined;
+      aiCosts.dictionaryLookup(Boolean(definition), avoidedKey);
+    }
     if (definition) {
       aiMetrics.cache('word', 'dictionary');
       res.setHeader('X-Cache', 'DICTIONARY');
@@ -4526,7 +4843,6 @@ async function startServer() {
       return;
     }
 
-    const cached = !contextual && wordTranslations.get(cacheKey);
     if (cached) {
       aiMetrics.cache('word', 'hit');
       res.setHeader('X-Cache', 'HIT');
@@ -4564,13 +4880,19 @@ async function startServer() {
       if (inFlightWordTranslations.has(requestKey)) aiMetrics.cache('word', 'coalesced');
       const result = await coalesceInFlight(inFlightWordTranslations, requestKey, async () => {
         const prompt = buildTranslationPrompt({ kind: 'word', text: word, written, source, target, sentenceKana, sentenceJp, sentenceTranslation });
-        const built: CachedWordTranslation = await askTranslator(
-          'word',
-          { ...prompt, schema: translationSchema(source, target) },
-          (reply) => parseTranslationReply(reply, 'word')
-        );
-        if (!contextual) wordTranslations.set(cacheKey, built);
-        return built;
+        const cost = contextual ? undefined : new AiRequestCost();
+        try {
+          const built = await askTranslator(
+            'word',
+            { ...prompt, schema: translationSchema(source, target) },
+            (reply) => parseTranslationReply(reply, 'word'),
+            cost,
+          );
+          if (!contextual) wordTranslations.set(cacheKey, built);
+          return built;
+        } finally {
+          if (cost) aiCosts.wordRequest(cost);
+        }
       });
 
       res.setHeader('X-Cache', 'MISS');
@@ -4583,7 +4905,7 @@ async function startServer() {
   });
 
   // 10c. Lines of a comic, for readers of another language than the one the comic was translated into
-  app.post('/api/translate/lines', async (req, res) => {
+  app.post('/api/translate/lines', readAppJson, async (req, res) => {
     const verifiedUser = await requireVerifiedUser(req, res, 'Sign in with Google to translate comics.');
     if (!verifiedUser) return;
 
@@ -4644,7 +4966,7 @@ async function startServer() {
   });
 
   // Study details depend on the line's context, so they do not use the shared word cache.
-  app.post('/api/translate/study', async (req, res) => {
+  app.post('/api/translate/study', readAppJson, async (req, res) => {
     const verifiedUser = await requireVerifiedUser(req, res, 'Sign in with Google to translate.');
     if (!verifiedUser) return;
 
@@ -4715,13 +5037,24 @@ async function startServer() {
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`KanaPanel server running at http://0.0.0.0:${PORT}`);
     const runCleanup = () => {
+      if (backgroundOcr) {
+        try { cloudCreditLedger.pruneBackgroundReceipts(); }
+        catch { console.warn('Old background credit receipts could not be removed.'); }
+      }
       diskCache
         .prune()
         .then(pruneStoredPanels)
         .catch((err) => console.warn('Cleanup failed:', err));
     };
     runCleanup();
+    if (backgroundOcr) {
+      const reconcile = () => void backgroundOcr.tick().catch(() => console.warn('Background OCR reconciliation could not finish.'));
+      reconcile();
+      setInterval(reconcile, 15_000).unref();
+    }
     setInterval(runCleanup, DAY_MS).unref();
+    setInterval(() => aiCosts.flush(), 5_000).unref();
+    httpServer.once('close', () => aiCosts.flush());
     if (IS_PROD) {
       setInterval(() => {
         const report = aiMetrics.takeReport();

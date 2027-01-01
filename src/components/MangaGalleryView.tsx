@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { BookOpen, MoreHorizontal } from 'lucide-react';
 import type {
+  LanguageIslandItem,
   ScrapeJobStatus,
   SeriesEntry,
   SeriesProgressRecord,
@@ -10,15 +11,17 @@ import { ALLOWED_GIGAVIEWER_HOSTS } from '../utils/readerState';
 import { sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
 import { canDeleteCommunitySeries } from '../utils/moderationHelper';
 import { comicName, partitionProfileComics, readersLanguageFirst } from '../utils/gallery';
-import { readingGuide, type GallerySampleChapter } from '../utils/readingGuide';
 import { cleanLanguage } from '../utils/languages';
 import { languageLabel } from '../i18n/languageNames';
 import { AddComicBar } from './AddComicBar';
 import { ComicDetails } from './ComicDetails';
-import { Sheet } from './Sheet';
+import { LibraryDiscovery } from './LibraryDiscovery';
+import { GalleryReadingGuide } from './GalleryReadingGuide';
+import { RetagLibraryButton } from './RetagLibraryButton';
 import { ComicFilter, ComicsPage, FreeComics, useComicFilter } from './ComicFilter';
-import { pictureText, plural, t } from '../i18n/messages';
+import { plural, t } from '../i18n/messages';
 import { rich } from '../i18n/rich';
+import { Button, Status } from '../ui/components';
 
 interface MangaGalleryViewProps {
   user: User | null;
@@ -30,8 +33,10 @@ interface MangaGalleryViewProps {
   /** Where reading stopped in the active comic, such as "Chapter 1 · Panel 7". */
   activePlace: string | null;
   progressBySeries: Record<string, SeriesProgressRecord>;
+  savedItems: readonly LanguageIslandItem[];
   scrapeJobs: Record<string, ScrapeJobStatus>;
   onEditSeries: (series: SeriesEntry) => Promise<void>;
+  onLoadPrivateDetails: (series: SeriesEntry) => Promise<SeriesEntry>;
   onSelectSeries: (seriesSlug: string) => void;
   onReadFromLink: (url: string, englishTitle: string) => Promise<void>;
   onDeleteOwnSeries: (series: SeriesEntry) => Promise<void>;
@@ -68,8 +73,10 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   activeSeriesSlug,
   activePlace,
   progressBySeries,
+  savedItems,
   scrapeJobs,
   onEditSeries,
+  onLoadPrivateDetails,
   onSelectSeries,
   onReadFromLink,
   onDeleteOwnSeries,
@@ -90,37 +97,8 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   const pageKey = JSON.stringify([filter.words, filter.languages, filter.tags, filter.collection]);
   const [detailsSlug, setDetailsSlug] = useState<string | null>(null);
   const [guideSlug, setGuideSlug] = useState<string | null>(null);
-  const [sampleChapter, setSampleChapter] = useState<GallerySampleChapter | null>(null);
-  const [sampleFailed, setSampleFailed] = useState(false);
-  const [retagging, setRetagging] = useState(false);
-  const [retagStatus, setRetagStatus] = useState('');
   const detailed = seriesList.find((s) => s.series_slug === detailsSlug) ?? null;
   const guided = seriesList.find((s) => s.series_slug === guideSlug && s.is_gallery) ?? null;
-  const sampleGuide = readingGuide(sampleChapter, readerLanguage);
-
-  useEffect(() => {
-    if (!guided) {
-      setSampleChapter(null);
-      setSampleFailed(false);
-      return;
-    }
-    let current = true;
-    setSampleChapter(null);
-    setSampleFailed(false);
-    const chapterUrl = guided.manifest_url.replace(/manifest\.json(?:\?.*)?$/, 'chapter.json');
-    void fetch(chapterUrl)
-      .then((response) => {
-        if (!response.ok) throw new Error();
-        return response.json() as Promise<GallerySampleChapter>;
-      })
-      .then((chapter) => {
-        if (current) setSampleChapter(chapter);
-      })
-      .catch(() => {
-        if (current) setSampleFailed(true);
-      });
-    return () => { current = false; };
-  }, [guided]);
 
   const { mine, shared } = partitionProfileComics(found, profileId);
   const free = readersLanguageFirst(found.filter((s) => s.is_gallery), readerLanguage);
@@ -176,6 +154,17 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
     </button>
   );
 
+  const openComic = (comic: SeriesEntry) => {
+    if (comic.is_gallery) setGuideSlug(comic.series_slug);
+    else onSelectSeries(comic.series_slug);
+  };
+
+  const availableComics = useMemo(() => {
+    const { mine, shared } = partitionProfileComics(seriesList, profileId);
+    const visible = new Set([...mine, ...shared]);
+    return seriesList.filter((comic) => comic.is_gallery || visible.has(comic));
+  }, [profileId, seriesList]);
+
   const grid = (list: SeriesEntry[]) => (
     <ul className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(150px,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))]">
       {list.map((s) => (
@@ -185,7 +174,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
           className="rounded-2xl border overflow-hidden flex flex-col"
           style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
         >
-          <button type="button" onClick={() => s.is_gallery ? setGuideSlug(s.series_slug) : onSelectSeries(s.series_slug)} className="flex-1 w-full flex flex-col text-start">
+          <button type="button" aria-haspopup={s.is_gallery ? 'dialog' : undefined} onClick={() => openComic(s)} className="flex-1 w-full flex flex-col text-start">
             {cover(s, 'w-full aspect-[4/5]')}
             <span className="block px-3 pt-3 text-base font-bold leading-snug line-clamp-3 break-words">
               {comicName(s.english_title)}
@@ -202,9 +191,9 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
             )}
           </button>
           <div className="ps-3 pe-1 pb-1 flex items-center justify-between gap-1">
-            <span role="status" className="min-w-0 text-sm tabular-nums break-words" style={{ color: 'var(--reader-text-muted)' }}>
+            <Status as="span" className="min-w-0 text-sm tabular-nums break-words" style={{ color: 'var(--reader-text-muted)' }}>
               {status(s)}
-            </span>
+            </Status>
             {moreButton(s)}
           </div>
         </li>
@@ -213,15 +202,15 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   );
 
   const loadMore = (label: string, loading: boolean, onClick: () => void, testId: string) => (
-    <button
+    <Button
       type="button"
       disabled={loading}
       onClick={onClick}
       data-testid={testId}
-      className="button w-full sm:w-auto"
+      className="w-full sm:w-auto"
     >
       {loading ? t('Loading...') : label}
-    </button>
+    </Button>
   );
 
   return (
@@ -247,14 +236,14 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
               </div>
               {moreButton(current)}
             </div>
-            <button
+            <Button
               type="button"
               data-testid="continue-reading-btn"
-              onClick={() => onSelectSeries(current.series_slug)}
-              className="button button-main w-full sm:w-auto sm:self-start min-h-[52px] px-8 text-lg"
+              onPress={() => onSelectSeries(current.series_slug)}
+              variant="primary" className="w-full sm:w-auto sm:self-start min-h-[52px] px-8 text-lg"
             >
               {activePlace ? t('Continue') : t('Read')}
-            </button>
+            </Button>
           </div>
         </section>
       )}
@@ -263,21 +252,17 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       </div>
 
       <ComicFilter filter={filter} />
+      {!filter.active && <LibraryDiscovery
+        library={availableComics}
+        profileId={profileId}
+        progress={progressBySeries}
+        savedItems={savedItems}
+        preferredLanguages={filter.languages}
+        readerLanguage={readerLanguage}
+        onSelect={openComic}
+      />}
 
-      {onRetag && seriesList.length > 0 && <div className="space-y-1">
-        <button type="button" className="button" data-testid="retag-library" disabled={retagging} aria-busy={retagging}
-          onClick={() => {
-            if (retagging) return;
-            setRetagging(true);
-            setRetagStatus(t('Updating tags...'));
-            void onRetag().then(() => setRetagStatus(t('Tags updated')))
-              .catch(() => setRetagStatus(t('The tags could not be updated. Please try again.')))
-              .finally(() => setRetagging(false));
-          }}>
-          {retagging ? t('Updating tags...') : t('Update tags in my library')}
-        </button>
-        <p role="status" className="text-sm" aria-live="polite">{retagStatus}</p>
-      </div>}
+      {onRetag && <RetagLibraryButton update={onRetag} />}
 
       {(others.length > 0 || hasMoreCloudSeries) && (
         <section aria-labelledby="my-comics-heading" className="space-y-3">
@@ -319,11 +304,13 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       {detailed && (
         <ComicDetails
           series={detailed}
-          seriesList={seriesList}
+          seriesList={availableComics}
           profileId={profileId}
           onEditSeries={onEditSeries}
+          onLoadPrivateDetails={onLoadPrivateDetails}
           findingChapters={scrapeJobs[detailed.series_slug]?.status === 'running'}
           onClose={() => setDetailsSlug(null)}
+          onSelectSeries={openComic}
           onContinue={progressBySeries[detailed.series_slug]?.lastChapterId ? () => onSelectSeries(detailed.series_slug) : undefined}
           onFindChapters={hasPublisherPage(detailed) ? () => void onAutoScrapeSeries(detailed) : undefined}
           onDelete={
@@ -348,58 +335,9 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       )}
 
       {guided && (
-        <Sheet
-          label={t('Reading guide for {title}', { title: comicName(guided.english_title) })}
-          testId={`gallery-guide-${guided.series_slug}`}
+        <GalleryReadingGuide key={guided.series_slug} comic={guided} readerLanguage={readerLanguage}
           onClose={() => setGuideSlug(null)}
-        >
-          <div className="p-4 sm:p-6 space-y-4 overflow-y-auto">
-            <p className="text-sm font-semibold" style={{ color: 'var(--reader-text-muted)' }}>{t('Reading guide')}</p>
-            <h2 className="pe-14 text-2xl font-bold leading-snug">{comicName(guided.english_title)}</h2>
-            <p className="text-base" style={{ color: 'var(--reader-text-muted)' }}>{languageLabel(guided.language ?? '')}</p>
-            {sampleGuide ? (() => {
-              const { panel, speakerId, sourceText, translation, translationLanguage, hasAid, panelCount, minutes } = sampleGuide;
-              return (
-                <>
-                  <figure className="overflow-hidden rounded-xl border" style={{ borderColor: 'var(--reader-border)' }}>
-                    <img src={panel.image_url} alt={pictureText(panel.alt)} className="block w-full max-h-[55vh] object-contain" />
-                    {sourceText && (
-                      <figcaption className="space-y-1 p-4 text-lg leading-relaxed">
-                        {speakerId && <span className="block text-sm font-semibold" style={{ color: 'var(--reader-text-muted)' }}>{t(speakerId)}</span>}
-                        <bdi dir="auto" lang={guided.language} className="block">{sourceText}</bdi>
-                        {translation && guided.language !== readerLanguage && <bdi dir="auto" className="block text-base" lang={translationLanguage}>{translation}</bdi>}
-                      </figcaption>
-                    )}
-                  </figure>
-                  <div className="space-y-2 text-base leading-relaxed">
-                    <h3 className="text-lg font-bold">{t('A gentle first read')}</h3>
-                    <p>{t('Editorial estimate: beginner friendly. The sample uses a short everyday line, “{sample}”, and the chapter has {panels}.', { sample: sourceText, panels: plural(panelCount, '{count} panel', '{count} panels') })}</p>
-                    <ul className="list-disc ps-6">
-                      <li>{t('One short chapter, about {time}', { time: plural(minutes, '{count} minute', '{count} minutes') })}</li>
-                      <li>{hasAid ? t('Reading aids are available in the chapter') : t('Read the dialogue alongside the panel descriptions')}</li>
-                    </ul>
-                  </div>
-                </>
-              );
-            })() : (
-              <p role={sampleFailed ? 'alert' : 'status'} className="text-base leading-relaxed">
-                {sampleFailed ? t('This sample is unavailable right now.') : t('Loading the first panel...')}
-              </p>
-            )}
-            <button
-              type="button"
-              data-testid="gallery-guide-read"
-              onClick={() => {
-                const slug = guided.series_slug;
-                setGuideSlug(null);
-                onSelectSeries(slug);
-              }}
-              className="button button-main min-h-[52px] w-full text-lg"
-            >
-              {t('Read this comic')}
-            </button>
-          </div>
-        </Sheet>
+          onRead={() => { setGuideSlug(null); onSelectSeries(guided.series_slug); }} />
       )}
     </div>
   );

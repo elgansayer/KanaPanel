@@ -1,6 +1,7 @@
 import React from 'react';
 import { BookOpen, Plus } from 'lucide-react';
 import { t } from '../i18n/messages';
+import { Button, EmptyState } from '../ui/components';
 
 interface EmptyLibraryProps {
   onAddComic: () => void;
@@ -21,36 +22,36 @@ export const LinkComicsNote: React.FC = () => (
 
 /** First screen when the reader has no comics. */
 export const EmptyLibrary: React.FC<EmptyLibraryProps> = ({ onAddComic, onOpenGallery, signedOut, linkComics }) => (
-  <section
-    aria-labelledby="empty-library-heading"
+  <EmptyState
+    title={t('No comics yet')}
+    headingAs="h1"
+    headingId="empty-library-heading"
+    headingClassName="text-3xl font-bold"
     data-testid="empty-library"
     className="max-w-2xl mx-auto px-4 sm:px-6 py-8 space-y-5"
   >
-    <h1 id="empty-library-heading" className="text-3xl font-bold">
-      {t('No comics yet')}
-    </h1>
-    <button
-      type="button"
+    <Button
+      variant="unstyled"
       data-testid="empty-add-comic"
-      onClick={onAddComic}
+      onPress={onAddComic}
       className="w-full min-h-[72px] px-5 py-3 rounded-2xl text-xl font-bold flex items-center justify-center gap-3"
       style={{ backgroundColor: 'var(--reader-accent)', color: 'var(--reader-accent-fg)' }}
     >
       <Plus className="w-7 h-7 shrink-0" aria-hidden="true" />
       {t('Add a comic')}
-    </button>
+    </Button>
     <p className="text-lg leading-relaxed">
       {t('Use a link, your own PDF or page images.')}
     </p>
-    <button type="button" data-testid="empty-free-comics" onClick={onOpenGallery} className="button w-full min-h-[60px] text-lg">
+    <Button type="button" data-testid="empty-free-comics" onClick={onOpenGallery} className="w-full min-h-[60px] text-lg">
       <BookOpen aria-hidden="true" />
       {t('Free comics')}
-    </button>
+    </Button>
     {signedOut && (
       <p className="text-base leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
         {t('Comics in your account? Sign in at the top.')}
       </p>
     )}
     {linkComics && <LinkComicsNote />}
-  </section>
+  </EmptyState>
 );

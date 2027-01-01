@@ -56,6 +56,14 @@ service cloud.firestore {
     }
 
     // --- Validation Blueprints (Pillar 2: Anti-Update-Gap) ---
+    function isValidWordTypeColours(colours) {
+      return colours is map
+        && colours.keys().hasOnly(['noun', 'verb', 'adjective', 'adverb', 'particle', 'pronoun',
+          'determiner', 'adposition', 'conjunction', 'numeral', 'interjection'])
+        && colours.values().hasOnly(['blue', 'pink', 'green', 'orange', 'purple', 'red', 'teal',
+          'yellow', 'brown', 'indigo', 'grey', 'none']);
+    }
+
     function isValidSettings(s) {
       return s is map
         && s.keys().hasAll([
@@ -63,19 +71,24 @@ service cloud.firestore {
           'theme', 'showOriginalJp', 'showSpeakerLabels', 'showRomaji', 'showTranslation'
         ])
         && s.keys().hasOnly([
-          'kanaReading', 'wordSpacing', 'wordBoundaries', 'pronunciationSize',
-          'fontSize', 'translationScale', 'lineHeight', 'letterSpacing', 'fontFamily',
+          'kanaReading', 'wordSpacing', 'wordBoundaries', 'wordTypeColours', 'pronunciationSize', 'pronunciationStroke',
+          'fontSize', 'fontWeight', 'translationScale', 'lineHeight', 'letterSpacing', 'fontFamily',
           'theme', 'showOriginalJp', 'selectableText', 'showSpeakerLabels', 'showRomaji', 'showTranslation',
           'ttsVoice', 'ttsRate', 'panelSwipeNext', 'panelZoomToBubble', 'panelKeepControls',
           'wordRomaji', 'wordEnglish', 'sentenceRomaji', 'sentenceEnglish',
+          'showIpa', 'wordIpa', 'sentenceIpa',
+          'showPronunciationGuide', 'wordPronunciationGuide', 'sentencePronunciationGuide',
           'readerLanguage', 'menusInEnglish', 'letters', 'panelOrder', 'pageLayout', 'pageFit'
         ])
         && s.fontSize is number && s.fontSize >= 18 && s.fontSize <= 96
+        && (!('fontWeight' in s) || s.fontWeight in [400, 700])
         && (!('translationScale' in s) || (s.translationScale is number && s.translationScale >= 0.8 && s.translationScale <= 2.0))
         && (!('kanaReading' in s) || s.kanaReading in ['off', 'above', 'below'])
         && (!('wordSpacing' in s) || s.wordSpacing in ['original', 'small', 'wide'])
-        && (!('wordBoundaries' in s) || s.wordBoundaries in ['off', 'alternate', 'colour', 'underline'])
+        && (!('wordBoundaries' in s) || s.wordBoundaries in ['off', 'alternate', 'colour', 'underline', 'type'])
+        && (!('wordTypeColours' in s) || isValidWordTypeColours(s.wordTypeColours))
         && (!('pronunciationSize' in s) || (s.pronunciationSize is int && s.pronunciationSize >= 13 && s.pronunciationSize <= 64))
+        && (!('pronunciationStroke' in s) || (s.pronunciationStroke is int && s.pronunciationStroke >= 1 && s.pronunciationStroke <= 5))
         && s.lineHeight is string && s.lineHeight in ['normal', 'relaxed', 'loose']
         && s.letterSpacing is string && s.letterSpacing in ['normal', 'wide', 'wider']
         && s.fontFamily is string && s.fontFamily in ['biz-udpgothic', 'noto-sans-jp', 'system-sans']
@@ -84,13 +97,19 @@ service cloud.firestore {
         && (!('selectableText' in s) || s.selectableText is bool)
         && s.showSpeakerLabels is bool
         && s.showRomaji is bool
+        && (!('showIpa' in s) || s.showIpa is bool)
+        && (!('showPronunciationGuide' in s) || s.showPronunciationGuide is bool)
         && s.showTranslation is bool
         && (!('ttsVoice' in s) || (s.ttsVoice is string && s.ttsVoice.size() <= 32 && s.ttsVoice in ['Kore', 'Zephyr', 'Puck', 'Charon', 'Fenrir']))
         && (!('panelSwipeNext' in s) || (s.panelSwipeNext is string && s.panelSwipeNext in ['left', 'right']))
         && (!('panelZoomToBubble' in s) || s.panelZoomToBubble is bool)
         && (!('wordRomaji' in s) || s.wordRomaji is bool)
+        && (!('wordIpa' in s) || s.wordIpa is bool)
+        && (!('wordPronunciationGuide' in s) || s.wordPronunciationGuide is bool)
         && (!('wordEnglish' in s) || s.wordEnglish is bool)
         && (!('sentenceRomaji' in s) || s.sentenceRomaji is bool)
+        && (!('sentenceIpa' in s) || s.sentenceIpa is bool)
+        && (!('sentencePronunciationGuide' in s) || s.sentencePronunciationGuide is bool)
         && (!('sentenceEnglish' in s) || s.sentenceEnglish is bool)
         && (!('panelKeepControls' in s) || s.panelKeepControls is bool)
         && (!('readerLanguage' in s) || isLanguage(s.readerLanguage))
@@ -98,7 +117,7 @@ service cloud.firestore {
         && (!('letters' in s) || s.letters in ['own', 'latin', 'zhuyin'])
         && (!('panelOrder' in s) || s.panelOrder in ['rtl', 'ltr'])
         && (!('pageLayout' in s) || s.pageLayout in ['single', 'spread'])
-        && (!('pageFit' in s) || s.pageFit in ['width', 'page'])
+        && (!('pageFit' in s) || s.pageFit in ['page', 'width'])
         && (!('ttsRate' in s) || (s.ttsRate is number && s.ttsRate >= 0.6 && s.ttsRate <= 1.5));
     }
 
@@ -114,7 +133,10 @@ service cloud.firestore {
     }
 
     function isValidDictionaryAttribution(value) {
-      return value is map && value.keys().hasOnly(['snapshot', 'words'])
+      return value is map && value.keys().hasOnly(['snapshot', 'words', 'edition'])
+        && (!('edition' in value) || value.edition in [
+          'en', 'cs', 'de', 'el', 'es', 'fr', 'id', 'it', 'ja', 'ko', 'nl', 'pl', 'pt', 'ru', 'th', 'tr', 'vi'
+        ])
         && value.snapshot is string && value.snapshot.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && value.words is list && value.words.size() >= 1 && value.words.size() <= 3
         && value.words[0] is string && value.words[0].size() <= 80
@@ -130,10 +152,16 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'ownerId', 'kind', 'kana', 'originalJp', 'romaji',
           'translation', 'seriesTitle', 'chapterTitle', 'savedAt', 'createdAt', 'updatedAt',
-          'lang', 'translationLang', 'dictionary'
+          'lang', 'translationLang', 'dictionary',
+          'sourceSeriesSlug', 'sourceChapterId', 'sourcePanelId', 'sourcePageNumber', 'sourceBubbleIndex'
         ])
         && (!('lang' in data) || isLanguage(data.lang))
         && (!('translationLang' in data) || isLanguage(data.translationLang))
+        && (!('sourceSeriesSlug' in data) || (data.sourceSeriesSlug is string && data.sourceSeriesSlug.size() <= 128))
+        && (!('sourceChapterId' in data) || (data.sourceChapterId is string && data.sourceChapterId.size() <= 128))
+        && (!('sourcePanelId' in data) || (data.sourcePanelId is string && data.sourcePanelId.size() <= 128))
+        && (!('sourcePageNumber' in data) || (data.sourcePageNumber is int && data.sourcePageNumber >= 0 && data.sourcePageNumber <= 100000))
+        && (!('sourceBubbleIndex' in data) || (data.sourceBubbleIndex is int && data.sourceBubbleIndex >= 0 && data.sourceBubbleIndex <= 999))
         && data.id is string && data.id == itemId && isValidId(data.id)
         && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
         && data.kind is string && data.kind in ['word', 'sentence']
@@ -240,8 +268,8 @@ service cloud.firestore {
         && (!('description' in data) || (data.description is string && data.description.size() <= 1000))
         && (!('collection' in data) || (data.collection is string && data.collection.size() <= 100))
         && (!('customTags' in data) || (data.customTags is list && data.customTags.size() <= 20))
-        && (!('languageTags' in data) || (data.languageTags is list && data.languageTags.size() <= 20))
-        && (!('removedLanguageTags' in data) || (data.removedLanguageTags is list && data.removedLanguageTags.size() <= 20))
+        && (!('languageTags' in data) || (data.languageTags is list && data.languageTags.size() <= 303))
+        && (!('removedLanguageTags' in data) || (data.removedLanguageTags is list && data.removedLanguageTags.size() <= 303))
         && (!('collectionOrder' in data) || data.collectionOrder == null
           || (data.collectionOrder is int && data.collectionOrder >= 0 && data.collectionOrder <= 9999));
     }
@@ -681,7 +709,8 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'kana', 'originalJp', 'romaji', 'translation', 'seriesTitle', 'chapterTitle', 'savedAt', 'updatedAt',
-            'lang', 'translationLang', 'dictionary'
+            'lang', 'translationLang', 'dictionary',
+            'sourceSeriesSlug', 'sourceChapterId', 'sourcePanelId', 'sourcePageNumber', 'sourceBubbleIndex'
           ]);
 
         allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId)

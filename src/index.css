@@ -1,94 +1,14 @@
 @import "tailwindcss";
+@import "./ui/foundations/tokens.css";
 
 /* English labels are short enough to stay on one line. Those of other languages may need two. */
 @custom-variant en (&:where([lang="en"] *));
-
-:root,
-[data-theme="dark-hc"] {
-  color-scheme: dark;
-  --reader-bg: #000000;
-  --reader-surface: #111111;
-  --reader-surface-elevated: #1a1a1a;
-  --reader-text: #ffffff;
-  --reader-text-muted: #c7c7cc;
-  --reader-word-alt: #78dbff;
-  --reader-word-pink: #ffc0e9;
-  --reader-word-green: #a9ef99;
-  --reader-word-orange: #ffba8c;
-  --reader-word-purple: #c7b4ff;
-  --reader-accent: #ffffff;
-  --reader-accent-fg: #000000;
-  --reader-border: #333333;
-  --reader-focus: #ffe600;
-  --reader-panel-bg: #0a0a0a;
-  --reader-code-bg: #141414;
-}
-
-[data-theme="yellow-black"] {
-  color-scheme: dark;
-  --reader-bg: #000000;
-  --reader-surface: #0d0d00;
-  --reader-surface-elevated: #1a1800;
-  --reader-text: #ffe600;
-  --reader-text-muted: #e6cf00;
-  --reader-word-alt: #80efff;
-  --reader-word-pink: #ffc0e9;
-  --reader-word-green: #a9ef99;
-  --reader-word-orange: #ffba8c;
-  --reader-word-purple: #c7b4ff;
-  --reader-accent: #ffe600;
-  --reader-accent-fg: #000000;
-  --reader-border: #5c5200;
-  --reader-focus: #ffffff;
-  --reader-panel-bg: #000000;
-  --reader-code-bg: #121000;
-}
-
-[data-theme="light-hc"] {
-  color-scheme: light;
-  --reader-bg: #ffffff;
-  --reader-surface: #f4f4f5;
-  --reader-surface-elevated: #e4e4e7;
-  --reader-text: #000000;
-  --reader-text-muted: #3f3f46;
-  --reader-word-alt: #00418b;
-  --reader-word-pink: #781251;
-  --reader-word-green: #145128;
-  --reader-word-orange: #713605;
-  --reader-word-purple: #49227e;
-  --reader-accent: #000000;
-  --reader-accent-fg: #ffffff;
-  --reader-border: #d4d4d8;
-  --reader-focus: #005fcc;
-  --reader-panel-bg: #fafafa;
-  --reader-code-bg: #f4f4f5;
-}
-
-[data-theme="sepia"] {
-  color-scheme: light;
-  --reader-bg: #f5ecd7;
-  --reader-surface: #ebe0c6;
-  --reader-surface-elevated: #e1d3b4;
-  --reader-text: #231a10;
-  --reader-text-muted: #5a4632;
-  --reader-word-alt: #00405d;
-  --reader-word-pink: #781251;
-  --reader-word-green: #0e4420;
-  --reader-word-orange: #5f2a00;
-  --reader-word-purple: #49227e;
-  --reader-accent: #3d2814;
-  --reader-accent-fg: #fdf8ee;
-  --reader-border: #cbb996;
-  --reader-focus: #7c3f00;
-  --reader-panel-bg: #efe5ce;
-  --reader-code-bg: #e7dac0;
-}
 
 @layer base {
   html {
     background-color: var(--reader-bg);
     color: var(--reader-text);
-    font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+    font-family: var(--ui-font-body);
     -webkit-text-size-adjust: 100%;
     scroll-behavior: smooth;
     overflow-x: clip;
@@ -97,7 +17,7 @@
 
   /* Not for every language: the Japanese fonts draw Russian and Greek letters as wide as a kana */
   :where([lang="ja"]) {
-    font-family: "Plus Jakarta Sans", "BIZ UDPGothic", "Noto Sans JP", system-ui, sans-serif;
+    font-family: var(--ui-font-japanese);
   }
 
   /* Many languages have longer words than English. With large text they are divided instead of cut off. */
@@ -133,8 +53,8 @@
   }
 
   :focus-visible {
-    outline: 3px solid var(--reader-focus);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) solid var(--reader-focus);
+    outline-offset: var(--ui-focus-offset);
   }
 }
 
@@ -155,7 +75,7 @@
 }
 
 .font-mono-code {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--ui-font-code);
 }
 
 @layer components {
@@ -163,16 +83,16 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
-    min-height: 48px;
-    padding: 0.5rem 1.25rem;
+    gap: var(--ui-space-small);
+    min-height: var(--ui-control-min-size);
+    padding: var(--ui-space-small) var(--ui-control-inline-padding);
     border: 1px solid var(--reader-text-muted);
-    border-radius: 0.75rem;
+    border-radius: var(--ui-control-radius);
     background-color: var(--reader-surface);
     color: var(--reader-text);
-    font-size: var(--text-base);
-    font-weight: 700;
-    line-height: 1.25;
+    font-size: var(--ui-control-font-size);
+    font-weight: var(--ui-control-font-weight);
+    line-height: var(--ui-control-line-height);
   }
   .button-main {
     border-color: var(--reader-accent);
@@ -180,8 +100,8 @@
     color: var(--reader-accent-fg);
   }
   .button > svg {
-    width: 1.25rem;
-    height: 1.25rem;
+    width: var(--ui-control-icon-size);
+    height: var(--ui-control-icon-size);
     flex-shrink: 0;
   }
   .button:disabled {
@@ -204,8 +124,8 @@
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
+    animation-duration: var(--ui-reduced-motion-duration) !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: var(--ui-reduced-motion-duration) !important;
   }
 }

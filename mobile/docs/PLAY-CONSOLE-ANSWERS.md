@@ -41,6 +41,10 @@ word lookup with KanaPanel can use a server dictionary before sending the text t
 also save and remove device copies of chapter images and study text using the existing comic file
 addresses. These options add no new data type.
 
+The web reader offers optional microphone practice for recording and listening back. Recordings
+stay in browser memory and are discarded when practice closes or a new recording replaces them.
+The Android app has no microphone permission. The feature adds no Play data safety category.
+
 Opening a comic from the account can ask the server to cut its pages into panels. This sends the
 addresses of pages that the server already has, so it adds no data type.
 
@@ -112,6 +116,8 @@ These went with the first version that could sell packs. Version 1.5.0 takes the
 | Data safety: Purchase history | Collected, not shared, not ephemeral, optional. App functionality. | Submitted |
 | Content rating: users can buy digital goods | Yes. Random items: No. All other answers as before. | Submitted. The owner accepted the IARC terms. The ratings did not change; they now say "In-app purchases". |
 | Store listing | The text in `fastlane/metadata/android/en-GB/full_description.txt`, which no longer says "no purchases" | Submitted |
+
+When enabled, the optional background conversion sends selected page images to Google Gemini in a batch. Staged images wait in private server storage for up to two days and are removed when conversion ends or the account is deleted. Finished comics are kept like other uploads.
 
 The app gives Google Play a code made from the account ID (`setObfuscatedAccountId`). It is a user ID, which is
 declared already. `com.android.billingclient:billing` adds the `com.android.vending.BILLING` permission.

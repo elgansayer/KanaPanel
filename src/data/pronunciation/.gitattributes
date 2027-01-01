@@ -1,0 +1,2 @@
+kanjium-accents.txt -text -diff linguist-vendored
+cmudict.txt -text -diff linguist-vendored

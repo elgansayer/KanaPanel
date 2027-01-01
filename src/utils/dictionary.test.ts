@@ -10,6 +10,7 @@ import {
   cleanDictionaryAttribution,
   dictionaryEntries,
   dictionaryKeys,
+  dictionaryPackKey,
   dictionaryReply,
   dictionaryShard,
   isDictionaryPack,
@@ -25,7 +26,7 @@ const fixture = (lang: string, word: string, gloss: string, forms?: { form: stri
   forms,
 });
 
-test('indexes headwords and forms in six languages, including both Chinese scripts', () => {
+test('indexes headwords and forms in the original and expanded languages', () => {
   const cases = [
     { source: 'en', text: 'books', row: fixture('en', 'book', 'a work with pages', [{ form: 'books', tags: ['plural'] }]) },
     { source: 'ja', text: 'たべた', row: fixture('ja', '食べる', 'to eat', [{ form: '食べた', tags: ['past'] }, { form: 'たべた', tags: ['hiragana'] }]) },
@@ -33,6 +34,14 @@ test('indexes headwords and forms in six languages, including both Chinese scrip
     { source: 'ko', text: '먹었다', row: fixture('ko', '먹다', 'to eat', [{ form: '먹었다', tags: ['past'] }]) },
     { source: 'th', text: 'แมว', row: fixture('th', 'แมว', 'cat', [{ form: 'mɛɛo', tags: ['romanization'] }]) },
     { source: 'ar', text: 'كتاب', row: fixture('ar', 'كِتَاب', 'book') },
+    { source: 'es', text: 'niños', row: fixture('es', 'niño', 'boy', [{ form: 'niños', tags: ['plural'] }]) },
+    { source: 'fr', text: 'école', row: fixture('fr', 'école', 'school') },
+    { source: 'de', text: 'Häuser', row: fixture('de', 'Haus', 'house', [{ form: 'Häuser', tags: ['plural'] }]) },
+    { source: 'it', text: 'gatto', row: fixture('it', 'gatto', 'cat') },
+    { source: 'pt', text: 'coração', row: fixture('pt', 'coração', 'heart') },
+    { source: 'nl', text: 'fiets', row: fixture('nl', 'fiets', 'bicycle') },
+    { source: 'pl', text: 'żaba', row: fixture('pl', 'żaba', 'frog') },
+    { source: 'ru', text: 'дом', row: fixture('ru', 'дом', 'house') },
   ] as const;
   for (const { source, text, row } of cases) {
     const builder = buildDictionary(source);
@@ -110,6 +119,71 @@ test('reads server dictionary shards, falls back on unsupported targets and keep
     assert.match(toAnki(pack), /Adapted from Wiktionary.*https:\/\/creativecommons.org\/licenses\/by-sa\/4\.0\//);
     assert.equal(cleanDictionaryAttribution({ snapshot, words: ['../../'] }), undefined);
     assert.equal(await dictionaries.lookup(malformedKey, malformedKey, 'zh-Hant', 'en'), null);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+
+test('keeps localized glosses, offline pack metadata and attribution separate from English', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'kanapanel-localized-dictionary-test-'));
+  try {
+    const source = 'es';
+    const word = 'gato';
+    const shard = dictionaryShard(word);
+    for (const [target, gloss] of [['en', 'cat'], ['fr', 'chat']] as const) {
+      const builder = buildDictionary(source);
+      builder.add(fixture(source, word, gloss));
+      const shards = builder.shards();
+      const directory = path.join(root, dictionaryPackKey(source, target));
+      await mkdir(directory, { recursive: true });
+      await writeFile(path.join(directory, 'snapshot'), snapshot);
+      await writeFile(path.join(directory, `${shard}.json`), JSON.stringify(shards[shard]));
+      const pack = { version: target === 'en' ? 1 : 2, source, target, snapshot, shards };
+      assert.equal(isDictionaryPack(pack, source, target), true);
+      assert.equal(isDictionaryPack(pack, source, 'it'), false);
+    }
+    const dictionaries = createDictionaryStore(root);
+    assert.equal((await dictionaries.lookup(word, '', source, 'en'))?.translation, 'cat');
+    assert.equal(await dictionaries.lookup(word, '', source, 'de'), null);
+    const localized = await dictionaries.lookup(word, '', source, 'fr-CA');
+    assert.equal(localized?.translation, 'chat');
+    assert.deepEqual(localized?.dictionary, { snapshot, words: [word], edition: 'fr' });
+    assert.equal(cleanDictionaryAttribution({ ...localized?.dictionary, edition: '../en' }), undefined);
+
+    const saved = sanitizeIslandItems([{
+      id: 'localized-example', kind: 'word', kana: word, lang: source, translationLang: 'fr',
+      translation: localized?.translation, dictionary: localized?.dictionary,
+    }]);
+    const pack = toIslandPack(saved, undefined, source);
+    assert.match(toAnki(pack), /https:\/\/fr\.wiktionary\.org\/wiki\/gato/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+
+test('large server shards evict the least recently used data before cache memory grows', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'kanapanel-dictionary-cache-test-'));
+  try {
+    const directory = path.join(root, 'en');
+    await mkdir(directory);
+    await writeFile(path.join(directory, 'snapshot'), snapshot);
+    const writeShard = (word: string, description: string) =>
+      writeFile(path.join(directory, `${dictionaryShard(word)}.json`), JSON.stringify({
+        [word]: [{ word, glosses: [description] }],
+      }));
+    const before = 'A'.repeat(80);
+    const after = 'B'.repeat(80);
+    await writeShard('cat', before);
+    await writeShard('book', before);
+    const store = createDictionaryStore(root, 150);
+    const lookup = (word: string) => store.lookup(word, word, 'en', 'en');
+    assert.equal((await lookup('cat'))?.translation, before);
+    await writeShard('cat', after);
+    assert.equal((await lookup('cat'))?.translation, before, 'a small shard is reused');
+    await lookup('book');
+    assert.equal((await lookup('cat'))?.translation, after, 'the older shard was evicted');
   } finally {
     await rm(root, { recursive: true, force: true });
   }

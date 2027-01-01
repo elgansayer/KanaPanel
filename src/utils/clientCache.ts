@@ -389,30 +389,24 @@ export async function getCachedChapter(
   return null;
 }
 
-/** Read chapters already cached for a comic and profile without fetching or changing storage. */
-export async function getCachedChaptersForSeries(
-  seriesSlug: string,
-  profileId: string = GUEST_PROFILE_ID
-): Promise<ChapterData[]> {
-  const prefix = `${normalizeProfileId(profileId)}::${seriesSlug.trim().toLowerCase()}::`;
+async function cachedChaptersByPrefix(prefix: string): Promise<Map<string, ChapterData>> {
   const chapters = new Map<string, ChapterData>();
   for (const [key, chapter] of chapterMemoryCache) {
-    if (key.startsWith(prefix)) chapters.set(chapter.chapter_id, chapter);
+    if (key.startsWith(prefix)) chapters.set(key, chapter);
   }
   const db = await openCacheDb();
-  if (!db) return [...chapters.values()];
+  if (!db) return chapters;
   await new Promise<void>((resolve) => {
     try {
       const tx = db.transaction(STORE_CHAPTERS, 'readonly');
-      const request = tx.objectStore(STORE_CHAPTERS).openCursor(IDBKeyRange.bound(prefix, `${prefix}\uffff`));
+      const request = tx.objectStore(STORE_CHAPTERS).openCursor(IDBKeyRange.bound(prefix, prefix + '\uffff'));
       request.onsuccess = () => {
         const cursor = request.result;
         if (!cursor) return;
-        if (String(cursor.key).startsWith(prefix)) {
-          const chapter = cursor.value as ChapterData;
-          if (chapter?.chapter_id && !chapters.has(chapter.chapter_id)) {
-            chapters.set(chapter.chapter_id, normalizeChapterData(chapter));
-          }
+        const key = String(cursor.key);
+        const record = cursor.value as { value?: ChapterData };
+        if (key.startsWith(prefix) && record.value?.chapter_id && !chapters.has(key)) {
+          chapters.set(key, normalizeChapterData(record.value));
         }
         cursor.continue();
       };
@@ -423,7 +417,29 @@ export async function getCachedChaptersForSeries(
       resolve();
     }
   });
-  return [...chapters.values()];
+  return chapters;
+}
+
+/** Read chapters already cached for a comic and profile without fetching or changing storage. */
+export async function getCachedChaptersForSeries(
+  seriesSlug: string,
+  profileId: string = GUEST_PROFILE_ID
+): Promise<ChapterData[]> {
+  const prefix = normalizeProfileId(profileId) + '::' + seriesSlug.trim().toLowerCase() + '::';
+  return [...(await cachedChaptersByPrefix(prefix)).values()];
+}
+
+/** Read at most the local cache's chapter limit rather than scan every title in the catalogue. */
+export async function getCachedChaptersForProfile(profileId: string): Promise<Map<string, ChapterData[]>> {
+  const prefix = normalizeProfileId(profileId) + '::';
+  const series = new Map<string, ChapterData[]>();
+  for (const [key, chapter] of await cachedChaptersByPrefix(prefix)) {
+    const slug = key.slice(prefix.length).split('::', 1)[0];
+    const chapters = series.get(slug) ?? [];
+    chapters.push(chapter);
+    series.set(slug, chapters);
+  }
+  return series;
 }
 
 export function setCachedChapter(

@@ -20,6 +20,12 @@ fs.mkdirSync('data/processed', { recursive: true });
 fs.writeFileSync('data/processed/library.json', JSON.stringify({ default_series: '', series: [] }));
 fs.writeFileSync('data/dictionary-test.jsonl', JSON.stringify(row) + '\n');
 execFileSync('node_modules/.bin/tsx', ['scripts/build-dictionaries.ts', date, 'data/dictionary-test.jsonl', 'data/dictionaries', 'ja']);
+fs.writeFileSync('data/dictionary-test-fr.jsonl', JSON.stringify({
+  ...row, senses: [{ glosses: ['un jouet qui tourne'] }],
+}) + '\n');
+execFileSync('node_modules/.bin/tsx', [
+  'scripts/build-dictionaries.ts', date, 'data/dictionary-test-fr.jsonl', 'data/dictionaries', 'ja', '--target=fr',
+]);
 
 let aiCalls = 0;
 const pretendGemini = http.createServer((_req, res) => {
@@ -85,6 +91,45 @@ try {
   assert.equal(aiCalls, 0);
   console.log('ok - authenticated lookup and pack download use no Gemini calls');
 
+  const localized = await page.evaluate(async () => {
+    const { getFirebaseAuthHeaders } = await import('/src/firebase.ts');
+    const { installDictionary } = await import('/src/utils/dictionaryClient.ts');
+    const headers = await getFirebaseAuthHeaders();
+    const quota = async () => (await (await fetch('/api/upload/quota', { headers })).json()).quota;
+    const before = await quota();
+    const response = await fetch('/api/translate/word', {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ word: 'こま', written: '独楽', source: 'ja', target: 'fr' }),
+    });
+    await installDictionary('ja', 'fr');
+    return {
+      definition: await response.json(), cache: response.headers.get('X-Cache'),
+      before, after: await quota(),
+    };
+  });
+  assert.equal(localized.definition.translation, 'un jouet qui tourne');
+  assert.deepEqual(localized.definition.dictionary, { snapshot: date, words: ['独楽'], edition: 'fr' });
+  assert.equal(localized.cache, 'DICTIONARY');
+  assert.ok(localized.before);
+  assert.deepEqual(localized.after, localized.before);
+  assert.equal(aiCalls, 0);
+  console.log('ok - preferred-language lookup leaves conversion credits unchanged');
+
+  const missing = await page.evaluate(async () => {
+    const { getFirebaseAuthHeaders } = await import('/src/firebase.ts');
+    const headers = await getFirebaseAuthHeaders();
+    const response = await fetch('/api/translate/word', {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ word: 'こま', written: '独楽', source: 'ja', target: 'de' }),
+    });
+    return { definition: await response.json(), cache: response.headers.get('X-Cache') };
+  });
+  assert.equal(missing.definition.dictionary, undefined);
+  assert.notEqual(missing.cache, 'DICTIONARY');
+  assert.equal(aiCalls, 1);
+
   const contextual = await page.evaluate(async () => {
     const { getFirebaseAuthHeaders } = await import('/src/firebase.ts');
     const headers = await getFirebaseAuthHeaders();
@@ -100,7 +145,7 @@ try {
   });
   assert.equal(contextual.translation, 'the toy spinning in this panel');
   assert.equal(contextual.dictionary, undefined);
-  assert.equal(aiCalls, 1);
+  assert.equal(aiCalls, 2);
 
   // The account button appears before the app has created the reader profile in Firestore.
   const { headers, uid } = await page.evaluate(async () => {
@@ -119,11 +164,11 @@ try {
     const { loadUserIslandPage, upsertCloudIslandItem } = await import('/src/services/firestoreService.ts');
     await upsertCloudIslandItem(uid, {
       id: 'dictionary-example', kind: 'word', kana: 'こま', originalJp: '独楽', romaji: 'koma',
-      translation: definition.translation, dictionary: definition.dictionary, seriesTitle: '', chapterTitle: '',
+      translation: definition.translation, translationLang: 'fr', dictionary: definition.dictionary, seriesTitle: '', chapterTitle: '',
     });
     return (await loadUserIslandPage(uid)).items.find((item) => item.id === 'dictionary-example');
-  }, { definition: online.definition, uid });
-  assert.deepEqual(saved.dictionary, { snapshot: date, words: ['独楽'] });
+  }, { definition: localized.definition, uid });
+  assert.deepEqual(saved.dictionary, { snapshot: date, words: ['独楽'], edition: 'fr' });
   console.log('ok - contextual explanation uses Gemini and saved gloss keeps the Wiktionary credit');
 
   await page.goto(`${site}/app/comics`);
@@ -133,15 +178,21 @@ try {
   const offline = await page.evaluate(async () => {
     const dictionary = window.dictionaryTest;
     const before = await dictionary.lookupDownloadedDictionary('こま', '独楽', 'ja', 'en');
+    const french = await dictionary.lookupDownloadedDictionary('こま', '独楽', 'ja', 'fr');
+    const missing = await dictionary.lookupDownloadedDictionary('こま', '独楽', 'ja', 'de');
     const other = await dictionary.lookupDownloadedDictionary('こま', '駒', 'ja', 'en');
     await dictionary.removeDictionary('ja');
     const after = await dictionary.lookupDownloadedDictionary('こま', '独楽', 'ja', 'en');
-    return { before, other, after };
+    const frenchAfter = await dictionary.lookupDownloadedDictionary('こま', '独楽', 'ja', 'fr');
+    return { before, other, after, french, missing, frenchAfter };
   });
   assert.deepEqual(offline.before, online.definition);
+  assert.deepEqual(offline.french, localized.definition);
+  assert.deepEqual(offline.frenchAfter, localized.definition);
+  assert.equal(offline.missing, null);
   assert.equal(offline.other, null);
   assert.equal(offline.after, null);
-  assert.equal(aiCalls, 1);
+  assert.equal(aiCalls, 2);
   console.log('ok - downloaded pack works across page loads while offline and can be removed');
 } catch (error) {
   console.error(log);

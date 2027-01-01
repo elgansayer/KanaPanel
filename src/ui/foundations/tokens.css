@@ -1,0 +1,127 @@
+/* Shared reader controls. The website overrides its font and dark accent. */
+:root {
+  --ui-font-family: "Plus Jakarta Sans";
+  --ui-font-body: var(--ui-font-family), system-ui, sans-serif;
+  --ui-font-japanese: var(--ui-font-family), "BIZ UDPGothic", "Noto Sans JP", system-ui, sans-serif;
+  --ui-font-code: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --ui-space-small: 0.5rem;
+  --ui-control-inline-padding: 1.25rem;
+  --ui-control-radius: 0.75rem;
+  --ui-control-min-size: 48px;
+  --ui-control-icon-size: 1.25rem;
+  --ui-control-font-size: var(--text-base);
+  --ui-control-font-weight: 700;
+  --ui-control-line-height: 1.25;
+  --ui-focus-width: 3px;
+  --ui-focus-offset: 2px;
+  --ui-reduced-motion-duration: 0.01ms;
+}
+
+:root,
+[data-theme="dark-hc"] {
+  color-scheme: dark;
+  --reader-bg: #000000;
+  --reader-surface: #111111;
+  --reader-surface-elevated: #1a1a1a;
+  --reader-text: #ffffff;
+  --reader-text-muted: #c7c7cc;
+  --reader-word-alt: #78dbff;
+  --reader-word-pink: #ffc0e9;
+  --reader-word-green: #a9ef99;
+  --reader-word-orange: #ffba8c;
+  --reader-word-purple: #c7b4ff;
+  --reader-word-red: #ff9c9c;
+  --reader-word-teal: #8cf1dc;
+  --reader-word-yellow: #fff08d;
+  --reader-word-brown: #ddb391;
+  --reader-word-indigo: #aebcff;
+  --reader-word-grey: #c9c9d2;
+  --reader-accent: #ffffff;
+  --reader-accent-fg: #000000;
+  --reader-border: #333333;
+  --reader-focus: #ffe600;
+  --reader-panel-bg: #0a0a0a;
+  --reader-code-bg: #141414;
+}
+
+[data-theme="yellow-black"] {
+  color-scheme: dark;
+  --reader-bg: #000000;
+  --reader-surface: #0d0d00;
+  --reader-surface-elevated: #1a1800;
+  --reader-text: #ffe600;
+  --reader-text-muted: #e6cf00;
+  --reader-word-alt: #80efff;
+  --reader-word-pink: #ffc0e9;
+  --reader-word-green: #a9ef99;
+  --reader-word-orange: #ffba8c;
+  --reader-word-purple: #c7b4ff;
+  --reader-word-red: #ff9c9c;
+  --reader-word-teal: #8cf1dc;
+  --reader-word-yellow: #fff08d;
+  --reader-word-brown: #ddb391;
+  --reader-word-indigo: #aebcff;
+  --reader-word-grey: #c9c9d2;
+  --reader-accent: #ffe600;
+  --reader-accent-fg: #000000;
+  --reader-border: #5c5200;
+  --reader-focus: #ffffff;
+  --reader-panel-bg: #000000;
+  --reader-code-bg: #121000;
+}
+
+[data-theme="light-hc"] {
+  color-scheme: light;
+  --reader-bg: #ffffff;
+  --reader-surface: #f4f4f5;
+  --reader-surface-elevated: #e4e4e7;
+  --reader-text: #000000;
+  --reader-text-muted: #3f3f46;
+  --reader-word-alt: #00418b;
+  --reader-word-pink: #781251;
+  --reader-word-green: #145128;
+  --reader-word-orange: #713605;
+  --reader-word-purple: #49227e;
+  --reader-word-red: #9a1c26;
+  --reader-word-teal: #005a52;
+  --reader-word-yellow: #615200;
+  --reader-word-brown: #5b4232;
+  --reader-word-indigo: #313478;
+  --reader-word-grey: #4d4e59;
+  --reader-accent: #000000;
+  --reader-accent-fg: #ffffff;
+  --reader-border: #d4d4d8;
+  --reader-focus: #005fcc;
+  --reader-panel-bg: #fafafa;
+  --reader-code-bg: #f4f4f5;
+}
+
+[data-theme="sepia"] {
+  color-scheme: light;
+  --reader-bg: #f5ecd7;
+  --reader-surface: #ebe0c6;
+  --reader-surface-elevated: #e1d3b4;
+  --reader-text: #231a10;
+  --reader-text-muted: #5a4632;
+  --reader-word-alt: #00405d;
+  --reader-word-pink: #781251;
+  --reader-word-green: #0e4420;
+  --reader-word-orange: #5f2a00;
+  --reader-word-purple: #49227e;
+  --reader-word-red: #811822;
+  --reader-word-teal: #004b46;
+  --reader-word-yellow: #564800;
+  --reader-word-brown: #553626;
+  --reader-word-indigo: #282b6d;
+  --reader-word-grey: #454650;
+  --reader-accent: #3d2814;
+  --reader-accent-fg: #fdf8ee;
+  --reader-border: #cbb996;
+  --reader-focus: #7c3f00;
+  --reader-panel-bg: #efe5ce;
+  --reader-code-bg: #e7dac0;
+}
+
+:root, [data-theme] {
+  --reader-word-blue: var(--reader-word-alt);
+}

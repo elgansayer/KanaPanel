@@ -9,12 +9,12 @@ import {
   shouldInsertSpaceBetweenTokens,
   type ResolvedWordToken,
 } from './japaneseLanguage';
-import { ENGLISH, inLatinLetters, isReadersLanguage, JAPANESE, textDirection, usesChineseCharacters, writesWithoutSpaces } from './languages';
+import { ENGLISH, inLatinLetters, isReadersLanguage, JAPANESE, textDirection, usesChineseCharacters, usesLatinLetters, writesWithoutSpaces } from './languages';
 import { lettersShown } from './letters';
 import type { SyncTokenInput } from './speechSync';
 import { pinyinToZhuyin } from './zhuyin';
 
-/** One line of a comic in any language: its words, its pronunciation and its translation. */
+/** One line of a comic in any language, with its words, romanization and translation. */
 
 export interface LineWord extends ResolvedWordToken {
   /** Whether the text has a space after this word. */
@@ -85,19 +85,22 @@ function wordsOf(line: DialogueEntry, language: string): LineWord[] {
   const markedWords = marked?.filter((part) => !part.isPunctuation);
   // Unpaired OCR spaces may delimit phrases. Preserve boundaries backed by matching word readings.
   const paired = sounds.length > 0 && sounds.length === markedWords?.length;
+  // Saved metadata belongs to the printed words only if the surfaces still cover this text.
+  const savedText = line.tokens?.map((token) => token.surface).join(' ');
+  const saved = line.tokens?.filter((token) => token.surface && WORD_CHAR.test(token.surface)) ?? [];
+  const savedParts = unspaced && savedText ? markedParts(text, savedText) : null;
+  // An independently tagged word can be coloured only if it matches a displayed word.
+  // Keep existing word boundaries when they already align with pronunciation.
+  const tagged = !paired && saved.some((token) => token.wordType) && savedParts;
   const preferDictionary = (language === 'th' || usesChineseCharacters(language)) && !paired;
-  const dictionary = unspaced && (!marked || preferDictionary) ? dictionaryParts(text, language) : null;
-  const parts = (preferDictionary ? dictionary ?? marked : marked ?? dictionary) ?? textParts(text, 0);
+  const dictionary = !tagged && unspaced && (!marked || preferDictionary) ? dictionaryParts(text, language) : null;
+  const parts = tagged || (preferDictionary ? dictionary ?? marked : marked ?? dictionary) || textParts(text, 0);
   const spoken = markedWords ?? parts.filter((part) => !part.isPunctuation);
   const byStart = new Map(sounds.length === spoken.length
     ? spoken.map((part, i) => [part.start, { end: part.end, reading: sounds[i] }] as const)
     : []);
-
-  // Saved metadata belongs to the printed words only if the surfaces still cover this text.
-  const savedText = line.tokens?.map((token) => token.surface).join(' ');
-  const saved = line.tokens?.filter((token) => token.surface && WORD_CHAR.test(token.surface)) ?? [];
   const savedWords = savedText?.replace(/\s+/g, '') === text.replace(/\s+/g, '')
-    ? (markedParts(text, savedText) ?? parts).filter((part) => !part.isPunctuation)
+    ? (savedParts ?? parts).filter((part) => !part.isPunctuation)
     : [];
   const savedByStart = new Map(saved.length === savedWords.length && saved.every((token, i) => token.surface === savedWords[i].surface)
     ? savedWords.map((part, i) => [part.start, { end: part.end, token: saved[i] }] as const)
@@ -376,7 +379,7 @@ export function shownLine(line: DialogueEntry, settings: LetterSettings): { word
   // A manual split may leave the new words without a reading. Keep the corrected taps available.
   if (line.word_boundaries) return own;
   // The AI divided the sound in another way than the text, so nobody knows which word is which.
-  const sounds = linePronunciation(line).split(/\s+/).filter(Boolean);
+  const sounds = lineRomanization(line).split(/\s+/).filter(Boolean);
   if (sounds.length === 0) return own;
   return { words: sounds.map((text) => ({ text, isPunctuation: false, spaceAfter: true, word: null })), lang: inLatinLetters(language) };
 }
@@ -393,12 +396,21 @@ export function selectableLine(line: DialogueEntry): { text: string; lang: strin
   return { text: lineText(line, { showOriginalJp: true }), lang, dir: textDirection(lang) };
 }
 
-/** The pronunciation in Latin letters. Empty when it is not known, or when the text has Latin letters already. */
-export function linePronunciation(line: DialogueEntry): string {
+/** Romanization of the whole line, when available. */
+export function lineRomanization(line: DialogueEntry): string {
   const supplied = line.romaji?.trim();
   if (supplied) return supplied;
   if (lineLanguage(line) !== JAPANESE || /\p{Script=Han}/u.test(line.spaced_kana)) return '';
   return kanaToRomaji(line.spaced_kana);
+}
+
+/** The alternate script shown below the large text. Pinyin stays available with Zhuyin. */
+export function alternateLineText(line: DialogueEntry, lang: string, settings: LetterSettings): { text: string; lang: string } | undefined {
+  const language = lineLanguage(line);
+  if (usesLatinLetters(language)) return;
+  if (lang === inLatinLetters(language)) return { text: lineText(line, settings), lang: language };
+  const text = lineRomanization(line);
+  if (text) return { text, lang: inLatinLetters(language) };
 }
 
 export function lineTranslation(line: DialogueEntry, reader: string): string {

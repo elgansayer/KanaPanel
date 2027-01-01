@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { t } from '../i18n/messages';
+import { Button, Status } from '../ui/components';
 
 const SLOW_MS = 10_000;
 
@@ -13,18 +14,18 @@ export const LoadingPanels: React.FC<{ label: string }> = ({ label }) => {
   }, [label]);
   return (
     <div className="px-6 py-16 text-center space-y-4">
-      <div role="status" className="space-y-3" style={{ color: 'var(--reader-text-muted)' }}>
+      <Status className="space-y-3" style={{ color: 'var(--reader-text-muted)' }}>
         <p className="text-lg font-semibold">{label}</p>
         {slow && (
           <p className="text-base leading-relaxed">
             {t("This takes longer than usual. The publisher's site or your connection may be slow.")}
           </p>
         )}
-      </div>
+      </Status>
       {slow && (
-        <button type="button" onClick={() => window.location.reload()} className="button">
+        <Button type="button" onPress={() => window.location.reload()}>
           {t('Load the page again')}
-        </button>
+        </Button>
       )}
     </div>
   );

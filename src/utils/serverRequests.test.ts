@@ -22,10 +22,13 @@ let server: ReturnType<typeof spawn>;
 
 // Pretend Gemini: finds one panel with one bubble, unless the page has the `unreadable` shade of grey, and
 // "translates" lines by putting the reader's language before them.
+let geminiCalls = 0;
 let pagesRead = 0;
 let unreadable = -1;
 let linesAsked: string[][] = [];
+let ocrTranslationFields: boolean[] = [];
 const gemini = http.createServer(async (req, res) => {
+  geminiCalls += 1;
   let body = '';
   for await (const chunk of req) body += chunk;
   res.setHeader('Content-Type', 'application/json');
@@ -48,6 +51,8 @@ const gemini = http.createServer(async (req, res) => {
     return;
   }
   pagesRead += 1;
+  const { response_format } = JSON.parse(body);
+  ocrTranslationFields.push(Object.hasOwn(response_format.schema.properties.dialogues.items.properties, 'translation'));
   answer({
     reading_direction: 'rtl',
     panels: [{ box_2d: [0, 0, 1000, 1000] }],
@@ -74,6 +79,7 @@ before(async () => {
       PORT: String(port),
       NODE_ENV: 'test',
       DISABLE_HMR: 'true',
+      KANAPANEL_BACKGROUND_OCR: '0',
       GEMINI_API_KEY: 'server-test-key-000000000000',
       GOOGLE_GEMINI_BASE_URL: `http://127.0.0.1:${(gemini.address() as AddressInfo).port}`,
       FIREBASE_AUTH_EMULATOR_HOST: 'unused',
@@ -106,11 +112,13 @@ const post = async (route: string, body: unknown, googleId?: string) => {
   });
   return { status: res.status, body: (await res.json()) as Record<string, any> };
 };
-const upload = (files: Array<[string, unknown]>, googleId?: string) => {
+const upload = (files: Array<[string, unknown]>, googleId?: string, replace?: boolean) => {
   const form = new FormData();
   form.append('seriesSlug', 'my-comic');
+  form.append('relativePaths', JSON.stringify(files.map(([name]) => name)));
+  if (replace !== undefined) form.append('replaceChapters', String(replace));
   for (const [name, data] of files) {
-    form.append('files', new Blob([Buffer.isBuffer(data) ? new Uint8Array(data) : JSON.stringify(data)]), name);
+    form.append('files', new Blob([Buffer.isBuffer(data) ? new Uint8Array(data) : JSON.stringify(data)]), name.split('/').at(-1));
   }
   return post('/api/upload/processed', form, googleId);
 };
@@ -131,6 +139,48 @@ test('requests that used to end the server are refused', async () => {
   assert.equal((await upload([[`${'a'.repeat(300)}.json`, chapter([{}])]])).status, 400);
   assert.equal((await upload([['data.json', chapter([{ image_url: 'https://example.com/a.webp' }])]])).status, 200);
   assert.equal((await fetch(`${site}/api/health`)).status, 200, `the server ended:\n${log}`);
+});
+
+test('volume uploads remain separate and an existing chapter cannot be replaced without confirmation', async () => {
+  const chapter = (volume: number, title: string) => ({
+    chapter_id: `chapter_0001_v000${volume}`, chapter_number: 1, title,
+    panels: [{ image_url: 'https://example.com/a.webp' }],
+  });
+  const save = (value: ReturnType<typeof chapter>, replace?: boolean) => upload([[value.chapter_id + '/data.json', value]], 'volume', replace);
+  const first = await save(chapter(1, 'Original'));
+  assert.equal(first.status, 200);
+  const twoVolumes = await save(chapter(2, 'Second volume'));
+  assert.equal(twoVolumes.status, 200);
+  assert.deepEqual(twoVolumes.body.manifest.chapters.map((item: { title: string }) => item.title), ['Original', 'Second volume']);
+  const refused = await save(chapter(1, 'Accidental replacement'));
+  assert.deepEqual([refused.status, refused.body.code], [409, 'CHAPTER_EXISTS']);
+  const replaced = await save(chapter(1, 'Confirmed replacement'), true);
+  assert.equal(replaced.status, 200);
+  assert.deepEqual(replaced.body.manifest.chapters.map((item: { title: string }) => item.title), ['Confirmed replacement', 'Second volume']);
+});
+
+test('the panel cutter accepts large chapters after checking sign-in', async () => {
+  const route = '/api/panels/split-chapter';
+  const panels = Array.from({ length: 2001 }, (_, i) => ({
+    page_number: i + 1,
+    is_panel_cut: true,
+    dialogues: [{ original_jp: '猫'.repeat(100) }],
+  }));
+  const chapter = { panels, useAi: false };
+  const requestBody = JSON.stringify(chapter);
+  assert.ok(Buffer.byteLength(requestBody) > 512 * 1024);
+
+  const anonymous = await fetch(site + route, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: requestBody,
+  });
+  assert.equal(anonymous.status, 401);
+  await anonymous.json();
+
+  const cut = await post(route, chapter);
+  assert.equal(cut.status, 200);
+  assert.deepEqual(cut.body.panels, panels);
 });
 
 test('an account of anything but Google is refused', async () => {
@@ -186,6 +236,97 @@ test('a comic is read into the language of the reader', async () => {
   assert.equal(status, 200, JSON.stringify(body));
   const [line] = body.chapters[0].panels[0].dialogues;
   assert.deepEqual([line.original_jp, line.translation_en, line.translations], ['猫', '', { th: 'Thai cat' }]);
+  const chapterPath = body.chapters[0].data_url;
+  const chapterAsset = await fetch(site + chapterPath, { headers: signedIn('thai') });
+  assert.equal(chapterAsset.status, 200);
+  const chapter = await chapterAsset.json();
+  assert.equal('tag_confidence' in chapter || 'tag_suggestions' in chapter, false);
+});
+
+test('failed confirmed AI replacement preserves the original pages and chapter metadata', async () => {
+  const page = (grey: number) =>
+    sharp({ create: { width: 300, height: 400, channels: 3, background: { r: grey, g: grey, b: grey } } }).webp().toBuffer();
+  const original = await page(228);
+  const chapterId = 'chapter_0001_v0001';
+  const stored = await upload([
+    [`${chapterId}/page_001.webp`, original],
+    [`${chapterId}/data.json`, {
+      chapter_id: chapterId, chapter_number: 1, title: 'Original',
+      panels: [{ image_url: 'page_001.webp', page_number: 1, panel_index: 1 }],
+    }],
+  ], 'replacement');
+  assert.equal(stored.status, 200);
+  const fileAt = async (url: string) => {
+    const result = await fetch(site + url, { headers: signedIn('replacement') });
+    assert.equal(result.status, 200);
+    return Buffer.from(await result.arrayBuffer());
+  };
+  const baseline = await fileAt(stored.body.manifestUrl);
+  const before = await fileAt(stored.body.chapters[0].data_url);
+  const imageUrl = stored.body.chapters[0].panels[0].image_url;
+  assert.deepEqual(await fileAt(imageUrl), original);
+  const form = new FormData();
+  for (const [name, value] of Object.entries({
+    seriesSlug: 'my-comic', englishTitle: 'New title', chapterNumber: '1', volume: '1', replaceChapters: 'true',
+  })) form.set(name, value);
+  form.append('files', new Blob([new Uint8Array(await page(65))]), 'page.webp');
+  unreadable = 65;
+  try {
+    const response = await post('/api/upload/cloud-ocr', form, 'replacement');
+    assert.equal(response.status, 502, JSON.stringify(response.body));
+    assert.deepEqual(await fileAt(stored.body.manifestUrl), baseline);
+    assert.deepEqual(await fileAt(stored.body.chapters[0].data_url), before);
+    assert.deepEqual(await fileAt(imageUrl), original);
+  } finally {
+    unreadable = -1;
+  }
+});
+
+test('a disabled background conversion cannot call the provider or spend a credit', async () => {
+  const reader = 'background-disabled';
+  const headers = signedIn(reader);
+  const read = async (route: string) => {
+    const response = await fetch(site + route, { headers });
+    assert.equal(response.status, 200);
+    return (await response.json()) as Record<string, unknown>;
+  };
+  const before = await read('/api/upload/quota');
+  const background = await read('/api/upload/background');
+  assert.deepEqual([background.enabled, background.quote, background.jobs], [false, null, []]);
+  const requests = geminiCalls;
+  const page = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#376598' } }).png().toBuffer();
+  const form = new FormData();
+  for (const [name, value] of Object.entries({
+    seriesSlug: 'background-disabled', englishTitle: 'Cat', chapterNumber: '1', background: 'true',
+    backgroundQuote: '1', backgroundId: '00000000-0000-4000-8000-000000000040',
+  })) form.append(name, value);
+  form.append('files', new Blob([new Uint8Array(page)], { type: 'image/png' }), 'page.png');
+  const { status, body } = await post('/api/upload/cloud-ocr', form, reader);
+  assert.equal(status, 409);
+  assert.equal(body.code, 'BACKGROUND_UNAVAILABLE');
+  assert.equal(geminiCalls, requests);
+  assert.deepEqual((await read('/api/upload/quota')).quota, before.quota);
+});
+
+test('a deferred upload keeps transcriptions and only calls the translator on demand', async () => {
+  ocrTranslationFields = [];
+  linesAsked = [];
+  const page = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#376598' } }).png().toBuffer();
+  const form = new FormData();
+  for (const [name, value] of Object.entries({
+    seriesSlug: 'deferred-reader', englishTitle: 'Cat', chapterNumber: '1', language: 'th', deferTranslation: 'true',
+  })) form.append(name, value);
+  form.append('files', new Blob([new Uint8Array(page)], { type: 'image/png' }), 'page.png');
+  const { status, body } = await post('/api/upload/cloud-ocr', form, 'deferred');
+  assert.equal(status, 200, JSON.stringify(body));
+  const [line] = body.chapters[0].panels[0].dialogues;
+  assert.deepEqual([line.original_jp, line.translation_en, line.translations], ['猫', '', undefined]);
+  assert.deepEqual(ocrTranslationFields, [false]);
+  assert.deepEqual(linesAsked, []);
+  const translate = () => post('/api/translate/lines', { lines: [line.original_jp], source: 'ja', target: 'th' }, 'deferred');
+  assert.deepEqual((await translate()).body.translations, ['Thai: 猫']);
+  assert.deepEqual((await translate()).body.translations, ['Thai: 猫']);
+  assert.deepEqual(linesAsked, [['猫']]);
 });
 
 test('lines are translated together, each one only once, and never under another line', async () => {

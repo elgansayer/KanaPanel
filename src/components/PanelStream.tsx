@@ -41,6 +41,15 @@ function fitZoom(root: HTMLElement, fit: ReaderSettings['pageFit']): number {
   return pageFitZoom(image, { width: root.clientWidth, height: window.innerHeight }, fit);
 }
 
+/** The first page in view, by the same rule the reader's progress uses. */
+function firstPageInView(root: HTMLElement | null): string | null {
+  if (!root) return null;
+  const article = Array.from(root.querySelectorAll<HTMLElement>('article[data-panel-id]')).find(
+    (el) => el.getBoundingClientRect().bottom > window.innerHeight / 3
+  );
+  return article?.dataset.panelId ?? null;
+}
+
 /**
  * Two pages side by side. The rows are already in visual left-to-right order, so the grid does not
  * follow the direction of the menus; each page keeps its own direction inside.
@@ -59,13 +68,24 @@ export const PanelStream: React.FC<{
   children: React.ReactNode;
   settings: ReaderSettings;
   onChange: (next: ReaderSettings) => void;
-}> = ({ children, settings, onChange }) => {
+  onInteraction: () => void;
+}> = ({ children, settings, onChange, onInteraction }) => {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const firstZoom = useRef(savedPageZoom());
   const zoomRef = useRef(firstZoom.current);
   const fitRef = useRef(settings.pageFit);
   fitRef.current = settings.pageFit;
   const previousFit = useRef(settings.pageFit);
+  const previousLayout = useRef(settings.pageLayout);
+  const placeRef = useRef<string | null>(null);
+  const restoreRef = useRef<string | null>(null);
+
+  // Before a layout or fit change reaches the pages, remember the one that is in view.
+  const visible = firstPageInView(rootRef.current);
+  if (visible) placeRef.current = visible;
+  if (previousFit.current !== settings.pageFit || previousLayout.current !== settings.pageLayout) {
+    restoreRef.current = visible ?? placeRef.current;
+  }
 
   const applyZoom = () => {
     const root = rootRef.current;
@@ -74,25 +94,50 @@ export const PanelStream: React.FC<{
   };
 
   useEffect(() => {
-    if (previousFit.current !== settings.pageFit) {
+    const layoutChanged = previousLayout.current !== settings.pageLayout;
+    const fitChanged = previousFit.current !== settings.pageFit;
+    const keep = restoreRef.current;
+    restoreRef.current = null;
+    if (fitChanged) {
       previousFit.current = settings.pageFit;
       zoomRef.current = 1;
       clearSavedPageZoom();
     }
+    previousLayout.current = settings.pageLayout;
     applyZoom();
+    if ((!layoutChanged && !fitChanged) || !keep) return;
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        const root = rootRef.current;
+        if (!root) return;
+        const escaped =
+          typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+            ? CSS.escape(keep)
+            : keep.replace(/"/g, '\\"');
+        root
+          .querySelector<HTMLElement>(`article[data-panel-id="${escaped}"]`)
+          ?.scrollIntoView({ block: 'start', behavior: 'instant' });
+      });
+    });
   });
 
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
     const onLayout = () => applyZoom();
+    const onScroll = () => {
+      const place = firstPageInView(rootRef.current);
+      if (place) placeRef.current = place;
+    };
     root.addEventListener('load', onLayout, true);
     window.addEventListener('resize', onLayout);
     window.addEventListener('orientationchange', onLayout);
+    window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       root.removeEventListener('load', onLayout, true);
       window.removeEventListener('resize', onLayout);
       window.removeEventListener('orientationchange', onLayout);
+      window.removeEventListener('scroll', onScroll);
     };
   }, []);
 
@@ -140,6 +185,9 @@ export const PanelStream: React.FC<{
     <div
       ref={rootRef}
       data-testid="panel-stream"
+      onPointerDownCapture={onInteraction}
+      onWheelCapture={onInteraction}
+      onKeyDownCapture={onInteraction}
       className="w-full space-y-8 sm:space-y-10"
       style={{ '--page-zoom': firstZoom.current } as React.CSSProperties}
     >

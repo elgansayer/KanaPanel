@@ -5,8 +5,9 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { chromium } from 'playwright-core';
 import { enlargeText, fits } from './largeText.mjs';
+import { ephemeralTestPort, startedTestServer } from './serverPort.mjs';
 
-const PORT = 3062;
+const PORT = await ephemeralTestPort();
 const site = `http://127.0.0.1:${PORT}`;
 const languages = (process.env.MENUS ?? 'th,ar,bn').split(',').filter(Boolean);
 const step = (text) => console.log(`ok - ${text}`);
@@ -25,7 +26,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/
 
 /** Words that stay as they are in every language. */
 const NAMES =
-  /kanapanel\.com|KanaPanel|Google( Play| Sheets| Colab)?|Colab|Linux|Gemini|OpenAI|ElevenLabs|Azure|Claude|Ollama|LM Studio|VOICEVOX|AivisSpeech|Anki(Droid)?|Tailscale|GitHub|PostHog|Android|Python|Chrome|Safari|Shima Sanpo|Renshuu( Islands)?|Test Reader|Excel|(Shonen )?Jump\+|Kiyohiko Azuma|yotsuba|BIZ UDPGothic|Noto Sans( JP)?|Kore|Zephyr|Puck|Charon|Fenrir|DELETE|Mokuro|HTTPS(?!:)|\d+px|\S+\.(?:py|txt|md|json|webp|kanapanel\.zip)|chapter_XXXX|https?:\S+|\S+@\S+|(?<![a-z])(PDF|ZIP|CBZ|EPUB|CSV|TSV|JSON|WebP|PNG|JPE?G|OCR|TTS|AI|API|URL|USD|MB|PC|UD|EU|Aa)(?![a-z])/gi;
+  /kanapanel\.com|KanaPanel|Google( Play| Sheets| Colab)?|Colab|Linux|Gemini|OpenAI|ElevenLabs|Azure|Claude|Ollama|LM Studio|VOICEVOX|AivisSpeech|Anki(Droid)?|Tailscale|GitHub|PostHog|Android|Python|Chrome|Safari|Shima Sanpo|Renshuu( Islands)?|Test Reader|Excel|(Shonen )?Jump\+|Kiyohiko Azuma|yotsuba|BIZ UDPGothic|Noto Sans( JP)?|Kore|Zephyr|Puck|Charon|Fenrir|DELETE|Mokuro|HTTPS(?!:)|\d+px|\S+\.(?:py|txt|md|json|webp|kanapanel\.zip)|chapter_XXXX|https?:\S+|\S+@\S+|(?<![a-z])(PDF|ZIP|CBZ|EPUB|CSV|TSV|JSON|WebP|PNG|JPE?G|OCR|TTS|IPA|AI|API|URL|USD|MB|PC|UD|EU|Aa)(?![a-z])/gi;
 
 const problems = [];
 
@@ -237,6 +238,15 @@ async function walk(language) {
   for (const page of ['text', 'colours', 'panels', 'voice', 'improve', 'translation']) {
     await inWindow(`options-${page}`).click();
     await look(`options-${page}`);
+    if (page === 'text') {
+      const textOptions = tab.getByRole('dialog');
+      await textOptions.getByRole('button', { name: messages['Colour by word type'], exact: true }).click();
+      await textOptions.getByText(messages['Word type colours'], { exact: true }).click();
+      await textOptions.getByRole('combobox', { name: messages.Noun, exact: true }).selectOption('green');
+      await look('options-word-types');
+      await textOptions.getByRole('group', { name: messages['Word boundaries'], exact: true })
+        .getByRole('button', { name: messages.Off, exact: true }).click();
+    }
     if (page !== 'translation') await inWindow('options-back').click();
   }
   await inWindow('options-back').click();
@@ -306,16 +316,40 @@ async function changeLetters() {
         for (const [group, name] of [['Kana reading', 'Above kanji'], ['Word spacing', 'Wide'], ['Word boundaries', 'Underline']]) {
           await options.getByRole('group', { name: group }).getByRole('button', { name, exact: true }).press('Enter');
         }
-        await options.getByRole('slider', { name: 'Pronunciation size' }).fill('31');
+        await options.getByRole('slider', { name: 'Reading aid text size' }).fill('31');
+        await options.getByRole('slider', { name: 'Pitch line thickness' }).fill('5');
+        const romanization = options.getByTestId('show-showRomaji');
+        assert.equal(await romanization.innerText(), 'Rōmaji');
+        assert.equal(await romanization.getAttribute('aria-checked'), 'false');
+        await options.getByTestId('show-showPronunciationGuide').click();
+        await options.getByTestId('show-wordRomaji').click();
         await tab.keyboard.press('Escape');
         await tab.keyboard.press('Escape');
         const rain = line.locator('button').filter({ has: tab.locator('ruby') });
         assert.equal(await rain.locator('rt').innerText(), 'あめ');
         assert.equal(await rain.locator('rt').evaluate(el => getComputedStyle(el).fontSize), '31px');
         assert.equal(await rain.evaluate(el => getComputedStyle(el).textDecorationLine), 'underline');
+        const pitch = tab.getByTestId('pronunciation-guide-inline').locator('polyline').first();
+        assert.equal(await pitch.getAttribute('stroke-width'), '5');
+        assert.equal(await tab.getByTestId('dialogue-romaji').count(), 0);
         await rain.tap();
         await tab.getByTestId('inspect-kana').waitFor();
+        await tab.getByTestId('pronunciation-guide').getByText('Tokyo pitch accent', { exact: true }).waitFor();
+        assert.equal(await tab.getByTestId('inspect-romaji').count(), 0);
         await tab.keyboard.press('Escape');
+      }
+      if (comic === 'zh-Hans' && letters === 'zhuyin') {
+        await tab.getByRole('button', { name: 'Options', exact: true }).first().click();
+        const options = tab.getByRole('dialog');
+        await options.getByTestId('options-text').click();
+        const pinyin = options.getByTestId('show-showRomaji');
+        assert.equal(await pinyin.innerText(), 'Pinyin');
+        await pinyin.click();
+        await tab.keyboard.press('Escape');
+        await tab.keyboard.press('Escape');
+        const aid = tab.getByTestId('dialogue-romaji').first();
+        assert.equal(await aid.getAttribute('lang'), 'zh-Latn');
+        assert.equal(await aid.innerText(), 'ā, xiàyǔ le');
       }
       await line.scrollIntoViewIfNeeded();
       await fits(tab, `letters-${lang}`);
@@ -388,11 +422,7 @@ async function changeLanguage(tab, inWindow, language) {
 }
 
 try {
-  for (let i = 0; ; i += 1) {
-    if (await fetch(`${site}/api/health`).then((r) => r.ok, () => false)) break;
-    assert.ok(i < 60, `the server did not start:\n${serverLog}`);
-    await new Promise((r) => setTimeout(r, 500));
-  }
+  await startedTestServer(site, PORT, server, () => serverLog);
   const waiting = [...languages];
   await Promise.all([
     changeLetters(),
@@ -405,9 +435,14 @@ try {
   step('no English is left, and everything fits with 200% text');
 } catch (err) {
   console.error([...new Set(problems)].join('\n'));
+  console.error(serverLog.slice(-2500));
   for (const tab of browser.contexts().flatMap((c) => c.pages())) console.error(tab.url(), (await tab.locator('body').innerText()).slice(0, 400));
   throw err;
 } finally {
   await browser.close();
-  process.kill(-server.pid);
+  try {
+    process.kill(-server.pid);
+  } catch (error) {
+    if (error.code !== 'ESRCH') throw error;
+  }
 }

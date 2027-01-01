@@ -492,8 +492,9 @@ try {
     const picker = tab.getByTestId('comic-language-picker');
     await picker.waitFor({ state: 'attached' });
     if (!(await picker.isVisible())) await tab.getByTestId('comic-filter-toggle').click();
-    await picker.selectOption('*');
+    if (await picker.locator('option[value="*"]').count()) await picker.selectOption('*');
     await picker.selectOption('ja');
+    await tab.getByRole('searchbox', { name: 'Search comics by title, author or publisher' }).fill('Where Is My Hat?');
     await openGalleryComic(tab, 'free-lost-hat-ja');
     const nav = footerNav(tab);
     await nav.scrollIntoViewIfNeeded();
