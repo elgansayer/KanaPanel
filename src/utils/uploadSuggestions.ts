@@ -11,5 +11,5 @@ export function suggestComicMetadata(filename: string): { title: string; author:
   const bracketedCredit = stem.match(/^\[([^\]]{2,60})\]\s+(.+)$/);
   const title = (bracketedCredit?.[2] || stem).trim();
 
-  return { title: title || 'Untitled comic', author: bracketedCredit?.[1].trim() || '' };
+  return { title, author: bracketedCredit?.[1].trim() || '' };
 }

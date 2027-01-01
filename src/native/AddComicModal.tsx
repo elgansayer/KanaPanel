@@ -287,6 +287,10 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     const mokuroFiles = picked.filter((file) => /\.mokuro$/i.test(file.name));
     const archive = archives[0];
     const mokuro = mokuroFiles[0];
+    if (mokuroFiles.length > 0 && archives.length === 0) {
+      void pickMokuro(picked);
+      return;
+    }
     if (archive || mokuro) {
       if (archives.length > 1 || mokuroFiles.length > 1 || !archive || picked.length !== archives.length + mokuroFiles.length) {
         setFiles([]);
@@ -312,8 +316,14 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     if (pdfs.length > 0) setMethod('ai');
     else if (reading === 'processed') setMethod('plain');
     const selected = pdfs.length > 0 ? pdfs : sortPages(images);
+    const replacingPdf = files.some((file) => /\.pdf$/i.test(file.name));
+    if (pdfs.length === 0 && replacingPdf) setMethod('plain');
     setFiles(selected);
-    if (selected.length > 0 && autoTitleRef.current) setTitle(suggestComicMetadata(selected[0].name).title);
+    if (selected.length > 0) {
+      const suggestion = suggestComicMetadata(selected[0].name);
+      if (autoTitleRef.current) setTitle(suggestion.title);
+      if (autoAuthorRef.current && suggestion.author) setAuthor(suggestion.author);
+    }
   };
 
   const episode = tonariEpisode(link);
@@ -625,7 +635,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
             <button
               ref={files.length || processed || mokuro ? showMessage : undefined}
               type="button"
-              disabled={busy || noneLeft}
+              disabled={busy}
               onClick={() => inputRef.current?.click()}
               className="w-full min-h-[52px] px-4 rounded-xl border-2 border-dashed font-bold text-base inline-flex items-center justify-center gap-2 disabled:opacity-50"
               style={fieldStyle}
@@ -642,9 +652,12 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
                   : t('Choose comic files')}
             </button>
             {pdfNote && (
-              <p ref={showMessage} role="status" className="text-base font-bold">
-                {t('A PDF needs AI, so “Read with AI” is now chosen.')}
-              </p>
+              <div ref={showMessage} role="status" className="space-y-1 text-base">
+                <p className="font-bold">{t('A PDF needs AI, so “Read with AI” is now chosen.')}</p>
+                <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
+                  {t('Finds the words and translates them into this language: {language}. The pages go to KanaPanel and Google Gemini.', { language: menuLanguageName(readerLanguage) })}
+                </p>
+              </div>
             )}
             {method === 'mokuro' && mokuro && (
               <div ref={showMessage} data-testid="mokuro-preview" className="rounded-xl border p-3 space-y-2 text-sm" style={fieldStyle}>
