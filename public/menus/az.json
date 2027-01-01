@@ -910,7 +910,7 @@
  "Recording…": "Yazılır…",
  "Waiting for microphone permission…": "Mikrofon icazəsi gözlənilir…",
  "Your recorded pronunciation": "Yazılmış tələffüzünüz",
- "Check my pronunciation": "Tələffüzümü yoxla",
+ "Microphone recording is unavailable here.": "Burada mikrofonla səs yazmaq mümkün deyil.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Yazınızı nümunə ilə müqayisə edin. Tonun harada aşağı düşdüyünü dinləyin.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Yazınızı nümunə ilə müqayisə edin. Hər hecada tonun necə dəyişdiyini dinləyin.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Yazınızı nümunə ilə müqayisə edin. Hansı hecaların fərqləndiyini dinləyin.",

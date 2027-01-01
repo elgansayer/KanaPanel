@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import type { ReaderSettings } from '../types/reader';
 import { pageFitZoom, type Size } from '../utils/panelFit';
+import { pagePanStep } from '../utils/pageScroll';
 import { clampZoom, MAX_ZOOM, MIN_ZOOM } from '../utils/readerState';
 import { usePinch } from '../utils/usePinch';
 import { t } from '../i18n/messages';
@@ -51,6 +52,12 @@ function firstPageInView(root: HTMLElement | null): string | null {
   return article?.dataset.panelId ?? null;
 }
 
+function pageArticle(root: HTMLElement, panelId: string): HTMLElement | null {
+  const escaped =
+    typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(panelId) : panelId.replace(/"/g, '\\"');
+  return root.querySelector<HTMLElement>(`article[data-panel-id="${escaped}"]`);
+}
+
 /**
  * Two pages side by side. The rows are already in visual left-to-right order, so the grid does not
  * follow the direction of the menus; each page keeps its own direction inside.
@@ -80,6 +87,7 @@ export const PanelStream: React.FC<{
   const previousLayout = useRef(settings.pageLayout);
   const placeRef = useRef<string | null>(null);
   const restoreRef = useRef<string | null>(null);
+  const restoreFrame = useRef<number | null>(null);
 
   // Before a layout or fit change reaches the pages, remember the one that is in view.
   const visible = firstPageInView(rootRef.current);
@@ -92,6 +100,27 @@ export const PanelStream: React.FC<{
     const root = rootRef.current;
     if (!root) return;
     root.style.setProperty('--page-zoom', String(fitZoom(root, fitRef.current) * zoomRef.current));
+  };
+
+  /** After the window turns or changes size, put the page being read back in view. */
+  const scheduleRestore = (panelId: string) => {
+    placeRef.current = panelId;
+    if (restoreFrame.current !== null) window.cancelAnimationFrame(restoreFrame.current);
+    restoreFrame.current = window.requestAnimationFrame(() => {
+      restoreFrame.current = null;
+      const root = rootRef.current;
+      if (!root || firstPageInView(root) === panelId) return;
+      pageArticle(root, panelId)?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    });
+  };
+
+  const refreshZoom = () => {
+    const root = rootRef.current;
+    if (!root) return;
+    // The place from before the window changed: reading it now would use the new width with the old zoom.
+    const keep = placeRef.current ?? firstPageInView(root);
+    applyZoom();
+    if (keep) scheduleRestore(keep);
   };
 
   useEffect(() => {
@@ -111,13 +140,8 @@ export const PanelStream: React.FC<{
       window.requestAnimationFrame(() => {
         const root = rootRef.current;
         if (!root) return;
-        const escaped =
-          typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
-            ? CSS.escape(keep)
-            : keep.replace(/"/g, '\\"');
-        root
-          .querySelector<HTMLElement>(`article[data-panel-id="${escaped}"]`)
-          ?.scrollIntoView({ block: 'start', behavior: 'instant' });
+        placeRef.current = keep;
+        pageArticle(root, keep)?.scrollIntoView({ block: 'start', behavior: 'instant' });
       });
     });
   });
@@ -125,7 +149,8 @@ export const PanelStream: React.FC<{
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    const onLayout = () => applyZoom();
+    placeRef.current = firstPageInView(root) ?? placeRef.current;
+    const onLayout = () => refreshZoom();
     const onScroll = () => {
       const place = firstPageInView(rootRef.current);
       if (place) placeRef.current = place;
@@ -139,7 +164,42 @@ export const PanelStream: React.FC<{
       window.removeEventListener('resize', onLayout);
       window.removeEventListener('orientationchange', onLayout);
       window.removeEventListener('scroll', onScroll);
+      if (restoreFrame.current !== null) window.cancelAnimationFrame(restoreFrame.current);
     };
+  }, []);
+
+  // Page Down and Page Up pan across a zoomed page sideways before the document moves on.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key !== 'PageDown' && event.key !== 'PageUp') return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+      const root = rootRef.current;
+      if (!root) return;
+      const visible = firstPageInView(root);
+      const article = visible ? pageArticle(root, visible) : null;
+      if (!article) return;
+      const row = article.closest<HTMLElement>('[data-testid="page-spread"]') ?? article;
+      let moved = false;
+      for (const slide of Array.from(row.querySelectorAll<HTMLElement>('[data-page-slide]'))) {
+        const step = pagePanStep(
+          {
+            scrollLeft: slide.scrollLeft,
+            clientWidth: slide.clientWidth,
+            scrollWidth: slide.scrollWidth,
+            direction: slide.getAttribute('dir') === 'rtl' ? 'rtl' : 'ltr',
+          },
+          event.key === 'PageDown'
+        );
+        if (step === null) continue;
+        slide.scrollLeft += step;
+        moved = true;
+      }
+      if (moved) event.preventDefault();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   const chooseFit = (fit: ReaderSettings['pageFit']) => {

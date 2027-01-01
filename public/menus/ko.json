@@ -899,7 +899,7 @@
  "Recording…": "녹음 중…",
  "Waiting for microphone permission…": "마이크 권한 허용을 기다리는 중…",
  "Your recorded pronunciation": "녹음된 내 발음",
- "Check my pronunciation": "내 발음 확인",
+ "Microphone recording is unavailable here.": "여기서는 마이크로 녹음할 수 없습니다.",
  "Compare your recording with the example. Listen for where the pitch drops.": "녹음한 발음을 예시와 비교해 보세요. 음높이가 어디서 낮아지는지 들어보세요.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "녹음한 발음을 예시와 비교해 보세요. 각 음절의 성조 변화를 들어보세요.",
  "Compare your recording with the example. Listen for which syllables stand out.": "녹음한 발음을 예시와 비교해 보세요. 어떤 음절이 강조되는지 들어보세요.",

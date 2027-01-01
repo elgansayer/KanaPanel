@@ -18,8 +18,9 @@ import { msg, plural, t } from '../i18n/messages';
 import { downloadComic } from '../native/downloadComic';
 import { FolderImport, ImportPreview, ImportQueueList, ImportRecoveryNotice, useImportDuplicateReview, useImportDrop } from './ImportReview';
 import { useImportQueue, type ImportItem } from './useImportQueue';
+import { hasInvalidPublication } from '../utils/identificationEdits';
 import { COMIC_FILE_ACCEPT, importChapterNumber, importLibraryEntries } from '../utils/importQueue';
-import { importCoverPage, importPageFiles, isUnprocessedImport, withPreparedComicImport } from '../utils/prepareComicImport';
+import { conversionFiles, importCoverPage, importPageFiles, isUnprocessedImport, withPreparedComicImport } from '../utils/prepareComicImport';
 import { applyDuplicateChoice, importBaseSlug, renumberImportedComic, requireImportDetails, saveDeviceImport, validateImportPages } from '../native/saveComicImport';
 import { comicSlug } from '../native/comicImport';
 import { findOwnedComicFingerprints, loadOwnComicDetails } from '../services/firestoreService';
@@ -142,6 +143,8 @@ export function UploadPipelineModal({
   const libraryEntries = useMemo(() => importLibraryEntries(reviewLibrary), [reviewLibrary]);
   const queue = useImportQueue(libraryEntries, profileUid ?? GUEST_PROFILE_ID);
   const [quota, setQuota] = useState<CloudQuotaStatus | null>(null);
+  const quotaRequest = useRef(0);
+  const quotaRevision = useRef(0);
   const [packs, setPacks] = useState<CreditPackInfo[]>(DEFAULT_CREDIT_PACKS);
   const [stripeEnabled, setStripeEnabled] = useState(false);
   const [monthlyPlan, setMonthlyPlan] = useState<MonthlyPlanInfo | null>(null);
@@ -239,8 +242,11 @@ export function UploadPipelineModal({
   }, []);
 
   const fetchQuota = useCallback(async (signal?: AbortSignal) => {
+    const request = ++quotaRequest.current;
+    const revision = quotaRevision.current;
     if (!isSignedIn || !profileUid) {
       setQuota(null);
+      setLoadingQuota(false);
       return;
     }
     setLoadingQuota(true);
@@ -260,7 +266,8 @@ export function UploadPipelineModal({
           tips?: number[];
         };
         assertFirebaseAccount(profileUid, signal);
-        if (data.quota) setQuota(data.quota);
+        if (request !== quotaRequest.current) return;
+        if (data.quota && revision === quotaRevision.current) setQuota(data.quota);
         if (Array.isArray(data.packs) && data.packs.length > 0) setPacks(data.packs);
         setStripeEnabled(Boolean(data.billingProviders?.stripeEnabled));
         setMonthlyPlan(data.monthlyPlan ?? null);
@@ -269,9 +276,15 @@ export function UploadPipelineModal({
     } catch {
       // Keep defaults on transient offline state
     } finally {
-      if (!signal?.aborted) setLoadingQuota(false);
+      if (request === quotaRequest.current && !signal?.aborted) setLoadingQuota(false);
     }
   }, [isSignedIn, profileUid]);
+
+  function applyConversionQuota(balance: CloudQuotaStatus) {
+    quotaRevision.current += 1;
+    setQuota(balance);
+    setLoadingQuota(false);
+  }
 
   const returnedBackgroundCredits = background?.jobs.filter(({ phase }) => phase === 'failed').map(({ id }) => id).join(',') || '';
   useEffect(() => {
@@ -454,13 +467,17 @@ export function UploadPipelineModal({
           form.append('chapterNumber', String(chapterNumber));
           if (volume) form.append('volume', String(volume));
           form.append('chapterTitle', `Chapter ${chapterNumber}`);
-          for (const file of item.kind === 'pages' ? importPageFiles(item) : item.files) form.append('files', file, file.name);
+          for (const file of conversionFiles(item)) form.append('files', file, file.name);
         } else if (ocr) {
           const pages = importPageFiles(item);
           localOcr.setStatusMessage(t('Reading pages on this device. The page images stay here during recognition. Files: {count}', { count: pages.length }));
           const { chapter, imagePaths } = await recognizeImportPages(pages, {
             ...ocr, readerLanguage, chapterNumber, volume, signal, uid: profileUid,
-            setStatusMessage: localOcr.setStatusMessage, preview: localOcr.setPreview, setProgress, setQuota,
+            setStatusMessage: localOcr.setStatusMessage, preview: localOcr.setPreview, setProgress,
+            setQuota: (balance) => {
+              assertFirebaseAccount(profileUid, signal);
+              applyConversionQuota(balance);
+            },
           });
           const comic: PreparedComic = {
             slug, title: cleanTitle, author, sourceUrl, chapters: [chapter],
@@ -507,7 +524,7 @@ export function UploadPipelineModal({
       }
       throw new Error(refusal || payload.error || t('Upload failed.'));
     }
-    if (payload.quota) setQuota(payload.quota as CloudQuotaStatus);
+    if (payload.quota) applyConversionQuota(payload.quota as CloudQuotaStatus);
     if (response.status === 409 && payload.code === 'UPLOAD_EXISTS' && item.declaredSlug === slug && !item.ai && !item.appendToExisting) {
       await queue.markAttempt(item.id, kind, false);
       throw new Error(t('Choose how to handle this duplicate.'));
@@ -741,7 +758,7 @@ export function UploadPipelineModal({
   const approvedBackground = canUseBackground && backgroundChoice && backgroundChoice.id === active?.id && backgroundChoice.quote === background?.quote
     ? backgroundChoice.quote : undefined;
   useEffect(() => { setAiConsent(null); setBackgroundChoice(undefined); setLocalSaveConsent(undefined); }, [active?.id, active?.ai, profileId, ownKey]);
-  const maySubmit = Boolean(active?.state === 'ready' && !queue.paused && !identifying && !uploading &&
+  const maySubmit = Boolean(active?.state === 'ready' && !queue.paused && !identifying && !uploading && !hasInvalidPublication(active.publicationDraft) &&
     active.details?.metadata.title?.trim() && !duplicateWarnings.has(active.id) &&
     (localMode === 'plain' || localOcr.options.ocrLanguage && (!localSmart || isSignedIn && online && localSaveConsent === active.operationToken)) &&
     (!active.ai || isSignedIn && online && (!cloudCreditsExhausted || canRecoverAi(active) || approvedBackground === 0) &&

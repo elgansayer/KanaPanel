@@ -910,7 +910,7 @@
  "Recording…": "Жазылуда…",
  "Waiting for microphone permission…": "Микрофонға рұқсат күтілуде…",
  "Your recorded pronunciation": "Жазылған дыбысталуыңыз",
- "Check my pronunciation": "Дыбысталуымды тексеру",
+ "Microphone recording is unavailable here.": "Мұнда микрофон арқылы дыбыс жазу мүмкін емес.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Жазбаңызды үлгімен салыстырыңыз. Дауыс ырғағының қай жерде төмендейтінін тыңдаңыз.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Жазбаңызды үлгімен салыстырыңыз. Әр буында дауыс ырғағының қалай өзгеретінін тыңдаңыз.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Жазбаңызды үлгімен салыстырыңыз. Қай буындарға басымдық берілгенін тыңдаңыз.",

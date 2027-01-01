@@ -1,5 +1,5 @@
 import type { ChapterData, LanguageIslandItem } from '../types/reader';
-import type { DictionaryAttribution } from './dictionary';
+import { normalizeDictionaryWord, type DictionaryAttribution } from './dictionary';
 import { lineLanguage, lineWords } from './comicLine';
 import { ENGLISH, JAPANESE } from './languages';
 
@@ -54,6 +54,12 @@ const pairPrefix = (source: string, target: string): string =>
 export function wordCacheKey(word: string, source: string, target: string): string {
   const key = normalizeWordCacheKey(word);
   return key && pairPrefix(source, target) + key;
+}
+
+/** Saved dictionary definitions match the printed spelling and the exact language pair. */
+export function savedDictionaryWordKey(word: string, source: string, target: string): string {
+  const printed = normalizeDictionaryWord(word);
+  return printed && JSON.stringify([source, target, printed]);
 }
 
 /** Where the translation of a whole line is kept. Punctuation stays, because it changes a sentence. */
@@ -182,13 +188,17 @@ export function harvestIslandWordGlosses(
     const translation = (item.translation || '').trim();
     if (!translation) continue;
     const language = item.lang || JAPANESE;
-    const key = wordCacheKey(item.kana || item.originalJp || '', language, item.translationLang || ENGLISH);
+    const reader = item.translationLang || ENGLISH;
+    const key = item.dictionary
+      ? savedDictionaryWordKey(item.originalJp || item.kana, language, reader)
+      : wordCacheKey(item.kana || item.originalJp || '', language, reader);
     if (!key || seen.has(key)) continue;
     const reading = language === JAPANESE ? '' : item.romaji.trim();
     seen.set(key, {
       translation,
       kanji: language === JAPANESE ? (item.originalJp || '').trim() : '',
       ...(reading && { reading }),
+      ...(item.dictionary && { dictionary: item.dictionary }),
     });
   }
   return Array.from(seen.entries()).map(([key, entry]) => ({ key, entry }));
@@ -263,6 +273,7 @@ export function serializeBoundedWordCache(
         kanji: typeof value.kanji === 'string' ? value.kanji.trim().slice(0, 80) : '',
         ...(typeof value.reading === 'string' && value.reading && { reading: value.reading.trim().slice(0, 80) }),
         ...(value.googleTranslate && { googleTranslate: true }),
+        ...(value.dictionary && { dictionary: value.dictionary }),
       };
     }
   }

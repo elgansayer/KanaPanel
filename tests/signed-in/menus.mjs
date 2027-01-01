@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
-import { enlargeText, fits } from './largeText.mjs';
+import { enlargeText, fits, openWholePage } from './largeText.mjs';
 import { waitForSavedAccountSettings } from './accountSettings.mjs';
 import { ephemeralTestPort, startedTestServer } from './serverPort.mjs';
 
@@ -133,6 +133,13 @@ async function walk(language) {
   await enlargeText(tab);
   await look('my-comics');
   if (language === 'th' || language === 'ar') {
+    const slug = `free-hungry-cat-${language}`;
+    const path = `/gallery/${slug}/chapter.json`;
+    const localChapter = JSON.parse(fs.readFileSync(`public${path}`, 'utf8'));
+    const unboxed = localChapter.panels.at(-1).dialogues[0];
+    delete unboxed.bbox;
+    delete unboxed.page_bbox;
+    await tab.route(`**${path}`, (route) => route.fulfill({ json: localChapter }));
     await tab.getByTestId('comic-filter-toggle').click();
     await tab.getByTestId('comic-language-picker').selectOption('*');
     await tab.getByTestId('comic-language-picker').selectOption(language);
@@ -146,6 +153,24 @@ async function walk(language) {
     assert.ok(((await guide.locator('figure img').getAttribute('alt')) ?? '').length > 10);
     await look('gallery-guide');
     await tab.getByTestId('gallery-guide-read').click();
+    await tab.getByTestId('dialogue-text').first().waitFor();
+    await openWholePage(tab);
+    const bubble = tab.getByTestId('whole-page-bubble-1');
+    await bubble.tap();
+    assert.equal(await bubble.getAttribute('aria-pressed'), 'true');
+    const dialogue = tab.getByTestId('whole-page-dialogue-text');
+    await dialogue.waitFor();
+    assert.equal(await dialogue.getAttribute('lang'), language);
+    assert.equal(await dialogue.getAttribute('dir'), language === 'ar' ? 'rtl' : 'ltr');
+    await look('whole-page-bubble');
+    await tab.getByTestId('whole-page-dismiss-btn').tap();
+    await dialogue.waitFor({ state: 'hidden' });
+    await tab.getByTestId('whole-page-transcript-toggle').tap();
+    await tab.getByTestId('whole-page-transcript').getByText(unboxed.original_jp, { exact: true }).waitFor();
+    await look('whole-page-transcript');
+    step(`${language}: whole-page bubbles and unboxed dialogue work by touch`);
+    await tab.getByTestId('reader-mode-switch').tap();
+    await tab.getByTestId('reader-mode-switch').tap();
     await tab.getByTestId('dialogue-text').first().waitFor();
     await tab.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
     await tab.getByTestId('open-upload-pipeline-btn').waitFor();

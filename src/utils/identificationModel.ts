@@ -63,11 +63,12 @@ export function setEvidence(
   fields: ComicIdentificationMetadata,
   source: IdentificationSource,
   confidence: number,
+  provider?: string,
 ): void {
   for (const field of Object.keys(compactMetadata(fields)) as (keyof ComicIdentificationMetadata)[]) {
     if ((target.provenance[field]?.confidence ?? -1) >= confidence) continue;
     Object.assign(target.metadata, { [field]: fields[field] });
-    target.provenance[field] = { source, confidence };
+    target.provenance[field] = { source, confidence, ...(provider && { provider }) };
   }
 }
 

@@ -188,7 +188,7 @@ export function PronunciationGuide({
       <div data-testid="pronunciation-guide-inline" className="min-w-0 max-w-full leading-tight" style={{ fontSize: size }}>
         <Diagram lang={lang} kind={guide.kind} pattern={pattern} stroke={weight} compact />
         {guide.source && (
-          <a className="text-[0.7em] underline" href={guide.source.href} target="_blank" rel="noreferrer">
+          <a className="text-[0.7em] underline" href={guide.source.href} target="_blank" rel="noreferrer" lang="en" dir="ltr">
             {guide.source.name}
           </a>
         )}
@@ -219,9 +219,9 @@ export function PronunciationGuide({
           )}
           {guide.source && (
             <p className="text-[0.8em]">
-              <a className="underline" href={guide.source.href} target="_blank" rel="noreferrer">{guide.source.name}</a>
+              <a className="underline" href={guide.source.href} target="_blank" rel="noreferrer" lang="en" dir="ltr">{guide.source.name}</a>
               {' · '}
-              <a className="underline" href={guide.source.licenseUrl} target="_blank" rel="noreferrer">{guide.source.license}</a>
+              <a className="underline" href={guide.source.licenseUrl} target="_blank" rel="noreferrer" lang="en" dir="ltr">{guide.source.license}</a>
             </p>
           )}
           {!!guide.comparisons?.length && (

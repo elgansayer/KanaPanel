@@ -916,7 +916,7 @@
  "Recording…": "Grabando…",
  "Waiting for microphone permission…": "Esperando permiso del micrófono…",
  "Your recorded pronunciation": "Tu pronunciación grabada",
- "Check my pronunciation": "Comprobar mi pronunciación",
+ "Microphone recording is unavailable here.": "Aquí no se puede grabar audio con el micrófono.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Compara tu grabación con el ejemplo. Fíjate en dónde baja el tono.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Compara tu grabación con el ejemplo. Fíjate en cómo varía el tono en cada sílaba.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Compara tu grabación con el ejemplo. Fíjate en qué sílabas destacan más.",

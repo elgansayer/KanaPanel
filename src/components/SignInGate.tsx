@@ -22,13 +22,15 @@ function sessionAgeMs(uid: string): number {
 }
 
 /** Gets the cookie that lets this browser load comic images. Returns why the server refused, if it did. */
-async function startSession(user: User): Promise<string | null> {
+async function startSession(user: User, signal: AbortSignal): Promise<string | null> {
   let res: Response;
   try {
-    res = await fetch(resolveApiUrl('/api/session'), { method: 'POST', headers: await getFirebaseAuthHeaders() });
+    const headers = await getFirebaseAuthHeaders(user.uid, signal);
+    res = await fetch(resolveApiUrl('/api/session'), { method: 'POST', headers, signal });
   } catch {
     return null; // Offline: comics saved on this device still open
   }
+  if (signal.aborted || auth.currentUser !== user) return null;
   if (res.ok) {
     window.localStorage.setItem(SESSION_STORAGE_KEY, `${user.uid}:${Date.now()}`);
     return null;
@@ -37,11 +39,11 @@ async function startSession(user: User): Promise<string | null> {
 }
 
 /** Removes what the last reader left in this browser that a signed-out visitor could still open. */
-async function endSession(): Promise<void> {
-  if (!window.localStorage.getItem(SESSION_STORAGE_KEY)) return;
+async function endSession(accountChanged: boolean): Promise<void> {
+  if (!accountChanged && !window.localStorage.getItem(SESSION_STORAGE_KEY)) return;
   window.localStorage.removeItem(SESSION_STORAGE_KEY);
   clearOwnKeys();
-  await fetch(resolveApiUrl('/api/session'), { method: 'DELETE' }).catch(() => {});
+  await fetch(resolveApiUrl('/api/session'), { method: 'DELETE', signal: AbortSignal.timeout(15_000) }).catch(() => {});
   if ('caches' in window) {
     const names = await caches.keys();
     await Promise.all(names.filter((name) => name.startsWith('manga-')).map((name) => caches.delete(name)));
@@ -59,38 +61,54 @@ export const SignInGate: React.FC<{ children: React.ReactNode }> = ({ children }
   const [busy, setBusy] = useState(false);
   const [deleted, setDeleted] = useState(false);
   const userRef = useRef<User | null>(null);
-
-  useEffect(
-    () =>
-      onAuthStateChanged(auth, async (user) => {
-        userRef.current = user;
-        if (!user) {
-          setState('signed-out');
-          if (sessionStorage.getItem(ACCOUNT_DELETED_KEY)) {
-            sessionStorage.removeItem(ACCOUNT_DELETED_KEY);
-            setDeleted(true);
-          }
-          await endSession().catch(() => {});
-          return;
-        }
-        setError(null);
-        if (sessionAgeMs(user.uid) < TRUST_FOR_MS) setState('signed-in');
-        const refused = await startSession(user);
-        if (userRef.current !== user) return;
-        if (refused) {
-          await signOutUser().catch(() => {});
-          setError(refused);
-          return;
-        }
-        setState('signed-in');
-      }),
-    []
-  );
+  const sessionRef = useRef<AbortController | null>(null);
+  const cleanupRef = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
-    const renew = () => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      const accountChanged = userRef.current !== null && userRef.current.uid !== user?.uid;
+      sessionRef.current?.abort();
+      const session = new AbortController();
+      sessionRef.current = session;
+      userRef.current = user;
+      if (!user || accountChanged) {
+        cleanupRef.current = cleanupRef.current.then(() => endSession(accountChanged)).catch(() => {});
+      }
+      if (!user) {
+        setState('signed-out');
+        if (sessionStorage.getItem(ACCOUNT_DELETED_KEY)) {
+          sessionStorage.removeItem(ACCOUNT_DELETED_KEY);
+          setDeleted(true);
+        }
+        return;
+      }
+      setError(null);
+      if (accountChanged) setState('checking');
+      else if (sessionAgeMs(user.uid) < TRUST_FOR_MS) setState('signed-in');
+      await cleanupRef.current;
+      if (session.signal.aborted || auth.currentUser !== user) return;
+      const refused = await startSession(user, session.signal);
+      if (session.signal.aborted || auth.currentUser !== user) return;
+      if (refused) {
+        await signOutUser().catch(() => {});
+        setError(refused);
+        return;
+      }
+      setState('signed-in');
+    });
+    return () => {
+      unsubscribe();
+      sessionRef.current?.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    const renew = async () => {
       const user = userRef.current;
-      if (user && !document.hidden && sessionAgeMs(user.uid) > RENEW_AFTER_MS) void startSession(user);
+      const session = sessionRef.current;
+      if (!user || !session || document.hidden || sessionAgeMs(user.uid) <= RENEW_AFTER_MS) return;
+      await cleanupRef.current;
+      if (!session.signal.aborted && auth.currentUser === user) await startSession(user, session.signal);
     };
     document.addEventListener('visibilitychange', renew);
     window.addEventListener('online', renew);

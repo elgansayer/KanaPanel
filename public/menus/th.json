@@ -899,7 +899,7 @@
  "Recording…": "กำลังบันทึกเสียง…",
  "Waiting for microphone permission…": "กำลังรอการอนุญาตใช้ไมโครโฟน…",
  "Your recorded pronunciation": "เสียงที่คุณบันทึก",
- "Check my pronunciation": "ตรวจการออกเสียงของฉัน",
+ "Microphone recording is unavailable here.": "ไม่สามารถบันทึกเสียงด้วยไมโครโฟนได้ที่นี่",
  "Compare your recording with the example. Listen for where the pitch drops.": "เปรียบเทียบเสียงที่คุณบันทึกกับตัวอย่าง ฟังจุดที่ระดับเสียงต่ำลง",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "เปรียบเทียบเสียงที่คุณบันทึกกับตัวอย่าง ฟังการเคลื่อนไหวของระดับเสียงในแต่ละพยางค์",
  "Compare your recording with the example. Listen for which syllables stand out.": "เปรียบเทียบเสียงที่คุณบันทึกกับตัวอย่าง ฟังพยางค์ที่เน้นเสียงเด่นชัด",

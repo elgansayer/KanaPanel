@@ -55,11 +55,15 @@ export function buildDictionary(source: DictionaryLanguage) {
     const key = normalizeDictionaryWord(headword);
     if (!key || headword.length > 80) return;
     const senses = Array.isArray(row.senses) ? row.senses : [];
+    let hasLemmaLink = false;
     for (const sense of senses) {
       for (const group of [sense?.form_of, sense?.alt_of]) {
         if (!Array.isArray(group)) continue;
         for (const link of group) {
-          if (isText(link?.word)) alias(key, normalizeDictionaryWord(link.word));
+          const lemma = isText(link?.word) ? normalizeDictionaryWord(link.word) : '';
+          if (!lemma || lemma === key) continue;
+          alias(key, lemma);
+          hasLemmaLink = true;
         }
       }
     }
@@ -68,7 +72,7 @@ export function buildDictionary(source: DictionaryLanguage) {
         (Array.isArray(sense.tags) && sense.tags.some((tag) => EXCLUDED_GLOSSES.has(tag)))) return [];
       return sense.glosses.filter(isText).map(boundedGloss).filter((gloss) => gloss && gloss.length <= MAX_GLOSS);
     }))].slice(0, MAX_DEFINITIONS);
-    if (!glosses.length) return;
+    if (!glosses.length && !hasLemmaLink) return;
 
     let reading: string | undefined;
     for (const form of Array.isArray(row.forms) ? row.forms : []) {
@@ -82,6 +86,7 @@ export function buildDictionary(source: DictionaryLanguage) {
       }
     }
     alias(looseDictionaryWord(key, source), key);
+    if (!glosses.length) return;
 
     const current = entries.get(key) ?? [];
     const existing = current.find((entry) => entry.word === headword && entry.reading === reading);
@@ -91,13 +96,21 @@ export function buildDictionary(source: DictionaryLanguage) {
   }
 
   function resolve(key: string, remaining: number, visited: Set<string>): DictionaryEntry[] {
-    const direct = entries.get(key);
-    if (direct) return direct;
-    if (remaining === 0 || visited.has(key)) return [];
+    if (visited.has(key)) return [];
+    const direct = entries.get(key) ?? [];
+    const origins = aliases.get(key);
+    if (!remaining || !origins || direct.length === MAX_MATCHES) return direct;
+    const matches = new Set(direct);
     visited.add(key);
-    return [...new Set(
-      [...(aliases.get(key) ?? [])].flatMap((word) => resolve(word, remaining - 1, visited)),
-    )].slice(0, MAX_MATCHES);
+    for (const word of origins) {
+      for (const entry of resolve(word, remaining - 1, visited)) {
+        matches.add(entry);
+        if (matches.size === MAX_MATCHES) break;
+      }
+      if (matches.size === MAX_MATCHES) break;
+    }
+    visited.delete(key);
+    return [...matches];
   }
 
   function shards(): DictionaryIndex[] {

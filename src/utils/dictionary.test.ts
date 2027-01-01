@@ -63,6 +63,7 @@ test('follows reliable lemma links and uses the printed Japanese spelling before
   const builder = buildDictionary('ja');
   builder.add(fixture('ja', '橋', 'bridge', [{ form: 'はし', tags: ['hiragana'] }]));
   builder.add(fixture('ja', '箸', 'chopsticks', [{ form: 'はし', tags: ['hiragana'] }]));
+  builder.add(fixture('ja', 'はし', 'edge'));
   builder.add({
     lang_code: 'ja', word: 'お箸', senses: [{ glosses: ['form of 箸'], alt_of: [{ word: '箸' }] }],
   });
@@ -74,7 +75,7 @@ test('follows reliable lemma links and uses the printed Japanese spelling before
   assert.deepEqual(result('はし', '箸'), ['chopsticks']);
   assert.deepEqual(result('はし', 'お箸'), ['chopsticks']);
   assert.deepEqual(result('はし', '端'), []);
-  assert.deepEqual(new Set(result('はし', '')), new Set(['bridge', 'chopsticks']));
+  assert.deepEqual(result('はし', ''), ['edge', 'bridge', 'chopsticks']);
 });
 
 test('reuses dialogue segmentation before looking up Thai and Chinese words', () => {
@@ -84,6 +85,73 @@ test('reuses dialogue segmentation before looking up Thai and Chinese words', ()
   ]) {
     const result = lineWords({ lang, original_jp: text, spaced_kana: spaced, speaker_id: 'A' });
     assert.ok(result.some((word) => dictionaryKeys(word.kana, word.surface, lang === 'th' ? 'th' : 'zh').includes(token)));
+  }
+});
+
+test('looks up a tapped word in dialogue in all six original dictionary languages', () => {
+  const cases = [
+    { lang: 'en', source: 'en', text: 'I read books.', token: 'books',
+      row: fixture('en', 'book', 'a work with pages', [{ form: 'books', tags: ['plural'] }]) },
+    { lang: 'ja', source: 'ja', text: '猫が鳴く。', token: '猫', row: fixture('ja', '猫', 'cat') },
+    { lang: 'zh-Hant', source: 'zh', text: '我愛電腦。', token: '電腦',
+      row: fixture('zh', '电脑', 'computer', [{ form: '電腦', tags: ['traditional'] }]) },
+    { lang: 'ko', source: 'ko', text: '빵을 먹었다.', token: '먹었다',
+      row: fixture('ko', '먹다', 'to eat', [{ form: '먹었다', tags: ['past'] }]) },
+    { lang: 'th', source: 'th', text: 'ฉันรักแมว', token: 'แมว', row: fixture('th', 'แมว', 'cat') },
+    { lang: 'ar', source: 'ar', text: 'هذا كتاب.', token: 'كتاب', row: fixture('ar', 'كِتَاب', 'book') },
+  ] as const;
+  for (const { lang, source, text, token, row } of cases) {
+    const builder = buildDictionary(source);
+    builder.add(row);
+    const shards = builder.shards();
+    const words = lineWords({ lang, original_jp: text, spaced_kana: '', speaker_id: 'A' });
+    const tapped = words.find((word) => word.surface === token && !word.isPunctuation);
+    assert.ok(tapped, `${lang} dialogue contains the tapped word`);
+    const entries = dictionaryKeys(tapped.kana, tapped.surface, source)
+      .flatMap((key) => dictionaryEntries(shards[dictionaryShard(key)], key) ?? []);
+    const result = dictionaryReply(entries, snapshot);
+    assert.equal(result?.translation, row.senses[0].glosses[0], lang);
+    assert.deepEqual(result?.dictionary?.words, [row.word], lang);
+  }
+});
+
+test('keeps definitions for both a headword and its unrelated inflected senses', () => {
+  const builder = buildDictionary('en');
+  builder.add({ lang_code: 'en', word: 'saw', senses: [
+    { glosses: ['a cutting tool', 'a musical instrument', 'a maxim'] },
+    { glosses: ['past of see'], form_of: [{ word: 'see' }] },
+  ] });
+  builder.add(fixture('en', 'see', 'to perceive with the eyes'));
+  const shards = builder.shards();
+  const result = dictionaryReply(dictionaryEntries(shards[dictionaryShard('saw')], 'saw') ?? [], snapshot);
+  assert.equal(result?.translation, 'a cutting tool · to perceive with the eyes · a musical instrument');
+  assert.deepEqual(result?.dictionary?.words, ['saw', 'see']);
+});
+
+test('caps matches for Arabic forms that share the same unvocalized spelling', () => {
+  const builder = buildDictionary('ar');
+  for (const [form, gloss] of [
+    ['كتب', 'to write'], ['كُتُب', 'books'], ['كُتِبَ', 'was written'], ['كَتَّبَ', 'to make someone write'],
+  ]) builder.add(fixture('ar', form, gloss));
+  const shards = builder.shards();
+  const entries = shards[dictionaryShard('كتب')]['كتب'];
+  assert.deepEqual(entries.map(({ word }) => word), ['كتب', 'كُتُب', 'كُتِبَ']);
+});
+
+test('resolves forms on alternative spellings while avoiding circular lemma links', () => {
+  const builder = buildDictionary('en');
+  builder.add({
+    lang_code: 'en', word: 'colour', senses: [{ alt_of: [{ word: 'color' }] }],
+    forms: [{ form: 'colours', tags: ['plural'] }],
+  });
+  builder.add({ lang_code: 'en', word: 'color', senses: [
+    { glosses: ['a visual property'] }, { alt_of: [{ word: 'colour' }] },
+  ] });
+  const shards = builder.shards();
+  for (const key of ['colour', 'colours', 'color']) {
+    const result = dictionaryReply(dictionaryEntries(shards[dictionaryShard(key)], key) ?? [], snapshot);
+    assert.equal(result?.translation, 'a visual property', key);
+    assert.deepEqual(result?.dictionary?.words, ['color']);
   }
 });
 
