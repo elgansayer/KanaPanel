@@ -31,7 +31,7 @@ export function dialogueWords(words: ShownWord[], settings: Pick<ReaderSettings,
     const spaced = gap && next?.word && !next.isPunctuation && (known || (isPunctuation && spaceAfter && count > 0));
     const ruby = known && lang === JAPANESE && settings.kanaReading === 'above' && rubyReading(text, word.kana);
     const content = ruby ? (
-      <>{ruby.before}<ruby>{ruby.base}<rt style={{ fontSize: settings.pronunciationSize, letterSpacing: 'normal' }}>{ruby.sound}</rt></ruby>{ruby.after}</>
+      <>{ruby.before}<ruby>{ruby.base}<rt style={{ fontSize: `calc(${settings.pronunciationSize}px * var(--app-furigana-scale, 1))`, letterSpacing: 'normal' }}>{ruby.sound}</rt></ruby>{ruby.after}</>
     ) : text;
     return {
       content, word, isPunctuation, spaceAfter, type,

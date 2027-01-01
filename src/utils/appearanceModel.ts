@@ -1,8 +1,8 @@
 import { msg } from '../i18n/messages';
 
 export const THEME_PALETTES = [
-  { id: 'system', label: msg('System') }, { id: 'light', label: msg('Light High-Contrast') },
-  { id: 'dark', label: msg('Dark High-Contrast') }, { id: 'paper', label: msg('Paper') },
+  { id: 'system', label: msg('System') }, { id: 'light', label: msg('Light') },
+  { id: 'dark', label: msg('Dark') }, { id: 'paper', label: msg('Paper') },
   { id: 'midnight', label: msg('Midnight') }, { id: 'oled', label: 'OLED' },
   { id: 'matcha', label: msg('Matcha') }, { id: 'sakura', label: msg('Sakura') },
   { id: 'ocean', label: msg('Ocean') }, { id: 'contrast', label: msg('High Contrast') },
@@ -48,7 +48,6 @@ export interface AppAppearance extends Record<AppearanceScale, number> {
   desktopSidebar: boolean;
   readerWidth: number;
   sidebarWidth: number;
-  keepSettingsExpanded: boolean;
 }
 
 type PresetValues = Pick<AppAppearance, AppearanceScale | 'density' | 'lineSpacing' | 'cardSpacing' | 'icons'>;
@@ -61,7 +60,7 @@ export const DEFAULT_APPEARANCE: AppAppearance = {
   ...sizingDefaults,
   accent: 'default', customAccent: '#4275ba', theme: 'default',
   libraryLayout: 'auto', tabletSplit: false, desktopSidebar: true,
-  readerWidth: 100, sidebarWidth: 340, keepSettingsExpanded: false,
+  readerWidth: 100, sidebarWidth: 340,
 };
 
 export const APPEARANCE_PRESETS = [
@@ -106,7 +105,6 @@ export function sanitizeAppearance(raw: unknown): AppAppearance {
     desktopSidebar: saved.desktopSidebar !== false,
     readerWidth: boundedAppearanceValue(saved.readerWidth, 60, 140, DEFAULT_APPEARANCE.readerWidth),
     sidebarWidth: boundedAppearanceValue(saved.sidebarWidth, 260, 480, DEFAULT_APPEARANCE.sidebarWidth),
-    keepSettingsExpanded: saved.keepSettingsExpanded === true,
   };
   for (const key of appearanceScaleKeys) {
     const { min, max } = APPEARANCE_RANGES[key];

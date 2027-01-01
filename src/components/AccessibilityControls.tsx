@@ -55,11 +55,14 @@ import { useMakers } from '../utils/makers';
 import { menuLanguage, msg, t } from '../i18n/messages';
 import { Button, IconButton, Select, Switch } from '../ui/components';
 import { ReadingPreview } from './ReadingPreview';
-import { AccentControl, DisplaySizeControls, StudyLanguageControl } from './AppAppearanceControls';
+import { AccentControl, AppearanceDetails, AppearancePresets, AppearanceSizing, DisplaySizeControls, LayoutControls, StudyLanguageControl, ThemeControl } from './AppAppearanceControls';
+import { AppearanceTransfer } from './AppearanceTransfer';
+import { StudyPlanControls } from './StudyPlanControls';
+import type { StudyPlan } from '../utils/studyPlan';
 import { DENSITY_OPTIONS, type AppAppearance } from '../utils/appAppearance';
 import { setReaderReduceMotion, useReaderReduceMotion } from '../utils/readerMotion';
 
-export type OptionsPage = 'text' | 'display' | 'colours' | 'voice' | 'translation' | 'panels' | 'improve';
+export type OptionsPage = 'quick-text' | 'text' | 'display' | 'colours' | 'voice' | 'translation' | 'panels' | 'improve';
 
 export interface AppOptionsProps {
   appearance: AppAppearance;
@@ -67,6 +70,8 @@ export interface AppOptionsProps {
   studyLanguage: string;
   studyLanguages: readonly string[];
   onStudyLanguageChange: (language: string) => void;
+  studyPlan: StudyPlan;
+  onStudyPlanChange: (plan: StudyPlan) => void;
 }
 
 interface AccessibilityControlsProps extends AppOptionsProps {
@@ -209,6 +214,8 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
   studyLanguage,
   studyLanguages,
   onStudyLanguageChange,
+  studyPlan,
+  onStudyPlanChange,
 }) => {
   const makers = useMakers();
   const consent = useConsent();
@@ -319,6 +326,12 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
         </Switch>
       )}
 
+      {page === 'quick-text' && (
+        <>
+          <AppearanceSizing appearance={appearance} onChange={onAppearanceChange} readerOnly />
+          <Button type="button" onPress={() => setPage('text')}>{t('More options')}</Button>
+        </>
+      )}
       {page === 'text' && (
         <>
           {/* 2. Text size */}
@@ -674,10 +687,23 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
             </Switch>
         </>
       )}
-      {page === 'display' && <DisplaySizeControls appearance={appearance} onChange={onAppearanceChange} />}
+      {page === 'display' && (
+        <>
+          <AppearancePresets appearance={appearance} onChange={onAppearanceChange} />
+          <DisplaySizeControls appearance={appearance} onChange={onAppearanceChange} />
+          <AppearanceDetails name="layout" title={t('Layout')}>
+            <LayoutControls appearance={appearance} onChange={onAppearanceChange} />
+          </AppearanceDetails>
+          <AppearanceDetails name="transfer" title={t('Import and export')}>
+            <AppearanceTransfer appearance={appearance} theme={settings.theme} onChange={onAppearanceChange} />
+          </AppearanceDetails>
+        </>
+      )}
       {page === 'colours' && (
         <>
-          <AccentControl accent={appearance.accent} onChange={accent => onAppearanceChange({ ...appearance, accent })} />
+          <ThemeControl appearance={appearance} theme={settings.theme}
+            onChange={(next, theme) => { onAppearanceChange(next); if (theme !== settings.theme) update('theme', theme); }} />
+          <AccentControl appearance={appearance} onChange={onAppearanceChange} />
           {/* High-Contrast Themes */}
           <section aria-labelledby={`${headingId}-theme`}>
             <h3
@@ -689,13 +715,13 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
             </h3>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15ch),1fr))] gap-2.5">
               {THEME_OPTIONS.map((theme) => {
-                const active = settings.theme === theme.id;
+                const active = appearance.theme === 'default' && settings.theme === theme.id;
                 return (
                   <Button variant="unstyled"
                     key={theme.id}
                     type="button"
                     aria-pressed={active}
-                    onPress={() => update('theme', theme.id as ThemeId)}
+                    onPress={() => { onAppearanceChange({ ...appearance, theme: 'default' }); update('theme', theme.id as ThemeId); }}
                     className="min-h-[var(--ui-row-height)] p-[var(--ui-card-padding)] rounded-xl border-2 text-start flex flex-col justify-between transition-transform active:scale-[0.98]"
                     style={{
                       backgroundColor: theme.previewBg,
@@ -795,6 +821,9 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
       {page === 'translation' && (
         <>
           <StudyLanguageControl languages={studyLanguages} language={studyLanguage} onChange={onStudyLanguageChange} />
+          <AppearanceDetails name="study" title={t('Learning goals')}>
+            <StudyPlanControls plan={studyPlan} onChange={onStudyPlanChange} />
+          </AppearanceDetails>
           <section className="space-y-3">
             <label htmlFor={languageId} className="block text-sm font-bold" style={{ color: 'var(--reader-text-muted)' }}>
               {t('My language')}

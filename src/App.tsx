@@ -302,8 +302,10 @@ import type { AccountLegalTab } from './components/AccountLegalModal';
 import type { UploadedPipelineResult } from './components/UploadPipelineModal';
 import { loadInitialSettings } from './utils/startSettings';
 import { SetupWizard, type SetupPreview } from './components/SetupWizard';
+import { applyAppearanceToDocument } from './utils/appAppearanceDom';
+import { STUDY_PLAN_KEY, loadStudyPlan, type StudyPlan } from './utils/studyPlan';
 import {
-  APPEARANCE_KEY, DEFAULT_APPEARANCE, SETUP_KEY, SETUP_THEME_KEY, STUDY_LANGUAGE_KEY, loadAppearance, loadStudyLanguage,
+  APPEARANCE_KEY, SETUP_KEY, SETUP_THEME_KEY, STUDY_LANGUAGE_KEY, loadAppearance, loadStudyLanguage,
   needsSetup, saveDevicePreference, type AppAppearance,
 } from './utils/appAppearance';
 import gallery from './gallery.json';
@@ -410,6 +412,7 @@ const PROFILE_STORAGE_KEYS = [
   WORD_BOUNDARY_STORAGE_KEY,
   COMIC_LANGUAGE_STORAGE_KEY,
   STUDY_LANGUAGE_KEY,
+  STUDY_PLAN_KEY,
   SETUP_THEME_KEY,
   VOCABULARY_STORAGE_KEY,
   SMART_COLLECTIONS_KEY,
@@ -749,6 +752,7 @@ export default function App() {
   );
   const [appearance, setAppearance] = useState(() => loadAppearance(window.localStorage));
   const [studyLanguage, setStudyLanguage] = useState(() => loadStudyLanguage(window.localStorage, initialProfileIdRef.current));
+  const [studyPlan, setStudyPlan] = useState(() => loadStudyPlan(window.localStorage, initialProfileIdRef.current));
   const [showSetup, setShowSetup] = useState(() => needsSetup(window.localStorage, initialProfileIdRef.current));
   const [setupPreview, setSetupPreview] = useState<SetupPreview | null>(null);
   // Mark pending before settings are written on first launch, so reloading during setup still opens it.
@@ -763,9 +767,14 @@ export default function App() {
     setStudyLanguage(language);
     writeScopedStorage(window.localStorage, STUDY_LANGUAGE_KEY, activeProfileId, language);
   };
-  const finishSetup = (preview: SetupPreview, language: string) => {
+  const updateStudyPlan = (plan: StudyPlan) => {
+    setStudyPlan(plan);
+    writeScopedStorage(window.localStorage, STUDY_PLAN_KEY, activeProfileId, JSON.stringify(plan));
+  };
+  const finishSetup = (preview: SetupPreview, language: string, plan: StudyPlan) => {
     updateAppearance(preview.appearance);
     updateStudyLanguage(language);
+    updateStudyPlan(plan);
     if (user && preview.theme !== settings.theme) {
       // Keep the choice until it reaches the account, even if the app closes before the next sync.
       writeScopedStorage(window.localStorage, SETUP_THEME_KEY, activeProfileId, preview.theme);
@@ -1369,6 +1378,7 @@ export default function App() {
         settingsAtOpenRef.current = loadInitialSettings(nextProfileId);
         setSettings(settingsAtOpenRef.current);
         setStudyLanguage(loadStudyLanguage(window.localStorage, nextProfileId));
+        setStudyPlan(loadStudyPlan(window.localStorage, nextProfileId));
         setLocalIslandItems(loadSavedIsland(nextProfileId));
         setLocalBubbleCrop(loadSavedBubbleCrop(nextProfileId));
         setLocalBookmarks(loadSavedBookmarks(nextProfileId));
@@ -1856,17 +1866,14 @@ export default function App() {
   const visibleAppearance = setupPreview?.appearance ?? appearance;
   const visibleTheme = setupPreview?.theme ?? settings.theme;
   useLayoutEffect(() => {
-    const root = document.documentElement;
-    root.dataset.theme = visibleTheme;
-    root.dataset.density = visibleAppearance.density;
-    root.dataset.accent = visibleAppearance.accent;
-    if (visibleAppearance.menuScale === DEFAULT_APPEARANCE.menuScale) {
-      root.style.removeProperty('--app-text-scale');
-    } else {
-      root.style.setProperty('--app-text-scale', `${visibleAppearance.menuScale}%`);
-    }
-    const activeTheme = THEME_OPTIONS.find((theme) => theme.id === visibleTheme);
-    if (activeTheme) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', activeTheme.themeColor);
+    const preference = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => {
+      const light = applyAppearanceToDocument(visibleAppearance, visibleTheme, preference.matches);
+      applySystemBars(light ? 'light-hc' : 'dark-hc');
+    };
+    apply();
+    preference.addEventListener('change', apply);
+    return () => preference.removeEventListener('change', apply);
   }, [visibleAppearance, visibleTheme]);
 
   // Persist settings scoped to activeProfileId & debounce sync to Firestore when signed in
@@ -2123,10 +2130,6 @@ export default function App() {
   useEffect(() => {
     void fetchLibrary();
   }, [fetchLibrary]);
-
-  useEffect(() => {
-    applySystemBars(settings.theme);
-  }, [settings.theme]);
 
   useEffect(() => {
     // The phone app does not have this font and uses the one of the phone
@@ -4753,6 +4756,7 @@ export default function App() {
     setLocalIslandItems([]);
     setLocalBookmarks([]);
     setStudyLanguage('');
+    setStudyPlan(loadStudyPlan(window.localStorage, profileToClear));
     setLibraryDataVersion((version) => version + 1);
     if (!user) {
       setSettings({ ...DEFAULT_SETTINGS });
@@ -5674,6 +5678,8 @@ export default function App() {
     studyLanguage,
     studyLanguages,
     onStudyLanguageChange: updateStudyLanguage,
+    studyPlan,
+    onStudyPlanChange: updateStudyPlan,
   };
 
   const currentChapterIsRead = currentChapterId
@@ -5874,6 +5880,7 @@ export default function App() {
               theme={settings.theme}
               language={studyLanguage}
               languages={studyLanguages}
+              plan={studyPlan}
               onPreview={setSetupPreview}
               onFinish={finishSetup}
               onSkip={() => setShowSetup(false)}

@@ -1,0 +1,90 @@
+:root {
+  --ui-space-small: calc(var(--ui-base-space-small) * var(--app-ui-scale, 1));
+  --ui-control-inline-padding: calc(var(--ui-base-control-inline-padding) * var(--app-ui-scale, 1));
+  --ui-control-min-size: max(48px, calc(var(--ui-base-control-min-size) * var(--app-ui-scale, 1)));
+  --ui-control-icon-size: calc(var(--ui-base-control-icon-size) * var(--app-ui-scale, 1) * var(--app-icon-scale, 1));
+  --ui-row-height: max(48px, calc(var(--ui-base-row-height) * var(--app-ui-scale, 1)));
+  --ui-nav-height: max(48px, calc(var(--ui-base-nav-height) * var(--app-ui-scale, 1)));
+  --ui-section-space: calc(var(--ui-base-section-space) * var(--app-ui-scale, 1));
+  --ui-card-padding: calc(var(--ui-base-card-padding) * var(--app-ui-scale, 1) * var(--app-card-spacing, 1));
+  --ui-card-gap: calc(var(--ui-base-card-gap) * var(--app-ui-scale, 1) * var(--app-card-spacing, 1));
+  --ui-cover-width: calc(var(--ui-base-cover-width) * var(--app-ui-scale, 1));
+  --ui-cover-height: calc(var(--ui-base-cover-height) * var(--app-ui-scale, 1));
+}
+
+:root[data-theme="paper"] {
+  --reader-bg: #fcf5e8;
+  --reader-surface: #f1e6d3;
+  --reader-surface-elevated: #e8dac2;
+  --reader-text: #292019;
+  --reader-text-muted: #5e5040;
+  --reader-border: #b4a183;
+  --reader-accent: #6d4223;
+  --reader-accent-fg: #fff;
+  --reader-focus: #814412;
+}
+
+:root[data-theme="matcha"] {
+  --reader-bg: #eff6e8;
+  --reader-surface: #e1ecd6;
+  --reader-surface-elevated: #d2e3c7;
+  --reader-text: #243121;
+  --reader-text-muted: #43583f;
+  --reader-border: #8caa82;
+  --reader-accent: #345f38;
+  --reader-accent-fg: #fff;
+  --reader-focus: #345f38;
+}
+
+:root[data-theme="sakura"] {
+  --reader-bg: #fef1f4;
+  --reader-surface: #fae3eb;
+  --reader-surface-elevated: #f3d3e0;
+  --reader-text: #412330;
+  --reader-text-muted: #673f51;
+  --reader-border: #c990a8;
+  --reader-accent: #932c58;
+  --reader-accent-fg: #fff;
+  --reader-focus: #932c58;
+}
+
+:root[data-theme="midnight"] {
+  --reader-bg: #141728;
+  --reader-surface: #20253b;
+  --reader-surface-elevated: #30364f;
+  --reader-text: #f0f2ff;
+  --reader-text-muted: #c2c9e5;
+  --reader-border: #64729d;
+  --reader-accent: #b6bfff;
+  --reader-accent-fg: #151832;
+  --reader-focus: #d4d9ff;
+}
+
+:root[data-theme="oled"] {
+  --reader-bg: #000;
+  --reader-surface: #080808;
+  --reader-surface-elevated: #171717;
+  --reader-text: #eee;
+  --reader-text-muted: #bdbdbd;
+  --reader-border: #666;
+  --reader-accent: #e7e7e7;
+  --reader-accent-fg: #000;
+  --reader-focus: #fff;
+}
+
+:root[data-theme="ocean"] {
+  --reader-bg: #eaf7fb;
+  --reader-surface: #dff0f5;
+  --reader-surface-elevated: #d0e8f0;
+  --reader-text: #112f3e;
+  --reader-text-muted: #3a5664;
+  --reader-border: #85a8b5;
+  --reader-accent: #145d7e;
+  --reader-accent-fg: #fff;
+  --reader-focus: #145d7e;
+}
+
+:root[data-accent="custom"] {
+  --reader-accent: var(--app-accent);
+  --reader-accent-fg: var(--app-accent-foreground);
+}
