@@ -70,7 +70,15 @@ export function dictionaryShard(word: string): number {
 }
 
 export function dictionaryEntries(shard: DictionaryIndex, key: string): DictionaryEntry[] | undefined {
-  return Object.hasOwn(shard, key) ? shard[key] : undefined;
+  if (!shard || typeof shard !== 'object' || !Object.hasOwn(shard, key)) return undefined;
+  const entries = shard[key];
+  if (!Array.isArray(entries)) return undefined;
+  return entries.filter((entry) =>
+    entry && typeof entry.word === 'string' && entry.word.length <= 80 && normalizeDictionaryWord(entry.word) &&
+    Array.isArray(entry.glosses) && entry.glosses.length <= 3 &&
+    entry.glosses.every((gloss) => typeof gloss === 'string' && gloss.length <= 160) &&
+    (entry.reading === undefined || (typeof entry.reading === 'string' && entry.reading.length <= 80)),
+  ).slice(0, 3);
 }
 
 export interface DictionaryAttribution {
@@ -82,7 +90,7 @@ export function cleanDictionaryAttribution(raw: unknown): DictionaryAttribution 
   if (!raw || typeof raw !== 'object') return;
   const { words, snapshot } = raw as Partial<DictionaryAttribution>;
   if (typeof snapshot !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(snapshot) || !Array.isArray(words)) return;
-  const validWords = words.filter((word) => typeof word === 'string' && normalizeDictionaryWord(word)).slice(0, 3);
+  const validWords = words.filter((word) => typeof word === 'string' && word.length <= 80 && normalizeDictionaryWord(word)).slice(0, 3);
   if (validWords.length) return { words: validWords, snapshot };
 }
 

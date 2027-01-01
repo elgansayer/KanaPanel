@@ -2,7 +2,7 @@
 # Tests the site as a signed-in reader, with a local Firebase and a pretend Gemini. Nothing leaves
 # this computer and no real account is used. Needs Java 21+ and Google Chrome.
 # `npm run test:signed-in link` runs only link.mjs, `... pay` only pay.mjs,
-# `... menus` only menus.mjs, `... improve` only improve.mjs, `... share` only share.mjs, `... admin` only admin.mjs and `... test` only test.mjs.
+# `... menus` only menus.mjs, `... improve` only improve.mjs, `... share` only share.mjs, `... admin` only admin.mjs `... dictionary` only dictionary.mjs and `... test` only test.mjs.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 run="$HOME/.cache/kanapanel-signed-in-test"
@@ -20,7 +20,7 @@ ln -s "$PWD/node_modules" "$run/node_modules"
 command cp "$run/tests/signed-in/firebase.json" "$run/firebase.json"
 cd "$run"
 project="$(node -p 'require("./firebase-applet-config.json").projectId')"
-command="node tests/signed-in/link.mjs && rm -rf data .env && node tests/signed-in/pay.mjs && rm -rf data .env && node tests/signed-in/menus.mjs && rm -rf data .env && node tests/signed-in/improve.mjs && rm -rf data .env && node tests/signed-in/share.mjs && rm -rf data .env && node tests/signed-in/admin.mjs && rm -rf data .env && node tests/signed-in/test.mjs"
+command="node tests/signed-in/link.mjs && rm -rf data .env && node tests/signed-in/pay.mjs && rm -rf data .env && node tests/signed-in/menus.mjs && rm -rf data .env && node tests/signed-in/improve.mjs && rm -rf data .env && node tests/signed-in/share.mjs && rm -rf data .env && node tests/signed-in/admin.mjs && rm -rf data .env && node tests/signed-in/dictionary.mjs && rm -rf data .env && node tests/signed-in/test.mjs"
 [ $# -eq 0 ] || command="node tests/signed-in/$1.mjs"
 npx -y firebase-tools@16.0.1 emulators:exec --config firebase.json --project "$project" --only auth,firestore \
   "$command"

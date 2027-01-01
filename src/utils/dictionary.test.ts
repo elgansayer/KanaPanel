@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -88,7 +88,13 @@ test('reads server dictionary shards, falls back on unsupported targets and keep
     builder.add(fixture(source, word, 'computer'));
     await mkdir(path.join(root, source));
     await writeFile(path.join(root, source, 'snapshot'), snapshot);
-    await writeFile(path.join(root, source, `${shard}.json`), JSON.stringify(builder.shards()[shard]));
+    const malformedKey = '壞';
+    const malformedShard = dictionaryShard(malformedKey);
+    const shards = builder.shards();
+    await writeFile(path.join(root, source, `${shard}.json`), JSON.stringify(shards[shard]));
+    await writeFile(path.join(root, source, `${malformedShard}.json`), JSON.stringify({
+      ...shards[malformedShard], [malformedKey]: [{ word: malformedKey, glosses: null }],
+    }));
     const dictionaries = createDictionaryStore(root);
     const found = await dictionaries.lookup(word, word, 'zh-Hant', 'en');
     assert.equal(found?.translation, 'computer');
@@ -103,7 +109,7 @@ test('reads server dictionary shards, falls back on unsupported targets and keep
     const pack = toIslandPack([entry], undefined, 'zh-Hant');
     assert.match(toAnki(pack), /Adapted from Wiktionary.*https:\/\/creativecommons.org\/licenses\/by-sa\/4\.0\//);
     assert.equal(cleanDictionaryAttribution({ snapshot, words: ['../../'] }), undefined);
-    assert.equal(await readFile(path.join(root, source, 'snapshot'), 'utf8'), snapshot);
+    assert.equal(await dictionaries.lookup(malformedKey, malformedKey, 'zh-Hant', 'en'), null);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

@@ -53,7 +53,7 @@ export function buildDictionary(source: DictionaryLanguage) {
     if (!isText(row.word) || (row.lang_code !== source && dictionaryLanguage(row.lang_code) !== source)) return;
     const headword = row.word.trim();
     const key = normalizeDictionaryWord(headword);
-    if (!key) return;
+    if (!key || headword.length > 80) return;
     const senses = Array.isArray(row.senses) ? row.senses : [];
     for (const sense of senses) {
       for (const group of [sense?.form_of, sense?.alt_of]) {

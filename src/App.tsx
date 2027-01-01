@@ -2176,7 +2176,7 @@ export default function App() {
       stopWatching?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeSeries?.series_slug, user?.uid, profileReady, isOnline, activeProfileId]);
+  }, [activeSeries?.series_slug, user?.uid, profileReady, activeProfileId]);
 
   const activeScrapeJob = activeSeries ? scrapeJobs[activeSeries.series_slug] : undefined;
 
