@@ -1,3 +1,4 @@
+import { showFreeComics } from './freeComics.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -72,6 +73,7 @@ async function wholePageAtLargeText(tab) {
   if (await languages.locator('option[value="*"]').count()) await languages.selectOption('*');
   await languages.selectOption('ja');
   await tab.getByRole('searchbox', { name: 'Search comics by title, author or publisher' }).fill('Where Is My Hat?');
+  await showFreeComics(tab);
   await tab.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
   await tab.getByTestId('gallery-guide-read').click();
   await tab.getByTestId('dialogue-text').first().waitFor();

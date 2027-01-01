@@ -25,6 +25,11 @@ export function useComicFilter(
   profileId: string,
 ) {
   const [words, setWords] = useState('');
+  const [freeOnly, setFreeOnly] = useState(false);
+  const sourceSeries = useMemo(
+    () => series.filter((comic) => Boolean(comic.is_gallery) === freeOnly),
+    [series, freeOnly],
+  );
   const [preference, setPreference] = useState(() => {
     const stored = readScopedStorage(window.localStorage, COMIC_LANGUAGE_STORAGE_KEY, profileId);
     if (!stored) return null;
@@ -67,6 +72,7 @@ export function useComicFilter(
     setSmartCollectionsProfile(profileId);
     if (previousProfile.current === profileId) return;
     previousProfile.current = profileId;
+    setFreeOnly(false);
     setSmartCollectionId('');
     setTags([]);
     setCollection('');
@@ -107,7 +113,7 @@ export function useComicFilter(
     if (smartCollectionId === id) selectSmartCollection('');
   };
   const collections = new Map<string, string>();
-  for (const comic of series) {
+  for (const comic of sourceSeries) {
     const key = collectionKey(comic, profileId);
     if (!key || collections.has(key)) continue;
     const name = collectionName(comic);
@@ -116,8 +122,8 @@ export function useComicFilter(
   }
   const collection = collections.has(selectedCollection) ? selectedCollection : '';
   const found = useMemo(
-    () => filterByTopics(findComics(series, languages, words), tags, collection, profileId),
-    [series, languages, words, tags, collection, profileId],
+    () => filterByTopics(findComics(sourceSeries, languages, words), tags, collection, profileId),
+    [sourceSeries, languages, words, tags, collection, profileId],
   );
   const remaining = new Set(found.flatMap(comicTags));
   const availableTags = [
@@ -132,60 +138,79 @@ export function useComicFilter(
     words, setWords: updateWords, languages, setLanguages: updateLanguages, available, found,
     tags, setTags: updateTags, availableTags, collection, setCollection: updateCollection, collections,
     smartCollections: profileSmartCollections, smartCollectionId, saveSmartCollection, selectSmartCollection, deleteSmartCollection,
-    active: Boolean(words.trim() || tags.length || collection || smartCollectionId),
+    freeOnly, setFreeOnly,
+    active: Boolean(freeOnly || words.trim() || tags.length || collection || smartCollectionId),
   };
 }
 
-export const ComicFilter: React.FC<{ filter: ReturnType<typeof useComicFilter> }> = ({ filter }) => {
+interface ComicFilterProps {
+  filter: ReturnType<typeof useComicFilter>;
+  extraFilters?: React.ReactNode;
+}
+
+export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters }) => {
+  const search = useRef<HTMLInputElement>(null);
   const picker = useRef<HTMLSelectElement>(null);
   const tagPicker = useRef<HTMLSelectElement>(null);
   const collectionPicker = useRef<HTMLSelectElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [smartCollectionName, setSmartCollectionName] = useState('');
   const id = React.useId();
-  const count = filter.languages.length + filter.tags.length + Number(Boolean(filter.collection));
+  const count = filter.languages.length + filter.tags.length + Number(Boolean(filter.collection)) + Number(filter.freeOnly);
   const filtered = filter.languages.length > 0 || filter.active;
 
   return (
-    <div role="search" aria-label={t('Find comics')} className="min-w-0 space-y-3">
-      <div className="relative">
-        <Search
-          className="w-5 h-5 absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-          style={{ color: 'var(--reader-text-muted)' }}
-          aria-hidden="true"
-        />
-        <TextField
-          type="search"
-          value={filter.words}
-          onChange={(e) => filter.setWords(e.target.value)}
-          placeholder={t('Search')}
-          aria-label={t('Search comics by title, author or publisher')}
-          className="w-full min-h-[52px] ps-11 pe-4 rounded-xl border-2 text-base"
-          style={{
-            backgroundColor: 'var(--reader-surface)',
-            borderColor: 'var(--reader-text-muted)',
-            color: 'var(--reader-text)',
-          }}
-        />
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" className="min-w-0 flex-1 sm:hidden! wrap-anywhere" data-testid="comic-filter-toggle" aria-expanded={expanded}
+    <div role="search" aria-label={t('Find comics')} className="min-w-0 space-y-2">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:block">
+        <div className="relative">
+          <Search
+            className="size-5 absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            style={{ color: 'var(--reader-text-muted)' }}
+            aria-hidden="true"
+          />
+          <TextField
+            ref={search}
+            type="search"
+            value={filter.words}
+            onChange={(e) => filter.setWords(e.target.value)}
+            placeholder={t('Search')}
+            aria-label={t('Search comics by title, author or publisher')}
+            className="w-full min-w-0 min-h-[52px] ps-11 pe-[52px] rounded-xl border-2 text-base [&::-webkit-search-cancel-button]:appearance-none"
+            style={{
+              backgroundColor: 'var(--reader-surface)',
+              borderColor: 'var(--reader-text-muted)',
+              color: 'var(--reader-text)',
+            }}
+          />
+          {filter.words && (
+            <Button type="button" variant="unstyled" aria-label={t('Clear')} data-testid="clear-comic-search"
+              className="absolute end-0.5 top-1/2 flex size-[48px] -translate-y-1/2 items-center justify-center rounded-lg"
+              onPress={() => {
+                filter.setWords('');
+                search.current?.focus();
+              }}>
+              <X className="size-5" aria-hidden="true" />
+            </Button>
+          )}
+        </div>
+        <Button type="button" className="px-2 sm:hidden!" data-testid="comic-filter-toggle" aria-expanded={expanded}
           aria-controls={id} onPress={() => setExpanded(!expanded)}>
-          <SlidersHorizontal aria-hidden="true" /> {t('Find comics')} ({count})
+          <SlidersHorizontal aria-hidden="true" />
+          <span className="sr-only">{t('Find comics')} </span><bdi>({count})</bdi>
         </Button>
-        {filtered && <Button type="button" className="wrap-anywhere" onPress={() => {
+      </div>
+      <div id={id} className={expanded ? 'block' : 'hidden sm:block'}>
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 min-w-0 max-w-full">
+        <Button type="button" variant={filter.freeOnly ? 'primary' : 'default'} aria-pressed={filter.freeOnly}
+          data-testid="comic-free-filter" onPress={() => filter.setFreeOnly(!filter.freeOnly)}>
+          {t('Free comics')}
+        </Button>
+        {count > 0 && <Button type="button" className="wrap-anywhere" onPress={() => {
           filter.setLanguages([]);
           filter.setTags([]);
           filter.setCollection('');
-          filter.setWords('');
-        }}>{t('Clear')}</Button>}
-      </div>
-      {!expanded && <p className="sm:hidden text-sm wrap-anywhere">
-        {[filter.languages.length ? filter.languages.map((code) => menuLanguageName(code)).join(', ') : t('All languages'),
-          ...filter.tags.map(tagLabel), filter.collections.get(filter.collection)].filter(Boolean).join(' · ')}
-      </p>}
-      <div id={id} className={expanded ? 'block' : 'hidden sm:block'}>
-      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 min-w-0 max-w-full">
+          filter.setFreeOnly(false);
+        }}>{t('Reset')}</Button>}
         {filter.smartCollections.length > 0 && <Select aria-label={t('Saved smart collections')} data-testid="smart-collection-picker" className="button min-w-0 max-w-full" value={filter.smartCollectionId} onChange={(event) => filter.selectSmartCollection(event.currentTarget.value)}>
           <option value="">{t('Saved smart collections')}</option>
           {filter.smartCollections.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -298,6 +323,7 @@ export const ComicFilter: React.FC<{ filter: ReturnType<typeof useComicFilter> }
               </label>
             ))}
           </div>
+          {extraFilters && <div className="pt-2 space-y-2">{extraFilters}</div>}
         </details>
         {(filter.collections.size > 0 || filter.collection) && (
           <div className="relative min-w-0 w-full sm:w-auto max-w-full">
@@ -330,7 +356,7 @@ export const ComicFilter: React.FC<{ filter: ReturnType<typeof useComicFilter> }
       </div>
       </div>
       {/* Always there, because a screen reader says only what changes in it */}
-      <Status as="p" className={filtered ? 'text-base font-semibold' : 'sr-only'}>
+      <Status as="p" className={filter.active || expanded ? 'text-base font-semibold' : filtered ? 'sr-only sm:not-sr-only' : 'sr-only'}>
         {!filtered
           ? ''
           : filter.found.length === 0

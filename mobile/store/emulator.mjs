@@ -23,6 +23,12 @@ export async function openComicFilters(page) {
   await page.getByTestId('comic-language-picker').waitFor();
 }
 
+export async function setFreeComicFilter(page, enabled) {
+  await openComicFilters(page);
+  const free = page.getByTestId('comic-free-filter');
+  if ((await free.getAttribute('aria-pressed') === 'true') !== enabled) await free.click();
+}
+
 /** Google Play takes 9:16 pictures. */
 export const SCREENS = {
   phone: { width: 1080, height: 1920, density: 420 },

@@ -1,4 +1,5 @@
 // Discovery, vocabulary and advanced filters work with real bundled comics and a private reader account.
+import { showFreeComics } from './freeComics.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -20,7 +21,13 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/
 
 async function openLibrary(tab) {
   await tab.goto(site + '/app/comics');
-  await tab.getByTestId('library-recommendations').waitFor();
+  const recommendations = tab.getByTestId('library-recommendations');
+  await recommendations.waitFor({ state: 'attached' });
+  assert.equal(await recommendations.isVisible(), false, 'discovery tools stay closed on the library');
+  await tab.getByTestId('comic-filter-toggle').click();
+  const messages = await tab.evaluate(() => fetch('/menus/' + document.documentElement.lang + '.json').then(response => response.json()));
+  await tab.getByText(messages['Advanced search'], { exact: true }).press('Enter');
+  await recommendations.waitFor();
   await tab.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
 }
 
@@ -43,8 +50,8 @@ async function verify(language, dir) {
   await level.getByText(messages['Reading level and next reads'], { exact: true }).press('Enter');
   await level.getByRole('button').first().waitFor();
 
-  await tab.getByTestId('comic-filter-toggle').click();
-  await tab.getByText(messages['Advanced search'], { exact: true }).press('Enter');
+  assert.equal(await tab.getByTestId('free-comics').count(), 0);
+  await showFreeComics(tab);
   await tab.getByTestId('advanced-comic-difficulty').selectOption('beginner');
   const card = tab.getByTestId('gallery-card-free-hello-cat-' + language);
   await card.waitFor();
