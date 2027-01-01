@@ -118,6 +118,9 @@ try {
   await upload(writer, await comic('private-cat', 'Private Cat'), false);
   await comics(writer);
   await writer.getByText('Private Cat').first().waitFor();
+  await writer.getByTestId('comic-tag-picker').selectOption('cats');
+  await writer.getByText('Private Cat', { exact: true }).first().waitFor();
+  await writer.getByRole('button', { name: 'Remove tag Cats' }).click();
   step('the share box is empty for each upload, also after a shared one');
 
   await comics(other);
@@ -139,6 +142,8 @@ try {
     await form.getByRole('button', { name: 'Save', exact: true }).click();
     await form.waitFor({ state: 'detached' });
     await writer.keyboard.press('Escape');
+    // Closing the sheet goes back one history entry. Wait for that navigation before reloading.
+    await writer.waitForFunction(() => !history.state?.over && !document.querySelector('[role="dialog"]'));
     await comics(writer);
     await more(writer, title + ' edited').waitFor();
   }
