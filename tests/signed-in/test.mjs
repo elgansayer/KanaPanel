@@ -99,7 +99,15 @@ const gemini = http.createServer(async (req, res) => {
     reading_direction: 'rtl',
     panels: frames.map((f) => ({ box_2d: box(f) })),
     dialogues: [
-      { speaker_id: 'A', language: 'ja', text: '猫です。', reading: 'ねこ です。', romanization: 'neko desu', translation: 'It is a cat.', box_2d: [80, 780, 140, 860] },
+      {
+        speaker_id: 'A', language: 'ja', text: '猫です。', reading: 'ねこ です。', romanization: 'neko desu',
+        translation: 'It is a cat.', box_2d: [80, 780, 140, 860],
+        words: [
+          { surface: '猫', kana: 'ねこ', word_type: 'noun' },
+          { surface: 'です', kana: 'です', word_type: 'verb' },
+          { surface: '。', kana: '。', word_type: 'unknown' },
+        ],
+      },
     ],
   };
   const text = JSON.stringify(
@@ -384,7 +392,7 @@ try {
   await phone.getByTestId('inspect-grammar').getByText('猫 is a noun used with the copula です.', { exact: true }).waitFor();
   await phone.getByTestId('inspect-usage-example').getByText('猫が窓のそばにいる。', { exact: true }).waitFor();
   await phone.getByTestId('inspect-usage-translation').getByText('The cat is by the window.', { exact: true }).waitFor();
-  assert.deepEqual(studyAsked, [{ text: 'ねこ', context: '猫です。', reading: 'neko' }]);
+  assert.deepEqual(studyAsked, [{ text: '猫', context: '猫です。', reading: 'ねこ' }]);
 
   const studyAudio = [];
   await phone.route('**/api/tts/speak', async (route) => {
@@ -427,7 +435,7 @@ try {
   await playStudyAudio(false, 3);
   await playStudyAudio(true, 4);
   assert.deepEqual(await phone.evaluate(() => window.studyPlaybackRates), [1, 0.75, 1, 0.75]);
-  assert.deepEqual(studyAudio, [['word', 'ねこ'], ['sentence', '猫です。']], 'the two speeds use the same audio');
+  assert.deepEqual(studyAudio, [['word', '猫'], ['sentence', '猫です。']], 'the two speeds use the same audio');
   await phone.evaluate(() => window.restoreStudyAudio());
   await phone.unroute('**/api/tts/speak');
   await phone.getByTestId('inspection-window').getByRole('button', { name: 'Close', exact: true }).click();
@@ -442,11 +450,16 @@ try {
   const displayOptions = phone.getByTestId('options-window');
   const wordBoundaries = displayOptions.getByRole('group', { name: 'Word boundaries' });
   const closeDisplay = () => displayOptions.getByRole('button', { name: 'Close', exact: true }).click();
+  const wordButtons = dialogueText(phone).getByRole('button');
+  const computedWordColours = () => wordButtons.evaluateAll(async (words) => {
+    const pair = words.slice(0, 2);
+    await Promise.all(pair.flatMap((word) => word.getAnimations().map((animation) => animation.finished)));
+    return pair.map((word) => getComputedStyle(word).color);
+  });
   await phone.getByTestId('panel-lab-display').click();
   await wordBoundaries.getByRole('button', { name: 'Colour each word', exact: true }).click();
   await closeDisplay();
-  const wordColours = await dialogueText(phone).getByRole('button').evaluateAll((words) =>
-    words.slice(0, 2).map((word) => getComputedStyle(word).color));
+  const wordColours = await computedWordColours();
   assert.equal(new Set(wordColours).size, 2, 'neighbouring words have different colours');
   const settingsReaderId = await phone.evaluate(async () => (await import('/src/firebase.ts')).auth.currentUser.uid);
   const settingsUrl = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${settingsReaderId}`;
@@ -459,9 +472,34 @@ try {
   }
   assert.equal(cloudWordBoundaries, 'colour', 'the account saves the word colour option');
   await phone.getByTestId('panel-lab-display').click();
+  const fontWeight = displayOptions.getByRole('group', { name: 'Font weight' });
+  await fontWeight.getByRole('button', { name: 'Bold', exact: true }).click();
+  await wordBoundaries.getByRole('button', { name: 'Colour by word type', exact: true }).click();
+  await displayOptions.getByText('Word type colours', { exact: true }).click();
+  await displayOptions.getByRole('combobox', { name: 'Noun', exact: true }).selectOption('none');
+  await closeDisplay();
+  assert.equal(await wordButtons.first().getAttribute('aria-description'), 'Noun');
+  assert.equal(await wordButtons.nth(1).getAttribute('aria-description'), 'Verb');
+  assert.equal(await wordButtons.first().evaluate((word) => getComputedStyle(word).fontWeight), '700');
+  const typedColours = await computedWordColours();
+  assert.equal(typedColours[0], await dialogueText(phone).evaluate((line) => getComputedStyle(line).color));
+  assert.notEqual(typedColours[1], typedColours[0]);
+  let cloudTypography;
+  for (let i = 0; i < 30; i++) {
+    const res = await fetch(settingsUrl, { headers: { Authorization: 'Bearer owner' } });
+    const { fields } = await res.json();
+    cloudTypography = fields?.settings?.mapValue?.fields;
+    if (cloudTypography?.wordTypeColours?.mapValue?.fields?.noun?.stringValue === 'none') break;
+    await phone.waitForTimeout(200);
+  }
+  assert.equal(cloudTypography?.wordBoundaries?.stringValue, 'type');
+  assert.equal(cloudTypography?.wordTypeColours?.mapValue?.fields?.noun?.stringValue, 'none');
+  assert.equal(Number(cloudTypography?.fontWeight?.integerValue), 700);
+  await phone.getByTestId('panel-lab-display').click();
+  await fontWeight.getByRole('button', { name: 'Regular', exact: true }).click();
   await wordBoundaries.getByRole('button', { name: 'Off', exact: true }).click();
   await closeDisplay();
-  step('neighbouring words are coloured differently and the account saves the setting');
+  step('individual colours and font weight appear in the reader and are saved to the account');
   await phone.waitForTimeout(300);
   await shot(phone, 'text');
   const withText = await box(phone, 'panel-lab-swipe-stage');

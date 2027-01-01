@@ -161,8 +161,6 @@ const creditAccountSecret = loadOrCreateSecret(path.join(BILLING_DIR, 'account-s
 const MAX_IMAGE_PIXELS = 64_000_000;
 const openImage = (input: Buffer) => sharp(input, { limitInputPixels: MAX_IMAGE_PIXELS });
 const openImageFile = (inputPath: string) => sharp(inputPath, { limitInputPixels: MAX_IMAGE_PIXELS });
-/** Page images one request may hold in memory. Pages beyond it stay uncut and can be cut next time. */
-const MAX_SPLIT_BYTES = 100 * 1024 * 1024;
 
 function loadFirebaseConfigValues(): { projectId: string; authDomain: string; databaseId: string } {
   const envProjectId = (process.env.FIREBASE_PROJECT_ID || '').trim();
@@ -1032,7 +1030,7 @@ async function askTranslator<T>(
 
 const OCR_PAGE_CONCURRENCY = 4;
 const OCR_PAGE_CACHE = new OcrPageCache<PageReading>(1_000, 24 * HOUR_MS);
-const OCR_CACHE_PROMPT_REVISION = 'page-reading-v1';
+const OCR_CACHE_PROMPT_REVISION = 'page-reading-v2';
 
 interface OcrRun {
   readerKey?: string | null;
@@ -1782,8 +1780,6 @@ async function startServer() {
     }
   );
 
-  app.use(express.json({ limit: '512kb' }));
-
   app.get('/api/health', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json({
@@ -1848,6 +1844,9 @@ async function startServer() {
     res.locals.uid = user.uid;
     next();
   });
+
+  // Only signed-in routes use this parser. A chapter with many panels and lines can be large.
+  const readAppJson = express.json({ limit: Infinity });
 
   // How far a conversion has got, and its answer for an hour after it ends. Cloudflare ends a request
   // after 100 seconds, which is less than a long chapter takes, and the server cannot tell whether an
@@ -1951,7 +1950,7 @@ async function startServer() {
     });
   });
 
-  app.post('/api/billing/create-checkout-session', async (req, res) => {
+  app.post('/api/billing/create-checkout-session', readAppJson, async (req, res) => {
     const verifiedUser = await requireVerifiedUser(
       req,
       res,
@@ -2062,7 +2061,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/billing/verify-session', async (req, res) => {
+  app.post('/api/billing/verify-session', readAppJson, async (req, res) => {
     const verifiedUser = await requireVerifiedUser(
       req,
       res,
@@ -2158,7 +2157,7 @@ async function startServer() {
   });
 
   // Stops the monthly plan at the end of the month that is paid for, or lets it go on after all
-  app.post('/api/billing/plan', async (req, res) => {
+  app.post('/api/billing/plan', readAppJson, async (req, res) => {
     const verifiedUser = await requireVerifiedUser(req, res, 'Sign in with Google to change your monthly plan.');
     if (!verifiedUser) return;
     const { stopping } = (req.body ?? {}) as Record<string, unknown>;
@@ -2743,10 +2742,10 @@ async function startServer() {
       const message = err instanceof Error ? err.message : 'Cloud chapter conversion failed.';
       res.status(502).json({ error: message });
     }
-  }));
+  }, readAppJson));
 
   // 3b. Look up the title and creator credit behind a pasted publisher link
-  app.post('/api/series/lookup', async (req, res) => {
+  app.post('/api/series/lookup', readAppJson, async (req, res) => {
     if (rejectIfPlayStoreMode(res)) return;
     const verifiedUser = await requireVerifiedUser(req, res, 'Sign in with Google to read from a link.');
     if (!verifiedUser) return;
@@ -2801,7 +2800,7 @@ async function startServer() {
   });
 
   // 4. Backend Auto-Scrape Crawler (requires sign-in + hourly quota)
-  app.post('/api/series/auto-scrape', async (req, res) => {
+  app.post('/api/series/auto-scrape', readAppJson, async (req, res) => {
     if (rejectIfPlayStoreMode(res)) return;
     const verifiedUser = await requireVerifiedUser(
       req,
@@ -2878,7 +2877,7 @@ async function startServer() {
   });
 
   // 5. Cloud Batch Convert All Manga (Admin-only to prevent public API quota drain)
-  app.post('/api/series/convert-all', async (req, res) => {
+  app.post('/api/series/convert-all', readAppJson, async (req, res) => {
     if (rejectIfPlayStoreMode(res)) return;
     const verifiedUser = await requireVerifiedUser(
       req,
@@ -4110,7 +4109,6 @@ async function startServer() {
       pageNumber: number;
       imageUrl: string;
       replaces: number[];
-      buffer: Buffer | null;
     }
     const retry = !auto && (body.retry === 'chapter' || body.retry === 'page');
     const selected = retry && body.retry === 'page' ? rawPanels[Number(body.panelIndex)] : undefined;
@@ -4137,7 +4135,6 @@ async function startServer() {
           pageNumber: typeof p.page_number === 'number' && Number.isFinite(p.page_number) ? p.page_number : i + 1,
           imageUrl: uncutUrl || String(p.image_url || ''),
           replaces: [i],
-          buffer: null,
         };
         pages.push(input);
         if (uncutUrl) pendingByUrl.set(uncutUrl, input);
@@ -4220,22 +4217,24 @@ async function startServer() {
       return;
     }
 
-    let heldBytes = 0;
-    const loadSafePanelBuffer = async (imageUrl: string): Promise<Buffer | null> => {
+    interface PageImage {
+      byteLength: number;
+      read: () => Promise<Buffer>;
+    }
+    const findPageImage = async (imageUrl: string): Promise<PageImage | null> => {
       const cleanUrl = imageUrl.trim();
       if (!cleanUrl) return null;
 
       if (cleanUrl.startsWith('/api/gigaviewer/page?')) {
-        try {
-          const u = new URL(cleanUrl, 'http://localhost');
-          const rawSrc = u.searchParams.get('src') || '';
-          const scramble = u.searchParams.get('scramble') === 'none' ? 'none' : 'baku';
-          const validSrc = validateCdnImageUrl(rawSrc);
-          if (!validSrc) return null;
-          return await descramblePageToWebp(validSrc, scramble);
-        } catch {
-          return null;
-        }
+        const u = new URL(cleanUrl, 'http://localhost');
+        const rawSrc = u.searchParams.get('src') || '';
+        const scramble = u.searchParams.get('scramble') === 'none' ? 'none' : 'baku';
+        const validSrc = validateCdnImageUrl(rawSrc);
+        if (!validSrc) return null;
+        const read = () => descramblePageToWebp(validSrc, scramble);
+        const buffer = await read();
+        await openImage(buffer).metadata();
+        return { byteLength: buffer.length, read };
       }
 
       const candidates: Array<{ prefix: string; bases: string[] }> = [
@@ -4251,8 +4250,10 @@ async function startServer() {
         for (const base of group.bases) {
           const resolved = path.resolve(base, rel);
           if (resolved.startsWith(base + path.sep) && fs.existsSync(resolved)) {
-            heldBytes += (await fs.promises.stat(resolved)).size;
-            return heldBytes > MAX_SPLIT_BYTES ? null : await fs.promises.readFile(resolved);
+            const stat = await fs.promises.stat(resolved);
+            if (!stat.isFile()) continue;
+            await openImageFile(resolved).metadata();
+            return { byteLength: stat.size, read: () => fs.promises.readFile(resolved) };
           }
         }
       }
@@ -4260,28 +4261,21 @@ async function startServer() {
     };
 
     try {
-      await Promise.all(
-        pageInputs.map(async (item) => {
-          try {
-            const buffer = await loadSafePanelBuffer(item.imageUrl);
-            // A damaged image must be found before the AI is paid for reading the others.
-            if (buffer) await openImage(buffer).metadata();
-            item.buffer = buffer;
-          } catch {
-            item.buffer = null;
-          }
-        })
-      );
-      const loaded = pageInputs.filter((item): item is typeof item & { buffer: Buffer } => item.buffer !== null);
-      if (pageInputs.length > 0 && loaded.length === 0) {
+      // Check the pages before asking AI to read them. Keep only their descriptors between steps.
+      const pageImages: Array<PageInput & PageImage> = [];
+      for (const item of pageInputs) {
+        const image = await findPageImage(item.imageUrl).catch(() => null);
+        if (image) pageImages.push({ ...item, ...image });
+      }
+      if (pageInputs.length > 0 && pageImages.length === 0) {
         refund();
         res.status(502).json({ error: 'The page images could not be loaded. Please try again.' });
         return;
       }
       // The panels of a page take about as much room as the page.
       const refusal =
-        loaded.length > 0
-          ? await uploadStore.refusalFor(verifiedUser.uid, loaded.reduce((sum, item) => sum + item.buffer.length, 0))
+        pageImages.length > 0
+          ? await uploadStore.refusalFor(verifiedUser.uid, pageImages.reduce((sum, item) => sum + item.byteLength, 0))
           : null;
       if (refusal) {
         refund();
@@ -4291,7 +4285,7 @@ async function startServer() {
 
       const ocr = useAi
         ? await ocrMangaPages(
-            loaded.map((item) => ({ key: item.imageUrl, buffer: item.buffer })),
+            pageImages.map((item) => ({ key: item.imageUrl, buffer: item.read })),
             `${seriesSlug}/${chapterId}`,
             run
           )
@@ -4304,7 +4298,7 @@ async function startServer() {
         return;
       }
       const aiFailedPages = useAi ? pageInputs.filter((item) => !aiByPage.has(item.imageUrl)).length : 0;
-      const successful = retry ? loaded.filter((item) => aiByPage.has(item.imageUrl)) : loaded;
+      const successful = retry ? pageImages.filter((item) => aiByPage.has(item.imageUrl)) : pageImages;
       if (retry && !successful.length) {
         res.status(502).json({ error: 'The conversion did not work.' });
         return;
@@ -4320,7 +4314,7 @@ async function startServer() {
         const existingDialogues =
           !original.uncut_image_url && Array.isArray(original.dialogues) ? (original.dialogues as DialogueEntry[]) : [];
         const sliced = await slicePageIntoCroppedPanels({
-          pageBuffer: item.buffer,
+          pageBuffer: await item.read(),
           pageNumber: item.pageNumber,
           chapterId,
           chapterTitle,
@@ -4352,7 +4346,7 @@ async function startServer() {
       };
 
       // A partial result is not cached, so trying again can finish it.
-      if (loaded.length > 0 && loaded.length === pageInputs.length && aiFailedPages === 0) {
+      if (pageImages.length > 0 && pageImages.length === pageInputs.length && aiFailedPages === 0) {
         await fs.promises.mkdir(cuts.dir, { recursive: true });
         await fs.promises.writeFile(path.join(cuts.dir, 'result.json'), JSON.stringify(responsePayload), 'utf-8');
       }
@@ -4367,10 +4361,10 @@ async function startServer() {
       const msg = err instanceof Error ? err.message : 'Failed to split chapter into panels.';
       res.status(500).json({ error: msg });
     }
-  }));
+  }, readAppJson));
 
   // 8. Live GigaViewer update checker endpoint (requires sign-in + hourly quota)
-  app.post('/api/series/check-updates', async (req, res) => {
+  app.post('/api/series/check-updates', readAppJson, async (req, res) => {
     if (rejectIfPlayStoreMode(res)) return;
     const verifiedUser = await requireVerifiedUser(
       req,
@@ -4447,7 +4441,7 @@ async function startServer() {
   });
 
   // 9. Pronunciation in every language via Gemini TTS (strictly login-only; cached hits do not consume quota)
-  app.post('/api/tts/speak', async (req, res) => {
+  app.post('/api/tts/speak', readAppJson, async (req, res) => {
     const verifiedUser = await requireVerifiedUser(
       req,
       res,
@@ -4564,7 +4558,7 @@ async function startServer() {
   // 10a. Batch Word Translation Cache Warm-Up (login-only; 0 Gemini calls — returns already-cached translations)
   wordTranslations.load();
   lineTranslations.load();
-  app.post('/api/translate/words/cache-lookup', async (req, res) => {
+  app.post('/api/translate/words/cache-lookup', readAppJson, async (req, res) => {
     const verifiedUser = await requireVerifiedUser(
       req,
       res,
@@ -4591,7 +4585,7 @@ async function startServer() {
   });
 
   // 10b. Dictionary or Gemini word lookup (cached hits and dictionary results do not consume quota)
-  app.post('/api/translate/word', async (req, res) => {
+  app.post('/api/translate/word', readAppJson, async (req, res) => {
     const verifiedUser = await requireVerifiedUser(
       req,
       res,
@@ -4692,7 +4686,7 @@ async function startServer() {
   });
 
   // 10c. Lines of a comic, for readers of another language than the one the comic was translated into
-  app.post('/api/translate/lines', async (req, res) => {
+  app.post('/api/translate/lines', readAppJson, async (req, res) => {
     const verifiedUser = await requireVerifiedUser(req, res, 'Sign in with Google to translate comics.');
     if (!verifiedUser) return;
 
@@ -4753,7 +4747,7 @@ async function startServer() {
   });
 
   // Study details depend on the line's context, so they do not use the shared word cache.
-  app.post('/api/translate/study', async (req, res) => {
+  app.post('/api/translate/study', readAppJson, async (req, res) => {
     const verifiedUser = await requireVerifiedUser(req, res, 'Sign in with Google to translate.');
     if (!verifiedUser) return;
 
