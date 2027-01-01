@@ -56,7 +56,6 @@ const comics = async (tab) => {
 const shareBox = (tab) => tab.getByRole('checkbox', { name: /^Share with other readers/ });
 async function upload(tab, file, share) {
   await tab.getByTestId('open-upload-pipeline-btn').click();
-  await tab.getByTestId('upload-tab-python-folder').click();
   await tab.getByLabel('Choose comic files').setInputFiles(file);
   assert.equal(await shareBox(tab).isChecked(), false, 'sharing is the choice of the reader each time');
   if (share) await shareBox(tab).check();
