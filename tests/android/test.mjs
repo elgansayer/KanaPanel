@@ -165,8 +165,9 @@ try {
   await words().waitFor();
   back();
   await words().waitFor({ state: 'detached' });
-  back();
-  await nav('My comics').click({ timeout: 5000 });
+  await page.keyboard.press('Escape');
+  await page.locator('[data-testid="panel-focus-lab"][data-full-screen="false"]').waitFor();
+  await nav('My comics').click();
   // Thai is still selected. Show both comics and check their places independently.
   await id('comic-free-lost-hat-th').getByText('Continue reading · Panel 3').waitFor();
   await chooseComicLanguage('*');

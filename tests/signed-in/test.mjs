@@ -121,12 +121,15 @@ const server = spawn('npx', ['tsx', 'server.ts'], {
   stdio: ['ignore', 'pipe', 'pipe'],
   detached: true,
 });
-// The phone app, which runs on its own origin and has no sign-in cookie.
-const appBuild = spawn('npx', ['vite', 'build', '--mode', 'mobile', '--logLevel', 'error'], {
-  env: { ...process.env, VITE_API_BASE_URL: site, VITE_FIREBASE_EMULATORS: 'true' },
-  stdio: 'inherit',
+// The phone app runs on its own origin and has no sign-in cookie. Build it after
+// the website has finished its cold start so the two Vite jobs do not compete.
+const buildPhoneApp = () => new Promise((resolve) => {
+  const build = spawn('npx', ['vite', 'build', '--mode', 'mobile', '--logLevel', 'error'], {
+    env: { ...process.env, VITE_API_BASE_URL: site, VITE_FIREBASE_EMULATORS: 'true' },
+    stdio: 'inherit',
+  });
+  build.once('close', resolve);
 });
-const appBuilt = new Promise((resolve) => appBuild.on('close', resolve));
 let serverLog = '';
 for (const stream of [server.stdout, server.stderr]) stream.on('data', (d) => (serverLog += d));
 
@@ -299,7 +302,7 @@ try {
     const wide = await front.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.ok(wide <= 0, `the front page at 200% is ${wide}px too wide on a ${width}px screen`);
     await front.getByRole('link', { name: 'Open the reader' }).filter({ visible: true }).first().click();
-    await front.getByTestId('gate-sign-in').waitFor();
+    await front.getByTestId('gate-sign-in').waitFor({ timeout: 30_000 });
     assert.equal(new URL(front.url()).pathname, '/app');
     await front.context().close();
   }
@@ -379,7 +382,15 @@ try {
     const play = phone.getByTestId(slow ? 'inspect-listen-slow-btn' : 'inspect-listen-btn');
     await play.click();
     await phone.waitForFunction((expected) => window.studyPlaybackRates.length === expected, count);
-    await play.and(phone.getByRole('button', { name: slow ? 'Listen slowly' : 'Listen (Kore)', exact: true })).waitFor();
+    const idle = play.and(phone.getByRole('button', { name: slow ? 'Listen slowly' : 'Listen (Kore)', exact: true }));
+    const active = play.and(phone.getByRole('button', { name: 'Stop', exact: true }));
+    await idle.or(active).waitFor();
+    // Play the fixture through the browser to check its rate, but don't depend
+    // on the host audio device firing a timely ended event before the next play.
+    await play.evaluate((button) => {
+      if (button.getAttribute('aria-label') === 'Stop') button.click();
+    });
+    await idle.waitFor();
   };
   await playStudyAudio(false, 1);
   await playStudyAudio(true, 2);
@@ -628,10 +639,36 @@ try {
   step('the first device continues where the second one stopped');
 
   // --- The phone app ---
-  assert.equal(await appBuilt, 0, 'the phone app must build');
+  assert.equal(await buildPhoneApp(), 0, 'the phone app must build');
   const serveApp = async (context) => {
-    await context.route('https://localhost/**', (route) => {
-      const file = `dist-mobile${new URL(route.request().url()).pathname.replace(/\/$/, '/index.html')}`;
+    await context.route('https://localhost/**', async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.startsWith('/DATA/comics/')) {
+        // The browser uses Capacitor's IndexedDB filesystem. A real WebView
+        // serves these device files directly, so bridge that URL here.
+        const content = await route.request().frame().evaluate((file) => new Promise((resolve, reject) => {
+          const open = indexedDB.open('Disc', 1);
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const db = open.result;
+            if (!db.objectStoreNames.contains('FileStorage')) {
+              db.close();
+              resolve(null);
+              return;
+            }
+            const request = db.transaction('FileStorage').objectStore('FileStorage').get(file);
+            request.onerror = () => { db.close(); reject(request.error); };
+            request.onsuccess = () => { db.close(); resolve(request.result?.content ?? null); };
+          };
+        }), decodeURIComponent(path));
+        if (typeof content !== 'string') return route.fulfill({ status: 404 });
+        const json = path.endsWith('.json');
+        return route.fulfill({
+          contentType: json ? 'application/json' : 'image/webp',
+          body: json ? content : Buffer.from(content, 'base64'),
+        });
+      }
+      const file = `dist-mobile${path.replace(/\/$/, '/index.html')}`;
       return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: '' });
     });
     return 'https://localhost/';
@@ -853,16 +890,38 @@ try {
   assert.equal(onDevice.length, 8);
   assert.ok(onDevice.every((url) => url.startsWith('/device/me/comic/c/cut_')));
   step('pages grow with two fingers while scrolling, and comics on the device are cut there');
+  // Switching layouts can open panel one without saving a move. Make one and
+  // confirm it has reached the account before checking both Continue actions.
+  await touchPicture(phone, -200);
+  await counter(phone, '2 / 8');
+  await touchPicture(phone, 200);
+  await counter(phone, '1 / 8');
+  const accountPlaceUrl = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${readerId}/progress/${SLUG}`;
+  const readAccountPanel = async () => {
+    const response = await fetch(accountPlaceUrl, { headers: { Authorization: 'Bearer owner' } });
+    const { fields } = await response.json();
+    return Number(fields?.panelNumber?.integerValue ?? fields?.panelNumber?.doubleValue);
+  };
+  let savedPanel;
+  for (let i = 0; i < 60 && savedPanel !== 1; i++) {
+    savedPanel = await readAccountPanel();
+    if (savedPanel !== 1) await phone.waitForTimeout(250);
+  }
+  assert.equal(savedPanel, 1, 'the account saved the new bookmark');
+  await phone.keyboard.press('Escape');
+  await phone.locator('[data-testid="panel-focus-lab"][data-full-screen="false"]').waitFor();
   await phone.getByRole('button', { name: 'My comics' }).last().click();
-  await phone.getByTestId('continue-reading').getByText(/Chapter 1 · Panel \d/).waitFor();
+  await phone.getByTestId('continue-reading').getByText('Chapter 1 · Panel 1').waitFor();
   await shot(phone, 'my-comics');
   if (shots) await phone.screenshot({ path: `${shots}/my-comics-full.png`, fullPage: true });
   assert.ok((await box(phone, 'continue-reading')).y < 160, 'the comic comes first');
   assert.ok((await phone.getByLabel('Chapter link').boundingBox()).y < 600, 'adding from a link needs no scrolling');
   assert.equal(await phone.getByText('Sign out').count(), 0, 'the account is only behind the account button');
+  assert.equal(await readAccountPanel(), 1, 'opening the library kept the bookmark');
   await phone.getByTestId('continue-reading-btn').click();
   await counter(phone, '1 / 8');
   await phone.getByRole('button', { name: 'My comics' }).last().click();
+  await phone.getByTestId('continue-reading').getByText('Chapter 1 · Panel 1').waitFor();
   await phone.getByTestId(`comic-more-${SLUG}`).click();
   await shot(phone, 'comic-details');
   await phone.getByTestId('comic-details').getByRole('button', { name: 'Continue reading' }).click();
@@ -889,7 +948,19 @@ try {
   await phone.evaluate(() => scrollTo(0, 0));
   await fitsPage('panel-lab');
   assert.ok((await box(phone, 'panel-lab-bottom-dock')).height < 80, 'the controls keep one row with large text');
-  assert.ok((await box(phone, 'panel-focus-lab')).y < 220, 'the panel is on the first screen with large text');
+  // The transcript needs its own row at 200%. Measure space the reader can
+  // actually see, excluding the sticky controls and areas clipped by the viewport.
+  const artSpace = await phone.getByTestId('panel-lab-swipe-stage').evaluate((stage) => {
+    const rect = stage.getBoundingClientRect();
+    const x = (rect.left + rect.right) / 2;
+    let visible = 0;
+    for (let y = Math.ceil(Math.max(0, rect.top)); y < Math.min(innerHeight, rect.bottom); y++) {
+      if (stage.contains(document.elementFromPoint(x, y + 0.5))) visible++;
+    }
+    return { visible, viewport: innerHeight };
+  });
+  assert.ok(artSpace.visible >= artSpace.viewport / 2,
+    `the panel has ${artSpace.visible}px visible in a ${artSpace.viewport}px viewport at 200% text`);
   await phone.getByTestId('panel-lab-menu-btn').click();
   await fitsPage('menu');
   await phone.keyboard.press('Escape');
@@ -1325,10 +1396,13 @@ try {
   await fits(guest, 'app-add-comic');
   const pdf = { name: 'comic.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') };
   await guest.getByTestId('add-comic').locator('input[type=file]').setInputFiles(pdf);
-  await guest.getByRole('radio', { name: /^Read with AI/ }).and(guest.locator(':checked')).waitFor();
+  await guest.getByTestId('add-comic').getByRole('button', { name: 'Sign in with Google' }).waitFor();
   assert.equal(await guest.getByRole('alert').count(), 0, 'a PDF is not an error');
   await fits(guest, 'app-add-pdf');
-  await guest.getByRole('radio', { name: /^Show the pages/ }).click();
+  await guest.keyboard.press('Escape');
+  await guest.getByTestId('empty-add-comic').tap();
+  await guest.getByTestId('add-comic').locator('input[type=file]').setInputFiles(`${base}/chapter_0001/page_001.webp`);
+  await guest.getByRole('button', { name: /^Show the pages/, pressed: true }).waitFor();
   await guest.getByRole('textbox', { name: 'Title' }).scrollIntoViewIfNeeded();
   await fits(guest, 'app-add-fields');
   await guest.keyboard.press('Escape');
@@ -1368,7 +1442,6 @@ try {
   await banglaPill.waitFor();
   await fits(guest, 'app-free-comics');
   await guest.getByTestId('comic-free-lost-hat-bn').getByRole('button').first().click();
-  await guest.getByTestId('gallery-guide-read').click();
   const bangla = guest.getByTestId('dialogue-text').first();
   await bangla.filter({ hasText: 'আমার' }).waitFor();
   assert.equal(await bangla.evaluate((el) => el.closest('[lang]').lang), 'bn');
@@ -1514,7 +1587,9 @@ try {
   step('the app opens a new file-backed chapter and the website receives its cut panels');
 
   // --- A second device resumes a plain chapter, and an older device cannot replace a newer place ---
-  const progressUrl = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${readerId}/progress/${SLUG}`;
+  // Use a separate comic so the account cannot substitute the chapter already read with AI.
+  const plainSlug = 'plain-test-comic';
+  const progressUrl = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${readerId}/progress/${plainSlug}`;
   const readCloudPlace = async () => {
     const res = await fetch(progressUrl, { headers: { Authorization: 'Bearer owner' } });
     assert.equal(res.status, 200, `the account place must be readable, got ${res.status}`);
@@ -1526,20 +1601,17 @@ try {
       revision: fields.revision?.stringValue ?? '',
     };
   };
-  const plainPages = [
-    { name: 'page_001.webp', mimeType: 'image/webp', buffer: page },
-    { name: 'page_002.webp', mimeType: 'image/webp', buffer: page },
-  ];
+  const plainPages = [1, 2].map((number) => `${base}/chapter_0001/page_00${number}.webp`);
   const importPlainTestComic = async (tab, landing) => {
     await tab.getByRole('button', { name: /^Sign in with Google/ }).first().click();
     await tab.getByTestId('account-btn').waitFor();
     await tab.getByRole('button', { name: 'My comics' }).last().click();
     await tab.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
     const sheet = tab.getByRole('dialog');
-    await sheet.getByRole('radio', { name: /^Show the pages/ }).click();
-    await sheet.getByLabel('Title').fill('Test Comic');
-    await sheet.getByLabel('Chapter').fill('1');
     await sheet.locator('input[type=file]').setInputFiles(plainPages);
+    await sheet.getByRole('button', { name: /^Show the pages/, pressed: true }).waitFor();
+    await sheet.getByLabel('Title').fill('Plain Test Comic');
+    await sheet.getByLabel('Chapter').fill('1');
     assert.equal(await sheet.getByRole('checkbox').isChecked(), false, 'the plain chapter stays on this device');
     await sheet.getByRole('button', { name: 'Add comic' }).click();
     await sheet.waitFor({ state: 'detached' });
@@ -1548,9 +1620,15 @@ try {
     await lab(tab).waitFor();
     await counter(tab, landing);
     if (await tab.getByTestId('panel-lab-hint').count()) await pressStart(tab);
+    assert.match(await tab.getByTestId('panel-lab-status').textContent(), /No text\./);
   };
 
-  const plainA = await openDevice({ width: 390, height: 844 }, { hasTouch: true, isMobile: true }, serveApp);
+  const servePlainApp = async (context) => {
+    // Run native startup while keeping Capacitor's browser plugin implementations.
+    await context.addInitScript(() => { window.CapacitorCustomPlatform = { name: 'android' }; });
+    return serveApp(context);
+  };
+  const plainA = await openDevice({ width: 390, height: 844 }, { hasTouch: true, isMobile: true }, servePlainApp);
   await importPlainTestComic(plainA, '1 / 8');
   await plainA.getByTestId('panel-lab-next-btn').click();
   await counter(plainA, '2 / 8');
@@ -1560,7 +1638,7 @@ try {
   assert.equal(firstPlace.panelNumber, 2, `the plain chapter saved panel ${firstPlace.panelNumber}`);
   assert.match(firstPlace.panelId, /^chapter_0001_/, `the plain chapter saved panel ${firstPlace.panelId}`);
 
-  const plainB = await openDevice({ width: 390, height: 844 }, { hasTouch: true, isMobile: true }, serveApp);
+  const plainB = await openDevice({ width: 390, height: 844 }, { hasTouch: true, isMobile: true }, servePlainApp);
   await importPlainTestComic(plainB, '2 / 8');
   step('a second device that reimports the plain chapter opens at the panel the account saved');
 
