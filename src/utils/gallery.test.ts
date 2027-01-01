@@ -54,6 +54,17 @@ test('every free comic has its files, is in its language and needs no AI for its
   assert.deepEqual(folders, GALLERY_COMICS.map((c) => c.series_slug).sort());
 });
 
+test('The Cat on a Rainy Day demonstrates word types without an AI request', () => {
+  for (const language of ['en', 'ja', 'th', 'ar']) {
+    const chapter = json<ChapterData>(`/gallery/free-rainy-day-cat-${language}/chapter.json`);
+    const types = chapter.panels.flatMap((panel) => panel.dialogues.flatMap((line) => lineWords(line).map((word) => word.wordType)));
+    assert.ok(types.includes('noun'), language);
+    assert.ok(types.includes('verb'), language);
+    assert.ok(types.includes('adverb'), language);
+    if (language === 'th') assert.ok(types.includes('particle'), language);
+  }
+});
+
 test('comics are found by language and words together', () => {
   const comic = (over: Partial<SeriesEntry>) => ({ english_title: 'Cat', series_title: 'แมว', series_title_kana: '', source_site: '', ...over }) as SeriesEntry;
   const thai = comic({ language: 'th' });

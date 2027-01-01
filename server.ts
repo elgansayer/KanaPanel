@@ -1026,7 +1026,7 @@ async function askTranslator<T>(
 
 const OCR_PAGE_CONCURRENCY = 4;
 const OCR_PAGE_CACHE = new OcrPageCache<PageReading>(1_000, 24 * HOUR_MS);
-const OCR_CACHE_PROMPT_REVISION = 'page-reading-v1';
+const OCR_CACHE_PROMPT_REVISION = 'page-reading-v2';
 
 interface OcrRun {
   readerKey?: string | null;

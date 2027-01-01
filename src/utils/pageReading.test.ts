@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chapterDirection, chapterTagConfidence, chapterTagSuggestions, pageReadingSchema, parsePageReading, type PageReading } from './pageReading';
+import { lineWords, shownLine } from './comicLine';
 
 const page = (dialogues: unknown[], more: Record<string, unknown> = {}) =>
   JSON.stringify({ reading_direction: 'ltr', panels: [{ box_2d: [0, 0, 1000, 1000] }], dialogues, ...more });
@@ -11,6 +12,29 @@ const line = (over: Record<string, unknown>) => ({
 test('a page is asked for in the language of the reader', () => {
   const { translation } = pageReadingSchema('bn').properties.dialogues.items.properties;
   assert.match(translation.description, /Bangla translation/);
+});
+
+test('word types keep their place across script choices and languages', () => {
+  const word = (surface: string, word_type: string, kana = '') => ({ surface, word_type, kana });
+  const words = [word('猫', 'noun', 'ねこ'), word('が', 'particle', 'が'), word('走る', 'verb', 'はしる'), word('。', 'unknown', '。')];
+  const { dialogues: [japanese, thai, arabic, wrongText, wrongReading] } = parsePageReading(page([
+    line({ text: '猫が走る。', reading: 'ねこ が はしる。', words }),
+    line({ language: 'th', text: 'แมววิ่ง', reading: '', words: [word('แมว', 'noun'), word('วิ่ง', 'verb')] }),
+    line({ language: 'ar', text: 'ركض سريعًا.', reading: '', words: [word('ركض', 'verb'), word('سريعًا', 'adverb'), word('.', 'unknown')] }),
+    line({ text: '犬が走る。', reading: 'ねこ が はしる。', words }),
+    line({ text: '猫が走る。', reading: 'いぬ が はしる。', words }),
+  ]), 'en');
+  for (const settings of [
+    { letters: 'own', showOriginalJp: true },
+    { letters: 'own', showOriginalJp: false },
+    { letters: 'latin', showOriginalJp: false },
+  ] as const) {
+    assert.deepEqual(shownLine(japanese, settings).words.map(({ word }) => word?.wordType), ['noun', 'particle', 'verb', undefined]);
+  }
+  assert.deepEqual(lineWords(thai).map(({ wordType }) => wordType), ['noun', 'verb']);
+  assert.deepEqual(lineWords(arabic).map(({ wordType }) => wordType), ['verb', 'adverb', undefined]);
+  assert.equal(wrongText.tokens, undefined);
+  assert.equal(wrongReading.tokens, undefined);
 });
 
 test('page tagging distinguishes everyday vocabulary and downward reading progression', () => {

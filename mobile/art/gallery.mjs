@@ -15,17 +15,20 @@ const plain = (text) => text.replaceAll('|', '');
 
 /** One bubble as the reader reads it, with its translations into the other languages of the gallery. */
 function lineOf(panel, language, box, pageBox) {
-  const { text, words, reading } = panel[language];
+  const { text, words, reading, types } = panel[language];
   const translations = Object.fromEntries(
     LANGUAGES.filter((to) => to !== language && to !== 'en').map((to) => [to, plain(panel[to].text)]),
   );
   const line = { speaker_id: panel.speaker, bbox: box, page_bbox: pageBox, original_jp: plain(text), translation_en: plain(panel.en.text), translations };
-  if (language !== 'ja') return { ...line, lang: language, spaced_kana: words ?? plain(text), romaji: reading ?? '' };
+  if (language !== 'ja') return {
+    ...line, lang: language, spaced_kana: words ?? plain(text), romaji: reading ?? '',
+    ...(types && { tokens: types.map(([surface, wordType]) => ({ surface, kana: surface, wordType })) }),
+  };
   return {
     ...line,
     spaced_kana: words.map(([surface, kana]) => (kana ? ` ${kana}` : surface)).join('').trim(),
     romaji: words.map(([, , romaji]) => romaji).filter(Boolean).join(' '),
-    tokens: words.map(([surface, kana = surface, romaji = '', gloss = '']) => ({ surface, kana, romaji, gloss })),
+    tokens: words.map(([surface, kana = surface, romaji = '', gloss = '', wordType]) => ({ surface, kana, romaji, gloss, wordType })),
   };
 }
 
@@ -58,6 +61,10 @@ try {
   const list = [];
   for (const { id, title, reading, panels } of STORIES) {
     for (const language of LANGUAGES) {
+      const tagged = panels.some((panel) => {
+        const { types, words } = panel[language];
+        return types || (Array.isArray(words) && words.some((word) => word[4]));
+      });
       const slug = `free-${id}-${language.toLowerCase()}`;
       const folder = path.join(out, slug);
       fs.mkdirSync(folder, { recursive: true });
@@ -80,7 +87,8 @@ try {
       const chapter = { chapter_id: 'chapter_0001', chapter_number: 1, title: title[language], ...(language === 'ja' && { title_kana: reading }) };
       const base = `/gallery/${slug}`;
       json(path.join(folder, 'chapter.json'), {
-        ...chapter, panel_split_mode: 'python', updated_at: UPDATED_AT,
+        ...chapter, panel_split_mode: 'python',
+        updated_at: tagged ? UPDATED_AT + 1000 : UPDATED_AT,
         panels: panels.map((panel, i) => {
           const box = boxes[id][language][i];
           const panelBox = page.panel_boxes[i];

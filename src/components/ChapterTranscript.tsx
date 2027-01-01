@@ -144,7 +144,7 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
                     {t('OCR changed this line. Your edit was kept for review.')}
                   </p>
                 )}
-                <p lang={language} dir={textDirection(language)} className="reader-dialogue select-text" style={{ color: 'var(--reader-text)', fontSize: `${settings.fontSize}px`, lineHeight: 1.5 }}>
+                <p lang={language} dir={textDirection(language)} className="reader-dialogue select-text" style={{ color: 'var(--reader-text)', fontSize: `${settings.fontSize}px`, fontWeight: settings.fontWeight, lineHeight: 1.5 }}>
                   {transcriptText(line, settings)}
                 </p>
                 <ComicLine
