@@ -1,5 +1,5 @@
 import type { ChapterData, DialogueEntry, NormalizedBox2D, PanelData } from '../types/reader';
-import { lineLanguage, lineToSave } from './comicLine';
+import { cleanWordBoundaries, lineLanguage, lineToSave } from './comicLine';
 import { normalizeSpacedKana } from './japaneseLanguage';
 import { JAPANESE } from './languages';
 import { mapPageBubbleToPanelBox, normalizeBox2d } from './panelSplitter';
@@ -95,9 +95,12 @@ export function editDialogueLine(
 
   const {
     romaji: _romaji,
+    pronunciation: _pronunciation,
     tokens: _tokens,
+    word_boundaries: previousBoundaries,
     translation_en: _translationEn,
     translations: _translations,
+    google_translated_languages: _translationAttribution,
     edit_conflict: _editConflict,
     conflict_original_jp: _conflictOriginal,
     conflict_spaced_kana: _conflictSpaced,
@@ -107,6 +110,7 @@ export function editDialogueLine(
     ...kept,
     original_jp: text.original_jp,
     spaced_kana: text.spaced_kana,
+    ...(line.original_jp === text.original_jp && previousBoundaries && { word_boundaries: previousBoundaries }),
     ...(options.speakerId !== undefined && { speaker_id: options.speakerId.trim() }),
     ...(options.bbox !== undefined && {
       bbox: options.bbox === null ? undefined : (normalizeBox2d(options.bbox) ?? line.bbox),
@@ -118,6 +122,28 @@ export function editDialogueLine(
 
   const dialogues = panel.dialogues.map((item, i) => (i === lineIndex ? next : item));
   return { chapter: withUpdatedChapter(chapter, panelIndex, dialogues, options.now), orphanedItemId };
+}
+
+/** Puts a reader's word boundaries through the existing chapter save and OCR merge. */
+export function editDialogueWordBoundaries(
+  chapter: ChapterData,
+  panelIndex: number,
+  lineIndex: number,
+  boundaries: readonly number[] | undefined,
+  now?: number,
+): ChapterData {
+  const panel = chapter.panels[panelIndex];
+  const line = panel?.dialogues[lineIndex];
+  if (!panel || !line) return chapter;
+  const cuts = cleanWordBoundaries(line, boundaries);
+  if (JSON.stringify(cuts) === JSON.stringify(line.word_boundaries)) return chapter;
+
+  const { word_boundaries: _old, ...kept } = line;
+  const next: DialogueEntry = {
+    ...kept,
+    ...(cuts && { word_boundaries: cuts }),
+  };
+  return withUpdatedChapter(chapter, panelIndex, panel.dialogues.map((item, index) => index === lineIndex ? next : item), now);
 }
 
 /** Adds a reader-made line at a chosen point of the panel's reading order. */
@@ -278,6 +304,14 @@ function mergePanelLines(panel: PanelData, incoming: LocatedLine[]): { dialogues
       continue;
     }
     const candidates = lines.map((_, index) => index).filter((index) => !claimed.has(index));
+    if (line.word_boundaries && !line.reader_edited) {
+      // Word positions apply to this exact printed line. Keep new OCR readings and metadata.
+      const sameText = (index: number) => lines[index].original_jp === line.original_jp &&
+        lineLanguage(lines[index]) === lineLanguage(line);
+      const match = candidates.find((index) => index === record.oldLineIndex && sameText(index)) ?? candidates.find(sameText);
+      if (match !== undefined) claimed.set(match, { ...lines[match], word_boundaries: line.word_boundaries });
+      continue;
+    }
     let match =
       candidates.find((index) => index === record.oldLineIndex && matchesOcrBaseline(line, lines[index])) ??
       candidates.find((index) => matchesOcrBaseline(line, lines[index]));
@@ -317,13 +351,13 @@ export function mergeChapterReaderEdits(
   existing: ChapterData,
   now?: number
 ): MergeEditsResult {
-  const edited = existing.panels.some((panel) => panel.dialogues.some((line) => line.reader_edited || line.reader_added));
+  const edited = existing.panels.some((panel) => panel.dialogues.some((line) => line.reader_edited || line.reader_added || line.word_boundaries));
   if (!edited) return { chapter: ocrChapter, conflicts: 0 };
 
   const incoming = new Map<number, LocatedLine[]>();
   existing.panels.forEach((panel, panelIndex) => {
     panel.dialogues.forEach((line, lineIndex) => {
-      if (!line.reader_edited && !line.reader_added) return;
+      if (!line.reader_edited && !line.reader_added && !line.word_boundaries) return;
       const located = locateLine(ocrChapter.panels, panel, panelIndex, line, lineIndex);
       incoming.set(located.target, [...(incoming.get(located.target) ?? []), located]);
     });

@@ -1,0 +1,105 @@
+import { useState } from 'react';
+import type { DialogueEntry } from '../types/reader';
+import { t } from '../i18n/messages';
+import { automaticWordBoundaries, lineLanguage, lineWordBoundaryParts, splitWordAt } from '../utils/comicLine';
+import { textDirection } from '../utils/languages';
+
+interface WordBoundaryEditorProps {
+  line: DialogueEntry;
+  onSave: (boundaries: readonly number[] | undefined) => void;
+}
+
+export function WordBoundaryEditor({ line, onSave }: WordBoundaryEditorProps) {
+  const [draft, setDraft] = useState(line.word_boundaries);
+  const [selectedStart, setSelectedStart] = useState<number>();
+  const lang = lineLanguage(line);
+  const dir = textDirection(lang);
+  const parts = lineWordBoundaryParts({ ...line, word_boundaries: draft });
+  const selectedIndex = parts.findIndex((part) => !part.isPunctuation && part.start === selectedStart);
+  const selected = parts[selectedIndex];
+  const previous = selected && parts[selectedIndex - 1];
+  const next = selected && parts[selectedIndex + 1];
+  const cuts = draft ?? automaticWordBoundaries(line);
+  const changed = JSON.stringify(draft) !== JSON.stringify(line.word_boundaries);
+
+  const join = (boundary: number, selection: number) => {
+    setDraft(cuts.filter((offset) => offset !== boundary));
+    setSelectedStart(selection);
+  };
+
+  const split = (offset: number) => {
+    if (!selected || !offset) return;
+    setDraft([...cuts, selected.start + offset].sort((a, b) => a - b));
+  };
+  if (!parts.some((part) => !part.isPunctuation)) return null;
+  const options = selected ? splitWordAt(selected.text) : [];
+
+  return (
+    <details className="space-y-3">
+      <summary
+        className="min-h-[44px] cursor-pointer rounded-lg px-2 py-2 font-bold focus-visible:outline focus-visible:outline-2"
+        data-testid="word-boundary-editor"
+      >
+        {t('Fix word boundaries')}
+      </summary>
+      <div className="space-y-3" role="group" aria-label={t('Fix word boundaries')}>
+        <div className="flex flex-wrap items-center gap-1" lang={lang} dir={dir}>
+          {parts.map((part) => part.isPunctuation
+            ? <span key={part.start}>{part.text}</span>
+            : (
+              <button
+                key={part.start}
+                type="button"
+                aria-pressed={part.start === selectedStart}
+                className={`button min-h-[44px] min-w-[44px] max-w-full rounded-lg px-2 [overflow-wrap:anywhere] ${part.start === selectedStart ? 'button-main' : ''}`}
+                onClick={() => setSelectedStart(part.start)}
+                data-testid="word-boundary-word"
+              >
+                {part.text}
+              </button>
+            ))}
+        </div>
+        {selected && (
+          <div className="flex flex-wrap items-end gap-2">
+            {previous && !previous.isPunctuation && (
+              <button type="button" className="button min-h-[44px]" onClick={() => join(selected.start, previous.start)}>
+                {t('Join with previous word')}
+              </button>
+            )}
+            {next && !next.isPunctuation && (
+              <button type="button" className="button min-h-[44px]" onClick={() => join(next.start, selected.start)}>
+                {t('Join with next word')}
+              </button>
+            )}
+            {options.length > 0 && (
+              <label className="flex min-w-0 max-w-full flex-col gap-1">
+                <span>{t('Split word')}</span>
+                <select className="button min-h-[44px] max-w-full" value="" onChange={(event) => split(Number(event.target.value))} data-testid="word-boundary-split">
+                  <option value="" disabled>{t('Choose where to split')}</option>
+                  {options.map((offset) => (
+                    <option key={offset} lang={lang} dir={dir} value={offset}>
+                      {selected.text.slice(0, offset).trimEnd()} | {selected.text.slice(offset)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="button min-h-[44px]"
+            disabled={draft === undefined}
+            onClick={() => { setDraft(undefined); setSelectedStart(undefined); }}
+          >
+            {t('Use automatic word boundaries')}
+          </button>
+          <button type="button" className="button button-main min-h-[44px]" disabled={!changed} onClick={() => onSave(draft)}>
+            {t('Save')}
+          </button>
+        </div>
+      </div>
+    </details>
+  );
+}

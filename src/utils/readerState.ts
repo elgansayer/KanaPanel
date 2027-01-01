@@ -14,6 +14,7 @@ import type {
 } from '../types/reader';
 import { cleanLanguage, deviceLanguage, ENGLISH, JAPANESE, lettersJoin, menusFor } from './languages';
 import { isBox } from './chapterShape';
+import { cleanDictionaryAttribution } from './dictionary';
 import { ALLOWED_GIGAVIEWER_HOSTS, makeFirestoreSafeId, seriesSlugForEpisodeUrl } from './gigaviewer';
 import { sanitizeSpeechRate, sanitizeVoiceId } from './speech';
 import { msg } from '../i18n/messages';
@@ -223,7 +224,8 @@ export function sanitizeSettings(raw: unknown): ReaderSettings {
     translationScale,
     kanaReading: obj.kanaReading === 'above' || obj.kanaReading === 'below' ? obj.kanaReading : 'off',
     wordSpacing: obj.wordSpacing === 'small' || obj.wordSpacing === 'wide' ? obj.wordSpacing : 'original',
-    wordBoundaries: obj.wordBoundaries === 'alternate' || obj.wordBoundaries === 'underline' ? obj.wordBoundaries : 'off',
+    wordBoundaries: obj.wordBoundaries === 'alternate' || obj.wordBoundaries === 'colour' || obj.wordBoundaries === 'underline'
+      ? obj.wordBoundaries : 'off',
     // Older versions sized the pronunciation from both other sliders.
     pronunciationSize: typeof obj.pronunciationSize === 'number' && Number.isFinite(obj.pronunciationSize)
       ? Math.max(13, Math.min(64, Math.round(obj.pronunciationSize)))
@@ -329,6 +331,7 @@ export function sanitizeProgress(raw: unknown): ReadingProgress | null {
     ...sanitizePanelPlace(obj),
     readChapters,
     updatedAt,
+    ...(typeof obj.baseRevision === 'string' && obj.baseRevision.length > 0 && obj.baseRevision.length <= 128 && { baseRevision: obj.baseRevision }),
   };
 }
 
@@ -372,6 +375,7 @@ export function sanitizeIslandItems(raw: unknown): LanguageIslandItem[] {
       typeof obj.kana === 'string' &&
       obj.kana.trim()
     ) {
+      const dictionary = obj.kind === 'word' && cleanDictionaryAttribution(obj.dictionary);
       valid.push({
         id: obj.id,
         kind: obj.kind,
@@ -380,6 +384,7 @@ export function sanitizeIslandItems(raw: unknown): LanguageIslandItem[] {
         romaji: typeof obj.romaji === 'string' ? obj.romaji.slice(0, 800) : '',
         translation: typeof obj.translation === 'string' ? obj.translation.slice(0, 800) : '',
         ...islandLanguages(obj.lang, obj.translationLang),
+        ...(dictionary && { dictionary }),
         seriesTitle: typeof obj.seriesTitle === 'string' ? obj.seriesTitle.slice(0, 200) : '',
         chapterTitle: typeof obj.chapterTitle === 'string' ? obj.chapterTitle.slice(0, 200) : '',
         savedAt: typeof obj.savedAt === 'number' ? obj.savedAt : Date.now(),

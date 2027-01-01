@@ -7,6 +7,7 @@
  */
 import type { LanguageIslandItem } from '../types/reader';
 import { makeFirestoreSafeId } from './gigaviewer';
+import { WIKTIONARY_LICENSE, wiktionaryEntryUrl } from './dictionary';
 import { ENGLISH, JAPANESE } from './languages';
 import { t } from '../i18n/messages';
 
@@ -77,6 +78,10 @@ function packItem(item: LanguageIslandItem): PackItem {
   if (item.originalJp.trim()) out.text = item.originalJp.trim();
   if (item.romaji.trim()) out.romaji = item.romaji.trim();
   out.translation = { [item.translationLang || ENGLISH]: item.translation.trim() };
+  if (item.dictionary) {
+    const sources = item.dictionary.words.map(wiktionaryEntryUrl);
+    out.note = `Adapted from Wiktionary (${item.dictionary.snapshot}). ${sources.join(' ')} CC BY-SA 4.0 ${WIKTIONARY_LICENSE}`;
+  }
   const context: NonNullable<PackItem['context']> = {};
   if (item.seriesTitle.trim()) context.work = item.seriesTitle.trim();
   if (item.chapterTitle.trim()) context.section = item.chapterTitle.trim();
