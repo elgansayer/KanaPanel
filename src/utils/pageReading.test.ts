@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { chapterDirection, chapterTagSuggestions, pageReadingSchema, parsePageReading, type PageReading } from './pageReading';
+import { chapterDirection, chapterTagConfidence, chapterTagSuggestions, pageReadingSchema, parsePageReading, type PageReading } from './pageReading';
 
 const page = (dialogues: unknown[], more: Record<string, unknown> = {}) =>
   JSON.stringify({ reading_direction: 'ltr', panels: [{ box_2d: [0, 0, 1000, 1000] }], dialogues, ...more });
@@ -11,6 +11,13 @@ const line = (over: Record<string, unknown>) => ({
 test('a page is asked for in the language of the reader', () => {
   const { translation } = pageReadingSchema('bn').properties.dialogues.items.properties;
   assert.match(translation.description, /Bangla translation/);
+});
+
+test('page tagging distinguishes everyday vocabulary and downward reading progression', () => {
+  const tags = pageReadingSchema('en').properties.tags.items.properties.code.enum;
+  assert.ok(tags.includes('everyday-vocabulary'));
+  assert.ok(tags.includes('reading-down'));
+  assert.match(pageReadingSchema('en').properties.tags.description, /reading-down/);
 });
 
 test('Japanese for an English reader is kept as apps before 1.3.0 know it', () => {
@@ -75,4 +82,41 @@ test('AI tag suggestions stay in the page vocabulary and recurring subjects rank
   assert.deepEqual(chapterTagSuggestions([first, second]), ['cute', 'cats', 'school']);
   assert.deepEqual(chapterTagSuggestions([second, first]), ['cute', 'cats', 'school']);
   assert.equal(chapterTagSuggestions([read(), read('cats')]), undefined);
+});
+
+test('AI tag confidence is bounded, retained for comic-level application, and rejects weak signals', () => {
+  const parsed = parsePageReading(page([], { tags: [
+    { code: 'family', confidence: 0.9 },
+    { code: 'romance', confidence: 0.7 },
+    { code: 'cats', confidence: 0.4 },
+    { code: 'school', confidence: 1.2 },
+    { code: 'invented', confidence: 0.99 },
+  ] }), 'en');
+  assert.deepEqual(parsed.tagSuggestions, ['family', 'romance']);
+  assert.deepEqual(parsed.tagConfidence, { family: 0.9, romance: 0.7 });
+  assert.deepEqual(chapterTagConfidence([parsed]), { family: 0.9, romance: 0.7 });
+  const tags = pageReadingSchema('en').properties.tags;
+  assert.equal(tags.maxItems, 8);
+  assert.ok(tags.items.properties.confidence);
+});
+
+test('chapter progression tags are separate from vertical text and use multi-panel evidence', () => {
+  const ltr = parsePageReading(page([], { reading_direction: 'ltr' }), 'en');
+  const rtlMany = parsePageReading(page([], { reading_direction: 'rtl', panels: [
+    { box_2d: [0, 0, 400, 400] }, { box_2d: [500, 500, 1000, 1000] },
+  ] }), 'en');
+  assert.deepEqual(chapterTagConfidence([ltr]), {});
+  assert.deepEqual(chapterTagConfidence([rtlMany]), { 'reading-rtl': 0.9 });
+});
+
+test('conflicting or tied horizontal and top-to-bottom progression signals abstain', () => {
+  const ltrMany = parsePageReading(page([], { reading_direction: 'ltr', panels: [
+    { box_2d: [0, 0, 400, 400] }, { box_2d: [500, 500, 1000, 1000] },
+  ] }), 'en');
+  const rtlMany = parsePageReading(page([], { reading_direction: 'rtl', panels: [
+    { box_2d: [0, 0, 400, 400] }, { box_2d: [500, 500, 1000, 1000] },
+  ] }), 'en');
+  const topDown = parsePageReading(page([], { tags: [{ code: 'reading-down', confidence: 0.9 }] }), 'en');
+  assert.deepEqual(chapterTagConfidence([ltrMany, rtlMany]), {});
+  assert.deepEqual(chapterTagConfidence([ltrMany, topDown]), {});
 });

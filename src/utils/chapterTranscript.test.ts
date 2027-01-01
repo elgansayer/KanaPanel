@@ -166,21 +166,21 @@ test('chapterWordCounts counts Japanese words as lineWords() gives them', () => 
     count: 1,
     lines: [lines[0]],
   });
-  assert.deepEqual(counts.find((entry) => entry.word === 'です。'), {
-    word: 'です。',
+  assert.deepEqual(counts.find((entry) => entry.word === 'です'), {
+    word: 'です',
     language: 'ja',
     count: 1,
     lines: [lines[0]],
   });
 });
 
-test('chapterWordCounts counts Thai words from the AI spacing and leaves out punctuation', () => {
+test('chapterWordCounts counts Thai dictionary words and leaves out punctuation', () => {
   const lines = transcriptLines({
     ...chapter,
     panels: [panel('th', [line('th', 'หนาวใช่ไหม กลับบ้านกันเถอะ!', 'หนาว ใช่ไหม กลับบ้าน กันเถอะ!')])],
   });
   const counts = chapterWordCounts(lines);
-  assert.deepEqual(counts.map((entry) => entry.word).sort(), ['กลับบ้าน', 'กันเถอะ', 'หนาว', 'ใช่ไหม'].sort());
+  assert.deepEqual(counts.map((entry) => entry.word).sort(), ['กลับ', 'บ้าน', 'กัน', 'เถอะ', 'หนาว', 'ใช่', 'ไหม'].sort());
   assert.ok(counts.every((entry) => entry.count === 1 && entry.language === 'th'));
   assert.ok(!counts.some((entry) => entry.word === '!'));
 });

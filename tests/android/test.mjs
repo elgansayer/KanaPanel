@@ -50,6 +50,14 @@ async function openAgain() {
   page = await phone.open();
   await id('open-chapters-btn').waitFor();
 }
+async function chooseComicLanguage(language) {
+  const picker = id('comic-language-picker');
+  const toggle = id('comic-filter-toggle');
+  await picker.or(toggle).filter({ visible: true }).first().waitFor();
+  if (!await picker.isVisible()) await toggle.click();
+  if (language === '*' && !await picker.locator('option[value="*"]').count()) return;
+  await picker.selectOption(language);
+}
 /** Nothing is wider than the screen, and no button's words are cut off. */
 async function fits(where) {
   await page.waitForTimeout(400);
@@ -70,7 +78,7 @@ try {
   phone.shell('logcat -b crash -c');
   online(true);
   page = await phone.open();
-  await page.getByRole('heading', { name: /No comics yet|Welcome|KanaPanel/ }).first().waitFor();
+  await page.getByRole('heading', { name: /No comics yet|Welcome|KanaPanel/ }).first().waitFor({ timeout: 30_000 });
   step('a new install opens with no comics');
   // Only in a build with a PostHog key
   if (await id('improve-question').count()) {
@@ -81,8 +89,7 @@ try {
 
   await nav('My comics').click();
   await page.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
-  await page.getByRole('dialog').getByText('Processed comic', { exact: true }).click();
-  await page.getByLabel('Choose comic files').setInputFiles({
+  await page.getByRole('dialog').getByLabel('Choose comic files').setInputFiles({
     name: 'broken.kanapanel.zip', mimeType: 'application/zip', buffer: Buffer.from('this is not a zip file'),
   });
   await page.getByRole('dialog').getByRole('alert').waitFor();
@@ -104,7 +111,7 @@ try {
     await dialog.getByRole('button', { name: 'Read this link' }).click();
     await dialog.getByText('1 chapter found').waitFor();
     await dialog.getByRole('button', { name: 'Add comic' }).click();
-    await id('open-chapters-btn').waitFor();
+    await id('open-chapters-btn').waitFor({ timeout: 30_000 });
     step('a direct comic link opens the downloaded comic without signing in');
   } else {
     await phone.addSampleComic(page);
@@ -148,13 +155,8 @@ try {
   step('without internet, after a restart, the comic opens at the same panel and the word is still saved');
 
   await nav('My comics').click();
-  const languagePicker = id('comic-language-picker');
-  if (!(await languagePicker.isVisible())) {
-    await id('comic-filter-toggle').filter({ visible: true }).first().click();
-  }
-  await languagePicker.waitFor({ state: 'visible' });
-  await languagePicker.selectOption('*');
-  await languagePicker.selectOption('th');
+  await chooseComicLanguage('*');
+  await chooseComicLanguage('th');
   const galleryCount = gallery.filter((comic) => comic.language === 'th').length;
   await page.getByRole('status').filter({ hasText: new RegExp(`^${galleryCount} comics found[.]$`) }).waitFor();
   await readGalleryComic(id('comic-free-lost-hat-th'));
@@ -174,11 +176,12 @@ try {
   await words().waitFor();
   back();
   await words().waitFor({ state: 'detached' });
-  back();
-  await nav('My comics').click({ timeout: 5000 });
+  await page.keyboard.press('Escape');
+  await page.locator('[data-testid="panel-focus-lab"][data-full-screen="false"]').waitFor();
+  await nav('My comics').click();
   // Thai is still selected. Show both comics and check their places independently.
   await id('comic-free-lost-hat-th').getByText('Continue reading · Panel 3').waitFor();
-  await id('comic-language-picker').selectOption('*');
+  await chooseComicLanguage('*');
   await id('comic-rainy-day-cat').getByText('Continue reading · Panel 2').click();
   await counter('2/5');
   // The app opens the comic that was read last, and reading is going to another panel

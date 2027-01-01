@@ -15,10 +15,11 @@ export interface PageReading {
   dialogues: DialogueEntry[];
   direction: ReadingDirection;
   tagSuggestions?: string[];
+  tagConfidence?: Record<string, number>;
 }
 
-// A single page does not establish a comic's length or reading level.
-const PAGE_TAGS = COMIC_TAGS.filter((tag) => tag !== 'beginner' && tag !== 'short');
+// The comic-level pass combines page signals and confidence before applying tags.
+const PAGE_TAGS = COMIC_TAGS;
 
 export const PAGE_READING_INSTRUCTION =
   'You are an expert comic panel-segmentation, OCR, and accessibility engine for visually impaired readers. ' +
@@ -48,8 +49,16 @@ export function pageReadingSchema(reader: string) {
     properties: {
       tags: {
         type: 'array',
-        description: 'Suggest up to three tags for the main subjects or mood of this page, based on the pictures and dialogue. Use everyday for everyday conversation. Return an empty list if none apply.',
-        items: { type: 'string', enum: PAGE_TAGS },
+        description: 'Return up to eight evidence-based tags for this page. Consider subjects and mood (cats, animals, cute, funny, adventure, fantasy, friendship, family, food, school, travel, everyday dialogue), genre (comedy, romance, horror), learner vocabulary (everyday-vocabulary, food-vocabulary, transport-vocabulary), format (manga, webtoon, comic-strip), page reading progression (reading-rtl, reading-ltr, or reading-down), vertical text (reading-vertical), artwork (colour or monochrome), approximate text density (light-text, moderate-text, dialogue-heavy), visible large text, and learning aids (furigana, translations, romanisation). Use only what can be seen or read. Estimate learner level only from the dialogue on this page. Set confidence from 0 to 1. Use at least 0.8 only for clear, direct evidence. Return an empty list when evidence is insufficient.',
+        items: {
+          type: 'object',
+          properties: {
+            code: { type: 'string', enum: PAGE_TAGS },
+            confidence: { type: 'number', description: 'Evidence strength from 0 to 1.' },
+          },
+          required: ['code', 'confidence'],
+        },
+        maxItems: 8,
       },
       reading_direction: {
         type: 'string',
@@ -169,14 +178,65 @@ export function parsePageReading(output: string, reader: string): PageReading {
   const lines = parsed.dialogues.filter((line) => textOf(line?.text) || textOf(line?.reading));
   const languages = lines.map((line) => (HAS_KANA.test(textOf(line.text)) ? JAPANESE : cleanLanguage(line.language)));
   const main = commonest(languages) ?? JAPANESE;
+  const tagConfidence: Record<string, number> = {};
+  const tagCodes = Array.isArray(parsed.tags) ? parsed.tags.flatMap((value) => {
+    if (typeof value === 'string') {
+      if (['beginner', 'intermediate', 'advanced', 'short'].includes(value)) return [];
+      tagConfidence[value] = Math.max(tagConfidence[value] ?? 0, 0.6);
+      return [value];
+    }
+    if (!value || typeof value !== 'object') return [];
+    const item = value as { code?: unknown; confidence?: unknown };
+    if (typeof item.code !== 'string' || typeof item.confidence !== 'number' || item.confidence < 0 || item.confidence > 1 || item.confidence < 0.55) return [];
+    tagConfidence[item.code] = Math.max(tagConfidence[item.code] ?? 0, item.confidence);
+    return [item.code];
+  }) : [];
+  const tagSuggestions = cleanTags(tagCodes).filter((tag) => PAGE_TAGS.includes(tag)).slice(0, 8);
   return {
-    tagSuggestions: cleanTags(parsed.tags).filter((tag) => PAGE_TAGS.includes(tag)).slice(0, 3),
+    tagSuggestions,
+    tagConfidence: Object.fromEntries(tagSuggestions.map((tag) => [tag, tagConfidence[tag]])),
     panelBoxes: parsed.panels
       .map((panel) => normalizeBox2d(panel?.box_2d, 50))
       .filter((box): box is NormalizedBox2D => box !== null),
     dialogues: lines.map((line, i) => readLine(line, i, languages[i] ?? main, reader)),
     direction: parsed.reading_direction === 'ltr' ? 'ltr' : 'rtl',
   };
+}
+
+/** Keep the strongest direct signal per tag for conservative comic-level application. */
+export function chapterTagConfidence(pages: Iterable<PageReading>): Record<string, number> {
+  const result: Record<string, number> = {};
+  const explicit = new Map<string, { total: number; pages: number }>();
+  const progressionTags = ['reading-ltr', 'reading-rtl', 'reading-down'];
+  let ltr = 0;
+  let rtl = 0;
+  for (const page of pages) {
+    for (const [tag, confidence] of Object.entries(page.tagConfidence ?? {})) {
+      if (progressionTags.includes(tag)) {
+        const current = explicit.get(tag) ?? { total: 0, pages: 0 };
+        current.total += confidence;
+        current.pages += 1;
+        explicit.set(tag, current);
+      } else {
+        result[tag] = Math.max(result[tag] ?? 0, confidence);
+      }
+    }
+    if (page.panelBoxes.length > 1) {
+      if (page.direction === 'ltr') ltr += 1;
+      else rtl += 1;
+    }
+  }
+  const candidates = progressionTags.flatMap((tag) => {
+    const direct = explicit.get(tag);
+    let confidence = direct ? direct.total / direct.pages : 0;
+    if (tag === 'reading-ltr' && ltr > rtl) confidence = Math.max(confidence, 0.9);
+    if (tag === 'reading-rtl' && rtl > ltr) confidence = Math.max(confidence, 0.9);
+    return confidence > 0 ? [{ tag, confidence }] : [];
+  });
+  const strongest = Math.max(0, ...candidates.map(({ confidence }) => confidence));
+  const winners = candidates.filter(({ confidence }) => confidence === strongest);
+  if (winners.length === 1) result[winners[0].tag] = winners[0].confidence;
+  return result;
 }
 
 /** Prefer recurring themes and keep the order stable when pages finish out of order. */
@@ -188,7 +248,7 @@ export function chapterTagSuggestions(pages: Iterable<PageReading>): string[] | 
   if (!counts.size) return undefined;
   return [...counts]
     .sort(([a, first], [b, second]) => second - first || a.localeCompare(b, 'en'))
-    .slice(0, 4)
+    .slice(0, 12)
     .map(([tag]) => tag);
 }
 
