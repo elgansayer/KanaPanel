@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -32,7 +32,10 @@ export async function finishUploadReceipt(directory: string, key: string, result
 export async function readUploadReceipt(directory: string, key: string): Promise<
   { status: 'missing' } | { status: 'pending' } | { status: 'done'; result: unknown }
 > {
-  if (!key || await readFile(path.join(directory, PENDING), 'utf-8').catch(() => '') !== key) return { status: 'missing' };
+  if (!key) return { status: 'missing' };
+  const expected = await readFile(path.join(directory, PENDING)).catch(() => undefined);
+  const supplied = Buffer.from(key);
+  if (!expected || expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) return { status: 'missing' };
   let compressed: Buffer;
   try {
     compressed = await readFile(path.join(directory, RESULT));

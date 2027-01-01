@@ -1,0 +1,57 @@
+import { getFirebaseAuthHeaders } from '../firebase';
+import { t } from '../i18n/messages';
+import { resolveApiUrl } from './profileStorage';
+import type { UploadReceiptKind } from './uploadReceipt';
+
+interface ImportOperation {
+  seriesSlug: string;
+  operationToken: string;
+  kind: UploadReceiptKind;
+}
+
+async function recover(operation: ImportOperation, signal: AbortSignal): Promise<Response | undefined> {
+  for (let attempt = 0; attempt < 16; attempt += 1) {
+    signal.throwIfAborted();
+    const headers = await getFirebaseAuthHeaders();
+    const response = await fetch(resolveApiUrl('/api/upload/result'), {
+      method: 'POST',
+      signal,
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify(operation),
+    });
+    if (response.status === 404) return;
+    if (response.status !== 202) return response;
+    // The original paid conversion remains in flight. Poll its private receipt.
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  throw new Error(t('Upload failed.'));
+}
+
+/** Looks up earlier attempts before sending the comic again. Recovery itself never runs OCR. */
+export async function sendImportUpload(
+  operation: ImportOperation,
+  signal: AbortSignal,
+  hadAttempt: boolean,
+  send: () => Promise<Response>,
+): Promise<Response> {
+  if (hadAttempt) {
+    const saved = await recover(operation, signal);
+    if (saved) return saved;
+  }
+  signal.throwIfAborted();
+  let response: Response;
+  try {
+    response = await send();
+  } catch (error) {
+    const saved = await recover(operation, signal).catch(() => undefined);
+    if (saved) return saved;
+    throw error;
+  }
+  if (response.status === 202) {
+    const saved = await recover(operation, signal);
+    if (!saved) throw new Error(t('Upload failed.'));
+    return saved;
+  }
+  if (response.status >= 500) return await recover(operation, signal).catch(() => undefined) ?? response;
+  return response;
+}

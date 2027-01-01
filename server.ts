@@ -2228,7 +2228,7 @@ async function startServer() {
 
   // Upload receipts are private control files. Only the account and operation
   // that created one can read it, including when an upload response was lost.
-  app.post('/api/upload/result', async (req, res) => {
+  app.post('/api/upload/result', inWorkSlot(async (req, res) => {
     const user = await requireVerifiedUser(req, res, 'Sign in with Google to upload files.');
     if (!user) return;
     const body = (req.body ?? {}) as Record<string, unknown>;
@@ -2243,7 +2243,7 @@ async function startServer() {
     if (result.status === 'done') res.json(result.result);
     else if (result.status === 'pending') res.status(202).json({ code: 'UPLOAD_PENDING' });
     else res.status(404).json({ code: 'UPLOAD_NOT_FOUND' });
-  });
+  }));
 
   app.use('/data/processed', createSafeStaticMiddleware(localProcessedBase));
   app.use('/data/processed', createSafeStaticMiddleware(publicProcessedBase));

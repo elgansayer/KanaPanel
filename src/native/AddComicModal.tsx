@@ -8,6 +8,7 @@ import { getFirebaseAuthHeaders } from '../firebase';
 import type { ChapterData, CloudQuotaStatus, SeriesEntry } from '../types/reader';
 import { MAX_CLOUD_UPLOAD_PAGES } from '../utils/pdfUploadHelper';
 import { deleteUploadedComicFiles } from '../utils/uploadedFiles';
+import { sendImportUpload } from '../utils/importUploadClient';
 import { menuLanguageName } from '../i18n/languageNames';
 import { resolveApiUrl } from '../utils/profileStorage';
 import { watchConversion } from '../utils/improve';
@@ -53,6 +54,7 @@ export function AddComicModal({
   const inputRef = useRef<HTMLInputElement>(null);
   const libraryEntries = useMemo(() => importLibraryEntries(library), [library]);
   const queue = useImportQueue(libraryEntries);
+  const attemptedAiUploads = useRef(new Set<string>());
   const [link, setLink] = useState('');
   const [remaining, setRemaining] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -131,7 +133,7 @@ export function AddComicModal({
   }
 
   /** Asks the server to read the pages, unless it did so before and only saving them failed. */
-  const readWithAi = async (meta: ComicMeta, id: string, files: File[], signal: AbortSignal) => {
+  const readWithAi = async (meta: ComicMeta, id: string, files: File[], signal: AbortSignal, item: ImportItem) => {
     const made = loadUnsavedConversions(profileId).find((c) => c.id === id);
     if (made) return made;
     const total = files.reduce((sum, f) => sum + f.size, 0);
@@ -143,8 +145,10 @@ export function AddComicModal({
     }
     const form = new FormData();
     // Kept apart from website uploads with the same title, because this copy is deleted below.
-    form.append('seriesSlug', `app-${meta.slug}`.slice(0, 60).replace(/-+$/, ''));
+    const seriesSlug = `app-${item.uploadSlug}`;
+    form.append('seriesSlug', seriesSlug);
     form.append('createOnly', '1');
+    form.append('operationToken', item.operationToken);
     form.append('englishTitle', meta.title);
     form.append('originalAuthor', meta.author);
     form.append('chapterNumber', String(meta.chapterNumber));
@@ -152,10 +156,13 @@ export function AddComicModal({
     form.append('language', readerLanguage);
     for (const file of files) form.append('files', file, file.name);
     const headers = { ...(await getFirebaseAuthHeaders()), ...ownKeyHeaders() };
-    signal.throwIfAborted();
-    const res = await watchConversion('upload', { ownKey: Object.keys(ownKeyHeaders()).length > 0 }, () =>
-      fetch(resolveApiUrl('/api/upload/cloud-ocr'), { method: 'POST', headers, body: form })
-    );
+    const res = await sendImportUpload({ seriesSlug, operationToken: item.operationToken, kind: 'ai' }, signal,
+      attemptedAiUploads.current.has(item.uploadSlug), async () => {
+        if (noneLeft) throw new Error(t('You have no AI conversions left. You can still add page images without AI.'));
+        attemptedAiUploads.current.add(item.uploadSlug);
+        return watchConversion('upload', { ownKey: Object.keys(ownKeyHeaders()).length > 0 }, () =>
+          fetch(resolveApiUrl('/api/upload/cloud-ocr'), { method: 'POST', headers, body: form }));
+      });
     const payload = (await res.json()) as {
       chapters?: ChapterData[];
       manifestUrl?: string;
@@ -176,9 +183,9 @@ export function AddComicModal({
     return conversion;
   };
 
-  const convert = async (meta: ComicMeta, files: File[], signal: AbortSignal): Promise<SavedComic> => {
+  const convert = async (meta: ComicMeta, files: File[], signal: AbortSignal, item: ImportItem): Promise<SavedComic> => {
     const id = meta.identification?.fingerprint || conversionId(files);
-    const { chapter: read, manifestUrl } = await readWithAi(meta, id, files, signal);
+    const { chapter: read, manifestUrl } = await readWithAi(meta, id, files, signal, item);
     let saved: SavedComic;
     try {
       const name = `Chapter ${meta.chapterNumber}`;
@@ -231,11 +238,11 @@ export function AddComicModal({
         }
         return;
       }
-      if (item.ai && (!isSignedIn || noneLeft)) throw new Error(t('You have no AI conversions left. You can still add page images without AI.'));
+      if (item.ai && (!isSignedIn || noneLeft && !attemptedAiUploads.current.has(item.uploadSlug))) throw new Error(t('You have no AI conversions left. You can still add page images without AI.'));
       const comic = await saveDeviceImport(profileId, item, {
         library: currentLibrary, signal, onProgress: progress,
         accountId: uploadToAccount || item.ai ? item.uploadSlug : undefined,
-        convert: item.ai ? (meta, files) => convert(meta, files, signal) : undefined,
+        convert: item.ai ? (meta, files) => convert(meta, files, signal, item) : undefined,
       });
       justSaved.current.push(comic.series);
       await onSaved(comic, uploadToAccount || item.ai, open);
@@ -257,11 +264,12 @@ export function AddComicModal({
     }
   }
 
+  const activeCanRecover = Boolean(active && attemptedAiUploads.current.has(active.uploadSlug));
   const mayUseAi = Boolean(active && isUnprocessedImport(active) && active.duplicate?.kind !== 'replace' && active.duplicate?.kind !== 'metadata');
   useEffect(() => setAiConsent(null), [active?.id, active?.ai, profileId, hasOwnKey]);
   const maySubmit = Boolean(active?.state === 'ready' && !queue.paused && !identifying && !committing &&
     active.details?.metadata.title?.trim() && !duplicateWarnings.has(active.id) &&
-    (!active.ai || !noneLeft && isSignedIn && aiConsent === active.id));
+    (!active.ai || (!noneLeft || activeCanRecover) && isSignedIn && aiConsent === active.id));
 
   const submitButton = relink || active?.state === 'ready' ? (
     <div className="shrink-0 border-t p-3" style={{ borderColor: 'var(--reader-border)' }}>
@@ -314,7 +322,7 @@ export function AddComicModal({
 
       {!relink && <>
         <ImportQueueList queue={queue} duplicateWarnings={duplicateWarnings} onSave={save} consentScope={profileId + String(hasOwnKey)}
-          canSave={!busy && (!queue.items.some((item) => item.selected && item.ai) || isSignedIn && !noneLeft)} />
+          canSave={!busy && (!queue.items.some((item) => item.selected && item.ai && !attemptedAiUploads.current.has(item.uploadSlug)) || isSignedIn && !noneLeft)} />
         {active && active.chapterCount !== undefined && active.state === 'ready' && <p role="status">
           {plural(active.chapterCount, '{count} chapter found', '{count} chapters found')}
         </p>}
@@ -335,7 +343,7 @@ export function AddComicModal({
           </label>
           {active.ai && <>
             <p>{t('Finds the words and translates them into this language: {language}. The pages go to KanaPanel and Google Gemini.', { language: menuLanguageName(readerLanguage) })}</p>
-            {isSignedIn && !noneLeft && <label className="flex gap-2 min-h-[44px] items-center">
+            {isSignedIn && (!noneLeft || activeCanRecover) && <label className="flex gap-2 min-h-[44px] items-center">
               <input type="checkbox" className="h-5 w-5 shrink-0" checked={aiConsent === active.id}
                 onChange={(event) => setAiConsent(event.target.checked ? active.id : null)} />
               {hasOwnKey ? t('Convert with my key') : t('Convert (uses 1 conversion)')}
@@ -345,7 +353,7 @@ export function AddComicModal({
             </button>}
             {!hasOwnKey && remaining !== null && Number.isFinite(remaining) &&
               <p role="status" className="font-bold">{t('AI conversions left: {remaining}', { remaining })}</p>}
-            {noneLeft && <p role="status" data-testid="none-left" className="space-y-2 font-bold">
+            {noneLeft && !activeCanRecover && <p role="status" data-testid="none-left" className="space-y-2 font-bold">
               <span className="block">{t('You have used your free AI conversions. We are not trying to make money, but we pay for the AI and the server each time a comic is converted. You can still add page images without AI.')}</span>
               {MAY_NAME_WEBSITE && <span className="block">{t('You can buy more on our website, {website}, and use them here with the same account.', { website: 'kanapanel.com' })}</span>}
             </p>}

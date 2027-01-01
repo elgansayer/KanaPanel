@@ -8,6 +8,7 @@ type ImportState = 'queued' | 'identifying' | 'ready' | 'saving' | 'saved' | 'sk
 export interface ImportItem extends ImportSource {
   id: number;
   uploadSlug: string;
+  operationToken: string;
   state: ImportState;
   selected: boolean;
   details?: StoredComicIdentification;
@@ -103,6 +104,7 @@ export function useImportQueue(library: readonly LibraryIdentificationEntry[] = 
       ...source,
       id: ++nextId.current,
       uploadSlug: `import-${crypto.randomUUID().replaceAll('-', '')}`,
+      operationToken: crypto.randomUUID().replaceAll('-', ''),
       ai: false,
       selected: source.kind !== 'unsupported',
       state: source.kind === 'unsupported' ? 'failed' : 'queued',

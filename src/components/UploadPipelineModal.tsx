@@ -23,6 +23,7 @@ import { importCoverPage, importPageFiles, isUnprocessedImport, prepareComicImpo
 import { applyDuplicateChoice, renumberImportedComic, requireImportDetails, saveDeviceImport } from '../native/saveComicImport';
 import type { StoredComicIdentification } from '../utils/identification';
 import type { SavedComic } from '../native/comicStore';
+import { sendImportUpload } from '../utils/importUploadClient';
 import { menuLanguageName } from '../i18n/languageNames';
 
 export interface UploadedPipelineResult {
@@ -109,6 +110,7 @@ export function UploadPipelineModal({
   const [aiConsent, setAiConsent] = useState<number | null>(null);
   const [aiBusy, setAiBusy] = useState<number | null>(null);
   const recent = useRef<SeriesEntry[]>([]);
+  const attemptedUploads = useRef(new Set<string>());
   const uploadedAwaitingPublish = useRef<Map<number, UploadedPipelineResult>>(new Map());
   const visibleLibrary = useRef(library);
   visibleLibrary.current = library;
@@ -239,6 +241,7 @@ export function UploadPipelineModal({
     const form = new FormData();
     form.append('seriesSlug', slug);
     form.append('createOnly', '1');
+    form.append('operationToken', item.operationToken);
     form.append('englishTitle', cleanTitle);
     form.append('japaneseTitle', alternateTitle);
     form.append('titleKana', alternateTitle);
@@ -254,9 +257,17 @@ export function UploadPipelineModal({
     } else {
       appendProcessed(form, renumberImportedComic(comic!, chapterNumber));
     }
-    const response = item.ai
-      ? await runConversion(endpoint, { body: form }, setProgress)
-      : await fetch(resolveApiUrl(endpoint), { method: 'POST', headers: await getFirebaseAuthHeaders(), body: form });
+    const kind = item.ai ? 'ai' : 'processed';
+    const key = `${slug}:${kind}`;
+    const response = await sendImportUpload({ seriesSlug: slug, operationToken: item.operationToken, kind }, signal,
+      attemptedUploads.current.has(key), async () => {
+        if (item.ai && cloudCreditsExhausted) throw new Error(t('No AI conversions left'));
+        attemptedUploads.current.add(key);
+        if (item.ai) return runConversion(endpoint, { body: form }, setProgress);
+        const headers = await getFirebaseAuthHeaders();
+        signal.throwIfAborted();
+        return fetch(resolveApiUrl(endpoint), { method: 'POST', headers, body: form });
+      });
     const payload = await response.json();
     if (payload.quota) setQuota(payload.quota as CloudQuotaStatus);
     if (!response.ok) throw new Error(payload.error || t('Upload failed.'));
@@ -322,7 +333,6 @@ export function UploadPipelineModal({
         return;
       }
       const completed = uploadedAwaitingPublish.current.get(item.id);
-      if (item.ai && cloudCreditsExhausted && !completed) throw new Error(t('No AI conversions left'));
       if (item.ai) setAiBusy(item.id);
       try {
         const result = completed ?? await upload(item, signal);
@@ -345,11 +355,12 @@ export function UploadPipelineModal({
     });
   }
 
+  const canRecoverAi = (item: ImportItem) => attemptedUploads.current.has(`${item.uploadSlug}:ai`) || uploadedAwaitingPublish.current.has(item.id);
   const canUseAi = Boolean(active && isUnprocessedImport(active) && active.duplicate?.kind !== 'replace' && active.duplicate?.kind !== 'metadata');
   useEffect(() => setAiConsent(null), [active?.id, active?.ai, profileId, ownKey]);
   const maySubmit = Boolean(active?.state === 'ready' && !queue.paused && !identifying && !uploading &&
     active.details?.metadata.title?.trim() && !duplicateWarnings.has(active.id) &&
-    (!active.ai || isSignedIn && online && (!cloudCreditsExhausted || uploadedAwaitingPublish.current.has(active.id)) && aiConsent === active.id));
+    (!active.ai || isSignedIn && online && (!cloudCreditsExhausted || canRecoverAi(active)) && aiConsent === active.id));
 
   const submitButton = active?.state === 'ready' ? (
     <div className="shrink-0 border-t p-3" style={{ borderColor: 'var(--reader-border)' }}>
@@ -392,7 +403,7 @@ export function UploadPipelineModal({
           </details>
         </div>
         <ImportQueueList queue={queue} duplicateWarnings={duplicateWarnings} onSave={save} consentScope={profileId + String(Boolean(ownKey))}
-          canSave={!uploading && (!queue.items.some((item) => item.selected && item.ai) || isSignedIn && online && !cloudCreditsExhausted)} />
+          canSave={!uploading && (!queue.items.some((item) => item.selected && item.ai && !canRecoverAi(item)) || isSignedIn && online && !cloudCreditsExhausted)} />
         {active && active.chapterCount !== undefined && active.state === 'ready' && <p role="status">
           {plural(active.chapterCount, '{count} chapter found', '{count} chapters found')}
         </p>}

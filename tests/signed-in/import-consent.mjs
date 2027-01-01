@@ -2,16 +2,30 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import { chromium } from 'playwright-core';
 import { zipSync, strToU8 } from 'fflate';
 import sharp from 'sharp';
 
 const port = 3067;
 const site = `http://127.0.0.1:${port}`;
+let geminiCalls = 0;
+const gemini = http.createServer((request, response) => {
+  request.resume();
+  geminiCalls += 1;
+  const text = JSON.stringify({
+    reading_direction: 'ltr',
+    panels: [{ box_2d: [0, 0, 1000, 1000] }],
+    dialogues: [{ speaker_id: 'A', language: 'en', text: 'Rain.', translation: 'Rain.', box_2d: [50, 100, 300, 600] }],
+  });
+  response.setHeader('Content-Type', 'application/json');
+  response.end(JSON.stringify({ id: 'test', status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'text', text }] }] }));
+});
+await new Promise((resolve) => gemini.listen(0, '127.0.0.1', resolve));
 const env = {
   ...process.env, PORT: String(port), NODE_ENV: 'development', DISABLE_HMR: 'true',
   FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099', VITE_FIREBASE_EMULATORS: 'true',
-  GEMINI_API_KEY: 'server-test-key-000000000000', GOOGLE_GEMINI_BASE_URL: 'http://127.0.0.1:9',
+  GEMINI_API_KEY: 'server-test-key-000000000000', GOOGLE_GEMINI_BASE_URL: `http://127.0.0.1:${gemini.address().port}`,
 };
 const server = spawn('npx', ['tsx', 'server.ts'], { env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
 let log = '';
@@ -107,6 +121,40 @@ try {
   assert.deepEqual(requests, [`${site}/api/upload/processed`], 'checking account sync uploads the processed comic exactly once');
   console.log('ok - native processed and Mokuro imports sync only after the reader opts in');
 
+  let paidResult;
+  let lost = true;
+  let resultLookups = 0;
+  await native.route(`${site}/api/upload/cloud-ocr`, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const real = await route.fetch();
+    assert.equal(real.status(), 200, await real.text());
+    paidResult = await real.json();
+    await route.abort('connectionreset');
+  });
+  await native.route(`${site}/api/upload/result`, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    resultLookups += 1;
+    if (lost) await route.abort('connectionreset');
+    else await route.continue();
+  });
+  const paid = await choose(makeFile('Paid receipt pages.webp', 'image/webp', picture));
+  await paid.dialog.getByRole('radio', { name: 'Read with AI', exact: true }).check();
+  const approve = paid.dialog.getByRole('checkbox', { name: 'Convert (uses 1 conversion)', exact: true });
+  await approve.check();
+  await paid.dialog.getByRole('button', { name: 'Add comic', exact: true }).click();
+  await paid.dialog.getByRole('button', { name: 'Retry', exact: true }).waitFor();
+  assert.equal(paidResult.quota.totalRemaining, 0, 'the original paid operation finished and used one credit');
+  assert.equal(geminiCalls, 1, 'the paid operation read one page');
+  lost = false;
+  await paid.dialog.getByRole('button', { name: 'Retry', exact: true }).click();
+  await approve.check();
+  await paid.dialog.getByRole('button', { name: 'Add comic', exact: true }).click();
+  await paid.dialog.waitFor({ state: 'detached' });
+  assert.equal(requests.filter((url) => url.endsWith('/api/upload/cloud-ocr')).length, 1, 'retry downloads the receipt without resending pages');
+  assert.equal(resultLookups, 2, 'the transport failure and the later retry each look up the saved result');
+  assert.equal(geminiCalls, 1, 'retry does not read or charge for the paid operation again');
+  console.log('ok - native AI retry recovers a committed result after response loss without another upload or charge');
+
   const web = await contextFor('import-consent-web');
   const page = await web.newPage();
   await page.goto(`${site}/app`);
@@ -117,11 +165,12 @@ try {
     return getFirebaseAuthHeaders();
   });
 
-  function send(slug, title, createOnly) {
+  function send(slug, title, createOnly, token) {
     const form = new FormData();
     form.append('seriesSlug', slug);
     form.append('englishTitle', title);
     if (createOnly) form.append('createOnly', '1');
+    if (token) form.append('operationToken', token);
     form.append('files', new Blob([JSON.stringify(chapter)]), 'data.json');
     form.append('files', new Blob([picture]), 'page.webp');
     form.append('relativePaths', JSON.stringify(['chapter_0001/data.json', 'chapter_0001/page.webp']));
@@ -143,6 +192,33 @@ try {
   const conflict = concurrent.find((response) => response.status === 409);
   assert.equal((await conflict.json()).code, 'UPLOAD_EXISTS');
   console.log('ok - create-only uploads preserve undisplayed comics and only one concurrent request can claim an ID');
+
+  const token = '1'.repeat(32);
+  const receiptSlug = 'lost-processed-response';
+  const committed = await send(receiptSlug, 'Original title', true, token);
+  assert.equal(committed.status, 200, await committed.clone().text());
+  const processedResult = await committed.json();
+  const replayed = await send(receiptSlug, 'Changed title', true, token);
+  assert.equal(replayed.status, 200);
+  assert.deepEqual(await replayed.json(), processedResult, 'replaying the paid or free receipt cannot rewrite existing pages');
+  async function receipt(headers, operationToken = token) {
+    return fetch(`${site}/api/upload/result`, {
+      method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ seriesSlug: receiptSlug, operationToken, kind: 'processed' }),
+    });
+  }
+  assert.equal((await receipt({})).status, 401);
+  assert.equal((await receipt(auth, '2'.repeat(32))).status, 404);
+  const otherOwner = await contextFor('import-consent-other');
+  const otherOwnerTab = await otherOwner.newPage();
+  await otherOwnerTab.goto(`${site}/app`);
+  await otherOwnerTab.getByTestId('gate-sign-in').click();
+  await otherOwnerTab.getByTestId('account-btn').waitFor();
+  const otherAuth = await otherOwnerTab.evaluate(async () => (await import('/src/firebase.ts')).getFirebaseAuthHeaders());
+  assert.equal((await receipt(otherAuth)).status, 404, 'another account cannot retrieve the original receipt even with its token');
+  assert.equal((await fetch(site + processedResult.manifestUrl.replace('manifest.json', 'import-result.private'), { headers: otherAuth })).status, 403);
+  assert.deepEqual(await (await receipt(auth)).json(), processedResult);
+  console.log('ok - completed upload receipts replay and remain private to the originating account and token');
 
   const otherTab = await web.newPage();
   async function prepareWebUpload(tab) {
@@ -171,5 +247,6 @@ try {
   throw error;
 } finally {
   await browser.close();
+  gemini.close();
   if (server.exitCode === null) process.kill(-server.pid);
 }
