@@ -8,6 +8,11 @@ import sharp from 'sharp';
 
 const PORT = 3064;
 const site = `http://127.0.0.1:${PORT}`;
+const { projectId, firestoreDatabaseId } = JSON.parse(fs.readFileSync('firebase-applet-config.json', 'utf8'));
+const database = `projects/${projectId}/databases/${firestoreDatabaseId}`;
+const documents = `http://127.0.0.1:8085/v1/${database}/documents`;
+const sharedTitle = 'Shared School Cat';
+const customLabel = 'مدرستي';
 const step = (text) => console.log(`ok - ${text}`);
 
 fs.mkdirSync('data/processed', { recursive: true });
@@ -42,9 +47,38 @@ async function open(name) {
   await context.addInitScript((reader) => localStorage.setItem('test_reader', reader), `share-${name}`);
   const tab = await context.newPage();
   await tab.goto(`${site}/app`);
+  const gallery = tab.waitForResponse((res) => new URL(res.url()).pathname === '/api/gallery');
   await tab.getByTestId('gate-sign-in').click();
   await tab.getByTestId('account-btn').waitFor();
-  return tab;
+  return { tab, gallery: await gallery };
+}
+
+async function galleryAuth(gallery) {
+  const authorization = await gallery.request().headerValue('authorization');
+  assert.ok(authorization, 'the published gallery request carries the signed-in reader token');
+  const { sub: uid } = JSON.parse(Buffer.from(authorization.split('.')[1], 'base64url'));
+  return { uid, authorization };
+}
+
+async function checkPageSettings({ uid, authorization }) {
+  const save = (pageLayout, pageFit) => fetch(`${documents}:commit`, {
+    method: 'POST',
+    headers: { authorization, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ writes: [{
+      update: {
+        name: `${database}/documents/users/${uid}`,
+        fields: { settings: { mapValue: { fields: {
+          pageLayout: { stringValue: pageLayout }, pageFit: { stringValue: pageFit },
+        } } } },
+      },
+      updateMask: { fieldPaths: ['settings.pageLayout', 'settings.pageFit'] },
+      updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
+    }] }),
+  });
+  for (const [layout, fit, status] of [['spread', 'width', 200], ['invalid', 'width', 403], ['spread', 'invalid', 403]]) {
+    const response = await save(layout, fit);
+    assert.equal(response.status, status, `saving ${layout}/${fit}: ${await response.text()}`);
+  }
 }
 const comics = async (tab) => {
   await tab.goto(`${site}/app/comics`);
@@ -86,7 +120,13 @@ try {
   for (const url of ['/api/gallery', `${base}/manifest.json`, `${base}/panel_1.webp`]) {
     assert.equal((await fetch(site + url)).status, 401);
   }
-  const [writer, other] = await Promise.all([open('writer'), open('other')]);
+  const [{ tab: writer, gallery }, { tab: other, gallery: otherGallery }] = await Promise.all([open('writer'), open('other')]);
+  assert.equal(gallery.status(), 200, 'a signed-in reader can fetch newly published comics');
+  assert.ok((await gallery.json()).some((story) => story.editions.some((edition) => edition.slug === slug)));
+  const writerAuth = await galleryAuth(gallery);
+  const otherAuth = await galleryAuth(otherGallery);
+  await checkPageSettings(writerAuth);
+  step('a new account saves supported page settings and rejects invalid values');
 
   await comics(writer);
   const collections = writer.getByTestId('comic-collection-picker');
@@ -112,7 +152,7 @@ try {
   assert.equal(await writer.getByTestId('gallery-card-free-hello-cat-th').count(), 0);
   await writer.getByRole('button', { name: 'Remove tag Food' }).click();
   await writer.getByRole('button', { name: 'Clear collection filter' }).click();
-  await upload(writer, await comic('shared-cat', 'Shared Cat'), true);
+  await upload(writer, await comic('shared-cat', sharedTitle), true);
   await comics(writer);
   await upload(writer, await comic('private-cat', 'Private Cat'), false);
   await comics(writer);
@@ -124,18 +164,27 @@ try {
 
   await comics(other);
   // Shared comics arrive together, so a second one would be there too
-  await other.getByRole('region', { name: 'Shared by other readers' }).getByText('Shared Cat').first().waitFor();
+  const sharedRegion = other.getByRole('region', { name: 'Shared by other readers' });
+  await sharedRegion.getByText(sharedTitle).first().waitFor();
   assert.equal(await other.getByText('Private Cat').count(), 0, 'nobody else sees a comic that is not shared');
   step('another reader sees the shared comic and not the private one');
 
   const more = (tab, title) => tab.getByRole('button', { name: 'More about ' + title, exact: true }).first();
-  for (const title of ['Private Cat', 'Shared Cat']) {
+  for (const title of ['Private Cat', sharedTitle]) {
     await more(writer, title).click();
     await writer.getByTestId('edit-comic-btn').click();
     const form = writer.getByTestId('edit-comic');
     await form.getByLabel('Title', { exact: true }).fill(title + ' edited');
     await form.getByLabel('Description').fill('A very sleepy cat');
     await form.getByLabel('Cats', { exact: true }).check();
+    if (title === sharedTitle) {
+      const school = form.getByLabel('School', { exact: true });
+      assert.equal(await school.isChecked(), true, 'the import worker applies the school tag from the title');
+      await school.uncheck();
+      await form.getByLabel(/Add a custom tag/).fill(customLabel);
+      await form.getByRole('button', { name: 'Add tag', exact: true }).click();
+      assert.equal(await form.getByLabel(customLabel, { exact: true }).isChecked(), true);
+    }
     await form.getByLabel('Collection', { exact: true }).fill('My stories');
     await form.getByLabel('Position in collection').fill('2');
     await form.getByRole('button', { name: 'Save', exact: true }).click();
@@ -146,13 +195,36 @@ try {
     await comics(writer);
     await more(writer, title + ' edited').waitFor();
   }
+  await writer.getByTestId('retag-library').click();
+  await writer.getByText('Tags updated', { exact: true }).waitFor();
+  const { tab: restored } = await open('writer');
+  await comics(restored);
+  await more(restored, sharedTitle + ' edited').click();
+  await restored.getByTestId('edit-comic-btn').click();
+  const restoredForm = restored.getByTestId('edit-comic');
+  assert.equal(await restoredForm.getByLabel('School', { exact: true }).isChecked(), false, 'the account remembers the removed tag after retagging');
+  assert.equal(await restoredForm.getByLabel(customLabel, { exact: true }).isChecked(), true, 'the account restores the owner’s custom tag on a new device');
+
   await comics(other);
-  await more(other, 'Shared Cat edited').waitFor();
+  await more(other, sharedTitle + ' edited').waitFor();
   await other.getByTestId('comic-tag-picker').selectOption('cats');
-  await more(other, 'Shared Cat edited').click();
+  const sharedCard = sharedRegion.getByRole('listitem').filter({ hasText: sharedTitle + ' edited' });
+  const sharedId = (await sharedCard.getAttribute('data-testid')).replace(/^gallery-card-/, '');
+  await more(other, sharedTitle + ' edited').click();
   await other.getByText('A very sleepy cat').waitFor();
   assert.equal(await other.getByTestId('edit-comic-btn').count(), 0);
   assert.equal(await other.getByText('Private Cat edited').count(), 0);
+  assert.equal(await other.getByText(customLabel, { exact: true }).count(), 0);
+  const publicComic = await fetch(`${documents}/communitySeries/${sharedId}`, { headers: { authorization: otherAuth.authorization } });
+  assert.equal(publicComic.status, 200);
+  const { fields } = await publicComic.json();
+  for (const key of ['customTags', 'tagCorrections', 'languageTags', 'removedLanguageTags', 'tagSuggestions', 'tagConfidence']) {
+    assert.equal(Object.hasOwn(fields, key), false, `the public document omits ${key}`);
+  }
+  assert.ok(fields.tags.arrayValue.values.some((entry) => entry.stringValue === 'cats'));
+  assert.ok(!fields.tags.arrayValue.values.some((entry) => ['school', `custom:${customLabel}`].includes(entry.stringValue)));
+  const privateComic = await fetch(`${documents}/users/${writerAuth.uid}/series/shared-cat`, { headers: { authorization: otherAuth.authorization } });
+  assert.equal(privateComic.status, 403, 'another reader cannot download the private metadata');
   step('the owner edits private and shared comics, and other readers can filter only the shared submission');
 } catch (err) {
   console.error(err);

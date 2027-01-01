@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 import sharp from 'sharp';
-import { APP, SCREENS, startEmulator } from './emulator.mjs';
+import { APP, SCREENS, chooseComicLanguage, startEmulator } from './emulator.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const at = (...p) => path.join(root, ...p);
@@ -141,8 +141,7 @@ async function pictures(size) {
   await page.getByText('The Cat on a Rainy Day').last().waitFor();
   await page.evaluate(() => scrollTo(0, 0));
   await take(page, 'comics', 'Bring your own comics and read them offline');
-  await id(page, 'comic-language-picker').selectOption('*');
-  await id(page, 'comic-language-picker').selectOption('th');
+  await chooseComicLanguage(page, 'th');
   // On tablets the bottom navigation can cover the centre of a partially visible card.
   const comic = id(page, 'comic-free-lost-hat-th').getByRole('button').first();
   await comic.evaluate((button) => button.scrollIntoView({ block: 'center', behavior: 'instant' }));

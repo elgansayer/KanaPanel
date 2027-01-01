@@ -20,6 +20,15 @@ export const SCREENS = {
   'tablet-10': { width: 1440, height: 2560, density: 288 },
 };
 
+export async function chooseComicLanguage(page, language) {
+  const toggle = page.getByTestId('comic-filter-toggle');
+  if (await toggle.isVisible() && await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+  const picker = page.getByTestId('comic-language-picker');
+  await picker.waitFor();
+  if (await picker.locator('option[value="*"]').count()) await picker.selectOption('*');
+  if (language) await picker.selectOption(language);
+}
+
 /** The newest installed image of an Android version, best first: one that lets a release build be tested. */
 function systemImage(api) {
   const images = path.join(SDK, 'system-images');
@@ -169,7 +178,6 @@ export async function startEmulator({ api = 35, port = 5584, screen = SCREENS.ph
     async addSampleComic(page) {
       await page.getByRole('button', { name: 'My comics' }).filter({ visible: true }).first().click();
       await page.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
-      await page.getByRole('dialog').getByText('Processed comic', { exact: true }).click();
       await page.getByLabel('Choose comic files').setInputFiles({
         name: 'rainy-day-cat.kanapanel.zip', mimeType: 'application/zip', buffer: Buffer.from(await sampleComicZip()),
       });
