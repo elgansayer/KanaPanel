@@ -19,7 +19,8 @@ import type {
 import { comicSlug, comicTitleKey } from '../native/comicImport';
 import { resolveApiUrl } from '../utils/profileStorage';
 import { MonthlyPlan } from './MonthlyPlan';
-import { getFirebaseAuthHeaders } from '../firebase';
+import { auth, getFirebaseAuthHeaders } from '../firebase';
+import { loadOwnComicDetails } from '../services/firestoreService';
 import { notifyInBackground, runConversion, type ConversionProgress } from '../utils/conversionClient';
 import { useOwnKey } from '../utils/ownKeys';
 import { OwnKey } from './OwnKey';
@@ -468,6 +469,8 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const uid = auth.currentUser?.uid;
+    if (uploading || !isSignedIn || !uid) return;
     setError(null);
     setStatusMessage(null);
 
@@ -506,33 +509,38 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       return;
     }
     const joining = `${finalSlug}|${chapterNumber}|${volume}`;
-    const alreadySaved = ownSeries.some((series) => series.series_slug === finalSlug);
-    if ((alreadySaved || duplicateFiles) && agreedRef.current !== joining) {
-      agreedRef.current = joining;
-      if (alreadySaved) replaceRef.current = joining;
-      setError(
-        [
-          alreadySaved && (mode === 'cloud-pdf' || groupableComic
-            ? t('You already have this comic. This adds chapter {chapterNumber} to it. If it has a chapter {chapterNumber}, that one is replaced. Press the button again to go on, or change the chapter number.', { chapterNumber })
-            : t('You already have this comic. This adds the chapters to it, and replaces chapters that have the same number. Press the button again to go on.')),
-          duplicateFiles && t('Some selected files may be duplicates. Submit again to keep them all.'),
-        ].filter(Boolean).join(' ')
-      );
-      return;
-    }
-
     const cleanAuthor = originalAuthor.trim().slice(0, 160);
     const cleanPublisher = sourcePublisher.trim().slice(0, 160);
     const cleanSourceUrl = sanitizeAttributionUrl(startUrl, 500);
 
     setUploading(true);
-    setStatusMessage(
-      mode === 'cloud-pdf'
-        ? t('Uploading, and reading the pages with AI. This can take a minute. Files: {count}', { count: activeFiles.length })
-        : t('Uploading. Files: {count}', { count: activeFiles.length })
-    );
 
     try {
+      // The library is paginated and its in-flight read may predate a recent upload.
+      const alreadySaved = ownSeries.some((series) => series.series_slug === finalSlug) ||
+        Boolean(await loadOwnComicDetails(uid, finalSlug));
+      if (auth.currentUser?.uid !== uid) return;
+      const confirmReplacement = alreadySaved && replaceRef.current !== joining;
+      const confirmFiles = duplicateFiles && agreedRef.current !== joining;
+      if (confirmReplacement || confirmFiles) {
+        if (confirmReplacement) replaceRef.current = joining;
+        if (confirmFiles) agreedRef.current = joining;
+        setError(
+          [
+            confirmReplacement && (mode === 'cloud-pdf' || groupableComic
+              ? t('You already have this comic. This adds chapter {chapterNumber} to it. If it has a chapter {chapterNumber}, that one is replaced. Press the button again to go on, or change the chapter number.', { chapterNumber })
+              : t('You already have this comic. This adds the chapters to it, and replaces chapters that have the same number. Press the button again to go on.')),
+            confirmFiles && t('Some selected files may be duplicates. Submit again to keep them all.'),
+          ].filter(Boolean).join(' ')
+        );
+        return;
+      }
+      setStatusMessage(
+        mode === 'cloud-pdf'
+          ? t('Uploading, and reading the pages with AI. This can take a minute. Files: {count}', { count: activeFiles.length })
+          : t('Uploading. Files: {count}', { count: activeFiles.length })
+      );
+
       const formData = new FormData();
       formData.append('seriesSlug', finalSlug);
       formData.append('englishTitle', cleanEnglish);

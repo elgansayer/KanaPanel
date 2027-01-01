@@ -285,21 +285,22 @@ try {
     mimeType: 'application/vnd.comicbook+zip',
     buffer: Buffer.from(zipSync({ 'page_1.webp': image })),
   };
-  const chooseGroupedArchive = async () => {
-    await comics(grouped);
-    await grouped.getByTestId('open-upload-pipeline-btn').click();
-    await grouped.getByLabel('Choose comic files').setInputFiles(groupedArchive);
-    await grouped.waitForFunction(() => document.querySelector('#upload-en-title')?.value === 'แมวทดสอบ');
-    assert.equal(await grouped.getByLabel('Chapter #', { exact: true }).inputValue(), '3');
-    assert.equal(await grouped.getByLabel('Volume (optional)', { exact: true }).inputValue(), '2');
-    await grouped.getByLabel('Chapter #', { exact: true }).fill('4');
-    await grouped.getByLabel('Volume (optional)', { exact: true }).fill('7');
+  const chooseGroupedArchive = async (tab) => {
+    await tab.getByTestId('open-upload-pipeline-btn').click();
+    await tab.getByLabel('Choose comic files').setInputFiles(groupedArchive);
+    await tab.waitForFunction(() => document.querySelector('#upload-en-title')?.value === 'แมวทดสอบ');
+    assert.equal(await tab.getByLabel('Chapter #', { exact: true }).inputValue(), '3');
+    assert.equal(await tab.getByLabel('Volume (optional)', { exact: true }).inputValue(), '2');
+    await tab.getByLabel('Chapter #', { exact: true }).fill('4');
+    await tab.getByLabel('Volume (optional)', { exact: true }).fill('7');
   };
   let processedRequests = 0;
   const isProcessedUpload = (request) =>
     request.method() === 'POST' && new URL(request.url()).pathname === '/api/upload/processed';
-  grouped.on('request', (request) => { if (isProcessedUpload(request)) processedRequests += 1; });
-  await chooseGroupedArchive();
+  const countUploads = (request) => { if (isProcessedUpload(request)) processedRequests += 1; };
+  grouped.on('request', countUploads);
+  await comics(grouped);
+  await chooseGroupedArchive(grouped);
   const groupedResponse = grouped.waitForResponse((response) => isProcessedUpload(response.request()));
   await grouped.getByTestId('upload-submit-btn').click();
   const raw = await groupedResponse;
@@ -311,9 +312,38 @@ try {
   const savedChapter = await fetch(chapterUrl, { headers: { authorization: groupedAuth.authorization } });
   assert.equal(savedChapter.status, 200);
   assert.equal((await savedChapter.json()).fields.chapterNumber.integerValue, '4');
-  await chooseGroupedArchive();
-  await grouped.getByTestId('upload-submit-btn').click();
-  await grouped.getByText(/You already have this comic/).waitFor();
+  const seriesPath = `${database}/documents/users/${groupedAuth.uid}/series`;
+  const savedSeries = await fetch(`${documents}/users/${groupedAuth.uid}/series/${imported.seriesSlug}`, {
+    headers: { authorization: groupedAuth.authorization },
+  });
+  assert.equal(savedSeries.status, 200);
+  const { fields: savedSeriesFields } = await savedSeries.json();
+  // Move the duplicate past the first account page before reopening on a fresh device.
+  const moreRecent = await fetch(`${documents}:commit`, {
+    method: 'POST', headers: { authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ writes: Array.from({ length: 25 }, (_, i) => {
+      const slug = `recent-import-${i}`;
+      return {
+        update: { name: `${seriesPath}/${slug}`, fields: {
+          ...savedSeriesFields,
+          seriesSlug: { stringValue: slug },
+          englishTitle: { stringValue: `Recent import ${i}` },
+          japaneseTitle: { stringValue: `Recent import ${i}` },
+          updatedAt: { timestampValue: new Date(Date.now() + 60_000 + i).toISOString() },
+        } },
+      };
+    }) }),
+  });
+  assert.equal(moreRecent.status, 200);
+  const { tab: reopened, gallery: reopenedGallery } = await open('grouping');
+  assert.equal((await galleryAuth(reopenedGallery)).uid, groupedAuth.uid);
+  reopened.on('request', countUploads);
+  await comics(reopened);
+  await reopened.getByText('Recent import 24', { exact: true }).first().waitFor();
+  assert.equal(await reopened.getByText('แมวทดสอบ', { exact: true }).count(), 0);
+  await chooseGroupedArchive(reopened);
+  await reopened.getByTestId('upload-submit-btn').click();
+  await reopened.getByText(/You already have this comic/).waitFor();
   assert.equal(processedRequests, 1, 'a suspected duplicate is held before it sends files');
   step('a raw Thai CBZ suggests editable grouping and protects an existing chapter from replacement');
 } catch (err) {
