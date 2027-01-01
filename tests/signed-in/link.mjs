@@ -228,14 +228,15 @@ try {
   assert.equal((await lookup).postDataJSON().url, episode);
   await app.getByTestId('action-notice-banner').getByText('Ready to read').waitFor();
   assert.equal(geminiCalls, 6);
-  assert.deepEqual((await (await conversion).json()).tag_suggestions, ['cats', 'cute']);
+  const expectedSuggestions = ['cats', 'cute', 'funny'];
+  assert.deepEqual((await (await conversion).json()).tag_suggestions, expectedSuggestions);
   // A chapter is readable while the account sync is still finishing. Close only once the
   // account library has received the saved suggestions.
-  await app.waitForFunction(() => Object.keys(localStorage).some((key) =>
+  await app.waitForFunction((expected) => Object.keys(localStorage).some((key) =>
     key.startsWith('kanapanel.account_series.v1::') &&
     JSON.parse(localStorage.getItem(key)).some(({ series_slug, tag_suggestions }) =>
       series_slug === 'tonarinoyj-jp-13932016480028985383' &&
-      tag_suggestions?.includes('cats') && tag_suggestions.includes('cute'))));
+      expected.every((tag) => tag_suggestions?.includes(tag)))), expectedSuggestions);
   await app.reload();
   await app.getByRole('button', { name: 'My comics' }).last().click();
   await showAllComicLanguages(app);
