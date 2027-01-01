@@ -1,5 +1,4 @@
 import type { ChapterData } from '../types/reader';
-import { makeFirestoreSafeId } from '../utils/gigaviewer';
 import { readScopedStorage, scopedStorageKey } from '../utils/profileStorage';
 
 /**
@@ -13,11 +12,6 @@ export interface UnsavedConversion {
   id: string;
   chapter: ChapterData;
   manifestUrl: string;
-}
-
-/** The same files give the same ID, whatever title is entered. */
-export function conversionId(files: { name: string; size: number }[]): string {
-  return makeFirestoreSafeId('conv', files.map((f) => `${f.name}:${f.size}`).join('|'));
 }
 
 /** Also kept here, for when the storage is full. */

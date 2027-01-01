@@ -2,6 +2,7 @@ import type { ChapterData, ChapterSummary, SeriesEntry, SeriesManifest } from '.
 import { makeFirestoreSafeId } from '../utils/gigaviewer';
 import { mainLanguage } from '../utils/comicLine';
 import { UNKNOWN_LANGUAGE } from '../utils/languages';
+import { cleanIdentification, mergeImportedIdentification, withIdentification, type StoredComicIdentification } from '../utils/libraryIdentification';
 import { ALLOWED_RAW_IMAGE_EXTS, naturalCompareFilenames } from '../utils/pdfUploadHelper';
 import { uploadChapterId } from '../utils/uploadSuggestions';
 import { compareChapters } from '../utils/ordering';
@@ -15,11 +16,17 @@ export interface ComicMeta {
   volume?: number;
   /** Where a processed comic came from. */
   sourceUrl?: string;
+  identification?: StoredComicIdentification;
+  coverImageUrl?: string;
+  editionUploadToken?: string;
 }
 
 /** The list of chapters in a comic's folder. It also keeps what the app's list of comics shows. */
 export interface ComicManifest extends SeriesManifest {
   original_author?: string;
+  identification?: StoredComicIdentification;
+  pageReplacementId?: string;
+  editionUploadToken?: string;
   /** Language of the comic's text. Missing in comics from before 1.3.0, whose text is Japanese. */
   language?: string;
 }
@@ -113,22 +120,26 @@ export function mergeChapterIntoManifest(
     ...(previous?.chapters ?? []).filter((c) => c.chapter_id !== summary.chapter_id),
     summary,
   ].sort(compareChapters);
+  const identification = mergeImportedIdentification(previous?.identification, meta.identification);
   return {
     series_slug: meta.slug,
     english_title: meta.title,
     series_title: meta.title,
     series_title_kana: meta.title,
-    cover_image_url: previous?.cover_image_url || chapter.panels[0]?.image_url || '',
+    cover_image_url: meta.coverImageUrl || previous?.cover_image_url || chapter.panels[0]?.image_url || '',
     original_author: meta.author || previous?.original_author,
+    identification,
     source_url: meta.sourceUrl || previous?.source_url,
     language: mainLanguage(chapter.panels) ?? previous?.language,
     generated_at: new Date().toISOString(),
+    pageReplacementId: previous?.pageReplacementId,
+    editionUploadToken: previous?.editionUploadToken ?? meta.editionUploadToken,
     chapters,
   };
 }
 
 export function buildSeriesEntry(profileId: string, meta: ComicMeta, manifest: ComicManifest): SeriesEntry {
-  return {
+  return withIdentification({
     series_slug: meta.slug,
     english_title: meta.title,
     series_title: meta.title,
@@ -139,10 +150,11 @@ export function buildSeriesEntry(profileId: string, meta: ComicMeta, manifest: C
     manifest_url: `${DEVICE_PREFIX}${comicFolder(profileId, meta.slug)}/manifest.json`,
     chapter_count: manifest.chapters.length,
     source_type: 'uploaded',
+    can_restore_pages: Boolean(manifest.pageReplacementId),
     is_custom: true,
     language: manifest.language ?? (manifest.chapters.some((c) => c.has_spaced_kana) ? undefined : UNKNOWN_LANGUAGE),
     original_author: meta.author || manifest.original_author,
-  };
+  }, cleanIdentification(manifest.identification));
 }
 
 /** The number to offer for the next chapter of a comic. */

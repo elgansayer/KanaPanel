@@ -31,7 +31,7 @@ const frames = [
   [430, 620, 330, 540],
   [40, 620, 350, 540],
 ];
-const page = await sharp(
+const pageImage = await sharp(
   Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect width="100%" height="100%" fill="#fff"/>${frames
       .map(([x, y, w, h], i) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#${'bcd9'[i].repeat(3)}" stroke="#000" stroke-width="6"/>`)
@@ -45,7 +45,7 @@ const chapters = [1, 2].map((n) => {
   const id = `chapter_000${n}`;
   fs.mkdirSync(`${base}/${id}`, { recursive: true });
   const panels = [1, 2].map((p) => {
-    fs.writeFileSync(`${base}/${id}/page_00${p}.webp`, page);
+    fs.writeFileSync(`${base}/${id}/page_00${p}.webp`, pageImage);
     return {
       panel_id: `${id}_page_00${p}`,
       page_number: p,
@@ -59,14 +59,15 @@ const chapters = [1, 2].map((n) => {
   fs.writeFileSync(`${base}/${id}/data.json`, JSON.stringify({ ...chapter, source_uri: '', panels }));
   return { ...chapter, panel_count: 2, data_url: dataUrl, has_spaced_kana: true };
 });
-const names = { series_slug: SLUG, english_title: 'Test Comic', series_title: 'テスト', series_title_kana: 'テスト', cover_image_url: `/${base}/chapter_0001/page_001.webp` };
+const names = { series_slug: SLUG, language: 'ja', english_title: 'Test Comic', series_title: 'テスト', series_title_kana: 'テスト', cover_image_url: `/${base}/chapter_0001/page_001.webp` };
 fs.writeFileSync(`${base}/manifest.json`, JSON.stringify({ ...names, source_url: '', chapters }));
+
 // --- A comic with uncut page images, so the Whole page layout and its fallback can be read ---
 const wholeSlug = 'whole-page-comic';
 const wholeBase = `data/processed/${wholeSlug}`;
 const wholeChapterId = 'chapter_0001';
 fs.mkdirSync(`${wholeBase}/${wholeChapterId}`, { recursive: true });
-for (const name of ['page_1.webp', 'page_2.webp', 'panel_3.webp']) fs.writeFileSync(`${wholeBase}/${wholeChapterId}/${name}`, page);
+for (const name of ['page_1.webp', 'page_2.webp', 'panel_3.webp']) fs.writeFileSync(`${wholeBase}/${wholeChapterId}/${name}`, pageImage);
 const wholeLine = (text, pageBox) => ({
   speaker_id: 'A', spaced_kana: text, original_jp: text, bbox: [100, 100, 300, 400], page_bbox: pageBox,
 });
@@ -96,9 +97,67 @@ const wholeSeries = {
   cover_image_url: `/${wholeBase}/${wholeChapterId}/page_1.webp`, source_site: 'test', start_url: '',
   manifest_url: `/${wholeBase}/manifest.json`, chapter_count: 1,
 };
+
+// --- Two five-page comics for whole-page layout and fit: tall portrait pages and one landscape page ---
+const tallPage = await sharp(
+  Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="2000"><rect width="100%" height="100%" fill="#fff"/>${frames
+      .map(([x, y, w, h], i) => `<rect x="${x}" y="${y}" width="${w}" height="${h * 1.6}" fill="#${'dcef'[i].repeat(3)}" stroke="#000" stroke-width="6"/>`)
+      .join('')}</svg>`
+  )
+)
+  .webp()
+  .toBuffer();
+const landscapePage = await sharp(
+  Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="800"><rect width="100%" height="100%" fill="#fff"/>${frames
+      .map(([x, y, w, h], i) => `<rect x="${x * 2}" y="${y / 2}" width="${w * 2}" height="${h / 2}" fill="#${'dcef'[i].repeat(3)}" stroke="#000" stroke-width="6"/>`)
+      .join('')}</svg>`
+  )
+)
+  .webp()
+  .toBuffer();
+const addStreamSeries = ({ slug, title, order, landscapePageNumber = 0 }) => {
+  const dir = `data/processed/${slug}/chapter_0001`;
+  fs.mkdirSync(dir, { recursive: true });
+  const panels = [1, 2, 3, 4, 5].map((pageNumber) => {
+    const wide = pageNumber === landscapePageNumber;
+    fs.writeFileSync(`${dir}/page_00${pageNumber}.webp`, wide ? landscapePage : tallPage);
+    return {
+      panel_id: `${slug}_ch1_p${pageNumber}`,
+      page_number: pageNumber,
+      panel_index: 1,
+      image_url: `/${dir}/page_00${pageNumber}.webp`,
+      img_width: wide ? 1600 : 800,
+      img_height: wide ? 800 : 2000,
+      is_panel_cut: true,
+      dialogues: [],
+    };
+  });
+  const info = { chapter_id: 'chapter_0001', chapter_number: 1, title: 'Chapter 1', title_kana: 'Chapter 1' };
+  const dataUrl = `/${dir}/data.json`;
+  fs.writeFileSync(`${dir}/data.json`, JSON.stringify({ ...info, source_uri: '', panel_order: order, panel_split_mode: 'gutter', panels }));
+  const seriesNames = {
+    series_slug: slug,
+    english_title: title,
+    series_title: title,
+    series_title_kana: title,
+    cover_image_url: `/${dir}/page_001.webp`,
+  };
+  fs.writeFileSync(
+    `data/processed/${slug}/manifest.json`,
+    JSON.stringify({ ...seriesNames, source_url: '', chapters: [{ ...info, panel_count: panels.length, data_url: dataUrl, has_spaced_kana: true }] })
+  );
+  return { ...seriesNames, source_site: 'test', start_url: '', manifest_url: `/data/processed/${slug}/manifest.json`, chapter_count: 1 };
+};
+const streamSeries = [
+  addStreamSeries({ slug: 'ltr-comic', title: 'Left Comic', order: 'ltr', landscapePageNumber: 4 }),
+  addStreamSeries({ slug: 'rtl-comic', title: 'Right Comic', order: 'rtl' }),
+];
 fs.writeFileSync(
   'data/processed/library.json',
-  JSON.stringify({ default_series: SLUG, series: [{ ...names, source_site: 'test', start_url: '', manifest_url: `/${base}/manifest.json`, chapter_count: 2 }, wholeSeries,
+  JSON.stringify({ default_series: SLUG, series: [{ ...names, source_site: 'test', start_url: '', manifest_url: `/${base}/manifest.json`, chapter_count: 2 },
+    wholeSeries, ...streamSeries,
     ...['A second comic with quite a long name that needs several lines', 'Third'].map((title, i) => ({
       ...names, series_slug: `other-${i}`, english_title: title, original_author: 'Author Name', source_site: 'test', start_url: '', manifest_url: '', chapter_count: 105 * i,
     })),
@@ -190,6 +249,7 @@ const problems = [];
 async function openDevice(viewport, options = {}, prepare = async () => `${site}/app`) {
   const context = await browser.newContext({ viewport, serviceWorkers: 'block', ...options });
   context.setDefaultTimeout(10_000);
+  context.setDefaultNavigationTimeout(60_000);
   const tab = await context.newPage();
   tab.on('pageerror', (err) => problems.push(err.message));
   tab.on('console', (msg) => msg.type() === 'error' && problems.push(msg.text()));
@@ -228,6 +288,21 @@ async function until(check, what) {
 }
 const counter = (tab, text) =>
   tab.getByTestId('panel-lab-counter').filter({ hasText: text.replaceAll(' ', '') }).waitFor({ timeout: 20_000 });
+const firstInViewPanel = (tab) =>
+  tab.evaluate(() => {
+    const first = [...document.querySelectorAll('article[data-panel-id]')].find(
+      (el) => el.getBoundingClientRect().bottom > innerHeight / 3
+    );
+    return first?.getAttribute('data-panel-id') ?? null;
+  });
+async function chooseReaderOption(tab, page, testId) {
+  await tab.getByRole('button', { name: 'Options', exact: true }).click();
+  await openPage(tab, page);
+  await inWindow(tab, testId).click();
+  await tab.getByTestId('options-window').getByRole('button', { name: 'Close' }).click();
+  await tab.getByTestId('options-window').waitFor({ state: 'detached' });
+  await tab.waitForTimeout(250);
+}
 
 // --- Panel Lab, used with real touches ---
 const lab = (tab) => tab.getByTestId('panel-focus-lab');
@@ -345,11 +420,120 @@ try {
     const wide = await front.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.ok(wide <= 0, `the front page at 200% is ${wide}px too wide on a ${width}px screen`);
     await front.getByRole('link', { name: 'Open the reader' }).filter({ visible: true }).first().click();
-    await front.getByTestId('gate-sign-in').waitFor({ timeout: 30_000 });
+    await front.getByTestId('gate-sign-in').waitFor({ timeout: 60_000 }); // Vite optimizes dependencies on first open.
     assert.equal(new URL(front.url()).pathname, '/app');
     await front.context().close();
   }
   step('the front page works at normal and double text size, and leads to the reader');
+
+  // --- The stream reader keeps its page across layout and fit changes, and works with the keyboard ---
+  const layoutReader = await openDevice(
+    { width: 390, height: 844 },
+    { hasTouch: true, isMobile: true },
+    async (context) => {
+      await context.addInitScript(() => localStorage.setItem('test_reader', 'layout-reader'));
+      return `${site}/app`;
+    }
+  );
+  await layoutReader.getByTestId('gate-sign-in').click();
+  await layoutReader.getByTestId('chapter-title').waitFor();
+  const openLibraryComic = async (slug) => {
+    await layoutReader.getByRole('button', { name: 'My comics' }).last().click();
+    await layoutReader.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
+    await layoutReader.getByTestId('panel-stream').waitFor();
+    await layoutReader.waitForFunction(() =>
+      [...document.querySelectorAll('[data-page-slide] img')].slice(0, 4).every((img) => img.complete && img.naturalWidth > 0)
+    );
+    await layoutReader.waitForTimeout(100);
+  };
+  const scrollToPanel = async (id) => {
+    await layoutReader.locator(`article[data-panel-id="${id}"]`).evaluate((el) => {
+      el.scrollIntoView({ block: 'start', behavior: 'instant' });
+    });
+    await layoutReader.waitForTimeout(100);
+  };
+  const keepsPlace = async (name, id) => {
+    await scrollToPanel(id);
+    assert.equal(await firstInViewPanel(layoutReader), id, `${name}: starts at ${id}`);
+    for (const [page, testId] of [
+      ['panels', 'page-layout-spread'],
+      ['panels', 'page-layout-single'],
+      ['panels', 'options-page-fit-page'],
+      ['panels', 'options-page-fit-width'],
+    ]) {
+      const before = await firstInViewPanel(layoutReader);
+      await chooseReaderOption(layoutReader, page, testId);
+      assert.equal(await firstInViewPanel(layoutReader), before, `${name}: stays on ${before} after ${testId}`);
+    }
+  };
+
+  await openLibraryComic('ltr-comic');
+  await keepsPlace('left-to-right comic', 'ltr-comic_ch1_p2');
+  await keepsPlace('landscape page', 'ltr-comic_ch1_p4');
+  await openLibraryComic('rtl-comic');
+  await keepsPlace('right-to-left comic', 'rtl-comic_ch1_p3');
+  await layoutReader.evaluate(() => {
+    window.scrollTo(0, 0);
+    document.activeElement?.blur();
+  });
+  const expectedPageButtons = await layoutReader.locator('[data-page-slide] button').evaluateAll((buttons) =>
+    buttons.map((el) => el.getAttribute('aria-label'))
+  );
+  assert.equal(expectedPageButtons.length, 5, 'every page has a tappable button');
+  assert.ok(
+    expectedPageButtons.every((label) => /^Zoom panel \d+ of 5$/.test(label ?? '')),
+    `page buttons keep their aria-label: ${expectedPageButtons}`
+  );
+  const streamControls = await layoutReader.evaluate(() => {
+    const keyOf = (el) => {
+      const article = el.closest('article[data-panel-id]');
+      const name = el.getAttribute('data-testid') || el.getAttribute('aria-label') || el.textContent.trim();
+      return article ? `${article.getAttribute('data-panel-id')}:${name}` : name;
+    };
+    const root = document.querySelector('[data-testid="panel-stream"]');
+    return [...root.querySelectorAll('button, a[href], input, select, textarea, [tabindex]')]
+      .filter((el) => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0)
+      .map(keyOf);
+  });
+  const seen = new Set();
+  let leftReader = false;
+  for (let i = 0; i < 250 && !leftReader; i += 1) {
+    await layoutReader.keyboard.press('Tab');
+    const active = await layoutReader.evaluate(() => {
+      const el = document.activeElement;
+      if (!(el instanceof HTMLElement)) return null;
+      const root = document.querySelector('[data-testid="panel-stream"]');
+      const style = getComputedStyle(el);
+      const article = el.closest('article[data-panel-id]');
+      const name = el.getAttribute('data-testid') || el.getAttribute('aria-label') || el.textContent.trim();
+      return {
+        inside: Boolean(root && root.contains(el)),
+        key: article ? `${article.getAttribute('data-panel-id')}:${name}` : name,
+        slideButton: el.matches('[data-page-slide] button'),
+        label: el.getAttribute('aria-label'),
+        focusVisible: el.matches(':focus-visible'),
+        visibleOutline: style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2,
+      };
+    });
+    if (!active) continue;
+    if (active.inside) {
+      seen.add(active.key);
+      assert.ok(active.focusVisible, `keyboard focus is visible on ${active.key}`);
+      assert.ok(active.visibleOutline, `keyboard focus has an outline on ${active.key}`);
+      if (active.slideButton) {
+        assert.ok(expectedPageButtons.includes(active.label), `page button keeps its aria-label: ${active.label}`);
+      }
+    } else if (seen.size >= streamControls.length) {
+      leftReader = true;
+    }
+  }
+  for (const key of streamControls) assert.ok(seen.has(key), `Tab reaches ${key}`);
+  for (const label of expectedPageButtons) {
+    assert.ok([...seen].some((key) => key.endsWith(`:${label}`)), `every page button is reachable with Tab: ${label}`);
+  }
+  assert.ok(leftReader, 'Tab leaves the reader without a keyboard trap');
+  step('the stream reader keeps its page across layout and fit changes, for both reading directions and a landscape page, and every page and control is reached with Tab');
+  await layoutReader.context().close();
 
   const phone = await openDevice({ width: 390, height: 844 }, { hasTouch: true, isMobile: true });
   await phone.getByTestId('gate-sign-in').waitFor();
@@ -543,7 +727,7 @@ try {
   await shot(phone, 'menu');
   await phone.getByRole('button', { name: 'Close menu' }).tap();
   await phone.getByTestId('panel-lab-display').tap();
-  await phone.getByRole('dialog').getByText('Text Size').waitFor();
+  await phone.getByRole('dialog').getByRole('slider', { name: 'Text size', exact: true }).waitFor();
   await phone.waitForTimeout(300);
   await shot(phone, 'text-options');
   // Switches keep the focus, and Tab stays in the window
@@ -562,7 +746,7 @@ try {
     assert.ok(i < 59, 'Tab comes round to Close again');
   }
   await phone.keyboard.press('Escape');
-  await phone.getByText('Text Size').waitFor({ state: 'hidden' });
+  await phone.getByRole('slider', { name: 'Text size', exact: true }).waitFor({ state: 'hidden' });
   assert.equal(await focused(phone), 'panel-lab-display', 'closing gives the focus back');
   assert.equal(await phone.evaluate(() => document.getElementById('root').inert), false);
   await dialogueText(phone).waitFor();
@@ -839,9 +1023,11 @@ try {
 
   await app.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
   const addComic = app.getByRole('dialog');
-  await addComic.getByLabel('Choose comic files').setInputFiles({
-    name: 'comic.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4'),
-  });
+  await addComic.getByLabel('Choose comic files').setInputFiles('examples/rainy-day-cat.pdf');
+  const freePdf = addComic.getByRole('radio', { name: /^Show the pages/ });
+  await freePdf.and(addComic.locator(':checked')).waitFor();
+  assert.equal(await freePdf.isChecked(), true);
+  await addComic.getByRole('radio', { name: /^Read with AI/ }).click();
   await addComic.getByTestId('none-left').getByText('You can buy more on our website, kanapanel.com, and use them here with the same account.').waitFor();
   assert.equal(await addComic.locator('a[href]').count(), 0, 'Google Play forbids a link to where packs are sold');
   assert.equal(await addComic.getByRole('button', { name: /[$£€]|buy/i }).count(), 0, 'the phone app sells nothing');
@@ -880,6 +1066,12 @@ try {
   await app.getByTestId('panel-lab-next-btn').click();
   await counter(app, '8 / 8');
   assert.equal(await app.getByRole('button', { name: /^Sign in/i }).count(), 0, 'a signed-in reader is not asked to sign in');
+  // The counter renders before the reader saves the new place. Stay offline until it is durable.
+  await app.waitForFunction(slug => Object.keys(localStorage).some(key => {
+    if (!key.includes('kanapanel.progress.v2')) return false;
+    const place = JSON.parse(localStorage.getItem(key));
+    return place?.seriesSlug === slug && place.panelNumber === 8;
+  }), SLUG);
   await app.unroute('http://127.0.0.1:9099/**');
   await app.unroute('http://127.0.0.1:8085/**');
   // Back online: the account still says panel 7, but the reader went on here
@@ -887,30 +1079,45 @@ try {
   await app.getByTestId('account-btn').waitFor();
   await app.waitForTimeout(1500);
   await counter(app, '8 / 8');
-  const restoredPlaceUrl = 'http://127.0.0.1:8085/v1/projects/' + projectId + '/databases/' + firestoreDatabaseId +
-    '/documents/users/' + readerId + '/progress/' + SLUG;
-  const restoredPlace = async () => {
-    const response = await fetch(restoredPlaceUrl, { headers: asOwner });
-    assert.equal(response.status, 200);
+  // Wait for the offline move to sync. The other device must read that revision before
+  // moving back, otherwise its stale write is correctly rejected.
+  const readCloudPlace = async (slug = SLUG, pending = false) => {
+    const url = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${readerId}/progress/${slug}`;
+    const response = await fetch(url, { headers: { Authorization: 'Bearer owner' } });
+    if (pending && response.status === 404) return null;
+    assert.equal(response.status, 200, `the account place must be readable, got ${response.status}`);
     const { fields } = await response.json();
-    return { panel: Number(fields.panelNumber.integerValue), revision: fields.revision.stringValue };
+    return {
+      chapterId: fields.lastChapterId?.stringValue ?? '',
+      panelId: fields.panelId?.stringValue ?? '',
+      panelNumber: Number(fields.panelNumber?.integerValue ?? fields.panelNumber?.doubleValue ?? 0),
+      revision: fields.revision?.stringValue ?? '',
+    };
   };
-  await until(async () => (await restoredPlace()).panel === 8, 'the account records the offline position after reconnecting');
-  const onlinePosition = await restoredPlace();
+  const readAccountPanel = async () => (await readCloudPlace()).panelNumber;
+  const waitForSyncedPanel = async (number) => {
+    for (let i = 0; ; i++) {
+      const panel = await readAccountPanel();
+      if (panel === number) return;
+      assert.ok(i < 60, `expected account panel ${number}, got ${panel}`);
+      await phone.waitForTimeout(250);
+    }
+  };
+  await waitForSyncedPanel(8);
+  const onlinePosition = await readCloudPlace();
   await counter(phone, '7 / 8');
   await phone.getByTestId('panel-lab-prev-btn').click();
   await counter(phone, '6 / 8');
   await phone.waitForTimeout(4500);
-  assert.deepEqual(await restoredPlace(), onlinePosition, 'a stale second device cannot replace the synced position');
-  // Start from the synced offline place before making a deliberate change on the other device.
+  assert.deepEqual(await readCloudPlace(), onlinePosition, 'a stale second device cannot replace the synced position');
   await phone.reload();
   await counter(phone, '8 / 8');
+  for (const number of [7, 6]) {
+    await phone.getByTestId('panel-lab-prev-btn').click();
+    await counter(phone, `${number} / 8`);
+  }
+  await waitForSyncedPanel(6);
   // The place from another device arrives while the reader is touching the comic: it is only offered
-  await phone.getByTestId('panel-lab-prev-btn').click();
-  await counter(phone, '7 / 8');
-  await phone.getByTestId('panel-lab-prev-btn').click();
-  await counter(phone, '6 / 8');
-  await until(async () => (await restoredPlace()).panel === 6, 'the account accepts the second device after it refreshes');
   for (const port of [9099, 8085]) {
     await app.route(`http://127.0.0.1:${port}/**`, (route) => setTimeout(() => route.continue().catch(() => {}), 1200));
   }
@@ -938,6 +1145,7 @@ try {
   await phone.getByTestId('panel-lab-next-btn').click();
   await counter(phone, '7 / 8');
   await phone.keyboard.press('Escape');
+  await waitForSyncedPanel(7);
   step('the phone app opens the reader\'s own comics of the account at once, without those from publishers, at the same place, and does not move while it is touched');
 
   // --- The free conversion is used up ---
@@ -983,19 +1191,19 @@ try {
   await phone.getByTestId('auto-bookmark-btn').click();
   await counter(phone, '7 / 8');
   await phone.getByTestId('reader-mode-switch').click();
-  const pageImage = phone.locator('[data-page-slide] img').first();
-  await pageImage.scrollIntoViewIfNeeded();
+  const pageImageLocator = phone.locator('[data-page-slide] img').first();
+  await pageImageLocator.scrollIntoViewIfNeeded();
   await phone.waitForTimeout(500);
-  const narrow = await pageImage.boundingBox();
+  const narrow = await pageImageLocator.boundingBox();
   await pinch(phone, { x: 195, y: narrow.y + narrow.height / 2 }, 60, 150);
-  const wide = await pageImage.boundingBox();
+  const wide = await pageImageLocator.boundingBox();
   assert.ok(Math.abs(wide.width / narrow.width - 2.5) < 0.15, `pages grow with two fingers, not ${wide.width / narrow.width}`);
   assert.ok(Math.abs(wide.y + wide.height / 2 - (narrow.y + narrow.height / 2)) < 30, 'and stay under them');
   assert.equal(await phone.getByRole('dialog').count(), 0, 'a pinch does not open the page');
   assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth), 390, 'only the page slides sideways');
   await shot(phone, 'scroll-pinched');
   await pinch(phone, { x: 195, y: 400 }, 250, 40);
-  assert.equal(Math.round((await pageImage.boundingBox()).width), Math.round(narrow.width));
+  assert.equal(Math.round((await pageImageLocator.boundingBox()).width), Math.round(narrow.width));
   await phone.getByTestId('reader-mode-switch').click();
   await counter(phone, '1 / 8');
   await phone.getByTestId('panel-bubble-hotspot-1-1').waitFor();
@@ -1012,18 +1220,6 @@ try {
   assert.equal(onDevice.length, 8);
   assert.ok(onDevice.every((url) => url.startsWith('/device/me/comic/c/cut_')));
   step('pages grow with two fingers while scrolling, and comics on the device are cut there');
-  const readCloudPlace = async (slug = SLUG) => {
-    const url = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${readerId}/progress/${slug}`;
-    const res = await fetch(url, { headers: { Authorization: 'Bearer owner' } });
-    assert.equal(res.status, 200, `the account place must be readable, got ${res.status}`);
-    const { fields } = await res.json();
-    return {
-      chapterId: fields.lastChapterId?.stringValue ?? '',
-      panelId: fields.panelId?.stringValue ?? '',
-      panelNumber: Number(fields.panelNumber?.integerValue ?? fields.panelNumber?.doubleValue ?? 0),
-      revision: fields.revision?.stringValue ?? '',
-    };
-  };
   const continueCard = phone.getByTestId('continue-reading');
   const onCard = (place) => continueCard.getByText(`Chapter 1 · Panel ${place.panelNumber}`, { exact: true });
   // A pending local place may be ahead of the account after switching layouts.
@@ -1078,6 +1274,7 @@ try {
   assert.ok((await box(phone, 'continue-reading')).y < 160, 'the comic comes first');
   assert.ok((await phone.getByLabel('Chapter link').boundingBox()).y < 600, 'adding from a link needs no scrolling');
   assert.equal(await phone.getByText('Sign out').count(), 0, 'the account is only behind the account button');
+  assert.equal(await readAccountPanel(), savedPlace.panelNumber, 'opening the library kept the bookmark');
   await sameSavedPlace();
   await phone.getByTestId('continue-reading-btn').click();
   await counter(phone, `${resumePanel} / 8`);
@@ -1142,7 +1339,7 @@ try {
   await phone.getByRole('button', { name: 'Options', exact: true }).click();
   await fitsPage('options');
   await openPage(phone, 'text');
-  await phone.getByRole('dialog').getByText('Text Size').waitFor();
+  await phone.getByRole('dialog').getByRole('slider', { name: 'Text size', exact: true }).waitFor();
   await fitsPage('text-options');
   for (const page of ['colours', 'panels', 'voice']) {
     await openPage(phone, page);
@@ -1613,26 +1810,42 @@ try {
   await guest.getByTestId('empty-add-comic').tap();
   await guest.getByTestId('add-comic').waitFor();
   await fits(guest, 'app-add-comic');
-  const pdf = { name: 'comic.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') };
-  const guestFileInput = guest.getByTestId('add-comic').locator('input[type=file]');
-  const pdfNotice = guest.getByText('A PDF needs AI, so “Read with AI” is now chosen.');
-  await guestFileInput.setInputFiles(pdf);
-  await pdfNotice.waitFor();
-  await guestFileInput.setInputFiles({ ...pdf, name: 'another-comic.pdf' });
-  await pdfNotice.waitFor();
-  assert.equal(await guest.getByRole('alert').count(), 0, 'a PDF is not an error');
-  await guest.getByTestId('add-comic').getByRole('button', { name: 'Sign in with Google' }).waitFor();
-  assert.equal(await guest.getByTestId('add-comic').locator('button[type=submit]').count(), 0, 'a guest cannot start AI conversion');
+  const guestUpload = guest.getByTestId('add-comic');
+  const showPages = guestUpload.getByRole('radio', { name: /^Show the pages/ });
+  const guestAi = guestUpload.getByRole('radio', { name: /^Read with AI/ });
+  const pdf = fs.readFileSync('examples/rainy-day-cat.pdf');
+  for (const name of ['comic.pdf', 'another-comic.pdf']) {
+    await guestUpload.getByLabel('Choose comic files').setInputFiles({ name, mimeType: 'application/pdf', buffer: pdf });
+    await showPages.and(guest.locator(':checked')).waitFor();
+    assert.equal(await showPages.isChecked(), true, 'each PDF defaults to offline import');
+    await guestAi.click();
+    await guestAi.and(guest.locator(':checked')).waitFor();
+    await guestUpload.getByRole('button', { name: 'Sign in with Google', exact: true }).waitFor();
+    assert.equal(await guest.getByRole('alert').count(), 0, 'a PDF is not an error');
+    assert.equal(await guestUpload.locator('button[type=submit], [data-testid="upload-submit-btn"]:enabled').count(), 0,
+      'a guest cannot start AI conversion');
+    if (name === 'comic.pdf') {
+      await guest.keyboard.press('Escape');
+      await guestUpload.waitFor({ state: 'detached' });
+      await guest.getByTestId('empty-add-comic').tap();
+    }
+  }
   await fits(guest, 'app-add-pdf');
-  await guestFileInput.setInputFiles({
+  await showPages.click();
+  await guestUpload.getByText('Edit details', { exact: true }).click();
+  await guestUpload.getByRole('textbox', { name: 'Title' }).scrollIntoViewIfNeeded();
+  await guest.keyboard.press('Escape');
+  await guestUpload.waitFor({ state: 'detached' });
+  await guest.getByTestId('empty-add-comic').tap();
+  await guestUpload.getByLabel('Choose comic files').setInputFiles({
     name: 'page.webp', mimeType: 'image/webp', buffer: fs.readFileSync('public/gallery/free-cat-clock-en/panel_1.webp'),
   });
-  const pagesOnly = guest.getByRole('button', { name: /^Show the pages/ });
-  await pagesOnly.waitFor();
-  assert.equal(await pagesOnly.getAttribute('aria-pressed'), 'true', 'switching to an image restores offline import');
-  await pagesOnly.click();
-  assert.equal(await pagesOnly.getAttribute('aria-pressed'), 'true');
-  await guest.getByRole('textbox', { name: 'Title' }).scrollIntoViewIfNeeded();
+  await showPages.and(guest.locator(':checked')).waitFor();
+  assert.equal(await showPages.isChecked(), true, 'switching to an image restores offline import');
+  await showPages.click();
+  assert.equal(await showPages.isChecked(), true);
+  await guestUpload.getByText('Edit details', { exact: true }).click();
+  await guestUpload.getByRole('textbox', { name: 'Title' }).scrollIntoViewIfNeeded();
   await fits(guest, 'app-add-fields');
   await guest.keyboard.press('Escape');
   await guest.getByRole('button', { name: 'My comics' }).click();
@@ -1676,6 +1889,8 @@ try {
   }
   await banglaComic.getByRole('button').first().click();
   await guest.getByTestId('gallery-guide-read').click();
+  await guest.waitForFunction(() => [...document.images].some(image =>
+    image.src.includes('/gallery/free-lost-hat-bn/panel_1.webp') && image.naturalWidth > 300));
   const bangla = guest.getByTestId('dialogue-text').first();
   await bangla.filter({ hasText: 'আমার' }).waitFor();
   assert.equal(await bangla.evaluate((el) => el.closest('[lang]').lang), 'bn');
@@ -1832,18 +2047,31 @@ try {
   // --- A second device resumes a plain chapter, and an older device cannot replace a newer place ---
   // Use a separate comic so the account cannot substitute the chapter already read with AI.
   const plainSlug = 'plain-test-comic';
-  const plainPages = [1, 2].map((number) => `${base}/chapter_0001/page_00${number}.webp`);
+  const waitForPlainPlace = async (panelNumber, previousRevision) => {
+    let last;
+    for (let attempts = 0; attempts < 150; attempts++) {
+      last = await readCloudPlace(plainSlug, true);
+      if (last?.panelNumber === panelNumber && last.revision !== previousRevision) return last;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.fail(`the account did not save plain comic panel ${panelNumber}: ${JSON.stringify(last)}`);
+  };
+  const plainPages = [
+    { name: 'page_001.webp', mimeType: 'image/webp', buffer: pageImage },
+    { name: 'page_002.webp', mimeType: 'image/webp', buffer: pageImage },
+  ];
   const importPlainTestComic = async (tab, landing) => {
     await tab.getByRole('button', { name: /^Sign in with Google/ }).first().click();
     await tab.getByTestId('account-btn').waitFor();
     await tab.getByRole('button', { name: 'My comics' }).last().click();
     await tab.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
     const sheet = tab.getByRole('dialog');
-    await sheet.locator('input[type=file]').setInputFiles(plainPages);
-    await sheet.getByRole('button', { name: /^Show the pages/, pressed: true }).waitFor();
-    await sheet.getByLabel('Title').fill('Plain Test Comic');
-    await sheet.getByLabel('Chapter').fill('1');
-    assert.equal(await sheet.getByRole('checkbox').isChecked(), false, 'the plain chapter stays on this device');
+    await sheet.getByLabel('Choose comic files').setInputFiles(plainPages);
+    assert.equal(await sheet.getByRole('radio', { name: /^Show the pages/ }).isChecked(), true);
+    await sheet.getByText('Edit details', { exact: true }).click();
+    await sheet.getByLabel('Title', { exact: true }).fill('Plain Test Comic');
+    await sheet.getByLabel('Chapter', { exact: true }).fill('1');
+    assert.equal(await sheet.getByRole('checkbox', { name: /^Save a copy to my account/ }).isChecked(), false, 'the plain chapter stays on this device');
     await sheet.getByRole('button', { name: 'Add comic' }).click();
     await sheet.waitFor({ state: 'detached' });
     await tab.getByTestId('reader-mode-switch').waitFor();
@@ -1863,8 +2091,7 @@ try {
   await importPlainTestComic(plainA, '1 / 8');
   await plainA.getByTestId('panel-lab-next-btn').click();
   await counter(plainA, '2 / 8');
-  await plainA.waitForTimeout(4500);
-  const firstPlace = await readCloudPlace(plainSlug);
+  const firstPlace = await waitForPlainPlace(2);
   assert.equal(firstPlace.chapterId, 'chapter_0001', `the plain chapter saved chapter ${firstPlace.chapterId}`);
   assert.equal(firstPlace.panelNumber, 2, `the plain chapter saved panel ${firstPlace.panelNumber}`);
   assert.match(firstPlace.panelId, /^chapter_0001_/, `the plain chapter saved panel ${firstPlace.panelId}`);
@@ -1878,8 +2105,7 @@ try {
     await plainB.getByTestId('panel-lab-next-btn').click();
     await counter(plainB, `${n} / 8`);
   }
-  await plainB.waitForTimeout(4500);
-  const newerPlace = await readCloudPlace(plainSlug);
+  const newerPlace = await waitForPlainPlace(5, firstPlace.revision);
   assert.equal(newerPlace.chapterId, 'chapter_0001', `the newer place is in chapter ${newerPlace.chapterId}`);
   assert.equal(newerPlace.panelNumber, 5, `the newer place saved panel ${newerPlace.panelNumber}`);
   assert.notEqual(newerPlace.revision, firstPlace.revision, 'the newer place has a new revision');

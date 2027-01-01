@@ -13,6 +13,16 @@ const HOME = path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.c
 const ADB = path.join(SDK, 'platform-tools/adb');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// The same controls are always visible on tablets and collapsed on phones.
+export async function openComicFilters(page) {
+  const toggle = page.getByTestId('comic-filter-toggle');
+  await toggle.waitFor({ state: 'attached' });
+  if (await toggle.isVisible() && await toggle.getAttribute('aria-expanded') === 'false') {
+    await toggle.click();
+  }
+  await page.getByTestId('comic-language-picker').waitFor();
+}
+
 /** Google Play takes 9:16 pictures. */
 export const SCREENS = {
   phone: { width: 1080, height: 1920, density: 420 },
@@ -182,7 +192,7 @@ export async function startEmulator({ api = 35, port = 5584, screen = SCREENS.ph
       await page.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
       const dialog = page.getByRole('dialog');
       await dialog.getByRole('button', { name: 'Choose comic files' }).waitFor();
-      await dialog.locator('input[type="file"]').setInputFiles({
+      await dialog.getByLabel('Choose comic files').setInputFiles({
         name: 'rainy-day-cat.kanapanel.zip', mimeType: 'application/zip', buffer: Buffer.from(await sampleComicZip()),
       });
       await dialog.getByText('1 chapter found', { exact: true }).waitFor();

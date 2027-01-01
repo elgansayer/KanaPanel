@@ -57,6 +57,14 @@
       ]
     },
     {
+      "collectionGroup": "series",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "ownerId", "order": "ASCENDING" },
+        { "fieldPath": "comicFingerprints", "arrayConfig": "CONTAINS" }
+      ]
+    },
+    {
       "collectionGroup": "chapters",
       "queryScope": "COLLECTION",
       "fields": [

@@ -1,16 +1,16 @@
 import { getFirebaseAuthHeaders } from '../firebase';
 import {
-  canUseDictionary,
   dictionaryEntries,
   dictionaryKeys,
   dictionaryLanguage,
+  dictionaryPackKey,
   dictionaryReply,
   dictionaryShard,
+  dictionaryTarget,
   DICTIONARY_SHARDS,
   isDictionaryPack,
   MAX_DICTIONARY_BYTES,
   type DictionaryIndex,
-  type DictionaryLanguage,
 } from './dictionary';
 import { resolveApiUrl } from './profileStorage';
 
@@ -55,49 +55,55 @@ async function write(change: (store: IDBObjectStore) => void): Promise<void> {
   });
 }
 
-const dateKey = (language: DictionaryLanguage) => `${language}:snapshot`;
-const shardKey = (language: DictionaryLanguage, number: number) => `${language}:${number}`;
+const dateKey = (pack: string) => `${pack}:snapshot`;
+const shardKey = (pack: string, number: number) => `${pack}:${number}`;
 
-export async function installedDictionary(source: string): Promise<boolean> {
+export async function installedDictionary(source: string, target = 'en'): Promise<boolean> {
   const language = dictionaryLanguage(source);
-  return language ? Boolean(await read<string>(dateKey(language)).catch(() => undefined)) : false;
+  const edition = dictionaryTarget(target);
+  if (!language || !edition) return false;
+  return Boolean(await read<string>(dateKey(dictionaryPackKey(language, edition))).catch(() => undefined));
 }
 
-export async function installDictionary(source: string): Promise<void> {
+export async function installDictionary(source: string, target = 'en'): Promise<void> {
   const language = dictionaryLanguage(source);
-  if (!language) throw new Error('Unsupported dictionary language.');
+  const edition = dictionaryTarget(target);
+  if (!language || !edition) throw new Error('Unsupported dictionary language.');
   const headers = await getFirebaseAuthHeaders();
   if (!headers.Authorization) throw new Error('Dictionary download requires signing in.');
-  const response = await fetch(resolveApiUrl(`/api/dictionaries/${language}`), { headers });
+  const response = await fetch(resolveApiUrl(`/api/dictionaries/${language}?target=${edition}`), { headers });
   if (!response.ok || Number(response.headers.get('Content-Length')) > MAX_DICTIONARY_BYTES) {
     throw new Error('Dictionary download unavailable.');
   }
   const content = await response.blob();
   if (content.size > MAX_DICTIONARY_BYTES) throw new Error('Dictionary download is too large.');
   const pack: unknown = JSON.parse(await content.text());
-  if (!isDictionaryPack(pack, language)) throw new Error('Invalid dictionary pack.');
+  if (!isDictionaryPack(pack, language, edition)) throw new Error('Invalid dictionary pack.');
+  const key = dictionaryPackKey(language, edition);
   await write((store) => {
-    store.put(pack.snapshot, dateKey(language));
-    pack.shards.forEach((index, number) => store.put(index, shardKey(language, number)));
+    store.put(pack.snapshot, dateKey(key));
+    pack.shards.forEach((index, number) => store.put(index, shardKey(key, number)));
   });
 }
 
-export async function removeDictionary(source: string): Promise<void> {
+export async function removeDictionary(source: string, target = 'en'): Promise<void> {
   const language = dictionaryLanguage(source);
-  if (!language) return;
+  const edition = dictionaryTarget(target);
+  if (!language || !edition) return;
+  const key = dictionaryPackKey(language, edition);
   await write((store) => {
-    store.delete(dateKey(language));
-    for (let i = 0; i < DICTIONARY_SHARDS; i += 1) store.delete(shardKey(language, i));
+    store.delete(dateKey(key));
+    for (let i = 0; i < DICTIONARY_SHARDS; i += 1) store.delete(shardKey(key, i));
   });
 }
 
-async function readWordShards(language: DictionaryLanguage, numbers: Set<number>) {
+async function readWordShards(pack: string, numbers: Set<number>) {
   const db = await openDictionaries();
   return new Promise<{ snapshot?: string; shards: Map<number, DictionaryIndex | undefined> }>((resolve, reject) => {
     const transaction = db.transaction(STORE);
     const store = transaction.objectStore(STORE);
-    const snapshot = store.get(dateKey(language));
-    const reads = [...numbers].map((number) => [number, store.get(shardKey(language, number))] as const);
+    const snapshot = store.get(dateKey(pack));
+    const reads = [...numbers].map((number) => [number, store.get(shardKey(pack, number))] as const);
     transaction.oncomplete = () => resolve({
       snapshot: snapshot.result as string | undefined,
       shards: new Map(reads.map(([number, request]) => [number, request.result as DictionaryIndex | undefined])),
@@ -107,19 +113,22 @@ async function readWordShards(language: DictionaryLanguage, numbers: Set<number>
 }
 
 export async function lookupDownloadedDictionary(text: string, written: string, source: string, target: string) {
-  if (!canUseDictionary(source, target)) return null;
-  const language = dictionaryLanguage(source)!;
+  const language = dictionaryLanguage(source);
+  const edition = dictionaryTarget(target);
+  if (!language || !edition) return null;
   const keys = dictionaryKeys(text, written, language);
   if (!keys.length) return null;
   try {
-    const { snapshot, shards } = await readWordShards(language, new Set(keys.map(dictionaryShard)));
+    const { snapshot, shards } = await readWordShards(
+      dictionaryPackKey(language, edition), new Set(keys.map(dictionaryShard)),
+    );
     if (!snapshot) return null;
     for (const key of keys) {
       const index = shards.get(dictionaryShard(key));
       if (!index) continue;
       const definitions = dictionaryEntries(index, key);
       if (!definitions) continue;
-      const found = dictionaryReply(definitions, snapshot);
+      const found = dictionaryReply(definitions, snapshot, edition);
       if (found) return found;
     }
   } catch {

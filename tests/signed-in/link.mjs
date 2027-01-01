@@ -38,7 +38,7 @@ const gemini = http.createServer((req, res) => {
     panels: [{ box_2d: [0, 0, 1000, 1000] }],
     dialogues: [{ speaker_id: 'A', language: 'ja', text: '猫です。', reading: 'ねこ です。', romanization: 'neko desu', translation: 'It is a cat.', box_2d: [80, 780, 140, 860] }],
   });
-  void pendingGemini.then(() => {
+  void Promise.all([pendingGemini, new Promise((resolve) => setTimeout(resolve, 1500))]).then(() => {
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({ id: 'test', status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'text', text }] }] }));
   });
@@ -48,7 +48,7 @@ fs.writeFileSync('.env', `GEMINI_API_KEY=server-test-key-000000000000\nGOOGLE_GE
 
 const server = spawn('npx', ['tsx', '--import', './tests/signed-in/publisher.mjs', 'server.ts'], {
   // An administrator, because a reader has only one free conversion
-  env: { ...process.env, ADMIN_EMAILS: 'reader@example.com', PORT: String(SERVER_PORT), NODE_ENV: 'development', DISABLE_HMR: 'true', FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099', VITE_FIREBASE_EMULATORS: 'true' },
+  env: { ...process.env, ADMIN_EMAILS: 'link-reader@example.com', PORT: String(SERVER_PORT), NODE_ENV: 'development', DISABLE_HMR: 'true', FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099', VITE_FIREBASE_EMULATORS: 'true' },
   stdio: ['ignore', 'pipe', 'pipe'],
   detached: true,
 });
@@ -81,6 +81,9 @@ await new Promise((resolve) => proxy.listen(PORT, '127.0.0.1', resolve));
 async function newReader() {
   const context = await browser.newContext({ viewport: { width: 1100, height: 800 }, serviceWorkers: 'block' });
   context.setDefaultTimeout(15_000);
+  context.setDefaultNavigationTimeout(60_000);
+  // Other suites use the default reader in this same Firestore emulator.
+  await context.addInitScript(() => localStorage.setItem('test_reader', 'link-reader'));
   // Not context.route(): that turns the browser's cache off, which the comic must open with
   const tab = await context.newPage();
   await tab.goto(`${site}/app`);
@@ -89,7 +92,7 @@ async function newReader() {
   return tab;
 }
 async function addLink(tab, episode) {
-  await tab.goto(`${site}/app/comics`);
+  await tab.getByRole('button', { name: 'My comics' }).last().click();
   await tab.getByLabel('Chapter link').fill(`${episode === 123 ? 'v' : ''}https://tonarinoyj.jp/episode/${episode}`);
   await tab.getByLabel('Chapter link').press('Enter');
 }

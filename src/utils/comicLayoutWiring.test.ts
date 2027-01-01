@@ -27,7 +27,8 @@ test('the app applies the comic’s remembered fit and translation reveal to the
   assert.match(app, /<PanelFocusLab[\s\S]*?settings=\{readerSettings\}[\s\S]*?rememberedFit=\{comicFit\}[\s\S]*?onFitChange=\{setComicFitNow\}/, 'Panel Lab gets the comic fit and reader settings');
   assert.match(app, /<ChapterTranscript[\s\S]*?settings=\{readerSettings\}/, 'the transcript gets the comic translation override');
   assert.match(app, /<PanelStreamItem[\s\S]*?settings=\{readerSettings\}/, 'stream items get the comic translation override');
-  assert.match(app, /if \(!comicShowTranslation \|\| !chapterData/, 'translation fetching is gated by the comic override');
+  assert.ok(/translatingOpenChapter = activeView === 'reader' && comicShowTranslation/.test(app), 'the comic override controls active reader translation');
+  assert.ok(/if \(!translatingOpenChapter \|\| !chapterData/.test(app), 'translation waits for the open chapter');
   assert.match(app, /viewMode:\s*comicViewMode,[\s\S]*?fit:\s*comicFitNow,[\s\S]*?showTranslation:\s*comicShowTranslation/, 'Remember saves the whole comic record');
   assert.match(app, /onRememberLayout=/, 'the layout controls cover the whole record');
   assert.match(app, /onResetLayout=/, 'the reset control clears the whole record');

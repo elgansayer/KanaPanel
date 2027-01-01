@@ -5,6 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 run="$HOME/.cache/kanapanel-signed-in-test"
+mkdir -p "$HOME/.cache"
 # The folder and the ports are shared, so a second run waits for the first one to end.
 exec 9>"$run.lock"
 flock -n 9 || { echo "Another signed-in test is running. Waiting for it to end..."; flock 9; }
@@ -32,19 +33,19 @@ node -e '
   fs.writeFileSync(path, JSON.stringify({ ...config, projectId: process.argv[1] }));
 ' "$project"
 if [ "$#" -eq 0 ]; then
-  set -- link pay menus improve share discovery admin dictionary boundaries selectable chapterEnd test
+  set -- link pay menus improve share discovery admin library import-consent dictionary background lazyTranslation boundaries selectable chapterEnd test
 fi
 
 status=0
 for suite in "$@"; do
-  if [[ ! "$suite" =~ ^[A-Za-z][A-Za-z0-9]*$ ]] || [ ! -f "tests/signed-in/$suite.mjs" ]; then
+  if [[ ! "$suite" =~ ^[A-Za-z][A-Za-z0-9-]*$ ]] || [ ! -f "tests/signed-in/$suite.mjs" ]; then
     printf 'Unknown signed-in suite: %s\n' "$suite" >&2
     status=1
     continue
   fi
   # Every suite needs fresh Auth and Firestore emulators as well as fresh server data.
   # In particular, the administration suite inspects every upload in the database.
-  node -e 'const fs = require("node:fs"); for (const path of ["data", ".env"]) fs.rmSync(path, { recursive: true, force: true });'
+  node -e 'const fs = require("node:fs"); for (const path of ["data", ".env", "node_modules/.vite"]) fs.rmSync(path, { recursive: true, force: true });'
   if ! npx -y firebase-tools@16.0.1 emulators:exec --config firebase.json --project "$project" --only auth,firestore \
     "node tests/signed-in/$suite.mjs"; then
     status=1

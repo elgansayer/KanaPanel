@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { CheckCircle2, Cloud, ShieldAlert, Trash2 } from 'lucide-react';
 import { AiReportList } from './AiReportList';
 import type { BatchConvertStatus, CommunityReportEntry } from '../types/reader';
+import { Button } from '../ui/components';
 
 export interface AdminQueueProps {
   /** Only owners, because the owner pays for the AI. */
@@ -51,12 +52,12 @@ export const AdminQueue: React.FC<AdminQueueProps> = ({
       </div>
 
       {canConvertAll && (
-        <button
+        <Button
           type="button"
           disabled={batchConvertState.status === 'running'}
-          onClick={() => void onConvertAllCloud(true)}
+          onPress={() => void onConvertAllCloud(true)}
           data-testid="cloud-convert-all-btn"
-          className="button whitespace-nowrap"
+          className="whitespace-nowrap"
         >
           <Cloud
             className={`w-4 h-4 shrink-0 ${batchConvertState.status === 'running' ? 'animate-pulse' : ''}`}
@@ -67,7 +68,7 @@ export const AdminQueue: React.FC<AdminQueueProps> = ({
               ? `Converting (${batchConvertState.totalChaptersDiscovered} ch)...`
               : 'Convert all with AI'}
           </span>
-        </button>
+        </Button>
       )}
 
       {batchConvertState.status !== 'idle' && (
@@ -125,10 +126,10 @@ export const AdminQueue: React.FC<AdminQueueProps> = ({
                 </div>
                 {onResolveModerationReport && (
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button
+                    <Button
                       type="button"
                       disabled={busy}
-                      onClick={async () => {
+                      onPress={async () => {
                         setResolvingReportId(report.reportId);
                         try {
                           await onResolveModerationReport({
@@ -139,15 +140,15 @@ export const AdminQueue: React.FC<AdminQueueProps> = ({
                           setResolvingReportId(null);
                         }
                       }}
-                      className="button button-main"
+                      variant="primary"
                     >
                       <Trash2 aria-hidden="true" />
                       <span>Remove Upload &amp; Resolve</span>
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
                       disabled={busy}
-                      onClick={async () => {
+                      onPress={async () => {
                         setResolvingReportId(report.reportId);
                         try {
                           await onResolveModerationReport({ report, action: 'dismiss' });
@@ -155,11 +156,10 @@ export const AdminQueue: React.FC<AdminQueueProps> = ({
                           setResolvingReportId(null);
                         }
                       }}
-                      className="button"
                     >
                       <CheckCircle2 aria-hidden="true" />
                       <span>Dismiss</span>
-                    </button>
+                    </Button>
                   </div>
                 )}
               </div>
@@ -167,14 +167,13 @@ export const AdminQueue: React.FC<AdminQueueProps> = ({
           })}
           {hasMoreReports && onLoadMoreReports && (
             <div className="pt-1 flex justify-center">
-              <button
+              <Button
                 type="button"
                 disabled={loadingMoreReports}
                 onClick={onLoadMoreReports}
-                className="button"
               >
                 {loadingMoreReports ? 'Loading reports...' : 'Show more reports'}
-              </button>
+              </Button>
             </div>
           )}
         </div>

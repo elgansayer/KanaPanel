@@ -30,10 +30,13 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import type { ChapterData, DialogueEntry, NormalizedBox2D, PanelData, ReaderSettings } from '../types/reader';
+import { isBrowserComicFile } from '../native/browserComicFiles';
+import { ComicImage } from './ComicImage';
 import { useStudyImageUrl } from './OfflineStudy';
 import { STORE_BUILD } from '../native/storeBuild';
 import { lineLanguage, lineSyncTokens, lineText, lineToCopy, lineToSave, pageSide, type LineWord } from '../utils/comicLine';
 import type { ConversionProgress } from '../utils/conversionClient';
+import { pagePreloadConfig } from '../utils/pagePreload';
 import { bubbleZoom, fitPanel, MAX_PINCH_ZOOM, type Size } from '../utils/panelFit';
 import type { ComicFit } from '../utils/comicPreferences';
 import { usePinch } from '../utils/usePinch';
@@ -52,12 +55,21 @@ import {
   type TextSize,
 } from '../utils/readerState';
 import { menuLanguage, pictureText, t } from '../i18n/messages';
+import { Switch } from '../ui/components';
+import { bubbleCrop } from '../utils/bubbleCrop';
+import { BubbleCropPreview, type SavedBubbleCrop } from './BubbleCropPreview';
 
 export type PanelLabNavigationMode = 'swipe' | 'scroll';
 
 interface PanelFocusLabProps {
   chapter: ChapterData;
+  verticalReading?: boolean;
+  seriesSlug: string;
   settings: ReaderSettings;
+  bubbleCropEnabled: boolean;
+  savedBubbleCrop?: SavedBubbleCrop;
+  onBubbleCropEnabledChange: (enabled: boolean) => void;
+  onSaveBubbleCrop: (crop: SavedBubbleCrop) => void;
   savedItemIds: Set<string>;
   bookmarkedPanelKeys: Set<string>;
   speakingId: string | null;
@@ -356,7 +368,7 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
             )}
           </div>
         )}
-        <img
+        <ComicImage
           ref={imgRef}
           src={imageSrc}
           alt={(panel.alt && pictureText(panel.alt)) || t('Panel {panelNumber} of {totalPanels}', { panelNumber, totalPanels })}
@@ -431,7 +443,13 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
 
 export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   chapter,
+  verticalReading,
+  seriesSlug,
   settings,
+  bubbleCropEnabled,
+  savedBubbleCrop,
+  onBubbleCropEnabledChange,
+  onSaveBubbleCrop,
   savedItemIds,
   bookmarkedPanelKeys,
   speakingId,
@@ -470,7 +488,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   const panels = chapter.panels;
   const totalPanels = panels.length;
 
-  const [navMode, setNavMode] = useState<PanelLabNavigationMode>('swipe');
+  const [navMode, setNavMode] = useState<PanelLabNavigationMode>(verticalReading ? 'scroll' : 'swipe');
   const [activeIndex, setActiveIndex] = useState(0);
   const [selectedDialogueIndex, setSelectedDialogueIndex] = useState<number | null>(null);
   const [copyErrorKey, setCopyErrorKey] = useState<string | null>(null);
@@ -580,13 +598,39 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
 
   const studyImageUrl = useStudyImageUrl();
   // Have the next panels ready before the reader gets to them.
+  const preloadConfig = useMemo(() => pagePreloadConfig(), []);
   useEffect(() => {
+    if (preloadConfig) {
+      const urls: string[] = [];
+      for (let step = 1; step <= preloadConfig.depth; step += 1) {
+        const before = panels[activeIndex - step];
+        const after = panels[activeIndex + step];
+        if (before) urls.push(studyImageUrl(before.image_url));
+        if (after) urls.push(studyImageUrl(after.image_url));
+      }
+      const preloaded = urls.map((url) => {
+        const img = new Image();
+        img.referrerPolicy = 'no-referrer';
+        img.decoding = 'async';
+        img.src = url;
+        return img;
+      });
+      return () => {
+        if (!preloadConfig.cancel) return;
+        for (const img of preloaded) {
+          img.onload = null;
+          img.onerror = null;
+          img.src = '';
+        }
+      };
+    }
     for (const panel of panels.slice(activeIndex + 1, activeIndex + 3)) {
+      if (isBrowserComicFile(panel.image_url)) continue;
       const img = new Image();
       img.referrerPolicy = 'no-referrer';
       img.src = studyImageUrl(panel.image_url);
     }
-  }, [activeIndex, panels, studyImageUrl]);
+  }, [activeIndex, panels, preloadConfig, studyImageUrl]);
 
   const safeIndex = Math.max(0, Math.min(Math.max(0, totalPanels - 1), activeIndex));
   const activePanel: PanelData | undefined = panels[safeIndex];
@@ -937,6 +981,14 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   const activeSentenceSaved = activeDialogue
     ? savedItemIds.has(makeIslandItemId('sentence', lineToSave(activeDialogue), activeLanguage))
     : false;
+  const bubbleBox = activeDialogue?.bbox;
+  const cropKey = bubbleCropEnabled && bubbleCrop(1000, 1000, bubbleBox)
+    ? JSON.stringify([
+        seriesSlug, chapter.chapter_id, chapter.updated_at, activePanel.panel_id,
+        /^(data|blob):/i.test(activePanel.image_url) ? null : activePanel.image_url.split(/[?#]/, 1)[0],
+        bubbleBox,
+      ])
+    : null;
 
   const iconButton =
     'min-h-[48px] min-w-[48px] rounded-xl border inline-flex items-center justify-center shrink-0 disabled:opacity-35';
@@ -1244,7 +1296,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
           style={{ backgroundColor: 'var(--reader-bg)' }}
         >
         {activeDialogue && selectedDialogueIndex !== null && (
-          <div data-testid="panel-lab-text-sheet" className="px-4 sm:px-6 py-3 space-y-2">
+          <div data-testid="panel-lab-text-sheet" className="px-4 sm:px-6 py-1 sm:py-3 space-y-1 sm:space-y-2">
             {(activeDialogues.length > 1 || (settings.showSpeakerLabels && activeDialogue.speaker_id) || activeDialogue.reader_edited) && (
               <p className="text-sm font-bold tabular-nums" style={{ color: 'var(--reader-text-muted)' }}>
                 {[
@@ -1271,6 +1323,23 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
               onInspectWord={onInspectWord}
               onInspectSentence={onInspectSentence}
             />
+            <Switch
+              data-testid="panel-lab-bubble-crop-toggle"
+              checked={bubbleCropEnabled}
+              onChange={onBubbleCropEnabledChange}
+            >
+              {t('Show bubble image (this device only)')}
+            </Switch>
+            {cropKey && bubbleBox && (
+              <BubbleCropPreview
+                key={cropKey}
+                cropKey={cropKey}
+                imageSrc={studyImageUrl(activePanel.image_url)}
+                box={bubbleBox}
+                savedSrc={savedBubbleCrop?.key === cropKey ? savedBubbleCrop.src : undefined}
+                onSave={onSaveBubbleCrop}
+              />
+            )}
             {copyErrorKey === activeSpeechKey && (
               <p
                 role="alert"
@@ -1293,7 +1362,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
           />
         </div>
 
-        <div className={`px-2 py-1.5 flex flex-wrap items-center gap-1 ${sideways ? '' : 'sm:px-6'}`}>
+        <div className={`px-2 py-0.5 sm:py-1.5 flex flex-wrap items-center gap-1 ${sideways ? '' : 'sm:px-6'}`}>
           <button
             type="button"
             data-testid="panel-lab-menu-btn"

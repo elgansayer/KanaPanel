@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { chapterDirection, chapterTagConfidence, chapterTagSuggestions, pageReadingSchema, parsePageReading, type PageReading } from './pageReading';
+import { chapterDirection, chapterTagConfidence, chapterTagSuggestions, PAGE_TRANSCRIPTION_PROMPT, pageReadingSchema, parsePageReading, type PageReading } from './pageReading';
 import { inferTags, uploadHints } from './comicTags';
 import { lineWords, shownLine } from './comicLine';
 
@@ -12,7 +12,20 @@ const line = (over: Record<string, unknown>) => ({
 
 test('a page is asked for in the language of the reader', () => {
   const { translation } = pageReadingSchema('bn').properties.dialogues.items.properties;
+  assert.ok(translation);
   assert.match(translation.description, /Bangla translation/);
+});
+
+test('deferred OCR transcribes and segments without requesting or keeping glosses', () => {
+  const schema = pageReadingSchema(null).properties.dialogues.items;
+  assert.equal(Object.hasOwn(schema.properties, 'translation'), false);
+  assert.ok(!schema.required.includes('translation'));
+  assert.match(PAGE_TRANSCRIPTION_PROMPT, /with its language, transcription, reading, romanization\./);
+  const [dialogue] = parsePageReading(page([line({})]), null).dialogues;
+  assert.deepEqual(
+    [dialogue.original_jp, dialogue.spaced_kana, dialogue.translation_en, dialogue.translations],
+    ['猫だ', 'ねこ だ', '', undefined],
+  );
 });
 
 test('word types keep their place across script choices and languages', () => {

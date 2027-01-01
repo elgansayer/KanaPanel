@@ -7,6 +7,7 @@ import {
   documentId,
   getCountFromServer,
   getDoc,
+  getDocFromServer,
   getDocs,
   limit,
   onSnapshot,
@@ -25,7 +26,7 @@ import {
   type QueryConstraint,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { assertFirebaseAccount, db, handleFirestoreError, OperationType } from '../firebase';
 import { deleteAiReportsOf } from './aiReports';
 import { cleanDictionaryAttribution } from '../utils/dictionary';
 import type {
@@ -65,6 +66,9 @@ import { savedLanguage, UNKNOWN_LANGUAGE } from '../utils/languages';
 import { cleanTags, mergeInferredTagFields, publicTagCodes, restoreUserTagFields, serializeUserTagFields } from '../utils/comicTags';
 import { buildCommunitySeriesId } from '../utils/pdfUploadHelper';
 import { buildCommunityReportId } from '../utils/moderationHelper';
+import { decodeIdentification, encodeIdentification, mergeImportedIdentification, validCoverDataUrl, withIdentification } from '../utils/libraryIdentification';
+
+import { changeEditionPreference } from '../utils/comicEditions';
 
 export type PageCursor = QueryDocumentSnapshot<DocumentData> | null;
 
@@ -182,8 +186,47 @@ function listingFields(series: SeriesEntry, includeCustomTags = true) {
   };
 }
 
+function identificationFields(series: SeriesEntry) {
+  const encoded = encodeIdentification(series.identification);
+  const cover = series.identification?.coverDataUrl;
+  return {
+    ...(encoded && {
+      identification: encoded,
+      comicFingerprints: indexedComicFingerprints(series.identification),
+    }),
+    ...(validCoverDataUrl(cover) && { identificationCover: cover }),
+  };
+}
+
+function indexedComicFingerprints(details: SeriesEntry['identification']): string[] {
+  const hashes = [details?.fingerprint, ...details?.fingerprints ?? []];
+  return [...new Set(hashes.filter((value): value is string =>
+    typeof value === 'string' && /^sha256-v1:[a-f0-9]{64}$/.test(value)
+  ))].slice(0, 49);
+}
+
+export async function setAccountEditionPreference(uid: string, slug: string, preferred: boolean) {
+  assertFirebaseAccount(uid);
+  const ref = doc(db, 'users', uid, 'series', slug);
+  return runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    assertFirebaseAccount(uid);
+    const data = snapshot.data();
+    const current = decodeIdentification(data?.identification, data?.identificationCover);
+    if (!current?.editionPreference) throw new Error('Missing edition');
+    const changed = changeEditionPreference(current, preferred)!;
+    if (changed.editionPreference?.updatedAt !== current.editionPreference.updatedAt) {
+      const encoded = encodeIdentification(changed);
+      if (!encoded) throw new Error('Invalid edition details');
+      transaction.update(ref, { identification: encoded, updatedAt: serverTimestamp() });
+    }
+    return changed;
+  });
+}
+
 /** A submission and its public copy must change together, even when only one was loaded in the gallery. */
-export async function editComicDetails(uid: string, series: SeriesEntry) {
+export async function editComicDetails(uid: string, series: SeriesEntry, privateOnly = false) {
+  if (privateOnly && series.is_community) throw new Error('Missing submission');
   const slug = series.account_slug ?? series.series_slug;
   const publicId = series.is_community ? series.series_slug : buildCommunitySeriesId(uid, slug);
   const privateRef = doc(db, 'users', uid, 'series', slug);
@@ -198,12 +241,23 @@ export async function editComicDetails(uid: string, series: SeriesEntry) {
     updatedAt: serverTimestamp(),
   };
   await runTransaction(db, async (transaction) => {
-    const [personal, shared] = await Promise.all([transaction.get(privateRef), transaction.get(publicRef)]);
+    const [personal, shared] = await Promise.all([transaction.get(privateRef), privateOnly ? undefined : transaction.get(publicRef)]);
+    assertFirebaseAccount(uid);
     const hasShare = shared?.exists() && shared.data().ownerId === uid && shared.data().seriesSlug === slug;
-    if (series.is_community ? !hasShare : !personal.exists()) throw new Error('Missing submission');
+    if (privateOnly || !series.is_community ? !personal.exists() : !hasShare) throw new Error('Missing submission');
     if (!personal.exists() && 'customTags' in fields && fields.customTags.length) throw new Error('Missing submission');
-    if (personal.exists()) transaction.update(privateRef, { ...fields, tagSuggestions: publicTagCodes(series.tag_suggestions) });
-    if (hasShare) transaction.update(publicRef, {
+    if (personal.exists()) {
+      const stored = series.is_community ? {} : identificationFields(series);
+      const language = series.is_community ? undefined : savedLanguage(series.language);
+      transaction.update(privateRef, {
+        ...fields, tagSuggestions: publicTagCodes(series.tag_suggestions),
+        ...(language && { language }),
+        ...stored,
+        ...(privateOnly && !stored.identification && { identification: deleteField(), comicFingerprints: deleteField() }),
+        ...(privateOnly && !stored.identificationCover && { identificationCover: deleteField() }),
+      });
+    }
+    if (!privateOnly && hasShare) transaction.update(publicRef, {
       ...listingFields(series, false),
       englishTitle: series.english_title,
       japaneseTitle: series.series_title,
@@ -222,9 +276,11 @@ export async function retagAccountComic(
   titleAtStart: string,
   inferred: Parameters<typeof mergeInferredTagFields>[1],
 ) {
+  assertFirebaseAccount(uid);
   const ref = doc(db, 'users', uid, 'series', slug);
   return runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(ref);
+    assertFirebaseAccount(uid);
     if (!snapshot.exists()) return undefined;
     const previous = snapshot.data();
     if (previous.englishTitle !== titleAtStart) return undefined;
@@ -246,6 +302,7 @@ function mapUserSeriesDoc(d: { id: string; data: () => DocumentData }): SeriesEn
   const data = d.data();
   return {
     ...comicDetails(data),
+    identification: decodeIdentification(data.identification, data.identificationCover),
     tag_suggestions: cleanTags(data.tagSuggestions),
     series_slug: String(data.seriesSlug ?? d.id),
     english_title: String(data.englishTitle ?? data.japaneseTitle ?? d.id),
@@ -408,9 +465,16 @@ export async function ensureUserProfile(
         fontWeight: localSettings.fontWeight,
         wordTypeColours: localSettings.wordTypeColours,
         selectableText: localSettings.selectableText,
+        pronunciationStroke: localSettings.pronunciationStroke,
+        showPronunciationGuide: localSettings.showPronunciationGuide,
+        showIpa: localSettings.showIpa,
         wordRomaji: localSettings.wordRomaji,
+        wordPronunciationGuide: localSettings.wordPronunciationGuide,
+        wordIpa: localSettings.wordIpa,
         wordEnglish: localSettings.wordEnglish,
         sentenceRomaji: localSettings.sentenceRomaji,
+        sentencePronunciationGuide: localSettings.sentencePronunciationGuide,
+        sentenceIpa: localSettings.sentenceIpa,
         sentenceEnglish: localSettings.sentenceEnglish,
         panelSwipeNext: localSettings.panelSwipeNext,
         panelZoomToBubble: localSettings.panelZoomToBubble,
@@ -951,6 +1015,16 @@ export async function loadOwnComicDetails(uid: string, slug: string): Promise<Se
   return record.exists() ? mapUserSeriesDoc(record) : undefined;
 }
 
+/** Find an exact match anywhere in the reader's account without scanning the library. */
+export async function findOwnedComicFingerprints(uid: string, fingerprint: string): Promise<SeriesEntry[]> {
+  if (!/^sha256-v1:[a-f0-9]{64}$/.test(fingerprint)) return [];
+  assertFirebaseAccount(uid);
+  const matches = await getDocs(query(collection(db, 'users', uid, 'series'),
+    where('ownerId', '==', uid), where('comicFingerprints', 'array-contains', fingerprint), limit(20)));
+  assertFirebaseAccount(uid);
+  return matches.docs.map(mapUserSeriesDoc).filter((entry) => indexedComicFingerprints(entry.identification).includes(fingerprint));
+}
+
 export async function loadUserSeriesPage(
   uid: string,
   options: { pageSize?: number; cursor?: PageCursor } = {}
@@ -1073,8 +1147,12 @@ export async function publishUserSeriesAndChaptersAtomic(
   series: SeriesEntry,
   chapters: PublishChapterInput[] = [],
   existingChapterIds: ReadonlySet<string> = new Set(),
+  requireNewUpload = false,
+  signal?: AbortSignal,
   inferred?: Parameters<typeof mergeInferredTagFields>[1],
+  appendToExisting = false,
 ): Promise<SeriesEntry> {
+  assertFirebaseAccount(uid, signal);
   const slug = series.series_slug;
   if (!/^[a-z0-9-]{2,80}$/.test(slug)) {
     throw new Error('Invalid series slug format.');
@@ -1086,20 +1164,26 @@ export async function publishUserSeriesAndChaptersAtomic(
   // Check series doc once if we don't yet know whether it exists (preserves createdAt & chapterCount max)
   let seriesExists = knownExistingPaths.has(seriesPath);
   let prevChapterCount = 0;
-  if (!seriesExists) {
+  const verifyUpload = requireNewUpload || appendToExisting;
+  if (verifyUpload || !seriesExists || series.identification) {
     try {
-      const snap = await getDoc(seriesRef);
+      const snap = await (verifyUpload ? getDocFromServer(seriesRef) : getDoc(seriesRef));
+      if (appendToExisting && !snap.exists()) throw new Error('Missing submission');
+      if (verifyUpload && !snap.exists()) {
+        seriesExists = false;
+        knownExistingPaths.delete(seriesPath);
+      }
       if (snap.exists()) {
         seriesExists = true;
         knownExistingPaths.add(seriesPath);
         const prev = snap.data();
+        if (verifyUpload && prev.manifestUrl !== series.manifest_url) throw new Error('Upload identifier already in use.');
         prevChapterCount = typeof prev.chapterCount === 'number' ? prev.chapterCount : 0;
       }
     } catch (err) {
       handleFirestoreError(err, OperationType.GET, seriesPath);
     }
   }
-
   const startUrl = series.start_url.startsWith('https://')
     ? series.start_url.slice(0, 500)
     : NO_SOURCE_URL;
@@ -1113,7 +1197,7 @@ export async function publishUserSeriesAndChaptersAtomic(
   // and existing series use batched `in` queries (30 IDs/query) instead of N+1 getDoc calls.
   const confirmedExistingChapters = new Set<string>(existingChapterIds);
   const confirmedExistingPanels = new Set<string>();
-  if (seriesExists && chapters.length > 0) {
+  if (!appendToExisting && seriesExists && chapters.length > 0) {
     const idsToCheck: string[] = [];
     for (const ch of chapters) {
       const chId = sanitizeDocId(ch.chapter_id, `chapter_${ch.chapter_number}`);
@@ -1147,8 +1231,12 @@ export async function publishUserSeriesAndChaptersAtomic(
     let committed: { paths: string[]; series: SeriesEntry };
     try {
       committed = await retryTransientFirestoreWrite(async (attempt) => {
-        if (attempt > 1) {
-          const parent = await getDoc(seriesRef);
+        assertFirebaseAccount(uid, signal);
+        if (attempt > 1 && !appendToExisting) {
+          const parent = await (verifyUpload ? getDocFromServer(seriesRef) : getDoc(seriesRef));
+          if (verifyUpload && parent.exists() && parent.data().manifestUrl !== series.manifest_url) {
+            throw new Error('Upload identifier already in use.');
+          }
           seriesExists = parent.exists();
           if (seriesExists) knownExistingPaths.add(seriesPath);
           else knownExistingPaths.delete(seriesPath);
@@ -1171,20 +1259,40 @@ export async function publishUserSeriesAndChaptersAtomic(
         const write = (batch: {
           set(ref: DocumentReference, data: DocumentData): void;
           update(ref: DocumentReference, data: DocumentData): void;
-        }, current?: SeriesEntry) => {
+        }, current?: SeriesEntry, existingAppendChapters?: ReadonlySet<string>) => {
           const createdPathsInBatch: string[] = [];
           let stored = published;
 
           for (const op of plannedOps) {
             if (op.kind === 'series') {
+              if (current && existingAppendChapters && !plannedOps.some(
+                (candidate) => candidate.kind === 'chapterSummary' && !existingAppendChapters.has(candidate.chapterId)
+              )) {
+                stored = current;
+                continue;
+              }
               const cleanAuthor = (series.original_author ?? '').trim().slice(0, 160);
               const cleanPublisher = (series.source_publisher ?? '').trim().slice(0, 160);
               const cleanAttribution = (series.source_attribution ?? '').trim().slice(0, 500);
+              const incomingDetails = appendToExisting && series.identification ? {
+                metadata: {},
+                fingerprint: series.identification.fingerprint,
+                fingerprints: series.identification.fingerprints,
+              } : series.identification;
+              const identification = mergeImportedIdentification(current?.identification, incomingDetails);
+              const incoming = withIdentification(series, identification);
+              const privateIdentification = identificationFields(incoming);
               if (current) {
-                const editorial = inferred ? current : series;
+                const editorial = inferred || appendToExisting ? current : incoming;
                 const merged = inferred ? mergeInferredTagFields(current, inferred) : current;
                 stored = {
-                  ...series,
+                  ...incoming,
+                  ...(appendToExisting && {
+                    cover_image_url: current.cover_image_url,
+                    start_url: current.start_url,
+                    last_episode_url: current.last_episode_url,
+                    source_attribution: current.source_attribution,
+                  }),
                   english_title: editorial.english_title,
                   series_title: editorial.series_title,
                   series_title_kana: editorial.series_title_kana,
@@ -1197,55 +1305,59 @@ export async function publishUserSeriesAndChaptersAtomic(
                   tag_suggestions: merged.tag_suggestions,
                   removed_tags: merged.removed_tags,
                   chapter_count: Math.max(nextCount, current.chapter_count),
-                  language: series.language && series.language !== UNKNOWN_LANGUAGE ? series.language : current.language,
+                  language: appendToExisting ? current.language :
+                    incoming.language && incoming.language !== UNKNOWN_LANGUAGE ? incoming.language : current.language,
                 };
                 batch.update(seriesRef, {
+                  ...privateIdentification,
                   englishTitle: (stored.english_title || stored.series_title).slice(0, 160),
                   japaneseTitle: (stored.series_title || stored.english_title).slice(0, 160),
                   titleKana: (stored.series_title_kana || stored.series_title || stored.english_title).slice(0, 200),
-                  coverImageUrl: safeUrl(series.cover_image_url, 1000),
-                  lastEpisodeUrl: safeUrl(series.last_episode_url, 500),
+                  coverImageUrl: safeUrl(stored.cover_image_url, 1000),
+                  lastEpisodeUrl: safeUrl(stored.last_episode_url, 500),
                   manifestUrl: safeUrl(series.manifest_url, 500),
                   chapterCount: stored.chapter_count,
                   sourceType: series.source_type ?? 'scraped',
                   originalAuthor: (stored.original_author ?? '').trim().slice(0, 160),
                   sourcePublisher: (stored.source_publisher ?? '').trim().slice(0, 160),
-                  sourceAttribution: cleanAttribution,
+                  sourceAttribution: (stored.source_attribution ?? '').trim().slice(0, 500),
                   ...(inferred && {
                     ...serializeUserTagFields(stored.tags, stored.removed_tags),
                     tagSuggestions: publicTagCodes(stored.tag_suggestions),
                   }),
                   // Pages that were not read say nothing about the comic's language
-                  ...(series.language && series.language !== UNKNOWN_LANGUAGE && { language: series.language }),
+                  ...(stored.language && stored.language !== UNKNOWN_LANGUAGE && { language: stored.language }),
                   updatedAt: serverTimestamp(),
                 });
               } else {
-                stored = series;
+                stored = incoming;
                 batch.set(seriesRef, {
+                  ...privateIdentification,
                   seriesSlug: slug,
                   ownerId: uid,
-                  ...(series.tags && listingFields(series)),
-                  englishTitle: (series.english_title || series.series_title).slice(0, 160),
-                  japaneseTitle: (series.series_title || series.english_title).slice(0, 160),
-                  titleKana: (series.series_title_kana || series.series_title || series.english_title).slice(0, 200),
-                  coverImageUrl: safeUrl(series.cover_image_url, 1000),
-                  sourceSite: (series.source_site || 'Personal upload').slice(0, 120),
+                  ...(incoming.tags && listingFields(incoming)),
+                  englishTitle: (incoming.english_title || incoming.series_title).slice(0, 160),
+                  japaneseTitle: (incoming.series_title || incoming.english_title).slice(0, 160),
+                  titleKana: (incoming.series_title_kana || incoming.series_title || incoming.english_title).slice(0, 200),
+                  coverImageUrl: safeUrl(incoming.cover_image_url, 1000),
+                  sourceSite: (incoming.source_site || 'Personal upload').slice(0, 120),
                   startUrl,
-                  lastEpisodeUrl: safeUrl(series.last_episode_url, 500),
-                  manifestUrl: safeUrl(series.manifest_url, 500),
+                  lastEpisodeUrl: safeUrl(incoming.last_episode_url, 500),
+                  manifestUrl: safeUrl(incoming.manifest_url, 500),
                   chapterCount: nextCount,
-                  sourceType: series.source_type ?? 'scraped',
+                  sourceType: incoming.source_type ?? 'scraped',
                   originalAuthor: cleanAuthor,
                   sourcePublisher: cleanPublisher,
                   sourceAttribution: cleanAttribution,
-                  tagSuggestions: publicTagCodes(series.tag_suggestions),
-                  ...(series.language && { language: series.language }),
+                  tagSuggestions: publicTagCodes(incoming.tag_suggestions),
+                  ...(incoming.language && { language: incoming.language }),
                   createdAt: serverTimestamp(),
                   updatedAt: serverTimestamp(),
                 });
                 createdPathsInBatch.push(seriesPath);
               }
             } else if (op.kind === 'chapterSummary') {
+              if (existingAppendChapters?.has(op.chapterId)) continue;
               const ch = op.chapter;
               const chPath = `users/${uid}/series/${slug}/chapters/${op.chapterId}`;
               const chRef = doc(db, 'users', uid, 'series', slug, 'chapters', op.chapterId);
@@ -1283,6 +1395,7 @@ export async function publishUserSeriesAndChaptersAtomic(
                 createdPathsInBatch.push(chPath);
               }
             } else if (op.kind === 'chapterPanels') {
+              if (existingAppendChapters?.has(op.chapterId)) continue;
               const panelsPath = `users/${uid}/series/${slug}/chapterPanels/${op.chapterId}`;
               const panelsRef = doc(db, 'users', uid, 'series', slug, 'chapterPanels', op.chapterId);
               const isExisting =
@@ -1311,16 +1424,38 @@ export async function publishUserSeriesAndChaptersAtomic(
 
           return { paths: createdPathsInBatch, series: stored };
         };
-        if (plannedOps.some((op) => op.kind === 'series')) {
+        assertFirebaseAccount(uid, signal);
+        if (appendToExisting || plannedOps.some((op) => op.kind === 'series')) {
           // Firestore retries when another device edits the parent while this chapter is being saved.
-          return runTransaction(db, async (transaction) => {
+          const written = await runTransaction(db, async (transaction) => {
             const current = await transaction.get(seriesRef);
-            return write(transaction, current.exists() ? mapUserSeriesDoc(current) : undefined);
+            assertFirebaseAccount(uid, signal);
+            if (appendToExisting && (!current.exists() || current.data().sourceType !== 'uploaded')) throw new Error('Missing submission');
+            if (verifyUpload && current.exists() && current.data().manifestUrl !== series.manifest_url) {
+              throw new Error('Upload identifier already in use.');
+            }
+            const currentSeries = current.exists() ? mapUserSeriesDoc(current) : undefined;
+            if (!appendToExisting) return write(transaction, currentSeries);
+            // Replaying an append must retain changes made since its first publication.
+            const existing = new Set<string>();
+            await Promise.all(plannedOps.flatMap((op) => {
+              if (op.kind !== 'chapterSummary') return [];
+              const chapter = doc(db, 'users', uid, 'series', slug, 'chapters', op.chapterId);
+              const panels = doc(db, 'users', uid, 'series', slug, 'chapterPanels', op.chapterId);
+              return [Promise.all([transaction.get(chapter), transaction.get(panels)]).then((snapshots) => {
+                if (snapshots.some((snapshot) => snapshot.exists())) existing.add(op.chapterId);
+              })];
+            }));
+            assertFirebaseAccount(uid, signal);
+            return write(transaction, currentSeries, existing);
           });
+          assertFirebaseAccount(uid, signal);
+          return written;
         }
         const batch = writeBatch(db);
         const written = write(batch);
         await batch.commit();
+        assertFirebaseAccount(uid, signal);
         return written;
       });
     } catch (error) {
@@ -1468,9 +1603,11 @@ export async function loadCommunityChapterPanels(
 export async function publishCommunitySeriesAndChaptersAtomic(
   user: User,
   series: SeriesEntry,
-  chapters: PublishChapterInput[] = []
+  chapters: PublishChapterInput[] = [],
+  signal?: AbortSignal,
 ): Promise<SeriesEntry> {
   const uid = user.uid;
+  assertFirebaseAccount(uid, signal);
   const uploaderName = (user.displayName || 'Community Member').trim().slice(0, 80) || 'Community Member';
   const communityId = buildCommunitySeriesId(uid, series.series_slug);
   const seriesPath = `communitySeries/${communityId}`;
@@ -1675,7 +1812,9 @@ export async function publishCommunitySeriesAndChaptersAtomic(
       }
     }
 
+        assertFirebaseAccount(uid, signal);
         await batch.commit();
+        assertFirebaseAccount(uid, signal);
         return createdPathsInBatch;
       });
     } catch (error) {
@@ -1689,6 +1828,7 @@ export async function publishCommunitySeriesAndChaptersAtomic(
 
   return {
     ...series,
+    identification: undefined,
     tags: publicTagCodes(series.tags),
     removed_tags: undefined,
     tag_suggestions: undefined,

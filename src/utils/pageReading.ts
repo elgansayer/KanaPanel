@@ -36,16 +36,20 @@ export const PAGE_READING_INSTRUCTION =
   'For other languages written without spaces between words (Thai, Chinese, Lao, Khmer, Burmese), "reading" is exactly the same text with a single space between words. ' +
   'For all other languages "reading" is an empty string.';
 
-export const PAGE_READING_PROMPT =
+const pagePrompt = (includeTranslation: boolean) =>
   'This is one page of a comic. Detect every panel (frame) and return its box_2d around the panel border. ' +
   'Two pictures separated by a border line or a gutter are two panels, even when the line is thin, slanted, or the gutter is black. ' +
   'Panels may run off the page edge. A page with one picture is one panel. ' +
-  'Then detect every speech bubble and caption, and return the box_2d around its text with its language, transcription, reading, romanization and translation. ' +
+  'Then detect every speech bubble and caption, and return the box_2d around its text with its language, transcription, reading, romanization' +
+  (includeTranslation ? ' and translation. ' : '. ') +
   'The box must enclose the complete printed text, from the first to the last character of every line or column, including any small reading guides and punctuation.';
 
-/** `reader` is the language to translate into. */
-export function pageReadingSchema(reader: string) {
-  const name = languageName(reader);
+export const PAGE_READING_PROMPT = pagePrompt(true);
+export const PAGE_TRANSCRIPTION_PROMPT = pagePrompt(false);
+
+/** A null reader language asks for transcription without translation. */
+export function pageReadingSchema(reader: string | null) {
+  const name = reader && languageName(reader);
   return {
     type: 'object',
     properties: {
@@ -125,10 +129,12 @@ export function pageReadingSchema(reader: string) {
                 required: ['surface', 'kana', 'word_type'],
               },
             },
-            translation: {
-              type: 'string',
-              description: `Natural, concise ${name} translation of the dialogue. Empty string if the text is ${name} already.`,
-            },
+            ...(name && {
+              translation: {
+                type: 'string',
+                description: `Natural, concise ${name} translation of the dialogue. Empty string if the text is ${name} already.`,
+              },
+            }),
             box_2d: {
               type: 'array',
               description:
@@ -136,7 +142,7 @@ export function pageReadingSchema(reader: string) {
               items: { type: 'integer' },
             },
           },
-          required: ['speaker_id', 'language', 'text', 'reading', 'romanization', 'translation', 'box_2d'],
+          required: ['speaker_id', 'language', 'text', 'reading', 'romanization', ...(reader ? ['translation'] : []), 'box_2d'],
         },
       },
     },
@@ -172,10 +178,10 @@ function commonest(languages: ReadonlyArray<string | undefined>): string | undef
   return [...count].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
-function readLine(raw: Record<string, unknown>, index: number, language: string, reader: string): DialogueEntry {
+function readLine(raw: Record<string, unknown>, index: number, language: string, reader: string | null): DialogueEntry {
   const text = textOf(raw.text) || textOf(raw.reading);
   const reading = textOf(raw.reading) || text;
-  const translation = isReadersLanguage(language, reader) ? '' : textOf(raw.translation);
+  const translation = reader && !isReadersLanguage(language, reader) ? textOf(raw.translation) : '';
   const bbox = normalizeBox2d(raw.box_2d, 10);
   const japanese = language === JAPANESE;
   const tokens = readWordTypes(raw.words, text, reading, japanese);
@@ -193,13 +199,13 @@ function readLine(raw: Record<string, unknown>, index: number, language: string,
     ...(tokens && { tokens }),
     // Apps before 1.3.0 show this field and expect it to be there
     translation_en: reader === ENGLISH ? translation : '',
-    ...(reader !== ENGLISH && translation && { translations: { [reader]: translation } }),
+    ...(reader && reader !== ENGLISH && translation && { translations: { [reader]: translation } }),
     ...(bbox && { bbox }),
   };
 }
 
 /** Reads the JSON the AI answered with. Throws when the page was not read completely. */
-export function parsePageReading(output: string, reader: string): PageReading {
+export function parsePageReading(output: string, reader: string | null): PageReading {
   const parsed = JSON.parse(output.trim() || '{}') as {
     reading_direction?: unknown;
     tags?: unknown;

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { BookOpen, ExternalLink, Flag, Pencil, RefreshCw, Trash2, type LucideIcon } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { BookOpen, ExternalLink, Flag, Image, Pencil, RefreshCw, Search, Trash2, type LucideIcon } from 'lucide-react';
 import type { SeriesEntry } from '../types/reader';
 import { sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
 import { comicName, seriesLanguage } from '../utils/gallery';
@@ -8,13 +8,16 @@ import { collectionName, comicTags, similarComics, tagLabel } from '../utils/com
 import { EditComic } from './EditComic';
 import { Sheet } from './Sheet';
 import { t } from '../i18n/messages';
+import { ComicCoverEditor, existingCoverThumbnail } from './ComicCoverEditor';
+import { IdentificationDetails, IdentifyLibraryComic, type EditLibraryComic } from './LibraryIdentification';
 import { languageLabel } from '../i18n/languageNames';
+import { Button } from '../ui/components';
 
 interface ComicDetailsProps {
   series: SeriesEntry;
   findingChapters: boolean;
   profileId: string;
-  onEditSeries: (series: SeriesEntry) => Promise<void>;
+  onEditSeries: EditLibraryComic;
   onLoadPrivateDetails?: (series: SeriesEntry) => Promise<SeriesEntry>;
   seriesList: SeriesEntry[];
   onClose: () => void;
@@ -44,9 +47,13 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
 }) => {
   const [editing, setEditing] = useState<SeriesEntry | null>(null);
   const [loadingEdit, setLoadingEdit] = useState(false);
+  const [identifying, setIdentifying] = useState(false);
+  const [editingCover, setEditingCover] = useState(false);
+  const [coverSample, setCoverSample] = useState<string>();
   const canEdit = (comic: SeriesEntry) =>
     !comic.is_gallery && comic.source_type !== 'bundled' && (!comic.is_community || comic.created_by_uid === profileId);
   const editable = canEdit(series);
+  const privateEditable = editable && !series.is_community;
   const pendingOwnerTags = editable && series.is_community && onLoadPrivateDetails && series.tag_suggestions === undefined;
   const tags = pendingOwnerTags ? [] : comicTags(series);
   const similar = pendingOwnerTags ? [] : similarComics(series, seriesList);
@@ -56,6 +63,15 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
   const [error, setError] = useState<string | null>(null);
   const slug = series.series_slug;
   const originalUrl = sanitizeAttributionUrl(series.start_url);
+  useEffect(() => {
+    setCoverSample(undefined);
+    if (!identifying || !privateEditable) return;
+    const request = new AbortController();
+    void existingCoverThumbnail(series, request.signal).then((data) => {
+      if (!request.signal.aborted) setCoverSample(data);
+    }).catch(() => undefined);
+    return () => request.abort();
+  }, [identifying, privateEditable, slug, series.cover_image_url, series.identification?.coverDataUrl]);
 
   const row = 'w-full min-h-[56px] px-4 rounded-xl border text-base font-bold flex items-center gap-3 text-start disabled:opacity-50';
   const rowStyle = { borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' };
@@ -144,8 +160,14 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
           ))}
         </ul>
       )}
+      {series.identification && <details className="space-y-3">
+        <summary className="cursor-pointer min-h-12 py-3 font-bold">{t('Comic information')}</summary>
+        <IdentificationDetails after={series} />
+      </details>}
       <div className="space-y-2">
         {editable && !confirming && action(Pencil, loadingEdit ? t('Loading...') : t('Edit comic'), 'edit-comic-btn', () => void edit(), loadingEdit)}
+        {privateEditable && !confirming && action(Search, t('Find comic information'), 'identify-comic-btn', () => setIdentifying(true))}
+        {privateEditable && !confirming && action(Image, t('Choose a cover'), 'edit-comic-cover-btn', () => setEditingCover(true))}
         {originalUrl && (
           <a
             href={originalUrl}
@@ -188,15 +210,15 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
               : t('Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.')}
           </p>
           <div className="grid grid-cols-2 gap-2">
-            <button
+            <Button
               type="button"
               disabled={deleting}
               data-testid={`confirm-delete-comic-btn-${slug}`}
-              onClick={() => void remove()}
-              className="button button-main min-h-[52px]"
+              onPress={() => void remove()}
+              variant="primary" className="min-h-[52px]"
             >
               {deleting ? t('Deleting...') : t('Delete')}
-            </button>
+            </Button>
             <button
               type="button"
               autoFocus
@@ -252,6 +274,10 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
           collections={[...new Set(seriesList.flatMap((s) => s.collection && canEdit(s) ? [s.collection] : []))]}
         />
       )}
+      {identifying && privateEditable && <IdentifyLibraryComic series={series} cover={coverSample}
+        onSave={onEditSeries} onClose={() => setIdentifying(false)} />}
+      {editingCover && privateEditable && <ComicCoverEditor series={series}
+        onSave={onEditSeries} onClose={() => setEditingCover(false)} />}
     </Sheet>
   );
 };
