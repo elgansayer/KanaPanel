@@ -32,6 +32,7 @@
  "Batch conversion failed.": "Napakyas ang batch conversion.",
  "The conversion did not work.": "Wala molampos ang pag-convert.",
  "Conversion stopped": "Gipahunong ang pag-convert",
+ "The chapter is ready on this device. It could not be saved to your account.": "Andam na ang kapitulo niini nga galamiton. Wala kini ma-save sa imong account.",
  "Ready to read": "Andam nang basahon",
  "{title} is converted.": "Na-convert na ang {title}.",
  "Could not cut the pages into panels.": "Wala mapikas ang mga pahina ngadto sa mga panel.",

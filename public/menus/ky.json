@@ -32,6 +32,7 @@
  "Batch conversion failed.": "Топтук иштетүү оңунан чыккан жок.",
  "The conversion did not work.": "Иштетүү ишке ашкан жок.",
  "Conversion stopped": "Иштетүү токтотулду",
+ "The chapter is ready on this device. It could not be saved to your account.": "Бөлүм бул түзмөктө даяр. Бирок аны аккаунтуңузга сактоо мүмкүн болгон жок.",
  "Ready to read": "Окууга даяр",
  "{title} is converted.": "{title} иштетилди.",
  "Could not cut the pages into panels.": "Беттерди кадрларга бөлүүгө мүмкүн болбоду.",

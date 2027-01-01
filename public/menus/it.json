@@ -32,6 +32,7 @@
  "Batch conversion failed.": "Conversione in serie non riuscita.",
  "The conversion did not work.": "La conversione non è riuscita.",
  "Conversion stopped": "Conversione interrotta",
+ "The chapter is ready on this device. It could not be saved to your account.": "Il capitolo è pronto su questo dispositivo. Non è stato possibile salvarlo nel tuo account.",
  "Ready to read": "Pronto per la lettura",
  "{title} is converted.": "{title} è stato convertito.",
  "Could not cut the pages into panels.": "Impossibile dividere le pagine in vignette.",

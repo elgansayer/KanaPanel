@@ -38,6 +38,7 @@
  "Batch conversion failed.": "Памылка групавой апрацоўкі.",
  "The conversion did not work.": "Апрацоўка не ўдалася.",
  "Conversion stopped": "Апрацоўка спынена",
+ "The chapter is ready on this device. It could not be saved to your account.": "Раздзел гатовы на гэтай прыладзе. Не ўдалося захаваць яго ў ваш уліковы запіс.",
  "Ready to read": "Гатова да чытання",
  "{title} is converted.": "«{title}» апрацавана.",
  "Could not cut the pages into panels.": "Не ўдалося падзяліць старонкі на кадры.",

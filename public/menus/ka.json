@@ -32,6 +32,7 @@
  "Batch conversion failed.": "ჯგუფური კონვერტაცია ვერ მოხერხდა.",
  "The conversion did not work.": "კონვერტაცია ვერ განხორციელდა.",
  "Conversion stopped": "კონვერტაცია შეწყდა",
+ "The chapter is ready on this device. It could not be saved to your account.": "თავი მზადაა ამ მოწყობილობაზე. თქვენს ანგარიშში შენახვა ვერ მოხერხდა.",
  "Ready to read": "მზადაა წასაკითხად",
  "{title} is converted.": "{title} დაკონვერტირდა.",
  "Could not cut the pages into panels.": "გვერდების კადრებად დაყოფა ვერ მოხერხდა.",

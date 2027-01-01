@@ -29,6 +29,7 @@
  "Batch conversion failed.": "一括AI変換に失敗しました。",
  "The conversion did not work.": "変換に失敗しました。",
  "Conversion stopped": "AI変換を停止しました",
+ "The chapter is ready on this device. It could not be saved to your account.": "チャプターの準備がこの端末で完了しました。アカウントへの保存はできませんでした。",
  "Ready to read": "読書準備完了",
  "{title} is converted.": "{title}のAI変換が完了しました。",
  "Could not cut the pages into panels.": "ページをコマに切り分けられませんでした。",

@@ -32,6 +32,7 @@
  "Batch conversion failed.": "Hulgiteisendus ebaõnnestus.",
  "The conversion did not work.": "Teisendamine ebaõnnestus.",
  "Conversion stopped": "Teisendamine peatatud",
+ "The chapter is ready on this device. It could not be saved to your account.": "Peatükk on selles seadmes valmis. Seda ei õnnestunud sinu kontole salvestada.",
  "Ready to read": "Lugemiseks valmis",
  "{title} is converted.": "{title} on teisendatud.",
  "Could not cut the pages into panels.": "Lehekülgede piltideks lõikamine ebaõnnestus.",

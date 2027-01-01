@@ -29,6 +29,7 @@
  "Batch conversion failed.": "일괄 변환에 실패했습니다.",
  "The conversion did not work.": "변환에 실패했습니다.",
  "Conversion stopped": "변환 중단됨",
+ "The chapter is ready on this device. It could not be saved to your account.": "이 기기에 화가 준비되었습니다. 계정에는 저장하지 못했습니다.",
  "Ready to read": "읽기 준비 완료",
  "{title} is converted.": "{title} 변환이 완료되었습니다.",
  "Could not cut the pages into panels.": "페이지를 컷으로 나눌 수 없습니다.",

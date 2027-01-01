@@ -32,6 +32,7 @@
  "Batch conversion failed.": "Conversio catervatim non successit.",
  "The conversion did not work.": "Conversio non successit.",
  "Conversion stopped": "Conversio intermissa est",
+ "The chapter is ready on this device. It could not be saved to your account.": "Capitulum in hoc instrumento paratum est. In rationem tuam servari non potuit.",
  "Ready to read": "Paratus ad legendum",
  "{title} is converted.": "{title} conversus est.",
  "Could not cut the pages into panels.": "Paginae in quadra dividi non potuerunt.",

@@ -32,6 +32,7 @@
  "Batch conversion failed.": "گۆڕینی بەکۆمەڵ سەرکەوتوو نەبوو.",
  "The conversion did not work.": "گۆڕینەکە سەرکەوتوو نەبوو.",
  "Conversion stopped": "گۆڕین وەستێنرا",
+ "The chapter is ready on this device. It could not be saved to your account.": "بەشەکە لەم ئامێرە ئامادەیە. نەتوانرا لەسەر هەژمارەکەت پاشەکەوت بکرێت.",
  "Ready to read": "ئامادەیە بۆ خوێندنەوە",
  "{title} is converted.": "{title} گۆڕدرا.",
  "Could not cut the pages into panels.": "نەتوانرا لاپەڕەکان بکرێن بە پانێڵ.",

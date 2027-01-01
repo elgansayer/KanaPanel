@@ -32,6 +32,7 @@
  "Batch conversion failed.": "Toplu dönüştürme başarısız oldu.",
  "The conversion did not work.": "Dönüştürme başarısız oldu.",
  "Conversion stopped": "Dönüştürme durduruldu",
+ "The chapter is ready on this device. It could not be saved to your account.": "Bölüm bu cihazda hazır. Hesabınıza kaydedilemedi.",
  "Ready to read": "Okumaya hazır",
  "{title} is converted.": "{title} dönüştürüldü.",
  "Could not cut the pages into panels.": "Sayfalar panellere ayrılamadı.",

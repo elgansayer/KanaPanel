@@ -32,6 +32,7 @@
  "Batch conversion failed.": "Η ομαδική μετατροπή απέτυχε.",
  "The conversion did not work.": "Η μετατροπή απέτυχε.",
  "Conversion stopped": "Η μετατροπή διακόπηκε",
+ "The chapter is ready on this device. It could not be saved to your account.": "Το κεφάλαιο είναι έτοιμο σε αυτή τη συσκευή. Δεν ήταν δυνατή η αποθήκευσή του στον λογαριασμό σας.",
  "Ready to read": "Έτοιμο για ανάγνωση",
  "{title} is converted.": "Η μετατροπή του έργου {title} ολοκληρώθηκε.",
  "Could not cut the pages into panels.": "Δεν ήταν δυνατός ο χωρισμός των σελίδων σε καρέ.",

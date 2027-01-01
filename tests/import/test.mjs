@@ -185,13 +185,13 @@ try {
   await dialog.getByText('Restored previous pages', { exact: true }).waitFor();
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached' });
-  await page.getByText('رحلة المطر', { exact: true }).first().click();
+  await page.getByText('رحلة المطر', { exact: true }).filter({ visible: true }).first().click();
   await page.getByTestId('open-chapters-btn').waitFor();
   await page.locator('main img').filter({ visible: true }).first().waitFor();
   await page.waitForFunction(() => Array.from(document.querySelectorAll('main img')).some((img) => img.naturalWidth > 0));
   await page.getByRole('button', { name: 'My comics', exact: true }).filter({ visible: true }).first().click();
-  await page.getByText('رحلة المطر', { exact: true }).first().waitFor();
-  step('compatible changes replace pages with confirmation and undo restores usable reader images');
+  await page.getByText('رحلة المطر', { exact: true }).filter({ visible: true }).first().waitFor();
+  step('confirmed replacement can be undone and the earlier edition still has usable reader images');
 
   await open();
   await picker.setInputFiles([mokuro, mokuroPage]);

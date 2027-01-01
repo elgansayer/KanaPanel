@@ -32,6 +32,7 @@
  "Batch conversion failed.": "Stapel-Umwandlung fehlgeschlagen.",
  "The conversion did not work.": "Die Umwandlung ist fehlgeschlagen.",
  "Conversion stopped": "Umwandlung angehalten",
+ "The chapter is ready on this device. It could not be saved to your account.": "Das Kapitel ist auf diesem Gerät bereit. Es konnte nicht in deinem Konto gespeichert werden.",
  "Ready to read": "Bereit zum Lesen",
  "{title} is converted.": "{title} ist umgewandelt.",
  "Could not cut the pages into panels.": "Die Seiten konnten nicht in Panels zerlegt werden.",

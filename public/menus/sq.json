@@ -32,6 +32,7 @@
  "Batch conversion failed.": "Konvertimi në grup dështoi.",
  "The conversion did not work.": "Konvertimi nuk pati sukses.",
  "Conversion stopped": "Konvertimi u ndalua",
+ "The chapter is ready on this device. It could not be saved to your account.": "Kapitulli është gati në këtë pajisje. Nuk mund të ruhej në llogarinë tuaj.",
  "Ready to read": "Gati për lexim",
  "{title} is converted.": "{title} u konvertua.",
  "Could not cut the pages into panels.": "Faqet nuk mund të ndaheshin në panele.",

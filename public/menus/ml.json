@@ -32,6 +32,7 @@
  "Batch conversion failed.": "ബാച്ച് മാറ്റം പരാജയപ്പെട്ടു.",
  "The conversion did not work.": "മാറ്റൽ പ്രക്രിയ പരാജയപ്പെട്ടു.",
  "Conversion stopped": "മാറ്റം നിർത്തിവെച്ചു",
+ "The chapter is ready on this device. It could not be saved to your account.": "ഈ ഉപകരണത്തിൽ അധ്യായം തയ്യാറാണ്. ഇത് നിങ്ങളുടെ അക്കൗണ്ടിലേക്ക് സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല.",
  "Ready to read": "വായിക്കാൻ തയ്യാറാണ്",
  "{title} is converted.": "{title} മാറ്റിയിട്ടുണ്ട്.",
  "Could not cut the pages into panels.": "പേജുകൾ പാനലുകളായി തിരിക്കാൻ കഴിഞ്ഞില്ല.",

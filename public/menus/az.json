@@ -32,6 +32,7 @@
  "Batch conversion failed.": "Toplu çevirmə uğursuz oldu.",
  "The conversion did not work.": "Çevirmə alınmadı.",
  "Conversion stopped": "Çevirmə dayandırıldı",
+ "The chapter is ready on this device. It could not be saved to your account.": "Fəsil bu cihazda hazırdır. Onu hesabınızda saxlamaq mümkün olmadı.",
  "Ready to read": "Oxumağa hazırdır",
  "{title} is converted.": "{title} çevrildi.",
  "Could not cut the pages into panels.": "Səhifələri kadrlara bölmək mümkün olmadı.",

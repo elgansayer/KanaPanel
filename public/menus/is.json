@@ -32,6 +32,7 @@
  "Batch conversion failed.": "Magnvinnsla mistókst.",
  "The conversion did not work.": "Vinnslan tókst ekki.",
  "Conversion stopped": "Hætt við vinnslu",
+ "The chapter is ready on this device. It could not be saved to your account.": "Kaflinn er tilbúinn á þessu tæki. Ekki tókst að vista hann á aðganginn þinn.",
  "Ready to read": "Tilbúið til lestrar",
  "{title} is converted.": "Vinnsla á {title} er lokið.",
  "Could not cut the pages into panels.": "Ekki tókst að skipta síðunum í ramma.",

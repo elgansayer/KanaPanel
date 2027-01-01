@@ -32,6 +32,7 @@
  "Batch conversion failed.": "කාණ්ඩ පරිවර්තනය අසාර්ථක විය.",
  "The conversion did not work.": "පරිවර්තනය අසාර්ථක විය.",
  "Conversion stopped": "පරිවර්තනය නතර කරන ලදී",
+ "The chapter is ready on this device. It could not be saved to your account.": "මෙම උපාංගය මත පරිච්ඡේදය සූදානම් කර ඇත. නමුත් එය ඔබගේ ගිණුමට සුරැකීමට නොහැකි විය.",
  "Ready to read": "කියවීමට සූදානම්",
  "{title} is converted.": "{title} පරිවර්තනය කර අවසන්.",
  "Could not cut the pages into panels.": "පිටු රාමු බවට වෙන් කිරීමට නොහැකි විය.",

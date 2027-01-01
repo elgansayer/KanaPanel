@@ -32,6 +32,7 @@
  "Batch conversion failed.": "ब्याच रूपान्तरण असफल भयो।",
  "The conversion did not work.": "रूपान्तरण सफल भएन।",
  "Conversion stopped": "रूपान्तरण रोकियो",
+ "The chapter is ready on this device. It could not be saved to your account.": "यस उपकरणमा अध्याय तयार छ। यसलाई तपाईंको खातामा सुरक्षित गर्न सकिएन।",
  "Ready to read": "पढ्नका लागि तयार छ",
  "{title} is converted.": "{title} रूपान्तरण गरियो।",
  "Could not cut the pages into panels.": "पृष्ठहरूलाई प्यानलमा विभाजन गर्न सकिएन।",

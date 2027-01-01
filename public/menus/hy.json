@@ -32,6 +32,7 @@
  "Batch conversion failed.": "Խմբային վերափոխումը ձախողվեց:",
  "The conversion did not work.": "Վերափոխումը չհաջողվեց:",
  "Conversion stopped": "Վերափոխումը կանգնեցվեց",
+ "The chapter is ready on this device. It could not be saved to your account.": "Գլուխը պատրաստ է այս սարքում: Չհաջողվեց պահպանել այն ձեր հաշվում:",
  "Ready to read": "Պատրաստ է կարդալու",
  "{title} is converted.": "{title}-ը վերափոխված է:",
  "Could not cut the pages into panels.": "Չհաջողվեց էջերը բաժանել կադրերի:",

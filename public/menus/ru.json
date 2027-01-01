@@ -38,6 +38,7 @@
  "Batch conversion failed.": "Пакетное преобразование не удалось.",
  "The conversion did not work.": "Не удалось выполнить преобразование.",
  "Conversion stopped": "Преобразование остановлено",
+ "The chapter is ready on this device. It could not be saved to your account.": "Глава готова на этом устройстве. Не удалось сохранить её в ваш аккаунт.",
  "Ready to read": "Готово к чтению",
  "{title} is converted.": "Преобразование завершено: {title}.",
  "Could not cut the pages into panels.": "Не удалось разделить страницы на кадры.",

@@ -35,6 +35,7 @@
  "Batch conversion failed.": "Pakešapstrāde neizdevās.",
  "The conversion did not work.": "Apstrāde neizdevās.",
  "Conversion stopped": "Apstrāde apturēta",
+ "The chapter is ready on this device. It could not be saved to your account.": "Nodaļa šajā ierīcē ir gatava. To neizdevās saglabāt jūsu kontā.",
  "Ready to read": "Gatavs lasīšanai",
  "{title} is converted.": "{title} ir apstrādāts.",
  "Could not cut the pages into panels.": "Neizdevās sadalīt lappuses kadros.",

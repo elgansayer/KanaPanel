@@ -38,6 +38,7 @@
  "Batch conversion failed.": "Dh'fhàillig an t-iompachadh baidse.",
  "The conversion did not work.": "Dh'fhàillig an t-iompachadh.",
  "Conversion stopped": "Chaidh stad a chur air an iompachadh",
+ "The chapter is ready on this device. It could not be saved to your account.": "Tha an caibideil deiseil air an inneal seo. Cha b' urrainnear a shàbhaladh dhan chunntas agad.",
  "Ready to read": "Deiseil ri leughadh",
  "{title} is converted.": "Tha {title} air iompachadh.",
  "Could not cut the pages into panels.": "Cha b' urrainnear na duilleagan a ghearradh 'nan stiallan.",

@@ -37,6 +37,7 @@
  "Batch conversion failed.": "Masinis apdorojimas nepavyko.",
  "The conversion did not work.": "Apdorojimas nepavyko.",
  "Conversion stopped": "Apdorojimas sustabdytas",
+ "The chapter is ready on this device. It could not be saved to your account.": "Skyrius paruoštas šiame įrenginyje, tačiau nepavyko jo išsaugoti paskyroje.",
  "Ready to read": "Paruošta skaityti",
  "{title} is converted.": "„{title}“ apdorotas.",
  "Could not cut the pages into panels.": "Nepavyko padalyti puslapių į kadrus.",

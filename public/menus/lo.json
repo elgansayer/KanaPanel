@@ -29,6 +29,7 @@
  "Batch conversion failed.": "ການແປງຫຼາຍຕອນບໍ່ສຳເລັດ.",
  "The conversion did not work.": "ການແປງບໍ່ສຳເລັດ.",
  "Conversion stopped": "ຢຸດການແປງແລ້ວ",
+ "The chapter is ready on this device. It could not be saved to your account.": "ຕອນນີ້ພ້ອມແລ້ວໃນອຸປະກອນນີ້. ແຕ່ບໍ່ສາມາດບັນທຶກໃສ່ບັນຊີຂອງທ່ານໄດ້.",
  "Ready to read": "ພ້ອມອ່ານແລ້ວ",
  "{title} is converted.": "ແປງ {title} ສຳເລັດແລ້ວ.",
  "Could not cut the pages into panels.": "ບໍ່ສາມາດຕັດໜ້າເປັນຊ່ອງຮູບໄດ້.",

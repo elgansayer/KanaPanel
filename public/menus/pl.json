@@ -38,6 +38,7 @@
  "Batch conversion failed.": "Zbiorcza konwersja nie powiodła się.",
  "The conversion did not work.": "Konwersja się nie powiodła.",
  "Conversion stopped": "Zatrzymano konwersję",
+ "The chapter is ready on this device. It could not be saved to your account.": "Rozdział jest gotowy na tym urządzeniu. Nie udało się zapisać go na Twoim koncie.",
  "Ready to read": "Gotowe do czytania",
  "{title} is converted.": "Skonwertowano: {title}.",
  "Could not cut the pages into panels.": "Nie udało się podzielić stron na kadry.",

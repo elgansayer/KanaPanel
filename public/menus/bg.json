@@ -32,6 +32,7 @@
  "Batch conversion failed.": "Груповото преобразуване беше неуспешно.",
  "The conversion did not work.": "Преобразуването беше неуспешно.",
  "Conversion stopped": "Преобразуването е спряно",
+ "The chapter is ready on this device. It could not be saved to your account.": "Главата е готова на това устройство. Не можа да се запази в акаунта ви.",
  "Ready to read": "Готово за четене",
  "{title} is converted.": "{title} е преобразуван.",
  "Could not cut the pages into panels.": "Страниците не можаха да се разделят на панели.",

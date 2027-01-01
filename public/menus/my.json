@@ -29,6 +29,7 @@
  "Batch conversion failed.": "အစုလိုက်ပြောင်းလဲခြင်း မအောင်မြင်ပါ။",
  "The conversion did not work.": "ပြောင်းလဲခြင်း မအောင်မြင်ပါ။",
  "Conversion stopped": "ပြောင်းလဲခြင်း ရပ်တန့်သွားသည်",
+ "The chapter is ready on this device. It could not be saved to your account.": "ဤစက်တွင် အခန်း ဖတ်ရန် အဆင်သင့်ဖြစ်ပါပြီ။ သို့သော် သင့်အကောင့်ထဲသို့ သိမ်းဆည်း၍ မရခဲ့ပါ။",
  "Ready to read": "ဖတ်ရှုရန် အသင့်ဖြစ်ပါပြီ",
  "{title} is converted.": "{title} ကို ပြောင်းလဲပြီးပါပြီ။",
  "Could not cut the pages into panels.": "စာမျက်နှာများကို ပုံကွက်များအဖြစ် ခွဲ၍မရပါ။",

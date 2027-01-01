@@ -32,6 +32,7 @@
  "Batch conversion failed.": "ډله‌ييز بدلول ناکام شول.",
  "The conversion did not work.": "بدلول ونه شو.",
  "Conversion stopped": "بدلول ودرېدل",
+ "The chapter is ready on this device. It could not be saved to your account.": "څپرکی په دې وسیله چمتو دی. خو ستاسو په ګڼون کې ونه ساتل شو.",
  "Ready to read": "لوستلو ته چمتو دی",
  "{title} is converted.": "{title} بدل شو.",
  "Could not cut the pages into panels.": "مخونه په پینلونو ونه ویشل شول.",

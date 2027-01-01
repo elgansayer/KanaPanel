@@ -3466,6 +3466,7 @@ export default function App() {
         console.warn('Could not save the chapter to the account:', err);
         return false;
       }
+      if (auth.currentUser?.uid !== user.uid || hydratedProfileIdRef.current !== user.uid) return false;
       cloudChapterPanelsCacheRef.current.set(`${activeSeries.series_slug}::${chapter.chapter_id}`, {
         panels: chapter.panels,
         updatedAt: chapter.updated_at ?? 0,
@@ -3558,13 +3559,18 @@ export default function App() {
           ),
         });
       }
-      void announce(t('Ready to read'), t('{title} is converted.', { title: chapterName(converted.title) }));
       addCustomChapters(activeSeries.series_slug, [converted]);
       setCachedChapter(activeSeries.series_slug, converted, activeProfileId);
-      await saveChapterToAccount(
+      const saved = await saveChapterToAccount(
         converted,
         `/data/processed/${activeSeries.series_slug}/${converted.chapter_id}/data.json`
       );
+      if (hydratedProfileIdRef.current !== activeProfileId) return;
+      if (!saved) {
+        setActionNotice({ message: t('The chapter is ready on this device. It could not be saved to your account.') });
+      } else if (!merged.conflicts) {
+        void announce(t('Ready to read'), t('{title} is converted.', { title: chapterName(converted.title) }));
+      }
     } catch (err) {
       setChapterConvertError(err instanceof Error ? err.message : t('The conversion did not work.'));
     } finally {
@@ -3852,7 +3858,7 @@ export default function App() {
   }, [activeSeries, activeScrapeJob, allChapterSummaries, currentChapterId, chapterData, chapterConverting, handleConvertCurrentChapterCloud]);
 
   const handleUploadComplete = useCallback(
-    async (result: UploadedPipelineResult, open = true, signal?: AbortSignal) => {
+    async (result: UploadedPipelineResult, open = true, signal?: AbortSignal, beforeOpen?: () => Promise<void>) => {
       const uid = user?.uid ?? null;
       const verify = () => assertFirebaseAccount(uid, signal);
       verify();
@@ -3945,6 +3951,8 @@ export default function App() {
 
       addCustomChapters(finalActiveSlug, result.chapters);
       if (!open) return;
+      await beforeOpen?.();
+      verify();
       setActiveSeriesSlug(finalActiveSlug);
       setManifest({ ...result.manifest, series_slug: finalActiveSlug });
       if (result.chapters[0]) {
@@ -3957,7 +3965,7 @@ export default function App() {
   );
 
   const handleComicSaved = useCallback(
-    async (comic: SavedComic, uploadToAccount = true, open = true, signal?: AbortSignal) => {
+    async (comic: SavedComic, uploadToAccount = true, open = true, signal?: AbortSignal, beforeOpen?: () => Promise<void>) => {
       const uid = user?.uid ?? null;
       const verify = () => assertFirebaseAccount(uid, signal);
       verify();
@@ -4048,6 +4056,8 @@ export default function App() {
       const restoredChapter = normalizeChapterData(chapter);
       setCachedChapter(series.series_slug, restoredChapter, activeProfileId);
       if (!open) return;
+      await beforeOpen?.();
+      verify();
       setChapterData(restoredChapter);
       setChapterDataSlug(series.series_slug);
       setLoading(false);

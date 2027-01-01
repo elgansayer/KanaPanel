@@ -29,6 +29,7 @@
  "Batch conversion failed.": "批次轉換失敗。",
  "The conversion did not work.": "轉換失敗。",
  "Conversion stopped": "已停止轉換",
+ "The chapter is ready on this device. It could not be saved to your account.": "本章節已在此裝置上準備就緒，但無法儲存至您的帳號。",
  "Ready to read": "可開始閱讀",
  "{title} is converted.": "{title} 已轉換完成。",
  "Could not cut the pages into panels.": "無法將頁面切分成分鏡。",

@@ -30,6 +30,7 @@ export interface ImportItem extends ImportSource {
 type SaveItem = (item: ImportItem, operation: {
   signal: AbortSignal;
   progress: (done: number, total: number) => void;
+  complete: () => Promise<void>;
 }) => Promise<void>;
 
 export function coverDataUrl(cover: Blob): Promise<string> {
@@ -64,7 +65,7 @@ export function useImportQueue(library: readonly LibraryIdentificationEntry[] = 
   const [resumed, setResumed] = useState(0);
   const [storageLimited, setStorageLimited] = useState(false);
   const draftStore = useRef<ReturnType<typeof createImportDraftStore> | null>(null);
-  const durableWrites = useRef<Promise<unknown>>(Promise.resolve());
+  const durableWrites = useRef<Promise<void>>(Promise.resolve());
   const mounted = useRef(false);
   const current = useRef(items);
   const available = useRef(library);
@@ -194,17 +195,29 @@ export function useImportQueue(library: readonly LibraryIdentificationEntry[] = 
     const item = current.current.find((candidate) => candidate.id === id && candidate.state === 'ready');
     if (!item) return writeNext();
     patch(id, { state: 'saving', error: undefined, progress: undefined });
+    let completion: Promise<void> | undefined;
+    const complete = () => {
+      if (!completion) {
+        if (writes.current === run) {
+          patch(id, { state: 'saved', selected: false, files: [], progress: undefined });
+          completion = durableWrites.current;
+        } else {
+          completion = persist({ ...item, state: 'saved' });
+        }
+      }
+      return completion;
+    };
     try {
       await run.save(item, {
         signal: run.controller.signal,
+        complete,
         progress: (done, total) => {
           if (writes.current === run && !run.controller.signal.aborted) patch(id, { progress: { done, total } }, false);
         },
       });
-      if (writes.current === run) patch(id, { state: 'saved', selected: false, files: [], progress: undefined });
-      else await persist({ ...item, state: 'saved' });
+      await complete();
     } catch (error) {
-      if (writes.current !== run) return;
+      if (writes.current !== run || completion) return;
       patch(id, run.controller.signal.aborted
         ? { state: 'skipped', selected: false, files: [] }
         : {

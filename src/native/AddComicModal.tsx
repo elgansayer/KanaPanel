@@ -34,7 +34,7 @@ interface AddComicModalProps {
   readerLanguage: string;
   onSignIn: () => void;
   onReadFromLink: (url: string, englishTitle: string) => Promise<void>;
-  onSaved: (comic: SavedComic, uploadToAccount?: boolean, open?: boolean, signal?: AbortSignal) => Promise<void>;
+  onSaved: (comic: SavedComic, uploadToAccount?: boolean, open?: boolean, signal?: AbortSignal, beforeOpen?: () => Promise<void>) => Promise<void>;
   onUpdateIdentification?: (slug: string, details: StoredComicIdentification) => Promise<void>;
   onSetPreferredEdition?: (slug: string, preferred: boolean) => Promise<void>;
   onClose: () => void;
@@ -69,6 +69,8 @@ export function AddComicModal({
   const activeMatches = active ? duplicateIndex.matches(active) : [];
   const occupied = useRef(library);
   occupied.current = library;
+  const setPreferredEdition = useRef(onSetPreferredEdition);
+  setPreferredEdition.current = onSetPreferredEdition;
   const justSaved = useRef<SeriesEntry[]>([]);
   const committing = busy || queue.saving;
   const identifying = queue.loading || queue.items.some((item) => item.state === 'queued' || item.state === 'identifying');
@@ -231,7 +233,7 @@ export function AddComicModal({
     const approved = new Set(approvedAi);
     setAiConsent(null);
     const open = queue.items.length === 1;
-    queue.save(ids, async (item, { signal, progress }) => {
+    queue.save(ids, async (item, { signal, progress, complete }) => {
       const currentLibrary = [...occupied.current, ...justSaved.current.filter((comic) =>
         !occupied.current.some((entry) => entry.series_slug === comic.series_slug))];
       assertFirebaseAccount(profileUid, signal);
@@ -250,7 +252,7 @@ export function AddComicModal({
           queue.patch(item.id, { undo: async () => {
             assertFirebaseAccount(profileUid);
             if (replacement.kind === 'edition') {
-              await onSetPreferredEdition?.(saved.series.series_slug, false);
+              await setPreferredEdition.current?.(saved.series.series_slug, false);
               return;
             }
             const restored = await replacement.undo();
@@ -259,7 +261,11 @@ export function AddComicModal({
           } });
         } else {
           queue.patch(item.id, { resultNote: t('Updated metadata') });
-          if (open) onClose();
+          if (open) {
+            await complete();
+            assertFirebaseAccount(profileUid, signal);
+            onClose();
+          }
         }
         return;
       }
@@ -271,7 +277,7 @@ export function AddComicModal({
       });
       assertFirebaseAccount(profileUid, signal);
       justSaved.current.push(comic.series);
-      await onSaved(comic, uploadToAccount || item.ai, open, signal);
+      await onSaved(comic, uploadToAccount || item.ai, open, signal, complete);
     });
   }
 

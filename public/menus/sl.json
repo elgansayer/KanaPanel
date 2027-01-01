@@ -38,6 +38,7 @@
  "Batch conversion failed.": "Paketna pretvorba ni uspela.",
  "The conversion did not work.": "Pretvorba ni uspela.",
  "Conversion stopped": "Pretvorba ustavljena",
+ "The chapter is ready on this device. It could not be saved to your account.": "Poglavje je pripravljeno v tej napravi. Shranjevanje v vaš račun ni uspelo.",
  "Ready to read": "Pripravljeno za branje",
  "{title} is converted.": "Strip {title} je pretvorjen.",
  "Could not cut the pages into panels.": "Strani ni bilo mogoče razrezati na sličice.",

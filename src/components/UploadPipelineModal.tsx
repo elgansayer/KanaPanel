@@ -53,8 +53,8 @@ interface UploadPipelineModalProps {
   readerLanguage: string;
   onSignIn?: () => void;
   onOpenPipelineGuide?: () => void;
-  onUploadComplete: (result: UploadedPipelineResult, open?: boolean, signal?: AbortSignal) => Promise<void> | void;
-  onDeviceSaved: (comic: SavedComic, uploadToAccount?: boolean, open?: boolean, signal?: AbortSignal) => Promise<void>;
+  onUploadComplete: (result: UploadedPipelineResult, open?: boolean, signal?: AbortSignal, beforeOpen?: () => Promise<void>) => Promise<void> | void;
+  onDeviceSaved: (comic: SavedComic, uploadToAccount?: boolean, open?: boolean, signal?: AbortSignal, beforeOpen?: () => Promise<void>) => Promise<void>;
   onUpdateIdentification?: (slug: string, details: StoredComicIdentification) => Promise<void>;
   onSetPreferredEdition?: (slug: string, preferred: boolean) => Promise<void>;
   onClose: () => void;
@@ -119,6 +119,8 @@ export function UploadPipelineModal({
   const uploadedAwaitingPublish = useRef<Map<number, UploadedPipelineResult>>(new Map());
   const visibleLibrary = useRef(library);
   visibleLibrary.current = library;
+  const setPreferredEdition = useRef(onSetPreferredEdition);
+  setPreferredEdition.current = onSetPreferredEdition;
   const active = queue.items.find((item) => item.id === queue.activeId);
   const { index: duplicateIndex, warnings: duplicateWarnings } = useImportDuplicateReview(queue.items, libraryEntries);
   const activeMatches = active ? duplicateIndex.matches(active) : [];
@@ -322,7 +324,7 @@ export function UploadPipelineModal({
     const approved = new Set(approvedAi);
     setAiConsent(null);
     const open = queue.items.length === 1;
-    queue.save(ids, async (item, { signal, progress: itemProgress }) => {
+    queue.save(ids, async (item, { signal, progress: itemProgress, complete }) => {
       const currentLibrary = [...visibleLibrary.current, ...recent.current.filter((comic) =>
         !visibleLibrary.current.some((entry) => entry.series_slug === comic.series_slug))];
       assertFirebaseAccount(profileUid, signal);
@@ -340,7 +342,7 @@ export function UploadPipelineModal({
           queue.patch(item.id, { undo: async () => {
             assertFirebaseAccount(profileUid);
             if (replacement.kind === 'edition') {
-              await onSetPreferredEdition?.(saved.series.series_slug, false);
+              await setPreferredEdition.current?.(saved.series.series_slug, false);
               return;
             }
             const restored = await replacement.undo();
@@ -349,7 +351,11 @@ export function UploadPipelineModal({
           } });
         } else {
           queue.patch(item.id, { resultNote: t('Updated metadata') });
-          if (open) onClose();
+          if (open) {
+            await complete();
+            assertFirebaseAccount(profileUid, signal);
+            onClose();
+          }
         }
         return;
       }
@@ -361,7 +367,7 @@ export function UploadPipelineModal({
         const saved = await saveDeviceImport(profileId, item, { library: currentLibrary, signal, onProgress: itemProgress });
         assertFirebaseAccount(profileUid, signal);
         recent.current.push(saved.series);
-        await onDeviceSaved(saved, false, open, signal);
+        await onDeviceSaved(saved, false, open, signal, complete);
         return;
       }
       const completed = uploadedAwaitingPublish.current.get(item.id);
@@ -371,7 +377,7 @@ export function UploadPipelineModal({
         assertFirebaseAccount(profileUid, signal);
         uploadedAwaitingPublish.current.set(item.id, result);
         try {
-          await onUploadComplete({ ...result, shareToCommunity }, open, signal);
+          await onUploadComplete({ ...result, shareToCommunity }, open, signal, complete);
         } catch {
           assertFirebaseAccount(profileUid, signal);
           throw new Error(t('The pages uploaded, but account sync did not finish. Retry to finish saving.'));

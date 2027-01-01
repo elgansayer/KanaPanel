@@ -32,6 +32,7 @@
  "Batch conversion failed.": "Nabigo ang batch conversion.",
  "The conversion did not work.": "Hindi gumana ang conversion.",
  "Conversion stopped": "Itinigil ang conversion",
+ "The chapter is ready on this device. It could not be saved to your account.": "Handa na ang kabanata sa device na ito. Hindi ito na-save sa iyong account.",
  "Ready to read": "Handa nang basahin",
  "{title} is converted.": "Na-convert na ang {title}.",
  "Could not cut the pages into panels.": "Hindi mahati ang mga pahina sa mga panel.",

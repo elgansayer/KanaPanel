@@ -32,6 +32,7 @@
  "Batch conversion failed.": "बैच कन्वर्ज़न विफल रहा।",
  "The conversion did not work.": "कन्वर्ज़न नहीं हो सका।",
  "Conversion stopped": "कन्वर्ज़न रोक दिया गया",
+ "The chapter is ready on this device. It could not be saved to your account.": "अध्याय इस डिवाइस पर तैयार है। इसे आपके खाते में सहेजा नहीं जा सका।",
  "Ready to read": "पढ़ने के लिए तैयार",
  "{title} is converted.": "{title} का कन्वर्ज़न हो गया।",
  "Could not cut the pages into panels.": "पृष्ठों को पैनलों में नहीं काटा जा सका।",

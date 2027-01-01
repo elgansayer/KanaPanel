@@ -37,6 +37,7 @@
  "Batch conversion failed.": "Hromadný prevod zlyhal.",
  "The conversion did not work.": "Prevod zlyhal.",
  "Conversion stopped": "Prevod bol zastavený",
+ "The chapter is ready on this device. It could not be saved to your account.": "Kapitola je pripravená v tomto zariadení. Do vášho účtu sa ju nepodarilo uložiť.",
  "Ready to read": "Pripravené na čítanie",
  "{title} is converted.": "Komiks {title} je prevedený.",
  "Could not cut the pages into panels.": "Strany sa nepodarilo rozdeliť na panely.",

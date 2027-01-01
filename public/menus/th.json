@@ -29,6 +29,7 @@
  "Batch conversion failed.": "การแปลงไฟล์แบบกลุ่มล้มเหลว",
  "The conversion did not work.": "การแปลงไม่สำเร็จ",
  "Conversion stopped": "หยุดการแปลงแล้ว",
+ "The chapter is ready on this device. It could not be saved to your account.": "ตอนนี้พร้อมใช้งานบนอุปกรณ์นี้แล้ว แต่ไม่สามารถบันทึกลงในบัญชีของคุณได้",
  "Ready to read": "พร้อมอ่านแล้ว",
  "{title} is converted.": "แปลง {title} เรียบร้อยแล้ว",
  "Could not cut the pages into panels.": "ไม่สามารถตัดแบ่งหน้าเป็นการ์ตูนทีละช่องได้",

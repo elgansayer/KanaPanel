@@ -32,6 +32,7 @@
  "Batch conversion failed.": "የጅምላ ልወጣ አልተሳካም።",
  "The conversion did not work.": "ልወጣው አልተሳካም።",
  "Conversion stopped": "ልወጣው ቆሟል",
+ "The chapter is ready on this device. It could not be saved to your account.": "ምዕራፉ በዚህ መሣሪያ ላይ ተዘጋጅቷል። በመለያዎ ውስጥ ሊቀመጥ አልቻለም።",
  "Ready to read": "ለንባብ ዝግጁ ነው",
  "{title} is converted.": "{title} ተለውጧል።",
  "Could not cut the pages into panels.": "ገጾቹን ወደ ምስሎች መቁረጥ አልተቻለም።",

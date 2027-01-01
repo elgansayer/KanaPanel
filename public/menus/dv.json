@@ -32,6 +32,7 @@
  "Batch conversion failed.": "ބެޗް ބަދަލުކުރުން ފެއިލްވެއްޖެ.",
  "The conversion did not work.": "ބަދަލުކުރުން ކާމިޔާބެއް ނުވި.",
  "Conversion stopped": "ބަދަލުކުރުން ހުއްޓިއްޖެ",
+ "The chapter is ready on this device. It could not be saved to your account.": "މި ޑިވައިސްގައި މި ބާބު ތައްޔާރުވެއްޖެ. އެކަމަކު ތިބާގެ އެކައުންޓަށް ސޭވެއް ނުކުރެވުނު.",
  "Ready to read": "ކިޔަން ތައްޔާރު",
  "{title} is converted.": "{title} ބަދަލުކުރެވިއްޖެ.",
  "Could not cut the pages into panels.": "ސަފްޙާތައް ޕެނަލްތަކަށް ވަކިކޮށެއް ނުލެވުނު.",

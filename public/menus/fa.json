@@ -32,6 +32,7 @@
  "Batch conversion failed.": "تبدیل گروهی ناموفق بود.",
  "The conversion did not work.": "تبدیل انجام نشد.",
  "Conversion stopped": "تبدیل متوقف شد",
+ "The chapter is ready on this device. It could not be saved to your account.": "فصل در این دستگاه آماده است، اما ذخیره آن در حساب شما انجام نشد.",
  "Ready to read": "آماده برای خواندن",
  "{title} is converted.": "{title} تبدیل شد.",
  "Could not cut the pages into panels.": "برش صفحه‌ها به تصویرها امکان‌پذیر نبود.",

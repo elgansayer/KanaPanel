@@ -32,6 +32,7 @@
  "Batch conversion failed.": "ብጅምላ ምቕያር ኣይተዓወተን።",
  "The conversion did not work.": "እቲ ምቕያር ኣይተዓወተን።",
  "Conversion stopped": "ምቕያር ደው ኢሉ",
+ "The chapter is ready on this device. It could not be saved to your account.": "እዚ ምዕራፍ ኣብዚ መሳርሒ ድሉው ኣሎ። ናብ ኣካውንትካ ግን ክዕቀብ ኣይተኻእለን።",
  "Ready to read": "ንምንባብ ድሉው እዩ",
  "{title} is converted.": "{title} ተቐይሩ እዩ።",
  "Could not cut the pages into panels.": "ነቶም ገጻት ናብ ክፍሊ ስእልታት ምምቃል ኣይተኻእለን።",

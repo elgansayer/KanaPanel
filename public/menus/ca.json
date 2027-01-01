@@ -34,6 +34,7 @@
  "Batch conversion failed.": "Ha fallat la conversió per lots.",
  "The conversion did not work.": "La conversió ha fallat.",
  "Conversion stopped": "S'ha aturat la conversió",
+ "The chapter is ready on this device. It could not be saved to your account.": "El capítol està a punt en aquest dispositiu, però no s'ha pogut desar al teu compte.",
  "Ready to read": "A punt per llegir",
  "{title} is converted.": "S'ha convertit {title}.",
  "Could not cut the pages into panels.": "No s'han pogut separar les pàgines en vinyetes.",

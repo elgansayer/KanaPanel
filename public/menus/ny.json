@@ -32,6 +32,7 @@
  "Batch conversion failed.": "Kusandutsa kwa pamodzi kwalephera.",
  "The conversion did not work.": "Kusandutsa sikunatheke.",
  "Conversion stopped": "Kusandutsa kwaimitsidwa",
+ "The chapter is ready on this device. It could not be saved to your account.": "Mutu wakonzeka pa chipangizo chino. Walephera kusungidwa ku akaunti yanu.",
  "Ready to read": "Zakonzeka kuwerenga",
  "{title} is converted.": "{title} yasandutsidwa.",
  "Could not cut the pages into panels.": "Zalephereka kugawa masamba kukhala zithunzi.",

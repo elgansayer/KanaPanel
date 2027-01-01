@@ -35,6 +35,7 @@
  "Batch conversion failed.": "Grupna obrada nije uspjela.",
  "The conversion did not work.": "Obrada nije uspjela.",
  "Conversion stopped": "Obrada je zaustavljena",
+ "The chapter is ready on this device. It could not be saved to your account.": "Poglavlje je spremno na ovom uređaju. Nije ga bilo moguće spremiti na vaš račun.",
  "Ready to read": "Spremno za čitanje",
  "{title} is converted.": "{title} je obrađen.",
  "Could not cut the pages into panels.": "Stranice se nisu mogle podijeliti na kadrove.",

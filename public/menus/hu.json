@@ -32,6 +32,7 @@
  "Batch conversion failed.": "A kötegelt átalakítás sikertelen.",
  "The conversion did not work.": "Az átalakítás sikertelen volt.",
  "Conversion stopped": "Átalakítás leállítva",
+ "The chapter is ready on this device. It could not be saved to your account.": "A fejezet elkészült ezen az eszközön. A fiókodba nem sikerült elmenteni.",
  "Ready to read": "Készen áll az olvasásra",
  "{title} is converted.": "A(z) {title} átalakítása kész.",
  "Could not cut the pages into panels.": "Nem sikerült az oldalakat képkockákra bontani.",

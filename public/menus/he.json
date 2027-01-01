@@ -35,6 +35,7 @@
  "Batch conversion failed.": "המרת הקבוצה נכשלה.",
  "The conversion did not work.": "ההמרה נכשלה.",
  "Conversion stopped": "ההמרה נעצרה",
+ "The chapter is ready on this device. It could not be saved to your account.": "הפרק מוכן במכשיר הזה. לא ניתן היה לשמור אותו בחשבונך.",
  "Ready to read": "מוכן לקריאה",
  "{title} is converted.": "ההמרה של {title} הושלמה.",
  "Could not cut the pages into panels.": "לא ניתן לחלק את העמודים לפאנלים.",

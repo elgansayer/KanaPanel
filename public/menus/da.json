@@ -32,6 +32,7 @@
  "Batch conversion failed.": "Batch-konvertering mislykkedes.",
  "The conversion did not work.": "Konverteringen lykkedes ikke.",
  "Conversion stopped": "Konvertering stoppet",
+ "The chapter is ready on this device. It could not be saved to your account.": "Kapitlet er klar på denne enhed. Det kunne ikke gemmes på din konto.",
  "Ready to read": "Klar til at læse",
  "{title} is converted.": "{title} er konverteret.",
  "Could not cut the pages into panels.": "Siderne kunne ikke opdeles i billeder.",

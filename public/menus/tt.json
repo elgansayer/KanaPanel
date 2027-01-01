@@ -32,6 +32,7 @@
  "Batch conversion failed.": "Төркемләп эшкәртү килеп чыкмады.",
  "The conversion did not work.": "Эшкәртү барып чыкмады.",
  "Conversion stopped": "Эшкәртү туктатылды",
+ "The chapter is ready on this device. It could not be saved to your account.": "Бүлек бу җиһазда әзер. Аны хисабыгызга саклап булмады.",
  "Ready to read": "Укырга әзер",
  "{title} is converted.": "{title} эшкәртелде.",
  "Could not cut the pages into panels.": "Битләрне кадрларга бүлеп булмады.",

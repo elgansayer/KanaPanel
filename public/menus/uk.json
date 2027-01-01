@@ -38,6 +38,7 @@
  "Batch conversion failed.": "Помилка пакетного перетворення.",
  "The conversion did not work.": "Не вдалося виконати перетворення.",
  "Conversion stopped": "Перетворення зупинено",
+ "The chapter is ready on this device. It could not be saved to your account.": "Розділ готовий на цьому пристрої. Не вдалося зберегти його в обліковому записі.",
  "Ready to read": "Готово до читання",
  "{title} is converted.": "«{title}» перетворено.",
  "Could not cut the pages into panels.": "Не вдалося розділити сторінки на панелі.",

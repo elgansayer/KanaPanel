@@ -34,6 +34,7 @@
  "Batch conversion failed.": "Falló la conversión por lotes.",
  "The conversion did not work.": "La conversión falló.",
  "Conversion stopped": "Conversión detenida",
+ "The chapter is ready on this device. It could not be saved to your account.": "El capítulo está listo en este dispositivo. No se pudo guardar en tu cuenta.",
  "Ready to read": "Listo para leer",
  "{title} is converted.": "{title} se ha convertido.",
  "Could not cut the pages into panels.": "No se pudieron recortar las páginas en viñetas.",

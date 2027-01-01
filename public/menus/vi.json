@@ -29,6 +29,7 @@
  "Batch conversion failed.": "Chuyển đổi hàng loạt không thành công.",
  "The conversion did not work.": "Quá trình chuyển đổi đã thất bại.",
  "Conversion stopped": "Đã dừng chuyển đổi",
+ "The chapter is ready on this device. It could not be saved to your account.": "Chương đã sẵn sàng trên thiết bị này. Không thể lưu vào tài khoản của bạn.",
  "Ready to read": "Sẵn sàng đọc",
  "{title} is converted.": "Đã chuyển đổi xong {title}.",
  "Could not cut the pages into panels.": "Không thể cắt trang thành từng khung hình.",

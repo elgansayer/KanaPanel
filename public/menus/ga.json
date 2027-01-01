@@ -41,6 +41,7 @@
  "Batch conversion failed.": "Theip ar an mbaisc-thiontú.",
  "The conversion did not work.": "Theip ar an tiontú.",
  "Conversion stopped": "Cuireadh stop leis an tiontú",
+ "The chapter is ready on this device. It could not be saved to your account.": "Tá an chaibidil réidh ar an ngléas seo. Níorbh fhéidir é a shábháil i do chuntas.",
  "Ready to read": "Réidh le léamh",
  "{title} is converted.": "Tá {title} tiontaithe.",
  "Could not cut the pages into panels.": "Níorbh fhéidir na leathanaigh a ghearradh ina bpainéil.",

@@ -401,13 +401,44 @@ async function localPicture(url: string, comicPath: string) {
   return new Blob([Uint8Array.from(atob(encoded), (letter) => letter.charCodeAt(0))]);
 }
 
-async function aspectRatio(image: Blob) {
+async function replacementThumbnail(image: Blob) {
   const bitmap = await createImageBitmap(image);
   try {
-    return bitmap.width / bitmap.height;
+    const canvas = document.createElement('canvas');
+    canvas.width = 24;
+    canvas.height = 32;
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return {
+      ratio: bitmap.width / bitmap.height,
+      pixels: context.getImageData(0, 0, canvas.width, canvas.height).data,
+    };
   } finally {
     bitmap.close();
   }
+}
+
+/** Similar dimensions alone cannot establish that an old note still points to the same page. */
+async function replacementPageMatches(previous: Blob, next: Blob) {
+  const original = await replacementThumbnail(previous);
+  const added = await replacementThumbnail(next);
+  if (!original || !added || Math.abs(added.ratio / original.ratio - 1) > 0.03) return false;
+  let difference = 0;
+  let altered = 0;
+  for (let i = 0; i < original.pixels.length; i += 4) {
+    const delta = Math.max(
+      Math.abs(original.pixels[i] - added.pixels[i]),
+      Math.abs(original.pixels[i + 1] - added.pixels[i + 1]),
+      Math.abs(original.pixels[i + 2] - added.pixels[i + 2]),
+    );
+    difference += delta;
+    if (delta > 40) altered += 1;
+  }
+  const area = original.pixels.length / 4;
+  return difference / area <= 18 && altered / area <= 0.08;
 }
 
 function fromReplacement(profileId: string, slug: string, manifest: ComicManifest, chapter: ChapterData): SavedComic {
@@ -463,9 +494,7 @@ export function replaceDeviceComic(
           signal?.throwIfAborted();
           const bitmap = await readProcessedComicImage(incoming, newPath, signal);
           if (!bitmap) throw incompatible();
-          const originalRatio = await aspectRatio(await localPicture(oldUrl, folder));
-          const nextRatio = await aspectRatio(bitmap);
-          if (Math.abs(nextRatio / originalRatio - 1) > 0.03) throw incompatible();
+          if (!await replacementPageMatches(await localPicture(oldUrl, folder), bitmap)) throw incompatible();
           const name = `page_${rewrites.size + 1}.${extensionOf(newPath)}`;
           rewrites.set(oldUrl, await saveImage(destination, name, bitmap));
         }

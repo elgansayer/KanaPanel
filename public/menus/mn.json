@@ -32,6 +32,7 @@
  "Batch conversion failed.": "Багц хөрвүүлэлт амжилтгүй боллоо.",
  "The conversion did not work.": "Хөрвүүлэлт амжилтгүй боллоо.",
  "Conversion stopped": "Хөрвүүлэлтийг зогсоов",
+ "The chapter is ready on this device. It could not be saved to your account.": "Бүлгийг энэ төхөөрөмж дээр бэлэн болголоо. Таны бүртгэлд хадгалж чадсангүй.",
  "Ready to read": "Уншихад бэлэн",
  "{title} is converted.": "{title} хөрвүүлэгдлээ.",
  "Could not cut the pages into panels.": "Хуудсуудыг кадр болгон хувааж чадсангүй.",

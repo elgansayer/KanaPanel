@@ -33,11 +33,12 @@ async function capture(page, name) {
 }
 const pageImage = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#f2dca8' } }).webp().toBuffer();
 const titleOf = (number) => `River Cats ${number}`;
-const archive = (number) => ({
+const archive = (number, anotherPage = false) => ({
   name: `River Cats Vol ${number}.cbz`, mimeType: 'application/vnd.comicbook+zip',
   buffer: Buffer.from(zipSync({
     'ComicInfo.xml': new TextEncoder().encode(`<ComicInfo><Title>${titleOf(number)}</Title><Series>River Cats</Series><Volume>${number}</Volume><Writer>Neighbour Studio</Writer><LanguageISO>en</LanguageISO></ComicInfo>`),
     '001.webp': pageImage,
+    ...(anotherPage && { '002.webp': pageImage }),
   })),
 });
 const claim = (value) => [{ mainsnak: { datavalue: { value } } }];
@@ -149,6 +150,51 @@ try {
   await synced.getByText('Comic information', { exact: true }).click();
   await synced.getByText('2026', { exact: true }).waitFor();
   console.log('ok - volumes sort naturally, paid processing stays optional, manual metadata survives lookup and sync');
+
+  async function accountSeries(id) {
+    const response = await fetch(`http://127.0.0.1:8085/v1/${database}/documents/users/${credentials.uid}/series/${id}`, {
+      headers: { Authorization: `Bearer ${credentials.token}` },
+    });
+    assert.equal(response.status, 200);
+    return (await response.json()).fields;
+  }
+  const unchanged = await accountSeries(slug);
+  await refreshed.page.keyboard.press('Escape');
+  await synced.waitFor({ state: 'detached' });
+  await refreshed.page.getByTestId('open-upload-pipeline-btn').click();
+  await refreshed.page.getByLabel('Choose comic files').setInputFiles(archive(2, true));
+  const replacementChoice = refreshed.page.getByRole('checkbox', { name: 'Replace comic and keep the earlier version' });
+  await replacementChoice.check();
+  await refreshed.page.getByRole('checkbox', { name: /^Save a copy to my account/ }).setChecked(true);
+  await refreshed.page.getByTestId('upload-submit-btn').click();
+  await refreshed.page.getByRole('button', { name: 'Undo replacement' }).waitFor();
+  await refreshed.page.keyboard.press('Escape');
+  await refreshed.page.getByTestId('upload-pipeline-modal').waitFor({ state: 'detached' });
+
+  const accountCopy = await open('library-owner');
+  const history = accountCopy.page.getByTestId('library-edition-history');
+  await history.getByText('Earlier versions', { exact: true }).click();
+  await history.getByTestId(`open-edition-${slug}`).waitFor();
+  const newShelf = accountCopy.page.getByTestId('library-series');
+  await newShelf.getByText('River Cats', { exact: true }).click();
+  const activeVersion = newShelf.locator('[data-testid^="gallery-card-"]').filter({ hasText: titleOf(2) });
+  const replacementSlug = (await activeVersion.getAttribute('data-testid')).slice('gallery-card-'.length);
+  assert.notEqual(replacementSlug, slug);
+  const replacement = await accountSeries(replacementSlug);
+  assert.deepEqual(await accountSeries(slug), unchanged, 'the original cloud comic, cover and metadata stay untouched');
+  assert.equal(JSON.parse(replacement.identification.stringValue).editionPreference.previousSlug, slug);
+  assert.equal(replacement.originalAuthor.stringValue, 'Reader correction');
+  assert.notEqual(replacement.manifestUrl.stringValue, unchanged.manifestUrl.stringValue);
+  await capture(accountCopy.page, 'earlier-editions');
+  await history.getByTestId('restore-earlier-edition').click();
+  await history.getByTestId('restore-earlier-edition').waitFor({ state: 'detached' });
+  assert.equal(JSON.parse((await accountSeries(replacementSlug)).identification.stringValue).editionPreference.preferred, false);
+  assert.deepEqual(await accountSeries(slug), unchanged);
+  await accountCopy.page.reload();
+  await history.getByText('Earlier versions', { exact: true }).click();
+  await history.getByTestId(`open-edition-${replacementSlug}`).waitFor();
+  assert.equal(await history.getByTestId('restore-earlier-edition').count(), 0);
+  console.log('ok - a cloud-only comic can be replaced with a different layout and restored after restart without altering either original');
 
   const changed = await open('library-other');
   assert.equal(await changed.page.getByTestId('library-series').count(), 0, 'a different account cannot see private metadata');

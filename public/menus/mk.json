@@ -32,6 +32,7 @@
  "Batch conversion failed.": "Групното препознавање не успеа.",
  "The conversion did not work.": "Препознавањето не успеа.",
  "Conversion stopped": "Препознавањето е прекинато",
+ "The chapter is ready on this device. It could not be saved to your account.": "Поглавјето е подготвено на овој уред. Не можеше да се зачува на вашата сметка.",
  "Ready to read": "Подготвено за читање",
  "{title} is converted.": "{title} е препознаен.",
  "Could not cut the pages into panels.": "Страниците не можеа да се исечат на кадри.",

@@ -32,6 +32,7 @@
  "Batch conversion failed.": "Erämuunnos epäonnistui.",
  "The conversion did not work.": "Muunnos epäonnistui.",
  "Conversion stopped": "Muunnos pysäytetty",
+ "The chapter is ready on this device. It could not be saved to your account.": "Luku on valmis tällä laitteella. Sitä ei voitu tallentaa tilillesi.",
  "Ready to read": "Valmis luettavaksi",
  "{title} is converted.": "{title} on muunnettu.",
  "Could not cut the pages into panels.": "Sivujen jakaminen ruutuihin epäonnistui.",

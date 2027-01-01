@@ -32,6 +32,7 @@
  "Batch conversion failed.": "Топтап өңдеу сәтсіз аяқталды.",
  "The conversion did not work.": "Өңдеу орындалмады.",
  "Conversion stopped": "Өңдеу тоқтатылды",
+ "The chapter is ready on this device. It could not be saved to your account.": "Тарау осы құрылғыда дайын. Бірақ оны есептік жазбаңызға сақтау мүмкін болмады.",
  "Ready to read": "Оқуға дайын",
  "{title} is converted.": "{title} өңделді.",
  "Could not cut the pages into panels.": "Беттерді кадрларға бөлу мүмкін болмады.",

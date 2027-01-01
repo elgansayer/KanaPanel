@@ -32,6 +32,7 @@
  "Batch conversion failed.": "Batchkonverteringen misslyckades.",
  "The conversion did not work.": "Konverteringen fungerade inte.",
  "Conversion stopped": "Konverteringen avbröts",
+ "The chapter is ready on this device. It could not be saved to your account.": "Kapitlet är klart på den här enheten. Det gick inte att spara till ditt konto.",
  "Ready to read": "Klar att läsa",
  "{title} is converted.": "{title} har konverterats.",
  "Could not cut the pages into panels.": "Kunde inte dela upp sidorna i rutor.",

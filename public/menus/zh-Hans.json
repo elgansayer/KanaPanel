@@ -29,6 +29,7 @@
  "Batch conversion failed.": "批量转换失败。",
  "The conversion did not work.": "转换失败。",
  "Conversion stopped": "转换已停止",
+ "The chapter is ready on this device. It could not be saved to your account.": "本章已在此设备上准备就绪，但未能保存到你的账户。",
  "Ready to read": "已可阅读",
  "{title} is converted.": "{title} 已转换完成。",
  "Could not cut the pages into panels.": "无法将页面切割为分镜。",

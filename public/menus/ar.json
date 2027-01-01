@@ -44,6 +44,7 @@
  "Batch conversion failed.": "فشل التحويل المتعدد.",
  "The conversion did not work.": "لم ينجح التحويل.",
  "Conversion stopped": "أُوقف التحويل",
+ "The chapter is ready on this device. It could not be saved to your account.": "الفصل جاهز على هذا الجهاز، لكن تعذر حفظه في حسابك.",
  "Ready to read": "جاهز للقراءة",
  "{title} is converted.": "اكتمل تحويل {title}.",
  "Could not cut the pages into panels.": "تعذر تقسيم الصفحات إلى لوحات.",
