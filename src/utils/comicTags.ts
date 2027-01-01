@@ -29,9 +29,9 @@ const names: Record<string, string> = {
   manga: msg('Manga'),
   webtoon: msg('Webtoon'),
   'comic-strip': msg('Comic strip'),
-  'reading-rtl': msg('Right-to-left reading'),
-  'reading-ltr': msg('Left-to-right reading'),
-  'reading-vertical': msg('Vertical text'),
+  'reading-rtl': msg('Right-to-left page progression'),
+  'reading-ltr': msg('Left-to-right page progression'),
+  'reading-vertical': msg('Vertical text orientation'),
   colour: msg('Colour'),
   monochrome: msg('Black and white'),
   'light-text': msg('Light text'),
@@ -219,9 +219,16 @@ export function inferTags(series: SeriesEntry, chapters: ChapterData[]): { appli
   }
   if (languages.size > 1) suggestions.add('multilingual');
   const dialogueLines = chapters.flatMap((chapter) => chapter.panels.flatMap((panel) => panel.dialogues));
-  const textLines = dialogueLines.map((line) => line.original_jp.trim()).filter(Boolean);
-  if (textLines.length >= 4 && textLines.every((line) => /\s/u.test(line))) {
-    const words = textLines.map((line) => line.split(/\s+/u).filter(Boolean).length);
+  const textLines = dialogueLines.map((line) => ({ text: line.original_jp.trim(), language: line.lang })).filter((line) => line.text);
+  if (textLines.length >= 4) {
+    const words = textLines.map(({ text, language }) => {
+      try {
+        const segmenter = new Intl.Segmenter(language, { granularity: 'word' });
+        return [...segmenter.segment(text)].filter((part) => part.isWordLike).length;
+      } catch {
+        return text.split(/\s+/u).filter(Boolean).length;
+      }
+    });
     const short = words.filter((count) => count <= 8).length / words.length;
     const long = words.filter((count) => count >= 18).length / words.length;
     if (short >= 0.8) suggestions.add('beginner');
@@ -234,6 +241,29 @@ export function inferTags(series: SeriesEntry, chapters: ChapterData[]): { appli
   for (const language of languages) {
     const tag = languageTag(language);
     if (tag) applied.add(tag);
+  }
+  for (const exclusive of [
+    ['beginner', 'intermediate', 'advanced'],
+    ['reading-rtl', 'reading-ltr'],
+    ['colour', 'monochrome'],
+    ['light-text', 'moderate-text', 'dialogue-heavy'],
+  ]) {
+    const candidates = exclusive.filter((tag) => applied.has(tag));
+    if (candidates.length < 2) continue;
+    const scored = candidates.map((tag) => ({ tag, score: confidence.get(tag) ?? evidence.get(tag) ?? 0 }));
+    const highest = Math.max(...scored.map(({ score }) => score));
+    const winners = scored.filter(({ score }) => score === highest);
+    if (winners.length === 1) {
+      for (const { tag } of scored) if (tag !== winners[0].tag) {
+        applied.delete(tag);
+        suggestions.add(tag);
+      }
+    } else {
+      for (const { tag } of scored) {
+        applied.delete(tag);
+        suggestions.add(tag);
+      }
+    }
   }
   return { applied: cleanTags([...applied]), suggestions: cleanTags([...suggestions]) };
 }

@@ -78,3 +78,28 @@ test('high AI confidence is applied while weaker model guesses remain suggestion
   assert.ok(!inferred.suggestions.includes('romance'));
   assert.ok(inferred.suggestions.includes('horror'));
 });
+
+test('short Thai conversation lines can receive cautious learning suggestions', () => {
+  const series = { english_title: 'Conversation', series_slug: 'conversation', language: 'th' } as SeriesEntry;
+  const chapter = {
+    chapter_id: '1', chapter_number: 1, title: 'Conversation', tag_suggestions: [], panels: [{ panel_id: 'a', image_url: '', dialogues: [
+      ...Array.from({ length: 4 }, (_, index) => ({ speaker_id: `P${index}`, lang: 'th', original_jp: 'สวัสดีค่ะ วันนี้ไปตลาดไหม', spaced_kana: 'สวัสดีค่ะ วันนี้ไปตลาดไหม' })),
+    ] }],
+  };
+  const inferred = inferTags(series, [chapter]);
+  assert.ok(inferred.suggestions.includes('beginner'));
+  assert.ok(inferred.suggestions.includes('short-conversation'));
+});
+
+test('conflicting level or density evidence stays unclassified', () => {
+  const series = { english_title: 'Story', series_slug: 'story', language: 'und' } as SeriesEntry;
+  const chapter = {
+    chapter_id: '1', chapter_number: 1, title: 'Story', panels: [],
+    tag_suggestions: ['beginner', 'advanced'], tag_confidence: { beginner: 0.9, advanced: 0.9 },
+  };
+  const inferred = inferTags(series, [chapter]);
+  assert.ok(!inferred.applied.includes('beginner'));
+  assert.ok(!inferred.applied.includes('advanced'));
+  assert.ok(inferred.suggestions.includes('beginner'));
+  assert.ok(inferred.suggestions.includes('advanced'));
+});
