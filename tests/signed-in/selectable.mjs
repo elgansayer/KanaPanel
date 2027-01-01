@@ -9,6 +9,8 @@ import { enlargeText, fits } from './largeText.mjs';
 
 const PORT = 3066;
 const site = `http://127.0.0.1:${PORT}`;
+const { projectId, firestoreDatabaseId } = JSON.parse(fs.readFileSync('firebase-applet-config.json', 'utf8'));
+const users = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users`;
 const step = (text) => console.log(`ok - ${text}`);
 
 fs.mkdirSync('data/processed', { recursive: true });
@@ -170,9 +172,18 @@ try {
   step('the inflected word はない spans the tokens は and ない in the selectable text');
 
   // Arabic: right-to-left language, logical order unchanged when copied.
-  // Changing the setting restarts the account save timer (1.5 s), and the next comic is a full page load.
-  // Let the choice reach the account so a stale cloud value cannot undo it on reload.
-  await tab.waitForTimeout(3000);
+  // Check the saved account setting before the next full page load.
+  await tab.waitForFunction(async (base) => {
+    try {
+      const { auth } = await import('/src/firebase.ts');
+      const reader = auth.currentUser;
+      if (!reader) return false;
+      const response = await fetch(`${base}/${reader.uid}`, { headers: { Authorization: `Bearer ${await reader.getIdToken()}` } });
+      return response.ok && (await response.json()).fields?.settings?.mapValue?.fields?.selectableText?.booleanValue === true;
+    } catch {
+      return false;
+    }
+  }, users, { polling: 250, timeout: 20000 });
   await tab.goto(`${site}/app/comics`);
   await tab.getByTestId('comic-filter-toggle').click();
   await tab.getByTestId('comic-language-picker').selectOption('*');

@@ -689,6 +689,7 @@ try {
   await phone.getByTestId('panel-lab-next-btn').click();
   await counter(phone, '7 / 8');
   await phone.keyboard.press('Escape');
+  await waitForAccountPanel(7);
   step('the phone app opens the reader\'s own comics of the account at once, without those from publishers, at the same place, and does not move while it is touched');
 
   // --- The free conversion is used up ---
@@ -771,6 +772,7 @@ try {
   await counter(phone, '1 / 8');
   await phone.keyboard.press('Escape');
   await phone.locator('[data-testid="panel-focus-lab"][data-full-screen="false"]').waitFor();
+  await waitForAccountPanel(1);
   await phone.getByRole('button', { name: 'My comics' }).last().click();
   await phone.getByTestId('continue-reading').getByText('Chapter 1 · Panel 1', { exact: true }).waitFor();
   await shot(phone, 'my-comics');
