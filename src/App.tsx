@@ -156,7 +156,7 @@ import {
   mergeChapterReaderEdits,
   moveDialogueLine,
 } from './utils/readerEdits';
-import { imagesBeside } from './native/comicImport';
+import { imagesBeside, relinkTitle } from './native/comicImport';
 import {
   deleteComic,
   deleteProfileComics,
@@ -5221,7 +5221,7 @@ export default function App() {
                       onClick={() => {
                         const summary = allChapterSummaries.find((item) => item.chapter_id === currentChapterId);
                         if (!summary) return;
-                        setRelinkTarget({ title: activeSeries.english_title, chapterNumber: summary.chapter_number });
+                        setRelinkTarget({ title: relinkTitle(manifest, activeSeries), chapterNumber: summary.chapter_number });
                         setIsUploadModalOpen(true);
                       }}
                     >
