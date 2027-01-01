@@ -33,6 +33,8 @@ export interface SavedComic {
   series: SeriesEntry;
   manifest: SeriesManifest;
   chapter: ChapterData;
+  addedChapterIds?: string[];
+  replaceAccountChapters?: boolean;
 }
 
 export async function initComicStore(): Promise<void> {
@@ -179,7 +181,7 @@ function extensionOf(name: string): string {
 /** Saves picked page images as they are. Nothing leaves the device. */
 export function savePlainComic(profileId: string, meta: ComicMeta, files: File[]): Promise<SavedComic> {
   return inTurn(async () => {
-    const folder = `${comicFolder(profileId, meta.slug)}/${chapterIdFor(meta.chapterNumber)}`;
+    const folder = `${comicFolder(profileId, meta.slug)}/${chapterIdFor(meta.chapterNumber, meta.volume)}`;
     const urls: string[] = [];
     for (const [i, file] of sortPages(files).entries()) {
       urls.push(await saveImage(folder, `page_${String(i + 1).padStart(3, '0')}.${extensionOf(file.name)}`, file));
@@ -231,7 +233,7 @@ export function saveProcessedComic(
       }
       results.push(await saveChapter(profileId, meta, rewritePanelImages(chapter, saved)));
     }
-    return { ...results[results.length - 1], chapter: results[0].chapter };
+    return { ...results[results.length - 1], chapter: results[0].chapter, addedChapterIds: comic.chapters.map((chapter) => chapter.chapter_id) };
   });
 }
 
@@ -258,12 +260,14 @@ export async function uploadDeviceComic(uid: string, comic: SavedComic) {
   form.set('englishTitle', series.english_title);
   form.set('originalAuthor', series.original_author ?? '');
   form.set('startUrl', series.start_url);
+  form.set('replaceChapters', String(Boolean(comic.replaceAccountChapters)));
 
   const append = (path: string, blob: Blob) => {
     paths.push(path);
     form.append('files', blob, path.slice(path.lastIndexOf('/') + 1));
   };
-  for (const summary of manifest.chapters) {
+  const addedChapterIds = new Set(comic.addedChapterIds ?? [comic.chapter.chapter_id]);
+  for (const summary of manifest.chapters.filter((item) => addedChapterIds.has(item.chapter_id))) {
     const url = summary.data_url;
     if (!url?.startsWith(DEVICE_PREFIX)) throw new Error(t('Upload failed.'));
     const chapter = imagesBeside(url, JSON.parse(await disk.read(url.slice(DEVICE_PREFIX.length))) as ChapterData);

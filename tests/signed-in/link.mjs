@@ -16,20 +16,27 @@ fs.mkdirSync('data/processed', { recursive: true });
 fs.writeFileSync('data/processed/library.json', JSON.stringify({ default_series: '', series: [] }));
 
 let geminiCalls = 0;
-let geminiMs = 1500;
-const gemini = http.createServer((req, res) => {
+let geminiCanReply;
+let releaseGemini;
+function holdGemini() {
+  geminiCanReply = new Promise((resolve) => { releaseGemini = resolve; });
+}
+const gemini = http.createServer(async (req, res) => {
   req.resume();
   geminiCalls += 1;
   const text = JSON.stringify({
     reading_direction: 'rtl',
-    tags: ['cats', 'cute'],
+    tags: [
+      { code: 'cats', confidence: 0.65 },
+      { code: 'cute', confidence: 0.6 },
+      { code: 'school', confidence: 0.94 },
+    ],
     panels: [{ box_2d: [0, 0, 1000, 1000] }],
     dialogues: [{ speaker_id: 'A', language: 'ja', text: '猫です。', reading: 'ねこ です。', romanization: 'neko desu', translation: 'It is a cat.', box_2d: [80, 780, 140, 860] }],
   });
-  setTimeout(() => {
-    res.setHeader('Content-Type', 'application/json');
-    res.end(JSON.stringify({ id: 'test', status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'text', text }] }] }));
-  }, geminiMs);
+  await geminiCanReply;
+  res.setHeader('Content-Type', 'application/json');
+  res.end(JSON.stringify({ id: 'test', status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'text', text }] }] }));
 });
 await new Promise((resolve) => gemini.listen(GEMINI_PORT, '127.0.0.1', resolve));
 fs.writeFileSync('.env', `GEMINI_API_KEY=server-test-key-000000000000\nGOOGLE_GEMINI_BASE_URL=http://127.0.0.1:${GEMINI_PORT}\n`);
@@ -82,6 +89,18 @@ async function addLink(tab, episode) {
   await tab.getByLabel('Chapter link').press('Enter');
 }
 
+async function showAllComics(app) {
+  await app.getByRole('button', { name: 'My comics' }).last().click();
+  await app.getByTestId('comic-filter-toggle').click();
+  const picker = app.getByTestId('comic-language-picker');
+  await picker.waitFor();
+  if (await picker.locator('option[value="*"]').count()) await picker.selectOption('*');
+}
+
+const progressOfSix = (tab) => tab.getByTestId('conversion-progress')
+  .getByRole('progressbar', { name: 'Pages read' })
+  .and(tab.locator('[aria-valuemax="6"][aria-valuenow="0"]'));
+
 try {
   for (let i = 0; ; i += 1) {
     if (await fetch(`${site}/api/health`).then((r) => r.ok, () => false)) break;
@@ -92,9 +111,13 @@ try {
   const cuts = [];
   tab.on('request', (request) => request.url().includes('/api/panels/split-chapter') && cuts.push(request.url()));
 
+  holdGemini();
+  const proxyCut = tab.waitForResponse((res) => res.url().endsWith('/api/series/convert-chapter') && res.status() === 524);
   await addLink(tab, 123);
-  await tab.getByTestId('conversion-progress').getByText(/of 6$/).waitFor();
+  await progressOfSix(tab).waitFor();
   await tab.getByTestId('conversion-progress').getByText('come back later').waitFor();
+  await proxyCut;
+  releaseGemini();
   step('the first comic from a link opens, and says that it takes a while');
 
   await tab.getByTestId('action-notice-banner').getByText('Ready to read').waitFor();
@@ -107,17 +130,18 @@ try {
 
   // Another conversion, with the page closed in the middle
   geminiCalls = 0;
-  geminiMs = 3000;
+  holdGemini();
   await tab.context().close();
   const second = await newReader();
   await addLink(second, 456);
-  await second.getByTestId('conversion-progress').getByText(/of 6$/).waitFor();
+  await progressOfSix(second).waitFor();
   await second.close();
   const back = await second.context().newPage();
   await back.goto(`${site}/app`);
-  await back.getByTestId('conversion-progress').getByText(/of 6$/).waitFor();
+  await progressOfSix(back).waitFor();
   if (process.env.SCREENSHOTS) await back.screenshot({ path: `${process.env.SCREENSHOTS}/link-progress.png` });
   step('coming back while it works shows the progress again');
+  releaseGemini();
   await back.getByTestId('action-notice-banner').getByText('Ready to read').waitFor({ timeout: 25_000 });
   assert.equal(geminiCalls, 6, 'coming back does not start it again');
   step('and the comic opens when it is ready');
@@ -144,7 +168,6 @@ try {
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
   geminiCalls = 0;
-  geminiMs = 200;
   await app.goto('https://localhost/');
   await app.getByRole('button', { name: /^Sign in with Google/ }).first().click();
   await app.getByTestId('account-btn').waitFor();
@@ -154,26 +177,41 @@ try {
   const episode = 'https://tonarinoyj.jp/episode/13932016480028985383';
   await app.locator('input[type=url]').fill('v' + episode);
   const lookup = app.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/api/series/lookup'));
+  const conversion = app.waitForResponse((res) =>
+    res.request().method() === 'POST' && res.url().endsWith('/api/series/convert-chapter'));
   await app.getByRole('button', { name: 'Read this link' }).click();
   assert.equal((await lookup).postDataJSON().url, episode);
   await app.getByTestId('action-notice-banner').getByText('Ready to read').waitFor();
   assert.equal(geminiCalls, 6);
+  const response = await conversion;
+  assert.equal(response.status(), 200);
+  const converted = await response.json();
+  assert.equal(converted.tag_confidence.school, 0.94, 'the uploader receives the confidence used for tagging');
+  const seriesSlug = 'tonarinoyj-jp-13932016480028985383';
+  const chapterUrl = `${site}/data/processed/${seriesSlug}/${converted.chapter_id}/data.json`;
+  const authorization = await response.request().headerValue('authorization');
+  assert.ok(authorization);
+  const cached = await fetch(chapterUrl, { headers: { authorization } });
+  assert.equal(cached.status, 200);
+  const cachedChapter = await cached.json();
+  assert.equal(Object.hasOwn(cachedChapter, 'tag_confidence'), false);
+  assert.equal(Object.hasOwn(cachedChapter, 'tag_suggestions'), false);
+  step('only the conversion response carries confidence and suggestions');
   await app.reload();
-  await app.getByRole('button', { name: 'My comics' }).last().click();
-  await app.getByTestId('comic-language-picker').selectOption('*');
+  await showAllComics(app);
   await app.getByTestId('comic-tonarinoyj-jp-13932016480028985383').waitFor();
   step('a non-admin adds a Tonari episode in the store app and finds it again after restart');
   await app.getByTestId('comic-more-tonarinoyj-jp-13932016480028985383').click();
   await app.getByTestId('edit-comic-btn').click();
   const edit = app.getByTestId('edit-comic');
   const suggestions = edit.getByRole('group', { name: 'AI suggestions' });
+  assert.equal(await edit.getByLabel('School', { exact: true }).isChecked(), true);
   await suggestions.getByLabel('Cats', { exact: true }).check();
   assert.equal(await suggestions.getByLabel('Cute', { exact: true }).isChecked(), false);
   await edit.getByRole('button', { name: 'Save', exact: true }).click();
   await edit.waitFor({ state: 'detached' });
   await app.reload();
-  await app.getByRole('button', { name: 'My comics' }).last().click();
-  await app.getByTestId('comic-language-picker').selectOption('*');
+  await showAllComics(app);
   const tags = app.getByTestId('comic-tag-picker');
   await tags.selectOption('cats');
   const saved = app.getByTestId('comic-tonarinoyj-jp-13932016480028985383');
@@ -187,6 +225,7 @@ try {
   for (const c of browser.contexts()) for (const t of c.pages()) console.error((await t.locator('body').innerText()).slice(0, 800));
   throw err;
 } finally {
+  releaseGemini?.();
   await browser.close();
   proxy.close();
   proxy.closeAllConnections();

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import type { SeriesEntry } from '../types/reader.ts';
 import assert from 'node:assert/strict';
-import { uploadHints, comicTags, cleanTags, languageTag, tagLabel, uploadLanguageTags, autoUploadTags, customTag, inferTags, mergeAutoTags } from './comicTags.ts';
+import { uploadHints, comicTags, cleanTags, languageTag, tagLabel, uploadLanguageTags, autoUploadTags, customTag, inferTags, mergeAutoTags, mergeInferredTagFields } from './comicTags.ts';
 import { backgroundUploadTagging, type UploadTagRequest } from './uploadTagging.ts';
 
 test('derive topics from titles or repeated lines, and prefer explicit fixes', () => {
@@ -39,6 +39,17 @@ test('custom tags normalize reader labels and reject empty or unsafe values', ()
 test('automatic tags respect dismissals without removing saved reader choices', () => {
   assert.deepEqual(mergeAutoTags(['cats'], ['school', 'food'], ['school']), ['cats', 'food']);
   assert.deepEqual(mergeAutoTags(['school'], ['school'], ['school']), ['school']);
+});
+
+test('retagging preserves the current private choice and filters newly dismissed suggestions', () => {
+  const latest = { tags: ['custom:mine'], removed_tags: ['cats', 'school'], tag_suggestions: ['travel'] };
+  assert.deepEqual(mergeInferredTagFields(latest, {
+    applied: ['cats', 'food'], suggestions: ['school', 'travel', 'food', 'manga'],
+  }), {
+    tags: ['custom:mine', 'food'],
+    removed_tags: ['cats', 'school'],
+    tag_suggestions: ['travel', 'manga'],
+  });
 });
 
 test('inference applies repeated or direct signals and keeps weaker signals as suggestions', () => {

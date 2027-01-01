@@ -22,8 +22,9 @@ export const SCREENS = {
 
 export async function chooseComicLanguage(page, language) {
   const toggle = page.getByTestId('comic-filter-toggle');
-  if (await toggle.isVisible() && await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
   const picker = page.getByTestId('comic-language-picker');
+  await toggle.or(picker).filter({ visible: true }).first().waitFor();
+  if (await toggle.isVisible() && await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
   await picker.waitFor();
   if (await picker.locator('option[value="*"]').count()) await picker.selectOption('*');
   if (language) await picker.selectOption(language);
@@ -178,7 +179,9 @@ export async function startEmulator({ api = 35, port = 5584, screen = SCREENS.ph
     async addSampleComic(page) {
       await page.getByRole('button', { name: 'My comics' }).filter({ visible: true }).first().click();
       await page.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
-      await page.getByLabel('Choose comic files').setInputFiles({
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('button', { name: 'Choose comic files' }).waitFor();
+      await dialog.locator('input[type="file"]').setInputFiles({
         name: 'rainy-day-cat.kanapanel.zip', mimeType: 'application/zip', buffer: Buffer.from(await sampleComicZip()),
       });
       await page.getByRole('dialog').getByRole('button', { name: 'Add comic' }).click();

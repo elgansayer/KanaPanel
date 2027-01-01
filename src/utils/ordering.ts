@@ -1,6 +1,7 @@
 import type { ChapterData, ChapterSummary, PanelData } from '../types/reader';
 import { repairPanels } from './chapterShape';
 import { t } from '../i18n/messages';
+import { chapterVolume } from './uploadSuggestions';
 
 /**
  * Extracts a numeric index from chapter/panel IDs like "chapter_0015" or "ch0001_p003".
@@ -42,11 +43,13 @@ export function formatChapterOrderLabel(ch: Pick<ChapterSummary, 'chapter_number
 
 /**
  * Strict deterministic chapter ordering comparator:
- * 1. Finite chapter_number ascending
- * 2. Numeric suffix in chapter_id ascending
- * 3. Lexicographic chapter_id ascending
+ * 1. Volume, when present
+ * 2. Finite chapter_number ascending
+ * 3. Numeric suffix and lexicographic chapter_id ascending
  */
 export function compareChapters(a: ChapterSummary, b: ChapterSummary): number {
+  const volumeOrder = (chapterVolume(a.chapter_id) ?? 0) - (chapterVolume(b.chapter_id) ?? 0);
+  if (volumeOrder !== 0) return volumeOrder;
   const numA = typeof a.chapter_number === 'number' && Number.isFinite(a.chapter_number)
     ? a.chapter_number
     : extractTrailingNumber(a.chapter_id);
@@ -179,7 +182,8 @@ export function mergeChaptersLists(lists: ChapterSummary[][]): ChapterSummary[] 
     for (const ch of list) {
       if (!ch || typeof ch.chapter_id !== 'string' || !ch.chapter_id.trim()) continue;
 
-      const normUri = normalizeSourceUri(ch.source_uri);
+      // A whole-book source link is common across uploaded chapters and volumes.
+      const normUri = chapterVolume(ch.chapter_id) ? '' : normalizeSourceUri(ch.source_uri);
       const mappedKey = (normUri && uriToKey.get(normUri)) || ch.chapter_id;
       const existing = byKey.get(mappedKey);
 

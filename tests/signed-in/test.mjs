@@ -295,7 +295,8 @@ try {
   await shot(phone, 'cut-by-itself');
   step('pages are cut into panels as soon as the chapter opens');
   await phone.getByTestId('split-chapter-panels-btn').click();
-  await phone.getByText('Pages read: 0 of 2').waitFor();
+  await phone.getByTestId('conversion-progress').getByRole('progressbar', { name: 'Pages read' })
+    .and(phone.locator('[aria-valuemax="2"][aria-valuenow="0"]')).waitFor();
   await shot(phone, 'progress');
   await counter(phone, '1 / 8');
   await phone.getByTestId('action-notice-banner').getByText('Panels are ready').waitFor();

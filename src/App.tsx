@@ -49,6 +49,7 @@ import {
   deleteCommunitySeriesAndChapters,
   deleteUserSeriesAndShares,
   editComicDetails,
+  retagAccountComic,
   ensureUserProfile,
   loadCommunityChapterPanels,
   loadCommunitySeriesChaptersPage,
@@ -167,9 +168,11 @@ import {
   type SavedComic,
 } from './native/comicStore';
 import { ProgressQueue } from './utils/progressQueue';
-import { cleanTags, inferTags, mergeAutoTags, uploadHints } from './utils/comicTags';
+import { cleanTags, inferTags, mergeInferredTagFields, uploadHints } from './utils/comicTags';
 import { VOCABULARY_STORAGE_KEY } from './utils/libraryDiscovery';
+import { SMART_COLLECTIONS_KEY } from './utils/smartCollections';
 import { backgroundUploadTagging, type PreparedUploadTagging } from './utils/uploadTagging';
+import { chapterVolume } from './utils/uploadSuggestions';
 import { comicName, GALLERY_COMICS, onlineGallery, seriesLanguage } from './utils/gallery';
 import { DEVICE_PREFIX, isInApp, resolveMediaUrl } from './native/devicePaths';
 import { endImageSession, restoreImageSession, startImageSession } from './native/imageSession';
@@ -360,6 +363,7 @@ const PLACES_TO_UPLOAD_STORAGE_KEY = 'kanapanel.places_to_upload.v1';
 const PROFILE_STORAGE_KEYS = [
   COMIC_LANGUAGE_STORAGE_KEY,
   VOCABULARY_STORAGE_KEY,
+  SMART_COLLECTIONS_KEY,
   SETTINGS_STORAGE_KEY,
   PROGRESS_STORAGE_KEY,
   READ_CHAPTERS_STORAGE_KEY,
@@ -503,16 +507,16 @@ function withComicDetails(
 ): SeriesEntry {
   const hints = prepared?.hints ?? uploadHints(series.english_title, chapters.flatMap((chapter) => chapter.panels));
   const inferred = prepared?.inferred ?? inferTags(series, chapters);
-  const removed_tags = cleanTags(saved?.removed_tags ?? series.removed_tags);
   const detectedLanguage = hints.language ?? (series.language !== UNKNOWN_LANGUAGE ? series.language : undefined);
-  const existingTags = saved?.tags ?? series.tags;
   const inferApplied = chapters.length > 0 || Boolean(prepared) || (!saved && series.source_type === 'uploaded');
-  const tags = mergeAutoTags(existingTags, inferApplied ? inferred.applied : [], removed_tags);
-  const tag_suggestions = cleanTags([...(saved?.tag_suggestions ?? series.tag_suggestions ?? []), ...inferred.suggestions])
-    .filter((tag) => !tags.includes(tag) && !removed_tags.includes(tag));
+  const tagFields = mergeInferredTagFields({
+    tags: saved?.tags ?? series.tags,
+    removed_tags: saved?.removed_tags ?? series.removed_tags,
+    tag_suggestions: saved?.tag_suggestions ?? series.tag_suggestions,
+  }, { ...inferred, applied: inferApplied ? inferred.applied : [] });
   if (detectedLanguage) series = { ...series, language: detectedLanguage };
   else if (series.language === 'und' && saved?.language) series = { ...series, language: saved.language };
-  if (!saved) return { ...series, tags, tag_suggestions, removed_tags };
+  if (!saved) return { ...series, ...tagFields };
   return {
     ...series,
     english_title: saved.english_title,
@@ -523,9 +527,7 @@ function withComicDetails(
     description: saved.description,
     collection: saved.collection,
     collection_order: saved.collection_order,
-    tags,
-    tag_suggestions,
-    removed_tags,
+    ...tagFields,
   };
 }
 
@@ -662,6 +664,8 @@ export default function App() {
   const boot = initialBootRef.current;
 
   const [activeProfileId, setActiveProfileId] = useState<string>(initialProfileIdRef.current);
+  const [libraryDataVersion, setLibraryDataVersion] = useState(0);
+  const libraryProfileKey = JSON.stringify([activeProfileId, libraryDataVersion]);
   const hydratedProfileIdRef = useRef<string>(initialProfileIdRef.current);
 
   const makers = useMakers();
@@ -884,7 +888,7 @@ export default function App() {
   const [isChapterDrawerOpen, setIsChapterDrawerOpen] = useState(false);
   const [chapterDrawerTab, setChapterDrawerTab] = useState<'chapters' | 'bookmarks'>('chapters');
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
-  const [relinkTarget, setRelinkTarget] = useState<{ title: string; chapterNumber: number } | null>(null);
+  const [relinkTarget, setRelinkTarget] = useState<{ title: string; chapterNumber: number; volume?: number } | null>(null);
   const [uploadMode, setUploadMode] = useState<UploadMode>('cloud-pdf');
   const openUploadModal = useCallback((mode: UploadMode = 'cloud-pdf') => {
     setUploadMode(mode);
@@ -3981,7 +3985,7 @@ export default function App() {
     [activeProfileId, user, profileReady, cloudSeries, customSeries, progressBySeries, localProgressMap, placeFromAccount, observeCloudProgress]
   );
 
-  const handleEditSeries = async (edited: SeriesEntry, syncPublic = true) => {
+  const handleEditSeries = async (edited: SeriesEntry) => {
     const current = allSeries.find((s) => s.series_slug === edited.series_slug);
     if (!current || current.is_gallery || current.source_type === 'bundled' ||
         (current.is_community && (!user || current.created_by_uid !== user.uid))) {
@@ -3999,7 +4003,7 @@ export default function App() {
     };
     if (account) {
       if (!user || !profileReady || user.uid !== activeProfileId) throw new Error('Account unavailable');
-      await editComicDetails(user.uid, details, syncPublic);
+      await editComicDetails(user.uid, details);
       if (hydratedProfileIdRef.current !== activeProfileId) return;
     } else if (!local) {
       throw new Error('Missing submission');
@@ -4030,25 +4034,36 @@ export default function App() {
     }
     if (account) {
       setCloudSeries(update);
-      if (syncPublic) setCommunitySeries(update);
+      setCommunitySeries(update);
     }
   };
 
   const handleRetagLibrary = useCallback(async () => {
-    const savedSlugs = new Set([
-      ...customSeries.map((series) => series.series_slug),
-      ...cloudSeries.map((series) => series.series_slug),
-    ]);
-    const targets = allSeries.filter((series) => savedSlugs.has(series.series_slug) && !series.is_gallery &&
-      (!series.is_community || series.created_by_uid === activeProfileId));
+    const accountSlugs = new Set(cloudSeries.map((series) => series.series_slug));
+    const localSlugs = new Set(customSeries.map((series) => series.series_slug));
+    const targets = allSeries.filter((series) => (accountSlugs.has(series.series_slug) || localSlugs.has(series.series_slug)) &&
+      !series.is_gallery && !series.is_community);
     for (const series of targets) {
-      const chapters = await getCachedChaptersForSeries(series.series_slug, activeProfileId);
-      if (activeSeries?.series_slug === series.series_slug && chapterData && !chapters.some((chapter) => chapter.chapter_id === chapterData.chapter_id)) chapters.push(chapterData);
-      const prepared = await backgroundUploadTagging(series, chapters);
+      const slug = series.series_slug;
+      const chapters = await getCachedChaptersForSeries(slug, activeProfileId);
+      if (activeSeries?.series_slug === slug && chapterData && !chapters.some((chapter) => chapter.chapter_id === chapterData.chapter_id)) chapters.push(chapterData);
+      const { inferred } = await backgroundUploadTagging(series, chapters);
       if (hydratedProfileIdRef.current !== activeProfileId) return;
-      await handleEditSeries(withComicDetails(series, series, chapters, prepared), false);
+      const merge = (items: SeriesEntry[]) => items.map((item) =>
+        item.series_slug === slug && item.english_title === series.english_title
+          ? { ...item, ...mergeInferredTagFields(item, inferred) }
+          : item
+      );
+      if (accountSlugs.has(slug)) {
+        if (!user || !profileReady || user.uid !== activeProfileId) continue;
+        const saved = await retagAccountComic(user.uid, slug, series.english_title, inferred);
+        if (hydratedProfileIdRef.current !== activeProfileId) return;
+        if (!saved) continue;
+        setCloudSeries(merge);
+      }
+      if (localSlugs.has(slug)) setCustomSeries(merge);
     }
-  }, [activeProfileId, activeSeries, allSeries, chapterData, cloudSeries, customSeries, handleEditSeries]);
+  }, [activeProfileId, activeSeries, allSeries, chapterData, cloudSeries, customSeries, profileReady, user]);
 
   const handleDeleteComic = useCallback(
     async (slug: string) => {
@@ -4143,6 +4158,7 @@ export default function App() {
     setCustomChaptersBySeries({});
     setLocalIslandItems([]);
     setLocalBookmarks([]);
+    setLibraryDataVersion((version) => version + 1);
     if (!user) {
       setSettings({ ...DEFAULT_SETTINGS });
       setLocalProgressMap({});
@@ -5021,7 +5037,7 @@ export default function App() {
           >
             {STORE_BUILD ? (
               <StoreLibraryView
-                key={activeProfileId}
+                key={libraryProfileKey}
                 profileId={activeProfileId}
                 signedOut={authReady && !user}
                 linkComics={linkComicsInAccount}
@@ -5037,7 +5053,7 @@ export default function App() {
               />
             ) : (
             <MangaGalleryView
-              key={activeProfileId}
+              key={libraryProfileKey}
               profileId={activeProfileId}
               user={user}
               isAdmin={isAdmin}
@@ -5301,7 +5317,11 @@ export default function App() {
                       onClick={() => {
                         const summary = allChapterSummaries.find((item) => item.chapter_id === currentChapterId);
                         if (!summary) return;
-                        setRelinkTarget({ title: relinkTitle(manifest, activeSeries), chapterNumber: summary.chapter_number });
+                        setRelinkTarget({
+                          title: relinkTitle(manifest, activeSeries),
+                          chapterNumber: summary.chapter_number,
+                          volume: chapterVolume(summary.chapter_id),
+                        });
                         setIsUploadModalOpen(true);
                       }}
                     >
@@ -5717,7 +5737,7 @@ export default function App() {
           <UploadPipelineModal
             initialMode={uploadMode}
             isSignedIn={Boolean(user && profileReady)}
-            ownSlugs={cloudSeries.map((s) => s.series_slug)}
+            ownSeries={cloudSeries}
             readerLanguage={settings.readerLanguage}
             onSignIn={() => void handleGoogleSignIn()}
             onOpenPipelineGuide={() => {

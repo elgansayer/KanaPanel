@@ -58,7 +58,7 @@ import {
   sanitizeSettings,
 } from '../utils/readerState';
 import { savedLanguage, UNKNOWN_LANGUAGE } from '../utils/languages';
-import { cleanTags, publicTagCodes, restoreUserTagFields, serializeUserTagFields } from '../utils/comicTags';
+import { cleanTags, mergeInferredTagFields, publicTagCodes, restoreUserTagFields, serializeUserTagFields } from '../utils/comicTags';
 import { buildCommunitySeriesId } from '../utils/pdfUploadHelper';
 import { buildCommunityReportId } from '../utils/moderationHelper';
 
@@ -176,7 +176,7 @@ function listingFields(series: SeriesEntry, includeCustomTags = true) {
 }
 
 /** A submission and its public copy must change together, even when only one was loaded in the gallery. */
-export async function editComicDetails(uid: string, series: SeriesEntry, syncPublic = true) {
+export async function editComicDetails(uid: string, series: SeriesEntry) {
   const slug = series.account_slug ?? series.series_slug;
   const publicId = series.is_community ? series.series_slug : buildCommunitySeriesId(uid, slug);
   const privateRef = doc(db, 'users', uid, 'series', slug);
@@ -191,7 +191,7 @@ export async function editComicDetails(uid: string, series: SeriesEntry, syncPub
     updatedAt: serverTimestamp(),
   };
   await runTransaction(db, async (transaction) => {
-    const [personal, shared] = await Promise.all([transaction.get(privateRef), syncPublic ? transaction.get(publicRef) : null]);
+    const [personal, shared] = await Promise.all([transaction.get(privateRef), transaction.get(publicRef)]);
     const hasShare = shared?.exists() && shared.data().ownerId === uid && shared.data().seriesSlug === slug;
     if (series.is_community ? !hasShare : !personal.exists()) throw new Error('Missing submission');
     if (personal.exists()) transaction.update(privateRef, { ...fields, tagSuggestions: publicTagCodes(series.tag_suggestions) });
@@ -204,6 +204,33 @@ export async function editComicDetails(uid: string, series: SeriesEntry, syncPub
       sourcePublisher: series.source_publisher ?? '',
       updatedAt: serverTimestamp(),
     });
+  });
+}
+
+/** Retag the private account copy without overwriting concurrent edits or publishing personal data. */
+export async function retagAccountComic(
+  uid: string,
+  slug: string,
+  titleAtStart: string,
+  inferred: Parameters<typeof mergeInferredTagFields>[1],
+) {
+  const ref = doc(db, 'users', uid, 'series', slug);
+  return runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    if (!snapshot.exists()) return false;
+    const previous = snapshot.data();
+    if (previous.englishTitle !== titleAtStart) return false;
+    const saved = { ...restoreUserTagFields(previous), tag_suggestions: cleanTags(previous.tagSuggestions) };
+    const tags = mergeInferredTagFields(saved, inferred);
+    if (JSON.stringify(tags.tags) !== JSON.stringify(saved.tags) ||
+        JSON.stringify(tags.tag_suggestions) !== JSON.stringify(saved.tag_suggestions)) {
+      transaction.update(ref, {
+        ...serializeUserTagFields(tags.tags, tags.removed_tags),
+        tagSuggestions: publicTagCodes(tags.tag_suggestions),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return true;
   });
 }
 

@@ -68,6 +68,17 @@ export function mergeAutoTags(existing: unknown, confident: unknown, removed: un
   return [...new Set([...cleanTags(existing), ...cleanTags(confident).filter((tag) => !dismissed.has(tag))])];
 }
 
+type ComicTagFields = Pick<SeriesEntry, 'tags' | 'tag_suggestions' | 'removed_tags'>;
+
+/** Merge new evidence into the reader's latest choices without revisiting dismissals. */
+export function mergeInferredTagFields(saved: ComicTagFields, inferred: { applied: string[]; suggestions: string[] }) {
+  const removed_tags = cleanTags(saved.removed_tags);
+  const tags = mergeAutoTags(saved.tags, inferred.applied, removed_tags);
+  const tag_suggestions = cleanTags([...(saved.tag_suggestions ?? []), ...inferred.suggestions])
+    .filter((tag) => !tags.includes(tag) && !removed_tags.includes(tag));
+  return { tags, tag_suggestions, removed_tags };
+}
+
 /** Remember tags the reader removed or left unchecked during review. */
 export function editTagCorrections(
   series: Pick<SeriesEntry, 'tags' | 'tag_suggestions' | 'removed_tags'>,
@@ -261,8 +272,18 @@ type TaggingLine = Pick<ChapterData['panels'][number]['dialogues'][number], 'ori
   vertical?: boolean;
   hasRomanisation?: boolean;
   hasTranslation?: boolean;
+  hasFurigana?: boolean;
+  tokens?: ChapterData['panels'][number]['dialogues'][number]['tokens'];
 };
-type TaggingChapter = Pick<ChapterData, 'chapter_id' | 'tag_suggestions' | 'tag_confidence'> & {
+
+export function hasFuriganaForTagging(line: TaggingLine): boolean {
+  if (line.lang && cleanLanguage(line.lang) !== JAPANESE) return false;
+  return Boolean(line.hasFurigana || line.tokens?.some((token) =>
+    token.surface && line.original_jp?.includes(token.surface) && rubyReading(token.surface, token.kana)
+  ));
+}
+
+type TaggingChapter = Pick<ChapterData, 'chapter_id' | 'tag_suggestions' | 'tag_confidence' | 'panel_order'> & {
   panels: readonly { dialogues: readonly TaggingLine[] }[];
 };
 

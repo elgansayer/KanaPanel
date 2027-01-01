@@ -59,6 +59,7 @@ import {
   naturalCompareFilenames,
   sanitizeAttributionUrl,
 } from './src/utils/pdfUploadHelper.ts';
+import { chapterVolume, uploadChapterId, validVolume } from './src/utils/uploadSuggestions.ts';
 import {
   renderAccountDeletionHtml,
   renderNotFoundHtml,
@@ -636,6 +637,8 @@ function sortRawChaptersInOrder<T extends Record<string, unknown>>(chapters: T[]
   return [...chapters].sort((a, b) => {
     const idA = typeof a.chapter_id === 'string' ? a.chapter_id : '';
     const idB = typeof b.chapter_id === 'string' ? b.chapter_id : '';
+    const volumeOrder = (chapterVolume(idA) ?? 0) - (chapterVolume(idB) ?? 0);
+    if (volumeOrder) return volumeOrder;
     const numA =
       typeof a.chapter_number === 'number' && Number.isFinite(a.chapter_number)
         ? a.chapter_number
@@ -3068,6 +3071,9 @@ async function startServer() {
   });
 
   // 7. Upload Local Python Pipeline Output Folder (UNLIMITED & FREE for signed-in users; 0 AI credits used)
+  const activeComicUploads = new Set<string>();
+  const replacementError = 'You already have this comic. This adds the chapters to it, and replaces chapters that have the same number. Press the button again to go on.';
+  const normalizedUploadChapterId = (value: string) => value.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
   const upload = multer({
     storage: uploadTempDiskStorage(),
     limits: {
@@ -3201,22 +3207,46 @@ async function startServer() {
       const uploadLocation = uploadStore.locate(verifiedUser.uid, seriesSlug);
       const seriesUploadDir = uploadStore.dirOf(uploadLocation);
       const seriesUploadUrl = uploadStore.urlOf(uploadLocation);
-      fs.mkdirSync(seriesUploadDir, { recursive: true });
-      await uploadStore.noteUploader(verifiedUser.uid, verifiedUser.email);
-
+      if (activeComicUploads.has(seriesUploadDir)) {
+        res.status(409).json({ code: 'UPLOAD_BUSY', error: 'Uploading...' });
+        return;
+      }
+      activeComicUploads.add(seriesUploadDir);
+      try {
+      const chapterIds = [...chapterFiles.values()].map((chapter) => normalizedUploadChapterId(String(chapter.chapter_id)));
+      if (!chapterIds.length) {
+        res.status(400).json({
+          error: 'No valid chapter data.json files found in the uploaded folder. Run process.py first, then upload the data/processed/<series_slug> folder.',
+        });
+        return;
+      }
+      if (chapterIds.some((id) => !id) || new Set(chapterIds).size !== chapterIds.length) {
+        res.status(400).json({ code: 'DUPLICATE_FILES', error: 'Fix the missing or duplicate pages before adding this comic.' });
+        return;
+      }
+      if (body.replaceChapters !== 'true' && chapterIds.some((id) => fs.existsSync(path.join(seriesUploadDir, id, 'data.json')))) {
+        res.status(409).json({ code: 'CHAPTER_EXISTS', error: replacementError });
+        return;
+      }
+      const manifestPath = path.join(seriesUploadDir, 'manifest.json');
+      let previous: { chapters?: Record<string, unknown>[]; cover_image_url?: string } = {};
+      try {
+        previous = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
+      } catch {
+        // A new comic has no manifest yet.
+      }
       const savedImageMap = new Map<string, string>();
       const parsedChapters: Array<Record<string, unknown>> = [];
       let firstImageUrl = '';
       let coverUploadUrl = '';
 
-      for (let i = 0; i < uploadedFiles.length; i += 1) {
-        const file = uploadedFiles[i];
+      const pathsToSave = uploadedFiles.flatMap((_file, i) => {
         const relRaw = relativePathOf(i);
         const ext = path.extname(relRaw).toLowerCase();
-        if (!ALLOWED_UPLOAD_EXTS.has(ext)) continue;
+        if (!ALLOWED_UPLOAD_EXTS.has(ext) || (ext === '.json' && !chapterFiles.has(i))) return [];
 
         const segments = segmentsOf(relRaw);
-        if (segments.length === 0) continue;
+        if (segments.length === 0) return [];
 
         const chapterSegIdx = segments.findIndex((s) => /^chapter_\d+/i.test(s));
         const cleanRel =
@@ -3224,16 +3254,33 @@ async function startServer() {
             ? segments.slice(chapterSegIdx).join('/')
             : segments[segments.length - 1];
 
+        return [{ i, cleanRel, ext }];
+      });
+      if (new Set(pathsToSave.map(({ cleanRel }) => cleanRel)).size !== pathsToSave.length) {
+        res.status(400).json({ code: 'DUPLICATE_FILES', error: 'Fix the missing or duplicate pages before adding this comic.' });
+        return;
+      }
+      if (pathsToSave.some(({ cleanRel, ext }) => {
+        if (ext === '.json' || !fs.existsSync(path.join(seriesUploadDir, cleanRel))) return false;
+        const chapterId = cleanRel.split('/')[0];
+        return body.replaceChapters !== 'true' || !chapterIds.includes(chapterId);
+      })) {
+        res.status(400).json({ code: 'DUPLICATE_FILES', error: 'Fix the missing or duplicate pages before adding this comic.' });
+        return;
+      }
+
+      fs.mkdirSync(seriesUploadDir, { recursive: true });
+      await uploadStore.noteUploader(verifiedUser.uid, verifiedUser.email);
+      for (const { i, cleanRel, ext } of pathsToSave) {
         const destPath = path.resolve(seriesUploadDir, cleanRel);
         if (!destPath.startsWith(seriesUploadDir + path.sep)) continue;
-
         fs.mkdirSync(path.dirname(destPath), { recursive: true });
 
         if (ext === '.json') {
           const parsed = chapterFiles.get(i);
           if (parsed) parsedChapters.push({ ...parsed, __relPath: cleanRel });
         } else {
-          await fs.promises.copyFile(file.path, destPath);
+          await fs.promises.copyFile(uploadedFiles[i].path, destPath);
           const publicUrl = `${seriesUploadUrl}/${cleanRel}`;
           savedImageMap.set(cleanRel, publicUrl);
           savedImageMap.set(path.basename(cleanRel), publicUrl);
@@ -3244,22 +3291,12 @@ async function startServer() {
         }
       }
 
-      if (parsedChapters.length === 0) {
-        res.status(400).json({
-          error:
-            'No valid chapter data.json files found in the uploaded folder. Run process.py first, then upload the data/processed/<series_slug> folder.',
-        });
-        return;
-      }
-
       const chapterSummaries: Array<Record<string, unknown>> = [];
       const fullChapters: Array<Record<string, unknown>> = [];
 
       for (let idx = 0; idx < parsedChapters.length; idx += 1) {
         const ch = parsedChapters[idx];
-        const chapterId = String(ch.chapter_id || `chapter_${String(idx + 1).padStart(4, '0')}`)
-          .replace(/[^a-zA-Z0-9_-]/g, '_')
-          .slice(0, 80);
+        const chapterId = normalizedUploadChapterId(String(ch.chapter_id));
         const chapterNumber =
           typeof ch.chapter_number === 'number' && Number.isFinite(ch.chapter_number)
             ? ch.chapter_number
@@ -3325,10 +3362,14 @@ async function startServer() {
         fullChapters.push({ ...cleanChapterData, data_url: dataUrl, has_spaced_kana: true });
       }
 
-      const sortedSummaries = sortRawChaptersInOrder(chapterSummaries);
+      const incomingIds = new Set(chapterSummaries.map((chapter) => chapter.chapter_id));
+      const sortedSummaries = sortRawChaptersInOrder([
+        ...(Array.isArray(previous?.chapters) ? previous.chapters.filter((chapter) => !incomingIds.has(chapter?.chapter_id)) : []),
+        ...chapterSummaries,
+      ]);
       const sortedFullChapters = sortRawChaptersInOrder(fullChapters);
 
-      const coverImageUrl = coverUploadUrl || firstImageUrl;
+      const coverImageUrl = coverUploadUrl || (typeof previous?.cover_image_url === 'string' && previous.cover_image_url) || firstImageUrl;
       const manifest = {
         series_slug: seriesSlug,
         english_title: englishTitle,
@@ -3341,7 +3382,7 @@ async function startServer() {
       };
 
       fs.writeFileSync(
-        path.join(seriesUploadDir, 'manifest.json'),
+        manifestPath,
         JSON.stringify(manifest, null, 2),
         'utf-8'
       );
@@ -3355,6 +3396,9 @@ async function startServer() {
         manifest,
         chapters: sortedFullChapters,
       });
+      } finally {
+        activeComicUploads.delete(seriesUploadDir);
+      }
     }, upload.array('files', 250))
   );
 
@@ -3439,6 +3483,7 @@ async function startServer() {
         typeof body.chapterTitle === 'string' && body.chapterTitle.trim()
           ? body.chapterTitle.trim().slice(0, 200)
           : `Chapter ${chapterNumber}`;
+      const volume = validVolume(body.volume);
 
       if (!englishTitle) {
         res.status(400).json({ error: 'Please enter a title.' });
@@ -3481,7 +3526,7 @@ async function startServer() {
         }
       }
 
-      const chapterId = `chapter_${String(chapterNumber).padStart(4, '0')}`;
+      const chapterId = uploadChapterId(chapterNumber, volume);
       const uploadLocation = uploadStore.locate(verifiedUser.uid, seriesSlug);
       const seriesUploadDir = uploadStore.dirOf(uploadLocation);
       const seriesUploadUrl = uploadStore.urlOf(uploadLocation);
@@ -3492,6 +3537,17 @@ async function startServer() {
         res.status(507).json({ error: refusal });
         return;
       }
+
+      if (activeComicUploads.has(seriesUploadDir)) {
+        res.status(409).json({ code: 'UPLOAD_BUSY', error: 'Uploading...' });
+        return;
+      }
+      if (body.replaceChapters !== 'true' && fs.existsSync(path.join(chapterDir, 'data.json'))) {
+        res.status(409).json({ code: 'CHAPTER_EXISTS', error: replacementError });
+        return;
+      }
+      activeComicUploads.add(seriesUploadDir);
+      try {
 
       // One credit per comic, taken before any AI work and returned if it fails. Own keys need none.
       const userIsAdmin = isAdminUser(verifiedUser, ADMIN_EMAILS);
@@ -3750,6 +3806,9 @@ async function startServer() {
         if (tempWorkDir) {
           await fs.promises.rm(tempWorkDir, { recursive: true, force: true }).catch(() => {});
         }
+      }
+      } finally {
+        activeComicUploads.delete(seriesUploadDir);
       }
     }, cloudOcrUpload.array('files', MAX_CLOUD_UPLOAD_PAGES))
   );

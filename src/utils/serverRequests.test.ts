@@ -106,11 +106,13 @@ const post = async (route: string, body: unknown, googleId?: string) => {
   });
   return { status: res.status, body: (await res.json()) as Record<string, any> };
 };
-const upload = (files: Array<[string, unknown]>, googleId?: string) => {
+const upload = (files: Array<[string, unknown]>, googleId?: string, replace?: boolean) => {
   const form = new FormData();
   form.append('seriesSlug', 'my-comic');
+  form.append('relativePaths', JSON.stringify(files.map(([name]) => name)));
+  if (replace !== undefined) form.append('replaceChapters', String(replace));
   for (const [name, data] of files) {
-    form.append('files', new Blob([Buffer.isBuffer(data) ? new Uint8Array(data) : JSON.stringify(data)]), name);
+    form.append('files', new Blob([Buffer.isBuffer(data) ? new Uint8Array(data) : JSON.stringify(data)]), name.split('/').at(-1));
   }
   return post('/api/upload/processed', form, googleId);
 };
@@ -131,6 +133,24 @@ test('requests that used to end the server are refused', async () => {
   assert.equal((await upload([[`${'a'.repeat(300)}.json`, chapter([{}])]])).status, 400);
   assert.equal((await upload([['data.json', chapter([{ image_url: 'https://example.com/a.webp' }])]])).status, 200);
   assert.equal((await fetch(`${site}/api/health`)).status, 200, `the server ended:\n${log}`);
+});
+
+test('volume uploads remain separate and an existing chapter cannot be replaced without confirmation', async () => {
+  const chapter = (volume: number, title: string) => ({
+    chapter_id: `chapter_0001_v000${volume}`, chapter_number: 1, title,
+    panels: [{ image_url: 'https://example.com/a.webp' }],
+  });
+  const save = (value: ReturnType<typeof chapter>, replace?: boolean) => upload([[value.chapter_id + '/data.json', value]], 'volume', replace);
+  const first = await save(chapter(1, 'Original'));
+  assert.equal(first.status, 200);
+  const twoVolumes = await save(chapter(2, 'Second volume'));
+  assert.equal(twoVolumes.status, 200);
+  assert.deepEqual(twoVolumes.body.manifest.chapters.map((item: { title: string }) => item.title), ['Original', 'Second volume']);
+  const refused = await save(chapter(1, 'Accidental replacement'));
+  assert.deepEqual([refused.status, refused.body.code], [409, 'CHAPTER_EXISTS']);
+  const replaced = await save(chapter(1, 'Confirmed replacement'), true);
+  assert.equal(replaced.status, 200);
+  assert.deepEqual(replaced.body.manifest.chapters.map((item: { title: string }) => item.title), ['Confirmed replacement', 'Second volume']);
 });
 
 test('an account of anything but Google is refused', async () => {
@@ -186,6 +206,11 @@ test('a comic is read into the language of the reader', async () => {
   assert.equal(status, 200, JSON.stringify(body));
   const [line] = body.chapters[0].panels[0].dialogues;
   assert.deepEqual([line.original_jp, line.translation_en, line.translations], ['猫', '', { th: 'Thai cat' }]);
+  const chapterPath = body.chapters[0].data_url;
+  const chapterAsset = await fetch(site + chapterPath, { headers: signedIn('thai') });
+  assert.equal(chapterAsset.status, 200);
+  const chapter = await chapterAsset.json();
+  assert.equal('tag_confidence' in chapter || 'tag_suggestions' in chapter, false);
 });
 
 test('lines are translated together, each one only once, and never under another line', async () => {
