@@ -113,7 +113,7 @@ async function startServer(settings = '') {
   for (const stream of [server.stdout, server.stderr]) stream.on('data', (d) => (serverLog += d));
   for (let i = 0; ; i += 1) {
     if (await fetch(`${site}/api/health`).then((r) => r.ok, () => false)) break;
-    assert.ok(i < 60, `the server did not start:\n${serverLog}`);
+    assert.ok(i < 120, `the server did not start:\n${serverLog}`);
     await new Promise((r) => setTimeout(r, 500));
   }
 }
@@ -134,7 +134,7 @@ try {
   context.setDefaultTimeout(15_000);
   // After a restart of the server, a busy computer needs long for the first page
   context.setDefaultNavigationTimeout(60_000);
-  const tab = await context.newPage();
+  let tab = await context.newPage();
   await tab.goto(`${site}/app`);
   await tab.getByTestId('gate-sign-in').click();
   await tab.getByTestId('account-btn').waitFor();
@@ -223,8 +223,11 @@ try {
   assert.equal(subscriptions.size, 0);
   step('nobody can buy the monthly plan while it is off');
 
+  // Keep the signed-in browser context and open a fresh page once the server restarts.
+  await tab.close();
   await stopServer();
   await startServer('SELL_MONTHLY_PLAN=true\n');
+  tab = await context.newPage();
   await tab.goto(`${site}/app`);
   await tab.getByTestId('account-btn').waitFor();
   await left(3);

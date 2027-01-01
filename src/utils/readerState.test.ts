@@ -363,6 +363,9 @@ test('the reader’s language and the page order are kept, and old settings stay
 test('the account accepts every text size and language that the app can save', () => {
   const rules = fs.readFileSync('firestore.rules', 'utf8');
   assert.ok(rules.includes(`s.fontSize <= ${MAX_FONT_SIZE}`));
+  const allowedSettings = /function isValidSettings\(s\)[\s\S]*?s\.keys\(\)\.hasOnly\(\[([\s\S]*?)\]\)/.exec(rules)?.[1];
+  assert.ok(allowedSettings);
+  for (const key of Object.keys(sanitizeSettings({}))) assert.ok(allowedSettings.includes(`'${key}'`), key);
   const pattern = /function isLanguage\([\s\S]*?matches\('([^']+)'\)/.exec(rules)?.[1];
   assert.ok(pattern);
   for (const code of [...Object.values(readerLanguages('en')).flat(), 'und']) assert.match(code, new RegExp(pattern), code);
@@ -390,4 +393,11 @@ test('legacy reading size is preserved once, then independent of translation and
   assert.equal(translationPx(changed), translationPx(previous));
   assert.deepEqual(sanitizeSettings(JSON.parse(JSON.stringify(changed))), changed);
   assert.equal(sanitizeSettings({ ...changed, fontSize: 75, translationScale: 2 }).pronunciationSize, 25);
+});
+
+test('word boundary settings retain each display option', () => {
+  for (const wordBoundaries of ['off', 'alternate', 'colour', 'underline']) {
+    assert.equal(sanitizeSettings({ wordBoundaries }).wordBoundaries, wordBoundaries);
+  }
+  assert.equal(sanitizeSettings({ wordBoundaries: 'unknown' }).wordBoundaries, 'off');
 });

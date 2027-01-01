@@ -2,6 +2,7 @@ import type { User } from 'firebase/auth';
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   documentId,
   getCountFromServer,
@@ -25,6 +26,7 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { deleteAiReportsOf } from './aiReports';
+import { cleanDictionaryAttribution } from '../utils/dictionary';
 import type {
   ChapterData,
   ChapterSummary,
@@ -58,7 +60,7 @@ import {
   sanitizeSettings,
 } from '../utils/readerState';
 import { savedLanguage, UNKNOWN_LANGUAGE } from '../utils/languages';
-import { cleanTags } from '../utils/comicTags';
+import { cleanTags, restoreUserTagFields, serializeUserTagFields } from '../utils/comicTags';
 import { buildCommunitySeriesId } from '../utils/pdfUploadHelper';
 import { buildCommunityReportId } from '../utils/moderationHelper';
 
@@ -107,6 +109,7 @@ function safeUrl(val: string | undefined, maxLen: number): string {
 
 function mapIslandDoc(d: QueryDocumentSnapshot<DocumentData>): LanguageIslandItem {
   const data = d.data();
+  const dictionary = data.kind === 'word' && cleanDictionaryAttribution(data.dictionary);
   return {
     id: String(data.id ?? d.id),
     kind: data.kind === 'sentence' ? 'sentence' : 'word',
@@ -115,6 +118,7 @@ function mapIslandDoc(d: QueryDocumentSnapshot<DocumentData>): LanguageIslandIte
     romaji: String(data.romaji ?? ''),
     translation: String(data.translation ?? ''),
     ...islandLanguages(data.lang, data.translationLang),
+    ...(dictionary && { dictionary }),
     seriesTitle: String(data.seriesTitle ?? ''),
     chapterTitle: String(data.chapterTitle ?? ''),
     savedAt: typeof data.savedAt === 'number' ? data.savedAt : Date.now(),
@@ -155,18 +159,20 @@ function mapProgressDoc(d: QueryDocumentSnapshot<DocumentData> | { id: string; d
   };
 }
 
-function comicDetails(data: DocumentData) {
+function comicDetails(data: DocumentData, includeCustomTags = true) {
+  const privateTags = restoreUserTagFields(data);
   return {
-    tags: data.tags && cleanTags(data.tags),
+    tags: data.tags && (includeCustomTags ? privateTags.tags : cleanTags(data.tags)),
     description: typeof data.description === 'string' ? data.description : undefined,
     collection: typeof data.collection === 'string' ? data.collection : undefined,
     collection_order: typeof data.collectionOrder === 'number' ? data.collectionOrder : undefined,
+    removed_tags: includeCustomTags ? privateTags.removed_tags : cleanTags(data.tagCorrections),
   };
 }
 
-function listingFields(series: SeriesEntry) {
+function listingFields(series: SeriesEntry, includeCustomTags = true) {
   return {
-    tags: cleanTags(series.tags),
+    ...(includeCustomTags ? serializeUserTagFields(series.tags, series.removed_tags) : { tags: cleanTags(series.tags).filter((tag) => !tag.startsWith('custom:') && !tag.startsWith('language:')) }),
     description: series.description?.trim() ?? '',
     collection: series.collection?.trim() ?? '',
     collectionOrder: series.collection_order ?? null,
@@ -192,8 +198,16 @@ export async function editComicDetails(uid: string, series: SeriesEntry) {
     const [personal, shared] = await Promise.all([transaction.get(privateRef), transaction.get(publicRef)]);
     const hasShare = shared.exists() && shared.data().ownerId === uid && shared.data().seriesSlug === slug;
     if (series.is_community ? !hasShare : !personal.exists()) throw new Error('Missing submission');
-    if (personal.exists()) transaction.update(privateRef, { ...fields, tagSuggestions: cleanTags(series.tag_suggestions) });
-    if (hasShare) transaction.update(publicRef, fields);
+    if (personal.exists()) transaction.update(privateRef, { ...fields, tagSuggestions: cleanTags(series.tag_suggestions).filter((tag) => !tag.startsWith('custom:') && !tag.startsWith('language:')) });
+    if (hasShare) transaction.update(publicRef, {
+      ...listingFields(series, false),
+      englishTitle: series.english_title,
+      japaneseTitle: series.series_title,
+      titleKana: series.series_title_kana,
+      originalAuthor: series.original_author ?? '',
+      sourcePublisher: series.source_publisher ?? '',
+      updatedAt: serverTimestamp(),
+    });
   });
 }
 
@@ -227,7 +241,7 @@ function mapUserSeriesDoc(d: QueryDocumentSnapshot<DocumentData>): SeriesEntry {
 function mapCommunitySeriesDoc(d: QueryDocumentSnapshot<DocumentData>): SeriesEntry {
   const data = d.data();
   return {
-    ...comicDetails(data),
+    ...comicDetails(data, false),
     account_slug: data.seriesSlug,
     series_slug: String(data.seriesId ?? d.id),
     english_title: String(data.englishTitle ?? data.japaneseTitle ?? d.id),
@@ -529,6 +543,7 @@ export async function upsertCloudIslandItem(
   const path = `users/${uid}/island/${id}`;
   const ref = doc(db, 'users', uid, 'island', id);
   const savedAt = item.savedAt ?? Date.now();
+  const dictionary = item.kind === 'word' && cleanDictionaryAttribution(item.dictionary);
   const normalized: LanguageIslandItem = {
     id,
     kind: item.kind,
@@ -537,6 +552,7 @@ export async function upsertCloudIslandItem(
     romaji: item.romaji.slice(0, 800),
     translation: item.translation.slice(0, 800),
     ...islandLanguages(item.lang, item.translationLang),
+    ...(dictionary && { dictionary }),
     seriesTitle: item.seriesTitle.slice(0, 200),
     chapterTitle: item.chapterTitle.slice(0, 200),
     savedAt,
@@ -553,6 +569,7 @@ export async function upsertCloudIslandItem(
       originalJp: normalized.originalJp,
       romaji: normalized.romaji,
       translation: normalized.translation,
+      dictionary: normalized.dictionary ?? deleteField(),
       ...languages,
       seriesTitle: normalized.seriesTitle,
       chapterTitle: normalized.chapterTitle,
@@ -567,6 +584,7 @@ export async function upsertCloudIslandItem(
       originalJp: normalized.originalJp,
       romaji: normalized.romaji,
       translation: normalized.translation,
+      ...(normalized.dictionary && { dictionary: normalized.dictionary }),
       ...languages,
       seriesTitle: normalized.seriesTitle,
       chapterTitle: normalized.chapterTitle,
@@ -1126,7 +1144,8 @@ export async function publishUserSeriesAndChaptersAtomic(
                 originalAuthor: cleanAuthor,
                 sourcePublisher: cleanPublisher,
                 sourceAttribution: cleanAttribution,
-                ...(series.tag_suggestions?.length && { tagSuggestions: cleanTags(series.tag_suggestions) }),
+                ...listingFields(series),
+                tagSuggestions: cleanTags(series.tag_suggestions).filter((tag) => !tag.startsWith('custom:') && !tag.startsWith('language:')),
                 // Pages that were not read say nothing about the comic's language
                 ...(series.language && series.language !== UNKNOWN_LANGUAGE && { language: series.language }),
                 updatedAt: serverTimestamp(),
@@ -1149,7 +1168,7 @@ export async function publishUserSeriesAndChaptersAtomic(
                 originalAuthor: cleanAuthor,
                 sourcePublisher: cleanPublisher,
                 sourceAttribution: cleanAttribution,
-                ...(series.tag_suggestions?.length && { tagSuggestions: cleanTags(series.tag_suggestions) }),
+                tagSuggestions: cleanTags(series.tag_suggestions).filter((tag) => !tag.startsWith('custom:') && !tag.startsWith('language:')),
                 ...(series.language && { language: series.language }),
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp(),
@@ -1473,6 +1492,7 @@ export async function publishCommunitySeriesAndChaptersAtomic(
             originalAuthor: cleanAuthor,
             sourcePublisher: cleanPublisher,
             sourceAttribution: cleanAttribution,
+            ...listingFields(series, false),
             // Pages that were not read say nothing about the comic's language
             ...(series.language && series.language !== UNKNOWN_LANGUAGE && { language: series.language }),
             manifestUrl: safeUrl(series.manifest_url, 500),
@@ -1483,7 +1503,7 @@ export async function publishCommunitySeriesAndChaptersAtomic(
         } else {
           batch.set(seriesRef, {
             seriesId: communityId,
-            ...(series.tags && listingFields(series)),
+            ...(series.tags && listingFields(series, false)),
             seriesSlug: series.series_slug,
             ownerId: uid,
             uploaderName,
