@@ -65,6 +65,113 @@ async function galleryAuth(gallery) {
   return { uid, authorization };
 }
 
+async function checkPersistedSession() {
+  const { tab, gallery } = await open('renew-session');
+  const { uid } = await galleryAuth(gallery);
+  const tokenRefresh = (url) => url.pathname.endsWith('/securetoken.googleapis.com/v1/token');
+  await tab.route(tokenRefresh, (route) => route.abort('internetdisconnected'));
+  await tab.evaluate(async () => {
+    const { auth } = await import('/src/firebase.ts');
+    const user = auth.currentUser;
+    user.stsTokenManager.expirationTime = Date.now() - 60_000;
+    await auth.updateCurrentUser(user);
+    localStorage.removeItem('kanapanel.session.v1');
+  });
+  let unauthenticatedSessions = 0;
+  tab.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/session' && request.method() === 'POST' && !request.headers().authorization) {
+      unauthenticatedSessions++;
+    }
+  });
+  const refresh = tab.waitForRequest((request) => tokenRefresh(new URL(request.url())));
+  await tab.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
+  await refresh;
+  await tab.getByTestId('account-btn').or(tab.getByTestId('gate-sign-in')).waitFor();
+  assert.equal(await tab.getByTestId('account-btn').count(), 1, 'a temporary token refresh failure preserves the signed-in reader');
+  assert.equal(unauthenticatedSessions, 0, 'the reader never starts a session without their token');
+  await tab.unroute(tokenRefresh);
+
+  const renewed = tab.waitForResponse((response) =>
+    new URL(response.url()).pathname === '/api/session' && response.request().method() === 'POST' && response.status() === 200);
+  await tab.evaluate(() => window.dispatchEvent(new Event('online')));
+  await renewed;
+  await tab.reload({ waitUntil: 'domcontentloaded' });
+  await tab.getByTestId('open-upload-pipeline-btn').waitFor();
+  const rememberedUid = await tab.evaluate(async () => (await import('/src/firebase.ts')).auth.currentUser.uid);
+  assert.equal(rememberedUid, uid, 'the same authenticated account survives a direct address and reload');
+  await tab.context().close();
+}
+
+async function checkDelayedSession(switchAccount) {
+  const context = await browser.newContext({ serviceWorkers: 'block', locale: 'en-GB' });
+  const name = switchAccount ? 'share-delayed-switch' : 'share-delayed-sign-out';
+  await context.addInitScript((reader) => localStorage.setItem('test_reader', reader), name);
+  const prepared = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const delivered = Promise.withResolvers();
+  let firstSession = true;
+  await context.route(`${site}/api/session`, async (route) => {
+    if (route.request().method() !== 'POST' || !firstSession) return route.continue();
+    firstSession = false;
+    try {
+      // Hold the verified response before Chromium can apply its cookie.
+      const authorization = await route.request().headerValue('authorization');
+      const response = await fetch(`${site}/api/session`, { method: 'POST', headers: { authorization } });
+      assert.equal(response.status, 200);
+      prepared.resolve();
+      await release.promise;
+      await route.fulfill({
+        status: response.status, headers: Object.fromEntries(response.headers), body: await response.text(),
+      }).catch(() => {}); // Changing accounts may have cancelled this response.
+    } catch (error) {
+      prepared.reject(error);
+      await route.abort().catch(() => {});
+    } finally {
+      delivered.resolve();
+    }
+  });
+  const tab = await context.newPage();
+  const cookie = async () => (await context.cookies(site)).find(({ name }) => name === 'kanapanel_session')?.value;
+  let timeout;
+  let nextCookie;
+  try {
+    await tab.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
+    await Promise.all([
+      tab.getByTestId('gate-sign-in').click(),
+      Promise.race([prepared.promise, new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error('The first browser session was never requested')), 20_000);
+      })]),
+    ]);
+    await tab.evaluate(async ({ name, switchAccount }) => {
+      const { signOutUser, signInWithGoogle } = await import('/src/firebase.ts');
+      if (switchAccount) {
+        localStorage.setItem('test_reader', name + '-other');
+        await signInWithGoogle();
+      } else {
+        await signOutUser();
+      }
+    }, { name, switchAccount });
+    if (switchAccount) {
+      await tab.getByTestId('account-btn').waitFor();
+      nextCookie = await cookie();
+      assert.ok(nextCookie, 'the new account has its own session cookie');
+    } else {
+      await tab.getByTestId('gate-sign-in').waitFor();
+    }
+  } finally {
+    clearTimeout(timeout);
+    release.resolve();
+  }
+  await delivered.promise;
+  if (switchAccount) {
+    assert.ok((await cookie()) === nextCookie, 'a late response cannot replace the new account’s cookie');
+  } else {
+    assert.equal(await tab.evaluate(() => fetch('/data/processed/library.json', { cache: 'no-store' }).then(({ status }) => status)), 401,
+      'a late response cannot reopen the library after sign-out');
+  }
+  await context.close();
+}
+
 async function checkPageSettings({ uid, authorization }) {
   const save = (pageLayout, pageFit) => fetch(`${documents}:commit`, {
     method: 'POST',
@@ -161,6 +268,11 @@ try {
   const otherAuth = await galleryAuth(otherGallery);
   await checkPageSettings(writerAuth);
   step('a new account saves supported page settings and rejects invalid values');
+  await checkPersistedSession();
+  step('a failed token refresh keeps the bound account and the session renews when the connection returns');
+  await checkDelayedSession(false);
+  await checkDelayedSession(true);
+  step('late session responses do not restore access after sign-out or replace a newer account’s cookie');
 
   // The bundled gallery is visible before the signed-in profile and published stories load.
   const [gallery] = await Promise.all([

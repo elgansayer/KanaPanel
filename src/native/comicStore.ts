@@ -20,6 +20,7 @@ import {
 import { DEVICE_PREFIX, resolveAppFileUrl, setDeviceBase } from './devicePaths';
 import { isBrowserComicFile, readBrowserComicFile } from './browserComicFiles';
 import {
+  findFreeComicSlug,
   findProfileComics,
   moveProfileComics,
   readManifest,
@@ -146,6 +147,12 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
 /** The comics that are saved on this device for a profile. */
 export function findDeviceComics(profileId: string): Promise<FoundComics> {
   return inTurn(() => findProfileComics(disk, profileId));
+}
+
+export function findFreeDeviceComicSlug(
+  profileId: string, base: string, occupied: ReadonlySet<string>, signal?: AbortSignal,
+): Promise<string> {
+  return inTurn(() => findFreeComicSlug(disk, profileId, base, occupied, signal));
 }
 
 /** Searches only chapter files in this profile's app-private storage. No query or comic text leaves the device. */

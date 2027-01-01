@@ -15,11 +15,27 @@ const row = {
   forms: [{ form: 'こま', tags: ['hiragana'] }],
   senses: [{ glosses: ['a spinning top'] }],
 };
+const examples = [
+  { source: 'en', lang: 'en', sentence: 'The books are here.', query: 'books', word: 'book', gloss: 'a work with pages', tag: 'plural' },
+  { source: 'zh-Hant', lang: 'zh', sentence: '我愛電腦。', query: '電腦', word: '电脑', gloss: 'computer', tag: 'traditional' },
+  { source: 'ko', lang: 'ko', sentence: '나는 먹었다.', query: '먹었다', word: '먹다', gloss: 'to eat', tag: 'past' },
+  { source: 'th', lang: 'th', sentence: 'ฉันรักแมว', query: 'แมว', word: 'แมว', gloss: 'cat' },
+  { source: 'ar', lang: 'ar', sentence: 'أقرأ كتاب.', query: 'كتاب', word: 'كِتَاب', gloss: 'book' },
+];
 
 fs.mkdirSync('data/processed', { recursive: true });
 fs.writeFileSync('data/processed/library.json', JSON.stringify({ default_series: '', series: [] }));
-fs.writeFileSync('data/dictionary-test.jsonl', JSON.stringify(row) + '\n');
-execFileSync('node_modules/.bin/tsx', ['scripts/build-dictionaries.ts', date, 'data/dictionary-test.jsonl', 'data/dictionaries', 'ja']);
+const rows = [row, ...examples.map(({ lang, word, gloss, query, tag }) => ({
+  lang_code: lang,
+  word,
+  senses: [{ glosses: [gloss] }],
+  ...(tag && { forms: [{ form: query, tags: [tag] }] }),
+}))];
+fs.writeFileSync('data/dictionary-test.jsonl', rows.map((entry) => JSON.stringify(entry)).join('\n') + '\n');
+execFileSync('node_modules/.bin/tsx', [
+  'scripts/build-dictionaries.ts', date, 'data/dictionary-test.jsonl', 'data/dictionaries',
+  ...rows.map((entry) => entry.lang_code),
+]);
 fs.writeFileSync('data/dictionary-test-fr.jsonl', JSON.stringify({
   ...row, senses: [{ glosses: ['un jouet qui tourne'] }],
 }) + '\n');
@@ -86,10 +102,43 @@ try {
     };
   });
   assert.equal(online.definition.translation, 'a spinning top');
+  assert.deepEqual(online.definition.dictionary, { snapshot: date, words: ['独楽'] });
   assert.equal(online.cached, 'DICTIONARY');
   assert.equal(online.installed, true);
+
+  const onlineExamples = await page.evaluate(async (examples) => {
+    const { getFirebaseAuthHeaders } = await import('/src/firebase.ts');
+    const { lineWords } = await import('/src/utils/comicLine.ts');
+    const { installDictionary, installedDictionary } = await import('/src/utils/dictionaryClient.ts');
+    const headers = await getFirebaseAuthHeaders();
+    const results = [];
+    for (const { source, sentence, query } of examples) {
+      const token = lineWords({ lang: source, original_jp: sentence, spaced_kana: '', speaker_id: 'A' })
+        .find((word) => word.surface === query);
+      if (!token) throw new Error(`Could not find "${query}" in "${sentence}"`);
+      const lookup = { word: token.kana, written: token.surface, source, target: 'en' };
+      const response = await fetch('/api/translate/word', {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify(lookup),
+      });
+      await installDictionary(source);
+      results.push({
+        lookup, definition: await response.json(), cached: response.headers.get('X-Cache'),
+        installed: await installedDictionary(source),
+      });
+    }
+    return results;
+  }, examples);
+  for (const [index, { source, word, gloss }] of examples.entries()) {
+    const result = onlineExamples[index];
+    assert.equal(result.definition.translation, gloss, source);
+    assert.deepEqual(result.definition.dictionary, { snapshot: date, words: [word] }, source);
+    assert.equal(result.cached, 'DICTIONARY', source);
+    assert.equal(result.installed, true, source);
+  }
   assert.equal(aiCalls, 0);
-  console.log('ok - authenticated lookup and pack download use no Gemini calls');
+  console.log('ok - authenticated lookup and pack download work in English, Japanese, Chinese, Korean, Thai and Arabic without Gemini');
 
   const localized = await page.evaluate(async () => {
     const { getFirebaseAuthHeaders } = await import('/src/firebase.ts');
@@ -175,6 +224,11 @@ try {
   await page.getByTestId('open-upload-pipeline-btn').waitFor();
   await page.evaluate(async () => { window.dictionaryTest = await import('/src/utils/dictionaryClient.ts'); });
   await context.setOffline(true);
+  const offlineExamples = await page.evaluate((queries) => Promise.all(
+    queries.map(({ word, written, source, target }) =>
+      window.dictionaryTest.lookupDownloadedDictionary(word, written, source, target)),
+  ), onlineExamples.map((example) => example.lookup));
+  assert.deepEqual(offlineExamples, onlineExamples.map((example) => example.definition));
   const offline = await page.evaluate(async () => {
     const dictionary = window.dictionaryTest;
     const before = await dictionary.lookupDownloadedDictionary('こま', '独楽', 'ja', 'en');
@@ -193,7 +247,7 @@ try {
   assert.equal(offline.other, null);
   assert.equal(offline.after, null);
   assert.equal(aiCalls, 2);
-  console.log('ok - downloaded pack works across page loads while offline and can be removed');
+  console.log('ok - all six downloaded packs work across page loads while offline and a pack can be removed');
 } catch (error) {
   console.error(log);
   throw error;

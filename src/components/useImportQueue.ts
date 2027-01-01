@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n/messages';
 import { identifyComic, type LibraryIdentificationEntry } from '../utils/identification';
 import { openComicZip } from '../utils/identificationZip';
+import { hasInvalidPublication, publicationFromDraft } from '../utils/identificationEdits';
 import { declaredImportSlug } from '../utils/prepareComicImport';
 import { createImportDraftStore, type ImportDraft } from '../utils/importDrafts';
 import type { UploadReceiptKind } from '../utils/uploadReceipt';
-import { splitComicSelection, type ImportSource } from '../utils/importQueue';
+import { editImportMetadata, splitComicSelection, type ImportSource } from '../utils/importQueue';
 
 export interface ImportItem extends ImportSource, ImportDraft {
   restored?: boolean;
@@ -186,9 +187,14 @@ export function useImportQueue(library: readonly LibraryIdentificationEntry[] = 
       void identifyNext();
       return;
     }
-    const item = current.current.find((candidate) => candidate.id === id && candidate.state === 'ready');
-    if (!item) return writeNext();
-    patch(id, { state: 'saving', error: undefined, progress: undefined });
+    const queued = current.current.find((candidate) => candidate.id === id && candidate.state === 'ready');
+    if (!queued || hasInvalidPublication(queued.publicationDraft)) return writeNext();
+    const publication = publicationFromDraft(queued.publicationDraft);
+    let details = queued.details;
+    if (details && 'publicationYear' in publication) details = editImportMetadata(details, 'publicationYear', publication.publicationYear);
+    if (details && 'publicationDate' in publication) details = editImportMetadata(details, 'publicationDate', publication.publicationDate);
+    const item = { ...queued, details, publicationDraft: undefined };
+    patch(id, { details, publicationDraft: undefined, state: 'saving', error: undefined, progress: undefined });
     let completion: Promise<void> | undefined;
     const complete = (options?: { remove?: boolean }) => {
       if (!completion) {
@@ -235,6 +241,12 @@ export function useImportQueue(library: readonly LibraryIdentificationEntry[] = 
 
   function save(ids: number[], operation: SaveItem) {
     if (!ids.length || loading || writes.current || pausedRef.current || identifying.current) return;
+    const requested = new Set(ids);
+    const invalid = current.current.find((item) => requested.has(item.id) && hasInvalidPublication(item.publicationDraft));
+    if (invalid) {
+      setActiveId(invalid.id);
+      return;
+    }
     writes.current = { controller: new AbortController(), pending: [...ids], save: operation };
     setSaving(true);
     void writeNext();

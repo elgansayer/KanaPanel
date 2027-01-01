@@ -1,5 +1,20 @@
 import { normalizeDigits } from './identificationModel';
 
+export type PublicationDraft = Partial<Record<'publicationYear' | 'publicationDate', string>>;
+
+export function hasInvalidPublication(draft?: PublicationDraft): boolean {
+  const year = draft?.publicationYear?.trim();
+  const date = draft?.publicationDate?.trim();
+  return Boolean((year && publicationYear(year) === undefined) || (date && publicationDate(date) === undefined));
+}
+
+export function publicationFromDraft(draft?: PublicationDraft) {
+  return {
+    ...(draft?.publicationYear !== undefined && { publicationYear: publicationYear(draft.publicationYear) }),
+    ...(draft?.publicationDate !== undefined && { publicationDate: publicationDate(draft.publicationDate) }),
+  };
+}
+
 export function valuesFromLines(text: string): string[] | undefined {
   const list = [...new Set(text.split(/\r?\n/).map((item) => item.trim().slice(0, 160)).filter(Boolean))].slice(0, 12);
   return list.length ? list : undefined;
@@ -18,6 +33,11 @@ export function numberField(value: string, min: number, max: number): number | u
   if (!/^\d{1,7}$/.test(digits)) return;
   const number = Number(digits);
   return number >= min && number <= max ? number : undefined;
+}
+
+export function publicationYear(value: string): number | undefined {
+  const year = value.trim();
+  return year.length === 4 ? numberField(year, 1400, 2299) : undefined;
 }
 
 export function publicationDate(text: string): string | undefined {

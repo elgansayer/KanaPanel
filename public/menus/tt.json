@@ -910,7 +910,7 @@
  "Recording…": "Яздыру бара…",
  "Waiting for microphone permission…": "Микрофонга рөхсәт көтелә…",
  "Your recorded pronunciation": "Яздырылган әйтелешегез",
- "Check my pronunciation": "Әйтелешемне тикшерү",
+ "Microphone recording is unavailable here.": "Монда микрофон аша тавыш язып булмый.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Язмагызны үрнәк белән чагыштырыгыз. Тавыш тоны кайда төшкәнен тыңлагыз.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Язмагызны үрнәк белән чагыштырыгыз. Һәр иҗектә тон ничек үзгәргәнен тыңлагыз.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Язмагызны үрнәк белән чагыштырыгыз. Кайсы иҗекләр басым белән әйтелгәнен тыңлагыз.",

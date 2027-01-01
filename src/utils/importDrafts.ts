@@ -1,4 +1,5 @@
 import type { StoredComicIdentification } from './identification';
+import type { PublicationDraft } from './identificationEdits';
 import type { DuplicateDecision, ImportKind } from './importQueue';
 import type { UploadReceiptKind } from './uploadReceipt';
 
@@ -21,6 +22,7 @@ export interface ImportDraft {
   selected: boolean;
   details?: StoredComicIdentification;
   suggested?: StoredComicIdentification;
+  publicationDraft?: PublicationDraft;
   chapterCount?: number;
   ai: boolean;
   attempted?: UploadReceiptKind[];

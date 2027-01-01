@@ -41,9 +41,10 @@ word lookup with KanaPanel can use a server dictionary before sending the text t
 also save and remove device copies of chapter images and study text using the existing comic file
 addresses. These options add no new data type.
 
-The web reader offers optional microphone practice for recording and listening back. Recordings
-stay in browser memory and are discarded when practice closes or a new recording replaces them.
-The Android app has no microphone permission. The feature adds no Play data safety category.
+The web reader offers optional microphone practice for recording and listening back. Recordings stay in
+browser memory. The reader discards them on deletion, at the start of a new attempt, when the practice
+guide closes or when the tab is hidden. The Android and iOS apps have no microphone permission, and
+the feature adds no Play data safety category.
 
 Opening a comic from the account can ask the server to cut its pages into panels. This sends the
 addresses of pages that the server already has, so it adds no data type.

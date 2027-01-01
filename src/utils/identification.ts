@@ -4,7 +4,7 @@ import {
   type LocalComicIdentification,
 } from './identificationModel';
 import {
-  asRecord, comicInfoMetadata, epubDocumentImages, epubMetadata, epubPackagePath, kanapanelMetadata, mokuroMetadata,
+  asRecord, comicInfoMetadata, epubDocumentImages, epubMetadata, epubPackagePath, externalOpfMetadata, kanapanelMetadata, mokuroMetadata,
 } from './identificationEmbedded';
 import { COMIC_COVER_EXT, resizeComicCover } from './identificationCover';
 import { openComicZip, type ComicZipIndex } from './identificationZip';
@@ -180,6 +180,8 @@ function identificationName(files: readonly File[], folder?: string): string | u
 export async function identifyComic(files: readonly File[], options: IdentifyComicOptions = {}): Promise<LocalComicIdentification> {
   const { signal } = options;
   signal?.throwIfAborted();
+  const sidecars = files.filter((file) => /\.opf$/i.test(file.name));
+  files = files.filter((file) => !/\.opf$/i.test(file.name));
   const firstPage = orderedImages(files)[0];
   const relativePath = firstPage?.webkitRelativePath?.split('/').slice(0, -1).join('/');
   const folder = options.folder || relativePath;
@@ -234,6 +236,15 @@ export async function identifyComic(files: readonly File[], options: IdentifyCom
   } catch {
     signal?.throwIfAborted();
     // The original importer remains responsible for validation and reader-facing format errors.
+  }
+  if (sidecars.length === 1 && sidecars[0].size <= EMBEDDED_LIMIT) {
+    signal?.throwIfAborted();
+    try {
+      const metadata = externalOpfMetadata(await sidecars[0].text());
+      setEvidence(result, metadata, 'epub', 0.88, 'OPF');
+    } catch {
+      signal?.throwIfAborted();
+    }
   }
   const existing = options.library && matchExistingComicSeries(result.metadata, options.library);
   if (existing) setEvidence(result, existing, 'existing', 0.64);

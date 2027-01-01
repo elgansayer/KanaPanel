@@ -21,7 +21,7 @@ export function DictionarySource({ attribution }: { attribution: DictionaryAttri
           {word}
         </a>
       ))}
-      <a href={WIKTIONARY_LICENSE} target="_blank" rel="noreferrer" className="underline">CC BY-SA 4.0</a>
+      <a href={WIKTIONARY_LICENSE} target="_blank" rel="noreferrer" className="underline" lang="en" dir="ltr">CC BY-SA 4.0</a>
     </div>
   );
 }
