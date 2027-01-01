@@ -57,6 +57,7 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   showPronunciationGuide: false,
   showIpa: false,
   showTranslation: false,
+  hideTranslationUntilTapped: false,
   wordRomaji: true,
   wordPronunciationGuide: true,
   wordIpa: true,
@@ -232,6 +233,7 @@ export function sanitizeSettings(raw: unknown): ReaderSettings {
     showIpa: typeof obj.showIpa === 'boolean' ? obj.showIpa : obj.showRomaji === true,
     showTranslation:
       typeof obj.showTranslation === 'boolean' ? obj.showTranslation : DEFAULT_SETTINGS.showTranslation,
+    hideTranslationUntilTapped: obj.hideTranslationUntilTapped === true,
     wordRomaji: obj.wordRomaji !== false,
     wordPronunciationGuide: obj.wordPronunciationGuide !== false,
     wordIpa: typeof obj.wordIpa === 'boolean' ? obj.wordIpa : obj.wordRomaji !== false,

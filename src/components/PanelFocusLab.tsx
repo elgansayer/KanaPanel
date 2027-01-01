@@ -109,6 +109,7 @@ interface PanelFocusLabProps {
   onZoomPanel: (panel: PanelData, panelNumber: number) => void;
   onInspectWord: (token: LineWord, dialogue: DialogueEntry) => void;
   onInspectSentence: (dialogue: DialogueEntry) => void;
+  onRevealTranslation: (panelId: string, lineIndex: number, line: DialogueEntry) => Promise<void>;
   onEditDialogue: (panel: PanelData, lineIndex: number) => void;
   onAddDialogue: (panel: PanelData, bbox?: NormalizedBox2D) => void;
   hasPrevChapter: boolean;
@@ -478,6 +479,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   onZoomPanel,
   onInspectWord,
   onInspectSentence,
+  onRevealTranslation,
   onEditDialogue,
   onAddDialogue,
   hasPrevChapter,
@@ -1318,6 +1320,9 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
             )}
 
             <ComicLine
+              key={`${chapter.chapter_id}-${activeSpeechKey}`}
+              panelId={activePanel.panel_id}
+              lineIndex={selectedDialogueIndex}
               line={activeDialogue}
               settings={{ ...settings, ...textSettings }}
               savedItemIds={savedItemIds}
@@ -1325,6 +1330,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
               testId="panel-lab-dialogue"
               onInspectWord={onInspectWord}
               onInspectSentence={onInspectSentence}
+              onRevealTranslation={(line) => onRevealTranslation(activePanel.panel_id, selectedDialogueIndex, line)}
             />
             {cropKey && bubbleBox && (
               <BubbleCropPreview

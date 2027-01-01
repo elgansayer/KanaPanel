@@ -365,6 +365,8 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                   )}
 
                   <ComicLine
+                    panelId={panel.panel_id}
+                    lineIndex={index}
                     line={line}
                     settings={settings}
                     savedItemIds={savedItemIds}

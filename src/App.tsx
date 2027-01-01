@@ -298,6 +298,7 @@ import { pageSpreads } from './utils/pageSpreads';
 import { pageIndexOfPanel, wholePageAt } from './utils/wholePage';
 import { chapterPanelNumber, streamPanelIdAtReadingLine } from './utils/streamPanelView';
 import { ChapterTranscript } from './components/ChapterTranscript';
+import { ReaderTranslationVisibility } from './components/ReaderTranslationVisibility';
 import type { AccountLegalTab } from './components/AccountLegalModal';
 import type { UploadedPipelineResult } from './components/UploadPipelineModal';
 import { loadInitialSettings } from './utils/startSettings';
@@ -5044,7 +5045,8 @@ export default function App() {
     setCachedChapter(chapterDataSlug, next, activeProfileId);
   };
 
-  const translatingOpenChapter = activeView === 'reader' && comicShowTranslation && Boolean(chapterData) &&
+  const translatingOpenChapter = activeView === 'reader' && comicShowTranslation &&
+    !settings.hideTranslationUntilTapped && Boolean(chapterData) &&
     chapterDataSlug === activeSeries?.series_slug && chapterData?.chapter_id === currentChapterId &&
     !chapterConverting && !splittingPanels;
 
@@ -6205,6 +6207,7 @@ export default function App() {
               </div>
 
               {/* Loading / Error / Paywalled / Vertical Panel Stream */}
+              <ReaderTranslationVisibility scope={JSON.stringify([activeProfileId, chapterDataSlug, chapterData?.chapter_id, settings.readerLanguage, comicShowTranslation, settings.hideTranslationUntilTapped])}>
               {loading || findingFirstChapter ? (
                 <LoadingPanels label={findingFirstChapter ? t('Looking for the chapters...') : t('Loading panels...')} />
               ) : error ? (
@@ -6324,6 +6327,7 @@ export default function App() {
                     onInspectWord={handleInspectWord}
                     onInspectSentence={handleInspectSentence}
                     onEditDialogue={handleOpenEditDialogue}
+                    onRevealTranslation={revealLineTranslation}
                     onAddDialogue={handleOpenAddDialogue}
                     hasPrevChapter={Boolean(prevChapter)}
                     hasNextChapter={Boolean(nextChapter)}
@@ -6486,6 +6490,8 @@ export default function App() {
                   )}
                 </div>
               )}
+
+              </ReaderTranslationVisibility>
 
               {/* Large Touch-Target Chapter Footer Navigation (Stream mode only; Panel Lab has its own bottom bar) */}
               {chapterData && effectiveViewMode === 'stream' && (

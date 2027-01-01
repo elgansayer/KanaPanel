@@ -216,6 +216,7 @@ export interface ReaderSettings {
   showPronunciationGuide: boolean;
   showIpa: boolean;
   showTranslation: boolean;
+  hideTranslationUntilTapped: boolean;
   /** Show romanization in the window of a tapped word. */
   wordRomaji: boolean;
   wordPronunciationGuide: boolean;

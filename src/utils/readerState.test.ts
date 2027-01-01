@@ -48,6 +48,7 @@ test('default settings keep romaji and translations hidden by default', () => {
   assert.equal(sanitizeSettings({ pageFit: 42 }).pageFit, 'width');
   assert.equal(DEFAULT_SETTINGS.showRomaji, false);
   assert.equal(DEFAULT_SETTINGS.showTranslation, false);
+  assert.equal(DEFAULT_SETTINGS.hideTranslationUntilTapped, false);
   assert.equal(DEFAULT_SETTINGS.showOriginalJp, false);
   assert.equal(DEFAULT_SETTINGS.selectableText, false);
   assert.equal(sanitizeSettings({}).selectableText, false);
@@ -114,8 +115,10 @@ test('sanitizeSettings preserves romaji and translation toggles and falls back s
     showSpeakerLabels: false,
     showRomaji: true,
     showTranslation: true,
+    hideTranslationUntilTapped: true,
   });
   assert.equal(cleaned.showRomaji, true);
+  assert.equal(cleaned.hideTranslationUntilTapped, true);
   assert.equal(cleaned.showTranslation, true);
   assert.equal(cleaned.fontSize, 44);
 
@@ -123,8 +126,10 @@ test('sanitizeSettings preserves romaji and translation toggles and falls back s
     fontSize: 999,
     theme: 'invalid-theme',
     showRomaji: 'yes',
+    hideTranslationUntilTapped: 'yes',
   });
   assert.equal(fallback.fontSize, MAX_FONT_SIZE);
+  assert.equal(fallback.hideTranslationUntilTapped, false);
   assert.equal(fallback.theme, DEFAULT_SETTINGS.theme);
   assert.equal(fallback.showRomaji, false);
   assert.equal(fallback.panelSwipeNext, 'left');

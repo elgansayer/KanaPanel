@@ -142,6 +142,7 @@ export function hasSettingsChanged(prev: ReaderSettings | null, next: ReaderSett
     prev.showPronunciationGuide !== next.showPronunciationGuide ||
     prev.showIpa !== next.showIpa ||
     prev.showTranslation !== next.showTranslation ||
+    prev.hideTranslationUntilTapped !== next.hideTranslationUntilTapped ||
     prev.wordRomaji !== next.wordRomaji ||
     prev.wordPronunciationGuide !== next.wordPronunciationGuide ||
     prev.wordIpa !== next.wordIpa ||

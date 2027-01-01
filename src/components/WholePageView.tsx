@@ -523,6 +523,8 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
               <div className="[&_button]:min-h-[48px] [&_button]:min-w-[48px] [&_.reader-word-btn]:inline-block">
                 <ComicLine
                   key={speechKey}
+                  panelId={owner.panel_id}
+                  lineIndex={lineIndex}
                   line={line}
                   settings={settings}
                   savedItemIds={savedItemIds}
