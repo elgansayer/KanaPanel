@@ -426,10 +426,15 @@ export function shownTranslation(line: DialogueEntry, reader: string): { text: s
 export const needsTranslation = (line: DialogueEntry, reader: string): boolean =>
   !isReadersLanguage(lineLanguage(line), reader) && !lineTranslation(line, reader);
 
-export function withTranslation(line: DialogueEntry, reader: string, translation: string): DialogueEntry {
-  return reader === ENGLISH
+export function withTranslation(line: DialogueEntry, reader: string, translation: string, googleTranslate = false): DialogueEntry {
+  const next = reader === ENGLISH
     ? { ...line, translation_en: translation }
     : { ...line, translations: { ...line.translations, [reader]: translation } };
+  const prior = (line.google_translated_languages ?? []).filter((lang) => lang !== reader);
+  const attributed = googleTranslate ? [...prior, reader] : prior;
+  if (attributed.length) next.google_translated_languages = attributed;
+  else delete next.google_translated_languages;
+  return next;
 }
 
 /** The language most lines are in, or null when nothing was read. */

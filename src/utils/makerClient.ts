@@ -30,8 +30,14 @@ export class MakerError extends Error {}
 export const DEFAULT_VOICE_URL = isNativeApp ? '' : 'http://127.0.0.1:50021';
 export const DEFAULT_AI_URL = isNativeApp ? '' : 'http://127.0.0.1:11434';
 
+export type BrowserTranslationStatus = 'available' | 'downloadable' | 'downloading' | 'unavailable';
+type BrowserLanguagePair = { sourceLanguage: string; targetLanguage: string };
+
 interface TranslatorApi {
-  create(options: { sourceLanguage: string; targetLanguage: string }): Promise<{ translate(text: string): Promise<string> }>;
+  availability(pair: BrowserLanguagePair): Promise<BrowserTranslationStatus>;
+  create(options: BrowserLanguagePair & {
+    monitor?: (monitor: EventTarget) => void;
+  }): Promise<{ translate(text: string): Promise<string>; destroy(): void }>;
 }
 const browserTranslator = (): TranslatorApi | undefined => (globalThis as { Translator?: TranslatorApi }).Translator;
 
@@ -327,6 +333,28 @@ const chatText = async (res: Response) => ((await res.json()) as ChatReply).choi
 
 /** The browser's own codes: it has one kind of Chinese for everybody who does not ask for the traditional one. */
 const browserCode = (language: string) => (language === 'zh-Hans' ? 'zh' : language);
+const browserPair = (source: string, target: string): BrowserLanguagePair =>
+  ({ sourceLanguage: browserCode(source), targetLanguage: browserCode(target) });
+
+export async function browserTranslationStatus(source: string, target: string): Promise<BrowserTranslationStatus> {
+  try {
+    return (await browserTranslator()?.availability(browserPair(source, target))) ?? 'unavailable';
+  } catch {
+    return 'unavailable';
+  }
+}
+
+export async function downloadBrowserTranslation(source: string, target: string, progress: (percent: number) => void): Promise<void> {
+  const translator = await browserTranslator()?.create({
+    ...browserPair(source, target),
+    monitor: (monitor) => monitor.addEventListener('downloadprogress', (event) => {
+      progress(Math.round((event as ProgressEvent).loaded * 100));
+    }),
+  });
+  if (!translator) throw cannotTranslateHere({ source, target });
+  translator.destroy();
+}
+
 
 async function translateOnDevice(req: TranslationRequest): Promise<CachedWordTranslation> {
   const { source, target } = req;
@@ -358,8 +386,18 @@ async function translateOnDevice(req: TranslationRequest): Promise<CachedWordTra
   const translator = browserTranslator();
   if (!translator) throw new MakerError('This browser cannot translate by itself. Choose another translator in the options.');
   try {
-    const pair = await translator.create({ sourceLanguage: browserCode(source), targetLanguage: browserCode(target) });
-    return plain(await pair.translate(text));
+    const options = browserPair(source, target);
+    const status = await translator.availability(options);
+    if (status === 'unavailable') throw cannotTranslateHere(req);
+    if (status !== 'available') {
+      throw new MakerError(t('Download the offline translator for this language in the options first: {language}', { language: menuLanguageName(source) }));
+    }
+    const pair = await translator.create(options);
+    try {
+      return plain(await pair.translate(text));
+    } finally {
+      pair.destroy();
+    }
   } catch (err) {
     if (err instanceof MakerError) throw err;
     throw new MakerError(
@@ -368,7 +406,7 @@ async function translateOnDevice(req: TranslationRequest): Promise<CachedWordTra
   }
 }
 
-const cannotTranslateHere = ({ source, target }: TranslationRequest) =>
+const cannotTranslateHere = ({ source, target }: { source: string; target: string }) =>
   new MakerError(
     isReadersLanguage(source, target)
       ? 'This translator cannot explain words of your own language. Choose another one in the options.'

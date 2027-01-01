@@ -144,3 +144,40 @@ The publisher stages files inside the app container's persistent volume, then re
 `data/gallery/library-cat`. Existing IDs cannot be overwritten. To withdraw it, move the whole folder
 out of `data/gallery/` on the server. Cached copies can remain on devices. Use a new ID for a correction.
 The signed-in reader uses `GET /api/gallery?language=th` and `/data/gallery/`. There is no HTTP write route.
+
+## Install dictionaries
+
+KanaPanel can look up English definitions for English, Japanese, Chinese, Korean, Thai and
+Arabic. Both Chinese scripts use the same index. Other reader languages keep the existing translation
+path. Obtain current English Wiktionary JSONL data from the [Kaikki download page](https://kaikki.org/dictionary/rawdata.html)
+and record the date of the Wiktionary dump. The compressed full download is about 3 GB.
+
+Build the indexes on a workstation with Node and KanaPanel's dependencies installed. Use an empty
+output directory for each snapshot. The last argument can be a list of language codes to build
+fewer packs.
+
+```bash
+curl -fL https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz -o wiktionary.jsonl.gz
+npx tsx scripts/build-dictionaries.ts 2026-10-01 wiktionary.jsonl.gz dictionaries-2026-10-01 en ja zh ko th ar
+```
+
+Replace the example date with the date shown on the download page. The importer accepts the
+English-edition per-language JSONL when available. It indexes definitions, listed spellings and
+inflections and records the original Wiktionary headwords for attribution. It creates a full
+sharded server index and a downloadable JSON pack for each language. The offline pack is capped
+at about 24 MiB per language.
+
+Copy the built language directories into `data/dictionaries/` in the deployment directory so
+the app can read `/app/data/dictionaries/<language>/pack.json` and the other files beside it.
+Set `KANAPANEL_DICTIONARIES_DIR` in `app.env` if you use a different path inside the container.
+Leave all files readable by container user 1000. When updating, stage a full directory, replace
+the old directory and restart the app to clear its in-memory index. No data migration is
+required. Until a language pack is installed on the server, word lookups use the existing
+translation path and downloads for that language return 404.
+
+Definitions and forms are adapted from [English Wiktionary](https://en.wiktionary.org/wiki/Wiktionary:Copyrights),
+extracted by [Wiktextract](https://github.com/tatuylonen/wiktextract) through
+[Kaikki](https://kaikki.org/dictionary/), and remain available under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The UI links the originating
+entries and carries attribution into saved vocabulary and exports. The importer does not use
+quotations, usage examples or audio from the source.
