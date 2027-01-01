@@ -91,6 +91,8 @@ try {
   await comics(writer);
   const collections = writer.getByTestId('comic-collection-picker');
   await writer.getByTestId('comic-language-picker').selectOption('th');
+  const published = await writer.evaluate(async () => (await fetch('/api/gallery?language=th').then((response) => response.json())));
+  assert.ok(published.some((story) => story.editions.some((edition) => edition.slug === slug)), 'the signed-in gallery API returns the newly published Thai edition');
   await writer.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
   await writer.getByTestId('gallery-guide-read').click();
   await writer.getByText('Panel 1 / 5').first().waitFor();
