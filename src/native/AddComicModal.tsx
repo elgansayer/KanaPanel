@@ -318,7 +318,6 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
       void pickProcessed(archive, mokuro);
       return;
     }
-    const readingMethod = reading === 'processed' ? 'plain' : reading;
     const pdfs = picked.filter((f) => /\.pdf$/i.test(f.name));
     const images = picked.filter((f) => isPageImage(f.name));
     if (pdfs.length > 0 ? pdfs.length > 1 || images.length > 0 : images.length === 0) {
@@ -326,7 +325,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
       return;
     }
     // Only AI reading can open a PDF. Nothing is sent before the reader presses Add comic.
-    setPdfNote(readingMethod === 'plain' && pdfs.length > 0);
+    setPdfNote(pdfs.length > 0);
     if (pdfs.length > 0) setMethod('ai');
     else if (reading === 'processed') setMethod('plain');
     const selected = pdfs.length > 0 ? pdfs : sortPages(images);
