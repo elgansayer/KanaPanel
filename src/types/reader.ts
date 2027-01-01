@@ -10,6 +10,8 @@ export interface WordToken {
   dictionaryForm?: string;
   /** The grammatical category in context, labelled in the comic's language. */
   partOfSpeech?: string;
+  /** A language-independent category for colouring words. */
+  wordType?: WordType;
 }
 
 /** Normalized 2D bounding box `[ymin, xmin, ymax, xmax]` in 0..1000 coordinate space. */
@@ -173,15 +175,21 @@ export interface LibraryCatalog {
 
 export type ThemeId = 'dark-hc' | 'yellow-black' | 'light-hc' | 'sepia';
 export type FontFamilyId = 'biz-udpgothic' | 'noto-sans-jp' | 'system-sans';
+export type FontWeight = 400 | 700;
+export type WordType = 'noun' | 'verb' | 'adjective' | 'adverb' | 'particle' | 'pronoun' | 'determiner' | 'adposition' | 'conjunction' | 'numeral' | 'interjection';
+export type WordColour = 'blue' | 'pink' | 'green' | 'orange' | 'purple' | 'red' | 'teal' | 'yellow' | 'brown' | 'indigo' | 'grey' | 'none';
+export type WordTypeColours = Partial<Record<WordType, WordColour>>;
 export type LineHeightId = 'normal' | 'relaxed' | 'loose';
 export type LetterSpacingId = 'normal' | 'wide' | 'wider';
 export type VoiceId = 'Kore' | 'Zephyr' | 'Puck' | 'Charon' | 'Fenrir';
 
 export interface ReaderSettings {
   fontSize: number; // 18px to 56px
+  fontWeight: FontWeight;
   kanaReading: 'off' | 'above' | 'below';
   wordSpacing: 'original' | 'small' | 'wide';
-  wordBoundaries: 'off' | 'alternate' | 'colour' | 'underline';
+  wordBoundaries: 'off' | 'alternate' | 'colour' | 'underline' | 'type';
+  wordTypeColours: WordTypeColours;
   /** Reading aid text size. The field name is kept for compatibility with older settings. */
   pronunciationSize: number;
   pronunciationStroke: number;

@@ -168,7 +168,7 @@ export const PanelLightbox: React.FC<PanelLightboxProps> = ({ panel, panelNumber
                 return (
                   <div key={idx} data-theme="yellow-black">
                     <p lang={lang} dir={textDirection(lang)} className="reader-dialogue text-lg sm:text-xl leading-relaxed"
-                      style={{ color: 'var(--reader-text)', fontFamily: getFontCssFamily(settings.fontFamily, lang) }}>
+                      style={{ color: 'var(--reader-text)', fontFamily: getFontCssFamily(settings.fontFamily, lang), fontWeight: settings.fontWeight }}>
                       {settings.showSpeakerLabels && d.speaker_id ? `${t(d.speaker_id)}: ` : ''}
                       {dialogueWords(words, settings, lang).map(({ content, style, spaceAfter }, i) => (
                         <React.Fragment key={i}>

@@ -56,6 +56,14 @@ service cloud.firestore {
     }
 
     // --- Validation Blueprints (Pillar 2: Anti-Update-Gap) ---
+    function isValidWordTypeColours(colours) {
+      return colours is map
+        && colours.keys().hasOnly(['noun', 'verb', 'adjective', 'adverb', 'particle', 'pronoun',
+          'determiner', 'adposition', 'conjunction', 'numeral', 'interjection'])
+        && colours.values().hasOnly(['blue', 'pink', 'green', 'orange', 'purple', 'red', 'teal',
+          'yellow', 'brown', 'indigo', 'grey', 'none']);
+    }
+
     function isValidSettings(s) {
       return s is map
         && s.keys().hasAll([
@@ -63,8 +71,8 @@ service cloud.firestore {
           'theme', 'showOriginalJp', 'showSpeakerLabels', 'showRomaji', 'showTranslation'
         ])
         && s.keys().hasOnly([
-          'kanaReading', 'wordSpacing', 'wordBoundaries', 'pronunciationSize', 'pronunciationStroke',
-          'fontSize', 'translationScale', 'lineHeight', 'letterSpacing', 'fontFamily',
+          'kanaReading', 'wordSpacing', 'wordBoundaries', 'wordTypeColours', 'pronunciationSize', 'pronunciationStroke',
+          'fontSize', 'fontWeight', 'translationScale', 'lineHeight', 'letterSpacing', 'fontFamily',
           'theme', 'showOriginalJp', 'selectableText', 'showSpeakerLabels', 'showRomaji', 'showTranslation',
           'ttsVoice', 'ttsRate', 'panelSwipeNext', 'panelZoomToBubble', 'panelKeepControls',
           'wordRomaji', 'wordEnglish', 'sentenceRomaji', 'sentenceEnglish',
@@ -73,10 +81,12 @@ service cloud.firestore {
           'readerLanguage', 'menusInEnglish', 'letters', 'panelOrder', 'pageLayout', 'pageFit'
         ])
         && s.fontSize is number && s.fontSize >= 18 && s.fontSize <= 96
+        && (!('fontWeight' in s) || s.fontWeight in [400, 700])
         && (!('translationScale' in s) || (s.translationScale is number && s.translationScale >= 0.8 && s.translationScale <= 2.0))
         && (!('kanaReading' in s) || s.kanaReading in ['off', 'above', 'below'])
         && (!('wordSpacing' in s) || s.wordSpacing in ['original', 'small', 'wide'])
-        && (!('wordBoundaries' in s) || s.wordBoundaries in ['off', 'alternate', 'colour', 'underline'])
+        && (!('wordBoundaries' in s) || s.wordBoundaries in ['off', 'alternate', 'colour', 'underline', 'type'])
+        && (!('wordTypeColours' in s) || isValidWordTypeColours(s.wordTypeColours))
         && (!('pronunciationSize' in s) || (s.pronunciationSize is int && s.pronunciationSize >= 13 && s.pronunciationSize <= 64))
         && (!('pronunciationStroke' in s) || (s.pronunciationStroke is int && s.pronunciationStroke >= 1 && s.pronunciationStroke <= 5))
         && s.lineHeight is string && s.lineHeight in ['normal', 'relaxed', 'loose']
