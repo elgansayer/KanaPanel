@@ -5923,6 +5923,7 @@ export default function App() {
               items={islandItems}
               exportUnavailable={Boolean(user && !profileReady)}
               loadExportItems={user && profileReady ? (signal) => loadUserIslandForExport(user.uid, signal) : undefined}
+              authorizeExport={(signal) => assertFirebaseAccount(user?.uid ?? null, signal)}
               settings={settings}
               speakingId={speakingId}
               loadingSpeechId={loadingSpeechId}

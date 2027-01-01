@@ -245,6 +245,9 @@ test('saved lines keep a valid source place and drop damaged or over-long source
   assert.equal(kept.sourcePanelId, 'panel_0002');
   assert.equal(kept.sourcePageNumber, 7);
   assert.equal(kept.sourceBubbleIndex, 2);
+  assert.equal(kept.originalJp, 'まって');
+  assert.equal(kept.originalUnavailable, true);
+  assert.equal(sanitizeIslandItems([kept])[0].originalUnavailable, true);
 
   const [dropped] = sanitizeIslandItems([
     {

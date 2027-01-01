@@ -177,14 +177,17 @@ export function toIslandPacks(items: LanguageIslandItem[], exportedAt?: string):
 
 /** Optional v2 export for modern study readers. The original writing must be available. */
 export function toStudyIslandPacks(items: LanguageIslandItem[], exportedAt?: string): StudyIslandPack[] {
-  if (items.some((item) => !item.originalJp.trim() || !item.kana.trim())) {
+  if (items.some((item) => item.originalUnavailable || !item.originalJp.trim() || !item.kana.trim())) {
     throw new Error(t('The export could not be made.'));
   }
   const sourceKey = (language: string, island: string, id: string) => JSON.stringify([language, island, id]);
   const sources = new Map<string, LanguageIslandItem>();
   for (const item of orderedIslandItems(items)) {
     const key = sourceKey(item.lang || JAPANESE, seriesIslandId(item.seriesTitle), packItemId(item));
-    if (!sources.has(key)) sources.set(key, item);
+    // Legacy packs keep the oldest matching item. Refuse an ambiguous v2 identity
+    // so a caller cannot silently discard a differently authored original or reading.
+    if (sources.has(key)) throw new Error(t('The export could not be made.'));
+    sources.set(key, item);
   }
   return toIslandPacks(items, exportedAt).map((pack) => ({
     ...pack,

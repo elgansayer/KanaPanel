@@ -185,6 +185,7 @@ try {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   assert.deepEqual(await scrollBehavior(true), ['instant', 'auto']);
   await page.reload();
+  await page.evaluate(async () => { await import('/src/utils/readerMotion.ts'); });
   await page.locator('html[data-reduce-motion]').waitFor({ state: 'attached' });
   // A reload resets the showcase controls. Restore the test scale before checking themes.
   await scale.press('Space');

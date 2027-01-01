@@ -121,7 +121,7 @@ function mapIslandDoc(d: QueryDocumentSnapshot<DocumentData>): LanguageIslandIte
     id: String(data.id ?? d.id),
     kind: data.kind === 'sentence' ? 'sentence' : 'word',
     kana: String(data.kana ?? ''),
-    originalJp: String(data.originalJp ?? ''),
+    originalJp: typeof data.originalJp === 'string' ? data.originalJp : '',
     romaji: String(data.romaji ?? ''),
     translation: String(data.translation ?? ''),
     ...islandLanguages(data.lang, data.translationLang),

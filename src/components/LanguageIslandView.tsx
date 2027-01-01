@@ -6,7 +6,7 @@ import type { LanguageIslandItem, ReaderSettings } from '../types/reader';
 import { isNativeApp, shareTextFile } from '../native/platform';
 import { Sheet } from './Sheet';
 import { exportLanguageIslandCsv } from '../utils/japaneseLanguage';
-import { stringifyIslandPack, toAnki, toIslandPacks } from '../utils/islandPack';
+import { stringifyIslandPack, toAnki, toIslandPacks, toStudyIslandPacks } from '../utils/islandPack';
 import { comicName } from '../utils/gallery';
 import { ENGLISH, inLatinLetters, JAPANESE, readingDirection, titleLanguage } from '../utils/languages';
 import { languageLabel } from '../i18n/languageNames';
@@ -19,6 +19,7 @@ interface LanguageIslandViewProps {
   items: LanguageIslandItem[];
   exportUnavailable?: boolean;
   loadExportItems?: (signal: AbortSignal) => Promise<LanguageIslandItem[]>;
+  authorizeExport: (signal: AbortSignal) => void;
   settings: ReaderSettings;
   speakingId: string | null;
   loadingSpeechId: string | null;
@@ -47,6 +48,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
   items,
   exportUnavailable = false,
   loadExportItems,
+  authorizeExport,
   settings,
   speakingId,
   loadingSpeechId,
@@ -78,7 +80,13 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportBusy, setExportBusy] = useState(false);
   const [exportLanguage, setExportLanguage] = useState('');
-  const [exportLanguages, setExportLanguages] = useState<string[]>([]);
+  const [exportItems, setExportItems] = useState<LanguageIslandItem[] | null>(null);
+  const exportLanguages = useMemo(() => {
+    const codes = new Set(exportItems?.map((item) => item.lang || JAPANESE));
+    if (exportLanguage) codes.add(exportLanguage);
+    return [...codes];
+  }, [exportItems, exportLanguage]);
+  const scopedExportCount = exportItems?.filter((item) => !exportLanguage || (item.lang || JAPANESE) === exportLanguage).length;
   const exportRequest = useRef<AbortController | null>(null);
   const exportLanguageId = useId();
   const exportScopeId = useId();
@@ -138,10 +146,33 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
     exportRequest.current = null;
     setExportBusy(false);
     setExporting(false);
+    setExportItems(null);
   };
 
-  const handleExport = async (format: 'csv' | 'pack' | 'anki') => {
+  const prepareExport = async () => {
     if (exportRequest.current || exportUnavailable) return;
+    const request = new AbortController();
+    const { signal } = request;
+    exportRequest.current = request;
+    setExportBusy(true);
+    setExportError(null);
+    try {
+      authorizeExport(signal);
+      const snapshot = loadExportItems ? await loadExportItems(signal) : items;
+      authorizeExport(signal);
+      setExportItems(snapshot);
+    } catch {
+      if (!signal.aborted) setExportError(t('The export could not be made.'));
+    } finally {
+      if (exportRequest.current === request) {
+        exportRequest.current = null;
+        setExportBusy(false);
+      }
+    }
+  };
+
+  const handleExport = async (format: 'csv' | 'pack' | 'anki' | 'study-pack') => {
+    if (exportRequest.current || exportUnavailable || !exportItems) return;
     const request = new AbortController();
     const { signal } = request;
     exportRequest.current = request;
@@ -149,35 +180,31 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
     setExportError(null);
     count('feature used', { feature: 'export' });
     try {
-      let allItems = items;
-      if (loadExportItems) {
-        try {
-          allItems = await loadExportItems(signal);
-        } catch (error) {
-          if (error instanceof DOMException && error.name === 'AbortError') return;
-          throw new Error(t('The export could not be made.'));
-        }
-      }
-      signal.throwIfAborted();
-      if (allItems.length === 0) throw new Error(t('Nothing matches.'));
+      authorizeExport(signal);
+      if (exportItems.length === 0) throw new Error(t('Nothing matches.'));
 
       if (format === 'csv') {
-        await downloadFile('kanapanel-language-island.csv', 'text/csv;charset=utf-8', exportLanguageIslandCsv(allItems));
+        await downloadFile('kanapanel-language-island.csv', 'text/csv;charset=utf-8', exportLanguageIslandCsv(exportItems));
       } else {
-        const rows = exportLanguage ? allItems.filter((item) => (item.lang ?? JAPANESE) === exportLanguage) : allItems;
+        const rows = exportLanguage ? exportItems.filter((item) => (item.lang || JAPANESE) === exportLanguage) : exportItems;
         if (rows.length === 0) throw new Error(t('Nothing matches.'));
-        const packs = toIslandPacks(rows, new Date().toISOString());
+        const exportedAt = new Date().toISOString();
         if (format === 'anki') {
+          const packs = toIslandPacks(rows, exportedAt);
           await downloadFile('kanapanel.anki.txt', 'text/plain;charset=utf-8', toAnki(...packs));
         } else {
+          const packs = format === 'study-pack' ? toStudyIslandPacks(rows, exportedAt) : toIslandPacks(rows, exportedAt);
           if (isNativeApp && packs.length > 1) {
-            setExportLanguages(packs.map((pack) => pack.language));
             throw new Error(t('An island pack has one language. Choose a language first.'));
           }
-          for (const pack of packs) {
-            signal.throwIfAborted();
+          const files = packs.map((pack) => {
             const name = pack.language === JAPANESE ? 'kanapanel' : `kanapanel-${pack.language}`;
-            await downloadFile(`${name}.island-pack.json`, 'application/json', stringifyIslandPack(pack));
+            const version = pack.version === 2 ? '.v2' : '';
+            return { name: `${name}${version}.island-pack.json`, content: stringifyIslandPack(pack) };
+          });
+          for (const file of files) {
+            authorizeExport(signal);
+            await downloadFile(file.name, 'application/json', file.content);
           }
         }
       }
@@ -289,9 +316,8 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
             disabled={exportUnavailable}
             onPress={() => {
               setExportLanguage(language);
-              setExportLanguages([]);
-              setExportError(null);
               setExporting(true);
+              void prepareExport();
             }}
             className="self-start shrink-0"
           >
@@ -309,25 +335,29 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
         <Sheet bar label={t('Export')} testId="island-export" onClose={closeExport}>
           <dl id={exportScopeId} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
             <dt className="font-bold">{t('Language Island')}</dt>
-            <dd>{loadExportItems && !serverCounts ? t('All') : t('All ({count})', { count: counts.all })}</dd>
+            <dd>{exportItems ? t('All ({count})', { count: exportItems.length }) : t('All')}</dd>
           </dl>
-          {(exportLanguages.length > 1 || languages.length > 1) && (
-            <LanguageFilter id={exportLanguageId} languages={exportLanguages.length > 1 ? exportLanguages : languages}
+          {exportItems && (exportLanguages.length > 1 || exportLanguage) && (
+            <LanguageFilter id={exportLanguageId} languages={exportLanguages}
               value={exportLanguage} onChange={setExportLanguage} />
           )}
           {exportBusy && <Status as="p" className="text-sm font-semibold">{t('Please wait...')}</Status>}
           {exportError && <Status as="p" tone="error" className="text-sm font-semibold">{exportError}</Status>}
+          {exportError && !exportItems && (
+            <Button type="button" onPress={() => void prepareExport()}>{t('Try again')}</Button>
+          )}
           {(
             [
               ['Anki', t('Cards for the Anki app'), 'anki'],
               ['CSV', t('For Excel or Google Sheets'), 'csv'],
               [t('Island pack'), t('For Shima Sanpo and Renshuu Islands'), 'pack'],
+              [`${t('Island pack')} v2`, t('For Shima Sanpo and Renshuu Islands'), 'study-pack'],
             ] as const
           ).map(([name, detail, format]) => (
             <Button variant="unstyled"
               key={name}
               type="button"
-              aria-disabled={exportBusy || undefined}
+              aria-disabled={exportBusy || !exportItems || undefined}
               aria-describedby={exportScopeId}
               data-testid={`island-export-${format}`}
               onPress={() => void handleExport(format)}
@@ -340,6 +370,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
               </span>
               <span className="block text-sm font-semibold">
                 {format === 'csv' || !exportLanguage ? t('All languages') : languageLabel(exportLanguage)}
+                {format !== 'csv' && exportLanguage && scopedExportCount !== undefined ? ` (${scopedExportCount})` : null}
               </span>
             </Button>
           ))}

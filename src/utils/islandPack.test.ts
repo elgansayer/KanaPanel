@@ -247,4 +247,15 @@ test('v2 retains original spaces, saved readings, meaning, source and stable ide
   assert.deepEqual(line.context, { work: source.seriesTitle, section: source.chapterTitle, location: 'panel KP-42-ท่าเรือ' });
   assert.equal(line.origin, undefined);
   assert.throws(() => toStudyIslandPacks([source, item({ originalJp: '' })]), /export could not be made/);
+  assert.throws(() => toStudyIslandPacks([{ ...source, originalUnavailable: true }]), /export could not be made/);
+});
+
+test('v2 refuses ambiguous saved identities instead of discarding an original', () => {
+  const original = item({ id: 'one', originalJp: '文', kana: 'ぶん' });
+  const revised = { ...original, originalJp: '分' };
+  assert.throws(() => toStudyIslandPacks([original, revised]), /export could not be made/);
+  assert.throws(() => toStudyIslandPacks([
+    { ...original, id: 'invalid/one' },
+    { ...revised, id: 'invalid/two' },
+  ]), /export could not be made/);
 });

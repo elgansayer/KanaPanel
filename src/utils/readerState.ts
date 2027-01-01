@@ -408,6 +408,7 @@ export function sanitizeIslandItems(raw: unknown): LanguageIslandItem[] {
         kind: obj.kind,
         kana: obj.kana.slice(0, 500),
         originalJp: typeof obj.originalJp === 'string' ? obj.originalJp.slice(0, 500) : obj.kana.slice(0, 500),
+        ...((typeof obj.originalJp !== 'string' || obj.originalUnavailable === true) && { originalUnavailable: true }),
         romaji: typeof obj.romaji === 'string' ? obj.romaji.slice(0, 800) : '',
         translation: typeof obj.translation === 'string' ? obj.translation.slice(0, 800) : '',
         ...islandLanguages(obj.lang, obj.translationLang),
