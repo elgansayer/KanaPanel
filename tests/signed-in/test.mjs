@@ -765,10 +765,12 @@ try {
   step('pages grow with two fingers while scrolling, and comics on the device are cut there');
   // Switching reading modes displays panel 1 without changing the automatic bookmark.
   // Move back to it explicitly before checking both ways to resume.
-  await phone.getByTestId('panel-lab-next-btn').click();
+  await touchPicture(phone, -200);
   await counter(phone, '2 / 8');
-  await phone.getByTestId('panel-lab-prev-btn').click();
+  await touchPicture(phone, 200);
   await counter(phone, '1 / 8');
+  await phone.keyboard.press('Escape');
+  await phone.locator('[data-testid="panel-focus-lab"][data-full-screen="false"]').waitFor();
   await phone.getByRole('button', { name: 'My comics' }).last().click();
   await phone.getByTestId('continue-reading').getByText('Chapter 1 · Panel 1', { exact: true }).waitFor();
   await shot(phone, 'my-comics');
