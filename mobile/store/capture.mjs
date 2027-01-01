@@ -64,7 +64,7 @@ async function begin(screen) {
   phone.shell(`pm clear ${APP}`);
   await phone.setScreen(screen);
   const page = await phone.open();
-  await shown(page.getByRole('button', { name: 'My comics' })).waitFor();
+  await shown(page.getByRole('button', { name: 'My comics' })).waitFor({ timeout: 30_000 });
   if (await id(page, 'improve-no').count()) await phone.tap(page, id(page, 'improve-no'));
   await phone.addSampleComic(page);
   await firstWords(page);
@@ -141,14 +141,16 @@ async function pictures(size) {
   await page.getByText('The Cat on a Rainy Day').last().waitFor();
   await page.evaluate(() => scrollTo(0, 0));
   await take(page, 'comics', 'Bring your own comics and read them offline');
-  await id(page, 'comic-language-picker').selectOption('*');
-  await id(page, 'comic-language-picker').selectOption('th');
+  const filters = id(page, 'comic-filter-toggle');
+  const picker = id(page, 'comic-language-picker');
+  await picker.or(filters).filter({ visible: true }).first().waitFor();
+  if (!await picker.isVisible()) await filters.click();
+  if (await picker.locator('option[value="*"]').count()) await picker.selectOption('*');
+  await picker.selectOption('th');
   // On tablets the bottom navigation can cover the centre of a partially visible card.
   const comic = id(page, 'comic-free-lost-hat-th').getByRole('button').first();
   await comic.evaluate((button) => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await phone.tap(page, comic);
-  await id(page, 'gallery-guide-read').click();
-  await id(page, 'open-chapters-btn').waitFor();
   // The reader replaces the previous comic's controls when the new pages arrive.
   await page.waitForFunction(() => [...document.images].some(
     (image) => image.src.includes('/gallery/free-lost-hat-th/') && image.naturalWidth > 300

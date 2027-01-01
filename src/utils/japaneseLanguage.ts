@@ -277,7 +277,8 @@ export const OFFLINE_WORD_GLOSS: Record<string, { kanji?: string; gloss: string 
   だめ: { gloss: 'no good / useless / stop' },
 };
 
-const PUNCT_ONLY_RE = /^[。、！？…・,.!?:;「」『』（）()\[\]｛｝【】〈〉《》]+$/;
+const PUNCTUATION_RUN = /([。、！？…・,.!?:;「」『』（）()\[\]｛｝【】〈〉《》“”‘’]+)/u;
+const PUNCT_ONLY_RE = new RegExp(`^${PUNCTUATION_RUN.source}$`, 'u');
 const CLOSING_OR_TRAILING_PUNCT_RE = /^[。、！？…・,.!?:;」』”’）)\]｝】〉》]+$/;
 const OPENING_PUNCT_RE = /^[「『“‘（(\[｛【〈《]+$/;
 const LEADING_ATTACH_KANA_RE = /^[っッぁぃぅぇぉゃゅょゎァィゥェォャュョヮー〜～―]/;
@@ -331,26 +332,29 @@ function lastVowelClass(text: string): string {
   return '';
 }
 
-interface RawMergeToken {
-  surface: string;
-  kana: string;
-  romaji?: string;
-  gloss?: string;
-}
+type RawMergeToken = WordToken;
 
-function splitMixedTrailingPunctuation(items: RawMergeToken[]): RawMergeToken[] {
+function splitMixedPunctuation(items: RawMergeToken[]): RawMergeToken[] {
   const out: RawMergeToken[] = [];
   for (const item of items) {
     const kana = item.kana.trim();
     if (!kana) continue;
-    // Split leading elongation mark fused with trailing punctuation, e.g. "〜？" -> "〜" + "？"
-    const fusedElongPunct = kana.match(/^([ー〜～―]+)([。、！？…・,.!?:;」』）)\]｝】〉》]+)$/);
-    if (fusedElongPunct) {
-      out.push({ surface: fusedElongPunct[1], kana: fusedElongPunct[1] });
-      out.push({ surface: fusedElongPunct[2], kana: fusedElongPunct[2] });
+    const surface = (item.surface || kana).trim();
+    const readings = kana.split(PUNCTUATION_RUN).filter(Boolean);
+    const written = surface.split(PUNCTUATION_RUN).filter(Boolean);
+    if (readings.length === 1 || readings.length !== written.length ||
+        readings.some((part, i) => isPunctuationToken(part) !== isPunctuationToken(written[i]))) {
+      out.push({ ...item, kana, surface });
       continue;
     }
-    out.push({ ...item, kana, surface: (item.surface || kana).trim() });
+    const oneWord = readings.filter((part) => !isPunctuationToken(part)).length === 1;
+    readings.forEach((part, i) => {
+      out.push({
+        ...(oneWord && !isPunctuationToken(part) ? item : {}),
+        surface: written[i],
+        kana: part,
+      });
+    });
   }
   return out;
 }
@@ -374,7 +378,7 @@ function mergeTwoTokens(a: RawMergeToken, b: RawMergeToken): RawMergeToken {
  * while strictly keeping standalone grammatical particles (は/が/を/に/で/と/も/の...) separate.
  */
 export function normalizeSpacedKanaTokens(rawItems: RawMergeToken[]): RawMergeToken[] {
-  const input = splitMixedTrailingPunctuation(rawItems);
+  const input = splitMixedPunctuation(rawItems);
   if (input.length <= 1) return input;
 
   // Pass 1: Collapse runs of 2+ identical single-kana tokens (e.g. あ あ あ あ -> ああああ)
@@ -501,6 +505,13 @@ export function normalizeSpacedKanaTokens(rawItems: RawMergeToken[]): RawMergeTo
         continue;
       }
 
+      // The browser dictionary can split the polite ending ました into ま + した.
+      if (prev.kana === 'ま' && /^(す|した|せん|しょう)$/.test(cur.kana)) {
+        nextList[nextList.length - 1] = mergeTwoTokens(prev, cur);
+        mergedAny = true;
+        continue;
+      }
+
       // 3d. Verb 出る/する stems (で + た -> でた, し + て -> して) when NOT acting as case particle after a noun
       if (
         (prev.kana === 'で' || prev.kana === 'し') &&
@@ -583,7 +594,7 @@ export function formatSpacedKanaTokens(tokens: ReadonlyArray<{ kana: string }>):
 
 /** The words of spaced kana. The AI sometimes leaves out the space after a comma or a full stop. */
 const kanaParts = (spacedKana: string): string[] =>
-  spacedKana.replace(/([、。！？]+)(?=\p{L})/gu, '$1 ').trim().split(/\s+/).filter(Boolean);
+  spacedKana.trim().split(/\s+/).filter(Boolean);
 
 /**
  * Normalizes a raw spaced_kana string by healing broken morphemes/screams and fixing punctuation spacing.
@@ -737,9 +748,7 @@ export function kanaToRomaji(spacedKana: string): string {
     .trim();
 }
 
-export interface ResolvedWordToken {
-  surface: string;
-  kana: string;
+export interface ResolvedWordToken extends WordToken {
   romaji: string;
   gloss: string;
   isPunctuation: boolean;
@@ -775,31 +784,38 @@ export function hasKnownWordTranslation(translation: string | undefined): boolea
   return Boolean(translation && translation.trim().length > 0);
 }
 
+/** A printed word always has tap text, even if its reading is unavailable. */
+export function resolvePrintedJapaneseWord(surface: string): ResolvedWordToken {
+  return { ...resolveJapaneseWord({ surface, kana: surface }), surface };
+}
+
+function resolveJapaneseWord(tok: RawMergeToken): ResolvedWordToken {
+  const isPunctuation = isPunctuationToken(tok.kana);
+  const lookup = lookupWordGloss(tok.kana, tok.surface !== tok.kana ? tok.surface : undefined);
+  return {
+    ...tok,
+    surface: tok.surface !== tok.kana ? tok.surface : lookup.kanji,
+    romaji: tok.romaji || (/\p{Script=Han}/u.test(tok.kana) ? '' : kanaTokenToRomaji(tok.kana)),
+    gloss: isPunctuation ? '' : tok.gloss || lookup.gloss,
+    isPunctuation,
+  };
+}
+
 export function resolveDialogueTokens(dialogue: DialogueEntry): ResolvedWordToken[] {
-  const rawTokens: RawMergeToken[] =
-    dialogue.tokens && dialogue.tokens.length > 0
-      ? dialogue.tokens.map((tok: WordToken) => ({
-          surface: tok.surface || tok.kana,
-          kana: tok.kana || tok.surface,
-          romaji: tok.romaji,
-          gloss: tok.gloss,
-        }))
-      : kanaParts(dialogue.spaced_kana).map((part) => ({ surface: part, kana: part }));
+  const reading = dialogue.spaced_kana.trim();
+  const original = dialogue.original_jp.trim();
+  const rawTokens: RawMergeToken[] = dialogue.tokens?.length
+    ? dialogue.tokens.map((tok: WordToken) => ({
+        ...tok,
+        surface: tok.surface || tok.kana,
+        kana: tok.kana || tok.surface,
+      }))
+    : (!reading || (reading === original && /\p{Script=Han}/u.test(reading))
+      ? segmentOriginalJpTokens(original).map(({ text }) => text)
+      : kanaParts(reading)
+    ).map((part) => ({ surface: part, kana: part }));
 
-  const healed = normalizeSpacedKanaTokens(rawTokens);
-
-  return healed.map((tok) => {
-    const punct = isPunctuationToken(tok.kana || tok.surface);
-    const lookup = lookupWordGloss(tok.kana, tok.surface !== tok.kana ? tok.surface : undefined);
-    const romaji = tok.romaji || kanaTokenToRomaji(tok.kana || tok.surface);
-    return {
-      surface: tok.surface !== tok.kana ? tok.surface : lookup.kanji,
-      kana: tok.kana,
-      romaji,
-      gloss: punct ? '' : tok.gloss || lookup.gloss,
-      isPunctuation: punct,
-    };
-  });
+  return normalizeSpacedKanaTokens(rawTokens).map(resolveJapaneseWord);
 }
 
 function escapeCsvCell(value: string): string {

@@ -121,10 +121,12 @@ async function walk(language) {
   }
   await tab.getByTestId('open-upload-pipeline-btn').click();
   await tab.getByTestId('cloud-quota-summary').waitFor();
-  for (const part of ['upload-tab-cloud-pdf', 'upload-tab-python-folder']) {
-    await tab.getByTestId(part).click();
-    await look(part);
-  }
+  const uploadDialog = tab.getByRole('dialog');
+  await uploadDialog.getByRole('button', { name: messages['Choose comic files'], exact: true }).waitFor();
+  await look('add-comic');
+  const addFromLink = uploadDialog.getByText(messages['Add from a link'], { exact: true });
+  await addFromLink.click();
+  await look('add-comic-link');
   await close();
   await tab.locator('[data-testid^="comic-more-"]').first().click();
   await look('comic-details');
@@ -191,6 +193,26 @@ async function walk(language) {
   await tab.locator('.reader-word-btn').first().click();
   await tab.getByTestId('inspect-kana').waitFor();
   await look('word');
+  const sample = {
+    ar: {
+      exampleTranslation: 'بقي القط قرب النافذة.',
+      grammar: 'يوضح المثال كيف يتصل الاسم بالفعل في الجملة.',
+    },
+    th: {
+      exampleTranslation: 'แมวอยู่ที่ริมหน้าต่าง',
+      grammar: 'ตัวอย่างนี้แสดงหน้าที่ของคำเมื่อใช้ร่วมกับกริยาในประโยค',
+    },
+  }[language];
+  if (sample) {
+    await tab.route('**/api/translate/study', (route) => route.fulfill({
+      json: { example: '猫は窓辺にいた。', ...sample },
+    }));
+    await tab.getByRole('button', { name: messages['Word details'], exact: true }).click();
+    await tab.getByTestId('inspect-grammar').getByText(sample.grammar, { exact: true }).waitFor();
+    assert.equal(await tab.getByTestId('inspect-usage-translation').getAttribute('lang'), language);
+    await look('word-study-details');
+    await tab.unroute('**/api/translate/study');
+  }
   await tab.getByTestId('inspect-save-btn').click();
   await tab.getByTestId('inspect-saved-note').waitFor();
   await look('word-saved');

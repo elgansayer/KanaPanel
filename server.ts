@@ -70,6 +70,7 @@ import { geminiSpeechRequest } from './src/utils/geminiSpeech.ts';
 import { cleanLanguage, ENGLISH, JAPANESE, languageName } from './src/utils/languages.ts';
 import {
   chapterDirection,
+  chapterTagConfidence,
   chapterTagSuggestions,
   PAGE_READING_INSTRUCTION,
   PAGE_READING_PROMPT,
@@ -79,6 +80,8 @@ import {
   type ReadingDirection,
 } from './src/utils/pageReading.ts';
 import { SavedTranslations } from './src/utils/serverTranslationCache.ts';
+import { MAX_STUDY_SENTENCE, MAX_STUDY_WORD, parseStudyGuide, studyGuidePrompt } from './src/utils/studyGuide.ts';
+import { isNearlyBlankPage, OcrPageCache } from './src/utils/ocrPageCache.ts';
 import {
   buildLinesPrompt,
   buildTranslationPrompt,
@@ -919,7 +922,7 @@ async function slicePageIntoCroppedPanels(params: {
 }
 
 /** Reads one page. Several pages in one request made the model misplace panels and bubbles. */
-async function ocrMangaPageWithGemini(pageBuffer: Buffer, readerKey: string | null, language: string): Promise<PageReading> {
+async function ocrMangaPageWithGemini(pageBuffer: Buffer, readerKey: string | null, language: string, onModelCall?: (model: string) => void): Promise<PageReading> {
   const geminiClient = getGeminiClient(readerKey);
   if (!geminiClient) {
     throw new Error('Server GEMINI_API_KEY is not configured for cloud OCR conversion.');
@@ -949,6 +952,7 @@ async function ocrMangaPageWithGemini(pageBuffer: Buffer, readerKey: string | nu
   for (let attempt = 0; attempt < modelsToTry.length; attempt += 1) {
     const cfg = modelsToTry[attempt];
     try {
+      onModelCall?.(cfg.model);
       interaction = await geminiClient.interactions.create({
         model: cfg.model,
         system_instruction: PAGE_READING_INSTRUCTION,
@@ -1015,9 +1019,13 @@ async function askTranslator<T>(
 }
 
 const OCR_PAGE_CONCURRENCY = 4;
+const OCR_PAGE_CACHE = new OcrPageCache<PageReading>(1_000, 24 * HOUR_MS);
+const OCR_CACHE_PROMPT_REVISION = 'page-reading-v1';
 
 interface OcrRun {
   readerKey?: string | null;
+  /** Authenticated account scope prevents one reader's OCR result being reused by another. */
+  cacheScope?: string;
   /** What the text is translated into. */
   language?: string;
   onProgress?: (done: number, total: number) => void;
@@ -1034,14 +1042,50 @@ async function ocrMangaPages<K>(
   const results = new Map<K, PageReading>();
   let lastError: string | null = null;
   const queue = [...pages];
-  const { readerKey = null, language = ENGLISH, onProgress } = run;
+  const { readerKey = null, language = ENGLISH, onProgress, cacheScope } = run;
   let done = 0;
+  let cacheHits = 0;
+  let blankPages = 0;
+  let modelCalls = 0;
+  let successfulPages = 0;
+  const callsByModel: Record<string, number> = {};
   onProgress?.(0, pages.length);
   const worker = async () => {
     for (let page = queue.shift(); page; page = queue.shift()) {
       for (let attempt = 0; attempt < 2 && !results.has(page.key); attempt += 1) {
         try {
-          results.set(page.key, await ocrMangaPageWithGemini(typeof page.buffer === 'function' ? await page.buffer() : page.buffer, readerKey, language));
+          const pageBuffer = typeof page.buffer === 'function' ? await page.buffer() : page.buffer;
+          const cacheKey = cacheScope && !readerKey
+            ? crypto
+                .createHash('sha256')
+                .update(cacheScope)
+                .update('\0')
+                .update(language)
+                .update('\0')
+                .update(OCR_CACHE_PROMPT_REVISION)
+                .update('\0')
+                .update(pageBuffer)
+                .digest('hex')
+            : null;
+          const cached = cacheKey ? OCR_PAGE_CACHE.get(cacheKey) : undefined;
+          if (cached) {
+            results.set(page.key, structuredClone(cached));
+            cacheHits += 1;
+            break;
+          }
+          const grayPixels = await sharp(pageBuffer).flatten({ background: '#fff' }).greyscale().raw().toBuffer();
+          if (isNearlyBlankPage(grayPixels)) {
+            results.set(page.key, { panelBoxes: [], dialogues: [], direction: 'ltr' });
+            blankPages += 1;
+            break;
+          }
+          const pageReading = await ocrMangaPageWithGemini(pageBuffer, readerKey, language, (model) => {
+            modelCalls += 1;
+            callsByModel[model] = (callsByModel[model] ?? 0) + 1;
+          });
+          results.set(page.key, pageReading);
+          successfulPages += 1;
+          if (cacheKey) OCR_PAGE_CACHE.set(cacheKey, structuredClone(pageReading));
         } catch (err) {
           const body = err && typeof err === 'object' && 'body' in err ? String(err.body || '') : '';
           lastError = `${err instanceof Error ? err.message : String(err)}${body ? ` — ${body.slice(0, 300)}` : ''}`;
@@ -1061,6 +1105,20 @@ async function ocrMangaPages<K>(
     }
   };
   await Promise.all(Array.from({ length: OCR_PAGE_CONCURRENCY }, worker));
+  // Aggregate only counts. Never log page text, hashes, account IDs, URLs, or titles.
+  console.info(
+    'OCR usage',
+    JSON.stringify({
+      conversionId: crypto.randomUUID(),
+      pages: pages.length,
+      cacheHits,
+      blankPages,
+      modelCalls,
+      callsByModel,
+      successfulPages,
+      failedPages: pages.length - cacheHits - blankPages - successfulPages,
+    })
+  );
   return { results, lastError };
 }
 
@@ -1212,6 +1270,7 @@ async function convertSingleChapterCloud(params: {
     cloud_converted: true,
     panel_split_mode: anyAiSplit ? 'ai' : 'gutter',
     tag_suggestions: chapterTagSuggestions(ocrByPage.values()),
+    tag_confidence: chapterTagConfidence(ocrByPage.values()),
     updated_at: Date.now(),
     panels: cleanPanels,
   };
@@ -1777,7 +1836,7 @@ async function startServer() {
     // Apps before 1.3.0 do not send a language and show English
     const language = cleanLanguage((req.body as Record<string, unknown> | undefined)?.language) ?? ENGLISH;
     const jobId = req.get('x-job-id') || '';
-    if (!/^[0-9a-f-]{36}$/.test(jobId)) return { readerKey, language };
+    if (!/^[0-9a-f-]{36}$/.test(jobId)) return { readerKey, language, cacheScope: String(res.locals.uid ?? '') || undefined };
     const key = `${res.locals.uid}:${jobId}`;
     const job: ConversionJob = { done: 0, total: 0 };
     conversionJobs.set(key, job);
@@ -1787,7 +1846,7 @@ async function startServer() {
       setTimeout(() => conversionJobs.delete(key), HOUR_MS).unref();
       return sendJson(body);
     };
-    return { readerKey, language, onProgress: (done, total) => Object.assign(job, { done, total }) };
+    return { readerKey, language, cacheScope: String(res.locals.uid ?? '') || undefined, onProgress: (done, total) => Object.assign(job, { done, total }) };
   };
 
   // Uploads and conversions hold whole comics in memory, which is enough for two at a time.
@@ -3673,6 +3732,7 @@ async function startServer() {
           chapters: [{
             ...cleanChapterData,
             tag_suggestions: chapterTagSuggestions(ocrByPage.values()),
+            tag_confidence: chapterTagConfidence(ocrByPage.values()),
             data_url: dataUrl,
             has_spaced_kana: true,
           }],
@@ -4149,6 +4209,7 @@ async function startServer() {
         panels: sortedPanels,
         panelSplitMode: splitMode,
         tag_suggestions: chapterTagSuggestions(aiByPage.values()),
+        tag_confidence: chapterTagConfidence(aiByPage.values()),
         originalCount: rawPanels.length,
         panelCount: sortedPanels.length,
         aiFailedPages,
@@ -4513,6 +4574,38 @@ async function startServer() {
       }
     }
     res.json({ translations: keys.map((key) => lineTranslations.get(key)?.translation ?? '') });
+  });
+
+  // Study details depend on the line's context, so they do not use the shared word cache.
+  app.post('/api/translate/study', async (req, res) => {
+    const verifiedUser = await requireVerifiedUser(req, res, 'Sign in with Google to translate.');
+    if (!verifiedUser) return;
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const source = cleanLanguage(body.source);
+    const target = cleanLanguage(body.target);
+    const kind = body.kind;
+    const text = typeof body.text === 'string' ? body.text.trim() : '';
+    const limit = kind === 'word' ? MAX_STUDY_WORD : MAX_STUDY_SENTENCE;
+    if (!source || !target || (kind !== 'word' && kind !== 'sentence') || text.length > limit || !/\p{L}/u.test(text)) {
+      res.status(400).json({ error: 'Please provide a word or sentence to study.' });
+      return;
+    }
+
+    const message = 'You have reached the limit for new translations. Please try again later, or choose another translator in the options.';
+    const { accountId } = verifiedUser;
+    if (!isAdminUser(verifiedUser, ADMIN_EMAILS) &&
+      (!enforceRateLimit(res, `study:hr:${accountId}`, 40, HOUR_MS, message) ||
+        !enforceRateLimit(res, `study:day:${accountId}`, 150, DAY_MS, message))) return;
+
+    const context = typeof body.context === 'string' ? body.context.trim().slice(0, MAX_STUDY_SENTENCE) : undefined;
+    const reading = typeof body.reading === 'string' ? body.reading.trim().slice(0, limit) : undefined;
+    try {
+      const question = studyGuidePrompt({ kind, text, source, target, context, reading });
+      res.json(await askTranslator(question, (answer) => parseStudyGuide(answer, kind)));
+    } catch {
+      res.status(502).json({ error: 'Study details are unavailable right now.' });
+    }
   });
 
   const httpServer = http.createServer(app);
