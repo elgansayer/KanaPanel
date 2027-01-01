@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ChapterData, DialogueEntry, PanelData, ReaderSettings } from '../types/reader';
-import { searchTranscriptLines, transcriptKey, transcriptLines } from './chapterTranscript';
+import { searchTranscriptLines, transcriptKey, transcriptLines, transcriptMarks, transcriptText } from './chapterTranscript';
+import { addDialogueLine, editDialogueLine, mergeChapterReaderEdits } from './readerEdits';
 
 const line = (lang: string | undefined, text: string, spaced = text, more: Partial<DialogueEntry> = {}): DialogueEntry => ({
   speaker_id: 'Girl', lang, original_jp: text, spaced_kana: spaced, ...more,
@@ -124,4 +125,54 @@ test('a revealed line translation matches even when showTranslation is off', () 
     new Set([transcriptKey('p1', 0)])
   );
   assert.deepEqual(otherLine, []);
+});
+
+test('a reader-edited line shows and searches its corrected text, not the old OCR text', () => {
+  const edited = editDialogueLine(chapter, 0, 0, '犬です。', { now: 10 }).chapter;
+  const lines = transcriptLines(edited);
+  const entry = lines[0];
+  assert.equal(entry.line.ocr_original_jp, '猫です。');
+  assert.equal(transcriptText(entry.line, settings()), '犬です。');
+  assert.deepEqual(transcriptMarks(entry.line), { edited: true, added: false, conflict: false });
+  assert.equal(searchTranscriptLines(lines, '犬です。', settings({ showOriginalJp: true })).length, 1);
+  assert.deepEqual(searchTranscriptLines(lines, '猫です。', settings({ showOriginalJp: true })), []);
+  assert.deepEqual(searchTranscriptLines(lines, '猫です。', settings({ showOriginalJp: false })), []);
+});
+
+test('a reader-added bubble appears at its inserted index and matches its own text', () => {
+  const added = addDialogueLine(chapter, 0, { originalJp: '鳥です。', index: 1, now: 10 }).chapter;
+  const lines = transcriptLines(added);
+  assert.equal(lines.length, 4);
+  assert.equal(lines[1].panel.panel_id, 'p1');
+  assert.equal(lines[1].lineNumber, 1);
+  assert.equal(transcriptText(lines[1].line, settings()), '鳥です。');
+  assert.deepEqual(transcriptMarks(lines[1].line), { edited: true, added: true, conflict: false });
+  const found = searchTranscriptLines(lines, '鳥です。', settings({ showOriginalJp: true }));
+  assert.equal(found.length, 1);
+  assert.equal(found[0].panel.panel_id, 'p1');
+  assert.equal(found[0].lineNumber, 1);
+});
+
+test('a conflicted line keeps and searches the reader text, not the newer OCR text', () => {
+  const edited = editDialogueLine(chapter, 0, 0, '犬です。', { now: 10 }).chapter;
+  const freshOcr: ChapterData = {
+    ...chapter,
+    panels: [
+      panel('p1', [
+        line(undefined, '鳥です。', 'とり です。', { translation_en: 'Bird' }),
+        line('th', 'หนาวใช่ไหม กลับบ้านกันเถอะ!'),
+      ]),
+      chapter.panels[1],
+    ],
+  };
+  const merged = mergeChapterReaderEdits(freshOcr, edited, 20).chapter;
+  const lines = transcriptLines(merged);
+  const target = lines[0];
+  assert.equal(target.line.edit_conflict, true);
+  assert.equal(target.line.conflict_original_jp, '鳥です。');
+  assert.equal(transcriptText(target.line, settings()), '犬です。');
+  assert.deepEqual(transcriptMarks(target.line), { edited: true, added: false, conflict: true });
+  assert.equal(searchTranscriptLines(lines, '犬です。', settings({ showOriginalJp: true })).length, 1);
+  assert.deepEqual(searchTranscriptLines(lines, '鳥です。', settings({ showOriginalJp: true })), []);
+  assert.deepEqual(searchTranscriptLines(lines, '鳥です。', settings({ showOriginalJp: false })), []);
 });
