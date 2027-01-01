@@ -105,7 +105,7 @@ export function groupUploadPages<T>(items: readonly T[], pathOf: (item: T) => st
     groups.set(key, group);
   }
   return {
-    hasMixedChapters: groups.size > 1,
+    hasMixedChapters: groups.size > 1 || (groups.size > 0 && titles.size > 1),
     groups: !unclassified && titles.size <= 1 ? [...groups.values()] : [],
   };
 }

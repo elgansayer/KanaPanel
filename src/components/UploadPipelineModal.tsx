@@ -376,8 +376,14 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     setCloudFiles([]);
     setGroupableComic(null);
     applyGrouping(picked, false);
-    const archive = picked.find((f) => /\.(zip|cbz|epub)$/i.test(f.name));
-    const mokuro = picked.find((f) => /\.mokuro$/i.test(f.name));
+    const archives = picked.filter((file) => /\.(zip|cbz|epub)$/i.test(file.name));
+    const mokuroFiles = picked.filter((file) => /\.mokuro$/i.test(file.name));
+    if (archives.length && (archives.length > 1 || mokuroFiles.length > 1 || picked.length !== archives.length + mokuroFiles.length)) {
+      setError(t('Choose one EPUB, ZIP, or CBZ file, optionally with its matching Mokuro file.'));
+      return;
+    }
+    const [archive] = archives;
+    const [mokuro] = mokuroFiles;
     if (mokuro && !archive) {
       setEnglishTitle('');
       setSeriesSlug('');
@@ -1063,6 +1069,11 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
             </div>
           </div>
 
+          {mode === 'python-folder' && pythonFiles.filter(({ path }) => /(?:^|\/)data\.json$/i.test(path)).length > 1 && (
+            <p role="status" className="text-sm">
+              {t('To change chapter or volume numbers, choose the pages for one chapter at a time.')}
+            </p>
+          )}
           {(mode === 'cloud-pdf' || groupableComic) && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">

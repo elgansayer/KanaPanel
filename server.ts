@@ -60,6 +60,7 @@ import {
   sanitizeAttributionUrl,
 } from './src/utils/pdfUploadHelper.ts';
 import { chapterVolume, uploadChapterId, validVolume } from './src/utils/uploadSuggestions.ts';
+import { publishStagedUpload, readPriorUploadManifest, resolveUploadFile, UploadRollbackError } from './src/utils/stagedUpload.ts';
 import {
   renderAccountDeletionHtml,
   renderNotFoundHtml,
@@ -3212,6 +3213,7 @@ async function startServer() {
         return;
       }
       activeComicUploads.add(seriesUploadDir);
+      let staging: string | undefined;
       try {
       const chapterIds = [...chapterFiles.values()].map((chapter) => normalizedUploadChapterId(String(chapter.chapter_id)));
       if (!chapterIds.length) {
@@ -3229,11 +3231,13 @@ async function startServer() {
         return;
       }
       const manifestPath = path.join(seriesUploadDir, 'manifest.json');
-      let previous: { chapters?: Record<string, unknown>[]; cover_image_url?: string } = {};
+      let previous: ReturnType<typeof readPriorUploadManifest>;
       try {
-        previous = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
-      } catch {
-        // A new comic has no manifest yet.
+        previous = readPriorUploadManifest(manifestPath);
+      } catch (error) {
+        console.warn('Could not read an existing upload manifest:', error);
+        res.status(409).json({ error: 'Upload failed.' });
+        return;
       }
       const savedImageMap = new Map<string, string>();
       const parsedChapters: Array<Record<string, unknown>> = [];
@@ -3269,18 +3273,23 @@ async function startServer() {
         return;
       }
 
-      fs.mkdirSync(seriesUploadDir, { recursive: true });
+      const stagingBase = path.join(path.dirname(localUploadsBase), 'uploads-staging');
+      await fs.promises.mkdir(stagingBase, { recursive: true, mode: 0o700 });
+      const prepared = await fs.promises.mkdtemp(path.join(stagingBase, 'processed-'));
+      staging = prepared;
+      const pending = path.join(prepared, 'pending');
+      const preparedFiles: string[] = [];
       await uploadStore.noteUploader(verifiedUser.uid, verifiedUser.email);
       for (const { i, cleanRel, ext } of pathsToSave) {
-        const destPath = path.resolve(seriesUploadDir, cleanRel);
-        if (!destPath.startsWith(seriesUploadDir + path.sep)) continue;
-        fs.mkdirSync(path.dirname(destPath), { recursive: true });
-
         if (ext === '.json') {
           const parsed = chapterFiles.get(i);
           if (parsed) parsedChapters.push({ ...parsed, __relPath: cleanRel });
         } else {
+          resolveUploadFile(seriesUploadDir, cleanRel);
+          const destPath = resolveUploadFile(pending, cleanRel);
+          await fs.promises.mkdir(path.dirname(destPath), { recursive: true });
           await fs.promises.copyFile(uploadedFiles[i].path, destPath);
+          preparedFiles.push(cleanRel);
           const publicUrl = `${seriesUploadUrl}/${cleanRel}`;
           savedImageMap.set(cleanRel, publicUrl);
           savedImageMap.set(path.basename(cleanRel), publicUrl);
@@ -3328,9 +3337,9 @@ async function startServer() {
           })
         );
 
-        const chapterDir = path.resolve(seriesUploadDir, chapterId);
-        if (!chapterDir.startsWith(seriesUploadDir + path.sep)) continue;
-        fs.mkdirSync(chapterDir, { recursive: true });
+        resolveUploadFile(seriesUploadDir, chapterId);
+        const chapterDir = resolveUploadFile(pending, chapterId);
+        await fs.promises.mkdir(chapterDir, { recursive: true });
 
         const cleanChapterData = {
           chapter_id: chapterId,
@@ -3349,6 +3358,7 @@ async function startServer() {
           'utf-8'
         );
 
+        preparedFiles.push(chapterId + '/data.json');
         const dataUrl = `${seriesUploadUrl}/${chapterId}/data.json`;
         chapterSummaries.push({
           chapter_id: chapterId,
@@ -3365,12 +3375,12 @@ async function startServer() {
 
       const incomingIds = new Set(chapterSummaries.map((chapter) => chapter.chapter_id));
       const sortedSummaries = sortRawChaptersInOrder([
-        ...(Array.isArray(previous?.chapters) ? previous.chapters.filter((chapter) => !incomingIds.has(chapter?.chapter_id)) : []),
+        ...previous.chapters.filter((chapter) => !incomingIds.has(chapter.chapter_id)),
         ...chapterSummaries,
       ]);
       const sortedFullChapters = sortRawChaptersInOrder(fullChapters);
 
-      const coverImageUrl = coverUploadUrl || (typeof previous?.cover_image_url === 'string' && previous.cover_image_url) || firstImageUrl;
+      const coverImageUrl = coverUploadUrl || previous.cover_image_url || firstImageUrl;
       const manifest = {
         series_slug: seriesSlug,
         english_title: englishTitle,
@@ -3382,11 +3392,16 @@ async function startServer() {
         chapters: sortedSummaries,
       };
 
-      fs.writeFileSync(
-        manifestPath,
-        JSON.stringify(manifest, null, 2),
-        'utf-8'
-      );
+      await fs.promises.writeFile(path.join(pending, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf-8');
+      try {
+        publishStagedUpload(prepared, seriesUploadDir, [...preparedFiles, 'manifest.json']);
+      } catch (error) {
+        if (error instanceof UploadRollbackError) {
+          staging = undefined;
+          console.error('Keeping the previous upload in', error.stagingDirectory, error);
+        }
+        throw error;
+      }
 
       res.json({
         seriesSlug,
@@ -3399,6 +3414,7 @@ async function startServer() {
       });
       } finally {
         activeComicUploads.delete(seriesUploadDir);
+        if (staging) await fs.promises.rm(staging, { recursive: true, force: true }).catch(() => {});
       }
     }, upload.array('files', 250))
   );

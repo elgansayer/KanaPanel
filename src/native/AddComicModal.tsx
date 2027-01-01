@@ -139,7 +139,9 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
   }, [profileId]);
 
   const volume = typedVolume ?? (suggestedVolume ? String(suggestedVolume) : '');
-  const canPlaceChapter = method !== 'processed' || groupableArchive;
+  const markedGroups = method === 'plain' && !relink ? groupUploadPages(files, (file) => file.webkitRelativePath || file.name).groups : [];
+  const hasChapterBatch = markedGroups.length > 1 || (method === 'processed' && Boolean(processed && processed.chapters.length > 1));
+  const canPlaceChapter = !hasChapterBatch && (method !== 'processed' || groupableArchive);
   const existingChapters = comics.get(folderFor(comics, title, method === 'processed' ? processed?.slug : ''))?.chapters ?? [];
   const freeChapter = nextChapterNumber(existingChapters.filter((item) => chapterVolume(item.chapter_id) === validVolume(volume)));
   const chapter = typedChapter ?? String(suggestedChapter ?? freeChapter);
@@ -504,7 +506,6 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
         volume: volumeNumber,
         sourceUrl: method === 'processed' ? processed?.sourceUrl : undefined,
       };
-      const markedGroups = method === 'plain' && !relink ? groupUploadPages(files, (file) => file.webkitRelativePath || file.name).groups : [];
       const groupedPages = markedGroups.length > 1
         ? readCbzComic(await Promise.all(files.map(async (file) => ({
             path: file.webkitRelativePath || file.name,
@@ -742,6 +743,11 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
                 style={fieldStyle}
               />
             </label>
+            {hasChapterBatch && (
+              <p role="status" className="text-sm">
+                {t('To change chapter or volume numbers, choose the pages for one chapter at a time.')}
+              </p>
+            )}
             <div className={canPlaceChapter ? 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,14ch),1fr))] gap-3' : ''}>
               <label className="block space-y-1.5">
                 <span className="text-base font-bold">{t('Author (optional)')}</span>

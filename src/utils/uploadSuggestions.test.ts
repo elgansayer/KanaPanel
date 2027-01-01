@@ -38,6 +38,8 @@ test('only marked groups from one series split pages, and ambiguous pages stay a
     groups: [{ chapter: 2, volume: 1, items: paths.slice(0, 1) }, { chapter: 2, volume: 2, items: paths.slice(1) }],
   });
   assert.deepEqual(group([...paths, 'surprise.png']), { hasMixedChapters: true, groups: [] });
+  assert.deepEqual(group(['First/chapter 1/page 01.webp', 'Second/chapter 1/page 01.webp']), { hasMixedChapters: true, groups: [] });
+  assert.deepEqual(group(['Cover.webp', 'Endpaper.webp']), { hasMixedChapters: false, groups: [] });
   assert.deepEqual(group(['Cat/Chapter 1/Page 1.webp', 'Dog/Chapter 2/Page 1.webp']), {
     hasMixedChapters: true, groups: [],
   });
