@@ -4,8 +4,6 @@ import {
   buildCommunitySeriesId,
   classifyCloudUploadFiles,
   isValidPdfBuffer,
-  MAX_CLOUD_UPLOAD_PAGES,
-  MAX_PDF_BYTES,
   naturalCompareFilenames,
   sanitizeAttributionUrl,
 } from './pdfUploadHelper.ts';
@@ -42,18 +40,18 @@ test('classifyCloudUploadFiles handles single PDF, sorted image batch, and rejec
   ]);
   assert.equal(mixed.ok, false);
 
-  const tooBigPdf = classifyCloudUploadFiles([
-    { originalname: 'huge.pdf', size: MAX_PDF_BYTES + 1 },
+  const largePdf = classifyCloudUploadFiles([
+    { originalname: 'huge.pdf', size: 200 * 1024 * 1024 },
   ]);
-  assert.equal(tooBigPdf.ok, false);
+  assert.equal(largePdf.ok, true);
 
-  const tooManyImgs = classifyCloudUploadFiles(
-    Array.from({ length: MAX_CLOUD_UPLOAD_PAGES + 1 }, (_, i) => ({
+  const manyImages = classifyCloudUploadFiles(
+    Array.from({ length: 500 }, (_, i) => ({
       originalname: `page_${i + 1}.png`,
       size: 1000,
     }))
   );
-  assert.equal(tooManyImgs.ok, false);
+  assert.equal(manyImages.ok, true);
 
   const badExt = classifyCloudUploadFiles([{ originalname: 'script.exe', size: 500 }]);
   assert.equal(badExt.ok, false);
