@@ -3417,7 +3417,7 @@ export default function App() {
   );
 
   /** Tells the reader that a conversion ended, outside KanaPanel if it is in the background. */
-  const announce = useCallback(async (title: string, body: string, isCurrent = () => true) => {
+  const announce = useCallback(async (title: string, body: string, isCurrent: () => boolean = () => true) => {
     if (isCurrent() && !(await notifyInBackground(title, body)) && isCurrent()) {
       setActionNotice({ message: `${title}. ${body}` });
     }
