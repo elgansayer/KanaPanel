@@ -76,6 +76,46 @@ test('pages sort naturally and make a readable chapter', () => {
     chapter.panels.map((p) => p.panel_id),
     'the same chapter number and sorted page order keep page identities across reimports and devices'
   );
+  assert.equal(chapter.panels[0].panel_id, 'chapter_0002_p001');
+  assert.equal(chapter.panels[1].panel_id, 'chapter_0002_p002');
+
+  // Another device and profile folder: same chapter, same pages, different image addresses.
+  const otherDevice = buildPlainChapter(
+    { ...meta, slug: 'other-comic', title: 'Other Comic', author: 'Someone' },
+    ['/data/other-device/reimport-a', '/data/other-device/reimport-b']
+  );
+  assert.equal(otherDevice.chapter_id, chapter.chapter_id);
+  assert.deepEqual(
+    otherDevice.panels.map((p) => p.panel_id),
+    chapter.panels.map((p) => p.panel_id),
+    'device and profile do not change page identities'
+  );
+  assert.notDeepEqual(otherDevice.panels.map((p) => p.image_url), chapter.panels.map((p) => p.image_url));
+
+  // Unsorted page names take the same order as sorted names.
+  const sortedUrls = sortPages([{ name: 'p2.png', url: '/device/p2' }, { name: 'p10.png', url: '/device/p10' }]).map((f) => f.url);
+  const unsortedUrls = sortPages([{ name: 'p10.png', url: '/device/p10' }, { name: 'p2.png', url: '/device/p2' }]).map((f) => f.url);
+  assert.deepEqual(sortedUrls, ['/device/p2', '/device/p10']);
+  assert.deepEqual(unsortedUrls, sortedUrls);
+  assert.deepEqual(
+    buildPlainChapter(meta, unsortedUrls).panels.map((p) => p.panel_id),
+    buildPlainChapter(meta, sortedUrls).panels.map((p) => p.panel_id),
+    'page names sort to the same identity order before building'
+  );
+  assert.deepEqual(
+    buildPlainChapter(meta, unsortedUrls).panels.map((p) => p.image_url),
+    buildPlainChapter(meta, sortedUrls).panels.map((p) => p.image_url)
+  );
+
+  // A different chapter number has different chapter and panel identities.
+  const nextChapter = buildPlainChapter({ ...meta, chapterNumber: 3 }, ['/device/a', '/device/b']);
+  assert.notEqual(nextChapter.chapter_id, chapter.chapter_id);
+  assert.notDeepEqual(
+    nextChapter.panels.map((p) => p.panel_id),
+    chapter.panels.map((p) => p.panel_id)
+  );
+  assert.equal(nextChapter.chapter_id, 'chapter_0003');
+  assert.equal(nextChapter.panels[0].panel_id, 'chapter_0003_p001');
 });
 
 test('adding chapters keeps earlier ones, in order, and replaces a repeat', () => {
