@@ -146,10 +146,12 @@ export function useComicFilter(
 interface ComicFilterProps {
   filter: ReturnType<typeof useComicFilter>;
   extraFilters?: React.ReactNode;
+  collapseOnFreeSelection?: boolean;
 }
 
-export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters }) => {
+export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters, collapseOnFreeSelection }) => {
   const search = useRef<HTMLInputElement>(null);
+  const filterToggle = useRef<HTMLButtonElement>(null);
   const picker = useRef<HTMLSelectElement>(null);
   const tagPicker = useRef<HTMLSelectElement>(null);
   const collectionPicker = useRef<HTMLSelectElement>(null);
@@ -158,16 +160,23 @@ export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters }
   const id = React.useId();
   const count = filter.languages.length + filter.tags.length + Number(Boolean(filter.collection)) + Number(filter.freeOnly);
   const filtered = filter.languages.length > 0 || filter.active;
+  const toggleFreeComics = () => {
+    filter.setFreeOnly(!filter.freeOnly);
+    if (!filter.freeOnly && collapseOnFreeSelection && filterToggle.current?.getClientRects().length) {
+      filterToggle.current.focus({ preventScroll: true });
+      setExpanded(false);
+    }
+  };
 
   return (
     <div role="search" aria-label={t('Find comics')} className="min-w-0 space-y-2">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:block">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-[8px] sm:block">
         <div
           data-testid="comic-search-field"
-          className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-xl border-2 ps-3 pe-0.5"
+          className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-[8px] rounded-xl border-2 ps-[12px] pe-[2px] min-[360px]:grid-cols-[auto_minmax(0,1fr)_auto]"
           style={{ backgroundColor: 'var(--reader-surface)', borderColor: 'var(--reader-text-muted)' }}
         >
-          <Search className="size-5 text-[var(--reader-text-muted)]" aria-hidden="true" />
+          <Search className="hidden size-[20px] text-[var(--reader-text-muted)] min-[360px]:block" aria-hidden="true" />
           <TextField
             ref={search}
             type="search"
@@ -175,29 +184,29 @@ export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters }
             onChange={(e) => filter.setWords(e.target.value)}
             placeholder={t('Search')}
             aria-label={t('Search comics by title, author or publisher')}
-            className="w-full min-w-0 min-h-12 rounded-md bg-transparent text-base text-[var(--reader-text)] [&::-webkit-search-cancel-button]:appearance-none"
+            className="w-full min-w-0 min-h-[48px] rounded-md bg-transparent text-base text-[var(--reader-text)] [&::-webkit-search-cancel-button]:appearance-none"
           />
           {filter.words && (
             <Button type="button" variant="unstyled" aria-label={t('Clear')} data-testid="clear-comic-search"
-              className="flex size-12 items-center justify-center rounded-lg hover:bg-[var(--reader-bg)]"
+              className="flex size-[48px] items-center justify-center rounded-lg hover:bg-[var(--reader-bg)]"
               onPress={() => {
                 filter.setWords('');
                 search.current?.focus();
               }}>
-              <X className="size-5" aria-hidden="true" />
+              <X className="size-[20px]" aria-hidden="true" />
             </Button>
           )}
         </div>
-        <Button type="button" className="px-2 sm:hidden!" data-testid="comic-filter-toggle" aria-expanded={expanded}
+        <Button ref={filterToggle} type="button" className="min-h-[52px] gap-[6px] px-[10px] sm:hidden! [&>svg]:size-[20px]" data-testid="comic-filter-toggle" aria-expanded={expanded}
           aria-controls={id} onPress={() => setExpanded(!expanded)}>
           <SlidersHorizontal aria-hidden="true" />
-          <span className="sr-only">{t('Find comics')} </span><bdi>({count})</bdi>
+          <span className="sr-only">{t('Find comics')} </span><bdi className="text-sm tabular-nums">{count}</bdi>
         </Button>
       </div>
       <div id={id} className={expanded ? 'block' : 'hidden sm:block'}>
       <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
         <Button type="button" variant={filter.freeOnly ? 'primary' : 'default'} aria-pressed={filter.freeOnly}
-          data-testid="comic-free-filter" onPress={() => filter.setFreeOnly(!filter.freeOnly)}>
+          data-testid="comic-free-filter" onPress={toggleFreeComics}>
           {t('Free comics')}
         </Button>
         {count > 0 && <Button type="button" className="wrap-anywhere" onPress={() => {

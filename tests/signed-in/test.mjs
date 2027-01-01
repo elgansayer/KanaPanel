@@ -1095,6 +1095,7 @@ try {
     await app.getByTestId('link-comics-note').evaluate((note) => Boolean(note.compareDocumentPosition(document.querySelector('[data-testid="free-comics"]')) & Node.DOCUMENT_POSITION_FOLLOWING)),
     'why a comic is missing is said before the free comics'
   );
+  await app.getByTestId('comic-filter-toggle').click();
   await app.getByTestId('comic-free-filter').click();
   const appPublisherComics = app.getByRole('button', { name: /^Link Comic / });
   assert.equal(await appPublisherComics.count(), 0, 'the phone app does not list comics from other publishers');
@@ -1975,8 +1976,12 @@ try {
   const query = comicSearch.getByRole('searchbox');
   await query.fill('القط');
   const clearSearch = comicSearch.getByRole('button', { name: 'Clear' });
-  const [queryBox, clearBox] = await Promise.all([query.boundingBox(), clearSearch.boundingBox()]);
+  await guest.setViewportSize({ width: 320, height: 851 });
+  const [fieldBox, queryBox, clearBox] = await Promise.all([comicSearch.boundingBox(), query.boundingBox(), clearSearch.boundingBox()]);
+  assert.ok(queryBox.width >= 80, 'the query stays editable in the narrow layout at double text size');
   assert.ok(clearBox.x >= queryBox.x + queryBox.width, 'Clear stays at the end when the query is right to left');
+  assert.ok(clearBox.x + clearBox.width <= fieldBox.x + fieldBox.width, 'Clear is inside the search border');
+  await guest.setViewportSize({ width: 393, height: 851 });
   await clearSearch.click();
   assert.equal(await query.inputValue(), '');
   assert.equal(await query.evaluate((element) => element === document.activeElement), true);
@@ -1991,6 +1996,10 @@ try {
   await guest.getByText('Advanced search', { exact: true }).press('Enter');
   assert.equal(await guest.getByTestId('free-comics').count(), 0, 'free comics stay out of My comics until selected');
   await showFreeComics(guest);
+  assert.equal(await picker.isVisible(), false, 'choosing free comics collapses the narrow filter panel');
+  const filterToggle = guest.getByTestId('comic-filter-toggle');
+  assert.equal(await filterToggle.evaluate((element) => element === document.activeElement), true);
+  await guest.getByRole('heading', { name: 'Free comics' }).waitFor();
   const freeComic = guest.getByTestId('comic-free-lost-hat-en');
   await freeComic.waitFor();
   const [readBox, moreBox] = await Promise.all([
@@ -2000,6 +2009,7 @@ try {
   assert.ok(moreBox.x >= readBox.x + readBox.width && moreBox.y === readBox.y, 'More sits at the top end of the comic row');
   assert.equal(await banglaPill.count(), 0);
   assert.equal(await banglaComic.count(), 0);
+  await filterToggle.click();
   await picker.selectOption('bn');
   await banglaPill.waitFor();
   assert.equal(await englishPill.count(), 1);
