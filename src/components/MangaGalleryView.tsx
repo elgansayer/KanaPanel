@@ -24,7 +24,7 @@ import { Sheet } from './Sheet';
 import { LibraryDiscovery } from './LibraryDiscovery';
 import { GalleryReadingGuide } from './GalleryReadingGuide';
 import { RetagLibraryButton } from './RetagLibraryButton';
-import { ComicFilter, ComicsPage, FreeComics, useComicFilter } from './ComicFilter';
+import { ComicFilter, ComicsPage, useComicFilter } from './ComicFilter';
 import { plural, t } from '../i18n/messages';
 import { rich } from '../i18n/rich';
 import { Button, Status, IconButton } from '../ui/components';
@@ -311,7 +311,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
         </>
       )}
 
-      {filter.freeOnly && <FreeComics key={`free:${pageKey}`} comics={free} all>{grid}</FreeComics>}
+      {filter.freeOnly && <ComicsPage key={`free:${pageKey}`} comics={free} free>{grid}</ComicsPage>}
 
       <p data-testid="gallery-legal-notice" className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
         {rich('Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.', {

@@ -1,16 +1,18 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { BookOpen, Download, Eye, EyeOff, Loader2, Search, Square, Trash2, Volume2 } from 'lucide-react';
+import { BookOpen, Download, Eye, EyeOff, Languages, Loader2, Search, Square, Trash2, Volume2 } from 'lucide-react';
 import { count } from '../utils/improve';
 import { DictionarySource } from './DictionaryDetails';
-import type { LanguageIslandItem, ReaderSettings } from '../types/reader';
+import type { DialogueEntry, LanguageIslandItem, ReaderSettings } from '../types/reader';
 import { isNativeApp, shareTextFile } from '../native/platform';
 import { Sheet } from './Sheet';
 import { exportLanguageIslandCsv } from '../utils/japaneseLanguage';
 import { stringifyIslandPack, toAnki, toIslandPacks, toStudyIslandPacks } from '../utils/islandPack';
 import { comicName } from '../utils/gallery';
-import { ENGLISH, inLatinLetters, JAPANESE, readingDirection, titleLanguage } from '../utils/languages';
+import { ENGLISH, JAPANESE, titleLanguage } from '../utils/languages';
 import { languageLabel } from '../i18n/languageNames';
-import { getFontCssFamily, scalePx } from '../utils/readerState';
+import { islandStudyLine, lineSyncTokens, type LineWord } from '../utils/comicLine';
+import type { SyncTokenInput } from '../utils/speechSync';
+import { ComicLineText, ComicLineTranslation } from './ComicLine';
 import { LanguageFilter } from './LanguageFilter';
 import { chapterName, t } from '../i18n/messages';
 import { Button, IconButton, Status, Tab, TabList, TextField } from '../ui/components';
@@ -21,7 +23,9 @@ interface LanguageIslandViewProps {
   loadExportItems?: (signal: AbortSignal) => Promise<LanguageIslandItem[]>;
   authorizeExport: (signal: AbortSignal) => void;
   settings: ReaderSettings;
+  savedItemIds: Set<string>;
   speakingId: string | null;
+  speakingWordIndex: number | null;
   loadingSpeechId: string | null;
   serverCounts?: { all: number; word: number; sentence: number } | null;
   activeFilter?: FilterMode;
@@ -36,7 +40,11 @@ interface LanguageIslandViewProps {
     originalJp?: string;
     lang?: string;
     kind: 'word' | 'sentence';
+    syncTokens?: SyncTokenInput[];
   }) => void;
+  sourceLineForItem: (item: LanguageIslandItem) => DialogueEntry | undefined;
+  onInspectItem: (item: LanguageIslandItem, line: DialogueEntry) => void;
+  onInspectWord: (word: LineWord, line: DialogueEntry, item: LanguageIslandItem) => void;
   onRemoveItem: (id: string) => void;
   onOpenSource?: (item: LanguageIslandItem) => void;
   onBackToReader: () => void;
@@ -50,7 +58,9 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
   loadExportItems,
   authorizeExport,
   settings,
+  savedItemIds,
   speakingId,
+  speakingWordIndex,
   loadingSpeechId,
   serverCounts = null,
   activeFilter,
@@ -60,6 +70,9 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
   loadingMore = false,
   onLoadMore,
   onSpeakText,
+  sourceLineForItem,
+  onInspectItem,
+  onInspectWord,
   onRemoveItem,
   onOpenSource,
   onBackToReader,
@@ -217,10 +230,6 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
         setExportBusy(false);
       }
     }
-  };
-
-  const toggleReveal = (id: string) => {
-    setRevealedIds((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
   const rowStyle = {
@@ -426,7 +435,12 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
         ) : (
           <div data-testid="island-list" className="grid gap-4 lg:grid-cols-2 items-start">
             {filteredItems.map((item) => {
-              const hideAnswer = quizMode && !revealedIds[item.id];
+              const answerVisible = revealedIds[item.id] ?? (!quizMode && settings.showTranslation);
+              const line = islandStudyLine(item, sourceLineForItem(item));
+              const speechKey = `island-${item.id}`;
+              const isPlayingHere = speakingId === speechKey;
+              const isLoadingHere = loadingSpeechId === speechKey;
+              const inspectItem = () => onInspectItem(item, line);
               const lang = item.lang ?? JAPANESE;
               const answerLang = item.translationLang ?? ENGLISH;
               const cardId = `${tabsId}-item-${encodeURIComponent(item.id)}`;
@@ -466,45 +480,52 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                           {t('Go there')}
                         </Button>
                       )}
-                      {(() => {
-                        const speechKey = `island-${item.id}`;
-                        const isPlayingHere = speakingId === speechKey;
-                        const isLoadingHere = loadingSpeechId === speechKey;
-                        return (
-                          <Button variant="unstyled"
-                            type="button"
-                            onClick={() =>
-                              onSpeakText({
-                                id: speechKey,
-                                kana: item.kana,
-                                originalJp: item.originalJp,
-                                lang: item.lang,
-                                kind: item.kind,
-                              })
-                            }
-                            aria-label={isPlayingHere ? t('Stop') : t('Listen')}
-                            data-testid={`island-listen-btn-${item.id}`}
-                            className="min-h-[48px] min-w-[48px] rounded-xl border inline-flex items-center justify-center shrink-0"
-                            style={
-                              isPlayingHere || isLoadingHere
-                                ? {
-                                    borderColor: 'var(--reader-accent)',
-                                    backgroundColor: 'var(--reader-accent)',
-                                    color: 'var(--reader-accent-fg)',
-                                  }
-                                : rowStyle
-                            }
-                          >
-                            {isLoadingHere ? (
-                              <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
-                            ) : isPlayingHere ? (
-                              <Square className="w-5 h-5 fill-current" aria-hidden="true" />
-                            ) : (
-                              <Volume2 className="w-5 h-5" aria-hidden="true" />
-                            )}
-                          </Button>
-                        );
-                      })()}
+                      {item.kind === 'sentence' && (
+                        <IconButton variant="unstyled"
+                          type="button"
+                          onClick={inspectItem}
+                          aria-label={t('Translate (saved)')}
+                          aria-describedby={promptId}
+                          data-testid={`island-inspect-sentence-${item.id}`}
+                          className="min-h-[48px] min-w-[48px] rounded-xl border inline-flex items-center justify-center shrink-0"
+                          style={rowStyle}
+                        >
+                          <Languages className="w-5 h-5" aria-hidden="true" />
+                        </IconButton>
+                      )}
+                      <Button variant="unstyled"
+                        type="button"
+                        onClick={() =>
+                          onSpeakText({
+                            id: speechKey,
+                            kana: item.kana,
+                            originalJp: item.originalJp,
+                            lang: item.lang,
+                            kind: item.kind,
+                            syncTokens: lineSyncTokens(line, settings),
+                          })
+                        }
+                        aria-label={isPlayingHere ? t('Stop') : t('Listen')}
+                        data-testid={`island-listen-btn-${item.id}`}
+                        className="min-h-[48px] min-w-[48px] rounded-xl border inline-flex items-center justify-center shrink-0"
+                        style={
+                          isPlayingHere || isLoadingHere
+                            ? {
+                                borderColor: 'var(--reader-accent)',
+                                backgroundColor: 'var(--reader-accent)',
+                                color: 'var(--reader-accent-fg)',
+                              }
+                            : rowStyle
+                        }
+                      >
+                        {isLoadingHere ? (
+                          <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
+                        ) : isPlayingHere ? (
+                          <Square className="w-5 h-5 fill-current" aria-hidden="true" />
+                        ) : (
+                          <Volume2 className="w-5 h-5" aria-hidden="true" />
+                        )}
+                      </Button>
 
                       <IconButton variant="unstyled"
                         type="button"
@@ -521,69 +542,36 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                     </div>
                   </div>
 
-                  <p
-                    id={promptId}
-                    lang={lang}
-                    dir={readingDirection(lang, item.kana)}
-                    className="reader-dialogue font-bold leading-relaxed"
-                    style={{
-                      fontFamily: getFontCssFamily(settings.fontFamily, lang),
-                      fontSize: `${scalePx(item.kind === 'word' ? 26 : 21, settings.translationScale, 18, 52)}px`,
-                    }}
-                  >
-                    {item.kana}
-                  </p>
+                  <div id={promptId} className="min-w-0 space-y-1.5">
+                    <ComicLineText
+                      line={line}
+                      settings={settings}
+                      savedItemIds={savedItemIds}
+                      spokenWordIndex={isPlayingHere ? speakingWordIndex : null}
+                      testId={`island-dialogue-${item.id}`}
+                      onInspectWord={(word) => item.kind === 'word' ? inspectItem() : onInspectWord(word, line, item)}
+                      onInspectSentence={inspectItem}
+                      showAids={!quizMode || answerVisible}
+                    />
+                  </div>
 
-                  {item.originalJp && item.originalJp !== item.kana && (
-                    <p
-                      lang={lang}
-                      dir={readingDirection(lang, item.originalJp)}
-                      className="reader-dialogue"
-                      style={{
-                        color: 'var(--reader-text-muted)',
-                        fontFamily: getFontCssFamily(settings.fontFamily, lang),
-                        fontSize: `${scalePx(16, settings.translationScale, 13, 34)}px`,
-                      }}
-                    >
-                      {item.originalJp}
-                    </p>
-                  )}
-
-                  {quizMode && (
+                  {(quizMode || item.translation) && (
                     <Button
                       type="button"
                       aria-controls={answerId}
                       aria-describedby={promptId}
-                      aria-expanded={!hideAnswer}
-                      onPress={() => toggleReveal(item.id)}
+                      aria-expanded={answerVisible}
+                      onPress={() => setRevealedIds((previous) => ({ ...previous, [item.id]: !answerVisible }))}
                     >
-                      {hideAnswer ? t('Show answer') : t('Hide answer')}
+                      {quizMode
+                        ? (answerVisible ? t('Hide answer') : t('Show answer'))
+                        : (answerVisible ? t('Hide translation') : t('Reveal translation'))}
                     </Button>
                   )}
-                  <div id={answerId} hidden={hideAnswer} className="space-y-1.5 pt-2 border-t" style={{ borderColor: 'var(--reader-border)' }}>
-                    {item.romaji && (
-                      <p
-                        lang={inLatinLetters(lang)}
-                        dir="ltr"
-                        className="reader-dialogue font-semibold"
-                        style={{
-                          color: 'var(--reader-text-muted)',
-                          fontSize: `${scalePx(15, settings.translationScale, 13, 32)}px`,
-                        }}
-                      >
-                        {item.romaji}
-                      </p>
+                  <div id={answerId} hidden={!answerVisible} className="space-y-1.5 pt-2 border-t" style={{ borderColor: 'var(--reader-border)' }}>
+                    {item.translation && (
+                      <ComicLineTranslation text={item.translation} lang={answerLang} settings={settings} testId={`island-dialogue-${item.id}`} />
                     )}
-                    <p
-                      lang={answerLang}
-                      dir={readingDirection(answerLang, item.translation)}
-                      className="reader-dialogue font-semibold leading-snug"
-                      style={{
-                        fontSize: `${scalePx(19, settings.translationScale, 15, 42)}px`,
-                      }}
-                    >
-                      {item.translation}
-                    </p>
                     {item.dictionary && <DictionarySource attribution={item.dictionary} />}
                   </div>
                 </article>

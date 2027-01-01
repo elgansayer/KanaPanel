@@ -1,4 +1,4 @@
-import type { DialogueEntry, ReaderSettings } from '../types/reader';
+import type { DialogueEntry, LanguageIslandItem, ReaderSettings } from '../types/reader';
 import {
   formatSpacedKanaTokens,
   kanaToRomaji,
@@ -468,6 +468,26 @@ export function mainLanguage(panels: ReadonlyArray<{ dialogues: ReadonlyArray<Pi
 /** What a line is saved under: Japanese in kana, others as printed. */
 export const lineToSave = (line: DialogueEntry): string =>
   lineLanguage(line) === JAPANESE ? line.spaced_kana : line.original_jp;
+
+/** An Island card can be rendered and inspected even when its source comic is unavailable. */
+export function islandStudyLine(item: LanguageIslandItem, source?: DialogueEntry): DialogueEntry {
+  const lang = item.lang ?? JAPANESE;
+  const line = source && item.kind === 'sentence' && lineLanguage(source) === lang &&
+    lineToSave(source) === item.kana && source.original_jp === item.originalJp
+    ? source
+    : {
+        speaker_id: '',
+        lang,
+        spaced_kana: item.kana,
+        original_jp: item.originalJp || item.kana,
+        romaji: item.romaji,
+      };
+  // Keep a saved sentence's translation available as context when drilling into a word.
+  const answerLanguage = item.translationLang ?? ENGLISH;
+  return item.kind === 'sentence' && item.translation && !lineTranslation(line, answerLanguage)
+    ? withTranslation(line, answerLanguage, item.translation)
+    : line;
+}
 
 /** The printed line as text to copy, with its language and direction. */
 export function lineToCopy(line: DialogueEntry): { text: string; lang: string; dir: 'ltr' | 'rtl' } {

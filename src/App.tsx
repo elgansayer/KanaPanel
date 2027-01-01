@@ -5127,7 +5127,7 @@ export default function App() {
   );
 
   const handleInspectWord = useCallback(
-    (word: LineWord, dialogue: DialogueEntry) => {
+    (word: LineWord, dialogue: DialogueEntry, islandItem?: LanguageIslandItem) => {
       ++wordTranslateReqRef.current;
       count('feature used', { feature: 'word' });
       const lang = lineLanguage(dialogue);
@@ -5145,8 +5145,9 @@ export default function App() {
         translation: '',
         lang,
         translationLang,
-        seriesTitle: activeSeries?.english_title || activeSeriesTitle,
-        chapterTitle: activeChapterTitle,
+        seriesTitle: islandItem?.seriesTitle ?? (activeSeries?.english_title || activeSeriesTitle),
+        chapterTitle: islandItem?.chapterTitle ?? activeChapterTitle,
+        ...(islandItem && islandSourceFields(islandItem)),
         contextSentenceKana: dialogue.spaced_kana,
         contextSentenceJp: dialogue.original_jp,
         contextSentenceTranslation: lineTranslation(dialogue, translationLang),
@@ -5228,6 +5229,48 @@ export default function App() {
     },
     [user, settings.readerLanguage, activeSeries, activeSeriesTitle, activeChapterTitle, chapterData, chapterDataSlug, fetchTranslation, checkIslandSavedOnDemand]
   );
+
+  const islandSourceLine = (item: LanguageIslandItem) => {
+    if (item.kind !== 'sentence' || !chapterData || item.sourceBubbleIndex === undefined ||
+      item.sourceSeriesSlug !== chapterDataSlug || item.sourceChapterId !== chapterData.chapter_id) return;
+    return chapterData.panels.find((panel) => panel.panel_id === item.sourcePanelId)?.dialogues[item.sourceBubbleIndex];
+  };
+
+  const handleInspectIslandItem = (item: LanguageIslandItem, dialogue: DialogueEntry) => {
+    ++wordTranslateReqRef.current;
+    const lang = lineLanguage(dialogue);
+    const studyText = item.originalJp || item.kana;
+    const target: InspectionTarget = {
+      ...islandSourceFields(item),
+      kind: item.kind,
+      kana: item.kana,
+      originalJp: studyText,
+      romaji: item.romaji || lineRomanization(dialogue),
+      studyText,
+      dialogue,
+      pronunciation: dialogue.pronunciation,
+      translation: item.translation,
+      translationLang: item.translation ? (item.translationLang ?? ENGLISH) : settings.readerLanguage,
+      lang,
+      dictionary: item.dictionary,
+      seriesTitle: item.seriesTitle,
+      chapterTitle: item.chapterTitle,
+    };
+    if (!item.translation && !user && !STORE_BUILD) {
+      setInspectionTarget({
+        ...target,
+        translationError: item.kind === 'word'
+          ? t('Sign in with Google to translate words.')
+          : t('Sign in with Google to view sentence translations.'),
+        translationRequiresAuth: true,
+      });
+      return;
+    }
+    setInspectionTarget(target);
+    if (!target.translation && (target.kind === 'word' || needsTranslation(dialogue, target.translationLang))) {
+      void fetchTranslation(target);
+    }
+  };
 
   /** Keeps a corrected chapter on this device, in the account and in the open reader. */
   const saveEditedChapter = useCallback(
@@ -5887,7 +5930,9 @@ export default function App() {
               loadExportItems={user && profileReady ? (signal) => loadUserIslandForExport(user.uid, signal) : undefined}
               authorizeExport={(signal) => assertFirebaseAccount(user?.uid ?? null, signal)}
               settings={settings}
+              savedItemIds={savedItemIds}
               speakingId={speakingId}
+              speakingWordIndex={speakingWordIndex}
               loadingSpeechId={loadingSpeechId}
               serverCounts={user && profileReady ? cloudIslandCounts : null}
               activeFilter={islandFilter}
@@ -5897,6 +5942,9 @@ export default function App() {
               loadingMore={loadingMoreCloudIsland}
               onLoadMore={() => void handleLoadMoreIsland()}
               onSpeakText={handleSpeak}
+              sourceLineForItem={islandSourceLine}
+              onInspectItem={handleInspectIslandItem}
+              onInspectWord={handleInspectWord}
               onRemoveItem={handleRemoveIslandItem}
               onOpenSource={(item) =>
                 handleJumpToBookmark({

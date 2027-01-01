@@ -235,18 +235,19 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   );
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-5">
-      <h1 className="text-2xl sm:text-3xl font-bold">{t('My comics')}</h1>
-
-      <Button variant="unstyled"
-        type="button"
-        onClick={onAddComic}
-        className="w-full sm:w-auto min-h-[56px] px-6 rounded-xl font-bold text-lg inline-flex items-center justify-center gap-2"
-        style={{ backgroundColor: 'var(--reader-accent)', color: 'var(--reader-accent-fg)' }}
-      >
-        <Plus className="w-6 h-6 shrink-0" aria-hidden="true" />
-        {t('Add a comic')}
-      </Button>
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-4">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h1 className="min-w-0 wrap-anywhere text-2xl sm:text-3xl font-bold">{t('My comics')}</h1>
+        <Button variant="unstyled"
+          type="button"
+          onClick={onAddComic}
+          className="inline-flex min-h-12 min-w-0 max-w-full items-center gap-2 rounded-xl px-4 py-2 text-start font-bold"
+          style={{ backgroundColor: 'var(--reader-accent)', color: 'var(--reader-accent-fg)' }}
+        >
+          <Plus className="w-6 h-6 shrink-0" aria-hidden="true" />
+          <span className="wrap-anywhere">{t('Add a comic')}</span>
+        </Button>
+      </header>
 
       {error && (
         <p role="alert" className="text-base font-bold">

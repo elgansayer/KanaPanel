@@ -1970,6 +1970,15 @@ try {
   const banglaComic = guest.getByTestId('comic-free-lost-hat-bn');
   await guest.getByTestId('comic-filter-toggle').click();
   await englishPill.waitFor();
+  const savedTextSearch = guest.getByTestId('local-comic-text-search');
+  assert.equal(await savedTextSearch.isVisible(), false, 'saved text search stays in the advanced menu');
+  const advancedSearch = guest.getByText('Advanced search', { exact: true });
+  await advancedSearch.click();
+  await savedTextSearch.waitFor();
+  assert.equal(await savedTextSearch.getByRole('searchbox').isVisible(), false);
+  await savedTextSearch.getByText('Search text in saved comics', { exact: true }).click();
+  await savedTextSearch.getByRole('searchbox').waitFor();
+  await advancedSearch.click();
   assert.equal(await guest.getByTestId('free-comics').count(), 0, 'free comics stay out of My comics until selected');
   await showFreeComics(guest);
   await guest.getByTestId('comic-free-lost-hat-en').waitFor();
@@ -1983,9 +1992,11 @@ try {
   assert.equal(await picker.evaluate((element) => element === document.activeElement), true);
   await banglaPill.click();
   await guest.getByText('All languages', { exact: true }).filter({ visible: true }).first().waitFor();
-  await guest.getByTestId('more-free-comics').click();
-  await guest.getByTestId('free-comics').getByRole('status').filter({ hasText: '7–12' }).waitFor();
-  assert.equal(await guest.getByTestId('free-comics').getByRole('listitem').count(), 6);
+  const freeResults = guest.getByTestId('free-comics');
+  assert.equal(await freeResults.getByRole('combobox').count(), 1, 'the list has one page picker');
+  await freeResults.getByTestId('more-free-comics').click();
+  await freeResults.getByRole('status').filter({ hasText: '7–12' }).waitFor();
+  assert.equal(await freeResults.getByRole('listitem').count(), 6);
 
   // The free comics need no account, and no answer from the server.
   await picker.selectOption('bn');
