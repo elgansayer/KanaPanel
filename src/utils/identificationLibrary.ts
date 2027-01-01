@@ -75,18 +75,19 @@ export function comicTitleSimilarity(a?: string, b?: string): number {
   return Math.max(tokenSimilarity, 2 * same / (left.count + right.count));
 }
 
-export function findComicDuplicates(
-  candidate: Pick<LocalComicIdentification, 'metadata' | 'fingerprint'>,
-  library: readonly LibraryIdentificationEntry[],
-): ComicDuplicate[] {
+export type DuplicateCriteria = Pick<LocalComicIdentification, 'metadata' | 'fingerprint'>;
+
+export function* scoreComicDuplicates(
+  candidate: DuplicateCriteria,
+  library: Iterable<LibraryIdentificationEntry>,
+): Generator<ComicDuplicate> {
   const a = candidate.metadata;
-  const results: ComicDuplicate[] = [];
   const candidateNames = metadataNames(a, 'title');
   const candidateSeries = metadataNames(a, 'series');
   for (const entry of library) {
     const b = entry.metadata;
     if (candidate.fingerprint && (entry.fingerprint === candidate.fingerprint || entry.fingerprints?.includes(candidate.fingerprint))) {
-      results.push({ entry, exact: true, score: 1, reasons: ['fingerprint'] });
+      yield { entry, exact: true, score: 1, reasons: ['fingerprint'] };
       continue;
     }
     const id = matchIdentifier(a, b);
@@ -115,9 +116,16 @@ export function findComicDuplicates(
     if (pages) reasons.push('pages');
     const score = id ? 0.99 : Math.min(0.97, (sameVolume ? 0.75 : titleScore * 0.64)
       + (author ? 0.10 : 0) + (language ? 0.06 : 0) + (pages ? 0.08 : 0) - (differentEdition ? 0.08 : 0));
-    if (score >= 0.60) results.push({ entry, exact: false, score, reasons });
+    if (score >= 0.60) yield { entry, exact: false, score, reasons };
   }
-  return results.sort((a, b) => b.score - a.score || a.entry.id.localeCompare(b.entry.id));
+}
+
+export function compareComicDuplicates(a: ComicDuplicate, b: ComicDuplicate): number {
+  return b.score - a.score || a.entry.id.localeCompare(b.entry.id);
+}
+
+export function findComicDuplicates(candidate: DuplicateCriteria, library: readonly LibraryIdentificationEntry[]): ComicDuplicate[] {
+  return [...scoreComicDuplicates(candidate, library)].sort(compareComicDuplicates);
 }
 
 export interface ComicSeriesGroup<T extends LibraryIdentificationEntry = LibraryIdentificationEntry> {

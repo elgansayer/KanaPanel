@@ -1876,6 +1876,20 @@ async function startServer() {
     return { readerKey, language, cacheScope: String(res.locals.uid ?? '') || undefined, onProgress: (done, total) => Object.assign(job, { done, total }) };
   };
 
+  /** Reserve the final directory before the first write or credit charge. */
+  const claimNewUpload = (directory: string, res: express.Response): boolean => {
+    fs.mkdirSync(path.dirname(directory), { recursive: true });
+    try {
+      fs.mkdirSync(directory);
+      res.locals.newUploadDirectory = directory;
+      return true;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code !== 'EEXIST') throw err;
+      res.status(409).json({ code: 'UPLOAD_EXISTS', error: 'This upload identifier is already in use.' });
+      return false;
+    }
+  };
+
   // Uploads and conversions hold whole comics in memory, which is enough for two at a time.
   const workSlots = new WorkSlots(2, 15_000);
   /** Runs a route, with `receive` reading its files first, when one of the places is free. */
@@ -1904,6 +1918,11 @@ async function startServer() {
         // Kept until the work ends, even if the reader leaves before that.
         await work(req, res);
       } finally {
+        const directory = res.locals.newUploadDirectory as string | undefined;
+        if (directory) {
+          // A failed create-only import never publishes this newly allocated folder.
+          await fs.promises.rm(directory, { recursive: true, force: true }).catch(() => {});
+        }
         release();
       }
     };
@@ -3227,7 +3246,11 @@ async function startServer() {
       const uploadLocation = uploadStore.locate(verifiedUser.uid, seriesSlug);
       const seriesUploadDir = uploadStore.dirOf(uploadLocation);
       const seriesUploadUrl = uploadStore.urlOf(uploadLocation);
-      fs.mkdirSync(seriesUploadDir, { recursive: true });
+      if (body.createOnly === '1') {
+        if (!claimNewUpload(seriesUploadDir, res)) return;
+      } else {
+        fs.mkdirSync(seriesUploadDir, { recursive: true });
+      }
       await uploadStore.noteUploader(verifiedUser.uid, verifiedUser.email);
 
       const savedImageMap = new Map<string, string>();
@@ -3372,6 +3395,7 @@ async function startServer() {
         'utf-8'
       );
 
+      delete res.locals.newUploadDirectory;
       res.json({
         seriesSlug,
         manifestUrl: `${seriesUploadUrl}/manifest.json`,
@@ -3518,6 +3542,8 @@ async function startServer() {
         res.status(507).json({ error: refusal });
         return;
       }
+
+      if (body.createOnly === '1' && !claimNewUpload(seriesUploadDir, res)) return;
 
       // One credit per comic, taken before any AI work and returned if it fails. Own keys need none.
       const userIsAdmin = isAdminUser(verifiedUser, ADMIN_EMAILS);
@@ -3748,6 +3774,7 @@ async function startServer() {
           const failedPages = pageRecords.filter((p) => !ocrByPage.has(p.pageNumber)).map((p) => p.imageUrl);
           cloudCreditLedger.settlePages(accountId, reservation.source, [], failedPages);
         }
+        delete res.locals.newUploadDirectory;
         res.json({
           seriesSlug,
           manifestUrl: `${seriesUploadUrl}/manifest.json`,

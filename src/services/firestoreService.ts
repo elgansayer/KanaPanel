@@ -7,6 +7,7 @@ import {
   documentId,
   getCountFromServer,
   getDoc,
+  getDocFromServer,
   getDocs,
   limit,
   onSnapshot,
@@ -1033,7 +1034,8 @@ export async function publishUserSeriesAndChaptersAtomic(
   uid: string,
   series: SeriesEntry,
   chapters: PublishChapterInput[] = [],
-  existingChapterIds: ReadonlySet<string> = new Set()
+  existingChapterIds: ReadonlySet<string> = new Set(),
+  requireNewUpload = false,
 ): Promise<void> {
   const slug = series.series_slug;
   if (!/^[a-z0-9-]{2,80}$/.test(slug)) {
@@ -1047,13 +1049,18 @@ export async function publishUserSeriesAndChaptersAtomic(
   let seriesExists = knownExistingPaths.has(seriesPath);
   let prevChapterCount = 0;
   let existingIdentification: SeriesEntry['identification'];
-  if (!seriesExists || series.identification) {
+  if (requireNewUpload || !seriesExists || series.identification) {
     try {
-      const snap = await getDoc(seriesRef);
+      const snap = await (requireNewUpload ? getDocFromServer(seriesRef) : getDoc(seriesRef));
+      if (requireNewUpload && !snap.exists()) {
+        seriesExists = false;
+        knownExistingPaths.delete(seriesPath);
+      }
       if (snap.exists()) {
         seriesExists = true;
         knownExistingPaths.add(seriesPath);
         const prev = snap.data();
+        if (requireNewUpload && prev.manifestUrl !== series.manifest_url) throw new Error('Upload identifier already in use.');
         prevChapterCount = typeof prev.chapterCount === 'number' ? prev.chapterCount : 0;
         existingIdentification = decodeIdentification(prev.identification, prev.identificationCover);
       }
@@ -1112,7 +1119,10 @@ export async function publishUserSeriesAndChaptersAtomic(
     try {
       createdPathsInBatch = await retryTransientFirestoreWrite(async (attempt) => {
         if (attempt > 1) {
-          const parent = await getDoc(seriesRef);
+          const parent = await (requireNewUpload ? getDocFromServer(seriesRef) : getDoc(seriesRef));
+          if (requireNewUpload && parent.exists() && parent.data().manifestUrl !== series.manifest_url) {
+            throw new Error('Upload identifier already in use.');
+          }
           seriesExists = parent.exists();
           if (seriesExists) knownExistingPaths.add(seriesPath);
           else knownExistingPaths.delete(seriesPath);

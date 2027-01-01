@@ -1,5 +1,6 @@
 import { t } from '../i18n/messages';
 import { isPageImage } from '../native/comicImport';
+import { readComicCoverPage } from './identificationCoverPage';
 import { openComicZip } from './identificationZip';
 import { importPath, type ImportSource } from './importQueue';
 import {
@@ -50,7 +51,7 @@ async function safeArchive(file: File, { signal, onProgress }: Options): Promise
   return entries;
 }
 
-async function renderPdf(file: File, options: Options & { page?: number } = {}) {
+async function renderPdf(file: File, options: Options & { page?: number; onPage?: (page: File) => Promise<void> } = {}) {
   const { renderPdfPages } = await import('./importPdf');
   return renderPdfPages(file, options);
 }
@@ -58,7 +59,15 @@ async function renderPdf(file: File, options: Options & { page?: number } = {}) 
 export async function prepareComicImport(source: ImportSource, title: string, options: Options = {}): Promise<ProcessedComic> {
   if (source.kind === 'unsupported') throw new Error(t('KanaPanel cannot open this kind of file.'));
   if (source.kind === 'pdf') {
-    return readImageZipComic(await looseFiles(await renderPdf(source.files[0], options), options), title);
+    const entries: ComicFileEntry[] = [];
+    await renderPdf(source.files[0], {
+      ...options,
+      async onPage(image) {
+        options.signal?.throwIfAborted();
+        entries.push({ path: image.name, bytes: new Uint8Array(await image.arrayBuffer()) });
+      },
+    });
+    return readImageZipComic(entries, title);
   }
   const mokuro = source.files.find((file) => /\.mokuro$/i.test(file.name));
   const entries = source.kind === 'archive'
@@ -77,20 +86,8 @@ export async function prepareComicImport(source: ImportSource, title: string, op
 }
 
 /** Retrieves a reader-selected page without uploading any part of the comic. */
-export async function importCoverPage(source: ImportSource, page: number): Promise<Blob | undefined> {
-  if (source.kind === 'pdf') return (await renderPdf(source.files[0], { page }))[0];
-  if (source.kind === 'pages') return importPageFiles(source)[page - 1];
-  const comic = await prepareComicImport(source, source.name);
-  for (const chapter of comic.chapters) {
-    const pages = [...new Map(chapter.panels.map((panel) => [panel.page_number, panel.image_url])).values()];
-    if (page > pages.length) {
-      page -= pages.length;
-      continue;
-    }
-    const path = pages[page - 1];
-    const bytes = comic.images.get(path);
-    if (!bytes) return;
-    const type = /\.png$/i.test(path) ? 'image/png' : /\.webp$/i.test(path) ? 'image/webp' : 'image/jpeg';
-    return new Blob([bytes], { type });
-  }
+export async function importCoverPage(source: ImportSource, page: number, signal?: AbortSignal): Promise<Blob | undefined> {
+  if (!Number.isSafeInteger(page) || page < 1) return;
+  if (source.kind === 'pdf') return (await renderPdf(source.files[0], { page, signal }))[0];
+  return readComicCoverPage(source, page, signal);
 }

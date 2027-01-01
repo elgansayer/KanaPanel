@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { BookOpen, FolderUp } from 'lucide-react';
 import { menuLanguageName } from '../i18n/languageNames';
 import { plural, t } from '../i18n/messages';
@@ -12,7 +12,9 @@ import {
   type LibraryIdentificationEntry,
   type StoredComicIdentification,
 } from '../utils/identification';
-import { editImportMetadata, editImportMetadataText, duplicateReviewEntries, readDroppedComics, type DuplicateDecision, type ImportLibraryEntry } from '../utils/importQueue';
+import { editImportMetadata, editImportMetadataText, readDroppedComics, type DuplicateDecision, type ImportLibraryEntry } from '../utils/importQueue';
+import { ImportDuplicateTracker } from '../utils/identificationDuplicates';
+import type { ComicDuplicate } from '../utils/identificationLibrary';
 import { cleanLanguage } from '../utils/languages';
 import { ComicLanguageSelect, ComicMetadataFields } from './ComicMetadataFields';
 import { IdentificationSearch } from './IdentificationSearch';
@@ -88,15 +90,17 @@ function status(item: ImportItem) {
   return t('Failed');
 }
 
-export function pendingDuplicate(item: ImportItem, library: readonly LibraryIdentificationEntry[]) {
-  if (!item.details || item.duplicate) return false;
-  return findComicDuplicates({ metadata: item.details.metadata, fingerprint: item.details.fingerprint ?? '' }, library).length > 0;
+export function useImportDuplicateReview(items: readonly ImportItem[], library: readonly LibraryIdentificationEntry[]) {
+  const index = useMemo(() => new ImportDuplicateTracker(library), [library]);
+  const warnings = useMemo(() => index.update(items), [index, items]);
+  return { index, warnings };
 }
 
-export function ImportQueueList({ queue, library, onSave, canSave }: {
+export function ImportQueueList({ queue, duplicateWarnings, onSave, canSave, consentScope }: {
   queue: ImportQueue;
-  library: readonly LibraryIdentificationEntry[];
-  onSave: (ids: number[]) => void;
+  duplicateWarnings: ReadonlySet<number>;
+  onSave: (ids: number[], approvedAi: readonly number[]) => void;
+  consentScope: string;
   canSave: boolean;
 }) {
   const [bulkSeries, setBulkSeries] = useState('');
@@ -105,9 +109,6 @@ export function ImportQueueList({ queue, library, onSave, canSave }: {
   const [undoId, setUndoId] = useState<number>();
   const [queuePage, setQueuePage] = useState(0);
   const pageSize = 20;
-  const duplicateWarnings = useMemo(() => new Set(queue.items
-    .filter((item) => item.state === 'ready' && pendingDuplicate(item, duplicateReviewEntries(item, queue.items, library)))
-    .map((item) => item.id)), [queue.items, library]);
   const [consented, setConsented] = useState('');
   const pending = queue.items.filter((item) => item.state === 'queued' || item.state === 'identifying');
   const ready = queue.items.filter((item) => item.selected && item.state === 'ready');
@@ -117,6 +118,8 @@ export function ImportQueueList({ queue, library, onSave, canSave }: {
   const total = queue.items.length;
   const aiItems = ready.filter((item) => item.ai);
   const aiSelection = aiItems.map((item) => item.id).join(',');
+  const reviewedSelection = `${consentScope}:${ready.map((item) => item.id).join(',')}:${aiSelection}`;
+  useEffect(() => setConsented(''), [reviewedSelection]);
   const finished = saved + skipped + failed;
   const needsReview = ready.some((item) => duplicateWarnings.has(item.id) || !item.details?.metadata.title?.trim());
   if (!total || (total === 1 && ready.length === 1 && !queue.saving)) return null;
@@ -200,14 +203,18 @@ export function ImportQueueList({ queue, library, onSave, canSave }: {
           }}>{t('Apply to selected comics')}</button>
       </details>
       {aiSelection && <label className="flex gap-3 items-start">
-        <input type="checkbox" className="h-5 w-5 mt-1 shrink-0" checked={consented === aiSelection}
-          onChange={(event) => setConsented(event.target.checked ? aiSelection : '')} />
+        <input type="checkbox" className="h-5 w-5 mt-1 shrink-0" checked={consented === reviewedSelection}
+          onChange={(event) => setConsented(event.target.checked ? reviewedSelection : '')} />
         {t('Send the selected pages to KanaPanel and Google Gemini for AI reading. This can use up to {count} conversions.', { count: aiItems.length })}
       </label>}
       {needsReview && <p>{t('Review missing titles and possible duplicates before adding the selected comics.')}</p>}
       <button type="button" className="button button-main w-full" data-testid="import-save-selected"
-        disabled={!canSave || queue.saving || queue.paused || Boolean(pending.length) || needsReview || Boolean(aiSelection && consented !== aiSelection)}
-        onClick={() => onSave(ready.map((item) => item.id))}>
+        disabled={!canSave || queue.saving || queue.paused || Boolean(pending.length) || needsReview || Boolean(aiSelection && consented !== reviewedSelection)}
+        onClick={() => {
+          const approved = consented === reviewedSelection ? aiItems.map((item) => item.id) : [];
+          setConsented('');
+          onSave(ready.map((item) => item.id), approved);
+        }}>
         {plural(ready.length, 'Add {count} selected comic', 'Add {count} selected comics')}
       </button>
     </>}
@@ -222,11 +229,11 @@ function directionLabel(direction: ComicIdentificationMetadata['direction']) {
     : direction === 'vertical' ? t('Vertical scrolling') : t('Unknown');
 }
 
-export function ImportPreview({ item, onChange, onSkip, library, disabled, onPrepareCover }: {
+export function ImportPreview({ item, onChange, onSkip, duplicates, disabled, onPrepareCover }: {
   item: ImportItem;
   onChange: (change: Partial<ImportItem> | ((item: ImportItem) => Partial<ImportItem>)) => void;
   onSkip: () => void;
-  library: readonly LibraryIdentificationEntry[];
+  duplicates: ComicDuplicate[];
   disabled?: boolean;
   onPrepareCover?: (page: number) => Promise<Blob | undefined>;
 }) {
@@ -238,7 +245,6 @@ export function ImportPreview({ item, onChange, onSkip, library, disabled, onPre
   if (!item.details || item.state !== 'ready') return null;
   const details = item.details;
   const info = details.metadata;
-  const duplicates = findComicDuplicates({ metadata: info, fingerprint: details.fingerprint ?? '' }, library);
   const candidate = duplicates[0];
   const duplicateTarget = duplicates.find(({ entry }) => entry.id === confirming) ?? candidate;
   const anotherQueuedComic = duplicateTarget?.entry.id.startsWith('queue:');

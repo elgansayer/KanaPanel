@@ -7,6 +7,7 @@ import { splitComicSelection, type DuplicateDecision, type ImportSource } from '
 type ImportState = 'queued' | 'identifying' | 'ready' | 'saving' | 'saved' | 'skipped' | 'failed';
 export interface ImportItem extends ImportSource {
   id: number;
+  uploadSlug: string;
   state: ImportState;
   selected: boolean;
   details?: StoredComicIdentification;
@@ -101,6 +102,7 @@ export function useImportQueue(library: readonly LibraryIdentificationEntry[] = 
     const next = sources.map((source): ImportItem => ({
       ...source,
       id: ++nextId.current,
+      uploadSlug: `import-${crypto.randomUUID().replaceAll('-', '')}`,
       ai: false,
       selected: source.kind !== 'unsupported',
       state: source.kind === 'unsupported' ? 'failed' : 'queued',

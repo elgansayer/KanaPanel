@@ -16,9 +16,9 @@ import { chapterIdFor, folderFor, isPageImage, sortPages, type ComicMeta } from 
 import { findDeviceComics, PagesGoneError, savePlainComic, saveConvertedComic, type SavedComic } from './comicStore';
 import { conversionId, forgetUnsavedConversion, keepUnsavedConversion, loadUnsavedConversions } from './unsavedConversions';
 import { plural, t } from '../i18n/messages';
-import { FolderImport, ImportPreview, ImportQueueList, pendingDuplicate, useImportDrop } from '../components/ImportReview';
+import { FolderImport, ImportPreview, ImportQueueList, useImportDuplicateReview, useImportDrop } from '../components/ImportReview';
 import { type ImportItem, useImportQueue } from '../components/useImportQueue';
-import { COMIC_FILE_ACCEPT, duplicateReviewEntries, importLibraryEntries } from '../utils/importQueue';
+import { COMIC_FILE_ACCEPT, importLibraryEntries } from '../utils/importQueue';
 import type { StoredComicIdentification } from '../utils/identification';
 import { importCoverPage, isUnprocessedImport } from '../utils/prepareComicImport';
 import { applyDuplicateChoice, saveDeviceImport } from './saveComicImport';
@@ -62,7 +62,8 @@ export function AddComicModal({
   const [aiConsent, setAiConsent] = useState<number | null>(null);
   const hasOwnKey = useOwnKey('gemini') !== '';
   const active = queue.items.find((item) => item.id === queue.activeId);
-  const reviewEntries = active ? duplicateReviewEntries(active, queue.items, libraryEntries) : libraryEntries;
+  const { index: duplicateIndex, warnings: duplicateWarnings } = useImportDuplicateReview(queue.items, libraryEntries);
+  const activeMatches = active ? duplicateIndex.matches(active) : [];
   const occupied = useRef(library);
   occupied.current = library;
   const justSaved = useRef<SeriesEntry[]>([]);
@@ -130,7 +131,7 @@ export function AddComicModal({
   }
 
   /** Asks the server to read the pages, unless it did so before and only saving them failed. */
-  const readWithAi = async (meta: ComicMeta, id: string, files: File[]) => {
+  const readWithAi = async (meta: ComicMeta, id: string, files: File[], signal: AbortSignal) => {
     const made = loadUnsavedConversions(profileId).find((c) => c.id === id);
     if (made) return made;
     const total = files.reduce((sum, f) => sum + f.size, 0);
@@ -143,6 +144,7 @@ export function AddComicModal({
     const form = new FormData();
     // Kept apart from website uploads with the same title, because this copy is deleted below.
     form.append('seriesSlug', `app-${meta.slug}`.slice(0, 60).replace(/-+$/, ''));
+    form.append('createOnly', '1');
     form.append('englishTitle', meta.title);
     form.append('originalAuthor', meta.author);
     form.append('chapterNumber', String(meta.chapterNumber));
@@ -150,6 +152,7 @@ export function AddComicModal({
     form.append('language', readerLanguage);
     for (const file of files) form.append('files', file, file.name);
     const headers = { ...(await getFirebaseAuthHeaders()), ...ownKeyHeaders() };
+    signal.throwIfAborted();
     const res = await watchConversion('upload', { ownKey: Object.keys(ownKeyHeaders()).length > 0 }, () =>
       fetch(resolveApiUrl('/api/upload/cloud-ocr'), { method: 'POST', headers, body: form })
     );
@@ -158,7 +161,9 @@ export function AddComicModal({
       manifestUrl?: string;
       error?: string;
       code?: string;
+      quota?: CloudQuotaStatus;
     };
+    if (payload.quota) setRemaining(payload.quota.isUnlimitedAdmin ? Infinity : payload.quota.totalRemaining);
     if (!res.ok || !payload.chapters?.[0]) {
       throw new Error(
         res.status === 402
@@ -171,9 +176,9 @@ export function AddComicModal({
     return conversion;
   };
 
-  const convert = async (meta: ComicMeta, files: File[]): Promise<SavedComic> => {
-    const id = conversionId(files);
-    const { chapter: read, manifestUrl } = await readWithAi(meta, id, files);
+  const convert = async (meta: ComicMeta, files: File[], signal: AbortSignal): Promise<SavedComic> => {
+    const id = meta.identification?.fingerprint || conversionId(files);
+    const { chapter: read, manifestUrl } = await readWithAi(meta, id, files, signal);
     let saved: SavedComic;
     try {
       const name = `Chapter ${meta.chapterNumber}`;
@@ -203,12 +208,15 @@ export function AddComicModal({
     return saved;
   };
 
-  function save(ids: number[]) {
+  function save(ids: number[], approvedAi: readonly number[] = []) {
+    const approved = new Set(approvedAi);
+    setAiConsent(null);
     const open = queue.items.length === 1;
     queue.save(ids, async (item, { signal, progress }) => {
       const currentLibrary = [...occupied.current, ...justSaved.current.filter((comic) =>
         !occupied.current.some((entry) => entry.series_slug === comic.series_slug))];
       signal.throwIfAborted();
+      if (item.ai && !approved.has(item.id)) throw new Error(t('Review the AI conversion cost before adding this comic.'));
       const duplicate = await applyDuplicateChoice(item, currentLibrary, {
         profileId, update: onUpdateIdentification, signal, onProgress: progress,
       });
@@ -225,10 +233,12 @@ export function AddComicModal({
       }
       if (item.ai && (!isSignedIn || noneLeft)) throw new Error(t('You have no AI conversions left. You can still add page images without AI.'));
       const comic = await saveDeviceImport(profileId, item, {
-        library: currentLibrary, signal, onProgress: progress, convert: item.ai ? convert : undefined,
+        library: currentLibrary, signal, onProgress: progress,
+        accountId: uploadToAccount || item.ai ? item.uploadSlug : undefined,
+        convert: item.ai ? (meta, files) => convert(meta, files, signal) : undefined,
       });
       justSaved.current.push(comic.series);
-      await onSaved(comic, uploadToAccount || !isUnprocessedImport(item) || item.ai, open);
+      await onSaved(comic, uploadToAccount || item.ai, open);
     });
   }
 
@@ -248,15 +258,16 @@ export function AddComicModal({
   }
 
   const mayUseAi = Boolean(active && isUnprocessedImport(active) && active.duplicate?.kind !== 'replace' && active.duplicate?.kind !== 'metadata');
+  useEffect(() => setAiConsent(null), [active?.id, active?.ai, profileId, hasOwnKey]);
   const maySubmit = Boolean(active?.state === 'ready' && !queue.paused && !identifying && !committing &&
-    active.details?.metadata.title?.trim() && !pendingDuplicate(active, reviewEntries) &&
+    active.details?.metadata.title?.trim() && !duplicateWarnings.has(active.id) &&
     (!active.ai || !noneLeft && isSignedIn && aiConsent === active.id));
 
   const submitButton = relink || active?.state === 'ready' ? (
     <div className="shrink-0 border-t p-3" style={{ borderColor: 'var(--reader-border)' }}>
       <button type="button" className="button button-main w-full min-h-[52px]"
         disabled={relink ? busy || !relinkFiles.length : !maySubmit}
-        onClick={() => relink ? void saveRelink() : active && save([active.id])}>
+        onClick={() => relink ? void saveRelink() : active && save([active.id], aiConsent === active.id ? [active.id] : [])}>
         {t('Add comic')}
       </button>
     </div>
@@ -302,12 +313,12 @@ export function AddComicModal({
       </div>
 
       {!relink && <>
-        <ImportQueueList queue={queue} library={libraryEntries} onSave={save}
+        <ImportQueueList queue={queue} duplicateWarnings={duplicateWarnings} onSave={save} consentScope={profileId + String(hasOwnKey)}
           canSave={!busy && (!queue.items.some((item) => item.selected && item.ai) || isSignedIn && !noneLeft)} />
         {active && active.chapterCount !== undefined && active.state === 'ready' && <p role="status">
           {plural(active.chapterCount, '{count} chapter found', '{count} chapters found')}
         </p>}
-        {active && <ImportPreview key={active.id} item={active} library={reviewEntries} disabled={committing}
+        {active && <ImportPreview key={active.id} item={active} duplicates={activeMatches} disabled={committing}
           onChange={(change) => queue.patch(active.id, change)} onSkip={() => queue.skip(active.id)}
           onPrepareCover={(page) => importCoverPage(active, page)} />}
         {active?.state === 'ready' && mayUseAi && <fieldset disabled={committing} className="space-y-2">
@@ -340,11 +351,14 @@ export function AddComicModal({
             </p>}
           </>}
         </fieldset>}
-        {isSignedIn && (queue.items.length > 1 || active?.state === 'ready' && mayUseAi && !active.ai) && (
+        {isSignedIn && queue.items.some((item) => item.state === 'ready') && (
           <label className="flex gap-3 items-start">
             <input type="checkbox" className="h-5 w-5 mt-1 shrink-0" checked={uploadToAccount}
               onChange={(event) => setUploadToAccount(event.target.checked)} disabled={committing} />
-            {t('Save a copy to my account so this comic is available on my other devices.')}
+            <span>
+              {t('Save a copy to my account so this comic is available on my other devices.')}
+              {active?.ai && <span className="block text-sm">{t('AI conversions are also saved to your account.')}</span>}
+            </span>
           </label>
         )}
         {active?.state === 'ready' && <p className="text-sm">{t('Only add comics you own or have permission to use.')}</p>}

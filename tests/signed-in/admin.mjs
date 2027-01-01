@@ -57,6 +57,7 @@ async function upload(tab, file, share) {
   await comics(tab);
   await tab.getByTestId('open-upload-pipeline-btn').click();
   await tab.getByLabel('Choose comic files').setInputFiles(file);
+  await tab.getByRole('checkbox', { name: /^Save a copy to my account/ }).check();
   if (share) await tab.getByRole('checkbox', { name: /^Share with other readers/ }).check();
   await tab.getByTestId('upload-submit-btn').click();
   await tab.getByTestId('upload-submit-btn').waitFor({ state: 'detached' });

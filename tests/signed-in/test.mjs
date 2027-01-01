@@ -626,6 +626,12 @@ try {
   await app.getByTestId('panel-lab-next-btn').click();
   await counter(app, '8 / 8');
   assert.equal(await app.getByRole('button', { name: /^Sign in/i }).count(), 0, 'a signed-in reader is not asked to sign in');
+  // The counter renders before the reader saves the new place. Stay offline until it is durable.
+  await app.waitForFunction(slug => Object.keys(localStorage).some(key => {
+    if (!key.includes('kanapanel.progress.v2')) return false;
+    const place = JSON.parse(localStorage.getItem(key));
+    return place?.seriesSlug === slug && place.panelNumber === 8;
+  }), SLUG);
   await app.unroute('http://127.0.0.1:9099/**');
   await app.unroute('http://127.0.0.1:8085/**');
   // Back online: the account still says panel 7, but the reader went on here
@@ -1408,7 +1414,8 @@ try {
   step('the app opens a new file-backed chapter and the website receives its cut panels');
 
   // --- A second device resumes a plain chapter, and an older device cannot replace a newer place ---
-  const progressUrl = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${readerId}/progress/${SLUG}`;
+  // Keep these device-only pages distinct from the existing Test Comic in the account.
+  const progressUrl = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${readerId}/progress/plain-test-comic`;
   const readCloudPlace = async () => {
     const res = await fetch(progressUrl, { headers: { Authorization: 'Bearer owner' } });
     assert.equal(res.status, 200, `the account place must be readable, got ${res.status}`);
@@ -1433,7 +1440,7 @@ try {
     await sheet.getByLabel('Choose comic files').setInputFiles(plainPages);
     assert.equal(await sheet.getByRole('radio', { name: /^Show the pages/ }).isChecked(), true);
     await sheet.getByText('Edit details', { exact: true }).click();
-    await sheet.getByLabel('Title', { exact: true }).fill('Test Comic');
+    await sheet.getByLabel('Title', { exact: true }).fill('Plain Test Comic');
     await sheet.getByLabel('Chapter', { exact: true }).fill('1');
     assert.equal(await sheet.getByRole('checkbox', { name: /^Save a copy to my account/ }).isChecked(), false, 'the plain chapter stays on this device');
     await sheet.getByRole('button', { name: 'Add comic' }).click();

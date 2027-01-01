@@ -71,17 +71,34 @@ export function renumberImportedComic(comic: ProcessedComic, chapterNumber: numb
   }] };
 }
 
-export async function saveDeviceImport(
+interface DeviceImportOptions {
+  library: readonly SeriesEntry[];
+  signal?: AbortSignal;
+  onProgress?: (done: number, total: number) => void;
+  convert?: (meta: ComicMeta, files: File[]) => Promise<SavedComic>;
+  accountId?: string;
+}
+
+let deviceImports: Promise<unknown> = Promise.resolve();
+
+/** The slug lookup and first write must stay together, including in other browser tabs. */
+export function saveDeviceImport(profileId: string, item: ImportItem, options: DeviceImportOptions): Promise<SavedComic> {
+  const write = () => saveUnclaimedDeviceImport(profileId, item, options);
+  if (typeof navigator !== 'undefined' && navigator.locks) {
+    return navigator.locks.request(`kanapanel-import-${profileId}`, { signal: options.signal }, write);
+  }
+  const result = deviceImports.then(write);
+  deviceImports = result.catch(() => {});
+  return result;
+}
+
+async function saveUnclaimedDeviceImport(
   profileId: string,
   item: ImportItem,
-  options: {
-    library: readonly SeriesEntry[];
-    signal?: AbortSignal;
-    onProgress?: (done: number, total: number) => void;
-    convert?: (meta: ComicMeta, files: File[]) => Promise<SavedComic>;
-  },
+  options: DeviceImportOptions,
 ): Promise<SavedComic> {
   const { signal, onProgress } = options;
+  signal?.throwIfAborted();
   const details = requireImportDetails(item);
   const title = details.metadata.title!.trim().slice(0, 160);
   const author = details.metadata.author?.trim().slice(0, 160) ?? '';
@@ -93,7 +110,7 @@ export async function saveDeviceImport(
   signal?.throwIfAborted();
   const edition = item.duplicate?.kind === 'edition' && !details.metadata.edition ? { edition: t('Another edition') } : {};
   const meta: ComicMeta = {
-    slug: freeImportSlug(importBaseSlug(details, comic?.slug), occupied),
+    slug: freeImportSlug(options.accountId ?? importBaseSlug(details, comic?.slug), occupied),
     title,
     author,
     chapterNumber,

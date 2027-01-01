@@ -105,11 +105,12 @@ export async function openComicZip(blob: Blob, signal?: AbortSignal): Promise<Co
     entries.push({ name, method, flags, crc, compressed, size, offset, rawName });
   }
   signal?.throwIfAborted();
+  const indexedEntries = new Set(entries);
   return {
     entries,
     async read(entry, limit) {
       signal?.throwIfAborted();
-      if (!entries.includes(entry) || entry.size > Math.min(limit, MAX_ENTRY)
+      if (!indexedEntries.has(entry) || entry.size > Math.min(limit, MAX_ENTRY)
         || entry.compressed > Math.min(limit + 65536, MAX_ENTRY)
         || ![0, 8].includes(entry.method)) return;
       if (entry.method === 0 && entry.compressed !== entry.size) return damaged();

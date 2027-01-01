@@ -29,6 +29,7 @@ interface PdfOptions {
   signal?: AbortSignal;
   page?: number;
   onProgress?: (done: number, total: number) => void;
+  onPage?: (page: File) => Promise<void>;
 }
 
 async function canvasBlob(canvas: HTMLCanvasElement): Promise<Blob> {
@@ -147,7 +148,7 @@ export async function readLocalPdfPreview(file: File, signal?: AbortSignal): Pro
 
 /** Renders a comic locally, with a single bounded canvas and no PDF scripts or external assets. */
 export async function renderPdfPages(file: File, options: PdfOptions = {}): Promise<File[]> {
-  const { signal, page, onProgress } = options;
+  const { signal, page, onProgress, onPage } = options;
   if (file.size > MAX_PDF_BYTES) throw new Error(t('This comic file is too large. Split it into files with fewer chapters.'));
   signal?.throwIfAborted();
   const task = await openLocalPdf(file, signal);
@@ -182,7 +183,9 @@ export async function renderPdfPages(file: File, options: PdfOptions = {}): Prom
       renderedBytes += blob.size;
       if (renderedBytes > MAX_RENDERED_BYTES) throw new RangeError(t('This comic file is too large. Split it into files with fewer chapters.'));
       const ext = blob.type === 'image/webp' ? 'webp' : 'png';
-      results.push(new File([blob], `page_${String(index).padStart(4, '0')}.${ext}`, { type: blob.type }));
+      const image = new File([blob], `page_${String(index).padStart(4, '0')}.${ext}`, { type: blob.type });
+      if (onPage) await onPage(image);
+      else results.push(image);
       pdfPage.cleanup();
       onProgress?.(index, pdf.numPages);
     }
