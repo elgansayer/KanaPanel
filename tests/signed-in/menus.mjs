@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import path from 'node:path';
 import { chromium } from 'playwright-core';
 import { enlargeText, fits } from './largeText.mjs';
 import { waitForSavedAccountSettings } from './accountSettings.mjs';
@@ -13,6 +14,18 @@ const site = `http://127.0.0.1:${PORT}`;
 const { projectId, firestoreDatabaseId } = JSON.parse(fs.readFileSync('firebase-applet-config.json', 'utf8'));
 const users = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users`;
 const languages = (process.env.MENUS ?? 'th,ar,bn').split(',').filter(Boolean);
+const captureDir = process.env.KANAPANEL_MENU_CAPTURES;
+if (captureDir) {
+  assert.ok(path.isAbsolute(captureDir), 'KANAPANEL_MENU_CAPTURES must be an absolute path outside the test checkout');
+  fs.mkdirSync(captureDir, { recursive: true });
+}
+
+async function capture(tab, name) {
+  if (!captureDir) return;
+  await tab.evaluate(() => document.fonts.ready);
+  await tab.screenshot({ path: path.join(captureDir, `${name.replace(/[^a-z0-9_-]/gi, '_')}.png`), animations: 'disabled' });
+}
+
 const step = (text) => console.log(`ok - ${text}`);
 
 fs.mkdirSync('data/processed', { recursive: true });
@@ -64,6 +77,7 @@ async function check(tab, language, screen, messages) {
     return [...found];
   }, { source: NAMES.source, flags: NAMES.flags, translated });
   for (const text of english) problems.push(`English on ${name}: ${text}`);
+  await capture(tab, name);
 }
 
 /** Opens every screen as a new reader whose phone has this language. */
