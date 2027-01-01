@@ -1,8 +1,17 @@
+import type { DictionaryAttribution } from '../utils/dictionary';
+
 export interface WordToken {
   surface: string;
   kana: string;
   romaji?: string;
   gloss?: string;
+  /** The pronunciation in the International Phonetic Alphabet. */
+  pronunciation?: string;
+  dictionaryForm?: string;
+  /** The grammatical category in context, labelled in the comic's language. */
+  partOfSpeech?: string;
+  /** A language-independent category for colouring words. */
+  wordType?: WordType;
 }
 
 /** Normalized 2D bounding box `[ymin, xmin, ymax, xmax]` in 0..1000 coordinate space. */
@@ -16,16 +25,24 @@ export interface DialogueEntry {
   speaker_id: string;
   /** Language of the text, as in `languages.ts`. Missing for Japanese. */
   lang?: string;
+  /** OCR language evidence when the display language alone is ambiguous. */
+  ocr_lang?: string;
   /** Japanese: the reading in spaced kana. Others: the text, with spaces between words if the language has none. */
   spaced_kana: string;
   /** The text as printed, in any language. */
   original_jp: string;
-  /** The pronunciation in Latin letters. */
+  /** The romanization. The field name is kept for compatibility with saved comics. */
   romaji?: string;
+  /** A sentence-level guide in the International Phonetic Alphabet. */
+  pronunciation?: string;
   translation_en?: string;
   /** Translations into languages other than English, by language. */
   translations?: Record<string, string>;
+  /** Translations from the downloaded Google translator require attribution. */
+  google_translated_languages?: string[];
   tokens?: WordToken[];
+  /** Reader-selected word starts, as UTF-16 offsets into the trimmed printed text. */
+  word_boundaries?: number[];
   /** Panel-relative normalized `[ymin, xmin, ymax, xmax]` (0..1000) for tappable speech-bubble overlays. */
   bbox?: NormalizedBox2D;
   /** Page-relative normalized `[ymin, xmin, ymax, xmax]` (0..1000) for tappable speech-bubble overlays on the uncut page. */
@@ -74,6 +91,7 @@ export interface PanelData {
 
 export interface ChapterData {
   tag_suggestions?: string[];
+  tag_confidence?: Record<string, number>;
   chapter_id: string;
   chapter_number: number;
   title: string;
@@ -119,8 +137,13 @@ export interface SeriesManifest {
 export type SeriesSourceType = 'bundled' | 'uploaded' | 'scraped';
 
 export interface SeriesEntry {
+  /** A previous, compatible set of locally stored pages can be restored. */
+  can_restore_pages?: boolean;
+  identification?: import('../utils/libraryIdentification').StoredComicIdentification;
   tags?: string[];
   tag_suggestions?: string[];
+  /** Automatically suggested tags the reader explicitly removed. */
+  removed_tags?: string[];
   description?: string;
   collection?: string;
   collection_order?: number;
@@ -157,16 +180,24 @@ export interface LibraryCatalog {
 
 export type ThemeId = 'dark-hc' | 'yellow-black' | 'light-hc' | 'sepia';
 export type FontFamilyId = 'biz-udpgothic' | 'noto-sans-jp' | 'system-sans';
+export type FontWeight = 400 | 700;
+export type WordType = 'noun' | 'verb' | 'adjective' | 'adverb' | 'particle' | 'pronoun' | 'determiner' | 'adposition' | 'conjunction' | 'numeral' | 'interjection';
+export type WordColour = 'blue' | 'pink' | 'green' | 'orange' | 'purple' | 'red' | 'teal' | 'yellow' | 'brown' | 'indigo' | 'grey' | 'none';
+export type WordTypeColours = Partial<Record<WordType, WordColour>>;
 export type LineHeightId = 'normal' | 'relaxed' | 'loose';
 export type LetterSpacingId = 'normal' | 'wide' | 'wider';
 export type VoiceId = 'Kore' | 'Zephyr' | 'Puck' | 'Charon' | 'Fenrir';
 
 export interface ReaderSettings {
   fontSize: number; // 18px to 56px
+  fontWeight: FontWeight;
   kanaReading: 'off' | 'above' | 'below';
   wordSpacing: 'original' | 'small' | 'wide';
-  wordBoundaries: 'off' | 'alternate' | 'underline';
+  wordBoundaries: 'off' | 'alternate' | 'colour' | 'underline' | 'type';
+  wordTypeColours: WordTypeColours;
+  /** Reading aid text size. The field name is kept for compatibility with older settings. */
   pronunciationSize: number;
+  pronunciationStroke: number;
   translationScale: number; // 0.8 to 2.0 (80% to 200%)
   lineHeight: LineHeightId;
   letterSpacing: LetterSpacingId;
@@ -176,14 +207,20 @@ export interface ReaderSettings {
   /** Shows the printed line as one selectable paragraph, for browser dictionaries and copy. */
   selectableText: boolean;
   showSpeakerLabels: boolean;
-  /** Romaji and English under the comic. */
+  /** Show alternate letters under the comic. */
   showRomaji: boolean;
+  showPronunciationGuide: boolean;
+  showIpa: boolean;
   showTranslation: boolean;
-  /** Romaji and English in the window of a tapped word. */
+  /** Show romanization in the window of a tapped word. */
   wordRomaji: boolean;
+  wordPronunciationGuide: boolean;
+  wordIpa: boolean;
   wordEnglish: boolean;
-  /** Romaji and English in the window of a tapped sentence. */
+  /** Show romanization in the window of a tapped sentence. */
   sentenceRomaji: boolean;
+  sentencePronunciationGuide: boolean;
+  sentenceIpa: boolean;
   sentenceEnglish: boolean;
   /** Swipe direction that opens the next panel. */
   panelSwipeNext: 'left' | 'right';
@@ -215,6 +252,8 @@ export interface ReadingProgress {
   panelNumber?: number;
   readChapters: string[];
   updatedAt: number;
+  /** Account revision observed before this device moved to the saved place. */
+  baseRevision?: string;
 }
 
 export interface SeriesProgressRecord {
@@ -238,12 +277,20 @@ export interface LanguageIslandItem {
   originalJp: string;
   romaji: string;
   translation: string;
+  /** Source of a saved dictionary gloss. */
+  dictionary?: DictionaryAttribution;
   /** Language of the word. Missing for Japanese. */
   lang?: string;
   /** Language of the translation. Missing for English. */
   translationLang?: string;
   seriesTitle: string;
   chapterTitle: string;
+  /** Where the saved line came from, when the reader was open in a comic. */
+  sourceSeriesSlug?: string;
+  sourceChapterId?: string;
+  sourcePanelId?: string;
+  sourcePageNumber?: number;
+  sourceBubbleIndex?: number;
   savedAt: number;
 }
 

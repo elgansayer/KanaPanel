@@ -19,11 +19,13 @@ import type {
   SeriesUpdateResult,
 } from '../types/reader';
 import { formatChapterOrderLabel } from '../utils/ordering';
+import { chapterVolume } from '../utils/uploadSuggestions';
 import { STORE_BUILD } from '../native/storeBuild';
 import { comicName } from '../utils/gallery';
 import { JAPANESE, titleLanguage } from '../utils/languages';
 import { Sheet } from './Sheet';
 import { chapterName, plural, t } from '../i18n/messages';
+import { Button, Status } from '../ui/components';
 
 interface ChapterDrawerProps {
   isOpen: boolean;
@@ -148,22 +150,22 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                 <h3 id="update-series-heading" className="text-sm font-bold">{t('Chapters on {sourceSite}', { sourceSite: activeSeries.source_site })}
                 </h3>
                 {scrapeJob && scrapeJob.status !== 'idle' && (
-                  <span role="status" className="text-sm font-bold tabular-nums truncate" style={{ color: 'var(--reader-text-muted)' }}>
+                  <Status as="span" className="text-sm font-bold tabular-nums truncate" style={{ color: 'var(--reader-text-muted)' }}>
                     {scrapeJob.status === 'running'
                       ? t('{discoveredCount} found...', { discoveredCount: scrapeJob.discoveredCount })
                       : scrapeJob.status === 'completed'
                       ? t('{discoveredCount} synced', { discoveredCount: scrapeJob.discoveredCount })
                       : t('Sync error')}
-                  </span>
+                  </Status>
                 )}
               </div>
 
               <div className="flex flex-wrap gap-2">
-                <button
+                <Button
                   type="button"
                   disabled={isScraping}
-                  onClick={() => onAutoScrapeSeries(activeSeries)}
-                  className="button button-main flex-1 en:whitespace-nowrap"
+                  onPress={() => onAutoScrapeSeries(activeSeries)}
+                  variant="primary" className="flex-1 en:whitespace-nowrap"
                 >
                   <RefreshCw
                     className={`shrink-0 ${isScraping ? 'animate-spin' : ''}`}
@@ -174,20 +176,20 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                       ? t('Loading ({discoveredCount})...', { discoveredCount: scrapeJob?.discoveredCount ?? 0 })
                       : t('Look for chapters')}
                   </span>
-                </button>
+                </Button>
 
-                <button
+                <Button
                   type="button"
                   onClick={onCheckUpdates}
                   disabled={updateState.checking}
-                  className="button flex-1 en:whitespace-nowrap"
+                  className="flex-1 en:whitespace-nowrap"
                 >
                   <RefreshCw
                     className={`shrink-0 ${updateState.checking ? 'animate-spin' : ''}`}
                     aria-hidden="true"
                   />
                   <span>{updateState.checking ? t('Checking...') : t('Check for new')}</span>
-                </button>
+                </Button>
               </div>
 
               {scrapeJob?.status === 'error' && scrapeJob.error && (
@@ -202,8 +204,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
               )}
 
               {updateState.result && (
-                <div
-                  role="status"
+                <Status
                   data-testid="update-status-message"
                   className="rounded-xl border p-3 space-y-2 text-sm"
                   style={{
@@ -243,7 +244,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                       </button>
                     </div>
                   )}
-                </div>
+                </Status>
               )}
             </section>
           )}
@@ -378,19 +379,19 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                   ))}
 
                   {hasMoreBookmarks && onLoadMoreBookmarks && (
-                    <button
+                    <Button
                       type="button"
                       disabled={loadingMoreBookmarks}
                       onClick={onLoadMoreBookmarks}
                       data-testid="bookmarks-load-more-btn"
-                      className="button w-full"
+                      className="w-full"
                     >
                       <RefreshCw
                         className={`shrink-0 ${loadingMoreBookmarks ? 'animate-spin' : ''}`}
                         aria-hidden="true"
                       />
                       <span>{loadingMoreBookmarks ? t('Loading more favourites...') : t('Show more favourites')}</span>
-                    </button>
+                    </Button>
                   )}
                 </div>
               )}
@@ -463,6 +464,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                     const active = ch.chapter_id === currentChapterId;
                     const isRead = readSet.has(ch.chapter_id);
                     const displayTitle = !showOriginalJp && ch.title_kana ? ch.title_kana : ch.title;
+                    const volume = chapterVolume(ch.chapter_id);
                     return (
                       <div
                         key={ch.chapter_id}
@@ -487,6 +489,7 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                               <bdi>{displayTitle}</bdi>
                             </div>
                             <div className="text-sm opacity-85 tabular-nums flex flex-wrap items-center gap-1.5">
+                              {volume && <span>{t('Volume {volume}', { volume })}</span>}
                               <span>{formatChapterOrderLabel(ch)}</span>
                               <span aria-hidden="true">·</span>
                               <span>
@@ -521,19 +524,19 @@ export const ChapterDrawer: React.FC<ChapterDrawerProps> = ({
                   })}
 
                   {hasMoreChapters && onLoadMoreChapters && (
-                    <button
+                    <Button
                       type="button"
                       disabled={loadingMoreChapters}
                       onClick={onLoadMoreChapters}
                       data-testid="chapters-load-more-btn"
-                      className="button w-full"
+                      className="w-full"
                     >
                       <RefreshCw
                         className={`shrink-0 ${loadingMoreChapters ? 'animate-spin' : ''}`}
                         aria-hidden="true"
                       />
                       <span>{loadingMoreChapters ? t('Loading more chapters...') : t('Show more chapters')}</span>
-                    </button>
+                    </Button>
                   )}
                 </div>
               )}

@@ -2,8 +2,9 @@ import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { PanelData, ReaderSettings } from '../types/reader';
-import { resolveMediaUrl } from '../native/devicePaths';
-import { belowKana, dialogueWords } from './ComicLine';
+import { ComicImage } from './ComicImage';
+import { useStudyImageUrl } from './OfflineStudy';
+import { ComicLineAids, dialogueWords } from './ComicLine';
 import { shownLine } from '../utils/comicLine';
 import { textDirection } from '../utils/languages';
 import { fitPanel, type Size } from '../utils/panelFit';
@@ -31,6 +32,7 @@ const ARROWS: Record<string, [number, number]> = {
 
 /** One panel on black, up to its largest size. The enlarged picture scrolls like any page. */
 export const PanelLightbox: React.FC<PanelLightboxProps> = ({ panel, panelNumber, settings, onClose }) => {
+  const studyImageUrl = useStudyImageUrl();
   const [zoom, setZoom] = useState(1);
   const [showText, setShowText] = useState(true);
   const [image, setImage] = useState<Size | null>(null);
@@ -134,9 +136,9 @@ export const PanelLightbox: React.FC<PanelLightboxProps> = ({ panel, panelNumber
           if (e.pointerType === 'mouse' && e.buttons === 1) e.currentTarget.scrollBy(-e.movementX, -e.movementY);
         }}
       >
-        <img
+        <ComicImage
           ref={imgRef}
-          src={resolveMediaUrl(panel.image_url)}
+          src={studyImageUrl(panel.image_url)}
           alt={(panel.alt && pictureText(panel.alt)) || t('Panel {panelNumber}', { panelNumber })}
           draggable={false}
           referrerPolicy="no-referrer"
@@ -164,24 +166,20 @@ export const PanelLightbox: React.FC<PanelLightboxProps> = ({ panel, panelNumber
             <div className="pt-2 space-y-2">
               {panel.dialogues.map((d, idx) => {
                 const { words, lang } = shownLine(d, settings);
-                const kana = belowKana(d, { ...settings, showRomaji: false }, lang);
                 return (
-                  <p
-                    key={`lb-d-${idx}`}
-                    lang={lang}
-                    dir={textDirection(lang)}
-                    className="reader-dialogue text-lg sm:text-xl leading-relaxed text-[#FFE600] [--reader-word-alt:#80efff]"
-                    style={{ fontFamily: getFontCssFamily(settings.fontFamily, lang) }}
-                  >
-                    {settings.showSpeakerLabels && d.speaker_id ? `${t(d.speaker_id)}: ` : ''}
-                    {dialogueWords(words, settings, lang).map(({ content, style, spaceAfter }, i) => (
-                      <React.Fragment key={i}>
-                        <span style={style}>{content}</span>
-                        {spaceAfter ? ' ' : ''}
-                      </React.Fragment>
-                    ))}
-                    {kana && <span className="block" lang="ja" style={{ fontSize: settings.pronunciationSize }}>{kana}</span>}
-                  </p>
+                  <div key={idx} data-theme="yellow-black">
+                    <p lang={lang} dir={textDirection(lang)} className="reader-dialogue text-lg sm:text-xl leading-relaxed"
+                      style={{ color: 'var(--reader-text)', fontFamily: getFontCssFamily(settings.fontFamily, lang), fontWeight: settings.fontWeight }}>
+                      {settings.showSpeakerLabels && d.speaker_id ? `${t(d.speaker_id)}: ` : ''}
+                      {dialogueWords(words, settings, lang).map(({ content, style, spaceAfter }, i) => (
+                        <React.Fragment key={i}>
+                          <span style={style}>{content}</span>
+                          {spaceAfter ? ' ' : ''}
+                        </React.Fragment>
+                      ))}
+                    </p>
+                    <ComicLineAids line={d} lang={lang} settings={settings} testId={`lightbox-dialogue-${idx}`} />
+                  </div>
                 );
               })}
             </div>

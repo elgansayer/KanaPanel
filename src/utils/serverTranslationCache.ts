@@ -1,6 +1,14 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getLruMapEntry, serializeBoundedWordCache, setLruMapEntry, type CachedWordTranslation } from './cacheKeys.ts';
+
+export const MAX_SAVED_WORD_TRANSLATIONS = 20_000;
+
+/** Only identical requests can share a translation in progress. Nearby lines affect meaning. */
+export function lineTranslationBatchKey(lines: readonly string[], source: string, target: string): string {
+  return createHash('sha256').update(JSON.stringify([source, target, lines])).digest('hex');
+}
 
 /** Translations the server has paid for, kept in a file so that no reader has them made again. */
 export class SavedTranslations {

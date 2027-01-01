@@ -13,7 +13,8 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import type { DialogueEntry, PanelData, ReaderSettings } from '../types/reader';
-import { resolveMediaUrl } from '../native/devicePaths';
+import { ComicImage } from './ComicImage';
+import { useStudyImageUrl } from './OfflineStudy';
 import { lineLanguage, lineSyncTokens, lineToCopy, lineToSave, pageSide, type LineWord } from '../utils/comicLine';
 import { isReadersLanguage } from '../utils/languages';
 import type { SyncTokenInput } from '../utils/speechSync';
@@ -69,19 +70,21 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
   onEditDialogue,
   onRevealTranslation,
 }) => {
+  const studyImageUrl = useStudyImageUrl();
   const [retry, setRetry] = useState({ url: '', count: 0 });
   const retryToken = retry.url === panel.image_url ? retry.count : 0;
   const effectiveImageSrc =
     retryToken > 0
       ? `${panel.image_url}${panel.image_url.includes('?') ? '&' : '?'}retry=${retryToken}`
       : panel.image_url;
+  const imageSrc = studyImageUrl(panel.image_url, effectiveImageSrc);
   // Which address loaded or failed, so a new one starts anew. An effect that resets this would run after a
   // picture that is on the phone has already loaded, and hide it for good.
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [copyErrorKey, setCopyErrorKey] = useState<string | null>(null);
-  const imageLoaded = loadedSrc === effectiveImageSrc;
-  const imageError = failedSrc === effectiveImageSrc;
+  const imageLoaded = loadedSrc === imageSrc;
+  const imageError = failedSrc === imageSrc;
   const highlightedDialogueRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -166,14 +169,14 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                 </div>
               )}
 
-              <img
-                src={resolveMediaUrl(effectiveImageSrc)}
+              <ComicImage
+                src={imageSrc}
                 alt={(panel.alt && pictureText(panel.alt)) || t('Comic panel {panelNumber}', { panelNumber })}
                 loading={panelNumber <= 4 ? 'eager' : 'lazy'}
                 decoding="async"
                 referrerPolicy="no-referrer"
-                onLoad={() => setLoadedSrc(effectiveImageSrc)}
-                onError={() => setFailedSrc(effectiveImageSrc)}
+                onLoad={() => setLoadedSrc(imageSrc)}
+                onError={() => setFailedSrc(imageSrc)}
                 className={`w-full max-w-full h-auto block select-none transition-opacity duration-200 ${
                   imageLoaded ? 'opacity-100' : 'opacity-0'
                 }`}

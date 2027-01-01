@@ -6,6 +6,7 @@ import { chapterWordCounts, searchTranscriptLines, transcriptKey, transcriptLine
 import { textDirection } from '../utils/languages';
 import { ComicLine } from './ComicLine';
 import { t } from '../i18n/messages';
+import { TextField } from '../ui/components';
 
 interface ChapterTranscriptProps {
   chapter: ChapterData;
@@ -58,7 +59,7 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
       <label className="relative block">
         <Search className="absolute start-4 top-1/2 -translate-y-1/2 w-5 h-5" aria-hidden="true" />
         <span className="sr-only">{t('Search this chapter')}</span>
-        <input
+        <TextField
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
@@ -144,7 +145,7 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
                     {t('OCR changed this line. Your edit was kept for review.')}
                   </p>
                 )}
-                <p lang={language} dir={textDirection(language)} className="reader-dialogue select-text" style={{ color: 'var(--reader-text)', fontSize: `${settings.fontSize}px`, lineHeight: 1.5 }}>
+                <p lang={language} dir={textDirection(language)} className="reader-dialogue select-text" style={{ color: 'var(--reader-text)', fontSize: `${settings.fontSize}px`, fontWeight: settings.fontWeight, lineHeight: 1.5 }}>
                   {transcriptText(line, settings)}
                 </p>
                 <ComicLine

@@ -21,6 +21,7 @@ import { EnglishText } from '../i18n/EnglishText';
 import { t } from '../i18n/messages';
 import { rich } from '../i18n/rich';
 import { CAN_REPORT } from '../utils/improve';
+import { Button, TextField } from '../ui/components';
 
 export type AccountLegalTab = 'account' | 'privacy' | 'terms';
 
@@ -177,10 +178,10 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                 </div>
                 <div className="flex flex-wrap gap-2.5 pt-1">
                   {!user && (
-                    <button type="button" onClick={onSignIn} className="button button-main">
+                    <Button type="button" onClick={onSignIn} variant="primary">
                       <LogIn aria-hidden="true" />
                       {t('Sign in with Google')}
-                    </button>
+                    </Button>
                   )}
 
                   <ConfirmButton
@@ -233,18 +234,17 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                   </div>
 
                   {!showDeleteConfirm ? (
-                    <button
+                    <Button
                       type="button"
-                      onClick={() => {
+                      onPress={() => {
                         setShowDeleteConfirm(true);
                         setErrorMessage(null);
                       }}
                       data-testid="start-delete-account-btn"
-                      className="button"
                     >
                       <Trash2 aria-hidden="true" />
                       {t('Delete my account')}
-                    </button>
+                    </Button>
                   ) : (
                     <form onSubmit={handleConfirmDeleteAccount} className="space-y-3 pt-1">
                       <label htmlFor="confirm-delete-input" className="block text-sm font-bold">
@@ -252,7 +252,7 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                           code: (inner) => <span className="font-mono-code">{inner}</span>,
                         })}
                       </label>
-                      <input
+                      <TextField
                         id="confirm-delete-input"
                         type="text"
                         value={confirmDeleteText}
@@ -267,25 +267,24 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                         }}
                       />
                       <div className="flex flex-wrap gap-2">
-                        <button
+                        <Button
                           type="submit"
                           disabled={deleting}
                           data-testid="confirm-delete-account-btn"
-                          className="button button-main"
+                          variant="primary"
                         >
                           {deleting ? t('Deleting...') : t('Delete my account forever')}
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           type="button"
                           disabled={deleting}
-                          onClick={() => {
+                          onPress={() => {
                             setShowDeleteConfirm(false);
                             setConfirmDeleteText('');
                           }}
-                          className="button"
                         >
                           {t('Cancel')}
-                        </button>
+                        </Button>
                       </div>
                     </form>
                   )}

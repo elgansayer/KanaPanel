@@ -6,6 +6,11 @@ KanaPanel is an open-source, accessibility-first comic reader and study tool bui
 
 The web reader accepts PDFs of up to 96 MiB and 240 pages per chapter. Split longer PDFs before uploading. The progress bar shows preparation, the percentage of pages attempted by OCR, and then panel cutting. In Panel Lab, right-click or open the reader menu and choose **Retry · Read with AI** for the current page or chapter. Normal AI billing applies. Previously cropped pages need a retained original for a retry. Failed retries keep the previous panels.
 
+If the connection drops after an upload or AI conversion finishes, choose **Retry** for that comic in the open import
+queue. KanaPanel can recover the completed work without sending the comic again or using another conversion. Reopen
+**Add a comic** under the same profile to review pending imports after closing or reloading. See the
+[import guide](docs/imports.md) for device storage limits and retry options.
+
 ## Key Features
 
 - **Read From a Link:** Paste a link to a free episode on a supported publisher site (such as `https://tonarinoyj.jp/episode/...`). KanaPanel fetches the pages, reads the text, names the author and publisher, and links to the original page.
@@ -72,3 +77,6 @@ change and share it. If you run a changed version as a website, you must offer i
 
 The licence does not cover comics that readers add. The fonts in `site/fonts/` have their own licence, in
 [`site/fonts/LICENCE.txt`](site/fonts/LICENCE.txt).
+
+Japanese pitch accent data is by Uros O. ([Kanjium](https://github.com/mifunetoshiro/kanjium)), under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). A compact copy of the data ships with KanaPanel.

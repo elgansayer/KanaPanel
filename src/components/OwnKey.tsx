@@ -3,6 +3,7 @@ import { isKeyShape, saveOwnKey, useOwnKey } from '../utils/ownKeys';
 import { SERVICES, type KeyId } from '../utils/services';
 import { t } from '../i18n/messages';
 import { rich } from '../i18n/rich';
+import { Button } from '../ui/components';
 
 /** Adds or removes the reader's own key for one company. Comics, voices and translations share it. */
 export const OwnKey: React.FC<{ id: Exclude<KeyId, 'server'>; disabled?: boolean }> = ({ id, disabled }) => {
@@ -60,10 +61,10 @@ export const OwnKey: React.FC<{ id: Exclude<KeyId, 'server'>; disabled?: boolean
             color: 'var(--reader-text)',
           }}
         />
-        <button
+        <Button
           type="button"
           data-testid="own-key-save"
-          onClick={() => {
+          onPress={() => {
             if (!isKeyShape(id, draft)) {
               setError(t('This does not look like a {company} key. Copy the whole key and try again.', { company: label }));
               return;
@@ -72,10 +73,10 @@ export const OwnKey: React.FC<{ id: Exclude<KeyId, 'server'>; disabled?: boolean
             setDraft('');
             setError(null);
           }}
-          className="button button-main"
+          variant="primary"
         >
           {t('Use this key')}
-        </button>
+        </Button>
       </div>
       {error && (
         <p role="alert" className="text-sm font-bold">

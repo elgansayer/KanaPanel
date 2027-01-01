@@ -1,14 +1,22 @@
 import React, { useState } from 'react';
 import { MoreHorizontal, Plus, Trash2 } from 'lucide-react';
 import { ComicDetails } from '../components/ComicDetails';
+import { GalleryReadingGuide } from '../components/GalleryReadingGuide';
+import { LibraryDiscovery } from '../components/LibraryDiscovery';
+import { RetagLibraryButton } from '../components/RetagLibraryButton';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { ComicFilter, ComicsPage, FreeComics, useComicFilter } from '../components/ComicFilter';
 import { LinkComicsNote } from '../components/EmptyLibrary';
-import type { SeriesEntry, SeriesProgressRecord } from '../types/reader';
+import type { LanguageIslandItem, SeriesEntry, SeriesProgressRecord } from '../types/reader';
 import { comicName, readersLanguageFirst } from '../utils/gallery';
 import { cleanLanguage, JAPANESE, titleLanguage } from '../utils/languages';
 import { languageLabel } from '../i18n/languageNames';
-import { DEVICE_PREFIX, resolveMediaUrl } from './devicePaths';
+import { DEVICE_PREFIX } from './devicePaths';
+import { ComicImage } from '../components/ComicImage';
+import { LibrarySeries, IdentifyLibraryButton, useLibrarySeries } from '../components/LibrarySeries';
+import { LibraryEditionHistory, useLibraryEditions, type SetPreferredEdition } from '../components/LibraryEditionHistory';
+import type { EditLibraryComic } from '../components/LibraryIdentification';
+import { seriesCover } from '../utils/libraryIdentification';
 import { plural, t } from '../i18n/messages';
 
 interface StoreLibraryViewProps {
@@ -19,10 +27,14 @@ interface StoreLibraryViewProps {
   profileId: string;
   activeSeriesSlug: string;
   progressBySeries: Record<string, SeriesProgressRecord>;
+  savedItems: readonly LanguageIslandItem[];
   onAddComic: () => void;
-  onEditSeries: (series: SeriesEntry) => Promise<void>;
+  onEditSeries: EditLibraryComic;
+  onSetPreferredEdition: SetPreferredEdition;
+  onRestoreEarlierPages: (slug: string) => Promise<void>;
   onSelectSeries: (slug: string) => void;
   onDeleteComic: (slug: string) => Promise<void>;
+  onRetag?: () => Promise<void>;
 }
 
 export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
@@ -33,17 +45,26 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   profileId,
   activeSeriesSlug,
   progressBySeries,
+  savedItems,
   onAddComic,
   onEditSeries,
+  onSetPreferredEdition,
+  onRestoreEarlierPages,
   onSelectSeries,
   onDeleteComic,
+  onRetag,
 }) => {
   const [error, setError] = useState<string | null>(null);
   const [detailsSlug, setDetailsSlug] = useState<string | null>(null);
+  const [guideSlug, setGuideSlug] = useState<string | null>(null);
   const detailed = seriesList.find((s) => s.series_slug === detailsSlug);
+  const guided = seriesList.find((s) => s.series_slug === guideSlug && s.is_gallery);
   const filter = useComicFilter(seriesList, readerLanguage, activeSeriesSlug, profileId);
   const pageKey = JSON.stringify([filter.words, filter.languages, filter.tags, filter.collection]);
-  const mine = filter.found.filter((s) => !s.is_gallery);
+  const editions = useLibraryEditions(seriesList);
+  const mine = filter.found.filter((s) => !s.is_gallery && !editions.archived.has(s.series_slug));
+  const { groups, grouped } = useLibrarySeries(mine, progressBySeries);
+  const ungrouped = mine.filter((comic) => !grouped.has(comic.series_slug));
   const free = readersLanguageFirst(filter.found.filter((s) => s.is_gallery), readerLanguage);
 
   const remove = async (slug: string) => {
@@ -53,6 +74,11 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
     } catch {
       setError(t('The comic could not be deleted. Please try again.'));
     }
+  };
+
+  const openComic = (comic: SeriesEntry) => {
+    if (comic.is_gallery) setGuideSlug(comic.series_slug);
+    else onSelectSeries(comic.series_slug);
   };
 
   const list = (comics: SeriesEntry[]) => (
@@ -74,14 +100,17 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
           >
             <button
               type="button"
-              onClick={() => onSelectSeries(series.series_slug)}
+              aria-haspopup={series.is_gallery ? 'dialog' : undefined}
+              onClick={() => openComic(series)}
               className="w-full flex items-center gap-4 text-start"
             >
-              {series.cover_image_url && (
-                <img
-                  src={resolveMediaUrl(series.cover_image_url)}
+              {seriesCover(series) && (
+                <ComicImage
+                  src={seriesCover(series)}
                   alt=""
-                  className="w-20 h-28 rounded-lg object-cover shrink-0"
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  className="w-20 h-28 rounded-lg object-contain shrink-0"
                 />
               )}
               <span className="min-w-0">
@@ -160,6 +189,20 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
       )}
 
       <ComicFilter filter={filter} />
+      {!filter.active && <LibraryDiscovery
+        library={seriesList.filter((comic) => !editions.archived.has(comic.series_slug))}
+        profileId={profileId}
+        progress={progressBySeries}
+        savedItems={savedItems}
+        preferredLanguages={filter.languages}
+        readerLanguage={readerLanguage}
+        onSelect={openComic}
+      />}
+      {onRetag && <RetagLibraryButton update={onRetag} />}
+      <IdentifyLibraryButton comics={mine} onSave={onEditSeries} />
+      <LibrarySeries groups={groups} onOpen={onSelectSeries} render={list} />
+      <LibraryEditionHistory groups={editions.groups} compatible={mine.filter((comic) => comic.can_restore_pages)}
+        onOpen={onSelectSeries} onSetPreferredEdition={onSetPreferredEdition} onRestoreEarlierPages={onRestoreEarlierPages} />
 
       {!filter.active && mine.length === 0 && (
         <p className="text-lg leading-relaxed">
@@ -167,13 +210,18 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
         </p>
       )}
 
-      {mine.length > 0 && <ComicsPage key={pageKey} comics={mine}>{list}</ComicsPage>}
+      {ungrouped.length > 0 && <ComicsPage key={`mine:${pageKey}`} comics={ungrouped}>{list}</ComicsPage>}
 
       {linkComics && <LinkComicsNote />}
 
-      <FreeComics key={pageKey} comics={free} all={filter.active}>
+      <FreeComics key={`free:${pageKey}`} comics={free} all={filter.active}>
         {list}
       </FreeComics>
+      {guided && (
+        <GalleryReadingGuide key={guided.series_slug} comic={guided} readerLanguage={readerLanguage}
+          onClose={() => setGuideSlug(null)}
+          onRead={() => { setGuideSlug(null); onSelectSeries(guided.series_slug); }} />
+      )}
       {detailed && (
         <ComicDetails
           series={detailed}
@@ -182,6 +230,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
           findingChapters={false}
           onEditSeries={onEditSeries}
           onClose={() => setDetailsSlug(null)}
+          onSelectSeries={openComic}
         />
       )}
     </div>

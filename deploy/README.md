@@ -144,3 +144,55 @@ The publisher stages files inside the app container's persistent volume, then re
 `data/gallery/library-cat`. Existing IDs cannot be overwritten. To withdraw it, move the whole folder
 out of `data/gallery/` on the server. Cached copies can remain on devices. Use a new ID for a correction.
 The signed-in reader uses `GET /api/gallery?language=th` and `/data/gallery/`. There is no HTTP write route.
+
+## Install dictionaries
+
+KanaPanel can look up definitions by comic language and the reader's translation language.
+Source languages include English, Japanese, Chinese, Korean, Thai, Arabic, Spanish, French,
+German, Italian, Portuguese, Czech, Greek, Indonesian, Dutch, Polish, Russian, Turkish and
+Vietnamese. Both Chinese scripts use the same headword index. A missing pack or entry uses the
+reader's usual translation service in their chosen language.
+
+Get Wiktionary JSONL data from the [Kaikki download page](https://kaikki.org/dictionary/rawdata.html)
+and record each Wiktionary dump date. The compressed full English download is about 3 GB.
+To build definitions in another language, use the raw data for that Wiktionary edition. The
+download page lists editions including French, German, Italian, Portuguese and Spanish.
+
+Build the indexes on a workstation with Node and KanaPanel's dependencies installed. Choose an
+output directory without an existing copy of the pairs you are building. List the source language
+codes you want to build, and pass `--target` for glosses in languages other than English.
+
+```bash
+curl -fL https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz -o wiktionary.jsonl.gz
+npx tsx scripts/build-dictionaries.ts 2026-10-01 wiktionary.jsonl.gz dictionaries en ja zh ko th ar
+npx tsx scripts/build-dictionaries.ts 2026-10-01 wiktionary.jsonl.gz dictionaries es fr de it pt nl pl ru
+curl -fL https://kaikki.org/dictionary/downloads/fr/fr-extract.jsonl.gz -o wiktionary-fr.jsonl.gz
+npx tsx scripts/build-dictionaries.ts 2026-12-01 wiktionary-fr.jsonl.gz dictionaries en ja es fr --target=fr --skip-invalid-lines
+```
+
+Replace the example dates with those shown for the downloads. The French dump dated 2026-12-01 has
+malformed records. Use `--skip-invalid-lines` for affected dumps and record the count the importer prints.
+The importer accepts per-language JSONL when available. It indexes definitions, listed spellings and inflections and records the original
+Wiktionary headwords and edition for attribution. It creates a sharded server index and a downloadable
+pack of up to about 24 MiB for each source and definition language pair.
+
+Copy the built language directories into `data/dictionaries/` in the deployment directory so
+the app can read `/app/data/dictionaries/<source>/pack.json` for English definitions and
+`/app/data/dictionaries/localized/<target>/<source>/pack.json` for other definitions. Keep the
+shards and snapshot next to each pack. Set `KANAPANEL_DICTIONARIES_DIR` in `app.env` if you use a different path inside the container.
+Leave all files readable by container user 1000. When updating, stage a full directory, replace
+the old directory and restart the app to clear its in-memory index. No data migration is
+required. Downloads return 404 when the requested source and definition language pair has no installed pack.
+
+Definitions and forms are adapted from [Wiktionary](https://www.wiktionary.org/),
+extracted by [Wiktextract](https://github.com/tatuylonen/wiktextract) through
+[Kaikki](https://kaikki.org/dictionary/), and remain available under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The UI links the originating
+entries and carries attribution into saved vocabulary and exports. The importer does not use
+quotations, usage examples or audio from the source.
+
+## Background conversion pilot
+
+Set `KANAPANEL_BACKGROUND_OCR=1` in `app.env` to accept background image uploads for signed-in readers. Leave it unset to keep accepting only foreground conversions. Pending jobs still reconcile when submissions are disabled. The pilot uses the server Gemini key, accepts up to 24 image pages and enforces the provider inline size limit. A completed conversion that costs one credit earns one free background conversion if the credit is valid when the job completes. If a Stripe dispute is open at completion, the job consumes the credit and the reward is skipped. A later dispute win restores any unused credits from the purchase and leaves that completed job without a reward. The same mounted `data/` directory must be available across app restarts. Keep one app instance, as with the existing credit ledger.
+
+Start with test accounts. Check the advertised price, a restart during a pending job, completion and private import, and the returned credit after a failed job. Ready results stay available for private import until claimed or the account is deleted. Temporary input and job receipts are under `data/private/background-ocr/`; keep this directory private. A provider submission without a receipt is looked up by its unique display name before further processing. Uncertain requests are never automatically sent twice. If the app cannot reconcile the job in two days, it returns the credit and removes staged pages.

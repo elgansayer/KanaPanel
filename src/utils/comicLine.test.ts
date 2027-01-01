@@ -3,12 +3,16 @@ import test from 'node:test';
 import type { DialogueEntry } from '../types/reader';
 import { mapCharIndexToTokenIndex } from './speechSync';
 import {
-  linePronunciation,
+  alternateLineText,
+  lineRomanization,
   lineSyncTokens,
   lineText,
   lineToCopy,
   lineTranslation,
   lineWords,
+  automaticWordBoundaries,
+  lineWordBoundaryParts,
+  splitWordAt,
   mainLanguage,
   needsTranslation,
   selectableLine,
@@ -33,7 +37,7 @@ const tappable = (entry: DialogueEntry) => lineWords(entry).filter((w) => !w.isP
 test('a line without a language is Japanese, as in every comic saved before 1.3.0', () => {
   const old = line(undefined, '猫です。', 'ねこ です。');
   assert.equal(shown(old), 'ねこ です。');
-  assert.equal(linePronunciation(old), 'neko desu.');
+  assert.equal(lineRomanization(old), 'neko desu.');
   assert.equal(large(old, 'own', true).text, '猫です。');
   assert.equal(lineText(old, { showOriginalJp: true }), '猫です。');
 });
@@ -57,7 +61,7 @@ test('until a line is translated for the reader, its English translation is show
 
 test('Thai has tappable words but no spaces that the comic does not have', () => {
   const thai = line('th', 'หนาวใช่ไหม กลับบ้านกันเถอะ!', 'หนาว ใช่ไหม กลับบ้าน กันเถอะ!');
-  assert.deepEqual(tappable(thai), ['หนาว', 'ใช่ไหม', 'กลับบ้าน', 'กันเถอะ']);
+  assert.deepEqual(tappable(thai), ['หนาว', 'ใช่', 'ไหม', 'กลับ', 'บ้าน', 'กัน', 'เถอะ']);
   assert.equal(shown(thai), 'หนาวใช่ไหม กลับบ้านกันเถอะ!');
 });
 
@@ -121,6 +125,17 @@ test('Thai words are found on the device when the AI did not mark them, or chang
   }
 });
 
+test('word type boundaries do not override paired Chinese pronunciations', () => {
+  const original = line('zh-Hant', '你好嗎', '你好 嗎', { romaji: 'nǐhǎo ma' });
+  const tagged = {
+    ...original,
+    tokens: [{ surface: '你', kana: '你', wordType: 'pronoun' }, { surface: '好嗎', kana: '好嗎', wordType: 'adjective' }],
+  } satisfies DialogueEntry;
+  assert.deepEqual(lineWords(tagged), lineWords(original));
+  assert.deepEqual(large(tagged, 'latin'), large(original, 'latin'));
+  assert.deepEqual(large(tagged, 'zhuyin'), large(original, 'zhuyin'));
+});
+
 test('Bangla, Arabic and English keep their own spaces and punctuation', () => {
   for (const [lang, text, words] of [
     ['bn', 'আরে, বৃষ্টি পড়ছে।', ['আরে', 'বৃষ্টি', 'পড়ছে']],
@@ -137,9 +152,9 @@ test('only Japanese has kana', () => {
   assert.equal(lineText(line('zh-Hans', '下雨了。', '下雨 了。'), { showOriginalJp: false }), '下雨了。');
 });
 
-test('no pronunciation is made up for other languages', () => {
-  assert.equal(linePronunciation(line('th', 'ฝน')), '');
-  assert.equal(linePronunciation(line('th', 'ฝน', 'ฝน', { romaji: 'fon' })), 'fon');
+test('the romanization helper does not substitute IPA or guess missing Thai readings', () => {
+  assert.equal(lineRomanization(line('th', 'ฝน', 'ฝน', { pronunciation: 'fǒn' })), '');
+  assert.equal(lineRomanization(line('th', 'ฝน', 'ฝน', { romaji: 'fon' })), 'fon');
 });
 
 test('a line can be shown in Latin letters, and its words can still be tapped', () => {
@@ -155,10 +170,20 @@ test('Chinese can be shown in zhuyin, other languages cannot', () => {
   assert.equal(large(line('ko', '비', undefined, { romaji: 'bi' }), 'zhuyin').text, '비');
 });
 
+test('alternate text keeps Pinyin available with Zhuyin and shows the original under romanization', () => {
+  const chinese = line('zh-Hant', '下雨了。', '下雨 了。', { romaji: 'xiàyǔ le' });
+  const settings = { letters: 'zhuyin', showOriginalJp: true } as const;
+  assert.deepEqual(alternateLineText(chinese, 'zh-Bopo', settings), { text: 'xiàyǔ le', lang: 'zh-Latn' });
+  assert.deepEqual(alternateLineText(chinese, 'zh-Latn', settings), { text: '下雨了。', lang: 'zh-Hant' });
+  assert.equal(alternateLineText(line('es', 'Llueve.'), 'es', settings), undefined);
+});
+
 test('when the sounds do not match the words, a tap asks about the line, and nothing is marked while it is spoken', () => {
   const thai = line('th', 'ไม่ได้', 'ไม่ได้', { romaji: 'mai dai yu' });
   assert.deepEqual(large(thai, 'latin'), { text: 'mai dai yu ', lang: 'th-Latn', tappable: false });
   assert.deepEqual(lineSyncTokens(thai, { letters: 'latin', showOriginalJp: false }), []);
+  assert.deepEqual(alternateLineText(thai, 'th', { letters: 'own', showOriginalJp: true }), { text: 'mai dai yu', lang: 'th-Latn' });
+  assert.ok(lineWords(thai).every(({ romaji }) => romaji === ''), 'unpaired line readings do not become word readings');
   assert.equal(large(line('th', 'ฝน'), 'latin').text, 'ฝน', 'without any sound the comic stays as printed');
 });
 
@@ -219,6 +244,106 @@ test('printed Japanese keeps taps and speech aligned across compounds, kana and 
   assert.equal(rubyReading('かな', 'かな'), null);
   entry.tokens![0].surface = '大学';
   const partial = shownLine(entry, settings).words;
-  assert.equal(partial[0].word, null);
+  assert.equal(partial[0].word?.surface, '学校');
+  assert.equal(partial[0].word?.romaji, '');
   assert.equal(partial.at(-2)?.word?.kana, 'たべる');
+});
+
+test('a saved line keeps Google attribution only for translations from the offline translator', () => {
+  let entry = withTranslation(line('th', 'แมว'), 'en', 'Cat', true);
+  entry = withTranslation(entry, 'ar', 'قطة', true);
+  assert.deepEqual(entry.google_translated_languages, ['en', 'ar']);
+  entry = withTranslation(entry, 'en', 'A cat');
+  assert.deepEqual(entry.google_translated_languages, ['ar']);
+  assert.equal(lineTranslation(entry, 'ar'), 'قطة');
+});
+
+test('words are separated at internal punctuation, keeping contractions, joiners and decimals', () => {
+  const text = 'Go…now — re-read 1.5, l’arbre!';
+  assert.deepEqual(tappable(line('en', text)), ['Go', 'now', 're-read', '1.5', 'l’arbre']);
+  assert.equal(shown(line('en', text)), text);
+  const persian = 'می‌روم؛چرا؟';
+  assert.deepEqual(tappable(line('fa', persian)), ['می‌روم', 'چرا']);
+  assert.equal(shown(line('fa', persian)), persian);
+});
+
+test('OCR boundaries cannot create a word that crosses a printed space', () => {
+  const entry = line('zh-Hans', '你好 下雨了。', '你好下 雨 了。');
+  assert.deepEqual(tappable(entry), ['你好', '下雨', '了']);
+  assert.equal(shown(entry), '你好 下雨了。');
+});
+
+test('Thai words with pronunciation guides keep their validated boundaries', () => {
+  const thai = line('th', 'หนาวใช่ไหม!', 'หนาว ใช่ไหม!', { romaji: 'nao chaimai' });
+  assert.deepEqual(lineWords(thai).map(({ surface, romaji }) => [surface, romaji]), [
+    ['หนาว', 'nao'], ['ใช่ไหม', 'chaimai'], ['!', ''],
+  ]);
+  const incomplete = { ...thai, romaji: 'nao' };
+  assert.deepEqual(tappable(incomplete), ['หนาว', 'ใช่', 'ไหม']);
+  assert.ok(lineWords(incomplete).every(({ romaji }) => !romaji));
+});
+
+test('printed Japanese finds legacy readings between kana particles', () => {
+  const settings = { letters: 'own', showOriginalJp: true } as const;
+  const entry = line('ja', '昨日は映画を見ました。', 'きのう は えいが を みました。');
+  const words = shownLine(entry, settings).words.filter(({ isPunctuation }) => !isPunctuation);
+  assert.deepEqual(words.map(({ text, word }) => [text, word?.kana]), [
+    ['昨日', 'きのう'], ['は', 'は'], ['映画', 'えいが'], ['を', 'を'], ['見ました', 'みました'],
+  ]);
+  assert.equal(mapCharIndexToTokenIndex(lineSyncTokens(entry, { ...settings, showOriginalJp: false }), 6, entry.original_jp), 4);
+});
+
+test('unread Japanese kanji have tap targets without mislabelled pronunciation', () => {
+  const entry = line('ja', '図書館に行った。');
+  assert.deepEqual(tappable(entry), ['図書館', 'に', '行った']);
+  assert.equal(large(entry, 'own', true).tappable, true);
+  assert.equal(lineRomanization(entry), '');
+  assert.equal(lineWords(entry)[0].romaji, '');
+  assert.deepEqual(tappable(line('ja', '本を読みました。')), ['本', 'を', '読みました']);
+});
+
+test('reader joins preserve spaces, hard punctuation and every source offset', () => {
+  const source = line('en', 'New York… again!');
+  assert.deepEqual(automaticWordBoundaries(source), [4]);
+  const corrected = { ...source, word_boundaries: [] };
+  assert.deepEqual(tappable(corrected), ['New York', 'again']);
+  assert.equal(shown(corrected), source.original_jp);
+  assert.deepEqual(lineSyncTokens(corrected, { letters: 'own', showOriginalJp: true }).map(({ text }) => text), ['New York', '…', 'again', '!']);
+  assert.deepEqual(lineWordBoundaryParts(corrected).map(({ text, start, end }) => [text, start, end]), [
+    ['New York', 0, 8], ['…', 8, 9], ['again', 10, 15], ['!', 15, 16],
+  ]);
+});
+
+test('reader splits follow grapheme boundaries and invalid stored cuts are ignored', () => {
+  assert.deepEqual(splitWordAt('مَعًا'), [2, 4]);
+  assert.deepEqual(splitWordAt('𠮷野'), [2]);
+  assert.deepEqual(splitWordAt('கி'), []);
+  const source = line('ar', 'مَعًا؟');
+  assert.deepEqual(tappable({ ...source, word_boundaries: [2] }), ['مَ', 'عًا']);
+  assert.deepEqual(tappable({ ...source, word_boundaries: [1] }), ['مَعًا']);
+  assert.equal(shown({ ...source, word_boundaries: [2] }), source.original_jp);
+});
+
+test('reader joins keep aligned Japanese readings and splits leave uncertain readings empty', () => {
+  const source = line('ja', '学校で帰る。', 'がっこう で かえる。', {
+    tokens: [{ surface: '学校', kana: 'がっこう' }, { surface: 'で', kana: 'で' }, { surface: '帰る', kana: 'かえる' }, { surface: '。', kana: '。' }],
+  });
+  assert.deepEqual(automaticWordBoundaries(source), [2, 3]);
+  const joined = { ...source, word_boundaries: [3] };
+  const split = { ...source, word_boundaries: [1, 2, 3] };
+  const settings = { letters: 'own', showOriginalJp: true } as const;
+  assert.deepEqual(shownLine(joined, settings).words.map(({ text }) => text), ['学校で', '帰る', '。']);
+  assert.deepEqual(lineWords(joined).slice(0, 1).map(({ surface, kana, romaji }) => [surface, kana, romaji]), [['学校で', 'がっこうで', 'gakkou de']]);
+  assert.deepEqual(lineWords(split).slice(0, 2).map(({ surface, romaji }) => [surface, romaji]), [['学', ''], ['校', '']]);
+  assert.equal(lineRomanization(split), 'gakkou de kaeru.');
+});
+
+test('a corrected split without aligned readings keeps taps in Latin and zhuyin modes', () => {
+  const source = line('zh-Hans', '我们一起走。', '我们 一起 走。', { romaji: 'wǒmen yìqǐ zǒu.' });
+  const corrected = { ...source, word_boundaries: [1, 2, 4] };
+  for (const letters of ['latin', 'zhuyin'] as const) {
+    const display = shownLine(corrected, { letters, showOriginalJp: true });
+    assert.equal(display.lang, 'zh-Hans');
+    assert.deepEqual(display.words.filter(({ isPunctuation }) => !isPunctuation).map(({ word }) => word?.surface), ['我', '们', '一起', '走']);
+  }
 });

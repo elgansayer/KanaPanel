@@ -8,6 +8,7 @@ import {
 } from '../utils/panelSplitter';
 import { replaceChapter, saveImage } from './comicStore';
 import { DEVICE_PREFIX, resolveMediaUrl } from './devicePaths';
+import { isBrowserComicFile, readBrowserComicFile } from './browserComicFiles';
 
 /** Wide enough to see the gaps between panels, small enough for a phone. */
 const DETECT_WIDTH = 480;
@@ -52,7 +53,10 @@ export async function cutDeviceChapter(
       continue;
     }
     onProgress(done, wholePages.size);
-    const image = await createImageBitmap(await (await fetch(resolveMediaUrl(page.image_url))).blob());
+    const blob = isBrowserComicFile(page.image_url)
+      ? await readBrowserComicFile(page.image_url)
+      : await (await fetch(resolveMediaUrl(page.image_url))).blob();
+    const image = await createImageBitmap(blob);
     const boxes = sortPanelBoxes(findBoxes(image), direction);
     if (boxes.length < 2) {
       panels.push({ ...page, is_panel_cut: true });

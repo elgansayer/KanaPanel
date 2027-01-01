@@ -35,6 +35,16 @@ All rows are collected, not shared, not ephemeral and optional.
 
 When you sign in, the reader requests the latest free comics and their descriptions in your menu language from our server. It downloads covers and comic files as you browse and read. This uses the existing account session.
 
+An optional offline dictionary download requests a language pack from KanaPanel using the existing
+account session. It sends no comic text, and offline dictionary lookups stay on the device. An online
+word lookup with KanaPanel can use a server dictionary before sending the text to Gemini. Readers can
+also save and remove device copies of chapter images and study text using the existing comic file
+addresses. These options add no new data type.
+
+The web reader offers optional microphone practice for recording and listening back. Recordings
+stay in browser memory and are discarded when practice closes or a new recording replaces them.
+The Android app has no microphone permission. The feature adds no Play data safety category.
+
 Opening a comic from the account can ask the server to cut its pages into panels. This sends the
 addresses of pages that the server already has, so it adds no data type.
 
@@ -45,10 +55,14 @@ no data type either. The free comics are files of the app: opening them sends no
 | Data type | Purpose |
 |---|---|
 | Name, email address, user IDs | App functionality, account management |
-| Photos (profile photo; comic pages sent for AI reading) | App functionality, account management |
+| Photos (profile photo; comic pages sent for AI reading or cover identification) | App functionality, account management |
 | Files and docs (comic files synced to an account or sent for AI reading) | App functionality |
 | App interactions (reading progress, bookmarks, conversion count) | App functionality |
 | Other user-generated content (saved words; text sent for translation or audio; reported translations) | App functionality |
+
+Unfinished import files, metadata and references used to retry an upload stay in private app storage under the initiating profile. They expire after seven days and are removed the next time the importer opens. They are removed by cancelling the import or clearing that profile's local data. Checking for an already completed upload sends its operation reference to KanaPanel under the signed-in account. It does not upload another copy or use credits.
+
+Catalogue search is a separate optional user-initiated transfer. After disclosure and consent, the device sends the search title directly to the selected provider (Wikidata or Open Library), which sees the IP address. Each requires a separate action. Results are cached separately in memory for up to 15 minutes. Checking catalogue artwork separately sends the catalogue image name to Wikimedia Commons and its image service, which also see the IP address. The device only offers artwork marked CC0 and saves a small copy with the comic if chosen. Review the user-initiated sharing exception for this transfer before release. Optional signed-in cover identification sends one reduced image via KanaPanel to Google Gemini for title recognition, processed in memory without saving the sample.
 
 "Shared: No" relies on Google Cloud, Firebase and Gemini acting as service providers for the app.
 
@@ -107,6 +121,8 @@ These went with the first version that could sell packs. Version 1.5.0 takes the
 | Content rating: users can buy digital goods | Yes. Random items: No. All other answers as before. | Submitted. The owner accepted the IARC terms. The ratings did not change; they now say "In-app purchases". |
 | Store listing | The text in `fastlane/metadata/android/en-GB/full_description.txt`, which no longer says "no purchases" | Submitted |
 
+When enabled, the optional background conversion sends selected page images to Google Gemini in a batch. Staged images wait in private server storage for up to two days and are removed when conversion ends or the account is deleted. Reviewed comic details, cover and file fingerprint stay in private job storage and are saved to the account with the comic. Finished comics are kept like other uploads.
+
 The app gives Google Play a code made from the account ID (`setObfuscatedAccountId`). It is a user ID, which is
 declared already. `com.android.billingclient:billing` adds the `com.android.vending.BILLING` permission.
 
@@ -144,7 +160,7 @@ advertising ID in them, and nothing is stored on the device by PostHog.
 
 ## AI
 
-- Every translation the app shows has a **Report** button (a flag), whoever's AI made it. Google Play asks
+- Every AI translation the app shows has a **Report** button (a flag), whoever's AI made it. Google Play asks
   for reporting inside the app. A signed-in reader sends the report with one tap (Firestore collection
   `aiReports`, shown to administrators on their Administration screen). Without an account, the app offers to sign in or to
   write an email.

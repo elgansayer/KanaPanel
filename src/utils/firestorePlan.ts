@@ -1,9 +1,43 @@
 import type { ChapterData, ChapterSummary, ReaderSettings, SeriesProgressRecord } from '../types/reader';
+import { WORD_TYPE_IDS } from './wordTypes';
 
 export const MAX_BATCH_OPS = 400;
 export const MAX_INLINE_PANELS = 150;
 export const MAX_INLINE_PANEL_BYTES = 250_000;
 export const SCROLL_SYNC_MIN_DELTA_PX = 120;
+
+const TRANSIENT_FIRESTORE_WRITE_CODES = new Set(['aborted', 'deadline-exceeded', 'unavailable']);
+
+function firestoreErrorCode(error: unknown): string | null {
+  if (!error || typeof error !== 'object' || !('code' in error)) return null;
+  const code = String((error as { code: unknown }).code);
+  return code.startsWith('firestore/') ? code.slice('firestore/'.length) : code;
+}
+
+/** Retry a safely replayable Firestore batch after short-lived service failures. */
+export async function retryTransientFirestoreWrite<T>(
+  operation: (attempt: number) => Promise<T>,
+  options: { maxAttempts?: number; wait?: (milliseconds: number) => Promise<void> } = {}
+): Promise<T> {
+  const requestedAttempts = options.maxAttempts ?? 3;
+  const maxAttempts = Number.isFinite(requestedAttempts)
+    ? Math.max(1, Math.min(3, Math.floor(requestedAttempts)))
+    : 3;
+  const wait = options.wait ?? ((milliseconds: number) =>
+    new Promise<void>((resolve) => setTimeout(resolve, milliseconds)));
+
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await operation(attempt);
+    } catch (error) {
+      const code = firestoreErrorCode(error);
+      if (attempt >= maxAttempts || !code || !TRANSIENT_FIRESTORE_WRITE_CODES.has(code)) {
+        throw error;
+      }
+      await wait(200 * 2 ** (attempt - 1));
+    }
+  }
+}
 
 export interface PublishChapterInput extends ChapterSummary {
   fullPanels?: ChapterData['panels'];
@@ -89,11 +123,14 @@ export function hasSettingsChanged(prev: ReaderSettings | null, next: ReaderSett
   if (!prev) return true;
   return (
     prev.fontSize !== next.fontSize ||
+    prev.fontWeight !== next.fontWeight ||
     prev.translationScale !== next.translationScale ||
     prev.kanaReading !== next.kanaReading ||
     prev.wordSpacing !== next.wordSpacing ||
     prev.wordBoundaries !== next.wordBoundaries ||
+    WORD_TYPE_IDS.some((type) => prev.wordTypeColours[type] !== next.wordTypeColours[type]) ||
     prev.pronunciationSize !== next.pronunciationSize ||
+    prev.pronunciationStroke !== next.pronunciationStroke ||
     prev.lineHeight !== next.lineHeight ||
     prev.letterSpacing !== next.letterSpacing ||
     prev.fontFamily !== next.fontFamily ||
@@ -102,10 +139,16 @@ export function hasSettingsChanged(prev: ReaderSettings | null, next: ReaderSett
     prev.selectableText !== next.selectableText ||
     prev.showSpeakerLabels !== next.showSpeakerLabels ||
     prev.showRomaji !== next.showRomaji ||
+    prev.showPronunciationGuide !== next.showPronunciationGuide ||
+    prev.showIpa !== next.showIpa ||
     prev.showTranslation !== next.showTranslation ||
     prev.wordRomaji !== next.wordRomaji ||
+    prev.wordPronunciationGuide !== next.wordPronunciationGuide ||
+    prev.wordIpa !== next.wordIpa ||
     prev.wordEnglish !== next.wordEnglish ||
     prev.sentenceRomaji !== next.sentenceRomaji ||
+    prev.sentencePronunciationGuide !== next.sentencePronunciationGuide ||
+    prev.sentenceIpa !== next.sentenceIpa ||
     prev.sentenceEnglish !== next.sentenceEnglish ||
     prev.panelSwipeNext !== next.panelSwipeNext ||
     prev.panelZoomToBubble !== next.panelZoomToBubble ||
@@ -126,8 +169,15 @@ export function hasSettingsChanged(prev: ReaderSettings | null, next: ReaderSett
  * answer seconds after the comic opened, and must not undo a change made in the meantime.
  */
 export function keepRecentSettings(before: ReaderSettings, now: ReaderSettings, account: ReaderSettings): ReaderSettings {
-  const changed = Object.entries(now).filter(([key, value]) => value !== before[key as keyof ReaderSettings]);
-  return { ...account, ...Object.fromEntries(changed) };
+  const changed = Object.entries(now).filter(([key, value]) => key !== 'wordTypeColours' && value !== before[key as keyof ReaderSettings]);
+  const wordTypeColours = { ...account.wordTypeColours };
+  for (const type of WORD_TYPE_IDS) {
+    const colour = now.wordTypeColours[type];
+    if (colour === before.wordTypeColours[type]) continue;
+    if (colour) wordTypeColours[type] = colour;
+    else delete wordTypeColours[type];
+  }
+  return { ...account, ...Object.fromEntries(changed), wordTypeColours };
 }
 
 export function shouldSyncProgressToCloud(
