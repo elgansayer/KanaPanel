@@ -37,7 +37,8 @@ export const PAGE_READING_PROMPT =
   'Two pictures separated by a border line or a gutter are two panels, even when the line is thin, slanted, or the gutter is black. ' +
   'Panels may run off the page edge. A page with one picture is one panel. ' +
   'Then detect every speech bubble and caption, and return the box_2d around its text with its language, transcription, reading, romanization and translation. ' +
-  'Before answering, visually recheck each transcription against its lettering, especially small or ambiguous glyphs. If a word remains unreadable, omit that word instead of guessing.';
+  'Before answering, visually recheck each transcription against its lettering, especially small or ambiguous glyphs. If a word remains unreadable, omit that word instead of guessing. ' +
+  'The box must enclose the complete printed text, from the first to the last character of every line or column, including any small reading guides and punctuation.';
 
 /** `reader` is the language to translate into. */
 export function pageReadingSchema(reader: string) {
@@ -107,7 +108,7 @@ export function pageReadingSchema(reader: string) {
             box_2d: {
               type: 'array',
               description:
-                'Normalized [ymin, xmin, ymax, xmax] integer bounding box (0 to 1000) around the text of this bubble on the page.',
+                'Normalized [ymin, xmin, ymax, xmax] integer box (0 to 1000) enclosing all lines or columns of text in this bubble on the page.',
               items: { type: 'integer' },
             },
           },

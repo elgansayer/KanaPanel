@@ -56,7 +56,6 @@ const comics = async (tab) => {
 async function upload(tab, file, share) {
   await comics(tab);
   await tab.getByTestId('open-upload-pipeline-btn').click();
-  await tab.getByTestId('upload-tab-python-folder').click();
   await tab.getByLabel('Choose comic files').setInputFiles(file);
   if (share) await tab.getByRole('checkbox', { name: /^Share with other readers/ }).check();
   await tab.getByTestId('upload-submit-btn').click();

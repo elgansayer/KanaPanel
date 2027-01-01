@@ -1110,5 +1110,8 @@
  "The Cat on a Windy Day": "Kissa tuulisena päivänä",
  "Momo’s Day": "Momon päivä",
  "Camping on the Mountain": "Telttailua vuorella",
- "Momo at the Café": "Momo kahvilassa"
+ "Momo at the Café": "Momo kahvilassa",
+ "Drop files here, or choose comic files.": "Pudota tiedostot tähän tai valitse sarjakuvatiedostoja.",
+ "Read text in these images with AI": "Lue näiden kuvien teksti tekoälyllä",
+ "Uses an AI conversion.": "Käyttää tekoälymuunnosta."
 }

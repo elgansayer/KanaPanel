@@ -1110,5 +1110,8 @@
  "The Cat on a Windy Day": "კატა ქარიან დღეს",
  "Momo’s Day": "მომოს დღე",
  "Camping on the Mountain": "კემპინგი მთაში",
- "Momo at the Café": "მომო კაფეში"
+ "Momo at the Café": "მომო კაფეში",
+ "Drop files here, or choose comic files.": "ჩააგდეთ ფაილები აქ ან აირჩიეთ კომიქსის ფაილები.",
+ "Read text in these images with AI": "ამ სურათებში ტექსტის ამოცნობა ხელოვნური ინტელექტით",
+ "Uses an AI conversion.": "იყენებს ხელოვნური ინტელექტის ერთ კონვერტაციას."
 }

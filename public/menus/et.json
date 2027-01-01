@@ -1110,5 +1110,8 @@
  "The Cat on a Windy Day": "Kass tuulisel päeval",
  "Momo’s Day": "Momo päev",
  "Camping on the Mountain": "Telkimine mägedes",
- "Momo at the Café": "Momo kohvikus"
+ "Momo at the Café": "Momo kohvikus",
+ "Drop files here, or choose comic files.": "Lohista failid siia või vali koomiksifailid.",
+ "Read text in these images with AI": "Tuvasta piltidelt tekst tehisintellektiga",
+ "Uses an AI conversion.": "Kasutab tehisintellekti teisendust."
 }

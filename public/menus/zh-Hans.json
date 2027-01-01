@@ -1098,5 +1098,8 @@
  "The Cat on a Windy Day": "风天里的猫咪",
  "Momo’s Day": "莫莫的一天",
  "Camping on the Mountain": "高山露营",
- "Momo at the Café": "桃桃去咖啡馆"
+ "Momo at the Café": "桃桃去咖啡馆",
+ "Drop files here, or choose comic files.": "拖放文件至此处，或选择漫画文件。",
+ "Read text in these images with AI": "使用 AI 识别图片中的文字",
+ "Uses an AI conversion.": "将消耗一次 AI 转换配额。"
 }
