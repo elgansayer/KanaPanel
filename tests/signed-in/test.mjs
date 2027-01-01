@@ -61,9 +61,67 @@ const chapters = [1, 2].map((n) => {
 });
 const names = { series_slug: SLUG, english_title: 'Test Comic', series_title: 'テスト', series_title_kana: 'テスト', cover_image_url: `/${base}/chapter_0001/page_001.webp` };
 fs.writeFileSync(`${base}/manifest.json`, JSON.stringify({ ...names, source_url: '', chapters }));
+
+// --- Two five-page comics for whole-page layout and fit: tall portrait pages and one landscape page ---
+const tallPage = await sharp(
+  Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="2000"><rect width="100%" height="100%" fill="#fff"/>${frames
+      .map(([x, y, w, h], i) => `<rect x="${x}" y="${y}" width="${w}" height="${h * 1.6}" fill="#${'dcef'[i].repeat(3)}" stroke="#000" stroke-width="6"/>`)
+      .join('')}</svg>`
+  )
+)
+  .webp()
+  .toBuffer();
+const landscapePage = await sharp(
+  Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="800"><rect width="100%" height="100%" fill="#fff"/>${frames
+      .map(([x, y, w, h], i) => `<rect x="${x * 2}" y="${y / 2}" width="${w * 2}" height="${h / 2}" fill="#${'dcef'[i].repeat(3)}" stroke="#000" stroke-width="6"/>`)
+      .join('')}</svg>`
+  )
+)
+  .webp()
+  .toBuffer();
+const addStreamSeries = ({ slug, title, order, landscapePageNumber = 0 }) => {
+  const dir = `data/processed/${slug}/chapter_0001`;
+  fs.mkdirSync(dir, { recursive: true });
+  const panels = [1, 2, 3, 4, 5].map((pageNumber) => {
+    const wide = pageNumber === landscapePageNumber;
+    fs.writeFileSync(`${dir}/page_00${pageNumber}.webp`, wide ? landscapePage : tallPage);
+    return {
+      panel_id: `${slug}_ch1_p${pageNumber}`,
+      page_number: pageNumber,
+      panel_index: 1,
+      image_url: `/${dir}/page_00${pageNumber}.webp`,
+      img_width: wide ? 1600 : 800,
+      img_height: wide ? 800 : 2000,
+      is_panel_cut: true,
+      dialogues: [],
+    };
+  });
+  const info = { chapter_id: 'chapter_0001', chapter_number: 1, title: 'Chapter 1', title_kana: 'Chapter 1' };
+  const dataUrl = `/${dir}/data.json`;
+  fs.writeFileSync(`${dir}/data.json`, JSON.stringify({ ...info, source_uri: '', panel_order: order, panel_split_mode: 'gutter', panels }));
+  const seriesNames = {
+    series_slug: slug,
+    english_title: title,
+    series_title: title,
+    series_title_kana: title,
+    cover_image_url: `/${dir}/page_001.webp`,
+  };
+  fs.writeFileSync(
+    `data/processed/${slug}/manifest.json`,
+    JSON.stringify({ ...seriesNames, source_url: '', chapters: [{ ...info, panel_count: panels.length, data_url: dataUrl, has_spaced_kana: true }] })
+  );
+  return { ...seriesNames, source_site: 'test', start_url: '', manifest_url: `/data/processed/${slug}/manifest.json`, chapter_count: 1 };
+};
+const streamSeries = [
+  addStreamSeries({ slug: 'ltr-comic', title: 'Left Comic', order: 'ltr', landscapePageNumber: 4 }),
+  addStreamSeries({ slug: 'rtl-comic', title: 'Right Comic', order: 'rtl' }),
+];
 fs.writeFileSync(
   'data/processed/library.json',
   JSON.stringify({ default_series: SLUG, series: [{ ...names, source_site: 'test', start_url: '', manifest_url: `/${base}/manifest.json`, chapter_count: 2 },
+    ...streamSeries,
     ...['A second comic with quite a long name that needs several lines', 'Third'].map((title, i) => ({
       ...names, series_slug: `other-${i}`, english_title: title, original_author: 'Author Name', source_site: 'test', start_url: '', manifest_url: '', chapter_count: 105 * i,
     })),
@@ -194,6 +252,21 @@ async function until(check, what) {
 }
 const counter = (tab, text) =>
   tab.getByTestId('panel-lab-counter').filter({ hasText: text.replaceAll(' ', '') }).waitFor({ timeout: 20_000 });
+const firstInViewPanel = (tab) =>
+  tab.evaluate(() => {
+    const first = [...document.querySelectorAll('article[data-panel-id]')].find(
+      (el) => el.getBoundingClientRect().bottom > innerHeight / 3
+    );
+    return first?.getAttribute('data-panel-id') ?? null;
+  });
+async function chooseReaderOption(tab, page, testId) {
+  await tab.getByRole('button', { name: 'Options', exact: true }).click();
+  await openPage(tab, page);
+  await inWindow(tab, testId).click();
+  await tab.getByTestId('options-window').getByRole('button', { name: 'Close' }).click();
+  await tab.getByTestId('options-window').waitFor({ state: 'detached' });
+  await tab.waitForTimeout(250);
+}
 
 // --- Panel Lab, used with real touches ---
 const lab = (tab) => tab.getByTestId('panel-focus-lab');
@@ -316,6 +389,115 @@ try {
     await front.context().close();
   }
   step('the front page works at normal and double text size, and leads to the reader');
+
+  // --- The stream reader keeps its page across layout and fit changes, and works with the keyboard ---
+  const layoutReader = await openDevice(
+    { width: 390, height: 844 },
+    { hasTouch: true, isMobile: true },
+    async (context) => {
+      await context.addInitScript(() => localStorage.setItem('test_reader', 'layout-reader'));
+      return `${site}/app`;
+    }
+  );
+  await layoutReader.getByTestId('gate-sign-in').click();
+  await layoutReader.getByTestId('chapter-title').waitFor();
+  const openLibraryComic = async (slug) => {
+    await layoutReader.getByRole('button', { name: 'My comics' }).last().click();
+    await layoutReader.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
+    await layoutReader.getByTestId('panel-stream').waitFor();
+    await layoutReader.waitForFunction(() =>
+      [...document.querySelectorAll('[data-page-slide] img')].slice(0, 4).every((img) => img.complete && img.naturalWidth > 0)
+    );
+    await layoutReader.waitForTimeout(100);
+  };
+  const scrollToPanel = async (id) => {
+    await layoutReader.locator(`article[data-panel-id="${id}"]`).evaluate((el) => {
+      el.scrollIntoView({ block: 'start', behavior: 'instant' });
+    });
+    await layoutReader.waitForTimeout(100);
+  };
+  const keepsPlace = async (name, id) => {
+    await scrollToPanel(id);
+    assert.equal(await firstInViewPanel(layoutReader), id, `${name}: starts at ${id}`);
+    for (const [page, testId] of [
+      ['panels', 'page-layout-spread'],
+      ['panels', 'page-layout-single'],
+      ['panels', 'options-page-fit-page'],
+      ['panels', 'options-page-fit-width'],
+    ]) {
+      const before = await firstInViewPanel(layoutReader);
+      await chooseReaderOption(layoutReader, page, testId);
+      assert.equal(await firstInViewPanel(layoutReader), before, `${name}: stays on ${before} after ${testId}`);
+    }
+  };
+
+  await openLibraryComic('ltr-comic');
+  await keepsPlace('left-to-right comic', 'ltr-comic_ch1_p2');
+  await keepsPlace('landscape page', 'ltr-comic_ch1_p4');
+  await openLibraryComic('rtl-comic');
+  await keepsPlace('right-to-left comic', 'rtl-comic_ch1_p3');
+  await layoutReader.evaluate(() => {
+    window.scrollTo(0, 0);
+    document.activeElement?.blur();
+  });
+  const expectedPageButtons = await layoutReader.locator('[data-page-slide] button').evaluateAll((buttons) =>
+    buttons.map((el) => el.getAttribute('aria-label'))
+  );
+  assert.equal(expectedPageButtons.length, 5, 'every page has a tappable button');
+  assert.ok(
+    expectedPageButtons.every((label) => /^Zoom panel \d+ of 5$/.test(label ?? '')),
+    `page buttons keep their aria-label: ${expectedPageButtons}`
+  );
+  const streamControls = await layoutReader.evaluate(() => {
+    const keyOf = (el) => {
+      const article = el.closest('article[data-panel-id]');
+      const name = el.getAttribute('data-testid') || el.getAttribute('aria-label') || el.textContent.trim();
+      return article ? `${article.getAttribute('data-panel-id')}:${name}` : name;
+    };
+    const root = document.querySelector('[data-testid="panel-stream"]');
+    return [...root.querySelectorAll('button, a[href], input, select, textarea, [tabindex]')]
+      .filter((el) => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0)
+      .map(keyOf);
+  });
+  const seen = new Set();
+  let leftReader = false;
+  for (let i = 0; i < 250 && !leftReader; i += 1) {
+    await layoutReader.keyboard.press('Tab');
+    const active = await layoutReader.evaluate(() => {
+      const el = document.activeElement;
+      if (!(el instanceof HTMLElement)) return null;
+      const root = document.querySelector('[data-testid="panel-stream"]');
+      const style = getComputedStyle(el);
+      const article = el.closest('article[data-panel-id]');
+      const name = el.getAttribute('data-testid') || el.getAttribute('aria-label') || el.textContent.trim();
+      return {
+        inside: Boolean(root && root.contains(el)),
+        key: article ? `${article.getAttribute('data-panel-id')}:${name}` : name,
+        slideButton: el.matches('[data-page-slide] button'),
+        label: el.getAttribute('aria-label'),
+        focusVisible: el.matches(':focus-visible'),
+        visibleOutline: style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2,
+      };
+    });
+    if (!active) continue;
+    if (active.inside) {
+      seen.add(active.key);
+      assert.ok(active.focusVisible, `keyboard focus is visible on ${active.key}`);
+      assert.ok(active.visibleOutline, `keyboard focus has an outline on ${active.key}`);
+      if (active.slideButton) {
+        assert.ok(expectedPageButtons.includes(active.label), `page button keeps its aria-label: ${active.label}`);
+      }
+    } else if (seen.size >= streamControls.length) {
+      leftReader = true;
+    }
+  }
+  for (const key of streamControls) assert.ok(seen.has(key), `Tab reaches ${key}`);
+  for (const label of expectedPageButtons) {
+    assert.ok([...seen].some((key) => key.endsWith(`:${label}`)), `every page button is reachable with Tab: ${label}`);
+  }
+  assert.ok(leftReader, 'Tab leaves the reader without a keyboard trap');
+  step('the stream reader keeps its page across layout and fit changes, for both reading directions and a landscape page, and every page and control is reached with Tab');
+  await layoutReader.context().close();
 
   const phone = await openDevice({ width: 390, height: 844 }, { hasTouch: true, isMobile: true });
   await phone.getByTestId('gate-sign-in').waitFor();
