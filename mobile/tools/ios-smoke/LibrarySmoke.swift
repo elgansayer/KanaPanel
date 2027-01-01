@@ -80,6 +80,30 @@ final class LibrarySmoke: XCTestCase {
         }
     }
 
+    private func checkReader(_ title: String, in web: XCUIElement) {
+        let chapter = web.descendants(matching: .any).matching(
+            NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", title, "Choose a chapter")
+        ).firstMatch
+        XCTAssertTrue(chapter.waitForExistence(timeout: 30), web.debugDescription)
+        for page in ["Page 1", "Page 2"] {
+            XCTAssertTrue(web.staticTexts[page].firstMatch.waitForExistence(timeout: 30), web.debugDescription)
+        }
+
+        // The scrolling reader groups its image inside the zoom button for accessibility.
+        // The lightbox exposes the decoded image after the image has loaded.
+        let zoom = web.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Zoom panel 1 of ")).firstMatch
+        reachable(zoom)
+        zoom.tap()
+        let image = web.images["Panel 1"].firstMatch
+        XCTAssertTrue(image.waitForExistence(timeout: 30), web.debugDescription)
+        XCTAssertFalse(image.frame.isEmpty)
+        let close = web.buttons["Close"].firstMatch
+        reachable(close)
+        close.tap()
+        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: image)
+        XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 30), .completed, web.debugDescription)
+    }
+
     func testLibraryAndFilePicker() {
         continueAfterFailure = false
         let title = "The Lost Hat Smoke Test"
@@ -88,7 +112,10 @@ final class LibrarySmoke: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         let web = app.webViews.firstMatch
-        let library = web.buttons["My comics"].firstMatch
+        let navigation = web.descendants(matching: .any).matching(
+            NSPredicate(format: "label BEGINSWITH %@", "Mobile navigation")
+        ).firstMatch
+        let library = navigation.buttons["My comics"].firstMatch
         reachable(library)
         library.tap()
         let addComic = web.buttons["Add a comic"].firstMatch
@@ -163,21 +190,18 @@ final class LibrarySmoke: XCTestCase {
         reachable(add)
         add.tap()
 
-        let firstPage = web.images.matching(NSPredicate(format: "label IN %@", [
-            "Page 1", "Comic panel 1", "Panel 1 of 2"
-        ])).firstMatch
-        XCTAssertTrue(firstPage.waitForExistence(timeout: 30), web.debugDescription)
+        checkReader(correctedTitle, in: web)
         capture("Imported comic reader", app: app)
 
         app.terminate()
         app.launch()
         reachable(library)
         library.tap()
-        let savedComic = web.buttons.matching(NSPredicate(format: "label CONTAINS %@", correctedTitle)).firstMatch
+        let savedComic = web.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", correctedTitle)).firstMatch
         reveal(savedComic, in: web)
         capture("Saved comic in library", app: app)
         savedComic.tap()
-        XCTAssertTrue(firstPage.waitForExistence(timeout: 30), web.debugDescription)
+        checkReader(correctedTitle, in: web)
         capture("Reopened comic reader", app: app)
     }
 }
