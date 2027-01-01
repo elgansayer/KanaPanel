@@ -52,16 +52,18 @@ comic, "The Cat on a Rainy Day". `node mobile/store/sample-comic.mjs examples/ra
 
 ## Comment on the reader UI
 
-Run `npm run dev:feedback` and open [the local reader](http://localhost:3000/app).
+Run `npm run dev:feedback` and open [the local reader](http://127.0.0.1:3000/app).
 If port 3000 is busy, run `PORT=3300 npm run dev:feedback` and use that port in the URL.
+Sign in as usual to reach the reader screens.
 
-1. Click the [Agentation](https://agentation.com/) toolbar in the bottom-right corner.
-2. Click the element you want to change and add a comment. Describe what should change and what you expected to see.
-3. Use **Copy feedback** in the toolbar and paste the Markdown into your coding agent. Include the screen size,
-   language or text size when it matters. Review the copied text for private information before sharing.
+1. Click **Start feedback mode** in the bottom-right [Agentation](https://agentation.com/) toolbar.
+2. Click an element, describe what you want changed and choose **Add**.
+3. Choose **Copy feedback** and paste the Markdown into your coding agent. Include the screen size, language or
+   text size when it matters. Review the copied text for private information before sharing.
 
-The toolbar adds page and element details to your comments. It stores comments in your browser and uses the clipboard
-to export them. It is available in the reader on localhost when enabled for development.
+The toolbar adds page and element details to each comment and saves comments in your browser. Leave **Webhook URL**
+empty in the toolbar settings to keep feedback local until you share it. The toolbar is available in the local reader
+during feedback sessions.
 
 ## Android and iOS apps
 
