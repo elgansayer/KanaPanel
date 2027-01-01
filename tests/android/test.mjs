@@ -226,10 +226,10 @@ try {
   await page.getByRole('dialog').getByTestId('options-text').click();
   await fits('the text options at 200%');
   const weight = (el) => el.evaluate(node => getComputedStyle(node).fontWeight);
-  const preview = page.getByRole('dialog').getByTestId('reading-preview');
-  assert.equal(await weight(preview), '400');
+  const preview = () => page.getByRole('dialog').getByTestId('reading-preview');
+  assert.equal(await weight(preview()), '400');
   await page.getByRole('dialog').getByRole('button', { name: 'Bold', exact: true }).click();
-  assert.equal(await weight(preview), '700');
+  assert.equal(await weight(preview()), '700');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await counter('2/5');
@@ -237,9 +237,9 @@ try {
   await counter('2/5');
   await nav('Options').click();
   await page.getByRole('dialog').getByTestId('options-text').click();
-  assert.equal(await weight(preview), '700');
+  assert.equal(await weight(preview()), '700');
   await page.getByRole('dialog').getByRole('button', { name: 'Regular', exact: true }).click();
-  assert.equal(await weight(preview), '400');
+  assert.equal(await weight(preview()), '400');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   step('bold reading text previews, survives an offline restart, and keeps the panel');
