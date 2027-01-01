@@ -1,8 +1,5 @@
 import { t } from '../i18n/messages';
 
-export const MAX_CLOUD_UPLOAD_PAGES = 40;
-export const MAX_PDF_BYTES = 35 * 1024 * 1024; // 35 MB
-export const MAX_RAW_IMAGE_BYTES = 12 * 1024 * 1024; // 12 MB per image
 export const ALLOWED_RAW_IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
 
 export interface UploadFileDescriptor {
@@ -80,20 +77,8 @@ export function classifyCloudUploadFiles(files: UploadFileDescriptor[]): CloudUp
     const ext = getLowerExt(name);
 
     if (ext === '.pdf' || f.mimetype === 'application/pdf') {
-      if (f.size > MAX_PDF_BYTES) {
-        return {
-          ok: false,
-          error: t('This PDF is too large: {name}. The limit is {size} MB.', { name, size: Math.round(MAX_PDF_BYTES / (1024 * 1024)) }),
-        };
-      }
       pdfIndices.push(i);
     } else if (ALLOWED_RAW_IMAGE_EXTS.has(ext)) {
-      if (f.size > MAX_RAW_IMAGE_BYTES) {
-        return {
-          ok: false,
-          error: t('This image is too large: {name}. The limit is {size} MB.', { name, size: Math.round(MAX_RAW_IMAGE_BYTES / (1024 * 1024)) }),
-        };
-      }
       imageEntries.push({ idx: i, name });
     } else {
       unsupportedNames.push(name || `file_${i + 1}`);
@@ -117,7 +102,7 @@ export function classifyCloudUploadFiles(files: UploadFileDescriptor[]): CloudUp
   if (pdfIndices.length > 1) {
     return {
       ok: false,
-      error: 'Please upload one PDF chapter at a time (max 40 pages per upload).',
+      error: 'Please upload one PDF chapter at a time.',
     };
   }
 
@@ -129,13 +114,6 @@ export function classifyCloudUploadFiles(files: UploadFileDescriptor[]): CloudUp
     return {
       ok: false,
       error: 'No valid PDF or manga image files were found.',
-    };
-  }
-
-  if (imageEntries.length > MAX_CLOUD_UPLOAD_PAGES) {
-    return {
-      ok: false,
-      error: t('Too many pages: {count}. A chapter can have up to {limit}.', { count: imageEntries.length, limit: MAX_CLOUD_UPLOAD_PAGES }),
     };
   }
 
