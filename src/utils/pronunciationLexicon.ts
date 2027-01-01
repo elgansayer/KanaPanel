@@ -5,14 +5,14 @@ export const KANJIUM_SOURCE = {
   name: 'Uros O. (Kanjium)',
   href: 'https://github.com/mifunetoshiro/kanjium/tree/9ebca4589565c696e7c39e089e2e928ad65f678c',
   license: 'CC BY-SA 4.0',
-  licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+  licenseUrl: '/licenses/kanjium-LICENSE.txt',
 };
 
 export const CMUDICT_SOURCE = {
   name: 'Carnegie Mellon University (CMUdict)',
   href: 'https://github.com/cmusphinx/cmudict/tree/74790861f652b15e4ac49015a90074ad62a27690',
   license: 'CMUdict license',
-  licenseUrl: 'https://github.com/cmusphinx/cmudict/blob/74790861f652b15e4ac49015a90074ad62a27690/LICENSE',
+  licenseUrl: '/licenses/cmudict-LICENSE.txt',
 };
 
 type PitchEntry = { text: string; reading: string; accents: Set<number> };
