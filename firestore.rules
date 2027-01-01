@@ -111,6 +111,15 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidDictionaryAttribution(value) {
+      return value is map && value.keys().hasOnly(['snapshot', 'words'])
+        && value.snapshot is string && value.snapshot.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && value.words is list && value.words.size() >= 1 && value.words.size() <= 3
+        && value.words[0] is string && value.words[0].size() <= 80
+        && (value.words.size() < 2 || (value.words[1] is string && value.words[1].size() <= 80))
+        && (value.words.size() < 3 || (value.words[2] is string && value.words[2].size() <= 80));
+    }
+
     function isValidLanguageIslandEntry(data, userId, itemId) {
       return data.keys().hasAll([
           'id', 'ownerId', 'kind', 'kana', 'originalJp', 'romaji',
@@ -119,13 +128,14 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'ownerId', 'kind', 'kana', 'originalJp', 'romaji',
           'translation', 'seriesTitle', 'chapterTitle', 'savedAt', 'createdAt', 'updatedAt',
-          'lang', 'translationLang'
+          'lang', 'translationLang', 'dictionary'
         ])
         && (!('lang' in data) || isLanguage(data.lang))
         && (!('translationLang' in data) || isLanguage(data.translationLang))
         && data.id is string && data.id == itemId && isValidId(data.id)
         && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
         && data.kind is string && data.kind in ['word', 'sentence']
+        && (!('dictionary' in data) || (data.kind == 'word' && isValidDictionaryAttribution(data.dictionary)))
         && data.kana is string && data.kana.size() >= 1 && data.kana.size() <= 500
         && data.originalJp is string && data.originalJp.size() <= 500
         && data.romaji is string && data.romaji.size() <= 800
@@ -642,7 +652,7 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'kana', 'originalJp', 'romaji', 'translation', 'seriesTitle', 'chapterTitle', 'savedAt', 'updatedAt',
-            'lang', 'translationLang'
+            'lang', 'translationLang', 'dictionary'
           ]);
 
         allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId)

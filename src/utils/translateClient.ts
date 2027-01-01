@@ -3,6 +3,8 @@ import type { ChapterData, DialogueEntry } from '../types/reader';
 import { coalesceInFlight, wordCacheKey, type CachedWordTranslation } from './cacheKeys';
 import { setCachedWordTranslation } from './clientCache';
 import { lineLanguage, needsTranslation, withTranslation } from './comicLine';
+import { cleanDictionaryAttribution } from './dictionary';
+import { lookupDownloadedDictionary } from './dictionaryClient';
 import { MakerError, translateWith } from './makerClient';
 import { loadMakers, modelPickId } from './makers';
 import { resolveApiUrl } from './profileStorage';
@@ -39,8 +41,10 @@ async function linesFromServer(lines: string[], source: string, target: string):
 }
 
 async function wordFromServer(req: TranslationRequest): Promise<CachedWordTranslation> {
-  const { translation, kanji, reading } = await askServer<Partial<CachedWordTranslation> & { error?: string }>('/api/translate/word', {
+  const { translation, kanji, reading, dictionary: attribution } = await askServer<Partial<CachedWordTranslation> & { error?: string }>('/api/translate/word', {
     word: req.text,
+    written: req.written ?? '',
+    contextual: req.contextual === true,
     source: req.source,
     target: req.target,
     sentenceKana: req.sentenceKana ?? '',
@@ -48,22 +52,30 @@ async function wordFromServer(req: TranslationRequest): Promise<CachedWordTransl
     sentenceTranslation: req.sentenceTranslation ?? '',
   });
   if (!translation) throw new MakerError('Translation unavailable right now.');
-  return { translation: translation.trim(), kanji: (kanji ?? '').trim(), ...(reading && { reading }) };
+  const dictionary = cleanDictionaryAttribution(attribution);
+  return { translation: translation.trim(), kanji: (kanji ?? '').trim(), ...(reading && { reading }), ...(dictionary && { dictionary }) };
 }
 
 const inFlight = new Map<string, Promise<CachedWordTranslation>>();
-const inFlightLines = new Map<string, Promise<string[]>>();
+const inFlightLines = new Map<string, Promise<CachedWordTranslation[]>>();
 
 /** One word or sentence. Words are remembered on this device. */
 export function translateText(req: TranslationRequest): Promise<CachedWordTranslation> {
   const maker = loadMakers().translation;
-  const key = `${maker}|${modelPickId(loadMakers())}|${req.kind}|${req.source}>${req.target}|${req.text}`;
+  const key = JSON.stringify([maker, modelPickId(loadMakers()), req.kind, req.source, req.target, req.text,
+    req.written, req.contextual && [req.sentenceKana, req.sentenceJp, req.sentenceTranslation]]);
   return coalesceInFlight(inFlight, key, async () => {
     if (maker === 'kanapanel' && req.kind === 'sentence') {
       return { translation: (await linesFromServer([req.sentenceJp || req.text], req.source, req.target))[0], kanji: '' };
     }
+    if (req.kind === 'word' && !req.contextual) {
+      const definition = await lookupDownloadedDictionary(req.text, req.written ?? '', req.source, req.target);
+      if (definition) return definition;
+    }
     const made = maker === 'kanapanel' ? await wordFromServer(req) : await translateWith(maker, req);
-    if (req.kind === 'word') setCachedWordTranslation(wordCacheKey(req.text, req.source, req.target), made);
+    if (req.kind === 'word' && !made.dictionary && !req.contextual) {
+      setCachedWordTranslation(wordCacheKey(req.text, req.source, req.target), made);
+    }
     return made;
   });
 }
@@ -105,15 +117,16 @@ export async function translateNextLines(
   const lines = nextLines(chapter, reader, source);
   const texts = lines.map(textOf);
   // The chapter can change while the answer is on its way, which asks for the same lines again
-  const made = await coalesceInFlight(inFlightLines, `${loadMakers().translation}|${source}>${reader}|${texts.join('\n')}`, () =>
-    loadMakers().translation === 'kanapanel'
-      ? linesFromServer(texts.map((text) => text.slice(0, 600)), source, reader)
+  const maker = loadMakers().translation;
+  const made = await coalesceInFlight<CachedWordTranslation[]>(inFlightLines, JSON.stringify([maker, source, reader, texts]), async () =>
+    maker === 'kanapanel'
+      ? (await linesFromServer(texts.map((text) => text.slice(0, 600)), source, reader)).map((translation) => ({ translation, kanji: '' }))
       : Promise.all(
-          texts.map(async (text) => (await translateText({ kind: 'sentence', text, sentenceJp: text, source, target: reader })).translation)
+          texts.map((text) => translateText({ kind: 'sentence', text, sentenceJp: text, source, target: reader }))
         )
   );
   // An empty answer would be asked for again and again
-  if (!made.every((translation) => translation?.trim())) throw new MakerError('Translation unavailable right now.');
+  if (!made.every(({ translation }) => translation?.trim())) throw new MakerError('Translation unavailable right now.');
   const found = new Map(texts.map((text, i) => [text, made[i]]));
   return (current) => ({
     ...current,
@@ -121,7 +134,7 @@ export async function translateNextLines(
       ...panel,
       dialogues: panel.dialogues.map((line) => {
         const translation = lineLanguage(line) === source && needsTranslation(line, reader) ? found.get(textOf(line)) : undefined;
-        return translation ? withTranslation(line, reader, translation) : line;
+        return translation ? withTranslation(line, reader, translation.translation, translation.googleTranslate) : line;
       }),
     })),
   });

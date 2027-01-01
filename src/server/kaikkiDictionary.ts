@@ -1,0 +1,135 @@
+import {
+  DICTIONARY_SHARDS,
+  dictionaryLanguage,
+  dictionaryShard,
+  looseDictionaryWord,
+  normalizeDictionaryWord,
+  type DictionaryEntry,
+  type DictionaryIndex,
+  type DictionaryLanguage,
+} from '../utils/dictionary';
+
+interface Form {
+  form?: string;
+  tags?: string[];
+}
+interface Sense {
+  glosses?: string[];
+  tags?: string[];
+  form_of?: { word?: string }[];
+  alt_of?: { word?: string }[];
+}
+interface KaikkiWord {
+  word?: string;
+  lang_code?: string;
+  forms?: Form[];
+  senses?: Sense[];
+}
+
+const MAX_GLOSS = 160;
+const MAX_DEFINITIONS = 3;
+const MAX_MATCHES = 3;
+const PRONUNCIATIONS = new Set(['romanization', 'transliteration', 'pinyin', 'jyutping', 'revised-romanization']);
+const EXCLUDED_FORMS = new Set(['table-tags', 'class', 'inflection-template', 'no-gloss']);
+const EXCLUDED_GLOSSES = new Set(['no-gloss', 'obsolete', 'archaic']);
+const isText = (value: unknown): value is string => typeof value === 'string';
+const boundedGloss = (text: string) => text.replace(/\s+/gu, ' ').trim();
+
+/** Index real headwords, their forms and Wiktionary's form-of/alternative-form links. */
+export function buildDictionary(source: DictionaryLanguage) {
+  const entries = new Map<string, DictionaryEntry[]>();
+  const aliases = new Map<string, Set<string>>();
+
+  function alias(form: string, word: string) {
+    if (!form || !word || form === word) return;
+    const origins = aliases.get(form) ?? new Set<string>();
+    if (origins.size < MAX_MATCHES) origins.add(word);
+    aliases.set(form, origins);
+  }
+
+  function add(raw: unknown) {
+    if (!raw || typeof raw !== 'object') return;
+    const row = raw as KaikkiWord;
+    if (!isText(row.word) || (row.lang_code !== source && dictionaryLanguage(row.lang_code) !== source)) return;
+    const headword = row.word.trim();
+    const key = normalizeDictionaryWord(headword);
+    if (!key) return;
+    const senses = Array.isArray(row.senses) ? row.senses : [];
+    for (const sense of senses) {
+      for (const group of [sense?.form_of, sense?.alt_of]) {
+        if (!Array.isArray(group)) continue;
+        for (const link of group) {
+          if (isText(link?.word)) alias(key, normalizeDictionaryWord(link.word));
+        }
+      }
+    }
+    const glosses = [...new Set(senses.flatMap((sense) => {
+      if (!Array.isArray(sense?.glosses) || sense.form_of?.length || sense.alt_of?.length ||
+        (Array.isArray(sense.tags) && sense.tags.some((tag) => EXCLUDED_GLOSSES.has(tag)))) return [];
+      return sense.glosses.filter(isText).map(boundedGloss).filter((gloss) => gloss && gloss.length <= MAX_GLOSS);
+    }))].slice(0, MAX_DEFINITIONS);
+    if (!glosses.length) return;
+
+    let reading: string | undefined;
+    for (const form of Array.isArray(row.forms) ? row.forms : []) {
+      if (!isText(form?.form) || !Array.isArray(form.tags)) continue;
+      if (form.tags.some((tag) => PRONUNCIATIONS.has(tag))) {
+        if (/^[-' .\p{Script=Latin}\p{M}\d]{1,80}$/u.test(form.form)) reading ??= form.form;
+      } else if (!form.tags.some((tag) => EXCLUDED_FORMS.has(tag))) {
+        const formKey = normalizeDictionaryWord(form.form);
+        alias(formKey, key);
+        alias(looseDictionaryWord(formKey, source), key);
+      }
+    }
+    alias(looseDictionaryWord(key, source), key);
+
+    const current = entries.get(key) ?? [];
+    const existing = current.find((entry) => entry.word === headword && entry.reading === reading);
+    if (existing) existing.glosses = [...new Set([...existing.glosses, ...glosses])].slice(0, MAX_DEFINITIONS);
+    else if (current.length < MAX_MATCHES) current.push({ word: headword, glosses, ...(reading && { reading }) });
+    entries.set(key, current);
+  }
+
+  function resolve(key: string, remaining: number, visited: Set<string>): DictionaryEntry[] {
+    const direct = entries.get(key);
+    if (direct) return direct;
+    if (remaining === 0 || visited.has(key)) return [];
+    visited.add(key);
+    return [...new Set(
+      [...(aliases.get(key) ?? [])].flatMap((word) => resolve(word, remaining - 1, visited)),
+    )].slice(0, MAX_MATCHES);
+  }
+
+  function shards(): DictionaryIndex[] {
+    const output = Array.from({ length: DICTIONARY_SHARDS }, () => Object.create(null) as DictionaryIndex);
+    for (const key of new Set([...entries.keys(), ...aliases.keys()])) {
+      const definitions = resolve(key, 4, new Set());
+      if (definitions.length) output[dictionaryShard(key)][key] = definitions;
+    }
+    return output;
+  }
+
+  return { add, shards };
+}
+
+/** Keep the offline download bounded even when the server index contains millions of forms. */
+export function offlineDictionaryShards(shards: DictionaryIndex[], budget: number): DictionaryIndex[] {
+  const perShard = Math.floor(budget / shards.length);
+  return shards.map((shard) => {
+    const output = Object.create(null) as DictionaryIndex;
+    // Prefer short headwords with several senses before longer or inflected alternatives.
+    const rank = (key: string, entries: DictionaryEntry[]) =>
+      key.length - Math.max(...entries.map((entry) => entry.glosses.length)) -
+      (entries.some((entry) => normalizeDictionaryWord(entry.word) === key) ? 4 : 0);
+    const byRank = Object.entries(shard).map(([key, entries]) => ({ key, entries, rank: rank(key, entries) }))
+      .sort((a, b) => a.rank - b.rank || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    let size = 2;
+    for (const { key, entries } of byRank) {
+      const bytes = Buffer.byteLength(JSON.stringify(key)) + Buffer.byteLength(JSON.stringify(entries)) + 2;
+      if (size + bytes > perShard) break;
+      output[key] = entries;
+      size += bytes;
+    }
+    return output;
+  });
+}

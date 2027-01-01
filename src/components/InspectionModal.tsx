@@ -1,3 +1,4 @@
+import { GoogleTranslationAttribution } from './GoogleTranslationAttribution';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Bookmark,
@@ -26,6 +27,8 @@ import { useMakers } from '../utils/makers';
 import { makerLabel, usesKanaPanelVoices } from './MakerChoice';
 import { ReportTranslation } from './ReportTranslation';
 import { Sheet } from './Sheet';
+import { DictionaryPackControl, DictionarySource } from './DictionaryDetails';
+import { canUseDictionary, type DictionaryAttribution } from '../utils/dictionary';
 import { t } from '../i18n/messages';
 
 export interface InspectionTarget {
@@ -41,6 +44,7 @@ export interface InspectionTarget {
   seriesTitle: string;
   chapterTitle: string;
   googleTranslate?: boolean;
+  dictionary?: DictionaryAttribution;
   translating?: boolean;
   translationError?: string;
   translationRequiresAuth?: boolean;
@@ -153,9 +157,9 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
   const loading = loadingSpeechId === speechId;
   const listenLabel = loading ? t('Loading the voice') : playing ? t('Stop') : t('Listen ({voice})', { voice: voiceName });
   // Google Play asks that whatever AI wrote can be reported inside the app, whoever's AI it was
-  const canReport = STORE_BUILD && Boolean(target.translation) && showEnglish && !target.translating;
+  const canReport = STORE_BUILD && Boolean(target.translation) && showEnglish && !target.translating && !target.dictionary;
   const canTranslateAgain =
-    Boolean(target.translation) && !target.translating && makers.translation !== 'kanapanel' && onRetryTranslation;
+    Boolean(target.translation) && !target.translating && !target.dictionary && makers.translation !== 'kanapanel' && onRetryTranslation;
 
   const meaning = showEnglish && !target.translating ? target.translation : '';
 
@@ -394,11 +398,22 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
             >
               {target.translation}
             </p>
-            {target.googleTranslate && (
-              <p className="pt-1 text-sm" style={{ color: 'var(--reader-text-muted)' }}>
-                {t('Powered by Google Translate')}
-              </p>
+            {target.dictionary && (
+              <div className="space-y-2 pt-2">
+                <DictionarySource attribution={target.dictionary} />
+                {onRetryTranslation && (
+                  <button
+                    type="button"
+                    className="min-h-[44px] rounded-xl border px-3 text-sm font-semibold text-start"
+                    style={plain}
+                    onClick={() => onRetryTranslation(target)}
+                  >
+                    {t('Explain in this panel')}
+                  </button>
+                )}
+              </div>
             )}
+            {target.googleTranslate && <GoogleTranslationAttribution />}
           </>
         ) : target.translationRequiresAuth ? (
           <div
@@ -462,6 +477,9 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
           </p>
         )}
       </div>
+      {isWord && canUseDictionary(target.lang, target.translationLang) && (
+        <DictionaryPackControl key={target.lang} source={target.lang} signedIn={Boolean(uid)} />
+      )}
     </Sheet>
   );
 };

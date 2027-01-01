@@ -9,7 +9,7 @@ import {
 } from './cacheKeys';
 import { getCachedAudioBlob, setCachedAudioBlob } from './clientCache';
 import { resolveApiUrl } from './profileStorage';
-import { getFirebaseAuthHeaders } from '../firebase';
+import { auth, getFirebaseAuthHeaders } from '../firebase';
 import { DEFAULT_VOICE_URL, MakerError, speakWithLocalServer, speakWithOwnKey } from './makerClient';
 import { cleanLanguage, speechLocale } from './languages';
 import { loadMakers, voicePickId } from './makers';
@@ -172,7 +172,9 @@ export function stopSpeech(): void {
 }
 
 function pickBrowserVoice(voiceId: VoiceId, language: string): SpeechSynthesisVoice | null {
-  const voices = window.speechSynthesis.getVoices().filter((v) => cleanLanguage(v.lang) === language);
+  const matching = window.speechSynthesis.getVoices().filter((v) => cleanLanguage(v.lang) === language);
+  const local = matching.filter((voice) => voice.localService);
+  const voices = local.length || navigator.onLine === false ? local : matching;
   if (voices.length === 0) return null;
 
   const preferMale = voiceId === 'Puck' || voiceId === 'Charon' || voiceId === 'Fenrir';
@@ -195,7 +197,7 @@ function playWithBrowserSpeech(req: SpeechPlaybackRequest): boolean {
     const chosen = pickBrowserVoice(req.voice, req.language);
     if (chosen) {
       utterance.voice = chosen;
-    } else if (window.speechSynthesis.getVoices().length > 0) {
+    } else if (navigator.onLine === false || window.speechSynthesis.getVoices().length > 0) {
       // Another language's voice would read this wrongly or say nothing. An empty list is not ready yet.
       return false;
     }
@@ -248,9 +250,14 @@ function playWithBrowserSpeech(req: SpeechPlaybackRequest): boolean {
       reportIdx(null);
       req.onEnd?.();
     };
-    utterance.onerror = () => {
+    utterance.onerror = (event) => {
       stopActiveWordSync();
       reportIdx(null);
+      if (event.error !== 'canceled' && event.error !== 'interrupted') {
+        req.onError?.(t('This browser has no voice for this language: {language}. Choose another voice in the options.', {
+          language: menuLanguageName(req.language),
+        }));
+      }
       req.onEnd?.();
     };
     window.speechSynthesis.cancel();
@@ -426,10 +433,15 @@ export async function playSpeech(req: SpeechPlaybackRequest): Promise<void> {
     return;
   }
 
-  // KanaPanel's voice is strictly login-only: verify sign-in before playing cached or generated audio
-  const authHeaders = await getFirebaseAuthHeaders();
+  const offline = navigator.onLine === false;
+  const authHeaders = offline ? {} : await getFirebaseAuthHeaders();
   if (isOver()) return;
-  if (!authHeaders.Authorization) {
+  // A signed-in reader can still hear saved audio when disconnected.
+  if (offline ? !auth.currentUser : !authHeaders.Authorization) {
+    if (offline) {
+      await playWithInstalledVoice(req);
+      return;
+    }
     if (isNativeApp) {
       await playWithDeviceVoice(req);
       return;
@@ -473,6 +485,11 @@ export async function playSpeech(req: SpeechPlaybackRequest): Promise<void> {
       if (isOver()) return;
       // Fall through to network / browser speech
     }
+  }
+
+  if (offline) {
+    await playWithInstalledVoice(req);
+    return;
   }
 
   // 3. Authenticated server cache hit ($0) or rate-limited Gemini TTS

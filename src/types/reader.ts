@@ -1,3 +1,5 @@
+import type { DictionaryAttribution } from '../utils/dictionary';
+
 export interface WordToken {
   surface: string;
   kana: string;
@@ -25,6 +27,8 @@ export interface DialogueEntry {
   translation_en?: string;
   /** Translations into languages other than English, by language. */
   translations?: Record<string, string>;
+  /** Translations from the downloaded Google translator require attribution. */
+  google_translated_languages?: string[];
   tokens?: WordToken[];
   /** Panel-relative normalized `[ymin, xmin, ymax, xmax]` (0..1000) for tappable speech-bubble overlays. */
   bbox?: NormalizedBox2D;
@@ -238,6 +242,8 @@ export interface LanguageIslandItem {
   originalJp: string;
   romaji: string;
   translation: string;
+  /** Source of a saved dictionary gloss. */
+  dictionary?: DictionaryAttribution;
   /** Language of the word. Missing for Japanese. */
   lang?: string;
   /** Language of the translation. Missing for English. */

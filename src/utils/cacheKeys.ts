@@ -1,4 +1,5 @@
 import type { ChapterData, LanguageIslandItem } from '../types/reader';
+import type { DictionaryAttribution } from './dictionary';
 import { lineLanguage, lineWords } from './comicLine';
 import { ENGLISH, JAPANESE } from './languages';
 
@@ -10,6 +11,7 @@ export interface CachedWordTranslation {
   updatedAt?: number;
   /** Made by Google's offline translator, whose terms ask that readers are told so. */
   googleTranslate?: boolean;
+  dictionary?: DictionaryAttribution;
 }
 
 const EDGE_PUNCT_RE = /^[。、！？…・,.!?\-ー「」『』（）()[\]【】"'`~\s]+|[。、！？…・,.!?\-ー「」『』（）()[\]【】"'`~\s]+$/g;

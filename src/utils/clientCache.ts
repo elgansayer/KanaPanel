@@ -7,6 +7,7 @@ import {
   type CachedWordTranslation,
 } from './cacheKeys';
 import { normalizeChapterData } from './ordering';
+import { removeOfflineDownloads, updateOfflineChapter } from './offlineStudy';
 import {
   GUEST_PROFILE_ID,
   normalizeProfileId,
@@ -396,6 +397,7 @@ export function setCachedChapter(
   const key = scopedChapterKey(profileId, seriesSlug, chapter.chapter_id);
   setLruMapEntry(chapterMemoryCache, key, chapter, MAX_MEMORY_CHAPTERS);
   void idbPut(STORE_CHAPTERS, key, chapter, MAX_IDB_CHAPTERS);
+  void updateOfflineChapter(profileId, seriesSlug, chapter).catch(() => {});
 }
 
 // ============================================================================
@@ -494,6 +496,7 @@ export async function clearProfileCaches(profileId: string): Promise<void> {
   await Promise.all([
     idbDeleteByPrefix(STORE_CHAPTERS, prefix),
     idbDeleteByPrefix(STORE_MANIFESTS, prefix),
+    removeOfflineDownloads(safeProfile).catch(() => {}),
   ]);
 }
 

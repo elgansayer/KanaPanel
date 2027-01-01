@@ -80,6 +80,7 @@ import {
 } from './src/utils/pageReading.ts';
 import { lineTranslationBatchKey, SavedTranslations } from './src/utils/serverTranslationCache.ts';
 import { ServerAiMetrics } from './src/utils/serverAiMetrics.ts';
+import { createDictionaryStore } from './src/server/dictionaries.ts';
 import {
   buildLinesPrompt,
   buildTranslationPrompt,
@@ -328,6 +329,7 @@ const lineTranslations = new SavedTranslations(path.join(TRANSLATIONS_DIR, 'line
 const inFlightWordTranslations = new Map<string, Promise<CachedWordTranslation>>();
 const inFlightLineTranslations = new Map<string, Promise<string[]>>();
 const aiMetrics = new ServerAiMetrics();
+const dictionaries = createDictionaryStore(process.env.KANAPANEL_DICTIONARIES_DIR || path.resolve(__dirname, 'data', 'dictionaries'));
 
 const EPISODE_CACHE_DIR = path.resolve(__dirname, 'data', 'cache', 'episodes');
 const EPISODE_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
@@ -4405,7 +4407,14 @@ async function startServer() {
     res.json({ hits });
   });
 
-  // 10b. Word Translation via Gemini Interactions API (strictly login-only; cached hits do not consume quota)
+  app.get('/api/dictionaries/:source', async (req, res, next) => {
+    const user = await requireVerifiedUser(req, res, 'Sign in with Google to download a dictionary.');
+    if (!user) return;
+    if (!enforceRateLimit(res, `dictionary:hr:${user.accountId}`, 12, HOUR_MS, 'Please wait before downloading more dictionaries.')) return;
+    await dictionaries.download(req.params.source, res).catch(next);
+  });
+
+  // 10b. Dictionary or Gemini word lookup (cached hits and dictionary results do not consume quota)
   app.post('/api/translate/word', async (req, res) => {
     const verifiedUser = await requireVerifiedUser(
       req,
@@ -4416,6 +4425,8 @@ async function startServer() {
 
     const body = (req.body ?? {}) as Record<string, unknown>;
     const word = typeof body.word === 'string' ? body.word.trim() : '';
+    const written = typeof body.written === 'string' ? body.written.trim().slice(0, 80) : '';
+    const contextual = body.contextual === true;
     const sentenceKana =
       typeof body.sentenceKana === 'string' ? body.sentenceKana.trim().slice(0, 400) : '';
     const sentenceJp =
@@ -4440,7 +4451,15 @@ async function startServer() {
       return;
     }
 
-    const cached = wordTranslations.get(cacheKey);
+    const definition = !contextual && await dictionaries.lookup(word, written, source, target);
+    if (definition) {
+      aiMetrics.cache('word', 'dictionary');
+      res.setHeader('X-Cache', 'DICTIONARY');
+      res.json(definition);
+      return;
+    }
+
+    const cached = !contextual && wordTranslations.get(cacheKey);
     if (cached) {
       aiMetrics.cache('word', 'hit');
       res.setHeader('X-Cache', 'HIT');
@@ -4472,15 +4491,18 @@ async function startServer() {
     }
 
     try {
-      if (inFlightWordTranslations.has(cacheKey)) aiMetrics.cache('word', 'coalesced');
-      const result = await coalesceInFlight(inFlightWordTranslations, cacheKey, async () => {
-        const prompt = buildTranslationPrompt({ kind: 'word', text: word, source, target, sentenceKana, sentenceJp, sentenceTranslation });
+      const requestKey = contextual
+        ? JSON.stringify([cacheKey, written, sentenceKana, sentenceJp, sentenceTranslation])
+        : cacheKey;
+      if (inFlightWordTranslations.has(requestKey)) aiMetrics.cache('word', 'coalesced');
+      const result = await coalesceInFlight(inFlightWordTranslations, requestKey, async () => {
+        const prompt = buildTranslationPrompt({ kind: 'word', text: word, written, source, target, sentenceKana, sentenceJp, sentenceTranslation });
         const built: CachedWordTranslation = await askTranslator(
           'word',
           { ...prompt, schema: translationSchema(source, target) },
           (reply) => parseTranslationReply(reply, 'word')
         );
-        wordTranslations.set(cacheKey, built);
+        if (!contextual) wordTranslations.set(cacheKey, built);
         return built;
       });
 

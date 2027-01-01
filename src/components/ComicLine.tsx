@@ -4,6 +4,7 @@ import type { DialogueEntry, ReaderSettings } from '../types/reader';
 import { lineLanguage, linePronunciation, lineText, lineTranslation, rubyReading, selectableLine, shownLine, shownTranslation, type ShownWord, type LineWord } from '../utils/comicLine';
 import { JAPANESE, inLatinLetters, isReadersLanguage, textDirection } from '../utils/languages';
 import { t } from '../i18n/messages';
+import { GoogleTranslationAttribution } from './GoogleTranslationAttribution';
 import {
   getFontCssFamily,
   letterSpacingFor,
@@ -226,6 +227,9 @@ export const ComicLine: React.FC<ComicLineProps> = ({
           >
             {translation.text}
           </p>
+        )}
+        {translation && line.google_translated_languages?.some((language) => isReadersLanguage(language, translation.lang)) && (
+          <GoogleTranslationAttribution />
         )}
       </div>
 

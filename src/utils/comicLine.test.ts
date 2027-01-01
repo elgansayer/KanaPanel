@@ -222,3 +222,12 @@ test('printed Japanese keeps taps and speech aligned across compounds, kana and 
   assert.equal(partial[0].word, null);
   assert.equal(partial.at(-2)?.word?.kana, 'たべる');
 });
+
+test('a saved line keeps Google attribution only for translations from the offline translator', () => {
+  let entry = withTranslation(line('th', 'แมว'), 'en', 'Cat', true);
+  entry = withTranslation(entry, 'ar', 'قطة', true);
+  assert.deepEqual(entry.google_translated_languages, ['en', 'ar']);
+  entry = withTranslation(entry, 'en', 'A cat');
+  assert.deepEqual(entry.google_translated_languages, ['ar']);
+  assert.equal(lineTranslation(entry, 'ar'), 'قطة');
+});
