@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { MoreHorizontal, Plus, Trash2 } from 'lucide-react';
 import { ComicDetails } from '../components/ComicDetails';
+import { GalleryReadingGuide } from '../components/GalleryReadingGuide';
 import { LibraryDiscovery } from '../components/LibraryDiscovery';
+import { RetagLibraryButton } from '../components/RetagLibraryButton';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { ComicFilter, ComicsPage, FreeComics, useComicFilter } from '../components/ComicFilter';
 import { LinkComicsNote } from '../components/EmptyLibrary';
@@ -25,6 +27,7 @@ interface StoreLibraryViewProps {
   onEditSeries: (series: SeriesEntry) => Promise<void>;
   onSelectSeries: (slug: string) => void;
   onDeleteComic: (slug: string) => Promise<void>;
+  onRetag?: () => Promise<void>;
 }
 
 export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
@@ -40,10 +43,13 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   onEditSeries,
   onSelectSeries,
   onDeleteComic,
+  onRetag,
 }) => {
   const [error, setError] = useState<string | null>(null);
   const [detailsSlug, setDetailsSlug] = useState<string | null>(null);
+  const [guideSlug, setGuideSlug] = useState<string | null>(null);
   const detailed = seriesList.find((s) => s.series_slug === detailsSlug);
+  const guided = seriesList.find((s) => s.series_slug === guideSlug && s.is_gallery);
   const filter = useComicFilter(seriesList, readerLanguage, activeSeriesSlug, profileId);
   const pageKey = JSON.stringify([filter.words, filter.languages, filter.tags, filter.collection]);
   const mine = filter.found.filter((s) => !s.is_gallery);
@@ -77,7 +83,8 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
           >
             <button
               type="button"
-              onClick={() => onSelectSeries(series.series_slug)}
+              aria-haspopup={series.is_gallery ? 'dialog' : undefined}
+              onClick={() => series.is_gallery ? setGuideSlug(series.series_slug) : onSelectSeries(series.series_slug)}
               className="w-full flex items-center gap-4 text-start"
             >
               {series.cover_image_url && (
@@ -172,6 +179,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
         readerLanguage={readerLanguage}
         onSelect={(comic) => onSelectSeries(comic.series_slug)}
       />}
+      {onRetag && <RetagLibraryButton update={onRetag} />}
 
       {!filter.active && mine.length === 0 && (
         <p className="text-lg leading-relaxed">
@@ -186,6 +194,11 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
       <FreeComics key={pageKey} comics={free} all={filter.active}>
         {list}
       </FreeComics>
+      {guided && (
+        <GalleryReadingGuide key={guided.series_slug} comic={guided} readerLanguage={readerLanguage}
+          onClose={() => setGuideSlug(null)}
+          onRead={() => { setGuideSlug(null); onSelectSeries(guided.series_slug); }} />
+      )}
       {detailed && (
         <ComicDetails
           series={detailed}

@@ -59,13 +59,30 @@ async function verify(language, dir) {
   await details.waitFor({ state: 'detached' });
   await card.getByRole('button').first().click();
   await tab.getByTestId('gallery-guide-read').click();
-  await tab.getByTestId('dialogue-text').first().waitFor();
+  const printed = JSON.parse(fs.readFileSync('public/gallery/free-hello-cat-' + language + '/chapter.json', 'utf8'))
+    .panels.flatMap((panel) => panel.dialogues).find((line) => line.original_jp)?.original_jp;
+  await tab.getByTestId('dialogue-text').filter({ hasText: printed }).first().waitFor();
+  await tab.waitForFunction((code) => new Promise((resolve) => {
+    const open = indexedDB.open('kanapanel-cache-v1');
+    open.onerror = () => resolve(false);
+    open.onsuccess = () => {
+      const db = open.result;
+      const request = db.transaction('chapters', 'readonly').objectStore('chapters').getAllKeys();
+      request.onsuccess = () => {
+        db.close();
+        resolve(request.result.some((key) => String(key).includes('::free-hello-cat-' + code + '::')));
+      };
+      request.onerror = () => resolve(false);
+    };
+  }), language);
   await openLibrary(tab);
 
   const vocabulary = tab.getByTestId('library-vocabulary');
   const summary = vocabulary.getByText(messages['Vocabulary across comics'], { exact: true });
   await summary.press('Enter');
   const first = vocabulary.getByRole('listitem').first();
+  const languagePicker = vocabulary.getByRole('combobox').first();
+  await languagePicker.selectOption(language);
   await first.waitFor();
   const term = await first.locator('bdi').innerText();
   assert.equal(await first.locator('bdi').getAttribute('lang'), language);
@@ -74,6 +91,7 @@ async function verify(language, dir) {
   assert.equal(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, language + ' fits at 200%');
   await openLibrary(tab);
   await summary.press('Enter');
+  await languagePicker.selectOption(language);
   await vocabulary.getByRole('searchbox').fill(term);
   await vocabulary.getByRole('listitem').filter({ has: vocabulary.getByText(term, { exact: true }) }).getByRole('combobox').locator('option:checked[value=learned]').waitFor({ state: 'attached' });
   await context.close();
@@ -90,6 +108,10 @@ try {
   await verify('ar', 'rtl');
 } catch (error) {
   console.error(serverLog.slice(-2000));
+  for (const context of browser.contexts()) for (const tab of context.pages()) {
+    const section = tab.getByTestId('library-vocabulary');
+    if (await section.count()) console.error(tab.url(), await section.innerText());
+  }
   throw error;
 } finally {
   await browser.close();

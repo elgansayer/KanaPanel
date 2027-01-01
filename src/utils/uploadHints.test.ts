@@ -21,7 +21,7 @@ test('language votes use OCR codes and abstain on ties or empty pages', () => {
 
 test('language tags accept canonical languages, display their names, and ignore unknown languages', () => {
   assert.equal(languageTag('zh_TW'), 'language:zh-Hant');
-  assert.deepEqual(cleanTags(['language:zh-Hant', 'language:und', 'language:bad value', 'cats']), ['language:zh-Hant', 'cats']);
+  assert.deepEqual(cleanTags(['language:zh-Hant', 'language:und', 'language:zz', 'language:bad value', 'cats']), ['language:zh-Hant', 'cats']);
   assert.match(tagLabel('language:th'), /Thai/);
   assert.deepEqual(uploadLanguageTags('fr'), ['language:fr']);
   assert.deepEqual(uploadLanguageTags('und'), []);

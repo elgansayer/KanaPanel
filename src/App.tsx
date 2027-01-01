@@ -4059,7 +4059,12 @@ export default function App() {
         const saved = await retagAccountComic(user.uid, slug, series.english_title, inferred);
         if (hydratedProfileIdRef.current !== activeProfileId) return;
         if (!saved) continue;
-        setCloudSeries(merge);
+        setCloudSeries((items) => items.map((item) => {
+          if (item.series_slug !== slug || item.english_title !== series.english_title) return item;
+          const keys = ['tags', 'tag_suggestions', 'removed_tags'] as const;
+          const changedHere = keys.some((key) => JSON.stringify(item[key]) !== JSON.stringify(series[key]));
+          return changedHere ? item : { ...item, ...saved };
+        }));
       }
       if (localSlugs.has(slug)) setCustomSeries(merge);
     }
@@ -5050,6 +5055,7 @@ export default function App() {
                 onSelectSeries={handleSelectSeries}
                 onEditSeries={handleEditSeries}
                 onDeleteComic={handleDeleteComic}
+                onRetag={customSeries.length || cloudSeries.length ? handleRetagLibrary : undefined}
               />
             ) : (
             <MangaGalleryView
@@ -5078,7 +5084,7 @@ export default function App() {
               onDeleteOwnSeries={handleDeleteOwnSeries}
               onAutoScrapeSeries={handleAutoScrapeSeries}
               onOpenUploadModal={() => openUploadModal()}
-              onRetag={handleRetagLibrary}
+              onRetag={customSeries.length || cloudSeries.length ? handleRetagLibrary : undefined}
               onReportCommunitySeries={(series) => setReportingSeries(series)}
               onDeleteCommunitySeries={handleDeleteCommunitySeries}
               hasMoreCloudSeries={Boolean(user && profileReady && cloudSeriesHasMore)}

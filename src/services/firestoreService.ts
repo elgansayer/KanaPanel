@@ -217,9 +217,9 @@ export async function retagAccountComic(
   const ref = doc(db, 'users', uid, 'series', slug);
   return runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(ref);
-    if (!snapshot.exists()) return false;
+    if (!snapshot.exists()) return undefined;
     const previous = snapshot.data();
-    if (previous.englishTitle !== titleAtStart) return false;
+    if (previous.englishTitle !== titleAtStart) return undefined;
     const saved = { ...restoreUserTagFields(previous), tag_suggestions: cleanTags(previous.tagSuggestions) };
     const tags = mergeInferredTagFields(saved, inferred);
     if (JSON.stringify(tags.tags) !== JSON.stringify(saved.tags) ||
@@ -230,7 +230,7 @@ export async function retagAccountComic(
         updatedAt: serverTimestamp(),
       });
     }
-    return true;
+    return tags;
   });
 }
 

@@ -1,6 +1,6 @@
 import type { ChapterData, SeriesEntry } from '../types/reader';
 import { msg, t } from '../i18n/messages';
-import { cleanLanguage, JAPANESE } from './languages';
+import { cleanLanguage, JAPANESE, languageName } from './languages';
 import { rubyReading } from './comicLine';
 import { languageLabel } from '../i18n/languageNames';
 
@@ -48,8 +48,17 @@ const names: Record<string, string> = {
 };
 
 export const COMIC_TAGS: readonly string[] = Object.keys(names);
-export const languageTag = (code: unknown): string | undefined => {
+export const MAX_CUSTOM_COMIC_TAGS = 20;
+/** Enough room for every language currently offered in the reader. */
+export const MAX_COMIC_LANGUAGE_TAGS = 303;
+
+function recognizedLanguage(code: unknown): string | undefined {
   const language = cleanLanguage(code);
+  return language && languageName(language) !== language ? language : undefined;
+}
+
+export const languageTag = (code: unknown): string | undefined => {
+  const language = recognizedLanguage(code);
   return language ? `language:${language}` : undefined;
 };
 export const uploadLanguageTags = (code: unknown): string[] => {
@@ -117,11 +126,13 @@ export function cleanTags(value: unknown): string[] {
 export function serializeUserTagFields(tags: unknown, removed: unknown) {
   const selected = cleanTags(tags);
   const corrections = cleanTags(removed);
+  const languageCodes = (values: string[]) => values.filter((tag) => tag.startsWith('language:'))
+    .slice(0, MAX_COMIC_LANGUAGE_TAGS).map((tag) => tag.slice('language:'.length));
   return {
     tags: publicTagCodes(selected),
     customTags: selected.filter((tag) => tag.startsWith('custom:')).map((tag) => tag.slice('custom:'.length)),
-    languageTags: selected.filter((tag) => tag.startsWith('language:')).map((tag) => tag.slice('language:'.length)),
-    removedLanguageTags: corrections.filter((tag) => tag.startsWith('language:')).map((tag) => tag.slice('language:'.length)),
+    languageTags: languageCodes(selected),
+    removedLanguageTags: languageCodes(corrections),
     tagCorrections: publicTagCodes(corrections),
   };
 }
@@ -218,7 +229,7 @@ export function filterByTopics(comics: SeriesEntry[], tags: string[], collection
 function evidenceLanguage(line: { original_jp?: string; lang?: string }): string | undefined {
   const text = line.original_jp?.trim();
   if (!text) return undefined;
-  if (line.lang && line.lang !== 'und') return cleanLanguage(line.lang) ?? undefined;
+  if (line.lang && line.lang !== 'und') return recognizedLanguage(line.lang);
   if (/[ぁ-ヿ]/u.test(text)) return 'ja';
   if (/[가-힣]/u.test(text)) return 'ko';
   if (/\p{Script=Thai}/u.test(text)) return 'th';
@@ -322,7 +333,7 @@ export function inferTags(
     if (language) languages.set(language, (languages.get(language) ?? 0) + 1);
   }
   if (!languages.size && series.language && series.language !== 'und') {
-    const language = cleanLanguage(series.language);
+    const language = recognizedLanguage(series.language);
     if (language) languages.set(language, 0);
   }
   if (languages.size > 1) suggestions.add('multilingual');

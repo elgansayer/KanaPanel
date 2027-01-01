@@ -1,6 +1,6 @@
 import React, { useId, useState } from 'react';
 import type { SeriesEntry } from '../types/reader';
-import { cleanTags, COMIC_TAGS, customTag, editTagCorrections, tagLabel } from '../utils/comicTags';
+import { cleanTags, COMIC_TAGS, customTag, editTagCorrections, MAX_CUSTOM_COMIC_TAGS, tagLabel } from '../utils/comicTags';
 import { t } from '../i18n/messages';
 import { Sheet } from './Sheet';
 
@@ -22,6 +22,8 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
   const [position, setPosition] = useState(String(series.collection_order || ''));
   const [tags, setTags] = useState(() => cleanTags(series.tags));
   const [newTag, setNewTag] = useState('');
+  const customLimitReached = tags.filter((tag) => tag.startsWith('custom:')).length >= MAX_CUSTOM_COMIC_TAGS;
+  const customLimitId = useId();
   const suggestions = cleanTags(series.tag_suggestions).filter((code) =>
     !series.tags?.includes(code) && !series.removed_tags?.includes(code));
   const [saving, setSaving] = useState(false);
@@ -120,14 +122,18 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
             <label className="block mt-3">
               {t('Add a custom tag')}
               <span className="flex gap-2">
-                <input className={input} maxLength={48} value={newTag} onChange={(event) => setNewTag(event.target.value)} dir="auto" />
-                <button type="button" className="button shrink-0" onClick={() => {
+                <input className={input} maxLength={48} value={newTag} onChange={(event) => setNewTag(event.target.value)} dir="auto"
+                  aria-describedby={customLimitId} disabled={customLimitReached} />
+                <button type="button" className="button shrink-0" disabled={customLimitReached} onClick={() => {
                   const tag = customTag(newTag);
                   if (tag) setTags((current) => cleanTags([...current, tag]));
                   setNewTag('');
                 }}>{t('Add tag')}</button>
               </span>
             </label>
+            <p id={customLimitId} role="status" className="mt-2 text-sm font-normal">
+              {customLimitReached ? t('You can add up to {count} custom tags to each comic.', { count: MAX_CUSTOM_COMIC_TAGS }) : ''}
+            </p>
           </fieldset>
           <label className="block">
             {t('Collection')}

@@ -211,8 +211,8 @@ service cloud.firestore {
         && (!('description' in data) || (data.description is string && data.description.size() <= 1000))
         && (!('collection' in data) || (data.collection is string && data.collection.size() <= 100))
         && (!('customTags' in data) || (data.customTags is list && data.customTags.size() <= 20))
-        && (!('languageTags' in data) || (data.languageTags is list && data.languageTags.size() <= 20))
-        && (!('removedLanguageTags' in data) || (data.removedLanguageTags is list && data.removedLanguageTags.size() <= 20))
+        && (!('languageTags' in data) || (data.languageTags is list && data.languageTags.size() <= 303))
+        && (!('removedLanguageTags' in data) || (data.removedLanguageTags is list && data.removedLanguageTags.size() <= 303))
         && (!('tagCorrections' in data) || validComicTags(data.tagCorrections))
         && (!('collectionOrder' in data) || data.collectionOrder == null
           || (data.collectionOrder is int && data.collectionOrder >= 0 && data.collectionOrder <= 9999));

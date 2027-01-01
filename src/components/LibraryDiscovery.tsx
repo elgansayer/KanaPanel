@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import type { LanguageIslandItem, SeriesEntry, SeriesProgressRecord } from '../types/reader';
 import { languageLabel } from '../i18n/languageNames';
 import { t } from '../i18n/messages';
-import { getCachedChaptersForSeries } from '../utils/clientCache';
+import { getCachedChaptersForProfile } from '../utils/clientCache';
 import { tagLabel } from '../utils/comicTags';
 import { comicLanguages, comicName } from '../utils/gallery';
 import { JAPANESE, titleLanguage } from '../utils/languages';
@@ -48,15 +48,13 @@ export function LibraryDiscovery({
     setIndex(null);
     const collect = async () => {
       const results = new Map<string, ComicVocabulary>();
+      const cached = await getCachedChaptersForProfile(profileId);
+      if (!current) return;
       for (const comic of library) {
-        try {
-          const chapters = await getCachedChaptersForSeries(comic.series_slug, profileId);
-          if (!current) return;
-          const vocabulary = chapterVocabulary(chapters);
-          if (vocabulary.size) results.set(comic.series_slug, vocabulary);
-        } catch {
-          // A missing local chapter must not prevent study of the remaining cached comics.
-        }
+        const chapters = cached.get(comic.series_slug.toLowerCase());
+        if (!chapters) continue;
+        const vocabulary = chapterVocabulary(chapters);
+        if (vocabulary.size) results.set(comic.series_slug, vocabulary);
       }
       if (current) setIndex(results);
     };

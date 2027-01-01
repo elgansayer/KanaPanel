@@ -120,4 +120,3 @@ export function hasPossibleDuplicateFiles(files: readonly Pick<File, 'name' | 's
     return false;
   });
 }
-
