@@ -56,7 +56,7 @@ const shareBox = (tab) => tab.getByRole('checkbox', { name: /^Share with other r
 async function upload(tab, file, share) {
   await tab.getByTestId('open-upload-pipeline-btn').click();
   await tab.getByTestId('upload-tab-python-folder').click();
-  await tab.getByLabel('Select a comic .zip, or processed JSON and image files').setInputFiles(file);
+  await tab.getByLabel('Choose comic files').setInputFiles(file);
   assert.equal(await shareBox(tab).isChecked(), false, 'sharing is the choice of the reader each time');
   if (share) await shareBox(tab).check();
   await tab.getByTestId('upload-submit-btn').click();
