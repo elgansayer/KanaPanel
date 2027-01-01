@@ -23,7 +23,15 @@ while IFS= read -r -d '' package; do
 done < <(find "$PWD/node_modules/" -mindepth 1 -maxdepth 1 ! -name '.vite*' -print0)
 command cp "$run/tests/signed-in/firebase.json" "$run/firebase.json"
 cd "$run"
-project="$(node -p 'require("./firebase-applet-config.json").projectId')"
+# A demo project has no live Firebase resources and avoids sharing the hub identity
+# with local emulators testing the real project. Only this scratch copy is changed.
+project="demo-kanapanel-$$"
+node -e '
+  const fs = require("node:fs");
+  const path = "firebase-applet-config.json";
+  const config = JSON.parse(fs.readFileSync(path, "utf8"));
+  fs.writeFileSync(path, JSON.stringify({ ...config, projectId: process.argv[1] }));
+' "$project"
 if [ "$#" -eq 0 ]; then
   set -- link pay menus improve share discovery admin test
 fi
