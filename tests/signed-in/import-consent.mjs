@@ -106,6 +106,8 @@ try {
   await reviewed.dialog.getByRole('radio', { name: 'Read with AI', exact: true }).check();
   const aiApproval = reviewed.dialog.getByRole('checkbox', { name: /^Send the selected pages to KanaPanel/ });
   await aiApproval.check();
+  // Identification of the second item can still be finishing when the first preview appears.
+  await reviewed.dialog.locator('[data-testid="import-save-selected"]:enabled').waitFor();
   assert.equal(await reviewed.dialog.getByTestId('import-save-selected').isEnabled(), true);
   const second = reviewed.dialog.getByRole('checkbox', { name: 'Select A second comic', exact: true });
   await second.uncheck();

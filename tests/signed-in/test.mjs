@@ -271,7 +271,7 @@ try {
     const wide = await front.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.ok(wide <= 0, `the front page at 200% is ${wide}px too wide on a ${width}px screen`);
     await front.getByRole('link', { name: 'Open the reader' }).filter({ visible: true }).first().click();
-    await front.getByTestId('gate-sign-in').waitFor();
+    await front.getByTestId('gate-sign-in').waitFor({ timeout: 60_000 }); // Vite optimizes dependencies on first open.
     assert.equal(new URL(front.url()).pathname, '/app');
     await front.context().close();
   }
