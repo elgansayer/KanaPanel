@@ -117,7 +117,7 @@ export function classifyCloudUploadFiles(files: UploadFileDescriptor[]): CloudUp
   if (pdfIndices.length > 1) {
     return {
       ok: false,
-      error: 'Please upload one PDF chapter at a time.',
+      error: 'Choose one PDF or page images, not both.',
     };
   }
 
