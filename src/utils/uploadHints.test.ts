@@ -64,6 +64,11 @@ test('inference applies repeated or direct signals and keeps weaker signals as s
   assert.ok(inferred.suggestions.includes('romance'));
 });
 
+test('a singular Cat in the title counts as direct evidence for the Cats tag', () => {
+  const series = { english_title: 'Private Cat', series_slug: 'private-cat', language: 'und' } as SeriesEntry;
+  assert.deepEqual(inferTags(series, []), { applied: ['cats'], suggestions: ['animals'] });
+});
+
 test('inference keeps every evidenced language, including Thai and Arabic', () => {
   const series = { english_title: 'Visit', series_slug: 'visit', language: 'und' } as SeriesEntry;
   const chapter = {

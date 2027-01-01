@@ -32,7 +32,7 @@ node -e '
   fs.writeFileSync(path, JSON.stringify({ ...config, projectId: process.argv[1] }));
 ' "$project"
 if [ "$#" -eq 0 ]; then
-  set -- link pay menus improve share discovery admin boundaries selectable test
+  set -- link pay menus improve share discovery admin dictionary boundaries selectable chapterEnd test
 fi
 
 status=0

@@ -71,13 +71,15 @@ const comics = async (tab) => {
 };
 const readFreeComic = async (tab) => {
   await comics(tab);
-  await tab.getByTestId('comic-filter-toggle').click();
   const picker = tab.getByTestId('comic-language-picker');
-  await picker.waitFor();
+  await picker.waitFor({ state: 'attached' });
+  if (!(await picker.isVisible())) await tab.getByTestId('comic-filter-toggle').click();
   if (await picker.locator('option[value="*"]').count()) await picker.selectOption('*');
   await picker.selectOption('ja');
   const slug = 'free-lost-hat-ja';
-  await tab.getByRole('searchbox').fill(gallery.find((comic) => comic.slug === slug).english);
+  // Search includes the current comic even if it moved to Continue reading.
+  await tab.getByRole('searchbox', { name: 'Search comics by title, author or publisher' })
+    .fill(gallery.find((comic) => comic.slug === slug).english);
   await tab.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
   await tab.getByTestId('gallery-guide-read').click();
   await tab.getByTestId('dialogue-text').first().waitFor();
@@ -131,8 +133,7 @@ async function saysNo() {
   assert.equal(state.requests, 0, 'nothing is sent after No');
   assert.ok(!scripts.some((url) => /improveClient|posthog/.test(url)), 'the code that sends is not even loaded');
   await comics(tab);
-  await tab.getByTestId('comic-filter-toggle').click();
-  await tab.getByTestId('comic-language').waitFor();
+  await tab.getByTestId('comic-language').waitFor({ state: 'attached' });
   assert.equal(await question.count(), 0, 'KanaPanel does not ask again');
   await context.close();
   step('without a yes nothing is sent, and No is as easy as Yes');
@@ -244,9 +245,17 @@ async function reports() {
 let failed = false;
 try {
   await startedTestServer(site, PORT, server, () => serverLog);
-  const results = await Promise.allSettled([saysNo(), saysYes(), changesMind(), reports()]);
-  for (const { reason } of results) if (reason) console.error(reason);
-  failed = results.some((r) => r.status === 'rejected');
+  // Background tabs can delay the telemetry timer or flush another scenario's queue.
+  for (const scenario of [saysNo, saysYes, changesMind, reports]) {
+    try {
+      await scenario();
+    } catch (err) {
+      console.error(err);
+      failed = true;
+    } finally {
+      await Promise.all(browser.contexts().map((context) => context.close()));
+    }
+  }
 } catch (err) {
   console.error(err);
   failed = true;

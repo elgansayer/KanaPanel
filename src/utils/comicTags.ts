@@ -343,7 +343,7 @@ export function inferTags(
   }
   const recurring = Math.max(2, Math.ceil(chapters.length / 2));
   const suggestions = new Set([...hints.tags, ...evidence.keys(), ...confidence.keys()]);
-  const titleTags = new Set(uploadHints(series.english_title, []).tags);
+  const titleTags = new Set(uploadHints(series.english_title, []).tags.filter((tag) => tag !== 'animals'));
   const applied = new Set([...suggestions].filter((tag) =>
     (evidence.get(tag) ?? 0) >= recurring || (confidence.get(tag) ?? 0) >= 0.8 || titleTags.has(tag)
   ));
