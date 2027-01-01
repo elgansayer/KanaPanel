@@ -44,6 +44,8 @@ export function useComicFilter(
   };
   const [tags, setTags] = useState<string[]>([]);
   const [smartCollections, setSmartCollections] = useState<SmartCollection[]>([]);
+  const [smartCollectionsProfile, setSmartCollectionsProfile] = useState('');
+  const profileSmartCollections = smartCollectionsProfile === profileId ? smartCollections : [];
   const [smartCollectionId, setSmartCollectionId] = useState('');
   const [selectedCollection, setCollection] = useState('');
   const updateTags = (next: string[]) => { setTags(next); setSmartCollectionId(''); };
@@ -52,6 +54,7 @@ export function useComicFilter(
   const updateCollection = (next: string) => { setCollection(next); setSmartCollectionId(''); };
   useEffect(() => {
     setSmartCollections(readSmartCollections(window.localStorage, profileId));
+    setSmartCollectionsProfile(profileId);
     setSmartCollectionId('');
     setTags([]);
     setLanguages([]);
@@ -60,19 +63,19 @@ export function useComicFilter(
   const saveSmartCollection = (name: string) => {
     const item = makeSmartCollection(name, tags, languages);
     if (!item) return;
-    const next = [...smartCollections, item];
+    const next = [...profileSmartCollections, item];
     setSmartCollections(next);
     writeSmartCollections(window.localStorage, profileId, next);
     setSmartCollectionId(item.id);
   };
   const selectSmartCollection = (id: string) => {
     setSmartCollectionId(id);
-    const item = smartCollections.find((entry) => entry.id === id);
+    const item = profileSmartCollections.find((entry) => entry.id === id);
     if (item) { setTags(item.tags); setLanguages(item.languages); setCollection(''); }
     else { setTags([]); setLanguages([]); }
   };
   const deleteSmartCollection = (id: string) => {
-    const next = smartCollections.filter((item) => item.id !== id);
+    const next = profileSmartCollections.filter((item) => item.id !== id);
     setSmartCollections(next);
     writeSmartCollections(window.localStorage, profileId, next);
     if (smartCollectionId === id) selectSmartCollection('');
@@ -102,7 +105,7 @@ export function useComicFilter(
   return {
     words, setWords: updateWords, languages, setLanguages: updateLanguages, available, found,
     tags, setTags: updateTags, availableTags, collection, setCollection: updateCollection, collections,
-    smartCollections, smartCollectionId, saveSmartCollection, selectSmartCollection, deleteSmartCollection,
+    smartCollections: profileSmartCollections, smartCollectionId, saveSmartCollection, selectSmartCollection, deleteSmartCollection,
     active: Boolean(words.trim() || tags.length || collection || smartCollectionId),
   };
 }
