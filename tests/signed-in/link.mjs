@@ -81,7 +81,7 @@ async function newReader() {
   return tab;
 }
 async function addLink(tab, episode) {
-  await tab.goto(`${site}/app/comics`);
+  await tab.getByRole('button', { name: 'My comics' }).last().click();
   await tab.getByLabel('Chapter link').fill(`${episode === 123 ? 'v' : ''}https://tonarinoyj.jp/episode/${episode}`);
   await tab.getByLabel('Chapter link').press('Enter');
 }

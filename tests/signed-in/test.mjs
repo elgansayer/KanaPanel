@@ -763,8 +763,14 @@ try {
   assert.equal(onDevice.length, 8);
   assert.ok(onDevice.every((url) => url.startsWith('/device/me/comic/c/cut_')));
   step('pages grow with two fingers while scrolling, and comics on the device are cut there');
+  // Switching reading modes displays panel 1 without changing the automatic bookmark.
+  // Move back to it explicitly before checking both ways to resume.
+  await phone.getByTestId('panel-lab-next-btn').click();
+  await counter(phone, '2 / 8');
+  await phone.getByTestId('panel-lab-prev-btn').click();
+  await counter(phone, '1 / 8');
   await phone.getByRole('button', { name: 'My comics' }).last().click();
-  await phone.getByTestId('continue-reading').getByText(/Chapter 1 · Panel \d/).waitFor();
+  await phone.getByTestId('continue-reading').getByText('Chapter 1 · Panel 1', { exact: true }).waitFor();
   await shot(phone, 'my-comics');
   if (shots) await phone.screenshot({ path: `${shots}/my-comics-full.png`, fullPage: true });
   assert.ok((await box(phone, 'continue-reading')).y < 160, 'the comic comes first');
