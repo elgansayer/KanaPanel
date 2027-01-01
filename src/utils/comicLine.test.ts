@@ -124,6 +124,17 @@ test('Thai words are found on the device when the AI did not mark them, or chang
   }
 });
 
+test('word type boundaries do not override paired Chinese pronunciations', () => {
+  const original = line('zh-Hant', '你好嗎', '你好 嗎', { romaji: 'nǐhǎo ma' });
+  const tagged = {
+    ...original,
+    tokens: [{ surface: '你', kana: '你', wordType: 'pronoun' }, { surface: '好嗎', kana: '好嗎', wordType: 'adjective' }],
+  } satisfies DialogueEntry;
+  assert.deepEqual(lineWords(tagged), lineWords(original));
+  assert.deepEqual(large(tagged, 'latin'), large(original, 'latin'));
+  assert.deepEqual(large(tagged, 'zhuyin'), large(original, 'zhuyin'));
+});
+
 test('Bangla, Arabic and English keep their own spaces and punctuation', () => {
   for (const [lang, text, words] of [
     ['bn', 'আরে, বৃষ্টি পড়ছে।', ['আরে', 'বৃষ্টি', 'পড়ছে']],

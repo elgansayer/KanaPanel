@@ -89,7 +89,9 @@ function wordsOf(line: DialogueEntry, language: string): LineWord[] {
   const savedText = line.tokens?.map((token) => token.surface).join(' ');
   const saved = line.tokens?.filter((token) => token.surface && WORD_CHAR.test(token.surface)) ?? [];
   const savedParts = unspaced && savedText ? markedParts(text, savedText) : null;
-  const tagged = saved.some((token) => token.wordType) && savedParts;
+  // An independently tagged word can be coloured only if it matches a displayed word.
+  // Keep existing word boundaries when they already align with pronunciation.
+  const tagged = !paired && saved.some((token) => token.wordType) && savedParts;
   const preferDictionary = (language === 'th' || usesChineseCharacters(language)) && !paired;
   const dictionary = !tagged && unspaced && (!marked || preferDictionary) ? dictionaryParts(text, language) : null;
   const parts = tagged || (preferDictionary ? dictionary ?? marked : marked ?? dictionary) || textParts(text, 0);
