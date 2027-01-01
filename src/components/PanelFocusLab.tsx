@@ -80,6 +80,7 @@ interface PanelFocusLabProps {
   onOpenDisplay: () => void;
   onOpenStream: () => void;
   onRequestSplitPanels: () => void;
+  onRetryOcr?: (scope: 'page' | 'chapter', index: number) => void;
   onSpeakText: (params: {
     id: string;
     kana: string;
@@ -444,6 +445,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   onOpenDisplay,
   onOpenStream,
   onRequestSplitPanels,
+  onRetryOcr,
   onSpeakText,
   onToggleBookmark,
   onZoomPanel,
@@ -938,7 +940,22 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   const cutLabel = panelWork === 'read-text' ? t('Read missing text') : t('Cut into panels');
   const nextEnds = !nextIsBubble && isLastPanel;
 
+  const hasSource = (panel: PanelData) => Boolean(panel.source_page_url || panel.uncut_image_url || !panel.is_panel_cut);
   const menuItems: PanelLabMenuItem[] = [
+    ...(!STORE_BUILD && isSignedIn && onRetryOcr && panels.some(hasSource) ? [
+      {
+        icon: Scissors, testId: 'retry-page-ocr',
+        label: `${t('Retry')} · ${t('Read with AI')} · ${t('Page {pageNumber}', { pageNumber: activePanel.page_number ?? safeIndex + 1 })}`,
+        disabled: splittingPanels || !hasSource(activePanel),
+        onSelect: () => onRetryOcr('page', safeIndex),
+      },
+      {
+        icon: BookOpen, testId: 'retry-chapter-ocr',
+        label: `${t('Retry')} · ${t('Read with AI')} · ${t('Chapter')}`,
+        disabled: splittingPanels,
+        onSelect: () => onRetryOcr('chapter', safeIndex),
+      },
+    ] : []),
     { icon: MoveHorizontal, label: t('Sideways'), testId: 'panel-lab-mode-swipe', on: navMode === 'swipe', onSelect: () => setNavMode('swipe') },
     { icon: MoveVertical, label: t('Up and down'), testId: 'panel-lab-mode-scroll', on: navMode === 'scroll', onSelect: () => setNavMode('scroll') },
     { icon: Maximize, label: t('Full screen'), testId: 'panel-lab-full-screen', on: fullScreen, onSelect: () => setFullScreen(!fullScreen) },
@@ -964,6 +981,11 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   return (
     <section
       ref={labSectionRef}
+      onContextMenu={(event) => {
+        if ((event.target as HTMLElement).closest('button, input, textarea, a') || window.getSelection()?.toString()) return;
+        event.preventDefault();
+        setMenuOpen(true);
+      }}
       aria-label={t('Panel Lab')}
       data-testid="panel-focus-lab"
       data-full-screen={fullScreen}
