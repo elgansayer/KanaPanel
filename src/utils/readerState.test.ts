@@ -403,3 +403,10 @@ test('legacy reading size is preserved once, then independent of translation and
   assert.deepEqual(sanitizeSettings(JSON.parse(JSON.stringify(changed))), changed);
   assert.equal(sanitizeSettings({ ...changed, fontSize: 75, translationScale: 2 }).pronunciationSize, 25);
 });
+
+test('word boundary settings retain each display option', () => {
+  for (const wordBoundaries of ['off', 'alternate', 'colour', 'underline']) {
+    assert.equal(sanitizeSettings({ wordBoundaries }).wordBoundaries, wordBoundaries);
+  }
+  assert.equal(sanitizeSettings({ wordBoundaries: 'unknown' }).wordBoundaries, 'off');
+});

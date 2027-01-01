@@ -7,6 +7,7 @@ import { cleanLanguage, ENGLISH, isReadersLanguage, JAPANESE, languageName, spee
 import { cleanServerUrl, loadMakers, modelPickId, voicePickId, type Maker } from './makers';
 import { loadOwnKey } from './ownKeys';
 import { CHAT_SERVICES, SERVICES, textModels, type KeyId, type Pick, type TranslationService, type VoiceService } from './services';
+import { parseStudyGuide, studyGuidePrompt, type StudyGuide, type StudyGuideRequest } from './studyGuide';
 import {
   buildTranslationPrompt,
   jsonInstruction,
@@ -374,17 +375,22 @@ const cannotTranslateHere = ({ source, target }: TranslationRequest) =>
       : t('The offline translator cannot translate {from} to {to}. Choose another one in the options.', { from: menuLanguageName(source), to: menuLanguageName(target) })
   );
 
-async function translateWithOwnKey(req: TranslationRequest): Promise<string> {
+interface TextQuestion {
+  instruction: string;
+  input: string;
+  schema: Record<string, unknown>;
+}
+
+async function askWithOwnKey({ instruction, input, schema }: TextQuestion): Promise<string> {
   const makers = loadMakers();
   const service = makers.translationService;
-  const { instruction, input } = buildTranslationPrompt(req);
   if (service === 'gemini') {
     const parts = await askGemini({
       model: 'gemini-3.5-flash-lite',
       system_instruction: instruction,
       input,
       generation_config: { thinking_level: 'minimal' },
-      response_format: { type: 'text', mime_type: 'application/json', schema: translationSchema(req.source, req.target) },
+      response_format: { type: 'text', mime_type: 'application/json', schema },
     });
     return parts.map((part) => part.text ?? '').join('');
   }
@@ -398,7 +404,7 @@ async function translateWithOwnKey(req: TranslationRequest): Promise<string> {
           max_tokens: 4096,
           system: instruction,
           messages: [{ role: 'user', content: input }],
-          output_config: { format: { type: 'json_schema', schema: translationSchema(req.source, req.target) } },
+          output_config: { format: { type: 'json_schema', schema } },
         },
         claudeHeaders(key)
       )
@@ -412,7 +418,7 @@ async function translateWithOwnKey(req: TranslationRequest): Promise<string> {
         {
           model,
           messages: [
-            { role: 'system', content: `${instruction} ${jsonInstruction(req.source)}` },
+            { role: 'system', content: instruction },
             { role: 'user', content: input },
           ],
           // Not every company takes a schema
@@ -424,12 +430,11 @@ async function translateWithOwnKey(req: TranslationRequest): Promise<string> {
   );
 }
 
-async function translateWithLocalServer(req: TranslationRequest): Promise<string> {
+async function askWithLocalServer({ instruction, input, schema }: TextQuestion): Promise<string> {
   const { aiUrl, picks } = loadMakers();
   const address = aiUrl || DEFAULT_AI_URL;
   const model = picks['translation:local']?.id || (await listLocalModels(address))[0]?.id;
   if (!model) throw new MakerError('Your AI server has no models yet. Download one there first.');
-  const { instruction, input } = buildTranslationPrompt(req);
   return chatText(
     await askLocal(
       address,
@@ -444,7 +449,7 @@ async function translateWithLocalServer(req: TranslationRequest): Promise<string
             { role: 'system', content: instruction },
             { role: 'user', content: input },
           ],
-          response_format: { type: 'json_schema', json_schema: { name: 'translation', strict: true, schema: translationSchema(req.source, req.target) } },
+          response_format: { type: 'json_schema', json_schema: { name: 'language_details', strict: true, schema } },
         },
         serverKey()
       ),
@@ -457,10 +462,26 @@ async function translateWithLocalServer(req: TranslationRequest): Promise<string
 /** For every maker except KanaPanel, whose translations come from its server. */
 export async function translateWith(maker: Exclude<Maker, 'kanapanel'>, req: TranslationRequest): Promise<CachedWordTranslation> {
   if (maker === 'device') return translateOnDevice(req);
-  const raw = maker === 'own' ? await translateWithOwnKey(req) : await translateWithLocalServer(req);
+  const { instruction, input } = buildTranslationPrompt(req);
+  const question = { instruction: `${instruction} ${jsonInstruction(req.source)}`, input, schema: translationSchema(req.source, req.target) };
+  const raw = maker === 'own' ? await askWithOwnKey(question) : await askWithLocalServer(question);
   try {
     return parseTranslationReply(raw, req.kind);
   } catch {
     throw new MakerError('The answer could not be read as a translation. Please try again.');
   }
+}
+
+/** Uses the reader's selected language service for notes, which a plain translator cannot generate. */
+export async function studyGuideWith(maker: Exclude<Maker, 'kanapanel'>, req: StudyGuideRequest): Promise<StudyGuide> {
+  const question = studyGuidePrompt(req);
+  if (maker === 'device') {
+    if (!hasPhoneAi || (await PhoneAi.status({ source: req.source, target: req.target })).ai !== 'ready') {
+      throw new MakerError(t('This translator cannot provide study details.'));
+    }
+    const reply = await PhoneAi.ask({ prompt: `${question.instruction}\n\n${question.input}` });
+    return parseStudyGuide(reply.text, req.kind);
+  }
+  const raw = maker === 'own' ? await askWithOwnKey(question) : await askWithLocalServer(question);
+  return parseStudyGuide(raw, req.kind);
 }

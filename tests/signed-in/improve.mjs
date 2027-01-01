@@ -72,10 +72,11 @@ const comics = async (tab, restart = false) => {
 };
 const readFreeComic = async (tab) => {
   await comics(tab);
+  await tab.getByTestId('comic-filter-toggle').click();
   await tab.getByTestId('comic-language-picker').selectOption('*');
   await tab.getByTestId('comic-language-picker').selectOption('ja');
   // Searching also lists the current comic, which otherwise moves to Continue reading.
-  await tab.getByRole('searchbox').fill('Where Is My Hat?');
+  await tab.getByRole('searchbox', { name: 'Search comics by title, author or publisher' }).fill('Where Is My Hat');
   await tab.getByTestId('gallery-card-free-lost-hat-ja').getByRole('button').first().click();
   await tab.getByTestId('gallery-guide-read').click();
   await tab.getByTestId('dialogue-text').first().waitFor();
@@ -129,6 +130,7 @@ async function saysNo() {
   assert.equal(state.requests, 0, 'nothing is sent after No');
   assert.ok(!scripts.some((url) => /improveClient|posthog/.test(url)), 'the code that sends is not even loaded');
   await comics(tab, true);
+  await tab.getByTestId('comic-filter-toggle').waitFor();
   await tab.getByTestId('comic-language').waitFor();
   assert.equal(await question.count(), 0, 'KanaPanel does not ask again');
   await context.close();

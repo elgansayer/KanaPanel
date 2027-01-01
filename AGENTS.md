@@ -2,19 +2,23 @@
 
 KanaPanel is an open-source, accessibility-first reader and study tool for comics in any language, for low-vision readers and language learners.
 
-## Completing a task
+## Complete the task and pull request
 
-Work autonomously through every requested requirement, including implementation, testing, independent review,
-review fixes, and publication when requested. Plans, partial results, a first pull request, and passing checks
-along the way are milestones. Diagnose failures, retry or resolve them within the authorized scope, and keep
-working on independent requirements when one area is blocked. Preserve the repository's worktree, authentication,
-privacy, consent, test integrity, approval, and release safeguards throughout.
-
-Maintain a checklist that distinguishes implemented, tested, reviewed, and outstanding work. Verify the final
-revision and confirm that the published revision matches when a pull request is required. Stop when the work
-is complete, the operator asks you to stop, or a genuine blocker prevents further progress after independent work
-is exhausted. Report the exact tested revisions, results, and any unresolved requirements with the evidence for
-each blocker. Claim completion only for work that the evidence supports.
+- Work autonomously through every requirement, including implementation, testing, publication and independent
+  review. Push the task branch and open a normal pull request as soon as the first commit exists. Open it even
+  when checks are pending or failing and continue in the same pull request through verification.
+- Plans, partial results, and passing intermediate checks are milestones. Diagnose failures, retry or resolve
+  them, monitor GitHub checks, address review findings and merge conflicts, and keep working on independent
+  requirements when one area is blocked. Preserve worktree, authentication, privacy, consent, test integrity,
+  approval and release safeguards.
+- Keep a checklist that distinguishes implemented, tested, reviewed and outstanding work. Push fixes and rerun
+  the affected checks on the final revision. Verify that the remote branch and pull request head match the
+  final local commit and record exact verification results in the pull request. Merge only when authorized and
+  all applicable gates pass.
+- Stop when the work is complete, the operator asks you to stop, or a genuine blocker prevents further progress
+  after independent work and recovery options are exhausted. Record the blocker, evidence, tested revision and
+  exact remaining action in the pull request and report them to the operator. Claim completion only for work
+  supported by evidence.
 
 ## Checks
 

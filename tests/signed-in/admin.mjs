@@ -68,7 +68,12 @@ const openAdmin = async (tab) => {
   await tab.goto(`${site}/admin`);
   await tab.getByTestId('admin-view').waitFor();
 };
-const row = (tab, title) => tab.getByTestId('admin-comic-row').filter({ hasText: title });
+const row = (tab, title) => tab.getByTestId('admin-comic-row').filter({
+  has: tab.getByRole('heading', { name: title, exact: true }),
+});
+const uploadCounts = (tab) => Promise.all(['Shared uploads', 'Private uploads'].map(async (label) =>
+  Number(await tab.getByTestId('admin-comics').locator('dl > div').filter({ hasText: label }).locator('dd').textContent())
+));
 /** Asks the server and the database as the reader of this tab. */
 const ask = (tab, method, address, body) =>
   tab.evaluate(async ([method, address, body]) => {
@@ -94,6 +99,8 @@ try {
   });
   assert.equal(seeded.status, 200);
   const [writer, other, owner] = await Promise.all([open('writer'), open('other'), open('owner')]);
+  await openAdmin(owner);
+  const beforeUploads = await uploadCounts(owner);
   await upload(writer, await comic('shared-cat', 'Shared Cat'), true);
   await upload(writer, await comic('private-cat', 'Private Cat'), false);
 
@@ -126,10 +133,8 @@ try {
   await row(owner, 'Private Cat').getByText(/Uploaded by admin-writer@example\.com/).waitFor();
   await row(owner, 'Private Cat').getByText('Private · 1 chapter').waitFor();
   await row(owner, 'Shared Cat').getByText('Shared with other readers · 1 chapter').waitFor();
-  assert.equal(await owner.getByTestId('admin-comic-row').count(), 2, 'a shared comic is listed once');
-  for (const label of ['Shared uploads', 'Private uploads']) {
-    assert.equal(await owner.getByTestId('admin-comics').locator('dl > div').filter({ hasText: label }).locator('dd').textContent(), '1');
-  }
+  assert.equal(await row(owner, 'Shared Cat').count(), 1, 'a shared comic is listed once');
+  assert.deepEqual(await uploadCounts(owner), beforeUploads.map((count) => count + 1));
   await owner.getByLabel('Search by title, author or uploader').fill('private');
   await row(owner, 'Shared Cat').waitFor({ state: 'detached' });
   await owner.getByLabel('Search by title, author or uploader').fill('');

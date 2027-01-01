@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { sampleComicZip } from '../../mobile/store/sample-comic.mjs';
-import { APP, SCREENS, openComicFilters, startEmulator } from '../../mobile/store/emulator.mjs';
+import { APP, SCREENS, startEmulator } from '../../mobile/store/emulator.mjs';
 import gallery from '../../src/gallery.json' with { type: 'json' };
 
 const [api, apk = path.resolve(import.meta.dirname, '../../android/app/build/outputs/apk/debug/app-debug.apk')] = process.argv.slice(2);
@@ -35,7 +35,7 @@ async function readGalleryComic(slug) {
   await button.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await phone.tap(page, button);
   // The store library opens the comic directly. Check the image belongs to this edition.
-  await id('open-chapters-btn').waitFor();
+  await id('open-chapters-btn').or(id('panel-lab-swipe-stage')).filter({ visible: true }).first().waitFor();
   await page.waitForFunction(slug => [...document.images].some(image =>
     image.src.includes('/gallery/' + slug + '/panel_1.webp') && image.naturalWidth > 300), slug);
   await fits('the gallery reader at 200% text');
@@ -44,6 +44,14 @@ async function openAgain() {
   await phone.close();
   page = await phone.open();
   await id('open-chapters-btn').waitFor();
+}
+async function chooseComicLanguage(language) {
+  const picker = id('comic-language-picker');
+  const toggle = id('comic-filter-toggle');
+  await picker.or(toggle).filter({ visible: true }).first().waitFor();
+  if (!await picker.isVisible()) await toggle.click();
+  if (language === '*' && !await picker.locator('option[value="*"]').count()) return;
+  await picker.selectOption(language);
 }
 /** Nothing is wider than the screen, and no button's words are cut off. */
 async function fits(where) {
@@ -65,7 +73,7 @@ try {
   phone.shell('logcat -b crash -c');
   online(true);
   page = await phone.open();
-  await page.getByRole('heading', { name: /No comics yet|Welcome|KanaPanel/ }).first().waitFor();
+  await page.getByRole('heading', { name: /No comics yet|Welcome|KanaPanel/ }).first().waitFor({ timeout: 30_000 });
   step('a new install opens with no comics');
   // Only in a build with a PostHog key
   if (await id('improve-question').count()) {
@@ -76,7 +84,7 @@ try {
 
   await nav('My comics').click();
   await page.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
-  await page.getByLabel('Choose comic files').setInputFiles({
+  await page.getByRole('dialog').getByLabel('Choose comic files').setInputFiles({
     name: 'broken.kanapanel.zip', mimeType: 'application/zip', buffer: Buffer.from('this is not a zip file'),
   });
   await page.getByRole('dialog').getByRole('alert').waitFor();
@@ -142,9 +150,8 @@ try {
   step('without internet, after a restart, the comic opens at the same panel and the word is still saved');
 
   await nav('My comics').click();
-  await openComicFilters(page);
-  await id('comic-language-picker').selectOption('*');
-  await id('comic-language-picker').selectOption('th');
+  await chooseComicLanguage('*');
+  await chooseComicLanguage('th');
   const galleryCount = gallery.filter((comic) => comic.language === 'th').length;
   await page.getByRole('status').filter({ hasText: new RegExp(`^${galleryCount} comics found[.]$`) }).waitFor();
   await readGalleryComic('free-lost-hat-th');
@@ -164,12 +171,12 @@ try {
   await words().waitFor();
   back();
   await words().waitFor({ state: 'detached' });
-  back();
-  await nav('My comics').click({ timeout: 5000 });
+  await page.keyboard.press('Escape');
+  await page.locator('[data-testid="panel-focus-lab"][data-full-screen="false"]').waitFor();
+  await nav('My comics').click();
   // Thai is still selected. Show both comics and check their places independently.
   await id('comic-free-lost-hat-th').getByText('Continue reading · Panel 3').waitFor();
-  await openComicFilters(page);
-  await id('comic-language-picker').selectOption('*');
+  await chooseComicLanguage('*');
   await id('comic-rainy-day-cat').getByText('Continue reading · Panel 2').click();
   await counter('2/5');
   // The app opens the comic that was read last, and reading is going to another panel

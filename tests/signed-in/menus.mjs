@@ -196,6 +196,26 @@ async function walk(language) {
   await tab.locator('.reader-word-btn').first().click();
   await tab.getByTestId('inspect-kana').waitFor();
   await look('word');
+  const sample = {
+    ar: {
+      exampleTranslation: 'بقي القط قرب النافذة.',
+      grammar: 'يوضح المثال كيف يتصل الاسم بالفعل في الجملة.',
+    },
+    th: {
+      exampleTranslation: 'แมวอยู่ที่ริมหน้าต่าง',
+      grammar: 'ตัวอย่างนี้แสดงหน้าที่ของคำเมื่อใช้ร่วมกับกริยาในประโยค',
+    },
+  }[language];
+  if (sample) {
+    await tab.route('**/api/translate/study', (route) => route.fulfill({
+      json: { example: '猫は窓辺にいた。', ...sample },
+    }));
+    await tab.getByRole('button', { name: messages['Word details'], exact: true }).click();
+    await tab.getByTestId('inspect-grammar').getByText(sample.grammar, { exact: true }).waitFor();
+    assert.equal(await tab.getByTestId('inspect-usage-translation').getAttribute('lang'), language);
+    await look('word-study-details');
+    await tab.unroute('**/api/translate/study');
+  }
   await tab.getByTestId('inspect-save-btn').click();
   await tab.getByTestId('inspect-saved-note').waitFor();
   await look('word-saved');

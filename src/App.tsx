@@ -155,9 +155,11 @@ import { findWholePageIndexes, orderPanels } from './utils/panelSplitter';
 import {
   addDialogueLine,
   editDialogueLine,
+  editDialogueWordBoundaries,
   mergeChapterReaderEdits,
   moveDialogueLine,
 } from './utils/readerEdits';
+import { restoreLocalWordBoundaryCorrections, saveLocalWordBoundaryCorrection, WORD_BOUNDARY_STORAGE_KEY } from './utils/wordBoundaryStorage';
 import { imagesBeside, relinkTitle } from './native/comicImport';
 import {
   deleteComic,
@@ -170,6 +172,7 @@ import {
   type SavedComic,
 } from './native/comicStore';
 import { ProgressQueue } from './utils/progressQueue';
+import { PROGRESS_REVISIONS_STORAGE_KEY, rememberProgressRevision, resumeLocalPlace, savedProgressRevision } from './utils/offlineProgress';
 import { autoUploadTags, cleanTags, inferTags, mergeAutoTags, uploadLanguageTags, uploadHints } from './utils/comicTags';
 import { backgroundUploadTagging, type PreparedUploadTagging } from './utils/uploadTagging';
 import { parsePendingProgress, pendingPlace, type PendingAccountProgress } from './utils/pendingProgress';
@@ -258,6 +261,7 @@ import { NOTICE_ID } from './components/Sheet';
 import { ACCOUNT_DELETED_KEY } from './components/SignInGate';
 import { Tooltips } from './components/Tooltips';
 import { InspectionModal, type InspectionTarget } from './components/InspectionModal';
+import { WordBoundaryEditor } from './components/WordBoundaryEditor';
 import {
   DialogueEditorDialog,
   type DialogueEditorTarget,
@@ -365,9 +369,11 @@ const PLACES_TO_UPLOAD_STORAGE_KEY = 'kanapanel.places_to_upload.v1';
 const PENDING_PROGRESS_STORAGE_KEY = 'kanapanel.reading_to_sync.v1';
 
 const PROFILE_STORAGE_KEYS = [
+  WORD_BOUNDARY_STORAGE_KEY,
   COMIC_LANGUAGE_STORAGE_KEY,
   SETTINGS_STORAGE_KEY,
   PROGRESS_STORAGE_KEY,
+  PROGRESS_REVISIONS_STORAGE_KEY,
   READ_CHAPTERS_STORAGE_KEY,
   ISLAND_STORAGE_KEY,
   BOOKMARKS_STORAGE_KEY,
@@ -387,19 +393,6 @@ function loadSavedProgress(profileId: string) {
   } catch {
     return null;
   }
-}
-
-/** The place saved in the account, or the one on this device if the reader went on without a connection. */
-function newestPlace(profileId: string, cloud: SeriesProgressRecord): SeriesProgressRecord {
-  const here = loadSavedProgress(profileId);
-  if (here?.seriesSlug !== cloud.seriesSlug || here.updatedAt <= (cloud.updatedAt ?? 0)) return cloud;
-  return {
-    ...cloud,
-    lastChapterId: here.chapterId,
-    scrollY: here.scrollY,
-    panelId: here.panelId,
-    panelNumber: here.panelNumber,
-  };
 }
 
 function loadLocalReadMap(profileId: string, key = READ_CHAPTERS_STORAGE_KEY): Record<string, SeriesProgressRecord> {
@@ -966,11 +959,9 @@ export default function App() {
     const waiting = pendingProgressRef.current[cloud.seriesSlug];
     const pending = pendingPlace(cloud, waiting);
     if (pending) return pending;
-    // A timestamp alone must not let an old cached local place replace another device's position.
-    const place = locallyEditedProgressSlugsRef.current.has(cloud.seriesSlug) &&
-      !conflictedProgressSlugsRef.current.has(cloud.seriesSlug)
-      ? newestPlace(profileId, cloud)
-      : cloud;
+    const place = conflictedProgressSlugsRef.current.has(cloud.seriesSlug)
+      ? cloud
+      : resumeLocalPlace(loadSavedProgress(profileId), cloud, locallyEditedProgressSlugsRef.current.has(cloud.seriesSlug));
     const showingWaitingPlace = Boolean(waiting && openProgressSlugRef.current === cloud.seriesSlug);
     const here = showingWaitingPlace ? waiting?.record : localProgressRef.current[cloud.seriesSlug];
     if (place !== cloud || (!showingWaitingPlace && touchedComicRef.current !== cloud.seriesSlug) || !here?.lastChapterId) return place;
@@ -991,18 +982,19 @@ export default function App() {
       panelNumber: here.panelNumber,
     };
   }, []);
-  const observeCloudProgress = useCallback((record: SeriesProgressRecord) => {
+  const observeCloudProgress = useCallback((profileId: string, record: SeriesProgressRecord) => {
     const slug = record.seriesSlug;
     const pending = pendingProgressRef.current[slug];
-    if (
-      locallyEditedProgressSlugsRef.current.has(slug) &&
-      (pending ? pending.expectedRevision : progressRevision(lastCloudProgressRef.current[slug])) !== progressRevision(record)
-    ) {
+    const previous = lastCloudProgressRef.current[slug];
+    const revision = previous ? progressRevision(previous) : savedProgressRevision(window.localStorage, profileId, slug) ?? null;
+    if (locallyEditedProgressSlugsRef.current.has(slug) &&
+        (pending ? pending.expectedRevision : revision) !== progressRevision(record)) {
       conflictedProgressSlugsRef.current.add(slug);
     }
     // Each queued write already carries the revision it observed. Tracking a fresher record here
     // lets a deliberate move after a conflict start from that record without rebasing older writes.
     lastCloudProgressRef.current[slug] = record;
+    rememberProgressRevision(window.localStorage, profileId, record);
   }, []);
   const islandBadgeCount =
     user && profileReady && cloudIslandCounts ? cloudIslandCounts.all : islandItems.length;
@@ -1527,7 +1519,7 @@ export default function App() {
           setLinkComicsInAccount(seriesPage.linkComics);
         } else galleryCloudLoadedRef.current = false;
 
-        for (const rec of progressPage.items) observeCloudProgress(rec);
+        for (const rec of progressPage.items) observeCloudProgress(user.uid, rec);
         const places = progressPage.items.map((rec) => placeFromAccount(user.uid, rec));
         setCloudProgressMap((prev) => {
           const next = { ...prev };
@@ -2121,7 +2113,7 @@ export default function App() {
       if (progressDoc !== undefined && isSignedInReady) {
         loadedProgressSlugsRef.current.add(slug);
         if (progressDoc) {
-          observeCloudProgress(progressDoc);
+          observeCloudProgress(activeProfileId, progressDoc);
           // This device may have read on without a connection, or another device may have read further
           const here = loadSavedProgress(activeProfileId);
           const local = here?.seriesSlug === slug ? here : null;
@@ -2278,7 +2270,8 @@ export default function App() {
 
     const slug = activeSeries?.series_slug || 'default';
     const showChapter = (chapter: ChapterData) => {
-      setChapterData(chapter);
+      const published = Boolean(activeSeries?.is_gallery || activeSeries?.is_community);
+      setChapterData(restoreLocalWordBoundaryCorrections(window.localStorage, activeProfileId, slug, chapter, published));
       setChapterDataSlug(slug);
     };
 
@@ -2459,7 +2452,9 @@ export default function App() {
       const last = chapterSyncedAtRef.current.get(key) ?? 0;
       if (document.hidden || !navigator.onLine || Date.now() - last < CHAPTER_SYNC_INTERVAL_MS) return;
       chapterSyncedAtRef.current.set(key, Date.now());
-      const latest = await loadLatestChapter(activeSeries, summary);
+      const remote = await loadLatestChapter(activeSeries, summary);
+      const published = Boolean(activeSeries.is_gallery || activeSeries.is_community);
+      const latest = remote && restoreLocalWordBoundaryCorrections(window.localStorage, activeProfileId, slug, remote, published);
       const open = chapterDataRef.current;
       if (cancelled) {
         // The answer was not used, so the next run must ask again.
@@ -2602,12 +2597,14 @@ export default function App() {
       if (!result.applied && result.record) {
         conflictedProgressSlugsRef.current.add(slug);
         lastCloudProgressRef.current[slug] = result.record;
+        rememberProgressRevision(window.localStorage, profileId, result.record);
         const place = placeFromAccount(profileId, result.record);
         setCloudProgressMap((prev) => ({ ...prev, [slug]: place }));
         return 'conflict';
       }
       if (result.record) {
         lastCloudProgressRef.current[slug] = result.record;
+        rememberProgressRevision(window.localStorage, profileId, result.record);
         if (latest === entry) setCloudProgressMap((prev) => ({ ...prev, [slug]: result.record! }));
       }
       return 'saved';
@@ -2626,7 +2623,9 @@ export default function App() {
       const observed = lastCloudProgressRef.current[seriesSlug];
       const stored = localProgressRef.current[seriesSlug];
       const queued = pendingProgressRef.current[seriesSlug];
-      const observedRevision = observed ? progressRevision(observed) : stored?.revision ?? null;
+      const observedRevision = observed
+        ? progressRevision(observed)
+        : stored?.revision ?? savedProgressRevision(window.localStorage, activeProfileId, seriesSlug) ?? null;
       const confirmedMove = touchedComicRef.current === seriesSlug;
       const baseline = queued && !confirmedMove ? queued.expectedRevision : observedRevision;
       const changed = shouldSyncProgressToCloud(queued?.record ?? observed ?? stored, nextRecord, syncCloudImmediately);
@@ -2645,6 +2644,7 @@ export default function App() {
           panelNumber: nextRecord.panelNumber,
           readChapters: nextRecord.readChapters,
           updatedAt: now,
+          baseRevision: baseline ?? undefined,
         })
       );
 
@@ -3977,7 +3977,7 @@ export default function App() {
           verify();
           loadedProgressSlugsRef.current.add(series.series_slug);
           if (cloudPlace) {
-            observeCloudProgress(cloudPlace);
+            observeCloudProgress(activeProfileId, cloudPlace);
             const accountPlace = placeFromAccount(activeProfileId, cloudPlace);
             savedPlace = accountPlace;
             setCloudProgressMap((prev) => ({ ...prev, [series.series_slug]: accountPlace }));
@@ -4631,6 +4631,11 @@ export default function App() {
         kana: word.kana,
         originalJp: word.surface || word.kana,
         romaji: word.romaji,
+        studyText: word.surface || word.kana,
+        dialogue,
+        pronunciation: word.pronunciation,
+        dictionaryForm: word.dictionaryForm,
+        partOfSpeech: word.partOfSpeech,
         translation: '',
         lang,
         translationLang,
@@ -4682,6 +4687,9 @@ export default function App() {
         kana: lineToSave(dialogue),
         originalJp: dialogue.original_jp,
         romaji: linePronunciation(dialogue),
+        studyText: dialogue.original_jp || dialogue.spaced_kana,
+        dialogue,
+        pronunciation: dialogue.pronunciation,
         translation,
         lang,
         translationLang,
@@ -4708,7 +4716,7 @@ export default function App() {
 
   /** Keeps a corrected chapter on this device, in the account and in the open reader. */
   const saveEditedChapter = useCallback(
-    async (next: ChapterData) => {
+    async (next: ChapterData, sync = true) => {
       const slug = activeSeries?.series_slug || chapterDataSlug || 'chapter';
       if (chapterDataRef.current?.chapter_id === next.chapter_id) {
         setChapterData(next);
@@ -4722,10 +4730,47 @@ export default function App() {
           .then(({ replaceChapter }) => replaceChapter(next, savedDataUrl))
           .catch(() => {});
       }
-      const saved = await saveChapterToAccount(next, savedDataUrl);
+      const saved = !sync || await saveChapterToAccount(next, savedDataUrl);
       if (!saved) setActionNotice({ message: t('The correction could not be saved to your account.') });
     },
     [activeSeries, activeProfileId, addCustomChapters, allChapterSummaries, chapterDataSlug, saveChapterToAccount]
+  );
+
+  const inspectedDialogue = inspectionTarget?.dialogue;
+  const wordBoundaryLocation = useMemo(() => {
+    const chapter = chapterDataRef.current;
+    if (!chapter || !inspectedDialogue) return null;
+    for (const panel of chapter.panels) {
+      const lineIndex = panel.dialogues.indexOf(inspectedDialogue);
+      if (lineIndex >= 0) return { chapterId: chapter.chapter_id, panelId: panel.panel_id, lineIndex };
+    }
+    return null;
+  }, [inspectedDialogue]);
+
+  const handleSaveWordBoundaries = useCallback(
+    (boundaries: readonly number[] | undefined) => {
+      const chapter = chapterDataRef.current;
+      if (!chapter || !wordBoundaryLocation || !inspectedDialogue) return;
+      const { chapterId, panelId, lineIndex } = wordBoundaryLocation;
+      const panelIndex = chapter.panels.findIndex((panel) => panel.panel_id === panelId);
+      const panel = chapter.panels[panelIndex];
+      const line = panel?.dialogues[lineIndex];
+      if (chapter.chapter_id !== chapterId || !line || line.original_jp !== inspectedDialogue.original_jp ||
+          line.spaced_kana !== inspectedDialogue.spaced_kana || lineLanguage(line) !== lineLanguage(inspectedDialogue)) {
+        setActionNotice({ message: t('The line changed. Open it again to fix its words.') });
+        return;
+      }
+      const next = editDialogueWordBoundaries(chapter, panelIndex, lineIndex, boundaries);
+      if (next !== chapter) {
+        chapterDataRef.current = next;
+        const slug = activeSeries?.series_slug || chapterDataSlug || 'chapter';
+        saveLocalWordBoundaryCorrection(window.localStorage, activeProfileId, slug, next, panelId, lineIndex);
+        setLightboxState((open) => open?.panel.panel_id === panelId ? { ...open, panel: next.panels[panelIndex] } : open);
+        void saveEditedChapter(next, !activeSeries?.is_gallery);
+      }
+      setInspectionTarget(null);
+    },
+    [activeProfileId, activeSeries, chapterDataSlug, inspectedDialogue, saveEditedChapter, wordBoundaryLocation]
   );
 
   const handleOpenEditDialogue = useCallback(
@@ -5857,6 +5902,9 @@ export default function App() {
         speakingId={speakingId}
         loadingSpeechId={loadingSpeechId}
         speechNotice={actionNotice}
+        wordBoundaryEditor={inspectedDialogue && wordBoundaryLocation ? (
+          <WordBoundaryEditor line={inspectedDialogue} onSave={handleSaveWordBoundaries} />
+        ) : null}
         onSpeakText={handleSpeak}
         onRetryTranslation={(t) => void fetchTranslation(t, true)}
         onSignIn={() => void handleGoogleSignIn()}

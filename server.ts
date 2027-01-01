@@ -81,6 +81,7 @@ import {
   type ReadingDirection,
 } from './src/utils/pageReading.ts';
 import { SavedTranslations } from './src/utils/serverTranslationCache.ts';
+import { MAX_STUDY_SENTENCE, MAX_STUDY_WORD, parseStudyGuide, studyGuidePrompt } from './src/utils/studyGuide.ts';
 import { isNearlyBlankPage, OcrPageCache } from './src/utils/ocrPageCache.ts';
 import {
   buildLinesPrompt,
@@ -4660,6 +4661,38 @@ async function startServer() {
       }
     }
     res.json({ translations: keys.map((key) => lineTranslations.get(key)?.translation ?? '') });
+  });
+
+  // Study details depend on the line's context, so they do not use the shared word cache.
+  app.post('/api/translate/study', async (req, res) => {
+    const verifiedUser = await requireVerifiedUser(req, res, 'Sign in with Google to translate.');
+    if (!verifiedUser) return;
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const source = cleanLanguage(body.source);
+    const target = cleanLanguage(body.target);
+    const kind = body.kind;
+    const text = typeof body.text === 'string' ? body.text.trim() : '';
+    const limit = kind === 'word' ? MAX_STUDY_WORD : MAX_STUDY_SENTENCE;
+    if (!source || !target || (kind !== 'word' && kind !== 'sentence') || text.length > limit || !/\p{L}/u.test(text)) {
+      res.status(400).json({ error: 'Please provide a word or sentence to study.' });
+      return;
+    }
+
+    const message = 'You have reached the limit for new translations. Please try again later, or choose another translator in the options.';
+    const { accountId } = verifiedUser;
+    if (!isAdminUser(verifiedUser, ADMIN_EMAILS) &&
+      (!enforceRateLimit(res, `study:hr:${accountId}`, 40, HOUR_MS, message) ||
+        !enforceRateLimit(res, `study:day:${accountId}`, 150, DAY_MS, message))) return;
+
+    const context = typeof body.context === 'string' ? body.context.trim().slice(0, MAX_STUDY_SENTENCE) : undefined;
+    const reading = typeof body.reading === 'string' ? body.reading.trim().slice(0, limit) : undefined;
+    try {
+      const question = studyGuidePrompt({ kind, text, source, target, context, reading });
+      res.json(await askTranslator(question, (answer) => parseStudyGuide(answer, kind)));
+    } catch {
+      res.status(502).json({ error: 'Study details are unavailable right now.' });
+    }
   });
 
   const httpServer = http.createServer(app);

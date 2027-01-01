@@ -74,7 +74,7 @@ service cloud.firestore {
         && (!('translationScale' in s) || (s.translationScale is number && s.translationScale >= 0.8 && s.translationScale <= 2.0))
         && (!('kanaReading' in s) || s.kanaReading in ['off', 'above', 'below'])
         && (!('wordSpacing' in s) || s.wordSpacing in ['original', 'small', 'wide'])
-        && (!('wordBoundaries' in s) || s.wordBoundaries in ['off', 'alternate', 'underline'])
+        && (!('wordBoundaries' in s) || s.wordBoundaries in ['off', 'alternate', 'colour', 'underline'])
         && (!('pronunciationSize' in s) || (s.pronunciationSize is int && s.pronunciationSize >= 13 && s.pronunciationSize <= 64))
         && s.lineHeight is string && s.lineHeight in ['normal', 'relaxed', 'loose']
         && s.letterSpacing is string && s.letterSpacing in ['normal', 'wide', 'wider']
@@ -98,7 +98,7 @@ service cloud.firestore {
         && (!('letters' in s) || s.letters in ['own', 'latin', 'zhuyin'])
         && (!('panelOrder' in s) || s.panelOrder in ['rtl', 'ltr'])
         && (!('pageLayout' in s) || s.pageLayout in ['single', 'spread'])
-        && (!('pageFit' in s) || s.pageFit in ['page', 'width'])
+        && (!('pageFit' in s) || s.pageFit in ['width', 'page'])
         && (!('ttsRate' in s) || (s.ttsRate is number && s.ttsRate >= 0.6 && s.ttsRate <= 1.5));
     }
 
@@ -194,6 +194,13 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function validComicLanguageTags(tags) {
+      let joined = tags.join(',');
+      return tags.size() == 0
+        || (joined.matches('^language:[a-z]{2,3}(-[A-Za-z]{4})?(,language:[a-z]{2,3}(-[A-Za-z]{4})?)*$')
+          && joined.split(',') == tags);
+    }
+
     function comicTagCodes() {
       return [
         'cats', 'animals', 'cute', 'funny', 'adventure', 'fantasy', 'friendship',
@@ -211,16 +218,16 @@ service cloud.firestore {
     }
 
     function validComicTags(tags) {
-      return boundedComicTags(tags) && tags.hasOnly(comicTagCodes());
+      return boundedComicTags(tags) && validComicLanguageTags(tags.removeAll(comicTagCodes()));
     }
 
     function validPrivateComicTags(data) {
       let tags = data.get('tags', []);
       let suggestions = data.get('tagSuggestions', []);
       let corrections = data.get('tagCorrections', []);
-      // Check the fixed vocabulary once while retaining the separate limits for each field.
+      // Check the vocabulary once while retaining the separate limits for each field.
       return boundedComicTags(tags) && boundedComicTags(suggestions) && boundedComicTags(corrections)
-        && tags.concat(suggestions).concat(corrections).hasOnly(comicTagCodes());
+        && validComicLanguageTags(tags.concat(suggestions).concat(corrections).removeAll(comicTagCodes()));
     }
 
     function validComicDetails(data) {
