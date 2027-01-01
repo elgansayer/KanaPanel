@@ -50,6 +50,19 @@ queue. KanaPanel can recover the completed work without sending the comic again 
 To try a conversion, upload [`examples/rainy-day-cat.pdf`](examples/rainy-day-cat.pdf): two pages of KanaPanel's own
 comic, "The Cat on a Rainy Day". `node mobile/store/sample-comic.mjs examples/rainy-day-cat.pdf` draws it again.
 
+## Comment on the reader UI
+
+Run `npm run dev:feedback` and open [the local reader](http://localhost:3000/app).
+If port 3000 is busy, run `PORT=3300 npm run dev:feedback` and use that port in the URL.
+
+1. Click the [Agentation](https://agentation.com/) toolbar in the bottom-right corner.
+2. Click the element you want to change and add a comment. Describe what should change and what you expected to see.
+3. Use **Copy feedback** in the toolbar and paste the Markdown into your coding agent. Include the screen size,
+   language or text size when it matters. Review the copied text for private information before sharing.
+
+The toolbar adds page and element details to your comments. It stores comments in your browser and uses the clipboard
+to export them. It is available in the reader on localhost when enabled for development.
+
 ## Android and iOS apps
 
 The store edition is built from this code with Capacitor. See [mobile/docs/BUILD.md](mobile/docs/BUILD.md) to build it and
