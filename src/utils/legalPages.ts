@@ -67,6 +67,7 @@ export function renderPrivacyPolicyHtml(): string {
       <li><strong>Your Own Keys (Optional):</strong> If you use your own key for Google Gemini, OpenAI, Anthropic, OpenRouter, Mistral, DeepSeek, Groq, xAI, ElevenLabs or Microsoft Azure, it is kept in your browser and removed when you sign out. For voices and translations, your browser sends the key and the text straight to that company, under its terms. Only a Gemini key also reaches our server, with the comics you convert; it is passed on to Google, and never saved or logged by us.</li>
       <li><strong>Your Own Computer or Device (Optional):</strong> You can choose the voice or translator of your device, or a program such as VOICEVOX or Ollama at an address you enter. The text then goes only there, not to us. These choices are kept on your device.</li>
       <li><strong>Local comic text recognition:</strong> On supported phones, Android ML Kit or Apple Vision reads page text and positions on your device. The image and recognized text stay there during recognition. Android ML Kit may send Google technical diagnostics, but not comic pages or their text.</li>
+      <li>To avoid requesting the same translation again, the reader keeps a limited cache of translated comic lines on this device. It is not synced to your account.</li>
     </ul>
 
     <h2>2. How We Use Information</h2>

@@ -1,5 +1,4 @@
-import { createWorker } from 'tesseract.js';
-import type { LocalOcrBox, LocalOcrOptions, LocalOcrPage } from './browserLocalOcr';
+import { createBrowserOcrWorker, type LocalOcrBox, type LocalOcrOptions, type LocalOcrPage } from './browserLocalOcr';
 
 const LOW_CONFIDENCE = 65;
 const MAX_REGIONS_PER_PAGE = 8;
@@ -22,12 +21,7 @@ export async function retryBrowserLocalRegions(
   if (!targets.length) return pages;
   if (options.signal?.aborted) throw new DOMException('OCR cancelled.', 'AbortError');
 
-  const code = ({
-    ja: 'jpn', en: 'eng', zh: 'chi_sim', 'zh-hant': 'chi_tra', ko: 'kor', th: 'tha', ar: 'ara',
-    es: 'spa', fr: 'fra', de: 'deu', it: 'ita', pt: 'por', ru: 'rus', vi: 'vie', hi: 'hin',
-  } as Record<string, string>)[language.toLowerCase()];
-  if (!code) throw new Error(`Browser OCR does not support ${language} yet.`);
-  const worker = await createWorker(code, 1);
+  const worker = await createBrowserOcrWorker(language);
   try {
     const updated = pages.map((page) => ({ ...page, boxes: [...page.boxes] }));
     let done = 0;

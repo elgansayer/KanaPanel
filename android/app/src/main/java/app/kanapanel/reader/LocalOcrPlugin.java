@@ -44,10 +44,10 @@ public class LocalOcrPlugin extends Plugin {
                 Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
                 if (bitmap == null) throw new IllegalArgumentException("Could not decode the page image.");
                 String code = language.split("-")[0];
-                if (code.equals("ja")) recognizer = TextRecognition.getJapaneseClient(JapaneseTextRecognizerOptions.DEFAULT_OPTIONS);
-                else if (code.equals("ko")) recognizer = TextRecognition.getKoreanClient(KoreanTextRecognizerOptions.DEFAULT_OPTIONS);
-                else if (code.equals("zh")) recognizer = TextRecognition.getChineseClient(ChineseTextRecognizerOptions.DEFAULT_OPTIONS);
-                else if (code.equals("hi") || code.equals("mr") || code.equals("ne")) recognizer = TextRecognition.getDevanagariClient(DevanagariTextRecognizerOptions.DEFAULT_OPTIONS);
+                if (code.equals("ja")) recognizer = TextRecognition.getClient(new JapaneseTextRecognizerOptions.Builder().build());
+                else if (code.equals("ko")) recognizer = TextRecognition.getClient(new KoreanTextRecognizerOptions.Builder().build());
+                else if (code.equals("zh")) recognizer = TextRecognition.getClient(new ChineseTextRecognizerOptions.Builder().build());
+                else if (code.equals("hi") || code.equals("mr") || code.equals("ne")) recognizer = TextRecognition.getClient(new DevanagariTextRecognizerOptions.Builder().build());
                 else if (code.matches("[a-z]{2,3}")) recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
                 else throw new IllegalArgumentException("This language is not available in Android's local OCR yet.");
 
