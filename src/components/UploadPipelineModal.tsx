@@ -696,7 +696,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
             <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
               {t('Choose a PDF or page images.')} ≤ {MAX_PDF_BYTES / 1048576} MB · {t('Page {pageNumber}', { pageNumber: `1–${MAX_CLOUD_UPLOAD_PAGES}` })}
             </p>
-          )}
+          ) : null}
           <input
             ref={autoInputRef}
             type="file"
@@ -996,6 +996,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 </details>
               )}
           </section>
+          )}
           {mode === 'python-folder' && (
             <div
               data-testid="unlimited-python-banner"
