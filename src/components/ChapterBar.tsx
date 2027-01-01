@@ -177,7 +177,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
           aria-label={transcriptOpen ? t('Return to pages') : t('Chapter transcript')}
           aria-pressed={transcriptOpen}
           onClick={onToggleTranscript}
-          className={`${panelLab ? '' : 'sm:hidden'} min-h-[52px] min-w-[52px] rounded-xl border flex items-center justify-center shrink-0`}
+          className={`${viewMode === 'panel-lab' ? '' : 'sm:hidden'} min-h-[52px] min-w-[52px] rounded-xl border flex items-center justify-center shrink-0`}
           style={transcriptOpen ? accent : plain}
         >
           <FileText className="w-6 h-6" aria-hidden="true" />
