@@ -220,7 +220,9 @@ try {
     await fits(`the first screen in ${language} at 200% text`);
     await nav(messages['My comics']).click();
     await fits(`My comics in ${language} at 200% text`);
-    await nav(messages['Add a comic']).click();
+    const addComic = nav(messages['Add a comic']);
+    await addComic.evaluate((button) => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await phone.tap(page, addComic);
     await page.getByText(messages['Add from a link'], { exact: true }).click();
     await page.locator('input[type=url]').waitFor();
     await fits(`adding a link in ${language} at 200% text`);
