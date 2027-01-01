@@ -38,8 +38,10 @@ import {
   loadUnsavedConversions,
 } from './unsavedConversions';
 import { plural, t } from '../i18n/messages';
+import { recognizeNativeLocalPage, supportsNativeLocalOcr } from './localOcr';
+import { buildLocalOcrChapter } from '../utils/localOcrChapter';
 
-type Method = 'ai' | 'plain' | 'processed' | 'mokuro';
+type Method = 'ai' | 'local-ocr' | 'plain' | 'processed' | 'mokuro';
 
 /** A .mokuro file with the page images it was made for, and what the page-mapping preview found. */
 interface MokuroDraft {
@@ -117,6 +119,11 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [pdfNote, setPdfNote] = useState(false);
   const [uploadPlainToAccount, setUploadPlainToAccount] = useState(false);
+  const [ocrLanguage, setOcrLanguage] = useState('');
+  const [ocrDirection, setOcrDirection] = useState<'horizontal' | 'vertical' | 'rtl'>('horizontal');
+  const [ocrProgress, setOcrProgress] = useState<string | null>(null);
+  const [ocrPreview, setOcrPreview] = useState<Array<{ page: number; text: string }>>([]);
+  const ocrControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -205,6 +212,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
       autoAuthorRef.current = true;
       setError(err instanceof Error ? err.message : t('The comic file could not be opened.'));
     } finally {
+      setOcrProgress(null);
       setBusy(false);
     }
   };
@@ -439,6 +447,48 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     return saved;
   };
 
+  const convertLocally = async (meta: ComicMeta): Promise<SavedComic> => {
+    if (!ocrLanguage) throw new Error(t('Choose the language printed on the pages.'));
+    if (!supportsNativeLocalOcr(ocrLanguage)) {
+      throw new Error(t('Local OCR for this language is not available on this device.'));
+    }
+    const pages = files.filter((file) => isPageImage(file.name));
+    if (pages.length === 0 || pages.length !== files.length) {
+      throw new Error(t('Local OCR works with PNG, JPG or WebP page images.'));
+    }
+    const recognized = [];
+    const controller = new AbortController();
+    ocrControllerRef.current = controller;
+    setOcrPreview([]);
+    for (const [index, file] of pages.entries()) {
+      if (controller.signal.aborted) throw new DOMException('OCR cancelled.', 'AbortError');
+      setOcrProgress(t('Reading page {done} of {total} on this device.', { done: index + 1, total: pages.length }));
+      const page = await recognizeNativeLocalPage(file, ocrLanguage);
+      if (controller.signal.aborted) throw new DOMException('OCR cancelled.', 'AbortError');
+      recognized.push(page);
+      setOcrPreview((current) => [...current, { page: index + 1, text: page.text }]);
+    }
+    const built = buildLocalOcrChapter(pages, recognized, {
+      language: ocrLanguage,
+      direction: ocrDirection,
+      number: meta.chapterNumber,
+      title: `Chapter ${meta.chapterNumber}`,
+    });
+    setOcrProgress(null);
+    const images = new Map<string, Uint8Array<ArrayBuffer>>();
+    for (const [index, file] of pages.entries()) {
+      images.set(built.imagePaths[index], new Uint8Array(await file.arrayBuffer()) as Uint8Array<ArrayBuffer>);
+    }
+    return saveProcessedComic(profileId, meta, {
+      slug: meta.slug,
+      title: meta.title,
+      author: meta.author,
+      sourceUrl: '',
+      chapters: [{ ...built.chapter, chapter_id: chapterIdFor(meta.chapterNumber) }],
+      images,
+    });
+  };
+
   const add = async (choice: { replace?: boolean; chapterNumber?: number } = {}) => {
     setError(null);
     setConflict(null);
@@ -490,12 +540,16 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
             )
           : method === 'ai'
           ? await convert(meta)
+          : method === 'local-ocr'
+          ? await convertLocally(meta)
           : await savePlainComic(profileId, meta, files),
-        !relink && (method !== 'plain' || uploadPlainToAccount)
+        !relink && method !== 'local-ocr' && (method !== 'plain' || uploadPlainToAccount)
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : t('The comic could not be added.'));
     } finally {
+      ocrControllerRef.current = null;
+      setOcrProgress(null);
       setBusy(false);
     }
   };
@@ -576,6 +630,11 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
                 detail: t('Finds the words and translates them into this language: {language}. The pages go to KanaPanel and Google Gemini.', { language: menuLanguageName(readerLanguage) }),
               },
               {
+                id: 'local-ocr',
+                label: t('Read locally'),
+                detail: t('Reads the text on this device. No conversion credits are used, and pages are not uploaded.'),
+              },
+              {
                 id: 'mokuro',
                 label: t('Mokuro file'),
                 detail: t('A .mokuro file with its page images, or a ZIP or CBZ with both. Free and offline.'),
@@ -621,6 +680,30 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
             <p ref={showMessage} role="status" className="text-base font-bold">
               {t('A PDF needs AI, so “Read with AI” is now chosen.')}
             </p>
+          )}
+          {method === 'local-ocr' && (
+            <div className="space-y-3 rounded-xl border p-3.5" style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}>
+              <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+                {t('Choose page images. Recognition and saving stay on this device. Select the text language and reading direction for better results.')}
+              </p>
+              <label className="block space-y-1.5">
+                <span className="block text-sm font-bold">{t('Text language')}</span>
+                <select value={ocrLanguage} onChange={(event) => setOcrLanguage(event.target.value)} disabled={busy} className="w-full min-h-[48px] px-3 rounded-xl border text-base" style={fieldStyle}>
+                  <option value="">{t('Choose a language')}</option><option value="ja">{t('Japanese')}</option><option value="en">{t('English')}</option><option value="zh">{t('Chinese')}</option><option value="zh-hant">{t('Traditional Chinese')}</option><option value="ko">{t('Korean')}</option><option value="th">{t('Thai')}</option><option value="ar">{t('Arabic')}</option><option value="es">{t('Spanish')}</option><option value="fr">{t('French')}</option><option value="de">{t('German')}</option><option value="it">{t('Italian')}</option><option value="pt">{t('Portuguese')}</option><option value="ru">{t('Russian')}</option><option value="vi">{t('Vietnamese')}</option><option value="hi">{t('Hindi')}</option>
+                </select>
+              </label>
+              <label className="block space-y-1.5">
+                <span className="block text-sm font-bold">{t('Reading direction')}</span>
+                <select value={ocrDirection} onChange={(event) => setOcrDirection(event.target.value as typeof ocrDirection)} disabled={busy} className="w-full min-h-[48px] px-3 rounded-xl border text-base" style={fieldStyle}>
+                  <option value="horizontal">{t('Horizontal')}</option><option value="vertical">{t('Vertical, right to left')}</option><option value="rtl">{t('Horizontal, right to left')}</option>
+                </select>
+              </label>
+            </div>
+          )}
+          {method === 'local-ocr' && ocrPreview.length > 0 && (
+            <section aria-live="polite" aria-label={t('Recognized pages')} className="max-h-64 overflow-auto rounded-xl border p-3 space-y-3" style={fieldStyle}>
+              {ocrPreview.map((page) => <article key={page.page} className="space-y-1"><h3 className="font-bold">{t('Page {pageNumber}', { pageNumber: page.page })}</h3><p className="text-sm whitespace-pre-wrap">{page.text || t('No text was recognized on this page.')}</p></article>)}
+            </section>
           )}
           {method === 'ai' && !hasOwnKey && remaining !== null && Number.isFinite(remaining) && (
             <p role="status" className="text-base font-bold">{t('AI conversions left: {remaining}', { remaining })}
@@ -758,8 +841,9 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
               disabled={busy || noneLeft || (method === 'mokuro' && !mokuro?.preview.importable)}
               className="button button-main w-full min-h-[52px]"
             >
-              {downloading ? t('Downloading…') : busy ? (method === 'ai' ? t('Reading the pages. This can take a minute...') : t('Saving...')) : t('Add comic')}
+              {downloading ? t('Downloading…') : busy ? (method === 'local-ocr' ? ocrProgress || t('Reading pages on this device...') : method === 'ai' ? t('Reading the pages. This can take a minute...') : t('Saving...')) : t('Add comic')}
             </button>
+            {busy && method === 'local-ocr' && <button type="button" className="button w-full min-h-[48px]" onClick={() => ocrControllerRef.current?.abort()}>{t('Cancel local OCR')}</button>}
           </>
         )}
 

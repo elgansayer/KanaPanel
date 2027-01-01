@@ -50,7 +50,7 @@ export async function recognizeBrowserPages(
     const pages: LocalOcrPage[] = [];
     for (const [index, file] of files.entries()) {
       if (options.signal?.aborted) throw new DOMException('OCR cancelled.', 'AbortError');
-      const result = await worker.recognize(file);
+      const result = await worker.recognize(file, undefined, { blocks: true });
       const bitmap = await createImageBitmap(file);
       const imageWidth = bitmap.width;
       const imageHeight = bitmap.height;

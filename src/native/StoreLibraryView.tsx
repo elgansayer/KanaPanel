@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { MoreHorizontal, Plus, Trash2 } from 'lucide-react';
+import { MoreHorizontal, Plus, Search, Trash2 } from 'lucide-react';
 import { ComicDetails } from '../components/ComicDetails';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { ComicFilter, ComicsPage, FreeComics, useComicFilter } from '../components/ComicFilter';
@@ -10,6 +10,8 @@ import { cleanLanguage, JAPANESE, titleLanguage } from '../utils/languages';
 import { languageLabel } from '../i18n/languageNames';
 import { DEVICE_PREFIX, resolveMediaUrl } from './devicePaths';
 import { plural, t } from '../i18n/messages';
+import { searchDeviceComicText, type DeviceTextSearchMatch } from './comicStore';
+import { textDirection } from '../utils/languages';
 
 interface StoreLibraryViewProps {
   signedOut: boolean;
@@ -22,6 +24,7 @@ interface StoreLibraryViewProps {
   onAddComic: () => void;
   onEditSeries: (series: SeriesEntry) => Promise<void>;
   onSelectSeries: (slug: string) => void;
+  onSelectTextMatch: (seriesSlug: string, chapterId: string, panelId: string) => void;
   onDeleteComic: (slug: string) => Promise<void>;
 }
 
@@ -36,9 +39,13 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   onAddComic,
   onEditSeries,
   onSelectSeries,
+  onSelectTextMatch,
   onDeleteComic,
 }) => {
   const [error, setError] = useState<string | null>(null);
+  const [textQuery, setTextQuery] = useState('');
+  const [textMatches, setTextMatches] = useState<DeviceTextSearchMatch[]>([]);
+  const [searchingText, setSearchingText] = useState(false);
   const [detailsSlug, setDetailsSlug] = useState<string | null>(null);
   const detailed = seriesList.find((s) => s.series_slug === detailsSlug);
   const filter = useComicFilter(seriesList, readerLanguage, activeSeriesSlug, profileId);
@@ -52,6 +59,24 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
       await onDeleteComic(slug);
     } catch {
       setError(t('The comic could not be deleted. Please try again.'));
+    }
+  };
+
+  const searchText = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const query = textQuery.trim();
+    if (!query) {
+      setTextMatches([]);
+      return;
+    }
+    setSearchingText(true);
+    try {
+      setTextMatches(await searchDeviceComicText(profileId, query));
+    } catch {
+      setError(t('Saved comic text could not be searched.'));
+      setTextMatches([]);
+    } finally {
+      setSearchingText(false);
     }
   };
 
@@ -160,6 +185,30 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
       )}
 
       <ComicFilter filter={filter} />
+
+      <section className="rounded-2xl border p-4 space-y-3" aria-labelledby="local-comic-text-search" data-testid="local-comic-text-search" style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}>
+        <h2 id="local-comic-text-search" className="font-semibold">{t('Search text in saved comics')}</h2>
+        <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>{t('Search stays on this device and includes original text, translations and reader corrections.')}</p>
+        <form onSubmit={(event) => void searchText(event)} className="flex flex-wrap gap-2">
+          <label className="sr-only" htmlFor="saved-comic-text-query">{t('Search saved comic text')}</label>
+          <input id="saved-comic-text-query" type="search" value={textQuery} onChange={(event) => setTextQuery(event.target.value)} className="min-w-0 flex-1 min-h-12 rounded-xl border px-3" style={{ backgroundColor: 'var(--reader-bg)', borderColor: 'var(--reader-border)', color: 'var(--reader-text)' }} />
+          <button type="submit" disabled={searchingText || !textQuery.trim()} className="button min-h-12" aria-label={searchingText ? t('Searching saved comics') : t('Search saved comic text')}>
+            <Search aria-hidden="true" />{searchingText ? t('Searching…') : t('Search')}
+          </button>
+        </form>
+        {textMatches.length > 0 ? (
+          <ol className="space-y-2" aria-label={t('Matching comic lines')}>
+            {textMatches.map((match, index) => (
+              <li key={`${match.seriesSlug}-${match.chapterId}-${match.panelId}-${index}`}>
+                <button type="button" onClick={() => onSelectTextMatch(match.seriesSlug, match.chapterId, match.panelId)} className="w-full rounded-xl border p-3 text-start space-y-1" style={{ borderColor: 'var(--reader-border)', color: 'var(--reader-text)' }}>
+                  <span className="block text-sm font-semibold">{match.seriesTitle} · {match.chapterTitle} · {t('Page {pageNumber}', { pageNumber: match.panelNumber })}</span>
+                  <span lang={match.language} dir={textDirection(match.language)} className="block break-words">{match.text}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        ) : textQuery && !searchingText ? <p role="status">{t('No matching text in saved comics.')}</p> : null}
+      </section>
 
       {!filter.active && mine.length === 0 && (
         <p className="text-lg leading-relaxed">

@@ -4957,6 +4957,17 @@ export default function App() {
                 progressBySeries={progressBySeries}
                 onAddComic={() => openUploadModal()}
                 onSelectSeries={handleSelectSeries}
+                onSelectTextMatch={(seriesSlug, chapterId, panelId) => {
+                  stopSpeech();
+                  pendingScrollRestoreRef.current = null;
+                  pendingChapterRestoreRef.current = null;
+                  pendingBookmarkTargetRef.current = { seriesSlug, chapterId, panelId };
+                  setComicViewMode('stream');
+                  setActiveView('reader');
+                  setActiveSeriesSlug(seriesSlug);
+                  setCurrentChapterId(chapterId);
+                  window.scrollTo({ top: 0, behavior: 'auto' });
+                }}
                 onEditSeries={handleEditSeries}
                 onDeleteComic={handleDeleteComic}
               />
