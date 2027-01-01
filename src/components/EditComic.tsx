@@ -22,6 +22,8 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
   const [position, setPosition] = useState(String(series.collection_order || ''));
   const [tags, setTags] = useState(() => cleanTags(series.tags));
   const [newTag, setNewTag] = useState('');
+  const [renamingTag, setRenamingTag] = useState('');
+  const [renamedTag, setRenamedTag] = useState('');
   const customLimitReached = tags.filter((tag) => tag.startsWith('custom:')).length >= MAX_CUSTOM_COMIC_TAGS;
   const customLimitId = useId();
   const suggestions = cleanTags(series.tag_suggestions).filter((code) =>
@@ -58,16 +60,24 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
   const tagOptions = (codes: readonly string[]) => (
     <div className="flex flex-wrap gap-2">
       {codes.map((code) => (
-        <label key={code} className="button min-w-0 max-w-full cursor-pointer text-start wrap-anywhere">
-          <input
-            type="checkbox"
-            value={code}
-            checked={tags.includes(code)}
-            onChange={(event) => setTags(event.target.checked ? [...tags, code] : tags.filter((tag) => tag !== code))}
-            className="size-5 shrink-0 accent-[var(--reader-accent)]"
-          />
-          {tagLabel(code)}
-        </label>
+        <div key={code} className="flex flex-wrap gap-1 min-w-0 max-w-full">
+          <label className="button min-w-0 max-w-full cursor-pointer text-start wrap-anywhere">
+            <input
+              type="checkbox"
+              value={code}
+              checked={tags.includes(code)}
+              onChange={(event) => setTags(event.target.checked ? [...tags, code] : tags.filter((tag) => tag !== code))}
+              className="size-5 shrink-0 accent-[var(--reader-accent)]"
+            />
+            {tagLabel(code)}
+          </label>
+          {code.startsWith('custom:') && tags.includes(code) && (
+            <button type="button" className="button min-w-0 max-w-full text-start wrap-anywhere" onClick={() => {
+              setRenamingTag(code);
+              setRenamedTag(tagLabel(code));
+            }}>{t('Rename tag {tag}', { tag: tagLabel(code) })}</button>
+          )}
+        </div>
       ))}
     </div>
   );
@@ -119,6 +129,22 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
             {tagOptions([...new Set([
               ...COMIC_TAGS, ...tags, ...cleanTags(series.removed_tags).filter((code) => code.startsWith('language:')),
             ])].filter((code) => !suggestions.includes(code)))}
+            {renamingTag && tags.includes(renamingTag) && (
+              <div className="flex flex-wrap items-end gap-2 mt-3">
+                <label className="min-w-0 flex-1">
+                  {t('New tag name')}
+                  <input autoFocus className={input} maxLength={48} value={renamedTag} dir="auto"
+                    onChange={(event) => setRenamedTag(event.target.value)} />
+                </label>
+                <button type="button" className="button" disabled={!customTag(renamedTag)} onClick={() => {
+                  const tag = customTag(renamedTag);
+                  if (!tag) return;
+                  setTags((current) => cleanTags(current.map((code) => code === renamingTag ? tag : code)));
+                  setRenamingTag('');
+                }}>{t('Done')}</button>
+                <button type="button" className="button" onClick={() => setRenamingTag('')}>{t('Cancel')}</button>
+              </div>
+            )}
             <label className="block mt-3">
               {t('Add a custom tag')}
               <span className="flex gap-2">

@@ -17,6 +17,7 @@ import { AddComicBar } from './AddComicBar';
 import { ComicDetails } from './ComicDetails';
 import { LibraryDiscovery } from './LibraryDiscovery';
 import { GalleryReadingGuide } from './GalleryReadingGuide';
+import { RetagLibraryButton } from './RetagLibraryButton';
 import { ComicFilter, ComicsPage, FreeComics, useComicFilter } from './ComicFilter';
 import { plural, t } from '../i18n/messages';
 import { rich } from '../i18n/rich';
@@ -34,6 +35,7 @@ interface MangaGalleryViewProps {
   savedItems: readonly LanguageIslandItem[];
   scrapeJobs: Record<string, ScrapeJobStatus>;
   onEditSeries: (series: SeriesEntry) => Promise<void>;
+  onLoadPrivateDetails: (series: SeriesEntry) => Promise<SeriesEntry>;
   onSelectSeries: (seriesSlug: string) => void;
   onReadFromLink: (url: string, englishTitle: string) => Promise<void>;
   onDeleteOwnSeries: (series: SeriesEntry) => Promise<void>;
@@ -73,6 +75,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   savedItems,
   scrapeJobs,
   onEditSeries,
+  onLoadPrivateDetails,
   onSelectSeries,
   onReadFromLink,
   onDeleteOwnSeries,
@@ -93,8 +96,6 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   const pageKey = JSON.stringify([filter.words, filter.languages, filter.tags, filter.collection]);
   const [detailsSlug, setDetailsSlug] = useState<string | null>(null);
   const [guideSlug, setGuideSlug] = useState<string | null>(null);
-  const [retagging, setRetagging] = useState(false);
-  const [retagStatus, setRetagStatus] = useState('');
   const detailed = seriesList.find((s) => s.series_slug === detailsSlug) ?? null;
   const guided = seriesList.find((s) => s.series_slug === guideSlug && s.is_gallery) ?? null;
 
@@ -260,20 +261,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
         onSelect={openComic}
       />}
 
-      {onRetag && seriesList.length > 0 && <div className="space-y-1">
-        <button type="button" className="button" data-testid="retag-library" disabled={retagging} aria-busy={retagging}
-          onClick={() => {
-            if (retagging) return;
-            setRetagging(true);
-            setRetagStatus(t('Updating tags...'));
-            void onRetag().then(() => setRetagStatus(t('Tags updated')))
-              .catch(() => setRetagStatus(t('The tags could not be updated. Please try again.')))
-              .finally(() => setRetagging(false));
-          }}>
-          {retagging ? t('Updating tags...') : t('Update tags in my library')}
-        </button>
-        <p role="status" className="text-sm" aria-live="polite">{retagStatus}</p>
-      </div>}
+      {onRetag && <RetagLibraryButton update={onRetag} />}
 
       {(others.length > 0 || hasMoreCloudSeries) && (
         <section aria-labelledby="my-comics-heading" className="space-y-3">
@@ -318,6 +306,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
           seriesList={availableComics}
           profileId={profileId}
           onEditSeries={onEditSeries}
+          onLoadPrivateDetails={onLoadPrivateDetails}
           findingChapters={scrapeJobs[detailed.series_slug]?.status === 'running'}
           onClose={() => setDetailsSlug(null)}
           onSelectSeries={openComic}

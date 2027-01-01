@@ -15,6 +15,7 @@ interface ComicDetailsProps {
   findingChapters: boolean;
   profileId: string;
   onEditSeries: (series: SeriesEntry) => Promise<void>;
+  onLoadPrivateDetails?: (series: SeriesEntry) => Promise<SeriesEntry>;
   seriesList: SeriesEntry[];
   onClose: () => void;
   onSelectSeries: (series: SeriesEntry) => void;
@@ -31,6 +32,7 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
   series,
   findingChapters,
   onEditSeries,
+  onLoadPrivateDetails,
   seriesList,
   profileId,
   onClose,
@@ -40,12 +42,14 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
   onDelete,
   onReport,
 }) => {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<SeriesEntry | null>(null);
+  const [loadingEdit, setLoadingEdit] = useState(false);
   const canEdit = (comic: SeriesEntry) =>
     !comic.is_gallery && comic.source_type !== 'bundled' && (!comic.is_community || comic.created_by_uid === profileId);
   const editable = canEdit(series);
-  const tags = comicTags(series);
-  const similar = similarComics(series, seriesList);
+  const pendingOwnerTags = editable && series.is_community && onLoadPrivateDetails && series.tag_suggestions === undefined;
+  const tags = pendingOwnerTags ? [] : comicTags(series);
+  const similar = pendingOwnerTags ? [] : similarComics(series, seriesList);
   const collection = collectionName(series);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -61,6 +65,19 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
       <span className="min-w-0">{label}</span>
     </button>
   );
+
+  const edit = async () => {
+    if (loadingEdit) return;
+    setLoadingEdit(true);
+    setError(null);
+    try {
+      setEditing(onLoadPrivateDetails ? await onLoadPrivateDetails(series) : series);
+    } catch {
+      setError(t('Please try again later.'));
+    } finally {
+      setLoadingEdit(false);
+    }
+  };
 
   const remove = async () => {
     if (!onDelete) return;
@@ -128,7 +145,7 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
         </ul>
       )}
       <div className="space-y-2">
-        {editable && !confirming && action(Pencil, t('Edit comic'), 'edit-comic-btn', () => setEditing(true))}
+        {editable && !confirming && action(Pencil, loadingEdit ? t('Loading...') : t('Edit comic'), 'edit-comic-btn', () => void edit(), loadingEdit)}
         {originalUrl && (
           <a
             href={originalUrl}
@@ -229,8 +246,8 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
       )}
       {editing && editable && (
         <EditComic
-          series={series}
-          onClose={() => setEditing(false)}
+          series={editing}
+          onClose={() => setEditing(null)}
           onSave={onEditSeries}
           collections={[...new Set(seriesList.flatMap((s) => s.collection && canEdit(s) ? [s.collection] : []))]}
         />

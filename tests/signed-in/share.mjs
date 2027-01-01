@@ -13,6 +13,7 @@ const database = `projects/${projectId}/databases/${firestoreDatabaseId}`;
 const documents = `http://127.0.0.1:8085/v1/${database}/documents`;
 const sharedTitle = 'Shared School Cat';
 const customLabel = 'مدرستي';
+const renamedLabel = 'حصتي';
 const step = (text) => console.log(`ok - ${text}`);
 
 fs.mkdirSync('data/processed', { recursive: true });
@@ -204,6 +205,23 @@ try {
   const restoredForm = restored.getByTestId('edit-comic');
   assert.equal(await restoredForm.getByLabel('School', { exact: true }).isChecked(), false, 'the account remembers the removed tag after retagging');
   assert.equal(await restoredForm.getByLabel(customLabel, { exact: true }).isChecked(), true, 'the account restores the owner’s custom tag on a new device');
+  await comics(restored);
+  await restored.getByTestId('comic-tag-picker').selectOption('custom:' + customLabel);
+  await restored.getByLabel('Name this smart collection').fill('School finds');
+  await restored.getByTestId('save-smart-collection').click();
+  await more(restored, sharedTitle + ' edited').click();
+  await restored.getByTestId('edit-comic-btn').click();
+  await restoredForm.getByRole('button', { name: 'Rename tag ' + customLabel }).click();
+  await restoredForm.getByLabel('New tag name').fill(renamedLabel);
+  await restoredForm.getByRole('button', { name: 'Done', exact: true }).click();
+  assert.equal(await restoredForm.getByLabel(renamedLabel, { exact: true }).isChecked(), true);
+  assert.equal(await restoredForm.getByLabel(customLabel, { exact: true }).count(), 0);
+  await restoredForm.getByRole('button', { name: 'Save', exact: true }).click();
+  await restoredForm.waitFor({ state: 'detached' });
+  await comics(restored);
+  await restored.getByTestId('smart-collection-picker').selectOption({ label: 'School finds' });
+  await restored.getByText('No comics found.', { exact: true }).waitFor();
+  step('renaming a saved custom tag updates membership in a smart collection');
 
   await comics(other);
   await more(other, sharedTitle + ' edited').waitFor();
@@ -214,7 +232,7 @@ try {
   await other.getByText('A very sleepy cat').waitFor();
   assert.equal(await other.getByTestId('edit-comic-btn').count(), 0);
   assert.equal(await other.getByText('Private Cat edited').count(), 0);
-  assert.equal(await other.getByText(customLabel, { exact: true }).count(), 0);
+  assert.equal(await other.getByText(renamedLabel, { exact: true }).count(), 0);
   const publicComic = await fetch(`${documents}/communitySeries/${sharedId}`, { headers: { authorization: otherAuth.authorization } });
   assert.equal(publicComic.status, 200);
   const { fields } = await publicComic.json();
@@ -222,12 +240,12 @@ try {
     assert.equal(Object.hasOwn(fields, key), false, `the public document omits ${key}`);
   }
   assert.ok(fields.tags.arrayValue.values.some((entry) => entry.stringValue === 'cats'));
-  assert.ok(!fields.tags.arrayValue.values.some((entry) => ['school', `custom:${customLabel}`].includes(entry.stringValue)));
+  assert.ok(!fields.tags.arrayValue.values.some((entry) => ['school', `custom:${renamedLabel}`].includes(entry.stringValue)));
   const privateComicUrl = `${documents}/users/${writerAuth.uid}/series/shared-cat`;
   const ownComic = await fetch(privateComicUrl, { headers: { authorization: writerAuth.authorization } });
   assert.equal(ownComic.status, 200, 'the owner can read the private document');
   const ownFields = (await ownComic.json()).fields;
-  assert.ok(ownFields.customTags.arrayValue.values.some((entry) => entry.stringValue === customLabel));
+  assert.deepEqual(ownFields.customTags.arrayValue.values.map((entry) => entry.stringValue), [renamedLabel]);
   assert.ok(ownFields.tagCorrections.arrayValue.values.some((entry) => entry.stringValue === 'school'));
   const forbidden = await fetch(privateComicUrl, { headers: { authorization: otherAuth.authorization } });
   assert.equal(forbidden.status, 403, 'another reader cannot download the private metadata');

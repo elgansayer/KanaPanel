@@ -194,6 +194,7 @@ export async function editComicDetails(uid: string, series: SeriesEntry) {
     const [personal, shared] = await Promise.all([transaction.get(privateRef), transaction.get(publicRef)]);
     const hasShare = shared?.exists() && shared.data().ownerId === uid && shared.data().seriesSlug === slug;
     if (series.is_community ? !hasShare : !personal.exists()) throw new Error('Missing submission');
+    if (!personal.exists() && 'customTags' in fields && fields.customTags.length) throw new Error('Missing submission');
     if (personal.exists()) transaction.update(privateRef, { ...fields, tagSuggestions: publicTagCodes(series.tag_suggestions) });
     if (hasShare) transaction.update(publicRef, {
       ...listingFields(series, false),
@@ -234,7 +235,7 @@ export async function retagAccountComic(
   });
 }
 
-function mapUserSeriesDoc(d: QueryDocumentSnapshot<DocumentData>): SeriesEntry {
+function mapUserSeriesDoc(d: { id: string; data: () => DocumentData }): SeriesEntry {
   const data = d.data();
   return {
     ...comicDetails(data),
@@ -926,6 +927,12 @@ export async function deleteCloudBookmark(uid: string, id: string): Promise<void
 }
 
 // --- 5. Private User Series, Lightweight Paginated Chapters & On-Demand Chapter Panels ---
+
+/** Load the owner's private fields even if this comic is past the first page of their library. */
+export async function loadOwnComicDetails(uid: string, slug: string): Promise<SeriesEntry | undefined> {
+  const record = await getDoc(doc(db, 'users', uid, 'series', slug));
+  return record.exists() ? mapUserSeriesDoc(record) : undefined;
+}
 
 export async function loadUserSeriesPage(
   uid: string,

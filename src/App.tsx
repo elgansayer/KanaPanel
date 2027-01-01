@@ -66,6 +66,7 @@ import {
   loadUserProgressPage,
   watchUserChapters,
   loadUserSeriesPage,
+  loadOwnComicDetails,
   publishCommunitySeriesAndChaptersAtomic,
   publishUserSeriesAndChaptersAtomic,
   resetFirestoreClientCache,
@@ -168,7 +169,7 @@ import {
   type SavedComic,
 } from './native/comicStore';
 import { ProgressQueue } from './utils/progressQueue';
-import { cleanTags, inferTags, mergeInferredTagFields, uploadHints } from './utils/comicTags';
+import { cleanTags, inferTags, mergeInferredTagFields, publicTagCodes, uploadHints } from './utils/comicTags';
 import { VOCABULARY_STORAGE_KEY } from './utils/libraryDiscovery';
 import { SMART_COLLECTIONS_KEY } from './utils/smartCollections';
 import { backgroundUploadTagging, type PreparedUploadTagging } from './utils/uploadTagging';
@@ -1030,11 +1031,9 @@ export default function App() {
       map.set(s.series_slug, {
         ...s,
         is_community: true,
-        ...(privateCopy && {
-          tags: privateCopy.tags ?? s.tags,
-          tag_suggestions: privateCopy.tag_suggestions,
-          removed_tags: privateCopy.removed_tags,
-        }),
+        tags: privateCopy?.tags ?? (s.tags && publicTagCodes(s.tags)),
+        tag_suggestions: privateCopy?.tag_suggestions,
+        removed_tags: privateCopy?.removed_tags,
       });
     }
     for (const s of cloudSeries) {
@@ -3985,6 +3984,23 @@ export default function App() {
     [activeProfileId, user, profileReady, cloudSeries, customSeries, progressBySeries, localProgressMap, placeFromAccount, observeCloudProgress]
   );
 
+  const handleLoadPrivateComicDetails = useCallback(async (series: SeriesEntry): Promise<SeriesEntry> => {
+    if (!series.is_community || !series.account_slug || !user || series.created_by_uid !== user.uid) return series;
+    if (user.uid !== activeProfileId) throw new Error('Account unavailable');
+    const personal = await loadOwnComicDetails(user.uid, series.account_slug);
+    if (hydratedProfileIdRef.current !== activeProfileId) throw new Error('Account unavailable');
+    if (!personal) return series;
+    setCloudSeries((items) => items.some((item) => item.series_slug === personal.series_slug)
+      ? items.map((item) => item.series_slug === personal.series_slug ? personal : item)
+      : [...items, personal]);
+    return {
+      ...series,
+      tags: personal.tags,
+      tag_suggestions: personal.tag_suggestions,
+      removed_tags: personal.removed_tags,
+    };
+  }, [user, activeProfileId]);
+
   const handleEditSeries = async (edited: SeriesEntry) => {
     const current = allSeries.find((s) => s.series_slug === edited.series_slug);
     if (!current || current.is_gallery || current.source_type === 'bundled' ||
@@ -4008,7 +4024,7 @@ export default function App() {
     } else if (!local) {
       throw new Error('Missing submission');
     }
-    const update = (items: SeriesEntry[]) => items.map((s) => {
+    const update = (items: SeriesEntry[], publicOnly = false) => items.map((s) => {
       if (s.is_community ? s.created_by_uid !== activeProfileId || s.account_slug !== slug : s.series_slug !== slug) return s;
       return {
         ...s,
@@ -4020,9 +4036,9 @@ export default function App() {
         description: details.description,
         collection: details.collection,
         collection_order: details.collection_order,
-        tags: details.tags,
-        removed_tags: details.removed_tags,
-        tag_suggestions: details.tag_suggestions,
+        tags: publicOnly ? publicTagCodes(details.tags) : details.tags,
+        removed_tags: publicOnly ? undefined : details.removed_tags,
+        tag_suggestions: publicOnly ? undefined : details.tag_suggestions,
       };
     });
     if (local) {
@@ -4034,7 +4050,7 @@ export default function App() {
     }
     if (account) {
       setCloudSeries(update);
-      setCommunitySeries(update);
+      setCommunitySeries((items) => update(items, true));
     }
   };
 
@@ -5081,6 +5097,7 @@ export default function App() {
               onSelectSeries={handleSelectSeries}
               onReadFromLink={handleReadFromLink}
               onEditSeries={handleEditSeries}
+              onLoadPrivateDetails={handleLoadPrivateComicDetails}
               onDeleteOwnSeries={handleDeleteOwnSeries}
               onAutoScrapeSeries={handleAutoScrapeSeries}
               onOpenUploadModal={() => openUploadModal()}

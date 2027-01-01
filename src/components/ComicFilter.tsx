@@ -89,12 +89,14 @@ export function useComicFilter(
     const next = [...profileSmartCollections, item];
     setSmartCollections(next);
     writeSmartCollections(window.localStorage, profileId, next);
+    setWords('');
+    setCollection('');
     setSmartCollectionId(item.id);
   };
   const selectSmartCollection = (id: string) => {
     setSmartCollectionId(id);
     const item = profileSmartCollections.find((entry) => entry.id === id);
-    if (item) { setTags(item.tags); setLanguages(item.languages); setCollection(''); }
+    if (item) { setTags(item.tags); setLanguages(item.languages); setWords(''); setCollection(''); }
     else { setTags([]); setLanguages([]); }
   };
   const deleteSmartCollection = (id: string) => {
