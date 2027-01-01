@@ -84,6 +84,30 @@ async function upload(page, file, account) {
   await page.getByTestId('upload-pipeline-modal').waitFor({ state: 'detached' });
 }
 
+async function interruptFirstDraftDeletion(page) {
+  const saved = await page.evaluate(async () => {
+    const { auth } = await import('/src/firebase.ts');
+    const { createImportDraftStore } = await import('/src/utils/importDrafts.ts');
+    return createImportDraftStore(auth.currentUser.uid).save({
+      id: 1, operationToken: '8'.repeat(32), uploadSlug: 'draft-clear-probe',
+      kind: 'pages', name: 'Unfinished import', state: 'ready', ai: false, selected: true,
+    }, [new File(['unfinished page'], 'pending.webp', { type: 'image/webp' })]);
+  });
+  assert.equal(saved, true, 'the account has a local draft and file to delete');
+  await page.goto(`${site}/app/comics`);
+  await page.getByTestId('account-btn').waitFor();
+  await page.evaluate(() => {
+    const open = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (name, ...options) {
+      if (name === 'kanapanel-import-queue-v1') {
+        IDBFactory.prototype.open = open;
+        throw new DOMException('Injected import storage interruption', 'UnknownError');
+      }
+      return open.call(this, name, ...options);
+    };
+  });
+}
+
 try {
   for (let attempt = 0; !(await fetch(`${site}/api/health`).then((response) => response.ok, () => false)); attempt += 1) {
     assert.ok(attempt < 120, log);
@@ -230,9 +254,18 @@ try {
     return [comic.manifest_url, chapterUrl, chapter.panels[0].image_url];
   }, titleOf(7));
   assert.ok(localFiles.every((url) => url.startsWith('/device/')));
+  await interruptFirstDraftDeletion(changed.page);
   await changed.page.getByTestId('account-btn').click();
   await changed.page.getByRole('button', { name: 'Account and privacy' }).click();
   const privacy = changed.page.getByTestId('account-legal-modal');
+  await privacy.getByTestId('clear-local-profile-btn').click();
+  await privacy.getByTestId('clear-local-profile-btn-yes').click();
+  const draftError = 'Saved import files could not be removed. Please try again.';
+  await privacy.getByTestId('clear-local-status').getByText(draftError, { exact: true }).waitFor();
+  assert.equal(await changed.page.evaluate(async (pageUrl) => {
+    const { readBrowserComicFile } = await import('/src/native/browserComicFiles.ts');
+    return (await readBrowserComicFile(pageUrl)).size > 0;
+  }, localFiles[2]), true, 'a failed clear leaves the comic files intact');
   await privacy.getByTestId('clear-local-profile-btn').click();
   await privacy.getByTestId('clear-local-profile-btn-yes').click();
   await privacy.getByTestId('clear-local-status').getByText('This device is cleared.').waitFor();
@@ -244,12 +277,32 @@ try {
     const { auth } = await import('/src/firebase.ts');
     const { findDeviceComics } = await import('/src/native/comicStore.ts');
     const { readBrowserComicFile } = await import('/src/native/browserComicFiles.ts');
+    const { createImportDraftStore } = await import('/src/utils/importDrafts.ts');
     const { series } = await findDeviceComics(auth.currentUser.uid);
+    const drafts = await createImportDraftStore(auth.currentUser.uid).load();
     const filesPresent = await Promise.all(previousUrls.map((url) => readBrowserComicFile(url).then(() => true, () => false)));
-    return { manifestCount: series.length, filesPresent };
+    return { manifestCount: series.length, draftCount: drafts.length, filesPresent };
   }, localFiles);
-  assert.deepEqual(cleared, { manifestCount: 0, filesPresent: [false, false, false] });
+  assert.deepEqual(cleared, { manifestCount: 0, draftCount: 0, filesPresent: [false, false, false] });
   console.log('ok - clearing this browser removes local comics and files across reloads, and keeps the account library');
+
+  await interruptFirstDraftDeletion(changed.page);
+  let remoteDeletes = 0;
+  changed.page.on('request', (request) => {
+    if (request.method() === 'DELETE' && new URL(request.url()).pathname === '/api/uploads') remoteDeletes += 1;
+  });
+  await changed.page.getByTestId('account-btn').click();
+  await changed.page.getByRole('button', { name: 'Account and privacy' }).click();
+  await privacy.getByTestId('start-delete-account-btn').click();
+  await privacy.getByLabel(/^Type DELETE/).fill('DELETE');
+  await privacy.getByTestId('confirm-delete-account-btn').click();
+  await privacy.getByRole('alert').getByText(draftError, { exact: true }).waitFor();
+  assert.equal(remoteDeletes, 0, 'failed local draft deletion never starts remote deletion');
+  assert.equal(await changed.page.getByTestId('account-btn').count(), 1);
+  await privacy.getByTestId('confirm-delete-account-btn').click();
+  await changed.page.getByText('Your account and its data have been deleted.').waitFor();
+  assert.equal(remoteDeletes, 1, 'retry starts cloud deletion only after the import files are removed');
+  console.log('ok - temporary draft storage failures leave files and the account intact, and a retry clears them');
 
 } catch (error) {
   console.error(log);

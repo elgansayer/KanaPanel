@@ -4281,6 +4281,14 @@ export default function App() {
     setAccountLegalModalState({ open: true, tab });
   }, []);
 
+  const clearProfileImportFiles = useCallback(async (owner: string) => {
+    try {
+      await clearImportDrafts(owner);
+    } catch {
+      throw new Error(t('Saved import files could not be removed. Please try again.'));
+    }
+  }, []);
+
   const handleClearLocalProfileData = useCallback(async () => {
     const profileToClear = activeProfileId;
     const uid = user?.uid ?? null;
@@ -4289,11 +4297,12 @@ export default function App() {
       throw new Error(t('This device could not be cleared. Try again.'));
     }
     setIsUploadModalOpen(false);
+    await clearProfileImportFiles(uid ?? GUEST_PROFILE_ID);
+    assertFirebaseAccount(uid);
     clearProfileStorage(window.localStorage, profileToClear, PROFILE_STORAGE_KEYS);
     forgetAllUnsavedConversions(profileToClear);
     clearOwnKeys();
     clearMakers();
-    await clearImportDrafts(user?.uid ?? GUEST_PROFILE_ID).catch(() => {});
     await clearProfileCaches(profileToClear);
     await deleteProfileComics(profileToClear);
     if (hydratedProfileIdRef.current !== profileToClear || (auth.currentUser?.uid ?? null) !== uid) return;
@@ -4305,7 +4314,7 @@ export default function App() {
       setSettings({ ...DEFAULT_SETTINGS });
       setLocalProgressMap({});
     }
-  }, [activeProfileId, user]);
+  }, [activeProfileId, user, clearProfileImportFiles]);
 
   const handleDeleteAccountAndCloudData = useCallback(async () => {
     if (!user) return;
@@ -4316,11 +4325,14 @@ export default function App() {
     } catch {
       throw new Error('Google could not confirm that it is you. Nothing was deleted. Please try again.');
     }
-    // A reading place that still waits to be saved would come back after the deletion
-    progressQueue.current.reset();
     setIsUploadModalOpen(false);
     assertFirebaseAccount(uid);
-    // 2. Delete uploaded comics and all user-owned Firestore documents while still authenticated
+    // 2. Confirm the private import files can be cleared before deleting the account's data.
+    await clearProfileImportFiles(uid);
+    assertFirebaseAccount(uid);
+    // A reading place that still waits to be saved would come back after the deletion
+    progressQueue.current.reset();
+    // 3. Delete uploaded comics and all user-owned Firestore documents while still authenticated
     try {
       await deleteAllUploadedComicFiles();
       assertFirebaseAccount(uid);
@@ -4329,12 +4341,11 @@ export default function App() {
       console.error('Account deletion stopped:', err);
       throw new Error('Some of your data could not be deleted, so your account is still there. Check your connection and try again.');
     }
-    // 3. Wipe all device-local profile storage & IndexedDB caches for this UID
+    // 4. Wipe the remaining device-local profile storage and caches for this UID.
     clearProfileStorage(window.localStorage, uid, PROFILE_STORAGE_KEYS);
-    await clearImportDrafts(uid).catch(() => {});
     await clearProfileCaches(uid);
     await deleteProfileComics(uid);
-    // 4. Permanently delete the Firebase Auth account
+    // 5. Permanently delete the Firebase Auth account
     assertFirebaseAccount(uid);
     if (!STORE_BUILD) window.sessionStorage.setItem(ACCOUNT_DELETED_KEY, '1');
     try {
@@ -4343,10 +4354,10 @@ export default function App() {
       window.sessionStorage.removeItem(ACCOUNT_DELETED_KEY);
       throw err;
     }
-    // 5. Switch active profile cleanly to Guest
+    // 6. Switch active profile cleanly to Guest
     setLastActiveProfileId(window.localStorage, GUEST_PROFILE_ID);
     if (STORE_BUILD) setActionNotice({ message: t('Your account and its data have been deleted.') });
-  }, [user]);
+  }, [user, clearProfileImportFiles]);
 
   const handleDeleteOwnSeries = useCallback(
     async (series: SeriesEntry) => {

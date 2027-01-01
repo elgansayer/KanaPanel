@@ -33,7 +33,7 @@ let database: Promise<IDBDatabase> | undefined;
 
 function openDatabase() {
   if (database) return database;
-  database = new Promise<IDBDatabase>((resolve, reject) => {
+  const opening = new Promise<IDBDatabase>((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
       reject(new Error('IndexedDB unavailable'));
       return;
@@ -48,11 +48,27 @@ function openDatabase() {
     open.onerror = () => reject(open.error);
     open.onblocked = () => reject(new Error('Import storage unavailable'));
     open.onsuccess = () => {
-      open.result.onversionchange = () => open.result.close();
-      resolve(open.result);
+      const db = open.result;
+      if (database !== opening) {
+        db.close();
+        return;
+      }
+      const reset = () => {
+        if (database === opening) database = undefined;
+      };
+      db.onclose = reset;
+      db.onversionchange = () => {
+        reset();
+        db.close();
+      };
+      resolve(db);
     };
   });
-  return database;
+  database = opening;
+  void opening.catch(() => {
+    if (database === opening) database = undefined;
+  });
+  return opening;
 }
 
 function request<T>(req: IDBRequest<T>): Promise<T> {
