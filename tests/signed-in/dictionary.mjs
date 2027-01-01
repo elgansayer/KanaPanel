@@ -1,4 +1,4 @@
-// Signed-in dictionary download, contextual lookup, offline storage and saved attribution.
+// Signed-in dictionary management, contextual lookup, offline storage and saved attribution.
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -76,6 +76,7 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 150));
   }
 
+  assert.equal((await fetch(`${site}/api/dictionaries`)).status, 401);
   assert.equal((await fetch(`${site}/api/dictionaries/ja`)).status, 401);
   browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' });
   const context = await browser.newContext({ locale: 'en-GB' });
@@ -84,17 +85,47 @@ try {
   await page.goto(`${site}/app`);
   await page.getByTestId('gate-sign-in').click();
   await page.getByTestId('account-btn').waitFor();
+  await page.getByTestId('improve-no').click();
+
+  const catalog = await page.evaluate(async () => {
+    const { getFirebaseAuthHeaders } = await import('/src/firebase.ts');
+    const headers = await getFirebaseAuthHeaders();
+    const response = await fetch('/api/dictionaries', { headers });
+    return { status: response.status, packs: await response.json() };
+  });
+  assert.equal(catalog.status, 200);
+  assert.deepEqual(catalog.packs.map(({ source, target }) => `${source}:${target}`).sort(),
+    [...rows.map(({ lang_code }) => `${lang_code}:en`), 'ja:fr'].sort());
+
+  const options = page.getByTestId('options-window');
+  const openDictionaries = async () => {
+    await page.getByRole('button', { name: 'Options', exact: true }).first().click();
+    await options.getByTestId('options-dictionaries').click();
+  };
+  const closeOptions = async () => {
+    await options.getByRole('button', { name: 'Close', exact: true }).click();
+    await options.waitFor({ state: 'detached' });
+  };
+  await openDictionaries();
+  const choice = options.getByTestId('dictionary-download-choice');
+  await choice.selectOption('ja');
+  await options.getByTestId('dictionary-download').click();
+  await options.getByTestId('dictionary-remove-ja').waitFor();
+  await choice.selectOption('localized/fr/ja');
+  await options.getByTestId('dictionary-download').click();
+  await options.getByTestId('dictionary-remove-localized/fr/ja').waitFor();
+  await closeOptions();
+  console.log('ok - signed-in Options lists and downloads English and French dictionary packs');
 
   const online = await page.evaluate(async () => {
     const { getFirebaseAuthHeaders } = await import('/src/firebase.ts');
-    const { installDictionary, installedDictionary } = await import('/src/utils/dictionaryClient.ts');
+    const { installedDictionary } = await import('/src/utils/dictionaryClient.ts');
     const headers = await getFirebaseAuthHeaders();
     const response = await fetch('/api/translate/word', {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json' },
       body: JSON.stringify({ word: 'こま', written: '独楽', source: 'ja', target: 'en' }),
     });
-    await installDictionary('ja');
     return {
       definition: await response.json(),
       cached: response.headers.get('X-Cache'),
@@ -142,7 +173,6 @@ try {
 
   const localized = await page.evaluate(async () => {
     const { getFirebaseAuthHeaders } = await import('/src/firebase.ts');
-    const { installDictionary } = await import('/src/utils/dictionaryClient.ts');
     const headers = await getFirebaseAuthHeaders();
     const quota = async () => (await (await fetch('/api/upload/quota', { headers })).json()).quota;
     const before = await quota();
@@ -151,7 +181,6 @@ try {
       headers: { ...headers, 'Content-Type': 'application/json' },
       body: JSON.stringify({ word: 'こま', written: '独楽', source: 'ja', target: 'fr' }),
     });
-    await installDictionary('ja', 'fr');
     return {
       definition: await response.json(), cache: response.headers.get('X-Cache'),
       before, after: await quota(),
@@ -235,19 +264,31 @@ try {
     const french = await dictionary.lookupDownloadedDictionary('こま', '独楽', 'ja', 'fr');
     const missing = await dictionary.lookupDownloadedDictionary('こま', '独楽', 'ja', 'de');
     const other = await dictionary.lookupDownloadedDictionary('こま', '駒', 'ja', 'en');
-    await dictionary.removeDictionary('ja');
-    const after = await dictionary.lookupDownloadedDictionary('こま', '独楽', 'ja', 'en');
-    const frenchAfter = await dictionary.lookupDownloadedDictionary('こま', '独楽', 'ja', 'fr');
-    return { before, other, after, french, missing, frenchAfter };
+    return { before, other, french, missing };
   });
   assert.deepEqual(offline.before, online.definition);
   assert.deepEqual(offline.french, localized.definition);
-  assert.deepEqual(offline.frenchAfter, localized.definition);
   assert.equal(offline.missing, null);
   assert.equal(offline.other, null);
-  assert.equal(offline.after, null);
+
+  await openDictionaries();
+  const removeEnglish = options.getByTestId('dictionary-remove-ja');
+  await removeEnglish.press('Enter');
+  await removeEnglish.waitFor({ state: 'detached' });
+  assert.equal(await options.getByRole('heading', { name: 'Downloaded dictionaries' })
+    .evaluate((heading) => document.activeElement === heading), true);
+  await options.getByTestId('dictionary-remove-localized/fr/ja').waitFor();
+  const afterRemoval = await page.evaluate(async () => {
+    const dictionary = window.dictionaryTest;
+    return {
+      english: await dictionary.lookupDownloadedDictionary('こま', '独楽', 'ja', 'en'),
+      french: await dictionary.lookupDownloadedDictionary('こま', '独楽', 'ja', 'fr'),
+    };
+  });
+  assert.equal(afterRemoval.english, null);
+  assert.deepEqual(afterRemoval.french, localized.definition);
   assert.equal(aiCalls, 2);
-  console.log('ok - all six downloaded packs work across page loads while offline and a pack can be removed');
+  console.log('ok - downloaded packs work across page loads while offline and Options removes only the chosen edition');
 } catch (error) {
   console.error(log);
   throw error;

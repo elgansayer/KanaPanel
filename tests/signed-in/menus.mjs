@@ -415,8 +415,16 @@ async function walk(language) {
 
   await openOptions();
   await look('options');
-  for (const page of ['text', 'colours', 'panels', 'voice', 'improve', 'translation']) {
+  await tab.route('**/api/dictionaries', (route) => route.fulfill({ json: [
+    { source: 'ar', target: 'en' },
+    { source: 'ja', target: 'fr' },
+    { source: 'th', target: 'en' },
+  ] }));
+  for (const page of ['text', 'colours', 'panels', 'voice', 'improve', 'dictionaries', 'translation']) {
     await inWindow(`options-${page}`).click();
+    if (page === 'dictionaries') {
+      await inWindow('dictionary-download-choice').locator('option[value="localized/fr/ja"]').waitFor({ state: 'attached' });
+    }
     await look(`options-${page}`);
     if (page === 'text') {
       const textOptions = tab.getByRole('dialog');
