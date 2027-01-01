@@ -1523,6 +1523,7 @@ try {
   const wholeCard = desktop.getByTestId('gallery-card-whole-page-comic');
   await wholeCard.scrollIntoViewIfNeeded();
   await wholeCard.getByRole('button').first().click();
+  await desktop.getByTestId('reader-mode-stream').click();
   await desktop.getByTestId('panel-stream').waitFor();
   await desktop.locator('article[data-panel-id="whole-page-comic_p4"]').evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
   // Straight after scrolling, the page of the panel in view opens (clicked in place, as the bar is above the page).

@@ -119,12 +119,12 @@ export function ImportQueueList({ queue, duplicateWarnings, onSave, canSave, con
   const pageSize = 20;
   const [consented, setConsented] = useState('');
   const pending = queue.items.filter((item) => item.state === 'queued' || item.state === 'identifying');
-  const ready = queue.items.filter((item) => item.selected && item.state === 'ready');
+  const ready = queue.items.filter((item) => item.selected && item.state === 'ready' && item.backgroundQuote === undefined);
   const saved = queue.items.filter((item) => item.state === 'saved').length;
   const failed = queue.items.filter((item) => item.state === 'failed').length;
   const skipped = queue.items.filter((item) => item.state === 'skipped').length;
   const total = queue.items.length;
-  const selectable = pending.length > 0 || queue.items.some((item) => item.state === 'ready');
+  const selectable = pending.length > 0 || queue.items.some((item) => item.state === 'ready' && item.backgroundQuote === undefined);
   const aiItems = ready.filter((item) => item.ai);
   const newConversions = aiItems.filter((item) => !item.attempted?.includes('ai')).length;
   const aiSelection = aiItems.map((item) => `${item.id}:${Boolean(item.attempted?.includes('ai'))}`).join(',');
@@ -158,8 +158,8 @@ export function ImportQueueList({ queue, duplicateWarnings, onSave, canSave, con
     </div>}
     <ul className="max-h-60 overflow-auto space-y-2">
       {pageItems.map((item) => <li key={item.id} className="flex flex-wrap items-start gap-2 border-b py-2" style={{ borderColor: 'var(--reader-border)' }}>
-        <input type="checkbox" checked={item.selected} className="mt-3 h-5 w-5 shrink-0"
-          disabled={queue.saving || !['ready', 'queued', 'identifying'].includes(item.state)}
+        <input type="checkbox" checked={item.selected && item.backgroundQuote === undefined} className="mt-3 h-5 w-5 shrink-0"
+          disabled={queue.saving || item.backgroundQuote !== undefined || !['ready', 'queued', 'identifying'].includes(item.state)}
           aria-label={t('Select {title}', { title: item.details?.metadata.title || item.name })}
           onChange={(event) => queue.patch(item.id, { selected: event.target.checked })} />
         <div className="min-w-0 flex-1 break-words">

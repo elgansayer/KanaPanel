@@ -34,11 +34,18 @@ async function readGalleryComic(slug) {
   const button = id('comic-' + slug).getByRole('button').first();
   await button.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await phone.tap(page, button);
-  const guideRead = id('gallery-guide-read');
-  await guideRead.waitFor();
-  await fits('the gallery reading guide at 200% text');
-  await phone.tap(page, guideRead);
-  await id('open-chapters-btn').waitFor();
+  const guide = id('gallery-guide-read');
+  const entry = await Promise.any([
+    guide.waitFor({ state: 'visible' }).then(() => 'guide'),
+    id('reader-mode-switch').waitFor({ state: 'visible' }).then(() => 'reader'),
+  ]);
+  if (entry === 'guide') {
+    await fits('the gallery reading guide at 200% text');
+    await phone.tap(page, guide);
+    await id('open-chapters-btn').waitFor();
+  } else if (entry !== 'reader') {
+    throw new Error('The gallery comic opened neither its reading guide nor its first page.');
+  }
   await page.waitForFunction(slug => [...document.images].some(image =>
     image.src.includes('/gallery/' + slug + '/panel_1.webp') && image.naturalWidth > 300), slug);
   await fits('the gallery reader at 200% text');

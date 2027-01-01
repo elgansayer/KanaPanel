@@ -304,6 +304,93 @@ try {
   assert.equal(remoteDeletes, 1, 'retry starts cloud deletion only after the import files are removed');
   console.log('ok - temporary draft storage failures leave files and the account intact, and a retry clears them');
 
+  const originalReader = 'library-delayed-upload';
+  const delayed = await open(originalReader);
+  const uploadFinished = Promise.withResolvers();
+  const allowDelivery = Promise.withResolvers();
+  const responseDelivered = Promise.withResolvers();
+  let uploadCount = 0;
+  await delayed.context.route(`${site}/api/upload/processed`, async (route) => {
+    uploadCount++;
+    try {
+      const request = route.request();
+      const form = await new Request(request.url(), {
+        method: 'POST', headers: request.headers(), body: request.postDataBuffer(),
+      }).formData();
+      const response = await route.fetch();
+      assert.equal(response.status(), 200);
+      uploadFinished.resolve({
+        seriesSlug: form.get('seriesSlug'), operationToken: form.get('operationToken'), kind: 'processed',
+      });
+      await allowDelivery.promise;
+      await route.fulfill({ response }).catch(() => {}); // Signing out may have aborted this response.
+    } catch (error) {
+      uploadFinished.reject(error);
+    } finally {
+      responseDelivered.resolve();
+    }
+  });
+  const account = () => delayed.page.evaluate(async () => {
+    const { auth } = await import('/src/firebase.ts');
+    return { uid: auth.currentUser.uid, token: await auth.currentUser.getIdToken() };
+  });
+  const switchReader = (name) => delayed.page.evaluate(async (reader) => {
+    const { signInWithGoogle, signOutUser } = await import('/src/firebase.ts');
+    await signOutUser();
+    localStorage.setItem('test_reader', reader);
+    await signInWithGoogle();
+  }, name);
+  const original = await account();
+  const openDelayedUpload = async () => {
+    await delayed.page.getByTestId('open-upload-pipeline-btn').click();
+    return delayed.page.getByTestId('upload-pipeline-modal');
+  };
+  const delayedModal = await openDelayedUpload();
+  await delayedModal.getByLabel('Choose comic files').setInputFiles(archive(18));
+  await delayedModal.getByRole('checkbox', { name: /^Save a copy to my account/ }).check();
+  let operation;
+  let timeout;
+  try {
+    [operation] = await Promise.all([
+      Promise.race([uploadFinished.promise, new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error('The comic upload never reached the account')), 30_000);
+      })]),
+      delayedModal.getByTestId('upload-submit-btn').click(),
+    ]);
+    await switchReader(originalReader + '-another');
+    await delayedModal.waitFor({ state: 'detached' });
+  } finally {
+    clearTimeout(timeout);
+    allowDelivery.resolve();
+  }
+  await responseDelivered.promise;
+  const another = await account();
+  assert.notEqual(another.uid, original.uid);
+  const readSaved = ({ uid, token }) => fetch(
+    `http://127.0.0.1:8085/v1/${database}/documents/users/${uid}/series/${operation.seriesSlug}`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  const recover = ({ token }) => fetch(`${site}/api/upload/result`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(operation),
+  });
+  assert.equal((await readSaved(another)).status, 404);
+  assert.equal((await readSaved(original)).status, 404);
+  assert.equal((await recover(another)).status, 404);
+  assert.equal((await recover(original)).status, 200);
+  await switchReader(originalReader);
+  await delayed.page.getByTestId('open-upload-pipeline-btn').waitFor();
+  assert.equal((await account()).uid, original.uid);
+  const recoveredModal = await openDelayedUpload();
+  await recoveredModal.getByText('This import was interrupted. Choose Retry to check for the result.', { exact: true }).waitFor();
+  await recoveredModal.getByRole('button', { name: 'Retry', exact: true }).click();
+  await recoveredModal.getByRole('button', { name: 'Recover this upload', exact: true }).click();
+  await recoveredModal.waitFor({ state: 'detached' });
+  assert.equal((await readSaved(original)).status, 200);
+  assert.equal(uploadCount, 1, 'the original reader recovers the saved upload without sending the comic again');
+  await delayed.context.close();
+  console.log('ok - a saved upload survives an account switch and only the original reader can finish it');
+
 } catch (error) {
   console.error(log);
   for (const context of browser.contexts()) for (const page of context.pages()) {

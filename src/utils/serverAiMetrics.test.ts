@@ -70,3 +70,18 @@ test('only identical ordered translation batches share work and rejected work ca
   assert.deepEqual(await ask(lines), lines);
   assert.equal(requests, 7);
 });
+
+
+test('text-only OCR corrections have separate aggregate cost and do not inflate OCR page counts', async () => {
+  const metrics = new ServerAiMetrics();
+  await metrics.run(
+    { feature: 'ocrCorrection', model: 'gemini-3.5-flash-lite' },
+    async () => ({ usage: { total_input_tokens: 1000, total_output_tokens: 100 } }),
+    () => 'corrected',
+  );
+  const report = metrics.takeReport()!;
+  assert.equal(report.ocrUniquePagesCompleted, 0);
+  assert.equal(report.ocr100PageEstimatedUsd, null);
+  assert.ok(Math.abs(report.ocrCorrectionEstimatedUsd! - 0.00055) < 1e-10);
+  assert.equal(report.attempts[0].feature, 'ocrCorrection');
+});

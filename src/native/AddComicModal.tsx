@@ -22,6 +22,8 @@ import { type ImportItem, useImportQueue } from '../components/useImportQueue';
 import { COMIC_FILE_ACCEPT, importLibraryEntries } from '../utils/importQueue';
 import type { StoredComicIdentification } from '../utils/identification';
 import { importCoverPage, isUnprocessedImport } from '../utils/prepareComicImport';
+import { LocalOcrFields, LocalOcrPreview, useLocalOcrImport } from '../components/LocalOcrImport';
+import { canRecognizeImport, recognizeImportPages } from '../utils/localOcrImport';
 import { applyDuplicateChoice, saveDeviceImport, validateImportPages } from './saveComicImport';
 
 interface AddComicModalProps {
@@ -65,6 +67,12 @@ export function AddComicModal({
   const [aiConsent, setAiConsent] = useState<number | null>(null);
   const hasOwnKey = useOwnKey('gemini') !== '';
   const active = queue.items.find((item) => item.id === queue.activeId);
+  const [localOcrItem, setLocalOcrItem] = useState<string>();
+  const localOcr = useLocalOcrImport(active?.operationToken);
+  const localOcrSelected = Boolean(active && !active.ai && localOcrItem === active.operationToken);
+  const canUseLocalOcr = Boolean(Capacitor.isNativePlatform() && active && !active.attempted?.length && canRecognizeImport(active) &&
+    active.duplicate?.kind !== 'replace' && active.duplicate?.kind !== 'metadata');
+
   const { index: duplicateIndex, warnings: duplicateWarnings } = useImportDuplicateReview(queue.items, libraryEntries);
   const activeMatches = active ? duplicateIndex.matches(active) : [];
   const occupied = useRef(library);
@@ -270,9 +278,22 @@ export function AddComicModal({
         return;
       }
       if (item.ai && (!isSignedIn || noneLeft && !Boolean(item.attempted?.includes('ai')))) throw new Error(t('You have no AI conversions left. You can still add page images without AI.'));
+      const useLocalOcr = canUseLocalOcr && !item.ai && item.operationToken === localOcrItem;
       const comic = await saveDeviceImport(profileId, item, {
         library: currentLibrary, signal, onProgress: progress,
-        accountId: uploadToAccount || item.ai ? item.uploadSlug : undefined,
+        accountId: !useLocalOcr && (uploadToAccount || item.ai) ? item.uploadSlug : undefined,
+        recognize: useLocalOcr ? async (pages, chapterNumber, volume) => {
+          localOcr.setRunning(true);
+          try {
+            const { chapter, imagePaths } = await recognizeImportPages(pages, {
+              ...localOcr.options, nativeOnly: true, chapterNumber, volume, signal,
+              setStatusMessage: localOcr.setStatusMessage, preview: localOcr.setPreview,
+            });
+            return { chapters: [chapter], images: new Map(imagePaths.map((path, index) => [path, async () => pages[index]])) };
+          } finally {
+            localOcr.setRunning(false);
+          }
+        } : undefined,
         convert: item.ai ? (meta, files) => convert(meta, files, signal, item) : undefined,
       });
       assertFirebaseAccount(profileUid, signal);
@@ -287,7 +308,7 @@ export function AddComicModal({
           void deleteUploadedComicFiles(conversion.manifestUrl, { uid: profileUid }).catch(() => {});
         }
       };
-      await onSaved(comic, uploadToAccount || item.ai, open, signal, finish, item.ai);
+      await onSaved(comic, !useLocalOcr && (uploadToAccount || item.ai), open, signal, finish, item.ai);
       if (!open) await finish();
     });
   }
@@ -314,8 +335,10 @@ export function AddComicModal({
   const activeCanRecover = Boolean(active && active.attempted?.includes('ai'));
   const mayUseAi = Boolean(active && isUnprocessedImport(active) && active.duplicate?.kind !== 'replace' && active.duplicate?.kind !== 'metadata');
   useEffect(() => setAiConsent(null), [active?.id, active?.ai, profileId, hasOwnKey]);
+  useEffect(() => setLocalOcrItem(undefined), [active?.operationToken, profileId]);
   const maySubmit = Boolean(active?.state === 'ready' && !queue.paused && !identifying && !committing &&
     active.details?.metadata.title?.trim() && !duplicateWarnings.has(active.id) &&
+    (!localOcrSelected || localOcr.options.ocrLanguage) &&
     (!active.ai || (!noneLeft || activeCanRecover) && isSignedIn && aiConsent === active.id));
 
   const submitButton = relink || active?.state === 'ready' ? (
@@ -375,7 +398,7 @@ export function AddComicModal({
       {!relink && <>
         <ImportRecoveryNotice queue={queue} />
         <ImportQueueList queue={queue} duplicateWarnings={duplicateWarnings} onSave={save} consentScope={profileId + String(hasOwnKey)}
-          canSave={!busy && (!queue.items.some((item) => item.selected && item.ai && !Boolean(item.attempted?.includes('ai'))) || isSignedIn && !noneLeft)} />
+          canSave={!busy && (!localOcrSelected || Boolean(localOcr.options.ocrLanguage)) && (!queue.items.some((item) => item.selected && item.ai && !Boolean(item.attempted?.includes('ai'))) || isSignedIn && !noneLeft)} />
         {active && active.chapterCount !== undefined && active.state === 'ready' && <p role="status">
           {plural(active.chapterCount, '{count} chapter found', '{count} chapters found')}
         </p>}
@@ -385,15 +408,21 @@ export function AddComicModal({
         {active?.state === 'ready' && mayUseAi && <fieldset disabled={committing} className="space-y-2">
           <legend className="font-bold">{t('How do you want to read it?')}</legend>
           <label className="flex gap-2 min-h-[44px] items-center">
-            <input type="radio" name="import-reading-method" className="h-5 w-5 shrink-0" checked={!active.ai} disabled={activeCanRecover}
-              onChange={() => { queue.patch(active.id, { ai: false }); setAiConsent(null); }} />
+            <input type="radio" name="import-reading-method" className="h-5 w-5 shrink-0" checked={!active.ai && !localOcrSelected} disabled={activeCanRecover}
+              onChange={() => { queue.patch(active.id, { ai: false }); setAiConsent(null); setLocalOcrItem(undefined); }} />
             {t('Show the pages')} · {t('Free and offline.')}
           </label>
           <label className="flex gap-2 min-h-[44px] items-center">
             <input type="radio" name="import-reading-method" className="h-5 w-5 shrink-0" checked={active.ai} disabled={activeCanRecover}
-              onChange={() => { queue.patch(active.id, { ai: true }); setAiConsent(null); }} />
+              onChange={() => { queue.patch(active.id, { ai: true }); setAiConsent(null); setLocalOcrItem(undefined); }} />
             {t('Read with AI')}
           </label>
+          {canUseLocalOcr && <label className="flex gap-2 min-h-[44px] items-center">
+            <input type="radio" name="import-reading-method" className="h-5 w-5 shrink-0" checked={localOcrSelected}
+              onChange={() => { queue.patch(active.id, { ai: false }); setLocalOcrItem(active.operationToken); }} />
+            {t('Recognize page images offline')}
+          </label>}
+          {localOcrSelected && <LocalOcrFields value={localOcr.options} onChange={localOcr.setOptions} nativeOnly />}
           {active.ai && <>
             {!activeCanRecover && <p>{t('Finds the words and translates them into this language: {language}. The pages go to KanaPanel and Google Gemini.', { language: menuLanguageName(readerLanguage) })}</p>}
             {isSignedIn && (!noneLeft || activeCanRecover) && <label className="flex gap-2 min-h-[44px] items-center">
@@ -415,8 +444,8 @@ export function AddComicModal({
         </fieldset>}
         {isSignedIn && queue.items.some((item) => item.state === 'ready') && (
           <label className="flex gap-3 items-start">
-            <input type="checkbox" className="h-5 w-5 mt-1 shrink-0" checked={uploadToAccount}
-              onChange={(event) => setUploadToAccount(event.target.checked)} disabled={committing} />
+            <input type="checkbox" className="h-5 w-5 mt-1 shrink-0" checked={uploadToAccount && !localOcrSelected}
+              onChange={(event) => setUploadToAccount(event.target.checked)} disabled={committing || localOcrSelected} />
             <span>
               {t('Save a copy to my account so this comic is available on my other devices.')}
               {active?.ai && <span className="block text-sm">{t('AI conversions are also saved to your account.')}</span>}
@@ -425,6 +454,9 @@ export function AddComicModal({
         )}
         {active?.state === 'ready' && <p className="text-sm">{t('Only add comics you own or have permission to use.')}</p>}
       </>}
+      {localOcr.status && <p role="status">{localOcr.status}</p>}
+      {localOcr.preview && <LocalOcrPreview {...localOcr.preview} />}
+      {localOcr.running && <button type="button" className="button" onClick={queue.cancel}>{t('Cancel local OCR')}</button>}
       {(error || drop.dropError) && <p ref={showMessage} role="alert" className="font-bold">{t(error || drop.dropError)}</p>}
     </div>
   </Sheet>;

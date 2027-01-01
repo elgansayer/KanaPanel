@@ -154,8 +154,17 @@ async function pictures(size) {
   const comic = id(page, 'comic-free-lost-hat-th').getByRole('button').first();
   await comic.evaluate((button) => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await phone.tap(page, comic);
-  await phone.tap(page, id(page, 'gallery-guide-read'));
-  await id(page, 'open-chapters-btn').or(id(page, 'panel-lab-swipe-stage')).filter({ visible: true }).first().waitFor();
+  const guide = id(page, 'gallery-guide-read');
+  const entry = await Promise.any([
+    guide.waitFor({ state: 'visible' }).then(() => 'guide'),
+    id(page, 'reader-mode-switch').waitFor({ state: 'visible' }).then(() => 'reader'),
+  ]);
+  if (entry === 'guide') {
+    await phone.tap(page, guide);
+    await id(page, 'open-chapters-btn').or(id(page, 'panel-lab-swipe-stage')).filter({ visible: true }).first().waitFor();
+  } else if (entry !== 'reader') {
+    throw new Error('The gallery comic opened neither its reading guide nor its first page.');
+  }
   // The reader replaces the previous comic's controls when the new pages arrive.
   await page.waitForFunction(() => [...document.images].some(
     (image) => image.src.includes('/gallery/free-lost-hat-th/panel_1.webp') && image.naturalWidth > 300

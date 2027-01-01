@@ -106,6 +106,31 @@ async function upload(tab, file, share) {
   await tab.getByTestId('upload-pipeline-modal').waitFor({ state: 'detached' });
 }
 
+async function verifySmartConsentReset(tab) {
+  await tab.getByTestId('open-upload-pipeline-btn').click();
+  const smart = tab.getByTestId('upload-tab-local-ocr');
+  const rawPage = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#ddd' } }).png().toBuffer();
+  await tab.getByLabel('Choose comic files').setInputFiles({ name: 'local-page.png', mimeType: 'image/png', buffer: rawPage });
+  await smart.and(tab.locator(':checked')).waitFor();
+  assert.equal(await smart.isChecked(), true, 'loose page images default to Smart');
+  assert.equal(await tab.getByTestId('smart-fallback-empty-pages').isChecked(), false, 'blank-page fallback is opt-in');
+  assert.equal(await tab.getByTestId('smart-fallback-uncertain-pages').isChecked(), false, 'image fallback is opt-in');
+  await tab.getByTestId('local-account-save-consent').check();
+  await tab.getByTestId('smart-fallback-empty-pages').check();
+  await tab.getByTestId('smart-fallback-uncertain-pages').check();
+  await tab.getByTestId('smart-fallback-text-correction').check();
+  await tab.getByTestId('upload-tab-offline').click();
+  assert.equal(await tab.getByTestId('smart-fallback-empty-pages').count(), 0, 'offline mode has no cloud fallback control');
+  assert.equal(await tab.getByTestId('local-account-save-consent').count(), 0, 'offline mode has no account upload consent');
+  await smart.click();
+  assert.equal(await tab.getByTestId('local-account-save-consent').isChecked(), false, 'account consent resets after leaving Smart');
+  assert.equal(await tab.getByTestId('smart-fallback-empty-pages').isChecked(), false, 'blank-page consent resets after leaving Smart');
+  assert.equal(await tab.getByTestId('smart-fallback-uncertain-pages').isChecked(), false, 'image consent resets after leaving Smart');
+  assert.equal(await tab.getByTestId('smart-fallback-text-correction').isChecked(), false, 'text-only consent resets after leaving Smart');
+  await tab.getByRole('button', { name: 'Close' }).click();
+  await tab.getByTestId('upload-pipeline-modal').waitFor({ state: 'detached' });
+}
+
 let failed = false;
 try {
   for (let i = 0; ; i += 1) {
@@ -178,7 +203,8 @@ try {
   await comics(writer);
   await upload(writer, await comic('private-cat', 'Private Cat'), false);
   await comics(writer);
-  // The wordless fixture supplies no evidence for tags.
+  await writer.getByText('Private Cat').first().waitFor();
+  // The wordless fixture supplies no evidence for tags, so assign the tag before filtering.
   await more(writer, 'Private Cat').click();
   await writer.getByTestId('edit-comic-btn').click();
   const privateForm = writer.getByTestId('edit-comic');
@@ -299,6 +325,10 @@ try {
   const forbidden = await fetch(privateComicUrl, { headers: { authorization: otherAuth.authorization } });
   assert.equal(forbidden.status, 403, 'another reader cannot download the private metadata');
   step('the owner edits private and shared comics, and other readers can filter only the shared submission');
+  const { tab: smartConsentTab } = await open('smart-consent');
+  await comics(smartConsentTab);
+  await verifySmartConsentReset(smartConsentTab);
+  step('Smart consent choices reset after leaving Smart mode');
 
   const ownHeaders = { authorization: writerAuth.authorization };
   const chapterPath = 'users/' + writerAuth.uid + '/series/shared-cat';
