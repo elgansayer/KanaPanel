@@ -6,6 +6,10 @@ KanaPanel is an open-source, accessibility-first comic reader and study tool bui
 
 The web reader accepts PDFs of up to 96 MiB and 240 pages per chapter. Split longer PDFs before uploading. The progress bar shows preparation, the percentage of pages attempted by OCR, and then panel cutting. In Panel Lab, right-click or open the reader menu and choose **Retry · Read with AI** for the current page or chapter. Normal AI billing applies. Previously cropped pages need a retained original for a retry. Failed retries keep the previous panels.
 
+If the connection drops after an upload or AI conversion finishes, choose **Retry** for that comic in the open import
+queue. KanaPanel can recover the completed work without sending the comic again or using another conversion. Keep the
+import window open while you reconnect. Closing the window or reloading the app discards the queue's retry information.
+
 ## Key Features
 
 - **Read From a Link:** Paste a link to a free episode on a supported publisher site (such as `https://tonarinoyj.jp/episode/...`). KanaPanel fetches the pages, reads the text, names the author and publisher, and links to the original page.

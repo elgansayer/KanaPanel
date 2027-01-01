@@ -2236,7 +2236,7 @@ async function startServer() {
     const kind = body.kind;
     const key = kind === 'processed' || kind === 'ai' ? uploadOperationKey(body.operationToken, kind) : '';
     if (!SLUG_RE.test(slug) || !key) {
-      res.status(400).json({ error: 'Invalid upload operation.' });
+      res.status(400).json({ code: 'UPLOAD_OPERATION_INVALID' });
       return;
     }
     const result = await readUploadReceipt(uploadStore.dirOf(uploadStore.locate(user.uid, slug)), key);

@@ -124,12 +124,19 @@ try {
   let paidResult;
   let lost = true;
   let resultLookups = 0;
-  await native.route(`${site}/api/upload/cloud-ocr`, async (route) => {
-    if (route.request().method() !== 'POST') return route.continue();
-    const real = await route.fetch();
-    assert.equal(real.status(), 200, await real.text());
-    paidResult = await real.json();
-    await route.abort('connectionreset');
+  // Intercept the response in Chrome after the actual multipart upload finished.
+  const cdp = await phone.newCDPSession(native);
+  await cdp.send('Fetch.enable', { patterns: [{ urlPattern: `${site}/api/upload/cloud-ocr`, requestStage: 'Response' }] });
+  cdp.on('Fetch.requestPaused', async ({ requestId, request, responseStatusCode }) => {
+    if (request.method !== 'POST') {
+      await cdp.send('Fetch.continueRequest', { requestId });
+      return;
+    }
+    const { body, base64Encoded } = await cdp.send('Fetch.getResponseBody', { requestId });
+    const decoded = base64Encoded ? Buffer.from(body, 'base64').toString() : body;
+    assert.equal(responseStatusCode, 200, decoded);
+    paidResult = JSON.parse(decoded);
+    await cdp.send('Fetch.failRequest', { requestId, errorReason: 'ConnectionReset' });
   });
   await native.route(`${site}/api/upload/result`, async (route) => {
     if (route.request().method() !== 'POST') return route.continue();
