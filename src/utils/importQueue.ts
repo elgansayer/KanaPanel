@@ -218,13 +218,11 @@ export function editImportMetadataText<K extends 'title' | 'author' | 'series' |
 export type DuplicateDecision = { kind: 'keep' | 'edition' } | { kind: 'replace' | 'metadata'; slug: string };
 
 /** Editions receive a separate identity even when their titles and chapter numbers are the same. */
-export function freeImportSlug(base: string, occupied: Iterable<string>): string {
-  const used = new Set(occupied);
-  if (!used.has(base)) return base;
+export function* importSlugCandidates(base: string): Generator<string> {
+  yield base;
   for (let number = 2; ; number += 1) {
     const suffix = `-${number}`;
-    const next = base.slice(0, 60 - suffix.length).replace(/-+$/, '') + suffix;
-    if (!used.has(next)) return next;
+    yield base.slice(0, 60 - suffix.length).replace(/-+$/, '') + suffix;
   }
 }
 
