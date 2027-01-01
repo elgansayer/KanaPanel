@@ -1,11 +1,13 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Bookmark, Languages, Loader2 } from 'lucide-react';
 import type { DialogueEntry, ReaderSettings } from '../types/reader';
-import { lineLanguage, linePronunciation, lineText, lineTranslation, rubyReading, selectableLine, shownLine, shownTranslation, type ShownWord, type LineWord } from '../utils/comicLine';
-import { JAPANESE, inLatinLetters, isReadersLanguage, textDirection } from '../utils/languages';
+import { alternateLineText, lineLanguage, lineText, lineTranslation, lineWordBoundaryParts, rubyReading, selectableLine, shownLine, shownTranslation, type ShownWord, type LineWord } from '../utils/comicLine';
+import { hasPronunciationGuide } from '../utils/pronunciation';
+import { JAPANESE, isReadersLanguage, textDirection } from '../utils/languages';
 import { t } from '../i18n/messages';
 import { WORD_TYPES, wordTypeColour, wordTypeOf } from '../utils/wordTypes';
 import { GoogleTranslationAttribution } from './GoogleTranslationAttribution';
+import { PronunciationGuide } from './PronunciationGuide';
 import {
   getFontCssFamily,
   letterSpacingFor,
@@ -62,6 +64,63 @@ export function belowKana(line: DialogueEntry, settings: ReaderSettings, lang: s
   return lineText(line, { showOriginalJp: false });
 }
 
+export function IpaTranscription({ lang, ipa, size, testId }: { lang: string; ipa: string; size: number; testId: string }) {
+  return (
+    <p data-testid={testId} className="break-words" style={{ color: 'var(--reader-text-muted)', fontSize: size }}>
+      <span className="sr-only">{t('International Phonetic Alphabet (IPA)')} </span>
+      <bdi lang={`${lang}-fonipa`} dir="ltr">/{ipa.replace(/^\/+|\/+$/g, '')}/</bdi>
+    </p>
+  );
+}
+
+/** The comic's word boundaries keep the charts for individual words separate. */
+export function LinePronunciationGuides({ line, size, stroke }: { line: DialogueEntry; size: number; stroke: number }) {
+  const lang = lineLanguage(line);
+  if (!hasPronunciationGuide(lang)) return null;
+  return (
+    <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+      {lineWordBoundaryParts(line).map(({ word, text, start, isPunctuation }) => !isPunctuation && word && (
+        <PronunciationGuide key={start} lang={lang} text={text}
+          reading={lang === JAPANESE ? word.kana : undefined} romanization={word.romaji}
+          ipa={word.pronunciation} size={size} stroke={stroke} compact />
+      ))}
+    </div>
+  );
+}
+
+export function ComicLineAids({ line, lang, settings, testId }: {
+  line: DialogueEntry;
+  lang: string;
+  settings: ReaderSettings;
+  testId: string;
+}) {
+  const language = lineLanguage(line);
+  const alternate = settings.showRomaji && alternateLineText(line, lang, settings);
+  const kana = belowKana(line, settings, lang);
+  const textStyle = { color: 'var(--reader-text-muted)', fontSize: settings.pronunciationSize, lineHeight: 1.5 };
+  return (
+    <>
+      {kana && (
+        <p lang="ja" data-testid={`${testId}-kana`} className="reader-dialogue font-medium" style={textStyle}>
+          {kana}
+        </p>
+      )}
+      {alternate && alternate.text && (
+        <p lang={alternate.lang} dir={textDirection(alternate.lang)} data-testid={`${testId}-romaji`}
+          className="reader-dialogue font-medium tracking-wide" style={textStyle}>
+          {alternate.text}
+        </p>
+      )}
+      {settings.showPronunciationGuide && (
+        <LinePronunciationGuides line={line} size={settings.pronunciationSize} stroke={settings.pronunciationStroke} />
+      )}
+      {settings.showIpa && line.pronunciation && (
+        <IpaTranscription lang={language} ipa={line.pronunciation} size={settings.pronunciationSize} testId={`${testId}-ipa`} />
+      )}
+    </>
+  );
+}
+
 interface ComicLineProps {
   line: DialogueEntry;
   settings: ReaderSettings;
@@ -75,10 +134,7 @@ interface ComicLineProps {
   onTranslationVisibilityChange?: (visible: boolean) => void;
 }
 
-/**
- * One line of a comic with words to tap, and under it the pronunciation and the translation if they are on.
- * When the line is in Latin letters or zhuyin, its own letters are under it instead of the pronunciation.
- */
+/** One line of a comic with words to tap, with optional reading aids and translation underneath. */
 export const ComicLine: React.FC<ComicLineProps> = ({
   line,
   settings,
@@ -96,15 +152,6 @@ export const ComicLine: React.FC<ComicLineProps> = ({
   const [translationError, setTranslationError] = useState('');
   const language = lineLanguage(line);
   const { words, lang } = shownLine(line, settings);
-  const romanization = linePronunciation(line);
-  const small = !settings.showRomaji
-    ? null
-    : lang === language
-      ? line.pronunciation && !romanization
-        ? { text: line.pronunciation, lang: `${language}-fonipa`, dir: 'ltr' as const }
-        : { text: romanization, lang: inLatinLetters(language) }
-      : { text: lineText(line, settings), lang: language };
-  const kana = belowKana(line, settings, lang);
   const revealedTranslation = lineTranslation(line, settings.readerLanguage);
   const translation = visibilityOverride === false
     ? null
@@ -215,28 +262,7 @@ export const ComicLine: React.FC<ComicLineProps> = ({
         })}
       </p>
 
-      {kana && (
-        <p lang="ja" data-testid={`${testId}-kana`} className="reader-dialogue font-medium"
-          style={{ color: 'var(--reader-text-muted)', fontSize: settings.pronunciationSize, lineHeight: 1.5 }}>
-          {kana}
-        </p>
-      )}
-
-      {small?.text && (
-        <p
-          lang={small.lang}
-          dir={small.dir ?? textDirection(small.lang)}
-          data-testid={`${testId}-romaji`}
-          className="reader-dialogue font-medium tracking-wide"
-          style={{
-            color: 'var(--reader-text-muted)',
-            fontSize: settings.pronunciationSize,
-            lineHeight: 1.5,
-          }}
-        >
-          {small.text}
-        </p>
-      )}
+      <ComicLineAids line={line} lang={lang} settings={settings} testId={testId} />
 
       <div id={translationId} hidden={!translation} aria-live="polite">
         {translation && (

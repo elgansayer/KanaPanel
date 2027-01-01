@@ -3,7 +3,8 @@ import test from 'node:test';
 import type { DialogueEntry } from '../types/reader';
 import { mapCharIndexToTokenIndex } from './speechSync';
 import {
-  linePronunciation,
+  alternateLineText,
+  lineRomanization,
   lineSyncTokens,
   lineText,
   lineToCopy,
@@ -36,7 +37,7 @@ const tappable = (entry: DialogueEntry) => lineWords(entry).filter((w) => !w.isP
 test('a line without a language is Japanese, as in every comic saved before 1.3.0', () => {
   const old = line(undefined, '猫です。', 'ねこ です。');
   assert.equal(shown(old), 'ねこ です。');
-  assert.equal(linePronunciation(old), 'neko desu.');
+  assert.equal(lineRomanization(old), 'neko desu.');
   assert.equal(large(old, 'own', true).text, '猫です。');
   assert.equal(lineText(old, { showOriginalJp: true }), '猫です。');
 });
@@ -151,9 +152,9 @@ test('only Japanese has kana', () => {
   assert.equal(lineText(line('zh-Hans', '下雨了。', '下雨 了。'), { showOriginalJp: false }), '下雨了。');
 });
 
-test('no pronunciation is made up for other languages', () => {
-  assert.equal(linePronunciation(line('th', 'ฝน')), '');
-  assert.equal(linePronunciation(line('th', 'ฝน', 'ฝน', { romaji: 'fon' })), 'fon');
+test('the romanization helper does not substitute IPA or guess missing Thai readings', () => {
+  assert.equal(lineRomanization(line('th', 'ฝน', 'ฝน', { pronunciation: 'fǒn' })), '');
+  assert.equal(lineRomanization(line('th', 'ฝน', 'ฝน', { romaji: 'fon' })), 'fon');
 });
 
 test('a line can be shown in Latin letters, and its words can still be tapped', () => {
@@ -169,10 +170,20 @@ test('Chinese can be shown in zhuyin, other languages cannot', () => {
   assert.equal(large(line('ko', '비', undefined, { romaji: 'bi' }), 'zhuyin').text, '비');
 });
 
+test('alternate text keeps Pinyin available with Zhuyin and shows the original under romanization', () => {
+  const chinese = line('zh-Hant', '下雨了。', '下雨 了。', { romaji: 'xiàyǔ le' });
+  const settings = { letters: 'zhuyin', showOriginalJp: true } as const;
+  assert.deepEqual(alternateLineText(chinese, 'zh-Bopo', settings), { text: 'xiàyǔ le', lang: 'zh-Latn' });
+  assert.deepEqual(alternateLineText(chinese, 'zh-Latn', settings), { text: '下雨了。', lang: 'zh-Hant' });
+  assert.equal(alternateLineText(line('es', 'Llueve.'), 'es', settings), undefined);
+});
+
 test('when the sounds do not match the words, a tap asks about the line, and nothing is marked while it is spoken', () => {
   const thai = line('th', 'ไม่ได้', 'ไม่ได้', { romaji: 'mai dai yu' });
   assert.deepEqual(large(thai, 'latin'), { text: 'mai dai yu ', lang: 'th-Latn', tappable: false });
   assert.deepEqual(lineSyncTokens(thai, { letters: 'latin', showOriginalJp: false }), []);
+  assert.deepEqual(alternateLineText(thai, 'th', { letters: 'own', showOriginalJp: true }), { text: 'mai dai yu', lang: 'th-Latn' });
+  assert.ok(lineWords(thai).every(({ romaji }) => romaji === ''), 'unpaired line readings do not become word readings');
   assert.equal(large(line('th', 'ฝน'), 'latin').text, 'ฝน', 'without any sound the comic stays as printed');
 });
 
@@ -286,7 +297,7 @@ test('unread Japanese kanji have tap targets without mislabelled pronunciation',
   const entry = line('ja', '図書館に行った。');
   assert.deepEqual(tappable(entry), ['図書館', 'に', '行った']);
   assert.equal(large(entry, 'own', true).tappable, true);
-  assert.equal(linePronunciation(entry), '');
+  assert.equal(lineRomanization(entry), '');
   assert.equal(lineWords(entry)[0].romaji, '');
   assert.deepEqual(tappable(line('ja', '本を読みました。')), ['本', 'を', '読みました']);
 });
@@ -324,7 +335,7 @@ test('reader joins keep aligned Japanese readings and splits leave uncertain rea
   assert.deepEqual(shownLine(joined, settings).words.map(({ text }) => text), ['学校で', '帰る', '。']);
   assert.deepEqual(lineWords(joined).slice(0, 1).map(({ surface, kana, romaji }) => [surface, kana, romaji]), [['学校で', 'がっこうで', 'gakkou de']]);
   assert.deepEqual(lineWords(split).slice(0, 2).map(({ surface, romaji }) => [surface, romaji]), [['学', ''], ['校', '']]);
-  assert.equal(linePronunciation(split), 'gakkou de kaeru.');
+  assert.equal(lineRomanization(split), 'gakkou de kaeru.');
 });
 
 test('a corrected split without aligned readings keeps taps in Latin and zhuyin modes', () => {

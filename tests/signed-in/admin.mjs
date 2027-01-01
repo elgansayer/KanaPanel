@@ -57,9 +57,12 @@ async function upload(tab, file, share) {
   await comics(tab);
   await tab.getByTestId('open-upload-pipeline-btn').click();
   await tab.getByLabel('Choose comic files').setInputFiles(file);
+  await tab.getByRole('checkbox', { name: /^Save a copy to my account/ }).check();
   if (share) await tab.getByRole('checkbox', { name: /^Share with other readers/ }).check();
   await tab.getByTestId('upload-submit-btn').click();
   await tab.getByTestId('upload-submit-btn').waitFor({ state: 'detached' });
+  // Saving replaces the submit button before the account write finishes.
+  await tab.getByTestId('upload-pipeline-modal').waitFor({ state: 'detached' });
 }
 const openAdmin = async (tab) => {
   await tab.goto(`${site}/admin`);
@@ -111,6 +114,8 @@ try {
   await other.keyboard.press('Escape');
   assert.equal((await fetch(`${site}/api/admin/comics`)).status, 401);
   assert.equal((await fetch(`${site}/api/admin/users`)).status, 401);
+  assert.equal((await fetch(`${site}/api/admin/ai-costs`)).status, 401);
+  await refused(other, 'GET', '/api/admin/ai-costs', 'readers cannot see AI costs');
   await refused(other, 'GET', '/api/admin/users', 'readers cannot list accounts');
 
   // --- The owner ---
@@ -118,6 +123,12 @@ try {
   await owner.getByTestId('account-btn').click();
   await owner.getByTestId('open-admin').click();
   await owner.waitForURL(`${site}/admin`);
+  await owner.getByRole('heading', { name: 'Daily totals' }).waitFor();
+  const costs = await ask(owner, 'GET', '/api/admin/ai-costs');
+  assert.equal(costs.status, 200);
+  assert.equal(Array.isArray(JSON.parse(costs.text).days), true);
+  await owner.getByRole('button', { name: 'Refresh AI costs' }).click();
+  await owner.getByRole('heading', { name: 'Daily totals' }).waitFor();
   assert.equal(await owner.getByRole('link', { name: 'Open PostHog EU' }).getAttribute('href'), 'https://eu.posthog.com/');
   await owner.getByRole('button', { name: 'Load accounts' }).click();
   await owner.getByText('admin-writer@example.com', { exact: true }).waitFor();

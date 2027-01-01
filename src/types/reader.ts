@@ -31,7 +31,7 @@ export interface DialogueEntry {
   spaced_kana: string;
   /** The text as printed, in any language. */
   original_jp: string;
-  /** The pronunciation in Latin letters. */
+  /** The romanization. The field name is kept for compatibility with saved comics. */
   romaji?: string;
   /** A sentence-level guide in the International Phonetic Alphabet. */
   pronunciation?: string;
@@ -137,6 +137,9 @@ export interface SeriesManifest {
 export type SeriesSourceType = 'bundled' | 'uploaded' | 'scraped';
 
 export interface SeriesEntry {
+  /** A previous, compatible set of locally stored pages can be restored. */
+  can_restore_pages?: boolean;
+  identification?: import('../utils/libraryIdentification').StoredComicIdentification;
   tags?: string[];
   tag_suggestions?: string[];
   /** Automatically suggested tags the reader explicitly removed. */
@@ -192,7 +195,9 @@ export interface ReaderSettings {
   wordSpacing: 'original' | 'small' | 'wide';
   wordBoundaries: 'off' | 'alternate' | 'colour' | 'underline' | 'type';
   wordTypeColours: WordTypeColours;
+  /** Reading aid text size. The field name is kept for compatibility with older settings. */
   pronunciationSize: number;
+  pronunciationStroke: number;
   translationScale: number; // 0.8 to 2.0 (80% to 200%)
   lineHeight: LineHeightId;
   letterSpacing: LetterSpacingId;
@@ -202,14 +207,20 @@ export interface ReaderSettings {
   /** Shows the printed line as one selectable paragraph, for browser dictionaries and copy. */
   selectableText: boolean;
   showSpeakerLabels: boolean;
-  /** Romaji and English under the comic. */
+  /** Show alternate letters under the comic. */
   showRomaji: boolean;
+  showPronunciationGuide: boolean;
+  showIpa: boolean;
   showTranslation: boolean;
-  /** Romaji and English in the window of a tapped word. */
+  /** Show romanization in the window of a tapped word. */
   wordRomaji: boolean;
+  wordPronunciationGuide: boolean;
+  wordIpa: boolean;
   wordEnglish: boolean;
-  /** Romaji and English in the window of a tapped sentence. */
+  /** Show romanization in the window of a tapped sentence. */
   sentenceRomaji: boolean;
+  sentencePronunciationGuide: boolean;
+  sentenceIpa: boolean;
   sentenceEnglish: boolean;
   /** Swipe direction that opens the next panel. */
   panelSwipeNext: 'left' | 'right';

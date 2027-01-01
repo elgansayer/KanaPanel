@@ -14,6 +14,7 @@ import {
   progressRevision,
   DEFAULT_SETTINGS,
   getAdjacentChapters,
+  isNearChapterEnd,
   getFontCssFamily,
   getSeriesBookmarks,
   isChapterRead,
@@ -137,6 +138,29 @@ test('sanitizeSettings preserves romaji and translation toggles and falls back s
   assert.equal(sanitizeSettings({ panelKeepControls: true }).panelKeepControls, true);
   assert.equal(sanitizeSettings({ panelZoomToBubble: true }).panelZoomToBubble, true);
   assert.equal(sanitizeSettings({ panelSwipeNext: 'right' }).panelSwipeNext, 'right');
+});
+
+test('legacy letter display migrates IPA once and keeps the new pronunciation controls independent', () => {
+  const older = sanitizeSettings({ showRomaji: true, wordRomaji: false, sentenceRomaji: true });
+  assert.equal(older.showIpa, true);
+  assert.equal(older.wordIpa, false);
+  assert.equal(older.sentenceIpa, true);
+  assert.equal(older.showPronunciationGuide, false);
+  assert.equal(older.wordPronunciationGuide, true);
+
+  const updated = sanitizeSettings({
+    ...older, showRomaji: false, wordIpa: true, wordPronunciationGuide: false,
+    sentenceRomaji: false, sentenceIpa: false, sentencePronunciationGuide: true, pronunciationStroke: 10,
+  });
+  assert.equal(updated.showRomaji, false);
+  assert.equal(updated.showIpa, true);
+  assert.equal(updated.wordRomaji, false);
+  assert.equal(updated.wordIpa, true);
+  assert.equal(updated.wordPronunciationGuide, false);
+  assert.equal(updated.sentenceIpa, false);
+  assert.equal(updated.sentencePronunciationGuide, true);
+  assert.equal(updated.pronunciationStroke, 5);
+  assert.equal(sanitizeSettings({ pronunciationStroke: NaN }).pronunciationStroke, DEFAULT_SETTINGS.pronunciationStroke);
 });
 
 test('sanitizeProgress preserves seriesSlug and readChapters and handles malformed payloads', () => {
@@ -457,6 +481,18 @@ test('the account accepts every text size and language that the app can save', (
   for (const code of [...Object.values(readerLanguages('en')).flat(), 'und']) assert.match(code, new RegExp(pattern), code);
 });
 
+test('Firestore accepts the settings the reader actually saves and checks page choices', () => {
+  const rules = fs.readFileSync('firestore.rules', 'utf8');
+  const settings = /function isValidSettings\(s\) \{([\s\S]*?)\n    \}/.exec(rules)?.[1];
+  assert.ok(settings);
+  const acceptedFields = /s\.keys\(\)\.hasOnly\(\[([\s\S]*?)\]\)/.exec(settings)?.[1];
+  assert.ok(acceptedFields);
+  const accepted = new Set([...acceptedFields.matchAll(/'([^']+)'/g)].map(([, key]) => key));
+  for (const key of Object.keys(DEFAULT_SETTINGS)) assert.ok(accepted.has(key), key);
+  assert.match(settings, /s\.pageLayout in \['single', 'spread'\]/);
+  assert.match(settings, /s\.pageFit in \['page', 'width'\]/);
+});
+
 test('the same letters in two languages are two saved words', () => {
   assert.equal(makeIslandItemId('word', 'ねこ'), makeIslandItemId('word', 'ねこ', 'ja'));
   assert.notEqual(makeIslandItemId('word', 'pain', 'fr'), makeIslandItemId('word', 'pain', 'en'));
@@ -486,6 +522,16 @@ test('word boundary settings retain each display option', () => {
     assert.equal(sanitizeSettings({ wordBoundaries }).wordBoundaries, wordBoundaries);
   }
   assert.equal(sanitizeSettings({ wordBoundaries: 'unknown' }).wordBoundaries, 'off');
+});
+
+test('only the final part of a chapter qualifies for warming the next chapter', () => {
+  assert.equal(isNearChapterEnd(1, 1), false);
+  assert.equal(isNearChapterEnd(1, 2), false);
+  assert.equal(isNearChapterEnd(2, 2), true);
+  assert.equal(isNearChapterEnd(8, 10), false);
+  assert.equal(isNearChapterEnd(9, 10), true);
+  assert.equal(isNearChapterEnd(10, 10), true);
+  assert.equal(isNearChapterEnd(11, 10), false);
 });
 
 test('font weight and custom word colours survive old and damaged settings', () => {

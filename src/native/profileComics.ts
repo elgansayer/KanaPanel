@@ -1,6 +1,7 @@
 import type { SeriesEntry } from '../types/reader';
 import { buildSeriesEntry, comicSlug, comicTitleKey, safeSegment, type ComicManifest } from './comicImport';
 import { DEVICE_PREFIX } from './devicePaths';
+import { mergeStoredIdentification } from '../utils/libraryIdentification';
 import { recoverComicImports } from './importJournal';
 
 /** The file actions that the comics need, with paths inside the app's `comics` folder. */
@@ -144,6 +145,13 @@ async function moveComic(files: ComicFiles, from: string, to: string, slug: stri
     if (targetSlug !== slug) there = await readManifest(files, `${to}/${targetSlug}`);
   }
   const target = `${to}/${targetSlug}`;
+  const chapterFolder = (chapter: ComicManifest['chapters'][number], root: string) => {
+    const home = `${DEVICE_PREFIX}${root}/`;
+    const subfolder = chapter.data_url?.startsWith(home) && chapter.data_url.endsWith('/data.json')
+      ? chapter.data_url.slice(home.length, -'/data.json'.length) : '';
+    const safe = /^[\w.-]+(?:\/[\w.-]+)*$/.test(subfolder) && !subfolder.split('/').some((part) => part === '.' || part === '..');
+    return `${root}/${safe ? subfolder : safeSegment(chapter.chapter_id)}`;
+  };
 
   const savedAt = async (folder: string): Promise<number | null> =>
     (await files.exists(`${folder}/data.json`))
@@ -151,37 +159,49 @@ async function moveComic(files: ComicFiles, from: string, to: string, slug: stri
       : null;
   const wins: ComicManifest['chapters'] = [];
   for (const chapter of moving.chapters) {
-    const id = safeSegment(chapter.chapter_id);
-    const mine = await savedAt(`${source}/${id}`);
-    const theirs = await savedAt(`${target}/${id}`);
+    const other = there?.chapters.find((candidate) => candidate.chapter_id === chapter.chapter_id);
+    const mine = await savedAt(chapterFolder(chapter, source));
+    const theirs = other ? await savedAt(chapterFolder(other, target)) : null;
     if (mine !== null && (theirs === null || mine > theirs)) wins.push(chapter);
   }
 
-  const won = new Set(wins.map((c) => safeSegment(c.chapter_id)));
+  const won = new Set(wins.map((c) => c.chapter_id));
   const newUrl = (url: string) => url.replace(`${DEVICE_PREFIX}${source}/`, `${DEVICE_PREFIX}${target}/`);
-  const chapterOfUrl = (url: string) => url.slice(DEVICE_PREFIX.length).split('/')[2];
+  const chapterOfUrl = (url: string, chapters: ComicManifest['chapters'], root: string) => chapters.find((entry) =>
+    url.startsWith(`${DEVICE_PREFIX}${chapterFolder(entry, root)}/`))?.chapter_id ?? '';
   const oldCover = there?.cover_image_url;
   const newCover = moving.cover_image_url;
+  const coverFile = newCover?.slice(`${DEVICE_PREFIX}${source}/`.length);
+  const movingCover = coverFile && /^cover(?:-[\da-f]{8})?\.(jpe?g|webp|png)$/.test(coverFile) && !oldCover;
   const cover =
-    oldCover && !won.has(chapterOfUrl(oldCover))
+    movingCover && newCover
+      ? newUrl(newCover)
+      : oldCover && !won.has(chapterOfUrl(oldCover, there?.chapters ?? [], target))
       ? oldCover
-      : newCover && won.has(chapterOfUrl(newCover))
+      : newCover && won.has(chapterOfUrl(newCover, moving.chapters, source))
       ? newUrl(newCover)
       : '';
   await files.makeFolder(target);
+  if (movingCover && coverFile && await files.exists(`${source}/${coverFile}`)) {
+    await files.move(`${source}/${coverFile}`, `${target}/${coverFile}`);
+  }
   await writeManifest(files, target, {
     ...moving,
     ...there,
     series_slug: targetSlug,
+    identification: mergeStoredIdentification(moving.identification, there?.identification),
     cover_image_url: cover,
     chapters: [
-      ...(there?.chapters ?? []).filter((c) => !won.has(safeSegment(c.chapter_id))),
+      ...(there?.chapters ?? []).filter((c) => !won.has(c.chapter_id)),
       ...wins.map((c) => ({ ...c, data_url: newUrl(c.data_url) })),
     ].sort((a, b) => a.chapter_number - b.chapter_number),
   });
-  for (const id of won) {
-    if (await files.exists(`${target}/${id}`)) await files.removeFolder(`${target}/${id}`);
-    await files.move(`${source}/${id}`, `${target}/${id}`);
+  for (const chapter of wins) {
+    const fromPath = chapterFolder(chapter, source);
+    const toPath = target + fromPath.slice(source.length);
+    if (await files.exists(toPath)) await files.removeFolder(toPath);
+    await files.makeFolder(toPath.slice(0, toPath.lastIndexOf('/')));
+    await files.move(fromPath, toPath);
   }
   await files.removeFolder(source);
   return targetSlug;

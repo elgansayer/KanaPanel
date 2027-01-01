@@ -826,7 +826,7 @@ function escapeCsvCell(value: string): string {
 export function exportLanguageIslandCsv(
   items: { kind: string; kana: string; originalJp: string; romaji: string; translation: string; lang?: string; seriesTitle: string; chapterTitle: string }[]
 ): string {
-  const header = ['Type', 'Spaced Kana', 'Original', 'Pronunciation', 'Translation', 'Series', 'Chapter', 'Language'];
+  const header = ['Type', 'Spaced Kana', 'Original', 'Romanization', 'Translation', 'Series', 'Chapter', 'Language'];
   const rows = items.map((item) =>
     [
       item.kind,

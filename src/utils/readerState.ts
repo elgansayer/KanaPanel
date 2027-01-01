@@ -45,6 +45,7 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   wordBoundaries: 'off',
   wordTypeColours: {},
   pronunciationSize: 19,
+  pronunciationStroke: 3,
   translationScale: 1.2,
   lineHeight: 'relaxed',
   letterSpacing: 'wide',
@@ -54,10 +55,16 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   selectableText: false,
   showSpeakerLabels: true,
   showRomaji: false,
+  showPronunciationGuide: false,
+  showIpa: false,
   showTranslation: false,
   wordRomaji: true,
+  wordPronunciationGuide: true,
+  wordIpa: true,
   wordEnglish: true,
   sentenceRomaji: true,
+  sentencePronunciationGuide: true,
+  sentenceIpa: true,
   sentenceEnglish: true,
   panelSwipeNext: 'left',
   panelZoomToBubble: false,
@@ -231,10 +238,13 @@ export function sanitizeSettings(raw: unknown): ReaderSettings {
     wordBoundaries: obj.wordBoundaries === 'alternate' || obj.wordBoundaries === 'colour' || obj.wordBoundaries === 'underline' || obj.wordBoundaries === 'type'
       ? obj.wordBoundaries : 'off',
     wordTypeColours: sanitizeWordTypeColours(obj.wordTypeColours),
-    // Older versions sized the pronunciation from both other sliders.
+    // Older versions sized reading aids from both other sliders.
     pronunciationSize: typeof obj.pronunciationSize === 'number' && Number.isFinite(obj.pronunciationSize)
       ? Math.max(13, Math.min(64, Math.round(obj.pronunciationSize)))
       : scalePx(Math.max(15, Math.round(fontSize * 0.56)), translationScale, 13, 44),
+    pronunciationStroke: typeof obj.pronunciationStroke === 'number' && Number.isFinite(obj.pronunciationStroke)
+      ? Math.max(1, Math.min(5, Math.round(obj.pronunciationStroke)))
+      : DEFAULT_SETTINGS.pronunciationStroke,
     lineHeight: VALID_LINE_HEIGHTS.has(obj.lineHeight as LineHeightId)
       ? (obj.lineHeight as LineHeightId)
       : DEFAULT_SETTINGS.lineHeight,
@@ -251,11 +261,18 @@ export function sanitizeSettings(raw: unknown): ReaderSettings {
     showSpeakerLabels:
       typeof obj.showSpeakerLabels === 'boolean' ? obj.showSpeakerLabels : DEFAULT_SETTINGS.showSpeakerLabels,
     showRomaji: typeof obj.showRomaji === 'boolean' ? obj.showRomaji : DEFAULT_SETTINGS.showRomaji,
+    showPronunciationGuide: obj.showPronunciationGuide === true,
+    // These older switches also controlled the IPA display.
+    showIpa: typeof obj.showIpa === 'boolean' ? obj.showIpa : obj.showRomaji === true,
     showTranslation:
       typeof obj.showTranslation === 'boolean' ? obj.showTranslation : DEFAULT_SETTINGS.showTranslation,
     wordRomaji: obj.wordRomaji !== false,
+    wordPronunciationGuide: obj.wordPronunciationGuide !== false,
+    wordIpa: typeof obj.wordIpa === 'boolean' ? obj.wordIpa : obj.wordRomaji !== false,
     wordEnglish: obj.wordEnglish !== false,
     sentenceRomaji: obj.sentenceRomaji !== false,
+    sentencePronunciationGuide: obj.sentencePronunciationGuide !== false,
+    sentenceIpa: typeof obj.sentenceIpa === 'boolean' ? obj.sentenceIpa : obj.sentenceRomaji !== false,
     sentenceEnglish: obj.sentenceEnglish !== false,
     panelSwipeNext: obj.panelSwipeNext === 'right' ? 'right' : 'left',
     panelZoomToBubble: obj.panelZoomToBubble === true,
@@ -559,6 +576,12 @@ export function getAdjacentChapters(
     next: idx < chapters.length - 1 ? chapters[idx + 1] : null,
     currentIndex: idx,
   };
+}
+
+/** The final two panels, once the reader has reached most of the chapter. */
+export function isNearChapterEnd(panelNumber: number, panelCount: number): boolean {
+  return panelCount > 1 && panelNumber <= panelCount &&
+    panelNumber >= Math.max(2, panelCount - 1, Math.ceil(panelCount * 0.8));
 }
 
 export function isSafeImageUrl(url: string): boolean {

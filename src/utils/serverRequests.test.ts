@@ -10,7 +10,10 @@ import express from 'express';
 import multer from 'multer';
 import sharp from 'sharp';
 import { forwardAsyncErrors, sendError } from './asyncRoutes.ts';
+import { CloudCreditLedger, creditAccountId } from './cloudCredits.ts';
 import { prepareUploadTempDir, uploadTempDiskStorage } from './uploadLimits.ts';
+import { beginUploadReceipt, finishUploadReceipt, uploadOperationKey } from './uploadReceipt.ts';
+import { createUploadStore, loadOrCreateSecret } from './uploadStore.ts';
 
 const { projectId } = JSON.parse(fs.readFileSync('firebase-applet-config.json', 'utf8')) as { projectId: string };
 
@@ -19,13 +22,20 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kanapanel-server-'));
 let site = '';
 let log = '';
 let server: ReturnType<typeof spawn>;
+const interruptedUpload = { reader: 'interrupted-upload', slug: 'interrupted-comic', token: 'f'.repeat(32) };
+const completedUpload = { reader: 'completed-upload', slug: 'completed-comic', token: 'e'.repeat(32) };
+const completedResult = { chapterCount: 1 };
+const previouslyFailedPage = '/sample/page_001.webp';
 
 // Pretend Gemini: finds one panel with one bubble, unless the page has the `unreadable` shade of grey, and
 // "translates" lines by putting the reader's language before them.
+let geminiCalls = 0;
 let pagesRead = 0;
 let unreadable = -1;
 let linesAsked: string[][] = [];
+let ocrTranslationFields: boolean[] = [];
 const gemini = http.createServer(async (req, res) => {
+  geminiCalls += 1;
   let body = '';
   for await (const chunk of req) body += chunk;
   res.setHeader('Content-Type', 'application/json');
@@ -48,6 +58,8 @@ const gemini = http.createServer(async (req, res) => {
     return;
   }
   pagesRead += 1;
+  const { response_format } = JSON.parse(body);
+  ocrTranslationFields.push(Object.hasOwn(response_format.schema.properties.dialogues.items.properties, 'translation'));
   answer({
     reading_direction: 'rtl',
     panels: [{ box_2d: [0, 0, 1000, 1000] }],
@@ -60,6 +72,27 @@ before(async () => {
     fs.cpSync(name, path.join(dir, name), { recursive: true });
   }
   fs.symlinkSync(path.resolve('node_modules'), path.join(dir, 'node_modules'));
+  const billing = path.join(dir, 'data/billing');
+  const secret = loadOrCreateSecret(path.join(billing, 'account-secret'));
+  const uploadSecret = loadOrCreateSecret(path.join(dir, 'data/private/upload-secret'));
+  const ledger = new CloudCreditLedger(path.join(billing, 'cloud_credits.json'));
+  const store = createUploadStore(path.join(dir, 'data/uploads'), uploadSecret, path.join(dir, 'data/cache/panels'), path.join(dir, 'data/private/uploaders'));
+  for (const fixture of [interruptedUpload, completedUpload]) {
+    const location = store.locate(`uid-${fixture.reader}`, fixture.slug);
+    const directory = store.dirOf(location);
+    fs.mkdirSync(directory, { recursive: true });
+    const key = uploadOperationKey(fixture.token, 'ai');
+    await beginUploadReceipt(directory, key);
+    const id = `upload:${location.userKey}:${location.seriesKey}:${key}`;
+    const accountId = creditAccountId(fixture.reader, secret);
+    if (fixture === interruptedUpload) {
+      ledger.reserveCredit(accountId);
+      ledger.grantPurchasedCredits({ uid: accountId, packId: 'pack_2', paymentRef: 'test-interrupted', provider: 'stripe' });
+    }
+    assert.equal(ledger.reserveUploadCredit(accountId, id, false).ok, true);
+    fs.writeFileSync(path.join(directory, 'manifest.json'), '{}');
+    if (fixture === completedUpload) await finishUploadReceipt(directory, key, completedResult, [previouslyFailedPage]);
+  }
   await new Promise<void>((resolve) => gemini.listen(0, '127.0.0.1', resolve));
   const probe = net.createServer();
   await new Promise<void>((resolve) => probe.listen(0, '127.0.0.1', resolve));
@@ -74,6 +107,7 @@ before(async () => {
       PORT: String(port),
       NODE_ENV: 'test',
       DISABLE_HMR: 'true',
+      KANAPANEL_BACKGROUND_OCR: '0',
       GEMINI_API_KEY: 'server-test-key-000000000000',
       GOOGLE_GEMINI_BASE_URL: `http://127.0.0.1:${(gemini.address() as AddressInfo).port}`,
       FIREBASE_AUTH_EMULATOR_HOST: 'unused',
@@ -151,6 +185,71 @@ test('volume uploads remain separate and an existing chapter cannot be replaced 
   const replaced = await save(chapter(1, 'Confirmed replacement'), true);
   assert.equal(replaced.status, 200);
   assert.deepEqual(replaced.body.manifest.chapters.map((item: { title: string }) => item.title), ['Confirmed replacement', 'Second volume']);
+});
+
+test('confirmed append preserves existing chapters and recovery remains private to the operation', async () => {
+  const seriesSlug = 'append-test';
+  const initialToken = 'a'.repeat(32);
+  const appendToken = 'b'.repeat(32);
+  const author = 'append-owner';
+  const stranger = 'append-other';
+  const page = await sharp({ create: { width: 100, height: 150, channels: 3, background: '#eee' } }).webp().toBuffer();
+  function save(id: number, title: string, token: string, owner: string, append: boolean, replace = false) {
+    const chapterId = `chapter_000${id}`;
+    const form = new FormData();
+    form.set('seriesSlug', seriesSlug);
+    form.set('englishTitle', append ? 'Wrong title' : 'Original English title');
+    form.set('japaneseTitle', append ? 'Wrong original title' : 'Original title');
+    form.set('startUrl', append ? 'https://example.com/other' : 'https://example.com/original');
+    form.set('operationToken', token);
+    form.set(append ? 'appendToExisting' : 'createOnly', '1');
+    form.set('replaceChapters', String(replace));
+    form.set('relativePaths', JSON.stringify([`${chapterId}/data.json`, `${chapterId}/panel.webp`]));
+    form.append('files', new Blob([JSON.stringify({
+      chapter_id: chapterId, chapter_number: id, title, panels: [{ image_url: 'panel.webp' }],
+    })]), 'data.json');
+    form.append('files', new Blob([new Uint8Array(page)]), 'panel.webp');
+    return post('/api/upload/processed', form, owner);
+  }
+  const recover = (token: string, owner: string) =>
+    post('/api/upload/result', { seriesSlug, operationToken: token, kind: 'processed' }, owner);
+  const original = await save(1, 'Earlier chapter', initialToken, author, false);
+  assert.equal(original.status, 200);
+  assert.equal((await save(2, 'Another account', appendToken, stranger, true)).status, 404);
+  assert.equal((await save(1, 'Would replace earlier pages', appendToken, author, true, true)).status, 400);
+  const appended = await save(2, 'New chapter', appendToken, author, true);
+  assert.equal(appended.status, 200);
+  assert.deepEqual(appended.body.manifest.chapters.map((item: { title: string }) => item.title), ['Earlier chapter', 'New chapter']);
+  const read = (url: string, reader: string) => fetch(site + url, { headers: signedIn(reader) });
+  assert.deepEqual(await (await read(original.body.manifestUrl, stranger)).json(), original.body.manifest);
+  const { chapters: originalChapters, ...originalMetadata } = original.body.manifest;
+  const { chapters: appendedChapters, ...appendedMetadata } = appended.body.manifest;
+  assert.deepEqual(appendedMetadata, originalMetadata);
+  assert.deepEqual(appendedChapters[0], originalChapters[0]);
+  const incoming = appended.body.chapters[0];
+  const ownedChapter = await read(incoming.data_url, author);
+  assert.equal(ownedChapter.status, 200);
+  assert.match(ownedChapter.headers.get('cache-control') ?? '', /\bno-store\b/);
+  assert.equal((await read(incoming.data_url, stranger)).status, 403);
+  assert.equal((await read(incoming.panels[0].image_url.replace('/private-chapters/', '/%70rivate-chapters/'), stranger)).status, 403);
+  assert.deepEqual(Buffer.from(await (await read(incoming.panels[0].image_url, author)).arrayBuffer()), page);
+  assert.equal((await post('/api/panels/split-chapter', { panels: incoming.panels }, stranger)).status, 403);
+  assert.deepEqual(await recover(appendToken, author), appended);
+  assert.deepEqual(await save(2, 'New chapter', appendToken, author, true), appended);
+  assert.equal((await recover(appendToken, stranger)).status, 404);
+  assert.equal((await recover('c'.repeat(32), author)).status, 404);
+  assert.deepEqual(await recover(initialToken, author), original);
+  assert.equal((await save(2, 'Accidental overwrite', 'd'.repeat(32), author, true)).status, 409);
+  const alternativeConversion = new FormData();
+  alternativeConversion.set('seriesSlug', seriesSlug);
+  alternativeConversion.set('englishTitle', 'Private append');
+  alternativeConversion.set('chapterNumber', '2');
+  alternativeConversion.set('replaceChapters', 'true');
+  alternativeConversion.append('files', new Blob([new Uint8Array(page)]), 'panel.webp');
+  const refused = await post('/api/upload/cloud-ocr', alternativeConversion, author);
+  assert.deepEqual([refused.status, refused.body.code], [409, 'CHAPTER_EXISTS']);
+  const third = await save(3, 'Another new chapter', 'e'.repeat(32), author, true);
+  assert.deepEqual(third.body.manifest.chapters.map((item: { title: string }) => item.title), ['Earlier chapter', 'New chapter', 'Another new chapter']);
 });
 
 test('the panel cutter accepts large chapters after checking sign-in', async () => {
@@ -276,6 +375,53 @@ test('failed confirmed AI replacement preserves the original pages and chapter m
   }
 });
 
+test('a disabled background conversion cannot call the provider or spend a credit', async () => {
+  const reader = 'background-disabled';
+  const headers = signedIn(reader);
+  const read = async (route: string) => {
+    const response = await fetch(site + route, { headers });
+    assert.equal(response.status, 200);
+    return (await response.json()) as Record<string, unknown>;
+  };
+  const before = await read('/api/upload/quota');
+  const background = await read('/api/upload/background');
+  assert.deepEqual([background.enabled, background.quote, background.jobs], [false, null, []]);
+  const requests = geminiCalls;
+  const page = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#376598' } }).png().toBuffer();
+  const form = new FormData();
+  for (const [name, value] of Object.entries({
+    seriesSlug: 'background-disabled', englishTitle: 'Cat', chapterNumber: '1', background: 'true',
+    backgroundQuote: '1', backgroundId: '00000000-0000-4000-8000-000000000040',
+  })) form.append(name, value);
+  form.append('files', new Blob([new Uint8Array(page)], { type: 'image/png' }), 'page.png');
+  const { status, body } = await post('/api/upload/cloud-ocr', form, reader);
+  assert.equal(status, 409);
+  assert.equal(body.code, 'BACKGROUND_UNAVAILABLE');
+  assert.equal(geminiCalls, requests);
+  assert.deepEqual((await read('/api/upload/quota')).quota, before.quota);
+});
+
+test('a deferred upload keeps transcriptions and only calls the translator on demand', async () => {
+  ocrTranslationFields = [];
+  linesAsked = [];
+  const page = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#376598' } }).png().toBuffer();
+  const form = new FormData();
+  for (const [name, value] of Object.entries({
+    seriesSlug: 'deferred-reader', englishTitle: 'Cat', chapterNumber: '1', language: 'th', deferTranslation: 'true',
+  })) form.append(name, value);
+  form.append('files', new Blob([new Uint8Array(page)], { type: 'image/png' }), 'page.png');
+  const { status, body } = await post('/api/upload/cloud-ocr', form, 'deferred');
+  assert.equal(status, 200, JSON.stringify(body));
+  const [line] = body.chapters[0].panels[0].dialogues;
+  assert.deepEqual([line.original_jp, line.translation_en, line.translations], ['猫', '', undefined]);
+  assert.deepEqual(ocrTranslationFields, [false]);
+  assert.deepEqual(linesAsked, []);
+  const translate = () => post('/api/translate/lines', { lines: [line.original_jp], source: 'ja', target: 'th' }, 'deferred');
+  assert.deepEqual((await translate()).body.translations, ['Thai: 猫']);
+  assert.deepEqual((await translate()).body.translations, ['Thai: 猫']);
+  assert.deepEqual(linesAsked, [['猫']]);
+});
+
 test('lines are translated together, each one only once, and never under another line', async () => {
   linesAsked = [];
   const ask = (lines: unknown, target = 'th') => post('/api/translate/lines', { lines, source: 'bn', target }, 'lines');
@@ -333,4 +479,46 @@ test('the front page asks for files by an address that changes with their conten
     assert.match(file, /\?v=/);
     assert.equal((await fetch(site + file)).status, 200, file);
   }
+});
+
+test('restart refunds interrupted paid uploads and makes a recorded success recoverable without spending again', async () => {
+  const { reader, slug, token } = interruptedUpload;
+  const quota = async (account: string) =>
+    (await (await fetch(site + '/api/upload/quota', { headers: signedIn(account) })).json()).quota;
+  const recover = (account: string, seriesSlug: string, operationToken: string) =>
+    post('/api/upload/result', { seriesSlug, operationToken, kind: 'ai' }, account);
+  assert.equal((await quota(reader)).totalRemaining, 2);
+  assert.equal((await quota(reader)).totalProcessed, 1);
+  assert.equal((await recover(reader, slug, token)).status, 404);
+  assert.deepEqual(await recover(completedUpload.reader, completedUpload.slug, completedUpload.token), {
+    status: 200, body: completedResult,
+  });
+  assert.equal((await quota(completedUpload.reader)).totalRemaining, 0);
+  assert.equal((await quota(completedUpload.reader)).totalProcessed, 1);
+
+  const image = await sharp({ create: { width: 100, height: 150, channels: 3, background: '#ddd' } }).webp().toBuffer();
+  const send = () => {
+    const form = new FormData();
+    form.set('seriesSlug', slug);
+    form.set('englishTitle', 'Recover this comic');
+    form.set('chapterNumber', '1');
+    form.set('createOnly', '1');
+    form.set('operationToken', token);
+    form.append('files', new Blob([new Uint8Array(image)]), 'page.webp');
+    return post('/api/upload/cloud-ocr', form, reader);
+  };
+  const finished = await send();
+  assert.equal(finished.status, 200, JSON.stringify(finished.body));
+  assert.deepEqual(await recover(reader, slug, token), finished);
+  assert.deepEqual(await send(), finished);
+  assert.equal((await quota(reader)).totalRemaining, 1);
+  assert.equal((await quota(reader)).totalProcessed, 2);
+  const copy = path.join(dir, 'recovered-credits.json');
+  fs.copyFileSync(path.join(dir, 'data/billing/cloud_credits.json'), copy);
+  const ledger = new CloudCreditLedger(copy);
+  assert.deepEqual(ledger.interruptedUploadCredits(), []);
+  const secret = loadOrCreateSecret(path.join(dir, 'data/billing/account-secret'));
+  assert.equal(ledger.backgroundQuote(creditAccountId(completedUpload.reader, secret), false), null, 'synchronous uploads do not earn a background reward');
+  assert.equal(ledger.reservePages(creditAccountId(completedUpload.reader, secret), [previouslyFailedPage]).ok, true,
+    'the recovered completed receipt restores only the unread page allowance');
 });

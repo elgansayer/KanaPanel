@@ -21,8 +21,8 @@ import {
 } from './comicImport';
 import { resolveMediaUrl, setDeviceBase, setImageServer } from './devicePaths';
 import capacitorConfig from '../../capacitor.config';
-import { findProfileComics, moveProfileComics, withFoundComics, writeManifest, type ComicFiles } from './profileComics';
-import { replaceChapterWith, saveChapterWith, saveImportedChaptersWith } from './comicStore';
+import { findProfileComics, moveProfileComics, readManifest, withFoundComics, writeManifest, type ComicFiles } from './profileComics';
+import { replacementIdentification, replaceChapterWith, saveChapterWith, saveImportedChaptersWith, saveProcessedComicWith } from './comicStore';
 import { buildAiReportMailto } from './storeBuild';
 
 const meta = { slug: 'my-comic', title: 'My Comic', author: '', chapterNumber: 2 };
@@ -237,6 +237,50 @@ class MemoryFiles implements ComicFiles {
     await writeManifest(this, folder, manifest);
   }
 }
+
+test('a failed processed import leaves the existing manifest and chapters intact', async () => {
+  const disk = new MemoryFiles();
+  await disk.addChapter('guest', 'kite', 'Kite', 1, 'old picture');
+  const existing = await readManifest(disk, 'guest/kite');
+  const meta = { slug: 'kite', title: 'Kite', author: 'Ann', chapterNumber: 2 };
+  const chapters = [buildPlainChapter(meta, ['new.png']), buildPlainChapter({ ...meta, chapterNumber: 3 }, ['later.png'])];
+  const comic = { chapters, images: new Map([['new.png', Uint8Array.of(1)], ['later.png', Uint8Array.of(2)]]) };
+  let writes = 0;
+  const save = async (folder: string, name: string, blob: Blob) => {
+    if (++writes === 2) throw new Error('Injected image write failure');
+    const path = `${folder}/${name}`;
+    await disk.write(path, await blob.text());
+    return '/device/' + path;
+  };
+  await assert.rejects(saveProcessedComicWith(disk, save, 'guest', meta, comic), /Injected image write failure/);
+  assert.deepEqual(await readManifest(disk, 'guest/kite'), existing);
+  assert.equal(await disk.read('guest/kite/chapter_0001/page_001.png'), 'old picture');
+  assert.equal([...disk.files.keys()].some((name) => name.includes('/import-')), false);
+  const successful = await saveProcessedComicWith(disk, save, 'guest', meta, comic);
+  assert.equal(successful.manifest.chapters.length, 3);
+  await moveProfileComics(disk, 'guest', 'owner');
+  const moved = (await readManifest(disk, 'owner/kite'))!;
+  assert.deepEqual(moved.chapters.map(({ chapter_number }) => chapter_number), [1, 2, 3]);
+  for (const { data_url } of moved.chapters) assert.equal(await disk.exists(data_url.slice('/device/'.length)), true, data_url);
+});
+
+test('replacement preserves existing manual title, author, series and explicitly cleared values', async () => {
+  const disk = new MemoryFiles();
+  await disk.addChapter('guest', 'kite', 'Kite', 1, 'old picture');
+  const previous = (await readManifest(disk, 'guest/kite'))!;
+  previous.identification = { metadata: { title: 'Editor title', author: 'Editor author', series: 'Editor series' }, manual: ['title', 'author', 'series', 'publisher'] };
+  const incoming = {
+    metadata: { title: 'File title', author: 'File author', series: 'File series', publisher: 'File publisher', chapter: '1' },
+    manual: ['title', 'author', 'series', 'publisher'] as const,
+    fingerprint: 'sha256:' + 'a'.repeat(64),
+  };
+  const result = replacementIdentification(previous, { ...incoming, manual: [...incoming.manual] });
+  assert.deepEqual(result?.metadata, { title: 'Editor title', author: 'Editor author', series: 'Editor series', chapter: '1' });
+  assert.equal(result?.fingerprint, incoming.fingerprint);
+  const legacy = replacementIdentification({ ...previous, identification: undefined }, { ...incoming, manual: [...incoming.manual] });
+  assert.equal(legacy?.metadata.title, undefined);
+  assert.equal(legacy?.metadata.author, undefined);
+});
 
 test('signing in moves the comics into the account, even if the app is closed at any moment', async () => {
   let steps = 0;
