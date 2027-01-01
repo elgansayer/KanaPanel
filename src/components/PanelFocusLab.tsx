@@ -5,6 +5,7 @@ import {
   Heart,
   HeartOff,
   BookOpen,
+  Bookmark,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -16,6 +17,7 @@ import {
   Maximize,
   Menu,
   MessageSquareText,
+  Copy,
   Pencil,
   Plus,
   MoveHorizontal,
@@ -30,7 +32,7 @@ import {
 import type { ChapterData, DialogueEntry, NormalizedBox2D, PanelData, ReaderSettings } from '../types/reader';
 import { resolveMediaUrl } from '../native/devicePaths';
 import { STORE_BUILD } from '../native/storeBuild';
-import { lineLanguage, lineSyncTokens, lineText, lineToSave, pageSide, type LineWord } from '../utils/comicLine';
+import { lineLanguage, lineSyncTokens, lineText, lineToCopy, lineToSave, pageSide, type LineWord } from '../utils/comicLine';
 import type { ConversionProgress } from '../utils/conversionClient';
 import { bubbleZoom, fitPanel, MAX_PINCH_ZOOM, type Size } from '../utils/panelFit';
 import type { ComicFit } from '../utils/comicPreferences';
@@ -466,6 +468,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   const [navMode, setNavMode] = useState<PanelLabNavigationMode>('swipe');
   const [activeIndex, setActiveIndex] = useState(0);
   const [selectedDialogueIndex, setSelectedDialogueIndex] = useState<number | null>(null);
+  const [copyErrorKey, setCopyErrorKey] = useState<string | null>(null);
   const [showBubbleHints, setShowBubbleHints] = useState(true);
   const [drawingBubble, setDrawingBubble] = useState(false);
   const [dragOffsetX, setDragOffsetX] = useState(0);
@@ -1258,6 +1261,16 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
               onInspectWord={onInspectWord}
               onInspectSentence={onInspectSentence}
             />
+            {copyErrorKey === activeSpeechKey && (
+              <p
+                role="alert"
+                data-testid="panel-lab-copy-error"
+                className="text-sm font-bold"
+                style={{ color: 'var(--reader-accent)' }}
+              >
+                {t('Something went wrong')}
+              </p>
+            )}
           </div>
         )}
         </div>
@@ -1323,6 +1336,33 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                   <Languages className="w-5 h-5" aria-hidden="true" />
                 </button>
               )}
+              <button
+                type="button"
+                data-testid="panel-lab-copy-btn"
+                aria-label={t('Copy')}
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(lineToCopy(activeDialogue).text);
+                    setCopyErrorKey((current) => (current === activeSpeechKey ? null : current));
+                  } catch {
+                    setCopyErrorKey(activeSpeechKey);
+                  }
+                }}
+                className={iconButton}
+                style={plainStyle}
+              >
+                <Copy className="w-5 h-5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                data-testid="panel-lab-save-sentence-btn"
+                aria-label={t('Save')}
+                onClick={() => onInspectSentence(activeDialogue)}
+                className={iconButton}
+                style={plainStyle}
+              >
+                <Bookmark className="w-5 h-5" aria-hidden="true" />
+              </button>
               <button
                 type="button"
                 data-testid="panel-lab-edit-btn"
