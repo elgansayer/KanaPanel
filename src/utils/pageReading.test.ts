@@ -108,3 +108,15 @@ test('chapter progression tags are separate from vertical text and use multi-pan
   assert.deepEqual(chapterTagConfidence([ltr]), {});
   assert.deepEqual(chapterTagConfidence([rtlMany]), { 'reading-rtl': 0.9 });
 });
+
+test('conflicting or tied horizontal and top-to-bottom progression signals abstain', () => {
+  const ltrMany = parsePageReading(page([], { reading_direction: 'ltr', panels: [
+    { box_2d: [0, 0, 400, 400] }, { box_2d: [500, 500, 1000, 1000] },
+  ] }), 'en');
+  const rtlMany = parsePageReading(page([], { reading_direction: 'rtl', panels: [
+    { box_2d: [0, 0, 400, 400] }, { box_2d: [500, 500, 1000, 1000] },
+  ] }), 'en');
+  const topDown = parsePageReading(page([], { tags: [{ code: 'reading-down', confidence: 0.9 }] }), 'en');
+  assert.deepEqual(chapterTagConfidence([ltrMany, rtlMany]), {});
+  assert.deepEqual(chapterTagConfidence([ltrMany, topDown]), {});
+});

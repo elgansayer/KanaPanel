@@ -205,18 +205,36 @@ export function parsePageReading(output: string, reader: string): PageReading {
 /** Keep the strongest direct signal per tag for conservative comic-level application. */
 export function chapterTagConfidence(pages: Iterable<PageReading>): Record<string, number> {
   const result: Record<string, number> = {};
+  const explicit = new Map<string, { total: number; pages: number }>();
+  const progressionTags = ['reading-ltr', 'reading-rtl', 'reading-down'];
   let ltr = 0;
   let rtl = 0;
   for (const page of pages) {
     for (const [tag, confidence] of Object.entries(page.tagConfidence ?? {})) {
-      result[tag] = Math.max(result[tag] ?? 0, confidence);
+      if (progressionTags.includes(tag)) {
+        const current = explicit.get(tag) ?? { total: 0, pages: 0 };
+        current.total += confidence;
+        current.pages += 1;
+        explicit.set(tag, current);
+      } else {
+        result[tag] = Math.max(result[tag] ?? 0, confidence);
+      }
     }
     if (page.panelBoxes.length > 1) {
       if (page.direction === 'ltr') ltr += 1;
       else rtl += 1;
     }
   }
-  if (ltr + rtl) result[ltr > rtl ? 'reading-ltr' : 'reading-rtl'] = 0.9;
+  const candidates = progressionTags.flatMap((tag) => {
+    const direct = explicit.get(tag);
+    let confidence = direct ? direct.total / direct.pages : 0;
+    if (tag === 'reading-ltr' && ltr > rtl) confidence = Math.max(confidence, 0.9);
+    if (tag === 'reading-rtl' && rtl > ltr) confidence = Math.max(confidence, 0.9);
+    return confidence > 0 ? [{ tag, confidence }] : [];
+  });
+  const strongest = Math.max(0, ...candidates.map(({ confidence }) => confidence));
+  const winners = candidates.filter(({ confidence }) => confidence === strongest);
+  if (winners.length === 1) result[winners[0].tag] = winners[0].confidence;
   return result;
 }
 
