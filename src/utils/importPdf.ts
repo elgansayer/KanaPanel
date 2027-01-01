@@ -42,6 +42,7 @@ const PDF_CHUNK = 256 * 1024;
 
 /** Feed PDF.js slices of the on-device file on demand. No document bytes become a URL or network request. */
 class LocalPdfRanges extends PDFDataRangeTransport {
+  onReadError?: () => void;
   private closed = false;
   constructor(private readonly file: File, initial: Uint8Array) {
     super(file.size, initial, false);
@@ -50,7 +51,7 @@ class LocalPdfRanges extends PDFDataRangeTransport {
     void this.file.slice(begin, end).arrayBuffer().then((buffer) => {
       if (!this.closed) this.onDataRange(begin, new Uint8Array(buffer));
     }).catch(() => {
-      if (!this.closed) this.onDataRange(begin, new Uint8Array());
+      if (!this.closed) this.onReadError?.();
     });
   }
   abort() { this.closed = true; }
@@ -63,8 +64,9 @@ async function openLocalPdf(file: File, signal?: AbortSignal) {
   signal?.throwIfAborted();
   GlobalWorkerOptions.workerSrc = workerUrl;
   GlobalWorkerOptions.rendererSrc = rendererUrl;
-  return getDocument({
-    ...(length < file.size ? { range: new LocalPdfRanges(file, data) } : { data }),
+  const range = length < file.size ? new LocalPdfRanges(file, data) : undefined;
+  const task = getDocument({
+    ...(range ? { range } : { data }),
     rangeChunkSize: PDF_CHUNK,
     disableStream: true,
     disableAutoFetch: true,
@@ -75,6 +77,8 @@ async function openLocalPdf(file: File, signal?: AbortSignal) {
     maxImageSize: 40_000_000,
     canvasMaxAreaInBytes: 64 * 1024 * 1024,
   });
+  if (range) range.onReadError = () => { void task.destroy().catch(() => {}); };
+  return task;
 }
 
 /** Obtain exact page count and an optional small first-page thumbnail before import. */
@@ -146,59 +150,102 @@ export async function readLocalPdfPreview(file: File, signal?: AbortSignal): Pro
   }
 }
 
-/** Renders a comic locally, with a single bounded canvas and no PDF scripts or external assets. */
-export async function renderPdfPages(file: File, options: PdfOptions = {}): Promise<File[]> {
-  const { signal, page, onProgress, onPage } = options;
-  if (file.size > MAX_PDF_BYTES) throw new Error(t('This comic file is too large. Split it into files with fewer chapters.'));
+export interface PdfPageReader {
+  total: number;
+  read(page: number, preview?: boolean): Promise<File | undefined>;
+  close(): Promise<void>;
+}
+
+/** Keep the PDF open with one bounded canvas. Each caller must await a page write before requesting the next. */
+export async function openPdfPageReader(file: File, signal?: AbortSignal, limitPages = true): Promise<PdfPageReader> {
   signal?.throwIfAborted();
   const task = await openLocalPdf(file, signal);
   const canvas = document.createElement('canvas');
-  const results: File[] = [];
+  const renderedSizes = new Map<number, number>();
   let renderedBytes = 0;
   let cancelPage: (() => void) | undefined;
-  const cancel = () => {
-    cancelPage?.();
-    void task.destroy().catch(() => {});
-  };
-  signal?.addEventListener('abort', cancel, { once: true });
-  try {
-    const pdf = await task.promise;
-    if (page !== undefined && (page < 1 || page > pdf.numPages)) return [];
-    if (page === undefined && pdf.numPages > MAX_LOCAL_PDF_PAGES) {
-      throw new RangeError(t('This comic file is too large. Split it into files with fewer chapters.'));
+  let closing: Promise<void> | undefined;
+  let reading = false;
+  function close() {
+    if (!closing) {
+      signal?.removeEventListener('abort', abort);
+      cancelPage?.();
+      closing = task.destroy().catch(() => {}).then(() => { canvas.width = canvas.height = 0; });
     }
-    for (let index = page ?? 1; index <= (page ?? pdf.numPages); index += 1) {
-      signal?.throwIfAborted();
-      const pdfPage = await pdf.getPage(index);
-      const original = pdfPage.getViewport({ scale: 1 });
-      const target = page === undefined ? 2200 : 1000;
-      const viewport = pdfPage.getViewport({ scale: target / Math.max(original.width, original.height) });
-      canvas.width = Math.max(1, Math.ceil(viewport.width));
-      canvas.height = Math.max(1, Math.ceil(viewport.height));
-      const render = pdfPage.render({ viewport, canvas, annotationMode: AnnotationMode.DISABLE });
-      cancelPage = () => render.cancel();
-      await render.promise;
-      cancelPage = undefined;
-      const blob = await canvasBlob(canvas);
-      renderedBytes += blob.size;
-      if (renderedBytes > MAX_RENDERED_BYTES) throw new RangeError(t('This comic file is too large. Split it into files with fewer chapters.'));
-      const ext = blob.type === 'image/webp' ? 'webp' : 'png';
-      const image = new File([blob], `page_${String(index).padStart(4, '0')}.${ext}`, { type: blob.type });
-      if (onPage) await onPage(image);
-      else results.push(image);
-      pdfPage.cleanup();
-      onProgress?.(index, pdf.numPages);
-    }
-    return results;
-  } catch (error) {
+    return closing;
+  }
+  function abort() { void close(); }
+
+  function cannotRead(error: unknown): never {
     signal?.throwIfAborted();
     if (error instanceof RangeError) throw error;
     if ((error as { name?: string })?.name === 'PasswordException') throw new Error(t('This PDF is locked with a password.'));
     throw new Error(t('This PDF could not be opened.'));
-  } finally {
-    signal?.removeEventListener('abort', cancel);
-    canvas.width = 0;
-    canvas.height = 0;
-    await task.destroy().catch(() => {});
   }
+
+  signal?.addEventListener('abort', abort, { once: true });
+  try {
+    signal?.throwIfAborted();
+    const pdf = await task.promise;
+    if (limitPages && pdf.numPages > MAX_LOCAL_PDF_PAGES) {
+      throw new RangeError(t('This comic file is too large. Split it into files with fewer chapters.'));
+    }
+    return {
+      total: pdf.numPages,
+      close,
+      async read(index, preview = false) {
+        signal?.throwIfAborted();
+        if (!Number.isSafeInteger(index) || index < 1 || index > pdf.numPages) return;
+        if (closing || reading) return cannotRead(undefined);
+        reading = true;
+        try {
+          const pdfPage = await pdf.getPage(index);
+          try {
+            signal?.throwIfAborted();
+            const original = pdfPage.getViewport({ scale: 1 });
+            const target = preview ? 1000 : 2200;
+            const viewport = pdfPage.getViewport({ scale: target / Math.max(original.width, original.height) });
+            canvas.width = Math.max(1, Math.ceil(viewport.width));
+            canvas.height = Math.max(1, Math.ceil(viewport.height));
+            const render = pdfPage.render({ viewport, canvas, annotationMode: AnnotationMode.DISABLE });
+            cancelPage = () => render.cancel();
+            await render.promise;
+            const blob = await canvasBlob(canvas);
+            signal?.throwIfAborted();
+            if (!preview) {
+              renderedBytes += blob.size - (renderedSizes.get(index) ?? 0);
+              renderedSizes.set(index, blob.size);
+              if (renderedBytes > MAX_RENDERED_BYTES) throw new RangeError(t('This comic file is too large. Split it into files with fewer chapters.'));
+            }
+            const ext = blob.type === 'image/webp' ? 'webp' : 'png';
+            return new File([blob], 'page_' + String(index).padStart(4, '0') + '.' + ext, { type: blob.type });
+          } finally { pdfPage.cleanup(); }
+        } catch (error) { return cannotRead(error); }
+        finally {
+          cancelPage = undefined;
+          reading = false;
+        }
+      },
+    };
+  } catch (error) {
+    await close();
+    return cannotRead(error);
+  }
+}
+
+/** Renders a cover page or explicitly collects pages for callers that request a whole file list. */
+export async function renderPdfPages(file: File, options: PdfOptions = {}): Promise<File[]> {
+  const { signal, page, onProgress, onPage } = options;
+  const reader = await openPdfPageReader(file, signal, page === undefined);
+  try {
+    const results: File[] = [];
+    for (let index = page ?? 1; index <= (page ?? reader.total); index++) {
+      const image = await reader.read(index, page !== undefined);
+      if (!image) continue;
+      if (onPage) await onPage(image);
+      else results.push(image);
+      onProgress?.(index, reader.total);
+    }
+    return results;
+  } finally { await reader.close(); }
 }

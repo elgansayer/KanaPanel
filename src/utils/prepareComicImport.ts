@@ -4,11 +4,27 @@ import { readComicCoverPage } from './identificationCoverPage';
 import { openComicZip } from './identificationZip';
 import { importPath, type ImportSource } from './importQueue';
 import {
-  readCbzComic, readEpubComic, readImageZipComic, readMokuroComic, readProcessedComic,
-  type ComicFileEntry, type ProcessedComic,
+  comicImageType, readCbzComic, readEpubComic, readImageZipComic, readMokuroComic, readProcessedComic,
+  type ComicFileEntry, type ComicImageSource, type PreparedComic,
 } from './processedComic';
 
 type Options = { signal?: AbortSignal; onProgress?: (done: number, total: number) => void };
+interface LocalEntry {
+  path: string;
+  size: number;
+  read(): Promise<Uint8Array<ArrayBuffer>>;
+  picture: ComicImageSource;
+}
+
+const MAX_ENTRIES = 5000;
+const MAX_TOTAL_BYTES = 300 * 1024 * 1024;
+const MAX_ENTRY_BYTES = 20 * 1024 * 1024;
+const MAX_DOCUMENT_BYTES = 32 * 1024 * 1024;
+const IMAGE = /\.(webp|jpe?g|png)$/i;
+const CHAPTER_DOCUMENT = /(?:^|\/)(manifest|data)\.json$/i;
+
+const tooLarge = () => new RangeError(t('This comic file is too large. Split it into files with fewer chapters.'));
+const unreadableArchive = () => new Error(t('This file is not a readable .zip file.'));
 
 export function importPageFiles(source: ImportSource): File[] {
   return source.files.filter((file) => isPageImage(file.name));
@@ -18,76 +34,113 @@ export function isUnprocessedImport(source: ImportSource) {
   return source.kind === 'pdf' || (source.kind === 'pages' && !source.files.some((file) => /\.mokuro$/i.test(file.name)));
 }
 
-async function looseFiles(files: File[], options: Options): Promise<ComicFileEntry[]> {
-  const entries: ComicFileEntry[] = [];
-  const limit = 300 * 1024 * 1024;
-  if (files.length > 5000 || files.reduce((bytes, file) => bytes + file.size, 0) > limit) {
-    throw new Error(t('This comic file is too large. Split it into files with fewer chapters.'));
-  }
-  for (const file of files) {
-    options.signal?.throwIfAborted();
-    entries.push({ path: importPath(file), bytes: new Uint8Array(await file.arrayBuffer()) });
-    if (entries.length === files.length || entries.length % 8 === 0) options.onProgress?.(entries.length, files.length);
-  }
-  return entries;
-}
-
-async function safeArchive(file: File, { signal, onProgress }: Options): Promise<ComicFileEntry[]> {
-  const entries: ComicFileEntry[] = [];
-  try {
-    const zip = await openComicZip(file, signal);
-    const comicEntries = zip.entries.filter(({ name }) => /\.(json|webp|jpe?g|png|xhtml?|opf|xml|mokuro)$/i.test(name));
-    for (const entry of comicEntries) {
-      const data = await zip.read(entry, 20 * 1024 * 1024);
+function looseEntries(files: File[], signal?: AbortSignal): LocalEntry[] {
+  if (files.length > MAX_ENTRIES || files.reduce((bytes, file) => bytes + file.size, 0) > MAX_TOTAL_BYTES) throw tooLarge();
+  return files.map((file) => ({
+    path: importPath(file),
+    size: file.size,
+    async read() {
       signal?.throwIfAborted();
-      if (!data) throw new Error();
-      entries.push({ path: entry.name, bytes: data });
-      if (entries.length === comicEntries.length || entries.length % 8 === 0) onProgress?.(entries.length, comicEntries.length);
-    }
-  } catch {
+      if (file.size > MAX_ENTRY_BYTES) throw tooLarge();
+      return new Uint8Array(await file.arrayBuffer());
+    },
+    async picture(currentSignal) {
+      currentSignal?.throwIfAborted();
+      if (file.size > MAX_ENTRY_BYTES) throw tooLarge();
+      return file;
+    },
+  }));
+}
+
+async function archiveEntries(file: File, signal?: AbortSignal): Promise<LocalEntry[]> {
+  let archive: Awaited<ReturnType<typeof openComicZip>>;
+  try { archive = await openComicZip(file, signal); }
+  catch {
     signal?.throwIfAborted();
-    throw new Error(t('This file is not a readable .zip file.'));
+    throw unreadableArchive();
   }
-  return entries;
-}
-
-async function renderPdf(file: File, options: Options & { page?: number; onPage?: (page: File) => Promise<void> } = {}) {
-  const { renderPdfPages } = await import('./importPdf');
-  return renderPdfPages(file, options);
-}
-
-export async function prepareComicImport(source: ImportSource, title: string, options: Options = {}): Promise<ProcessedComic> {
-  if (source.kind === 'unsupported') throw new Error(t('KanaPanel cannot open this kind of file.'));
-  if (source.kind === 'pdf') {
-    const entries: ComicFileEntry[] = [];
-    await renderPdf(source.files[0], {
-      ...options,
-      async onPage(image) {
-        options.signal?.throwIfAborted();
-        entries.push({ path: image.name, bytes: new Uint8Array(await image.arrayBuffer()) });
+  return archive.entries.map((entry) => {
+    async function read() {
+      signal?.throwIfAborted();
+      if (entry.size > MAX_ENTRY_BYTES) throw tooLarge();
+      try {
+        const bytes = await archive.read(entry, MAX_ENTRY_BYTES);
+        if (bytes) return bytes;
+        throw unreadableArchive();
+      } catch {
+        signal?.throwIfAborted();
+        throw unreadableArchive();
+      }
+    }
+    return {
+      path: entry.name,
+      size: entry.size,
+      read,
+      async picture(currentSignal) {
+        currentSignal?.throwIfAborted();
+        const bytes = await read();
+        currentSignal?.throwIfAborted();
+        return new Blob([bytes], { type: comicImageType(entry.name) });
       },
-    });
-    return readImageZipComic(entries, title);
+    };
+  });
+}
+
+async function preparePackagedComic(source: ImportSource, title: string, signal?: AbortSignal): Promise<PreparedComic> {
+  const catalog = source.kind === 'archive' ? await archiveEntries(source.files[0], signal) : looseEntries(source.files, signal);
+  const sidecar = source.files.find((file) => /\.mokuro$/i.test(file.name));
+  const processed = source.kind === 'processed' || catalog.some(({ path }) => CHAPTER_DOCUMENT.test(path));
+  const epub = /\.epub$/i.test(source.name) || catalog.some(({ path }) => /^META-INF\/container\.xml$/i.test(path));
+  const entries: ComicFileEntry<ComicImageSource>[] = catalog.filter(({ path }) => IMAGE.test(path))
+    .map((entry) => ({ path: entry.path, bytes: entry.picture }));
+  // Keep only the structure needed to discover chapters and image paths. Image contents are opened by the writer.
+  const documents = sidecar ? [] : catalog.filter(({ path }) =>
+    processed ? CHAPTER_DOCUMENT.test(path) : epub ? /\.(xhtml?|opf|xml)$/i.test(path) : /\.mokuro$/i.test(path));
+  if (documents.reduce((total, entry) => total + entry.size, sidecar?.size ?? 0) > MAX_DOCUMENT_BYTES) throw tooLarge();
+  for (const entry of documents) entries.push({ path: entry.path, bytes: await entry.read() });
+  signal?.throwIfAborted();
+  if (sidecar) {
+    if (sidecar.size > MAX_ENTRY_BYTES) throw tooLarge();
+    const annotation = JSON.parse(await sidecar.text());
+    signal?.throwIfAborted();
+    return readMokuroComic(annotation, entries);
   }
-  const mokuro = source.files.find((file) => /\.mokuro$/i.test(file.name));
-  const entries = source.kind === 'archive'
-    ? await safeArchive(source.files[0], options)
-    : await looseFiles(source.files, options);
-  options.signal?.throwIfAborted();
-  if (mokuro) return readMokuroComic(JSON.parse(await mokuro.text()), entries);
-  if (source.kind === 'processed' || entries.some(({ path }) => /(?:^|\/)(?:manifest|data)\.json$/i.test(path))) {
-    return readProcessedComic(entries);
-  }
-  if (/\.epub$/i.test(source.name) || entries.some(({ path }) => /^META-INF\/container\.xml$/i.test(path))) {
-    return readEpubComic(entries, title);
-  }
-  return /\.cbz$/i.test(source.name) && !entries.some(({ path }) => /\.mokuro$/i.test(path))
+  if (processed) return readProcessedComic(entries);
+  if (epub) return readEpubComic(entries, title);
+  return /\.cbz$/i.test(source.name) && !documents.length
     ? readCbzComic(entries, title) : readImageZipComic(entries, title);
+}
+
+/** A consumer writes or uploads the comic before its input reader is released. */
+export async function withPreparedComicImport<T>(
+  source: ImportSource,
+  title: string,
+  { signal }: Options,
+  consume: (comic: PreparedComic) => Promise<T>,
+): Promise<T> {
+  signal?.throwIfAborted();
+  if (source.kind === 'unsupported') throw new Error(t('KanaPanel cannot open this kind of file.'));
+  if (source.kind !== 'pdf') return consume(await preparePackagedComic(source, title, signal));
+  const { openPdfPageReader } = await import('./importPdf');
+  const pdf = await openPdfPageReader(source.files[0], signal);
+  try {
+    const entries = Array.from({ length: pdf.total }, (_, index): ComicFileEntry<ComicImageSource> => ({
+      path: 'page_' + String(index + 1).padStart(4, '0') + '.webp',
+      bytes: async (currentSignal) => {
+        currentSignal?.throwIfAborted();
+        return pdf.read(index + 1);
+      },
+    }));
+    return await consume(readCbzComic(entries, title));
+  } finally { await pdf.close(); }
 }
 
 /** Retrieves a reader-selected page without uploading any part of the comic. */
 export async function importCoverPage(source: ImportSource, page: number, signal?: AbortSignal): Promise<Blob | undefined> {
   if (!Number.isSafeInteger(page) || page < 1) return;
-  if (source.kind === 'pdf') return (await renderPdf(source.files[0], { page, signal }))[0];
+  if (source.kind === 'pdf') {
+    const { renderPdfPages } = await import('./importPdf');
+    return (await renderPdfPages(source.files[0], { page, signal }))[0];
+  }
   return readComicCoverPage(source, page, signal);
 }

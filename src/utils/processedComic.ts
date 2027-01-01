@@ -17,23 +17,48 @@ const MAX_UNPACKED_BYTES = 300 * 1024 * 1024;
 const MAX_ENTRIES = 5000;
 const COMIC_FILE = /\.(json|webp|jpe?g|png|gif|avif|svg|xhtml?|opf|xml|mokuro)$/i;
 
-export interface ComicFileEntry {
+export type ComicImageSource = Uint8Array<ArrayBuffer> | ((signal?: AbortSignal) => Promise<Blob | undefined>);
+
+export interface ComicFileEntry<Image extends ComicImageSource = Uint8Array<ArrayBuffer>> {
   path: string;
-  bytes: Uint8Array<ArrayBuffer>;
+  bytes: Image;
 }
 
-export interface ProcessedComic {
+export interface ProcessedComic<Image extends ComicImageSource = Uint8Array<ArrayBuffer>> {
   slug: string;
   title: string;
   author: string;
   sourceUrl: string;
   /** Panels' `image_url` values are paths into `images`. */
   chapters: ChapterData[];
-  images: Map<string, Uint8Array<ArrayBuffer>>;
+  images: Map<string, Image>;
+}
+
+export type PreparedComic = ProcessedComic<ComicImageSource>;
+
+export function comicImageType(path: string): string {
+  return /\.png$/i.test(path) ? 'image/png' : /\.webp$/i.test(path) ? 'image/webp'
+    : /\.gif$/i.test(path) ? 'image/gif' : /\.avif$/i.test(path) ? 'image/avif' : 'image/jpeg';
+}
+
+export async function readProcessedComicImage(
+  comic: Pick<PreparedComic, 'images'>, path: string, signal?: AbortSignal,
+): Promise<Blob | undefined> {
+  signal?.throwIfAborted();
+  const source = comic.images.get(path);
+  const blob = typeof source === 'function' ? await source(signal)
+    : source ? new Blob([source], { type: comicImageType(path) }) : undefined;
+  signal?.throwIfAborted();
+  return blob;
+}
+
+function documentBytes(source: ComicImageSource): Uint8Array<ArrayBuffer> {
+  if (typeof source === 'function') throw new Error('Missing comic document');
+  return source;
 }
 
 /** Converts a Mokuro annotation file and the matching CBZ pages to the reader's local format. */
-export function readMokuroComic(mokuro: unknown, entries: ComicFileEntry[]): ProcessedComic {
+export function readMokuroComic<Image extends ComicImageSource>(mokuro: unknown, entries: ComicFileEntry<Image>[]): ProcessedComic<Image> {
   const imageEntries = entries.filter((entry) => /\.(webp|jpe?g|png)$/i.test(entry.path));
   const title = typeof (mokuro as { title?: unknown } | null)?.title === 'string'
     ? ((mokuro as { title: string }).title)
@@ -46,7 +71,7 @@ export function readMokuroComic(mokuro: unknown, entries: ComicFileEntry[]): Pro
     title,
   });
   const byPath = new Map(imageEntries.map((entry) => [entry.path.replaceAll('\\', '/').toLowerCase(), entry]));
-  const images = new Map<string, Uint8Array<ArrayBuffer>>();
+  const images = new Map<string, Image>();
   const panels = built.comic.chapters[0].panels.map((panel, index) => {
     const matchedPath = panel.image_url;
     const name = matchedPath.replaceAll('\\', '/').split('/').pop() || `page_${index + 1}`;
@@ -67,11 +92,11 @@ export function readMokuroComic(mokuro: unknown, entries: ComicFileEntry[]): Pro
 }
 
 /** Opens a CBZ by itself as a chapter of whole-page images. */
-export function readCbzComic(entries: ComicFileEntry[], title = ''): ProcessedComic {
+export function readCbzComic<Image extends ComicImageSource>(entries: ComicFileEntry<Image>[], title = ''): ProcessedComic<Image> {
   const pages = entries.filter((entry) => /\.(webp|jpe?g|png)$/i.test(entry.path) && !entry.path.replaceAll('\\', '/').startsWith('__MACOSX/'))
     .sort((a, b) => naturalCompareFilenames(a.path, b.path));
   if (!pages.length) throw new Error('This CBZ has no page images.');
-  const images = new Map<string, Uint8Array<ArrayBuffer>>();
+  const images = new Map<string, Image>();
   const panels = pages.map((entry, index) => {
     const name = entry.path.split('/').pop() ?? `page_${index + 1}.jpg`;
     const imagePath = `chapter_0001/${String(index + 1).padStart(4, '0')}_${name}`;
@@ -84,11 +109,11 @@ export function readCbzComic(entries: ComicFileEntry[], title = ''): ProcessedCo
 }
 
 /** Opens a ZIP of images or images plus a .mokuro annotation file. */
-export function readImageZipComic(entries: ComicFileEntry[], title = ''): ProcessedComic {
+export function readImageZipComic<Image extends ComicImageSource>(entries: ComicFileEntry<Image>[], title = ''): ProcessedComic<Image> {
   const annotation = entries.find((entry) => /\.mokuro$/i.test(entry.path));
   if (annotation) {
     let json: unknown;
-    try { json = JSON.parse(new TextDecoder().decode(annotation.bytes)); }
+    try { json = JSON.parse(new TextDecoder().decode(documentBytes(annotation.bytes))); }
     catch { throw new Error('The Mokuro file is damaged.'); }
     return readMokuroComic(json, entries.filter((entry) => entry !== annotation));
   }
@@ -108,10 +133,10 @@ function zipPath(base: string, href: string): string {
   for (const part of parts) { if (!part || part === '.') continue; if (part === '..') clean.pop(); else clean.push(part); }
   return clean.join('/');
 }
-function xmlText(bytes: Uint8Array<ArrayBuffer>): string { return new TextDecoder('utf-8', { fatal: false }).decode(bytes); }
+function xmlText(bytes: ComicImageSource): string { return new TextDecoder('utf-8', { fatal: false }).decode(documentBytes(bytes)); }
 
 /** Reads EPUB image order from the OPF spine and resolves only image references inside the archive. */
-export function readEpubComic(entries: ComicFileEntry[], title = ''): ProcessedComic {
+export function readEpubComic<Image extends ComicImageSource>(entries: ComicFileEntry<Image>[], title = ''): ProcessedComic<Image> {
   const byPath = new Map(entries.map((entry) => [entry.path.replace(/^\.\//, ''), entry]));
   const container = byPath.get('META-INF/container.xml');
   if (!container) throw new Error(t('This EPUB is missing its book structure file.'));
@@ -142,12 +167,12 @@ export function readEpubComic(entries: ComicFileEntry[], title = ''): ProcessedC
       if (src && !/^(?:[a-z]+:|\/\/|data:)/i.test(src)) ordered.push(zipPath(item.path.includes('/') ? item.path.slice(0, item.path.lastIndexOf('/')) : '', src));
     }
   }
-  const pages = ordered.map((path) => byPath.get(path)).filter((entry): entry is ComicFileEntry => !!entry && /\.(?:webp|jpe?g|png)$/i.test(entry.path));
+  const pages = ordered.map((path) => byPath.get(path)).filter((entry): entry is ComicFileEntry<Image> => !!entry && /\.(?:webp|jpe?g|png)$/i.test(entry.path));
   if (!pages.length) {
     const hasText = refs.some((id) => /xhtml|html/i.test(manifest.get(id)?.type ?? ''));
     throw new Error(hasText ? 'This EPUB contains text pages but no supported page images.' : 'This EPUB has no supported comic page images.');
   }
-  const images = new Map<string, Uint8Array<ArrayBuffer>>();
+  const images = new Map<string, Image>();
   const panels = pages.map((entry, index) => {
     const ext = entry.path.match(/\.[^.]+$/)?.[0] ?? '.png';
     const imagePath = `chapter_0001/${String(index + 1).padStart(4, '0')}${ext}`;
@@ -197,9 +222,9 @@ function text(value: unknown, max: number): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
 
-function parseJson(entry: ComicFileEntry): Record<string, unknown> {
+function parseJson(entry: ComicFileEntry<ComicImageSource>): Record<string, unknown> {
   try {
-    const value: unknown = JSON.parse(new TextDecoder().decode(entry.bytes));
+    const value: unknown = JSON.parse(new TextDecoder().decode(documentBytes(entry.bytes)));
     if (value && typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>;
   } catch {
     // Reported below.
@@ -208,9 +233,9 @@ function parseJson(entry: ComicFileEntry): Record<string, unknown> {
 }
 
 /** Checks a whole processed comic before anything is saved. */
-export function readProcessedComic(entries: ComicFileEntry[]): ProcessedComic {
+export function readProcessedComic<Image extends ComicImageSource>(entries: ComicFileEntry<Image>[]): ProcessedComic<Image> {
   const byPath = new Map(entries.map((e) => [e.path, e.bytes]));
-  const images = new Map<string, Uint8Array<ArrayBuffer>>();
+  const images = new Map<string, Image>();
   const chapters = new Map<string, ChapterData>();
   let manifest: Record<string, unknown> = {};
 
