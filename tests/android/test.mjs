@@ -168,6 +168,22 @@ try {
   await page.waitForFunction(() => [...document.querySelectorAll('img')].some((i) => i.naturalWidth > 300));
   await nav(/Island/).click();
   await id('island-list').getByText('meow').waitFor();
+  await id('island-export-btn').click();
+  const exportSheet = id('island-export');
+  await exportSheet.getByText('All (1)', { exact: true }).waitFor();
+  await exportSheet.getByTestId('island-export-study-pack').click();
+  let chooser = false;
+  for (let attempt = 0; attempt < 20 && !chooser; attempt += 1) {
+    chooser = /mResumedActivity:.*ChooserActivity|topResumedActivity=.*ChooserActivity/i.test(phone.shell('dumpsys activity activities'));
+    if (!chooser) await phone.sleep(250);
+  }
+  assert.ok(chooser, 'the Android share sheet opens for the offline Island pack');
+  const pack = JSON.parse(phone.shell(`run-as ${APP} cat cache/kanapanel.v2.island-pack.json`));
+  const [saved] = pack.islands.flatMap((island) => island.items);
+  assert.deepEqual([pack.version, pack.language, saved.text, saved.translation.en], [2, 'ja', 'にゃあ', 'meow']);
+  back();
+  await exportSheet.waitFor({ state: 'detached' });
+  step('offline Island export hands an intact v2 file to the native share sheet');
   await nav('Reader').click();
   await counter('2/5');
   step('without internet, after a restart, the comic opens at the same panel and the word is still saved');

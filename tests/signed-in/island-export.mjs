@@ -120,7 +120,7 @@ try {
   await languageFilter.locator('option[value="th"]').waitFor({ state: 'attached' });
   await languageFilter.selectOption('ja');
   assert.match(await dialog.getByTestId('island-export-csv').innerText(), /All languages/);
-  assert.match(await dialog.getByTestId('island-export-pack').innerText(), /Japanese \(30\)/);
+  assert.match(await dialog.getByTestId('island-export-pack').innerText(), /Japanese.*\(30\)/);
   assert.doesNotMatch(await dialog.getByTestId('island-export-pack').innerText(), /All languages/);
   const japanese = await file('pack', { alreadyOpen: true });
   assert.equal(japanese.name, 'kanapanel.island-pack.json');
