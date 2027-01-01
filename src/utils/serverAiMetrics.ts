@@ -1,5 +1,6 @@
 export type AiFeature = 'ocr' | 'word' | 'lines' | 'speech';
 type KeyOwner = 'server' | 'reader';
+type CacheFeature = AiFeature | 'ocrPage';
 type CacheResult = 'hit' | 'miss' | 'coalesced' | 'dictionary';
 
 interface GeminiUsage {
@@ -64,14 +65,20 @@ function estimatedUsd(row: AttemptGroup): number | null {
 /** Process-local aggregates only. No prompts, responses, cache keys, reader IDs or API keys are retained. */
 export class ServerAiMetrics {
   private readonly attempts = new Map<string, AttemptGroup>();
-  private readonly caches = new Map<AiFeature, Record<CacheResult, number>>();
+  private readonly caches = new Map<CacheFeature, Record<CacheResult, number>>();
   private changed = false;
+  private ocrPageRetries = 0;
 
-  cache(feature: AiFeature, result: CacheResult, entries = 1): void {
+  cache(feature: CacheFeature, result: CacheResult, entries = 1): void {
     if (!entries) return;
     const totals = this.caches.get(feature) ?? { hit: 0, miss: 0, coalesced: 0, dictionary: 0 };
     totals[result] += entries;
     this.caches.set(feature, totals);
+    this.changed = true;
+  }
+
+  retryOcrPage(): void {
+    this.ocrPageRetries++;
     this.changed = true;
   }
 
@@ -117,14 +124,15 @@ export class ServerAiMetrics {
     const attempts = [...this.attempts.values()].filter((row) => row.attempts > 0)
       .map((row) => ({ ...row, estimatedUsd: estimatedUsd(row) }));
     const ocr = attempts.filter((row) => row.feature === 'ocr' && row.keyOwner === 'server');
-    const ocrPagesCompleted = ocr.reduce((sum, row) => sum + row.completed, 0);
-    const ocr100PageEstimatedUsd = ocrPagesCompleted && ocr.every((row) => row.estimatedUsd !== null)
-      ? 100 * ocr.reduce((sum, row) => sum + (row.estimatedUsd ?? 0), 0) / ocrPagesCompleted
+    const ocrUniquePagesCompleted = ocr.reduce((sum, row) => sum + row.completed, 0);
+    const ocr100PageEstimatedUsd = ocrUniquePagesCompleted && ocr.every((row) => row.estimatedUsd !== null)
+      ? 100 * ocr.reduce((sum, row) => sum + (row.estimatedUsd ?? 0), 0) / ocrUniquePagesCompleted
       : null;
     return {
       cache: Object.fromEntries([...this.caches].map(([feature, totals]) => [feature, { ...totals }])),
       attempts,
-      ocrPagesCompleted,
+      ocrUniquePagesCompleted,
+      ocrPageRetries: this.ocrPageRetries,
       ocr100PageEstimatedUsd,
     };
   }

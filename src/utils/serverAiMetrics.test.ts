@@ -7,6 +7,7 @@ import { lineTranslationBatchKey } from './serverTranslationCache';
 test('reports aggregate usage, cache activity, fallback attempts and server cost per completed OCR page', async () => {
   const metrics = new ServerAiMetrics();
   metrics.cache('ocr', 'hit');
+  metrics.retryOcrPage();
   metrics.cache('lines', 'miss', 2);
   metrics.cache('lines', 'coalesced', 2);
   await assert.rejects(metrics.run(
@@ -25,7 +26,8 @@ test('reports aggregate usage, cache activity, fallback attempts and server cost
   assert.equal(report.attempts[0].thinkingTokens, 50);
   assert.equal(report.attempts[1].fallbackAttempts, 1);
   assert.equal(report.attempts[2].estimatedUsd, null);
-  assert.equal(report.ocrPagesCompleted, 1);
+  assert.equal(report.ocrUniquePagesCompleted, 1);
+  assert.equal(report.ocrPageRetries, 1);
   assert.ok(Math.abs(report.ocr100PageEstimatedUsd! - 0.38325) < 1e-10);
   assert.doesNotMatch(JSON.stringify(report), /private comic dialogue|could not read result/);
   assert.equal(metrics.takeReport(), null);

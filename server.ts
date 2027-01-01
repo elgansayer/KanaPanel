@@ -113,6 +113,7 @@ import { publishedGallery } from './src/utils/publishedGallery.ts';
 import { buildAdminComics, buildAdminLinkComics } from './src/utils/adminComics.ts';
 import { allListingsBelongTo, isListedAdministrator, publicListings, type FirestoreAccess } from './src/utils/communityListings.ts';
 import { readConvertedChapter, slugForEpisode } from './src/utils/convertedChapters.ts';
+import { readIdenticalOcrPage } from './src/utils/ocrPageReuse.ts';
 import { DiskCache } from './src/utils/diskCache.ts';
 import { FrontPage } from './src/utils/frontPage.ts';
 import {
@@ -1037,6 +1038,7 @@ async function ocrMangaPages<K>(
   run: OcrRun = {}
 ): Promise<{ results: Map<K, PageReading>; lastError: string | null }> {
   const results = new Map<K, PageReading>();
+  const reads = new Map<string, Promise<PageReading>>();
   let lastError: string | null = null;
   const queue = [...pages];
   const { readerKey = null, language = ENGLISH, onProgress } = run;
@@ -1046,7 +1048,15 @@ async function ocrMangaPages<K>(
     for (let page = queue.shift(); page; page = queue.shift()) {
       for (let attempt = 0; attempt < 2 && !results.has(page.key); attempt += 1) {
         try {
-          results.set(page.key, await ocrMangaPageWithGemini(typeof page.buffer === 'function' ? await page.buffer() : page.buffer, readerKey, language));
+          const buffer = typeof page.buffer === 'function' ? await page.buffer() : page.buffer;
+          const reading = await readIdenticalOcrPage(reads, buffer, attempt,
+            () => {
+              if (attempt > 0) aiMetrics.retryOcrPage();
+              return ocrMangaPageWithGemini(buffer, readerKey, language);
+            },
+            () => aiMetrics.cache('ocrPage', 'coalesced'),
+          );
+          results.set(page.key, reading);
         } catch (err) {
           const body = err && typeof err === 'object' && 'body' in err ? String(err.body || '') : '';
           lastError = `${err instanceof Error ? err.message : String(err)}${body ? ` — ${body.slice(0, 300)}` : ''}`;
