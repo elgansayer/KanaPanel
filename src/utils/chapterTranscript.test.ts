@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ChapterData, DialogueEntry, PanelData, ReaderSettings } from '../types/reader';
-import { searchTranscriptLines, transcriptLines } from './chapterTranscript';
+import { searchTranscriptLines, transcriptKey, transcriptLines } from './chapterTranscript';
 
 const line = (lang: string | undefined, text: string, spaced = text, more: Partial<DialogueEntry> = {}): DialogueEntry => ({
   speaker_id: 'Girl', lang, original_jp: text, spaced_kana: spaced, ...more,
@@ -101,4 +101,27 @@ test('case-insensitive matching uses toLocaleLowerCase on text in any case', () 
   const found = searchTranscriptLines(upper, 'RAINY DAY', settings());
   assert.equal(found.length, 1);
   assert.equal(found[0].panel.panel_id, 'p3');
+});
+
+test('a revealed line translation matches even when showTranslation is off', () => {
+  const lines = transcriptLines(chapter);
+  assert.deepEqual(searchTranscriptLines(lines, 'greeting', settings({ showTranslation: false })), []);
+
+  const revealed = searchTranscriptLines(
+    lines,
+    'greeting',
+    settings({ showTranslation: false }),
+    new Set([transcriptKey('p2', 0)])
+  );
+  assert.equal(revealed.length, 1);
+  assert.equal(revealed[0].panel.panel_id, 'p2');
+  assert.equal(revealed[0].lineNumber, 0);
+
+  const otherLine = searchTranscriptLines(
+    lines,
+    'greeting',
+    settings({ showTranslation: false }),
+    new Set([transcriptKey('p1', 0)])
+  );
+  assert.deepEqual(otherLine, []);
 });

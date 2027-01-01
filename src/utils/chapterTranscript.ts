@@ -1,6 +1,6 @@
 import type { ChapterData, DialogueEntry, PanelData, ReaderSettings } from '../types/reader';
 import { JAPANESE } from './languages';
-import { lineLanguage, lineText, shownTranslation } from './comicLine';
+import { lineLanguage, lineText, lineTranslation, shownTranslation } from './comicLine';
 
 export interface TranscriptLine {
   panel: PanelData;
@@ -18,20 +18,28 @@ export function transcriptLines(chapter: ChapterData): TranscriptLine[] {
   })));
 }
 
+/** Line key shared with the transcript view: panel id and line number, as the view reveals a line's translation. */
+export function transcriptKey(panelId: string, lineNumber: number): string {
+  return `${panelId}-${lineNumber}`;
+}
+
 export function searchTranscriptLines(
   lines: TranscriptLine[],
   query: string,
-  settings: Pick<ReaderSettings, 'showOriginalJp' | 'showTranslation' | 'readerLanguage'>
+  settings: Pick<ReaderSettings, 'showOriginalJp' | 'showTranslation' | 'readerLanguage'>,
+  revealedKeys: Set<string> = new Set()
 ): TranscriptLine[] {
   const needle = query.trim().toLocaleLowerCase();
   if (!needle) return lines;
-  return lines.filter(({ line }) => {
+  return lines.filter(({ panel, line, lineNumber }) => {
     const searchable = [lineText(line, settings)];
     if (lineLanguage(line) === JAPANESE && !settings.showOriginalJp) {
       searchable.push(lineText(line, { showOriginalJp: true }));
     }
     if (settings.showTranslation) {
       searchable.push(shownTranslation(line, settings.readerLanguage)?.text ?? '');
+    } else if (revealedKeys.has(transcriptKey(panel.panel_id, lineNumber))) {
+      searchable.push(lineTranslation(line, settings.readerLanguage));
     }
     return searchable.some((value) => value.toLocaleLowerCase().includes(needle));
   });
