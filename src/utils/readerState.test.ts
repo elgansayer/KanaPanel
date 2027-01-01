@@ -372,7 +372,7 @@ test('account settings rules allow only the supported page layout and fit values
   const rules = fs.readFileSync('firestore.rules', 'utf8');
   assert.match(rules, /'pageLayout', 'pageFit'/);
   assert.match(rules, /\(!\('pageLayout' in s\) \|\| s\.pageLayout in \['single', 'spread'\]\)/);
-  assert.match(rules, /\(!\('pageFit' in s\) \|\| s\.pageFit in \['page', 'width'\]\)/);
+  assert.match(rules, /\(!\('pageFit' in s\) \|\| s\.pageFit in \[(?:'page', 'width'|'width', 'page')\]\)/);
 });
 
 test('the same letters in two languages are two saved words', () => {
