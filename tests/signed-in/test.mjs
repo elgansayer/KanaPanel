@@ -765,8 +765,9 @@ try {
 
   await app.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
   const addComic = app.getByRole('dialog');
-  await addComic.getByLabel('Choose comic files').setInputFiles(`${base}/chapter_0001/page_001.webp`);
-  await addComic.getByText('Read with AI', { exact: true }).click();
+  await addComic.getByLabel('Choose comic files').setInputFiles({
+    name: 'comic.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4'),
+  });
   await addComic.getByTestId('none-left').getByText('You can buy more on our website, kanapanel.com, and use them here with the same account.').waitFor();
   assert.equal(await addComic.locator('a[href]').count(), 0, 'Google Play forbids a link to where packs are sold');
   assert.equal(await addComic.getByRole('button', { name: /[$£€]|buy/i }).count(), 0, 'the phone app sells nothing');
@@ -917,42 +918,93 @@ try {
   assert.equal(onDevice.length, 8);
   assert.ok(onDevice.every((url) => url.startsWith('/device/me/comic/c/cut_')));
   step('pages grow with two fingers while scrolling, and comics on the device are cut there');
-  // Switching layouts can open panel one without saving a move. Make one and
-  // confirm it has reached the account before checking both Continue actions.
-  await touchPicture(phone, -200);
-  await counter(phone, '2 / 8');
-  await touchPicture(phone, 200);
-  await counter(phone, '1 / 8');
-  const accountPlaceUrl = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${readerId}/progress/${SLUG}`;
-  const readAccountPanel = async () => {
-    const response = await fetch(accountPlaceUrl, { headers: { Authorization: 'Bearer owner' } });
-    const { fields } = await response.json();
-    return Number(fields?.panelNumber?.integerValue ?? fields?.panelNumber?.doubleValue);
+  const readCloudPlace = async (slug = SLUG) => {
+    const url = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${readerId}/progress/${slug}`;
+    const res = await fetch(url, { headers: { Authorization: 'Bearer owner' } });
+    assert.equal(res.status, 200, `the account place must be readable, got ${res.status}`);
+    const { fields } = await res.json();
+    return {
+      chapterId: fields.lastChapterId?.stringValue ?? '',
+      panelId: fields.panelId?.stringValue ?? '',
+      panelNumber: Number(fields.panelNumber?.integerValue ?? fields.panelNumber?.doubleValue ?? 0),
+      revision: fields.revision?.stringValue ?? '',
+    };
   };
-  let savedPanel;
-  for (let i = 0; i < 60 && savedPanel !== 1; i++) {
-    savedPanel = await readAccountPanel();
-    if (savedPanel !== 1) await phone.waitForTimeout(250);
+  const continueCard = phone.getByTestId('continue-reading');
+  const onCard = (place) => continueCard.getByText(`Chapter 1 · Panel ${place.panelNumber}`, { exact: true });
+  // A pending local place may be ahead of the account after switching layouts.
+  // Save a deliberately chosen panel before testing the passive reopen actions.
+  await phone.goto(`${site}/app/comics`);
+  const openingPlace = await continueCard.getByText(/Chapter 1 · Panel \d+/).innerText();
+  const openingPanel = Number(openingPlace.match(/Panel (\d+)/)?.[1]);
+  assert.ok(openingPanel >= 1 && openingPanel <= 8, 'My comics shows a local place');
+  const beforeMove = await readCloudPlace();
+  await phone.getByTestId('continue-reading-btn').click();
+  await counter(phone, `${openingPanel} / 8`);
+  const moveBack = openingPanel === 8 || (openingPanel > 1 && openingPanel + 1 === beforeMove.panelNumber);
+  const delta = moveBack ? -1 : 1;
+  const stepPanel = async (panelNumber) => {
+    await touchPicture(phone, moveBack ? 200 : -200);
+    await counter(phone, `${panelNumber} / 8`);
+  };
+  let resumePanel = openingPanel + delta;
+  await stepPanel(resumePanel);
+  if (resumePanel === beforeMove.panelNumber) {
+    resumePanel += delta;
+    await stepPanel(resumePanel);
   }
-  assert.equal(savedPanel, 1, 'the account saved the new bookmark');
-  await phone.keyboard.press('Escape');
-  await phone.locator('[data-testid="panel-focus-lab"][data-full-screen="false"]').waitFor();
+  const waitForAccountPanel = async (panelNumber, priorRevision) => {
+    for (let attempts = 0; ; attempts++) {
+      assert.ok(attempts < 100, 'the deliberately chosen panel is saved to the account');
+      const place = await readCloudPlace();
+      if (place.panelNumber === panelNumber && place.revision !== priorRevision) {
+        assert.equal(place.chapterId, 'chapter_0001');
+        return place;
+      }
+      await phone.waitForTimeout(100);
+    }
+  };
+  let savedPlace = await waitForAccountPanel(resumePanel, beforeMove.revision);
+  const sameSavedPlace = async () => {
+    const { chapterId, panelId, panelNumber } = await readCloudPlace();
+    assert.deepEqual([chapterId, panelId, panelNumber], [savedPlace.chapterId, savedPlace.panelId, savedPlace.panelNumber]);
+  };
+  const showReaderTabs = async () => {
+    // Advancing a panel enters full screen, where the navigation tabs are inert.
+    if (await lab(phone).getAttribute('data-full-screen') === 'true') {
+      await phone.keyboard.press('Escape');
+      await lab(phone).and(phone.locator('[data-full-screen="false"]')).waitFor();
+    }
+  };
+  await showReaderTabs();
   await phone.getByRole('button', { name: 'My comics' }).last().click();
-  await phone.getByTestId('continue-reading').getByText('Chapter 1 · Panel 1').waitFor();
+  await onCard(savedPlace).waitFor();
   await shot(phone, 'my-comics');
   if (shots) await phone.screenshot({ path: `${shots}/my-comics-full.png`, fullPage: true });
   assert.ok((await box(phone, 'continue-reading')).y < 160, 'the comic comes first');
   assert.ok((await phone.getByLabel('Chapter link').boundingBox()).y < 600, 'adding from a link needs no scrolling');
   assert.equal(await phone.getByText('Sign out').count(), 0, 'the account is only behind the account button');
-  assert.equal(await readAccountPanel(), 1, 'opening the library kept the bookmark');
+  await sameSavedPlace();
   await phone.getByTestId('continue-reading-btn').click();
-  await counter(phone, '1 / 8');
+  await counter(phone, `${resumePanel} / 8`);
+  await sameSavedPlace();
   await phone.getByRole('button', { name: 'My comics' }).last().click();
-  await phone.getByTestId('continue-reading').getByText('Chapter 1 · Panel 1').waitFor();
+  await onCard(savedPlace).waitFor();
   await phone.getByTestId(`comic-more-${SLUG}`).click();
   await shot(phone, 'comic-details');
   await phone.getByTestId('comic-details').getByRole('button', { name: 'Continue reading' }).click();
-  await counter(phone, '1 / 8');
+  await counter(phone, `${resumePanel} / 8`);
+  await sameSavedPlace();
+  // The remaining reading scenarios use the first panel's text.
+  if (resumePanel !== 1) {
+    for (let panel = resumePanel - 1; panel >= 1; panel--) {
+      await touchPicture(phone, 200);
+      await counter(phone, `${panel} / 8`);
+    }
+    resumePanel = 1;
+    savedPlace = await waitForAccountPanel(resumePanel, savedPlace.revision);
+    await showReaderTabs();
+  }
   await phone.getByRole('button', { name: 'My comics' }).last().click();
   await phone.getByTestId(`comic-more-${SLUG}`).click();
   await phone.keyboard.press('Escape');
@@ -970,13 +1022,15 @@ try {
     assert.ok((await phone.locator('header').first().boundingBox()).height <= 60, `the top bar keeps one row on ${name}`);
   };
   await fitsPage('my-comics');
+  await onCard(savedPlace).waitFor();
   await phone.getByTestId('continue-reading-btn').click();
-  await counter(phone, '1 / 8');
+  await counter(phone, `${resumePanel} / 8`);
   await phone.evaluate(() => scrollTo(0, 0));
   await fitsPage('panel-lab');
   assert.ok((await box(phone, 'panel-lab-bottom-dock')).height < 80, 'the controls keep one row with large text');
-  // The transcript needs its own row at 200%. Measure space the reader can
-  // actually see, excluding the sticky controls and areas clipped by the viewport.
+  const panelTop = (await box(phone, 'panel-focus-lab')).y;
+  assert.ok(panelTop < 220, `the panel starts at ${panelTop}px on the first screen with large text`);
+  // Measure the artwork visible beneath the sticky controls and inside the viewport.
   const artSpace = await phone.getByTestId('panel-lab-swipe-stage').evaluate((stage) => {
     const rect = stage.getBoundingClientRect();
     const x = (rect.left + rect.right) / 2;
@@ -1422,15 +1476,19 @@ try {
   await guest.getByTestId('add-comic').waitFor();
   await fits(guest, 'app-add-comic');
   const pdf = { name: 'comic.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') };
-  await guest.getByTestId('add-comic').locator('input[type=file]').setInputFiles(pdf);
-  await guest.getByTestId('add-comic').getByRole('button', { name: 'Sign in with Google' }).waitFor();
-  assert.equal(await guest.getByRole('alert').count(), 0, 'a PDF is not an error');
+  const guestUpload = guest.getByTestId('add-comic');
+  await guestUpload.getByLabel('Choose comic files').setInputFiles(pdf);
+  await guestUpload.getByRole('button', { name: 'Sign in with Google', exact: true }).waitFor();
+  assert.equal(await guest.getByRole('alert').count(), 0, 'a PDF asks for sign-in without showing an error');
   await fits(guest, 'app-add-pdf');
   await guest.keyboard.press('Escape');
+  await guestUpload.waitFor({ state: 'detached' });
   await guest.getByTestId('empty-add-comic').tap();
-  await guest.getByTestId('add-comic').locator('input[type=file]').setInputFiles(`${base}/chapter_0001/page_001.webp`);
-  await guest.getByRole('button', { name: /^Show the pages/, pressed: true }).waitFor();
-  await guest.getByRole('textbox', { name: 'Title' }).scrollIntoViewIfNeeded();
+  await guestUpload.getByLabel('Choose comic files').setInputFiles({
+    name: 'page.webp', mimeType: 'image/webp', buffer: fs.readFileSync('public/gallery/free-cat-clock-en/panel_1.webp'),
+  });
+  await guestUpload.getByRole('button', { name: /^Show the pages/, pressed: true }).waitFor();
+  await guestUpload.getByRole('textbox', { name: 'Title' }).scrollIntoViewIfNeeded();
   await fits(guest, 'app-add-fields');
   await guest.keyboard.press('Escape');
   await guest.getByRole('button', { name: 'My comics' }).click();
@@ -1625,18 +1683,6 @@ try {
   // --- A second device resumes a plain chapter, and an older device cannot replace a newer place ---
   // Use a separate comic so the account cannot substitute the chapter already read with AI.
   const plainSlug = 'plain-test-comic';
-  const progressUrl = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${readerId}/progress/${plainSlug}`;
-  const readCloudPlace = async () => {
-    const res = await fetch(progressUrl, { headers: { Authorization: 'Bearer owner' } });
-    assert.equal(res.status, 200, `the account place must be readable, got ${res.status}`);
-    const { fields } = await res.json();
-    return {
-      chapterId: fields.lastChapterId?.stringValue ?? '',
-      panelId: fields.panelId?.stringValue ?? '',
-      panelNumber: Number(fields.panelNumber?.integerValue ?? fields.panelNumber?.doubleValue ?? 0),
-      revision: fields.revision?.stringValue ?? '',
-    };
-  };
   const plainPages = [1, 2].map((number) => `${base}/chapter_0001/page_00${number}.webp`);
   const importPlainTestComic = async (tab, landing) => {
     await tab.getByRole('button', { name: /^Sign in with Google/ }).first().click();
@@ -1669,7 +1715,7 @@ try {
   await plainA.getByTestId('panel-lab-next-btn').click();
   await counter(plainA, '2 / 8');
   await plainA.waitForTimeout(4500);
-  const firstPlace = await readCloudPlace();
+  const firstPlace = await readCloudPlace(plainSlug);
   assert.equal(firstPlace.chapterId, 'chapter_0001', `the plain chapter saved chapter ${firstPlace.chapterId}`);
   assert.equal(firstPlace.panelNumber, 2, `the plain chapter saved panel ${firstPlace.panelNumber}`);
   assert.match(firstPlace.panelId, /^chapter_0001_/, `the plain chapter saved panel ${firstPlace.panelId}`);
@@ -1684,7 +1730,7 @@ try {
     await counter(plainB, `${n} / 8`);
   }
   await plainB.waitForTimeout(4500);
-  const newerPlace = await readCloudPlace();
+  const newerPlace = await readCloudPlace(plainSlug);
   assert.equal(newerPlace.chapterId, 'chapter_0001', `the newer place is in chapter ${newerPlace.chapterId}`);
   assert.equal(newerPlace.panelNumber, 5, `the newer place saved panel ${newerPlace.panelNumber}`);
   assert.notEqual(newerPlace.revision, firstPlace.revision, 'the newer place has a new revision');
@@ -1694,7 +1740,7 @@ try {
   await plainA.getByTestId('panel-lab-next-btn').click();
   await counter(plainA, '3 / 8');
   await plainA.waitForTimeout(4500);
-  const afterStale = await readCloudPlace();
+  const afterStale = await readCloudPlace(plainSlug);
   assert.deepEqual(
     afterStale,
     newerPlace,

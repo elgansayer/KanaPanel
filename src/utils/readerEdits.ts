@@ -100,6 +100,7 @@ export function editDialogueLine(
     word_boundaries: previousBoundaries,
     translation_en: _translationEn,
     translations: _translations,
+    google_translated_languages: _translationAttribution,
     edit_conflict: _editConflict,
     conflict_original_jp: _conflictOriginal,
     conflict_spaced_kana: _conflictSpaced,

@@ -31,15 +31,13 @@ export class OcrPageCache<T> {
   }
 }
 
-/** True only when virtually every sampled pixel is at one of the two extremes. */
+/** True only when every decoded pixel is at the same black or white extreme. */
 export function isNearlyBlankPage(grayPixels: Uint8Array): boolean {
-  if (grayPixels.length === 0) return false;
-  let nearWhite = 0;
-  let nearBlack = 0;
+  const first = grayPixels[0];
+  if (first === undefined || (first > 1 && first < 254)) return false;
+  const white = first >= 254;
   for (const pixel of grayPixels) {
-    if (pixel >= 254) nearWhite += 1;
-    else if (pixel <= 1) nearBlack += 1;
-    else return false;
+    if (white ? pixel < 254 : pixel > 1) return false;
   }
-  return nearWhite / grayPixels.length >= 0.999 || nearBlack / grayPixels.length >= 0.999;
+  return true;
 }

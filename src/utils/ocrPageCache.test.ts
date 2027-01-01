@@ -21,5 +21,9 @@ test('blank page check only accepts near-uniform black or white samples', () => 
   const page = new Uint8Array(64 * 64).fill(255);
   page[100] = 80;
   assert.equal(isNearlyBlankPage(page), false);
+  page[100] = 0;
+  assert.equal(isNearlyBlankPage(page), false, 'even one opposite pixel can belong to a small caption');
+  page[100] = 254;
+  assert.equal(isNearlyBlankPage(page), true);
   assert.equal(isNearlyBlankPage(new Uint8Array()), false);
 });
