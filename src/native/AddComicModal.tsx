@@ -38,6 +38,7 @@ import {
   loadUnsavedConversions,
 } from './unsavedConversions';
 import { plural, t } from '../i18n/messages';
+import { suggestComicMetadata } from '../utils/uploadSuggestions';
 
 type Method = 'ai' | 'plain' | 'processed' | 'mokuro';
 
@@ -310,7 +311,9 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     setPdfNote(readingMethod === 'plain' && pdfs.length > 0);
     if (pdfs.length > 0) setMethod('ai');
     else if (reading === 'processed') setMethod('plain');
-    setFiles(pdfs.length > 0 ? pdfs : sortPages(images));
+    const selected = pdfs.length > 0 ? pdfs : sortPages(images);
+    setFiles(selected);
+    if (selected.length > 0 && autoTitleRef.current) setTitle(suggestComicMetadata(selected[0].name).title);
   };
 
   const episode = tonariEpisode(link);
@@ -561,67 +564,31 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
             <span>{t('Save a copy to my account so this comic is available on my other devices.')}</span>
           </label>
         )}
-        {!relink && <fieldset className="space-y-2.5" disabled={busy}>
-          <legend className="sr-only">{t('How do you want to read it?')}</legend>
-          {(
-            [
-              {
-                id: 'plain',
-                label: t('Show the pages'),
-                detail: t('Free and offline.'),
-              },
-              {
-                id: 'ai',
-                label: t('Read with AI'),
-                detail: t('Finds the words and translates them into this language: {language}. The pages go to KanaPanel and Google Gemini.', { language: menuLanguageName(readerLanguage) }),
-              },
-              {
-                id: 'mokuro',
-                label: t('Mokuro file'),
-                detail: t('A .mokuro file with its page images, or a ZIP or CBZ with both. Free and offline.'),
-              },
-              {
-                id: 'processed',
-                label: t('Processed comic'),
-                detail: t('An EPUB, CBZ, ZIP, Mokuro, or processed comic. Free and offline.'),
-              },
-            ] as const
-          ).map((option) => (
-            <label
-              key={option.id}
-              className="flex items-start gap-3 rounded-xl border-2 p-3.5 cursor-pointer"
-              style={{
-                borderColor: method === option.id ? 'var(--reader-accent)' : 'var(--reader-border)',
-                backgroundColor: 'var(--reader-surface)',
-              }}
+        {!relink && files.length > 0 && method !== 'processed' && method !== 'mokuro' && !/\.pdf$/i.test(files[0].name) && <fieldset className="space-y-2.5" disabled={busy}>
+          <legend className="text-base font-bold">{t('How do you want to read it?')}</legend>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              aria-pressed={method === 'plain'}
+              onClick={() => { setMethod('plain'); setPdfNote(false); }}
+              className="min-h-[52px] rounded-xl border-2 px-3 text-sm font-bold"
+              style={{ borderColor: method === 'plain' ? 'var(--reader-accent)' : 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
             >
-              <input
-                type="radio"
-                name="method"
-                checked={method === option.id}
-                onChange={() => {
-                  setMethod(option.id);
-                  setFiles([]);
-                  setProcessed(null);
-                  setMokuro(null);
-                  setError(null);
-                  setPdfNote(false);
-                }}
-                className="mt-1 w-6 h-6 shrink-0"
-              />
-              <span>
-                <span className="block text-base font-bold">{option.label}</span>
-                <span className="block text-sm mt-0.5" style={{ color: 'var(--reader-text-muted)' }}>
-                  {option.detail}
-                </span>
-              </span>
-            </label>
-          ))}
-          {pdfNote && (
-            <p ref={showMessage} role="status" className="text-base font-bold">
-              {t('A PDF needs AI, so “Read with AI” is now chosen.')}
-            </p>
-          )}
+              {t('Show the pages')}<span className="block font-normal">{t('Free and offline.')}</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={method === 'ai'}
+              onClick={() => { setMethod('ai'); setPdfNote(false); }}
+              className="min-h-[52px] rounded-xl border-2 px-3 text-sm font-bold"
+              style={{ borderColor: method === 'ai' ? 'var(--reader-accent)' : 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
+            >
+              {t('Read with AI')}
+            </button>
+          </div>
+          {method === 'ai' && <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
+            {t('Finds the words and translates them into this language: {language}. The pages go to KanaPanel and Google Gemini.', { language: menuLanguageName(readerLanguage) })}
+          </p>}
           {method === 'ai' && !hasOwnKey && remaining !== null && Number.isFinite(remaining) && (
             <p role="status" className="text-base font-bold">{t('AI conversions left: {remaining}', { remaining })}
             </p>
@@ -674,6 +641,11 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
                   ? plural(files.length, '{count} file chosen', '{count} files chosen')
                   : t('Choose comic files')}
             </button>
+            {pdfNote && (
+              <p ref={showMessage} role="status" className="text-base font-bold">
+                {t('A PDF needs AI, so “Read with AI” is now chosen.')}
+              </p>
+            )}
             {method === 'mokuro' && mokuro && (
               <div ref={showMessage} data-testid="mokuro-preview" className="rounded-xl border p-3 space-y-2 text-sm" style={fieldStyle}>
                 <p className="font-bold">

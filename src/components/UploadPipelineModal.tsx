@@ -1,11 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
-  CloudUpload,
-  FileText,
   FolderUp,
   Globe,
-  Images,
   Infinity as InfinityIcon,
   LogIn,
   Terminal,
@@ -32,6 +29,7 @@ import { unzipComic, readProcessedComic, readMokuroComic, readCbzComic, readImag
 import { mainLanguage } from '../utils/comicLine';
 import { UNKNOWN_LANGUAGE } from '../utils/languages';
 import { MAX_CLOUD_UPLOAD_PAGES, MAX_PDF_BYTES, sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
+import { suggestComicMetadata } from '../utils/uploadSuggestions';
 import { msg, t } from '../i18n/messages';
 import { downloadComic } from '../native/downloadComic';
 
@@ -91,8 +89,6 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   onUploadComplete,
   onClose,
 }) => {
-  const pdfInputRef = useRef<HTMLInputElement | null>(null);
-  const imagesInputRef = useRef<HTMLInputElement | null>(null);
   const folderInputRef = useRef<HTMLInputElement | null>(null);
   const filesInputRef = useRef<HTMLInputElement | null>(null);
   const autoInputRef = useRef<HTMLInputElement | null>(null);
@@ -112,6 +108,8 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   const [shareToCommunity, setShareToCommunity] = useState(false);
 
   const [cloudFiles, setCloudFiles] = useState<File[]>([]);
+  const [selectedPageFiles, setSelectedPageFiles] = useState<File[]>([]);
+  const [useAiForPageImages, setUseAiForPageImages] = useState(false);
   const [pythonFiles, setPythonFiles] = useState<Array<{ file: File; path: string }>>([]);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -137,6 +135,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   const [opening, setOpening] = useState<string | null>(null);
   const [billingNotice, setBillingNotice] = useState<string | null>(null);
   const [directUrl, setDirectUrl] = useState('');
+  const [draggingFiles, setDraggingFiles] = useState(false);
 
   const fetchQuota = useCallback(async () => {
     if (!isSignedIn) {
@@ -237,18 +236,20 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     }
     setCloudFiles(picked);
 
-    if (!englishTitle && picked[0]) {
-      const base = picked[0].name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
-      if (base && !/^page\s*\d+$/i.test(base)) {
-        const pretty = base.replace(/\b\w/g, (ch) => ch.toUpperCase()).slice(0, 80);
-        setEnglishTitle(pretty);
+    if (autoFieldsRef.current.title && picked[0]) {
+      const suggestion = suggestComicMetadata(picked[0].name);
+      if (!/^page\s*\d+$/i.test(suggestion.title)) {
+        setEnglishTitle(suggestion.title.slice(0, 80));
       }
+      if (autoFieldsRef.current.author && suggestion.author) setOriginalAuthor(suggestion.author);
     }
   };
 
   const handleAutoFilesSelected = async (fileList: FileList | File[] | null) => {
     if (!fileList?.length) return;
     const picked = Array.from(fileList);
+    setSelectedPageFiles([]);
+    setUseAiForPageImages(false);
     const archives = picked.filter((file) => /\.(epub|zip|cbz)$/i.test(file.name));
     const mokuroFiles = picked.filter((file) => /\.mokuro$/i.test(file.name));
     const pdfs = picked.filter((file) => /\.pdf$/i.test(file.name));
@@ -291,16 +292,20 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       }
       setError(null);
       setStatusMessage(null);
+      setSelectedPageFiles(pages);
       try {
         const entries = await Promise.all(pages.map(async (file) => ({
           path: file.webkitRelativePath || file.name,
           bytes: new Uint8Array(await file.arrayBuffer()) as Uint8Array<ArrayBuffer>,
         })));
-        const comic = readImageZipComic(entries, pages[0].name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '));
+        const suggestedTitle = suggestComicMetadata(pages[0].name).title;
+        const comic = readImageZipComic(entries, suggestedTitle);
         setMode('python-folder');
         setCloudFiles([]);
         setPythonFiles(filesForProcessedComic(comic));
-        applyArchiveMetadata(comic, pages[0].name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '));
+        applyArchiveMetadata(comic, suggestedTitle);
+        const suggestion = suggestComicMetadata(pages[0].name);
+        if (autoFieldsRef.current.author && !comic.author && suggestion.author) setOriginalAuthor(suggestion.author);
       } catch (err) {
         setCloudFiles([]);
         setPythonFiles([]);
@@ -360,7 +365,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         const isEpub = /\.epub$/i.test(archive.name) || entries.some(({ path }) => /^META-INF\/container\.xml$/i.test(path));
         const isCbz = /\.cbz$/i.test(archive.name);
         const hasProcessedData = entries.some(({ path }) => /(?:^|\/)(?:manifest|data)\.json$/i.test(path));
-        const titleFromName = archive.name.replace(/\.(zip|cbz|epub)$/i, '').replace(/[-_]+/g, ' ');
+        const titleFromName = suggestComicMetadata(archive.name).title;
         const comic = mokuro
           ? readMokuroComic(JSON.parse(await mokuro.text()), entries)
           : isEpub
@@ -374,6 +379,8 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
           ? filesForProcessedComic(comic)
           : entries.map(({ path, bytes }) => ({ file: new File([bytes], path.split('/').pop() ?? path), path })));
         applyArchiveMetadata(comic, titleFromName);
+        const suggestion = suggestComicMetadata(archive.name);
+        if (autoFieldsRef.current.author && !comic.author && suggestion.author) setOriginalAuthor(suggestion.author);
       } catch (err) {
         const message = err instanceof Error ? err.message : t('The comic file could not be opened.');
         setPythonFiles([]);
@@ -407,15 +414,14 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     if (firstRel && !seriesSlug) {
       const topFolder = firstRel.split('/')[0];
       if (topFolder && !/^chapter_/i.test(topFolder)) {
-        const inferredSlug = comicSlug(topFolder);
+        const suggestedTitle = suggestComicMetadata(topFolder).title;
+        const suggestion = suggestComicMetadata(topFolder);
+        const inferredSlug = comicSlug(suggestedTitle);
         setSeriesSlug(inferredSlug);
-        if (!englishTitle) {
-          setEnglishTitle(
-            topFolder
-              .replace(/[-_]+/g, ' ')
-              .replace(/\b\w/g, (ch) => ch.toUpperCase())
-          );
+        if (autoFieldsRef.current.title) {
+          setEnglishTitle(suggestedTitle);
         }
+        if (autoFieldsRef.current.author && suggestion.author) setOriginalAuthor(suggestion.author);
       }
     }
   };
@@ -596,10 +602,34 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
 
   return (
     <Sheet bar form label={t('Add a comic')} testId="upload-pipeline-modal" busy={uploading} onClose={onClose}>
-        <div className="rounded-xl border p-4 space-y-3" style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}>
+        <div
+          className="rounded-xl border-2 border-dashed p-4 space-y-3 transition-colors"
+          style={{
+            borderColor: draggingFiles ? 'var(--reader-accent)' : 'var(--reader-border)',
+            backgroundColor: 'var(--reader-surface)',
+          }}
+          onDragOver={(event) => {
+            event.preventDefault();
+            if (!uploading) setDraggingFiles(true);
+          }}
+          onDragLeave={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDraggingFiles(false);
+          }}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDraggingFiles(false);
+            if (!uploading) void handleAutoFilesSelected(event.dataTransfer.files);
+          }}
+        >
           <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
             {t('Choose a PDF, page images, EPUB, ZIP, CBZ, or Mokuro files. Page images and comic archives use no AI; PDFs use AI when you submit.')}
           </p>
+          <p className="text-sm font-bold" style={{ color: 'var(--reader-text-muted)' }}>{t('Drop files here, or choose comic files.')}</p>
+          {mode === 'cloud-pdf' && (
+            <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
+              {t('Choose a PDF or page images.')} ≤ {MAX_PDF_BYTES / 1048576} MB · {t('Page {pageNumber}', { pageNumber: `1–${MAX_CLOUD_UPLOAD_PAGES}` })}
+            </p>
+          )}
           <input
             ref={autoInputRef}
             type="file"
@@ -623,26 +653,29 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
             <Upload aria-hidden="true" />
             <span>{t('Choose comic files')}</span>
           </button>
-          <label className="block space-y-1.5">
-            <span className="block text-sm font-bold">{t('Direct HTTPS file URL')}</span>
-            <div className="flex flex-wrap gap-2">
-              <input
-                type="url"
-                dir="ltr"
-                autoComplete="off"
-                value={directUrl}
-                onChange={(event) => setDirectUrl(event.target.value)}
-                placeholder="https://…"
-                disabled={uploading}
-                className="flex-1 min-w-0 min-h-[48px] px-3 rounded-xl border text-sm"
-                style={{ backgroundColor: 'var(--reader-bg)', borderColor: 'var(--reader-text-muted)', color: 'var(--reader-text)' }}
-                aria-label={t('Direct HTTPS file URL')}
-              />
-              <button type="button" className="button" disabled={uploading || !directUrl.trim()} onClick={() => void openDirectUrl()}>
-                {t('Open file')}
-              </button>
+          <details className="text-sm">
+            <summary className="cursor-pointer font-bold">{t('Add from a link')}</summary>
+            <div className="pt-3 space-y-2">
+              <label htmlFor="upload-direct-url" className="block text-sm">{t('Direct HTTPS file URL')}</label>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  id="upload-direct-url"
+                  type="url"
+                  dir="ltr"
+                  autoComplete="off"
+                  value={directUrl}
+                  onChange={(event) => setDirectUrl(event.target.value)}
+                  placeholder="https://…"
+                  disabled={uploading}
+                  className="flex-1 min-w-0 min-h-[48px] px-3 rounded-xl border text-sm"
+                  style={{ backgroundColor: 'var(--reader-bg)', borderColor: 'var(--reader-text-muted)', color: 'var(--reader-text)' }}
+                />
+                <button type="button" className="button" disabled={uploading || !directUrl.trim()} onClick={() => void openDirectUrl()}>
+                  {t('Open file')}
+                </button>
+              </div>
             </div>
-          </label>
+          </details>
           {pythonFiles.length > 0 && (
             <p className="text-sm font-bold tabular-nums">
               {t('Files ready to upload: {count} (JSON: {json}, images: {images})', {
@@ -652,55 +685,27 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               })}
             </p>
           )}
+          {selectedPageFiles.length > 0 && (
+            <label className="flex items-start gap-3 rounded-xl border p-3.5 cursor-pointer" style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-bg)' }}>
+              <input
+                type="checkbox"
+                checked={useAiForPageImages}
+                onChange={(event) => {
+                  const enabled = event.target.checked;
+                  setUseAiForPageImages(enabled);
+                  setMode(enabled ? 'cloud-pdf' : 'python-folder');
+                  if (enabled) handleCloudFilesSelected(selectedPageFiles);
+                  else setCloudFiles([]);
+                }}
+                className="mt-1 w-5 h-5 shrink-0"
+              />
+              <span>
+                <span className="block text-sm font-bold">{t('Read text in these images with AI')}</span>
+                <span className="block text-sm" style={{ color: 'var(--reader-text-muted)' }}>{t('Uses an AI conversion.')}</span>
+              </span>
+            </label>
+          )}
         </div>
-        {/* Mode Switcher Tabs */}
-        <div
-          role="tablist"
-          aria-label={t('Upload method')}
-          className="flex flex-wrap border-b gap-2"
-          style={{ borderColor: 'var(--reader-border)' }}
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'cloud-pdf'}
-            data-testid="upload-tab-cloud-pdf"
-            disabled={uploading}
-            onClick={() => {
-              setMode('cloud-pdf');
-              setError(null);
-            }}
-            className="flex-1 min-h-[48px] px-2 text-sm font-bold border-b-2 inline-flex items-center justify-center gap-1.5 en:whitespace-nowrap"
-            style={{
-              borderBottomColor: mode === 'cloud-pdf' ? 'var(--reader-accent)' : 'transparent',
-              color: mode === 'cloud-pdf' ? 'var(--reader-text)' : 'var(--reader-text-muted)',
-            }}
-          >
-            <CloudUpload className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>{t('PDF or images')}</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'python-folder'}
-            data-testid="upload-tab-python-folder"
-            disabled={uploading}
-            onClick={() => {
-              setMode('python-folder');
-              setError(null);
-            }}
-            className="flex-1 min-h-[48px] px-2 text-sm font-bold border-b-2 inline-flex items-center justify-center gap-1.5 en:whitespace-nowrap"
-            style={{
-              borderBottomColor: mode === 'python-folder' ? 'var(--reader-accent)' : 'transparent',
-              color: mode === 'python-folder' ? 'var(--reader-text)' : 'var(--reader-text-muted)',
-            }}
-          >
-            <FolderUp className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>{t('Processed comic')}</span>
-          </button>
-        </div>
-
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* What an AI conversion costs, and the ways to pay for it */}
           {mode === 'cloud-pdf' ? (
@@ -1039,81 +1044,31 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
             </div>
           )}
 
-          {/* File Selector Box */}
-          {mode === 'cloud-pdf' ? (
-            <div
-              className="rounded-xl border p-4 space-y-3"
-              style={{
-                borderColor: 'var(--reader-border)',
-                backgroundColor: 'var(--reader-surface)',
-              }}
-            >
+          {mode === 'cloud-pdf' && cloudFiles.length > 0 && (
+            <p className="text-sm font-bold tabular-nums" role="status">
+              {hasPdfSelected
+                ? t('PDF ready: {name} ({size} MB)', { name: cloudFiles[0].name, size: (cloudFiles[0].size / (1024 * 1024)).toFixed(1) })
+                : t('Page images ready, in the order of their names: {count}', { count: cloudFiles.length })}
+            </p>
+          )}
+          <details className="rounded-xl border p-4 space-y-3" style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}>
+            <summary className="cursor-pointer font-bold">{t('Advanced: choose a folder or chapter files')}</summary>
+            <div className="pt-2 space-y-3">
               <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                {t('Choose a PDF or page images.')} ≤ {MAX_PDF_BYTES / 1048576} MB · {t('Page {pageNumber}', { pageNumber: `1–${MAX_CLOUD_UPLOAD_PAGES}` })}
+                {t('Please select your processed folder or chapter data.json + WebP panel files.')}
               </p>
-
-              <input
-                ref={pdfInputRef}
-                type="file"
-                accept=".pdf,application/pdf"
-                onChange={(e) => handleCloudFilesSelected(e.target.files)}
-                className="hidden"
-                aria-label={t('PDF file')}
-              />
-              <input
-                ref={imagesInputRef}
-                type="file"
-                multiple
-                accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
-                onChange={(e) => handleCloudFilesSelected(e.target.files)}
-                className="hidden"
-                aria-label={t('Select page images')}
-              />
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  data-testid="select-pdf-btn"
-                  onClick={() => pdfInputRef.current?.click()}
-                  className="button"
-                >
-                  <FileText aria-hidden="true" />
-                  <span>{t('Choose a PDF')}</span>
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="select-raw-images-btn"
-                  onClick={() => imagesInputRef.current?.click()}
-                  className="button"
-                >
-                  <Images aria-hidden="true" />
-                  <span>{t('Choose images')}</span>
-                </button>
-              </div>
-
-              {cloudFiles.length > 0 && (
-                <p className="text-sm font-bold tabular-nums">
-                  {hasPdfSelected
-                    ? t('PDF ready: {name} ({size} MB)', { name: cloudFiles[0].name, size: (cloudFiles[0].size / (1024 * 1024)).toFixed(1) })
-                    : t('Page images ready, in the order of their names: {count}', { count: cloudFiles.length })}
-                </p>
-              )}
-            </div>
-          ) : (
-            <details className="rounded-xl border p-4 space-y-3" style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}>
-              <summary className="cursor-pointer font-bold">{t('Advanced: choose a folder or chapter files')}</summary>
-              <div className="pt-2 space-y-3">
-                <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                  {t('Choose EPUB, ZIP, CBZ, Mokuro, or processed chapter files.')}
-                </p>
-
               <input
                 ref={folderInputRef}
                 type="file"
                 multiple
                 {...({ webkitdirectory: '' } as React.InputHTMLAttributes<HTMLInputElement>)}
-                onChange={(e) => void handlePythonFilesSelected(e.target.files)}
+                onChange={(e) => {
+                  setSelectedPageFiles([]);
+                  setUseAiForPageImages(false);
+                  setMode('python-folder');
+                  void handlePythonFilesSelected(e.target.files);
+                  e.target.value = '';
+                }}
                 className="hidden"
                 aria-label={t('Processed comic folder')}
               />
@@ -1121,35 +1076,29 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 ref={filesInputRef}
                 type="file"
                 multiple
-                accept=".epub,.zip,.cbz,.mokuro,.json,.webp,.jpg,.jpeg,.png,application/epub+zip,application/zip,application/x-zip-compressed,application/octet-stream"
-                onChange={(e) => void handlePythonFilesSelected(e.target.files)}
+                accept=".json,.webp,.jpg,.jpeg,.png,application/json,image/webp,image/jpeg,image/png"
+                onChange={(e) => {
+                  setSelectedPageFiles([]);
+                  setUseAiForPageImages(false);
+                  setMode('python-folder');
+                  void handlePythonFilesSelected(e.target.files);
+                  e.target.value = '';
+                }}
                 className="hidden"
                 aria-label={t('Select a comic archive or processed files')}
               />
-
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => folderInputRef.current?.click()}
-                  className="button"
-                >
+                <button type="button" onClick={() => folderInputRef.current?.click()} className="button">
                   <FolderUp aria-hidden="true" />
                   <span>{t('Choose a folder')}</span>
                 </button>
-
-                <button
-                  type="button"
-                  onClick={() => filesInputRef.current?.click()}
-                  className="button"
-                >
+                <button type="button" onClick={() => filesInputRef.current?.click()} className="button">
                   <Upload aria-hidden="true" />
                   <span>{t('Choose an archive or chapter files')}</span>
                 </button>
               </div>
-
-              </div>
-            </details>
-          )}
+            </div>
+          </details>
 
           {/* Share to Community Gallery Toggle */}
           <label
