@@ -211,6 +211,7 @@ import {
   lookupWordGloss,
 } from './utils/japaneseLanguage';
 import {
+  islandSourceDialogue,
   lineLanguage,
   lineRomanization,
   lineToSave,
@@ -5230,11 +5231,8 @@ export default function App() {
     [user, settings.readerLanguage, activeSeries, activeSeriesTitle, activeChapterTitle, chapterData, chapterDataSlug, fetchTranslation, checkIslandSavedOnDemand]
   );
 
-  const islandSourceLine = (item: LanguageIslandItem) => {
-    if (item.kind !== 'sentence' || !chapterData || item.sourceBubbleIndex === undefined ||
-      item.sourceSeriesSlug !== chapterDataSlug || item.sourceChapterId !== chapterData.chapter_id) return;
-    return chapterData.panels.find((panel) => panel.panel_id === item.sourcePanelId)?.dialogues[item.sourceBubbleIndex];
-  };
+  const islandSourceLine = (item: LanguageIslandItem) =>
+    item.sourceSeriesSlug === chapterDataSlug ? islandSourceDialogue(item, chapterData) : undefined;
 
   const handleInspectIslandItem = (item: LanguageIslandItem, dialogue: DialogueEntry) => {
     ++wordTranslateReqRef.current;
@@ -5926,6 +5924,7 @@ export default function App() {
             <LanguageIslandView
               key={activeProfileId}
               items={islandItems}
+              profileId={activeProfileId}
               exportUnavailable={Boolean(user && !profileReady)}
               loadExportItems={user && profileReady ? (signal) => loadUserIslandForExport(user.uid, signal) : undefined}
               authorizeExport={(signal) => assertFirebaseAccount(user?.uid ?? null, signal)}

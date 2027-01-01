@@ -379,3 +379,22 @@ test('saved lines reuse matching source pronunciation and word boundaries only',
   assert.equal(study.original_jp, item.originalJp);
   assert.equal(lineTranslation(study, 'en'), item.translation);
 });
+
+test('saved words use the matching source word type and pronunciation', () => {
+  const item: LanguageIslandItem = {
+    id: 'word', kind: 'word', kana: 'เด็ก', originalJp: 'เด็ก', lang: 'th',
+    romaji: '', translation: 'child', seriesTitle: '', chapterTitle: '', savedAt: 0,
+  };
+  const source = line('th', 'เด็กสวมหมวก', 'เด็ก สวม หมวก', {
+    tokens: [
+      { surface: 'เด็ก', kana: 'เด็ก', wordType: 'noun', pronunciation: 'dèk' },
+      { surface: 'สวม', kana: 'สวม', wordType: 'verb' },
+      { surface: 'หมวก', kana: 'หมวก', wordType: 'noun' },
+    ],
+  });
+  const study = islandStudyLine(item, source);
+  assert.equal(study.original_jp, item.originalJp);
+  assert.equal(study.pronunciation, 'dèk');
+  assert.equal(lineWords(study)[0].wordType, 'noun');
+  assert.equal(islandStudyLine(item, { ...source, lang: 'en' }).pronunciation, undefined);
+});

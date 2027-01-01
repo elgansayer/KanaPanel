@@ -1,4 +1,4 @@
-import type { DialogueEntry, LanguageIslandItem, ReaderSettings } from '../types/reader';
+import type { ChapterData, DialogueEntry, LanguageIslandItem, ReaderSettings } from '../types/reader';
 import {
   formatSpacedKanaTokens,
   kanaToRomaji,
@@ -469,18 +469,28 @@ export function mainLanguage(panels: ReadonlyArray<{ dialogues: ReadonlyArray<Pi
 export const lineToSave = (line: DialogueEntry): string =>
   lineLanguage(line) === JAPANESE ? line.spaced_kana : line.original_jp;
 
+export function islandSourceDialogue(item: LanguageIslandItem, chapter: ChapterData | null) {
+  if (!chapter || chapter.chapter_id !== item.sourceChapterId || item.sourceBubbleIndex === undefined) return;
+  return chapter.panels.find((panel) => panel.panel_id === item.sourcePanelId)?.dialogues[item.sourceBubbleIndex];
+}
+
 /** An Island card can be rendered and inspected even when its source comic is unavailable. */
 export function islandStudyLine(item: LanguageIslandItem, source?: DialogueEntry): DialogueEntry {
   const lang = item.lang ?? JAPANESE;
-  const line = source && item.kind === 'sentence' && lineLanguage(source) === lang &&
-    lineToSave(source) === item.kana && source.original_jp === item.originalJp
-    ? source
+  const matchingSource = source && lineLanguage(source) === lang ? source : undefined;
+  const studyWord = matchingSource && item.kind === 'word'
+    ? lineWords(matchingSource).find((word) => word.kana === item.kana && word.surface === item.originalJp)
+    : undefined;
+  const line = matchingSource && item.kind === 'sentence' &&
+    lineToSave(matchingSource) === item.kana && matchingSource.original_jp === item.originalJp
+    ? matchingSource
     : {
         speaker_id: '',
         lang,
         spaced_kana: item.kana,
         original_jp: item.originalJp || item.kana,
         romaji: item.romaji,
+        ...(studyWord && { pronunciation: studyWord.pronunciation, tokens: [studyWord] }),
       };
   // Keep a saved sentence's translation available as context when drilling into a word.
   const answerLanguage = item.translationLang ?? ENGLISH;

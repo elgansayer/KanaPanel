@@ -2,7 +2,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { BookOpen, Download, Eye, EyeOff, Languages, Loader2, Search, Square, Trash2, Volume2 } from 'lucide-react';
 import { count } from '../utils/improve';
 import { DictionarySource } from './DictionaryDetails';
-import type { DialogueEntry, LanguageIslandItem, ReaderSettings } from '../types/reader';
+import type { ChapterData, DialogueEntry, LanguageIslandItem, ReaderSettings } from '../types/reader';
 import { isNativeApp, shareTextFile } from '../native/platform';
 import { Sheet } from './Sheet';
 import { exportLanguageIslandCsv } from '../utils/japaneseLanguage';
@@ -10,8 +10,10 @@ import { stringifyIslandPack, toAnki, toIslandPacks, toStudyIslandPacks } from '
 import { comicName } from '../utils/gallery';
 import { ENGLISH, JAPANESE, titleLanguage } from '../utils/languages';
 import { languageLabel } from '../i18n/languageNames';
-import { islandStudyLine, lineSyncTokens, type LineWord } from '../utils/comicLine';
+import { islandSourceDialogue, islandStudyLine, lineSyncTokens, type LineWord } from '../utils/comicLine';
 import type { SyncTokenInput } from '../utils/speechSync';
+import { getCachedChapter } from '../utils/clientCache';
+import { getOfflineChapter } from '../utils/offlineStudy';
 import { ComicLineText, ComicLineTranslation } from './ComicLine';
 import { LanguageFilter } from './LanguageFilter';
 import { chapterName, t } from '../i18n/messages';
@@ -19,6 +21,7 @@ import { Button, IconButton, Status, Tab, TabList, TextField } from '../ui/compo
 
 interface LanguageIslandViewProps {
   items: LanguageIslandItem[];
+  profileId: string;
   exportUnavailable?: boolean;
   loadExportItems?: (signal: AbortSignal) => Promise<LanguageIslandItem[]>;
   authorizeExport: (signal: AbortSignal) => void;
@@ -52,8 +55,13 @@ interface LanguageIslandViewProps {
 
 export type FilterMode = 'all' | 'word' | 'sentence';
 
+function sourceLineKey(item: LanguageIslandItem): string {
+  return JSON.stringify([item.sourceSeriesSlug, item.sourceChapterId, item.sourcePanelId, item.sourceBubbleIndex]);
+}
+
 export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
   items,
+  profileId,
   exportUnavailable = false,
   loadExportItems,
   authorizeExport,
@@ -133,6 +141,45 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
       );
     });
   }, [items, filter, language, query]);
+
+  const islandList = useRef<HTMLDivElement>(null);
+  const [cachedSourceLines, setCachedSourceLines] = useState(new Map<string, DialogueEntry>());
+  useEffect(() => {
+    if (!islandList.current || typeof IntersectionObserver === 'undefined') return;
+    const itemsById = new Map(filteredItems.map((item) => [item.id, item]));
+    const pending = new Map<string, Promise<ChapterData | null>>();
+    let active = true;
+    const resolveSource = async (item: LanguageIslandItem, slug: string, chapterId: string) => {
+      const key = JSON.stringify([slug, chapterId]);
+      let lookup = pending.get(key);
+      if (!lookup) {
+        lookup = getCachedChapter(slug, chapterId, profileId)
+          .catch(() => null)
+          .then((cached) => cached ?? getOfflineChapter(profileId, slug, chapterId).catch(() => null))
+          .finally(() => pending.delete(key));
+        pending.set(key, lookup);
+      }
+      const line = islandSourceDialogue(item, await lookup);
+      const sourceKey = sourceLineKey(item);
+      if (active && line) setCachedSourceLines((previous) => previous.get(sourceKey) === line
+        ? previous
+        : new Map(previous).set(sourceKey, line));
+    };
+    // Only load cached sources near the viewport. The saved text is usable immediately.
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        observer.unobserve(entry.target);
+        const item = itemsById.get((entry.target as HTMLElement).dataset.islandSourceId ?? '');
+        if (item?.sourceSeriesSlug && item.sourceChapterId) void resolveSource(item, item.sourceSeriesSlug, item.sourceChapterId);
+      }
+    }, { rootMargin: '200px' });
+    islandList.current.querySelectorAll('[data-island-source-id]').forEach((card) => observer.observe(card));
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [filteredItems, profileId]);
 
   const downloadFile = async (fileName: string, type: string, content: string) => {
     if (isNativeApp) {
@@ -433,10 +480,10 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
             {t('Nothing matches.')}
           </div>
         ) : (
-          <div data-testid="island-list" className="grid gap-4 lg:grid-cols-2 items-start">
+          <div ref={islandList} data-testid="island-list" className="grid gap-4 lg:grid-cols-2 items-start">
             {filteredItems.map((item) => {
               const answerVisible = revealedIds[item.id] ?? (!quizMode && settings.showTranslation);
-              const line = islandStudyLine(item, sourceLineForItem(item));
+              const line = islandStudyLine(item, sourceLineForItem(item) ?? cachedSourceLines.get(sourceLineKey(item)));
               const speechKey = `island-${item.id}`;
               const isPlayingHere = speakingId === speechKey;
               const isLoadingHere = loadingSpeechId === speechKey;
@@ -449,6 +496,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
               return (
                 <article
                   key={item.id}
+                  data-island-source-id={item.sourcePanelId && item.sourceBubbleIndex !== undefined ? item.id : undefined}
                   className="rounded-2xl border p-5 space-y-3"
                   style={{
                     backgroundColor: 'var(--reader-surface)',
