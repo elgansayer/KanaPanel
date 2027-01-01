@@ -118,6 +118,8 @@ async function checkSeriesChanges(page, shelf) {
   assert.equal(new URL(page.url()).pathname, '/app/comics');
   await more.press('ArrowDown');
   await identify.and(focused).waitFor();
+  assert.equal(await menu.evaluate((element) => Boolean(element.closest('[role="dialog"]'))), true,
+    'the popover is detected by the app’s Android Back handler');
   await page.evaluate(async () => (await import('/src/utils/backButton.ts')).pressEscape());
   await menu.waitFor({ state: 'detached' });
   await more.and(focused).waitFor();
