@@ -81,6 +81,10 @@ Before sending that version for review:
 `com.google.mlkit:translate` and `com.google.mlkit:genai-prompt` send Google diagnostics, never the
 text. Google lists them at <https://developers.google.com/ml-kit/android-data-disclosure>.
 
+`com.google.mlkit:text-recognition` and its script models recognize comic text on-device. The page
+and recognized words are not sent to Google. Confirm the SDK's current diagnostics disclosure before
+publishing an Android build. Apple Vision performs the same task on-device on iOS.
+
 | Data type | Purpose |
 |---|---|
 | Diagnostics, and other app performance data | Analytics |
