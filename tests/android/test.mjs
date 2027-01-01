@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { sampleComicZip } from '../../mobile/store/sample-comic.mjs';
-import { APP, SCREENS, startEmulator } from '../../mobile/store/emulator.mjs';
+import { APP, SCREENS, openComicFilters, startEmulator } from '../../mobile/store/emulator.mjs';
 import gallery from '../../src/gallery.json' with { type: 'json' };
 
 const [api, apk = path.resolve(import.meta.dirname, '../../android/app/build/outputs/apk/debug/app-debug.apk')] = process.argv.slice(2);
@@ -139,6 +139,7 @@ try {
   step('without internet, after a restart, the comic opens at the same panel and the word is still saved');
 
   await nav('My comics').click();
+  await openComicFilters(page);
   await id('comic-language-picker').selectOption('*');
   await id('comic-language-picker').selectOption('th');
   const galleryCount = gallery.filter((comic) => comic.language === 'th').length;
@@ -164,6 +165,7 @@ try {
   await nav('My comics').click({ timeout: 5000 });
   // Thai is still selected. Show both comics and check their places independently.
   await id('comic-free-lost-hat-th').getByText('Continue reading · Panel 3').waitFor();
+  await openComicFilters(page);
   await id('comic-language-picker').selectOption('*');
   await id('comic-rainy-day-cat').getByText('Continue reading · Panel 2').click();
   await counter('2/5');

@@ -13,6 +13,16 @@ const HOME = path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.c
 const ADB = path.join(SDK, 'platform-tools/adb');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// The same controls are always visible on tablets and collapsed on phones.
+export async function openComicFilters(page) {
+  const toggle = page.getByTestId('comic-filter-toggle');
+  await toggle.waitFor({ state: 'attached' });
+  if (await toggle.isVisible() && await toggle.getAttribute('aria-expanded') === 'false') {
+    await toggle.click();
+  }
+  await page.getByTestId('comic-language-picker').waitFor();
+}
+
 /** Google Play takes 9:16 pictures. */
 export const SCREENS = {
   phone: { width: 1080, height: 1920, density: 420 },
