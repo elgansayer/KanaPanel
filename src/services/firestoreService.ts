@@ -157,16 +157,27 @@ function mapProgressDoc(d: QueryDocumentSnapshot<DocumentData> | { id: string; d
 function comicDetails(data: DocumentData, includeCustomTags = true) {
   const tags = cleanTags(data.tags);
   return {
-    tags: data.tags && (includeCustomTags ? tags : tags.filter((tag) => !tag.startsWith('custom:'))),
+    tags: data.tags && [
+      ...tags.filter((tag) => !tag.startsWith('custom:')),
+      ...(includeCustomTags && data.languageTag === true && typeof data.language === 'string' ? [`language:${data.language}`] : []),
+      ...(includeCustomTags && Array.isArray(data.customTags) ? data.customTags.map((tag: string) => `custom:${tag}`) : []),
+    ],
     description: typeof data.description === 'string' ? data.description : undefined,
     collection: typeof data.collection === 'string' ? data.collection : undefined,
     collection_order: typeof data.collectionOrder === 'number' ? data.collectionOrder : undefined,
+    removed_tags: cleanTags([...(Array.isArray(data.tagCorrections) ? data.tagCorrections : []),
+      ...(data.languageTag === false && typeof data.language === 'string' ? [`language:${data.language}`] : [])]),
   };
 }
 
 function listingFields(series: SeriesEntry, includeCustomTags = true) {
   return {
-    tags: cleanTags(series.tags).filter((tag) => includeCustomTags || !tag.startsWith('custom:')),
+    tags: cleanTags(series.tags).filter((tag) => !tag.startsWith('custom:') && !tag.startsWith('language:')),
+    ...(includeCustomTags ? {
+      customTags: cleanTags(series.tags).filter((tag) => tag.startsWith('custom:')).map((tag) => tag.slice('custom:'.length)),
+      languageTag: cleanTags(series.tags).some((tag) => tag.startsWith('language:')),
+      tagCorrections: cleanTags(series.removed_tags).filter((tag) => !tag.startsWith('language:') && !tag.startsWith('custom:')),
+    } : {}),
     description: series.description?.trim() ?? '',
     collection: series.collection?.trim() ?? '',
     collectionOrder: series.collection_order ?? null,
@@ -194,10 +205,9 @@ export async function editComicDetails(uid: string, series: SeriesEntry) {
     if (series.is_community ? !hasShare : !personal.exists()) throw new Error('Missing submission');
     if (personal.exists()) transaction.update(privateRef, {
       ...fields,
-      tagSuggestions: cleanTags(series.tag_suggestions),
-      tagCorrections: cleanTags(series.removed_tags),
+      tagSuggestions: cleanTags(series.tag_suggestions).filter((tag) => !tag.startsWith('language:') && !tag.startsWith('custom:')),
     });
-    if (hasShare) transaction.update(publicRef, { ...fields, tags: cleanTags(series.tags).filter((tag) => !tag.startsWith('custom:')) });
+    if (hasShare) transaction.update(publicRef, { ...fields, tags: cleanTags(series.tags).filter((tag) => !tag.startsWith('custom:') && !tag.startsWith('language:')) });
   });
 }
 
@@ -206,7 +216,6 @@ function mapUserSeriesDoc(d: QueryDocumentSnapshot<DocumentData>): SeriesEntry {
   return {
     ...comicDetails(data),
     tag_suggestions: cleanTags(data.tagSuggestions),
-    removed_tags: cleanTags(data.tagCorrections),
     series_slug: String(data.seriesSlug ?? d.id),
     english_title: String(data.englishTitle ?? data.japaneseTitle ?? d.id),
     series_title: String(data.japaneseTitle ?? data.englishTitle ?? d.id),
@@ -1107,8 +1116,8 @@ export async function publishUserSeriesAndChaptersAtomic(
             originalAuthor: cleanAuthor,
             sourcePublisher: cleanPublisher,
             sourceAttribution: cleanAttribution,
-            ...(series.tag_suggestions?.length && { tagSuggestions: cleanTags(series.tag_suggestions) }),
-            tagCorrections: cleanTags(series.removed_tags),
+            ...listingFields(series),
+            tagSuggestions: cleanTags(series.tag_suggestions).filter((tag) => !tag.startsWith('language:') && !tag.startsWith('custom:')),
             // Pages that were not read say nothing about the comic's language
             ...(series.language && series.language !== UNKNOWN_LANGUAGE && { language: series.language }),
             updatedAt: serverTimestamp(),

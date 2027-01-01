@@ -403,7 +403,7 @@ export async function getCachedChaptersForSeries(
   await new Promise<void>((resolve) => {
     try {
       const tx = db.transaction(STORE_CHAPTERS, 'readonly');
-      const request = tx.objectStore(STORE_CHAPTERS).openCursor();
+      const request = tx.objectStore(STORE_CHAPTERS).openCursor(IDBKeyRange.bound(prefix, `${prefix}\uffff`));
       request.onsuccess = () => {
         const cursor = request.result;
         if (!cursor) return;

@@ -167,7 +167,7 @@ import {
   type SavedComic,
 } from './native/comicStore';
 import { ProgressQueue } from './utils/progressQueue';
-import { autoUploadTags, cleanTags, inferTags, uploadLanguageTags, uploadHints } from './utils/comicTags';
+import { autoUploadTags, cleanTags, inferTags, mergeAutoTags, uploadLanguageTags, uploadHints } from './utils/comicTags';
 import { comicName, GALLERY_COMICS, onlineGallery, seriesLanguage } from './utils/gallery';
 import { DEVICE_PREFIX, isInApp, resolveMediaUrl } from './native/devicePaths';
 import { endImageSession, restoreImageSession, startImageSession } from './native/imageSession';
@@ -522,7 +522,7 @@ function withComicDetails(series: SeriesEntry, saved: SeriesEntry | undefined, c
     description: saved.description,
     collection: saved.collection,
     collection_order: saved.collection_order,
-    tags: cleanTags([...saved.tags, ...inferred.applied.filter((tag) => !removed_tags.includes(tag))]),
+    tags: mergeAutoTags(saved.tags, inferred.applied, removed_tags),
     tag_suggestions,
     removed_tags,
   };

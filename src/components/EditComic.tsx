@@ -42,7 +42,7 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
         collection: collection.trim(),
         collection_order: collection.trim() ? Number(position) : 0,
         tags,
-        removed_tags: cleanTags([...(series.removed_tags ?? []), ...(series.tags ?? []), ...(series.tag_suggestions ?? [])]
+        removed_tags: cleanTags([...(series.removed_tags ?? []), ...(series.tags ?? [])]
           .filter((code) => !tags.includes(code))),
         tag_suggestions: [],
       });

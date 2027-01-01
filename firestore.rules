@@ -193,9 +193,14 @@ service cloud.firestore {
     }
 
     function validComicTags(tags) {
-      return tags is list && tags.size() <= 14 && tags.hasOnly([
+      return tags is list && tags.size() <= 50 && tags.hasOnly([
         'cats', 'animals', 'cute', 'funny', 'adventure', 'fantasy', 'friendship',
-        'family', 'food', 'school', 'travel', 'everyday', 'short', 'beginner'
+        'family', 'food', 'school', 'travel', 'everyday', 'short', 'beginner',
+        'comedy', 'romance', 'horror', 'multilingual', 'intermediate', 'advanced',
+        'food-vocabulary', 'transport-vocabulary', 'manga', 'webtoon', 'comic-strip',
+        'reading-rtl', 'reading-ltr', 'reading-vertical', 'colour', 'monochrome',
+        'light-text', 'dialogue-heavy', 'moderate-text', 'short-conversation', 'large-text',
+        'furigana', 'translations', 'romanisation'
       ]);
     }
 
@@ -203,6 +208,9 @@ service cloud.firestore {
       return (!('tags' in data) || validComicTags(data.tags))
         && (!('description' in data) || (data.description is string && data.description.size() <= 1000))
         && (!('collection' in data) || (data.collection is string && data.collection.size() <= 100))
+        && (!('customTags' in data) || (data.customTags is list && data.customTags.size() <= 20))
+        && (!('languageTag' in data) || data.languageTag is bool)
+        && (!('tagCorrections' in data) || validComicTags(data.tagCorrections))
         && (!('collectionOrder' in data) || data.collectionOrder == null
           || (data.collectionOrder is int && data.collectionOrder >= 0 && data.collectionOrder <= 9999));
     }
@@ -218,11 +226,13 @@ service cloud.firestore {
           'coverImageUrl', 'sourceSite', 'startUrl', 'lastEpisodeUrl',
           'manifestUrl', 'chapterCount', 'sourceType',
           'originalAuthor', 'sourcePublisher', 'sourceAttribution', 'language',
-          'tags', 'description', 'collection', 'collectionOrder', 'tagSuggestions',
+          'tags', 'description', 'collection', 'collectionOrder', 'tagSuggestions', 'tagCorrections',
+          'customTags', 'languageTag',
           'createdAt', 'updatedAt'
         ])
         && validComicDetails(data)
         && (!('tagSuggestions' in data) || validComicTags(data.tagSuggestions))
+        && (!('tagCorrections' in data) || validComicTags(data.tagCorrections))
         && (!('language' in data) || isLanguage(data.language))
         && data.seriesSlug is string && data.seriesSlug == seriesSlug && isValidSlug(data.seriesSlug)
         && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
@@ -746,7 +756,7 @@ service cloud.firestore {
             'englishTitle', 'japaneseTitle', 'titleKana', 'coverImageUrl',
             'lastEpisodeUrl', 'manifestUrl', 'chapterCount', 'sourceType',
             'originalAuthor', 'sourcePublisher', 'sourceAttribution', 'language',
-            'tags', 'description', 'collection', 'collectionOrder', 'tagSuggestions', 'updatedAt'
+            'tags', 'description', 'collection', 'collectionOrder', 'tagSuggestions', 'tagCorrections', 'updatedAt'
           ]);
 
         allow delete: if isValidId(userId) && isValidSlug(seriesSlug) && isOwner(userId)
