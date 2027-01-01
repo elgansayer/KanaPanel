@@ -103,6 +103,8 @@ try {
 
   const pdf = makeFile('Consent sample.pdf', 'application/pdf', fs.readFileSync('examples/rainy-day-cat.pdf'));
   const reviewed = await choose([pdf, processed('A second comic')]);
+  await reviewed.dialog.getByRole('listitem').filter({ hasText: 'A second comic' })
+    .getByText('Ready to add', { exact: true }).waitFor();
   await reviewed.dialog.getByRole('radio', { name: 'Read with AI', exact: true }).check();
   const aiApproval = reviewed.dialog.getByRole('checkbox', { name: /^Send the selected pages to KanaPanel/ });
   await aiApproval.check();
