@@ -53,7 +53,10 @@ server, which nothing reads now.
    upload key, and run `npm run test:android -- 35 universal.apk`. The Android 17 emulator image has the
    Play Store and does not let a test into a release build, so test the debug build there.
 4. Upload it in the console: *Test and release > Internal testing > Create new release*.
-5. New pictures: `npm run store:pictures` and `npm run store:video`. The console puts several uploads in
+5. New pictures: `npm run store:pictures` and `npm run store:video -- --out <dir>` (or set `KANAPANEL_STORE_OUTPUT`; defaults to `site/`).
+   The vertical video (`app.mp4`), poster (`app-video.webp`), wide promo video (`kanapanel-promo.mp4`), and intermediates stay inside
+   that output directory and will not touch `~/kanapanel-promo.mp4`. Set `KANAPANEL_PROMO_OUTPUT` to write the wide video elsewhere;
+   replacing an existing file outside the output directory requires `--overwrite` or `KANAPANEL_PROMO_OVERWRITE=1`. The console puts several uploads in
    the order in which they finish, so upload them, then select them in order in the asset library and attach.
 
 **Use the console, not the Play Developer API, while changes are waiting for review.** On
