@@ -449,11 +449,16 @@ try {
   const displayOptions = phone.getByTestId('options-window');
   const wordBoundaries = displayOptions.getByRole('group', { name: 'Word boundaries' });
   const closeDisplay = () => displayOptions.getByRole('button', { name: 'Close', exact: true }).click();
+  const wordButtons = dialogueText(phone).getByRole('button');
+  const computedWordColours = () => wordButtons.evaluateAll(async (words) => {
+    const pair = words.slice(0, 2);
+    await Promise.all(pair.flatMap((word) => word.getAnimations().map((animation) => animation.finished)));
+    return pair.map((word) => getComputedStyle(word).color);
+  });
   await phone.getByTestId('panel-lab-display').click();
   await wordBoundaries.getByRole('button', { name: 'Colour each word', exact: true }).click();
   await closeDisplay();
-  const wordColours = await dialogueText(phone).getByRole('button').evaluateAll((words) =>
-    words.slice(0, 2).map((word) => getComputedStyle(word).color));
+  const wordColours = await computedWordColours();
   assert.equal(new Set(wordColours).size, 2, 'neighbouring words have different colours');
   const settingsReaderId = await phone.evaluate(async () => (await import('/src/firebase.ts')).auth.currentUser.uid);
   const settingsUrl = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${settingsReaderId}`;
@@ -472,11 +477,10 @@ try {
   await displayOptions.getByText('Word type colours', { exact: true }).click();
   await displayOptions.getByRole('combobox', { name: 'Noun', exact: true }).selectOption('none');
   await closeDisplay();
-  const wordButtons = dialogueText(phone).getByRole('button');
   assert.equal(await wordButtons.first().getAttribute('aria-description'), 'Noun');
   assert.equal(await wordButtons.nth(1).getAttribute('aria-description'), 'Verb');
   assert.equal(await wordButtons.first().evaluate((word) => getComputedStyle(word).fontWeight), '700');
-  const typedColours = await wordButtons.evaluateAll((words) => words.slice(0, 2).map((word) => getComputedStyle(word).color));
+  const typedColours = await computedWordColours();
   assert.equal(typedColours[0], await dialogueText(phone).evaluate((line) => getComputedStyle(line).color));
   assert.notEqual(typedColours[1], typedColours[0]);
   let cloudTypography;
