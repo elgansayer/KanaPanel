@@ -30,9 +30,9 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import type { ChapterData, DialogueEntry, NormalizedBox2D, PanelData, ReaderSettings } from '../types/reader';
-import { resolveMediaUrl } from '../native/devicePaths';
 import { isBrowserComicFile } from '../native/browserComicFiles';
 import { ComicImage } from './ComicImage';
+import { useStudyImageUrl } from './OfflineStudy';
 import { STORE_BUILD } from '../native/storeBuild';
 import { lineLanguage, lineSyncTokens, lineText, lineToCopy, lineToSave, pageSide, type LineWord } from '../utils/comicLine';
 import type { ConversionProgress } from '../utils/conversionClient';
@@ -171,6 +171,8 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
 }) => {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<{ url: string; image: Size } | null>(null);
+  const studyImageUrl = useStudyImageUrl();
+  const imageSrc = studyImageUrl(panel.image_url);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const slideRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
@@ -307,7 +309,7 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
       className={`flex select-none ${sliding ? 'overflow-auto overscroll-contain [touch-action:pan-x_pan-y]' : 'overflow-clip'}`}
       style={{ width: room.width, height: room.height }}
     >
-      {failedUrl === panel.image_url && (
+      {failedUrl === imageSrc && (
         <div
           className="m-auto flex flex-col items-center gap-3 p-6 text-center"
           style={{ color: 'var(--reader-text-muted)' }}
@@ -359,12 +361,12 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
         )}
         <ComicImage
           ref={imgRef}
-          src={panel.image_url}
+          src={imageSrc}
           alt={(panel.alt && pictureText(panel.alt)) || t('Panel {panelNumber} of {totalPanels}', { panelNumber, totalPanels })}
           draggable={false}
           referrerPolicy="no-referrer"
           onLoad={noteLoaded}
-          onError={() => setFailedUrl(panel.image_url)}
+          onError={() => setFailedUrl(imageSrc)}
           className="block w-full h-full"
         />
 
@@ -576,15 +578,16 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navMode]);
 
+  const studyImageUrl = useStudyImageUrl();
   // Have the next panels ready before the reader gets to them.
   useEffect(() => {
     for (const panel of panels.slice(activeIndex + 1, activeIndex + 3)) {
       if (isBrowserComicFile(panel.image_url)) continue;
       const img = new Image();
       img.referrerPolicy = 'no-referrer';
-      img.src = resolveMediaUrl(panel.image_url);
+      img.src = studyImageUrl(panel.image_url);
     }
-  }, [activeIndex, panels]);
+  }, [activeIndex, panels, studyImageUrl]);
 
   const safeIndex = Math.max(0, Math.min(Math.max(0, totalPanels - 1), activeIndex));
   const activePanel: PanelData | undefined = panels[safeIndex];

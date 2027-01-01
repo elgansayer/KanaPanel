@@ -27,6 +27,7 @@ import {
 } from 'firebase/firestore';
 import { assertFirebaseAccount, db, handleFirestoreError, OperationType } from '../firebase';
 import { deleteAiReportsOf } from './aiReports';
+import { cleanDictionaryAttribution } from '../utils/dictionary';
 import type {
   ChapterData,
   ChapterSummary,
@@ -112,6 +113,7 @@ function safeUrl(val: string | undefined, maxLen: number): string {
 
 function mapIslandDoc(d: QueryDocumentSnapshot<DocumentData>): LanguageIslandItem {
   const data = d.data();
+  const dictionary = data.kind === 'word' && cleanDictionaryAttribution(data.dictionary);
   return {
     id: String(data.id ?? d.id),
     kind: data.kind === 'sentence' ? 'sentence' : 'word',
@@ -120,6 +122,7 @@ function mapIslandDoc(d: QueryDocumentSnapshot<DocumentData>): LanguageIslandIte
     romaji: String(data.romaji ?? ''),
     translation: String(data.translation ?? ''),
     ...islandLanguages(data.lang, data.translationLang),
+    ...(dictionary && { dictionary }),
     seriesTitle: String(data.seriesTitle ?? ''),
     chapterTitle: String(data.chapterTitle ?? ''),
     savedAt: typeof data.savedAt === 'number' ? data.savedAt : Date.now(),
@@ -584,6 +587,7 @@ export async function upsertCloudIslandItem(
   const path = `users/${uid}/island/${id}`;
   const ref = doc(db, 'users', uid, 'island', id);
   const savedAt = item.savedAt ?? Date.now();
+  const dictionary = item.kind === 'word' && cleanDictionaryAttribution(item.dictionary);
   const normalized: LanguageIslandItem = {
     id,
     kind: item.kind,
@@ -592,6 +596,7 @@ export async function upsertCloudIslandItem(
     romaji: item.romaji.slice(0, 800),
     translation: item.translation.slice(0, 800),
     ...islandLanguages(item.lang, item.translationLang),
+    ...(dictionary && { dictionary }),
     seriesTitle: item.seriesTitle.slice(0, 200),
     chapterTitle: item.chapterTitle.slice(0, 200),
     savedAt,
@@ -608,6 +613,7 @@ export async function upsertCloudIslandItem(
       originalJp: normalized.originalJp,
       romaji: normalized.romaji,
       translation: normalized.translation,
+      dictionary: normalized.dictionary ?? deleteField(),
       ...languages,
       seriesTitle: normalized.seriesTitle,
       chapterTitle: normalized.chapterTitle,
@@ -622,6 +628,7 @@ export async function upsertCloudIslandItem(
       originalJp: normalized.originalJp,
       romaji: normalized.romaji,
       translation: normalized.translation,
+      ...(normalized.dictionary && { dictionary: normalized.dictionary }),
       ...languages,
       seriesTitle: normalized.seriesTitle,
       chapterTitle: normalized.chapterTitle,

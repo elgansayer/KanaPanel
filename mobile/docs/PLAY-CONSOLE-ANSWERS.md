@@ -35,6 +35,12 @@ All rows are collected, not shared, not ephemeral and optional.
 
 When you sign in, the reader requests the latest free comics and their descriptions in your menu language from our server. It downloads covers and comic files as you browse and read. This uses the existing account session.
 
+An optional offline dictionary download requests a language pack from KanaPanel using the existing
+account session. It sends no comic text, and offline dictionary lookups stay on the device. An online
+word lookup with KanaPanel can use a server dictionary before sending the text to Gemini. Readers can
+also save and remove device copies of chapter images and study text using the existing comic file
+addresses. These options add no new data type.
+
 Opening a comic from the account can ask the server to cut its pages into panels. This sends the
 addresses of pages that the server already has, so it adds no data type.
 
@@ -148,7 +154,7 @@ advertising ID in them, and nothing is stored on the device by PostHog.
 
 ## AI
 
-- Every translation the app shows has a **Report** button (a flag), whoever's AI made it. Google Play asks
+- Every AI translation the app shows has a **Report** button (a flag), whoever's AI made it. Google Play asks
   for reporting inside the app. A signed-in reader sends the report with one tap (Firestore collection
   `aiReports`, shown to administrators on their Administration screen). Without an account, the app offers to sign in or to
   write an email.

@@ -230,6 +230,14 @@ export function uploadHints(title: string, panels: readonly { dialogues: readonl
   return { language: first && first[1] !== second?.[1] ? first[0] : undefined, tags: [...tags] };
 }
 
+const directTitleTags = new Map([
+  ['school', /\bschool\b/iu],
+  ['food', /\bfood\b/iu],
+  ['cats', /\bcats?\b/iu],
+  ['manga', /\bmanga\b/iu],
+  ['webtoon', /\bwebtoon\b/iu],
+]);
+
 export function inferTags(series: SeriesEntry, chapters: ChapterData[]): { applied: string[]; suggestions: string[] } {
   const hints = uploadHints(series.english_title, chapters.flatMap((chapter) => chapter.panels));
   const evidence = new Map<string, number>();
@@ -240,13 +248,13 @@ export function inferTags(series: SeriesEntry, chapters: ChapterData[]): { appli
     for (const [tag, score] of Object.entries(chapter.tag_confidence ?? {})) confidence.set(tag, Math.max(confidence.get(tag) ?? 0, score));
   }
   const recurring = Math.max(2, Math.ceil(chapters.length / 2));
-  const directTitleEvidence = (tag: string): boolean => tag === 'cats'
-    ? /\bcats?\b/iu.test(series.english_title)
-    : (tag === 'school' || tag === 'food' || tag === 'manga' || tag === 'webtoon') && new RegExp(`\\b${tag}\\b`, 'iu').test(series.english_title);
-  const applied = new Set([...hints.tags, ...[...evidence].filter(([, count]) => count >= recurring).map(([tag]) => tag), ...[...confidence].filter(([, score]) => score >= 0.8).map(([tag]) => tag)].filter((tag) =>
-    (evidence.get(tag) ?? 0) >= recurring || (confidence.get(tag) ?? 0) >= 0.8 ||
-    directTitleEvidence(tag)
-  ));
+  const recurringTags = [...evidence].filter(([, count]) => count >= recurring).map(([tag]) => tag);
+  const confidentTags = [...confidence].filter(([, score]) => score >= 0.8).map(([tag]) => tag);
+  const supported = new Set([...recurringTags, ...confidentTags]);
+  const applied = new Set([
+    ...hints.tags.filter((tag) => supported.has(tag) || directTitleTags.get(tag)?.test(series.english_title)),
+    ...supported,
+  ]);
   const suggestions = new Set([...hints.tags, ...chapters.flatMap((chapter) => chapter.tag_suggestions ?? [])]);
   for (const tag of applied) suggestions.delete(tag);
   const languages = new Set(chapters.flatMap((chapter) => chapter.panels.flatMap((panel) => panel.dialogues

@@ -10,14 +10,20 @@ const SERVER_PORT = 3059;
 const GEMINI_PORT = 3058;
 const site = `http://127.0.0.1:${PORT}`;
 const step = (text) => console.log(`ok - ${text}`);
+const { projectId, firestoreDatabaseId } = JSON.parse(fs.readFileSync('firebase-applet-config.json', 'utf8'));
+const firestoreDocs = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents`;
+
 
 // No comics of others come with the site, so the one from the link is the first
 fs.mkdirSync('data/processed', { recursive: true });
 fs.writeFileSync('data/processed/library.json', JSON.stringify({ default_series: '', series: [] }));
 
 let geminiCalls = 0;
-// Hold the mock response until the browser has observed progress, even on slow CI hosts.
-let conversion = Promise.withResolvers();
+let pendingGemini = Promise.resolve();
+let releaseGemini = () => {};
+function holdGemini() {
+  pendingGemini = new Promise((resolve) => { releaseGemini = resolve; });
+}
 const gemini = http.createServer((req, res) => {
   req.resume();
   geminiCalls += 1;
@@ -31,7 +37,7 @@ const gemini = http.createServer((req, res) => {
     panels: [{ box_2d: [0, 0, 1000, 1000] }],
     dialogues: [{ speaker_id: 'A', language: 'ja', text: '猫です。', reading: 'ねこ です。', romanization: 'neko desu', translation: 'It is a cat.', box_2d: [80, 780, 140, 860] }],
   });
-  Promise.all([conversion.promise, new Promise(resolve => setTimeout(resolve, 1500))]).then(() => {
+  void Promise.all([pendingGemini, new Promise((resolve) => setTimeout(resolve, 1500))]).then(() => {
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({ id: 'test', status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'text', text }] }] }));
   });
@@ -84,13 +90,14 @@ async function newReader() {
   await tab.getByTestId('account-btn').waitFor();
   return tab;
 }
+const sixPageProgress = (tab) => tab.getByTestId('conversion-progress')
+  .getByRole('progressbar').and(tab.locator('[aria-valuemax="6"]'));
+
 async function addLink(tab, episode) {
   await tab.getByRole('button', { name: 'My comics' }).last().click();
   await tab.getByLabel('Chapter link').fill(`${episode === 123 ? 'v' : ''}https://tonarinoyj.jp/episode/${episode}`);
   await tab.getByLabel('Chapter link').press('Enter');
 }
-const readingSixPages = (tab) => tab.getByTestId('conversion-progress')
-  .getByRole('progressbar').and(tab.locator('[aria-valuemax="6"]'));
 async function showAllComicLanguages(tab) {
   const picker = tab.getByTestId('comic-language-picker');
   const toggle = tab.getByTestId('comic-filter-toggle');
@@ -109,12 +116,16 @@ try {
   const cuts = [];
   tab.on('request', (request) => request.url().includes('/api/panels/split-chapter') && cuts.push(request.url()));
 
-  await addLink(tab, 123);
-  await readingSixPages(tab).waitFor();
+  holdGemini();
+  await Promise.all([
+    tab.waitForResponse((response) => response.url().endsWith('/api/series/convert-chapter') && response.status() === 524),
+    addLink(tab, 123),
+  ]);
+  await sixPageProgress(tab).waitFor();
   await tab.getByTestId('conversion-progress').getByText('come back later').waitFor();
-  conversion.resolve();
   step('the first comic from a link opens, and says that it takes a while');
 
+  releaseGemini();
   await tab.getByTestId('action-notice-banner').getByText('Ready to read').waitFor();
   await tab.getByTestId('conversion-progress').waitFor({ state: 'detached' });
   assert.equal(geminiCalls, 6, 'every page is read once');
@@ -123,20 +134,63 @@ try {
   assert.deepEqual(cuts, [], 'the cut without AI does not replace the text that was read');
   step('it becomes readable although the connection was cut while the server worked');
 
+  const { uid, auth } = await tab.evaluate(async () => {
+    const { auth, getFirebaseAuthHeaders } = await import('/src/firebase.ts');
+    return { uid: auth.currentUser.uid, auth: await getFirebaseAuthHeaders() };
+  });
+  for (let attempt = 0; ; attempt++) {
+    const profile = await fetch(`${firestoreDocs}/users/${uid}`, { headers: auth });
+    if (profile.ok) break;
+    assert.equal(profile.status, 404, 'only wait while the owned profile is being created');
+    assert.ok(attempt < 40, 'the signed-in profile was created');
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  const slug = 'language-tags-fixture';
+  const doc = `projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${uid}/series/${slug}`;
+  const commit = (write) => fetch(`${firestoreDocs}:commit`, {
+    method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ writes: [write] }),
+  });
+  const tagField = (tags) => ({
+    arrayValue: { values: tags.map((tag) => typeof tag === 'string' ? { stringValue: tag } : { integerValue: String(tag) }) },
+  });
+  const serverTime = (fieldPath) => ({ fieldPath, setToServerValue: 'REQUEST_TIME' });
+  const fields = Object.fromEntries(Object.entries({
+    ownerId: uid, seriesSlug: slug, englishTitle: 'Language tags', japaneseTitle: 'Language tags',
+    titleKana: 'Language tags', coverImageUrl: '', sourceSite: 'KanaPanel', startUrl: 'https://kanapanel.com/',
+    lastEpisodeUrl: '', manifestUrl: '', sourceType: 'uploaded',
+  }).map(([key, stringValue]) => [key, { stringValue }]));
+  assert.equal((await commit({
+    update: { name: doc, fields: { ...fields, chapterCount: { integerValue: '0' }, tagSuggestions: tagField(['cats', 'language:zh-Hant']) } },
+    updateTransforms: ['createdAt', 'updatedAt'].map(serverTime),
+    currentDocument: { exists: false },
+  })).status, 200);
+  const changeSuggestedTags = (tags) => commit({
+    update: { name: doc, fields: { tagSuggestions: tagField(tags) } },
+    updateMask: { fieldPaths: ['tagSuggestions'] },
+    updateTransforms: [serverTime('updatedAt')],
+    currentDocument: { exists: true },
+  });
+  assert.equal((await changeSuggestedTags(['cats', 'language:ja|language:th'])).status, 403);
+  assert.equal((await changeSuggestedTags(['language:und'])).status, 403);
+  assert.equal((await changeSuggestedTags(['language:ja', 42])).status, 403);
+  assert.equal((await changeSuggestedTags(Array(51).fill('cats'))).status, 403);
+  step('account rules accept language tags and reject malformed or oversized tag lists');
+
   // Another conversion, with the page closed in the middle
   geminiCalls = 0;
-  conversion = Promise.withResolvers();
+  holdGemini();
   await tab.context().close();
   const second = await newReader();
   await addLink(second, 456);
-  await readingSixPages(second).waitFor();
+  await sixPageProgress(second).waitFor();
   await second.close();
   const back = await second.context().newPage();
   await back.goto(`${site}/app`);
-  await readingSixPages(back).waitFor();
+  await sixPageProgress(back).waitFor();
   if (process.env.SCREENSHOTS) await back.screenshot({ path: `${process.env.SCREENSHOTS}/link-progress.png` });
-  conversion.resolve();
   step('coming back while it works shows the progress again');
+  releaseGemini();
   await back.getByTestId('action-notice-banner').getByText('Ready to read').waitFor({ timeout: 25_000 });
   assert.equal(geminiCalls, 6, 'coming back does not start it again');
   step('and the comic opens when it is ready');
@@ -172,10 +226,20 @@ try {
   const episode = 'https://tonarinoyj.jp/episode/13932016480028985383';
   await app.locator('input[type=url]').fill('v' + episode);
   const lookup = app.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/api/series/lookup'));
+  const conversion = app.waitForResponse((r) => r.ok() && r.url().endsWith('/api/series/convert-chapter'));
   await app.getByRole('button', { name: 'Read this link' }).click();
   assert.equal((await lookup).postDataJSON().url, episode);
   await app.getByTestId('action-notice-banner').getByText('Ready to read').waitFor();
   assert.equal(geminiCalls, 6);
+  const expectedSuggestions = ['cats', 'cute', 'funny'];
+  assert.deepEqual((await (await conversion).json()).tag_suggestions, expectedSuggestions);
+  // A chapter is readable while the account sync is still finishing. Close only once the
+  // account library has received the saved suggestions.
+  await app.waitForFunction((expected) => Object.keys(localStorage).some((key) =>
+    key.startsWith('kanapanel.account_series.v1::') &&
+    JSON.parse(localStorage.getItem(key)).some(({ series_slug, tag_suggestions }) =>
+      series_slug === 'tonarinoyj-jp-13932016480028985383' &&
+      expected.every((tag) => tag_suggestions?.includes(tag)))), expectedSuggestions);
   await app.reload();
   await app.getByRole('button', { name: 'My comics' }).last().click();
   await showAllComicLanguages(app);
@@ -206,6 +270,7 @@ try {
   for (const c of browser.contexts()) for (const t of c.pages()) console.error((await t.locator('body').innerText()).slice(0, 800));
   throw err;
 } finally {
+  releaseGemini();
   await browser.close();
   proxy.close();
   proxy.closeAllConnections();
