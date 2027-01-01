@@ -357,6 +357,7 @@ const ADMIN_STORAGE_KEY = 'kanapanel.admin.v1';
 
 /** Places a guest read to, which wait to be added to the account. */
 const PLACES_TO_UPLOAD_STORAGE_KEY = 'kanapanel.places_to_upload.v1';
+const PROGRESS_REVISIONS_STORAGE_KEY = 'kanapanel.progress_revisions.v1';
 
 const PROFILE_STORAGE_KEYS = [
   COMIC_LANGUAGE_STORAGE_KEY,
@@ -368,6 +369,7 @@ const PROFILE_STORAGE_KEYS = [
   CUSTOM_SERIES_STORAGE_KEY,
   ACCOUNT_SERIES_STORAGE_KEY,
   PLACES_TO_UPLOAD_STORAGE_KEY,
+  PROGRESS_REVISIONS_STORAGE_KEY,
   UNSAVED_CONVERSIONS_KEY,
   ADMIN_STORAGE_KEY,
 ] as const;
@@ -380,6 +382,22 @@ function loadSavedProgress(profileId: string) {
   } catch {
     return null;
   }
+}
+
+function loadProgressRevisions(profileId: string): Record<string, string> {
+  try {
+    return JSON.parse(readScopedStorage(window.localStorage, PROGRESS_REVISIONS_STORAGE_KEY, profileId) ?? '{}') ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function rememberProgressRevision(profileId: string, record: SeriesProgressRecord) {
+  const revision = progressRevision(record);
+  const saved = loadProgressRevisions(profileId);
+  if (!revision || saved[record.seriesSlug] === revision) return;
+  writeScopedStorage(window.localStorage, PROGRESS_REVISIONS_STORAGE_KEY, profileId,
+    JSON.stringify({ ...saved, [record.seriesSlug]: revision }));
 }
 
 /** The place saved in the account, or the one on this device if the reader went on without a connection. */
@@ -961,9 +979,11 @@ export default function App() {
     };
   }, [activeView, activeSeriesSlug]);
   const placeFromAccount = useCallback((profileId: string, cloud: SeriesProgressRecord): SeriesProgressRecord => {
-    // Only progress changed during this active reading session can outrank a fresh cloud read.
-    // A timestamp alone must not let an old cached local place replace another device's position.
-    const place = locallyEditedProgressSlugsRef.current.has(cloud.seriesSlug) &&
+    // An offline place can survive a reload if the account is still at the revision it was based on.
+    const saved = loadSavedProgress(profileId);
+    const pendingOffline = saved?.seriesSlug === cloud.seriesSlug &&
+      saved.offlineBaseRevision === progressRevision(cloud);
+    const place = (pendingOffline || locallyEditedProgressSlugsRef.current.has(cloud.seriesSlug)) &&
       !conflictedProgressSlugsRef.current.has(cloud.seriesSlug)
       ? newestPlace(profileId, cloud)
       : cloud;
@@ -988,13 +1008,17 @@ export default function App() {
   }, []);
   const observeCloudProgress = useCallback((record: SeriesProgressRecord) => {
     const slug = record.seriesSlug;
-    if (
-      locallyEditedProgressSlugsRef.current.has(slug) &&
-      progressRevision(lastCloudProgressRef.current[slug]) !== progressRevision(record)
-    ) {
+    const profileId = hydratedProfileIdRef.current;
+    const saved = loadSavedProgress(profileId);
+    const offlineBase = saved?.seriesSlug === slug ? saved.offlineBaseRevision : undefined;
+    const lastRevision = progressRevision(lastCloudProgressRef.current[slug]) ?? offlineBase;
+    if (locallyEditedProgressSlugsRef.current.has(slug) && lastRevision !== progressRevision(record)) {
       conflictedProgressSlugsRef.current.add(slug);
     }
-    if (!conflictedProgressSlugsRef.current.has(slug)) lastCloudProgressRef.current[slug] = record;
+    if (!conflictedProgressSlugsRef.current.has(slug)) {
+      lastCloudProgressRef.current[slug] = record;
+      rememberProgressRevision(profileId, record);
+    }
   }, []);
   const islandBadgeCount =
     user && profileReady && cloudIslandCounts ? cloudIslandCounts.all : islandItems.length;
@@ -2611,6 +2635,14 @@ export default function App() {
   const persistProgressRecord = useCallback(
     (seriesSlug: string, nextRecord: SeriesProgressRecord, syncCloudImmediately = false) => {
       const now = Date.now();
+      const saved = loadSavedProgress(activeProfileId);
+      const samePlace = saved?.seriesSlug === seriesSlug && saved.chapterId === nextRecord.lastChapterId &&
+        saved.panelId === nextRecord.panelId && saved.scrollY === Math.round(nextRecord.scrollY);
+      const offlineBaseRevision = samePlace
+        ? saved.offlineBaseRevision
+        : activeProfileId !== GUEST_PROFILE_ID && (!profileReady || !navigator.onLine)
+          ? loadProgressRevisions(activeProfileId)[seriesSlug]
+          : undefined;
       locallyEditedProgressSlugsRef.current.add(seriesSlug);
       setLocalProgressMap((prev) => ({ ...prev, [seriesSlug]: { ...nextRecord, updatedAt: now } }));
       writeScopedStorage(
@@ -2625,6 +2657,7 @@ export default function App() {
           panelNumber: nextRecord.panelNumber,
           readChapters: nextRecord.readChapters,
           updatedAt: now,
+          offlineBaseRevision,
         })
       );
 
@@ -2649,7 +2682,10 @@ export default function App() {
             setCloudProgressMap((prev) => ({ ...prev, [seriesSlug]: result.record! }));
             return 'conflict';
           }
-          if (result.record) lastCloudProgressRef.current[seriesSlug] = result.record;
+          if (result.record) {
+            lastCloudProgressRef.current[seriesSlug] = result.record;
+            rememberProgressRevision(activeProfileId, result.record);
+          }
           return 'saved';
         }, syncCloudImmediately);
       }

@@ -330,6 +330,7 @@ export function sanitizeProgress(raw: unknown): ReadingProgress | null {
     ...sanitizePanelPlace(obj),
     readChapters,
     updatedAt,
+    ...(typeof obj.offlineBaseRevision === 'string' && { offlineBaseRevision: obj.offlineBaseRevision }),
   };
 }
 

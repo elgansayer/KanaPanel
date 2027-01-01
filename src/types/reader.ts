@@ -222,6 +222,8 @@ export interface ReadingProgress {
   panelNumber?: number;
   readChapters: string[];
   updatedAt: number;
+  /** Cloud revision from before this device advanced while the account was unavailable. */
+  offlineBaseRevision?: string;
 }
 
 export interface SeriesProgressRecord {
