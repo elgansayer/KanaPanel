@@ -13,7 +13,7 @@ export const APPEARANCE_RANGES = {
   menuScale: { min: 85, max: 200, label: msg('Menu text size') },
   studyScale: { min: 80, max: 250, label: msg('Study text size') },
   translationScale: { min: 80, max: 200, label: msg('Translation size') },
-  furiganaScale: { min: 75, max: 200, label: msg('Furigana size') },
+  furiganaScale: { min: 75, max: 200, label: msg('Furigana') },
 } as const;
 
 export const SPACING_OPTIONS = [

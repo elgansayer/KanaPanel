@@ -335,7 +335,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               ...settings, fontSize: DEFAULT_SETTINGS.fontSize, pronunciationSize: DEFAULT_SETTINGS.pronunciationSize,
               translationScale: DEFAULT_SETTINGS.translationScale, lineHeight: DEFAULT_SETTINGS.lineHeight,
             })} />
-          <Button type="button" data-testid="quick-text-more" onPress={() => setPage('text')}>{t('More options')}</Button>
+          <Button type="button" data-testid="quick-text-more" onPress={() => setPage('text')}>{t('Advanced options')}</Button>
         </>
       )}
       {page === 'text' && (
