@@ -28,7 +28,9 @@ export function AppearanceTransfer({ appearance, theme, onChange }: {
     const link = document.createElement('a');
     link.href = url;
     link.download = name;
+    document.body.appendChild(link);
     link.click();
+    link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const importFile = async (file: File) => {

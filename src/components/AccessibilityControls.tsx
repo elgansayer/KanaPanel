@@ -59,7 +59,7 @@ import { AccentControl, AppearanceDetails, AppearancePresets, AppearanceSizing, 
 import { AppearanceTransfer } from './AppearanceTransfer';
 import { StudyPlanControls } from './StudyPlanControls';
 import type { StudyPlan } from '../utils/studyPlan';
-import { DENSITY_OPTIONS, type AppAppearance } from '../utils/appAppearance';
+import { DENSITY_OPTIONS, THEME_PALETTES, type AppAppearance } from '../utils/appearanceModel';
 import { setReaderReduceMotion, useReaderReduceMotion } from '../utils/readerMotion';
 
 export type OptionsPage = 'quick-text' | 'text' | 'display' | 'colours' | 'voice' | 'translation' | 'panels' | 'improve';
@@ -248,7 +248,10 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
   const pages: { id: OptionsPage; title: string; now: string; Icon: LucideIcon }[] = [
     { id: 'text', title: t('Text'), now: `${settings.fontSize}px${letters.length > 0 ? `, ${lettersName(lettersNow)}` : ''}`, Icon: Type },
     { id: 'display', title: t('Display size'), now: t(DENSITY_OPTIONS.find(({ id }) => id === appearance.density)!.label), Icon: Monitor },
-    { id: 'colours', title: t('Colours'), now: t(THEME_OPTIONS.find((theme) => theme.id === settings.theme)?.label ?? ''), Icon: Contrast },
+    { id: 'colours', title: t('Colours'), now: t(
+      THEME_PALETTES.find(theme => theme.id === appearance.theme)?.label ??
+      THEME_OPTIONS.find(theme => theme.id === settings.theme)?.label ?? '',
+    ), Icon: Contrast },
     { id: 'voice', title: t('Voice'), now: makerLabel('voice', makers), Icon: Volume2 },
     { id: 'translation', title: t('Language and translation'), now: t('{language}, by {maker}', { language: menuLanguageName(reader), maker: makerLabel('translation', makers) }), Icon: Languages },
     { id: 'panels', title: t('Panel Lab'), now: settings.panelSwipeNext === 'left' ? t('Swipe left for next') : t('Swipe right for next'), Icon: PanelsTopLeft },
