@@ -17,6 +17,39 @@ test('the app wires per-comic layout through the preference store', () => {
   assert.match(source, /onResetLayout=/, 'ChapterBar gets the reset action');
 });
 
+test('the app applies the comic’s remembered fit and translation reveal to the reader only', () => {
+  const app = fs.readFileSync('src/App.tsx', 'utf8');
+  for (const name of ['resolveComicFit', 'resolveComicShowTranslation']) {
+    assert.match(app, new RegExp(`import[^;]*\\b${name}\\b[^;]*from '\\./utils/comicPreferences'`), `${name} is imported`);
+    assert.match(app, new RegExp(`\\b${name}\\(`), `${name} is called`);
+  }
+  assert.match(app, /showTranslation:\s*comicShowTranslation/, 'reader settings carry the comic translation override');
+  assert.match(app, /<PanelFocusLab[\s\S]*?settings=\{readerSettings\}[\s\S]*?rememberedFit=\{comicFit\}[\s\S]*?onFitChange=\{setComicFitNow\}/, 'Panel Lab gets the comic fit and reader settings');
+  assert.match(app, /<ChapterTranscript[\s\S]*?settings=\{readerSettings\}/, 'the transcript gets the comic translation override');
+  assert.match(app, /<PanelStreamItem[\s\S]*?settings=\{readerSettings\}/, 'stream items get the comic translation override');
+  assert.match(app, /if \(!comicShowTranslation \|\| !chapterData/, 'translation fetching is gated by the comic override');
+  assert.match(app, /viewMode:\s*comicViewMode,[\s\S]*?fit:\s*comicFitNow,[\s\S]*?showTranslation:\s*comicShowTranslation/, 'Remember saves the whole comic record');
+  assert.match(app, /onRememberLayout=/, 'the layout controls cover the whole record');
+  assert.match(app, /onResetLayout=/, 'the reset control clears the whole record');
+
+  const panelLab = fs.readFileSync('src/components/PanelFocusLab.tsx', 'utf8');
+  assert.match(panelLab, /import type \{[^}]*\bComicFit\b[^}]*\} from '\.\.\/utils\/comicPreferences'/, 'Panel Lab imports ComicFit');
+  assert.match(panelLab, /rememberedFit\?: ComicFit/, 'Panel Lab accepts a remembered fit');
+  assert.match(panelLab, /onFitChange\?: \(fit: ComicFit\) => void/, 'Panel Lab reports the effective fit');
+  assert.match(
+    panelLab,
+    /zoomed\?\.panelId === panel\.panel_id \? zoomed\.zoom : rememberedFit === 'fill' \? 'fill' : null/,
+    'a remembered fill starts each panel filled, while an explicit panel zoom wins'
+  );
+  assert.match(
+    panelLab,
+    /onFitChange\?\.\(zoomOf\(activePanel\) === null \? 'whole' : 'fill'\)/,
+    'the active panel reports its effective fit'
+  );
+  assert.match(panelLab, /setZoomed\(\{ panelId: activePanel\.panel_id, zoom \}\)/, 'a pinch sets an explicit panel zoom');
+  assert.match(panelLab, /setZoomed\(\{ panelId: panel\.panel_id, zoom \}\)/, 'a pinch in scroll mode sets an explicit panel zoom');
+});
+
 test('the chapter More sheet offers remember and reset layout rows', () => {
   const source = fs.readFileSync('src/components/ChapterBar.tsx', 'utf8');
   assert.match(source, /['"]remember-layout-btn['"]/);

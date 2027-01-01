@@ -132,6 +132,63 @@ test('slugs are sanitised like document ids', () => {
   assert.equal(resolveComicViewMode(loadComicPreferences(storage, 'uid_alice'), 'a/b c', 'stream'), 'panel-lab');
 });
 
+test('switching between two comics keeps each fit, layout and translation, and resetting A leaves B alone', () => {
+  const storage = createMemoryStorage();
+  const profile = 'uid_alice';
+  setComicPreference(storage, profile, 'comic_a', {
+    viewMode: 'panel-lab',
+    fit: 'fill',
+    showTranslation: true,
+  });
+  setComicPreference(storage, profile, 'comic_b', {
+    viewMode: 'stream',
+    fit: 'whole',
+    showTranslation: false,
+  });
+
+  // Open A, with usual values opposite to its overrides.
+  const mapA = loadComicPreferences(storage, profile);
+  assert.deepEqual(
+    {
+      viewMode: resolveComicViewMode(mapA, 'comic_a', 'stream'),
+      fit: resolveComicFit(mapA, 'comic_a', 'whole'),
+      showTranslation: resolveComicShowTranslation(mapA, 'comic_a', false),
+    },
+    { viewMode: 'panel-lab', fit: 'fill', showTranslation: true }
+  );
+
+  // Switch to B: its own overrides apply, even against opposite usual values.
+  const mapB = loadComicPreferences(storage, profile);
+  assert.deepEqual(
+    {
+      viewMode: resolveComicViewMode(mapB, 'comic_b', 'panel-lab'),
+      fit: resolveComicFit(mapB, 'comic_b', 'fill'),
+      showTranslation: resolveComicShowTranslation(mapB, 'comic_b', true),
+    },
+    { viewMode: 'stream', fit: 'whole', showTranslation: false }
+  );
+
+  // Reset A: it returns to the usual values while B is unchanged.
+  setComicPreference(storage, profile, 'comic_a', null);
+  const afterReset = loadComicPreferences(storage, profile);
+  assert.deepEqual(
+    {
+      viewMode: resolveComicViewMode(afterReset, 'comic_a', 'stream'),
+      fit: resolveComicFit(afterReset, 'comic_a', 'whole'),
+      showTranslation: resolveComicShowTranslation(afterReset, 'comic_a', false),
+    },
+    { viewMode: 'stream', fit: 'whole', showTranslation: false }
+  );
+  assert.deepEqual(
+    {
+      viewMode: resolveComicViewMode(afterReset, 'comic_b', 'panel-lab'),
+      fit: resolveComicFit(afterReset, 'comic_b', 'fill'),
+      showTranslation: resolveComicShowTranslation(afterReset, 'comic_b', true),
+    },
+    { viewMode: 'stream', fit: 'whole', showTranslation: false }
+  );
+});
+
 test('stored map is capped at 500 comics, keeping the newest and dropping the oldest', () => {
   const storage = createMemoryStorage();
   const bySlug: Record<string, { viewMode: 'panel-lab' }> = {};
