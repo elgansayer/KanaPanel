@@ -37,7 +37,7 @@ export const autoUploadTags = (tags: unknown, suggestions: unknown, language: un
   ]);
 
 export const tagLabel = (code: string): string => {
-  if (code.startsWith('language:')) return t('Language: {language}', { language: languageLabel(code.slice('language:'.length)) });
+  if (code.startsWith('language:')) return languageLabel(code.slice('language:'.length));
   return names[code] ? t(names[code]) : code;
 };
 
