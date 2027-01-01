@@ -788,6 +788,7 @@
  "Google sign-in did not finish. Please try again.": "Shiga da Google bai kammala ba. Da fatan za a sake gwadawa.",
  "The list of chapters is damaged.": "Jerin babobi ya lalace.",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "Mene ne matsalar wannan sakamakon (cin mutunci, rashin aminci ko kuskure)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "Abin da kake lodawa ya wuce iyakar girma ko adadin fayiloli (PDF na 35 MB / shafuka 40 don AI na gajimare, ko fayiloli 250 / 12 MB kowanne don foldar da aka sarrafa).",
  "Internal server error.": "Kuskuren ciki na sabar.",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "Mabudin wayarka ya toshe ko ya share bayanan shiga (wannan yana yawan faruwa a tsarin kariya na Firefox/Brave, Yanayin sirri, ko shafukan cikin manhaja). Taɓa menu (⋮) sannan ka zaɓi \"Open in Chrome\" ko \"Open in Safari\", ko ka rage kariya na ɗan lokaci, sannan ka sake shiga.",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "Mabudin wayarka ya toshe tagar shiga. Bada izinin buɗe sabbin tagogi a wannan shafin (ko taɓa ⋮ -> Open in Chrome/Safari) sannan ka sake gwadawa.",

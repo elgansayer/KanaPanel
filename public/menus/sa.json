@@ -788,6 +788,7 @@
  "Google sign-in did not finish. Please try again.": "Google प्रवेशः न समाप्तः। कृपया पुनः प्रयतताम्।",
  "The list of chapters is damaged.": "अध्यायसूची नष्टा वर्तते।",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "अस्मिन् परिणामे किं दोषपूर्णम् (अनुचितं, भयावहं वा अशुद्धम्)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "आरोपणं सञ्चिकायाः परिमाणस्य वा सञ्चिकासङ्ख्यायाः वा सीमाम् अतिशेते (मेघ-AI कृते 35 MB PDF / 40 पृष्ठानि, अथवा संसाधितसञ्चयानां कृते प्रतिसञ्चिका 250 सञ्चिकाः / 12 MB)।",
  "Internal server error.": "आभ्यन्तरसर्वरदोषः।",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "भवतः चलदूरभाषस्य जालगवेषकेण प्रवेशदत्तांशः अवरुद्धः निष्कासितो वा। मेन्यु (⋮) स्पृष्ट्वा \"Chrome मध्ये उद्घाट्यताम्\" अथवा \"Safari मध्ये उद्घाट्यताम्\" चिनोतु, अथवा सुरक्षां न्यूनीकृत्य पुनः प्रवेशं करोतु।",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "दूरभाषस्य जालगवेषकेन प्रवेश-पॉपअप अवरुद्धम्। अस्य जालस्थानस्य कृते तत् अनुमन्यताम् (अथवा ⋮ -> Chrome/Safari मध्ये उद्घाट्यताम् स्पृशतु) पुनः च प्रयतताम्।",

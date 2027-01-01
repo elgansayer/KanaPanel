@@ -788,6 +788,7 @@
  "Google sign-in did not finish. Please try again.": "Innskráning með Google kláraðist ekki. Reyndu aftur.",
  "The list of chapters is damaged.": "Kaflalistinn er skemmdur.",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "Hvað er að þessari niðurstöðu (móðgandi, óörugg eða röng)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "Upphal fer yfir mörk um skráarstærð eða skráafjölda (35 MB PDF / 40 síður fyrir skýjagervigreind, eða 250 skrár / 12 MB hver fyrir unnar möppur).",
  "Internal server error.": "Innri villa í netþjóni.",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "Vafrinn í símanum lokaði á eða hreinsaði innskráningargögn (algengt í Firefox/Brave með strangar varnir, í einkaglugga eða í innbyggðum vöfrum). Ýttu á valmyndina (⋮) og veldu „Opna í Chrome“ eða „Opna í Safari“, eða slakaðu tímabundið á vörnum og skráðu þig svo inn aftur.",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "Vafrinn í símanum lokaði á innskráningarglugga. Leyfðu sprettiglugga fyrir þessa síðu (eða ýttu á ⋮ -> Opna í Chrome/Safari) og reyndu aftur.",

@@ -788,6 +788,7 @@
  "Google sign-in did not finish. Please try again.": "Google साईन-इन पुराय जालें ना. उपकार करून परतून यत्न करात.",
  "The list of chapters is damaged.": "प्रकरणांची वळेरी इबाडल्या.",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "ह्या निकालांत कितें चुकलां (अपमानकारक, असुरक्षीत वा चुकीचें)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "अपलोड फायलीचे आकारमान वा फायलींचे संख्येकडेन मर्यादेभायर वता (क्लाउड AI खातीर 35 MB PDF / 40 पानां, वा प्रोसेस केल्ल्या फोल्डरां खातीर दर एकाक 250 फायली / 12 MB).",
  "Internal server error.": "अंदुरलो सर्व्हर दोश.",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "तुमच्या मोबायल ब्राउझरान लायब्ररी/साइन-इन स्टोरेजाचेर आडखळ हाडली वा तें पुसलें (Firefox/Brave कडक राखण, खाजगी मोड, वा ॲप भितरल्या टॅबांनी हें सामान्य आसा). मेनू (⋮) दाबा आनी \"Chrome त उघडात\" वा \"Safari त उघडात\" वेंचून काढा, वा ट्रॅकिंग राखण थोडो वेळ उणी करा, आनी मागीर परत साइन इन करा.",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "तुमच्या फोन ब्राउझरान साइन-इन पॉप-अप आडायलें. ह्या सायटी खातीर पॉप-अप्स परवानगी दिया (वा ⋮ दाबा -> Chrome/Safari त उघडात) आनी परत यत्न करा.",

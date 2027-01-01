@@ -812,6 +812,7 @@
  "Google sign-in did not finish. Please try again.": "Logowanie przez Google nie powiodło się. Spróbuj ponownie.",
  "The list of chapters is damaged.": "Lista rozdziałów jest uszkodzona.",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "Co jest nie tak z tym wynikiem (obraźliwy, niebezpieczny lub błędny)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "Przesłane pliki przekraczają limit rozmiaru lub liczby plików (35 MB PDF / 40 stron w chmurze AI lub 250 plików po maksymalnie 12 MB w przetworzonych folderach).",
  "Internal server error.": "Wewnętrzny błąd serwera.",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "Przeglądarka zablokowała lub wyczyściła dane logowania (częste w trybie prywatnym, kartach wewnątrz aplikacji lub przy ścisłej ochronie w Firefox/Brave). Dotknij menu (⋮) i wybierz „Otwórz w Chrome” lub „Otwórz w Safari”, ewentualnie tymczasowo zmniejsz ochronę przed śledzeniem, po czym zaloguj się ponownie.",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "Wyskakujące okno logowania zostało zablokowane przez przeglądarkę. Zezwól na wyskakujące okna dla tej strony (lub dotknij ⋮ -> Otwórz w Chrome/Safari) i spróbuj ponownie.",

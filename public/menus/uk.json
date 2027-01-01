@@ -812,6 +812,7 @@
  "Google sign-in did not finish. Please try again.": "Вхід через Google не завершився. Спробуйте ще раз.",
  "The list of chapters is damaged.": "Список розділів пошкоджено.",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "Що не так із цим результатом (образливий, небезпечний або некоректний)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "Перевищено ліміт на розмір або кількість файлів (PDF до 35 МБ / 40 сторінок для хмарного ШІ, або 250 файлів / до 12 МБ кожен для оброблених папок).",
  "Internal server error.": "Внутрішня помилка сервера.",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "Мобільний браузер заблокував або очистив дані для входу (це часто стається через суворий захист Firefox/Brave, приватний режим чи вкладки в програмах). Торкніться меню (⋮) і виберіть «Відкрити в Chrome» або «Відкрити в Safari», або тимчасово знизьте рівень захисту від відстеження, а потім увійдіть знову.",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "Спливне вікно входу заблоковано браузером вашого телефона. Дозвольте спливні вікна для цього сайту (або торкніться ⋮ -> «Відкрити в Chrome/Safari») і спробуйте знову.",

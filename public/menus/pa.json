@@ -788,6 +788,7 @@
  "Google sign-in did not finish. Please try again.": "Google ਸਾਈਨ-ਇਨ ਪੂਰਾ ਨਹੀਂ ਹੋਇਆ। ਕਿਰਪਾ ਕਰਕੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
  "The list of chapters is damaged.": "ਅਧਿਆਇਆਂ ਦੀ ਸੂਚੀ ਖ਼ਰਾਬ ਹੈ।",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "ਇਸ ਨਤੀਜੇ ਵਿੱਚ ਕੀ ਖ਼ਰਾਬੀ ਹੈ (ਇਤਰਾਜ਼ਯੋਗ, ਅਸੁਰੱਖਿਅਤ ਜਾਂ ਗ਼ਲਤ)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "ਅੱਪਲੋਡ ਫ਼ਾਈਲ ਦੇ ਆਕਾਰ ਜਾਂ ਫ਼ਾਈਲਾਂ ਦੀ ਗਿਣਤੀ ਦੀ ਹੱਦ ਤੋਂ ਵੱਧ ਹੈ (ਕਲਾਊਡ AI ਲਈ 35 MB PDF / 40 ਸਫ਼ੇ, ਜਾਂ ਪ੍ਰੋਸੈਸ ਕੀਤੇ ਫ਼ੋਲਡਰਾਂ ਲਈ 250 ਫ਼ਾਈਲਾਂ / 12 MB ਪ੍ਰਤੀ ਫ਼ਾਈਲ)।",
  "Internal server error.": "ਅੰਦਰੂਨੀ ਸਰਵਰ ਗੜਬੜ।",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "ਤੁਹਾਡੇ ਮੋਬਾਈਲ ਬ੍ਰਾਊਜ਼ਰ ਨੇ ਸਾਈਨ-ਇਨ ਸਟੋਰੇਜ ਨੂੰ ਬਲੌਕ ਜਾਂ ਸਾਫ਼ ਕਰ ਦਿੱਤਾ ਹੈ (ਇਹ Firefox/Brave ਦੀ ਸਖ਼ਤ ਸੁਰੱਖਿਆ, ਪ੍ਰਾਈਵੇਟ ਮੋਡ ਜਾਂ ਐਪ ਅੰਦਰਲੇ ਟੈਬਾਂ ਵਿੱਚ ਆਮ ਹੈ)। ਮੀਨੂ (⋮) 'ਤੇ ਟੈਪ ਕਰੋ ਅਤੇ \"Chrome ਵਿੱਚ ਖੋਲ੍ਹੋ\" ਜਾਂ \"Safari ਵਿੱਚ ਖੋਲ੍ਹੋ\" ਚੁਣੋ, ਜਾਂ ਕੁਝ ਸਮੇਂ ਲਈ ਟਰੈਕਿੰਗ ਸੁਰੱਖਿਆ ਘਟਾਓ, ਫਿਰ ਦੁਬਾਰਾ ਸਾਈਨ-ਇਨ ਕਰੋ।",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "ਤੁਹਾਡੇ ਫ਼ੋਨ ਦੇ ਬ੍ਰਾਊਜ਼ਰ ਵੱਲੋਂ ਸਾਈਨ-ਇਨ ਪੌਪਅੱਪ ਬਲੌਕ ਕੀਤਾ ਗਿਆ ਸੀ। ਇਸ ਸਾਈਟ ਲਈ ਪੌਪਅੱਪ ਦੀ ਇਜਾਜ਼ਤ ਦਿਓ (ਜਾਂ ⋮ -> Chrome/Safari ਵਿੱਚ ਖੋਲ੍ਹੋ 'ਤੇ ਟੈਪ ਕਰੋ) ਅਤੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",

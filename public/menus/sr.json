@@ -800,6 +800,7 @@
  "Google sign-in did not finish. Please try again.": "Пријављивање путем Google-а није довршено. Покушајте поново.",
  "The list of chapters is damaged.": "Списак поглавља је оштећен.",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "Шта није у реду са овим резултатом (увредљив, небезбедан или нетачан)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "Отпремање премашује ограничење величине или броја датотека (PDF од 35 MB / 40 страница за AI у облаку, или 250 датотека / 12 MB појединачно за већ обрађене фасцикле).",
  "Internal server error.": "Интерна грешка сервера.",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "Ваш мобилни прегледач је блокирао или обрисао податке за пријаву (често код строге заштите у прегледачима Firefox/Brave, приватног режима или картица у апликацијама). Додирните мени (⋮) и изаберите „Отвори у Chrome-у“ или „Отвори у Safari-ју“, или привремено смањите заштиту од праћења, па се пријавите поново.",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "Искачући прозор за пријаву је блокиран у прегледачу телефона. Дозволите искачуће прозоре за овај сајт (или додирните ⋮ -> Отвори у Chrome-у/Safari-ју) и покушајте поново.",

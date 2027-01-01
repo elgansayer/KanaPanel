@@ -152,6 +152,7 @@ const creditAccountSecret = loadOrCreateSecret(path.join(BILLING_DIR, 'account-s
 /** Opening a picture takes memory for every pixel, however small its file is. */
 const MAX_IMAGE_PIXELS = 64_000_000;
 const openImage = (input: Buffer) => sharp(input, { limitInputPixels: MAX_IMAGE_PIXELS });
+const openImageFile = (inputPath: string) => sharp(inputPath, { limitInputPixels: MAX_IMAGE_PIXELS });
 /** Page images one request may hold in memory. Pages beyond it stay uncut and can be cut next time. */
 const MAX_SPLIT_BYTES = 100 * 1024 * 1024;
 
@@ -3507,7 +3508,7 @@ async function startServer() {
         } else {
           for (const idx of classification.imageIndices) {
             const imgFile = uploadedFiles[idx];
-            const webpBuf = await openImage(imgFile.path)
+            const webpBuf = await openImageFile(imgFile.path)
               .rotate()
               .resize({ width: 1400, withoutEnlargement: true })
               .webp({ quality: 84 })

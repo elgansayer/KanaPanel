@@ -776,6 +776,7 @@
  "Google sign-in did not finish. Please try again.": "Google 登入未完成。請再試一次。",
  "The list of chapters is damaged.": "章節清單已損壞。",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "呢個結果有咩問題（令人反感、唔安全定係有錯誤）？",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "上傳檔案超出咗大細或數量限制（雲端 AI 上限為 35 MB PDF / 40 頁；已處理嘅資料夾上限為 250 個檔案 / 每個 12 MB）。",
  "Internal server error.": "伺服器內部錯誤。",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "你部電話嘅瀏覽器封鎖或清除咗登入儲存空間（常見於 Firefox/Brave 嚴格防護、無痕模式或 App 內置瀏覽器）。請撳選單（⋮）揀「喺 Chrome 開啟」或「喺 Safari 開啟」，或者暫時調低追蹤保護，然後再試登入。",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "電話瀏覽器封鎖咗登入彈出視窗。請允許呢個網站彈出視窗（或撳 ⋮ -> 喺 Chrome/Safari 開啟）然後再試。",

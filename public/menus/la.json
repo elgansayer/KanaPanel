@@ -788,6 +788,7 @@
  "Google sign-in did not finish. Please try again.": "Aditus per Google non est perfectus. Quaeso rursus conare.",
  "The list of chapters is damaged.": "Index capitulorum corruptus est.",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "Quid in hoc effectu vitiosum est (offendens, periculosum vel falsum)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "Fasciculorum magnitudo vel numerus modum excedit (35 MB PDF / 40 paginae pro intellegentia artificiali nubila, vel 250 fasciculi / 12 MB singuli pro capsis paratis).",
  "Internal server error.": "Error internus ministri.",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "Navigator mobilis memoriam sessionis interclusit vel delevit. Preme indicem (⋮) et elige \"Open in Chrome\" vel \"Open in Safari\", aut tutelam vestigationis minue, deinde rursus ineas.",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "Fenestra ineundi a navigatro gestabili interclusa est. Sine fenestras emergentes huius loci (vel preme ⋮ -> Open in Chrome/Safari) et rursus conare.",

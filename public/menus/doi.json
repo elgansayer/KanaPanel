@@ -788,6 +788,7 @@
  "Google sign-in did not finish. Please try again.": "Google साइन-इन पूरा नेईं होआ। दुबारा जतन करो।",
  "The list of chapters is damaged.": "अध्याएं दी सूची ख़राब होई गेई ऐ।",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "इस नतीजे च केह् खराबी ऐ (अपमानजनक, असुरक्षित जां गलत)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "अपलोड फ़ाइल आकार जां फ़ाइल गिनती दी सीमा शा बद्ध ऐ (क्लाउड AI आस्तै 35 MB PDF / 40 सफ़े, जां संसाधित फ़ोल्डरें आस्तै 250 फ़ाइलें / 12 MB हर इक आस्तै)।",
  "Internal server error.": "अंदरूनी सर्वर दी खराबी।",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "तुंदे मोबाइल ब्राउज़र ने साइन-इन स्टोरेज गी रोक्या या साफ़ करी दित्ता (Firefox/Brave दे सख्त शील्ड, प्राइवेट मोड, या इन-ऐप टैबें च आम ऐ)। मेन्यू (⋮) पर टैप करो ते \"Chrome च खोल्लो\" या \"Safari च खोल्लो\" चुनो, या थोड़े चेर लै ट्रैकिंग सुरक्षा गी घट्ट करो, ते परतिये साइन इन करो।",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "तुंदे फोन ब्राउज़र ने साइन-इन पॉपअप गी रोक्या। इस साइट लै पॉपअप दी इजाज़त देओ (या ⋮ -> Chrome/Safari च खोल्लो पर टैप करो) ते परतिये कोशश करो।",

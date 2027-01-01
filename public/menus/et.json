@@ -788,6 +788,7 @@
  "Google sign-in did not finish. Please try again.": "Google'i sisselogimine ei lõppenud. Palun proovi uuesti.",
  "The list of chapters is damaged.": "Peatükkide loend on rikutud.",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "Mis on selle tulemuse juures valesti (solvav, ohtlik või ebatäpne)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "Üleslaaditav fail ületab mahu või failide arvu piirangu (pilve-tehisintellektile 35 MB PDF / 40 lehekülge, töödeldud kaustadele 250 faili / igaüks 12 MB).",
  "Internal server error.": "Serveri sisemine viga.",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "Sinu mobiilibrauser blokeeris või kustutas sisselogimise andmed (tavaline Firefoxi/Brave'i range kaitse, privaatse režiimi või rakendusesiseste vahekaartide puhul). Puuduta menüüd (⋮) ja vali „Ava Chrome'is“ või „Ava Safaris“ või vähenda ajutiselt jälgimiskaitset ning logi uuesti sisse.",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "Telefoni brauser blokeeris sisselogimise hüpikakna. Luba sellel lehel hüpikaknad (või puuduta ⋮ -> Ava Chrome'is/Safaris) ja proovi uuesti.",

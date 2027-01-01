@@ -788,6 +788,7 @@
  "Google sign-in did not finish. Please try again.": "Google arkaly girmek tamamlanmady. Gaýtadan synanyşyň.",
  "The list of chapters is damaged.": "Baplaryň sanawy zaýalanan.",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "Bu netijede näme kemçilik bar (bikanun, howply ýa-da nädogry)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "Ýükleme faýl ölçegi ýa-da faýl sany çäginden geçýär (bulut AI üçin 35 MB PDF / 40 sahypa, ýa-da işlenen bukjalar üçin 250 faýl / her biri 12 MB).",
  "Internal server error.": "Serweriň içerki säwligi.",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "Mobil brauzeriňiz girmek maglumatlaryny bloklady ýa-da arassalady (Firefox/Brave-de berk goragda, gizlin rejimde ýa-da programma içindäki goşmaçalarda köp bolýar). Menýa (⋮) basyp, \"Chrome-da aç\" ýa-da \"Safari-de aç\" saýlaň, ýa-da yzarlamagy goramagy wagtlaýyn peseldiň, soňra gaýtadan giriň.",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "Giriş penjiresi telefonyňyzyň brauzeri tarapyndan bloklandy. Bu sahypa üçin açylýan penjirelere rugsat beriň (ýa-da ⋮ -> Chrome/Safari-de aç basyň) we gaýtadan synanyşyň.",

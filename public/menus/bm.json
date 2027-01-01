@@ -776,6 +776,7 @@
  "Google sign-in did not finish. Please try again.": "Google donli ma dafa. Aw b'a kɛ kokura.",
  "The list of chapters is damaged.": "Kalanbolodaw tɔgɔla tiɲɛna.",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "Gɛlɛya jumɛn bɛ nin jaabi in na (bonyabaliya, hakililabanba walima tiɲɛntanya)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "Donsɔrɔ tɛmɛna dosiye bonya walima hakɛ danyɛrɛ kan (PDF MB 35 / ɲɛ 40 sankolo AI bolo, walima dosiye 250 / MB 12 kelen kelen bɛɛ la dosiye labɛnnenw fɛ).",
  "Internal server error.": "Sɛrɛwɛri kɔnɔ fili bɛ yen.",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "I ka telefoni kɔnɔna navigatɛri ye i ka donli marasira bali walima k'a josi (a ka teli ka kɛ Firefox/Brave sennalaba, dɔgɔtɔrɔ kɛcogo, walima baarakɛminɛn kɔnɔ kɛcogo la). Taama kɛ mini (⋮) kan ka \"Open in Chrome\" walima \"Open in Safari\" sugandi, walima tankaw dɔgɔya dɔɔni, o kɔ i ka don tuun.",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "Telefoni navigatɛri ye donli dondaw bali. Hakɛ to donda kura ka wuli sitɛ nin kan (walima digi ⋮ -> Open in Chrome/Safari kan) k'a ɲini tuun.",

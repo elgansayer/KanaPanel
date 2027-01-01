@@ -800,6 +800,7 @@
  "Google sign-in did not finish. Please try again.": "ההתחברות דרך Google לא הושלמה. נא לנסות שוב.",
  "The list of chapters is damaged.": "רשימת הפרקים פגומה.",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "מה הבעיה בתוצאה הזו (פוגענית, לא בטוחה או שגויה)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "ההעלאה חורגת ממגבלת גודל הקובץ או כמות הקבצים (35 מ״ב ל-PDF / 40 עמודים לעיבוד בבינה מלאכותית בענן, או 250 קבצים / 12 מ״ב לקובץ עבור תיקיות מעובדות).",
  "Internal server error.": "שגיאת שרת פנימית.",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "הדפדפן בטלפון חסם או מחק את נתוני ההתחברות (נפוץ בחסימות מוגברות ב-Firefox או Brave, במצב גלישה בסתר או בלשוניות בתוך אפליקציות). מומלץ להקיש על התפריט (⋮) ולבחור ב-״פתח ב-Chrome״ או ״פתח ב-Safari״, או להוריד זמנית את רמת ההגנה ממעקב, ולנסות להתחבר שוב.",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "החלון הקופץ להתחברות נחסם על ידי הדפדפן בטלפון. יש לאפשר חלונות קופצים עבור אתר זה (או להקיש על ⋮ ועל ״פתח ב-Chrome/Safari״) ולנסות שוב.",

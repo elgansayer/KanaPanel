@@ -776,6 +776,7 @@
  "Google sign-in did not finish. Please try again.": "Login Google tidak selesai. Silakan coba lagi.",
  "The list of chapters is damaged.": "Daftar bab rusak.",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "Apa masalah pada hasil ini (menyinggung, berbahaya, atau salah)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "Unggahan melebihi batas ukuran atau jumlah berkas (PDF 35 MB / 40 halaman untuk AI cloud, atau 250 berkas / masing-masing 12 MB untuk folder yang diproses).",
  "Internal server error.": "Terjadi kesalahan pada server.",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "Browser ponsel Anda memblokir atau menghapus penyimpanan login (biasanya karena perlindungan ketat Firefox/Brave, mode Samaran, atau tab dalam aplikasi). Ketuk menu (⋮) dan pilih \"Buka di Chrome\" atau \"Buka di Safari\", atau turunkan perlindungan pelacakan sementara, lalu login lagi.",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "Popup login diblokir oleh browser ponsel Anda. Izinkan popup untuk situs ini (atau ketuk ⋮ -> Buka di Chrome/Safari) dan coba lagi.",

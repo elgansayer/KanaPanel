@@ -788,6 +788,7 @@
  "Google sign-in did not finish. Please try again.": "Google-ensaluto ne finiĝis. Bonvolu provi denove.",
  "The list of chapters is damaged.": "La listo de ĉapitroj estas difektita.",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "Kio misas pri ĉi tiu rezulto (ofensiva, nesekura aŭ malĝusta)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "Alŝuto superas la limon de dosiergrando aŭ dosierkvanto (35 MB da PDF / 40 paĝoj por nuba AI, aŭ 250 dosieroj / 12 MB po dosiero por traktitaj dosierujoj).",
  "Internal server error.": "Interna servila eraro.",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "Via poŝtelefona retumilo blokis aŭ viŝis la memoron por ensaluto (ofta ĉe striktaj ŝildoj de Firefox/Brave, privata reĝimo aŭ enapaj langetoj). Tuŝu la menuon (⋮) kaj elektu \"Malfermi en Chrome\" aŭ \"Malfermi en Safari\", aŭ provizore malaltigu la spurprotekton, poste ensalutu denove.",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "Ensaluta ŝprucfenestro estis blokita de via telefona retumilo. Permesu ŝprucfenestrojn por ĉi tiu retejo (aŭ tuŝu ⋮ -> Malfermi en Chrome/Safari) kaj reprovu.",

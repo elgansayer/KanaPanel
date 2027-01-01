@@ -788,6 +788,7 @@
  "Google sign-in did not finish. Please try again.": "Inloggen met Google is niet voltooid. Probeer het opnieuw.",
  "The list of chapters is damaged.": "De lijst met hoofdstukken is beschadigd.",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "Wat is er mis met dit resultaat (aanstootgevend, onveilig of onjuist)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "De upload overschrijdt de limiet voor bestandsgrootte of aantal bestanden (35 MB pdf / 40 pagina's voor cloud-AI, of 250 bestanden / 12 MB per stuk voor verwerkte mappen).",
  "Internal server error.": "Interne serverfout.",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "Je mobiele browser heeft de inlogopslag geblokkeerd of gewist (gebeurt vaak bij Firefox/Brave met strenge bescherming, in de privémodus of in in-app-tabbladen). Tik op het menu (⋮) en kies \"Openen in Chrome\" of \"Openen in Safari\", of verlaag de trackingbeveiliging tijdelijk en log opnieuw in.",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "De inlogpop-up is geblokkeerd door je telefoonbrowser. Sta pop-ups toe voor deze site (of tik op ⋮ -> Openen in Chrome/Safari) en probeer het opnieuw.",

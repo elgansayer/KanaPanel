@@ -776,6 +776,7 @@
  "Google sign-in did not finish. Please try again.": "ការចូលតាម Google មិនបានសម្រេចទេ។ សូមព្យាយាមម្តងទៀត។",
  "The list of chapters is damaged.": "បញ្ជីជំពូកមានបញ្ហាខូច។",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "តើលទ្ធផលនេះមានបញ្ហាអ្វីខ្លះ (មិនសមរម្យ មិនសុវត្ថិភាព ឬមិនត្រឹមត្រូវ)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "ការបង្ហោះលើសពីទំហំឯកសារ ឬចំនួនឯកសារកំណត់ (PDF ទំហំ 35 MB / 40 ទំព័រសម្រាប់ AI លើពពក ឬ 250 ឯកសារ / 12 MB ក្នុងមួយឯកសារសម្រាប់ថតឯកសារដែលបានដំណើរការរួច)។",
  "Internal server error.": "កំហុសម៉ាស៊ីនបម្រើខាងក្នុង។",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "កម្មវិធីរុករកតាមទូរសព្ទរបស់អ្នកបានទប់ស្កាត់ ឬលុបទិន្នន័យចូលគណនី (ឧស្សាហ៍កើតឡើងនៅក្នុងមុខងារការពារតឹងរ៉ឹងរបស់ Firefox/Brave, របៀបអនាមិក ឬផ្ទាំងក្នុងកម្មវិធី)។ សូមចុចម៉ឺនុយ (⋮) ហើយជ្រើសរើស \"បើកក្នុង Chrome\" ឬ \"បើកក្នុង Safari\" ឬបន្ថយការការពារការតាមដានជាបណ្ដោះអាសន្ន រួចព្យាយាមចូលគណនីម្ដងទៀត។",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "ផ្ទាំងផុសចូលគណនីត្រូវបានទប់ស្កាត់ដោយកម្មវិធីរុករកលើទូរសព្ទរបស់អ្នក។ សូមអនុញ្ញាតផ្ទាំងផុសសម្រាប់គេហទំព័រនេះ (ឬចុច ⋮ -> បើកក្នុង Chrome/Safari) រួចព្យាយាមម្ដងទៀត។",

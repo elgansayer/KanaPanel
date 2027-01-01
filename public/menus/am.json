@@ -788,6 +788,7 @@
  "Google sign-in did not finish. Please try again.": "የGoogle መግቢያ አልተጠናቀቀም። እባክዎ እንደገና ይሞክሩ።",
  "The list of chapters is damaged.": "የምዕራፎቹ ዝርዝር ተበላሽቷል።",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "በዚህ ውጤት ላይ ያለው ችግር ምንድን ነው (አስቀያሚ፣ ደህንነቱ ያልተጠበቀ ወይስ የተሳሳተ)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "የተሰቀለው ፋይል ከፋይል መጠን ወይም ብዛት ገደብ ይበልጣል (35 ሜባ PDF / 40 ገጾች ለክላውድ AI፣ ወይም ለእያንዳንዱ የተሰሩ አቃፊዎች 250 ፋይሎች / 12 ሜባ)።",
  "Internal server error.": "የውስጥ አገልጋይ ስህተት።",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "የስልክዎ አሳሽ የመግቢያ ማከማቻን አግዶታል ወይም አጽድቶታል (በFirefox/Brave ጠንካራ መከላከያ፣ የግል ሁነታ ወይም በመተግበሪያ ውስጥ ባሉ ትሮች የተለመደ ነው)። ምናሌውን (⋮) ይንኩ እና \"በChrome ክፈት\" ወይም \"በSafari ክፈት\" የሚለውን ይምረጡ፣ ወይም ክትትል መከላከያውን ለጊዜው ይቀንሱ፣ ከዚያ እንደገና ይግቡ።",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "የመግቢያ ብቅ-ባይ በስልክዎ አሳሽ ታግዷል። ለዚህ ጣቢያ ብቅ-ባዮችን ይፍቀዱ (ወይም ⋮ -> በChrome/Safari ክፈት የሚለውን ይንኩ) እና እንደገና ይሞክሩ።",

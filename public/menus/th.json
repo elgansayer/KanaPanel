@@ -776,6 +776,7 @@
  "Google sign-in did not finish. Please try again.": "การลงชื่อเข้าใช้ด้วย Google ยังไม่เสร็จสมบูรณ์ โปรดลองอีกครั้ง",
  "The list of chapters is damaged.": "ข้อมูลรายชื่อตอนเสียหาย",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "ผลลัพธ์นี้มีปัญหาอย่างไร (ไม่เหมาะสม ไม่ปลอดภัย หรือไม่ถูกต้อง)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "ไฟล์ที่อัปโหลดมีขนาดหรือจำนวนเกินขีดจำกัด (PDF ขนาด 35 MB / 40 หน้าสำหรับการแปลงด้วย AI บนคลาวด์ หรือ 250 ไฟล์ / ไฟล์ละ 12 MB สำหรับโฟลเดอร์ที่แปลงแล้ว)",
  "Internal server error.": "ข้อผิดพลาดภายในเซิร์ฟเวอร์",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "เบราว์เซอร์บนมือถือบล็อกหรือล้างข้อมูลการลงชื่อเข้าใช้ (มักเกิดจากระบบป้องกันความปลอดภัยของ Firefox/Brave โหมดส่วนตัว หรือแท็บในแอป) แตะที่เมนู (⋮) แล้วเลือก \"เปิดใน Chrome\" หรือ \"เปิดใน Safari\" หรือลดระดับการป้องกันการติดตามชั่วคราว จากนั้นลงชื่อเข้าใช้อีกครั้ง",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "ป๊อปอัปสำหรับลงชื่อเข้าใช้ถูกบล็อกโดยเบราว์เซอร์ โปรดอนุญาตป๊อปอัปสำหรับเว็บไซต์นี้ (หรือแตะ ⋮ -> เปิดใน Chrome/Safari) แล้วลองใหม่อีกครั้ง",

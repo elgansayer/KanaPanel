@@ -824,6 +824,7 @@
  "Google sign-in did not finish. Please try again.": "Il-login b'Google ma tlestiex. Jekk jogħġbok erġa' pprova.",
  "The list of chapters is damaged.": "Il-lista tal-kapitli għandha l-ħsara.",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "X'hemm ħażin f'dan ir-riżultat (offensiv, mhux sikur jew skorrett)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "It-tlugħ jaqbeż il-limitu tad-daqs jew tal-għadd ta' fajls (PDF ta' 35 MB / 40 paġna għall-AI tas-sħab, jew 250 fajl / 12 MB kull wieħed għal fowlders ipproċessati).",
  "Internal server error.": "Żball intern fis-server.",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "Il-brawżer tal-mowbajl tiegħek imblokka jew ħassar id-dejta tal-login (dan jiġri f'Firefox/Brave bi shields stretti, fil-modalità Privata, jew f'tabs ġewwa apps oħra). Tektek il-menu (⋮) u agħżel \"Iftaħ f'Chrome\" jew \"Iftaħ f'Safari\", jew baxxi l-protezzjoni mit-traċċar temporanjament, imbagħad erġa' idħol.",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "Il-popup tal-login ġie mblukkat mill-brawżer tal-mowbajl tiegħek. Ippermetti l-popups għal dan is-sit (jew tektek ⋮ -> Iftaħ f'Chrome/Safari) u erġa' pprova.",

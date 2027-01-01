@@ -25,7 +25,7 @@ export function uploadTempDiskStorage(): multer.StorageEngine {
     destination: (req, _file, done) => {
       const tempDir = (req as UploadRequest).uploadTempDir;
       if (!tempDir) {
-        done(new Error('Upload temporary directory was not prepared.'), '');
+        done(new Error(), '');
         return;
       }
       done(null, tempDir);

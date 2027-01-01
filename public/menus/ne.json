@@ -788,6 +788,7 @@
  "Google sign-in did not finish. Please try again.": "Google साइन-इन पूरा भएन। कृपया पुनः प्रयास गर्नुहोस्।",
  "The list of chapters is damaged.": "अध्यायहरूको सूची बिग्रिएको छ।",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "यो नतिजामा के समस्या छ (आपत्तिजनक, असुरक्षित वा गलत)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "अपलोडले फाइल साइज वा फाइल सङ्ख्याको सीमा नाघेको छ (क्लाउड AI का लागि ३५ MB PDF / ४० पृष्ठ, वा प्रोसेस गरिएका फोल्डरहरूका लागि २५० फाइलहरू / प्रत्येक १२ MB)।",
  "Internal server error.": "आन्तरिक सर्भर त्रुटि।",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "तपाईंको मोबाइल ब्राउजरले साइन-इन डाटा रोक्यो वा मेटायो (Firefox/Brave का कडा शिल्डहरू, प्राइभेट मोड, वा एप भित्रका ट्याबहरूमा यस्तो हुन्छ)। मेनु (⋮) थिच्नुहोस् र \"Chrome मा खोल्नुहोस्\" वा \"Safari मा खोल्नुहोस्\" छान्नुहोस्, वा ट्र्याकिङ सुरक्षा अस्थायी रूपमा घटाएर फेरि साइन इन गर्नुहोस्।",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "तपाईंको फोनको ब्राउजरले साइन-इन पप-अप रोक्यो। यस साइटका लागि पप-अप खोल्न अनुमति दिनुहोस् (वा ⋮ थिची Chrome/Safari मा खोल्नुहोस्) र पुनः प्रयास गर्नुहोस्।",

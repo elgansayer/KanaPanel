@@ -788,6 +788,7 @@
  "Google sign-in did not finish. Please try again.": "Koneksyon ak Google la pa t fini. Tanpri reyeve ankò.",
  "The list of chapters is damaged.": "Lis chapit yo andomaje.",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "Kisa ki pa bon nan rezilta sa a (ofansif, pa an sekirite, oswa enkòrèk)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "Fichye w ap telechaje a depase limit gwosè oswa kantite a (35 MB PDF / 40 paj pou AI nan nwaj, oswa 250 fichye / 12 MB chak pou dosye trete yo).",
  "Internal server error.": "Erè entèn nan sèvè a.",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "Navigatè mobil ou a bloke oswa efase done koneksyon yo (sa rive souvan nan Firefox/Brave ak pwoteksyon strik, mòd prive, oswa onglet nan aplikasyon). Klike sou meni an (⋮) epi chwazi \"Open in Chrome\" oswa \"Open in Safari\", oswa bese pwoteksyon swivi a pou yon ti tan, epi konekte ankò.",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "Navigatè telefòn ou a bloke fenèt koneksyon an. Otorize fenèt pou sit sa a (oswa klike ⋮ -> Open in Chrome/Safari) epi reyeve ankò.",

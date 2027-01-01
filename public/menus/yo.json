@@ -776,6 +776,7 @@
  "Google sign-in did not finish. Please try again.": "Ìwọlé Google kò parí. Jọ̀wọ́ tún gbìyànjú.",
  "The list of chapters is damaged.": "Àkójọ àwọn orí ti bàjẹ́.",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "Kí ló burú nínú èsì yìí (àìdára, léwu tàbí kò tọ̀nà)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "Fáìlì tí o gbé wọlé kọjá ìwọ̀n tí a gbà láàyè (PDF tó tó 35 MB / ojú ewé 40 fún AI lórí ẹ̀rọ àgbáyé, tàbí fáìlì 250 / 12 MB fún kọ̀ọ̀kan nínú àwọn àpò tí a ti ṣe).",
  "Internal server error.": "Àṣìṣe ẹ̀rọ ìpèsè láti inú wá.",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "Bírawusà fóònù rẹ dènà tàbí pa ibi ìfipamọ́ ìwọlé rẹ rẹ́ (èyí wọ́pọ̀ nínú ààbò líle ti Firefox/Brave, ojú-ewé àdáni, tàbí nínú àpù). Fọwọ́ kàn àmì (⋮) kí o sì yan \"Ṣí nínú Chrome\" tàbí \"Ṣí nínú Safari\", tàbí dín ààbò títọpa kù fún ìgbà díẹ̀, lẹ́yìn náà wọlé lẹ́ẹ̀kan sí i.",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "Bírawusà fóònù rẹ dènà ojú fèrèsé ìwọlé. Gbà àwọn fèrèsé kéékèèké láàyè fún ojúlé wẹ́ẹ̀bù yìí (tàbí fọwọ́ kàn ⋮ -> Ṣí nínú Chrome/Safari) kí o sì tún gbìyànjú.",

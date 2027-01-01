@@ -788,6 +788,7 @@
  "Google sign-in did not finish. Please try again.": "ورود با Google کامل نشد. لطفاً دوباره تلاش کنید.",
  "The list of chapters is damaged.": "فهرست فصل‌ها خراب است.",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "ایراد این نتیجه چیست (توهین‌آمیز، ناامن یا نادرست)؟",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "بارگذاری از حد مجاز اندازه یا تعداد فایل‌ها بیشتر است (۳۵ مگابایت PDF / ۴۰ صفحه برای هوش مصنوعی ابری، یا ۲۵۰ فایل / هر کدام ۱۲ مگابایت برای پوشه‌های پردازش‌شده).",
  "Internal server error.": "خطای داخلی سرور.",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "مرورگر گوشی شما حافظه ورود به سیستم را مسدود یا پاک کرده است (معمولاً در حالت محافظت شدید Firefox/Brave، حالت خصوصی، یا زبانه‌های درون‌برنامه‌ای رخ می‌دهد). روی منو (⋮) بزنید و «باز کردن در Chrome» یا «باز کردن در Safari» را انتخاب کنید، یا محافظت از ردیابی را موقتاً کاهش دهید و دوباره وارد شوید.",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "پنجره بازشوی ورود به سیستم توسط مرورگر گوشی شما مسدود شد. پنجره‌های بازشو را برای این سایت مجاز کنید (یا روی ⋮ -> باز کردن در Chrome/Safari بزنید) و دوباره امتحان کنید.",

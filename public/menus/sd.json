@@ -788,6 +788,7 @@
  "Google sign-in did not finish. Please try again.": "Google سائن ان مڪمل نه ٿيو. مهرباني ڪري ٻيهر ڪوشش ڪريو.",
  "The list of chapters is damaged.": "بابن جي فهرست خراب ٿي وئي آهي.",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "هن نتيجي ۾ ڪهڙي خرابي آهي (نامناسب، غير محفوظ يا غلط)؟",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "اپلوڊ فائيل سائيز يا فائيلن جي حد کان وڌيڪ آھي (ڪلائوڊ AI لاءِ 35 MB PDF / 40 صفحا، يا پراسيس ٿيل فولڊرن لاءِ 250 فائيل / هر فائيل 12 MB).",
  "Internal server error.": "اندروني سرور جي خرابي.",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "توهان جي موبائل برائوزر سائن ان اسٽوريج بند يا صاف ڪري ڇڏي آهي (عام طور تي Firefox يا Brave جي سخت سيڪيورٽي، پرائيويٽ موڊ يا ائپ اندر برائوزر ۾ ائين ٿيندو آهي). مينيو (⋮) تي ٽيپ ڪريو ۽ \"Chrome ۾ کوليو\" يا \"Safari ۾ کوليو\" چونڊيو، يا عارضي طور ٽريڪنگ تحفظ گهٽ ڪريو، پوءِ ٻيهر سائن ان ڪريو.",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "فون برائوزر سائن ان پاپ اپ روڪي ڇڏيو. هن سائيٽ لاءِ پاپ اپ جي اجازت ڏيو (يا ⋮ دٻائي Chrome/Safari ۾ کوليو) ۽ ٻيهر ڪوشش ڪريو.",

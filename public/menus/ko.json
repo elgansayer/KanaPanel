@@ -776,6 +776,7 @@
  "Google sign-in did not finish. Please try again.": "Google 로그인이 완료되지 않았습니다. 다시 시도해 주세요.",
  "The list of chapters is damaged.": "화 목록 파일이 손상되었습니다.",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "이 결과의 어떤 점이 잘못되었나요(불쾌함, 유해함 또는 오류)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "업로드 한도를 초과했습니다(클라우드 AI의 경우 35MB PDF / 40페이지 이하, 변환 완료된 폴더의 경우 파일 250개 / 파일당 12MB 이하 가능).",
  "Internal server error.": "서버 내부 오류가 발생했습니다.",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "모바일 브라우저에서 로그인 저장소를 차단했거나 지웠습니다(Firefox/Brave의 엄격한 보호 모드, 비공개 모드 또는 앱 내 브라우저에서 주로 발생). 메뉴(⋮)에서 \"Chrome으로 열기\"나 \"Safari로 열기\"를 누르거나 추적 방지를 일시적으로 낮춘 뒤 다시 로그인해 주세요.",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "모바일 브라우저에서 로그인 팝업을 차단했습니다. 이 사이트의 팝업을 허용하거나 (⋮ 버튼을 눌러 Chrome/Safari로 열기) 다시 시도해 주세요.",

@@ -788,6 +788,7 @@
  "Google sign-in did not finish. Please try again.": "Google-ээр нэвтрэлт дууссангүй. Дахин оролдоно уу.",
  "The list of chapters is damaged.": "Бүлгүүдийн жагсаалт гэмтсэн байна.",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "Энэ үр дүнд юу нь болохгүй байна (доромжилсон, аюултай эсвэл буруу)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "Хуулах хэмжээ эсвэл файлын тооны хязгаар хэтэрсэн байна (үүлэн хиймэл оюунд зориулсан 35 МБ PDF / 40 хуудас, эсвэл боловсруулсан хавтсанд зориулсан 250 файл / тус бүр 12 МБ).",
  "Internal server error.": "Серверийн дотоод алдаа.",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "Таны гар утасны хөтөч нэвтрэх мэдээллийг хаасан эсвэл цэвэрлэсэн байна (Firefox/Brave-ийн чанга хамгаалалт, Хувийн горим эсвэл апп доторх цонхонд ихэвчлэн тохиолддог). Цэс (⋮) дээр товшоод \"Chrome-д нээх\" эсвэл \"Safari-д нээх\"-ийг сонгоно уу, эсвэл мөрдөхөөс хамгаалах тохиргоог түр сулруулаад дахин нэвтэрнэ үү.",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "Нэвтрэх цонхыг таны утасны вэб хөтөч хаасан байна. Энэ сайтад попап цонхыг зөвшөөрөөд (эсвэл ⋮ -> Chrome/Safari дээр нээх) дахин оролдоно уу.",

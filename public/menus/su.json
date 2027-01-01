@@ -776,6 +776,7 @@
  "Google sign-in did not finish. Please try again.": "Asup ku Google teu rengse. Mangga cobian deui.",
  "The list of chapters is damaged.": "Daptar bab ruksak.",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "Aya naon sareng hasil ieu (ngahina, teu aman, atanapi lepat)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "Berkas anu diunggah ngaleuwihan wates ukuran atanapi jumlah berkas (PDF 35 MB / 40 kaca kanggo AI cloud, atanapi 250 berkas / 12 MB per berkas kanggo polder anu parantos diprosés).",
  "Internal server error.": "Kasalahan sérver internal.",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "Panyungsi sélulér anjeun meungpeuk atanapi mupus panyimpenan asup (biasa dina taméng ketat Firefox/Brave, mode Pribadi, atanapi tab jero aplikasi). Ketok ménu (⋮) teras pilih \"Buka di Chrome\" atanapi \"Buka di Safari\", atanapi samentawis turunkeun panyalindungan pelacakan, teras asup deui.",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "Pop-up asup dipeungpeuk ku panyungsi telepon anjeun. Idinan pop-up pikeun situs ieu (atanapi ketok ⋮ -> Buka di Chrome/Safari) teras cobian deui.",

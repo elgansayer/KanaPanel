@@ -788,6 +788,7 @@
  "Google sign-in did not finish. Please try again.": "Google аша керү барып чыкмады. Кабатлап карагыз.",
  "The list of chapters is damaged.": "Бүлекләр исемлеге бозылган.",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "Бу нәтиҗәдә нинди хата бар (рәнҗетүче, куркыныч яки дөрес түгел)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "Йөкләү файл күләме яисә файллар саны чигеннән артып китә (болыт ЯИ өчен иң күбе 35 МБ PDF / 40 бит, яисә әзер папкалар өчен 250 файл / һәрберсе 12 МБ).",
  "Internal server error.": "Серверның эчке хатасы.",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "Телефон браузеры керү мәгълүматларын саклауны тыйды яки чистартты (Firefox/Brave саклагычларында, инкогнито режимында яки кушымта эчендәге битләрдә шулай була). Меню төймәсенә (⋮) басыгыз да «Chrome аша ачу» яки «Safari аша ачу» сайлагыз, яки күзәтүдән саклауны вакытлыча киметеп, яңадан керегез.",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "Керү тәрәзәсен телефон браузеры тыйды. Бу сайт өчен ачылучы тәрәзәләргә рөхсәт бирегез (яки ⋮ төймәсенә басып, аны Chrome/Safari аша ачыгыз) һәм яңадан кереп карагыз.",

@@ -788,6 +788,7 @@
  "Google sign-in did not finish. Please try again.": "Google luhna a tluang lo. Khawngaihin ti leh rawh.",
  "The list of chapters is damaged.": "Bung zirlaite a chhia.",
  "What is wrong with this result (offensive, unsafe or incorrect)?": "He thilah hian eng nge dik lo (mi tithuruk, him lo, nge dik lo)?",
+ "Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).": "File dah luh theih chin a pel (cloud AI tan PDF 35 MB / phek 40, a nih loh leh folder khawih tawh tan file 250 / a malin 12 MB thleng a theih).",
  "Internal server error.": "Server chhungril dik lohna.",
  "Your mobile browser blocked or cleared sign-in storage (common in Firefox/Brave strict shields, Private mode, or in-app tabs). Tap the menu (⋮) and choose \"Open in Chrome\" or \"Open in Safari\", or temporarily lower tracking protection, then sign in again.": "I mobile browser chuan luhna hmun a dang emaw a tifai (Firefox/Brave venhimna khauh zual, Private mode, emaw app chhung browser-ah a thleng fo). Menu (⋮) hmet la, \"Chrome-ah hawng rawh\" emaw \"Safari-ah hawng rawh\" thlang rawh, a nih loh pawhin umzui venna tihniam la, lut leh rawh.",
  "Sign-in popup was blocked by your phone browser. Allow popups for this site (or tap ⋮ -> Open in Chrome/Safari) and try again.": "I phone browser-in luhna popup a dang. He hmun tan popup phalsak la (emaw ⋮ -> Chrome/Safari-ah hawng rawh hmet la) ti leh rawh.",
