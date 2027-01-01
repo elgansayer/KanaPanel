@@ -385,7 +385,7 @@
  "Clear collection filter": "စုစည်းမှု စစ်ထုတ်မှုကို ရှင်းရန်",
  "No comics found.": "ကာတွန်း မတွေ့ပါ။",
  "Next": "ရှေ့သို့",
- "Free comics": "အခမဲ့ ကာတွန်းများ",
+ "KanaPanel comics": "KanaPanel ၏ ကာတွန်းများ",
  "Hide translation": "ဘာသာပြန်ကို ဝှက်ထားရန်",
  "Reveal translation": "ဘာသာပြန်ကို ပြရန်",
  "Loading translation": "ဘာသာပြန်ကို ဖွင့်နေသည်",
@@ -899,7 +899,7 @@
  "Recording…": "အသံဖမ်းယူနေသည်…",
  "Waiting for microphone permission…": "မိုက်ခရိုဖုန်း အသုံးပြုခွင့်ကို စောင့်ဆိုင်းနေသည်…",
  "Your recorded pronunciation": "ဖမ်းယူထားသော သင့်အသံထွက်",
- "Check my pronunciation": "ကျွန်ုပ်၏ အသံထွက်ကို စစ်ဆေးရန်",
+ "Microphone recording is unavailable here.": "ဤနေရာတွင် မိုက်ခရိုဖုန်းဖြင့် အသံဖမ်း၍ မရပါ။",
  "Compare your recording with the example. Listen for where the pitch drops.": "သင့်အသံဖမ်းယူမှုကို နမူနာနှင့် နှိုင်းယှဉ်ကြည့်ပါ။ အသံအနိမ့်အမြင့် ကျဆင်းသွားသည့် နေရာကို သေချာနားထောင်ပါ။",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "သင့်အသံဖမ်းယူမှုကို နမူနာနှင့် နှိုင်းယှဉ်ကြည့်ပါ။ စကားလုံးတစ်လုံးချင်းစီ၏ အသံအနိမ့်အမြင့် ပြောင်းလဲပုံကို သေချာနားထောင်ပါ။",
  "Compare your recording with the example. Listen for which syllables stand out.": "သင့်အသံဖမ်းယူမှုကို နမူနာနှင့် နှိုင်းယှဉ်ကြည့်ပါ။ မည်သည့် စကားလုံးသံ ပိုမိုထင်ရှားသည်ကို သေချာနားထောင်ပါ။",
@@ -1467,5 +1467,6 @@
  "The Cat on a Windy Day": "လေပြင်းတိုက်သောနေ့က ကြောင်လေး",
  "Momo’s Day": "မိုမို၏ တစ်နေ့တာ",
  "Camping on the Mountain": "တောင်ပေါ်တွင် စခန်းချခြင်း",
- "Momo at the Café": "မိုမို ဟင်းလင်းပြင် ကော်ဖီဆိုင်"
+ "Momo at the Café": "မိုမို ဟင်းလင်းပြင် ကော်ဖီဆိုင်",
+ "Reduce motion": "လှုပ်ရှားမှု လျှော့ချရန်"
 }

@@ -391,7 +391,7 @@
  "Clear collection filter": "সংগ্রহের ফিল্টার মুছুন",
  "No comics found.": "কোনও কমিক পাওয়া যায়নি।",
  "Next": "পরবর্তী",
- "Free comics": "বিনামূল্যের কমিক্স",
+ "KanaPanel comics": "KanaPanel-এর কমিক্স",
  "Hide translation": "অনুবাদ লুকান",
  "Reveal translation": "অনুবাদ দেখান",
  "Loading translation": "অনুবাদ লোড হচ্ছে",
@@ -910,7 +910,7 @@
  "Recording…": "রেকর্ড হচ্ছে…",
  "Waiting for microphone permission…": "মাইক্রোফোনের অনুমতির জন্য অপেক্ষা করা হচ্ছে…",
  "Your recorded pronunciation": "আপনার রেকর্ড করা উচ্চারণ",
- "Check my pronunciation": "আমার উচ্চারণ যাচাই করুন",
+ "Microphone recording is unavailable here.": "এখানে মাইক্রোফোন দিয়ে শব্দ রেকর্ড করা যায় না।",
  "Compare your recording with the example. Listen for where the pitch drops.": "নমুনার সাথে আপনার রেকর্ডিং মিলিয়ে দেখুন। সুরের ওঠানামা কোথায় কমছে তা খেয়াল করুন।",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "নমুনার সাথে আপনার রেকর্ডিং মিলিয়ে দেখুন। প্রতিটি শব্দাংশে সুর কীভাবে পরিবর্তিত হচ্ছে তা খেয়াল করুন।",
  "Compare your recording with the example. Listen for which syllables stand out.": "নমুনার সাথে আপনার রেকর্ডিং মিলিয়ে দেখুন। কোন কোন শব্দাংশ জোর দিয়ে বলা হচ্ছে তা শুনুন।",
@@ -1479,5 +1479,13 @@
  "The Cat on a Windy Day": "বাতাসের দিনে বিড়াল",
  "Momo’s Day": "মমোর সারাদিন",
  "Camping on the Mountain": "পাহাড়ে ক্যাম্পিং",
- "Momo at the Café": "ক্যাফেতে মোমো"
+ "Momo at the Café": "ক্যাফেতে মোমো",
+ "Reduce motion": "নড়াচড়া কমান",
+ "Display size": "ইন্টারফেসের আকার",
+ "What language do you want to learn?": "আপনি কোন ভাষা শিখতে চান?",
+ "Accent colour": "হাইলাইটের রং",
+ "Menu text size": "মেনুর লেখার আকার",
+ "Set up KanaPanel": "KanaPanel সেট আপ করুন",
+ "Standard": "মাঝারি",
+ "Large": "বড়"
 }

@@ -385,7 +385,7 @@
  "Clear collection filter": "ລຶບການກັ່ນຕອງຄໍເລັກຊັນ",
  "No comics found.": "ບໍ່ພົບກາຕູນ.",
  "Next": "ຕໍ່ໄປ",
- "Free comics": "ກາຕູນຟຣີ",
+ "KanaPanel comics": "ກາຕູນຂອງ KanaPanel",
  "Hide translation": "ເຊື່ອງຄຳແປ",
  "Reveal translation": "ສະແດງຄຳແປ",
  "Loading translation": "ກຳລັງໂຫລດຄຳແປ",
@@ -899,7 +899,7 @@
  "Recording…": "ກຳລັງອັດສຽງ…",
  "Waiting for microphone permission…": "ກຳລັງລໍຖ້າການອະນຸຍາດໃຊ້ໄມໂຄຣໂຟນ…",
  "Your recorded pronunciation": "ສຽງອອກສຽງທີ່ທ່ານອັດໄວ້",
- "Check my pronunciation": "ກວດເບິ່ງການອອກສຽງຂອງຂ້ອຍ",
+ "Microphone recording is unavailable here.": "ບໍ່ສາມາດບັນທຶກສຽງຜ່ານໄມໂຄຣໂຟນຢູ່ບ່ອນນີ້ໄດ້.",
  "Compare your recording with the example. Listen for where the pitch drops.": "ປຽບທຽບສຽງທີ່ທ່ານອັດໄວ້ກັບຕົວຢ່າງ. ຟັງຈຸດທີ່ລະດັບສຽງຫຼຸດລົງ.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "ປຽບທຽບສຽງທີ່ທ່ານອັດໄວ້ກັບຕົວຢ່າງ. ຟັງການປ່ຽນແປງຂອງລະດັບສຽງໃນແຕ່ລະພະຍາງ.",
  "Compare your recording with the example. Listen for which syllables stand out.": "ປຽບທຽບສຽງທີ່ທ່ານອັດໄວ້ກັບຕົວຢ່າງ. ຟັງພະຍາງທີ່ເນັ້ນໜັກ.",
@@ -1467,5 +1467,6 @@
  "The Cat on a Windy Day": "ແມວໃນມື້ລົມພັດ",
  "Momo’s Day": "ມື້ໜຶ່ງຂອງໂມໂມະ",
  "Camping on the Mountain": "ຕັ້ງແຄັມເທິງພູ",
- "Momo at the Café": "ໂມໂມ ຢູ່ຮ້ານກາເຟ"
+ "Momo at the Café": "ໂມໂມ ຢູ່ຮ້ານກາເຟ",
+ "Reduce motion": "ຫຼຸດການເຄື່ອນໄຫວ"
 }

@@ -391,7 +391,7 @@
  "Clear collection filter": "Пок кардани филтри маҷмӯа",
  "No comics found.": "Ҳеҷ комиксе ёфт нашуд.",
  "Next": "Баъдӣ",
- "Free comics": "Комиксҳои ройгон",
+ "KanaPanel comics": "Комиксҳои KanaPanel",
  "Hide translation": "Пинҳон кардани тарҷума",
  "Reveal translation": "Нишон додани тарҷума",
  "Loading translation": "Боргирии тарҷума...",
@@ -910,7 +910,7 @@
  "Recording…": "Сабт шуда истодааст…",
  "Waiting for microphone permission…": "Интизори иҷозати микрофон…",
  "Your recorded pronunciation": "Талаффузи сабтшудаи шумо",
- "Check my pronunciation": "Санҷиши талаффузи ман",
+ "Microphone recording is unavailable here.": "Дар ин ҷо сабти овоз бо микрофон имкон надорад.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Сабти худро бо намуна муқоиса кунед. Диққат диҳед, ки оҳанг дар куҷо паст мешавад.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Сабти худро бо намуна муқоиса кунед. Ба тағйирёбии баландии садо дар ҳар як ҳиҷо гӯш диҳед.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Сабти худро бо намуна муқоиса кунед. Диққат диҳед, ки кадом ҳиҷоҳо зада доранд.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Гурба дар рӯзи шамолӣ",
  "Momo’s Day": "Рӯзи Момо",
  "Camping on the Mountain": "Истироҳат дар кӯҳ",
- "Momo at the Café": "Момот дар кафеларо"
+ "Momo at the Café": "Момот дар кафеларо",
+ "Reduce motion": "Кам кардани ҳаракат"
 }

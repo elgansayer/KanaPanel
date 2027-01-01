@@ -391,7 +391,7 @@
  "Clear collection filter": "Pepa mmoaboaano yi",
  "No comics found.": "Wɔanhu mfonini nwoma biara.",
  "Next": "Deɛ edi hɔ",
- "Free comics": "Mfonini nwoma a wontua hwee",
+ "KanaPanel comics": "KanaPanel mfonini nwoma",
  "Hide translation": "Kora nkyerɛaseɛ so",
  "Reveal translation": "Da nkyerɛaseɛ adi",
  "Loading translation": "Nkyerɛaseɛ no reba",
@@ -910,7 +910,7 @@
  "Recording…": "Ɛrekyere nne…",
  "Waiting for microphone permission…": "Ɛretwɛn kwan ma maekrofon no…",
  "Your recorded pronunciation": "Wo nne a woakyere gu so",
- "Check my pronunciation": "Hwɛ sɛnea mebɔɔ din no",
+ "Microphone recording is unavailable here.": "Wontumi mfa maekrofon nkyere nne wɔ ha.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Fa wo nne toto nhwɛsode no ho. Tie baabi a nne no sian.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Fa wo nne toto nhwɛsode no ho. Tie sɛnea nne no kɔ soro anaa fam wɔ nkyekyɛm biara mu.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Fa wo nne toto nhwɛsode no ho. Tie nkyekyɛm a ɛda nsow kɛse.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Agyinamoa Wɔ Mframa Da Mu",
  "Momo’s Day": "Momo Da",
  "Camping on the Mountain": "Nsrasoɔ a Wɔbɔɔ Wɔ Bepɔ So",
- "Momo at the Café": "Momo wɔ kafe no mu"
+ "Momo at the Café": "Momo wɔ kafe no mu",
+ "Reduce motion": "Tew kankyee so"
 }

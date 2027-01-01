@@ -10,6 +10,14 @@ import uuid
 app_dir = Path(sys.argv[1])
 project = app_dir / "App.xcodeproj"
 shutil.copyfile(Path(__file__).with_name("LibrarySmoke.swift"), app_dir / "LibrarySmoke.swift")
+
+# Expose the seeded fixture to Files only in the disposable simulator build.
+info = app_dir / "App" / "Info.plist"
+settings = plistlib.loads(info.read_bytes())
+settings["UIFileSharingEnabled"] = True
+settings["LSSupportsOpeningDocumentsInPlace"] = True
+info.write_bytes(plistlib.dumps(settings))
+
 pbx = project / "project.pbxproj"
 data = json.loads(subprocess.check_output(["plutil", "-convert", "json", "-o", "-", pbx]))
 objects = data["objects"]

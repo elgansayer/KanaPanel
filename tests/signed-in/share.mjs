@@ -1,4 +1,5 @@
 // An uploaded comic is private unless its reader shares it. Run with `npm run test:signed-in share`.
+import { showFreeComics } from './freeComics.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -63,6 +64,113 @@ async function galleryAuth(gallery) {
   assert.ok(authorization, 'the published gallery request carries the signed-in reader token');
   const { sub: uid } = JSON.parse(Buffer.from(authorization.split('.')[1], 'base64url'));
   return { uid, authorization };
+}
+
+async function checkPersistedSession() {
+  const { tab, gallery } = await open('renew-session');
+  const { uid } = await galleryAuth(gallery);
+  const tokenRefresh = (url) => url.pathname.endsWith('/securetoken.googleapis.com/v1/token');
+  await tab.route(tokenRefresh, (route) => route.abort('internetdisconnected'));
+  await tab.evaluate(async () => {
+    const { auth } = await import('/src/firebase.ts');
+    const user = auth.currentUser;
+    user.stsTokenManager.expirationTime = Date.now() - 60_000;
+    await auth.updateCurrentUser(user);
+    localStorage.removeItem('kanapanel.session.v1');
+  });
+  let unauthenticatedSessions = 0;
+  tab.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/session' && request.method() === 'POST' && !request.headers().authorization) {
+      unauthenticatedSessions++;
+    }
+  });
+  const refresh = tab.waitForRequest((request) => tokenRefresh(new URL(request.url())));
+  await tab.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
+  await refresh;
+  await tab.getByTestId('account-btn').or(tab.getByTestId('gate-sign-in')).waitFor();
+  assert.equal(await tab.getByTestId('account-btn').count(), 1, 'a temporary token refresh failure preserves the signed-in reader');
+  assert.equal(unauthenticatedSessions, 0, 'the reader never starts a session without their token');
+  await tab.unroute(tokenRefresh);
+
+  const renewed = tab.waitForResponse((response) =>
+    new URL(response.url()).pathname === '/api/session' && response.request().method() === 'POST' && response.status() === 200);
+  await tab.evaluate(() => window.dispatchEvent(new Event('online')));
+  await renewed;
+  await tab.reload({ waitUntil: 'domcontentloaded' });
+  await tab.getByTestId('open-upload-pipeline-btn').waitFor();
+  const rememberedUid = await tab.evaluate(async () => (await import('/src/firebase.ts')).auth.currentUser.uid);
+  assert.equal(rememberedUid, uid, 'the same authenticated account survives a direct address and reload');
+  await tab.context().close();
+}
+
+async function checkDelayedSession(switchAccount) {
+  const context = await browser.newContext({ serviceWorkers: 'block', locale: 'en-GB' });
+  const name = switchAccount ? 'share-delayed-switch' : 'share-delayed-sign-out';
+  await context.addInitScript((reader) => localStorage.setItem('test_reader', reader), name);
+  const prepared = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const delivered = Promise.withResolvers();
+  let firstSession = true;
+  await context.route(`${site}/api/session`, async (route) => {
+    if (route.request().method() !== 'POST' || !firstSession) return route.continue();
+    firstSession = false;
+    try {
+      // Hold the verified response before Chromium can apply its cookie.
+      const authorization = await route.request().headerValue('authorization');
+      const response = await fetch(`${site}/api/session`, { method: 'POST', headers: { authorization } });
+      assert.equal(response.status, 200);
+      prepared.resolve();
+      await release.promise;
+      await route.fulfill({
+        status: response.status, headers: Object.fromEntries(response.headers), body: await response.text(),
+      }).catch(() => {}); // Changing accounts may have cancelled this response.
+    } catch (error) {
+      prepared.reject(error);
+      await route.abort().catch(() => {});
+    } finally {
+      delivered.resolve();
+    }
+  });
+  const tab = await context.newPage();
+  const cookie = async () => (await context.cookies(site)).find(({ name }) => name === 'kanapanel_session')?.value;
+  let timeout;
+  let nextCookie;
+  try {
+    await tab.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
+    await Promise.all([
+      tab.getByTestId('gate-sign-in').click(),
+      Promise.race([prepared.promise, new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error('The first browser session was never requested')), 20_000);
+      })]),
+    ]);
+    await tab.evaluate(async ({ name, switchAccount }) => {
+      const { signOutUser, signInWithGoogle } = await import('/src/firebase.ts');
+      if (switchAccount) {
+        localStorage.setItem('test_reader', name + '-other');
+        await signInWithGoogle();
+      } else {
+        await signOutUser();
+      }
+    }, { name, switchAccount });
+    if (switchAccount) {
+      await tab.getByTestId('account-btn').waitFor();
+      nextCookie = await cookie();
+      assert.ok(nextCookie, 'the new account has its own session cookie');
+    } else {
+      await tab.getByTestId('gate-sign-in').waitFor();
+    }
+  } finally {
+    clearTimeout(timeout);
+    release.resolve();
+  }
+  await delivered.promise;
+  if (switchAccount) {
+    assert.ok((await cookie()) === nextCookie, 'a late response cannot replace the new account’s cookie');
+  } else {
+    assert.equal(await tab.evaluate(() => fetch('/data/processed/library.json', { cache: 'no-store' }).then(({ status }) => status)), 401,
+      'a late response cannot reopen the library after sign-out');
+  }
+  await context.close();
 }
 
 async function checkPageSettings({ uid, authorization }) {
@@ -161,6 +269,11 @@ try {
   const otherAuth = await galleryAuth(otherGallery);
   await checkPageSettings(writerAuth);
   step('a new account saves supported page settings and rejects invalid values');
+  await checkPersistedSession();
+  step('a failed token refresh keeps the bound account and the session renews when the connection returns');
+  await checkDelayedSession(false);
+  await checkDelayedSession(true);
+  step('late session responses do not restore access after sign-out or replace a newer account’s cookie');
 
   // The bundled gallery is visible before the signed-in profile and published stories load.
   const [gallery] = await Promise.all([
@@ -172,6 +285,7 @@ try {
     'the published Thai edition is in the gallery response');
   const collections = writer.getByTestId('comic-collection-picker');
   await writer.getByTestId('comic-language-picker').selectOption('th');
+  await showFreeComics(writer);
   await writer.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
   const guide = writer.getByTestId(`gallery-guide-${slug}`);
   await guide.getByRole('heading', { name: 'A gentle first read' }).waitFor();
@@ -185,6 +299,7 @@ try {
   step('a newly published Thai story opens with its panels after sign-in');
   await comics(writer);
   await writer.getByTestId('comic-language-picker').selectOption('th');
+  await showFreeComics(writer);
   await collections.selectOption({ label: 'Start with cats' });
   const lessons = writer.getByTestId('free-comics').getByRole('listitem');
   await writer.getByTestId('gallery-card-free-hello-cat-th').waitFor();
@@ -199,6 +314,7 @@ try {
   assert.equal(await writer.getByTestId('gallery-card-free-hello-cat-th').count(), 0);
   await writer.getByRole('button', { name: 'Remove tag Food' }).click();
   await writer.getByRole('button', { name: 'Clear collection filter' }).click();
+  await writer.getByTestId('comic-free-filter').click();
   await upload(writer, await comic('shared-cat', sharedTitle, 1, 'ltr'), true);
   await comics(writer);
   await upload(writer, await comic('private-cat', 'Private Cat'), false);
@@ -271,6 +387,7 @@ try {
   assert.equal(await restoredForm.getByLabel(customLabel, { exact: true }).isChecked(), true, 'the account restores the owner’s custom tag on a new device');
   await comics(restored);
   await restored.getByTestId('comic-tag-picker').selectOption('custom:' + customLabel);
+  await restored.getByText('Advanced search', { exact: true }).click();
   await restored.getByLabel('Name this smart collection').fill('School finds');
   await restored.getByTestId('save-smart-collection').click();
   await more(restored, sharedTitle + ' edited').click();
@@ -283,7 +400,9 @@ try {
   await restoredForm.getByRole('button', { name: 'Save', exact: true }).click();
   await restoredForm.waitFor({ state: 'detached' });
   await comics(restored);
-  await restored.getByTestId('smart-collection-picker').selectOption({ label: 'School finds' });
+  const smartCollections = restored.getByTestId('smart-collection-picker');
+  if (!(await smartCollections.isVisible())) await restored.getByText('Advanced search', { exact: true }).click();
+  await smartCollections.selectOption({ label: 'School finds' });
   await restored.getByText('No comics found.', { exact: true }).waitFor();
   step('renaming a saved custom tag updates membership in a smart collection');
   await stale.getByTestId('upload-submit-btn').click();

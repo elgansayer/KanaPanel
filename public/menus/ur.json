@@ -391,7 +391,7 @@
  "Clear collection filter": "مجموعہ فلٹر ختم کریں",
  "No comics found.": "کوئی کامک نہیں ملی۔",
  "Next": "اگلا",
- "Free comics": "مفت کامکس",
+ "KanaPanel comics": "KanaPanel کے کامکس",
  "Hide translation": "ترجمہ چھپائیں",
  "Reveal translation": "ترجمہ دکھائیں",
  "Loading translation": "ترجمہ لوڈ ہو رہا ہے",
@@ -910,7 +910,7 @@
  "Recording…": "ریکارڈ ہو رہا ہے…",
  "Waiting for microphone permission…": "مائیکروفون کی اجازت کا انتظار ہے…",
  "Your recorded pronunciation": "آپ کا ریکارڈ شدہ تلفظ",
- "Check my pronunciation": "اپنے تلفظ کی جانچ کریں",
+ "Microphone recording is unavailable here.": "یہاں مائیکروفون سے آواز ریکارڈ نہیں کی جا سکتی۔",
  "Compare your recording with the example. Listen for where the pitch drops.": "اپنی ریکارڈنگ کا مثال سے موازنہ کریں۔ دھیان دیں کہ آواز کا اتار چڑھاؤ کہاں گرتا ہے۔",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "اپنی ریکارڈنگ کا مثال سے موازنہ کریں۔ دھیان دیں کہ ہر ہجے پر سُر کیسے بدلتا ہے۔",
  "Compare your recording with the example. Listen for which syllables stand out.": "اپنی ریکارڈنگ کا مثال سے موازنہ کریں۔ سنیں کہ کون سے ہجے زیادہ نمایاں ہیں۔",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "ہوا کے دن بلی",
  "Momo’s Day": "مومو کا دن",
  "Camping on the Mountain": "پہاڑ پر کیمپنگ",
- "Momo at the Café": "مومو کافے میں"
+ "Momo at the Café": "مومو کافے میں",
+ "Reduce motion": "حرکت کم کریں"
 }

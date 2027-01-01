@@ -391,7 +391,7 @@
  "Clear collection filter": "Nadiifi shaandhada ururinta",
  "No comics found.": "Lama helin wax koomik ah.",
  "Next": "Xiga",
- "Free comics": "Koomiksyada bilaashka ah",
+ "KanaPanel comics": "Koomiksyada KanaPanel",
  "Hide translation": "Qari turjumaadda",
  "Reveal translation": "Muuji turjumaadda",
  "Loading translation": "Wuxuu soo gelinayaa turjumaadda",
@@ -910,7 +910,7 @@
  "Recording…": "Wax baa la duubayaa…",
  "Waiting for microphone permission…": "Waxaa la sugayaa oggolaanshaha makarafoonka…",
  "Your recorded pronunciation": "Dhawaaqaaga la duubay",
- "Check my pronunciation": "Hubi dhawaaqayga",
+ "Microphone recording is unavailable here.": "Halkan cod laguma duubi karo makarafoonka.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Isbarbardhig duubistaada iyo tusaalaha. Dhagayso meesha uu codku hoos ugu dhaco.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Isbarbardhig duubistaada iyo tusaalaha. Dhagayso sida uu codku u beddelmo xaraf-dhawaaq kasta.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Isbarbardhig duubistaada iyo tusaalaha. Dhagayso xaraf-dhawaaqyada aadka u muuqda.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Bisadda Maalin Dabayshu Jirto",
  "Momo’s Day": "Maalinta Momo",
  "Camping on the Mountain": "Kaambiyeynta Buurta dusheeda",
- "Momo at the Café": "Momo ee Qaahwaha"
+ "Momo at the Café": "Momo ee Qaahwaha",
+ "Reduce motion": "Yaree dhaqdhaqaaqa"
 }

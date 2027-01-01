@@ -12,13 +12,16 @@ import type {
   SeriesProgressRecord,
   ThemeId,
 } from '../types/reader';
-import { cleanLanguage, deviceLanguage, ENGLISH, JAPANESE, lettersJoin, menusFor } from './languages';
+import { cleanLanguage, deviceLanguage, ENGLISH, JAPANESE, menusFor } from './languages';
 import { isBox } from './chapterShape';
 import { cleanDictionaryAttribution } from './dictionary';
 import { ALLOWED_GIGAVIEWER_HOSTS, makeFirestoreSafeId, seriesSlugForEpisodeUrl } from './gigaviewer';
 import { sanitizeSpeechRate, sanitizeVoiceId } from './speech';
 import { sanitizeWordTypeColours } from './wordTypes';
 import { msg } from '../i18n/messages';
+import { READING_TYPOGRAPHY_DEFAULTS } from './readerTypography';
+
+export { FONT_OPTIONS, getFontCssFamily, letterSpacingFor, LINE_HEIGHT_VALUES } from './readerTypography';
 
 export { ALLOWED_GIGAVIEWER_HOSTS };
 
@@ -38,8 +41,7 @@ export const MAX_ZOOM = 4;
 export const MAX_READ_CHAPTERS = 500;
 
 export const DEFAULT_SETTINGS: ReaderSettings = {
-  fontSize: 28,
-  fontWeight: 400,
+  ...READING_TYPOGRAPHY_DEFAULTS,
   kanaReading: 'off',
   wordSpacing: 'original',
   wordBoundaries: 'off',
@@ -47,9 +49,6 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   pronunciationSize: 19,
   pronunciationStroke: 3,
   translationScale: 1.2,
-  lineHeight: 'relaxed',
-  letterSpacing: 'wide',
-  fontFamily: 'biz-udpgothic',
   theme: 'dark-hc',
   showOriginalJp: false,
   selectableText: false,
@@ -127,39 +126,6 @@ export const THEME_OPTIONS: ThemeDefinition[] = [
     previewAccent: '#6B4214',
   },
 ];
-
-export const FONT_OPTIONS: { id: FontFamilyId; label: string; sample: string; cssFamily: string }[] = [
-  {
-    id: 'biz-udpgothic',
-    label: 'BIZ UDPGothic',
-    sample: 'UD ゴシック — あいう カタカナ',
-    cssFamily: '"BIZ UDPGothic", "Hiragino Kaku Gothic ProN", sans-serif',
-  },
-  {
-    id: 'noto-sans-jp',
-    label: 'Noto Sans JP',
-    sample: 'Noto Sans — あいう カタカナ',
-    cssFamily: '"Noto Sans JP", "Hiragino Sans", sans-serif',
-  },
-  {
-    id: 'system-sans',
-    label: msg('System Sans'),
-    sample: 'システム標準 — あいう カタカナ',
-    cssFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-  },
-];
-
-export const LINE_HEIGHT_VALUES: Record<LineHeightId, number> = {
-  normal: 1.55,
-  relaxed: 1.85,
-  loose: 2.2,
-};
-
-export const LETTER_SPACING_VALUES: Record<LetterSpacingId, string> = {
-  normal: '0.02em',
-  wide: '0.07em',
-  wider: '0.13em',
-};
 
 const VALID_THEMES = new Set<ThemeId>(['dark-hc', 'yellow-black', 'light-hc', 'sepia']);
 const VALID_FONTS = new Set<FontFamilyId>(['biz-udpgothic', 'noto-sans-jp', 'system-sans']);
@@ -442,6 +408,7 @@ export function sanitizeIslandItems(raw: unknown): LanguageIslandItem[] {
         kind: obj.kind,
         kana: obj.kana.slice(0, 500),
         originalJp: typeof obj.originalJp === 'string' ? obj.originalJp.slice(0, 500) : obj.kana.slice(0, 500),
+        ...((typeof obj.originalJp !== 'string' || obj.originalUnavailable === true) && { originalUnavailable: true }),
         romaji: typeof obj.romaji === 'string' ? obj.romaji.slice(0, 800) : '',
         translation: typeof obj.translation === 'string' ? obj.translation.slice(0, 800) : '',
         ...islandLanguages(obj.lang, obj.translationLang),
@@ -705,14 +672,3 @@ export function validateMangaSeriesInput(input: {
     },
   };
 }
-
-/** The chosen fonts have Japanese letters only. Other languages get the fonts of the device, which knows them all. */
-export function getFontCssFamily(fontId: FontFamilyId, language: string = JAPANESE): string {
-  const id = language === JAPANESE ? fontId : 'system-sans';
-  const match = FONT_OPTIONS.find((f) => f.id === id);
-  return match ? match.cssFamily : FONT_OPTIONS[0].cssFamily;
-}
-
-/** Space between letters, except where it would pull the letters of a word apart. */
-export const letterSpacingFor = (settings: Pick<ReaderSettings, 'letterSpacing'>, language: string): string =>
-  lettersJoin(language) ? 'normal' : LETTER_SPACING_VALUES[settings.letterSpacing];

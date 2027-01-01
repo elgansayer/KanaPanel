@@ -391,7 +391,7 @@
  "Clear collection filter": "Share tace rukunin tarin",
  "No comics found.": "Ba a sami kwamiks ba.",
  "Next": "Na gaba",
- "Free comics": "Kwamiks na kyauta",
+ "KanaPanel comics": "Kwamiks na KanaPanel",
  "Hide translation": "Ɓoye fassara",
  "Reveal translation": "Nuna fassara",
  "Loading translation": "Ana loda fassara",
@@ -910,7 +910,7 @@
  "Recording…": "Ana ɗaukar sauti…",
  "Waiting for microphone permission…": "Ana jiran izinin makirufo…",
  "Your recorded pronunciation": "Furucin da ka ɗauka",
- "Check my pronunciation": "Duba furucina",
+ "Microphone recording is unavailable here.": "Ba a iya yin rikodin sauti da makirufo a nan.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Kwatanta muryarka da misalin. Saurari inda sautin yake sauka.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Kwatanta muryarka da misalin. Saurari yadda sautin yake canzawa a kowane gaɓar kalma.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Kwatanta muryarka da misalin. Saurari gaɓoɓin kalma da aka fi nanatawa.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Kyanwar a Ranar Iska",
  "Momo’s Day": "Yinin Momo",
  "Camping on the Mountain": "Yin sansani a kan dutse",
- "Momo at the Café": "Momo a gidan sha"
+ "Momo at the Café": "Momo a gidan sha",
+ "Reduce motion": "Rage motsi"
 }

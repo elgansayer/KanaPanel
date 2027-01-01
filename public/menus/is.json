@@ -391,7 +391,7 @@
  "Clear collection filter": "Hreinsa safnasíu",
  "No comics found.": "Engar myndasögur fundust.",
  "Next": "Næsta",
- "Free comics": "Ókeypis myndasögur",
+ "KanaPanel comics": "Myndasögur frá KanaPanel",
  "Hide translation": "Fela þýðingu",
  "Reveal translation": "Sýna þýðingu",
  "Loading translation": "Hleður þýðingu",
@@ -910,7 +910,7 @@
  "Recording…": "Tekur upp…",
  "Waiting for microphone permission…": "Bíður eftir leyfi fyrir hljóðnema…",
  "Your recorded pronunciation": "Hljóðritaður framburður þinn",
- "Check my pronunciation": "Athuga framburð",
+ "Microphone recording is unavailable here.": "Hér er ekki hægt að taka upp hljóð með hljóðnema.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Berðu upptökuna saman við dæmið. Hlustaðu hvar tónhæðin lækkar.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Berðu upptökuna saman við dæmið. Hlustaðu á hvernig tónhæðin breytist á hverju atkvæði.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Berðu upptökuna saman við dæmið. Hlustaðu hvaða atkvæði eru áberandi.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Kötturinn í rokinu",
  "Momo’s Day": "Dagur í lífi Momo",
  "Camping on the Mountain": "Tjaldferð á fjallinu",
- "Momo at the Café": "Momo á kaffihúsinu"
+ "Momo at the Café": "Momo á kaffihúsinu",
+ "Reduce motion": "Draga úr hreyfingu"
 }

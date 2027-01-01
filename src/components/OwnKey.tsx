@@ -3,7 +3,7 @@ import { isKeyShape, saveOwnKey, useOwnKey } from '../utils/ownKeys';
 import { SERVICES, type KeyId } from '../utils/services';
 import { t } from '../i18n/messages';
 import { rich } from '../i18n/rich';
-import { Button } from '../ui/components';
+import { Button, TextField } from '../ui/components';
 
 /** Adds or removes the reader's own key for one company. Comics, voices and translations share it. */
 export const OwnKey: React.FC<{ id: Exclude<KeyId, 'server'>; disabled?: boolean }> = ({ id, disabled }) => {
@@ -15,7 +15,7 @@ export const OwnKey: React.FC<{ id: Exclude<KeyId, 'server'>; disabled?: boolean
 
   if (ownKey) {
     return (
-      <button
+      <Button variant="unstyled"
         type="button"
         data-testid="own-key-remove"
         disabled={disabled}
@@ -24,7 +24,7 @@ export const OwnKey: React.FC<{ id: Exclude<KeyId, 'server'>; disabled?: boolean
         style={{ borderColor: 'var(--reader-text-muted)', backgroundColor: 'var(--reader-bg)' }}
       >
         {t('Remove my {company} key', { company: label })}
-      </button>
+      </Button>
     );
   }
 
@@ -47,7 +47,7 @@ export const OwnKey: React.FC<{ id: Exclude<KeyId, 'server'>; disabled?: boolean
         {t('{company} API key', { company: id === 'gemini' ? 'Gemini' : label })}
       </label>
       <div className="flex flex-wrap gap-2">
-        <input
+        <TextField
           id={inputId}
           type="password"
           autoComplete="off"

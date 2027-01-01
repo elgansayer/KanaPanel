@@ -391,7 +391,7 @@
  "Clear collection filter": "খোমরোল ফিল্টর্ ক্লিয়র তৌবা",
  "No comics found.": "কমিক অমত্তা ফংদে।",
  "Next": "মথং",
- "Free comics": "ফ্রি কমিকশিং",
+ "KanaPanel comics": "KanaPanel গী কমিকশিং",
  "Hide translation": "হন্দোকপা লোৎশিল্লু",
  "Reveal translation": "হন্দোকপা উহল্লু",
  "Loading translation": "হন্দোকপা পুথোক্লি",
@@ -910,7 +910,7 @@
  "Recording…": "রেকোর্দিং তৌরি…",
  "Waiting for microphone permission…": "মাইক্রোফোনগী অয়াবা ঙাইরি…",
  "Your recorded pronunciation": "নহাক্কী রেকোর্দিং তৌরবা খোন্থোক",
- "Check my pronunciation": "ঐগী খোন্থোক য়েংশিনবা",
+ "Microphone recording is unavailable here.": "ꯃꯐꯝ ꯑꯁꯤꯗ ꯃꯥꯏꯀ꯭ꯔꯣꯐꯣꯟꯅ ꯈꯣꯟꯖꯦꯜ ꯔꯦꯀꯣꯔ꯭ꯗ ꯇꯧꯕ ꯉꯝꯂꯣꯏ꯫",
  "Compare your recording with the example. Listen for where the pitch drops.": "নহাক্কী রেকোর্দিং অসিবু খুদম অদুকা য়েংনৌ। খোন্থোক কদায়দা তাথরবগে হায়বা তারগা য়েংউ।",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "নহাক্কী রেকোর্দিং অসিবু খুদম অদুকা য়েংনৌ। ৱাহৈগী মশক খুদিংদা খোন্থোক করম্না হোংলিবগে হায়বা তারগা য়েংউ।",
  "Compare your recording with the example. Listen for which syllables stand out.": "নহাক্কী রেকোর্দিং অসিবু খুদম অদুকা য়েংনৌ। করম্বা ৱাহৈগী মশকনা তোপ-তোপ্না তাথরিবগে হায়বা তারগা য়েংউ।",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "নুংশিৎ শিৎপা নুমিৎ অমদা হৌদোং",
  "Momo’s Day": "মোমোগী নুমিৎ",
  "Camping on the Mountain": "চীংদা তেম্বু শাদুনা লৈবা",
- "Momo at the Café": "মোমোনা কফি শপদা লৈরি"
+ "Momo at the Café": "মোমোনা কফি শপদা লৈরি",
+ "Reduce motion": "চৎপা হন্থহনবা"
 }

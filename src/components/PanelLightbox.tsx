@@ -4,14 +4,16 @@ import { RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { PanelData, ReaderSettings } from '../types/reader';
 import { ComicImage } from './ComicImage';
 import { useStudyImageUrl } from './OfflineStudy';
-import { ComicLineAids, dialogueWords } from './ComicLine';
+import { ComicLineAids } from './ComicLine';
+import { dialogueWords } from './dialogueWords';
 import { shownLine } from '../utils/comicLine';
-import { textDirection } from '../utils/languages';
 import { fitPanel, type Size } from '../utils/panelFit';
-import { getFontCssFamily, MAX_ZOOM, MIN_ZOOM } from '../utils/readerState';
+import { MAX_ZOOM, MIN_ZOOM } from '../utils/readerState';
 import { usePinch } from '../utils/usePinch';
 import { useWindow } from './Sheet';
-import { pictureText, t } from '../i18n/messages';
+import { menuLanguage, pictureText, t } from '../i18n/messages';
+import { ReadingText } from './ReadingText';
+import { Button, IconButton } from '../ui/components';
 
 interface PanelLightboxProps {
   panel: PanelData;
@@ -108,21 +110,21 @@ export const PanelLightbox: React.FC<PanelLightboxProps> = ({ panel, panelNumber
       }
     >
       <div className="flex items-center gap-2 px-3 py-2 border-b border-neutral-700 shrink-0">
-        <button type="button" onClick={() => zoomTo(zoom - ZOOM_STEP)} disabled={zoom <= MIN_ZOOM} aria-label={t('Zoom out')} className={button}>
+        <IconButton variant="unstyled" type="button" onClick={() => zoomTo(zoom - ZOOM_STEP)} disabled={zoom <= MIN_ZOOM} aria-label={t('Zoom out')} className={button}>
           <ZoomOut className="w-5 h-5" aria-hidden="true" />
-        </button>
+        </IconButton>
         <span data-testid="lightbox-zoom-level" className="text-center text-base font-bold tabular-nums">
           {Math.round(zoom * 100)}%
         </span>
-        <button type="button" onClick={() => zoomTo(zoom + ZOOM_STEP)} disabled={zoom >= MAX_ZOOM} aria-label={t('Zoom in')} className={button}>
+        <IconButton variant="unstyled" type="button" onClick={() => zoomTo(zoom + ZOOM_STEP)} disabled={zoom >= MAX_ZOOM} aria-label={t('Zoom in')} className={button}>
           <ZoomIn className="w-5 h-5" aria-hidden="true" />
-        </button>
-        <button type="button" onClick={() => zoomTo(1)} aria-label={t('Whole picture')} className={button}>
+        </IconButton>
+        <IconButton variant="unstyled" type="button" onClick={() => zoomTo(1)} aria-label={t('Whole picture')} className={button}>
           <RotateCcw className="w-5 h-5" aria-hidden="true" />
-        </button>
-        <button ref={closeRef} type="button" onClick={onClose} aria-label={t('Close')} className={`${button} ms-auto bg-white text-black`}>
+        </IconButton>
+        <IconButton variant="unstyled" ref={closeRef} type="button" onClick={onClose} aria-label={t('Close')} className={`${button} ms-auto bg-white text-black`}>
           <X className="w-6 h-6" aria-hidden="true" />
-        </button>
+        </IconButton>
       </div>
 
       <div
@@ -154,30 +156,29 @@ export const PanelLightbox: React.FC<PanelLightboxProps> = ({ panel, panelNumber
 
       {panel.dialogues.length > 0 && (
         <div className="border-t border-neutral-700 px-4 py-2 shrink-0 max-h-[34dvh] overflow-y-auto">
-          <button
+          <Button variant="unstyled"
             type="button"
             aria-expanded={showText}
             onClick={() => setShowText((v) => !v)}
             className="min-h-[48px] px-4 rounded-xl border border-neutral-400 text-base font-bold"
           >
             {t('Text')}
-          </button>
+          </Button>
           {showText && (
             <div className="pt-2 space-y-2">
               {panel.dialogues.map((d, idx) => {
                 const { words, lang } = shownLine(d, settings);
                 return (
                   <div key={idx} data-theme="yellow-black">
-                    <p lang={lang} dir={textDirection(lang)} className="reader-dialogue text-lg sm:text-xl leading-relaxed"
-                      style={{ color: 'var(--reader-text)', fontFamily: getFontCssFamily(settings.fontFamily, lang), fontWeight: settings.fontWeight }}>
-                      {settings.showSpeakerLabels && d.speaker_id ? `${t(d.speaker_id)}: ` : ''}
+                    <ReadingText lang={lang} directionText={words.map((word) => word.text).join('')} settings={settings}>
+                      {settings.showSpeakerLabels && d.speaker_id && <><bdi lang={menuLanguage()}>{t(d.speaker_id)}</bdi>{': '}</>}
                       {dialogueWords(words, settings, lang).map(({ content, style, spaceAfter }, i) => (
                         <React.Fragment key={i}>
                           <span style={style}>{content}</span>
                           {spaceAfter ? ' ' : ''}
                         </React.Fragment>
                       ))}
-                    </p>
+                    </ReadingText>
                     <ComicLineAids line={d} lang={lang} settings={settings} testId={`lightbox-dialogue-${idx}`} />
                   </div>
                 );

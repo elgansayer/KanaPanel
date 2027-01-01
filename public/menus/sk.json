@@ -402,7 +402,7 @@
  "Clear collection filter": "Zrušiť filter zbierok",
  "No comics found.": "Nenašli sa žiadne komiksy.",
  "Next": "Ďalej",
- "Free comics": "Bezplatné komiksy",
+ "KanaPanel comics": "Komiksy od KanaPanel",
  "Hide translation": "Skryť preklad",
  "Reveal translation": "Zobraziť preklad",
  "Loading translation": "Načítava sa preklad",
@@ -927,7 +927,7 @@
  "Recording…": "Nahráva sa…",
  "Waiting for microphone permission…": "Čaká sa na povolenie mikrofónu…",
  "Your recorded pronunciation": "Vaša nahraná výslovnosť",
- "Check my pronunciation": "Skontrolovať moju výslovnosť",
+ "Microphone recording is unavailable here.": "Tu nie je možné nahrávať zvuk mikrofónom.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Porovnajte svoju nahrávku s ukážkou. Počúvajte, kde tón klesá.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Porovnajte svoju nahrávku s ukážkou. Počúvajte, ako sa tón mení na každej slabike.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Porovnajte svoju nahrávku s ukážkou. Počúvajte, ktoré slabiky sú najvýraznejšie.",
@@ -1498,5 +1498,6 @@
  "The Cat on a Windy Day": "Mačka vo veternom dni",
  "Momo’s Day": "Momin deň",
  "Camping on the Mountain": "Stanovanie na hore",
- "Momo at the Café": "Momo v kaviarni"
+ "Momo at the Café": "Momo v kaviarni",
+ "Reduce motion": "Obmedziť pohyb"
 }

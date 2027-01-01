@@ -391,7 +391,7 @@
  "Clear collection filter": "مجموعي فلٽر کي ختم ڪريو",
  "No comics found.": "ڪوبه ڪامڪس نه مليو.",
  "Next": "اڳيون",
- "Free comics": "مفت ڪامڪس",
+ "KanaPanel comics": "KanaPanel جا ڪامڪس",
  "Hide translation": "ترجمو لڪايو",
  "Reveal translation": "ترجمو ڏيکاريو",
  "Loading translation": "ترجمو لوڊ ٿي رهيو آهي",
@@ -910,7 +910,7 @@
  "Recording…": "رڪارڊنگ جاري آهي…",
  "Waiting for microphone permission…": "مائڪروفون جي اجازت جو انتظار آهي…",
  "Your recorded pronunciation": "توهان جو رڪارڊ ٿيل تلفظ",
- "Check my pronunciation": "منهنجو تلفظ چڪاسيو",
+ "Microphone recording is unavailable here.": "هتي مائڪروفون سان آواز رڪارڊ نٿو ڪري سگهجي.",
  "Compare your recording with the example. Listen for where the pitch drops.": "پنهنجي رڪارڊنگ جو مثال سان ڀيٽ ڪريو. ٻڌو ته آواز ڪٿي هيٺ وڃي ٿو.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "پنهنجي رڪارڊنگ جو مثال سان ڀيٽ ڪريو. ٻڌو ته هر اکر تي آواز جو لهجو ڪيئن بدلجي ٿو.",
  "Compare your recording with the example. Listen for which syllables stand out.": "پنهنجي رڪارڊنگ جو مثال سان ڀيٽ ڪريو. ٻڌو ته ڪهڙن اکرن تي وڌيڪ زور آهي.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "هوائن واري ڏينهن تي ٻلي",
  "Momo’s Day": "مومو جو ڏينهن",
  "Camping on the Mountain": "جبل تي ڪئمپنگ",
- "Momo at the Café": "مومو ڪافي هائوس تي"
+ "Momo at the Café": "مومو ڪافي هائوس تي",
+ "Reduce motion": "حرڪت گھٽايو"
 }

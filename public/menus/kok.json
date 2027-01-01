@@ -391,7 +391,7 @@
  "Clear collection filter": "संग्रह फिल्टर काढा",
  "No comics found.": "कॉमिक्स मेळूंक नात.",
  "Next": "फुडलें",
- "Free comics": "मुफत कॉमिक्स",
+ "KanaPanel comics": "KanaPanel चे कॉमिक्स",
  "Hide translation": "भाशांतर लिपय",
  "Reveal translation": "भाशांतर दाखय",
  "Loading translation": "भाशांतर लोड जाता",
@@ -910,7 +910,7 @@
  "Recording…": "रेकॉर्डिंग चालू आसा…",
  "Waiting for microphone permission…": "मायक्रोफोनाची परवानगी मेळपाची वाट पळयता…",
  "Your recorded pronunciation": "तुमचें रेकॉर्ड केल्लें उचारण",
- "Check my pronunciation": "म्हजें उचारण तपासात",
+ "Microphone recording is unavailable here.": "हांगा मायक्रोफोनान आवाज रेकॉर्ड करपाक मेळना.",
  "Compare your recording with the example. Listen for where the pitch drops.": "तुमच्या रेकॉर्डिंगाची उदाहरणा कडेन तुलना करात. आवाजाचो सूर खंय देंवता तें आयकात.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "तुमच्या रेकॉर्डिंगाची उदाहरणा कडेन तुलना करात. दरेक अक्षराचेर आवाजाचो सूर कसो बदलता तें आयकात.",
  "Compare your recording with the example. Listen for which syllables stand out.": "तुमच्या रेकॉर्डिंगाची उदाहरणा कडेन तुलना करात. खंयच्या अक्षरांचेर चड भर आसा तें आयकात.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "वाऱ्याच्या दिसा माजर",
  "Momo’s Day": "मोमोचो दीस",
  "Camping on the Mountain": "पर्वताचेर कॅम्पिंग",
- "Momo at the Café": "मोमो कॅफेत"
+ "Momo at the Café": "मोमो कॅफेत",
+ "Reduce motion": "हालचाल उणी करात"
 }

@@ -391,7 +391,7 @@
  "Clear collection filter": "தொகுப்பு வடிப்பானை நீக்கு",
  "No comics found.": "சித்திரக்கதைகள் எதுவும் கிடைக்கவில்லை.",
  "Next": "அடுத்து",
- "Free comics": "இலவசச் சித்திரக்கதைகள்",
+ "KanaPanel comics": "KanaPanel சித்திரக்கதைகள்",
  "Hide translation": "மொழிபெயர்ப்பை மறை",
  "Reveal translation": "மொழிபெயர்ப்பைக் காட்டு",
  "Loading translation": "மொழிபெயர்ப்பு ஏற்றப்படுகிறது",
@@ -910,7 +910,7 @@
  "Recording…": "பதிவாகிறது…",
  "Waiting for microphone permission…": "ஒலிவாங்கி அனுமதிக்காகக் காத்திருக்கிறது…",
  "Your recorded pronunciation": "நீங்கள் பதிவுசெய்த உச்சரிப்பு",
- "Check my pronunciation": "என் உச்சரிப்பைச் சரிபார்",
+ "Microphone recording is unavailable here.": "இங்கு மைக்ரோஃபோன் மூலம் ஒலியைப் பதிவு செய்ய முடியாது.",
  "Compare your recording with the example. Listen for where the pitch drops.": "உங்கள் பதிவை மாதிரியுடன் ஒப்பிடுங்கள். குரலின் ஏற்ற இறக்கம் எங்கு குறைகிறது என்பதைக் கவனியுங்கள்.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "உங்கள் பதிவை மாதிரியுடன் ஒப்பிடுங்கள். ஒவ்வொரு அசையிலும் குரலின் ஏற்ற இறக்கம் எவ்வாறு மாறுகிறது என்பதைக் கவனியுங்கள்.",
  "Compare your recording with the example. Listen for which syllables stand out.": "உங்கள் பதிவை மாதிரியுடன் ஒப்பிடுங்கள். எந்த அசைகள் அழுத்தி ஒலிக்கப்படுகின்றன என்பதைக் கவனியுங்கள்.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "காற்று வீசும் நாளில் பூனை",
  "Momo’s Day": "மோமோவின் ஒரு நாள்",
  "Camping on the Mountain": "மலையில் கூடார முகாம்",
- "Momo at the Café": "மோமோ காபி கடை"
+ "Momo at the Café": "மோமோ காபி கடை",
+ "Reduce motion": "இயக்கத்தைக் குறை"
 }

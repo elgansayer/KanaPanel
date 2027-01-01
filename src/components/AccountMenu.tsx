@@ -4,6 +4,7 @@ import { GitBranch, LogOut, ShieldAlert, Terminal, UserRound } from 'lucide-reac
 import { STORE_BUILD } from '../native/storeBuild';
 import { Sheet } from './Sheet';
 import { t } from '../i18n/messages';
+import { Button } from '../ui/components';
 
 interface AccountMenuProps {
   user: User;
@@ -45,22 +46,22 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({ user, onOpenAccount, o
         {t('Your place, favourites, saved words and settings are kept in your account.')}
       </p>
       <div className="-mx-1">
-        <button type="button" data-testid="open-account" onClick={pick(onOpenAccount)} className={row}>
+        <Button variant="unstyled" type="button" data-testid="open-account" onClick={pick(onOpenAccount)} className={row}>
           <UserRound className="w-5 h-5 shrink-0" aria-hidden="true" />
           {t('Account and privacy')}
-        </button>
+        </Button>
         {onOpenAdmin && (
-          <button type="button" lang="en" data-testid="open-admin" onClick={pick(onOpenAdmin)} className={row}>
+          <Button variant="unstyled" type="button" lang="en" data-testid="open-admin" onClick={pick(onOpenAdmin)} className={row}>
             <ShieldAlert className="w-5 h-5 shrink-0" aria-hidden="true" />
             Administration
-          </button>
+          </Button>
         )}
         {!STORE_BUILD && (
           <>
-            <button type="button" data-testid="open-pipeline-guide" onClick={pick(onOpenPipelineGuide)} className={row}>
+            <Button variant="unstyled" type="button" data-testid="open-pipeline-guide" onClick={pick(onOpenPipelineGuide)} className={row}>
               <Terminal className="w-5 h-5 shrink-0" aria-hidden="true" />
               {t('Make comics on a computer')}
-            </button>
+            </Button>
             <a href="https://github.com/elgansayer/KanaPanel" target="_blank" rel="noopener noreferrer" className={row}>
               <GitBranch className="w-5 h-5 shrink-0" aria-hidden="true" />
               {t('Source code on GitHub')}
@@ -69,10 +70,10 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({ user, onOpenAccount, o
         )}
       </div>
       <div className="-mx-1 pt-3 border-t" style={{ borderColor: 'var(--reader-border)' }}>
-        <button type="button" onClick={pick(onSignOut)} className={row}>
+        <Button variant="unstyled" type="button" onClick={pick(onSignOut)} className={row}>
           <LogOut className="w-5 h-5 shrink-0" aria-hidden="true" />
           {t('Sign out')}
-        </button>
+        </Button>
       </div>
     </Sheet>
   );

@@ -391,7 +391,7 @@
  "Clear collection filter": "එකතු පෙරහන ඉවත් කරන්න",
  "No comics found.": "චිත්‍රකථා කිසිවක් හමු නොවීය.",
  "Next": "ඊළඟ",
- "Free comics": "නොමිලේ චිත්‍රකථා",
+ "KanaPanel comics": "KanaPanel චිත්‍රකථා",
  "Hide translation": "පරිවර්තනය සඟවන්න",
  "Reveal translation": "පරිවර්තනය පෙන්වන්න",
  "Loading translation": "පරිවර්තනය පූරණය වෙමින් පවතී",
@@ -910,7 +910,7 @@
  "Recording…": "පටිගත වෙමින් පවතී…",
  "Waiting for microphone permission…": "මයික්‍රෆෝන අවසරය ලැබෙන තෙක් රැඳී සිටියි…",
  "Your recorded pronunciation": "ඔබ පටිගත කළ උච්චාරණය",
- "Check my pronunciation": "මගේ උච්චාරණය පරීක්ෂා කරන්න",
+ "Microphone recording is unavailable here.": "මෙහි මයික්‍රෆෝනයෙන් හඬ පටිගත කළ නොහැක.",
  "Compare your recording with the example. Listen for where the pitch drops.": "ඔබගේ පටිගත කිරීම උදාහරණය සමඟ සසඳන්න. තාරතාව පහත වැටෙන තැන්වලට සවන් දෙන්න.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "ඔබගේ පටිගත කිරීම උදාහරණය සමඟ සසඳන්න. එක් එක් මාත්‍රාවේ තාරතාව වෙනස් වන ආකාරයට සවන් දෙන්න.",
  "Compare your recording with the example. Listen for which syllables stand out.": "ඔබගේ පටිගත කිරීම උදාහරණය සමඟ සසඳන්න. වඩාත් මතු වී ඇසෙන මාත්‍රා මොනවාදැයි සවන් දෙන්න.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "සුළං සහිත දිනක බළලා",
  "Momo’s Day": "මෝමෝගේ දිනය",
  "Camping on the Mountain": "කන්ද උඩ කඳවුරු බැඳීම",
- "Momo at the Café": "මෝමෝ කැෆේයේ"
+ "Momo at the Café": "මෝමෝ කැෆේයේ",
+ "Reduce motion": "චලනය අඩු කරන්න"
 }

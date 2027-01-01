@@ -391,7 +391,7 @@
  "Clear collection filter": "Cima isihluzi seengqokelela",
  "No comics found.": "Akukho khomiki ifunyenweyo.",
  "Next": "Okulandelayo",
- "Free comics": "Iikhomiki zasimahla",
+ "KanaPanel comics": "Iikhomiki ze-KanaPanel",
  "Hide translation": "Fihla inguqulelo",
  "Reveal translation": "Bonisa inguqulelo",
  "Loading translation": "Kulayishwa inguqulelo",
@@ -910,7 +910,7 @@
  "Recording…": "Kuyarekhodwa…",
  "Waiting for microphone permission…": "Kulindwe imvume yombhobho…",
  "Your recorded pronunciation": "Ushicilelo lwendlela obiza ngayo",
- "Check my pronunciation": "Khangela indlela endibiza ngayo",
+ "Microphone recording is unavailable here.": "Awunakurekhoda isandi ngombhobho apha.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Thelekisa ushicilelo lwakho nomzekelo. Mamela apho ithoni ihla khona.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Thelekisa ushicilelo lwakho nomzekelo. Mamela indlela ithoni ehamba ngayo kwisilayibhile nganye.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Thelekisa ushicilelo lwakho nomzekelo. Mamela ukuba zeziphi izilayibhile eziphakamileyo.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Ikati Ngosuku Lomoya",
  "Momo’s Day": "Usuku lukaMomo",
  "Camping on the Mountain": "Ukukhempa Entabeni",
- "Momo at the Café": "UMomo kwiKhefi"
+ "Momo at the Café": "UMomo kwiKhefi",
+ "Reduce motion": "Nciphisa intshukumo"
 }

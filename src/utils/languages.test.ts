@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cleanLanguage, isReadersLanguage, lettersJoin, menusFor, readerLanguages, savedLanguage, speechLocale, textDirection, titleLanguage, usesLatinLetters } from './languages';
+import { cleanLanguage, isReadersLanguage, lettersJoin, menusFor, readerLanguages, readingDirection, savedLanguage, speechLocale, textDirection, titleLanguage, usesLatinLetters } from './languages';
 import { languageLabel } from '../i18n/languageNames';
 
 test('cleanLanguage keeps the language and drops the country, except for the two ways to write Chinese', () => {
@@ -79,4 +79,14 @@ test('a saved comic keeps "not known", which is not the same as an old comic wit
   assert.equal(savedLanguage(undefined), undefined);
   assert.equal(savedLanguage('th'), 'th');
   assert.equal(savedLanguage('nonsense!'), undefined);
+});
+
+test('the reading direction follows text from another script and keeps the locale for neutral text', () => {
+  assert.equal(readingDirection('ar', 'KP-42 صَبَاحٌ'), 'auto');
+  assert.equal(readingDirection('ar', '«صَبَاحٌ KP-42»'), 'rtl');
+  assert.equal(readingDirection('ar', '١٢…'), 'rtl');
+  assert.equal(readingDirection('en', '12…'), 'ltr');
+  assert.equal(readingDirection('ar-Latn', 'ṣabāḥun'), 'ltr');
+  assert.equal(readingDirection('en', 'صَبَاحٌ'), 'auto');
+  assert.equal(readingDirection('und', '𐎠'), 'auto');
 });

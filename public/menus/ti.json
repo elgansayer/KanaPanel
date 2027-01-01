@@ -391,7 +391,7 @@
  "Clear collection filter": "መጽረዪ ስብስባት ኣጽሪ",
  "No comics found.": "ዝተረኽበ ኮሚክ የለን።",
  "Next": "ቀጻሊ",
- "Free comics": "ነጻ ኮሚክታት",
+ "KanaPanel comics": "ኮሚክታት KanaPanel",
  "Hide translation": "ትርጉም ሕባእ",
  "Reveal translation": "ትርጉም ኣርኢ",
  "Loading translation": "ትርጉም ይጽዕን ኣሎ",
@@ -910,7 +910,7 @@
  "Recording…": "ይቕዳሕ ኣሎ…",
  "Waiting for microphone permission…": "ፍቓድ ማይክሮፎን ይጽበ ኣሎ…",
  "Your recorded pronunciation": "እተቐድሐ ኣደማምጻኻ",
- "Check my pronunciation": "ኣደማምጻይ መርምር",
+ "Microphone recording is unavailable here.": "ኣብዚ ብማይክሮፎን ድምጺ ምቕራጽ ኣይከኣልን።",
  "Compare your recording with the example. Listen for where the pitch drops.": "ቅዳሕካ ምስቲ ኣብነት ኣረኣእዮ። ቃና ድምጺ ኣበይ ከም ዝወርድ ኣድምጽ።",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "ቅዳሕካ ምስቲ ኣብነት ኣረኣእዮ። ኣብ ነፍሲ ወከፍ ድምጺ ቃና ብኸመይ ከም ዝቀያየር ኣድምጽ።",
  "Compare your recording with the example. Listen for which syllables stand out.": "ቅዳሕካ ምስቲ ኣብነት ኣረኣእዮ። ኣየኖት ድምጽታት ጎሊሖም ከም ዝወጹ ኣድምጽ።",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "እታ ድሙ ኣብ ንፋስ ዘለዎ መዓልቲ",
  "Momo’s Day": "መዓልቲ ሞሞ",
  "Camping on the Mountain": "ኣብ ከረን ምዕሳከር",
- "Momo at the Café": "ሞሞ ኣብ ማእከል ቡን"
+ "Momo at the Café": "ሞሞ ኣብ ማእከል ቡን",
+ "Reduce motion": "ምንቅስቓስ ኣንክይ"
 }

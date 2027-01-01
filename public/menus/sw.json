@@ -391,7 +391,7 @@
  "Clear collection filter": "Futa kichujio cha mkusanyiko",
  "No comics found.": "Hakuna vichekesho vilivyopatikana.",
  "Next": "Inayofuata",
- "Free comics": "Vichekesho vya bure",
+ "KanaPanel comics": "Vichekesho vya KanaPanel",
  "Hide translation": "Ficha tafsiri",
  "Reveal translation": "Onyesha tafsiri",
  "Loading translation": "Inapakia tafsiri",
@@ -910,7 +910,7 @@
  "Recording…": "Inarekodi…",
  "Waiting for microphone permission…": "Inasubiri ruhusa ya maikrofoni…",
  "Your recorded pronunciation": "Matamshi yako yaliyorekodiwa",
- "Check my pronunciation": "Kagua matamshi yangu",
+ "Microphone recording is unavailable here.": "Huwezi kurekodi sauti kwa maikrofoni hapa.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Linganisha rekodi yako na mfano. Sikiliza mahali kiwango cha sauti kinaposhuka.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Linganisha rekodi yako na mfano. Sikiliza jinsi kiwango cha sauti kinavyobadilika kwenye kila silabi.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Linganisha rekodi yako na mfano. Sikiliza silabi zipi zinazosisitizwa.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Paka Katika Siku ya Upepo",
  "Momo’s Day": "Siku ya Momo",
  "Camping on the Mountain": "Kupiga Kambi Mlimani",
- "Momo at the Café": "Momo katika Kafe"
+ "Momo at the Café": "Momo katika Kafe",
+ "Reduce motion": "Punguza mwendo"
 }

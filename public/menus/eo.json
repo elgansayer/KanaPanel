@@ -391,7 +391,7 @@
  "Clear collection filter": "Forigi filtrilon de kolektoj",
  "No comics found.": "Neniu bildstrio trovita.",
  "Next": "Sekva",
- "Free comics": "Senpagaj bildstrioj",
+ "KanaPanel comics": "Bildstrioj de KanaPanel",
  "Hide translation": "Kaŝi tradukon",
  "Reveal translation": "Montri tradukon",
  "Loading translation": "Ŝarĝas tradukon",
@@ -910,7 +910,7 @@
  "Recording…": "Registrado…",
  "Waiting for microphone permission…": "Atendas permeson por mikrofono…",
  "Your recorded pronunciation": "Via registrita prononco",
- "Check my pronunciation": "Kontroli mian prononcon",
+ "Microphone recording is unavailable here.": "Ĉi tie ne eblas registri sonon per mikrofono.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Komparu vian registraĵon kun la ekzemplo. Aŭskultu, kie la tonalto falas.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Komparu vian registraĵon kun la ekzemplo. Aŭskultu, kiel la tonalto ŝanĝiĝas en ĉiu silabo.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Komparu vian registraĵon kun la ekzemplo. Aŭskultu, kiuj silaboj elstaras.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "La kato en venta tago",
  "Momo’s Day": "La tago de Momo",
  "Camping on the Mountain": "Tendumi sur la monto",
- "Momo at the Café": "Momo ĉe la kafo"
+ "Momo at the Café": "Momo ĉe la kafo",
+ "Reduce motion": "Redukti movadon"
 }

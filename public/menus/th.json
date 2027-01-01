@@ -385,7 +385,7 @@
  "Clear collection filter": "ล้างตัวกรองคอลเลกชัน",
  "No comics found.": "ไม่พบการ์ตูน",
  "Next": "ถัดไป",
- "Free comics": "การ์ตูนฟรี",
+ "KanaPanel comics": "การ์ตูนของ KanaPanel",
  "Hide translation": "ซ่อนคำแปล",
  "Reveal translation": "แสดงคำแปล",
  "Loading translation": "กำลังโหลดคำแปล",
@@ -899,7 +899,7 @@
  "Recording…": "กำลังบันทึกเสียง…",
  "Waiting for microphone permission…": "กำลังรอการอนุญาตใช้ไมโครโฟน…",
  "Your recorded pronunciation": "เสียงที่คุณบันทึก",
- "Check my pronunciation": "ตรวจการออกเสียงของฉัน",
+ "Microphone recording is unavailable here.": "ไม่สามารถบันทึกเสียงด้วยไมโครโฟนได้ที่นี่",
  "Compare your recording with the example. Listen for where the pitch drops.": "เปรียบเทียบเสียงที่คุณบันทึกกับตัวอย่าง ฟังจุดที่ระดับเสียงต่ำลง",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "เปรียบเทียบเสียงที่คุณบันทึกกับตัวอย่าง ฟังการเคลื่อนไหวของระดับเสียงในแต่ละพยางค์",
  "Compare your recording with the example. Listen for which syllables stand out.": "เปรียบเทียบเสียงที่คุณบันทึกกับตัวอย่าง ฟังพยางค์ที่เน้นเสียงเด่นชัด",
@@ -1467,5 +1467,13 @@
  "The Cat on a Windy Day": "แมวในวันลมแรง",
  "Momo’s Day": "หนึ่งวันของโมโมะ",
  "Camping on the Mountain": "ตั้งแคมป์บนภูเขา",
- "Momo at the Café": "โมโมะไปคาเฟ่"
+ "Momo at the Café": "โมโมะไปคาเฟ่",
+ "Reduce motion": "ลดการเคลื่อนไหว",
+ "Display size": "ขนาดองค์ประกอบบนหน้าจอ",
+ "What language do you want to learn?": "คุณอยากเรียนภาษาอะไร",
+ "Accent colour": "สีเน้น",
+ "Menu text size": "ขนาดข้อความในเมนู",
+ "Set up KanaPanel": "ตั้งค่า KanaPanel",
+ "Standard": "มาตรฐาน",
+ "Large": "ใหญ่"
 }

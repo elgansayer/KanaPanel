@@ -391,7 +391,7 @@
  "Clear collection filter": "संग्रह फ़िल्टर हटाएं",
  "No comics found.": "कोई कॉमिक नहीं मिली।",
  "Next": "आगे",
- "Free comics": "मुफ़्त कॉमिक्स",
+ "KanaPanel comics": "KanaPanel के कॉमिक्स",
  "Hide translation": "अनुवाद छिपाएं",
  "Reveal translation": "अनुवाद दिखाएं",
  "Loading translation": "अनुवाद लोड हो रहा है",
@@ -910,7 +910,7 @@
  "Recording…": "रिकॉर्ड हो रहा है…",
  "Waiting for microphone permission…": "माइक्रोफ़ोन की अनुमति की प्रतीक्षा है…",
  "Your recorded pronunciation": "आपका रिकॉर्ड किया गया उच्चारण",
- "Check my pronunciation": "अपने उच्चारण की जाँच करें",
+ "Microphone recording is unavailable here.": "यहाँ माइक्रोफ़ोन से आवाज़ रिकॉर्ड नहीं की जा सकती।",
  "Compare your recording with the example. Listen for where the pitch drops.": "अपनी रिकॉर्डिंग की तुलना उदाहरण से करें। ध्यान से सुनें कि सुर (पिच) कहाँ गिरता है।",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "अपनी रिकॉर्डिंग की तुलना उदाहरण से करें। ध्यान से सुनें कि हर अक्षर पर सुर (पिच) कैसे बदलता है।",
  "Compare your recording with the example. Listen for which syllables stand out.": "अपनी रिकॉर्डिंग की तुलना उदाहरण से करें। ध्यान से सुनें कि किन अक्षरों पर ज़ोर है।",
@@ -1479,5 +1479,13 @@
  "The Cat on a Windy Day": "हवा के दिन बिल्ली",
  "Momo’s Day": "मोमो का दिन",
  "Camping on the Mountain": "पहाड़ पर कैंपिंग",
- "Momo at the Café": "कैफ़े में मोमो"
+ "Momo at the Café": "कैफ़े में मोमो",
+ "Reduce motion": "गति कम करें",
+ "Display size": "इंटरफ़ेस का आकार",
+ "What language do you want to learn?": "आप कौन-सी भाषा सीखना चाहते हैं?",
+ "Accent colour": "हाइलाइट का रंग",
+ "Menu text size": "मेनू के टेक्स्ट का आकार",
+ "Set up KanaPanel": "KanaPanel सेट करें",
+ "Standard": "मानक",
+ "Large": "बड़ा"
 }

@@ -391,7 +391,7 @@
  "Clear collection filter": "Fafao ny sivana fanangonana",
  "No comics found.": "Tsy nahitana boky sariitatra.",
  "Next": "Manaraka",
- "Free comics": "Boky sariitatra maimaimpoana",
+ "KanaPanel comics": "Boky sariitatra avy amin’i KanaPanel",
  "Hide translation": "Afeno ny dikan-teny",
  "Reveal translation": "Asehoy ny dikan-teny",
  "Loading translation": "Eo am-pakana ny dikan-teny",
@@ -910,7 +910,7 @@
  "Recording…": "Mandra-peo…",
  "Waiting for microphone permission…": "Miandry fahazoan-dalana hampiasa ny mikrô…",
  "Your recorded pronunciation": "Ny fanononanao voaray",
- "Check my pronunciation": "Hamarino ny fanononako",
+ "Microphone recording is unavailable here.": "Tsy azo raketina amin’ny mikrô eto ny feo.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Ampitahao amin'ny ohatra ny feonao voaray. Henoy ny fidinan'ny feo.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Ampitahao amin'ny ohatra ny feonao voaray. Henoy ny fiovaovan'ny feo isaky ny vaninteny.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Ampitahao amin'ny ohatra ny feonao voaray. Henoy ireo vaninteny mivoaka mazava kokoa.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Ilay saka amin'ny andro misy rivotra",
  "Momo’s Day": "Ny andron'i Momo",
  "Camping on the Mountain": "Miantoby eny An-tendrombohitra",
- "Momo at the Café": "Momo tao amin'ny kaominina"
+ "Momo at the Café": "Momo tao amin'ny kaominina",
+ "Reduce motion": "Ahena ny fihetsehana"
 }

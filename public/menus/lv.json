@@ -397,7 +397,7 @@
  "Clear collection filter": "Notīrīt kolekciju filtru",
  "No comics found.": "Komiksi nav atrasti.",
  "Next": "Tālāk",
- "Free comics": "Bezmaksas komiksi",
+ "KanaPanel comics": "KanaPanel komiksi",
  "Hide translation": "Paslēpt tulkojumu",
  "Reveal translation": "Rādīt tulkojumu",
  "Loading translation": "Ielādē tulkojumu",
@@ -921,7 +921,7 @@
  "Recording…": "Ieraksta…",
  "Waiting for microphone permission…": "Gaida mikrofona atļauju…",
  "Your recorded pronunciation": "Jūsu izrunas ieraksts",
- "Check my pronunciation": "Pārbaudīt manu izrunu",
+ "Microphone recording is unavailable here.": "Šeit nevar ierakstīt skaņu ar mikrofonu.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Salīdziniet savu ierakstu ar paraugu. Ieklausieties, kur balss tonis pazeminās.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Salīdziniet savu ierakstu ar paraugu. Ieklausieties toņa maiņā katrā zilbē.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Salīdziniet savu ierakstu ar paraugu. Ieklausieties, kuras zilbes tiek uzsvērtas.",
@@ -1491,5 +1491,6 @@
  "The Cat on a Windy Day": "Kaķis vējainā dienā",
  "Momo’s Day": "Momo diena",
  "Camping on the Mountain": "Kempings kalnos",
- "Momo at the Café": "Momo kafejnīcā"
+ "Momo at the Café": "Momo kafejnīcā",
+ "Reduce motion": "Samazināt kustību"
 }

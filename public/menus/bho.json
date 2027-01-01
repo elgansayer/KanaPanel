@@ -391,7 +391,7 @@
  "Clear collection filter": "संग्रह फिल्टर हटाईं",
  "No comics found.": "कवनो कॉमिक्स ना मिलल।",
  "Next": "अगिला",
- "Free comics": "मुफ्त कॉमिक्स",
+ "KanaPanel comics": "KanaPanel के कॉमिक्स",
  "Hide translation": "अनुवाद छिपाईं",
  "Reveal translation": "अनुवाद देखाईं",
  "Loading translation": "अनुवाद लोड हो रहल बा",
@@ -910,7 +910,7 @@
  "Recording…": "रिकॉर्डिंग हो रहल बा…",
  "Waiting for microphone permission…": "माइक्रोफोन के अनुमति के इंतजार बा…",
  "Your recorded pronunciation": "रउआँ के रिकॉर्ड कइल उच्चारण",
- "Check my pronunciation": "अपन उच्चारण जाँचीं",
+ "Microphone recording is unavailable here.": "इहाँ माइक्रोफोन से आवाज रिकॉर्ड नइखे हो सकत।",
  "Compare your recording with the example. Listen for where the pitch drops.": "अपन रिकॉर्डिंग के उदाहरण से मिलाईं। सुनीं कि सुर कहाँ नीचे गिर रहल बा।",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "अपन रिकॉर्डिंग के उदाहरण से मिलाईं। सुनीं कि हर अक्षर पर सुर कइसे बदल रहल बा।",
  "Compare your recording with the example. Listen for which syllables stand out.": "अपन रिकॉर्डिंग के उदाहरण से मिलाईं। सुनीं कि कवना अक्षर पर जादे जोर बा।",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "हवा वाला दिन में बिलार",
  "Momo’s Day": "मोमो के दिन",
  "Camping on the Mountain": "पहाड़ पर कैंपिंग",
- "Momo at the Café": "मोमो कैफे में"
+ "Momo at the Café": "मोमो कैफे में",
+ "Reduce motion": "गति कम करीं"
 }

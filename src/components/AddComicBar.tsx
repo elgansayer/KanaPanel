@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { FileUp } from 'lucide-react';
 import { PUBLISHER_NAMES } from '../utils/gigaviewer';
 import { t } from '../i18n/messages';
-import { Button } from '../ui/components';
+import { Button, TextField } from '../ui/components';
 
 const SITES = Object.values(PUBLISHER_NAMES)
   .map((name) => name.replace(/ \(.*/, ''))
@@ -51,7 +51,7 @@ export const AddComicBar: React.FC<AddComicBarProps> = ({ onReadFromLink, onOpen
       </h2>
       <form onSubmit={submit} data-testid="read-link-form" className="space-y-3">
         <div className="flex flex-col sm:flex-row gap-2">
-          <input
+          <TextField
             id="gallery-link"
             type="url"
             inputMode="url"
@@ -65,7 +65,7 @@ export const AddComicBar: React.FC<AddComicBarProps> = ({ onReadFromLink, onOpen
             className={field}
             style={fieldStyle}
           />
-          <button
+          <Button variant="unstyled"
             type="submit"
             disabled={submitting}
             data-testid="read-link-submit"
@@ -73,14 +73,14 @@ export const AddComicBar: React.FC<AddComicBarProps> = ({ onReadFromLink, onOpen
             className={`button min-h-[52px] en:whitespace-nowrap ${url ? 'button-main' : ''}`}
           >
             {submitting ? t('Opening link...') : t('Read this link')}
-          </button>
+          </Button>
         </div>
         {url && (
           <div className="space-y-1.5">
             <label htmlFor="gallery-en-title" className="block text-base font-bold">
               {t('English name (optional)')}
             </label>
-            <input
+            <TextField
               id="gallery-en-title"
               type="text"
               maxLength={160}

@@ -391,7 +391,7 @@
  "Clear collection filter": "ਸੰਗ੍ਰਹਿ ਫਿਲਟਰ ਹਟਾਓ",
  "No comics found.": "ਕੋਈ ਕਾਮਿਕ ਨਹੀਂ ਮਿਲੀ।",
  "Next": "ਅੱਗੇ",
- "Free comics": "ਮੁਫ਼ਤ ਕਾਮਿਕਸ",
+ "KanaPanel comics": "KanaPanel ਦੇ ਕਾਮਿਕਸ",
  "Hide translation": "ਅਨੁਵਾਦ ਲੁਕਾਓ",
  "Reveal translation": "ਅਨੁਵਾਦ ਦਿਖਾਓ",
  "Loading translation": "ਅਨੁਵਾਦ ਲੋਡ ਹੋ ਰਿਹਾ ਹੈ",
@@ -910,7 +910,7 @@
  "Recording…": "ਰਿਕਾਰਡ ਹੋ ਰਿਹਾ ਹੈ…",
  "Waiting for microphone permission…": "ਮਾਈਕ੍ਰੋਫ਼ੋਨ ਦੀ ਇਜਾਜ਼ਤ ਦੀ ਉਡੀਕ ਕੀਤੀ ਜਾ ਰਹੀ ਹੈ…",
  "Your recorded pronunciation": "ਤੁਹਾਡਾ ਰਿਕਾਰਡ ਕੀਤਾ ਉਚਾਰਨ",
- "Check my pronunciation": "ਆਪਣਾ ਉਚਾਰਨ ਜਾਂਚੋ",
+ "Microphone recording is unavailable here.": "ਇੱਥੇ ਮਾਈਕ੍ਰੋਫ਼ੋਨ ਨਾਲ ਆਵਾਜ਼ ਰਿਕਾਰਡ ਨਹੀਂ ਕੀਤੀ ਜਾ ਸਕਦੀ।",
  "Compare your recording with the example. Listen for where the pitch drops.": "ਆਪਣੀ ਰਿਕਾਰਡਿੰਗ ਦੀ ਉਦਾਹਰਨ ਨਾਲ ਤੁਲਨਾ ਕਰੋ। ਧਿਆਨ ਦਿਓ ਕਿ ਸੁਰ ਕਿੱਥੇ ਡਿੱਗਦੀ ਹੈ।",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "ਆਪਣੀ ਰਿਕਾਰਡਿੰਗ ਦੀ ਉਦਾਹਰਨ ਨਾਲ ਤੁਲਨਾ ਕਰੋ। ਧਿਆਨ ਨਾਲ ਸੁਣੋ ਕਿ ਹਰੇਕ ਅੱਖਰ 'ਤੇ ਸੁਰ ਕਿਵੇਂ ਬਦਲਦੀ ਹੈ।",
  "Compare your recording with the example. Listen for which syllables stand out.": "ਆਪਣੀ ਰਿਕਾਰਡਿੰਗ ਦੀ ਉਦਾਹਰਨ ਨਾਲ ਤੁਲਨਾ ਕਰੋ। ਧਿਆਨ ਦਿਓ ਕਿ ਕਿਹੜੇ ਅੱਖਰਾਂ 'ਤੇ ਜ਼ੋਰ ਹੈ।",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "ਹਵਾ ਵਾਲੇ ਦਿਨ ਬਿੱਲੀ",
  "Momo’s Day": "ਮੋਮੋ ਦਾ ਦਿਨ",
  "Camping on the Mountain": "ਪਹਾੜ 'ਤੇ ਕੈਂਪਿੰਗ",
- "Momo at the Café": "ਮੋਮੋ ਕੈਫ਼ੇ ਵਿੱਚ"
+ "Momo at the Café": "ਮੋਮੋ ਕੈਫ਼ੇ ਵਿੱਚ",
+ "Reduce motion": "ਗਤੀ ਘਟਾਓ"
 }

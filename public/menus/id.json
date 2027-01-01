@@ -385,7 +385,7 @@
  "Clear collection filter": "Hapus filter koleksi",
  "No comics found.": "Komik tidak ditemukan.",
  "Next": "Berikutnya",
- "Free comics": "Komik gratis",
+ "KanaPanel comics": "Komik KanaPanel",
  "Hide translation": "Sembunyikan terjemahan",
  "Reveal translation": "Tampilkan terjemahan",
  "Loading translation": "Memuat terjemahan",
@@ -899,7 +899,7 @@
  "Recording…": "Merekam…",
  "Waiting for microphone permission…": "Menunggu izin mikrofon…",
  "Your recorded pronunciation": "Hasil rekaman pengucapan Anda",
- "Check my pronunciation": "Periksa pengucapan saya",
+ "Microphone recording is unavailable here.": "Di sini, audio tidak dapat direkam dengan mikrofon.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Bandingkan rekaman Anda dengan contoh. Dengarkan di mana nada suara turun.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Bandingkan rekaman Anda dengan contoh. Dengarkan naik turunnya nada di setiap suku kata.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Bandingkan rekaman Anda dengan contoh. Dengarkan suku kata mana yang lebih ditekankan.",
@@ -1467,5 +1467,13 @@
  "The Cat on a Windy Day": "Kucing di Hari Berangin",
  "Momo’s Day": "Hari Momo",
  "Camping on the Mountain": "Berkemah di Gunung",
- "Momo at the Café": "Momo di Kafe"
+ "Momo at the Café": "Momo di Kafe",
+ "Reduce motion": "Kurangi gerakan",
+ "Display size": "Ukuran antarmuka",
+ "What language do you want to learn?": "Bahasa apa yang ingin Anda pelajari?",
+ "Accent colour": "Warna aksen",
+ "Menu text size": "Ukuran teks menu",
+ "Set up KanaPanel": "Siapkan KanaPanel",
+ "Standard": "Standar",
+ "Large": "Besar"
 }

@@ -19,12 +19,14 @@ import { forgetUnsavedConversion, keepUnsavedConversion, loadUnsavedConversions 
 import { plural, t } from '../i18n/messages';
 import { FolderImport, ImportPreview, ImportQueueList, ImportRecoveryNotice, useImportDuplicateReview, useImportDrop } from '../components/ImportReview';
 import { type ImportItem, useImportQueue } from '../components/useImportQueue';
+import { hasInvalidPublication } from '../utils/identificationEdits';
 import { COMIC_FILE_ACCEPT, importLibraryEntries } from '../utils/importQueue';
 import type { StoredComicIdentification } from '../utils/identification';
 import { importCoverPage, isUnprocessedImport } from '../utils/prepareComicImport';
 import { LocalOcrFields, LocalOcrPreview, useLocalOcrImport } from '../components/LocalOcrImport';
 import { canRecognizeImport, recognizeImportPages } from '../utils/localOcrImport';
 import { applyDuplicateChoice, saveDeviceImport, validateImportPages } from './saveComicImport';
+import { Button, TextField } from '../ui/components';
 
 interface AddComicModalProps {
   initialMethod: 'ai' | 'plain' | 'processed' | 'mokuro';
@@ -147,13 +149,13 @@ export function AddComicModal({
   }
 
   /** Asks the server to read the pages, unless it did so before and only saving them failed. */
-  const readWithAi = async (meta: ComicMeta, id: string, files: File[], signal: AbortSignal, item: ImportItem) => {
+  const readWithAi = async (meta: ComicMeta, id: string, conversionFiles: File[], signal: AbortSignal, item: ImportItem) => {
     if (!profileUid) throw new Error(t('Upload failed.'));
     assertFirebaseAccount(profileUid, signal);
     const made = loadUnsavedConversions(profileId).find((c) => c.id === id);
     if (made) return made;
-    const total = files.reduce((sum, f) => sum + f.size, 0);
-    if (files.length > MAX_CLOUD_UPLOAD_PAGES) {
+    const total = conversionFiles.reduce((sum, f) => sum + f.size, 0);
+    if (conversionFiles.length > MAX_CLOUD_UPLOAD_PAGES) {
       throw new Error(t('AI reading takes up to {count} pages at a time.', { count: MAX_CLOUD_UPLOAD_PAGES }));
     }
     if (total > MAX_TOTAL_BYTES) {
@@ -172,7 +174,7 @@ export function AddComicModal({
     form.append('chapterTitle', `Chapter ${meta.chapterNumber}`);
     form.append('language', readerLanguage);
     form.append('deferTranslation', 'true');
-    for (const file of files) form.append('files', file, file.name);
+    for (const file of conversionFiles) form.append('files', file, file.name);
     const keyHeaders = ownKeyHeaders();
     const res = await sendImportUpload({ seriesSlug, operationToken: item.operationToken, kind: 'ai' }, profileUid, signal,
       Boolean(item.attempted?.includes('ai')), async () => {
@@ -205,9 +207,9 @@ export function AddComicModal({
     return conversion;
   };
 
-  const convert = async (meta: ComicMeta, files: File[], signal: AbortSignal, item: ImportItem): Promise<SavedComic> => {
+  const convert = async (meta: ComicMeta, conversionFiles: File[], signal: AbortSignal, item: ImportItem): Promise<SavedComic> => {
     const id = item.operationToken;
-    const { chapter: read } = await readWithAi(meta, id, files, signal, item);
+    const { chapter: read } = await readWithAi(meta, id, conversionFiles, signal, item);
     assertFirebaseAccount(profileUid, signal);
     let saved: SavedComic;
     try {
@@ -336,18 +338,18 @@ export function AddComicModal({
   const mayUseAi = Boolean(active && isUnprocessedImport(active) && active.duplicate?.kind !== 'replace' && active.duplicate?.kind !== 'metadata');
   useEffect(() => setAiConsent(null), [active?.id, active?.ai, profileId, hasOwnKey]);
   useEffect(() => setLocalOcrItem(undefined), [active?.operationToken, profileId]);
-  const maySubmit = Boolean(active?.state === 'ready' && !queue.paused && !identifying && !committing &&
+  const maySubmit = Boolean(active?.state === 'ready' && !queue.paused && !identifying && !committing && !hasInvalidPublication(active.publicationDraft) &&
     active.details?.metadata.title?.trim() && !duplicateWarnings.has(active.id) &&
     (!localOcrSelected || localOcr.options.ocrLanguage) &&
     (!active.ai || (!noneLeft || activeCanRecover) && isSignedIn && aiConsent === active.id));
 
   const submitButton = relink || active?.state === 'ready' ? (
     <div className="shrink-0 border-t p-3" style={{ borderColor: 'var(--reader-border)' }}>
-      <button type="button" className="button button-main w-full min-h-[52px]"
+      <Button variant="primary" type="button" className="w-full min-h-[52px]"
         disabled={relink ? busy || !relinkFiles.length : !maySubmit}
         onClick={() => relink ? void saveRelink() : active && save([active.id], aiConsent === active.id ? [active.id] : [])}>
         {t('Add comic')}
-      </button>
+      </Button>
     </div>
   ) : undefined;
 
@@ -368,11 +370,11 @@ export function AddComicModal({
             event.target.value = '';
           }}
           className="hidden" aria-label={t('Choose comic files')} />
-        <button type="button" disabled={committing || queue.loading} className="button button-main w-full min-h-[52px]"
+        <Button variant="primary" type="button" disabled={committing || queue.loading} className="w-full min-h-[52px]"
           onClick={() => inputRef.current?.click()}>
           <ImagePlus aria-hidden="true" />
           {t('Choose comic files')}
-        </button>
+        </Button>
         {!relink && <>
           <FolderImport disabled={committing || queue.loading} onFiles={drop.choose} />
           <details>
@@ -383,13 +385,13 @@ export function AddComicModal({
               <p className="text-sm">{t('Paste a free episode link from {publisher}. Sign in to read it with AI. This uses a conversion.', { publisher: 'Tonari no Young Jump' })}</p>
               <label className="block space-y-2">
                 <span className="block">{t('Paste a direct HTTPS link to a PDF, page image, EPUB, ZIP, or CBZ file (up to 30 MB).')}</span>
-                <input type="url" dir="ltr" autoComplete="off" placeholder="https://…" value={link}
+                <TextField type="url" dir="ltr" autoComplete="off" placeholder="https://…" value={link}
                   onChange={(event) => setLink(event.target.value)} disabled={committing}
                   className="w-full min-h-[52px] px-4 rounded-xl border text-base" style={fieldStyle} />
               </label>
-              <button disabled={committing || !link.trim()} className="button button-main w-full min-h-[52px]">
+              <Button variant="primary" type="submit" disabled={committing || !link.trim()} className="w-full min-h-[52px]">
                 {episode && !isSignedIn ? t('Sign in with Google') : busy ? t('Opening link...') : t('Read this link')}
-              </button>
+              </Button>
             </form>
           </details>
         </>}
@@ -431,9 +433,9 @@ export function AddComicModal({
               {activeCanRecover ? t('Check for the finished conversion')
                 : hasOwnKey ? t('Convert with my key') : t('Convert (uses 1 conversion)')}
             </label>}
-            {!isSignedIn && <button type="button" className="button" onClick={onSignIn}>
+            {!isSignedIn && <Button type="button" onClick={onSignIn}>
               <LogIn aria-hidden="true" />{t('Sign in with Google')}
-            </button>}
+            </Button>}
             {!hasOwnKey && remaining !== null && Number.isFinite(remaining) &&
               <p role="status" className="font-bold">{t('AI conversions left: {remaining}', { remaining })}</p>}
             {noneLeft && !activeCanRecover && <p role="status" data-testid="none-left" className="space-y-2 font-bold">
@@ -456,7 +458,7 @@ export function AddComicModal({
       </>}
       {localOcr.status && <p role="status">{localOcr.status}</p>}
       {localOcr.preview && <LocalOcrPreview {...localOcr.preview} />}
-      {localOcr.running && <button type="button" className="button" onClick={queue.cancel}>{t('Cancel local OCR')}</button>}
+      {localOcr.running && <Button type="button" onClick={queue.cancel}>{t('Cancel local OCR')}</Button>}
       {(error || drop.dropError) && <p ref={showMessage} role="alert" className="font-bold">{t(error || drop.dropError)}</p>}
     </div>
   </Sheet>;

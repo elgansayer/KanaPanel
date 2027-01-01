@@ -391,7 +391,7 @@
  "Clear collection filter": "Ggyako okusunsula kw'ebibiina",
  "No comics found.": "Tewali bitabo by'ebifaananyi birabise.",
  "Next": "Ekiddako",
- "Free comics": "Ebitabo eby'obwereere",
+ "KanaPanel comics": "Ebitabo by'ebifaananyi bya KanaPanel",
  "Hide translation": "Kisa envvunula",
  "Reveal translation": "Laga envvunula",
  "Loading translation": "Envvunula ekyetikka",
@@ -910,7 +910,7 @@
  "Recording…": "Kukwata ddoboozi…",
  "Waiting for microphone permission…": "Kulindirira lusa lwa mikrofoni…",
  "Your recorded pronunciation": "Enjatula yo eyakwatiddwa",
- "Check my pronunciation": "Kebera enjatula yange",
+ "Microphone recording is unavailable here.": "Tosobola kukwata ddoboozi n’akazindaalo wano.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Geraageranya eddoboozi lyo n'ekyokulabirako. Wuliriza w'eddoboozi we likkakkana.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Geraageranya eddoboozi lyo n'ekyokulabirako. Wuliriza enkyukakyuka y'eddoboozi ku buli kitundu ky'ekigambo.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Geraageranya eddoboozi lyo n'ekyokulabirako. Wuliriza ebitundu by'ebigambo ebisinga okuvaayo obulungi.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Kkapa ku Lunaku olw'Empewo",
  "Momo’s Day": "Olunaku lwa Momo",
  "Camping on the Mountain": "Okusiisira ku Lusozi",
- "Momo at the Café": "Momo ku kafe"
+ "Momo at the Café": "Momo ku kafe",
+ "Reduce motion": "Kendeeza entambula"
 }

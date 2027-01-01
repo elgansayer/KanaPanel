@@ -391,7 +391,7 @@
  "Clear collection filter": "Εκκαθάριση φίλτρου συλλογής",
  "No comics found.": "Δεν βρέθηκαν κόμικς.",
  "Next": "Επόμενο",
- "Free comics": "Δωρεάν κόμικς",
+ "KanaPanel comics": "Κόμικς του KanaPanel",
  "Hide translation": "Απόκρυψη μετάφρασης",
  "Reveal translation": "Εμφάνιση μετάφρασης",
  "Loading translation": "Φόρτωση μετάφρασης",
@@ -910,7 +910,7 @@
  "Recording…": "Γίνεται ηχογράφηση…",
  "Waiting for microphone permission…": "Αναμονή για άδεια χρήσης μικροφώνου…",
  "Your recorded pronunciation": "Η προφορά σας",
- "Check my pronunciation": "Έλεγχος της προφοράς μου",
+ "Microphone recording is unavailable here.": "Εδώ δεν είναι δυνατή η εγγραφή ήχου με μικρόφωνο.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Συγκρίνετε την ηχογράφησή σας με το παράδειγμα. Ακούστε πού πέφτει ο τόνος.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Συγκρίνετε την ηχογράφησή σας με το παράδειγμα. Ακούστε πώς αλλάζει ο τόνος σε κάθε συλλαβή.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Συγκρίνετε την ηχογράφησή σας με το παράδειγμα. Ακούστε ποιες συλλαβές τονίζονται περισσότερο.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Η γάτα μια μέρα με άνεμο",
  "Momo’s Day": "Η μέρα του Μόμο",
  "Camping on the Mountain": "Κάμπινγκ στο βουνό",
- "Momo at the Café": "Η Μόμο στο καφέ"
+ "Momo at the Café": "Η Μόμο στο καφέ",
+ "Reduce motion": "Μείωση κίνησης"
 }

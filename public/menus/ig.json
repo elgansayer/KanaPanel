@@ -385,7 +385,7 @@
  "Clear collection filter": "Kpochapụ nchịkọta ahọpụtara",
  "No comics found.": "Ọ dịghị kọmiks a hụrụ.",
  "Next": "Na-esote",
- "Free comics": "Kọmiks n'efu",
+ "KanaPanel comics": "Kọmiks nke KanaPanel",
  "Hide translation": "Zobe nsụgharị",
  "Reveal translation": "Gosi nsụgharị",
  "Loading translation": "Na-ebudata nsụgharị",
@@ -899,7 +899,7 @@
  "Recording…": "Na-dekọ…",
  "Waiting for microphone permission…": "Na-eche ikike igwe okwu…",
  "Your recorded pronunciation": "Otu i si kpọọ okwu e dekọrọ",
- "Check my pronunciation": "Nyochaa otu m si akpọ okwu",
+ "Microphone recording is unavailable here.": "Ị gaghị eji igwe okwu dekọọ ụda ebe a.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Tụlee ihe i dekọrọ na ihe atụ ahụ. Gee ntị ebe uda na-agbada.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Tụlee ihe i dekọrọ na ihe atụ ahụ. Gee ntị n'otu uda si agbanwe na mkpụrụ okwu ọ bụla.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Tụlee ihe i dekọrọ na ihe atụ ahụ. Gee ntị na mkpụrụ okwu ndị pụtara nke ọma.",
@@ -1467,5 +1467,6 @@
  "The Cat on a Windy Day": "Nwamba ahụ n'Ụbọchị Ikuku Na-efe",
  "Momo’s Day": "Ụbọchị Momo",
  "Camping on the Mountain": "Ịma Ụlọikwuu n'Ugwu",
- "Momo at the Café": "Momo n'ụlọ mmanya"
+ "Momo at the Café": "Momo n'ụlọ mmanya",
+ "Reduce motion": "Belata mmegharị"
 }

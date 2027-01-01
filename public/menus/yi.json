@@ -391,7 +391,7 @@
  "Clear collection filter": "אָפּרוימען פֿילטער פֿון זאַמלונגען",
  "No comics found.": "קיין קאָמיקסן נישט געפֿונען.",
  "Next": "ווײַטער",
- "Free comics": "פֿרײַע קאָמיקסן",
+ "KanaPanel comics": "קאָמיקסן פֿון KanaPanel",
  "Hide translation": "באַהאַלטן איבערזעצונג",
  "Reveal translation": "ווײַזן איבערזעצונג",
  "Loading translation": "לאָדט איבערזעצונג",
@@ -910,7 +910,7 @@
  "Recording…": "רעקאָרדירט…",
  "Waiting for microphone permission…": "וואַרט אויף דערלויבעניש פֿאַרן מיקראָפֿאָן…",
  "Your recorded pronunciation": "אײַער רעקאָרדירטער אַרויסרעד",
- "Check my pronunciation": "איבערקוקן מײַן אַרויסרעד",
+ "Microphone recording is unavailable here.": "דאָ קען מען נישט רעקאָרדירן קלאַנג מיטן מיקראָפֿאָן.",
  "Compare your recording with the example. Listen for where the pitch drops.": "פֿאַרגליַיכט אײַער רעקאָרדירונג מיטן בײַשפּיל. הערט זיך צו וווּ דער טאָן פֿאַלט.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "פֿאַרגליַיכט אײַער רעקאָרדירונג מיטן בײַשפּיל. הערט זיך צו ווי דער טאָן בײַט זיך אויף יעדער טראַף.",
  "Compare your recording with the example. Listen for which syllables stand out.": "פֿאַרגליַיכט אײַער רעקאָרדירונג מיטן בײַשפּיל. הערט זיך צו וועלכע טראַפֿן שטייען אַרויס.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "די קאַץ אין אַ ווינטיקן טאָג",
  "Momo’s Day": "מאָמאָס טאָג",
  "Camping on the Mountain": "קעמפּינג אויפֿן באַרג",
- "Momo at the Café": "מאָמאָ בײַם קאַפּע"
+ "Momo at the Café": "מאָמאָ בײַם קאַפּע",
+ "Reduce motion": "רעדוצירן באַוועגונג"
 }

@@ -1,4 +1,5 @@
 // Run with npm run test:signed-in boundaries.
+import { showFreeComics } from './freeComics.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -50,6 +51,7 @@ async function openChapter(storageState) {
   await languages.selectOption('ja');
   await tab.getByRole('searchbox', { name: 'Search comics by title, author or publisher' })
     .fill(gallery.find((comic) => comic.slug === slug).english);
+  await showFreeComics(tab);
   await tab.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
   await tab.getByTestId('gallery-guide-read').click();
   await line(tab).waitFor();

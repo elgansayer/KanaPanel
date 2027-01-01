@@ -391,7 +391,7 @@
  "Clear collection filter": "Gyűjteményszűrő törlése",
  "No comics found.": "Nem található képregény.",
  "Next": "Tovább",
- "Free comics": "Ingyenes képregények",
+ "KanaPanel comics": "A KanaPanel képregényei",
  "Hide translation": "Fordítás elrejtése",
  "Reveal translation": "Fordítás megjelenítése",
  "Loading translation": "Fordítás betöltése…",
@@ -910,7 +910,7 @@
  "Recording…": "Felvétel…",
  "Waiting for microphone permission…": "Várakozás a mikrofonengedélyre…",
  "Your recorded pronunciation": "A rögzített kiejtésed",
- "Check my pronunciation": "Kiejtésem ellenőrzése",
+ "Microphone recording is unavailable here.": "Itt nem lehet hangot rögzíteni a mikrofonnal.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Hasonlítsd össze a felvételed a példával! Figyeld meg, hol esik a hangsúly.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Hasonlítsd össze a felvételed a példával! Figyeld meg a hanglejtést az egyes szótagokon.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Hasonlítsd össze a felvételed a példával! Figyeld meg, melyik szótag hangsúlyos.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "A cica egy szeles napon",
  "Momo’s Day": "Momo napja",
  "Camping on the Mountain": "Kempingezés a hegyen",
- "Momo at the Café": "Momo a kávézóban"
+ "Momo at the Café": "Momo a kávézóban",
+ "Reduce motion": "Mozgás csökkentése"
 }

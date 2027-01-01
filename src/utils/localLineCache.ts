@@ -1,6 +1,7 @@
 import type { CachedWordTranslation } from './cacheKeys';
 
-const STORAGE_KEY = 'kanapanel_local_line_translations_v1';
+// Earlier per-line entries could have come from a batch with different context.
+const STORAGE_KEY = 'kanapanel_local_line_translations_v2';
 const MAX_ENTRIES = 1200;
 
 type LocalLineTranslation = Pick<CachedWordTranslation, 'translation' | 'googleTranslate'>;
@@ -38,11 +39,20 @@ export function getLocalLineTranslation(key: string): LocalLineTranslation | und
 }
 
 export function setLocalLineTranslation(key: string, entry: LocalLineTranslation): void {
+  setLocalLineTranslations([[key, entry]]);
+}
+
+export function setLocalLineTranslations(entries: ReadonlyArray<readonly [string, LocalLineTranslation]>): void {
   load();
-  const clean = entry.translation.trim();
-  if (!key || !clean) return;
-  memory.delete(key);
-  memory.set(key, { translation: clean.slice(0, 1200), ...(entry.googleTranslate && { googleTranslate: true }) });
+  let changed = false;
+  for (const [key, entry] of entries) {
+    const clean = entry.translation.trim();
+    if (!key || !clean) continue;
+    memory.delete(key);
+    memory.set(key, { translation: clean.slice(0, 1200), ...(entry.googleTranslate && { googleTranslate: true }) });
+    changed = true;
+  }
+  if (!changed) return;
   while (memory.size > MAX_ENTRIES) memory.delete(memory.keys().next().value!);
   if (typeof window === 'undefined') return;
   try {

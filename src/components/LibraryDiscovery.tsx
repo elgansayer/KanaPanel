@@ -11,6 +11,7 @@ import {
   savedVocabulary, vocabularyCoverage, vocabularyStatus,
   type ComicVocabulary, type LibraryVocabulary, type VocabularyStatus,
 } from '../utils/libraryDiscovery';
+import { Button, Select, TextField } from '../ui/components';
 
 interface LibraryDiscoveryProps {
   library: readonly SeriesEntry[];
@@ -108,20 +109,20 @@ export function LibraryDiscovery({
   const languagePicker = () => (
     <label className="grid min-w-0 gap-1 text-base">
       <span>{t('Language')}</span>
-      <select className="button min-w-0 max-w-full" value={language} onChange={(event) => selectLanguage(event.currentTarget.value)}>
+      <Select className="button min-w-0 max-w-full" value={language} onChange={(event) => selectLanguage(event.currentTarget.value)}>
         {languages.map((code) => <option key={code} value={code}>{languageLabel(code)}</option>)}
-      </select>
+      </Select>
     </label>
   );
   const openComic = (comic: SeriesEntry, description?: string) => (
-    <button type="button" aria-haspopup={comic.is_gallery ? 'dialog' : undefined} className="button w-full min-w-0 text-start! justify-start!" onClick={() => onSelect(comic)}>
+    <Button type="button" aria-haspopup={comic.is_gallery ? 'dialog' : undefined} className="w-full min-w-0 text-start! justify-start!" onClick={() => onSelect(comic)}>
       <span className="min-w-0 wrap-anywhere">
         <bdi lang={comic.english_title ? undefined : titleLanguage(comic.series_title, comic.language ?? JAPANESE)}>
           {displayName(comic)}
         </bdi>
         {description && <span className="block font-normal">{description}</span>}
       </span>
-    </button>
+    </Button>
   );
   const statusNames: Record<VocabularyStatus, string> = {
     unmarked: t('Unmarked'),
@@ -130,7 +131,7 @@ export function LibraryDiscovery({
   };
 
   return (
-    <div className="rounded-xl border px-3 text-base" style={{ borderColor: 'var(--reader-border)' }}>
+    <>
       <details data-testid="library-recommendations">
         <summary className={summary}>{t('Recommended for you')}</summary>
         <p className="mb-2">{t('Suggestions use your reading progress, preferred languages and comic tags.')}</p>
@@ -172,7 +173,7 @@ export function LibraryDiscovery({
           {languagePicker()}
           <label className="grid min-w-0 gap-1 text-base">
             <span>{t('Comics')}</span>
-            <select className="button min-w-0 max-w-full" value={selectedComic} onChange={(event) => {
+            <Select className="button min-w-0 max-w-full" value={selectedComic} onChange={(event) => {
               setSelectedComic(event.currentTarget.value);
               setVisibleCount(pageSize);
             }}>
@@ -180,14 +181,14 @@ export function LibraryDiscovery({
               {library.filter((comic) => comicScores.has(comic.series_slug)).map((comic) => (
                 <option key={comic.series_slug} value={comic.series_slug}>{displayName(comic)}</option>
               ))}
-            </select>
+            </Select>
           </label>
           <p role="status">{!index ? t('Loading...') : coverage
             ? t('Learned {learned} of {total} words in cached text ({percent}%).', coverage)
             : t('No cached words in this language.')}</p>
           <label className="grid min-w-0 gap-1 text-base">
             <span>{t('Find words')}</span>
-            <input type="search" dir="auto" className="button min-w-0 max-w-full" value={wordQuery} onChange={(event) => {
+            <TextField type="search" dir="auto" className="button min-w-0 max-w-full" value={wordQuery} onChange={(event) => {
               setWordQuery(event.currentTarget.value);
               setVisibleCount(pageSize);
             }} />
@@ -198,7 +199,7 @@ export function LibraryDiscovery({
                 <li key={word.key} className="min-w-0 border-t py-2" style={{ borderColor: 'var(--reader-border)' }}>
                   <label className="flex flex-wrap items-center justify-between gap-2">
                     <bdi lang={word.language} className="min-w-0 wrap-anywhere">{word.term}</bdi>
-                    <select
+                    <Select
                       className="button min-w-0 max-w-full"
                       value={vocabularyStatus(word.key, marks, saved)}
                       onChange={(event) => {
@@ -208,7 +209,7 @@ export function LibraryDiscovery({
                       }}
                     >
                       {Object.entries(statusNames).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-                    </select>
+                    </Select>
                   </label>
                 </li>
               ))}
@@ -216,12 +217,12 @@ export function LibraryDiscovery({
           )}
           {index && !words.length && <p>{t('No words found.')}</p>}
           {words.length > visibleCount && (
-            <button type="button" className="button" onClick={() => setVisibleCount(visibleCount + pageSize)}>
+            <Button type="button" onClick={() => setVisibleCount(visibleCount + pageSize)}>
               {t('Show more words')}
-            </button>
+            </Button>
           )}
         </div>
       </details>
-    </div>
+    </>
   );
 }

@@ -17,6 +17,8 @@ The reader uses the same React controls in the browser and in the Android and iO
 | Reader text and panels | `--reader-word-*`, `--reader-panel-bg` | Use these roles in the comic reader. Distinguish selections by a second cue as well as colour. |
 | Motion | `prefers-reduced-motion` and `--ui-reduced-motion-duration` | Check that focus, state changes and progress are understandable with motion reduced. |
 
+The canonical [display examples](src/ui/foundations/display-samples.v1.json) are original synthetic text created for these tests and available under CC0-1.0. Version 1 exercises Arabic, Thai, Japanese ruby, Simplified and Traditional Chinese, Hangul, Devanagari, Latin combining marks and system fallback with an undetermined language. Shima Sanpo can copy the fixture and verify its SHA-256 digest.
+
 The base UI uses Plus Jakarta Sans with script-specific fallbacks. The website uses Atkinson Hyperlegible Next. Reader text has separate font and sizing settings so someone can enlarge dialogue without losing navigation. Use logical CSS properties and test long labels in the actual interface. Keep keyboard focus visible and give icon-only actions an accessible name.
 
 ## Component inventory
@@ -28,6 +30,8 @@ The base UI uses Plus Jakarta Sans with script-specific fallbacks. The website u
 | `Button` | A named action. Use the primary variant for the main action in a group. Use a link for navigation to another address. |
 | `IconButton` | A compact symbol with a translated accessible name and a full-size hit target. |
 | `Switch` | A setting that takes effect immediately and exposes its current on or off state. Give it the same label in both states. |
+| `TabList`, `Tab` | Linked content views with one Tab stop, directional arrow keys and Home and End. |
+| `TextArea` | A multiline input that follows the direction of what the reader types. |
 | `TextField` | A single-line input with a persistent label and an optional description. |
 | `Select` | A labelled choice from a list. Keep the native picker for simple choices. |
 | `Status` | Readable feedback for a change, error or result. Include a message that makes sense without colour. |
@@ -54,3 +58,11 @@ When a component gains a second implementation, specify its public behaviour fir
 Run `npx vite` from the KanaPanel root and open `/dev/components/` on the local address. The showcase uses the shared foundation and production components with local examples. It has its own development HTML entry, outside the web and mobile bundles. Use the controls at the top to try the four themes, English, Thai, Arabic RTL and 200% text.
 
 Run `node dev/components/test.mjs` to exercise the showcase in Chrome. Set `CHROME` to its executable path when it differs from `/usr/bin/google-chrome`. The test checks keyboard order, focus, labelled and disabled controls, app translations, reduced motion and layout at 320 CSS pixels with 200% text. Browser automation supplements checks in the installed apps. Use TalkBack and VoiceOver to confirm spoken names and state, reading order, and gestures. For a new or modified overlay, check keyboard and native Back, focus restoration and behaviour while typing with an IME. Use KanaPanel's own sample comic for screenshots and recordings.
+
+## Reader interface coverage
+
+The same component implementations serve the browser and Capacitor packages. The library, gallery, import and edit forms, account and legal sheets, study and Islands, chapter and bookmark navigation, reader layouts and administrative views use the shared controls for regular actions and fields. Their action labels, surfaces and layouts remain owned by each flow.
+
+Sheet dismissal and reader gestures stay in their existing owners. Image-positioned bubble targets and inline dictionary words retain native buttons with their own geometry. The emergency screen uses native buttons to minimize dependencies after a rendering failure. Inputs for files, labelled consent and batch selection, radio choices and ranges keep their native semantics.
+
+Font weight is the existing reading preference with regular as its default. The preview follows the open comic's selected script when a suitable line is available. Short synthetic examples use the same script options when no dialogue is open. Without an open comic, the choices and sample use the reader's language. Reading text keeps its language tag. The browser resolves mixed-script direction when the first letter uses a different script, and numbers and punctuation alone follow the line language. The main panel text, its selectable copy, the transcript and picture-zoom text share the reading style. Reading aids, translations and saved-card hierarchy keep their distinct sizing and emphasis. Changes affect text rendering only and require no data migration or coordinated Shima Sanpo release.

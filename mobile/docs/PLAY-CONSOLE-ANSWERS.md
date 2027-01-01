@@ -33,7 +33,7 @@ Deletion page: <https://kanapanel.com/app/account-deletion/>.
 
 All rows are collected, not shared, not ephemeral and optional.
 
-When you sign in, the reader requests the latest free comics and their descriptions in your menu language from our server. It downloads covers and comic files as you browse and read. This uses the existing account session.
+When you sign in, the reader requests the latest KanaPanel comics and their descriptions in your menu language from our server. It downloads covers and comic files as you browse and read. This uses the existing account session.
 
 An optional offline dictionary download requests a language pack from KanaPanel using the existing
 account session. It sends no comic text, and offline dictionary lookups stay on the device. An online
@@ -41,16 +41,17 @@ word lookup with KanaPanel can use a server dictionary before sending the text t
 also save and remove device copies of chapter images and study text using the existing comic file
 addresses. These options add no new data type.
 
-The web reader offers optional microphone practice for recording and listening back. Recordings
-stay in browser memory and are discarded when practice closes or a new recording replaces them.
-The Android app has no microphone permission. The feature adds no Play data safety category.
+The web reader offers optional microphone practice for recording and listening back. Recordings stay in
+browser memory. The reader discards them on deletion, at the start of a new attempt, when the practice
+guide closes or when the tab is hidden. The Android and iOS apps have no microphone permission, and
+the feature adds no Play data safety category.
 
 Opening a comic from the account can ask the server to cut its pages into panels. This sends the
 addresses of pages that the server already has, so it adds no data type.
 
 From version 1.3.0, a signed-in reader who switches on the translation under the comic sends the lines of the open
 chapter, if the comic does not have them in the reader's language. That is "text sent for translation" below, so it adds
-no data type either. The free comics are files of the app: opening them sends nothing.
+no data type either. The bundled KanaPanel comics are files of the app: opening them sends nothing.
 
 | Data type | Purpose |
 |---|---|

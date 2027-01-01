@@ -391,7 +391,7 @@
  "Clear collection filter": "Kollektiounsfilter zrécksetzen",
  "No comics found.": "Keng Comics fonnt.",
  "Next": "Weider",
- "Free comics": "Gratis Comics",
+ "KanaPanel comics": "Comics vu KanaPanel",
  "Hide translation": "Iwwersetzung verstoppen",
  "Reveal translation": "Iwwersetzung weisen",
  "Loading translation": "Iwwersetzung gëtt gelueden",
@@ -910,7 +910,7 @@
  "Recording…": "Hëlt op…",
  "Waiting for microphone permission…": "Waart op Erlabnes fir de Mikro…",
  "Your recorded pronunciation": "Deng opgehollen Aussprooch",
- "Check my pronunciation": "Meng Aussprooch kontrolléieren",
+ "Microphone recording is unavailable here.": "Hei kann ee keen Toun mam Mikro ophuelen.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Vergläich deng Opnam mam Beispill. Lauschter drop, wou den Toun erofgeet.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Vergläich deng Opnam mam Beispill. Lauschter drop, wéi d'Tounhéicht sech op all Silb beweegt.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Vergläich deng Opnam mam Beispill. Lauschter drop, wéi eng Silbe betount sinn.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "D'Kaz op engem lëftegen Dag",
  "Momo’s Day": "Dem Momo säin Dag",
  "Camping on the Mountain": "Campen um Bierg",
- "Momo at the Café": "Momo am Café"
+ "Momo at the Café": "Momo am Café",
+ "Reduce motion": "Beweegung reduzéieren"
 }

@@ -396,7 +396,7 @@
  "Clear collection filter": "Limpar filtro de coleção",
  "No comics found.": "Nenhuma história encontrada.",
  "Next": "Seguinte",
- "Free comics": "Histórias gratuitas",
+ "KanaPanel comics": "Histórias em quadrinhos da KanaPanel",
  "Hide translation": "Ocultar tradução",
  "Reveal translation": "Mostrar tradução",
  "Loading translation": "A carregar a tradução",
@@ -916,7 +916,7 @@
  "Recording…": "Gravando…",
  "Waiting for microphone permission…": "Aguardando permissão do microfone…",
  "Your recorded pronunciation": "Sua pronúncia gravada",
- "Check my pronunciation": "Verificar minha pronúncia",
+ "Microphone recording is unavailable here.": "Aqui não é possível gravar áudio com o microfone.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Compare sua gravação com o exemplo. Observe onde o tom desce.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Compare sua gravação com o exemplo. Observe como o tom muda em cada sílaba.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Compare sua gravação com o exemplo. Observe quais sílabas têm mais destaque.",
@@ -1486,5 +1486,13 @@
  "The Cat on a Windy Day": "O gato em um dia de vento",
  "Momo’s Day": "O dia de Momo",
  "Camping on the Mountain": "Acampamento na montanha",
- "Momo at the Café": "Momo no Café"
+ "Momo at the Café": "Momo no Café",
+ "Reduce motion": "Reduzir movimento",
+ "Display size": "Tamanho da interface",
+ "What language do you want to learn?": "Que idioma quer aprender?",
+ "Accent colour": "Cor de destaque",
+ "Menu text size": "Tamanho do texto dos menus",
+ "Set up KanaPanel": "Configurar o KanaPanel",
+ "Standard": "Padrão",
+ "Large": "Grande"
 }

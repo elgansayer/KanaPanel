@@ -1,4 +1,4 @@
-import type { DialogueEntry, ReaderSettings } from '../types/reader';
+import type { ChapterData, DialogueEntry, LanguageIslandItem, ReaderSettings } from '../types/reader';
 import {
   formatSpacedKanaTokens,
   kanaToRomaji,
@@ -390,6 +390,13 @@ export function lineText(line: DialogueEntry, settings: Pick<ReaderSettings, 'sh
   return formatSpacedKanaTokens(resolveDialogueTokens(line));
 }
 
+export function belowKana(line: DialogueEntry, settings: Pick<ReaderSettings, 'kanaReading' | 'showOriginalJp' | 'showRomaji'>, lang: string) {
+  if (settings.kanaReading !== 'below' || lineLanguage(line) !== JAPANESE) return null;
+  // Avoid repeating kana already shown as the main line or as the original under rōmaji.
+  if (!settings.showOriginalJp && (lang === JAPANESE || settings.showRomaji)) return null;
+  return lineText(line, { showOriginalJp: false });
+}
+
 /** The printed line as one continuous text, for selection and browser dictionaries. */
 export function selectableLine(line: DialogueEntry): { text: string; lang: string; dir: 'ltr' | 'rtl' } {
   const lang = lineLanguage(line);
@@ -461,6 +468,43 @@ export function mainLanguage(panels: ReadonlyArray<{ dialogues: ReadonlyArray<Pi
 /** What a line is saved under: Japanese in kana, others as printed. */
 export const lineToSave = (line: DialogueEntry): string =>
   lineLanguage(line) === JAPANESE ? line.spaced_kana : line.original_jp;
+
+export function islandSourceDialogue(item: LanguageIslandItem, chapter: ChapterData | null) {
+  if (!chapter || chapter.chapter_id !== item.sourceChapterId || item.sourceBubbleIndex === undefined) return;
+  return chapter.panels.find((panel) => panel.panel_id === item.sourcePanelId)?.dialogues[item.sourceBubbleIndex];
+}
+
+/** An Island card can be rendered and inspected even when its source comic is unavailable. */
+export function islandStudyLine(item: LanguageIslandItem, source?: DialogueEntry): DialogueEntry {
+  const lang = item.lang ?? JAPANESE;
+  const matchingSource = source && lineLanguage(source) === lang ? source : undefined;
+  const studyWord = matchingSource && item.kind === 'word'
+    ? lineWords(matchingSource).find((word) => word.kana === item.kana && word.surface === item.originalJp)
+    : undefined;
+  const line = matchingSource && item.kind === 'sentence' &&
+    lineToSave(matchingSource) === item.kana && matchingSource.original_jp === item.originalJp
+    ? matchingSource
+    : {
+        speaker_id: '',
+        lang,
+        spaced_kana: item.kana,
+        original_jp: item.originalJp || item.kana,
+        romaji: item.romaji,
+        ...(studyWord && { pronunciation: studyWord.pronunciation, tokens: [studyWord] }),
+      };
+  // Keep a saved sentence's translation available as context when drilling into a word.
+  const answerLanguage = item.translationLang ?? ENGLISH;
+  return item.kind === 'sentence' && item.translation && !lineTranslation(line, answerLanguage)
+    ? withTranslation(line, answerLanguage, item.translation)
+    : line;
+}
+
+/** Use the saved answer first. A matching source may have been translated since the sentence was saved. */
+export function islandStudyTranslation(item: LanguageIslandItem, line: DialogueEntry, readerLanguage: string) {
+  if (item.translation) return { text: item.translation, lang: item.translationLang ?? ENGLISH };
+  const text = item.kind === 'sentence' ? lineTranslation(line, readerLanguage) : '';
+  return { text, lang: readerLanguage };
+}
 
 /** The printed line as text to copy, with its language and direction. */
 export function lineToCopy(line: DialogueEntry): { text: string; lang: string; dir: 'ltr' | 'rtl' } {

@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { sampleComicZip } from '../../mobile/store/sample-comic.mjs';
-import { APP, SCREENS, chooseComicLanguage, startEmulator } from '../../mobile/store/emulator.mjs';
+import { APP, SCREENS, chooseComicLanguage, setFreeComicFilter, startEmulator } from '../../mobile/store/emulator.mjs';
 import gallery from '../../src/gallery.json' with { type: 'json' };
 
 const [api, apk = path.resolve(import.meta.dirname, '../../android/app/build/outputs/apk/debug/app-debug.apk')] = process.argv.slice(2);
@@ -167,12 +167,33 @@ try {
   await counter('2/5');
   await page.waitForFunction(() => [...document.querySelectorAll('img')].some((i) => i.naturalWidth > 300));
   await nav(/Island/).click();
-  await id('island-list').getByText('meow').waitFor();
+  await id('island-list').getByRole('button', { name: 'にゃあ', exact: true }).click();
+  await id('inspect-translation').filter({ hasText: 'meow' }).waitFor();
+  await back();
+  await id('inspection-window').waitFor({ state: 'detached' });
+  await id('island-export-btn').click();
+  const exportSheet = id('island-export');
+  await exportSheet.getByText('All (1)', { exact: true }).waitFor();
+  await exportSheet.getByTestId('island-export-study-pack').click();
+  let chooser = false;
+  for (let attempt = 0; attempt < 20 && !chooser; attempt += 1) {
+    chooser = /mResumedActivity:.*ChooserActivity|topResumedActivity=.*ChooserActivity/i.test(phone.shell('dumpsys activity activities'));
+    if (!chooser) await phone.sleep(250);
+  }
+  assert.ok(chooser, 'the Android share sheet opens for the offline Island pack');
+  const pack = JSON.parse(phone.shell(`run-as ${APP} cat cache/kanapanel.v2.island-pack.json`));
+  const [saved] = pack.islands.flatMap((island) => island.items);
+  assert.deepEqual([pack.version, pack.language, saved.text, saved.translation.en], [2, 'ja', 'にゃあ', 'meow']);
+  back();
+  await exportSheet.waitFor({ state: 'detached' });
+  step('offline Island export hands an intact v2 file to the native share sheet');
   await nav('Reader').click();
   await counter('2/5');
   step('without internet, after a restart, the comic opens at the same panel and the word is still saved');
 
   await nav('My comics').click();
+  assert.equal(await id('free-comics').count(), 0, 'the default library excludes free comics');
+  await setFreeComicFilter(page, true);
   await chooseComicLanguage(page, 'th');
   const galleryCount = gallery.filter((comic) => comic.language === 'th').length;
   await page.getByRole('status').filter({ hasText: new RegExp(`^${galleryCount} comics found[.]$`) }).waitFor();
@@ -196,8 +217,10 @@ try {
   await page.keyboard.press('Escape');
   await page.locator('[data-testid="panel-focus-lab"][data-full-screen="false"]').waitFor();
   await nav('My comics').click();
-  // Thai is still selected. Show both comics and check their places independently.
+  // Thai is still selected. Check progress from each library filter.
+  await setFreeComicFilter(page, true);
   await id('comic-free-lost-hat-th').getByText('Continue reading · Panel 3').waitFor();
+  await setFreeComicFilter(page, false);
   await chooseComicLanguage(page);
   await id('comic-rainy-day-cat').getByText('Continue reading · Panel 2').click();
   await counter('2/5');
@@ -222,11 +245,45 @@ try {
   await openAgain();
   await counter('2/5');
   await fits('the reader at 200% text');
+  const offlineNotice = id('action-notice-status').filter({ hasText: 'Offline. Saved comics still work.' });
+  await offlineNotice.waitFor({ state: 'attached' });
   await nav('Options').click();
+  const reduceMotion = () => page.getByRole('dialog').getByTestId('reduce-motion');
+  assert.equal(await reduceMotion().isChecked(), false);
+  await reduceMotion().click();
+  assert.equal(await reduceMotion().isChecked(), true);
+  await page.locator('html[data-reduce-motion]').waitFor({ state: 'attached' });
   await page.getByRole('dialog').getByTestId('options-text').click();
+  await id('action-notice-banner').waitFor({ state: 'hidden' });
+  await offlineNotice.waitFor({ state: 'attached' });
   await fits('the text options at 200%');
+  const weight = (el) => el.evaluate(node => getComputedStyle(node).fontWeight);
+  const preview = () => page.getByRole('dialog').getByTestId('reading-preview');
+  assert.equal(await weight(preview()), '400');
+  await page.getByRole('dialog').getByRole('button', { name: 'Bold', exact: true }).click();
+  assert.equal(await weight(preview()), '700');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
+  await counter('2/5');
+  await page.waitForFunction(() =>
+    JSON.parse(localStorage.getItem('kanapanel.settings.v1::guest') ?? '{}').fontWeight === 700);
+  // Leave the app as a reader would before killing the process for a cold restart.
+  phone.shell('input keyevent KEYCODE_HOME');
+  await phone.sleep(6000);
+  await openAgain();
+  await counter('2/5');
+  await nav('Options').click();
+  assert.equal(await reduceMotion().isChecked(), true);
+  await page.locator('html[data-reduce-motion]').waitFor({ state: 'attached' });
+  await reduceMotion().click();
+  assert.equal(await reduceMotion().isChecked(), false);
+  await page.getByRole('dialog').getByTestId('options-text').click();
+  assert.equal(await weight(preview()), '700');
+  await page.getByRole('dialog').getByRole('button', { name: 'Regular', exact: true }).click();
+  assert.equal(await weight(preview()), '400');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  step('bold text and the local motion choice survive an offline restart at the same panel');
   await nav('My comics').click();
   await fits('My comics at 200% text');
   await nav(/Island/).click();
@@ -287,6 +344,9 @@ try {
     await fits(`adding a link in ${language} at 200% text`);
     await page.keyboard.press('Escape');
     await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await chooseComicLanguage(page, language);
+    await setFreeComicFilter(page, true);
+    assert.equal(await id('comic-filter-toggle').getAttribute('aria-expanded'), 'false');
     await readGalleryComic(`free-lost-hat-${language}`);
     // A picture that is on the phone is there at once, and must not stay behind "Loading"
     await page.waitForFunction(() => [...document.querySelectorAll('article img')].some((i) => i.src.includes('/gallery/') && getComputedStyle(i).opacity === '1'));

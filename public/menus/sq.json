@@ -391,7 +391,7 @@
  "Clear collection filter": "Pastro filtrin e koleksionit",
  "No comics found.": "Nuk u gjet asnjë komik.",
  "Next": "Tjetra",
- "Free comics": "Komiqe falas",
+ "KanaPanel comics": "Komiqe nga KanaPanel",
  "Hide translation": "Fshih përkthimin",
  "Reveal translation": "Shfaq përkthimin",
  "Loading translation": "Duke ngarkuar përkthimin",
@@ -910,7 +910,7 @@
  "Recording…": "Duke regjistruar…",
  "Waiting for microphone permission…": "Po pritet leja për mikrofonin…",
  "Your recorded pronunciation": "Shqiptimi yt i regjistruar",
- "Check my pronunciation": "Kontrollo shqiptimin tim",
+ "Microphone recording is unavailable here.": "Këtu nuk mund të regjistrohet zëri me mikrofon.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Krahaso regjistrimin tënd me shembullin. Dëgjo ku bie intonacioni.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Krahaso regjistrimin tënd me shembullin. Dëgjo si lëviz intonacioni në secilën rrokje.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Krahaso regjistrimin tënd me shembullin. Dëgjo cilat rrokje theksohen më shumë.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Macja në një ditë me erë",
  "Momo’s Day": "Dita e Momos",
  "Camping on the Mountain": "Kamping në mal",
- "Momo at the Café": "Momo në Kafe"
+ "Momo at the Café": "Momo në Kafe",
+ "Reduce motion": "Zvogëlo lëvizjen"
 }

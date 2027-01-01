@@ -385,7 +385,7 @@
  "Clear collection filter": "សម្អាតតម្រងបណ្តុំ",
  "No comics found.": "រកមិនឃើញរឿងកំប្លែងទេ។",
  "Next": "បន្ទាប់",
- "Free comics": "រឿងកំប្លែងឥតគិតថ្លៃ",
+ "KanaPanel comics": "រឿងកំប្លែងរបស់ KanaPanel",
  "Hide translation": "លាក់ការបកប្រែ",
  "Reveal translation": "បង្ហាញការបកប្រែ",
  "Loading translation": "កំពុងផ្ទុកការបកប្រែ",
@@ -899,7 +899,7 @@
  "Recording…": "កំពុងថត…",
  "Waiting for microphone permission…": "កំពុងរង់ចាំការអនុញ្ញាតប្រើមីក្រូហ្វូន…",
  "Your recorded pronunciation": "ការបញ្ចេញសំឡេងដែលអ្នកបានថត",
- "Check my pronunciation": "ពិនិត្យមើលការបញ្ចេញសំឡេងរបស់ខ្ញុំ",
+ "Microphone recording is unavailable here.": "មិនអាចថតសំឡេងដោយប្រើមីក្រូហ្វូននៅទីនេះបានទេ។",
  "Compare your recording with the example. Listen for where the pitch drops.": "ប្រៀបធៀបសំឡេងដែលអ្នកបានថតជាមួយឧទាហរណ៍។ ស្ដាប់ត្រង់កន្លែងដែលកម្រិតសំឡេងធ្លាក់ចុះ។",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "ប្រៀបធៀបសំឡេងដែលអ្នកបានថតជាមួយឧទាហរណ៍។ ស្ដាប់មើលការប្រែប្រួលកម្រិតសំឡេងលើព្យាង្គនីមួយៗ។",
  "Compare your recording with the example. Listen for which syllables stand out.": "ប្រៀបធៀបសំឡេងដែលអ្នកបានថតជាមួយឧទាហរណ៍។ ស្ដាប់ព្យាង្គណាដែលសង្កត់សំឡេងច្បាស់ជាងគេ។",
@@ -1467,5 +1467,6 @@
  "The Cat on a Windy Day": "ឆ្មានៅថ្ងៃដែលមានខ្យល់ខ្លាំង",
  "Momo’s Day": "មួយថ្ងៃរបស់ម៉ូម៉ូ",
  "Camping on the Mountain": "ការបោះតង់នៅលើភ្នំ",
- "Momo at the Café": "ម៉ូម៉ូ នៅកាហ្វេ"
+ "Momo at the Café": "ម៉ូម៉ូ នៅកាហ្វេ",
+ "Reduce motion": "កាត់បន្ថយចលនា"
 }

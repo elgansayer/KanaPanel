@@ -391,7 +391,7 @@
  "Clear collection filter": "Sula isihlungi seqoqo",
  "No comics found.": "Awekho amahlaya atholiwe.",
  "Next": "Okulandelayo",
- "Free comics": "Amahlaya amahhala",
+ "KanaPanel comics": "Amahlaya e-KanaPanel",
  "Hide translation": "Fihla ukuhumusha",
  "Reveal translation": "Veza ukuhumusha",
  "Loading translation": "Ilayisha ukuhumusha",
@@ -910,7 +910,7 @@
  "Recording…": "Iyaqopha…",
  "Waiting for microphone permission…": "Kulindwe imvume yombhobho…",
  "Your recorded pronunciation": "Ukuphimisa kwakho okuqoshiwe",
- "Check my pronunciation": "Hlola ukuphimisa kwami",
+ "Microphone recording is unavailable here.": "Awukwazi ukuqopha umsindo ngombhobho lapha.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Qhathanisa okuqoshiwe kwakho nesibonelo. Lalela lapho iphimbo lehla khona.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Qhathanisa okuqoshiwe kwakho nesibonelo. Lalela ukuthi iphimbo linyuka liphinde lehle kanjani kuhlamvu ngalunye.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Qhathanisa okuqoshiwe kwakho nesibonelo. Lalela ukuthi yiziphi izinhlamvu ezigcizelelwe kakhulu.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Ikati Losuku Lomoya",
  "Momo’s Day": "Usuku Luka-Momo",
  "Camping on the Mountain": "Ukukhempa Entabeni",
- "Momo at the Café": "UMomo eKafé"
+ "Momo at the Café": "UMomo eKafé",
+ "Reduce motion": "Nciphisa ukunyakaza"
 }

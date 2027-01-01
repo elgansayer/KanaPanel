@@ -391,7 +391,7 @@
  "Clear collection filter": "Faamama le faamama faaputuga",
  "No comics found.": "Leai ni tusi ata na maua.",
  "Next": "Sosoo mai",
- "Free comics": "Tusi ata e leai se totogi",
+ "KanaPanel comics": "Tusi ata a KanaPanel",
  "Hide translation": "Nana le faaliliuga",
  "Reveal translation": "Faaali le faaliliuga",
  "Loading translation": "O loo aumai le faaliliuga",
@@ -910,7 +910,7 @@
  "Recording…": "O loo pueina…",
  "Waiting for microphone permission…": "O loo faatali mo se faatagaga o le masini pueleo…",
  "Your recorded pronunciation": "Lau puega o le faaleoina",
- "Check my pronunciation": "Siaki lo'u faaleoina",
+ "Microphone recording is unavailable here.": "E lē mafai ona puʻeina le leo i le masini faaleotele leo i inei.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Faatusatusa lau puega ma le faataitaiga. Faalogo lelei i le mea e pa'ū ai le leo.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Faatusatusa lau puega ma le faataitaiga. Faalogo lelei i le suiga o le leo i silafala taitasi.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Faatusatusa lau puega ma le faataitaiga. Faalogo lelei i silafala e sili ona faamamafa.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Le Pusi i se Aso Matagi",
  "Momo’s Day": "Le Aso o Momo",
  "Camping on the Mountain": "Tolauapiga i luga o le Mauga",
- "Momo at the Café": "Momo i le Kafe"
+ "Momo at the Café": "Momo i le Kafe",
+ "Reduce motion": "Fa‘aitiitia le gaoioi"
 }

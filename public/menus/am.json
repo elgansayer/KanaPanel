@@ -391,7 +391,7 @@
  "Clear collection filter": "የስብስብ ማጣሪያን አጽዳ",
  "No comics found.": "ምንም ኮሚክስ አልተገኘም።",
  "Next": "ቀጣይ",
- "Free comics": "ነጻ ኮሚክስ",
+ "KanaPanel comics": "የKanaPanel ኮሚክስ",
  "Hide translation": "ትርጉም ደብቅ",
  "Reveal translation": "ትርጉም አሳይ",
  "Loading translation": "ትርጉም በመጫን ላይ",
@@ -910,7 +910,7 @@
  "Recording…": "በመቅረጽ ላይ…",
  "Waiting for microphone permission…": "የማይክሮፎን ፈቃድ በመጠበቅ ላይ…",
  "Your recorded pronunciation": "የተቀረጸው አነባበብዎ",
- "Check my pronunciation": "አነባበቤን ፈትሽ",
+ "Microphone recording is unavailable here.": "እዚህ በማይክሮፎን ድምፅ መቅረጽ አይቻልም።",
  "Compare your recording with the example. Listen for where the pitch drops.": "የተቀረጸውን ከምሳሌው ጋር ያነጻጽሩ። የድምፁ ቃና የት እንደሚወርድ ያዳምጡ።",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "የተቀረጸውን ከምሳሌው ጋር ያነጻጽሩ። በእያንዳንዱ ፊደል ላይ የድምፅ ቃናው እንዴት እንደሚለዋወጥ ያዳምጡ።",
  "Compare your recording with the example. Listen for which syllables stand out.": "የተቀረጸውን ከምሳሌው ጋር ያነጻጽሩ። የትኞቹ ቃላቶች ጎልተው እንደሚወጡ ያዳምጡ።",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "ድመቷ በነፋሻማ ቀን",
  "Momo’s Day": "የሞሞ ቀን",
  "Camping on the Mountain": "በተራራው ላይ ካምፕ ማድረግ",
- "Momo at the Café": "ሞሞ በቁጥፋ ቤት ላይ"
+ "Momo at the Café": "ሞሞ በቁጥፋ ቤት ላይ",
+ "Reduce motion": "እንቅስቃሴን ቀንስ"
 }

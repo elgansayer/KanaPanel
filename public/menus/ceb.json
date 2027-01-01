@@ -391,7 +391,7 @@
  "Clear collection filter": "Hawani ang filter sa koleksyon",
  "No comics found.": "Walay nakit-an nga mga komiks.",
  "Next": "Sunod",
- "Free comics": "Libre nga mga komiks",
+ "KanaPanel comics": "Mga komiks sa KanaPanel",
  "Hide translation": "Itago ang hubad",
  "Reveal translation": "Ipakita ang hubad",
  "Loading translation": "Gikarga ang hubad",
@@ -910,7 +910,7 @@
  "Recording…": "Nagrekord pa…",
  "Waiting for microphone permission…": "Naghulat sa pagtugot sa mikropono…",
  "Your recorded pronunciation": "Ang imong narekord nga paglitok",
- "Check my pronunciation": "Susiha ang akong paglitok",
+ "Microphone recording is unavailable here.": "Dili makarekord og tingog gamit ang mikropono dinhi.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Itandi ang imong rekord sa pananglitan. Paminawa kon asa miubos ang tono.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Itandi ang imong rekord sa pananglitan. Paminawa kon giunsa pag-usab sa tono sa matag silaba.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Itandi ang imong rekord sa pananglitan. Paminawa kon haing mga silaba ang gipasiugda.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Ang Iring sa Adlaw nga Mahangin",
  "Momo’s Day": "Ang Adlaw ni Momo",
  "Camping on the Mountain": "Pagkamping sa Bukid",
- "Momo at the Café": "Si Momo sa Kapehan"
+ "Momo at the Café": "Si Momo sa Kapehan",
+ "Reduce motion": "Pakunhori ang lihok"
 }

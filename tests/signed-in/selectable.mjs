@@ -1,6 +1,7 @@
 // With "Text you can select" on, a reader line is one unbroken text run that copies in reading order,
 // including right to left, while KanaPanel's own word buttons and controls still work.
 // Run with `npm run test:signed-in selectable`.
+import { showFreeComics } from './freeComics.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -35,6 +36,7 @@ async function openGalleryComic(tab, slug) {
   const comic = gallery.find((entry) => entry.slug === slug);
   await languages.selectOption(comic.language);
   await tab.getByRole('searchbox', { name: 'Search comics by title, author or publisher' }).fill(comic.english);
+  await showFreeComics(tab);
   await tab.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
   await tab.getByTestId('gallery-guide-read').waitFor();
   await tab.getByTestId('gallery-guide-read').click();

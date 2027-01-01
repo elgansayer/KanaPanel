@@ -391,7 +391,7 @@
  "Clear collection filter": "تۈپلەم سۈزگۈچىنى تازىلاش",
  "No comics found.": "ھەجۋىي رەسىم تېپىلمىدى.",
  "Next": "كېيىنكى",
- "Free comics": "ھەقسىز ھەجۋىي رەسىملەر",
+ "KanaPanel comics": "KanaPanel نىڭ ھەجۋىي رەسىملىرى",
  "Hide translation": "تەرجىمىنى يوشۇرۇش",
  "Reveal translation": "تەرجىمىنى كۆرسىتىش",
  "Loading translation": "تەرجىمە يۈكلىنىۋاتىدۇ",
@@ -910,7 +910,7 @@
  "Recording…": "ئۈنگە ئېلىۋاتىدۇ…",
  "Waiting for microphone permission…": "مىكروفون رۇخسىتىنى كۈتۈۋاتىدۇ…",
  "Your recorded pronunciation": "ئۈنگە ئېلىنغان تەلەپپۇزىڭىز",
- "Check my pronunciation": "تەلەپپۇزۇمنى تەكشۈرۈش",
+ "Microphone recording is unavailable here.": "بۇ يەردە مىكروفون بىلەن ئاۋاز خاتىرىلىگىلى بولمايدۇ.",
  "Compare your recording with the example. Listen for where the pitch drops.": "ئۈنئالغۇڭىزنى ئۈلگە بىلەن سېلىشتۇرۇڭ. ئاۋاز ئاھاڭىنىڭ قەيەردە پەسلەيدىغانلىقىغا دىققەت قىلىڭ.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "ئۈنئالغۇڭىزنى ئۈلگە بىلەن سېلىشتۇرۇڭ. ھەر بىر بوغۇمدىكى ئاۋاز ئاھاڭىنىڭ ئۆزگىرىشىگە دىققەت قىلىڭ.",
  "Compare your recording with the example. Listen for which syllables stand out.": "ئۈنئالغۇڭىزنى ئۈلگە بىلەن سېلىشتۇرۇڭ. قايسى بوغۇملارنىڭ گەۋدىلىك ئىكەنلىكىگە دىققەت قىلىڭ.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "شاماللىق كۈندىكى مۈشۈك",
  "Momo’s Day": "مومونىڭ بىر كۈنى",
  "Camping on the Mountain": "تاغدا قونۇش",
- "Momo at the Café": "مومو كاپېدا"
+ "Momo at the Café": "مومو كاپېدا",
+ "Reduce motion": "ھەرىكەتنى ئازايتىش"
 }

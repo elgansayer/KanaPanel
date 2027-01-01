@@ -391,7 +391,7 @@
  "Clear collection filter": "Vee versamelingsfilter uit",
  "No comics found.": "Geen strokiesprente gevind nie.",
  "Next": "Volgende",
- "Free comics": "Gratis strokiesprente",
+ "KanaPanel comics": "KanaPanel se strokiesprente",
  "Hide translation": "Versteek vertaling",
  "Reveal translation": "Wys vertaling",
  "Loading translation": "Laai tans vertaling",
@@ -910,7 +910,7 @@
  "Recording…": "Besig om op te neem…",
  "Waiting for microphone permission…": "Wag vir mikrofoontoestemming…",
  "Your recorded pronunciation": "Jou opgeneemde uitspraak",
- "Check my pronunciation": "Gaan my uitspraak na",
+ "Microphone recording is unavailable here.": "Mikrofoonopname is nie hier beskikbaar nie.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Vergelyk jou opname met die voorbeeld. Luister waar die toonhoogte daal.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Vergelyk jou opname met die voorbeeld. Luister hoe die toonhoogte op elke lettergreep verander.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Vergelyk jou opname met die voorbeeld. Luister watter lettergrepe uitstaan.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Die kat op ’n winderige dag",
  "Momo’s Day": "Momo se dag",
  "Camping on the Mountain": "Kamp op die berg",
- "Momo at the Café": "Momo by die kafee"
+ "Momo at the Café": "Momo by die kafee",
+ "Reduce motion": "Verminder beweging"
 }

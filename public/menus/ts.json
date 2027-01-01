@@ -391,7 +391,7 @@
  "Clear collection filter": "Susa xisefo xa tinhlengeleto",
  "No comics found.": "A ku kumiwanga tikhomiki.",
  "Next": "Mahlweni",
- "Free comics": "Tikhomiki ta mahala",
+ "KanaPanel comics": "Tikhomiki ta KanaPanel",
  "Hide translation": "Fihla vuhundzuluxi",
  "Reveal translation": "Kombisa vuhundzuluxi",
  "Loading translation": "Ku layicha vuhundzuluxi",
@@ -910,7 +910,7 @@
  "Recording…": "Swa kopa…",
  "Waiting for microphone permission…": "Ku yimeriwa mpfumelelo wa mayikrofoni…",
  "Your recorded pronunciation": "Mavulelo ya wena lama koperiweke",
- "Check my pronunciation": "Kambela mavulelo ya mina",
+ "Microphone recording is unavailable here.": "A swi koteki ku rhekhoda mpfumawulo hi mikrofoni laha.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Pimanisa xikopelo xa wena na xikombiso. Yingisela laha mpfumawulo wu xikaka kona.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Pimanisa xikopelo xa wena na xikombiso. Yingisela ndlela leyi mpfumawulo wu cincaka ha kona eka xiphemu xin'wana na xin'wana xa rito.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Pimanisa xikopelo xa wena na xikombiso. Yingisela swiphemu swa rito leswi twalaka swinene.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Magele hi Siku ra Mheho",
  "Momo’s Day": "Siku ra Momo",
  "Camping on the Mountain": "Ku Dzima Kampa eNtshaveni",
- "Momo at the Café": "Momo eka kafe"
+ "Momo at the Café": "Momo eka kafe",
+ "Reduce motion": "Hunguta ku famba"
 }

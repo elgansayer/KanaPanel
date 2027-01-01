@@ -1,9 +1,13 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useImperativeHandle, useRef } from 'react';
 import type { ReaderSettings } from '../types/reader';
 import { pageFitZoom, type Size } from '../utils/panelFit';
+import { pagePanStep } from '../utils/pageScroll';
 import { clampZoom, MAX_ZOOM, MIN_ZOOM } from '../utils/readerState';
 import { usePinch } from '../utils/usePinch';
-import { t } from '../i18n/messages';
+
+export interface PanelStreamHandle {
+  chooseFit: (fit: ReaderSettings['pageFit']) => void;
+}
 
 const PAGE_ZOOM_STORAGE_KEY = 'kanapanel.page_zoom.v1';
 
@@ -50,6 +54,12 @@ function firstPageInView(root: HTMLElement | null): string | null {
   return article?.dataset.panelId ?? null;
 }
 
+function pageArticle(root: HTMLElement, panelId: string): HTMLElement | null {
+  const escaped =
+    typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(panelId) : panelId.replace(/"/g, '\\"');
+  return root.querySelector<HTMLElement>(`article[data-panel-id="${escaped}"]`);
+}
+
 /**
  * Two pages side by side. The rows are already in visual left-to-right order, so the grid does not
  * follow the direction of the menus; each page keeps its own direction inside.
@@ -65,11 +75,12 @@ export const PanelSpreadRow: React.FC<{ children: React.ReactNode }> = ({ childr
  * chapter. The size is a CSS variable, so that a pinch does not draw the whole app again.
  */
 export const PanelStream: React.FC<{
+  ref?: React.Ref<PanelStreamHandle>;
   children: React.ReactNode;
   settings: ReaderSettings;
   onChange: (next: ReaderSettings) => void;
   onInteraction: () => void;
-}> = ({ children, settings, onChange, onInteraction }) => {
+}> = ({ ref, children, settings, onChange, onInteraction }) => {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const firstZoom = useRef(savedPageZoom());
   const zoomRef = useRef(firstZoom.current);
@@ -79,6 +90,7 @@ export const PanelStream: React.FC<{
   const previousLayout = useRef(settings.pageLayout);
   const placeRef = useRef<string | null>(null);
   const restoreRef = useRef<string | null>(null);
+  const restoreFrame = useRef<number | null>(null);
 
   // Before a layout or fit change reaches the pages, remember the one that is in view.
   const visible = firstPageInView(rootRef.current);
@@ -91,6 +103,27 @@ export const PanelStream: React.FC<{
     const root = rootRef.current;
     if (!root) return;
     root.style.setProperty('--page-zoom', String(fitZoom(root, fitRef.current) * zoomRef.current));
+  };
+
+  /** After the window turns or changes size, put the page being read back in view. */
+  const scheduleRestore = (panelId: string) => {
+    placeRef.current = panelId;
+    if (restoreFrame.current !== null) window.cancelAnimationFrame(restoreFrame.current);
+    restoreFrame.current = window.requestAnimationFrame(() => {
+      restoreFrame.current = null;
+      const root = rootRef.current;
+      if (!root || firstPageInView(root) === panelId) return;
+      pageArticle(root, panelId)?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    });
+  };
+
+  const refreshZoom = () => {
+    const root = rootRef.current;
+    if (!root) return;
+    // The place from before the window changed: reading it now would use the new width with the old zoom.
+    const keep = placeRef.current ?? firstPageInView(root);
+    applyZoom();
+    if (keep) scheduleRestore(keep);
   };
 
   useEffect(() => {
@@ -110,13 +143,8 @@ export const PanelStream: React.FC<{
       window.requestAnimationFrame(() => {
         const root = rootRef.current;
         if (!root) return;
-        const escaped =
-          typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
-            ? CSS.escape(keep)
-            : keep.replace(/"/g, '\\"');
-        root
-          .querySelector<HTMLElement>(`article[data-panel-id="${escaped}"]`)
-          ?.scrollIntoView({ block: 'start', behavior: 'instant' });
+        placeRef.current = keep;
+        pageArticle(root, keep)?.scrollIntoView({ block: 'start', behavior: 'instant' });
       });
     });
   });
@@ -124,7 +152,8 @@ export const PanelStream: React.FC<{
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    const onLayout = () => applyZoom();
+    placeRef.current = firstPageInView(root) ?? placeRef.current;
+    const onLayout = () => refreshZoom();
     const onScroll = () => {
       const place = firstPageInView(rootRef.current);
       if (place) placeRef.current = place;
@@ -138,24 +167,58 @@ export const PanelStream: React.FC<{
       window.removeEventListener('resize', onLayout);
       window.removeEventListener('orientationchange', onLayout);
       window.removeEventListener('scroll', onScroll);
+      if (restoreFrame.current !== null) window.cancelAnimationFrame(restoreFrame.current);
     };
   }, []);
 
-  const chooseFit = (fit: ReaderSettings['pageFit']) => {
-    zoomRef.current = 1;
-    clearSavedPageZoom();
-    const root = rootRef.current;
-    if (root) root.style.setProperty('--page-zoom', String(fitZoom(root, fit)));
-    if (fit !== settings.pageFit) onChange({ ...settings, pageFit: fit });
-  };
+  // Page Down and Page Up pan across a zoomed page sideways before the document moves on.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key !== 'PageDown' && event.key !== 'PageUp') return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+      const root = rootRef.current;
+      if (!root) return;
+      const visible = firstPageInView(root);
+      const article = visible ? pageArticle(root, visible) : null;
+      if (!article) return;
+      const row = article.closest<HTMLElement>('[data-testid="page-spread"]') ?? article;
+      let moved = false;
+      for (const slide of Array.from(row.querySelectorAll<HTMLElement>('[data-page-slide]'))) {
+        const step = pagePanStep(
+          {
+            scrollLeft: slide.scrollLeft,
+            clientWidth: slide.clientWidth,
+            scrollWidth: slide.scrollWidth,
+            direction: slide.getAttribute('dir') === 'rtl' ? 'rtl' : 'ltr',
+          },
+          event.key === 'PageDown'
+        );
+        if (step === null) continue;
+        slide.scrollLeft += step;
+        moved = true;
+      }
+      if (moved) event.preventDefault();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
-  const resetZoom = () => {
-    zoomRef.current = 1;
-    clearSavedPageZoom();
-    const root = rootRef.current;
-    if (root) root.style.setProperty('--page-zoom', String(fitZoom(root, 'width')));
-    if (settings.pageFit !== 'width') onChange({ ...settings, pageFit: 'width' });
-  };
+  useImperativeHandle(ref, () => ({
+    chooseFit(fit) {
+      if (fit !== settings.pageFit) {
+        onChange({ ...settings, pageFit: fit });
+        return;
+      }
+
+      const keep = firstPageInView(rootRef.current) ?? placeRef.current;
+      zoomRef.current = 1;
+      clearSavedPageZoom();
+      applyZoom();
+      if (keep) scheduleRestore(keep);
+    },
+  }));
 
   usePinch(rootRef, {
     onPinch: (factor, x, y, target) => {
@@ -191,31 +254,6 @@ export const PanelStream: React.FC<{
       className="w-full space-y-8 sm:space-y-10"
       style={{ '--page-zoom': firstZoom.current } as React.CSSProperties}
     >
-      <div className="flex flex-wrap items-center gap-2" data-testid="page-fit-controls">
-        {(['page', 'width'] as const).map((fit) => {
-          const selected = settings.pageFit === fit;
-          return (
-            <button
-              key={fit}
-              type="button"
-              aria-pressed={selected}
-              data-testid={`page-fit-${fit}`}
-              onClick={() => chooseFit(fit)}
-              className="min-h-[48px] px-3 rounded-xl border text-sm font-bold"
-              style={{
-                borderColor: selected ? 'var(--reader-accent)' : 'var(--reader-border)',
-                backgroundColor: selected ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
-                color: selected ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
-              }}
-            >
-              {fit === 'page' ? t('Whole picture') : t('Wide')}
-            </button>
-          );
-        })}
-        <button type="button" className="button" aria-label={t('Reset')} onClick={resetZoom}>
-          <span>{t('Reset')}</span>
-        </button>
-      </div>
       {children}
     </div>
   );

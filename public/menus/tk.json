@@ -391,7 +391,7 @@
  "Clear collection filter": "Ýygyndy süzgüjini arassala",
  "No comics found.": "Hiç hili komiks tapylmady.",
  "Next": "Indiki",
- "Free comics": "Mugt komiksler",
+ "KanaPanel comics": "KanaPanel komiksleri",
  "Hide translation": "Terjimäni gizle",
  "Reveal translation": "Terjimäni görkez",
  "Loading translation": "Terjime ýüklenýär",
@@ -910,7 +910,7 @@
  "Recording…": "Ýazdyrylýar…",
  "Waiting for microphone permission…": "Mikrofon rugsady garaşylýar…",
  "Your recorded pronunciation": "Ýazga alnan aýdylyşyňyz",
- "Check my pronunciation": "Aýdylyşymy barla",
+ "Microphone recording is unavailable here.": "Bu ýerde mikrofon bilen ses ýazga alyp bolmaýar.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Ýazgyňyzy nusga bilen deňşdiriň. Sesiň äheňiniň nirede peselýändigine üns beriň.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Ýazgyňyzy nusga bilen deňşdiriň. Her bogunda sesiň äheňiniň nähili üýtgeýändigine üns beriň.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Ýazgyňyzy nusga bilen deňşdiriň. Haýsy bogunlaryň aýratyn eşidilýändigine üns beriň.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Şemally gündäki pişik",
  "Momo’s Day": "Momonyň bir güni",
  "Camping on the Mountain": "Dagdaky dynç alyş",
- "Momo at the Café": "Momo kafede"
+ "Momo at the Café": "Momo kafede",
+ "Reduce motion": "Hereketi azalt"
 }

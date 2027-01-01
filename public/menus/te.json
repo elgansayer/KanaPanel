@@ -391,7 +391,7 @@
  "Clear collection filter": "సేకరణ ఫిల్టర్‌ను క్లియర్ చేయండి",
  "No comics found.": "కామిక్స్ ఏవీ దొరకలేదు.",
  "Next": "తర్వాత",
- "Free comics": "ఉచిత కామిక్స్",
+ "KanaPanel comics": "KanaPanel కామిక్స్",
  "Hide translation": "అనువాదాన్ని దాచు",
  "Reveal translation": "అనువాదాన్ని చూపు",
  "Loading translation": "అనువాదం లోడ్ అవుతోంది",
@@ -910,7 +910,7 @@
  "Recording…": "రికార్డ్ అవుతోంది…",
  "Waiting for microphone permission…": "మైక్రోఫోన్ అనుమతి కోసం వేచి చూస్తోంది…",
  "Your recorded pronunciation": "మీరు రికార్డ్ చేసిన ఉచ్చారణ",
- "Check my pronunciation": "నా ఉచ్చారణను సరిచూడండి",
+ "Microphone recording is unavailable here.": "ఇక్కడ మైక్రోఫోన్‌తో ధ్వనిని రికార్డ్ చేయలేరు.",
  "Compare your recording with the example. Listen for where the pitch drops.": "మీ రికార్డింగ్‌ను ఉదాహరణతో పోల్చండి. శృతి (పిచ్) ఎక్కడ తగ్గుతుందో శ్రద్ధగా వినండి.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "మీ రికార్డింగ్‌ను ఉదాహరణతో పోల్చండి. ప్రతి అక్షరంపై శృతి (పిచ్) ఎలా మారుతుందో వినండి.",
  "Compare your recording with the example. Listen for which syllables stand out.": "మీ రికార్డింగ్‌ను ఉదాహరణతో పోల్చండి. ఏ అక్షరాలు ప్రముఖంగా వినిపిస్తున్నాయో గమనించండి.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "గాలి వీచే రోజున పిల్లి",
  "Momo’s Day": "మోమో రోజంతా",
  "Camping on the Mountain": "పర్వతంపై క్యాంపింగ్",
- "Momo at the Café": "మోమో కేఫ్‌లో"
+ "Momo at the Café": "మోమో కేఫ్‌లో",
+ "Reduce motion": "చలనాన్ని తగ్గించండి"
 }

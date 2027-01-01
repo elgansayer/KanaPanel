@@ -415,7 +415,7 @@
  "Clear collection filter": "مسح تصفية المجموعات",
  "No comics found.": "لم يتم العثور على قصص مصورة.",
  "Next": "التالي",
- "Free comics": "قصص مصورة مجانية",
+ "KanaPanel comics": "قصص KanaPanel المصورة",
  "Hide translation": "إخفاء الترجمة",
  "Reveal translation": "إظهار الترجمة",
  "Loading translation": "جارٍ تحميل الترجمة",
@@ -954,7 +954,7 @@
  "Recording…": "جارٍ التسجيل…",
  "Waiting for microphone permission…": "بانتظار إذن الميكروفون…",
  "Your recorded pronunciation": "تسجيل نطقك",
- "Check my pronunciation": "التحقق من نطقي",
+ "Microphone recording is unavailable here.": "لا يمكن تسجيل الصوت بالميكروفون هنا.",
  "Compare your recording with the example. Listen for where the pitch drops.": "قارن تسجيلك بالمثال. استمع لأماكن انخفاض نبرة الصوت.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "قارن تسجيلك بالمثال. استمع لحركة نبرة الصوت في كل مقطع لفظي.",
  "Compare your recording with the example. Listen for which syllables stand out.": "قارن تسجيلك بالمثال. استمع للمقاطع اللفظية الأكثر بروزاً.",
@@ -1527,5 +1527,13 @@
  "The Cat on a Windy Day": "القطة في يوم عاصف",
  "Momo’s Day": "يوم مومو",
  "Camping on the Mountain": "التخييم على الجبل",
- "Momo at the Café": "مومو في المقهى"
+ "Momo at the Café": "مومو في المقهى",
+ "Reduce motion": "تقليل الحركة",
+ "Display size": "حجم عناصر الواجهة",
+ "What language do you want to learn?": "ما اللغة التي تريد تعلمها؟",
+ "Accent colour": "لون التمييز",
+ "Menu text size": "حجم نص القوائم",
+ "Set up KanaPanel": "إعداد KanaPanel",
+ "Standard": "قياسي",
+ "Large": "كبير"
 }

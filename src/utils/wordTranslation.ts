@@ -26,6 +26,14 @@ export interface TranslationReply {
   reading?: string;
 }
 
+/** The shared word cache can only store answers that do not depend on where the word appeared. */
+export function isContextFreeWord(req: TranslationRequest): boolean {
+  const written = req.written?.trim();
+  return req.kind === 'word' && !req.contextual && (!written || written === req.text.trim()) &&
+    !req.sentenceJp?.trim() && !req.sentenceTranslation?.trim() &&
+    (req.source !== JAPANESE || !req.sentenceKana?.trim());
+}
+
 function wordInstruction(source: string, target: string): string {
   if (source === JAPANESE) {
     const example = target === ENGLISH ? ' (short dictionary gloss, e.g. "suddenly; all of a sudden" or "older brother")' : ' (short dictionary gloss)';

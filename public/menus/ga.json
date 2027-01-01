@@ -409,7 +409,7 @@
  "Clear collection filter": "Glan an scagaire bailiúcháin",
  "No comics found.": "Níor aimsíodh aon ghreannán.",
  "Next": "Ar aghaidh",
- "Free comics": "Greannáin saor in aisce",
+ "KanaPanel comics": "Greannáin le KanaPanel",
  "Hide translation": "Folaigh an t-aistriúchán",
  "Reveal translation": "Taispeáin an t-aistriúchán",
  "Loading translation": "Aistriúchán á lódáil",
@@ -943,7 +943,7 @@
  "Recording…": "Ag taifeadadh…",
  "Waiting for microphone permission…": "Ag fanacht le cead micreafóin…",
  "Your recorded pronunciation": "D'fhuaimniú taifeadta",
- "Check my pronunciation": "Seiceáil m'fhuaimniú",
+ "Microphone recording is unavailable here.": "Ní féidir fuaim a thaifeadadh leis an micreafón anseo.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Déan comparáid idir do thaifeadadh agus an sampla. Éist le cén áit a dtiteann an tuin.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Déan comparáid idir do thaifeadadh agus an sampla. Éist leis an gcaoi a n-athraíonn an tuin ar gach siolla.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Déan comparáid idir do thaifeadadh agus an sampla. Éist le cé na siollaí a sheasann amach.",
@@ -1515,5 +1515,6 @@
  "The Cat on a Windy Day": "An Cat ar Lá Gaofar",
  "Momo’s Day": "Lá Momo",
  "Camping on the Mountain": "Ag Campáil ar an Sliabh",
- "Momo at the Café": "Momo ag an gcaifé"
+ "Momo at the Café": "Momo ag an gcaifé",
+ "Reduce motion": "Laghdaigh gluaiseacht"
 }

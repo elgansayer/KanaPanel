@@ -1,4 +1,5 @@
 // Error reports, usage counts and problem reports, with a pretend PostHog. Run with `npm run test:signed-in improve`.
+import { showFreeComics } from './freeComics.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -83,6 +84,7 @@ const readFreeComic = async (tab) => {
   // Search includes the current comic even if it moved to Continue reading.
   await tab.getByRole('searchbox', { name: 'Search comics by title, author or publisher' })
     .fill(gallery.find((comic) => comic.slug === slug).english);
+  await showFreeComics(tab);
   await tab.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
   await tab.getByTestId('gallery-guide-read').click();
   await tab.getByTestId('dialogue-text').first().waitFor();

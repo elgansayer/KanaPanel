@@ -391,7 +391,7 @@
  "Clear collection filter": "Chotsani chosefera cha mindandanda",
  "No comics found.": "Palibe mabuku azithunzi omwe apezeka.",
  "Next": "Zotsatira",
- "Free comics": "Mabuku aulere azithunzi",
+ "KanaPanel comics": "Mabuku azithunzi a KanaPanel",
  "Hide translation": "Bisa tanthauzo",
  "Reveal translation": "Onetsa tanthauzo",
  "Loading translation": "Kutsegula tanthauzo...",
@@ -910,7 +910,7 @@
  "Recording…": "Kujambula…",
  "Waiting for microphone permission…": "Kudikira chilolezo cha maikolofoni…",
  "Your recorded pronunciation": "Katchulidwe kanu kojambulidwa",
- "Check my pronunciation": "Onani katchulidwe kanga",
+ "Microphone recording is unavailable here.": "Pano simungajambule mawu pogwiritsa ntchito maikolofoni.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Yerekezerani zojambulidwa zanu ndi chitsanzo. Mverani pamene mawu akutsika.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Yerekezerani zojambulidwa zanu ndi chitsanzo. Mverani momwe mawu akusinthira pa phokoso lililonse.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Yerekezerani zojambulidwa zanu ndi chitsanzo. Mverani maphokoso omwe akumveka kwambiri.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Mphaka pa Tsiku la Mphepo",
  "Momo’s Day": "Tsiku la Momo",
  "Camping on the Mountain": "Kukwera ndi Kugona M'phiri",
- "Momo at the Café": "Momo ku kafé"
+ "Momo at the Café": "Momo ku kafé",
+ "Reduce motion": "Chepetsani kayendedwe"
 }

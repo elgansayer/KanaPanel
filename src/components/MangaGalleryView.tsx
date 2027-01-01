@@ -27,13 +27,14 @@ import { RetagLibraryButton } from './RetagLibraryButton';
 import { ComicFilter, ComicsPage, FreeComics, useComicFilter } from './ComicFilter';
 import { plural, t } from '../i18n/messages';
 import { rich } from '../i18n/rich';
-import { Button, Status } from '../ui/components';
+import { Button, Status, IconButton } from '../ui/components';
 
 interface MangaGalleryViewProps {
   user: User | null;
   isAdmin: boolean;
   seriesList: SeriesEntry[];
   readerLanguage: string;
+  studyLanguage: string;
   profileId: string;
   activeSeriesSlug: string;
   /** Where reading stopped in the active comic, such as "Chapter 1 · Panel 7". */
@@ -77,6 +78,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   isAdmin,
   seriesList,
   readerLanguage,
+  studyLanguage,
   profileId,
   activeSeriesSlug,
   activePlace,
@@ -102,7 +104,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   loadingMoreCommunitySeries,
   onLoadMoreCommunitySeries,
 }) => {
-  const filter = useComicFilter(seriesList, readerLanguage, activeSeriesSlug, profileId);
+  const filter = useComicFilter(seriesList, readerLanguage, activeSeriesSlug, profileId, studyLanguage);
   const { found } = filter;
   const pageKey = JSON.stringify([filter.words, filter.languages, filter.tags, filter.collection]);
   const [detailsSlug, setDetailsSlug] = useState<string | null>(null);
@@ -154,7 +156,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   };
 
   const moreButton = (s: SeriesEntry) => (
-    <button
+    <IconButton variant="unstyled"
       type="button"
       data-testid={`comic-more-${s.series_slug}`}
       aria-label={t('More about {englishTitle}', { englishTitle: comicName(s.english_title) })}
@@ -164,7 +166,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       style={{ color: 'var(--reader-text)' }}
     >
       <MoreHorizontal className="w-6 h-6" aria-hidden="true" />
-    </button>
+    </IconButton>
   );
 
   const openComic = (comic: SeriesEntry) => {
@@ -179,7 +181,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   }, [editions.archived, profileId, seriesList]);
 
   const grid = (list: SeriesEntry[]) => (
-    <ul className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(150px,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))]">
+    <ul className="grid gap-[var(--ui-card-gap)] grid-cols-[repeat(auto-fill,minmax(min(100%,var(--ui-gallery-column)),1fr))] sm:grid-cols-[repeat(auto-fill,minmax(min(100%,var(--ui-gallery-wide-column)),1fr))]">
       {list.map((s) => (
         <li
           key={s.series_slug}
@@ -187,9 +189,9 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
           className="rounded-2xl border overflow-hidden flex flex-col"
           style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
         >
-          <button type="button" aria-haspopup={s.is_gallery ? 'dialog' : undefined} onClick={() => openComic(s)} className="flex-1 w-full flex flex-col text-start">
+          <Button variant="unstyled" type="button" aria-haspopup={s.is_gallery ? 'dialog' : undefined} onClick={() => openComic(s)} className="flex-1 w-full flex flex-col text-start">
             {cover(s, 'w-full aspect-[4/5]')}
-            <span className="block px-3 pt-3 text-base font-bold leading-snug line-clamp-3 break-words">
+            <span className="block px-[var(--ui-card-padding)] pt-[var(--ui-card-padding)] text-base font-bold leading-snug line-clamp-3 break-words">
               {comicName(s.english_title)}
             </span>
             {(s.original_author || s.source_publisher) && (
@@ -202,7 +204,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
                 {languageLabel(s.language!)}
               </span>
             )}
-          </button>
+          </Button>
           <div className="ps-3 pe-1 pb-1 flex items-center justify-between gap-1">
             <Status as="span" className="min-w-0 text-sm tabular-nums break-words" style={{ color: 'var(--reader-text-muted)' }}>
               {status(s)}
@@ -264,53 +266,54 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       {!filter.active && <AddComicBar onReadFromLink={onReadFromLink} onOpenUploadModal={onOpenUploadModal} />}
       </div>
 
-      <ComicFilter filter={filter} />
-      {!filter.active && <LibraryDiscovery
+      <ComicFilter filter={filter} extraFilters={<LibraryDiscovery
         library={availableComics}
         profileId={profileId}
         progress={progressBySeries}
         savedItems={savedItems}
-        preferredLanguages={filter.languages}
+        preferredLanguages={filter.discoveryLanguages}
         readerLanguage={readerLanguage}
         onSelect={openComic}
-      />}
-      <IdentifyLibraryButton comics={mine} onSave={onEditSeries} />
-      <LibrarySeries groups={groups} onOpen={onSelectSeries} render={grid} />
-      <LibraryEditionHistory groups={editions.groups} compatible={mine.filter((comic) => comic.can_restore_pages)}
-        onOpen={onSelectSeries} onSetPreferredEdition={onSetPreferredEdition} onRestoreEarlierPages={onRestoreEarlierPages} />
+      />} />
+      {!filter.freeOnly && (
+        <>
+          <IdentifyLibraryButton comics={mine} onSave={onEditSeries} />
+          <LibrarySeries groups={groups} onOpen={onSelectSeries} render={grid} />
+          <LibraryEditionHistory groups={editions.groups} compatible={mine.filter((comic) => comic.can_restore_pages)}
+            onOpen={onSelectSeries} onSetPreferredEdition={onSetPreferredEdition} onRestoreEarlierPages={onRestoreEarlierPages} />
 
-      {onRetag && <RetagLibraryButton update={onRetag} />}
+          {onRetag && <RetagLibraryButton update={onRetag} />}
 
-      {(others.length > 0 || hasMoreCloudSeries) && (
-        <section aria-labelledby="my-comics-heading" className="space-y-3">
-          <h2 id="my-comics-heading" className="text-lg font-bold">
-            {filter.active ? t('Found in my comics') : current ? t('My other comics') : t('All my comics')}
-          </h2>
-          <ComicsPage key={`library:${pageKey}`} comics={others}>{grid}</ComicsPage>
-          {hasMoreCloudSeries &&
-            loadMore(t('Show more of my comics'), loadingMoreCloudSeries, onLoadMoreCloudSeries, 'gallery-load-more-btn')}
-        </section>
+          {(others.length > 0 || hasMoreCloudSeries) && (
+            <section aria-labelledby="my-comics-heading" className="space-y-3">
+              <h2 id="my-comics-heading" className="text-lg font-bold">
+                {filter.active ? t('Found in my comics') : current ? t('My other comics') : t('All my comics')}
+              </h2>
+              <ComicsPage key={`library:${pageKey}`} comics={others}>{grid}</ComicsPage>
+              {hasMoreCloudSeries &&
+                loadMore(t('Show more of my comics'), loadingMoreCloudSeries, onLoadMoreCloudSeries, 'gallery-load-more-btn')}
+            </section>
+          )}
+
+          {(shared.some((s) => s !== current) || hasMoreCommunitySeries) && (
+            <section aria-labelledby="shared-comics-heading" className="space-y-3">
+              <h2 id="shared-comics-heading" className="text-lg font-bold">
+                {t('Shared by other readers')}
+              </h2>
+              <ComicsPage key={`shared:${pageKey}`} comics={shared.filter((s) => s !== current)}>{grid}</ComicsPage>
+              {hasMoreCommunitySeries &&
+                loadMore(
+                  t('Show more shared comics'),
+                  loadingMoreCommunitySeries,
+                  onLoadMoreCommunitySeries,
+                  'gallery-load-more-community-btn'
+                )}
+            </section>
+          )}
+        </>
       )}
 
-      <FreeComics key={`free:${pageKey}`} comics={free.filter((s) => s !== current)} all={filter.active}>
-        {grid}
-      </FreeComics>
-
-      {(shared.some((s) => s !== current) || hasMoreCommunitySeries) && (
-        <section aria-labelledby="shared-comics-heading" className="space-y-3">
-          <h2 id="shared-comics-heading" className="text-lg font-bold">
-            {t('Shared by other readers')}
-          </h2>
-          <ComicsPage key={`shared:${pageKey}`} comics={shared.filter((s) => s !== current)}>{grid}</ComicsPage>
-          {hasMoreCommunitySeries &&
-            loadMore(
-              t('Show more shared comics'),
-              loadingMoreCommunitySeries,
-              onLoadMoreCommunitySeries,
-              'gallery-load-more-community-btn'
-            )}
-        </section>
-      )}
+      {filter.freeOnly && <FreeComics key={`free:${pageKey}`} comics={free}>{grid}</FreeComics>}
 
       <p data-testid="gallery-legal-notice" className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
         {rich('Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.', {

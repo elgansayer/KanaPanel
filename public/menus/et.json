@@ -391,7 +391,7 @@
  "Clear collection filter": "Tühjenda kogu filter",
  "No comics found.": "Koomikseid ei leitud.",
  "Next": "Edasi",
- "Free comics": "Tasuta koomiksid",
+ "KanaPanel comics": "KanaPaneli koomiksid",
  "Hide translation": "Peida tõlge",
  "Reveal translation": "Kuva tõlge",
  "Loading translation": "Tõlke laadimine",
@@ -910,7 +910,7 @@
  "Recording…": "Salvestamine…",
  "Waiting for microphone permission…": "Mikrofoni loa ootamine…",
  "Your recorded pronunciation": "Sinu salvestatud hääldus",
- "Check my pronunciation": "Kontrolli minu hääldust",
+ "Microphone recording is unavailable here.": "Siin ei saa mikrofoniga heli salvestada.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Võrdle oma salvestist näitega. Kuula, kus helikõrgus langeb.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Võrdle oma salvestist näitega. Kuula, kuidas helikõrgus igal silbil muutub.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Võrdle oma salvestist näitega. Kuula, millised silbid tõusevad esile.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Kass tuulisel päeval",
  "Momo’s Day": "Momo päev",
  "Camping on the Mountain": "Telkimine mägedes",
- "Momo at the Café": "Momo kohvikus"
+ "Momo at the Café": "Momo kohvikus",
+ "Reduce motion": "Vähenda liikumist"
 }

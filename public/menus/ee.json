@@ -391,7 +391,7 @@
  "Clear collection filter": "Ɖe nuƒoƒoƒu tiatia ɖa",
  "No comics found.": "Womke ɖe nɔnɔmetata aɖeke ŋu o.",
  "Next": "Eyome",
- "Free comics": "Faa nɔnɔmetatawo",
+ "KanaPanel comics": "KanaPanel: Nɔnɔmetatawo",
  "Hide translation": "Ɣla gɔmeɖeɖe",
  "Reveal translation": "Ɖe gɔmeɖeɖe fia",
  "Loading translation": "Gɔmeɖeɖea le vavam",
@@ -910,7 +910,7 @@
  "Recording…": "Gbe léle ɖi yia edzi…",
  "Waiting for microphone permission…": "Le mɔɖeɖe mɔ̃a ŋu lalam…",
  "Your recorded pronunciation": "Wò gbemumuna si nèlé ɖi",
- "Check my pronunciation": "Kpɔ nye gbemumuna ɖa",
+ "Microphone recording is unavailable here.": "Mate ŋu azã mikrofon atsɔ alé gbe ɖe afisia o.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Tsɔ wò gbeléléa sɔ kple kpɔɖeŋua. Ðo to afi si gbeɖiɖia ge le.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Tsɔ wò gbeléléa sɔ kple kpɔɖeŋua. Ðo to ale si gbeɖiɖia trɔna le gbegbɔgblɔ ɖesiaɖe me.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Tsɔ wò gbeléléa sɔ kple kpɔɖeŋua. Ðo to gbegbɔgblɔ siwo dze le eŋu vevie.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Dadi La Le Yagbe Gbemame",
  "Momo’s Day": "Momo ƒe Ŋkeke",
  "Camping on the Mountain": "Agbadɔtutu le To dzi",
- "Momo at the Café": "Momo le kafe la me"
+ "Momo at the Café": "Momo le kafe la me",
+ "Reduce motion": "Ɖe ʋuʋu dzi"
 }

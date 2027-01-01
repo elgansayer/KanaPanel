@@ -4,108 +4,170 @@ import { t } from '../i18n/messages';
 import { hasNativeOfflineVoice, speakOnDevice, stopDeviceSpeech } from '../native/deviceSpeech';
 import { cleanLanguage, speechLocale } from '../utils/languages';
 import type { PronunciationGuideData, PronunciationPattern } from '../utils/pronunciation';
+import { Button } from '../ui/components';
 
 const RECORDING_LIMIT_MS = 30_000;
 const isNativeApp = Capacitor.isNativePlatform();
 
 type RecordingStatus = 'idle' | 'waiting' | 'recording' | 'stopping';
+type RecordingAttempt = { stop: () => void; cancel: () => void };
 
 function usePracticeRecording() {
   const [status, setStatus] = useState<RecordingStatus>('idle');
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
-  const active = useRef(true);
-  const recorder = useRef<MediaRecorder | null>(null);
-  const timeout = useRef<number | undefined>(undefined);
+  const currentAttempt = useRef<RecordingAttempt | null>(null);
   const recordingUrl = useRef('');
 
   const supported = !isNativeApp && typeof MediaRecorder !== 'undefined' &&
     typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia);
 
-  function releaseUrl() {
+  const discard = useCallback(() => {
+    const attempt = currentAttempt.current;
+    currentAttempt.current = null;
+    attempt?.cancel();
     if (recordingUrl.current) URL.revokeObjectURL(recordingUrl.current);
     recordingUrl.current = '';
-  }
-
-  function stop() {
-    window.clearTimeout(timeout.current);
-    if (recorder.current && recorder.current.state !== 'inactive') {
-      setStatus('stopping');
-      recorder.current.stop();
-    }
-  }
-
-  useEffect(() => {
-    active.current = true;
-    return () => {
-      active.current = false;
-      window.clearTimeout(timeout.current);
-      const recording = recorder.current;
-      recorder.current = null;
-      if (recording) {
-        recording.ondataavailable = null;
-        recording.onstop = null;
-        recording.onerror = null;
-        if (recording.state !== 'inactive') recording.stop();
-        recording.stream.getTracks().forEach((track) => track.stop());
-      }
-      releaseUrl();
-    };
   }, []);
 
-  async function start() {
-    if (!supported || status !== 'idle') return;
+  const clear = useCallback(() => {
+    discard();
+    setStatus('idle');
+    setUrl('');
     setError('');
+  }, [discard]);
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.hidden) clear();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', clear);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', clear);
+      discard();
+    };
+  }, [clear, discard]);
+
+  async function start() {
+    if (!supported || currentAttempt.current || document.hidden) return;
+    clear();
     setStatus('waiting');
     let stream: MediaStream | undefined;
+    let recording: MediaRecorder | undefined;
+    let timeout: number | undefined;
+    let stopping = false;
+    const chunks: Blob[] = [];
+
+    function fail() {
+      if (currentAttempt.current !== attempt) return;
+      clear();
+      setError(t('Recording stopped because the microphone had a problem.'));
+    }
+
+    function releaseMicrophone() {
+      stream?.getTracks().forEach((track) => {
+        track.removeEventListener('ended', fail);
+        track.stop();
+      });
+      stream = undefined;
+    }
+
+    const attempt: RecordingAttempt = {
+      stop() {
+        if (!recording || stopping) return;
+        if (recording.state === 'inactive') {
+          fail();
+          return;
+        }
+        stopping = true;
+        window.clearTimeout(timeout);
+        setStatus('stopping');
+        try {
+          recording.stop();
+        } catch {
+          fail();
+        } finally {
+          releaseMicrophone();
+        }
+      },
+      cancel() {
+        window.clearTimeout(timeout);
+        releaseMicrophone();
+        if (recording) {
+          recording.ondataavailable = null;
+          recording.onstop = null;
+          recording.onerror = null;
+          try {
+            if (recording.state !== 'inactive') recording.stop();
+          } catch {
+            // The microphone has already been released.
+          }
+          recording = undefined;
+        }
+        chunks.length = 0;
+      },
+    };
+    currentAttempt.current = attempt;
+
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (!active.current) {
-        stream.getTracks().forEach((track) => track.stop());
-        return;
-      }
-      const recording = new MediaRecorder(stream);
-      const chunks: Blob[] = [];
-      let failed = false;
-      recording.ondataavailable = ({ data }) => {
+    } catch {
+      if (currentAttempt.current !== attempt) return;
+      clear();
+      setError(t('Could not use the microphone. Check your browser settings and try again.'));
+      return;
+    }
+    if (currentAttempt.current !== attempt) {
+      // A permission prompt can finish after cancellation or unmount.
+      releaseMicrophone();
+      return;
+    }
+    if (document.hidden) {
+      clear();
+      return;
+    }
+
+    try {
+      const mediaRecorder = new MediaRecorder(stream);
+      recording = mediaRecorder;
+      stream.getTracks().forEach((track) => track.addEventListener('ended', fail));
+      mediaRecorder.ondataavailable = ({ data }) => {
         if (data.size) chunks.push(data);
       };
-      recording.onerror = () => {
-        failed = true;
-        recording.stream.getTracks().forEach((track) => track.stop());
-        if (active.current) setError(t('Recording stopped because the microphone had a problem.'));
-      };
-      recording.onstop = () => {
-        window.clearTimeout(timeout.current);
-        recording.stream.getTracks().forEach((track) => track.stop());
-        recorder.current = null;
-        if (!active.current) return;
-        setStatus('idle');
-        if (failed) return;
+      mediaRecorder.onerror = fail;
+      mediaRecorder.onstop = () => {
+        if (currentAttempt.current !== attempt) return;
+        if (!stopping) {
+          fail();
+          return;
+        }
         if (!chunks.length) {
+          clear();
           setError(t('The recording is empty. Try saying the word again.'));
           return;
         }
-        releaseUrl();
-        recordingUrl.current = URL.createObjectURL(new Blob(chunks, { type: recording.mimeType || chunks[0].type }));
-        setUrl(recordingUrl.current);
+        try {
+          const blob = new Blob(chunks, { type: mediaRecorder.mimeType || chunks[0].type });
+          const url = URL.createObjectURL(blob);
+          clear();
+          recordingUrl.current = url;
+          setUrl(url);
+        } catch {
+          fail();
+        }
       };
-      recording.start();
-      recorder.current = recording;
+      mediaRecorder.start();
       setStatus('recording');
-      timeout.current = window.setTimeout(stop, RECORDING_LIMIT_MS);
+      timeout = window.setTimeout(attempt.stop, RECORDING_LIMIT_MS);
     } catch {
-      stream?.getTracks().forEach((track) => track.stop());
-      if (!active.current) return;
-      setStatus('idle');
-      setError(t('Could not use the microphone. Check your browser settings and try again.'));
+      fail();
     }
   }
 
-  function clear() {
-    releaseUrl();
-    setUrl('');
-    setError('');
+  function stop() {
+    currentAttempt.current?.stop();
   }
 
   return { supported, status, url, error, start, stop, clear };
@@ -272,19 +334,19 @@ function PitchQuiz({ guide, lang, word, stopVoice, audio, disabled }: {
     <div className="space-y-2">
       <p>{t('Listen to the pitch tones and pick the matching word.')}</p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="button" disabled={disabled} onClick={next}>
+        <Button type="button" disabled={disabled} onClick={next}>
           {question < 0 ? t('Start listening quiz') : t('Next question')}
-        </button>
+        </Button>
         {question >= 0 && (
-          <button type="button" className="button" disabled={disabled} onClick={() => void play(question)}>{t('Replay pitch tones')}</button>
+          <Button type="button" disabled={disabled} onClick={() => void play(question)}>{t('Replay pitch tones')}</Button>
         )}
       </div>
       {question >= 0 && (
         <div className="flex flex-wrap gap-2">
           {options.map((option, i) => (
-            <button key={option.text} type="button" className="button" onClick={() => setAnswer(i)} lang={lang}>
+            <Button key={option.text} type="button" onClick={() => setAnswer(i)} lang={lang}>
               {option.text}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -311,9 +373,9 @@ function Flashcard({ guide, lang, word }: { guide: PronunciationGuideData; lang:
   return (
     <div className="space-y-2">
       <p><bdi lang={lang}>{word}</bdi></p>
-      <button type="button" className="button" aria-expanded={revealed} onClick={() => setRevealed(!revealed)}>
+      <Button type="button" aria-expanded={revealed} onClick={() => setRevealed(!revealed)}>
         {revealed ? t('Hide answer') : t('Reveal answer')}
-      </button>
+      </Button>
       <p role="status">{revealed && answer}</p>
     </div>
   );
@@ -348,7 +410,10 @@ function PracticeContent({ lang, text, word, guide }: Props) {
   const voice = usePracticeVoice(lang);
   const canRecord = recording.status === 'idle';
   const recordingNow = recording.status === 'recording';
-  const [assessment, setAssessment] = useState(false);
+  const waiting = recording.status === 'waiting';
+  const stopping = recording.status === 'stopping';
+  const [failedPlaybackUrl, setFailedPlaybackUrl] = useState('');
+  const playbackFailed = Boolean(recording.url) && failedPlaybackUrl === recording.url;
   const recordButton = useRef<HTMLButtonElement>(null);
   const player = useRef<HTMLAudioElement | null>(null);
   const attachPlayer = useCallback((element: HTMLAudioElement | null) => {
@@ -365,13 +430,13 @@ function PracticeContent({ lang, text, word, guide }: Props) {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="button" disabled={!canRecord} onClick={() => { stopPlayback(); void voice.speak(text, 1); }}>
+        <Button type="button" disabled={!canRecord} onClick={() => { stopPlayback(); void voice.speak(text, 1); }}>
           {t('Play the example')}
-        </button>
-        <button type="button" className="button" disabled={!canRecord} onClick={() => { stopPlayback(); void voice.speak(text, 0.65); }}>
+        </Button>
+        <Button type="button" disabled={!canRecord} onClick={() => { stopPlayback(); void voice.speak(text, 0.65); }}>
           {t('Play the example slowly')}
-        </button>
-        {voice.playing && <button type="button" className="button" onClick={voice.stop}>{t('Stop example')}</button>}
+        </Button>
+        {voice.playing && <Button type="button" onClick={voice.stop}>{t('Stop example')}</Button>}
       </div>
       {voice.error && <p role="status">{voice.error}</p>}
       {guide && (
@@ -383,53 +448,56 @@ function PracticeContent({ lang, text, word, guide }: Props) {
           {!!guide.comparisons?.length && <PitchQuiz guide={guide} lang={lang} word={word} stopVoice={stopPlayback} audio={audio} disabled={!canRecord} />}
         </>
       )}
-      {recording.supported && (
+      {recording.supported ? (
         <div className="space-y-2">
           <p>{t('Record up to 30 seconds. Your recording stays in this tab and is cleared when you close the guide.')}</p>
           <div className="flex flex-wrap gap-2">
-            <button
-              ref={recordButton} type="button" className="button" disabled={!canRecord && !recordingNow}
+            <Button
+              ref={recordButton} type="button" aria-disabled={stopping || undefined}
               onClick={() => {
+                if (stopping) return;
                 if (recordingNow) recording.stop();
+                else if (waiting) recording.clear();
                 else {
                   stopPlayback();
-                  setAssessment(false);
+                  setFailedPlaybackUrl('');
                   void recording.start();
                 }
               }}
             >
-              {recordingNow ? t('Stop recording') : t('Record my pronunciation')}
-            </button>
+              {recordingNow || stopping ? t('Stop recording') : waiting ? t('Cancel') : t('Record my pronunciation')}
+            </Button>
             {recording.url && canRecord && (
-              <button type="button" className="button" onClick={() => { recording.clear(); setAssessment(false); recordButton.current?.focus(); }}>
+              <Button type="button" onClick={() => { recording.clear(); recordButton.current?.focus(); }}>
                 {t('Delete recording')}
-              </button>
+              </Button>
             )}
           </div>
           <p role="status">
-            {recording.error || (recordingNow ? t('Recording…') : recording.status === 'waiting' ? t('Waiting for microphone permission…') : '')}
+            {recording.error || (recordingNow ? t('Recording…')
+              : waiting ? t('Waiting for microphone permission…')
+                : playbackFailed ? t('This sound could not be played. Please try again.')
+                  : recording.url ? t('Your recorded pronunciation') : '')}
           </p>
-          {recording.url && canRecord && (
+          {recording.url && canRecord && !playbackFailed && (
             <>
               <audio
                 ref={attachPlayer} controls src={recording.url} className="max-w-full"
                 aria-label={t('Your recorded pronunciation')} onPlay={() => { stopPitch(); voice.stop(); }}
+                onError={() => setFailedPlaybackUrl(recording.url)}
               />
-              <button type="button" className="button" aria-expanded={assessment} onClick={() => setAssessment(!assessment)}>
-                {t('Check my pronunciation')}
-              </button>
-              {assessment && (
-                <p>{guide?.kind === 'pitch'
-                  ? t('Compare your recording with the example. Listen for where the pitch drops.')
-                  : guide?.kind === 'tone'
-                    ? t('Compare your recording with the example. Listen to how the pitch moves on each syllable.')
-                    : guide?.kind === 'stress'
-                      ? t('Compare your recording with the example. Listen for which syllables stand out.')
-                      : t('Compare your recording with the example. Listen for differences in the sounds and rhythm.')}</p>
-              )}
+              <p>{guide?.kind === 'pitch'
+                ? t('Compare your recording with the example. Listen for where the pitch drops.')
+                : guide?.kind === 'tone'
+                  ? t('Compare your recording with the example. Listen to how the pitch moves on each syllable.')
+                  : guide?.kind === 'stress'
+                    ? t('Compare your recording with the example. Listen for which syllables stand out.')
+                    : t('Compare your recording with the example. Listen for differences in the sounds and rhythm.')}</p>
             </>
           )}
         </div>
+      ) : (
+        <p>{t('Microphone recording is unavailable here.')}</p>
       )}
     </div>
   );

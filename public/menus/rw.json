@@ -391,7 +391,7 @@
  "Clear collection filter": "Kwirukana akayunguruzo k'ibyegeranyo",
  "No comics found.": "Nta bifoto byabonetse.",
  "Next": "Komeza",
- "Free comics": "Ibifoto by'ubuntu",
+ "KanaPanel comics": "Ibifoto bya KanaPanel",
  "Hide translation": "Hisha ubusobanuro",
  "Reveal translation": "Erekana ubusobanuro",
  "Loading translation": "Gushyiraho ubusobanuro...",
@@ -910,7 +910,7 @@
  "Recording…": "Biri gufatwa…",
  "Waiting for microphone permission…": "Hategerejwe uruhushya rw'indangururamajwi…",
  "Your recorded pronunciation": "Amajwi wifashe uvuga",
- "Check my pronunciation": "Genzura imivugirwe yanjye",
+ "Microphone recording is unavailable here.": "Hano ntushobora gufata amajwi ukoresheje mikoro.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Gereranya amajwi yawe n'urugero. Tegeza amatwi ahashyira interuro hasi.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Gereranya amajwi yawe n'urugero. Tegeza amatwi uko ijwi rihinduka kuri buri ntego.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Gereranya amajwi yawe n'urugero. Tegeza amatwi intego zitsindagiye.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Injangwe ku Munsi w'Umuyaga",
  "Momo’s Day": "Umunsi wa Momo",
  "Camping on the Mountain": "Gukambika ku Musozi",
- "Momo at the Café": "Momo ku isoko ry'ikawa"
+ "Momo at the Café": "Momo ku isoko ry'ikawa",
+ "Reduce motion": "Gabanya ukwinyagambura"
 }

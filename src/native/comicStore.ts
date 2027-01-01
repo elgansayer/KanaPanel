@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import type { ChapterData, SeriesEntry, SeriesManifest } from '../types/reader';
 import { readProcessedComicImage, type PreparedComic } from '../utils/processedComic';
+import { studyImageUrls } from '../utils/offlineStudy';
 import { cleanIdentification, identifyExistingDuplicate, mergeImportedIdentification, validCoverDataUrl, type StoredComicIdentification } from '../utils/libraryIdentification';
 import { assertFirebaseAccount, getFirebaseAuthHeaders } from '../firebase';
 import { getLastActiveProfileId, GUEST_PROFILE_ID, resolveApiUrl } from '../utils/profileStorage';
@@ -20,6 +21,7 @@ import {
 import { DEVICE_PREFIX, resolveAppFileUrl, setDeviceBase } from './devicePaths';
 import { isBrowserComicFile, readBrowserComicFile } from './browserComicFiles';
 import {
+  findFreeComicSlug,
   findProfileComics,
   moveProfileComics,
   readManifest,
@@ -146,6 +148,12 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
 /** The comics that are saved on this device for a profile. */
 export function findDeviceComics(profileId: string): Promise<FoundComics> {
   return inTurn(() => findProfileComics(disk, profileId));
+}
+
+export function findFreeDeviceComicSlug(
+  profileId: string, base: string, occupied: ReadonlySet<string>, signal?: AbortSignal,
+): Promise<string> {
+  return inTurn(() => findFreeComicSlug(disk, profileId, base, occupied, signal));
 }
 
 /** Searches only chapter files in this profile's app-private storage. No query or comic text leaves the device. */
@@ -410,12 +418,14 @@ export function saveConvertedComic(
       chapterId: converted.chapter_id,
       async prepare(writePage) {
         const saved = new Map<string, string>();
-        const remote = [...new Set(converted.panels.map((panel) => panel.image_url))];
+        const required = new Set(converted.panels.map((panel) => panel.image_url));
+        const remote = studyImageUrls(converted).filter((url) => required.has(url) || /^\/data\//.test(url));
         for (const [i, url] of remote.entries()) {
           const headers = await getFirebaseAuthHeaders(account?.uid, signal);
           if (account) assertFirebaseAccount(account.uid, signal);
           const response = await fetch(resolveApiUrl(url), { headers, signal });
           if (account) assertFirebaseAccount(account.uid, signal);
+          if (response.status === 404 && !required.has(url)) continue;
           if (response.status === 404) throw new PagesGoneError();
           if (!response.ok) throw new Error(t('Could not download page {pageNumber} ({status}).', { pageNumber: i + 1, status: response.status }));
           const name = `page_${String(i + 1).padStart(3, '0')}.${extensionOf(url)}`;
@@ -471,13 +481,13 @@ export async function saveProcessedComicWith(
   signal?: AbortSignal,
   progress?: (done: number, total: number) => void,
 ): Promise<SavedComic> {
-  const total = comic.chapters.reduce((count, chapter) => count + new Set(chapter.panels.map((panel) => panel.image_url)).size, 0);
+  const total = comic.chapters.reduce((count, chapter) => count + studyImageUrls(chapter).length, 0);
   let completed = 0;
   return saveImportedChaptersWith(files, writeImage, profileId, meta, comic.chapters.map((chapter) => ({
     chapterId: chapter.chapter_id,
     async prepare(writePage) {
       const saved = new Map<string, string>();
-      for (const path of new Set(chapter.panels.map((panel) => panel.image_url))) {
+      for (const path of studyImageUrls(chapter)) {
         const image = await readProcessedComicImage(comic, path, signal);
         if (!image) throw new Error('A page image is missing.');
         const name = `page_${String(saved.size + 1).padStart(3, '0')}.${extensionForImage(path, image)}`;
@@ -748,17 +758,18 @@ export async function uploadDeviceComic(uid: string, comic: SavedComic, signal?:
       if (!url?.startsWith(DEVICE_PREFIX)) throw new Error(t('Upload failed.'));
       const chapter = imagesBeside(url, JSON.parse(await disk.read(url.slice(DEVICE_PREFIX.length))) as ChapterData);
       const pictures = new Map<string, string>();
-      for (const { image_url } of chapter.panels) {
-        if (pictures.has(image_url)) continue;
-        const local = resolveAppFileUrl(image_url);
+      const required = new Set(chapter.panels.map((panel) => panel.image_url));
+      for (const imageUrl of studyImageUrls(chapter)) {
+        const local = resolveAppFileUrl(imageUrl);
+        if (!local && !required.has(imageUrl)) continue;
         if (!local) throw new Error(t('Upload failed.'));
-        const name = `page_${paths.length + 1}.${extensionOf(image_url)}`;
-        const image = isBrowserComicFile(image_url) ? await readBrowserComicFile(image_url) : await fetch(local).then((response) => {
+        const name = `page_${paths.length + 1}.${extensionOf(imageUrl)}`;
+        const image = isBrowserComicFile(imageUrl) ? await readBrowserComicFile(imageUrl) : await fetch(local).then((response) => {
           if (!response.ok) throw new Error(t('Upload failed.'));
           return response.blob();
         });
         append(`${chapter.chapter_id}/${name}`, image);
-        pictures.set(image_url, name);
+        pictures.set(imageUrl, name);
       }
       const data = rewritePanelImages(chapter, pictures);
       append(`${chapter.chapter_id}/data.json`, new Blob([JSON.stringify(data)], { type: 'application/json' }));

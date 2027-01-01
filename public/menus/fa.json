@@ -391,7 +391,7 @@
  "Clear collection filter": "پاک کردن فیلتر مجموعه",
  "No comics found.": "کمیکی پیدا نشد.",
  "Next": "بعدی",
- "Free comics": "کمیک‌های رایگان",
+ "KanaPanel comics": "کمیک‌های KanaPanel",
  "Hide translation": "پنهان کردن ترجمه",
  "Reveal translation": "نمایش ترجمه",
  "Loading translation": "در حال بارگیری ترجمه",
@@ -910,7 +910,7 @@
  "Recording…": "در حال ضبط…",
  "Waiting for microphone permission…": "در انتظار اجازه دسترسی به میکروفون…",
  "Your recorded pronunciation": "تلفظ ضبط‌شده شما",
- "Check my pronunciation": "بررسی تلفظ من",
+ "Microphone recording is unavailable here.": "اینجا امکان ضبط صدا با میکروفون وجود ندارد.",
  "Compare your recording with the example. Listen for where the pitch drops.": "صدای ضبط‌شده خود را با نمونه مقایسه کنید. به محل افت زیروبمی صدا دقت کنید.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "صدای ضبط‌شده خود را با نمونه مقایسه کنید. به تغییرات زیروبمی صدا در هر هجا دقت کنید.",
  "Compare your recording with the example. Listen for which syllables stand out.": "صدای ضبط‌شده خود را با نمونه مقایسه کنید. دقت کنید کدام هجاها تأکید بیشتری دارند.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "گربه در روز بادی",
  "Momo’s Day": "یک روز با مومو",
  "Camping on the Mountain": "کمپینگ در کوهستان",
- "Momo at the Café": "مومو در کافه"
+ "Momo at the Café": "مومو در کافه",
+ "Reduce motion": "کاهش حرکت"
 }

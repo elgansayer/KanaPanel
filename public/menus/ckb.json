@@ -391,7 +391,7 @@
  "Clear collection filter": "پاککردنەوەی پاڵوێنەی کۆمەڵە",
  "No comics found.": "هیچ کۆمیکێک نەدۆزرایەوە.",
  "Next": "دواتر",
- "Free comics": "کۆمیکی بێبەرامبەر",
+ "KanaPanel comics": "کۆمیکەکانی KanaPanel",
  "Hide translation": "شاردنەوەی وەرگێڕان",
  "Reveal translation": "پیشاندانی وەرگێڕان",
  "Loading translation": "بارکردنی وەرگێڕان",
@@ -910,7 +910,7 @@
  "Recording…": "تۆمارکردن…",
  "Waiting for microphone permission…": "چاوەڕوانی مۆڵەتی مایکڕۆفۆنە…",
  "Your recorded pronunciation": "دەربڕینی تۆمارکراوت",
- "Check my pronunciation": "پشکنینی دەربڕینەکەم",
+ "Microphone recording is unavailable here.": "لێرە ناتوانرێت بە مایکرۆفۆن دەنگ تۆمار بکرێت.",
  "Compare your recording with the example. Listen for where the pitch drops.": "دەنگە تۆمارکراوەکەت بەراورد بکە لەگەڵ نموونەکە. گوێ بگرە بۆ ئەو شوێنەی ئاستی دەنگەکە نزم دەبێتەوە.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "دەنگە تۆمارکراوەکەت بەراورد بکە لەگەڵ نموونەکە. گوێ بگرە کە چۆن تۆنی دەنگ لەسەر هەموو بڕگەیەک دەگۆڕێت.",
  "Compare your recording with the example. Listen for which syllables stand out.": "دەنگە تۆمارکراوەکەت بەراورد بکە لەگەڵ نموونەکە. گوێ بگرە بۆ ئەوەی ببیستیت چ بڕگەیەک دیارتر و بەهێزترە.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "پشیلە لە ڕۆژێکی بەهێزدا",
  "Momo’s Day": "ڕۆژەکەی مۆمۆ",
  "Camping on the Mountain": "کەمپین لەسەر چیا",
- "Momo at the Café": "مۆمۆ لە کافێکەدا"
+ "Momo at the Café": "مۆمۆ لە کافێکەدا",
+ "Reduce motion": "کەمکردنەوەی جووڵە"
 }

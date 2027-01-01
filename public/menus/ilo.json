@@ -391,7 +391,7 @@
  "Clear collection filter": "Ikkaten ti sagat ti koleksion",
  "No comics found.": "Awan ti nasarakan a komiks.",
  "Next": "Sumaruno",
- "Free comics": "Libre a komiks",
+ "KanaPanel comics": "Dagiti komiks ti KanaPanel",
  "Hide translation": "Ilemmeng ti patarus",
  "Reveal translation": "Iparang ti patarus",
  "Loading translation": "Maikargarkarga ti patarus",
@@ -910,7 +910,7 @@
  "Recording…": "Agre-record…",
  "Waiting for microphone permission…": "Agur-uray iti pammalubos ti mikropono…",
  "Your recorded pronunciation": "Ti nairecordmo a panangibalikas",
- "Check my pronunciation": "Kitaen ti panangibalikas-ko",
+ "Microphone recording is unavailable here.": "Saan a mabalin ti agrekord iti timek babaen ti mikropono ditoy.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Idilig ti recordingmo iti pagarigan. Dumngeg no sadino ti bumabaan ti tono.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Idilig ti recordingmo iti pagarigan. Dumngeg no kasano ti panagbaliw ti tono iti tunggal silaba.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Idilig ti recordingmo iti pagarigan. Dumngeg no ania dagiti silaba a nalawag ti pannakaibalikasna.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Ti Pusa iti Naangin nga Aldaw",
  "Momo’s Day": "Ti Aldaw ni Momo",
  "Camping on the Mountain": "Panag-camping iti Bantay",
- "Momo at the Café": "Ni Momo iti Kafe"
+ "Momo at the Café": "Ni Momo iti Kafe",
+ "Reduce motion": "Kissayan ti panaggaraw"
 }

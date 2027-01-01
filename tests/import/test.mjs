@@ -8,6 +8,7 @@ import { chromium } from 'playwright-core';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import sharp from 'sharp';
 import { sampleComicZip } from '../../mobile/store/sample-comic.mjs';
+import { exerciseImportAcceptance } from './acceptance.mjs';
 
 const local = 'http://127.0.0.1:3085';
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' });
@@ -20,7 +21,7 @@ for (const stream of [server.stdout, server.stderr]) stream.on('data', (chunk) =
 const step = (message) => console.log(`ok - ${message}`);
 const shots = process.env.SCREENSHOTS;
 if (shots) fs.mkdirSync(shots, { recursive: true });
-const screenshot = (page, name) => shots && page.screenshot({ path: path.join(shots, `${name}.png`) });
+const screenshot = async (page, name) => shots && page.screenshot({ path: path.join(shots, `${name}.png`) });
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const archive = await sampleComicZip();
@@ -84,7 +85,7 @@ try {
     assert.ok(n < 60 && server.exitCode === null, log);
     await wait(500);
   }
-  await page.goto(local);
+  await page.goto(local, { timeout: 60000 });
   await page.getByRole('button', { name: 'My comics', exact: true }).filter({ visible: true }).first().click();
   await open();
   assert.equal(await dialog.getByRole('button', { name: 'Choose comic files', exact: true }).count(), 1);
@@ -164,6 +165,25 @@ try {
   await dialog.getByRole('radio', { name: 'Read with AI', exact: true }).check();
   assert.ok(await dialog.getByRole('button', { name: 'Add comic', exact: true }).isDisabled());
   await plain.check();
+  await dialog.getByRole('button', { name: 'رحلة المطر', exact: true }).click();
+  await preview.getByText('Edit details', { exact: true }).click();
+  await dialog.locator('[data-testid="import-save-selected"]:enabled').waitFor();
+  await preview.getByText('More comic details', { exact: true }).click();
+  await preview.getByRole('textbox', { name: 'Publication date', exact: true }).fill('2025-02-29');
+  await preview.getByRole('textbox', { name: 'Publication date', exact: true }).press('Tab');
+  assert.equal(await dialog.getByRole('button', { name: 'Add comic', exact: true }).isDisabled(), true);
+  assert.equal(await dialog.getByTestId('import-save-selected').isDisabled(), true);
+  await dialog.getByRole('button', { name: 'ฝนที่บ้าน', exact: true }).click();
+  assert.equal(await dialog.getByTestId('import-save-selected').isDisabled(), true, 'another active row does not bypass validation');
+  await dialog.getByRole('button', { name: 'رحلة المطر', exact: true }).click();
+  await preview.getByText('Edit details', { exact: true }).click();
+  await preview.getByText('More comic details', { exact: true }).click();
+  const importDate = preview.getByRole('textbox', { name: 'Publication date', exact: true });
+  assert.equal(await importDate.inputValue(), '2025-02-29', 'switching rows retains publication text for correction');
+  await importDate.fill('2025-02');
+  await importDate.press('Tab');
+  await dialog.locator('[data-testid="import-save-selected"]:enabled').waitFor();
+  await preview.getByText('Edit details', { exact: true }).click();
   assert.deepEqual(privateRequests, [], 'selecting an AI option never sends a file');
   step('PDFs default to local reading and AI controls send no data without approval');
 
@@ -186,6 +206,22 @@ try {
   await page.getByText('ฝนที่บ้าน', { exact: true }).first().waitFor();
   await page.getByText('Rainy Season', { exact: true }).first().waitFor();
   step('PDF, CBZ, EPUB, image ZIP, processed ZIP and loose pages are saved without external services');
+
+  const titleSearch = page.getByRole('searchbox', { name: 'Search comics by title, author or publisher' });
+  const clearSearch = page.getByTestId('clear-comic-search');
+  const filterToggle = page.getByTestId('comic-filter-toggle');
+  if (await filterToggle.getAttribute('aria-expanded') === 'true') await filterToggle.click();
+  assert.equal(await filter.isVisible(), false, 'filters collapse on narrow screens');
+  assert.equal(await clearSearch.count(), 0, 'an empty search does not show Clear');
+  await titleSearch.fill('Rainy Season');
+  await page.getByText('Rainy Season', { exact: true }).first().waitFor();
+  await page.getByText('ฝนที่บ้าน', { exact: true }).first().waitFor({ state: 'detached' });
+  assert.equal(await clearSearch.evaluate((button) => button.parentElement.querySelector('input[type=search]') !== null), true);
+  await clearSearch.press('Enter');
+  assert.equal(await titleSearch.inputValue(), '');
+  assert.equal(await titleSearch.evaluate((element) => element === document.activeElement), true);
+  await page.getByText('ฝนที่บ้าน', { exact: true }).first().waitFor();
+  step('the compact library search clears inside the field and restores keyboard focus');
 
   await open();
   await picker.setInputFiles(cbz);
@@ -245,6 +281,11 @@ try {
   await picker.setInputFiles(file('Restorable pages 001.webp', 'image/webp', draftPage));
   await preview.getByText('Edit details', { exact: true }).click();
   await preview.getByLabel('Title', { exact: true }).fill('Saved draft title');
+  await preview.getByText('More comic details', { exact: true }).click();
+  const draftYear = preview.getByRole('textbox', { name: 'Publication year', exact: true });
+  await draftYear.fill('9999');
+  await draftYear.press('Tab');
+  assert.equal(await dialog.getByRole('button', { name: 'Add comic', exact: true }).isDisabled(), true);
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached' });
   await page.reload();
@@ -253,11 +294,59 @@ try {
   await dialog.getByText('Unfinished imports are ready for review.').waitFor();
   await preview.getByRole('heading', { name: 'Saved draft title' }).waitFor();
   assert.deepEqual(privateRequests, [], 'reopening the queue kept local pages and sent no provider or AI request');
+  assert.equal(await dialog.getByRole('button', { name: 'Add comic', exact: true }).isDisabled(), true);
+  await preview.getByText('Edit details', { exact: true }).click();
+  await preview.getByText('More comic details', { exact: true }).click();
+  assert.equal(await draftYear.inputValue(), '9999', 'the restored draft retains invalid publication text');
+  await draftYear.fill('2025');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached' });
+  await open();
+  await preview.getByRole('heading', { name: 'Saved draft title' }).waitFor();
   await dialog.getByRole('button', { name: 'Add comic', exact: true }).click();
   await dialog.waitFor({ state: 'detached' });
   await page.getByTestId('open-chapters-btn').waitFor();
   await page.waitForFunction(() => Array.from(document.querySelectorAll('main img')).some((image) => image.naturalWidth > 0));
+  const savedDraft = await page.evaluate(async () => {
+    const { findDeviceComics } = await import('/src/native/comicStore.ts');
+    const { GUEST_PROFILE_ID } = await import('/src/utils/profileStorage.ts');
+    const { series } = await findDeviceComics(GUEST_PROFILE_ID);
+    return series.find((entry) => entry.english_title === 'Saved draft title');
+  });
+  assert.equal(savedDraft?.identification?.metadata.publicationYear, 2025, 'a correction survives closing before blur');
   await page.getByRole('button', { name: 'My comics', exact: true }).filter({ visible: true }).first().click();
+  await page.getByTestId('comic-filter-toggle').click().catch(() => {});
+  if (await filter.isVisible()) await filter.selectOption('*');
+  await page.getByTestId(`comic-more-${savedDraft.series_slug}`).click();
+  await page.getByTestId('edit-comic-btn').click();
+  const editor = page.getByTestId('edit-comic');
+  await editor.getByText('Advanced options', { exact: true }).click();
+  await editor.getByText('More comic details', { exact: true }).click();
+  const editedDate = editor.getByRole('textbox', { name: 'Publication date', exact: true });
+  const saveDetails = editor.getByRole('button', { name: 'Save', exact: true });
+  await editedDate.fill('2023-02-29');
+  await editedDate.press('Tab');
+  assert.equal(await saveDetails.isDisabled(), true, 'library editing cannot submit an impossible date');
+  await editor.getByText('More comic details', { exact: true }).click();
+  assert.equal(await saveDetails.isDisabled(), true, 'collapsing details cannot bypass library validation');
+  await editor.getByText('More comic details', { exact: true }).click();
+  assert.equal(await editedDate.inputValue(), '2023-02-29');
+  await editedDate.fill('2023-02');
+  await editedDate.press('Enter');
+  await editor.waitFor({ state: 'detached' });
+  const publication = await page.evaluate(async () => {
+    const { findDeviceComics } = await import('/src/native/comicStore.ts');
+    const { GUEST_PROFILE_ID } = await import('/src/utils/profileStorage.ts');
+    const { series } = await findDeviceComics(GUEST_PROFILE_ID);
+    return series.find((entry) => entry.english_title === 'Saved draft title')?.identification?.metadata;
+  });
+  assert.equal(publication?.publicationYear, 2025);
+  assert.equal(publication?.publicationDate, '2023-02', 'saving from the library preserves year-and-month precision');
+  const details = page.getByTestId('comic-details');
+  if (await details.isVisible()) {
+    await page.keyboard.press('Escape');
+    await details.waitFor({ state: 'detached' });
+  }
   await open();
   const chooser = dialog.getByRole('button', { name: 'Choose comic files', exact: true });
   await chooser.and(dialog.locator(':enabled')).waitFor();
@@ -321,6 +410,59 @@ try {
     allFilesKept: false, overflowFiles: 0, overflowAttempt: ['ai'],
   });
   step('queue storage preserves paths and receipts, enforces its file limit and expiry, and rejects stale writes after cleanup');
+
+  for (const [language, direction] of [['ar', 'rtl'], ['th', 'ltr']]) {
+    const localized = await context.newPage();
+    const menuFile = `public/menus/${language}.json`;
+    const messages = JSON.parse(await readFile(menuFile, 'utf8'));
+    await localized.route(`${local}/menus/${language}.json`, (route) => route.fulfill({ path: menuFile }));
+    await localized.goto(local);
+    await localized.getByRole('button', { name: 'My comics', exact: true }).filter({ visible: true }).first().waitFor();
+    await localized.evaluate(async (language) => {
+      const { showImportAccessibility } = await import('/tests/import/accessibility-fixture.tsx');
+      await showImportAccessibility(language);
+    }, language);
+    const fixture = localized.getByTestId('import-accessibility');
+    assert.deepEqual(await localized.evaluate(() => [document.documentElement.lang, document.documentElement.dir,
+      getComputedStyle(document.documentElement).fontSize]), [language, direction, '32px']);
+    await fixture.getByRole('progressbar', { name: messages['Overall import progress'], exact: true }).waitFor();
+    for (const index of [1, 2]) {
+      const rowProgress = fixture.getByRole('progressbar', { name: `${messages['Comic import progress']} رحلة المطر ${index}`, exact: true });
+      await rowProgress.waitFor();
+      assert.equal(await rowProgress.getAttribute('value'), String(index));
+    }
+    await fixture.locator('summary').filter({ hasText: messages['More comic details'] }).press('Enter');
+    const year = fixture.getByRole('textbox', { name: messages['Publication year'], exact: true });
+    const date = fixture.getByRole('textbox', { name: messages['Publication date'], exact: true });
+    async function typeAndLeave(field, text) {
+      await field.press('Control+A');
+      await field.pressSequentially(text);
+      await field.press('Tab');
+    }
+    for (const [field, value, stored, before, correct, after] of [
+      [year, '2300', 'data-year', '2024', '2025', '2025'],
+      [date, '2025-02-29', 'data-date', '2024-02', '2025-03', '2025-03'],
+    ]) {
+      await typeAndLeave(field, value);
+      await fixture.getByRole('alert').getByText(messages['Invalid edition details'], { exact: true }).waitFor();
+      assert.equal(await field.inputValue(), value, 'invalid text remains available for keyboard correction');
+      assert.equal(await field.getAttribute('aria-invalid'), 'true');
+      assert.equal(await field.evaluate((input) => input.validity.valid), false);
+      assert.equal(await field.evaluate((input) => input.getAttribute('aria-describedby').split(' ')
+        .some((id) => document.getElementById(id)?.getAttribute('role') === 'alert')), true);
+      assert.equal(await fixture.getAttribute(stored), before, 'invalid text does not overwrite saved metadata');
+      await typeAndLeave(field, correct);
+      await fixture.getByRole('alert').waitFor({ state: 'detached' });
+      assert.equal(await fixture.getAttribute(stored), after);
+    }
+    for (const dateValue of ['2024', '2024-02-29']) {
+      await typeAndLeave(date, dateValue);
+      assert.equal(await fixture.getAttribute('data-date'), dateValue, 'valid date precision is preserved');
+    }
+    await localized.close();
+  }
+  step('localized queue progress names and publication-date correction work in Arabic and Thai at 200% text');
+  await exerciseImportAcceptance(browser, local, step, screenshot);
 
 } catch (error) {
   if (shots) await screenshot(page, 'import-test-failure');

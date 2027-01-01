@@ -397,7 +397,7 @@
  "Clear collection filter": "ניקוי סינון לפי אוסף",
  "No comics found.": "לא נמצאו קומיקסים.",
  "Next": "הבא",
- "Free comics": "קומיקסים בחינם",
+ "KanaPanel comics": "קומיקסים של KanaPanel",
  "Hide translation": "הסתרת תרגום",
  "Reveal translation": "הצגת תרגום",
  "Loading translation": "טוען תרגום...",
@@ -921,7 +921,7 @@
  "Recording…": "מקליט…",
  "Waiting for microphone permission…": "ממתין להרשאת גישה למיקרופון…",
  "Your recorded pronunciation": "ההגייה שהקלטת",
- "Check my pronunciation": "בדיקת ההגייה שלי",
+ "Microphone recording is unavailable here.": "אי אפשר להקליט קול באמצעות המיקרופון כאן.",
  "Compare your recording with the example. Listen for where the pitch drops.": "השוואת ההקלטה שלך לדוגמה. כדאי להקשיב לנקודה שבה גובה הצליל יורד.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "השוואת ההקלטה שלך לדוגמה. כדאי להקשיב לאופן שבו גובה הצליל משתנה בכל הברה.",
  "Compare your recording with the example. Listen for which syllables stand out.": "השוואת ההקלטה שלך לדוגמה. כדאי להקשיב לאילו הברות מודגשות יותר.",
@@ -1491,5 +1491,6 @@
  "The Cat on a Windy Day": "החתול ביום סוער",
  "Momo’s Day": "היום של מומו",
  "Camping on the Mountain": "קמפינג על ההר",
- "Momo at the Café": "מומו בבית הקפה"
+ "Momo at the Café": "מומו בבית הקפה",
+ "Reduce motion": "הפחתת תנועה"
 }

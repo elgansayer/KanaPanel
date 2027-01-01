@@ -391,7 +391,7 @@
  "Clear collection filter": "Kāpae i ke kānana hōʻiliʻilina",
  "No comics found.": "ʻAʻohe kōmike i loaʻa.",
  "Next": "Aʻe",
- "Free comics": "Nā kōmike noa",
+ "KanaPanel comics": "Nā kōmike a KanaPanel",
  "Hide translation": "Hūnā i ka mahele ʻōlelo",
  "Reveal translation": "Hōʻike i ka mahele ʻōlelo",
  "Loading translation": "Ke hoʻouka nei i ka mahele ʻōlelo",
@@ -910,7 +910,7 @@
  "Recording…": "Ke hoʻopaʻa kani nei…",
  "Waiting for microphone permission…": "Ke kali nei i ka ʻae ʻana i ka maikolofone…",
  "Your recorded pronunciation": "Kāu puana i hoʻopaʻa ʻia",
- "Check my pronunciation": "Nānā i kaʻu puana ʻana",
+ "Microphone recording is unavailable here.": "ʻAʻole hiki ke hoʻopaʻa leo me ka mea hoʻolele leo ma ʻaneʻi.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Hoʻohālikelike i kāu hoʻopaʻa kani me ke kumu hoʻohālike. E hoʻolohe i kahi e emi ai ke kiʻekiʻena leo.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Hoʻohālikelike i kāu hoʻopaʻa kani me ke kumu hoʻohālike. E hoʻolohe i ka piʻi a emi ʻana o ke kiʻekiʻena leo ma kēlā me kēia hua kani.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Hoʻohālikelike i kāu hoʻopaʻa kani me ke kumu hoʻohālike. E hoʻolohe i nā hua kani e koʻikoʻi ana.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Ka Pōpoki i ka Lā Makani",
  "Momo’s Day": "Ko Momo Lā",
  "Camping on the Mountain": "Hoʻomoana ma ka Mauna",
- "Momo at the Café": "ʻO Momo ma ka Kafe"
+ "Momo at the Café": "ʻO Momo ma ka Kafe",
+ "Reduce motion": "Hoʻemi i ka neʻe ʻana"
 }

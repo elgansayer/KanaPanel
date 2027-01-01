@@ -1,4 +1,4 @@
-import type { ChapterData, ChapterSummary, SeriesEntry } from '../types/reader';
+import { PAGE_IMAGE_FIELDS, type ChapterData, type ChapterSummary, type SeriesEntry } from '../types/reader';
 
 const DATABASE = 'kanapanel-offline-study-v1';
 const DOWNLOADS = 'downloads';
@@ -76,8 +76,8 @@ export async function getOfflineImages(profile: string, slug: string, chapterId:
 export function studyImageUrls(chapter: ChapterData): string[] {
   return [...new Set(chapter.panels.flatMap((panel) => [
     panel.image_url,
-    panel.page_image_url,
-  ]).filter((url): url is string => Boolean(url)))];
+    ...PAGE_IMAGE_FIELDS.map((field) => panel[field]),
+  ]).filter((url): url is string => typeof url === 'string' && Boolean(url.trim())))];
 }
 
 async function fetchImage(url: string, maxBytes: number, signal: AbortSignal): Promise<Blob> {

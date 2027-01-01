@@ -1,4 +1,5 @@
 // Discovery, vocabulary and advanced filters work with real bundled comics and a private reader account.
+import { showFreeComics } from './freeComics.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -20,7 +21,13 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/
 
 async function openLibrary(tab) {
   await tab.goto(site + '/app/comics');
-  await tab.getByTestId('library-recommendations').waitFor();
+  const recommendations = tab.getByTestId('library-recommendations');
+  await recommendations.waitFor({ state: 'attached' });
+  assert.equal(await recommendations.isVisible(), false, 'discovery tools stay closed on the library');
+  await tab.getByTestId('comic-filter-toggle').click();
+  const messages = await tab.evaluate(() => fetch('/menus/' + document.documentElement.lang + '.json').then(response => response.json()));
+  await tab.getByText(messages['Advanced search'], { exact: true }).press('Enter');
+  await recommendations.waitFor();
   await tab.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
 }
 
@@ -33,7 +40,48 @@ async function verify(language, dir) {
   await tab.goto(site + '/app');
   await tab.getByTestId('gate-sign-in').click();
   await tab.getByTestId('account-btn').waitFor();
+
+  const setup = tab.getByTestId('setup-wizard');
+  await setup.waitFor();
+  const root = tab.locator('html');
+  assert.equal(await root.getAttribute('data-density'), 'standard');
+  assert.equal(await root.evaluate(el => el.style.getPropertyValue('--app-text-scale')), '', 'device text size has no app override');
+  const defaultFontSize = await root.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  await setup.getByTestId('study-language').selectOption(language);
+  await setup.getByRole('button', { name: messages.Next, exact: true }).click();
+  const density = setup.getByTestId('app-density');
+  assert.equal(await density.inputValue(), 'standard');
+  await density.selectOption('compact');
+  const compactHeight = (await density.boundingBox()).height;
+  assert.ok(compactHeight >= 48, 'compact controls keep a 48px touch target');
+  await density.selectOption('large');
+  assert.ok((await density.boundingBox()).height > compactHeight, 'large controls take up more space');
+  await setup.getByTestId('app-text-scale').selectOption('200');
+  assert.equal(await root.evaluate(el => parseFloat(getComputedStyle(el).fontSize)), defaultFontSize * 2);
+  await setup.getByTestId('setup-theme').selectOption('light-hc');
+  await setup.getByTestId('app-accent').selectOption('blue');
+  assert.equal(await tab.locator('html').getAttribute('data-theme'), 'light-hc');
+  assert.equal(await tab.locator('html').getAttribute('data-accent'), 'blue');
+  assert.ok(await setup.evaluate(form => form.scrollWidth <= form.offsetWidth), 'setup fits at 200% text');
+  await setup.getByTestId('app-text-scale').selectOption('100');
+  assert.equal(await root.evaluate(el => el.style.getPropertyValue('--app-text-scale')), '');
+  await setup.getByRole('button', { name: messages.Done, exact: true }).click();
+  await setup.waitFor({ state: 'detached' });
+  await tab.reload();
+  await tab.waitForFunction(() => document.documentElement.dataset.accent === 'blue');
+  assert.equal(await setup.count(), 0, 'finished setup does not reopen on reload');
+  assert.equal(await root.getAttribute('data-density'), 'large', 'the selected density survives reload');
+  await tab.getByRole('button', { name: messages.Options, exact: true }).click();
+  await tab.getByTestId('options-display').click();
+  await tab.getByTestId('app-density').selectOption('compact');
+  await tab.keyboard.press('Escape');
+  await tab.keyboard.press('Escape');
+  await tab.getByTestId('options-window').waitFor({ state: 'detached' });
+  await tab.waitForFunction(() => !history.state?.over);
+  console.log('ok - ' + language + ' setup, live preview, persistence and display options');
+
   await openLibrary(tab);
+  assert.equal(await tab.locator('html').getAttribute('data-theme'), 'light-hc', 'setup theme survives reload and account hydration');
   assert.equal(await tab.locator('html').getAttribute('dir'), dir);
 
   const recommendations = tab.getByTestId('library-recommendations');
@@ -43,8 +91,8 @@ async function verify(language, dir) {
   await level.getByText(messages['Reading level and next reads'], { exact: true }).press('Enter');
   await level.getByRole('button').first().waitFor();
 
-  await tab.getByTestId('comic-filter-toggle').click();
-  await tab.getByText(messages['Advanced search'], { exact: true }).press('Enter');
+  assert.equal(await tab.getByTestId('free-comics').count(), 0);
+  await showFreeComics(tab);
   await tab.getByTestId('advanced-comic-difficulty').selectOption('beginner');
   const card = tab.getByTestId('gallery-card-free-hello-cat-' + language);
   await card.waitFor();

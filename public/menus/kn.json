@@ -391,7 +391,7 @@
  "Clear collection filter": "ಸಂಗ್ರಹ ಫಿಲ್ಟರ್ ತೆರವುಗೊಳಿಸಿ",
  "No comics found.": "ಯಾವುದೇ ಕಾಮಿಕ್ಸ್‌ಗಳು ಕಂಡುಬಂದಿಲ್ಲ.",
  "Next": "ಮುಂದೆ",
- "Free comics": "ಉಚಿತ ಕಾಮಿಕ್ಸ್‌ಗಳು",
+ "KanaPanel comics": "KanaPanel ಕಾಮಿಕ್ಸ್‌ಗಳು",
  "Hide translation": "ಅನುವಾದವನ್ನು ಮರೆಮಾಡಿ",
  "Reveal translation": "ಅನುವಾದವನ್ನು ತೋರಿಸಿ",
  "Loading translation": "ಅನುವಾದ ಲೋಡ್ ಆಗುತ್ತಿದೆ",
@@ -910,7 +910,7 @@
  "Recording…": "ರೆಕಾರ್ಡ್ ಆಗುತ್ತಿದೆ…",
  "Waiting for microphone permission…": "ಮೈಕ್ರೊಫೋನ್ ಅನುಮತಿಗಾಗಿ ಕಾಯಲಾಗುತ್ತಿದೆ…",
  "Your recorded pronunciation": "ನೀವು ರೆಕಾರ್ಡ್ ಮಾಡಿದ ಉಚ್ಚಾರಣೆ",
- "Check my pronunciation": "ನನ್ನ ಉಚ್ಚಾರಣೆಯನ್ನು ಪರಿಶೀಲಿಸಿ",
+ "Microphone recording is unavailable here.": "ಇಲ್ಲಿ ಮೈಕ್ರೊಫೋನ್ ಮೂಲಕ ಧ್ವನಿ ರೆಕಾರ್ಡ್ ಮಾಡಲು ಸಾಧ್ಯವಿಲ್ಲ.",
  "Compare your recording with the example. Listen for where the pitch drops.": "ನಿಮ್ಮ ರೆಕಾರ್ಡಿಂಗ್ ಅನ್ನು ಉದಾಹರಣೆಯೊಂದಿಗೆ ಹೋಲಿಸಿ. ಧ್ವನಿಯ ಏರಿಳಿತ ಎಲ್ಲಿ ಕಡಿಮೆಯಾಗುತ್ತದೆ ಎಂಬುದನ್ನು ಗಮನಿಸಿ.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "ನಿಮ್ಮ ರೆಕಾರ್ಡಿಂಗ್ ಅನ್ನು ಉದಾಹರಣೆಯೊಂದಿಗೆ ಹೋಲಿಸಿ. ಪ್ರತಿ ಅಕ್ಷರದಲ್ಲೂ ಧ್ವನಿಯ ಏರಿಳಿತ ಹೇಗೆ ಬದಲಾಗುತ್ತದೆ ಎಂಬುದನ್ನು ಗಮನಿಸಿ.",
  "Compare your recording with the example. Listen for which syllables stand out.": "ನಿಮ್ಮ ರೆಕಾರ್ಡಿಂಗ್ ಅನ್ನು ಉದಾಹರಣೆಯೊಂದಿಗೆ ಹೋಲಿಸಿ. ಯಾವ ಅಕ್ಷರಗಳು ಎದ್ದು ಕಾಣುತ್ತವೆ ಎಂಬುದನ್ನು ಗಮನಿಸಿ.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "ಗಾಳಿಯ ದಿನದಂದು ಬೆಕ್ಕು",
  "Momo’s Day": "ಮೋಮೋ ದಿನ",
  "Camping on the Mountain": "ಪರ್ವತದಲ್ಲಿ ಕ್ಯಾಂಪಿಂಗ್",
- "Momo at the Café": "ಮೋಮೊ ಕ್ಯಾಫೆಯಲ್ಲಿ"
+ "Momo at the Café": "ಮೋಮೊ ಕ್ಯಾಫೆಯಲ್ಲಿ",
+ "Reduce motion": "ಚಲನೆಯನ್ನು ಕಡಿಮೆ ಮಾಡಿ"
 }

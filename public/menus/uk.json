@@ -403,7 +403,7 @@
  "Clear collection filter": "Скинути фільтр колекцій",
  "No comics found.": "Коміксів не знайдено.",
  "Next": "Далі",
- "Free comics": "Безкоштовні комікси",
+ "KanaPanel comics": "Комікси KanaPanel",
  "Hide translation": "Сховати переклад",
  "Reveal translation": "Показати переклад",
  "Loading translation": "Завантаження перекладу",
@@ -932,7 +932,7 @@
  "Recording…": "Запис…",
  "Waiting for microphone permission…": "Очікування дозволу на використання мікрофона…",
  "Your recorded pronunciation": "Ваша записана вимова",
- "Check my pronunciation": "Перевірити мою вимову",
+ "Microphone recording is unavailable here.": "Тут не можна записувати звук із мікрофона.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Порівняйте свій запис зі зразком. Зверніть увагу, де тон знижується.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Порівняйте свій запис зі зразком. Зверніть увагу на зміну тону в кожному складі.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Порівняйте свій запис зі зразком. Зверніть увагу, які склади виділяються.",
@@ -1503,5 +1503,13 @@
  "The Cat on a Windy Day": "Кіт у вітряний день",
  "Momo’s Day": "День Момо",
  "Camping on the Mountain": "Кемпінг у горах",
- "Momo at the Café": "Момо в кав'ярні"
+ "Momo at the Café": "Момо в кав'ярні",
+ "Reduce motion": "Зменшити рух",
+ "Display size": "Розмір елементів інтерфейсу",
+ "What language do you want to learn?": "Яку мову ви хочете вивчити?",
+ "Accent colour": "Колір акценту",
+ "Menu text size": "Розмір тексту в меню",
+ "Set up KanaPanel": "Налаштувати KanaPanel",
+ "Standard": "Стандартний",
+ "Large": "Великий"
 }

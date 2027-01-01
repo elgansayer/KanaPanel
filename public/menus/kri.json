@@ -391,7 +391,7 @@
  "Clear collection filter": "Klia kɔlɛkshɔn felta",
  "No comics found.": "Wi nɔ fɛn no kɔmik.",
  "Next": "Nɛks",
- "Free comics": "Fri kɔmik dɛn",
+ "KanaPanel comics": "KanaPanel kɔmik dɛn",
  "Hide translation": "Tep di transleshɔn",
  "Reveal translation": "Sho di transleshɔn",
  "Loading translation": "De lod di transleshɔn",
@@ -910,7 +910,7 @@
  "Recording…": "De rɛkɔd…",
  "Waiting for microphone permission…": "De wet fɔ mikrofōn pamishɔn…",
  "Your recorded pronunciation": "Wetin yu rɛkɔd aw yu kɔl am",
- "Check my pronunciation": "Chɛk aw a kɔl am",
+ "Microphone recording is unavailable here.": "Yu nɔ go ebul fɔ rikɔd sawnd wit di maykrofɔn ya.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Kɔmpɛr wetin yu rɛkɔd wit di ɛgzampul. Yɛri usay di vɔys gɔdɔŋ.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Kɔmpɛr wetin yu rɛkɔd wit di ɛgzampul. Yɛri aw di vɔys de go ɔp ɛn dɔŋ pan evri pat pan di wɔd.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Kɔmpɛr wetin yu rɛkɔd wit di ɛgzampul. Yɛri us pat pan di wɔd dɛn kɔl lawd pas ɔl.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Di Pus na Briz De",
  "Momo’s Day": "Momo in De",
  "Camping on the Mountain": "Kam-sayt na di Mawntin",
- "Momo at the Café": "Momo na di Kafe"
+ "Momo at the Café": "Momo na di Kafe",
+ "Reduce motion": "Ridus muvmɛnt"
 }

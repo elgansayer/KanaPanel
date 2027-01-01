@@ -385,7 +385,7 @@
  "Clear collection filter": "清除系列篩選",
  "No comics found.": "搵唔到漫畫。",
  "Next": "下一格",
- "Free comics": "免費漫畫",
+ "KanaPanel comics": "KanaPanel 漫畫",
  "Hide translation": "隱藏翻譯",
  "Reveal translation": "顯示翻譯",
  "Loading translation": "載入翻譯中",
@@ -899,7 +899,7 @@
  "Recording…": "錄緊音…",
  "Waiting for microphone permission…": "等待麥克風權限…",
  "Your recorded pronunciation": "你錄低嘅發音",
- "Check my pronunciation": "檢查我嘅發音",
+ "Microphone recording is unavailable here.": "呢度唔可以用咪高峰錄音。",
  "Compare your recording with the example. Listen for where the pitch drops.": "將你嘅錄音同範例比較吓。聽吓聲調喺邊度轉低。",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "將你嘅錄音同範例比較吓。聽吓每個音節嘅聲調點樣起伏。",
  "Compare your recording with the example. Listen for which syllables stand out.": "將你嘅錄音同範例比較吓。聽吓邊啲音節比較突出。",
@@ -1467,5 +1467,6 @@
  "The Cat on a Windy Day": "大風日嘅貓咪",
  "Momo’s Day": "桃桃嘅一日",
  "Camping on the Mountain": "高山露營記",
- "Momo at the Café": "小桃喺咖啡室"
+ "Momo at the Café": "小桃喺咖啡室",
+ "Reduce motion": "減少動態效果"
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { t } from '../i18n/messages';
+import { Button } from '../ui/components';
 
 export function RetagLibraryButton({ update }: { update: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
@@ -19,10 +20,10 @@ export function RetagLibraryButton({ update }: { update: () => Promise<void> }) 
   };
   return (
     <div className="space-y-1">
-      <button type="button" className="button" data-testid="retag-library" disabled={busy} aria-busy={busy}
+      <Button type="button" data-testid="retag-library" disabled={busy} aria-busy={busy}
         onClick={() => void retag()}>
         {busy ? t('Updating tags...') : t('Update tags in my library')}
-      </button>
+      </Button>
       <p role="status" className="text-sm">{status}</p>
     </div>
   );

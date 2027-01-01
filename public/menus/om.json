@@ -391,7 +391,7 @@
  "Clear collection filter": "Gingilchaa kuusaa haqi",
  "No comics found.": "Koomikiin tokkollee hin argamne.",
  "Next": "Itti aanu",
- "Free comics": "Koomikoota bilisaa",
+ "KanaPanel comics": "Koomikoota KanaPanel",
  "Hide translation": "Hiika dhoksi",
  "Reveal translation": "Hiika mul'isi",
  "Loading translation": "Hiika fe'aa jira",
@@ -910,7 +910,7 @@
  "Recording…": "Waraabaa jira…",
  "Waiting for microphone permission…": "Hayyama maaykiroofoonii eegaa jira…",
  "Your recorded pronunciation": "Sagaleessuu ati waraabde",
- "Check my pronunciation": "Sagaleessuu koo qori",
+ "Microphone recording is unavailable here.": "Asitti maaykirofooniin sagalee waraabuun hin danda’amu.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Waraabbii kee fakkeenyichaan wal bira qabi. Bakka olka’iinsi sagalee itti gadi bu’u dhaggeeffadhu.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Waraabbii kee fakkeenyichaan wal bira qabi. Olka’iinsi sagalee birsaga tokkoon tokkoo irratti akkamitti akka socho’u dhaggeeffadhu.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Waraabbii kee fakkeenyichaan wal bira qabi. Birsagoonni kam akka caalanii dhaga’aman dhaggeeffadhu.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Adurree Guyyaa Bubbee",
  "Momo’s Day": "Guyyaa Momoo",
  "Camping on the Mountain": "Tulluurratti Dunkaana Dhaabachuu",
- "Momo at the Café": "Moomoon Kaffee irratti"
+ "Momo at the Café": "Moomoon Kaffee irratti",
+ "Reduce motion": "Sochii hir’isi"
 }

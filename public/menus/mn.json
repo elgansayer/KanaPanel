@@ -391,7 +391,7 @@
  "Clear collection filter": "Цуглуулгын шүүлтүүрийг арилгах",
  "No comics found.": "Комик олдсонгүй.",
  "Next": "Дараах",
- "Free comics": "Үнэгүй комикууд",
+ "KanaPanel comics": "KanaPanel-ийн комикууд",
  "Hide translation": "Орчуулгыг нуух",
  "Reveal translation": "Орчуулгыг харуулах",
  "Loading translation": "Орчуулгыг ачаалж байна",
@@ -910,7 +910,7 @@
  "Recording…": "Бичиж байна…",
  "Waiting for microphone permission…": "Микрофон ашиглах зөвшөөрөл хүлээж байна…",
  "Your recorded pronunciation": "Таны бичсэн дуудлага",
- "Check my pronunciation": "Өөрийн дуудлагыг шалгах",
+ "Microphone recording is unavailable here.": "Энд микрофоноор дуу бичих боломжгүй.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Бичлэгээ жишээтэй харьцуулна уу. Өнгө хаана буурч байгааг сонсоорой.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Бичлэгээ жишээтэй харьцуулна уу. Үе бүрийн өнгө хэрхэн өөрчлөгдөж байгааг сонсоорой.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Бичлэгээ жишээтэй харьцуулна уу. Аль үе нь тод дуудагдаж байгааг сонсоорой.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Салхитай өдрийн муур",
  "Momo’s Day": "Момогийн нэг өдөр",
  "Camping on the Mountain": "Ууланд аялсан нь",
- "Momo at the Café": "Момо кафе дээр"
+ "Momo at the Café": "Момо кафе дээр",
+ "Reduce motion": "Хөдөлгөөнийг багасгах"
 }

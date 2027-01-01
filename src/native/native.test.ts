@@ -21,7 +21,7 @@ import {
 } from './comicImport';
 import { resolveMediaUrl, setDeviceBase, setImageServer } from './devicePaths';
 import capacitorConfig from '../../capacitor.config';
-import { findProfileComics, moveProfileComics, readManifest, withFoundComics, writeManifest, type ComicFiles } from './profileComics';
+import { findFreeComicSlug, findProfileComics, moveProfileComics, readManifest, withFoundComics, writeManifest, type ComicFiles } from './profileComics';
 import { replacementIdentification, replaceChapterWith, saveChapterWith, saveImportedChaptersWith, saveProcessedComicWith } from './comicStore';
 import { buildAiReportMailto } from './storeBuild';
 
@@ -143,6 +143,20 @@ test('a converted chapter is rejected unless every image was saved', () => {
   assert.deepEqual(ok.panels.map((p) => p.image_url), ['/device/1', '/device/2']);
 });
 
+test('the original page follows its crop when images are saved or the comic moves', () => {
+  const chapter = buildPlainChapter(meta, ['/data/crop.webp']);
+  chapter.panels[0].source_page_url = '/data/full.webp';
+  chapter.panels[0].is_panel_cut = true;
+  const local = rewritePanelImages(chapter, new Map([
+    ['/data/crop.webp', '/device/guest/comic/crop.webp'],
+    ['/data/full.webp', '/device/guest/comic/full.webp'],
+  ]));
+  assert.equal(local.panels[0].source_page_url, '/device/guest/comic/full.webp');
+  const moved = imagesBeside('/device/account/comic/data.json', local);
+  assert.equal(moved.panels[0].image_url, '/device/account/comic/crop.webp');
+  assert.equal(moved.panels[0].source_page_url, '/device/account/comic/full.webp');
+});
+
 test('AI reports carry the reported text', () => {
   const url = new URL(buildAiReportMailto({ kana: 'ねこ & いぬ', original: '猫', translation: 'cat' }));
   assert.equal(url.protocol, 'mailto:');
@@ -183,6 +197,46 @@ test('relinking a renamed comic lands in its existing folder', () => {
   const manifests = new Map([[oldMeta.slug, manifest]]);
   assert.equal(folderFor(manifests, relinkTitle(manifest, renamedSeries)), oldMeta.slug);
   assert.notEqual(folderFor(manifests, renamedSeries.english_title), oldMeta.slug);
+});
+
+test('saving 200 new titles checks only the target folder for each import', async () => {
+  const folders = new Set(Array.from({ length: 3000 }, (_, index) => `guest/legacy-${index}`));
+  const occupied = new Set<string>();
+  let checks = 0;
+  const disk = { async exists(folder: string) { checks++; return folders.has(folder); } };
+  for (let index = 0; index < 200; index++) {
+    const titleSlug = `new-comic-${index}`;
+    const slug = await findFreeComicSlug(disk, 'guest', titleSlug, occupied);
+    assert.equal(slug, titleSlug);
+    folders.add(`guest/${slug}`);
+    occupied.add(slug);
+  }
+  assert.equal(checks, 200);
+});
+
+test('import folder selection preserves occupied paths and can reuse a deleted path', async () => {
+  // Neither of these old folders has a currently readable manifest.
+  const folders = new Set(['guest/my-comic', 'guest/my-comic-3', 'account/my-comic-4']);
+  const checked: string[] = [];
+  const disk = { async exists(folder: string) { checked.push(folder); return folders.has(folder); } };
+  const occupied = new Set(['my-comic-2']); // Account item without an on-device folder.
+  assert.equal(await findFreeComicSlug(disk, 'guest', 'my-comic', occupied), 'my-comic-4');
+  assert.deepEqual(checked, ['guest/my-comic', 'guest/my-comic-3', 'guest/my-comic-4']);
+  folders.delete('guest/my-comic');
+  assert.equal(await findFreeComicSlug(disk, 'guest', 'my-comic', occupied), 'my-comic');
+});
+
+test('import folder selection propagates storage errors and cancellation', async () => {
+  await assert.rejects(findFreeComicSlug({
+    async exists() { throw new Error('Storage is unreadable'); },
+  }, 'guest', 'my-comic', new Set()), /Storage is unreadable/);
+  const controller = new AbortController();
+  await assert.rejects(findFreeComicSlug({
+    async exists() {
+      controller.abort(new Error('Cancelled'));
+      return false;
+    },
+  }, 'guest', 'my-comic', new Set(), controller.signal), /Cancelled/);
 });
 
 /** Files in memory. After `stopAfter` changes every action fails, as if the app was closed. */

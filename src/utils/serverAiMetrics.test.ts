@@ -11,6 +11,7 @@ test('reports aggregate usage, cache activity, fallback attempts and server cost
   metrics.cache('ocrPage', 'blank');
   metrics.cache('lines', 'miss', 2);
   metrics.cache('lines', 'coalesced', 2);
+  metrics.fallback('speech');
   await assert.rejects(metrics.run(
     { feature: 'ocr', model: 'gemini-helium' },
     async () => ({ usage: { total_input_tokens: 1000, total_cached_tokens: 100, total_output_tokens: 200, total_thought_tokens: 50 } }),
@@ -27,6 +28,8 @@ test('reports aggregate usage, cache activity, fallback attempts and server cost
   assert.equal(report.attempts[0].thinkingTokens, 50);
   assert.equal(report.attempts[1].fallbackAttempts, 1);
   assert.equal(report.attempts[2].estimatedUsd, null);
+  assert.equal(report.attempts[2].reportedUsd, null);
+  assert.deepEqual(report.fallbacks, { speech: 1 });
   assert.equal(report.ocrUniquePagesCompleted, 1);
   assert.equal(report.ocrPageRetries, 1);
   assert.deepEqual(report.cache.ocrPage, { hit: 0, miss: 0, coalesced: 0, dictionary: 0, blank: 1 });
@@ -45,7 +48,31 @@ test('missing usage and models without rates do not report zero cost', async () 
   assert.equal(report.attempts[0].responsesWithoutUsage, 1);
   assert.equal(report.attempts[0].estimatedUsd, null);
   assert.equal(report.attempts[1].estimatedUsd, null);
+  assert.equal(report.attempts[1].pricedAttempts, 0);
+  assert.equal(report.attempts[1].reportedUsd, null);
   assert.equal(report.ocr100PageEstimatedUsd, null);
+  assert.equal(report.ocr100PageReportedUsd, null);
+});
+
+test('transport failures and invalid usage stay unpriced while known OCR costs remain visible', async () => {
+  const costs: Array<number | null> = [];
+  const metrics = new ServerAiMetrics((cost) => costs.push(cost));
+  const ocr = { feature: 'ocr', model: 'gemini-3.5-flash-lite' } as const;
+  await assert.rejects(metrics.run(ocr, async () => { throw new Error('private provider error'); }, () => null));
+  await metrics.run(ocr, async () => ({ usage: { total_input_tokens: -1, total_output_tokens: 100 } }), () => null);
+  await metrics.run(ocr, async () => ({ usage: { total_input_tokens: 1000, total_output_tokens: 100 } }), () => null);
+  const report = metrics.takeReport()!;
+  const [row] = report.attempts;
+  assert.equal(row.attemptsWithoutResponse, 1);
+  assert.equal(row.responsesWithoutUsage, 1);
+  assert.equal(row.failed, 1);
+  assert.equal(row.pricedAttempts, 1);
+  assert.equal(row.estimatedUsd, null);
+  assert.equal(row.reportedUsd, 0.00055);
+  assert.deepEqual(costs, [null, null, row.reportedUsd]);
+  assert.equal(report.ocr100PageEstimatedUsd, null);
+  assert.ok(Math.abs(report.ocr100PageReportedUsd! - 0.0275) < 1e-10);
+  assert.doesNotMatch(JSON.stringify(report), /private provider error/);
 });
 
 test('only identical ordered translation batches share work and rejected work can retry', async () => {

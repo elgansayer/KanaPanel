@@ -402,7 +402,7 @@
  "Clear collection filter": "Išvalyti kolekcijos filtrą",
  "No comics found.": "Komiksų nerasta.",
  "Next": "Kitas",
- "Free comics": "Nemokami komiksai",
+ "KanaPanel comics": "„KanaPanel“ komiksai",
  "Hide translation": "Slėpti vertimą",
  "Reveal translation": "Rodyti vertimą",
  "Loading translation": "Įkeliamas vertimas",
@@ -927,7 +927,7 @@
  "Recording…": "Įrašoma…",
  "Waiting for microphone permission…": "Laukiama leidimo naudoti mikrofoną…",
  "Your recorded pronunciation": "Jūsų įrašytas tarimas",
- "Check my pronunciation": "Tikrinti mano tarimą",
+ "Microphone recording is unavailable here.": "Čia negalima įrašyti garso mikrofonu.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Palyginkite savo įrašą su pavyzdžiu. Klausykitės, kur nukrenta balso tonas.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Palyginkite savo įrašą su pavyzdžiu. Klausykitės, kaip tonas kinta kiekviename skiemenyje.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Palyginkite savo įrašą su pavyzdžiu. Klausykitės, kurie skiemenys yra pabrėžti.",
@@ -1498,5 +1498,6 @@
  "The Cat on a Windy Day": "Katė vėjuotą dieną",
  "Momo’s Day": "Momo diena",
  "Camping on the Mountain": "Stovyklavimas kalnuose",
- "Momo at the Café": "Momo kavinėje"
+ "Momo at the Café": "Momo kavinėje",
+ "Reduce motion": "Sumažinti judėjimą"
 }

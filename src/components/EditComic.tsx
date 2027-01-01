@@ -7,7 +7,8 @@ import { manualIdentification, metadataFromSeries } from '../utils/libraryIdenti
 import { savedLanguage } from '../utils/languages';
 import { ComicLanguageSelect, ComicMetadataFields } from './ComicMetadataFields';
 import type { ComicIdentificationMetadata } from '../utils/identificationModel';
-import { Button, TextField } from '../ui/components';
+import { hasInvalidPublication, publicationFromDraft, type PublicationDraft } from '../utils/identificationEdits';
+import { Button, TextField, Select, TextArea } from '../ui/components';
 
 interface EditComicProps {
   series: SeriesEntry;
@@ -29,6 +30,8 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
   const [volume, setVolume] = useState(series.identification?.metadata.volume ?? '');
   const [chapter, setChapter] = useState(series.identification?.metadata.chapter ?? '');
   const [extraDetails, setExtraDetails] = useState<ComicIdentificationMetadata>({});
+  const [publicationDraft, setPublicationDraft] = useState<PublicationDraft>({});
+  const invalidDetails = hasInvalidPublication(publicationDraft);
   const [language, setLanguage] = useState(series.identification?.metadata.language ?? series.language ?? '');
   const [direction, setDirection] = useState<'' | 'ltr' | 'rtl' | 'vertical'>(series.identification?.metadata.direction ?? '');
   const [tags, setTags] = useState(() => cleanTags(series.tags));
@@ -45,7 +48,7 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (saving || !title.trim()) return;
+    if (saving || !title.trim() || invalidDetails) return;
     setSaving(true);
     setFailed(false);
     try {
@@ -64,6 +67,7 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
           language: savedLanguage(language) ?? series.language,
           identification: manualIdentification(series, {
             ...extraDetails,
+            ...publicationFromDraft(publicationDraft),
             title: title.trim(), author: author.trim(), description: description.trim(), publisher: publisher.trim(),
             series: seriesName.trim(), volume: volume.trim(), chapter: chapter.trim(),
             language: savedLanguage(language), direction: direction || undefined,
@@ -92,10 +96,10 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
             {tagLabel(code)}
           </label>
           {code.startsWith('custom:') && tags.includes(code) && (
-            <button type="button" className="button min-w-0 max-w-full text-start wrap-anywhere" onClick={() => {
+            <Button type="button" className="min-w-0 max-w-full text-start wrap-anywhere" onClick={() => {
               setRenamingTag(code);
               setRenamedTag(tagLabel(code));
-            }}>{t('Rename tag {tag}', { tag: tagLabel(code) })}</button>
+            }}>{t('Rename tag {tag}', { tag: tagLabel(code) })}</Button>
           )}
         </div>
       ))}
@@ -113,7 +117,8 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
       footer={
         <div className="space-y-2 p-4 border-t" style={{ borderColor: 'var(--reader-border)' }}>
           {failed && <p role="alert">{t('The changes could not be saved. Please try again.')}</p>}
-          <Button form={formId} type="submit" variant="primary" className="w-full" disabled={saving || !title.trim()}>
+          {invalidDetails && <p>{t('Invalid edition details')}</p>}
+          <Button form={formId} type="submit" variant="primary" className="w-full" disabled={saving || !title.trim() || invalidDetails}>
             {saving ? t('Saving...') : t('Save')}
           </Button>
         </div>
@@ -135,38 +140,39 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
           </label>
           <label className="block">
             {t('Description')}
-            <textarea className={input} rows={3} maxLength={1000} value={description} onChange={(e) => setDescription(e.target.value)} dir="auto" />
+            <TextArea className={input} rows={3} maxLength={1000} value={description} onChange={(e) => setDescription(e.target.value)} dir="auto" />
           </label>
           {!series.is_community && <details className="space-y-3">
             <summary className="cursor-pointer min-h-12 py-3">{t('Advanced options')}</summary>
             <label className="block">
               {t('Series')}
-              <input className={input} maxLength={160} value={seriesName} onChange={(e) => setSeriesName(e.target.value)} dir="auto" />
+              <TextField className={input} maxLength={160} value={seriesName} onChange={(e) => setSeriesName(e.target.value)} dir="auto" />
             </label>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">
                 {t('Volume')}
-                <input className={input} maxLength={50} value={volume} onChange={(e) => setVolume(e.target.value)} dir="auto" />
+                <TextField className={input} maxLength={50} value={volume} onChange={(e) => setVolume(e.target.value)} dir="auto" />
               </label>
               <label className="block">
                 {t('Chapter')}
-                <input className={input} maxLength={50} value={chapter} onChange={(e) => setChapter(e.target.value)} dir="auto" />
+                <TextField className={input} maxLength={50} value={chapter} onChange={(e) => setChapter(e.target.value)} dir="auto" />
               </label>
             </div>
             <label className="block">
               {t('Language')}
               <ComicLanguageSelect value={language === 'und' ? '' : language} onChange={setLanguage} />
             </label>
-            <ComicMetadataFields metadata={{ ...metadataFromSeries(series), ...extraDetails }}
+            <ComicMetadataFields metadata={{ ...metadataFromSeries(series), ...extraDetails }} publicationDraft={publicationDraft}
+              onPublicationDraft={(field, text) => setPublicationDraft((draft) => ({ ...draft, [field]: text }))}
               onEdit={(field, value) => setExtraDetails((draft) => ({ ...draft, [field]: value }))} />
             <label className="block">
               {t('Reading direction')}
-              <select className={input} value={direction} onChange={(e) => setDirection(e.target.value as typeof direction)}>
+              <Select className={input} value={direction} onChange={(e) => setDirection(e.target.value as typeof direction)}>
                 <option value="">{t('Automatic')}</option>
                 <option value="ltr">{t('Left to right')}</option>
                 <option value="rtl">{t('Right to left')}</option>
                 <option value="vertical">{t('Vertical scrolling')}</option>
-              </select>
+              </Select>
             </label>
           </details>}
           {suggestions.length > 0 && (
@@ -185,16 +191,16 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
               <div className="flex flex-wrap items-end gap-2 mt-3">
                 <label className="min-w-0 flex-1">
                   {t('New tag name')}
-                  <input autoFocus className={input} maxLength={48} value={renamedTag} dir="auto"
+                  <TextField autoFocus className={input} maxLength={48} value={renamedTag} dir="auto"
                     onChange={(event) => setRenamedTag(event.target.value)} />
                 </label>
-                <button type="button" className="button" disabled={!customTag(renamedTag)} onClick={() => {
+                <Button type="button" disabled={!customTag(renamedTag)} onClick={() => {
                   const tag = customTag(renamedTag);
                   if (!tag) return;
                   setTags((current) => cleanTags(current.map((code) => code === renamingTag ? tag : code)));
                   setRenamingTag('');
-                }}>{t('Done')}</button>
-                <button type="button" className="button" onClick={() => setRenamingTag('')}>{t('Cancel')}</button>
+                }}>{t('Done')}</Button>
+                <Button type="button" onClick={() => setRenamingTag('')}>{t('Cancel')}</Button>
               </div>
             )}
             <label className="block mt-3">

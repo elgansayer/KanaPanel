@@ -391,7 +391,7 @@
  "Clear collection filter": "Топтом чыпкасын тазалоо",
  "No comics found.": "Эч кандай комикс табылган жок.",
  "Next": "Кийинки",
- "Free comics": "Акысыз комикстер",
+ "KanaPanel comics": "KanaPanel комикстери",
  "Hide translation": "Котормосун жашыруу",
  "Reveal translation": "Котормосун көрсөтүү",
  "Loading translation": "Котормо жүктөлүүдө",
@@ -910,7 +910,7 @@
  "Recording…": "Жаздырылууда…",
  "Waiting for microphone permission…": "Микрофонго уруксат күтүлүүдө…",
  "Your recorded pronunciation": "Жаздырылган айтылышыңыз",
- "Check my pronunciation": "Айтылышымды текшерүү",
+ "Microphone recording is unavailable here.": "Бул жерде микрофон аркылуу үн жаздыруу мүмкүн эмес.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Жаздырууңузду үлгү менен салыштырыңыз. Үн басымы кайсы жерде түшөрүн угуңуз.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Жаздырууңузду үлгү менен салыштырыңыз. Ар бир муундагы үндүн өзгөрүшүн угуңуз.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Жаздырууңузду үлгү менен салыштырыңыз. Кайсы муундар басымдуу экенин угуңуз.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Шамалдуу күндөгү мышык",
  "Momo’s Day": "Момонун бир күнү",
  "Camping on the Mountain": "Тоодогу лагерь",
- "Momo at the Café": "Момо кафеден"
+ "Momo at the Café": "Момо кафеден",
+ "Reduce motion": "Кыймылды азайтуу"
 }

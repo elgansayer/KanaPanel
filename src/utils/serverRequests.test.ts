@@ -51,8 +51,21 @@ const gemini = http.createServer(async (req, res) => {
       answer({ corrections: entries.map(({ id, originalText }) => ({ id, text: originalText === '猫か' ? '猫も' : originalText })) });
       return;
     }
+    if (input.startsWith('Target word: bank') || input.startsWith('{')) {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      if (input.startsWith('{')) answer({ pronunciation: JSON.parse(input).context });
+      else if (input.includes('played by the bank')) answer({ translation: 'river shore' });
+      else if (input.includes('worked at the bank')) answer({ translation: 'financial institution' });
+      else answer({ translation: 'bank' });
+      return;
+    }
     const lines = JSON.parse(input) as string[];
     linesAsked.push(lines);
+    if (lines[0] === lines[2]) {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      answer({ translations: lines.map((line, index) => `${into} ${index + 1}: ${line}`) });
+      return;
+    }
     // One line is lost, as an AI sometimes does
     answer({ translations: lines.filter((line) => line !== 'lost').map((line) => `${into}: ${line}`) });
     return;
@@ -527,18 +540,41 @@ test('a deferred upload keeps transcriptions and only calls the translator on de
   assert.deepEqual(linesAsked, [['猫']]);
 });
 
-test('lines are translated together, each one only once, and never under another line', async () => {
+test('identical line batches share a call and preserve repeated positions in the prompt and cache', async () => {
   linesAsked = [];
   const ask = (lines: unknown, target = 'th') => post('/api/translate/lines', { lines, source: 'bn', target }, 'lines');
-  assert.deepEqual((await ask(['ক', 'খ', 'ক'])).body.translations, ['Thai: ক', 'Thai: খ', 'Thai: ক']);
-  assert.deepEqual((await ask(['ক', 'খ', 'ক'])).body.translations, ['Thai: ক', 'Thai: খ', 'Thai: ক']);
+  const repeated = ['ক', 'খ', 'ক'];
+  const coalesced = await Promise.all([ask(repeated), ask(repeated)]);
+  for (const result of [...coalesced, await ask(repeated)]) {
+    assert.deepEqual(result.body.translations, ['Thai 1: ক', 'Thai 2: খ', 'Thai 3: ক']);
+  }
   assert.deepEqual((await ask(['খ', 'গ'])).body.translations, ['Thai: খ', 'Thai: গ'], 'other lines beside it: made again');
   assert.deepEqual((await ask(['খ'], 'en')).body.translations, ['English: খ']);
-  assert.deepEqual(linesAsked, [['ক', 'খ'], ['খ', 'গ'], ['খ']]);
+  assert.deepEqual(linesAsked, [repeated, ['খ', 'গ'], ['খ']]);
   assert.equal((await ask(['ঘ', 'lost'])).status, 502);
   for (const wrong of [[], 'ক', [''], [5], Array(41).fill('ক'), ['ক'.repeat(601)]]) assert.equal((await ask(wrong)).status, 400);
   assert.equal((await ask(['ক'], 'bn')).status, 400);
   assert.equal((await fetch(`${site}/api/translate/lines`, { method: 'POST' })).status, 401);
+});
+
+test('word and study requests coalesce only in matching context and context-free words are cached', async () => {
+  const before = geminiCalls;
+  const word = { source: 'en', target: 'fr', word: 'bank' };
+  const river = 'They played by the bank.';
+  const financial = 'They worked at the bank.';
+  const askWord = (sentenceJp?: string) => post('/api/translate/word', { ...word, sentenceJp }, 'context');
+  const words = await Promise.all([askWord(river), askWord(financial), askWord(river)]);
+  assert.deepEqual(words.map(({ body }) => body.translation), ['river shore', 'financial institution', 'river shore']);
+  assert.equal(geminiCalls, before + 2);
+  assert.equal((await askWord()).body.translation, 'bank');
+  assert.equal((await askWord()).body.translation, 'bank');
+  assert.equal(geminiCalls, before + 3);
+
+  const askStudy = (context: string) =>
+    post('/api/translate/study', { kind: 'sentence', text: 'A bank.', source: 'en', target: 'fr', context }, 'context');
+  const guides = await Promise.all([askStudy(river), askStudy(financial), askStudy(river)]);
+  assert.deepEqual(guides.map(({ body }) => body.pronunciation), [river, financial, river]);
+  assert.equal(geminiCalls, before + 5);
 });
 
 test('a failing route answers 500 without the reason, and uploads keep their per-file limits', async (t) => {

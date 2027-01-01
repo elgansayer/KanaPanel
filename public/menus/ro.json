@@ -397,7 +397,7 @@
  "Clear collection filter": "Șterge filtrul de colecție",
  "No comics found.": "Nu s-au găsit benzi desenate.",
  "Next": "Înainte",
- "Free comics": "Benzi desenate gratuite",
+ "KanaPanel comics": "Benzi desenate de la KanaPanel",
  "Hide translation": "Ascunde traducerea",
  "Reveal translation": "Afișează traducerea",
  "Loading translation": "Se încarcă traducerea",
@@ -921,7 +921,7 @@
  "Recording…": "Se înregistrează…",
  "Waiting for microphone permission…": "Se așteaptă permisiunea pentru microfon…",
  "Your recorded pronunciation": "Pronunția ta înregistrată",
- "Check my pronunciation": "Verifică-mi pronunția",
+ "Microphone recording is unavailable here.": "Aici nu se poate înregistra sunetul cu microfonul.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Compară înregistrarea ta cu exemplul. Ascultă unde scade tonul.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Compară înregistrarea ta cu exemplul. Ascultă cum se schimbă tonul pe fiecare silabă.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Compară înregistrarea ta cu exemplul. Ascultă care silabe sunt accentuate.",
@@ -1491,5 +1491,6 @@
  "The Cat on a Windy Day": "Pisica pe timp de vânt",
  "Momo’s Day": "Ziua lui Momo",
  "Camping on the Mountain": "Cu cortul pe munte",
- "Momo at the Café": "Momo la cafenea"
+ "Momo at the Café": "Momo la cafenea",
+ "Reduce motion": "Redu mișcarea"
 }

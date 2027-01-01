@@ -16,7 +16,7 @@ import { AdminAiCosts } from './AdminAiCosts';
 import { AdminComics } from './AdminComics';
 import { AdminQueue, type AdminQueueProps } from './AdminQueue';
 import { ConfirmButton } from './ConfirmButton';
-import { Button } from '../ui/components';
+import { Button, TextField } from '../ui/components';
 
 const Administrators: React.FC<{ user: User }> = ({ user }) => {
   const [people, setPeople] = useState<Administrator[] | null>(null);
@@ -88,7 +88,7 @@ const Administrators: React.FC<{ user: User }> = ({ user }) => {
       <form onSubmit={add} noValidate className="space-y-2.5">
         <label className="block space-y-1 text-base font-bold">
           <span>Google address of a new administrator</span>
-          <input
+          <TextField
             type="email"
             autoComplete="off"
             value={typed}

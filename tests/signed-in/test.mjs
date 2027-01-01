@@ -1,4 +1,5 @@
 // Run with `npm run test:signed-in`.
+import { showFreeComics } from './freeComics.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -67,23 +68,25 @@ const wholeSlug = 'whole-page-comic';
 const wholeBase = `data/processed/${wholeSlug}`;
 const wholeChapterId = 'chapter_0001';
 fs.mkdirSync(`${wholeBase}/${wholeChapterId}`, { recursive: true });
-for (const name of ['page_1.webp', 'page_2.webp', 'panel_3.webp']) fs.writeFileSync(`${wholeBase}/${wholeChapterId}/${name}`, pageImage);
+for (const name of ['page_1.webp', 'page_2.webp']) fs.writeFileSync(`${wholeBase}/${wholeChapterId}/${name}`, pageImage);
+const cropImage = await sharp(pageImage).extract({ left: 100, top: 100, width: 300, height: 200 }).webp().toBuffer();
+fs.writeFileSync(`${wholeBase}/${wholeChapterId}/panel_3.webp`, cropImage);
 const wholeLine = (text, pageBox) => ({
   speaker_id: 'A', spaced_kana: text, original_jp: text, bbox: [100, 100, 300, 400], page_bbox: pageBox,
 });
-const wholePage = (id, pageNumber, panelIndex, image, pageImage, text, pageBox) => ({
+const wholePage = (id, pageNumber, panelIndex, pageImage, text, pageBox) => ({
   panel_id: `${wholeSlug}_${id}`, page_number: pageNumber, panel_index: panelIndex,
-  image_url: `/${wholeBase}/${wholeChapterId}/${image}`,
-  ...(pageImage ? { page_image_url: `/${wholeBase}/${wholeChapterId}/${pageImage}` } : {}),
+  image_url: `/${wholeBase}/${wholeChapterId}/panel_3.webp`,
+  ...(pageImage ? { source_page_url: `/${wholeBase}/${wholeChapterId}/${pageImage}` } : {}),
   is_panel_cut: true, dialogues: [wholeLine(text, pageBox)],
 });
 const wholePanels = [
-  wholePage('p1', 1, 1, 'page_1.webp', 'page_1.webp', 'ねこ です。', [100, 100, 300, 400]),
-  wholePage('p2', 1, 2, 'page_1.webp', 'page_1.webp', 'いぬ です。', [100, 500, 300, 800]),
-  wholePage('p3', 2, 1, 'page_2.webp', 'page_2.webp', 'みかん です。', [100, 100, 300, 400]),
-  wholePage('p4', 2, 2, 'page_2.webp', 'page_2.webp', 'ぶどう です。', [100, 500, 300, 800]),
-  wholePage('p5', 3, 1, 'panel_3.webp', null, 'もも です。', [100, 100, 300, 400]),
-  wholePage('p6', 3, 2, 'panel_3.webp', null, 'なし です。', [100, 500, 300, 800]),
+  wholePage('p1', 1, 1, 'page_1.webp', 'ねこ です。', [100, 100, 300, 400]),
+  wholePage('p2', 1, 2, 'page_1.webp', 'いぬ です。', [100, 500, 300, 800]),
+  wholePage('p3', 2, 1, 'page_2.webp', 'みかん です。', [100, 100, 300, 400]),
+  wholePage('p4', 2, 2, 'page_2.webp', 'ぶどう です。', [100, 500, 300, 800]),
+  wholePage('p5', 3, 1, null, 'もも です。', [100, 100, 300, 400]),
+  wholePage('p6', 3, 2, null, 'なし です。', [100, 500, 300, 800]),
 ];
 const wholeChapter = { chapter_id: wholeChapterId, chapter_number: 1, title: 'Whole Page Chapter', title_kana: 'Whole Page Chapter' };
 fs.writeFileSync(`${wholeBase}/${wholeChapterId}/data.json`, JSON.stringify({ ...wholeChapter, source_uri: '', panels: wholePanels }));
@@ -447,10 +450,14 @@ try {
     await layoutReader.waitForTimeout(100);
   };
   const scrollToPanel = async (id) => {
-    await layoutReader.locator(`article[data-panel-id="${id}"]`).evaluate((el) => {
-      el.scrollIntoView({ block: 'start', behavior: 'instant' });
-    });
-    await layoutReader.waitForTimeout(100);
+    // The reader restores its own place just after a comic opens, so put the page back until it stays.
+    for (let i = 0; i < 10; i += 1) {
+      await layoutReader.locator(`article[data-panel-id="${id}"]`).evaluate((el) => {
+        el.scrollIntoView({ block: 'start', behavior: 'instant' });
+      });
+      await layoutReader.waitForTimeout(100);
+      if ((await firstInViewPanel(layoutReader)) === id) return;
+    }
   };
   const keepsPlace = async (name, id) => {
     await scrollToPanel(id);
@@ -467,11 +474,45 @@ try {
     }
   };
 
+  const spreadRows = () =>
+    layoutReader.evaluate(() =>
+      [...document.querySelectorAll('[data-testid="page-spread"]')].map((row) => ({
+        panels: [...row.querySelectorAll('article[data-panel-id]')].map((el) => el.getAttribute('data-panel-id')),
+        lefts: [...row.querySelectorAll('article[data-panel-id]')].map((el) => Math.round(el.getBoundingClientRect().left)),
+      }))
+    );
+
   await openLibraryComic('ltr-comic');
   await keepsPlace('left-to-right comic', 'ltr-comic_ch1_p2');
   await keepsPlace('landscape page', 'ltr-comic_ch1_p4');
+  await chooseReaderOption(layoutReader, 'panels', 'page-layout-spread');
+  const ltrRows = await spreadRows();
+  assert.deepEqual(
+    ltrRows.map((row) => row.panels),
+    [['ltr-comic_ch1_p2', 'ltr-comic_ch1_p3']],
+    'left-to-right pages pair in order and the last odd page stays alone'
+  );
+  assert.ok(ltrRows[0].lefts[0] < ltrRows[0].lefts[1], 'the earlier left-to-right page sits on the left');
+  assert.deepEqual(
+    await layoutReader.evaluate(() => ({
+      cover: Boolean(document.querySelector('article[data-panel-id="ltr-comic_ch1_p1"]')?.closest('[data-testid="page-spread"]')),
+      wide: Boolean(document.querySelector('article[data-panel-id="ltr-comic_ch1_p4"]')?.closest('[data-testid="page-spread"]')),
+    })),
+    { cover: false, wide: false },
+    'the cover and the landscape page stand alone'
+  );
+  await chooseReaderOption(layoutReader, 'panels', 'page-layout-single');
   await openLibraryComic('rtl-comic');
   await keepsPlace('right-to-left comic', 'rtl-comic_ch1_p3');
+  await chooseReaderOption(layoutReader, 'panels', 'page-layout-spread');
+  const rtlRows = await spreadRows();
+  assert.deepEqual(
+    rtlRows.map((row) => row.panels),
+    [['rtl-comic_ch1_p3', 'rtl-comic_ch1_p2'], ['rtl-comic_ch1_p5', 'rtl-comic_ch1_p4']],
+    'right-to-left pages pair with the earlier page later in the row'
+  );
+  assert.ok(rtlRows[0].lefts[1] > rtlRows[0].lefts[0], 'the earlier right-to-left page sits on the right');
+  await chooseReaderOption(layoutReader, 'panels', 'page-layout-single');
   await layoutReader.evaluate(() => {
     window.scrollTo(0, 0);
     document.activeElement?.blur();
@@ -533,6 +574,75 @@ try {
   }
   assert.ok(leftReader, 'Tab leaves the reader without a keyboard trap');
   step('the stream reader keeps its page across layout and fit changes, for both reading directions and a landscape page, and every page and control is reached with Tab');
+
+  await openLibraryComic('ltr-comic');
+  await chooseReaderOption(layoutReader, 'panels', 'page-layout-single');
+  await chooseReaderOption(layoutReader, 'panels', 'options-page-fit-width');
+  await scrollToPanel('ltr-comic_ch1_p3');
+  await chooseReaderOption(layoutReader, 'panels', 'options-page-fit-page');
+  assert.equal(await firstInViewPanel(layoutReader), 'ltr-comic_ch1_p3', 'fit page starts on the same page');
+  await layoutReader.setViewportSize({ width: 844, height: 390 });
+  await layoutReader.waitForTimeout(400);
+  assert.equal(await firstInViewPanel(layoutReader), 'ltr-comic_ch1_p3', 'turning the phone sideways keeps the page');
+  await layoutReader.setViewportSize({ width: 390, height: 844 });
+  await layoutReader.waitForTimeout(400);
+  assert.equal(await firstInViewPanel(layoutReader), 'ltr-comic_ch1_p3', 'turning the phone back keeps the page');
+  await chooseReaderOption(layoutReader, 'panels', 'options-page-fit-width');
+
+  // A zoomed ltr page pans across before the next page comes. A trackpad pinch reaches the
+  // same zoom path as two fingers; the stream is still open, so its zoom stays in place.
+  const pinchPage = async (id) => {
+    await layoutReader.locator(`article[data-panel-id="${id}"] [data-page-slide] button`).evaluate((el) => {
+      el.dispatchEvent(
+        new WheelEvent('wheel', { deltaY: -139, ctrlKey: true, clientX: 200, clientY: 400, bubbles: true, cancelable: true })
+      );
+    });
+    await layoutReader.waitForTimeout(300);
+  };
+  const pageZoom = () =>
+    layoutReader.evaluate(() =>
+      Number(document.querySelector('[data-testid="panel-stream"]')?.style.getPropertyValue('--page-zoom') ?? 0)
+    );
+  const slideState = (id) =>
+    layoutReader.evaluate((panelId) => {
+      const article = document.querySelector(`article[data-panel-id="${panelId}"]`);
+      const slide = article?.querySelector('[data-page-slide]');
+      return slide ? [slide.scrollLeft, slide.scrollWidth, slide.clientWidth] : null;
+    }, id);
+
+  await scrollToPanel('ltr-comic_ch1_p4');
+  await pinchPage('ltr-comic_ch1_p4');
+  assert.ok((await pageZoom()) > 1, 'the pinch zooms the stream');
+  await layoutReader.evaluate(() => document.activeElement?.blur());
+  await layoutReader.keyboard.press('PageDown');
+  await layoutReader.waitForTimeout(200);
+  assert.equal(await firstInViewPanel(layoutReader), 'ltr-comic_ch1_p4', 'Page Down pans the zoomed landscape page before moving on');
+  const wideSlide = await slideState('ltr-comic_ch1_p4');
+  assert.notEqual(wideSlide[0], 0, 'Page Down moved across the wide zoomed page');
+  assert.ok(wideSlide[1] > wideSlide[2], 'the zoomed landscape page is wider than its column');
+  await layoutReader.keyboard.press('PageDown');
+  await layoutReader.waitForTimeout(200);
+  await layoutReader.keyboard.press('PageDown');
+  await layoutReader.waitForTimeout(500);
+  assert.notEqual(await firstInViewPanel(layoutReader), 'ltr-comic_ch1_p4', 'after the page has been panned through, Page Down moves on');
+
+  // A zoomed tall page scrolls down through itself before the next page comes
+  await scrollToPanel('ltr-comic_ch1_p2');
+  await layoutReader.evaluate(() => document.activeElement?.blur());
+  await layoutReader.keyboard.press('PageDown');
+  await layoutReader.waitForTimeout(300);
+  assert.equal(await firstInViewPanel(layoutReader), 'ltr-comic_ch1_p2', 'Page Down stays on the zoomed tall page');
+  const tallSlide = await slideState('ltr-comic_ch1_p2');
+  assert.notEqual(tallSlide[0], 0, 'Page Down panned across the tall zoomed page');
+  assert.ok(tallSlide[1] > tallSlide[2], 'the zoomed tall page is wider than its column');
+  let movedOn = false;
+  for (let i = 0; i < 8 && !movedOn; i += 1) {
+    await layoutReader.keyboard.press('PageDown');
+    await layoutReader.waitForTimeout(500);
+    movedOn = (await firstInViewPanel(layoutReader)) !== 'ltr-comic_ch1_p2';
+  }
+  assert.ok(movedOn, 'Page Down reaches the next page after scrolling through the tall zoomed page');
+  step('the stream reader pairs pages in both directions, keeps the page when the phone turns, and Page Down pans a zoomed page before advancing');
   await layoutReader.context().close();
 
   const phone = await openDevice({ width: 390, height: 844 }, { hasTouch: true, isMobile: true });
@@ -982,10 +1092,13 @@ try {
   await appComic.getByText('In your account').waitFor();
   await app.waitForFunction(() => [...document.querySelectorAll('main img')].some((el) => el.naturalWidth > 0));
   await app.getByTestId('link-comics-note').waitFor();
+  await showFreeComics(app);
   assert.ok(
-    await app.getByTestId('link-comics-note').evaluate((note) => Boolean(note.compareDocumentPosition(document.querySelector('[data-testid^="comic-free-"]')) & Node.DOCUMENT_POSITION_FOLLOWING)),
+    await app.getByTestId('link-comics-note').evaluate((note) => Boolean(note.compareDocumentPosition(document.querySelector('[data-testid="free-comics"]')) & Node.DOCUMENT_POSITION_FOLLOWING)),
     'why a comic is missing is said before the free comics'
   );
+  await app.getByTestId('comic-filter-toggle').click();
+  await app.getByTestId('comic-free-filter').click();
   const appPublisherComics = app.getByRole('button', { name: /^Link Comic / });
   assert.equal(await appPublisherComics.count(), 0, 'the phone app does not list comics from other publishers');
   await shot(app, 'app-my-comics');
@@ -1132,7 +1245,7 @@ try {
   await app.keyboard.press('Escape');
   await app.keyboard.press('Escape');
   await app.getByTestId('action-notice-go-btn').waitFor({ timeout: 25_000 });
-  await app.getByText('You last read panel 6 on another device.').waitFor();
+  await app.getByTestId('action-notice-banner').getByText('You last read panel 6 on another device.').waitFor();
   await counter(app, '8 / 8');
   await shot(app, 'app-offer');
   await app.getByTestId('action-notice-go-btn').click();
@@ -1423,8 +1536,14 @@ try {
   await desktop.getByTestId('reader-mode-whole-page').evaluate((el) => el.click());
   const wholeImage = desktop.getByTestId('whole-page-image');
   await wholeImage.waitFor();
-  await desktop.waitForFunction((el) => el.naturalWidth > 100, await wholeImage.elementHandle());
-  assert.match((await wholeImage.getAttribute('src')) ?? '', /page_2\.webp$/, 'Whole page opens on the page being read');
+  await desktop.waitForFunction((el) => el.naturalWidth > 300, await wholeImage.elementHandle());
+  assert.match((await wholeImage.getAttribute('src')) ?? '', /page_2\.webp$/, 'Whole page opens the original image for the page being read');
+  const { width, height } = await sharp(pageImage).metadata();
+  const originalSize = await wholeImage.evaluate((image) => ({
+    width: image.naturalWidth, height: image.naturalHeight, ratio: image.clientWidth / image.clientHeight,
+  }));
+  assert.deepEqual([originalSize.width, originalSize.height], [width, height], 'the displayed image has the complete original dimensions');
+  assert.ok(Math.abs(originalSize.ratio - width / height) < 0.01, 'the original page aspect ratio is preserved');
   const wholeText = desktop.getByTestId('whole-page-text');
   await wholeText.getByText('Page 2', { exact: true }).first().waitFor();
   await desktop.getByTestId('whole-page-dialogue-text').filter({ hasText: 'ぶどう' }).waitFor();
@@ -1756,7 +1875,7 @@ try {
   const underComic = phone.getByTestId('panel-lab-dialogue-translation');
   await underComic.getByText('Thai: 猫です。').waitFor();
   assert.equal(await underComic.locator('xpath=ancestor-or-self::*[@lang][1]').getAttribute('lang'), 'th', 'a screen reader changes its voice');
-  assert.deepEqual(linesAsked, [['猫です。']], 'the same line is translated once for the whole chapter');
+  assert.deepEqual(linesAsked, [['猫です。', '猫です。']], 'one batch preserves both dialogue positions');
   await shot(phone, 'thai-reader');
   await phone.keyboard.press('Escape');
   await phone.keyboard.press('Escape'); // the text first, then the full screen
@@ -1764,6 +1883,7 @@ try {
   await phone.getByTestId('comic-filter-toggle').click();
   await phone.getByTestId('comic-language-picker').selectOption('*');
   await phone.getByTestId('comic-language-picker').selectOption('ar');
+  await showFreeComics(phone);
   const arGalleryCount = gallery.filter((comic) => comic.language === 'ar').length;
   await phone.getByRole('status').filter({ hasText: new RegExp(`^${arGalleryCount} comics found[.]$`) }).waitFor();
   await fitsPage('free-comics');
@@ -1805,6 +1925,9 @@ try {
   // --- The phone app without an account ---
   const guest = await openDevice({ width: 393, height: 851 }, { hasTouch: true, isMobile: true }, serveApp);
   await guest.getByTestId('empty-add-comic').waitFor();
+  const empty = guest.getByTestId('empty-library');
+  assert.equal(await empty.getByRole('button', { name: 'KanaPanel comics' }).count(), 0);
+  assert.equal(await empty.getByText('Use a link, your own PDF or page images.').count(), 0);
   await enlargeText(guest);
   await fits(guest, 'app-empty');
   assert.equal(await guest.getByRole('button', { name: /^Sign in/ }).count(), 1, 'signing in is offered once');
@@ -1857,11 +1980,52 @@ try {
   const banglaPill = guest.getByTestId('comic-language-bn');
   const picker = guest.getByTestId('comic-language-picker');
   const banglaComic = guest.getByTestId('comic-free-lost-hat-bn');
+  const comicSearch = guest.getByTestId('comic-search-field');
+  const query = comicSearch.getByRole('searchbox');
+  await query.fill('القط');
+  const clearSearch = comicSearch.getByRole('button', { name: 'Clear' });
+  await guest.setViewportSize({ width: 320, height: 851 });
+  const [fieldBox, queryBox, clearBox] = await Promise.all([comicSearch.boundingBox(), query.boundingBox(), clearSearch.boundingBox()]);
+  assert.ok(queryBox.width >= 80, 'the query stays editable in the narrow layout at double text size');
+  assert.ok(clearBox.x >= queryBox.x + queryBox.width, 'Clear stays at the end when the query is right to left');
+  assert.ok(clearBox.x + clearBox.width <= fieldBox.x + fieldBox.width, 'Clear is inside the search border');
+  await guest.setViewportSize({ width: 393, height: 851 });
+  await clearSearch.click();
+  assert.equal(await query.inputValue(), '');
+  assert.equal(await query.evaluate((element) => element === document.activeElement), true);
+  assert.equal(await picker.isVisible(), false, 'the narrow layout starts with filters collapsed');
   await guest.getByTestId('comic-filter-toggle').click();
   await englishPill.waitFor();
-  await guest.getByTestId('comic-free-lost-hat-en').waitFor();
+  const savedTextSearch = guest.getByTestId('local-comic-text-search');
+  assert.equal(await savedTextSearch.isVisible(), false, 'saved text search stays in the advanced menu');
+  const advancedSearch = guest.getByText('Advanced search', { exact: true });
+  await advancedSearch.press('Enter');
+  await savedTextSearch.waitFor();
+  assert.equal(await guest.getByTestId('library-recommendations').count(), 0);
+  assert.equal(await savedTextSearch.getByRole('searchbox').isVisible(), false);
+  await savedTextSearch.getByText('Search text in saved comics', { exact: true }).press('Enter');
+  await savedTextSearch.getByRole('searchbox').waitFor();
+  await advancedSearch.press('Enter');
+  assert.equal(await guest.getByTestId('free-comics').count(), 0, 'free comics stay out of My comics until selected');
+  await showFreeComics(guest);
+  assert.equal(await picker.isVisible(), false, 'choosing free comics collapses the narrow filter panel');
+  const filterToggle = guest.getByTestId('comic-filter-toggle');
+  assert.equal(await filterToggle.evaluate((element) => element === document.activeElement), true);
+  await guest.getByRole('heading', { name: 'KanaPanel comics' }).waitFor();
+  const freeComic = guest.getByTestId('comic-free-lost-hat-en');
+  await freeComic.waitFor();
+  await guest.setViewportSize({ width: 320, height: 851 });
+  const [readBox, moreBox, titleBox] = await Promise.all([
+    freeComic.getByRole('button').first().boundingBox(),
+    freeComic.getByTestId('comic-more-free-lost-hat-en').boundingBox(),
+    freeComic.getByText('Where Is My Hat?', { exact: true }).boundingBox(),
+  ]);
+  assert.ok(moreBox.x >= readBox.x + readBox.width && moreBox.y === readBox.y, 'More sits at the top end of the comic row');
+  assert.ok(titleBox.width >= 90, 'the comic title can wrap at double text size on a narrow phone');
+  await guest.setViewportSize({ width: 393, height: 851 });
   assert.equal(await banglaPill.count(), 0);
   assert.equal(await banglaComic.count(), 0);
+  await filterToggle.click();
   await picker.selectOption('bn');
   await banglaPill.waitFor();
   assert.equal(await englishPill.count(), 1);
@@ -1870,9 +2034,11 @@ try {
   assert.equal(await picker.evaluate((element) => element === document.activeElement), true);
   await banglaPill.click();
   await guest.getByText('All languages', { exact: true }).filter({ visible: true }).first().waitFor();
-  await guest.getByTestId('more-free-comics').click();
-  await guest.getByTestId('free-comics').getByRole('status').filter({ hasText: '7–12' }).waitFor();
-  assert.equal(await guest.getByTestId('free-comics').getByRole('listitem').count(), 6);
+  const freeResults = guest.getByTestId('free-comics');
+  assert.equal(await freeResults.getByRole('combobox').count(), 1, 'the list has one page picker');
+  await freeResults.getByTestId('more-free-comics').click();
+  await freeResults.getByRole('status').filter({ hasText: '7–12' }).waitFor();
+  assert.equal(await freeResults.getByRole('listitem').count(), 6);
 
   // The free comics need no account, and no answer from the server.
   await picker.selectOption('bn');
@@ -1883,6 +2049,7 @@ try {
   await guest.getByRole('button', { name: 'My comics' }).click();
   await guest.getByTestId('comic-filter-toggle').click();
   await banglaPill.waitFor();
+  await showFreeComics(guest);
   await fits(guest, 'app-free-comics');
   if (!(await banglaComic.count())) {
     await guest.getByRole('searchbox', { name: 'Search comics by title, author or publisher' })
@@ -2163,7 +2330,9 @@ try {
   step('deleting the account removes its data and says so');
 } catch (err) {
   console.error(serverLog.slice(-3000), problems.slice(-10));
-  for (const context of browser.contexts()) for (const tab of context.pages()) await shot(tab, 'failure');
+  for (const context of browser.contexts()) {
+    for (const tab of context.pages()) await shot(tab, 'failure').catch(() => {});
+  }
   throw err;
 } finally {
   await browser.close();

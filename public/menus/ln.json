@@ -391,7 +391,7 @@
  "Clear collection filter": "Longola kopona biyangoli",
  "No comics found.": "Bande desine moko te emonani.",
  "Next": "Oyo elandi",
- "Free comics": "Babande desine ya ofele",
+ "KanaPanel comics": "Babande desine ya KanaPanel",
  "Hide translation": "Bomba libongoli",
  "Reveal translation": "Monisa libongoli",
  "Loading translation": "Kozwa libongoli",
@@ -910,7 +910,7 @@
  "Recording…": "Ekokanga mongóngó…",
  "Waiting for microphone permission…": "Ekozela ndingisa ya mikrofɔ́...",
  "Your recorded pronunciation": "Ndenge na yo ya kobimisa maloba oyo ekangami",
- "Check my pronunciation": "Tala soki nabimisi maloba malamu",
+ "Microphone recording is unavailable here.": "Awa okoki te kokanga mongongo na mikro.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Kokanisa lokito na yo na ndakisa. Yoká epai wapi mongóngó ekitaka.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Kokanisa lokito na yo na ndakisa. Yoká ndenge mongóngó emataka mpe ekitaka na eténi ya liloba mokomoko.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Kokanisa lokito na yo na ndakisa. Yoká biténi ya liloba oyo ebimi makasi.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Nyau na mokolo ya mopɛpɛ",
  "Momo’s Day": "Mokolo ya Momo",
  "Camping on the Mountain": "Kotonga hema na ngomba",
- "Momo at the Café": "Momo na káfe"
+ "Momo at the Café": "Momo na káfe",
+ "Reduce motion": "Kitisa koningana"
 }

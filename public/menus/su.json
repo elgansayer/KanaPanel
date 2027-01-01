@@ -385,7 +385,7 @@
  "Clear collection filter": "Hapus saringan koleksi",
  "No comics found.": "Taya komik nu kapanggih.",
  "Next": "Salajengna",
- "Free comics": "Komik gratis",
+ "KanaPanel comics": "Komik KanaPanel",
  "Hide translation": "Sumputkeun tarjamahan",
  "Reveal translation": "Témbongkeun tarjamahan",
  "Loading translation": "Ngamuat tarjamahan",
@@ -899,7 +899,7 @@
  "Recording…": "Keur ngarekam…",
  "Waiting for microphone permission…": "Nungguan idin mikropon…",
  "Your recorded pronunciation": "Rekaman ucapan anjeun",
- "Check my pronunciation": "Pariksa ucapan kuring",
+ "Microphone recording is unavailable here.": "Di dieu teu bisa ngarékam sora ku mikropon.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Bandingkeun rekaman anjeun jeung conto. Dangukeun palebah mana nada sora turun.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Bandingkeun rekaman anjeun jeung conto. Dangukeun parobahan nada dina unggal suku kecap.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Bandingkeun rekaman anjeun jeung conto. Dangukeun suku kecap mana anu ditekenkeun.",
@@ -1467,5 +1467,6 @@
  "The Cat on a Windy Day": "Ucing dina Poé Gelebug Angin",
  "Momo’s Day": "Poéan Momo",
  "Camping on the Mountain": "Kémahing di Gunung",
- "Momo at the Café": "Momo di Kafe"
+ "Momo at the Café": "Momo di Kafe",
+ "Reduce motion": "Kurangan gerakan"
 }

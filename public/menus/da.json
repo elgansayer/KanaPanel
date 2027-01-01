@@ -391,7 +391,7 @@
  "Clear collection filter": "Ryd samlingsfilter",
  "No comics found.": "Ingen tegneserier fundet.",
  "Next": "Næste",
- "Free comics": "Gratis tegneserier",
+ "KanaPanel comics": "Tegneserier fra KanaPanel",
  "Hide translation": "Skjul oversættelse",
  "Reveal translation": "Vis oversættelse",
  "Loading translation": "Henter oversættelse",
@@ -910,7 +910,7 @@
  "Recording…": "Optager…",
  "Waiting for microphone permission…": "Venter på mikrofontilladelse…",
  "Your recorded pronunciation": "Din optagede udtale",
- "Check my pronunciation": "Tjek min udtale",
+ "Microphone recording is unavailable here.": "Du kan ikke optage lyd med mikrofonen her.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Sammenlign din optagelse med eksemplet. Lyt efter, hvor tonehøjden falder.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Sammenlign din optagelse med eksemplet. Lyt efter, hvordan tonen bevæger sig på hver stavelse.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Sammenlign din optagelse med eksemplet. Lyt efter, hvilke stavelser der er mest fremtrædende.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Katten på en blæsevejrsdag",
  "Momo’s Day": "Momos dag",
  "Camping on the Mountain": "Lejrliv på bjerget",
- "Momo at the Café": "Momo på caféen"
+ "Momo at the Café": "Momo på caféen",
+ "Reduce motion": "Reducer bevægelse"
 }

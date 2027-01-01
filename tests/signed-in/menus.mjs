@@ -1,10 +1,12 @@
 // Opens every screen with the menus in other languages and with 200% text, and shows comics in other letters. Run with `npm run test:signed-in menus`,
 // or in other languages with `MENUS=de,ta npm run test:signed-in menus`.
+import { showFreeComics } from './freeComics.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import path from 'node:path';
 import { chromium } from 'playwright-core';
-import { enlargeText, fits } from './largeText.mjs';
+import { enlargeText, fits, openWholePage } from './largeText.mjs';
 import { waitForSavedAccountSettings } from './accountSettings.mjs';
 import { ephemeralTestPort, startedTestServer } from './serverPort.mjs';
 
@@ -13,6 +15,20 @@ const site = `http://127.0.0.1:${PORT}`;
 const { projectId, firestoreDatabaseId } = JSON.parse(fs.readFileSync('firebase-applet-config.json', 'utf8'));
 const users = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users`;
 const languages = (process.env.MENUS ?? 'th,ar,bn').split(',').filter(Boolean);
+const captureDir = process.env.KANAPANEL_MENU_CAPTURES;
+const readerTiming = process.env.KANAPANEL_READER_TIMING;
+const readings = [];
+if (captureDir) {
+  assert.ok(path.isAbsolute(captureDir), 'KANAPANEL_MENU_CAPTURES must be an absolute path outside the test checkout');
+  fs.mkdirSync(captureDir, { recursive: true });
+}
+
+async function capture(tab, name) {
+  if (!captureDir) return;
+  await tab.evaluate(() => document.fonts.ready);
+  await tab.screenshot({ path: path.join(captureDir, `${name.replace(/[^a-z0-9_-]/gi, '_')}.png`), animations: 'disabled' });
+}
+
 const step = (text) => console.log(`ok - ${text}`);
 
 fs.mkdirSync('data/processed', { recursive: true });
@@ -34,11 +50,22 @@ const NAMES =
 const problems = [];
 
 /** Opens a bundled comic through its guide and confirms the guide reaches the reader. */
+async function noteReadiness(tab, slug, phase, started) {
+  if (!readerTiming) return;
+  await tab.waitForFunction((name) => [...document.querySelectorAll('article img')].some(
+    (img) => img.src.includes(`/gallery/${name}/`) && img.naturalWidth > 0 && getComputedStyle(img).opacity === '1',
+  ), slug);
+  readings.push({ slug, phase, ms: Math.round(performance.now() - started) });
+}
+
 async function openGalleryComic(tab, slug) {
+  await showFreeComics(tab);
+  const started = performance.now();
   await tab.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
   await tab.getByTestId('gallery-guide-read').waitFor();
   await tab.getByTestId('gallery-guide-read').click();
   await tab.getByTestId('dialogue-text').first().waitFor();
+  await noteReadiness(tab, slug, 'first opening through gallery guide', started);
 }
 
 /** Every screen of the reader fits, and has no English left, except in the technical details of a problem report. */
@@ -64,6 +91,7 @@ async function check(tab, language, screen, messages) {
     return [...found];
   }, { source: NAMES.source, flags: NAMES.flags, translated });
   for (const text of english) problems.push(`English on ${name}: ${text}`);
+  await capture(tab, name);
 }
 
 /** Opens every screen as a new reader whose phone has this language. */
@@ -82,6 +110,12 @@ async function walk(language) {
   const inWindow = (testId) => tab.getByRole('dialog').getByTestId(testId);
   const look = (screen) => check(tab, language, screen, messages);
   const openOptions = () => tab.getByRole('button', { name: messages.Options, exact: true }).first().click();
+  const more = tab.getByTestId('chapter-more-btn');
+  const chapterMenu = tab.getByTestId('chapter-more');
+  const toggleChapterTranscript = async (label = 'Chapter transcript') => {
+    await more.click();
+    await chapterMenu.getByRole('button', { name: messages[label], exact: true }).click();
+  };
   const close = async () => {
     for (let i = 0; i < 4 && (await tab.getByRole('dialog').count()); i += 1) {
       await tab.keyboard.press('Escape');
@@ -107,9 +141,17 @@ async function walk(language) {
   await enlargeText(tab);
   await look('my-comics');
   if (language === 'th' || language === 'ar') {
+    const slug = `free-hungry-cat-${language}`;
+    const path = `/gallery/${slug}/chapter.json`;
+    const localChapter = JSON.parse(fs.readFileSync(`public${path}`, 'utf8'));
+    const unboxed = localChapter.panels.at(-1).dialogues[0];
+    delete unboxed.bbox;
+    delete unboxed.page_bbox;
+    await tab.route(`**${path}`, (route) => route.fulfill({ json: localChapter }));
     await tab.getByTestId('comic-filter-toggle').click();
     await tab.getByTestId('comic-language-picker').selectOption('*');
     await tab.getByTestId('comic-language-picker').selectOption(language);
+    await showFreeComics(tab);
     await tab.getByTestId(`gallery-card-free-hungry-cat-${language}`).getByRole('button').first().click();
     await tab.getByTestId(`gallery-guide-free-hungry-cat-${language}`).waitFor();
     await tab.getByTestId('gallery-guide-read').waitFor();
@@ -120,6 +162,24 @@ async function walk(language) {
     assert.ok(((await guide.locator('figure img').getAttribute('alt')) ?? '').length > 10);
     await look('gallery-guide');
     await tab.getByTestId('gallery-guide-read').click();
+    await tab.getByTestId('dialogue-text').first().waitFor();
+    await openWholePage(tab);
+    const bubble = tab.getByTestId('whole-page-bubble-1');
+    await bubble.tap();
+    assert.equal(await bubble.getAttribute('aria-pressed'), 'true');
+    const dialogue = tab.getByTestId('whole-page-dialogue-text');
+    await dialogue.waitFor();
+    assert.equal(await dialogue.getAttribute('lang'), language);
+    assert.equal(await dialogue.getAttribute('dir'), language === 'ar' ? 'rtl' : 'ltr');
+    await look('whole-page-bubble');
+    await tab.getByTestId('whole-page-dismiss-btn').tap();
+    await dialogue.waitFor({ state: 'hidden' });
+    await tab.getByTestId('whole-page-transcript-toggle').tap();
+    await tab.getByTestId('whole-page-transcript').getByText(unboxed.original_jp, { exact: true }).waitFor();
+    await look('whole-page-transcript');
+    step(`${language}: whole-page bubbles and unboxed dialogue work by touch`);
+    await tab.getByTestId('reader-mode-switch').tap();
+    await tab.getByTestId('reader-mode-switch').tap();
     await tab.getByTestId('dialogue-text').first().waitFor();
     await tab.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
     await tab.getByTestId('open-upload-pipeline-btn').waitFor();
@@ -133,19 +193,61 @@ async function walk(language) {
   await addFromLink.click();
   await look('add-comic-link');
   await close();
+  await showFreeComics(tab);
   await tab.locator('[data-testid^="comic-more-"]').first().click();
   await look('comic-details');
   await close();
 
   // --- A comic, as whole pages and panel by panel ---
-  await tab.getByTestId('comic-filter-toggle').click();
   await tab.getByTestId('comic-language-picker').selectOption('*');
   await tab.getByTestId('comic-language-picker').selectOption('ja');
+  const chapterPath = '/gallery/free-lost-hat-ja/chapter.json';
+  const longChapter = JSON.parse(fs.readFileSync(`public${chapterPath}`, 'utf8'));
+  const longTitle = '長い章の題名'.repeat(16);
+  await tab.route(`**${chapterPath}`, (route) => route.fulfill({
+    json: { ...longChapter, title: longTitle, title_kana: longTitle },
+  }));
   await openGalleryComic(tab, 'free-lost-hat-ja');
   await tab.getByTestId('dialogue-text').first().waitFor();
   await tab.evaluate(() => scrollTo(0, 0));
   await look('pages');
-  await tab.getByRole('button', { name: messages['Chapter transcript'], exact: true }).click();
+  const phoneViewport = tab.viewportSize();
+  await tab.setViewportSize({ width: 1720, height: 543 });
+  const title = tab.getByTestId('chapter-title');
+  assert.equal(await title.textContent(), longTitle);
+  assert.ok(await title.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return style.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth &&
+      el.getBoundingClientRect().height <= parseFloat(style.lineHeight) + 1;
+  }), 'the full chapter title is available and visually truncated to one line');
+  assert.equal(await tab.getByRole('navigation', { name: messages['Chapter navigation'] })
+    .getByRole('button', { name: messages['My comics'], exact: true }).count(), 0);
+  await tab.getByRole('navigation', { name: messages['Primary navigation'] })
+    .getByRole('button', { name: messages['My comics'], exact: true }).waitFor();
+  for (const id of ['reader-transcript-btn', 'page-fit-page', 'page-fit-width', 'page-fit-reset']) {
+    assert.equal(await tab.getByTestId(id).count(), 0, `${id} is only in More`);
+  }
+  await tab.waitForFunction(() => [...document.querySelectorAll('[data-page-slide] img')].some(
+    (img) => img.complete && img.naturalWidth > 0,
+  ));
+  await more.click();
+  await chapterMenu.getByTestId('page-fit-page').click();
+  await tab.waitForFunction(() => Number(
+    document.querySelector('[data-testid="panel-stream"]').style.getPropertyValue('--page-zoom'),
+  ) < 1);
+  assert.equal(await more.evaluate((el) => document.activeElement === el), true, 'More regains keyboard focus');
+  await more.click();
+  assert.equal(await chapterMenu.getByTestId('page-fit-page').getAttribute('aria-pressed'), 'true');
+  await chapterMenu.getByTestId('page-fit-reset').click();
+  await tab.waitForFunction(() =>
+    document.querySelector('[data-testid="panel-stream"]').style.getPropertyValue('--page-zoom') === '1');
+  await toggleChapterTranscript();
+  await tab.getByRole('searchbox', { name: messages['Search this chapter'] }).waitFor();
+  await toggleChapterTranscript('Return to pages');
+  await tab.getByTestId('panel-stream').waitFor();
+  await tab.setViewportSize(phoneViewport);
+  step(`${language}: chapter title, navigation, fit and transcript at 1720×543`);
+  await toggleChapterTranscript();
   const transcriptSearch = tab.getByRole('searchbox', { name: messages['Search this chapter'] });
   await transcriptSearch.fill('ここにはない');
   await tab.getByText('ここにはない。', { exact: true }).waitFor();
@@ -170,7 +272,7 @@ async function walk(language) {
   await tab.getByTestId('transcript-jump-free-lost-hat-ja_p2').click();
   await tab.waitForFunction(() => document.activeElement?.getAttribute('role') === 'group');
   assert.equal(await tab.evaluate(() => document.activeElement?.closest('[data-panel-id]')?.getAttribute('data-panel-id')), 'free-lost-hat-ja_p2');
-  await tab.getByRole('button', { name: messages['Chapter transcript'], exact: true }).click();
+  await toggleChapterTranscript();
   await tab.getByRole('searchbox', { name: messages['Search this chapter'] }).fill('見なかった');
   await tab.locator('.reader-word-btn').first().click();
   await tab.getByTestId('inspect-save-btn').click();
@@ -228,15 +330,89 @@ async function walk(language) {
   await tab.getByTestId('dialogue-editor').waitFor();
   await look('add-bubble');
   await close();
+  if (language === 'th') {
+    await tab.emulateMedia({ reducedMotion: 'reduce' });
+    await tab.getByTestId('panel-lab-menu-btn').click();
+    await tab.getByTestId('panel-lab-mode-scroll').click();
+    await close();
+    await tab.getByTestId('panel-lab-scroll-stage').waitFor();
+    await tab.evaluate(() => {
+      const original = Element.prototype.scrollIntoView;
+      window.testPanelScroll = [];
+      Element.prototype.scrollIntoView = function (options) {
+        if (this.hasAttribute('data-panel-idx')) window.testPanelScroll.push(options?.behavior);
+        return original.call(this, options);
+      };
+    });
+    for (let step = 0; step < 4; step += 1) {
+      await tab.getByTestId('panel-lab-next-btn').click();
+      if (await tab.evaluate(() => window.testPanelScroll.includes('instant'))) break;
+    }
+    assert.ok(await tab.evaluate(() => window.testPanelScroll.includes('instant') && !window.testPanelScroll.includes('smooth')));
+    await tab.emulateMedia({ reducedMotion: 'no-preference' });
+  }
 
   // --- Saved words, options and account ---
   await tab.goto(`${site}/app/island`, { waitUntil: 'domcontentloaded' });
   await tab.getByTestId('island-list').waitFor();
   await enlargeText(tab);
   await look('island');
+  if (language === 'th' || language === 'ar') {
+    const originalViewport = tab.viewportSize();
+    for (const [width, height] of [[320, 720], [667, 360], [1280, 860]]) {
+      await tab.setViewportSize({ width, height });
+      const filters = tab.getByTestId('island-kind-filters');
+      const metrics = await filters.getByRole('tab').evaluateAll((buttons) => buttons.map((button) => {
+        const text = document.createRange();
+        text.selectNodeContents(button);
+        const lines = new Set([...text.getClientRects()].map((rect) => Math.round(rect.top)));
+        return { lines: lines.size, clipped: button.scrollWidth > button.clientWidth + 1 };
+      }));
+      assert.ok(metrics.every(({ clipped }) => !clipped), `${language} Island filters fit at ${width}px`);
+      if (language === 'th') assert.ok(metrics.every(({ lines }) => lines === 1), `Thai filter labels stay together at ${width}px`);
+      assert.doesNotMatch(await tab.getByTestId('island-context').first().innerText(), /(?:^|\n)\s*·(?:$|\n)/);
+      await fits(tab, `${language}-island-${width}x${height}`);
+      await capture(tab, `${language}-island-${width}x${height}`);
+    }
+    await tab.setViewportSize(originalViewport);
+  }
+  const quiz = tab.getByRole('button', { name: messages.Quiz, exact: true });
+  await quiz.press('Enter');
+  const showAnswer = tab.getByRole('button', { name: messages['Show answer'], exact: true }).first();
+  const answerId = await showAnswer.getAttribute('aria-controls');
+  assert.ok(answerId);
+  const answer = tab.locator(`[id="${answerId}"]`);
+  assert.equal(await answer.isHidden(), true);
+  await showAnswer.press('Space');
+  const hideAnswer = tab.getByRole('button', { name: messages['Hide answer'], exact: true }).first();
+  assert.equal(await hideAnswer.getAttribute('aria-expanded'), 'true');
+  assert.equal(await hideAnswer.evaluate((node) => document.activeElement === node), true);
+  await answer.waitFor({ state: 'visible' });
+  await look('island-quiz');
+  await hideAnswer.press('Enter');
+  assert.equal(await showAnswer.getAttribute('aria-expanded'), 'false');
+  assert.equal(await answer.isHidden(), true);
+  assert.equal(await showAnswer.evaluate((node) => document.activeElement === node), true);
+  await quiz.press('Enter');
+
   await tab.getByTestId('island-export-btn').click();
   await look('island-export');
   await close();
+
+  const optionsButton = tab.getByRole('button', { name: messages.Options, exact: true }).first();
+  await optionsButton.press('Enter');
+  const optionsDialog = tab.getByTestId('options-window');
+  await optionsDialog.waitFor();
+  assert.equal(await optionsDialog.getByRole('button', { name: messages.Close, exact: true })
+    .evaluate((control) => control === document.activeElement), true);
+  await tab.keyboard.press('Shift+Tab');
+  assert.equal(await tab.evaluate(() => Boolean(document.activeElement.closest('[aria-modal="true"], #app-notice'))), true);
+  await tab.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true })));
+  assert.equal(await optionsDialog.isVisible(), true);
+  await tab.keyboard.press('Escape');
+  await optionsDialog.waitFor({ state: 'detached' });
+  assert.equal(await optionsButton.evaluate((control) => control === document.activeElement), true);
+
   await openOptions();
   await look('options');
   for (const page of ['text', 'colours', 'panels', 'voice', 'improve', 'translation']) {
@@ -246,8 +422,21 @@ async function walk(language) {
       const textOptions = tab.getByRole('dialog');
       await textOptions.getByRole('button', { name: messages['Colour by word type'], exact: true }).click();
       await textOptions.getByText(messages['Word type colours'], { exact: true }).click();
-      await textOptions.getByRole('combobox', { name: messages.Noun, exact: true }).selectOption('green');
+      const preview = textOptions.getByTestId('word-type-preview');
+      const noun = preview.locator('[data-word-type="noun"]').first();
+      const choice = textOptions.getByRole('combobox', { name: messages.Noun, exact: true });
+      const colour = (locator) => locator.evaluate((el) => getComputedStyle(el).color);
+      await choice.selectOption('');
+      const defaultColour = await colour(noun);
+      const normalColour = await colour(preview);
+      assert.notEqual(defaultColour, normalColour, 'the sample shows the default noun colour');
+      await choice.selectOption('green');
+      assert.notEqual(await colour(noun), defaultColour, 'changing a colour updates the sample');
       await look('options-word-types');
+      await choice.selectOption('none');
+      assert.equal(await colour(noun), normalColour, 'No colour restores the normal text colour');
+      await choice.selectOption('');
+      assert.equal(await colour(noun), defaultColour, 'Default restores the default noun colour');
       await textOptions.getByRole('group', { name: messages['Word boundaries'], exact: true })
         .getByRole('button', { name: messages.Off, exact: true }).click();
     }
@@ -383,6 +572,21 @@ async function changeLetters() {
   await inWindow('options-text').getByText('Latin letters').waitFor();
   await inWindow('options-text').click();
   assert.equal(await inWindow('letters-latin').getAttribute('aria-pressed'), 'true');
+  const preview = inWindow('reading-preview');
+  const fontWeight = (locator) => locator.evaluate(el => getComputedStyle(el).fontWeight);
+  const bold = tab.getByRole('dialog').getByRole('button', { name: 'Bold', exact: true });
+  const regular = tab.getByRole('dialog').getByRole('button', { name: 'Regular', exact: true });
+  assert.equal(await preview.getAttribute('lang'), 'ar-Latn');
+  assert.equal(await preview.getAttribute('dir'), 'ltr');
+  assert.equal(await fontWeight(preview), '400');
+  await bold.press('Enter');
+  assert.equal(await fontWeight(preview), '700');
+  assert.equal(await fontWeight(line), '700');
+  assert.equal(await bold.evaluate(el => document.activeElement === el), true);
+  await regular.press('Space');
+  assert.equal(await fontWeight(preview), '400');
+  assert.equal(await fontWeight(line), '400');
+  await shows('uh, innaha tumtir.', 'ar-Latn', 'ltr');
   await fits(tab, 'letters-options');
   if ((await inWindow('show-showRomaji').getAttribute('aria-checked')) === 'false') await inWindow('show-showRomaji').click();
   await tab.keyboard.press('Escape');
@@ -406,8 +610,19 @@ async function changeLetters() {
     await synced.getByTestId('comic-filter-toggle').click();
     await synced.getByTestId('comic-language-picker').selectOption('*');
     await synced.getByTestId('comic-language-picker').selectOption('ko');
-    await openGalleryComic(synced, 'free-rainy-day-cat-ko');
-    await synced.locator('[data-testid="dialogue-text"][lang="ko-Latn"][dir="ltr"]').first().waitFor();
+    await showFreeComics(synced);
+    const koreaCard = synced.getByTestId('gallery-card-free-rainy-day-cat-ko').getByRole('button').first();
+    // Sync may already have moved this comic from the gallery into Continue reading.
+    const resumeKorean = synced.getByTestId('continue-reading').filter({ hasText: '비 오는 날의 고양이' })
+      .getByTestId('continue-reading-btn');
+    const koreanLine = synced.locator('[data-testid="dialogue-text"][lang="ko-Latn"][dir="ltr"]').first();
+    const started = performance.now();
+    await koreaCard.or(resumeKorean).filter({ visible: true }).first().click();
+    const guide = synced.getByTestId('gallery-guide-read');
+    await guide.or(koreanLine).filter({ visible: true }).first().waitFor();
+    if (await guide.isVisible()) await guide.click();
+    await koreanLine.waitFor();
+    await noteReadiness(synced, 'free-rainy-day-cat-ko', visit === 0 ? 'new browser after sign-in' : 'same browser reopened', started);
     const syncedLine = synced.getByTestId('dialogue-text').first();
     assert.deepEqual([(await syncedLine.innerText()).trim(), await syncedLine.getAttribute('lang'), await syncedLine.getAttribute('dir')],
       ['eo, biga one.', 'ko-Latn', 'ltr']);
@@ -443,7 +658,7 @@ async function changeLanguage(tab, inWindow, language) {
 
 try {
   await startedTestServer(site, PORT, server, () => serverLog);
-  const waiting = [...languages];
+  const waiting = readerTiming === 'only' ? [] : [...languages];
   await Promise.all([
     changeLetters(),
     ...Array.from({ length: 4 }, async () => {
@@ -453,6 +668,7 @@ try {
   const found = [...new Set(problems)];
   assert.equal(found.length, 0, 'English is left, or something does not fit with 200% text');
   step('no English is left, and everything fits with 200% text');
+  if (readerTiming) console.log('local reader click to visible text and art, 390x844 Chrome, service worker off: ' + JSON.stringify(readings));
 } catch (err) {
   console.error([...new Set(problems)].join('\n'));
   console.error(serverLog.slice(-2500));

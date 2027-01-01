@@ -391,7 +391,7 @@
  "Clear collection filter": "Filtrum collectionis purgare",
  "No comics found.": "Nulli libri picti inventi sunt.",
  "Next": "Sequens",
- "Free comics": "Libri picti gratuiti",
+ "KanaPanel comics": "Libri picti a KanaPanel",
  "Hide translation": "Occulta interpretationem",
  "Reveal translation": "Monstra interpretationem",
  "Loading translation": "Interpretatio oneratur",
@@ -910,7 +910,7 @@
  "Recording…": "Recordatur…",
  "Waiting for microphone permission…": "Pervigilatur ad facultatem microphoni dandam…",
  "Your recorded pronunciation": "Pronuntiatus tuus recordatus",
- "Check my pronunciation": "Pronuntiatum meum inspicere",
+ "Microphone recording is unavailable here.": "Hic sonum microphonio excipere non licet.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Compara vocem tuam cum exemplo. Ausculta ubi sonus cadat.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Compara vocem tuam cum exemplo. Ausculta quomodo tonus in quaque syllaba flectatur.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Compara vocem tuam cum exemplo. Ausculta quae syllabae emineant.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Feles die ventoso",
  "Momo’s Day": "Dies Momo",
  "Camping on the Mountain": "Mansio in monte",
- "Momo at the Café": "Momo ad cauponam"
+ "Momo at the Café": "Momo ad cauponam",
+ "Reduce motion": "Motum minue"
 }

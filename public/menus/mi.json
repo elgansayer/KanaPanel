@@ -391,7 +391,7 @@
  "Clear collection filter": "Whakawātea tātari kohinga",
  "No comics found.": "Kāore he pukapuka kōmeke i kitea.",
  "Next": "Panuku",
- "Free comics": "Kōmeke koreutu",
+ "KanaPanel comics": "Ngā kōmeke nā KanaPanel",
  "Hide translation": "Hunaia te whakawhitinga reo",
  "Reveal translation": "Whakaatuhia te whakawhitinga reo",
  "Loading translation": "E uta ana i te whakawhitinga reo",
@@ -910,7 +910,7 @@
  "Recording…": "E hopu ana…",
  "Waiting for microphone permission…": "E tatari ana mō te whakaaetanga hopuoro…",
  "Your recorded pronunciation": "Tō whakahua i hopukina",
- "Check my pronunciation": "Tirohia taku whakahua",
+ "Microphone recording is unavailable here.": "Kāore e taea te tuhi oro mā te hopuoro i konei.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Whakatauritea tō hopukanga ki te tauira. Whakarongo ki te wāhi e heke ai te reo.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Whakatauritea tō hopukanga ki te tauira. Whakarongo ki te piki me te heke o ia oro puaki.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Whakatauritea tō hopukanga ki te tauira. Whakarongo ki ngā oro puaki e tino rangona ana.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Te ngeru i te rā haumiri",
  "Momo’s Day": "Te rā o Momo",
  "Camping on the Mountain": "Noho puni i runga maunga",
- "Momo at the Café": "Ko Momo ki te Kāhui Kai"
+ "Momo at the Café": "Ko Momo ki te Kāhui Kai",
+ "Reduce motion": "Whakaitihia te nekehanga"
 }

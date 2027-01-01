@@ -11,6 +11,7 @@ import { resolveApiUrl } from '../utils/profileStorage';
 import { ComicImage } from './ComicImage';
 import type { EditLibraryComic } from './LibraryIdentification';
 import { Sheet } from './Sheet';
+import { Button, Select } from '../ui/components';
 
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 const accountMedia = /^\/data\/(?:uploads|processed|scraped)\/[^?#]+$/;
@@ -86,7 +87,7 @@ export function ComicCoverEditor({ series, onSave, onClose }: {
         if (image) void withRead((signal) => pickImage(image, signal));
       }} />
     </label>
-    {!pages.length && <button type="button" className="button" disabled={busy} onClick={() => void withRead(async (signal) => {
+    {!pages.length && <Button type="button" disabled={busy} onClick={() => void withRead(async (signal) => {
       const manifest = JSON.parse(await (await readLocalComicFile(series.manifest_url, signal)).text()) as SeriesManifest;
       const first = manifest.chapters?.[0]?.data_url;
       if (!first) throw new Error('Missing pages');
@@ -96,19 +97,19 @@ export function ComicCoverEditor({ series, onSave, onClose }: {
         .filter((path) => path.startsWith(DEVICE_PREFIX) || accountMedia.test(path));
       if (!images.length) throw new Error('Missing pages');
       if (!signal.aborted) setPages(images);
-    })}>{t('Use a comic page')}</button>}
+    })}>{t('Use a comic page')}</Button>}
     {!!pages.length && <div className="space-y-2">
       <label className="block">
         {t('Page number')}
-        <select className="block w-full min-h-12 border rounded-lg" value={page} disabled={busy} onChange={(event) => setPage(Number(event.target.value))}>
+        <Select className="block w-full min-h-12 border rounded-lg" value={page} disabled={busy} onChange={(event) => setPage(Number(event.target.value))}>
           {pages.map((path, i) => <option key={path} value={i}>{i + 1}</option>)}
-        </select>
+        </Select>
       </label>
-      <button type="button" className="button" disabled={busy} onClick={() => void withRead(async (signal) => {
+      <Button type="button" disabled={busy} onClick={() => void withRead(async (signal) => {
         await pickImage(await readLocalComicFile(pages[page], signal), signal);
-      })}>{t('Use selected page')}</button>
+      })}>{t('Use selected page')}</Button>
     </div>}
-    <button type="button" className="button button-main" disabled={!cover || busy} onClick={async () => {
+    <Button variant="primary" type="button" disabled={!cover || busy} onClick={async () => {
       setBusy(true);
       try {
         await onSave({ ...series, identification: { ...series.identification, metadata: series.identification?.metadata ?? {}, coverDataUrl: cover } }, true);
@@ -117,7 +118,7 @@ export function ComicCoverEditor({ series, onSave, onClose }: {
         setStatus(t('The changes could not be saved. Please try again.'));
         setBusy(false);
       }
-    }}>{t('Save cover')}</button>
+    }}>{t('Save cover')}</Button>
     <p role="status">{status}</p>
   </Sheet>;
 }

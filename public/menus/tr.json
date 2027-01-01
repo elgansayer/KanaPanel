@@ -391,7 +391,7 @@
  "Clear collection filter": "Koleksiyon filtresini temizle",
  "No comics found.": "Çizgi roman bulunamadı.",
  "Next": "İleri",
- "Free comics": "Ücretsiz çizgi romanlar",
+ "KanaPanel comics": "KanaPanel çizgi romanları",
  "Hide translation": "Çeviriyi gizle",
  "Reveal translation": "Çeviriyi göster",
  "Loading translation": "Çeviri yükleniyor",
@@ -910,7 +910,7 @@
  "Recording…": "Kaydediliyor…",
  "Waiting for microphone permission…": "Mikrofon izni bekleniyor…",
  "Your recorded pronunciation": "Kaydedilen telaffuzunuz",
- "Check my pronunciation": "Telaffuzumu kontrol et",
+ "Microphone recording is unavailable here.": "Burada mikrofonla ses kaydı yapılamıyor.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Kaydınızı örnekle karşılaştırın. Ses perdesinin nerede düştüğüne dikkat edin.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Kaydınızı örnekle karşılaştırın. Her hecede ses perdesinin nasıl değiştiğini dinleyin.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Kaydınızı örnekle karşılaştırın. Hangi hecelerin öne çıktığını dinleyin.",
@@ -1479,5 +1479,13 @@
  "The Cat on a Windy Day": "Rüzgarlı Bir Günde Kedi",
  "Momo’s Day": "Momo'nun Günü",
  "Camping on the Mountain": "Dağda Kamp",
- "Momo at the Café": "Momo Kafe'de"
+ "Momo at the Café": "Momo Kafe'de",
+ "Reduce motion": "Hareketi azalt",
+ "Display size": "Arayüz boyutu",
+ "What language do you want to learn?": "Hangi dili öğrenmek istiyorsunuz?",
+ "Accent colour": "Vurgu rengi",
+ "Menu text size": "Menü metni boyutu",
+ "Set up KanaPanel": "KanaPanel’i kur",
+ "Standard": "Standart",
+ "Large": "Büyük"
 }

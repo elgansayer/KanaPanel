@@ -391,7 +391,7 @@
  "Clear collection filter": "Embogue mbyatypy mbopupuha",
  "No comics found.": "Ndojejuhúi ta'angamimi.",
  "Next": "Upeigua",
- "Free comics": "Ta'angamimi reiregua",
+ "KanaPanel comics": "KanaPanel: Ta'angamimi",
  "Hide translation": "Moñe'ẽjey mokañy",
  "Reveal translation": "Moñe'ẽjey rehechauka",
  "Loading translation": "Oñemyanyhẽhína moñe'ẽjey",
@@ -910,7 +910,7 @@
  "Recording…": "Oñegrava hína…",
  "Waiting for microphone permission…": "Oñeha'arõ hína mikrófono mboaje…",
  "Your recorded pronunciation": "Ne ñe'ẽpu oñegrava'ekue",
- "Check my pronunciation": "Ehecha jey che ñe'ẽpu",
+ "Microphone recording is unavailable here.": "Ko’ápe ndaikatúi reñongatu ñe’ẽ micrófono rupive.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Embojoja ne ñe'ẽpyhy techapyrã rehe. Ehendu moõpa oguejy pe ñe'ẽpu.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Embojoja ne ñe'ẽpyhy techapyrã rehe. Ehendu mba'éichapa oñemomýi pe ñe'ẽpu peteĩteĩ pu'ae rehe.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Embojoja ne ñe'ẽpyhy techapyrã rehe. Ehendu máva pu'aépa hyapu hatãve.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Mbarakaja yvytu jave",
  "Momo’s Day": "Momo ára",
  "Camping on the Mountain": "Jekaru yvyty ru'ãme",
- "Momo at the Café": "Momo oikóva kafepe"
+ "Momo at the Café": "Momo oikóva kafepe",
+ "Reduce motion": "Emomichĩ ñemongu’e"
 }

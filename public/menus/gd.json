@@ -403,7 +403,7 @@
  "Clear collection filter": "Falamhaich criathrag nan cruinneachaidhean",
  "No comics found.": "Cha deach leabhar-stiall a lorg.",
  "Next": "Air adhart",
- "Free comics": "Leabhraichean-stiall an-asgaidh",
+ "KanaPanel comics": "Leabhraichean-stiall le KanaPanel",
  "Hide translation": "Falaich an t-eadar-theangachadh",
  "Reveal translation": "Seall an t-eadar-theangachadh",
  "Loading translation": "A' luchdachadh an eadar-theangachaidh",
@@ -932,7 +932,7 @@
  "Recording…": "A' clàradh…",
  "Waiting for microphone permission…": "A' feitheamh ri cead a' mhaicreafòin…",
  "Your recorded pronunciation": "Am fuaimneachadh clàraichte agad",
- "Check my pronunciation": "Thoir sùil air am fuaimneachadh agam",
+ "Microphone recording is unavailable here.": "Chan urrainnear fuaim a chlàradh leis a’ mhaicreafon an-seo.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Dèan coimeas eadar an clàradh agad agus an eisimpleir. Èist ris an àite far a bheil am fonn a' tuiteam.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Dèan coimeas eadar an clàradh agad agus an eisimpleir. Èist ri mar a ghluaiseas am fonn air gach lide.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Dèan coimeas eadar an clàradh agad agus an eisimpleir. Èist ris na lidean a tha nas treasa.",
@@ -1503,5 +1503,6 @@
  "The Cat on a Windy Day": "An Cat air Latha Gaothach",
  "Momo’s Day": "Latha Mhòmo",
  "Camping on the Mountain": "A' campachadh air a' bheinn",
- "Momo at the Café": "Momo aig a' chafaidh"
+ "Momo at the Café": "Momo aig a' chafaidh",
+ "Reduce motion": "Lùghdaich gluasad"
 }

@@ -391,7 +391,7 @@
  "Clear collection filter": "Limpar o filtro de colección",
  "No comics found.": "Non se atoparon cómics.",
  "Next": "Seguinte",
- "Free comics": "Cómics de balde",
+ "KanaPanel comics": "Cómics de KanaPanel",
  "Hide translation": "Agochar a tradución",
  "Reveal translation": "Amosar a tradución",
  "Loading translation": "Cargando a tradución",
@@ -910,7 +910,7 @@
  "Recording…": "Gravando…",
  "Waiting for microphone permission…": "Agardando polo permiso do micrófono…",
  "Your recorded pronunciation": "A túa pronuncia gravada",
- "Check my pronunciation": "Comprobar a miña pronuncia",
+ "Microphone recording is unavailable here.": "Aquí non se pode gravar son co micrófono.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Compara a túa gravación co exemplo. Fíxate en onde baixa o ton.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Compara a túa gravación co exemplo. Fíxate en como varía o ton en cada sílaba.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Compara a túa gravación co exemplo. Fíxate en que sílabas destacan máis.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "O gato nun día de vento",
  "Momo’s Day": "O día de Momo",
  "Camping on the Mountain": "Acampada na montaña",
- "Momo at the Café": "Momo no café"
+ "Momo at the Café": "Momo no café",
+ "Reduce motion": "Reducir o movemento"
 }

@@ -391,7 +391,7 @@
  "Clear collection filter": "ସଂଗ୍ରହ ଫିଲ୍ଟର୍ ହଟାନ୍ତୁ",
  "No comics found.": "କୌଣସି କମିକ୍ସ ମିଳିଲା ନାହିଁ।",
  "Next": "ପରବର୍ତ୍ତୀ",
- "Free comics": "ମାଗଣା କମିକ୍ସ",
+ "KanaPanel comics": "KanaPanelର କମିକ୍ସ",
  "Hide translation": "ଅନୁବାଦ ଲୁଚାନ୍ତୁ",
  "Reveal translation": "ଅନୁବାଦ ଦେଖାନ୍ତୁ",
  "Loading translation": "ଅନୁବାଦ ଲୋଡ୍ ହେଉଛି",
@@ -910,7 +910,7 @@
  "Recording…": "ରେକର୍ଡ ହେଉଛି…",
  "Waiting for microphone permission…": "ମାଇକ୍ରୋଫୋନ୍ ଅନୁମତି ପାଇଁ ଅପେକ୍ଷା କରାଯାଉଛି…",
  "Your recorded pronunciation": "ଆପଣଙ୍କ ରେକର୍ଡ ହୋଇଥିବା ଉଚ୍ଚାରଣ",
- "Check my pronunciation": "ମୋ ଉଚ୍ଚାରଣ ଯାଞ୍ଚ କରନ୍ତୁ",
+ "Microphone recording is unavailable here.": "ଏଠାରେ ମାଇକ୍ରୋଫୋନ୍ ଦ୍ୱାରା ଶବ୍ଦ ରେକର୍ଡ କରିହେବ ନାହିଁ।",
  "Compare your recording with the example. Listen for where the pitch drops.": "ଉଦାହରଣ ସହିତ ଆପଣଙ୍କ ରେକର୍ଡିଂ ତୁଳନା କରନ୍ତୁ। କେଉଁଠାରେ ସ୍ୱର ଖସୁଛି ତାହା ଶୁଣନ୍ତୁ।",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "ଉଦାହରଣ ସହିତ ଆପଣଙ୍କ ରେକର୍ଡିଂ ତୁଳନା କରନ୍ତୁ। ପ୍ରତ୍ୟେକ ଅକ୍ଷରରେ ସ୍ୱର କିପରି ବଦଳୁଛି ତାହା ଶୁଣନ୍ତୁ।",
  "Compare your recording with the example. Listen for which syllables stand out.": "ଉଦାହରଣ ସହିତ ଆପଣଙ୍କ ରେକର୍ଡିଂ ତୁଳନା କରନ୍ତୁ। କେଉଁ ଅକ୍ଷର ଉପରେ ଅଧିକ ଜୋର୍ ପଡୁଛି ତାହା ଶୁଣନ୍ତୁ।",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "ପବନ ଦିନରେ ବିଲେଇ",
  "Momo’s Day": "ମୋମୋର ଦିନ",
  "Camping on the Mountain": "ପାହାଡ଼ ଉପରେ କ୍ୟାମ୍ପିଂ",
- "Momo at the Café": "ମୋମୋ କ୍ୟାଫେରେ"
+ "Momo at the Café": "ମୋମୋ କ୍ୟାଫେରେ",
+ "Reduce motion": "ଗତି କମାନ୍ତୁ"
 }

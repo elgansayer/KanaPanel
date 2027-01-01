@@ -397,7 +397,7 @@
  "Clear collection filter": "Očisti filtar zbirki",
  "No comics found.": "Nema pronađenih stripova.",
  "Next": "Dalje",
- "Free comics": "Besplatni stripovi",
+ "KanaPanel comics": "KanaPanelovi stripovi",
  "Hide translation": "Sakrij prijevod",
  "Reveal translation": "Prikaži prijevod",
  "Loading translation": "Učitavanje prijevoda",
@@ -921,7 +921,7 @@
  "Recording…": "Snimanje…",
  "Waiting for microphone permission…": "Čeka se dopuštenje za mikrofon…",
  "Your recorded pronunciation": "Vaš snimljeni izgovor",
- "Check my pronunciation": "Provjeri moj izgovor",
+ "Microphone recording is unavailable here.": "Ovdje nije moguće snimati zvuk mikrofonom.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Usporedite svoju snimku s primjerom. Obratite pažnju na to gdje ton pada.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Usporedite svoju snimku s primjerom. Obratite pažnju na kretanje tona na svakom slogu.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Usporedite svoju snimku s primjerom. Obratite pažnju na naglašene slogove.",
@@ -1491,5 +1491,6 @@
  "The Cat on a Windy Day": "Mačka na vjetrovit dan",
  "Momo’s Day": "Momin dan",
  "Camping on the Mountain": "Kampiranje na planini",
- "Momo at the Café": "Momo u kafiću"
+ "Momo at the Café": "Momo u kafiću",
+ "Reduce motion": "Smanji kretanje"
 }

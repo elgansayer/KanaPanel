@@ -391,7 +391,7 @@
  "Clear collection filter": "Hlakola sefe ya diphokello",
  "No comics found.": "Ha ho dikhathunu tse fumanweng.",
  "Next": "E latelang",
- "Free comics": "Dikhathunu tsa mahala",
+ "KanaPanel comics": "Dikhathunu tsa KanaPanel",
  "Hide translation": "Pata phetolelo",
  "Reveal translation": "Bontsha phetolelo",
  "Loading translation": "E kenya phetolelo",
@@ -910,7 +910,7 @@
  "Recording…": "E a rekota…",
  "Waiting for microphone permission…": "Ho emetswe tumello ya maekrofounu…",
  "Your recorded pronunciation": "Mokgwa wa hao o rekotilweng wa ho bitsa mantswe",
- "Check my pronunciation": "Lekola mokgwa wa ka wa ho bitsa mantswe",
+ "Microphone recording is unavailable here.": "Mona ha ho khonehe ho rekota molumo ka maekrofono.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Bapisa rekoto ya hao le mohlala. Mamela moo lentswe le theohang teng.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Bapisa rekoto ya hao le mohlala. Mamela hore na lentswe le fetoha jwang silabeleng ka nngwe.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Bapisa rekoto ya hao le mohlala. Mamela hore na ke disilabele dife tse hlahelletseng ka matla.",
@@ -1479,5 +1479,6 @@
  "The Cat on a Windy Day": "Katse Letsatsing la Moya",
  "Momo’s Day": "Letsatsi la Momo",
  "Camping on the Mountain": "Ho hloma diahelo Thabeng",
- "Momo at the Café": "Momo kafe"
+ "Momo at the Café": "Momo kafe",
+ "Reduce motion": "Fokotsa motsamao"
 }
