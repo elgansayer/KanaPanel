@@ -12,13 +12,26 @@ import {
   translationPx,
 } from '../utils/readerState';
 
+const WORD_COLOURS = [
+  'var(--reader-word-alt)',
+  'var(--reader-word-pink)',
+  'var(--reader-word-green)',
+  'var(--reader-word-orange)',
+  'var(--reader-word-purple)',
+];
+
 /** Keep visual changes inside the original tap targets, with punctuation still counted by speech. */
 export function dialogueWords(words: ShownWord[], settings: ReaderSettings, lang: string) {
   let count = 0;
+  let colourIndex = 0;
   const gap = settings.wordSpacing === 'wide' ? 0.5 : settings.wordSpacing === 'small' ? 0.2 : 0;
   return words.map(({ text, word, isPunctuation, spaceAfter }, i) => {
     const known = !isPunctuation && word !== null;
     const alternate = known && count % 2 === 1 && settings.wordBoundaries === 'alternate';
+    let color = alternate ? WORD_COLOURS[0] : undefined;
+    if (!isPunctuation && settings.wordBoundaries === 'colour') {
+      color = WORD_COLOURS[colourIndex++ % WORD_COLOURS.length];
+    }
     if (known) count++;
     const next = words[i + 1];
     // Keep a comma against its word. If a space follows it, widen that gap instead.
@@ -30,7 +43,7 @@ export function dialogueWords(words: ShownWord[], settings: ReaderSettings, lang
     return {
       content, word, isPunctuation, spaceAfter,
       style: {
-        color: alternate ? 'var(--reader-word-alt)' : undefined,
+        color,
         textDecorationLine: known && settings.wordBoundaries === 'underline' ? 'underline' : undefined,
         marginInlineEnd: spaced ? `${gap}em` : undefined,
       },

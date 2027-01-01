@@ -3,6 +3,11 @@ export interface WordToken {
   kana: string;
   romaji?: string;
   gloss?: string;
+  /** The pronunciation in the International Phonetic Alphabet. */
+  pronunciation?: string;
+  dictionaryForm?: string;
+  /** The grammatical category in context, labelled in the comic's language. */
+  partOfSpeech?: string;
 }
 
 /** Normalized 2D bounding box `[ymin, xmin, ymax, xmax]` in 0..1000 coordinate space. */
@@ -22,6 +27,8 @@ export interface DialogueEntry {
   original_jp: string;
   /** The pronunciation in Latin letters. */
   romaji?: string;
+  /** A sentence-level guide in the International Phonetic Alphabet. */
+  pronunciation?: string;
   translation_en?: string;
   /** Translations into languages other than English, by language. */
   translations?: Record<string, string>;
@@ -165,7 +172,7 @@ export interface ReaderSettings {
   fontSize: number; // 18px to 56px
   kanaReading: 'off' | 'above' | 'below';
   wordSpacing: 'original' | 'small' | 'wide';
-  wordBoundaries: 'off' | 'alternate' | 'underline';
+  wordBoundaries: 'off' | 'alternate' | 'colour' | 'underline';
   pronunciationSize: number;
   translationScale: number; // 0.8 to 2.0 (80% to 200%)
   lineHeight: LineHeightId;

@@ -223,7 +223,8 @@ export function sanitizeSettings(raw: unknown): ReaderSettings {
     translationScale,
     kanaReading: obj.kanaReading === 'above' || obj.kanaReading === 'below' ? obj.kanaReading : 'off',
     wordSpacing: obj.wordSpacing === 'small' || obj.wordSpacing === 'wide' ? obj.wordSpacing : 'original',
-    wordBoundaries: obj.wordBoundaries === 'alternate' || obj.wordBoundaries === 'underline' ? obj.wordBoundaries : 'off',
+    wordBoundaries: obj.wordBoundaries === 'alternate' || obj.wordBoundaries === 'colour' || obj.wordBoundaries === 'underline'
+      ? obj.wordBoundaries : 'off',
     // Older versions sized the pronunciation from both other sliders.
     pronunciationSize: typeof obj.pronunciationSize === 'number' && Number.isFinite(obj.pronunciationSize)
       ? Math.max(13, Math.min(64, Math.round(obj.pronunciationSize)))

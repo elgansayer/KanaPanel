@@ -473,6 +473,14 @@ try {
     await counter(phone, `${i} / 8`);
   }
   await dialogueText(phone).filter({ hasText: 'ねこ' }).waitFor();
+  await phone.getByTestId('panel-lab-display').click();
+  await openPage(phone, 'text');
+  const colourEachWord = (tab) => tab.getByRole('button', { name: 'Colour each word', exact: true });
+  await colourEachWord(phone.getByTestId('options-window')).click();
+  await phone.getByTestId('options-window').getByRole('button', { name: 'Close' }).click();
+  const wordColours = await dialogueText(phone).getByRole('button').evaluateAll((words) =>
+    words.slice(0, 2).map((word) => getComputedStyle(word).color));
+  assert.equal(new Set(wordColours).size, 2, 'neighbouring words have different colours');
   await phone.getByTestId('panel-lab-menu-btn').tap();
   await phone.getByTestId('panel-lab-bookmark-btn').filter({ hasText: 'Add to favourites' }).tap();
   await phone.waitForTimeout(4500);
@@ -490,6 +498,9 @@ try {
   for (const id of ['panel-zoom-to-bubble', 'panel-keep-controls']) {
     assert.equal(await desktop.getByTestId(id).getAttribute('aria-checked'), 'true', id);
   }
+  await desktop.getByTestId('options-back').click();
+  await desktop.getByTestId('options-text').click();
+  assert.equal(await colourEachWord(desktop).getAttribute('aria-pressed'), 'true', 'the account syncs the word colours');
   await desktop.getByTestId('options-back').click();
   await desktop.getByTestId('panel-lab-menu-btn').click();
   await shot(desktop, 'second-device-menu');
