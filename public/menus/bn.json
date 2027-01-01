@@ -391,7 +391,7 @@
  "Clear collection filter": "সংগ্রহের ফিল্টার মুছুন",
  "No comics found.": "কোনও কমিক পাওয়া যায়নি।",
  "Next": "পরবর্তী",
- "Free comics": "বিনামূল্যের কমিক্স",
+ "KanaPanel comics": "KanaPanel-এর কমিক্স",
  "Hide translation": "অনুবাদ লুকান",
  "Reveal translation": "অনুবাদ দেখান",
  "Loading translation": "অনুবাদ লোড হচ্ছে",
@@ -1480,5 +1480,12 @@
  "Momo’s Day": "মমোর সারাদিন",
  "Camping on the Mountain": "পাহাড়ে ক্যাম্পিং",
  "Momo at the Café": "ক্যাফেতে মোমো",
- "Reduce motion": "নড়াচড়া কমান"
+ "Reduce motion": "নড়াচড়া কমান",
+ "Display size": "ইন্টারফেসের আকার",
+ "What language do you want to learn?": "আপনি কোন ভাষা শিখতে চান?",
+ "Accent colour": "হাইলাইটের রং",
+ "Menu text size": "মেনুর লেখার আকার",
+ "Set up KanaPanel": "KanaPanel সেট আপ করুন",
+ "Standard": "মাঝারি",
+ "Large": "বড়"
 }

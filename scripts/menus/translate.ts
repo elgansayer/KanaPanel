@@ -26,7 +26,7 @@ const NAMES = [
   'Options',
   'Comics',
   'My comics',
-  'Free comics',
+  'KanaPanel comics',
   'Chapter',
   'Page {pageNumber}',
   'Panel {panelNumber}',

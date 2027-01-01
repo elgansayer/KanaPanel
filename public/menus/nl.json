@@ -391,7 +391,7 @@
  "Clear collection filter": "Collectiefilter wissen",
  "No comics found.": "Geen strips gevonden.",
  "Next": "Volgende",
- "Free comics": "Gratis strips",
+ "KanaPanel comics": "Strips van KanaPanel",
  "Hide translation": "Vertaling verbergen",
  "Reveal translation": "Vertaling tonen",
  "Loading translation": "Vertaling laden",
@@ -1480,5 +1480,12 @@
  "Momo’s Day": "De dag van Momo",
  "Camping on the Mountain": "Kamperen op de berg",
  "Momo at the Café": "Momo bij het café",
- "Reduce motion": "Verminder beweging"
+ "Reduce motion": "Verminder beweging",
+ "Display size": "Grootte van de bedieningselementen",
+ "What language do you want to learn?": "Welke taal wil je leren?",
+ "Accent colour": "Accentkleur",
+ "Menu text size": "Tekstgrootte van menu’s",
+ "Set up KanaPanel": "KanaPanel instellen",
+ "Standard": "Standaard",
+ "Large": "Groot"
 }

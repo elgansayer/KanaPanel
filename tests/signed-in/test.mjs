@@ -68,23 +68,25 @@ const wholeSlug = 'whole-page-comic';
 const wholeBase = `data/processed/${wholeSlug}`;
 const wholeChapterId = 'chapter_0001';
 fs.mkdirSync(`${wholeBase}/${wholeChapterId}`, { recursive: true });
-for (const name of ['page_1.webp', 'page_2.webp', 'panel_3.webp']) fs.writeFileSync(`${wholeBase}/${wholeChapterId}/${name}`, pageImage);
+for (const name of ['page_1.webp', 'page_2.webp']) fs.writeFileSync(`${wholeBase}/${wholeChapterId}/${name}`, pageImage);
+const cropImage = await sharp(pageImage).extract({ left: 100, top: 100, width: 300, height: 200 }).webp().toBuffer();
+fs.writeFileSync(`${wholeBase}/${wholeChapterId}/panel_3.webp`, cropImage);
 const wholeLine = (text, pageBox) => ({
   speaker_id: 'A', spaced_kana: text, original_jp: text, bbox: [100, 100, 300, 400], page_bbox: pageBox,
 });
-const wholePage = (id, pageNumber, panelIndex, image, pageImage, text, pageBox) => ({
+const wholePage = (id, pageNumber, panelIndex, pageImage, text, pageBox) => ({
   panel_id: `${wholeSlug}_${id}`, page_number: pageNumber, panel_index: panelIndex,
-  image_url: `/${wholeBase}/${wholeChapterId}/${image}`,
-  ...(pageImage ? { page_image_url: `/${wholeBase}/${wholeChapterId}/${pageImage}` } : {}),
+  image_url: `/${wholeBase}/${wholeChapterId}/panel_3.webp`,
+  ...(pageImage ? { source_page_url: `/${wholeBase}/${wholeChapterId}/${pageImage}` } : {}),
   is_panel_cut: true, dialogues: [wholeLine(text, pageBox)],
 });
 const wholePanels = [
-  wholePage('p1', 1, 1, 'page_1.webp', 'page_1.webp', 'ねこ です。', [100, 100, 300, 400]),
-  wholePage('p2', 1, 2, 'page_1.webp', 'page_1.webp', 'いぬ です。', [100, 500, 300, 800]),
-  wholePage('p3', 2, 1, 'page_2.webp', 'page_2.webp', 'みかん です。', [100, 100, 300, 400]),
-  wholePage('p4', 2, 2, 'page_2.webp', 'page_2.webp', 'ぶどう です。', [100, 500, 300, 800]),
-  wholePage('p5', 3, 1, 'panel_3.webp', null, 'もも です。', [100, 100, 300, 400]),
-  wholePage('p6', 3, 2, 'panel_3.webp', null, 'なし です。', [100, 500, 300, 800]),
+  wholePage('p1', 1, 1, 'page_1.webp', 'ねこ です。', [100, 100, 300, 400]),
+  wholePage('p2', 1, 2, 'page_1.webp', 'いぬ です。', [100, 500, 300, 800]),
+  wholePage('p3', 2, 1, 'page_2.webp', 'みかん です。', [100, 100, 300, 400]),
+  wholePage('p4', 2, 2, 'page_2.webp', 'ぶどう です。', [100, 500, 300, 800]),
+  wholePage('p5', 3, 1, null, 'もも です。', [100, 100, 300, 400]),
+  wholePage('p6', 3, 2, null, 'なし です。', [100, 500, 300, 800]),
 ];
 const wholeChapter = { chapter_id: wholeChapterId, chapter_number: 1, title: 'Whole Page Chapter', title_kana: 'Whole Page Chapter' };
 fs.writeFileSync(`${wholeBase}/${wholeChapterId}/data.json`, JSON.stringify({ ...wholeChapter, source_uri: '', panels: wholePanels }));
@@ -1095,6 +1097,7 @@ try {
     await app.getByTestId('link-comics-note').evaluate((note) => Boolean(note.compareDocumentPosition(document.querySelector('[data-testid="free-comics"]')) & Node.DOCUMENT_POSITION_FOLLOWING)),
     'why a comic is missing is said before the free comics'
   );
+  await app.getByTestId('comic-filter-toggle').click();
   await app.getByTestId('comic-free-filter').click();
   const appPublisherComics = app.getByRole('button', { name: /^Link Comic / });
   assert.equal(await appPublisherComics.count(), 0, 'the phone app does not list comics from other publishers');
@@ -1242,7 +1245,7 @@ try {
   await app.keyboard.press('Escape');
   await app.keyboard.press('Escape');
   await app.getByTestId('action-notice-go-btn').waitFor({ timeout: 25_000 });
-  await app.getByText('You last read panel 6 on another device.').waitFor();
+  await app.getByTestId('action-notice-banner').getByText('You last read panel 6 on another device.').waitFor();
   await counter(app, '8 / 8');
   await shot(app, 'app-offer');
   await app.getByTestId('action-notice-go-btn').click();
@@ -1533,8 +1536,14 @@ try {
   await desktop.getByTestId('reader-mode-whole-page').evaluate((el) => el.click());
   const wholeImage = desktop.getByTestId('whole-page-image');
   await wholeImage.waitFor();
-  await desktop.waitForFunction((el) => el.naturalWidth > 100, await wholeImage.elementHandle());
-  assert.match((await wholeImage.getAttribute('src')) ?? '', /page_2\.webp$/, 'Whole page opens on the page being read');
+  await desktop.waitForFunction((el) => el.naturalWidth > 300, await wholeImage.elementHandle());
+  assert.match((await wholeImage.getAttribute('src')) ?? '', /page_2\.webp$/, 'Whole page opens the original image for the page being read');
+  const { width, height } = await sharp(pageImage).metadata();
+  const originalSize = await wholeImage.evaluate((image) => ({
+    width: image.naturalWidth, height: image.naturalHeight, ratio: image.clientWidth / image.clientHeight,
+  }));
+  assert.deepEqual([originalSize.width, originalSize.height], [width, height], 'the displayed image has the complete original dimensions');
+  assert.ok(Math.abs(originalSize.ratio - width / height) < 0.01, 'the original page aspect ratio is preserved');
   const wholeText = desktop.getByTestId('whole-page-text');
   await wholeText.getByText('Page 2', { exact: true }).first().waitFor();
   await desktop.getByTestId('whole-page-dialogue-text').filter({ hasText: 'ぶどう' }).waitFor();
@@ -1916,6 +1925,9 @@ try {
   // --- The phone app without an account ---
   const guest = await openDevice({ width: 393, height: 851 }, { hasTouch: true, isMobile: true }, serveApp);
   await guest.getByTestId('empty-add-comic').waitFor();
+  const empty = guest.getByTestId('empty-library');
+  assert.equal(await empty.getByRole('button', { name: 'KanaPanel comics' }).count(), 0);
+  assert.equal(await empty.getByText('Use a link, your own PDF or page images.').count(), 0);
   await enlargeText(guest);
   await fits(guest, 'app-empty');
   assert.equal(await guest.getByRole('button', { name: /^Sign in/ }).count(), 1, 'signing in is offered once');
@@ -1968,13 +1980,52 @@ try {
   const banglaPill = guest.getByTestId('comic-language-bn');
   const picker = guest.getByTestId('comic-language-picker');
   const banglaComic = guest.getByTestId('comic-free-lost-hat-bn');
+  const comicSearch = guest.getByTestId('comic-search-field');
+  const query = comicSearch.getByRole('searchbox');
+  await query.fill('القط');
+  const clearSearch = comicSearch.getByRole('button', { name: 'Clear' });
+  await guest.setViewportSize({ width: 320, height: 851 });
+  const [fieldBox, queryBox, clearBox] = await Promise.all([comicSearch.boundingBox(), query.boundingBox(), clearSearch.boundingBox()]);
+  assert.ok(queryBox.width >= 80, 'the query stays editable in the narrow layout at double text size');
+  assert.ok(clearBox.x >= queryBox.x + queryBox.width, 'Clear stays at the end when the query is right to left');
+  assert.ok(clearBox.x + clearBox.width <= fieldBox.x + fieldBox.width, 'Clear is inside the search border');
+  await guest.setViewportSize({ width: 393, height: 851 });
+  await clearSearch.click();
+  assert.equal(await query.inputValue(), '');
+  assert.equal(await query.evaluate((element) => element === document.activeElement), true);
+  assert.equal(await picker.isVisible(), false, 'the narrow layout starts with filters collapsed');
   await guest.getByTestId('comic-filter-toggle').click();
   await englishPill.waitFor();
+  const savedTextSearch = guest.getByTestId('local-comic-text-search');
+  assert.equal(await savedTextSearch.isVisible(), false, 'saved text search stays in the advanced menu');
+  const advancedSearch = guest.getByText('Advanced search', { exact: true });
+  await advancedSearch.press('Enter');
+  await savedTextSearch.waitFor();
+  assert.equal(await guest.getByTestId('library-recommendations').count(), 0);
+  assert.equal(await savedTextSearch.getByRole('searchbox').isVisible(), false);
+  await savedTextSearch.getByText('Search text in saved comics', { exact: true }).press('Enter');
+  await savedTextSearch.getByRole('searchbox').waitFor();
+  await advancedSearch.press('Enter');
   assert.equal(await guest.getByTestId('free-comics').count(), 0, 'free comics stay out of My comics until selected');
   await showFreeComics(guest);
-  await guest.getByTestId('comic-free-lost-hat-en').waitFor();
+  assert.equal(await picker.isVisible(), false, 'choosing free comics collapses the narrow filter panel');
+  const filterToggle = guest.getByTestId('comic-filter-toggle');
+  assert.equal(await filterToggle.evaluate((element) => element === document.activeElement), true);
+  await guest.getByRole('heading', { name: 'KanaPanel comics' }).waitFor();
+  const freeComic = guest.getByTestId('comic-free-lost-hat-en');
+  await freeComic.waitFor();
+  await guest.setViewportSize({ width: 320, height: 851 });
+  const [readBox, moreBox, titleBox] = await Promise.all([
+    freeComic.getByRole('button').first().boundingBox(),
+    freeComic.getByTestId('comic-more-free-lost-hat-en').boundingBox(),
+    freeComic.getByText('Where Is My Hat?', { exact: true }).boundingBox(),
+  ]);
+  assert.ok(moreBox.x >= readBox.x + readBox.width && moreBox.y === readBox.y, 'More sits at the top end of the comic row');
+  assert.ok(titleBox.width >= 90, 'the comic title can wrap at double text size on a narrow phone');
+  await guest.setViewportSize({ width: 393, height: 851 });
   assert.equal(await banglaPill.count(), 0);
   assert.equal(await banglaComic.count(), 0);
+  await filterToggle.click();
   await picker.selectOption('bn');
   await banglaPill.waitFor();
   assert.equal(await englishPill.count(), 1);
@@ -1983,9 +2034,11 @@ try {
   assert.equal(await picker.evaluate((element) => element === document.activeElement), true);
   await banglaPill.click();
   await guest.getByText('All languages', { exact: true }).filter({ visible: true }).first().waitFor();
-  await guest.getByTestId('more-free-comics').click();
-  await guest.getByTestId('free-comics').getByRole('status').filter({ hasText: '7–12' }).waitFor();
-  assert.equal(await guest.getByTestId('free-comics').getByRole('listitem').count(), 6);
+  const freeResults = guest.getByTestId('free-comics');
+  assert.equal(await freeResults.getByRole('combobox').count(), 1, 'the list has one page picker');
+  await freeResults.getByTestId('more-free-comics').click();
+  await freeResults.getByRole('status').filter({ hasText: '7–12' }).waitFor();
+  assert.equal(await freeResults.getByRole('listitem').count(), 6);
 
   // The free comics need no account, and no answer from the server.
   await picker.selectOption('bn');

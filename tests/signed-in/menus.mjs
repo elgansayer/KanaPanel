@@ -110,6 +110,12 @@ async function walk(language) {
   const inWindow = (testId) => tab.getByRole('dialog').getByTestId(testId);
   const look = (screen) => check(tab, language, screen, messages);
   const openOptions = () => tab.getByRole('button', { name: messages.Options, exact: true }).first().click();
+  const more = tab.getByTestId('chapter-more-btn');
+  const chapterMenu = tab.getByTestId('chapter-more');
+  const toggleChapterTranscript = async (label = 'Chapter transcript') => {
+    await more.click();
+    await chapterMenu.getByRole('button', { name: messages[label], exact: true }).click();
+  };
   const close = async () => {
     for (let i = 0; i < 4 && (await tab.getByRole('dialog').count()); i += 1) {
       await tab.keyboard.press('Escape');
@@ -195,11 +201,53 @@ async function walk(language) {
   // --- A comic, as whole pages and panel by panel ---
   await tab.getByTestId('comic-language-picker').selectOption('*');
   await tab.getByTestId('comic-language-picker').selectOption('ja');
+  const chapterPath = '/gallery/free-lost-hat-ja/chapter.json';
+  const longChapter = JSON.parse(fs.readFileSync(`public${chapterPath}`, 'utf8'));
+  const longTitle = '長い章の題名'.repeat(16);
+  await tab.route(`**${chapterPath}`, (route) => route.fulfill({
+    json: { ...longChapter, title: longTitle, title_kana: longTitle },
+  }));
   await openGalleryComic(tab, 'free-lost-hat-ja');
   await tab.getByTestId('dialogue-text').first().waitFor();
   await tab.evaluate(() => scrollTo(0, 0));
   await look('pages');
-  await tab.getByRole('button', { name: messages['Chapter transcript'], exact: true }).click();
+  const phoneViewport = tab.viewportSize();
+  await tab.setViewportSize({ width: 1720, height: 543 });
+  const title = tab.getByTestId('chapter-title');
+  assert.equal(await title.textContent(), longTitle);
+  assert.ok(await title.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return style.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth &&
+      el.getBoundingClientRect().height <= parseFloat(style.lineHeight) + 1;
+  }), 'the full chapter title is available and visually truncated to one line');
+  assert.equal(await tab.getByRole('navigation', { name: messages['Chapter navigation'] })
+    .getByRole('button', { name: messages['My comics'], exact: true }).count(), 0);
+  await tab.getByRole('navigation', { name: messages['Primary navigation'] })
+    .getByRole('button', { name: messages['My comics'], exact: true }).waitFor();
+  for (const id of ['reader-transcript-btn', 'page-fit-page', 'page-fit-width', 'page-fit-reset']) {
+    assert.equal(await tab.getByTestId(id).count(), 0, `${id} is only in More`);
+  }
+  await tab.waitForFunction(() => [...document.querySelectorAll('[data-page-slide] img')].some(
+    (img) => img.complete && img.naturalWidth > 0,
+  ));
+  await more.click();
+  await chapterMenu.getByTestId('page-fit-page').click();
+  await tab.waitForFunction(() => Number(
+    document.querySelector('[data-testid="panel-stream"]').style.getPropertyValue('--page-zoom'),
+  ) < 1);
+  assert.equal(await more.evaluate((el) => document.activeElement === el), true, 'More regains keyboard focus');
+  await more.click();
+  assert.equal(await chapterMenu.getByTestId('page-fit-page').getAttribute('aria-pressed'), 'true');
+  await chapterMenu.getByTestId('page-fit-reset').click();
+  await tab.waitForFunction(() =>
+    document.querySelector('[data-testid="panel-stream"]').style.getPropertyValue('--page-zoom') === '1');
+  await toggleChapterTranscript();
+  await tab.getByRole('searchbox', { name: messages['Search this chapter'] }).waitFor();
+  await toggleChapterTranscript('Return to pages');
+  await tab.getByTestId('panel-stream').waitFor();
+  await tab.setViewportSize(phoneViewport);
+  step(`${language}: chapter title, navigation, fit and transcript at 1720×543`);
+  await toggleChapterTranscript();
   const transcriptSearch = tab.getByRole('searchbox', { name: messages['Search this chapter'] });
   await transcriptSearch.fill('ここにはない');
   await tab.getByText('ここにはない。', { exact: true }).waitFor();
@@ -224,7 +272,7 @@ async function walk(language) {
   await tab.getByTestId('transcript-jump-free-lost-hat-ja_p2').click();
   await tab.waitForFunction(() => document.activeElement?.getAttribute('role') === 'group');
   assert.equal(await tab.evaluate(() => document.activeElement?.closest('[data-panel-id]')?.getAttribute('data-panel-id')), 'free-lost-hat-ja_p2');
-  await tab.getByRole('button', { name: messages['Chapter transcript'], exact: true }).click();
+  await toggleChapterTranscript();
   await tab.getByRole('searchbox', { name: messages['Search this chapter'] }).fill('見なかった');
   await tab.locator('.reader-word-btn').first().click();
   await tab.getByTestId('inspect-save-btn').click();
@@ -374,8 +422,21 @@ async function walk(language) {
       const textOptions = tab.getByRole('dialog');
       await textOptions.getByRole('button', { name: messages['Colour by word type'], exact: true }).click();
       await textOptions.getByText(messages['Word type colours'], { exact: true }).click();
-      await textOptions.getByRole('combobox', { name: messages.Noun, exact: true }).selectOption('green');
+      const preview = textOptions.getByTestId('word-type-preview');
+      const noun = preview.locator('[data-word-type="noun"]').first();
+      const choice = textOptions.getByRole('combobox', { name: messages.Noun, exact: true });
+      const colour = (locator) => locator.evaluate((el) => getComputedStyle(el).color);
+      await choice.selectOption('');
+      const defaultColour = await colour(noun);
+      const normalColour = await colour(preview);
+      assert.notEqual(defaultColour, normalColour, 'the sample shows the default noun colour');
+      await choice.selectOption('green');
+      assert.notEqual(await colour(noun), defaultColour, 'changing a colour updates the sample');
       await look('options-word-types');
+      await choice.selectOption('none');
+      assert.equal(await colour(noun), normalColour, 'No colour restores the normal text colour');
+      await choice.selectOption('');
+      assert.equal(await colour(noun), defaultColour, 'Default restores the default noun colour');
       await textOptions.getByRole('group', { name: messages['Word boundaries'], exact: true })
         .getByRole('button', { name: messages.Off, exact: true }).click();
     }
@@ -550,10 +611,16 @@ async function changeLetters() {
     await synced.getByTestId('comic-language-picker').selectOption('*');
     await synced.getByTestId('comic-language-picker').selectOption('ko');
     await showFreeComics(synced);
+    const koreaCard = synced.getByTestId('gallery-card-free-rainy-day-cat-ko').getByRole('button').first();
+    // Sync may already have moved this comic from the gallery into Continue reading.
+    const resumeKorean = synced.getByTestId('continue-reading').filter({ hasText: '비 오는 날의 고양이' })
+      .getByTestId('continue-reading-btn');
     const koreanLine = synced.locator('[data-testid="dialogue-text"][lang="ko-Latn"][dir="ltr"]').first();
     const started = performance.now();
-    await synced.getByTestId('gallery-card-free-rainy-day-cat-ko').getByRole('button').first().click();
-    await synced.getByTestId('gallery-guide-read').click();
+    await koreaCard.or(resumeKorean).filter({ visible: true }).first().click();
+    const guide = synced.getByTestId('gallery-guide-read');
+    await guide.or(koreanLine).filter({ visible: true }).first().waitFor();
+    if (await guide.isVisible()) await guide.click();
     await koreanLine.waitFor();
     await noteReadiness(synced, 'free-rainy-day-cat-ko', visit === 0 ? 'new browser after sign-in' : 'same browser reopened', started);
     const syncedLine = synced.getByTestId('dialogue-text').first();

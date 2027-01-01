@@ -1,4 +1,4 @@
-import type { DialogueEntry, NormalizedBox2D, PanelData } from '../types/reader';
+import { PAGE_IMAGE_FIELDS, type DialogueEntry, type NormalizedBox2D, type PanelData } from '../types/reader';
 import {
   normalizeBox2d,
   resolveBubbleHotspots,
@@ -70,13 +70,13 @@ function orderPagePanels(panels: PanelData[], direction: 'rtl' | 'ltr'): PanelDa
   });
 }
 
-function pageSpaceDialogue(line: DialogueEntry, panel: PanelData): DialogueEntry {
+function pageSpaceDialogue(line: DialogueEntry, panel: PanelData, imageUrl: string): DialogueEntry {
   const pageBox = line.page_bbox ? normalizeBox2d(line.page_bbox, 10) : null;
   if (pageBox) return { ...line, bbox: pageBox };
   const lineBox = line.bbox ? normalizeBox2d(line.bbox, 10) : null;
   const panelBox = panel.panel_bbox ? normalizeBox2d(panel.panel_bbox, 10) : null;
   if (lineBox && panelBox) return { ...line, bbox: panelBoxToPage(lineBox, panelBox) };
-  return { ...line, bbox: undefined };
+  return { ...line, bbox: panel.image_url === imageUrl ? lineBox ?? undefined : undefined };
 }
 
 /**
@@ -111,14 +111,24 @@ export function wholePageOwnerPanel(whole: WholePage | null, selectedPanelId?: s
   return (chosen ?? whole.panels[0])?.panel;
 }
 
+/** Finds the original image saved by the gallery, converter or a whole-page import. */
+export function wholePageImageUrl(panels: PanelData[]): string | undefined {
+  for (const field of PAGE_IMAGE_FIELDS) {
+    const original = panels.find((panel) => typeof panel[field] === 'string' && panel[field].trim())?.[field];
+    if (original) return original;
+  }
+  const [panel] = panels;
+  if (panels.length !== 1 || panel.is_panel_cut || ![0, 1].includes(panel.panel_index ?? 1)) return;
+  const box = panel.panel_bbox;
+  if (!box || sameBox(box, [0, 0, 1000, 1000])) return panel.image_url;
+}
+
 /**
  * Builds a whole page view for one page's panels: the page image, the panels in reading order and
  * one page-relative hotspot per dialogue. Returns null when the page has no page image.
  */
 export function buildWholePage(panels: PanelData[], direction: 'rtl' | 'ltr'): WholePage | null {
-  const imageUrl = panels.find(
-    (panel) => typeof panel.page_image_url === 'string' && panel.page_image_url.length > 0
-  )?.page_image_url;
+  const imageUrl = wholePageImageUrl(panels);
   if (!imageUrl) return null;
 
   const pageNumber = panels.map(knownPageNumber).find((page) => page !== undefined);
@@ -130,7 +140,7 @@ export function buildWholePage(panels: PanelData[], direction: 'rtl' | 'ltr'): W
 
   const hotspots: WholePageHotspot[] = [];
   for (const { panel } of wholePanels) {
-    const dialogues = panel.dialogues.map((line) => pageSpaceDialogue(line, panel));
+    const dialogues = panel.dialogues.map((line) => pageSpaceDialogue(line, panel, imageUrl));
     for (const spot of resolveBubbleHotspots(dialogues)) {
       hotspots.push({ ...spot, panelId: panel.panel_id, readingIndex: hotspots.length });
     }

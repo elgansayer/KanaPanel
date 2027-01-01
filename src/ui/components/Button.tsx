@@ -46,5 +46,5 @@ interface IconButtonProps extends ButtonProps {
 }
 
 export function IconButton({ className, ...props }: IconButtonProps) {
-  return <Button {...props} className={['aspect-square shrink-0 px-0! min-h-12 min-w-12', className].filter(Boolean).join(' ')} />;
+  return <Button {...props} className={['aspect-square shrink-0 px-0! min-h-[var(--ui-control-min-size)] min-w-[var(--ui-control-min-size)]', className].filter(Boolean).join(' ')} />;
 }

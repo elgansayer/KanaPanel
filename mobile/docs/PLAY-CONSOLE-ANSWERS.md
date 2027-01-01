@@ -33,7 +33,7 @@ Deletion page: <https://kanapanel.com/app/account-deletion/>.
 
 All rows are collected, not shared, not ephemeral and optional.
 
-When you sign in, the reader requests the latest free comics and their descriptions in your menu language from our server. It downloads covers and comic files as you browse and read. This uses the existing account session.
+When you sign in, the reader requests the latest KanaPanel comics and their descriptions in your menu language from our server. It downloads covers and comic files as you browse and read. This uses the existing account session.
 
 An optional offline dictionary download requests a language pack from KanaPanel using the existing
 account session. It sends no comic text, and offline dictionary lookups stay on the device. An online
@@ -51,7 +51,7 @@ addresses of pages that the server already has, so it adds no data type.
 
 From version 1.3.0, a signed-in reader who switches on the translation under the comic sends the lines of the open
 chapter, if the comic does not have them in the reader's language. That is "text sent for translation" below, so it adds
-no data type either. The free comics are files of the app: opening them sends nothing.
+no data type either. The bundled KanaPanel comics are files of the app: opening them sends nothing.
 
 | Data type | Purpose |
 |---|---|

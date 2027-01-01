@@ -385,7 +385,7 @@
  "Clear collection filter": "시리즈 필터 초기화",
  "No comics found.": "만화를 찾을 수 없습니다.",
  "Next": "다음",
- "Free comics": "무료 만화",
+ "KanaPanel comics": "KanaPanel 만화",
  "Hide translation": "번역 숨기기",
  "Reveal translation": "번역 보기",
  "Loading translation": "번역 불러오는 중",
@@ -1468,5 +1468,12 @@
  "Momo’s Day": "모모의 하루",
  "Camping on the Mountain": "산에서의 캠핑",
  "Momo at the Café": "카페에 간 모모",
- "Reduce motion": "동작 줄이기"
+ "Reduce motion": "동작 줄이기",
+ "Display size": "화면 요소 크기",
+ "What language do you want to learn?": "어떤 언어를 배우고 싶으세요?",
+ "Accent colour": "강조 색상",
+ "Menu text size": "메뉴 글자 크기",
+ "Set up KanaPanel": "KanaPanel 설정",
+ "Standard": "표준",
+ "Large": "크게"
 }

@@ -51,7 +51,9 @@ async function seed(uid, mark = 'Synthetic example') {
 
 try {
   await startedTestServer(site, port, server, () => serverLog);
-  const context = await browser.newContext({ locale: 'en-GB', viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  const context = await browser.newContext({
+    locale: 'en-GB', viewport: { width: 320, height: 480 }, isMobile: true, hasTouch: true, serviceWorkers: 'block',
+  });
   await context.addInitScript(() => localStorage.setItem('test_reader', 'island-export'));
   const tab = await context.newPage();
   await tab.goto(site + '/app');
@@ -66,7 +68,8 @@ try {
   const exported = [];
   const elapsed = [];
   tab.on('download', (download) => exported.push(download.suggestedFilename()));
-  const open = () => tab.getByTestId('island-export-btn').click();
+  const exportButton = tab.getByRole('banner').getByRole('button', { name: 'Export', exact: true });
+  const open = () => exportButton.click();
   const dialog = tab.getByTestId('island-export');
   const languageFilter = dialog.getByLabel('Language', { exact: true });
   async function file(format, { language, alreadyOpen = false } = {}) {
@@ -85,15 +88,32 @@ try {
 
   const more = tab.getByTestId('island-load-more-btn');
   await more.waitFor();
+  const title = tab.getByRole('heading', { name: 'Language Island', exact: true });
+  const quiz = tab.getByRole('button', { name: 'Quiz', exact: true });
+  const [titleBox, quizBox] = await Promise.all([title.boundingBox(), quiz.boundingBox()]);
+  assert.ok(titleBox && quizBox, 'the title and Quiz are visible');
+  assert.ok(Math.abs(titleBox.y + titleBox.height / 2 - quizBox.y - quizBox.height / 2) <= 1, 'Quiz is centered beside the title');
+  assert.ok(titleBox.x + titleBox.width <= quizBox.x && quizBox.x + quizBox.width <= 320, 'the title and Quiz fit side by side');
+  assert.equal(await tab.getByTestId('island-export-btn').count(), 1, 'there is one Export action');
+  await quiz.click();
+  assert.equal(await quiz.getAttribute('aria-pressed'), 'true');
+  await quiz.click();
+  assert.equal(await quiz.getAttribute('aria-pressed'), 'false');
+  console.log('ok - at 320 × 480, Quiz stays beside the title and Export is in the top bar');
   assert.equal(await tab.locator('#island-language').count(), 0, 'older-only Thai is outside the loaded first page');
   await open();
   await languageFilter.locator('option[value="th"]').waitFor({ state: 'attached' });
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  assert.equal(await exportButton.evaluate((button) => document.activeElement === button), true);
   const search = tab.getByRole('searchbox', { name: 'Search Language Island' });
   await search.fill('Synthetic example 0');
   await tab.getByText('Nothing matches.', { exact: true }).waitFor();
   await more.click();
-  await tab.getByText('Synthetic example 0', { exact: true }).waitFor();
+  const answer = tab.getByText('Synthetic example 0', { exact: true });
+  await answer.waitFor({ state: 'attached' });
+  assert.equal(await answer.isVisible(), false, 'the saved result follows the reader translation setting');
+  await tab.getByTestId('island-list').getByRole('button', { name: 'Reveal translation', exact: true }).click();
+  await answer.waitFor();
   await search.clear();
   console.log('ok - an empty loaded search can keep paging to reach an older saved item');
 
@@ -104,7 +124,7 @@ try {
   await languageFilter.locator('option[value="th"]').waitFor({ state: 'attached' });
   await languageFilter.selectOption('ja');
   assert.match(await dialog.getByTestId('island-export-csv').innerText(), /All languages/);
-  assert.match(await dialog.getByTestId('island-export-pack').innerText(), /Japanese \(30\)/);
+  assert.match(await dialog.getByTestId('island-export-pack').innerText(), /Japanese.*\(30\)/);
   assert.doesNotMatch(await dialog.getByTestId('island-export-pack').innerText(), /All languages/);
   const japanese = await file('pack', { alreadyOpen: true });
   assert.equal(japanese.name, 'kanapanel.island-pack.json');
@@ -155,7 +175,8 @@ try {
   // Use app navigation to remount the Island without clearing the previous reader's in-memory controls.
   await tab.getByRole('button', { name: /^My comics$/ }).first().click();
   await tab.getByRole('button', { name: /^Island/ }).first().click();
-  await tab.getByText('Second reader example 29', { exact: true }).waitFor();
+  await tab.getByText('Second reader example 29', { exact: true }).waitFor({ state: 'attached' });
+  assert.equal(await tab.getByText('Synthetic example 29', { exact: true }).count(), 0);
   await open();
   await languageFilter.locator('option[value="th"]').waitFor({ state: 'attached' });
   assert.equal(await languageFilter.inputValue(), '');

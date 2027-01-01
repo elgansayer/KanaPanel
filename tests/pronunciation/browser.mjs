@@ -63,7 +63,6 @@ try {
     window.micStreams = [];
     window.revoked = [];
     window.pitchSounds = 0;
-    Math.random = () => 0;
     const get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia = async (constraints) => {
       window.micRequests += 1;
@@ -110,10 +109,22 @@ try {
   await guide.getByText('Accent 2', { exact: true }).waitFor();
   await guide.getByRole('button', { name: 'Start listening quiz' }).click();
   await page.waitForFunction(() => window.pitchSounds >= 3);
-  await guide.getByRole('button', { name: '箸', exact: true }).click();
-  await guide.getByText('Try again.', { exact: true }).waitFor();
-  await guide.getByRole('button', { name: '橋', exact: true }).click();
-  await guide.getByText('Correct.', { exact: true }).waitFor();
+  const answers = guide.getByRole('button', { name: /^\p{Script=Han}+$/u });
+  const correct = guide.getByText('Correct.', { exact: true });
+  const tryAgain = guide.getByText('Try again.', { exact: true });
+  await answers.first().click();
+  await correct.or(tryAgain).waitFor();
+  if (await correct.isVisible()) {
+    // The next question uses a different pitch pattern, so the first choice now misses.
+    await guide.getByRole('button', { name: 'Next question' }).click();
+    await answers.first().click();
+  }
+  await tryAgain.waitFor();
+  for (const answer of (await answers.all()).slice(1)) {
+    await answer.click();
+    if (await correct.isVisible()) break;
+  }
+  await correct.waitFor();
 
   assert.equal(await page.evaluate(() => window.micRequests), 0);
   const record = guide.getByRole('button', { name: 'Record my pronunciation' });

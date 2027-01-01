@@ -58,8 +58,9 @@ export async function cutDeviceChapter(
       : await (await fetch(resolveMediaUrl(page.image_url))).blob();
     const image = await createImageBitmap(blob);
     const boxes = sortPanelBoxes(findBoxes(image), direction);
+    const original = { page_image_url: page.page_image_url || page.image_url };
     if (boxes.length < 2) {
-      panels.push({ ...page, is_panel_cut: true });
+      panels.push({ ...page, ...original, is_panel_cut: true });
     } else {
       const lines = assignDialoguesToDetectedPanels(page.dialogues, boxes);
       for (const [n, box] of boxes.entries()) {
@@ -71,6 +72,7 @@ export async function cutDeviceChapter(
         const number = String(n + 1).padStart(2, '0');
         panels.push({
           ...page,
+          ...original,
           panel_id: `${page.panel_id}_c${number}`,
           page_number: page.page_number ?? i + 1,
           panel_index: n + 1,

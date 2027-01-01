@@ -9,6 +9,7 @@ import {
   HeartHandshake,
   Languages,
   Minus,
+  Monitor,
   PanelsTopLeft,
   Plus,
   RotateCcw,
@@ -54,11 +55,21 @@ import { useMakers } from '../utils/makers';
 import { menuLanguage, msg, t } from '../i18n/messages';
 import { Button, IconButton, Select, Switch } from '../ui/components';
 import { ReadingPreview } from './ReadingPreview';
+import { AccentControl, DisplaySizeControls, StudyLanguageControl } from './AppAppearanceControls';
+import { DENSITY_OPTIONS, type AppAppearance } from '../utils/appAppearance';
 import { setReaderReduceMotion, useReaderReduceMotion } from '../utils/readerMotion';
 
-export type OptionsPage = 'text' | 'colours' | 'voice' | 'translation' | 'panels' | 'improve';
+export type OptionsPage = 'text' | 'display' | 'colours' | 'voice' | 'translation' | 'panels' | 'improve';
 
-interface AccessibilityControlsProps {
+export interface AppOptionsProps {
+  appearance: AppAppearance;
+  onAppearanceChange: (appearance: AppAppearance) => void;
+  studyLanguage: string;
+  studyLanguages: readonly string[];
+  onStudyLanguageChange: (language: string) => void;
+}
+
+interface AccessibilityControlsProps extends AppOptionsProps {
   /** The page to open first instead of the menu. */
   startPage?: OptionsPage;
   /** Shown in a window that Escape closes, not beside the comic. */
@@ -118,7 +129,7 @@ const SliderControl: React.FC<SliderControlProps> = ({
   // These controls can be on the page twice (sidebar and drawer), so a fixed id would name only one.
   const sliderId = useId();
   const buttonClass =
-    'min-h-[48px] min-w-[48px] rounded-xl border flex items-center justify-center disabled:opacity-40 shrink-0';
+    'min-h-[var(--ui-control-min-size)] min-w-[48px] rounded-xl border flex items-center justify-center disabled:opacity-40 shrink-0';
   const buttonStyle = {
     borderColor: 'var(--reader-border)',
     backgroundColor: 'var(--reader-surface-elevated)',
@@ -193,6 +204,11 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
   onChange,
   onPreviewVoice,
   onOpenAccountLegal,
+  appearance,
+  onAppearanceChange,
+  studyLanguage,
+  studyLanguages,
+  onStudyLanguageChange,
 }) => {
   const makers = useMakers();
   const consent = useConsent();
@@ -224,6 +240,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
   const [page, setPage] = useState<OptionsPage | null>(startPage ?? null);
   const pages: { id: OptionsPage; title: string; now: string; Icon: LucideIcon }[] = [
     { id: 'text', title: t('Text'), now: `${settings.fontSize}px${letters.length > 0 ? `, ${lettersName(lettersNow)}` : ''}`, Icon: Type },
+    { id: 'display', title: t('Display size'), now: t(DENSITY_OPTIONS.find(({ id }) => id === appearance.density)!.label), Icon: Monitor },
     { id: 'colours', title: t('Colours'), now: t(THEME_OPTIONS.find((theme) => theme.id === settings.theme)?.label ?? ''), Icon: Contrast },
     { id: 'voice', title: t('Voice'), now: makerLabel('voice', makers), Icon: Volume2 },
     { id: 'translation', title: t('Language and translation'), now: t('{language}, by {maker}', { language: menuLanguageName(reader), maker: makerLabel('translation', makers) }), Icon: Languages },
@@ -257,7 +274,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
   };
 
   return (
-    <div ref={controlsRef} className="space-y-7">
+    <div ref={controlsRef} className="space-y-[var(--ui-section-space)]">
       {page ? (
         <Button variant="unstyled"
           type="button"
@@ -266,7 +283,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
             setPage(null);
             setSawMenu(true);
           }}
-          className="w-full min-h-[48px] px-3 rounded-xl border text-base font-bold flex items-center gap-2 text-start"
+          className="w-full min-h-[var(--ui-control-min-size)] px-3 rounded-xl border text-base font-bold flex items-center gap-2 text-start"
           style={{ borderColor: 'var(--reader-border)' }}
         >
           <ChevronLeft className="w-5 h-5 shrink-0 rtl:rotate-180" aria-hidden="true" />
@@ -280,7 +297,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               type="button"
               data-testid={`options-${id}`}
               onPress={() => setPage(id)}
-              className="w-full min-h-[60px] px-4 py-2.5 rounded-xl border flex items-center gap-3 text-start"
+              className="w-full min-h-[var(--ui-row-height)] px-[var(--ui-card-padding)] py-[var(--ui-space-small)] rounded-xl border flex items-center gap-3 text-start"
               style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface-elevated)' }}
             >
               <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
@@ -368,7 +385,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                       key={value}
                       type="button"
                       aria-pressed={settings[key] === value}
-                      className="flex-1 min-h-[48px] px-3 py-2 rounded-xl border"
+                      className="flex-1 min-h-[var(--ui-control-min-size)] px-3 py-2 rounded-xl border"
                       style={{
                         ...(settings[key] === value ? {
                           backgroundColor: 'var(--reader-accent)',
@@ -395,6 +412,9 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
             <details className="min-w-0">
               <summary className="min-h-12 py-3 cursor-pointer text-sm font-bold">{t('Word type colours')}</summary>
               <p className="mb-3 text-sm" style={{ color: 'var(--reader-text-muted)' }}>{t('Only words with a known type are coloured.')}</p>
+              <div className="mb-3 rounded-xl border border-[var(--reader-border)] bg-[var(--reader-surface)] p-3">
+                <ReadingPreview language={comicLanguage === UNKNOWN_LANGUAGE ? ENGLISH : comicLanguage} settings={settings} testId="word-type-preview" />
+              </div>
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20ch),1fr))] gap-3">
                 {WORD_TYPE_IDS.map((type) => (
                   <label key={type} className="flex min-w-0 flex-col gap-1 text-sm">
@@ -429,7 +449,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
             data-testid="show-selectableText"
             checked={settings.selectableText}
             onChange={(checked) => update('selectableText', checked)}
-            className="min-h-[52px] w-full px-3 py-2 rounded-xl border text-start text-sm font-bold flex items-center gap-2.5"
+            className="min-h-[var(--ui-control-min-size)] w-full px-3 py-2 rounded-xl border text-start text-sm font-bold flex items-center gap-2.5"
             style={{
               borderColor: settings.selectableText ? 'var(--reader-accent)' : 'var(--reader-border)',
               backgroundColor: settings.selectableText ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
@@ -480,7 +500,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                       count('feature used', { feature: 'letters' });
                       onChange({ ...settings, ...withLetters(id) });
                     }}
-                    className="min-h-[52px] px-3 py-2 rounded-xl border text-sm font-bold"
+                    className="min-h-[var(--ui-control-min-size)] px-3 py-2 rounded-xl border text-sm font-bold"
                     style={{
                       borderColor: active ? 'var(--reader-accent)' : 'var(--reader-border)',
                       backgroundColor: active ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
@@ -519,7 +539,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     data-testid={`show-${key}`}
                     checked={settings[key]}
                     onChange={(checked) => update(key, checked)}
-                    className="min-h-[52px] px-3 py-2 rounded-xl border text-start text-sm font-bold flex items-center gap-2.5"
+                    className="min-h-[var(--ui-control-min-size)] px-3 py-2 rounded-xl border text-start text-sm font-bold flex items-center gap-2.5"
                     style={{
                       borderColor: settings[key] ? 'var(--reader-accent)' : 'var(--reader-border)',
                       backgroundColor: settings[key] ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
@@ -556,7 +576,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     type="button"
                     aria-pressed={active}
                     onPress={() => update('fontFamily', f.id as FontFamilyId)}
-                    className="w-full min-h-[56px] px-4 py-2.5 rounded-xl border text-start flex flex-col justify-center"
+                    className="w-full min-h-[var(--ui-row-height)] px-4 py-2.5 rounded-xl border text-start flex flex-col justify-center"
                     style={{
                       borderColor: active ? 'var(--reader-accent)' : 'var(--reader-border)',
                       backgroundColor: active ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
@@ -592,7 +612,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     type="button"
                     aria-pressed={active}
                     onPress={() => update('lineHeight', opt.id)}
-                    className="min-h-[48px] px-2 rounded-xl border text-sm font-semibold en:whitespace-nowrap"
+                    className="min-h-[var(--ui-control-min-size)] px-2 rounded-xl border text-sm font-semibold en:whitespace-nowrap"
                     style={{
                       borderColor: active ? 'var(--reader-accent)' : 'var(--reader-border)',
                       backgroundColor: active ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
@@ -624,7 +644,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     type="button"
                     aria-pressed={active}
                     onPress={() => update('letterSpacing', opt.id)}
-                    className="min-h-[48px] px-2 rounded-xl border text-sm font-semibold en:whitespace-nowrap"
+                    className="min-h-[var(--ui-control-min-size)] px-2 rounded-xl border text-sm font-semibold en:whitespace-nowrap"
                     style={{
                       borderColor: active ? 'var(--reader-accent)' : 'var(--reader-border)',
                       backgroundColor: active ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
@@ -642,7 +662,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               indicator={false}
               checked={settings.showSpeakerLabels}
               onChange={(checked) => update('showSpeakerLabels', checked)}
-              className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border flex items-center justify-between text-sm font-semibold"
+              className="w-full min-h-[var(--ui-control-min-size)] px-4 py-2.5 rounded-xl border flex items-center justify-between text-sm font-semibold"
               style={{
                 borderColor: 'var(--reader-border)',
                 backgroundColor: 'var(--reader-surface-elevated)',
@@ -654,9 +674,11 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
             </Switch>
         </>
       )}
+      {page === 'display' && <DisplaySizeControls appearance={appearance} onChange={onAppearanceChange} />}
       {page === 'colours' && (
         <>
-          {/* 3. High-Contrast Themes */}
+          <AccentControl accent={appearance.accent} onChange={accent => onAppearanceChange({ ...appearance, accent })} />
+          {/* High-Contrast Themes */}
           <section aria-labelledby={`${headingId}-theme`}>
             <h3
               id={`${headingId}-theme`}
@@ -674,7 +696,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     type="button"
                     aria-pressed={active}
                     onPress={() => update('theme', theme.id as ThemeId)}
-                    className="min-h-[60px] p-3 rounded-xl border-2 text-start flex flex-col justify-between transition-transform active:scale-[0.98]"
+                    className="min-h-[var(--ui-row-height)] p-[var(--ui-card-padding)] rounded-xl border-2 text-start flex flex-col justify-between transition-transform active:scale-[0.98]"
                     style={{
                       backgroundColor: theme.previewBg,
                       color: theme.previewText,
@@ -709,7 +731,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                   type="button"
                   onPress={() => onPreviewVoice(settings.ttsVoice, settings.ttsRate)}
                   data-testid="preview-voice-btn"
-                  className="min-h-[48px] px-3 rounded-lg border text-sm font-bold inline-flex items-center gap-1.5"
+                  className="min-h-[var(--ui-control-min-size)] px-3 rounded-lg border text-sm font-bold inline-flex items-center gap-1.5"
                   style={{
                     borderColor: 'var(--reader-border)',
                     backgroundColor: 'var(--reader-surface-elevated)',
@@ -739,7 +761,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                         update('ttsVoice', v.id);
                         onPreviewVoice?.(v.id, settings.ttsRate);
                       }}
-                      className="min-h-[52px] px-3 py-2 rounded-xl border text-start flex flex-col justify-center"
+                      className="min-h-[var(--ui-control-min-size)] px-3 py-2 rounded-xl border text-start flex flex-col justify-center"
                       style={{
                         borderColor: active ? 'var(--reader-accent)' : 'var(--reader-border)',
                         backgroundColor: active ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
@@ -772,6 +794,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
       )}
       {page === 'translation' && (
         <>
+          <StudyLanguageControl languages={studyLanguages} language={studyLanguage} onChange={onStudyLanguageChange} />
           <section className="space-y-3">
             <label htmlFor={languageId} className="block text-sm font-bold" style={{ color: 'var(--reader-text-muted)' }}>
               {t('My language')}
@@ -781,7 +804,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               data-testid="reader-language"
               value={reader}
               onChange={(e) => update('readerLanguage', e.target.value)}
-              className="w-full min-h-[52px] px-3 rounded-xl border text-base font-bold"
+              className="w-full min-h-[var(--ui-control-min-size)] px-3 rounded-xl border text-base font-bold"
               style={{ backgroundColor: 'var(--reader-bg)', borderColor: 'var(--reader-text-muted)', color: 'var(--reader-text)' }}
             >
               {languages.mine.map(languageOption)}
@@ -799,7 +822,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                 data-testid="menus-in-english"
                 checked={settings.menusInEnglish}
                 onChange={(checked) => update('menusInEnglish', checked)}
-                className="w-full min-h-[52px] px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-start text-sm font-semibold"
+                className="w-full min-h-[var(--ui-control-min-size)] px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-start text-sm font-semibold"
                 style={{
                   borderColor: 'var(--reader-border)',
                   backgroundColor: 'var(--reader-surface-elevated)',
@@ -819,7 +842,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               data-testid="translate-under-comic"
               checked={settings.showTranslation}
               onChange={(checked) => update('showTranslation', checked)}
-              className="w-full min-h-[52px] px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-start text-sm font-semibold"
+              className="w-full min-h-[var(--ui-control-min-size)] px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-start text-sm font-semibold"
               style={{
                 borderColor: 'var(--reader-border)',
                 backgroundColor: 'var(--reader-surface-elevated)',
@@ -863,7 +886,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     aria-pressed={selected}
                     data-testid={`panel-swipe-next-${direction}`}
                     onPress={() => update('panelSwipeNext', direction)}
-                    className="min-h-[48px] px-3 rounded-xl border text-sm font-bold"
+                    className="min-h-[var(--ui-control-min-size)] px-3 rounded-xl border text-sm font-bold"
                     style={{
                       borderColor: selected ? 'var(--reader-accent)' : 'var(--reader-border)',
                       backgroundColor: selected ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
@@ -880,7 +903,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               checked={settings.panelZoomToBubble}
               data-testid="panel-zoom-to-bubble"
               onChange={(checked) => update('panelZoomToBubble', checked)}
-              className="mt-2 w-full min-h-[48px] px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-start text-sm font-semibold"
+              className="mt-2 w-full min-h-[var(--ui-control-min-size)] px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-start text-sm font-semibold"
               style={{
                 borderColor: 'var(--reader-border)',
                 backgroundColor: 'var(--reader-surface-elevated)',
@@ -895,7 +918,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               checked={settings.panelKeepControls}
               data-testid="panel-keep-controls"
               onChange={(checked) => update('panelKeepControls', checked)}
-              className="mt-2 w-full min-h-[48px] px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-start text-sm font-semibold"
+              className="mt-2 w-full min-h-[var(--ui-control-min-size)] px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-start text-sm font-semibold"
               style={{
                 borderColor: 'var(--reader-border)',
                 backgroundColor: 'var(--reader-surface-elevated)',
@@ -922,7 +945,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     aria-pressed={selected}
                     data-testid={`panel-order-${order}`}
                     onPress={() => update('panelOrder', order)}
-                    className="min-h-[48px] px-3 rounded-xl border text-sm font-bold"
+                    className="min-h-[var(--ui-control-min-size)] px-3 rounded-xl border text-sm font-bold"
                     style={{
                       borderColor: selected ? 'var(--reader-accent)' : 'var(--reader-border)',
                       backgroundColor: selected ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
@@ -954,7 +977,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     aria-pressed={selected}
                     data-testid={layout === 'single' ? 'page-layout-single' : 'page-layout-spread'}
                     onPress={() => update('pageLayout', layout)}
-                    className="min-h-[48px] px-3 rounded-xl border text-sm font-bold"
+                    className="min-h-[var(--ui-control-min-size)] px-3 rounded-xl border text-sm font-bold"
                     style={{
                       borderColor: selected ? 'var(--reader-accent)' : 'var(--reader-border)',
                       backgroundColor: selected ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
@@ -983,7 +1006,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     aria-pressed={selected}
                     data-testid={`options-page-fit-${fit}`}
                     onPress={() => update('pageFit', fit)}
-                    className="min-h-[48px] px-3 rounded-xl border text-sm font-bold"
+                    className="min-h-[var(--ui-control-min-size)] px-3 rounded-xl border text-sm font-bold"
                     style={{
                       borderColor: selected ? 'var(--reader-accent)' : 'var(--reader-border)',
                       backgroundColor: selected ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',

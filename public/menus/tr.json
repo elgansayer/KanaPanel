@@ -391,7 +391,7 @@
  "Clear collection filter": "Koleksiyon filtresini temizle",
  "No comics found.": "Çizgi roman bulunamadı.",
  "Next": "İleri",
- "Free comics": "Ücretsiz çizgi romanlar",
+ "KanaPanel comics": "KanaPanel çizgi romanları",
  "Hide translation": "Çeviriyi gizle",
  "Reveal translation": "Çeviriyi göster",
  "Loading translation": "Çeviri yükleniyor",
@@ -1480,5 +1480,12 @@
  "Momo’s Day": "Momo'nun Günü",
  "Camping on the Mountain": "Dağda Kamp",
  "Momo at the Café": "Momo Kafe'de",
- "Reduce motion": "Hareketi azalt"
+ "Reduce motion": "Hareketi azalt",
+ "Display size": "Arayüz boyutu",
+ "What language do you want to learn?": "Hangi dili öğrenmek istiyorsunuz?",
+ "Accent colour": "Vurgu rengi",
+ "Menu text size": "Menü metni boyutu",
+ "Set up KanaPanel": "KanaPanel’i kur",
+ "Standard": "Standart",
+ "Large": "Büyük"
 }
