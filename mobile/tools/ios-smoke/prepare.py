@@ -1,4 +1,4 @@
-"""Add a simulator-only UI test to a disposable copy of the synced Capacitor app."""
+"""Add simulator UI tests to the synced app in the disposable CI checkout."""
 import json
 from pathlib import Path
 import plistlib
@@ -7,10 +7,9 @@ import subprocess
 import sys
 import uuid
 
-scratch = Path(sys.argv[1])
-shutil.copytree("ios/App", scratch, symlinks=True)
-shutil.copyfile(Path(__file__).with_name("LibrarySmoke.swift"), scratch / "LibrarySmoke.swift")
-project = scratch / "App.xcodeproj"
+app_dir = Path(sys.argv[1])
+project = app_dir / "App.xcodeproj"
+shutil.copyfile(Path(__file__).with_name("LibrarySmoke.swift"), app_dir / "LibrarySmoke.swift")
 pbx = project / "project.pbxproj"
 data = json.loads(subprocess.check_output(["plutil", "-convert", "json", "-o", "-", pbx]))
 objects = data["objects"]

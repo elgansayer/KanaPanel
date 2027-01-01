@@ -24,17 +24,19 @@ jobs:
         run: >
           xcodebuild build -project App.xcodeproj -scheme App
           -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath "$RUNNER_TEMP/KanaPanelDerivedData"
           CODE_SIGNING_ALLOWED=NO
       - name: Open My comics and the file picker on an iPhone
         run: |
-          # Keep the same directory depth for Capacitor's relative Swift packages.
-          python3 mobile/tools/ios-smoke/prepare.py ios/Smoke
+          # Keep one canonical location for Capacitor's generated Swift package references.
+          python3 mobile/tools/ios-smoke/prepare.py ios/App
           device=$(xcrun simctl list devices available --json | python3 -c '
           import json, sys
           print(next(d["udid"] for runtime, devices in json.load(sys.stdin)["devices"].items()
                      if ".iOS-" in runtime for d in devices if d["name"].startswith("iPhone")))
           ')
-          xcodebuild test -project ios/Smoke/App.xcodeproj -scheme Smoke \
+          xcodebuild test -project ios/App/App.xcodeproj -scheme Smoke \
+            -derivedDataPath "$RUNNER_TEMP/KanaPanelDerivedData" \
             -destination "platform=iOS Simulator,id=$device" \
             -parallel-testing-enabled NO -testLanguage en -testRegion US \
             -resultBundlePath "$RUNNER_TEMP/Smoke.xcresult"
