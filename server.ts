@@ -108,6 +108,7 @@ import {
   loadOrCreateSecret,
   parseUploadUrl,
 } from './src/utils/uploadStore.ts';
+import { beginUploadReceipt, finishUploadReceipt, readUploadReceipt, uploadOperationKey } from './src/utils/uploadReceipt';
 import { pruneReplacedPanels, pruneUnownedCuts } from './src/utils/panelCleanup.ts';
 import { forwardAsyncErrors, sendError } from './src/utils/asyncRoutes.ts';
 import { publishedGallery } from './src/utils/publishedGallery.ts';
@@ -1877,17 +1878,21 @@ async function startServer() {
   };
 
   /** Reserve the final directory before the first write or credit charge. */
-  const claimNewUpload = (directory: string, res: express.Response): boolean => {
+  const claimNewUpload = async (directory: string, key: string, res: express.Response): Promise<boolean> => {
     fs.mkdirSync(path.dirname(directory), { recursive: true });
     try {
       fs.mkdirSync(directory);
-      res.locals.newUploadDirectory = directory;
-      return true;
     } catch (err) {
       if ((err as NodeJS.ErrnoException)?.code !== 'EEXIST') throw err;
-      res.status(409).json({ code: 'UPLOAD_EXISTS', error: 'This upload identifier is already in use.' });
+      const saved = await readUploadReceipt(directory, key);
+      if (saved.status === 'done') res.json(saved.result);
+      else if (saved.status === 'pending') res.status(202).json({ code: 'UPLOAD_PENDING' });
+      else res.status(409).json({ code: 'UPLOAD_EXISTS', error: 'This upload identifier is already in use.' });
       return false;
     }
+    res.locals.newUploadDirectory = directory;
+    await beginUploadReceipt(directory, key);
+    return true;
   };
 
   // Uploads and conversions hold whole comics in memory, which is enough for two at a time.
@@ -2218,6 +2223,25 @@ async function startServer() {
     path.resolve(__dirname, 'data', 'private', 'uploaders')
   );
   const convertedBases = [localProcessedBase, publicProcessedBase];
+
+  // Upload receipts are private control files. Only the account and operation
+  // that created one can read it, including when an upload response was lost.
+  app.post('/api/upload/result', async (req, res) => {
+    const user = await requireVerifiedUser(req, res, 'Sign in with Google to upload files.');
+    if (!user) return;
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const slug = typeof body.seriesSlug === 'string' ? body.seriesSlug : '';
+    const kind = body.kind;
+    const key = kind === 'processed' || kind === 'ai' ? uploadOperationKey(body.operationToken, kind) : '';
+    if (!SLUG_RE.test(slug) || !key) {
+      res.status(400).json({ error: 'Invalid upload operation.' });
+      return;
+    }
+    const result = await readUploadReceipt(uploadStore.dirOf(uploadStore.locate(user.uid, slug)), key);
+    if (result.status === 'done') res.json(result.result);
+    else if (result.status === 'pending') res.status(202).json({ code: 'UPLOAD_PENDING' });
+    else res.status(404).json({ code: 'UPLOAD_NOT_FOUND' });
+  });
 
   app.use('/data/processed', createSafeStaticMiddleware(localProcessedBase));
   app.use('/data/processed', createSafeStaticMiddleware(publicProcessedBase));
@@ -3246,8 +3270,9 @@ async function startServer() {
       const uploadLocation = uploadStore.locate(verifiedUser.uid, seriesSlug);
       const seriesUploadDir = uploadStore.dirOf(uploadLocation);
       const seriesUploadUrl = uploadStore.urlOf(uploadLocation);
+      const operationKey = uploadOperationKey(body.operationToken, 'processed');
       if (body.createOnly === '1') {
-        if (!claimNewUpload(seriesUploadDir, res)) return;
+        if (!await claimNewUpload(seriesUploadDir, operationKey, res)) return;
       } else {
         fs.mkdirSync(seriesUploadDir, { recursive: true });
       }
@@ -3395,8 +3420,7 @@ async function startServer() {
         'utf-8'
       );
 
-      delete res.locals.newUploadDirectory;
-      res.json({
+      const result = {
         seriesSlug,
         manifestUrl: `${seriesUploadUrl}/manifest.json`,
         coverImageUrl,
@@ -3404,7 +3428,10 @@ async function startServer() {
         chapterCount: sortedSummaries.length,
         manifest,
         chapters: sortedFullChapters,
-      });
+      };
+      if (body.createOnly === '1') await finishUploadReceipt(seriesUploadDir, operationKey, result);
+      delete res.locals.newUploadDirectory;
+      res.json(result);
     }, upload.array('files', 250))
   );
 
@@ -3543,7 +3570,8 @@ async function startServer() {
         return;
       }
 
-      if (body.createOnly === '1' && !claimNewUpload(seriesUploadDir, res)) return;
+      const operationKey = uploadOperationKey(body.operationToken, 'ai');
+      if (body.createOnly === '1' && !await claimNewUpload(seriesUploadDir, operationKey, res)) return;
 
       // One credit per comic, taken before any AI work and returned if it fails. Own keys need none.
       const userIsAdmin = isAdminUser(verifiedUser, ADMIN_EMAILS);
@@ -3770,12 +3798,7 @@ async function startServer() {
 
         await fs.promises.writeFile(manifestPath, JSON.stringify(manifest, null, 2), 'utf-8');
 
-        if (reservation?.ok) {
-          const failedPages = pageRecords.filter((p) => !ocrByPage.has(p.pageNumber)).map((p) => p.imageUrl);
-          cloudCreditLedger.settlePages(accountId, reservation.source, [], failedPages);
-        }
-        delete res.locals.newUploadDirectory;
-        res.json({
+        const result = {
           seriesSlug,
           manifestUrl: `${seriesUploadUrl}/manifest.json`,
           coverImageUrl,
@@ -3790,7 +3813,14 @@ async function startServer() {
             has_spaced_kana: true,
           }],
           quota: cloudCreditLedger.getQuota(verifiedUser.accountId, userIsAdmin),
-        });
+        };
+        if (body.createOnly === '1') await finishUploadReceipt(seriesUploadDir, operationKey, result);
+        if (reservation?.ok) {
+          const failedPages = pageRecords.filter((p) => !ocrByPage.has(p.pageNumber)).map((p) => p.imageUrl);
+          cloudCreditLedger.settlePages(accountId, reservation.source, [], failedPages);
+        }
+        delete res.locals.newUploadDirectory;
+        res.json(result);
       } catch (err) {
         refundReservedCreditOnce();
         const message = err instanceof Error ? err.message : 'Cloud PDF/image processing failed.';
