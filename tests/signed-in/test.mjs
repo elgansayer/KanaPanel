@@ -14,6 +14,13 @@ const site = `http://127.0.0.1:${PORT}`;
 const SLUG = 'test-comic';
 const { projectId, firestoreDatabaseId } = JSON.parse(fs.readFileSync('firebase-applet-config.json', 'utf8'));
 const step = (text) => console.log(`ok - ${text}`);
+const wav = Buffer.alloc(44 + 24000);
+wav.write('RIFF', 0);
+wav.writeUInt32LE(36 + 24000, 4);
+wav.write('WAVEfmt ', 8);
+[16, 1 | (1 << 16), 24000, 48000, 2 | (16 << 16)].forEach((n, i) => wav.writeUInt32LE(n >>> 0, 16 + 4 * i));
+wav.write('data', 36);
+wav.writeUInt32LE(24000, 40);
 
 // --- A comic with two chapters of two pages, four panels each ---
 const W = 800;
@@ -78,7 +85,15 @@ const gemini = http.createServer(async (req, res) => {
   if (isStudy) studyAsked.push(JSON.parse(JSON.parse(body).input));
   const isJapaneseWord = body.includes('Japanese-to-English manga dictionary');
   const study = studyAsked.at(-1)?.context
-    ? { pronunciation: 'neko', dictionaryForm: '猫', partOfSpeech: 'noun' }
+    ? {
+        pronunciation: 'neko',
+        dictionaryForm: '猫',
+        partOfSpeech: 'noun',
+        meaning: 'domestic cat',
+        example: '猫が窓のそばにいる。',
+        exampleTranslation: 'The cat is by the window.',
+        grammar: '猫 is a noun used with the copula です.',
+      }
     : { pronunciation: 'il plø' };
   const ocr = {
     reading_direction: 'rtl',
@@ -298,7 +313,9 @@ try {
 
   // --- Sign in, cut with the free AI conversion ---
   await phone.getByTestId('gate-sign-in').click();
-  await phone.getByTestId('reader-mode-switch').click();
+  const openPanelLab = phone.getByRole('button', { name: 'Switch to Panel Lab' });
+  await openPanelLab.or(lab(phone)).filter({ visible: true }).first().waitFor();
+  if (await openPanelLab.isVisible()) await openPanelLab.click();
   // Whole pages are cut by themselves, without using the free conversion
   await counter(phone, '1 / 8');
   await shot(phone, 'first-time');
@@ -331,7 +348,49 @@ try {
   const studyHeaders = await (await studyRequest).allHeaders();
   await phone.getByTestId('inspect-dictionary-form').getByText('猫', { exact: true }).waitFor();
   await phone.getByTestId('inspect-part-of-speech').getByText('noun', { exact: true }).waitFor();
+  await phone.getByTestId('inspect-comic-sentence').getByText('猫です。', { exact: true }).waitFor();
+  await phone.getByTestId('inspect-context-meaning').getByText('domestic cat', { exact: true }).waitFor();
+  await phone.getByTestId('inspect-grammar').getByText('猫 is a noun used with the copula です.', { exact: true }).waitFor();
+  await phone.getByTestId('inspect-usage-example').getByText('猫が窓のそばにいる。', { exact: true }).waitFor();
+  await phone.getByTestId('inspect-usage-translation').getByText('The cat is by the window.', { exact: true }).waitFor();
   assert.deepEqual(studyAsked, [{ text: 'ねこ', context: '猫です。', reading: 'neko' }]);
+
+  const studyAudio = [];
+  await phone.route('**/api/tts/speak', async (route) => {
+    const { kind, text } = route.request().postDataJSON();
+    studyAudio.push([kind, text]);
+    await route.fulfill({ contentType: 'audio/wav', body: wav });
+  });
+  await phone.evaluate(() => {
+    const NativeAudio = window.Audio;
+    window.studyPlaybackRates = [];
+    window.restoreStudyAudio = () => { window.Audio = NativeAudio; };
+    window.Audio = function (url) {
+      const audio = new NativeAudio(url);
+      const play = audio.play.bind(audio);
+      audio.play = () => {
+        window.studyPlaybackRates.push(audio.playbackRate);
+        return play();
+      };
+      return audio;
+    };
+  });
+  const playStudyAudio = async (slow, count) => {
+    const play = phone.getByTestId(slow ? 'inspect-listen-slow-btn' : 'inspect-listen-btn');
+    await play.click();
+    await phone.waitForFunction((expected) => window.studyPlaybackRates.length === expected, count);
+    await play.and(phone.getByRole('button', { name: slow ? 'Listen slowly' : 'Listen (Kore)', exact: true })).waitFor();
+  };
+  await playStudyAudio(false, 1);
+  await playStudyAudio(true, 2);
+  await phone.getByTestId('inspection-window').getByRole('button', { name: 'Close', exact: true }).click();
+  await phone.getByTestId('panel-lab-translate-btn').click();
+  await playStudyAudio(false, 3);
+  await playStudyAudio(true, 4);
+  assert.deepEqual(await phone.evaluate(() => window.studyPlaybackRates), [1, 0.75, 1, 0.75]);
+  assert.deepEqual(studyAudio, [['word', 'ねこ'], ['sentence', '猫です。']], 'the two speeds use the same audio');
+  await phone.evaluate(() => window.restoreStudyAudio());
+  await phone.unroute('**/api/tts/speak');
   await phone.getByTestId('inspection-window').getByRole('button', { name: 'Close', exact: true }).click();
   const askStudy = (data) => phone.request.post(`${site}/api/translate/study`, { headers: { Authorization: studyHeaders.authorization }, data });
   const sentenceGuide = await askStudy({ kind: 'sentence', text: 'Il pleut.', source: 'fr', target: 'fr' });
@@ -339,7 +398,7 @@ try {
   assert.deepEqual(await sentenceGuide.json(), { pronunciation: 'il plø' });
   assert.equal((await askStudy({ kind: 'word', text: 'x'.repeat(81), source: 'fr', target: 'en' })).status(), 400);
   assert.equal(studyAsked.length, 2, 'overlong text is rejected before it goes to the language service');
-  step('study details use the word in context, and pronunciation also works in the comic’s own language');
+  step('word study shows examples and grammar, and both voices can play a word or sentence at two speeds');
   assert.equal(await lab(phone).getAttribute('data-full-screen'), 'true', 'reading fills the screen');
   const displayOptions = phone.getByTestId('options-window');
   const wordBoundaries = displayOptions.getByRole('group', { name: 'Word boundaries' });
@@ -596,15 +655,17 @@ try {
   await app.getByRole('button', { name: /^Sign in with Google/ }).first().click();
   await app.getByTestId('chapter-title').getByText('Chapter 1').waitFor();
   await app.getByRole('button', { name: 'My comics' }).last().click();
-  await app.getByText('Test Comic').waitFor();
-  await app.getByText('In your account').waitFor();
+  const appComic = app.getByTestId(`comic-${SLUG}`).filter({ visible: true });
+  await appComic.getByText('Test Comic', { exact: true }).waitFor();
+  await appComic.getByText('In your account').waitFor();
   await app.waitForFunction(() => [...document.querySelectorAll('main img')].some((el) => el.naturalWidth > 0));
   await app.getByTestId('link-comics-note').waitFor();
   assert.ok(
     await app.getByTestId('link-comics-note').evaluate((note) => Boolean(note.compareDocumentPosition(document.querySelector('[data-testid^="comic-free-"]')) & Node.DOCUMENT_POSITION_FOLLOWING)),
     'why a comic is missing is said before the free comics'
   );
-  assert.equal(await app.getByText(/Link Comic/).count(), 0, 'the phone app does not list comics from other publishers');
+  const appPublisherComics = app.getByRole('button', { name: /^Link Comic / });
+  assert.equal(await appPublisherComics.count(), 0, 'the phone app does not list comics from other publishers');
   await shot(app, 'app-my-comics');
 
   // An administrator checks link comics in the phone app too
@@ -631,7 +692,8 @@ try {
   await app.reload();
   await app.getByRole('button', { name: 'My comics' }).last().click();
   await app.getByTestId('link-comics-note').waitFor();
-  assert.equal(await app.getByText(/Link Comic/).count(), 0, 'without the rights the link comics are hidden again');
+  await appPublisherComics.first().waitFor({ state: 'hidden' });
+  assert.equal(await appPublisherComics.count(), 0, 'without the rights the link comics are hidden again');
   await app.getByTestId('account-btn').click();
   assert.equal(await app.getByTestId('open-admin').count(), 0);
   await app.keyboard.press('Escape');
@@ -639,6 +701,7 @@ try {
 
   await app.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
   const addComic = app.getByRole('dialog');
+  await addComic.getByLabel('Choose comic files').setInputFiles(`${base}/chapter_0001/page_001.webp`);
   await addComic.getByText('Read with AI', { exact: true }).click();
   await addComic.getByTestId('none-left').getByText('You can buy more on our website, kanapanel.com, and use them here with the same account.').waitFor();
   assert.equal(await addComic.locator('a[href]').count(), 0, 'Google Play forbids a link to where packs are sold');
@@ -652,8 +715,9 @@ try {
   await addComic.waitFor({ state: 'detached' });
   step('the phone app sells nothing, and says in words where more conversions are');
   await Promise.all(linkComics.map((url) => fetch(url, { method: 'DELETE', headers: { Authorization: 'Bearer owner' } })));
-  await app.getByRole('button', { name: /^Test Comic/ }).getByText('Continue reading · Panel 7').waitFor();
-  await app.getByRole('button', { name: /^Test Comic/ }).click();
+  const resumeAppComic = appComic.getByRole('button', { name: /^Test Comic/ });
+  await resumeAppComic.getByText('Continue reading · Panel 7').waitFor();
+  await resumeAppComic.click();
   await app.getByTestId('reader-mode-switch').click();
   await counter(app, '7 / 8');
   await pressStart(app);
@@ -917,13 +981,6 @@ try {
   step('the bookmark list and the upload window work');
 
   // --- Who makes the voice and the translation ---
-  const wav = Buffer.alloc(44 + 24000);
-  wav.write('RIFF', 0);
-  wav.writeUInt32LE(36 + 24000, 4);
-  wav.write('WAVEfmt ', 8);
-  [16, 1 | (1 << 16), 24000, 48000, 2 | (16 << 16)].forEach((n, i) => wav.writeUInt32LE(n >>> 0, 16 + 4 * i));
-  wav.write('data', 36);
-  wav.writeUInt32LE(24000, 40);
   const sentTo = [];
   const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
   let googleRefuses = false;
@@ -1056,7 +1113,7 @@ try {
   await saveButton.click();
   await phone.getByTestId('inspect-saved-note').getByText('Saved to island').waitFor();
   assert.ok((await phone.getByTestId('inspect-saved-note').boundingBox()).height < 80, 'the popup keeps one line with large text');
-  const buttons = await phone.getByTestId('inspection-window').locator('[data-testid^="inspect-"]:is(button, a)').all();
+  const buttons = await phone.getByTestId('inspection-actions').getByRole('button').all();
   const tops = await Promise.all(buttons.map(async (b) => Math.round((await b.boundingBox()).y)));
   assert.equal(new Set(tops).size, 1, 'the buttons keep one row with large text');
   assert.equal(await saveButton.textContent(), 'Saved');
