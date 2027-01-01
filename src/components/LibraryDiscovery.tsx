@@ -114,7 +114,7 @@ export function LibraryDiscovery({
     </label>
   );
   const openComic = (comic: SeriesEntry, description?: string) => (
-    <button type="button" className="button w-full min-w-0 text-start! justify-start!" onClick={() => onSelect(comic)}>
+    <button type="button" aria-haspopup={comic.is_gallery ? 'dialog' : undefined} className="button w-full min-w-0 text-start! justify-start!" onClick={() => onSelect(comic)}>
       <span className="min-w-0 wrap-anywhere">
         <bdi lang={comic.english_title ? undefined : titleLanguage(comic.series_title, comic.language ?? JAPANESE)}>
           {displayName(comic)}

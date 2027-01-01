@@ -3566,13 +3566,19 @@ async function startServer() {
       };
 
       let tempWorkDir: string | null = null;
+      let uploadStaging: string | null = null;
       try {
         const pageRecords: Array<{ pageNumber: number; file: string; imageUrl: string }> = [];
-        await fs.promises.mkdir(chapterDir, { recursive: true });
+        const stagingBase = path.join(path.dirname(localUploadsBase), 'uploads-staging');
+        await fs.promises.mkdir(stagingBase, { recursive: true, mode: 0o700 });
+        const stage = await fs.promises.mkdtemp(path.join(stagingBase, 'chapter-'));
+        uploadStaging = stage;
+        const pendingChapter = path.join(stage, 'chapter');
+        await fs.promises.mkdir(pendingChapter);
         const savePage = async (buffer: Buffer) => {
           const pageNumber = pageRecords.length + 1;
           const name = `page_${String(pageNumber).padStart(3, '0')}.webp`;
-          const file = path.join(chapterDir, name);
+          const file = path.join(pendingChapter, name);
           await fs.promises.writeFile(file, buffer);
           pageRecords.push({ pageNumber, file, imageUrl: `${seriesUploadUrl}/${chapterId}/${name}` });
         };
@@ -3662,7 +3668,6 @@ async function startServer() {
           return;
         }
 
-        await fs.promises.mkdir(chapterDir, { recursive: true });
         await uploadStore.noteUploader(verifiedUser.uid, verifiedUser.email);
 
         const { results: ocrByPage, lastError } = await ocrMangaPages(
@@ -3694,7 +3699,7 @@ async function startServer() {
             direction,
             textPending: !ocrByPage.has(p.pageNumber),
             fallbackImageUrl: p.imageUrl,
-            destDir: chapterDir,
+            destDir: pendingChapter,
             destUrlPrefix: uploadUrlPrefix,
             filePrefix: `page_${String(p.pageNumber).padStart(3, '0')}`,
           });
@@ -3719,7 +3724,7 @@ async function startServer() {
         };
 
         await fs.promises.writeFile(
-          path.join(chapterDir, 'data.json'),
+          path.join(pendingChapter, 'data.json'),
           JSON.stringify(cleanChapterData, null, 2),
           'utf-8'
         );
@@ -3758,7 +3763,7 @@ async function startServer() {
           nextSummary,
         ]);
 
-        const coverImageUrl = existingCover || pageRecords[0]?.imageUrl || '';
+        const coverImageUrl = (existingCover.startsWith(uploadUrlPrefix + '/') ? '' : existingCover) || pageRecords[0]?.imageUrl || '';
         const manifest = {
           series_slug: seriesSlug,
           english_title: englishTitle,
@@ -3772,7 +3777,30 @@ async function startServer() {
           chapters: mergedSummaries,
         };
 
-        await fs.promises.writeFile(manifestPath, JSON.stringify(manifest, null, 2), 'utf-8');
+        const pendingManifest = path.join(stage, 'manifest.json');
+        await fs.promises.writeFile(pendingManifest, JSON.stringify(manifest, null, 2), 'utf-8');
+        await fs.promises.mkdir(seriesUploadDir, { recursive: true });
+        const previousChapter = path.join(stage, 'previous-chapter');
+        let originalMoved = false;
+        let replacementMoved = false;
+        try {
+          if (fs.existsSync(chapterDir)) {
+            fs.renameSync(chapterDir, previousChapter);
+            originalMoved = true;
+          }
+          fs.renameSync(pendingChapter, chapterDir);
+          replacementMoved = true;
+          fs.renameSync(pendingManifest, manifestPath);
+        } catch (error) {
+          try {
+            if (replacementMoved) fs.renameSync(chapterDir, pendingChapter);
+            if (originalMoved) fs.renameSync(previousChapter, chapterDir);
+          } catch (restoreError) {
+            uploadStaging = null;
+            console.error('Could not restore the previous chapter. Keeping its files in', stage, restoreError);
+          }
+          throw error;
+        }
 
         if (reservation?.ok) {
           const failedPages = pageRecords.filter((p) => !ocrByPage.has(p.pageNumber)).map((p) => p.imageUrl);
@@ -3805,6 +3833,9 @@ async function startServer() {
       } finally {
         if (tempWorkDir) {
           await fs.promises.rm(tempWorkDir, { recursive: true, force: true }).catch(() => {});
+        }
+        if (uploadStaging) {
+          await fs.promises.rm(uploadStaging, { recursive: true, force: true }).catch(() => {});
         }
       }
       } finally {

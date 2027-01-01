@@ -64,6 +64,11 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
     }
   };
 
+  const openComic = (comic: SeriesEntry) => {
+    if (comic.is_gallery) setGuideSlug(comic.series_slug);
+    else onSelectSeries(comic.series_slug);
+  };
+
   const list = (comics: SeriesEntry[]) => (
     <ul className="space-y-3">
       {comics.map((series) => {
@@ -84,7 +89,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
             <button
               type="button"
               aria-haspopup={series.is_gallery ? 'dialog' : undefined}
-              onClick={() => series.is_gallery ? setGuideSlug(series.series_slug) : onSelectSeries(series.series_slug)}
+              onClick={() => openComic(series)}
               className="w-full flex items-center gap-4 text-start"
             >
               {series.cover_image_url && (
@@ -177,7 +182,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
         savedItems={savedItems}
         preferredLanguages={filter.languages}
         readerLanguage={readerLanguage}
-        onSelect={(comic) => onSelectSeries(comic.series_slug)}
+        onSelect={openComic}
       />}
       {onRetag && <RetagLibraryButton update={onRetag} />}
 
@@ -207,7 +212,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
           findingChapters={false}
           onEditSeries={onEditSeries}
           onClose={() => setDetailsSlug(null)}
-          onSelectSeries={(series) => onSelectSeries(series.series_slug)}
+          onSelectSeries={openComic}
         />
       )}
     </div>

@@ -226,7 +226,7 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
               const title = comicName(comic.english_title);
               return (
                 <li key={comic.series_slug}>
-                  <button type="button" className={row} style={rowStyle} onClick={() => {
+                  <button type="button" aria-haspopup={comic.is_gallery ? 'dialog' : undefined} className={row} style={rowStyle} onClick={() => {
                     onClose();
                     onSelectSeries(comic);
                   }}>

@@ -250,6 +250,46 @@ try {
   const forbidden = await fetch(privateComicUrl, { headers: { authorization: otherAuth.authorization } });
   assert.equal(forbidden.status, 403, 'another reader cannot download the private metadata');
   step('the owner edits private and shared comics, and other readers can filter only the shared submission');
+
+  const { tab: grouped, gallery: groupedGallery } = await open('grouping');
+  const groupedAuth = await galleryAuth(groupedGallery);
+  const image = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#ddd' } }).webp().toBuffer();
+  const groupedArchive = {
+    name: 'แมวทดสอบ เล่ม ๒ ตอน ๓.cbz',
+    mimeType: 'application/vnd.comicbook+zip',
+    buffer: Buffer.from(zipSync({ 'page_1.webp': image })),
+  };
+  const chooseGroupedArchive = async () => {
+    await comics(grouped);
+    await grouped.getByTestId('open-upload-pipeline-btn').click();
+    await grouped.getByLabel('Choose comic files').setInputFiles(groupedArchive);
+    await grouped.waitForFunction(() => document.querySelector('#upload-en-title')?.value === 'แมวทดสอบ');
+    assert.equal(await grouped.getByLabel('Chapter #', { exact: true }).inputValue(), '3');
+    assert.equal(await grouped.getByLabel('Volume (optional)', { exact: true }).inputValue(), '2');
+    await grouped.getByLabel('Chapter #', { exact: true }).fill('4');
+    await grouped.getByLabel('Volume (optional)', { exact: true }).fill('7');
+  };
+  let processedRequests = 0;
+  const isProcessedUpload = (request) =>
+    request.method() === 'POST' && new URL(request.url()).pathname === '/api/upload/processed';
+  grouped.on('request', (request) => { if (isProcessedUpload(request)) processedRequests += 1; });
+  await chooseGroupedArchive();
+  const groupedResponse = grouped.waitForResponse((response) => isProcessedUpload(response.request()));
+  await grouped.getByTestId('upload-submit-btn').click();
+  const raw = await groupedResponse;
+  assert.equal(raw.status(), 200);
+  const imported = await raw.json();
+  assert.equal(imported.chapters[0].chapter_id, 'chapter_0004_v0007');
+  await grouped.getByTestId('upload-submit-btn').waitFor({ state: 'detached' });
+  const chapterUrl = `${documents}/users/${groupedAuth.uid}/series/${imported.seriesSlug}/chapters/chapter_0004_v0007`;
+  const savedChapter = await fetch(chapterUrl, { headers: { authorization: groupedAuth.authorization } });
+  assert.equal(savedChapter.status, 200);
+  assert.equal((await savedChapter.json()).fields.chapterNumber.integerValue, '4');
+  await chooseGroupedArchive();
+  await grouped.getByTestId('upload-submit-btn').click();
+  await grouped.getByText(/You already have this comic/).waitFor();
+  assert.equal(processedRequests, 1, 'a suspected duplicate is held before it sends files');
+  step('a raw Thai CBZ suggests editable grouping and protects an existing chapter from replacement');
 } catch (err) {
   console.error(err);
   console.error(serverLog.slice(-2000));

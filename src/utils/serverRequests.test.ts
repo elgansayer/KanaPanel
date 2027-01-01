@@ -213,6 +213,45 @@ test('a comic is read into the language of the reader', async () => {
   assert.equal('tag_confidence' in chapter || 'tag_suggestions' in chapter, false);
 });
 
+test('failed confirmed AI replacement preserves the original pages and chapter metadata', async () => {
+  const page = (grey: number) =>
+    sharp({ create: { width: 300, height: 400, channels: 3, background: { r: grey, g: grey, b: grey } } }).webp().toBuffer();
+  const original = await page(228);
+  const chapterId = 'chapter_0001_v0001';
+  const stored = await upload([
+    [`${chapterId}/page_001.webp`, original],
+    [`${chapterId}/data.json`, {
+      chapter_id: chapterId, chapter_number: 1, title: 'Original',
+      panels: [{ image_url: 'page_001.webp', page_number: 1, panel_index: 1 }],
+    }],
+  ], 'replacement');
+  assert.equal(stored.status, 200);
+  const fileAt = async (url: string) => {
+    const result = await fetch(site + url, { headers: signedIn('replacement') });
+    assert.equal(result.status, 200);
+    return Buffer.from(await result.arrayBuffer());
+  };
+  const baseline = await fileAt(stored.body.manifestUrl);
+  const before = await fileAt(stored.body.chapters[0].data_url);
+  const imageUrl = stored.body.chapters[0].panels[0].image_url;
+  assert.deepEqual(await fileAt(imageUrl), original);
+  const form = new FormData();
+  for (const [name, value] of Object.entries({
+    seriesSlug: 'my-comic', englishTitle: 'New title', chapterNumber: '1', volume: '1', replaceChapters: 'true',
+  })) form.set(name, value);
+  form.append('files', new Blob([new Uint8Array(await page(65))]), 'page.webp');
+  unreadable = 65;
+  try {
+    const response = await post('/api/upload/cloud-ocr', form, 'replacement');
+    assert.equal(response.status, 502, JSON.stringify(response.body));
+    assert.deepEqual(await fileAt(stored.body.manifestUrl), baseline);
+    assert.deepEqual(await fileAt(stored.body.chapters[0].data_url), before);
+    assert.deepEqual(await fileAt(imageUrl), original);
+  } finally {
+    unreadable = -1;
+  }
+});
+
 test('lines are translated together, each one only once, and never under another line', async () => {
   linesAsked = [];
   const ask = (lines: unknown, target = 'th') => post('/api/translate/lines', { lines, source: 'bn', target }, 'lines');
