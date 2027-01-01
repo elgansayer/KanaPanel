@@ -12,6 +12,7 @@ import {
   toAnki,
   toIslandPack,
   toIslandPacks,
+  toStudyIslandPacks,
   type IslandPack,
 } from './islandPack';
 
@@ -217,4 +218,33 @@ test('the synthetic interoperability exports still match their recorded bytes', 
   const actual = Object.entries(islandInteropExamples)
     .map(([file, content]) => `${createHash('sha256').update(content).digest('hex')}  ${file}`);
   assert.deepEqual(receipt.sort(), actual.sort());
+});
+
+test('v2 retains original spaces, saved readings, meaning, source and stable identity', () => {
+  const source = item({
+    lang: 'th',
+    kana: 'ท่า เรือ',
+    originalJp: ' ท่าเรือ！ ',
+    romaji: ' thāruea ',
+    translationLang: 'fr',
+    translation: ' l’embarcadère ',
+    seriesTitle: ' Récit ',
+    chapterTitle: ' Arrivée ',
+    sourcePanelId: 'KP-42-ท่าเรือ',
+  });
+  const [legacy] = toIslandPacks([source]);
+  const [study] = toStudyIslandPacks([source]);
+  const [line] = study.islands[0].items;
+  assert.equal(study.version, 2);
+  assert.equal(study.language, 'th');
+  assert.deepEqual(study.app, legacy.app);
+  assert.equal(study.islands[0].id, legacy.islands[0].id);
+  assert.equal(line.id, legacy.islands[0].items[0].id);
+  assert.equal(line.text, source.originalJp);
+  assert.equal(line.forms?.spaced.text, source.kana);
+  assert.deepEqual(line.forms?.latin, { tag: 'th-Latn', system: 'Romanization', text: source.romaji, latin: true });
+  assert.deepEqual(line.translation, { fr: source.translation });
+  assert.deepEqual(line.context, { work: source.seriesTitle, section: source.chapterTitle, location: 'panel KP-42-ท่าเรือ' });
+  assert.equal(line.origin, undefined);
+  assert.throws(() => toStudyIslandPacks([source, item({ originalJp: '' })]), /export could not be made/);
 });

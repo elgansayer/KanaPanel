@@ -8,7 +8,7 @@
 import type { LanguageIslandItem } from '../types/reader';
 import { makeFirestoreSafeId } from './gigaviewer';
 import { WIKTIONARY_LICENSE, wiktionaryEntryUrl } from './dictionary';
-import { ENGLISH, JAPANESE } from './languages';
+import { ENGLISH, inLatinLetters, JAPANESE } from './languages';
 import { t } from '../i18n/messages';
 
 export const KANAPANEL_APP = Object.freeze({ id: 'kanapanel', name: 'KanaPanel' });
@@ -57,9 +57,27 @@ export interface IslandPack {
   islands: PackIsland[];
 }
 
+interface StudyPackForm {
+  tag: string;
+  system: string;
+  text: string;
+  latin?: true;
+}
+
+interface StudyPackItem extends Omit<PackItem, 'kana' | 'romaji' | 'tokens'> {
+  text: string;
+  forms?: Record<string, StudyPackForm>;
+}
+
+export interface StudyIslandPack extends Omit<IslandPack, 'version' | 'islands'> {
+  version: 2;
+  islands: (Omit<PackIsland, 'items'> & { items: StudyPackItem[] })[];
+}
+
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
 const MAX_ISLANDS = 300;
 const MAX_ITEMS = 5000;
+const MAX_STUDY_PACK_BYTES = 24 * 1024 * 1024;
 /** Island for lines saved without a series. */
 export const SAVED_ISLAND = Object.freeze({ id: 'saved', name: 'Saved lines' });
 
@@ -68,10 +86,14 @@ export function seriesIslandId(seriesTitle: string): string {
   return seriesTitle.trim() ? makeFirestoreSafeId('series', seriesTitle) : SAVED_ISLAND.id;
 }
 
+function packItemId(item: LanguageIslandItem): string {
+  return ID.test(item.id) ? item.id : makeFirestoreSafeId(item.kind, item.kana);
+}
+
 function packItem(item: LanguageIslandItem): PackItem {
   // Built field by field so the file lists fields in the spec's order.
   const out = {
-    id: ID.test(item.id) ? item.id : makeFirestoreSafeId(item.kind, item.kana),
+    id: packItemId(item),
     kind: item.kind,
     kana: item.kana.trim(),
   } as PackItem;
@@ -98,15 +120,18 @@ function packItem(item: LanguageIslandItem): PackItem {
   return out;
 }
 
+function orderedIslandItems(items: LanguageIslandItem[]): LanguageIslandItem[] {
+  return [...items].filter((item) => item.kana.trim())
+    .sort((a, b) => a.savedAt - b.savedAt || a.id.localeCompare(b.id));
+}
+
 /**
  * One island per series, in the order the series were first saved; lines oldest first.
  * Lines without a series go to the "Saved lines" island. Throws if the pack would break the
  * spec's limits (300 islands, 5,000 lines per island). A pack has one language, so the items must too.
  */
 export function toIslandPack(items: LanguageIslandItem[], exportedAt?: string, language: string = JAPANESE): IslandPack {
-  const ordered = [...items]
-    .filter((item) => item.kana.trim())
-    .sort((a, b) => a.savedAt - b.savedAt || a.id.localeCompare(b.id));
+  const ordered = orderedIslandItems(items);
   const islands = new Map<string, PackIsland>();
   const seen = new Map<string, Set<string>>();
   for (const item of ordered) {
@@ -150,9 +175,59 @@ export function toIslandPacks(items: LanguageIslandItem[], exportedAt?: string):
   );
 }
 
+/** Optional v2 export for modern study readers. The original writing must be available. */
+export function toStudyIslandPacks(items: LanguageIslandItem[], exportedAt?: string): StudyIslandPack[] {
+  if (items.some((item) => !item.originalJp.trim() || !item.kana.trim())) {
+    throw new Error(t('The export could not be made.'));
+  }
+  const sourceKey = (language: string, island: string, id: string) => JSON.stringify([language, island, id]);
+  const sources = new Map<string, LanguageIslandItem>();
+  for (const item of orderedIslandItems(items)) {
+    const key = sourceKey(item.lang || JAPANESE, seriesIslandId(item.seriesTitle), packItemId(item));
+    if (!sources.has(key)) sources.set(key, item);
+  }
+  return toIslandPacks(items, exportedAt).map((pack) => ({
+    ...pack,
+    version: 2,
+    islands: pack.islands.map((island) => ({
+      ...island,
+      items: island.items.map(({ kana: _kana, romaji: _romaji, ...item }) => {
+        const source = sources.get(sourceKey(pack.language, island.id, item.id));
+        if (!source?.originalJp.trim()) throw new Error(t('The export could not be made.'));
+        const forms: Record<string, StudyPackForm> = {};
+        if (source.romaji.trim()) {
+          forms.latin = { tag: inLatinLetters(pack.language), system: 'Romanization', text: source.romaji, latin: true };
+        }
+        if (pack.language === JAPANESE || source.kana !== source.originalJp) {
+          forms[pack.language === JAPANESE ? 'kana' : 'spaced'] = {
+            tag: pack.language,
+            system: pack.language === JAPANESE ? 'Kana' : 'Word spacing',
+            text: source.kana,
+          };
+        }
+        const translation = source.translation.trim() ? { [source.translationLang || ENGLISH]: source.translation } : {};
+        const context = { ...item.context };
+        if (source.seriesTitle.trim()) context.work = source.seriesTitle;
+        if (source.chapterTitle.trim()) context.section = source.chapterTitle;
+        return {
+          ...item,
+          text: source.originalJp,
+          translation,
+          ...(Object.keys(context).length && { context }),
+          ...(Object.keys(forms).length && { forms }),
+        };
+      }),
+    })),
+  }));
+}
+
 /** The pack as a file: 2-space JSON, no byte order mark, ending with a newline. */
-export function stringifyIslandPack(pack: IslandPack): string {
-  return JSON.stringify(pack, null, 2) + '\n';
+export function stringifyIslandPack(pack: IslandPack | StudyIslandPack): string {
+  const content = JSON.stringify(pack, null, 2) + '\n';
+  if (pack.version === 2 && new TextEncoder().encode(content).length > MAX_STUDY_PACK_BYTES) {
+    throw new Error(t('The export could not be made.'));
+  }
+  return content;
 }
 
 // Anki text import, exactly as in the spec's "Anki export" section.
