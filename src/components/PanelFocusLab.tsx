@@ -11,6 +11,7 @@ import {
   ChevronRight,
   GalleryVertical,
   Hash,
+  Image as ImageIcon,
   ImageOff,
   Languages,
   Loader2,
@@ -1003,6 +1004,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     color: 'var(--reader-accent-fg)',
   };
   const cutLabel = panelWork === 'read-text' ? t('Read missing text') : t('Cut into panels');
+  const cropLabel = t('Show bubble image (this device only)');
   const nextEnds = !nextIsBubble && isLastPanel;
 
   const hasSource = (panel: PanelData) => Boolean(panel.source_page_url || panel.uncut_image_url || !panel.is_panel_cut);
@@ -1323,13 +1325,6 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
               onInspectWord={onInspectWord}
               onInspectSentence={onInspectSentence}
             />
-            <Switch
-              data-testid="panel-lab-bubble-crop-toggle"
-              checked={bubbleCropEnabled}
-              onChange={onBubbleCropEnabledChange}
-            >
-              {t('Show bubble image (this device only)')}
-            </Switch>
             {cropKey && bubbleBox && (
               <BubbleCropPreview
                 key={cropKey}
@@ -1415,6 +1410,18 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                   <Languages className="w-5 h-5" aria-hidden="true" />
                 </button>
               )}
+              <Switch
+                data-testid="panel-lab-bubble-crop-toggle"
+                aria-label={cropLabel}
+                title={cropLabel}
+                checked={bubbleCropEnabled}
+                indicator={false}
+                onChange={onBubbleCropEnabledChange}
+                className={iconButton}
+                style={bubbleCropEnabled ? accentStyle : plainStyle}
+              >
+                <ImageIcon className="w-5 h-5" aria-hidden="true" />
+              </Switch>
               <button
                 type="button"
                 data-testid="panel-lab-copy-btn"
