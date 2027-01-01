@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { assertFirebaseAccount, auth, getFirebaseAuthHeaders } from '../firebase';
 import { t } from '../i18n/messages';
-import { searchCatalogue } from '../utils/catalogue';
+import { searchCatalogue, searchOpenLibrary } from '../utils/catalogue';
 import type { ComicIdentificationMetadata } from '../utils/identification';
 import { resolveApiUrl } from '../utils/profileStorage';
 import { CatalogueCoverOption } from './CatalogueCoverOption';
@@ -72,7 +72,7 @@ export function IdentificationSearch({ details, onApply, cover, onApplyCover, pr
     return () => request.current?.abort();
   }, [initial, cover, uid]);
 
-  async function search(ai: boolean) {
+  async function search(provider: 'wikidata' | 'openLibrary' | 'ai') {
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
@@ -89,7 +89,7 @@ export function IdentificationSearch({ details, onApply, cover, onApplyCover, pr
     signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
     try {
       assertFirebaseAccount(uid, signal);
-      if (ai && cover) {
+      if (provider === 'ai' && cover) {
         if (!uid) return setStatus(t('Sign in to identify a cover.'));
         const headers = await getFirebaseAuthHeaders(uid, signal);
         const image = await sampleCover(cover);
@@ -106,7 +106,8 @@ export function IdentificationSearch({ details, onApply, cover, onApplyCover, pr
         setSuggestion(title);
         setStatus(title ? t('Check the title suggested by Gemini.') : t('No title found.'));
       } else {
-        const results = await searchCatalogue({ ...details, title: query.trim() }, signal);
+        const lookup = provider === 'openLibrary' ? searchOpenLibrary : searchCatalogue;
+        const results = await lookup({ ...details, title: query.trim() }, signal);
         if (signal.aborted) return;
         setMatches(results);
         setStatus(results.length ? t('Check the matches before choosing one.') : t('No matches found.'));
@@ -129,11 +130,14 @@ export function IdentificationSearch({ details, onApply, cover, onApplyCover, pr
       </label>
       <p id={id}>{t('Wikidata will receive only this title and can see your IP address. Other details are compared on your device.')}</p>
       <button type="button" className="button" aria-describedby={id} disabled={busy || !query.trim()}
-        onClick={() => search(false)}>{t('Send title to Wikidata and search')}</button>
+        onClick={() => search('wikidata')}>{t('Send title to Wikidata and search')}</button>
+      <p id={id + '-open'}>{t('Open Library will receive only this title and can see your IP address. Other details are compared on your device.')}</p>
+      <button type="button" className="button" aria-describedby={id + '-open'} disabled={busy || !query.trim()}
+        onClick={() => search('openLibrary')}>{t('Send title to Open Library and search')}</button>
       {cover && <>
         <p id={id + '-ai'}>{t('If you sign in, you can send one small cover image through KanaPanel to Google Gemini to read the title. The image may contain personal information. KanaPanel does not save this sample. This uses no credits.')}</p>
         <button type="button" className="button" aria-describedby={id + '-ai'} disabled={busy}
-          onClick={() => search(true)}>{t('Send cover to Gemini')}</button>
+          onClick={() => search('ai')}>{t('Send cover to Gemini')}</button>
       </>}
       <p role="status">{status}</p>
       {suggestion && <div>
@@ -149,6 +153,7 @@ export function IdentificationSearch({ details, onApply, cover, onApplyCover, pr
       {matches.length > 0 && <ol className="space-y-3">
         {matches.map(({ matchReasons, matchConfidence, coverFilename, ...metadata }, index) => (
           <li key={metadata.identifiers?.wikidata ?? index} className="break-words">
+            {metadata.identifiers?.openLibrary && !metadata.identifiers.wikidata && <p>{t('Source: Open Library')}</p>}
             <strong dir="auto">{metadata.title}</strong>
             <p dir="auto">{[metadata.author, metadata.publisher, metadata.publicationYear, metadata.language].filter(Boolean).join(' · ')}</p>
             <p dir="auto">{metadata.description}</p>

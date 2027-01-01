@@ -64,7 +64,7 @@ function retryAfter(response: Response): number {
   return Number.isFinite(parsed) ? Math.max(1000, parsed) : 30000;
 }
 
-export function createWikidataProvider(fetcher: typeof fetch = fetch, interval = 1000): Provider {
+function catalogueRequest(fetcher: typeof fetch, interval: number, endpoint: string) {
   let queue = Promise.resolve<unknown>(undefined);
   let nextRequest = 0;
 
@@ -74,8 +74,9 @@ export function createWikidataProvider(fetcher: typeof fetch = fetch, interval =
       const delay = nextRequest - Date.now();
       if (delay > REQUEST_TIMEOUT) throw new Error('Catalogue is temporarily busy');
       await wait(delay, signal);
-      const url = new URL(REQUEST_URL);
-      url.search = new URLSearchParams({ format: 'json', formatversion: '2', origin: '*', maxlag: '5', ...parameters }).toString();
+      signal.throwIfAborted();
+      const url = new URL(endpoint);
+      url.search = new URLSearchParams(parameters).toString();
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
       const abort = () => controller.abort(signal.reason);
@@ -83,7 +84,7 @@ export function createWikidataProvider(fetcher: typeof fetch = fetch, interval =
       nextRequest = Date.now() + interval;
       try {
         const response = await fetcher(url, {
-          headers: { 'Api-User-Agent': USER_AGENT },
+          headers: endpoint === REQUEST_URL ? { 'Api-User-Agent': USER_AGENT } : undefined,
           referrerPolicy: 'no-referrer',
           credentials: 'omit',
           cache: 'no-store',
@@ -107,6 +108,40 @@ export function createWikidataProvider(fetcher: typeof fetch = fetch, interval =
     queue = pending.catch(() => {});
     return pending;
   }
+
+  return request;
+}
+
+// https://openlibrary.org/developers/api — individual reader lookups only.
+// Browsers control User-Agent, so stay below the default one request per second.
+export function createOpenLibraryProvider(fetcher: typeof fetch = fetch): Provider {
+  const request = catalogueRequest(fetcher, 1100, 'https://openlibrary.org/search.json');
+  return { async search(title, signal) {
+    const { docs } = asRecord(await request({
+      title, fields: 'key,title,author_name,first_publish_year', limit: '12',
+    }, signal));
+    if (!Array.isArray(docs)) throw new Error('Invalid Open Library response');
+    const works = new Map<string, CatalogueRecord>();
+    for (const row of docs.slice(0, 12)) {
+      const { key, title, author_name, first_publish_year: year } = asRecord(row);
+      const id = typeof key === 'string' && /^(?:\/works\/)?(OL[1-9]\d{0,14}W)$/.exec(key)?.[1];
+      const name = metadataText(title);
+      if (!name || !id || works.has(id)) continue;
+      works.set(id, {
+        title: name, identifiers: { openLibrary: id },
+        author: Array.isArray(author_name) ? metadataText(author_name[0]) : undefined,
+        publicationYear: typeof year === 'number' && Number.isInteger(year) && year >= 1000 && year < 2200 ? year : undefined,
+      });
+    }
+    if (docs.length && !works.size) throw new Error('Invalid Open Library records');
+    return [...works.values()];
+  } };
+}
+
+export function createWikidataProvider(fetcher: typeof fetch = fetch, interval = 1000): Provider {
+  const send = catalogueRequest(fetcher, interval, REQUEST_URL);
+  const request = (parameters: Record<string, string>, signal: AbortSignal) =>
+    send({ format: 'json', formatversion: '2', origin: '*', maxlag: '5', ...parameters }, signal);
 
   return { async search(title, signal) {
     // Derive the search locale only from the text approved for sharing. Library metadata stays local.
@@ -250,3 +285,5 @@ export function createCatalogueSearch(providers: readonly Provider[]) {
 }
 
 export const searchCatalogue = createCatalogueSearch([createWikidataProvider()]);
+// Separate caches and queues prevent a miss or error from contacting another provider.
+export const searchOpenLibrary = createCatalogueSearch([createOpenLibraryProvider()]);
