@@ -6727,6 +6727,7 @@ export default function App() {
         onSpeakText={handleSpeak}
         onRetryTranslation={(t) => void fetchTranslation(t, true)}
         onSignIn={() => void handleGoogleSignIn()}
+        onOpenOptions={() => setOptionsOpen('text')}
         onChangeTranslationScale={(nextScale) =>
           setSettings((prev) => ({ ...prev, translationScale: nextScale }))
         }
