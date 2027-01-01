@@ -274,7 +274,7 @@ try {
   const removeEnglish = options.getByTestId('dictionary-remove-ja');
   await removeEnglish.press('Enter');
   await removeEnglish.waitFor({ state: 'detached' });
-  assert.equal(await options.getByRole('heading', { name: 'Downloaded dictionaries' })
+  assert.equal(await options.getByRole('heading', { name: 'On this device' })
     .evaluate((heading) => document.activeElement === heading), true);
   await options.getByTestId('dictionary-remove-localized/fr/ja').waitFor();
   const afterRemoval = await page.evaluate(async () => {
