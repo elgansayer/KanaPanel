@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import type { ReaderSettings } from '../types/reader';
 import { STORE_BUILD } from '../native/storeBuild';
-import { inLatinLetters, textDirection } from '../utils/languages';
+import { textDirection } from '../utils/languages';
 import { menuLanguageName } from '../i18n/languageNames';
 import { usePinch } from '../utils/usePinch';
 import {
@@ -26,13 +26,17 @@ import { useMakers } from '../utils/makers';
 import { makerLabel, usesKanaPanelVoices } from './MakerChoice';
 import { ReportTranslation } from './ReportTranslation';
 import { Sheet } from './Sheet';
+import { InspectionStudyGuide } from './InspectionStudyGuide';
 import { t } from '../i18n/messages';
+import type { StudyGuide } from '../utils/studyGuide';
 
-export interface InspectionTarget {
+export interface InspectionTarget extends StudyGuide {
   kind: 'word' | 'sentence';
   kana: string;
   originalJp: string;
   romaji: string;
+  /** Exact text to study, even if the translation suggests another way of writing the word. */
+  studyText: string;
   translation: string;
   /** Language of the word or sentence. */
   lang: string;
@@ -342,20 +346,13 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
             {target.originalJp}
           </p>
         )}
-        {showRomaji && target.romaji && (
-          <p
-            lang={inLatinLetters(target.lang)}
-            dir="ltr"
-            data-testid="inspect-romaji"
-            className="reader-dialogue font-semibold tracking-wide leading-snug"
-            style={{
-              color: 'var(--reader-text-muted)',
-              fontSize: `${romajiSize}px`,
-            }}
-          >
-            {target.romaji}
-          </p>
-        )}
+        <InspectionStudyGuide
+          key={JSON.stringify([target.kind, target.lang, target.translationLang, target.studyText, target.contextSentenceJp, makers])}
+          target={target}
+          showPronunciation={showRomaji}
+          size={romajiSize}
+          onSignIn={onSignIn}
+        />
       </div>
 
       <div>

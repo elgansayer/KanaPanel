@@ -1,11 +1,12 @@
 import { getFirebaseAuthHeaders } from '../firebase';
 import type { ChapterData, DialogueEntry } from '../types/reader';
-import { coalesceInFlight, wordCacheKey, type CachedWordTranslation } from './cacheKeys';
+import { coalesceInFlight, getLruMapEntry, setLruMapEntry, wordCacheKey, type CachedWordTranslation } from './cacheKeys';
 import { setCachedWordTranslation } from './clientCache';
 import { lineLanguage, needsTranslation, withTranslation } from './comicLine';
-import { MakerError, translateWith } from './makerClient';
+import { MakerError, studyGuideWith, translateWith } from './makerClient';
 import { loadMakers, modelPickId } from './makers';
 import { resolveApiUrl } from './profileStorage';
+import { cleanStudyGuide, MAX_STUDY_SENTENCE, MAX_STUDY_WORD, type StudyGuide, type StudyGuideRequest } from './studyGuide';
 import { MAX_LINES_TOGETHER, type TranslationRequest } from './wordTranslation';
 
 /** Translations from the maker the reader chose. If it fails, the text goes to nobody else. */
@@ -65,6 +66,30 @@ export function translateText(req: TranslationRequest): Promise<CachedWordTransl
     const made = maker === 'kanapanel' ? await wordFromServer(req) : await translateWith(maker, req);
     if (req.kind === 'word') setCachedWordTranslation(wordCacheKey(req.text, req.source, req.target), made);
     return made;
+  });
+}
+
+const studyGuides = new Map<string, StudyGuide>();
+const inFlightStudyGuides = new Map<string, Promise<StudyGuide>>();
+
+/** Study notes depend on the chosen maker and the full context, unlike the word translation cache. */
+export function fetchStudyGuide(req: StudyGuideRequest): Promise<StudyGuide> {
+  const makers = loadMakers();
+  const request = {
+    ...req,
+    text: req.text.trim(),
+    context: req.context?.trim().slice(0, MAX_STUDY_SENTENCE),
+    reading: req.reading?.trim().slice(0, MAX_STUDY_WORD),
+  };
+  const key = JSON.stringify([makers.translation, makers.translationService, makers.aiUrl, makers.picks[modelPickId(makers)]?.id, request]);
+  const known = getLruMapEntry(studyGuides, key);
+  if (known) return Promise.resolve(known);
+  return coalesceInFlight(inFlightStudyGuides, key, async () => {
+    const result = makers.translation === 'kanapanel'
+      ? cleanStudyGuide(await askServer<StudyGuide & { error?: string }>('/api/translate/study', request), req.kind)
+      : await studyGuideWith(makers.translation, request);
+    setLruMapEntry(studyGuides, key, result, 250);
+    return result;
   });
 }
 

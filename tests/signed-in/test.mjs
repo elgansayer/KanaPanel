@@ -66,6 +66,7 @@ fs.writeFileSync(
 // --- Pretend Gemini: finds the four frames and one bubble in the first, and "translates" lines ---
 const geminiKeys = [];
 const linesAsked = [];
+const studyAsked = [];
 const gemini = http.createServer(async (req, res) => {
   let body = '';
   for await (const chunk of req) body += chunk;
@@ -73,7 +74,12 @@ const gemini = http.createServer(async (req, res) => {
   const into = !body.includes('image/jpeg') && /into natural, concise (\w+)/.exec(body)?.[1];
   const box = ([x, y, w, h]) => [(y / H) * 1000, (x / W) * 1000, ((y + h) / H) * 1000, ((x + w) / W) * 1000].map(Math.round);
   if (into) linesAsked.push(JSON.parse(JSON.parse(body).input));
-  const text = JSON.stringify(into ? { translations: linesAsked.at(-1).map((line) => `${into}: ${line}`) } : {
+  const isStudy = body.includes('Give short language study details');
+  if (isStudy) studyAsked.push(JSON.parse(JSON.parse(body).input));
+  const study = studyAsked.at(-1)?.context
+    ? { pronunciation: 'neko', dictionaryForm: '猫', partOfSpeech: 'noun' }
+    : { pronunciation: 'il plø' };
+  const text = JSON.stringify(isStudy ? study : into ? { translations: linesAsked.at(-1).map((line) => `${into}: ${line}`) } : {
     reading_direction: 'rtl',
     panels: frames.map((f) => ({ box_2d: box(f) })),
     dialogues: [
@@ -233,6 +239,7 @@ try {
     ['POST', '/api/tts/speak'],
     ['POST', '/api/translate/word'],
     ['POST', '/api/translate/lines'],
+    ['POST', '/api/translate/study'],
     ['POST', '/api/translate/words/cache-lookup'],
     ['DELETE', '/api/uploads'],
   ];
@@ -310,7 +317,47 @@ try {
   assert.match(await phone.getByTestId('panel-lab-status').textContent(), /^Panel 1 of 8\. ねこ です。$/);
   assert.equal(await dialogueText(phone).locator('xpath=ancestor::*[@aria-live]').count(), 0, 'only the status is read out');
   assert.equal(await dialogueText(phone).getByRole('button', { name: 'ねこ', exact: true }).count(), 1, 'a word is named by itself');
+  await dialogueText(phone).getByRole('button', { name: 'ねこ', exact: true }).click();
+  await phone.getByTestId('inspect-romaji').getByText('neko', { exact: true }).waitFor();
+  assert.deepEqual(studyAsked, [], 'opening a word does not make a study request');
+  const studyRequest = phone.waitForRequest((request) => request.url().endsWith('/api/translate/study'));
+  await phone.getByTestId('inspect-study-guide').click();
+  const studyHeaders = await (await studyRequest).allHeaders();
+  await phone.getByTestId('inspect-dictionary-form').getByText('猫', { exact: true }).waitFor();
+  await phone.getByTestId('inspect-part-of-speech').getByText('noun', { exact: true }).waitFor();
+  assert.deepEqual(studyAsked, [{ text: '猫', context: '猫です。', reading: 'ねこ' }]);
+  await phone.getByTestId('inspection-window').getByRole('button', { name: 'Close', exact: true }).click();
+  const askStudy = (data) => phone.request.post(`${site}/api/translate/study`, { headers: { Authorization: studyHeaders.authorization }, data });
+  const sentenceGuide = await askStudy({ kind: 'sentence', text: 'Il pleut.', source: 'fr', target: 'fr' });
+  assert.equal(sentenceGuide.status(), 200);
+  assert.deepEqual(await sentenceGuide.json(), { pronunciation: 'il plø' });
+  assert.equal((await askStudy({ kind: 'word', text: 'x'.repeat(81), source: 'fr', target: 'en' })).status(), 400);
+  assert.equal(studyAsked.length, 2, 'overlong text is rejected before it goes to the language service');
+  step('study details use the word in context, and pronunciation also works in the comic’s own language');
   assert.equal(await lab(phone).getAttribute('data-full-screen'), 'true', 'reading fills the screen');
+  const displayOptions = phone.getByTestId('options-window');
+  const wordBoundaries = displayOptions.getByRole('group', { name: 'Word boundaries' });
+  const closeDisplay = () => displayOptions.getByRole('button', { name: 'Close', exact: true }).click();
+  await phone.getByTestId('panel-lab-display').click();
+  await wordBoundaries.getByRole('button', { name: 'Colour each word', exact: true }).click();
+  await closeDisplay();
+  const wordColours = await dialogueText(phone).getByRole('button').evaluateAll((words) =>
+    words.slice(0, 2).map((word) => getComputedStyle(word).color));
+  assert.equal(new Set(wordColours).size, 2, 'neighbouring words have different colours');
+  const settingsReaderId = await phone.evaluate(async () => (await import('/src/firebase.ts')).auth.currentUser.uid);
+  const settingsUrl = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${settingsReaderId}`;
+  let cloudWordBoundaries;
+  for (let i = 0; i < 30 && cloudWordBoundaries !== 'colour'; i++) {
+    const res = await fetch(settingsUrl, { headers: { Authorization: 'Bearer owner' } });
+    const { fields } = await res.json();
+    cloudWordBoundaries = fields?.settings?.mapValue?.fields?.wordBoundaries?.stringValue;
+    if (cloudWordBoundaries !== 'colour') await phone.waitForTimeout(200);
+  }
+  assert.equal(cloudWordBoundaries, 'colour', 'the account saves the word colour option');
+  await phone.getByTestId('panel-lab-display').click();
+  await wordBoundaries.getByRole('button', { name: 'Off', exact: true }).click();
+  await closeDisplay();
+  step('neighbouring words are coloured differently and the account saves the setting');
   await phone.waitForTimeout(300);
   await shot(phone, 'text');
   const withText = await box(phone, 'panel-lab-swipe-stage');
@@ -473,14 +520,6 @@ try {
     await counter(phone, `${i} / 8`);
   }
   await dialogueText(phone).filter({ hasText: 'ねこ' }).waitFor();
-  await phone.getByTestId('panel-lab-display').click();
-  await openPage(phone, 'text');
-  const colourEachWord = (tab) => tab.getByRole('button', { name: 'Colour each word', exact: true });
-  await colourEachWord(phone.getByTestId('options-window')).click();
-  await phone.getByTestId('options-window').getByRole('button', { name: 'Close' }).click();
-  const wordColours = await dialogueText(phone).getByRole('button').evaluateAll((words) =>
-    words.slice(0, 2).map((word) => getComputedStyle(word).color));
-  assert.equal(new Set(wordColours).size, 2, 'neighbouring words have different colours');
   await phone.getByTestId('panel-lab-menu-btn').tap();
   await phone.getByTestId('panel-lab-bookmark-btn').filter({ hasText: 'Add to favourites' }).tap();
   await phone.waitForTimeout(4500);
@@ -498,9 +537,6 @@ try {
   for (const id of ['panel-zoom-to-bubble', 'panel-keep-controls']) {
     assert.equal(await desktop.getByTestId(id).getAttribute('aria-checked'), 'true', id);
   }
-  await desktop.getByTestId('options-back').click();
-  await desktop.getByTestId('options-text').click();
-  assert.equal(await colourEachWord(desktop).getAttribute('aria-pressed'), 'true', 'the account syncs the word colours');
   await desktop.getByTestId('options-back').click();
   await desktop.getByTestId('panel-lab-menu-btn').click();
   await shot(desktop, 'second-device-menu');

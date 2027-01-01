@@ -262,4 +262,5 @@ test('unread Japanese kanji have tap targets without mislabelled pronunciation',
   assert.equal(large(entry, 'own', true).tappable, true);
   assert.equal(linePronunciation(entry), '');
   assert.equal(lineWords(entry)[0].romaji, '');
+  assert.deepEqual(tappable(line('ja', '本を読みました。')), ['本', 'を', '読みました']);
 });

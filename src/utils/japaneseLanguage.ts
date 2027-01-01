@@ -505,6 +505,13 @@ export function normalizeSpacedKanaTokens(rawItems: RawMergeToken[]): RawMergeTo
         continue;
       }
 
+      // The browser dictionary can split the polite ending ました into ま + した.
+      if (prev.kana === 'ま' && /^(す|した|せん|しょう)$/.test(cur.kana)) {
+        nextList[nextList.length - 1] = mergeTwoTokens(prev, cur);
+        mergedAny = true;
+        continue;
+      }
+
       // 3d. Verb 出る/する stems (で + た -> でた, し + て -> して) when NOT acting as case particle after a noun
       if (
         (prev.kana === 'で' || prev.kana === 'し') &&
