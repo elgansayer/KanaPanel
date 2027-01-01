@@ -32,6 +32,7 @@ import { resolveMediaUrl } from '../native/devicePaths';
 import { STORE_BUILD } from '../native/storeBuild';
 import { lineLanguage, lineSyncTokens, lineText, lineToSave, pageSide, type LineWord } from '../utils/comicLine';
 import type { ConversionProgress } from '../utils/conversionClient';
+import { pagePreloadConfig } from '../utils/pagePreload';
 import { bubbleZoom, fitPanel, MAX_PINCH_ZOOM, type Size } from '../utils/panelFit';
 import type { ComicFit } from '../utils/comicPreferences';
 import { usePinch } from '../utils/usePinch';
@@ -567,13 +568,38 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   }, [navMode]);
 
   // Have the next panels ready before the reader gets to them.
+  const preloadConfig = useMemo(() => pagePreloadConfig(), []);
   useEffect(() => {
+    if (preloadConfig) {
+      const urls: string[] = [];
+      for (let step = 1; step <= preloadConfig.depth; step += 1) {
+        const before = panels[activeIndex - step];
+        const after = panels[activeIndex + step];
+        if (before) urls.push(resolveMediaUrl(before.image_url));
+        if (after) urls.push(resolveMediaUrl(after.image_url));
+      }
+      const preloaded = urls.map((url) => {
+        const img = new Image();
+        img.referrerPolicy = 'no-referrer';
+        img.decoding = 'async';
+        img.src = url;
+        return img;
+      });
+      return () => {
+        if (!preloadConfig.cancel) return;
+        for (const img of preloaded) {
+          img.onload = null;
+          img.onerror = null;
+          img.src = '';
+        }
+      };
+    }
     for (const panel of panels.slice(activeIndex + 1, activeIndex + 3)) {
       const img = new Image();
       img.referrerPolicy = 'no-referrer';
       img.src = resolveMediaUrl(panel.image_url);
     }
-  }, [activeIndex, panels]);
+  }, [activeIndex, panels, preloadConfig]);
 
   const safeIndex = Math.max(0, Math.min(Math.max(0, totalPanels - 1), activeIndex));
   const activePanel: PanelData | undefined = panels[safeIndex];
