@@ -330,6 +330,12 @@ const CHAPTER_SYNC_INTERVAL_MS = 60_000;
 
 const prefetchedImageUrls = new Set<string>();
 
+function visibleStreamPanelId(): string | undefined {
+  return Array.from(document.querySelectorAll<HTMLElement>('article[data-panel-id]')).find(
+    (panel) => panel.getBoundingClientRect().bottom > window.innerHeight / 3
+  )?.dataset.panelId;
+}
+
 function prefetchChapterImages(chapter: ChapterData, limit = 2): void {
   if (typeof window === 'undefined') return;
   const panels = chapter.panels || [];
@@ -931,6 +937,10 @@ export default function App() {
   // The place from another device may arrive seconds after the comic opened. If the reader is already
   // touching the comic, it must not move away under their fingers, so the place is only offered.
   const touchedComicRef = useRef('');
+  const usedStreamRef = useRef(false);
+  useEffect(() => {
+    usedStreamRef.current = false;
+  }, [activeView, activeSeriesSlug, currentChapterId, comicViewMode]);
   const localProgressRef = useRef(localProgressMap);
   localProgressRef.current = localProgressMap;
   const offeredPlaceRef = useRef('');
@@ -2668,9 +2678,8 @@ export default function App() {
       timer = window.setTimeout(() => {
         timer = null;
         const currentRead = progressBySeries[slug]?.readChapters ?? [];
-        const shown = Array.from(document.querySelectorAll<HTMLElement>('article[data-panel-id]')).findIndex(
-          (el) => el.getBoundingClientRect().bottom > window.innerHeight / 3
-        );
+        const panelId = visibleStreamPanelId();
+        const shown = chapterData.panels.findIndex((panel) => panel.panel_id === panelId);
         persistProgressRecord(
           slug,
           {
@@ -5282,7 +5291,17 @@ export default function App() {
                   original={chapterOriginal}
                   panelLab={comicViewMode === 'panel-lab'}
                   onPanelLab={(on) => {
-                    if (on) count('feature used', { feature: 'panel-lab' });
+                    if (on) {
+                      count('feature used', { feature: 'panel-lab' });
+                      // Switching immediately after opening still uses the saved position.
+                      if (
+                        comicViewMode === 'stream' && usedStreamRef.current &&
+                        chapterDataSlug === activeSeriesSlug && chapterData?.chapter_id === currentChapterId
+                      ) {
+                        const panelId = visibleStreamPanelId();
+                        if (panelId) setLabJump({ panelId });
+                      }
+                    }
                     const next: ReaderViewMode = on ? 'panel-lab' : 'stream';
                     usualViewModeRef.current = next;
                     setReaderViewMode(next);
@@ -5539,7 +5558,11 @@ export default function App() {
                   }}
                 />
               ) : chapterData ? (
-                <PanelStream settings={readerSettings} onChange={changeReaderSettings}>
+                <PanelStream
+                  settings={readerSettings}
+                  onChange={changeReaderSettings}
+                  onInteraction={() => { usedStreamRef.current = true; }}
+                >
                   {(() => {
                     const renderPanel = (panel: PanelData, panelNumber: number) => (
                       <PanelStreamItem
