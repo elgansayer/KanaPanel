@@ -76,16 +76,22 @@ const gemini = http.createServer(async (req, res) => {
   if (into) linesAsked.push(JSON.parse(JSON.parse(body).input));
   const isStudy = body.includes('Give short language study details');
   if (isStudy) studyAsked.push(JSON.parse(JSON.parse(body).input));
+  const isJapaneseWord = body.includes('Japanese-to-English manga dictionary');
   const study = studyAsked.at(-1)?.context
     ? { pronunciation: 'neko', dictionaryForm: '猫', partOfSpeech: 'noun' }
     : { pronunciation: 'il plø' };
-  const text = JSON.stringify(isStudy ? study : into ? { translations: linesAsked.at(-1).map((line) => `${into}: ${line}`) } : {
+  const ocr = {
     reading_direction: 'rtl',
     panels: frames.map((f) => ({ box_2d: box(f) })),
     dialogues: [
       { speaker_id: 'A', language: 'ja', text: '猫です。', reading: 'ねこ です。', romanization: 'neko desu', translation: 'It is a cat.', box_2d: [80, 780, 140, 860] },
     ],
-  });
+  };
+  const text = JSON.stringify(
+    isStudy ? study :
+      into ? { translations: linesAsked.at(-1).map((line) => `${into}: ${line}`) } :
+        isJapaneseWord ? { translation: 'cat', kanji: '猫' } : ocr
+  );
   setTimeout(() => {
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({ id: 'test', status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'text', text }] }] }));
