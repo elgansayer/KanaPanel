@@ -33,6 +33,7 @@ import { STORE_BUILD } from '../native/storeBuild';
 import { lineLanguage, lineSyncTokens, lineText, lineToSave, pageSide, type LineWord } from '../utils/comicLine';
 import type { ConversionProgress } from '../utils/conversionClient';
 import { bubbleZoom, fitPanel, MAX_PINCH_ZOOM, type Size } from '../utils/panelFit';
+import type { ComicFit } from '../utils/comicPreferences';
 import { usePinch } from '../utils/usePinch';
 import { isReadersLanguage, JAPANESE, textDirection } from '../utils/languages';
 import { ComicLine } from './ComicLine';
@@ -97,6 +98,10 @@ interface PanelFocusLabProps {
   hasNextChapter: boolean;
   onPrevChapter: () => void;
   onNextChapter: () => void;
+  /** The comic's remembered fit, used as the starting zoom for panels without their own zoom. */
+  rememberedFit?: ComicFit;
+  /** Reports the active panel's effective fit, so Remember saves what is shown. */
+  onFitChange?: (fit: ComicFit) => void;
 }
 
 /** Phones, upright or sideways: there is no room to spare for bars. */
@@ -450,6 +455,8 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   hasNextChapter,
   onPrevChapter,
   onNextChapter,
+  rememberedFit = 'whole',
+  onFitChange,
 }) => {
   const panels = chapter.panels;
   const totalPanels = panels.length;
@@ -574,8 +581,14 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
       ? activeDialogues[selectedDialogueIndex]
       : null;
 
-  const zoomOf = (panel: PanelData): PanelZoom => (zoomed?.panelId === panel.panel_id ? zoomed.zoom : null);
+  const zoomOf = (panel: PanelData): PanelZoom =>
+    zoomed?.panelId === panel.panel_id ? zoomed.zoom : rememberedFit === 'fill' ? 'fill' : null;
   const isZoomed = activePanel ? zoomOf(activePanel) !== null : false;
+  useEffect(() => {
+    if (!activePanel) return;
+    onFitChange?.(zoomOf(activePanel) === null ? 'whole' : 'fill');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePanel?.panel_id, zoomed, rememberedFit, onFitChange]);
 
   const panelWork = useMemo(() => pendingPanelWork(panels, isSignedIn), [panels, isSignedIn]);
   // +1 when swiping left opens the next panel, -1 when swiping right does (Japanese page order).
@@ -839,7 +852,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
     tapTimerRef.current = null;
     if (isSecondTap) {
-      setZoomed(zoomOf(panel) === null ? { panelId: panel.panel_id, zoom: 'fill' } : null);
+      setZoomed({ panelId: panel.panel_id, zoom: zoomOf(panel) === null ? 'fill' : null });
       return;
     }
     tapTimerRef.current = window.setTimeout(() => {
@@ -1026,7 +1039,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                   zoomToBubble={settings.panelZoomToBubble}
                   room={room}
                   zoom={zoomOf(activePanel)}
-                  onZoom={(zoom) => setZoomed(zoom === null ? null : { panelId: activePanel.panel_id, zoom })}
+                  onZoom={(zoom) => setZoomed({ panelId: activePanel.panel_id, zoom })}
                   onPinchEnd={startReading}
                   onSelectBubble={(dIdx, e) => handleArtTap(e, activePanel, () => openText(dIdx))}
                   drawingBubble={drawingBubble}
@@ -1063,7 +1076,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                     zoomToBubble={settings.panelZoomToBubble}
                     room={room}
                     zoom={zoomOf(panel)}
-                    onZoom={(zoom) => setZoomed(zoom === null ? null : { panelId: panel.panel_id, zoom })}
+                    onZoom={(zoom) => setZoomed({ panelId: panel.panel_id, zoom })}
                     onPinchEnd={startReading}
                     onSelectBubble={(dIdx, e) =>
                       handleArtTap(e, panel, () => {
