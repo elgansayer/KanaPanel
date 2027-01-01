@@ -138,8 +138,13 @@ async function pictures(size) {
   await id(page, 'island-list').waitFor();
   await take(page, 'saved', 'Keep the words you want to learn');
   await shown(page.getByRole('button', { name: 'My comics' })).click();
-  await page.getByText('The Cat on a Rainy Day').last().waitFor();
   await page.evaluate(() => scrollTo(0, 0));
+  await id(page, 'comic-rainy-day-cat').evaluate((card) => {
+    const nav = document.querySelector('nav[aria-label="Mobile navigation"]');
+    const bottom = nav?.getBoundingClientRect().top || innerHeight;
+    const hidden = card.getBoundingClientRect().bottom - bottom;
+    window.scrollBy({ top: Math.max(0, hidden + 12), behavior: 'instant' });
+  });
   await take(page, 'comics', 'Bring your own comics and read them offline');
   await openComicFilters(page);
   const picker = id(page, 'comic-language-picker');

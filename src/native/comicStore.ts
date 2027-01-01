@@ -260,6 +260,7 @@ export async function saveImportedChaptersWith(
   const manifestPath = folder + '/manifest.json';
   const backupManifest = stage + '/previous-manifest.json';
   const release = registerActiveImport(files, stage);
+  let swapping = false;
   try {
     const destinations = new Set<string>();
     for (const [index, entry] of imports.entries()) {
@@ -291,6 +292,7 @@ export async function saveImportedChaptersWith(
     })));
     signal?.throwIfAborted();
     await writeImportJournal(files, stage, { hadManifest, chapters: swaps });
+    swapping = true;
     for (const [index, { id, hadOriginal }] of swaps.entries()) {
       const destination = folder + '/' + id;
       if (hadOriginal) await files.move(destination, stage + '/previous-' + index);
@@ -307,7 +309,9 @@ export async function saveImportedChaptersWith(
     };
   } catch (error) {
     try {
-      await recoverImportStage(files, folder, stage);
+      if (swapping) await recoverImportStage(files, folder, stage);
+      // Before swapping the temporary pages are the only files that can exist here.
+      else if (await files.exists(stage)) await files.removeFolder(stage);
     } catch (restoreError) {
       // A restart will retry recovery. Keep the journal and any original files until then.
       console.error('Could not restore an interrupted comic replacement:', restoreError);
