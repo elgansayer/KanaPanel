@@ -1,6 +1,6 @@
 import React, { useId, useState } from 'react';
 import type { SeriesEntry } from '../types/reader';
-import { cleanTags, COMIC_TAGS, customTag, tagLabel } from '../utils/comicTags';
+import { cleanTags, COMIC_TAGS, customTag, editTagCorrections, tagLabel } from '../utils/comicTags';
 import { t } from '../i18n/messages';
 import { Sheet } from './Sheet';
 
@@ -22,7 +22,8 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
   const [position, setPosition] = useState(String(series.collection_order || ''));
   const [tags, setTags] = useState(() => cleanTags(series.tags));
   const [newTag, setNewTag] = useState('');
-  const suggestions = cleanTags(series.tag_suggestions).filter((code) => !series.tags?.includes(code));
+  const suggestions = cleanTags(series.tag_suggestions).filter((code) =>
+    !series.tags?.includes(code) && !series.removed_tags?.includes(code));
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const input = 'block mt-1 w-full min-w-0 min-h-12 rounded-xl border-2 px-3 py-2 bg-[var(--reader-surface)] font-normal';
@@ -42,8 +43,7 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
         collection: collection.trim(),
         collection_order: collection.trim() ? Number(position) : 0,
         tags,
-        removed_tags: cleanTags([...(series.removed_tags ?? []), ...(series.tags ?? [])]
-          .filter((code) => !tags.includes(code))),
+        removed_tags: editTagCorrections(series, tags),
         tag_suggestions: [],
       });
       onClose();
@@ -114,7 +114,9 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
           )}
           <fieldset className="min-w-0">
             <legend className="mb-2">{t('Tags')}</legend>
-            {tagOptions([...new Set([...COMIC_TAGS, ...tags])].filter((code) => !suggestions.includes(code)))}
+            {tagOptions([...new Set([
+              ...COMIC_TAGS, ...tags, ...cleanTags(series.removed_tags).filter((code) => code.startsWith('language:')),
+            ])].filter((code) => !suggestions.includes(code)))}
             <label className="block mt-3">
               {t('Add a custom tag')}
               <span className="flex gap-2">

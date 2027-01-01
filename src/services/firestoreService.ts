@@ -58,7 +58,7 @@ import {
   sanitizeSettings,
 } from '../utils/readerState';
 import { savedLanguage, UNKNOWN_LANGUAGE } from '../utils/languages';
-import { cleanTags, restoreUserTagFields, serializeUserTagFields } from '../utils/comicTags';
+import { cleanTags, publicTagCodes, restoreUserTagFields, serializeUserTagFields } from '../utils/comicTags';
 import { buildCommunitySeriesId } from '../utils/pdfUploadHelper';
 import { buildCommunityReportId } from '../utils/moderationHelper';
 
@@ -158,17 +158,17 @@ function mapProgressDoc(d: QueryDocumentSnapshot<DocumentData> | { id: string; d
 function comicDetails(data: DocumentData, includeCustomTags = true) {
   const privateTags = restoreUserTagFields(data);
   return {
-    tags: data.tags && (includeCustomTags ? privateTags.tags : cleanTags(data.tags)),
+    tags: data.tags && (includeCustomTags ? privateTags.tags : publicTagCodes(data.tags)),
     description: typeof data.description === 'string' ? data.description : undefined,
     collection: typeof data.collection === 'string' ? data.collection : undefined,
     collection_order: typeof data.collectionOrder === 'number' ? data.collectionOrder : undefined,
-    removed_tags: includeCustomTags ? privateTags.removed_tags : cleanTags(data.tagCorrections),
+    ...(includeCustomTags && { removed_tags: privateTags.removed_tags }),
   };
 }
 
 function listingFields(series: SeriesEntry, includeCustomTags = true) {
   return {
-    ...(includeCustomTags ? serializeUserTagFields(series.tags, series.removed_tags) : { tags: cleanTags(series.tags).filter((tag) => !tag.startsWith('custom:') && !tag.startsWith('language:')) }),
+    ...(includeCustomTags ? serializeUserTagFields(series.tags, series.removed_tags) : { tags: publicTagCodes(series.tags) }),
     description: series.description?.trim() ?? '',
     collection: series.collection?.trim() ?? '',
     collectionOrder: series.collection_order ?? null,
@@ -176,7 +176,7 @@ function listingFields(series: SeriesEntry, includeCustomTags = true) {
 }
 
 /** A submission and its public copy must change together, even when only one was loaded in the gallery. */
-export async function editComicDetails(uid: string, series: SeriesEntry) {
+export async function editComicDetails(uid: string, series: SeriesEntry, syncPublic = true) {
   const slug = series.account_slug ?? series.series_slug;
   const publicId = series.is_community ? series.series_slug : buildCommunitySeriesId(uid, slug);
   const privateRef = doc(db, 'users', uid, 'series', slug);
@@ -191,10 +191,10 @@ export async function editComicDetails(uid: string, series: SeriesEntry) {
     updatedAt: serverTimestamp(),
   };
   await runTransaction(db, async (transaction) => {
-    const [personal, shared] = await Promise.all([transaction.get(privateRef), transaction.get(publicRef)]);
-    const hasShare = shared.exists() && shared.data().ownerId === uid && shared.data().seriesSlug === slug;
+    const [personal, shared] = await Promise.all([transaction.get(privateRef), syncPublic ? transaction.get(publicRef) : null]);
+    const hasShare = shared?.exists() && shared.data().ownerId === uid && shared.data().seriesSlug === slug;
     if (series.is_community ? !hasShare : !personal.exists()) throw new Error('Missing submission');
-    if (personal.exists()) transaction.update(privateRef, { ...fields, tagSuggestions: cleanTags(series.tag_suggestions).filter((tag) => !tag.startsWith('custom:') && !tag.startsWith('language:')) });
+    if (personal.exists()) transaction.update(privateRef, { ...fields, tagSuggestions: publicTagCodes(series.tag_suggestions) });
     if (hasShare) transaction.update(publicRef, {
       ...listingFields(series, false),
       englishTitle: series.english_title,
@@ -1136,8 +1136,8 @@ export async function publishUserSeriesAndChaptersAtomic(
                 originalAuthor: cleanAuthor,
                 sourcePublisher: cleanPublisher,
                 sourceAttribution: cleanAttribution,
-                ...listingFields(series),
-                tagSuggestions: cleanTags(series.tag_suggestions).filter((tag) => !tag.startsWith('custom:') && !tag.startsWith('language:')),
+                ...(series.tags && listingFields(series)),
+                ...(series.tag_suggestions && { tagSuggestions: publicTagCodes(series.tag_suggestions) }),
                 // Pages that were not read say nothing about the comic's language
                 ...(series.language && series.language !== UNKNOWN_LANGUAGE && { language: series.language }),
                 updatedAt: serverTimestamp(),
@@ -1160,7 +1160,7 @@ export async function publishUserSeriesAndChaptersAtomic(
                 originalAuthor: cleanAuthor,
                 sourcePublisher: cleanPublisher,
                 sourceAttribution: cleanAttribution,
-                tagSuggestions: cleanTags(series.tag_suggestions).filter((tag) => !tag.startsWith('custom:') && !tag.startsWith('language:')),
+                tagSuggestions: publicTagCodes(series.tag_suggestions),
                 ...(series.language && { language: series.language }),
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp(),
@@ -1484,7 +1484,7 @@ export async function publishCommunitySeriesAndChaptersAtomic(
             originalAuthor: cleanAuthor,
             sourcePublisher: cleanPublisher,
             sourceAttribution: cleanAttribution,
-            ...listingFields(series, false),
+            ...(series.tags && listingFields(series, false)),
             // Pages that were not read say nothing about the comic's language
             ...(series.language && series.language !== UNKNOWN_LANGUAGE && { language: series.language }),
             manifestUrl: safeUrl(series.manifest_url, 500),
@@ -1598,6 +1598,9 @@ export async function publishCommunitySeriesAndChaptersAtomic(
 
   return {
     ...series,
+    tags: publicTagCodes(series.tags),
+    removed_tags: undefined,
+    tag_suggestions: undefined,
     series_slug: communityId,
     account_slug: series.series_slug,
     chapter_count: nextCount,

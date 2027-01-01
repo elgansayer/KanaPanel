@@ -1268,8 +1268,6 @@ async function convertSingleChapterCloud(params: {
     is_live_scraped: false,
     cloud_converted: true,
     panel_split_mode: anyAiSplit ? 'ai' : 'gutter',
-    tag_suggestions: chapterTagSuggestions(ocrByPage.values()),
-    tag_confidence: chapterTagConfidence(ocrByPage.values()),
     updated_at: Date.now(),
     panels: cleanPanels,
   };
@@ -1278,7 +1276,11 @@ async function convertSingleChapterCloud(params: {
   fs.writeFileSync(cachePath, JSON.stringify(chapterResult, null, 2), 'utf-8');
   invalidateScrapedStatusCache(seriesSlug);
   return {
-    chapter: chapterResult,
+    chapter: {
+      ...chapterResult,
+      tag_suggestions: chapterTagSuggestions(ocrByPage.values()),
+      tag_confidence: chapterTagConfidence(ocrByPage.values()),
+    },
     failedPages: pageEntries.filter((entry) => !ocrByPage.has(entry.pageNumber)).map((entry) => entry.imageUrl),
   };
 }

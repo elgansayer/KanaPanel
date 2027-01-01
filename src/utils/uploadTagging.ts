@@ -1,5 +1,5 @@
-import type { ChapterData, DialogueEntry, SeriesEntry } from '../types/reader';
-import { inferTags, uploadHints } from './comicTags';
+import type { ChapterData, SeriesEntry } from '../types/reader';
+import { computeUploadTagging, inferTags, uploadHints } from './comicTags';
 
 export interface PreparedUploadTagging {
   hints: ReturnType<typeof uploadHints>;
@@ -10,7 +10,13 @@ export type UploadTagChapter = Pick<ChapterData, 'chapter_id' | 'chapter_number'
   panels: Array<{
     panel_id: string;
     image_url: string;
-    dialogues: Array<Pick<DialogueEntry, 'original_jp' | 'lang'>>;
+    dialogues: Array<{
+      original_jp: string;
+      lang?: string;
+      vertical?: boolean;
+      hasRomanisation?: boolean;
+      hasTranslation?: boolean;
+    }>;
   }>;
 };
 
@@ -21,7 +27,7 @@ export interface UploadTagRequest {
 
 export type UploadTagResponse = PreparedUploadTagging;
 
-const WORKER_TIMEOUT_MS = 15_000;
+const WORKER_TIMEOUT_MS = 3_000;
 const MAX_TAG_CHAPTERS = 80;
 const MAX_TAG_PANELS = 2_400;
 const MAX_TAG_LINES = 6_000;
@@ -45,24 +51,21 @@ function minimalInput(series: SeriesEntry, chapters: readonly ChapterData[]): Up
           linesLeft -= 1;
           const original_jp = (line.original_jp ?? '').slice(0, Math.max(0, textLeft));
           textLeft -= original_jp.length;
-          return { original_jp, lang: line.lang };
+          return {
+            original_jp,
+            lang: line.lang,
+            ...(line.vertical && { vertical: true }),
+            ...((line.romaji?.trim() || line.tokens?.some((token) => token.romaji?.trim())) && { hasRomanisation: true }),
+            ...((line.translation_en?.trim() || Object.values(line.translations ?? {}).some((text) => text.trim())) && { hasTranslation: true }),
+          };
         });
         return {
-        panel_id: panel.panel_id || String(panelIndex),
-        image_url: '',
-        dialogues,
+          panel_id: panel.panel_id || String(panelIndex),
+          image_url: '',
+          dialogues,
         };
       }),
     })),
-  };
-}
-
-function synchronousTagging(input: UploadTagRequest): UploadTagResponse {
-  const series = input.series as SeriesEntry;
-  const chapters = input.chapters as ChapterData[];
-  return {
-    hints: uploadHints(series.english_title, chapters.flatMap((chapter) => chapter.panels)),
-    inferred: inferTags(series, chapters),
   };
 }
 
@@ -70,7 +73,7 @@ function synchronousTagging(input: UploadTagRequest): UploadTagResponse {
 export function backgroundUploadTagging(series: SeriesEntry, chapters: readonly ChapterData[]): Promise<PreparedUploadTagging> {
   const input = minimalInput(series, chapters);
   return new Promise((resolve) => {
-    const fallback = () => resolve(synchronousTagging(input));
+    const fallback = () => resolve(computeUploadTagging(input.series, input.chapters.map((chapter) => ({ ...chapter, panels: [] }))));
     if (typeof Worker === 'undefined') {
       setTimeout(fallback, 0);
       return;
@@ -84,7 +87,8 @@ export function backgroundUploadTagging(series: SeriesEntry, chapters: readonly 
       finished = true;
       clearTimeout(timeout);
       worker?.terminate();
-      resolve(result ?? synchronousTagging(input));
+      if (result) resolve(result);
+      else fallback();
     };
     try {
       worker = new Worker(new URL('./uploadTagWorker.ts', import.meta.url), { type: 'module' });

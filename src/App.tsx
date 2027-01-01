@@ -167,7 +167,7 @@ import {
   type SavedComic,
 } from './native/comicStore';
 import { ProgressQueue } from './utils/progressQueue';
-import { autoUploadTags, cleanTags, inferTags, mergeAutoTags, uploadLanguageTags, uploadHints } from './utils/comicTags';
+import { cleanTags, inferTags, mergeAutoTags, uploadHints } from './utils/comicTags';
 import { backgroundUploadTagging, type PreparedUploadTagging } from './utils/uploadTagging';
 import { comicName, GALLERY_COMICS, onlineGallery, seriesLanguage } from './utils/gallery';
 import { DEVICE_PREFIX, isInApp, resolveMediaUrl } from './native/devicePaths';
@@ -501,23 +501,16 @@ function withComicDetails(
 ): SeriesEntry {
   const hints = prepared?.hints ?? uploadHints(series.english_title, chapters.flatMap((chapter) => chapter.panels));
   const inferred = prepared?.inferred ?? inferTags(series, chapters);
-  const removed_tags = cleanTags(saved?.removed_tags);
+  const removed_tags = cleanTags(saved?.removed_tags ?? series.removed_tags);
   const detectedLanguage = hints.language ?? (series.language !== UNKNOWN_LANGUAGE ? series.language : undefined);
-  const languageTags = uploadLanguageTags(detectedLanguage);
-  const tag_suggestions = cleanTags([
-    ...(saved?.tag_suggestions ?? []), ...(series.tag_suggestions ?? []),
-    ...chapters.flatMap((chapter) => chapter.tag_suggestions ?? []), ...inferred.suggestions, ...languageTags,
-  ]);
-  if (hints.language) series = { ...series, language: hints.language };
+  const existingTags = saved?.tags ?? series.tags;
+  const inferApplied = chapters.length > 0 || Boolean(prepared) || (!saved && series.source_type === 'uploaded');
+  const tags = mergeAutoTags(existingTags, inferApplied ? inferred.applied : [], removed_tags);
+  const tag_suggestions = cleanTags([...(saved?.tag_suggestions ?? series.tag_suggestions ?? []), ...inferred.suggestions])
+    .filter((tag) => !tags.includes(tag) && !removed_tags.includes(tag));
+  if (detectedLanguage) series = { ...series, language: detectedLanguage };
   else if (series.language === 'und' && saved?.language) series = { ...series, language: saved.language };
-  if (!saved?.tags) return {
-    ...series,
-    tags: !saved && series.source_type === 'uploaded'
-      ? autoUploadTags([...cleanTags(series.tags), ...inferred.applied.filter((tag) => !removed_tags.includes(tag))], inferred.applied, detectedLanguage)
-      : cleanTags(series.tags),
-    tag_suggestions,
-    removed_tags,
-  };
+  if (!saved) return { ...series, tags, tag_suggestions, removed_tags };
   return {
     ...series,
     english_title: saved.english_title,
@@ -528,7 +521,7 @@ function withComicDetails(
     description: saved.description,
     collection: saved.collection,
     collection_order: saved.collection_order,
-    tags: mergeAutoTags(saved.tags, inferred.applied, removed_tags),
+    tags,
     tag_suggestions,
     removed_tags,
   };
@@ -1028,7 +1021,15 @@ export default function App() {
       const privateCopy = s.created_by_uid === activeProfileId
         ? cloudSeries.find((entry) => entry.series_slug === s.account_slug)
         : undefined;
-      map.set(s.series_slug, { ...s, is_community: true, tag_suggestions: privateCopy?.tag_suggestions ?? s.tag_suggestions });
+      map.set(s.series_slug, {
+        ...s,
+        is_community: true,
+        ...(privateCopy && {
+          tags: privateCopy.tags ?? s.tags,
+          tag_suggestions: privateCopy.tag_suggestions,
+          removed_tags: privateCopy.removed_tags,
+        }),
+      });
     }
     for (const s of cloudSeries) {
       const prev = map.get(s.series_slug);
@@ -3378,8 +3379,10 @@ export default function App() {
     async (chapter: ChapterData, dataUrl: string): Promise<boolean> => {
       if (!activeSeries || activeSeries.is_community || !user || !profileReady) return true;
       if (!dataUrl && !canStorePanelsDoc(chapter.panels)) return false;
+      const prepared = await backgroundUploadTagging(activeSeries, [chapter]);
+      if (hydratedProfileIdRef.current !== user.uid) return false;
       const updatedSeries: SeriesEntry = {
-        ...withComicDetails(activeSeries, activeSeries, [chapter]),
+        ...withComicDetails(activeSeries, activeSeries, [chapter], prepared),
         chapter_count: Math.max(activeSeries.chapter_count, allChapterSummaries.length),
       };
       try {
@@ -3596,6 +3599,7 @@ export default function App() {
       const payload = (await res.json()) as {
         panels?: PanelData[];
         tag_suggestions?: string[];
+        tag_confidence?: ChapterData['tag_confidence'];
         panelSplitMode?: ChapterData['panel_split_mode'];
         aiFailedPages?: number;
         updatedAt?: number;
@@ -3620,6 +3624,7 @@ export default function App() {
           ...source,
           panels: payload.panels,
           tag_suggestions: payload.tag_suggestions ?? source.tag_suggestions,
+          tag_confidence: payload.tag_confidence ?? source.tag_confidence,
           panel_split_mode: payload.panelSplitMode ?? source.panel_split_mode,
           panel_order: payload.panelSplitMode === 'gutter' ? settings.panelOrder : source.panel_order,
           updated_at: payload.updatedAt,
@@ -3974,7 +3979,7 @@ export default function App() {
     [activeProfileId, user, profileReady, cloudSeries, customSeries, progressBySeries, localProgressMap, placeFromAccount, observeCloudProgress]
   );
 
-  const handleEditSeries = async (edited: SeriesEntry) => {
+  const handleEditSeries = async (edited: SeriesEntry, syncPublic = true) => {
     const current = allSeries.find((s) => s.series_slug === edited.series_slug);
     if (!current || current.is_gallery || current.source_type === 'bundled' ||
         (current.is_community && (!user || current.created_by_uid !== user.uid))) {
@@ -3992,16 +3997,28 @@ export default function App() {
     };
     if (account) {
       if (!user || !profileReady || user.uid !== activeProfileId) throw new Error('Account unavailable');
-      await editComicDetails(user.uid, details);
+      await editComicDetails(user.uid, details, syncPublic);
       if (hydratedProfileIdRef.current !== activeProfileId) return;
     } else if (!local) {
       throw new Error('Missing submission');
     }
-    const update = (items: SeriesEntry[]) => items.map((s) =>
-      (s.is_community ? s.created_by_uid === activeProfileId && s.account_slug === slug : s.series_slug === slug)
-        ? withComicDetails(s, details)
-        : s
-    );
+    const update = (items: SeriesEntry[]) => items.map((s) => {
+      if (s.is_community ? s.created_by_uid !== activeProfileId || s.account_slug !== slug : s.series_slug !== slug) return s;
+      return {
+        ...s,
+        english_title: details.english_title,
+        series_title: details.series_title,
+        series_title_kana: details.series_title_kana,
+        original_author: details.original_author,
+        source_publisher: details.source_publisher,
+        description: details.description,
+        collection: details.collection,
+        collection_order: details.collection_order,
+        tags: details.tags,
+        removed_tags: details.removed_tags,
+        tag_suggestions: details.tag_suggestions,
+      };
+    });
     if (local) {
       if (!account) {
         const key = scopedStorageKey(CUSTOM_SERIES_STORAGE_KEY, activeProfileId);
@@ -4011,7 +4028,7 @@ export default function App() {
     }
     if (account) {
       setCloudSeries(update);
-      setCommunitySeries(update);
+      if (syncPublic) setCommunitySeries(update);
     }
   };
 
@@ -4022,11 +4039,12 @@ export default function App() {
     ]);
     const targets = allSeries.filter((series) => savedSlugs.has(series.series_slug) && !series.is_gallery &&
       (!series.is_community || series.created_by_uid === activeProfileId));
-    for (const [index, series] of targets.entries()) {
+    for (const series of targets) {
       const chapters = await getCachedChaptersForSeries(series.series_slug, activeProfileId);
       if (activeSeries?.series_slug === series.series_slug && chapterData && !chapters.some((chapter) => chapter.chapter_id === chapterData.chapter_id)) chapters.push(chapterData);
-      await handleEditSeries(withComicDetails(series, series, chapters));
-      if ((index + 1) % 3 === 0) await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+      const prepared = await backgroundUploadTagging(series, chapters);
+      if (hydratedProfileIdRef.current !== activeProfileId) return;
+      await handleEditSeries(withComicDetails(series, series, chapters, prepared), false);
     }
   }, [activeProfileId, activeSeries, allSeries, chapterData, cloudSeries, customSeries, handleEditSeries]);
 

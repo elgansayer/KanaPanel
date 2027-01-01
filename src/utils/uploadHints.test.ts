@@ -80,6 +80,22 @@ test('high AI confidence is applied while weaker model guesses remain suggestion
   assert.ok(inferred.suggestions.includes('horror'));
 });
 
+test('translation text does not make a comic multilingual, and contradictory progression stays unclassified', () => {
+  const chapter = {
+    chapter_id: '1',
+    tag_suggestions: ['reading-down', 'reading-rtl', 'custom:private', 'language:fr'],
+    tag_confidence: { 'reading-down': 0.9, 'reading-rtl': 0.9, colour: Infinity, romance: 1.2 },
+    panels: [{ dialogues: [
+      { lang: 'ar', original_jp: 'مرحبا', translations: { th: 'สวัสดี' }, romaji: 'marhaba' },
+      { lang: 'th', original_jp: '' },
+    ] }],
+  };
+  assert.deepEqual(inferTags({ english_title: 'Comic' }, [chapter]), {
+    applied: ['translations', 'romanisation', 'language:ar'],
+    suggestions: ['reading-down', 'reading-rtl'],
+  });
+});
+
 test('short Thai conversation lines can receive cautious learning suggestions', () => {
   const series = { english_title: 'Conversation', series_slug: 'conversation', language: 'th' } as SeriesEntry;
   const chapter = {
