@@ -29,7 +29,7 @@ export function sendError(err: unknown, req: Request, res: Response, next: NextF
   const { code, status } = (err && typeof err === 'object' ? err : {}) as { code?: unknown; status?: unknown };
   if (typeof code === 'string' && code.startsWith('LIMIT_')) {
     res.status(413).json({
-      error: 'Upload exceeds file size or file count limit (max 60 MB in total, 35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).',
+      error: 'Upload exceeds the file size or file count limit (35 MB PDF / 40 pages for cloud AI, or 250 files / 12 MB each for processed folders).',
     });
     return;
   }
