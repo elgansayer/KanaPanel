@@ -29,6 +29,10 @@ interface ChapterBarProps {
   /** One panel at a time instead of the whole page. */
   panelLab: boolean;
   onPanelLab: (on: boolean) => void;
+  /** Remember the layout shown now for this comic. */
+  onRememberLayout?: () => void;
+  /** Go back to the reader's usual layout for this comic. */
+  onResetLayout?: () => void;
   chapterRead: boolean;
   onToggleRead?: () => void;
   /** The letters that the comic is shown in. */
@@ -55,6 +59,8 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
   original,
   panelLab,
   onPanelLab,
+  onRememberLayout,
+  onResetLayout,
   chapterRead,
   onToggleRead,
   letters,
@@ -186,6 +192,8 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
         >
           <div className="space-y-2">
             {item(other.Icon, other.label, 'chapter-more-layout', other.choose)}
+            {onRememberLayout && item(RectangleHorizontal, t('Remember this layout for this comic'), 'remember-layout-btn', onRememberLayout)}
+            {onResetLayout && item(RefreshCw, t('Use my usual layout'), 'reset-layout-btn', onResetLayout)}
             {letterChoices(language)
               .filter(({ id }) => id !== letters)
               .map(({ id, label }) => (

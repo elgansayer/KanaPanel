@@ -102,6 +102,12 @@ import {
   setCachedWordTranslation,
 } from './utils/clientCache';
 import {
+  loadComicPreferences,
+  resolveComicViewMode,
+  setComicPreference,
+  type ComicPreferences,
+} from './utils/comicPreferences';
+import {
   clearProfileStorage,
   COMIC_LANGUAGE_STORAGE_KEY,
   getLastActiveProfileId,
@@ -777,6 +783,22 @@ export default function App() {
       // Storage is blocked, so the view resets on reload
     }
   }, [readerViewMode]);
+  /** The layout shown for the open comic, which may come from that comic's own remembered layout. */
+  const [comicViewMode, setComicViewMode] = useState<ReaderViewMode>(readerViewMode);
+  const [comicPrefs, setComicPrefs] = useState<Record<string, ComicPreferences>>({});
+  const usualViewModeRef = useRef<ReaderViewMode>(readerViewMode);
+  usualViewModeRef.current = readerViewMode;
+  // Load the open comic's own layout when the comic or profile changes. It never writes the usual layout.
+  useEffect(() => {
+    const map = loadComicPreferences(window.localStorage, activeProfileId);
+    setComicPrefs(map);
+    const usual = usualViewModeRef.current;
+    if (usual === 'transcript' && !map[activeSeriesSlug]?.viewMode) {
+      setComicViewMode('transcript');
+    } else {
+      setComicViewMode(resolveComicViewMode(map, activeSeriesSlug, usual === 'transcript' ? 'stream' : usual));
+    }
+  }, [activeSeriesSlug, activeProfileId]);
   const [splittingPanels, setSplittingPanels] = useState(false);
   const [conversionProgress, setConversionProgress] = useState<ConversionProgress>(NO_PROGRESS);
   const [labFullScreen, setLabFullScreen] = useState(false);
@@ -1763,7 +1785,7 @@ export default function App() {
 
   /** Nothing else can be seen or used while Panel Lab covers the screen. */
   const labCoversScreen =
-    labFullScreen && activeView === 'reader' && readerViewMode === 'panel-lab' && !loading && !error && chapterData !== null;
+    labFullScreen && activeView === 'reader' && comicViewMode === 'panel-lab' && !loading && !error && chapterData !== null;
 
   useEffect(() => (labCoversScreen ? holdBack() : undefined), [labCoversScreen]);
 
@@ -2527,7 +2549,7 @@ export default function App() {
   // Track scroll position for reading progress
   useEffect(() => {
     // Panel Lab reports its own panel
-    if (activeView !== 'reader' || readerViewMode !== 'stream') return;
+    if (activeView !== 'reader' || comicViewMode !== 'stream') return;
     if (!activeSeries || !currentChapterId || !chapterData) return;
 
     const slug = activeSeries.series_slug;
@@ -2562,7 +2584,7 @@ export default function App() {
       window.removeEventListener('scroll', onScroll);
       if (timer !== null) window.clearTimeout(timer);
     };
-  }, [activeView, readerViewMode, activeSeries, currentChapterId, chapterData, chapterDataSlug, progressBySeries, persistProgressRecord]);
+  }, [activeView, comicViewMode, activeSeries, currentChapterId, chapterData, chapterDataSlug, progressBySeries, persistProgressRecord]);
 
   /** Automatic bookmark while reading in Panel Lab. */
   const handlePanelShown = useCallback(
@@ -2881,7 +2903,7 @@ export default function App() {
   );
 
   const scrollToPanelId = useCallback((panelId: string, behavior: ScrollBehavior = 'smooth') => {
-    if (readerViewMode === 'panel-lab') {
+    if (comicViewMode === 'panel-lab') {
       setLabJump({ panelId });
       return;
     }
@@ -2902,7 +2924,7 @@ export default function App() {
       setHighlightedDialogue((cur) => (cur?.panelId === panelId ? null : cur));
       highlightTimerRef.current = null;
     }, 2400);
-  }, [readerViewMode]);
+  }, [comicViewMode]);
 
   // Automatically jump to a pending bookmark panel once the target series + chapter finishes rendering
   useEffect(() => {
@@ -2939,13 +2961,13 @@ export default function App() {
     // Panel Lab restores savedPanelId itself. The stream also needs to scroll
     // when reopening an already loaded comic from My comics.
     const place = progressBySeries[slug];
-    pendingBookmarkTargetRef.current = readerViewMode === 'stream' && place?.lastChapterId && place.panelId
+    pendingBookmarkTargetRef.current = comicViewMode === 'stream' && place?.lastChapterId && place.panelId
       ? { seriesSlug: slug, chapterId: place.lastChapterId, panelId: place.panelId }
       : null;
     setActiveView('reader');
     setActiveSeriesSlug(slug);
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [progressBySeries, readerViewMode]);
+  }, [progressBySeries, comicViewMode]);
 
   const handleSelectChapter = useCallback(
     (chapterId: string, markPreviousId?: string) => {
@@ -5025,11 +5047,34 @@ export default function App() {
                   }}
                   author={activeSeries?.original_author}
                   original={chapterOriginal}
-                  panelLab={readerViewMode === 'panel-lab'}
+                  panelLab={comicViewMode === 'panel-lab'}
                   onPanelLab={(on) => {
                     if (on) count('feature used', { feature: 'panel-lab' });
-                    setReaderViewMode(on ? 'panel-lab' : 'stream');
+                    const next: ReaderViewMode = on ? 'panel-lab' : 'stream';
+                    usualViewModeRef.current = next;
+                    setReaderViewMode(next);
+                    setComicViewMode(next);
                   }}
+                  onRememberLayout={
+                    activeSeriesSlug
+                      ? () => {
+                          if (comicViewMode === 'transcript') return;
+                          setComicPreference(window.localStorage, activeProfileId, activeSeriesSlug, {
+                            viewMode: comicViewMode,
+                          });
+                          setComicPrefs(loadComicPreferences(window.localStorage, activeProfileId));
+                        }
+                      : undefined
+                  }
+                  onResetLayout={
+                    activeSeriesSlug
+                      ? () => {
+                          setComicPreference(window.localStorage, activeProfileId, activeSeriesSlug, null);
+                          setComicPrefs(loadComicPreferences(window.localStorage, activeProfileId));
+                          setComicViewMode(usualViewModeRef.current);
+                        }
+                      : undefined
+                  }
                   chapterRead={currentChapterIsRead}
                   onToggleRead={currentChapterId ? () => handleToggleChapterRead(currentChapterId) : undefined}
                   letters={lettersShown(comicLanguage, settings)}
@@ -5058,12 +5103,17 @@ export default function App() {
                   <div className="pt-1">
                     <button
                       type="button"
-                      onClick={() => setReaderViewMode(readerViewMode === 'transcript' ? 'stream' : 'transcript')}
-                      aria-pressed={readerViewMode === 'transcript'}
+                      onClick={() => {
+                        const next: ReaderViewMode = comicViewMode === 'transcript' ? 'stream' : 'transcript';
+                        usualViewModeRef.current = next;
+                        setReaderViewMode(next);
+                        setComicViewMode(next);
+                      }}
+                      aria-pressed={comicViewMode === 'transcript'}
                       className="min-h-11 px-4 rounded-xl border font-bold"
                       style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)', color: 'var(--reader-text)' }}
                     >
-                      {readerViewMode === 'transcript' ? t('Return to pages') : t('Chapter transcript')}
+                      {comicViewMode === 'transcript' ? t('Return to pages') : t('Chapter transcript')}
                     </button>
                   </div>
                 )}
@@ -5164,7 +5214,7 @@ export default function App() {
                     {t('You can read this chapter only on {sourceSite}. Choose another one from Chapters.', { sourceSite: activeSeries?.source_site ?? '' })}
                   </p>
                 </div>
-              ) : chapterData && readerViewMode === 'panel-lab' ? (
+              ) : chapterData && comicViewMode === 'panel-lab' ? (
                 <Suspense
                   fallback={
                     <div
@@ -5203,7 +5253,9 @@ export default function App() {
                     onOpenDisplay={() => setOptionsOpen('text')}
                     onOpenStream={() => {
                       setLabFullScreen(false);
+                      usualViewModeRef.current = 'stream';
                       setReaderViewMode('stream');
+                      setComicViewMode('stream');
                     }}
                     isSignedIn={Boolean(user)}
                     onRequestSplitPanels={() => void handleSplitCurrentChapterPanels()}
@@ -5228,7 +5280,7 @@ export default function App() {
                     }}
                   />
                 </Suspense>
-              ) : chapterData && readerViewMode === 'transcript' ? (
+              ) : chapterData && comicViewMode === 'transcript' ? (
                 <ChapterTranscript
                   key={`${chapterDataSlug}-${chapterData.chapter_id}`}
                   chapter={chapterData}
@@ -5238,7 +5290,9 @@ export default function App() {
                   onInspectSentence={handleInspectSentence}
                   onJumpToPanel={(panel, lineNumber) => {
                     setHighlightedDialogue({ panelId: panel.panel_id, index: lineNumber });
+                    usualViewModeRef.current = 'stream';
                     setReaderViewMode('stream');
+                    setComicViewMode('stream');
                     window.requestAnimationFrame(() => {
                       window.requestAnimationFrame(() => scrollToPanelId(panel.panel_id));
                     });
@@ -5315,7 +5369,7 @@ export default function App() {
               )}
 
               {/* Large Touch-Target Chapter Footer Navigation (Stream mode only; Panel Lab has its own bottom bar) */}
-              {chapterData && readerViewMode === 'stream' && (
+              {chapterData && comicViewMode === 'stream' && (
                 <nav aria-label={t('Chapter navigation')} className="px-4 sm:px-6 py-10 space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <button
