@@ -830,7 +830,7 @@ async function slicePageIntoCroppedPanels(params: {
   const boxes =
     aiBoxes.length > 0 ? sortPanelBoxes(aiBoxes, direction) : await detectPanelsByGutterSharp(pageBuffer, direction);
   const dialogues: DialogueEntry[] = aiResult ? aiResult.dialogues : existingDialogues;
-  const pending = textPending ? { uncut_image_url: fallbackImageUrl } : {};
+  const pending = textPending ? { uncut_image_url: fallbackImageUrl } : { source_page_url: fallbackImageUrl };
 
   if (boxes.length < 2) {
     // The whole page is the panel and is shown uncropped, so page-space bubble boxes already fit it.
@@ -1027,7 +1027,7 @@ const READER_KEY_REFUSED = 'Google did not accept your Gemini key. Check it in t
 
 /** Reads pages in parallel, trying each twice. A page missing from `results` could not be read. */
 async function ocrMangaPages<K>(
-  pages: Array<{ key: K; buffer: Buffer }>,
+  pages: Array<{ key: K; buffer: Buffer | (() => Promise<Buffer>) }>,
   label: string,
   run: OcrRun = {}
 ): Promise<{ results: Map<K, PageReading>; lastError: string | null }> {
@@ -1041,7 +1041,7 @@ async function ocrMangaPages<K>(
     for (let page = queue.shift(); page; page = queue.shift()) {
       for (let attempt = 0; attempt < 2 && !results.has(page.key); attempt += 1) {
         try {
-          results.set(page.key, await ocrMangaPageWithGemini(page.buffer, readerKey, language));
+          results.set(page.key, await ocrMangaPageWithGemini(typeof page.buffer === 'function' ? await page.buffer() : page.buffer, readerKey, language));
         } catch (err) {
           const body = err && typeof err === 'object' && 'body' in err ? String(err.body || '') : '';
           lastError = `${err instanceof Error ? err.message : String(err)}${body ? ` — ${body.slice(0, 300)}` : ''}`;
@@ -3406,7 +3406,14 @@ async function startServer() {
 
       if (classification.mode === 'pdf') {
         const pdfFile = uploadedFiles[classification.pdfIndex];
-        if (!isValidPdfBuffer(await fs.promises.readFile(pdfFile.path))) {
+        const file = await fs.promises.open(pdfFile.path, 'r');
+        const header = Buffer.alloc(1024);
+        try {
+          await file.read(header, 0, header.length, 0);
+        } finally {
+          await file.close();
+        }
+        if (!isValidPdfBuffer(header)) {
           res.status(400).json({
             error: 'The uploaded file does not appear to be a valid PDF document.',
           });
@@ -3444,7 +3451,15 @@ async function startServer() {
 
       let tempWorkDir: string | null = null;
       try {
-        const pageWebpBuffers: Buffer[] = [];
+        const pageRecords: Array<{ pageNumber: number; file: string; imageUrl: string }> = [];
+        await fs.promises.mkdir(chapterDir, { recursive: true });
+        const savePage = async (buffer: Buffer) => {
+          const pageNumber = pageRecords.length + 1;
+          const name = `page_${String(pageNumber).padStart(3, '0')}.webp`;
+          const file = path.join(chapterDir, name);
+          await fs.promises.writeFile(file, buffer);
+          pageRecords.push({ pageNumber, file, imageUrl: `${seriesUploadUrl}/${chapterId}/${name}` });
+        };
 
         if (classification.mode === 'pdf') {
           const pdfFile = uploadedFiles[classification.pdfIndex];
@@ -3465,11 +3480,11 @@ async function startServer() {
                 '-dJPEGQ=95',
                 '-r150',
                 '-dFirstPage=1',
-                `-dLastPage=${MAX_CLOUD_UPLOAD_PAGES}`,
+                `-dLastPage=${MAX_CLOUD_UPLOAD_PAGES + 1}`,
                 `-sOutputFile=${outPattern}`,
                 pdfFile.path,
               ],
-              { timeout: 60_000, maxBuffer: 4 * 1024 * 1024 }
+              { timeout: 180_000, maxBuffer: 4 * 1024 * 1024 }
             );
           } catch (gsErr) {
             refundReservedCreditOnce();
@@ -3483,9 +3498,13 @@ async function startServer() {
 
           const renderedNames = (await fs.promises.readdir(tempWorkDir))
             .filter((name) => /^page_\d+\.jpg$/i.test(name))
-            .sort(naturalCompareFilenames)
-            .slice(0, MAX_CLOUD_UPLOAD_PAGES);
+            .sort(naturalCompareFilenames);
 
+          if (renderedNames.length > MAX_CLOUD_UPLOAD_PAGES) {
+            refundReservedCreditOnce();
+            res.status(413).json({ error: `Split this PDF into chapters of at most ${MAX_CLOUD_UPLOAD_PAGES} pages.` });
+            return;
+          }
           if (renderedNames.length === 0) {
             refundReservedCreditOnce();
             res.status(422).json({
@@ -3503,7 +3522,8 @@ async function startServer() {
               .resize({ width: 1400, withoutEnlargement: true })
               .webp({ quality: 84 })
               .toBuffer();
-            pageWebpBuffers.push(webpBuf);
+            await savePage(webpBuf);
+            await fs.promises.unlink(pagePath);
           }
         } else {
           for (const idx of classification.imageIndices) {
@@ -3513,11 +3533,11 @@ async function startServer() {
               .resize({ width: 1400, withoutEnlargement: true })
               .webp({ quality: 84 })
               .toBuffer();
-            pageWebpBuffers.push(webpBuf);
+            await savePage(webpBuf);
           }
         }
 
-        if (pageWebpBuffers.length === 0) {
+        if (pageRecords.length === 0) {
           refundReservedCreditOnce();
           res.status(400).json({
             error: 'No pages were found in the upload.',
@@ -3529,23 +3549,8 @@ async function startServer() {
         await fs.promises.mkdir(chapterDir, { recursive: true });
         await uploadStore.noteUploader(verifiedUser.uid, verifiedUser.email);
 
-        // Persist WebP pages & build batch OCR inputs
-        const pageRecords: Array<{ pageNumber: number; webpBuffer: Buffer; imageUrl: string }> = [];
-        for (let i = 0; i < pageWebpBuffers.length; i += 1) {
-          const pageNumber = i + 1;
-          const fileName = `page_${String(pageNumber).padStart(3, '0')}.webp`;
-          const destFile = path.resolve(chapterDir, fileName);
-          if (!destFile.startsWith(chapterDir + path.sep)) continue;
-          await fs.promises.writeFile(destFile, pageWebpBuffers[i]);
-          pageRecords.push({
-            pageNumber,
-            webpBuffer: pageWebpBuffers[i],
-            imageUrl: `${seriesUploadUrl}/${chapterId}/${fileName}`,
-          });
-        }
-
         const { results: ocrByPage, lastError } = await ocrMangaPages(
-          pageRecords.map((p) => ({ key: p.pageNumber, buffer: p.webpBuffer })),
+          pageRecords.map((p) => ({ key: p.pageNumber, buffer: () => fs.promises.readFile(p.file) })),
           `${seriesSlug}/${chapterId}`,
           run
         );
@@ -3565,7 +3570,7 @@ async function startServer() {
 
         for (const p of pageRecords) {
           const sliced = await slicePageIntoCroppedPanels({
-            pageBuffer: p.webpBuffer,
+            pageBuffer: await fs.promises.readFile(p.file),
             pageNumber: p.pageNumber,
             chapterId,
             chapterTitle,
@@ -3875,7 +3880,7 @@ async function startServer() {
         ? body.chapterTitle.trim().slice(0, 200)
         : chapterId;
 
-    const problem = rawPanels.length === 0 ? 'Provide the panels to split.' : panelsError(rawPanels, 600);
+    const problem = rawPanels.length === 0 ? 'Provide the panels to split.' : panelsError(rawPanels, Infinity);
     if (problem) {
       res.status(400).json({ error: problem });
       return;
@@ -3913,12 +3918,21 @@ async function startServer() {
       replaces: number[];
       buffer: Buffer | null;
     }
+    const retry = !auto && (body.retry === 'chapter' || body.retry === 'page');
+    const selected = retry && body.retry === 'page' ? rawPanels[Number(body.panelIndex)] : undefined;
+    const originalUrl = (p: Record<string, unknown>) =>
+      String(p.uncut_image_url || p.source_page_url || (p.is_panel_cut ? '' : p.image_url) || '');
+    if (retry && body.retry === 'page' && (!selected || !originalUrl(selected))) {
+      res.status(400).json({ error: 'The page images could not be loaded. Please try again.' });
+      return;
+    }
     const pagesToCut = (withAi: boolean): PageInput[] => {
       const wholePages = findWholePageIndexes(rawPanels);
       const pages: PageInput[] = [];
       const pendingByUrl = new Map<string, PageInput>();
       rawPanels.forEach((p, i) => {
-        const uncutUrl = withAi && typeof p.uncut_image_url === 'string' ? p.uncut_image_url : '';
+        if (retry && (!withAi || !originalUrl(p) || (selected && originalUrl(p) !== originalUrl(selected)))) return;
+        const uncutUrl = retry ? originalUrl(p) : withAi && typeof p.uncut_image_url === 'string' ? p.uncut_image_url : '';
         const known = uncutUrl ? pendingByUrl.get(uncutUrl) : undefined;
         if (known) {
           known.replaces.push(i);
@@ -3948,6 +3962,7 @@ async function startServer() {
         .update(
           JSON.stringify({
             v: 3,
+            ...(retry && { retry: crypto.randomUUID() }),
             uid: verifiedUser.uid,
             seriesSlug,
             chapterId,
@@ -3978,13 +3993,8 @@ async function startServer() {
     };
 
     let cuts = cutsFor(useAi);
-    let cachedSplit = await readCachedSplit(cuts.dir);
+    let cachedSplit = retry ? null : await readCachedSplit(cuts.dir);
     let pageInputs = pagesToCut(useAi);
-    if (!cachedSplit && pageInputs.length > 80) {
-      res.status(400).json({ error: 'Provide at most 80 pages to split.' });
-      return;
-    }
-
     // AI reading costs one credit per chapter. Without one, the pages are still cut, but without AI.
     const { accountId } = verifiedUser;
     const pageUrls = pageInputs.map((item) => item.imageUrl);
@@ -4005,6 +4015,11 @@ async function startServer() {
       }
     };
     const notice = reservation?.ok === false ? CREDITS_USED_UP : undefined;
+    if (retry && (!useAi || !pageInputs.length)) {
+      refund();
+      res.status(notice ? 402 : 422).json({ error: notice || 'The page images could not be loaded. Please try again.' });
+      return;
+    }
     if (cachedSplit) {
       res.json({ ...cachedSplit, cached: true, notice });
       return;
@@ -4093,13 +4108,18 @@ async function startServer() {
         res.status(400).json({ error: READER_KEY_REFUSED });
         return;
       }
-      const aiFailedPages = useAi ? loaded.filter((item) => !aiByPage.has(item.imageUrl)).length : 0;
-      const replaced = new Set(loaded.flatMap((item) => item.replaces));
+      const aiFailedPages = useAi ? pageInputs.filter((item) => !aiByPage.has(item.imageUrl)).length : 0;
+      const successful = retry ? loaded.filter((item) => aiByPage.has(item.imageUrl)) : loaded;
+      if (retry && !successful.length) {
+        res.status(502).json({ error: 'The conversion did not work.' });
+        return;
+      }
+      const replaced = new Set(successful.flatMap((item) => item.replaces));
       const outputPanels = rawPanels.filter((_, i) => !replaced.has(i));
       let usedAiAny = false;
       let usedGutterAny = false;
 
-      for (const item of loaded) {
+      for (const item of successful) {
         const aiResult = aiByPage.get(item.imageUrl);
         const original = rawPanels[item.replaces[0]];
         const existingDialogues =

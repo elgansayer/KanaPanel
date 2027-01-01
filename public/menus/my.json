@@ -286,6 +286,8 @@
  "Loading more chapters...": "အခန်းများ ထပ်မံရယူနေသည်...",
  "Show more chapters": "အခန်းများ ထပ်ပြရန်",
  "Search this chapter": "ဤအခန်းတွင် ရှာရန်",
+ "Most frequent words": "အသုံးအများဆုံး စကားလုံးများ",
+ "Word counts are not reliable for this language": "ဤဘာသာစကားအတွက် စကားလုံးအရေအတွက် မတိကျနိုင်ပါ",
  "No matching lines": "ကိုက်ညီသည့် စာကြောင်း မရှိပါ",
  "Edited": "ပြင်ဆင်ပြီး",
  "Added bubble": "ထည့်ထားသော ပူဖောင်း",

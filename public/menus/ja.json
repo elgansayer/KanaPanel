@@ -286,6 +286,8 @@
  "Loading more chapters...": "チャプターを読み込み中...",
  "Show more chapters": "チャプターをもっと見る",
  "Search this chapter": "このチャプター内を検索",
+ "Most frequent words": "頻出単語",
+ "Word counts are not reliable for this language": "この言語では単語数が正確でない場合があります",
  "No matching lines": "一致するセリフがありません",
  "Edited": "編集済み",
  "Added bubble": "追加された吹き出し",

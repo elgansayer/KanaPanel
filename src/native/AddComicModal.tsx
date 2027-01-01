@@ -16,13 +16,12 @@ import { watchConversion } from '../utils/improve';
 import { ownKeyHeaders, useOwnKey } from '../utils/ownKeys';
 import {
   chapterIdFor,
-  comicSlug,
-  comicTitleKey,
+  folderFor,
   isPageImage,
   nextChapterNumber,
   sortPages,
-  type ComicManifest,
   type ComicMeta,
+  type DeviceComics,
 } from './comicImport';
 import {
   findDeviceComics,
@@ -75,16 +74,6 @@ const fieldStyle: React.CSSProperties = {
   color: 'var(--reader-text)',
 };
 
-type DeviceComics = Map<string, ComicManifest>;
-
-/** The folder a comic belongs in. Comics added by older versions keep the folder they have. */
-function folderFor(comics: DeviceComics, title: string, fileSlug = ''): string {
-  if (fileSlug) return comicSlug(fileSlug); // The file's own slug, so adding a newer file updates the same comic
-  const key = comicTitleKey(title);
-  for (const [slug, comic] of comics) if (comicTitleKey(comic.series_title) === key) return slug;
-  return comicSlug(title);
-}
-
 /** The page-mapping status shown next to each Mokuro page. */
 function pageStatus(status: MokuroPageStatus): string {
   if (status === 'matched') return t('matched');
@@ -112,7 +101,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
   const autoAuthorRef = useRef(true);
   const [link, setLink] = useState('');
   const [downloading, setDownloading] = useState(false);
-  const [method, setMethod] = useState<Method>(initialMethod);
+  const [method, setMethod] = useState<Method>(relink ? 'plain' : initialMethod);
   const [files, setFiles] = useState<File[]>([]);
   const [processed, setProcessed] = useState<ProcessedComic | null>(null);
   const [mokuro, setMokuro] = useState<MokuroDraft | null>(null);
@@ -275,6 +264,19 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
   const pickFiles = (list: FileList | File[] | null, reading = method) => {
     setError(null);
     if (!list || list.length === 0) return;
+    if (relink) {
+      const picked = Array.from(list);
+      const blocked = picked.some((file) => /\.(pdf|zip|cbz|epub|mokuro)$/i.test(file.name));
+      const images = picked.filter((file) => isPageImage(file.name));
+      if (blocked || images.length === 0) {
+        setFiles([]);
+        setError(t('Pick one PDF, or one or more PNG, JPG or WebP page images.'));
+        return;
+      }
+      setPdfNote(false);
+      setFiles(sortPages(images));
+      return;
+    }
     if (reading === 'mokuro') {
       void pickMokuro(Array.from(list));
       return;
@@ -515,7 +517,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
 
   return (
     <Sheet bar form label={t('Add a comic')} testId="add-comic" busy={busy} onClose={onClose}>
-      <details className="mb-5">
+      {!relink && <details className="mb-5">
         <summary className="cursor-pointer text-lg font-bold py-3">
           <Link aria-hidden="true" className="inline me-2" />
           {t('Add from a link')}
@@ -541,7 +543,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
               : downloading ? t('Downloading…') : busy ? t('Opening link...') : t('Read this link')}
           </button>
         </form>
-      </details>
+      </details>}
       <form onSubmit={submit} className="space-y-5">
         {relink && (
           <p role="status" className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
@@ -559,7 +561,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
             <span>{t('Save a copy to my account so this comic is available on my other devices.')}</span>
           </label>
         )}
-        <fieldset className="space-y-2.5" disabled={busy}>
+        {!relink && <fieldset className="space-y-2.5" disabled={busy}>
           <legend className="sr-only">{t('How do you want to read it?')}</legend>
           {(
             [
@@ -624,7 +626,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
             <p role="status" className="text-base font-bold">{t('AI conversions left: {remaining}', { remaining })}
             </p>
           )}
-        </fieldset>
+        </fieldset>}
 
         {needsSignIn ? (
           <button
@@ -778,7 +780,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
                 ? t('This comic already has chapter {chapterNumber}.', { chapterNumber: conflict.chapters[0] })
                 : t('This comic already has some of these chapters: {count}', { count: conflict.chapters.length })}
             </p>
-            {method !== 'processed' && (
+            {method !== 'processed' && !relink && (
               <button
                 type="button"
                 onClick={() => void add({ chapterNumber: freeChapter })}
