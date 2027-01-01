@@ -4,6 +4,7 @@ import { t } from '../i18n/messages';
 import { hasNativeOfflineVoice, speakOnDevice, stopDeviceSpeech } from '../native/deviceSpeech';
 import { cleanLanguage, speechLocale } from '../utils/languages';
 import type { PronunciationGuideData, PronunciationPattern } from '../utils/pronunciation';
+import { Button } from '../ui/components';
 
 const RECORDING_LIMIT_MS = 30_000;
 const isNativeApp = Capacitor.isNativePlatform();
@@ -333,19 +334,19 @@ function PitchQuiz({ guide, lang, word, stopVoice, audio, disabled }: {
     <div className="space-y-2">
       <p>{t('Listen to the pitch tones and pick the matching word.')}</p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="button" disabled={disabled} onClick={next}>
+        <Button type="button" disabled={disabled} onClick={next}>
           {question < 0 ? t('Start listening quiz') : t('Next question')}
-        </button>
+        </Button>
         {question >= 0 && (
-          <button type="button" className="button" disabled={disabled} onClick={() => void play(question)}>{t('Replay pitch tones')}</button>
+          <Button type="button" disabled={disabled} onClick={() => void play(question)}>{t('Replay pitch tones')}</Button>
         )}
       </div>
       {question >= 0 && (
         <div className="flex flex-wrap gap-2">
           {options.map((option, i) => (
-            <button key={option.text} type="button" className="button" onClick={() => setAnswer(i)} lang={lang}>
+            <Button key={option.text} type="button" onClick={() => setAnswer(i)} lang={lang}>
               {option.text}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -372,9 +373,9 @@ function Flashcard({ guide, lang, word }: { guide: PronunciationGuideData; lang:
   return (
     <div className="space-y-2">
       <p><bdi lang={lang}>{word}</bdi></p>
-      <button type="button" className="button" aria-expanded={revealed} onClick={() => setRevealed(!revealed)}>
+      <Button type="button" aria-expanded={revealed} onClick={() => setRevealed(!revealed)}>
         {revealed ? t('Hide answer') : t('Reveal answer')}
-      </button>
+      </Button>
       <p role="status">{revealed && answer}</p>
     </div>
   );
@@ -429,13 +430,13 @@ function PracticeContent({ lang, text, word, guide }: Props) {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="button" disabled={!canRecord} onClick={() => { stopPlayback(); void voice.speak(text, 1); }}>
+        <Button type="button" disabled={!canRecord} onClick={() => { stopPlayback(); void voice.speak(text, 1); }}>
           {t('Play the example')}
-        </button>
-        <button type="button" className="button" disabled={!canRecord} onClick={() => { stopPlayback(); void voice.speak(text, 0.65); }}>
+        </Button>
+        <Button type="button" disabled={!canRecord} onClick={() => { stopPlayback(); void voice.speak(text, 0.65); }}>
           {t('Play the example slowly')}
-        </button>
-        {voice.playing && <button type="button" className="button" onClick={voice.stop}>{t('Stop example')}</button>}
+        </Button>
+        {voice.playing && <Button type="button" onClick={voice.stop}>{t('Stop example')}</Button>}
       </div>
       {voice.error && <p role="status">{voice.error}</p>}
       {guide && (
@@ -451,8 +452,8 @@ function PracticeContent({ lang, text, word, guide }: Props) {
         <div className="space-y-2">
           <p>{t('Record up to 30 seconds. Your recording stays in this tab and is cleared when you close the guide.')}</p>
           <div className="flex flex-wrap gap-2">
-            <button
-              ref={recordButton} type="button" className="button" aria-disabled={stopping || undefined}
+            <Button
+              ref={recordButton} type="button" aria-disabled={stopping || undefined}
               onClick={() => {
                 if (stopping) return;
                 if (recordingNow) recording.stop();
@@ -465,11 +466,11 @@ function PracticeContent({ lang, text, word, guide }: Props) {
               }}
             >
               {recordingNow || stopping ? t('Stop recording') : waiting ? t('Cancel') : t('Record my pronunciation')}
-            </button>
+            </Button>
             {recording.url && canRecord && (
-              <button type="button" className="button" onClick={() => { recording.clear(); recordButton.current?.focus(); }}>
+              <Button type="button" onClick={() => { recording.clear(); recordButton.current?.focus(); }}>
                 {t('Delete recording')}
-              </button>
+              </Button>
             )}
           </div>
           <p role="status">

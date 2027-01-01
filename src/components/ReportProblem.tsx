@@ -7,7 +7,7 @@ import { getLastActiveProfileId } from '../utils/profileStorage';
 import { loadInitialSettings } from '../utils/startSettings';
 import { takeFocus } from './ImproveKanaPanel';
 import { Sheet } from './Sheet';
-import { Button } from '../ui/components';
+import { Button, TextArea } from '../ui/components';
 
 /** What we would ask anyway. Each line is shown to the reader and sent exactly as it is shown. */
 function collectDetails(): string[] {
@@ -66,7 +66,7 @@ export const ReportProblemForm: React.FC<{ autoFocus?: boolean }> = ({ autoFocus
       <label htmlFor={id} className="block text-lg font-bold">
         {t('What happened?')}
       </label>
-      <textarea
+      <TextArea
         id={id}
         value={text}
         rows={4}

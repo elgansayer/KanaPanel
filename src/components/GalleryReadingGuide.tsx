@@ -8,6 +8,7 @@ import { comicName } from '../utils/gallery';
 import { resolveApiUrl } from '../utils/profileStorage';
 import { readingGuide, type GallerySampleChapter } from '../utils/readingGuide';
 import { Sheet } from './Sheet';
+import { Button } from '../ui/components';
 
 interface GalleryReadingGuideProps {
   comic: SeriesEntry;
@@ -67,9 +68,9 @@ export function GalleryReadingGuide({ comic, readerLanguage, onClose, onRead }: 
             {failed ? t('This sample is unavailable right now.') : t('Loading the first panel...')}
           </p>
         )}
-        <button type="button" data-testid="gallery-guide-read" onClick={onRead} className="button button-main min-h-[52px] w-full text-lg">
+        <Button variant="primary" type="button" data-testid="gallery-guide-read" onClick={onRead} className="min-h-[52px] w-full text-lg">
           {t('Read this comic')}
-        </button>
+        </Button>
       </div>
     </Sheet>
   );

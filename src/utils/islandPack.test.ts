@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { islandInteropExamples } from '../../scripts/make-island-interop-examples';
 import type { LanguageIslandItem } from '../types/reader';
 import {
   KANAPANEL_APP,
@@ -10,6 +12,7 @@ import {
   toAnki,
   toIslandPack,
   toIslandPacks,
+  toStudyIslandPacks,
   type IslandPack,
 } from './islandPack';
 
@@ -208,4 +211,51 @@ test('each language gets its own pack, and Anki gets all of them', () => {
   const anki = toAnki(...packs);
   assert.match(anki, /<div lang="th">แมว<\/div>\t<b>বিড়াল<\/b>/);
   assert.equal(anki.match(/^#guid/gm)?.length, 1);
+});
+
+test('the synthetic interoperability exports still match their recorded bytes', () => {
+  const receipt = readFileSync(new URL('../../scripts/island-interop.sha256', import.meta.url), 'utf8').trim().split('\n');
+  const actual = Object.entries(islandInteropExamples)
+    .map(([file, content]) => `${createHash('sha256').update(content).digest('hex')}  ${file}`);
+  assert.deepEqual(receipt.sort(), actual.sort());
+});
+
+test('v2 retains original spaces, saved readings, meaning, source and stable identity', () => {
+  const source = item({
+    lang: 'th',
+    kana: 'ท่า เรือ',
+    originalJp: ' ท่าเรือ！ ',
+    romaji: ' thāruea ',
+    translationLang: 'fr',
+    translation: ' l’embarcadère ',
+    seriesTitle: ' Récit ',
+    chapterTitle: ' Arrivée ',
+    sourcePanelId: 'KP-42-ท่าเรือ',
+  });
+  const [legacy] = toIslandPacks([source]);
+  const [study] = toStudyIslandPacks([source]);
+  const [line] = study.islands[0].items;
+  assert.equal(study.version, 2);
+  assert.equal(study.language, 'th');
+  assert.deepEqual(study.app, legacy.app);
+  assert.equal(study.islands[0].id, legacy.islands[0].id);
+  assert.equal(line.id, legacy.islands[0].items[0].id);
+  assert.equal(line.text, source.originalJp);
+  assert.equal(line.forms?.spaced.text, source.kana);
+  assert.deepEqual(line.forms?.latin, { tag: 'th-Latn', system: 'Romanization', text: source.romaji, latin: true });
+  assert.deepEqual(line.translation, { fr: source.translation });
+  assert.deepEqual(line.context, { work: source.seriesTitle, section: source.chapterTitle, location: 'panel KP-42-ท่าเรือ' });
+  assert.equal(line.origin, undefined);
+  assert.throws(() => toStudyIslandPacks([source, item({ originalJp: '' })]), /export could not be made/);
+  assert.throws(() => toStudyIslandPacks([{ ...source, originalUnavailable: true }]), /export could not be made/);
+});
+
+test('v2 refuses ambiguous saved identities instead of discarding an original', () => {
+  const original = item({ id: 'one', originalJp: '文', kana: 'ぶん' });
+  const revised = { ...original, originalJp: '分' };
+  assert.throws(() => toStudyIslandPacks([original, revised]), /export could not be made/);
+  assert.throws(() => toStudyIslandPacks([
+    { ...original, id: 'invalid/one' },
+    { ...revised, id: 'invalid/two' },
+  ]), /export could not be made/);
 });

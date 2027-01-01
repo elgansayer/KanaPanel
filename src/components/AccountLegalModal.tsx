@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   AlertTriangle,
@@ -21,7 +21,7 @@ import { EnglishText } from '../i18n/EnglishText';
 import { t } from '../i18n/messages';
 import { rich } from '../i18n/rich';
 import { CAN_REPORT } from '../utils/improve';
-import { Button, TextField } from '../ui/components';
+import { Button, Tab, TabList, TextField } from '../ui/components';
 
 export type AccountLegalTab = 'account' | 'privacy' | 'terms';
 
@@ -47,6 +47,7 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
   onDeleteAccountAndCloudData,
   onClose,
 }) => {
+  const tabsId = useId();
   const [activeTab, setActiveTab] = useState<AccountLegalTab>(initialTab);
   const [confirmDeleteText, setConfirmDeleteText] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -113,8 +114,7 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
   return (
     <Sheet bar label={t('Account')} testId="account-legal-modal" busy={deleting} onClose={onClose}>
         {/* Tab Bar */}
-        <div
-          role="tablist"
+        <TabList
           aria-label={t('Account and legal sections')}
           className="flex flex-wrap border-b gap-1.5"
           style={{ borderColor: 'var(--reader-border)' }}
@@ -129,11 +129,12 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
             const Icon = tab.icon;
             const active = activeTab === tab.id;
             return (
-              <button
+              <Tab
                 key={tab.id}
                 type="button"
-                role="tab"
-                aria-selected={active}
+                selected={active}
+                id={`${tabsId}-${tab.id}`}
+                aria-controls={active ? `${tabsId}-content` : undefined}
                 data-testid={`account-legal-tab-${tab.id}`}
                 onClick={() => setActiveTab(tab.id)}
                 className="flex-1 min-h-[48px] px-2 text-sm font-bold border-b-2 inline-flex items-center justify-center gap-1.5 en:whitespace-nowrap"
@@ -144,14 +145,14 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
               >
                 <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{tab.label}</span>
-              </button>
+              </Tab>
             );
           })}
-        </div>
+        </TabList>
 
-        <div className="space-y-5 text-sm leading-relaxed">
+        <div className="space-y-5 text-sm leading-relaxed" role="tabpanel" tabIndex={0} id={`${tabsId}-content`} aria-labelledby={`${tabsId}-${activeTab}`}>
           {activeTab === 'account' && (
-            <div className="space-y-5" role="tabpanel" aria-label={t('Profile settings')}>
+            <div className="space-y-5">
               {/* Active Profile Summary */}
               <div
                 className="rounded-2xl border p-4 space-y-3"

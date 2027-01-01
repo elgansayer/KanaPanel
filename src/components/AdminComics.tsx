@@ -7,7 +7,7 @@ import type { PanelData } from '../types/reader';
 import type { AdminComic, AdminLinkComic } from '../utils/adminComics';
 import { ConfirmButton } from './ConfirmButton';
 import { Sheet } from './Sheet';
-import { Button } from '../ui/components';
+import { Button, Select, TextField } from '../ui/components';
 
 /** How many comics to show before the button for more. */
 const AT_ONCE = 50;
@@ -250,15 +250,15 @@ export const AdminComics: React.FC = () => {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block space-y-1 text-base font-bold">
             <span>Search by title, author or uploader</span>
-            <input type="search" value={words} onChange={(e) => setWords(e.target.value)} className={field} style={fieldStyle} />
+            <TextField type="search" value={words} onChange={(e) => setWords(e.target.value)} className={field} style={fieldStyle} />
           </label>
           <div className="space-y-1 text-base font-bold">
             <label htmlFor="admin-kind">Show</label>
-            <select id="admin-kind" value={kind} onChange={(e) => setKind(e.target.value as keyof typeof KINDS)} className={field} style={fieldStyle}>
+            <Select id="admin-kind" value={kind} onChange={(e) => setKind(e.target.value as keyof typeof KINDS)} className={field} style={fieldStyle}>
               {Object.entries(KINDS).map(([id, { label }]) => (
                 <option key={id} value={id}>{label}</option>
               ))}
-            </select>
+            </Select>
           </div>
         </div>
       )}

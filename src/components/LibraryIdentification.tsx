@@ -8,6 +8,7 @@ import { thumbnailDataUrl } from './ComicCoverEditor';
 import { ComicImage } from './ComicImage';
 import { IdentificationSearch } from './IdentificationSearch';
 import { Sheet } from './Sheet';
+import { Button, Select, TextField } from '../ui/components';
 
 export type EditLibraryComic = (series: SeriesEntry, privateOnly?: boolean) => Promise<void>;
 
@@ -120,11 +121,11 @@ export function IdentifyLibraryComic({ series, onClose, onSave, cover }: {
       {preview.identification?.coverDataUrl && preview.identification.coverDataUrl !== series.identification?.coverDataUrl &&
         <ComicImage src={preview.identification.coverDataUrl} alt={t('Comic cover')} className="max-h-48 max-w-full object-contain" />}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="button button-main" disabled={busy} onClick={() => void apply(preview)}>{t('Save details')}</button>
-        <button type="button" className="button" disabled={busy} onClick={() => setPreview(undefined)}>{t('Discard suggestion')}</button>
+        <Button variant="primary" type="button" disabled={busy} onClick={() => void apply(preview)}>{t('Save details')}</Button>
+        <Button type="button" disabled={busy} onClick={() => setPreview(undefined)}>{t('Discard suggestion')}</Button>
       </div>
     </section>}
-    {previous && !preview && <button type="button" className="button" disabled={busy} onClick={() => void apply(previous, true)}>{t('Undo changes')}</button>}
+    {previous && !preview && <Button type="button" disabled={busy} onClick={() => void apply(previous, true)}>{t('Undo changes')}</Button>}
     <p role="status">{status}</p>
   </Sheet>;
 }
@@ -220,8 +221,8 @@ export function IdentifyLibrarySelection({ comics, onSave, onClose }: {
     <fieldset className="space-y-2" disabled={Boolean(progress) || saving}>
       <legend>{t('Select comics')}</legend>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="button" onClick={() => setSelected(new Set(comics.map((comic) => comic.series_slug)))}>{t('Select all')}</button>
-        <button type="button" className="button" onClick={() => setSelected(new Set())}>{t('Deselect all')}</button>
+        <Button type="button" onClick={() => setSelected(new Set(comics.map((comic) => comic.series_slug)))}>{t('Select all')}</Button>
+        <Button type="button" onClick={() => setSelected(new Set())}>{t('Deselect all')}</Button>
       </div>
       <div className="max-h-64 overflow-auto space-y-1">
         {comics.map((comic) => <label key={comic.series_slug} className="flex items-center gap-3 min-h-12 wrap-anywhere">
@@ -234,23 +235,23 @@ export function IdentifyLibrarySelection({ comics, onSave, onClose }: {
           <bdi>{comic.english_title}</bdi>
         </label>)}
       </div>
-      <button type="button" className="button" disabled={!selected.size} onClick={() => void search()}>{t('Send titles to Wikidata and search')}</button>
+      <Button type="button" disabled={!selected.size} onClick={() => void search()}>{t('Send titles to Wikidata and search')}</Button>
       <details className="space-y-2">
         <summary className="min-h-12 cursor-pointer py-3">{t('Change series for selected comics')}</summary>
         <label className="block">
           {t('Series')}
-          <input className="block w-full min-h-12 border rounded-lg px-3" dir="auto" maxLength={160}
+          <TextField className="block w-full min-h-12 border rounded-lg px-3" dir="auto" maxLength={160}
             value={newSeries} onChange={(event) => setNewSeries(event.target.value)} />
         </label>
-        <button type="button" className="button" disabled={!selected.size || !newSeries.trim()} onClick={previewSeries}>
+        <Button type="button" disabled={!selected.size || !newSeries.trim()} onClick={previewSeries}>
           {t('Preview series changes')}
-        </button>
+        </Button>
       </details>
     </fieldset>
     {progress && <div className="space-y-2">
       <p role="status">{t('Searched {done} of {total}', progress)}</p>
       <progress className="w-full" value={progress.done} max={progress.total} aria-label={t('Search progress')} />
-      <button type="button" className="button" onClick={() => request.current?.abort()}>{t('Cancel search')}</button>
+      <Button type="button" onClick={() => request.current?.abort()}>{t('Cancel search')}</Button>
     </div>}
     {rows.length > 0 && <section className="space-y-3 border-t pt-3">
       <h3 className="text-lg font-bold">{t('Review changes')}</h3>
@@ -258,21 +259,21 @@ export function IdentifyLibrarySelection({ comics, onSave, onClose }: {
         <h4 dir="auto" className="font-bold wrap-anywhere">{row.series.english_title}</h4>
         {row.matches.length > 0 ? <label className="block">
           {t('Suggested details')}
-          <select className="block w-full min-h-12 border rounded-lg" disabled={saving} value={row.selected ?? ''} onChange={(e) => {
+          <Select className="block w-full min-h-12 border rounded-lg" disabled={saving} value={row.selected ?? ''} onChange={(e) => {
             const value = e.target.value;
             setRows((list) => list.map((item, i) => i === index ? { ...item, selected: value ? Number(value) : undefined } : item));
           }}>
             <option value="">{t('Keep existing details')}</option>
             {row.matches.map((match, i) => <option key={i} value={i} dir="auto">{match.title} · {Math.round(match.confidence * 100)}%</option>)}
-          </select>
+          </Select>
         </label> : <p>{row.failed ? t('Search failed. Try again.') : t('There are no new details to save.')}</p>}
         {row.selected !== undefined && <IdentificationDetails before={row.series} after={row.matches[row.selected].next} />}
       </section>)}
-      <button type="button" className="button button-main" disabled={saving || !rows.some((row) => row.selected !== undefined)} onClick={() => void save()}>{t('Save selected changes')}</button>
+      <Button variant="primary" type="button" disabled={saving || !rows.some((row) => row.selected !== undefined)} onClick={() => void save()}>{t('Save selected changes')}</Button>
     </section>}
-    {!!previous.length && <button type="button" className="button" disabled={saving || Boolean(progress)} onClick={() => void save(true)}>
+    {!!previous.length && <Button type="button" disabled={saving || Boolean(progress)} onClick={() => void save(true)}>
       {plural(previous.length, 'Undo changes to {count} comic', 'Undo changes to {count} comics')}
-    </button>}
+    </Button>}
     <p role="status">{status}</p>
   </Sheet>;
 }

@@ -25,14 +25,28 @@ function fieldDescription(id: string, description: ReactNode, extraId?: string) 
 
 // Native fields preserve the system picker and keyboard in each browser and mobile WebView.
 export function TextField({
-  label, description, id, className = fieldClasses, 'aria-describedby': describedBy, ...props
+  label, description, id, className = fieldClasses, 'aria-describedby': describedBy, dir, type, ...props
 }: FieldLabelProps & ComponentPropsWithRef<'input'>) {
   const generatedId = useId();
   const fieldId = id ?? generatedId;
 
   return (
     <FieldLabel id={fieldId} label={label} description={description}>
-      <input {...props} id={id ?? (label != null ? fieldId : undefined)} className={className}
+      <input {...props} type={type} dir={dir ?? (!type || type === 'text' || type === 'search' ? 'auto' : undefined)} id={id ?? (label != null ? fieldId : undefined)} className={className}
+        aria-describedby={fieldDescription(fieldId, description, describedBy)} />
+    </FieldLabel>
+  );
+}
+
+export function TextArea({
+  label, description, id, className = fieldClasses, 'aria-describedby': describedBy, ...props
+}: FieldLabelProps & ComponentPropsWithRef<'textarea'>) {
+  const generatedId = useId();
+  const fieldId = id ?? generatedId;
+
+  return (
+    <FieldLabel id={fieldId} label={label} description={description}>
+      <textarea dir="auto" {...props} id={id ?? (label != null ? fieldId : undefined)} className={className}
         aria-describedby={fieldDescription(fieldId, description, describedBy)} />
     </FieldLabel>
   );

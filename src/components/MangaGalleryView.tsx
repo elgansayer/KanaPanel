@@ -27,7 +27,7 @@ import { RetagLibraryButton } from './RetagLibraryButton';
 import { ComicFilter, ComicsPage, FreeComics, useComicFilter } from './ComicFilter';
 import { plural, t } from '../i18n/messages';
 import { rich } from '../i18n/rich';
-import { Button, Status } from '../ui/components';
+import { Button, Status, IconButton } from '../ui/components';
 
 interface MangaGalleryViewProps {
   user: User | null;
@@ -154,7 +154,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   };
 
   const moreButton = (s: SeriesEntry) => (
-    <button
+    <IconButton variant="unstyled"
       type="button"
       data-testid={`comic-more-${s.series_slug}`}
       aria-label={t('More about {englishTitle}', { englishTitle: comicName(s.english_title) })}
@@ -164,7 +164,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       style={{ color: 'var(--reader-text)' }}
     >
       <MoreHorizontal className="w-6 h-6" aria-hidden="true" />
-    </button>
+    </IconButton>
   );
 
   const openComic = (comic: SeriesEntry) => {
@@ -187,7 +187,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
           className="rounded-2xl border overflow-hidden flex flex-col"
           style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
         >
-          <button type="button" aria-haspopup={s.is_gallery ? 'dialog' : undefined} onClick={() => openComic(s)} className="flex-1 w-full flex flex-col text-start">
+          <Button variant="unstyled" type="button" aria-haspopup={s.is_gallery ? 'dialog' : undefined} onClick={() => openComic(s)} className="flex-1 w-full flex flex-col text-start">
             {cover(s, 'w-full aspect-[4/5]')}
             <span className="block px-3 pt-3 text-base font-bold leading-snug line-clamp-3 break-words">
               {comicName(s.english_title)}
@@ -202,7 +202,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
                 {languageLabel(s.language!)}
               </span>
             )}
-          </button>
+          </Button>
           <div className="ps-3 pe-1 pb-1 flex items-center justify-between gap-1">
             <Status as="span" className="min-w-0 text-sm tabular-nums break-words" style={{ color: 'var(--reader-text-muted)' }}>
               {status(s)}

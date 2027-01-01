@@ -5,6 +5,7 @@ import { searchCatalogue, searchOpenLibrary } from '../utils/catalogue';
 import type { ComicIdentificationMetadata } from '../utils/identification';
 import { resolveApiUrl } from '../utils/profileStorage';
 import { CatalogueCoverOption } from './CatalogueCoverOption';
+import { Button, TextField } from '../ui/components';
 
 interface Props {
   details: ComicIdentificationMetadata;
@@ -124,28 +125,28 @@ export function IdentificationSearch({ details, onApply, cover, onApplyCover, pr
     <div className="space-y-3 text-start">
       <label className="block">
         {t('Title to search for')}
-        <input className="block w-full" dir="auto" maxLength={200} value={query} disabled={busy}
+        <TextField className="block w-full" dir="auto" maxLength={200} value={query} disabled={busy}
           onChange={event => { setQuery(event.target.value); setSuggestion(''); setMatches([]); setStatus(''); }}
           onKeyDown={event => { if (event.key === 'Enter') event.preventDefault(); }} />
       </label>
       <p id={id}>{t('Wikidata will receive only this title and can see your IP address. Other details are compared on your device.')}</p>
-      <button type="button" className="button" aria-describedby={id} disabled={busy || !query.trim()}
-        onClick={() => search('wikidata')}>{t('Send title to Wikidata and search')}</button>
+      <Button type="button" aria-describedby={id} disabled={busy || !query.trim()}
+        onClick={() => search('wikidata')}>{t('Send title to Wikidata and search')}</Button>
       <p id={id + '-open'}>{t('Open Library will receive only this title and can see your IP address. Other details are compared on your device.')}</p>
-      <button type="button" className="button" aria-describedby={id + '-open'} disabled={busy || !query.trim()}
-        onClick={() => search('openLibrary')}>{t('Send title to Open Library and search')}</button>
+      <Button type="button" aria-describedby={id + '-open'} disabled={busy || !query.trim()}
+        onClick={() => search('openLibrary')}>{t('Send title to Open Library and search')}</Button>
       {cover && <>
         <p id={id + '-ai'}>{t('If you sign in, you can send one small cover image through KanaPanel to Google Gemini to read the title. The image may contain personal information. KanaPanel does not save this sample. This uses no credits.')}</p>
-        <button type="button" className="button" aria-describedby={id + '-ai'} disabled={busy}
-          onClick={() => search('ai')}>{t('Send cover to Gemini')}</button>
+        <Button type="button" aria-describedby={id + '-ai'} disabled={busy}
+          onClick={() => search('ai')}>{t('Send cover to Gemini')}</Button>
       </>}
       <p role="status">{status}</p>
       {suggestion && <div>
         <bdi>{suggestion}</bdi>{' '}
-        <button type="button" className="button" onClick={() => {
+        <Button type="button" onClick={() => {
           setQuery(suggestion);
           onApply({ title: suggestion }, 'ai', 0.45);
-        }}>{t('Use this title')}</button>
+        }}>{t('Use this title')}</Button>
       </div>}
       {onApplyCover && matches.some(({ coverFilename }) => coverFilename) && <p id={id + '-art'} className="text-sm">
         {t('Wikimedia Commons and its image service receive the catalogue image name and can see your IP address. KanaPanel only offers artwork marked CC0.')}
@@ -159,9 +160,9 @@ export function IdentificationSearch({ details, onApply, cover, onApplyCover, pr
             <p dir="auto">{metadata.description}</p>
             <p>{t('Match confidence: {percent}%', { percent: Math.round(matchConfidence * 100) })}</p>
             <p>{t('Matching details: {details}', { details: matchReasons.map(reasonLabel).filter(Boolean).join(', ') || t('No confirmed details') })}</p>
-            <button type="button" className="button" onClick={() => onApply(metadata, 'catalogue', matchConfidence)}>
+            <Button type="button" onClick={() => onApply(metadata, 'catalogue', matchConfidence)}>
               {t('Use match {number}', { number: index + 1 })}
-            </button>
+            </Button>
             {coverFilename && onApplyCover && <CatalogueCoverOption filename={coverFilename} onApply={onApplyCover} disclosureId={id + '-art'} />}
           </li>
         ))}

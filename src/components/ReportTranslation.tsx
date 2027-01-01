@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { sendAiReport, type AiReport, type AiReportReason } from '../services/aiReports';
 import { buildAiReportMailto } from '../native/storeBuild';
 import { msg, t } from '../i18n/messages';
+import { Button } from '../ui/components';
 
 interface ReportTranslationProps {
   /** The signed-in reader, who can send a report without leaving the app. */
@@ -54,7 +55,7 @@ export const ReportTranslation: React.FC<ReportTranslationProps> = ({ uid, repor
       <div className="flex flex-wrap gap-2">
         {uid ? (
           REASONS.map(({ id, label }) => (
-            <button
+            <Button variant="unstyled"
               key={id}
               type="button"
               data-testid={`report-${id}`}
@@ -64,13 +65,13 @@ export const ReportTranslation: React.FC<ReportTranslationProps> = ({ uid, repor
               style={plain}
             >
               {label}
-            </button>
+            </Button>
           ))
         ) : (
           <>
-            <button type="button" onClick={onSignIn} className={button} style={plain}>
+            <Button variant="unstyled" type="button" onClick={onSignIn} className={button} style={plain}>
               {t('Sign in')}
-            </button>
+            </Button>
             <a href={buildAiReportMailto(report)} target="_blank" rel="noopener noreferrer" className={button} style={plain}>
               {t('Email')}
             </a>

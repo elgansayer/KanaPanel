@@ -3,6 +3,7 @@
 //   npm run store:pictures            phone and both tablet sizes
 //   npm run store:pictures -- phone   one size
 //   npm run store:video               the video for the front page, and a wide one for YouTube
+// KANAPANEL_PROMO_OUTPUT takes the full output path for the wide video.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -48,9 +49,13 @@ async function next(page) {
 const word = (page, kana) => id(page, 'panel-lab-dialogue-text').getByRole('button', { name: kana });
 /** Shows the words of the first panel of the open comic, on the full screen. */
 async function firstWords(page) {
-  if (!(await id(page, 'panel-lab-swipe-stage').count())) await shown(id(page, 'reader-mode-switch').or(page.getByRole('button', { name: 'Panel Lab' }))).click();
-  await phone.tap(page, id(page, 'panel-bubble-hotspot-1-1'));
-  await id(page, 'panel-lab-dialogue-text').waitFor();
+  const stage = id(page, 'panel-lab-swipe-stage');
+  if (!(await stage.count())) await shown(id(page, 'reader-mode-switch').or(page.getByRole('button', { name: 'Panel Lab' }))).click();
+  await stage.waitFor();
+  await page.evaluate(() => document.querySelector('[data-testid="panel-lab-hint"] button')?.click());
+  const dialogue = id(page, 'panel-lab-dialogue-text');
+  if (!(await dialogue.isVisible())) await phone.tap(page, id(page, 'panel-bubble-hotspot-1-1'));
+  await dialogue.waitFor();
   // A phone goes to full screen by itself, a large tablet does not
   if (!(await id(page, 'panel-lab-display').count())) {
     await phone.tap(page, id(page, 'panel-lab-menu-btn'));
@@ -61,6 +66,8 @@ async function firstWords(page) {
 }
 /** A new install with the comic open at its first panel and its words showing. */
 async function begin(screen) {
+  phone.shell('settings put system font_scale 1.0');
+  phone.shell('cmd connectivity airplane-mode disable');
   phone.shell(`pm clear ${APP}`);
   await phone.setScreen(screen);
   const page = await phone.open();
@@ -251,7 +258,7 @@ async function video() {
     <div style="position:absolute;left:1236px;top:36px;width:584px;height:1008px;border-radius:60px;background:#000"></div>`;
   await Promise.all(cards.map(({ file, text }) => draw(file, 1920, 1080, card(text))));
   const layers = cards.map(({ from, to }, i) => `[v${i}][${i + 1}]overlay=enable='between(t,${from},${to})'[v${i + 1}]`);
-  const wide = path.join(os.homedir(), 'kanapanel-promo.mp4');
+  const wide = process.env.KANAPANEL_PROMO_OUTPUT || path.join(os.homedir(), 'kanapanel-promo.mp4');
   ffmpeg('-i', raw, ...cards.flatMap(({ file }) => ['-i', file]), '-filter_complex',
     `color=0xffe600:s=1920x1080:r=30[v0];${layers.join(';')};[0]fps=30,scale=-2:960[app];[v${cards.length}][app]overlay=1258:60:shortest=1`,
     '-an', ...h264(18), wide);

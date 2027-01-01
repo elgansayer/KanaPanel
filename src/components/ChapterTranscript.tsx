@@ -3,10 +3,11 @@ import { ArrowUpRight, Search } from 'lucide-react';
 import type { ChapterData, DialogueEntry, PanelData, ReaderSettings } from '../types/reader';
 import { lineLanguage, type LineWord } from '../utils/comicLine';
 import { chapterWordCounts, searchTranscriptLines, transcriptKey, transcriptLines, transcriptMarks, transcriptText, wordCountsAreReliable, type TranscriptLine } from '../utils/chapterTranscript';
-import { textDirection } from '../utils/languages';
+import { readingDirection } from '../utils/languages';
 import { ComicLine } from './ComicLine';
+import { ReadingText } from './ReadingText';
 import { t } from '../i18n/messages';
-import { TextField } from '../ui/components';
+import { TextField, Button } from '../ui/components';
 
 interface ChapterTranscriptProps {
   chapter: ChapterData;
@@ -83,11 +84,11 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
                 const open = openWord === key;
                 return (
                   <li key={key} className="max-w-full">
-                    <button
+                    <Button variant="unstyled"
                       type="button"
                       data-testid={`transcript-word-${index}`}
                       lang={language}
-                      dir={textDirection(language)}
+                      dir={readingDirection(language, word)}
                       aria-expanded={open}
                       onClick={() => setOpenWord(open ? null : key)}
                       className="min-h-11 px-3 rounded-lg border inline-flex flex-wrap items-center gap-2 font-semibold max-w-full text-start break-words whitespace-normal"
@@ -95,22 +96,22 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
                     >
                       <span>{word}</span>
                       <span>{count}</span>
-                    </button>
+                    </Button>
                     {open && (
                       <ul className="mt-2 space-y-2">
                         {wordLines.map(({ panel, lineNumber, line }) => (
                           <li key={`${panel.panel_id}-${lineNumber}`}>
-                            <button
+                            <Button variant="unstyled"
                               type="button"
                               data-testid={`transcript-word-line-${panel.panel_id}-${lineNumber}`}
                               lang={language}
-                              dir={textDirection(language)}
+                              dir={readingDirection(language, transcriptText(line, settings))}
                               onClick={() => onJumpToPanel(panel, lineNumber)}
                               className="w-full min-h-11 px-3 py-2 rounded-lg border text-start break-words whitespace-normal"
                               style={{ borderColor: 'var(--reader-border)', color: 'var(--reader-text)' }}
                             >
                               {transcriptText(line, settings)}
-                            </button>
+                            </Button>
                           </li>
                         ))}
                       </ul>
@@ -145,9 +146,9 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
                     {t('OCR changed this line. Your edit was kept for review.')}
                   </p>
                 )}
-                <p lang={language} dir={textDirection(language)} className="reader-dialogue select-text" style={{ color: 'var(--reader-text)', fontSize: `${settings.fontSize}px`, fontWeight: settings.fontWeight, lineHeight: 1.5 }}>
+                <ReadingText lang={language} settings={settings} className="select-text">
                   {transcriptText(line, settings)}
-                </p>
+                </ReadingText>
                 <ComicLine
                   line={line}
                   settings={settings}
@@ -159,7 +160,7 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
                   onRevealTranslation={(dialogue) => onRevealTranslation(panel.panel_id, lineNumber, dialogue)}
                   onTranslationVisibilityChange={(visible) => setTranslationShown(key, visible)}
                 />
-                <button
+                <Button variant="unstyled"
                   type="button"
                   data-testid={`transcript-jump-${panel.panel_id}`}
                   onClick={() => onJumpToPanel(panel, lineNumber)}
@@ -168,7 +169,7 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
                 >
                   <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
                   {t('Page {pageNumber}, panel {panelNumber}', { pageNumber: panel.page_number ?? panelNumber, panelNumber })}
-                </button>
+                </Button>
               </li>
             );
           })}

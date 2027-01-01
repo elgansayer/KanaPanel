@@ -6,10 +6,27 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { showMenusIn, useMenuLanguage } from '../../src/i18n/menus';
 import { t } from '../../src/i18n/messages';
-import { Button, EmptyState, IconButton, Select, Status, Switch, TextField } from '../../src/ui/components';
+import { Button, EmptyState, IconButton, Select, Status, Switch, Tab, TabList, TextArea, TextField } from '../../src/ui/components';
 import type { ThemeId } from '../../src/types/reader';
+import { ReadingPreview } from '../../src/components/ReadingPreview';
+import { ReadingText } from '../../src/components/ReadingText';
+import { withLetters, type Letters } from '../../src/utils/letters';
+import samples from '../../src/ui/foundations/display-samples.v1.json';
+import { READING_TYPOGRAPHY_DEFAULTS } from '../../src/utils/readerTypography';
 import '../../src/index.css';
 import './showcase.css';
+
+const previewSettings = {
+  ...READING_TYPOGRAPHY_DEFAULTS,
+  showOriginalJp: true,
+  showRomaji: false,
+  letters: 'own',
+  wordSpacing: 'original',
+  wordBoundaries: 'off',
+  wordTypeColours: {},
+  kanaReading: 'above',
+  pronunciationSize: 19,
+} as const;
 
 const themes = {
   'dark-hc': 'Dark High-Contrast',
@@ -25,6 +42,10 @@ function Showcase() {
   const [showTranslation, setShowTranslation] = useState(false);
   const [title, setTitle] = useState('');
   const [comicLanguage, setComicLanguage] = useState('en');
+  const [displayTab, setDisplayTab] = useState<'reading' | 'writing'>('reading');
+  const [bold, setBold] = useState(false);
+  const [sampleLetters, setSampleLetters] = useState<Letters>('printed');
+  const [sampleKana, setSampleKana] = useState<'above' | 'below'>('above');
   const [message, setMessage] = useState<'ready' | 'saved' | 'added'>('ready');
 
   useEffect(() => {
@@ -82,6 +103,38 @@ function Showcase() {
           </Select>
           <Switch checked={showTranslation} onChange={setShowTranslation}>{t('Reveal translation')}</Switch>
           <Switch checked={false} onChange={() => {}} disabled>{t('Word translation')}</Switch>
+        </section>
+
+        <section className="showcase-panel" aria-labelledby="typography-heading">
+          <h2 id="typography-heading" lang="en">Reading text</h2>
+          <TabList aria-label="Display examples" className="showcase-actions">
+            <Tab className="button" id="reading-tab" selected={displayTab === 'reading'} aria-controls={displayTab === 'reading' ? 'display-panel' : undefined} onPress={() => setDisplayTab('reading')}>Reading</Tab>
+            <Tab className="button" id="writing-tab" selected={displayTab === 'writing'} aria-controls={displayTab === 'writing' ? 'display-panel' : undefined} onPress={() => setDisplayTab('writing')}>Writing</Tab>
+          </TabList>
+          <div role="tabpanel" tabIndex={0} id="display-panel" aria-labelledby={`${displayTab}-tab`} className="space-y-2">
+            {displayTab === 'reading' ? (
+              <>
+                <Switch checked={bold} onChange={setBold}>{t('Bold')}</Switch>
+                <Select label="Example script" value={sampleLetters} onChange={(event) => setSampleLetters(event.target.value as Letters)}>
+                  <option value="printed">As printed</option>
+                  <option value="kana">Kana</option>
+                  <option value="latin">Latin letters</option>
+                  <option value="zhuyin">Zhuyin</option>
+                </Select>
+                <Switch checked={sampleKana === 'below'} onChange={(checked) => setSampleKana(checked ? 'below' : 'above')}>{t('Below the line')}</Switch>
+                <ReadingText lang="ar" settings={previewSettings} data-testid="leading-latin">KP-42 صَبَاحٌ</ReadingText>
+                <ReadingText lang="ar" settings={previewSettings} data-testid="neutral-arabic">١٢</ReadingText>
+                {samples.samples.map(({ lang }) => (
+                  <div key={lang} data-testid={`display-sample-${lang}`}>
+                    <ReadingPreview language={lang} settings={{ ...previewSettings, ...withLetters(sampleLetters), fontWeight: bold ? 700 : 400, kanaReading: sampleKana }} />
+                    <ReadingPreview language={lang} settings={{ ...previewSettings, fontWeight: bold ? 700 : 400 }} long />
+                  </div>
+                ))}
+              </>
+            ) : (
+              <TextArea label="Sample text" rows={3} />
+            )}
+          </div>
         </section>
 
         <section className="showcase-panel" aria-labelledby="empty-heading">
