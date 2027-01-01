@@ -83,14 +83,10 @@ import {
 } from './services/firestoreService';
 import {
   coalesceInFlight,
-  collectMissingChapterWords,
-  harvestChapterWordGlosses,
-  harvestIslandWordGlosses,
   wordCacheKey,
   type CachedWordTranslation,
 } from './utils/cacheKeys';
 import {
-  bulkSeedWordTranslations,
   clearProfileCaches,
   clearSeriesCaches,
   getCachedChapter,
@@ -99,12 +95,10 @@ import {
   getCachedManifest,
   getCachedManifestSync,
   getCachedWordTranslation,
-  hasCachedWordTranslation,
   loadBootSnapshot,
   saveBootSnapshot,
   setCachedChapter,
   setCachedManifest,
-  setCachedWordTranslation,
 } from './utils/clientCache';
 import {
   loadComicPreferences,
@@ -998,7 +992,6 @@ export default function App() {
   const [libraryVisit, setLibraryVisit] = useState(0);
   const cloudChapterPanelsCacheRef = useRef<Map<string, StoredChapterPanels>>(new Map());
   const bootstrappedSlugRef = useRef<string | null>(null);
-  const warmedWordChaptersRef = useRef<Set<string>>(new Set());
 
   const islandItems = user && profileReady ? cloudIslandItems : localIslandItems;
   const bookmarks = user && profileReady ? cloudBookmarks : localBookmarks;
@@ -1910,13 +1903,6 @@ export default function App() {
     writeScopedStorage(window.localStorage, ACCOUNT_SERIES_STORAGE_KEY, activeProfileId, JSON.stringify(cloudSeries));
   }, [cloudSeries, cloudLibraryChecked, activeProfileId]);
 
-  // Harvest known translations from saved Language Island words into the persistent word cache
-  useEffect(() => {
-    if (islandItems.length > 0) {
-      bulkSeedWordTranslations(harvestIslandWordGlosses(islandItems));
-    }
-  }, [islandItems]);
-
   // Fast single-request cold-start bootstrap (eliminates 3-hop library -> manifest -> chapter waterfall)
   const fetchLibrary = useCallback(async () => {
     const profileId = hydratedProfileIdRef.current;
@@ -1987,7 +1973,6 @@ export default function App() {
           if (payload.chapter) {
             const normalized = normalizeChapterData(payload.chapter);
             setCachedChapter(resolvedSlug, normalized, profileId);
-            bulkSeedWordTranslations(harvestChapterWordGlosses(normalized));
             setChapterData(normalized);
             setChapterDataSlug(resolvedSlug);
             setCurrentChapterId(normalized.chapter_id);
@@ -2482,7 +2467,6 @@ export default function App() {
         const data = imagesBeside(summary.data_url, (await res.json()) as ChapterData);
         const normalized = normalizeChapterData(data);
         setCachedChapter(slug, normalized, profileId);
-        bulkSeedWordTranslations(harvestChapterWordGlosses(normalized));
         return normalized;
       });
     },
@@ -2504,7 +2488,6 @@ export default function App() {
     if (customChapters[currentChapterId]) {
       const normalized = normalizeChapterData(customChapters[currentChapterId]);
       showChapter(normalized);
-      bulkSeedWordTranslations(harvestChapterWordGlosses(normalized));
       setLoading(false);
       setError(null);
       return;
@@ -2527,7 +2510,6 @@ export default function App() {
         panels: summary.panels,
       });
       setCachedChapter(slug, normalized, activeProfileId);
-      bulkSeedWordTranslations(harvestChapterWordGlosses(normalized));
       showChapter(normalized);
       setLoading(false);
       setError(null);
@@ -2558,7 +2540,6 @@ export default function App() {
     const applyLoadedChapter = (normalized: ChapterData) => {
       showChapter(normalized);
       setLoading(false);
-      bulkSeedWordTranslations(harvestChapterWordGlosses(normalized));
       if (librarySeries.length > 0 && activeSeries) {
         saveBootSnapshot(
           {
@@ -2725,51 +2706,16 @@ export default function App() {
     };
   }, [activeSeries, activeProfileId, allChapterSummaries, currentChapterId, loadLatestChapter, openChapterId, profileReady, user]);
 
-  // Background idle prefetching:
-  // (a) Warm local word cache from server's persistent dictionary for any unglossed words in this chapter (0 Gemini calls)
-  // (b) Quietly prefetch the NEXT chapter JSON + first 2 panel images so "Next Chapter" opens instantaneously
+  // Prefetch the next chapter and its first two panel images while the reader is idle.
   useEffect(() => {
     if (!chapterData || !activeSeries) return;
     const slug = activeSeries.series_slug;
-    const chapterKey = `${slug}::${chapterData.chapter_id}`;
 
     let cancelled = false;
 
     const runIdleTasks = () => {
       if (cancelled) return;
 
-      // (a) Single batch server cache lookup for signed-in users only (login-only translations)
-      if (user && loadMakers().translation === 'kanapanel' && !warmedWordChaptersRef.current.has(chapterKey)) {
-        warmedWordChaptersRef.current.add(chapterKey);
-        const missingWords = collectMissingChapterWords(
-          chapterData,
-          settings.readerLanguage,
-          (key, raw) =>
-            hasCachedWordTranslation(key) || (settings.readerLanguage === ENGLISH && Boolean(lookupWordGloss(raw).gloss))
-        );
-        if (missingWords.length > 0) {
-          void getFirebaseAuthHeaders()
-            .then((authHeaders) => {
-              if (!authHeaders.Authorization) return null;
-              return fetch(resolveApiUrl('/api/translate/words/cache-lookup'), {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', ...authHeaders },
-                body: JSON.stringify({ words: missingWords }),
-              });
-            })
-            .then((r) => (r && r.ok ? (r.json() as Promise<{ hits?: Record<string, CachedWordTranslation> }>) : null))
-            .then((payload) => {
-              if (!payload?.hits) return;
-              const entries = Object.entries(payload.hits).map(([key, entry]) => ({ key, entry }));
-              if (entries.length > 0) {
-                bulkSeedWordTranslations(entries);
-              }
-            })
-            .catch(() => {});
-        }
-      }
-
-      // (b) Prefetch the next chapter JSON into memory + IndexedDB and warm its first 2 panel images
       const { next } = getAdjacentChapters(allChapterSummaries, chapterData.chapter_id);
       if (next && !customChapters[next.chapter_id]) {
         const existingSync = getCachedChapterSync(slug, next.chapter_id, activeProfileId);
@@ -5200,7 +5146,6 @@ export default function App() {
       // The words that comics and the app come with are explained in English
       if (word.gloss && translationLang === ENGLISH) {
         known = { translation: word.gloss, kanji: word.surface || '' };
-        setCachedWordTranslation(cacheKey, known);
       }
       const nextTarget: InspectionTarget = known
         ? {

@@ -13,7 +13,7 @@ const chapterOf = (...dialogues: DialogueEntry[]) =>
 const user = (value: unknown) => Object.defineProperty(auth, 'currentUser', { configurable: true, value });
 
 test('a chapter gets the translations it does not have, and keeps what changed meanwhile', async (t) => {
-  user({ getIdToken: async () => 'x' });
+  user({ uid: 'chapter-reader', getIdToken: async () => 'x' });
   const asked: Array<{ lines: string[]; source: string; target: string }> = [];
   t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
     const body = JSON.parse(String(init.body)) as (typeof asked)[number];
@@ -59,6 +59,15 @@ test('a single line cache cannot remove its occurrence from another conversation
   assert.equal(second(changed).panels[0].dialogues[0].translations?.th, 'বই সংবাদ');
 });
 
+test('imported panels with the same ID keep their own line positions', async (t) => {
+  user({ uid: 'import-reader', getIdToken: async () => 'x' });
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ translations: ['first', 'second'] }));
+  const start = chapterOf(line('বই'));
+  const chapter = { ...start, panels: [...start.panels, { ...start.panels[0] }] };
+  const translated = (await translateNextLines(chapter, 'th', 'bn'))(chapter);
+  assert.deepEqual(translated.panels.map((panel) => panel.dialogues[0].translations?.th), ['first', 'second']);
+});
+
 test('ordinary word lookups coalesce within the same context and account', async (t) => {
   user({ uid: 'first-reader', getIdToken: async () => 'x' });
   const fetched = t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
@@ -87,7 +96,7 @@ test('a visitor is told to sign in, and a short or empty answer is an error', as
   const fetched = t.mock.method(globalThis, 'fetch', async () => Response.json({ translations: [] }));
   await assert.rejects(translateNextLines(chapterOf(line('গ')), 'th', 'bn'), SignInNeeded);
   assert.equal(fetched.mock.callCount(), 0);
-  user({ getIdToken: async () => 'x' });
+  user({ uid: 'chapter-reader', getIdToken: async () => 'x' });
   await assert.rejects(translateText({ kind: 'sentence', text: 'ঘ', source: 'bn', target: 'th' }), /unavailable/);
   fetched.mock.mockImplementation(async () => Response.json({ translations: [' '] }));
   await assert.rejects(translateNextLines(chapterOf(line('ঙ')), 'th', 'bn'), /unavailable/);

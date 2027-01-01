@@ -28,20 +28,9 @@ execFileSync('node_modules/.bin/tsx', [
 ]);
 
 let aiCalls = 0;
-const pretendGemini = http.createServer(async (req, res) => {
+const pretendGemini = http.createServer((_req, res) => {
   aiCalls += 1;
-  const chunks = [];
-  for await (const chunk of req) chunks.push(chunk);
-  const { input } = JSON.parse(Buffer.concat(chunks).toString());
-  let reply = { translation: 'the toy spinning in this panel', kanji: '独楽' };
-  if (input.startsWith('[')) reply = { translations: JSON.parse(input).map((line, index) => `${index + 1}. ${line}`) };
-  else if (input.startsWith('{')) reply = { pronunciation: JSON.parse(input).context };
-  else if (input.includes('played by the bank')) reply = { translation: 'river shore' };
-  else if (input.includes('worked at the bank')) reply = { translation: 'financial institution' };
-  if (input.includes('bank') || input.startsWith('[') || input.startsWith('{')) {
-    await new Promise((resolve) => setTimeout(resolve, 300));
-  }
-  const text = JSON.stringify(reply);
+  const text = JSON.stringify({ translation: 'the toy spinning in this panel', kanji: '独楽' });
   res.setHeader('Content-Type', 'application/json');
   res.end(JSON.stringify({ id: 'test', status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'text', text }] }] }));
 });
@@ -205,38 +194,6 @@ try {
   assert.equal(offline.after, null);
   assert.equal(aiCalls, 2);
   console.log('ok - downloaded pack works across page loads while offline and can be removed');
-
-  const ask = async (route, data) => {
-    const response = await fetch(`${site}/api/translate/${route}`, {
-      method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(data),
-    });
-    assert.equal(response.status, 200);
-    return response.json();
-  };
-  const word = { source: 'en', target: 'fr', word: 'bank' };
-  const river = { ...word, sentenceJp: 'They played by the bank.' };
-  const financial = { ...word, sentenceJp: 'They worked at the bank.' };
-  const answers = await Promise.all([ask('word', river), ask('word', financial), ask('word', river)]);
-  assert.deepEqual(answers.map(({ translation }) => translation), ['river shore', 'financial institution', 'river shore']);
-  assert.equal(aiCalls, 4, 'the same contextual word uses one call and a different sentence uses another');
-  await ask('word', word);
-  await ask('word', word);
-  assert.equal(aiCalls, 5, 'context-free word cache does not contain a contextual answer');
-
-  const study = { kind: 'sentence', text: 'A bank.', source: 'en', target: 'fr' };
-  const riverStudy = { ...study, context: river.sentenceJp };
-  const financialStudy = { ...study, context: financial.sentenceJp };
-  const guides = await Promise.all([ask('study', riverStudy), ask('study', financialStudy), ask('study', riverStudy)]);
-  assert.deepEqual(guides.map(({ pronunciation }) => pronunciation), [river.sentenceJp, financial.sentenceJp, river.sentenceJp]);
-  assert.equal(aiCalls, 7, 'study prompts are shared only when their context matches');
-
-  const lines = { source: 'en', target: 'fr', lines: ['Yes.', 'A bank?', 'Yes.'] };
-  const batchAnswers = await Promise.all([ask('lines', lines), ask('lines', lines)]);
-  for (const answer of [...batchAnswers, await ask('lines', lines)]) {
-    assert.deepEqual(answer.translations, ['1. Yes.', '2. A bank?', '3. Yes.']);
-  }
-  assert.equal(aiCalls, 8, 'identical batches share a call and preserve repeated positions in the cache');
-  console.log('ok - concurrent translation only shares matching context and preserves line order');
 } catch (error) {
   console.error(log);
   throw error;

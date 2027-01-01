@@ -4173,7 +4173,7 @@ async function startServer() {
           if (expected.length > 0 && expected.every((boxIndex) => corrected.has(boxIndex))) return [];
           return [{ key: pageNumber, buffer: () => fs.promises.readFile(file.path) }];
         });
-        if (corrections.length && imagePages.length) aiMetrics.fallback('ocrCorrection');
+        if (imagePages.some(({ key }) => requestedCorrectionPages.has(key))) aiMetrics.fallback('ocrCorrection');
         const { results, modelCalls } = await ocrMangaPages(imagePages, {
           ...run,
           beforeModelCall: reserveBeforeFirstModelCall,
@@ -5484,7 +5484,7 @@ async function startServer() {
       res.setHeader('X-Cache', 'MISS');
       res.json(result);
     } catch {
-      res.status(502).json({ error: 'Could not translate word right now.' });
+      res.status(502).json({ error: 'The translation did not work. Please try again.' });
     }
   });
 
