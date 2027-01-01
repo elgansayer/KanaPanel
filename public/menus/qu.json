@@ -1000,6 +1000,7 @@
  "Recover this upload": "Kay siq'isqata kutichiy",
  "Add as chapter {chapterNumber}": "{chapterNumber} rakihina yapay",
  "Convert in the background": "Qhipapi t'ikray",
+ "Queue background conversion": "Qhipa t'ikrayta suyachiyman churay",
  "Convert and add comic": "Qillqasqata t'ikraspa yapay",
  "Export processed ZIP": "Ruwasqa ZIP-ta lluqsichiy",
  "Add comic (free)": "Qillqasqata yapay (qasi)",

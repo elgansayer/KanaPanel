@@ -1048,6 +1048,7 @@
  "Recover this upload": "Adfer y llwythiad hwn",
  "Add as chapter {chapterNumber}": "Ychwanegu fel pennod {chapterNumber}",
  "Convert in the background": "Trosi yn y cefndir",
+ "Queue background conversion": "Rhoi trosi cefndir mewn ciw",
  "Convert and add comic": "Trosi ac ychwanegu comic",
  "Export processed ZIP": "Allforio ZIP wedi'i phrosesu",
  "Add comic (free)": "Ychwanegu comic (am ddim)",

@@ -1000,6 +1000,7 @@
  "Recover this upload": "Buyisela oku kukhutshelwa phezulu",
  "Add as chapter {chapterNumber}": "Yongeza njengesahluko {chapterNumber}",
  "Convert in the background": "Guqulela ngasemva",
+ "Queue background conversion": "Folisa inguqulelo yasemva",
  "Convert and add comic": "Guqula uze ungeze ikhomiki",
  "Export processed ZIP": "Khupha i-ZIP esetyenziweyo",
  "Add comic (free)": "Faka ikhomiki (simahla)",

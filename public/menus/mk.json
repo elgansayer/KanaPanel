@@ -1000,6 +1000,7 @@
  "Recover this upload": "Врати го ова прикачување",
  "Add as chapter {chapterNumber}": "Додај како поглавје {chapterNumber}",
  "Convert in the background": "Препознај во позадина",
+ "Queue background conversion": "Стави во ред за позадинско препознавање",
  "Convert and add comic": "Препознај и додај стрип",
  "Export processed ZIP": "Извези обработена ZIP-датотека",
  "Add comic (free)": "Додај стрип (бесплатно)",

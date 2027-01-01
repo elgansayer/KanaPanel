@@ -1000,6 +1000,7 @@
  "Recover this upload": "Bu yüklemeyi kurtar",
  "Add as chapter {chapterNumber}": "{chapterNumber}. bölüm olarak ekle",
  "Convert in the background": "Arka planda dönüştür",
+ "Queue background conversion": "Arka plan dönüştürmesini sıraya al",
  "Convert and add comic": "Dönüştür ve çizgi roman ekle",
  "Export processed ZIP": "İşlenmiş ZIP'i dışa aktar",
  "Add comic (free)": "Çizgi roman ekle (ücretsiz)",

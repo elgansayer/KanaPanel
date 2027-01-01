@@ -1000,6 +1000,7 @@
  "Recover this upload": "এই আপলোড পুনরুদ্ধার করুন",
  "Add as chapter {chapterNumber}": "অধ্যায় {chapterNumber} হিসেবে যোগ করুন",
  "Convert in the background": "ব্যাকগ্রাউন্ডে রূপান্তর করুন",
+ "Queue background conversion": "ব্যাকগ্রাউন্ড রূপান্তরের সারিতে যোগ করুন",
  "Convert and add comic": "কমিক রূপান্তর ও যোগ করুন",
  "Export processed ZIP": "প্রসেস করা ZIP এক্সপোর্ট করুন",
  "Add comic (free)": "কমিক যোগ করুন (ফ্রি)",

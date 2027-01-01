@@ -1000,6 +1000,7 @@
  "Recover this upload": "Ibalik kining gi-upload",
  "Add as chapter {chapterNumber}": "Idugang isip kapitulo {chapterNumber}",
  "Convert in the background": "I-convert sa luyo",
+ "Queue background conversion": "Ilinya ang pag-convert sa luyo",
  "Convert and add comic": "I-convert ug idugang ang komiks",
  "Export processed ZIP": "I-export ang naproseso nga ZIP",
  "Add comic (free)": "Idugang ang komiks (libre)",

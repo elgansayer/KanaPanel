@@ -1024,6 +1024,7 @@
  "Recover this upload": "Восстановить эту загрузку",
  "Add as chapter {chapterNumber}": "Добавить как главу {chapterNumber}",
  "Convert in the background": "Преобразовать в фоновом режиме",
+ "Queue background conversion": "Поставить в очередь на преобразование",
  "Convert and add comic": "Преобразовать и добавить комикс",
  "Export processed ZIP": "Экспортировать обработанный ZIP",
  "Add comic (free)": "Добавить комикс (бесплатно)",

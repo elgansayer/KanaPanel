@@ -1000,6 +1000,7 @@
  "Recover this upload": "Барқарор кардани ин боргузорӣ",
  "Add as chapter {chapterNumber}": "Ҳамчун боби {chapterNumber} илова кардан",
  "Convert in the background": "Коркард дар пасзамина",
+ "Queue background conversion": "Ба навбати коркарди пасзамина гузоштан",
  "Convert and add comic": "Коркард ва илова кардани комикс",
  "Export processed ZIP": "Содироти файли коркардшудаи ZIP",
  "Add comic (free)": "Илова кардани комикс (ройгон)",

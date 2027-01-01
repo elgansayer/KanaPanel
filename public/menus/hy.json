@@ -1000,6 +1000,7 @@
  "Recover this upload": "Վերականգնել այս վերբեռնումը",
  "Add as chapter {chapterNumber}": "Ավելացնել որպես գլուխ {chapterNumber}",
  "Convert in the background": "Վերափոխել ֆոնային ռեժիմում",
+ "Queue background conversion": "Հերթագրել ֆոնային վերափոխումը",
  "Convert and add comic": "Վերափոխել և ավելացնել կոմիքսը",
  "Export processed ZIP": "Արտահանել մշակված ZIP-ը",
  "Add comic (free)": "Ավելացնել կոմիքս (անվճար)",

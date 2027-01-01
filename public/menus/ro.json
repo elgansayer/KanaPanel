@@ -1012,6 +1012,7 @@
  "Recover this upload": "Recuperează această încărcare",
  "Add as chapter {chapterNumber}": "Adaugă drept capitolul {chapterNumber}",
  "Convert in the background": "Convertește pe fundal",
+ "Queue background conversion": "Trimite la conversie pe fundal",
  "Convert and add comic": "Convertește și adaugă banda desenată",
  "Export processed ZIP": "Exportă fișierul ZIP procesat",
  "Add comic (free)": "Adaugă banda desenată (gratuit)",

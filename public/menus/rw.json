@@ -1000,6 +1000,7 @@
  "Recover this upload": "Garura ibyari byoherejwe",
  "Add as chapter {chapterNumber}": "Ongeraho nk'igice {chapterNumber}",
  "Convert in the background": "Hindurira mu mfuruka",
+ "Queue background conversion": "Shyira ku murongo ibihindurwa mu mfuruka",
  "Convert and add comic": "Hindura maze wongereho igifoto",
  "Export processed ZIP": "Ohereza nka ZIP itunganijwe",
  "Add comic (free)": "Ongeraho igifoto (ku buntu)",

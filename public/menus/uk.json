@@ -1024,6 +1024,7 @@
  "Recover this upload": "Відновити це завантаження",
  "Add as chapter {chapterNumber}": "Додати як розділ {chapterNumber}",
  "Convert in the background": "Перетворити у фоні",
+ "Queue background conversion": "Поставити фонове перетворення в чергу",
  "Convert and add comic": "Перетворити й додати комікс",
  "Export processed ZIP": "Експортувати оброблений ZIP",
  "Add comic (free)": "Додати комікс (безкоштовно)",

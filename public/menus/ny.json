@@ -1000,6 +1000,7 @@
  "Recover this upload": "Bwezeretsani kukweza uku",
  "Add as chapter {chapterNumber}": "Onjezani ngati mutu {chapterNumber}",
  "Convert in the background": "Sandutsani pambuyo",
+ "Queue background conversion": "Ikani pamzere wosandutsa",
  "Convert and add comic": "Sandutsani ndi kuwonjezera buku lazithunzi",
  "Export processed ZIP": "Tulutsani fayilo ya ZIP yokonzedwa",
  "Add comic (free)": "Onjezani buku lazithunzi (laulere)",

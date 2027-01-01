@@ -1005,6 +1005,7 @@
  "Recover this upload": "Recupera questo caricamento",
  "Add as chapter {chapterNumber}": "Aggiungi come capitolo {chapterNumber}",
  "Convert in the background": "Converti in background",
+ "Queue background conversion": "Metti in coda la conversione in background",
  "Convert and add comic": "Converti e aggiungi fumetto",
  "Export processed ZIP": "Esporta ZIP elaborato",
  "Add comic (free)": "Aggiungi fumetto (gratis)",

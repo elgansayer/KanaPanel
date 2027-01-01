@@ -1012,6 +1012,7 @@
  "Recover this upload": "שחזור העלאה זו",
  "Add as chapter {chapterNumber}": "הוספה בתור פרק {chapterNumber}",
  "Convert in the background": "המרה ברקע",
+ "Queue background conversion": "הוספת המרה ברקע לתור",
  "Convert and add comic": "המר והוסף קומיקס",
  "Export processed ZIP": "ייצוא קובץ ZIP מעובד",
  "Add comic (free)": "הוספת קומיקס (בחינם)",

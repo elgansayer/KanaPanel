@@ -1000,6 +1000,7 @@
  "Recover this upload": "Осы жүктеп салуды қалпына келтіру",
  "Add as chapter {chapterNumber}": "{chapterNumber}-тарау ретінде қосу",
  "Convert in the background": "Фонда өңдеу",
+ "Queue background conversion": "Фондық өңдеу кезегіне қою",
  "Convert and add comic": "Өңдеп, комиксті қосу",
  "Export processed ZIP": "Өңделген ZIP файлын экспорттау",
  "Add comic (free)": "Комикс қосу (тегін)",

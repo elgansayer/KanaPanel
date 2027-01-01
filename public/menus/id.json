@@ -988,6 +988,7 @@
  "Recover this upload": "Pulihkan unggahan ini",
  "Add as chapter {chapterNumber}": "Tambahkan sebagai bab {chapterNumber}",
  "Convert in the background": "Konversi di latar belakang",
+ "Queue background conversion": "Antrekan konversi latar belakang",
  "Convert and add comic": "Konversi dan tambahkan komik",
  "Export processed ZIP": "Ekspor ZIP yang diproses",
  "Add comic (free)": "Tambahkan komik (gratis)",

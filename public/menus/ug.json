@@ -1000,6 +1000,7 @@
  "Recover this upload": "بۇ يۈكلىمىنى ئەسلىگە كەلتۈرۈش",
  "Add as chapter {chapterNumber}": "{chapterNumber}-باب قىلىپ قوشۇش",
  "Convert in the background": "ئارقا سۇپىدا ئايلاندۇرۇش",
+ "Queue background conversion": "ئارقا سۇپا ئايلاندۇرۇشىنى ئۆچرەتكە كىرگۈزۈش",
  "Convert and add comic": "ئايلاندۇرۇپ ھەجۋىي رەسىم قوشۇش",
  "Export processed ZIP": "بىر تەرەپ قىلىنغان ZIP نى ئېكسپورت قىلىش",
  "Add comic (free)": "ھەجۋىي رەسىم قوشۇش (ھەقسىز)",

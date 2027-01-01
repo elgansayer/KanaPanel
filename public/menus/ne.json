@@ -1000,6 +1000,7 @@
  "Recover this upload": "यो अपलोड पुनर्प्राप्त गर्नुहोस्",
  "Add as chapter {chapterNumber}": "अध्याय {chapterNumber} को रूपमा थप्नुहोस्",
  "Convert in the background": "पृष्ठभूमिमा रूपान्तरण गर्नुहोस्",
+ "Queue background conversion": "पृष्ठभूमि रूपान्तरण लाममा राख्नुहोस्",
  "Convert and add comic": "कमिक रूपान्तरण गरी थप्नुहोस्",
  "Export processed ZIP": "प्रोसेस गरिएको ZIP निर्यात गर्नुहोस्",
  "Add comic (free)": "कमिक थप्नुहोस् (निःशुल्क)",

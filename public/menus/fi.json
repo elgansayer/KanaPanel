@@ -1000,6 +1000,7 @@
  "Recover this upload": "Palauta tämä lähetys",
  "Add as chapter {chapterNumber}": "Lisää lukuna {chapterNumber}",
  "Convert in the background": "Muunna taustalla",
+ "Queue background conversion": "Aseta taustamuunnos jonoon",
  "Convert and add comic": "Muunna ja lisää sarjakuva",
  "Export processed ZIP": "Vie käsitelty ZIP",
  "Add comic (free)": "Lisää sarjakuva (ilmainen)",

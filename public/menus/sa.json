@@ -1000,6 +1000,7 @@
  "Recover this upload": "इदम् आरोपणं पुनर्लभताम्",
  "Add as chapter {chapterNumber}": "अध्यायः {chapterNumber} इति योजय",
  "Convert in the background": "पृष्ठभूमौ रूपान्तरयतु",
+ "Queue background conversion": "पृष्ठभूमि-रूपान्तरणं पङ्क्तौ स्थापयतु",
  "Convert and add comic": "रूपान्तरयतु चित्रकथां योजयतु च",
  "Export processed ZIP": "संसाधितं ZIP निर्यापयतु",
  "Add comic (free)": "चित्रकथां योजय (निःशुल्कम्)",

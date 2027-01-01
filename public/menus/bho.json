@@ -1000,6 +1000,7 @@
  "Recover this upload": "ई अपलोड वापस पाईं",
  "Add as chapter {chapterNumber}": "अध्याय {chapterNumber} के रूप में जोड़ीं",
  "Convert in the background": "बैकग्राउंड में बदलीं",
+ "Queue background conversion": "बैकग्राउंड बदलाव कतार में लगाईं",
  "Convert and add comic": "बदल के कॉमिक जोड़ीं",
  "Export processed ZIP": "प्रोसेस कइल ZIP एक्सपोर्ट करीं",
  "Add comic (free)": "कॉमिक्स जोड़ीं (मुफ्त)",

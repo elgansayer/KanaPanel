@@ -988,6 +988,7 @@
  "Recover this upload": "ဤတင်ပြမှုကို ပြန်လည်ရယူပါ",
  "Add as chapter {chapterNumber}": "အခန်း {chapterNumber} အဖြစ် ထည့်ရန်",
  "Convert in the background": "နောက်ခံမှ ပြောင်းလဲရန်",
+ "Queue background conversion": "နောက်ခံမှ ပြောင်းလဲရန် တန်းစီဇယားထဲ ထည့်မည်",
  "Convert and add comic": "ကာတွန်းကို ပြောင်းလဲပြီး ထည့်ပါ",
  "Export processed ZIP": "လုပ်ဆောင်ပြီးသား ZIP ကို ထုတ်ယူရန်",
  "Add comic (free)": "ကာတွန်းထည့်ရန် (အခမဲ့)",

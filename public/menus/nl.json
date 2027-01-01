@@ -1000,6 +1000,7 @@
  "Recover this upload": "Deze upload herstellen",
  "Add as chapter {chapterNumber}": "Toevoegen als hoofdstuk {chapterNumber}",
  "Convert in the background": "Converteren op de achtergrond",
+ "Queue background conversion": "In wachtrij voor achtergrond zetten",
  "Convert and add comic": "Converteren en strip toevoegen",
  "Export processed ZIP": "Verwerkt ZIP-bestand exporteren",
  "Add comic (free)": "Strip toevoegen (gratis)",

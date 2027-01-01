@@ -1000,6 +1000,7 @@
  "Recover this upload": "ነዚ ጽዕነት ኣድሕኖ",
  "Add as chapter {chapterNumber}": "ከም ምዕራፍ {chapterNumber} ወስኽ",
  "Convert in the background": "ኣብ ድሕረ-ባይታ ለውጥ",
+ "Queue background conversion": "ናይ ድሕረ-ባይታ ምቕያር ኣብ መስርዕ ኣእቱ",
  "Convert and add comic": "ቀይርካ ኮሚክ ወስኽ",
  "Export processed ZIP": "ዝተሰርሐ ZIP ኣውጽእ",
  "Add comic (free)": "ኮሚክ ወስኽ (ነጻ)",

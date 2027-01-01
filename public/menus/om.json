@@ -1000,6 +1000,7 @@
  "Recover this upload": "Olfe'iinsa kana deebisi",
  "Add as chapter {chapterNumber}": "Akka boqonnaa {chapterNumber}'tti dabali",
  "Convert in the background": "Duubbeedhaan jijjiiri",
+ "Queue background conversion": "Jijjiirama duubbee tarreessi",
  "Convert and add comic": "Jijjiiriitii koomikii dabali",
  "Export processed ZIP": "ZIP qophaa'e ergi",
  "Add comic (free)": "Koomikii dabali (bilisa)",

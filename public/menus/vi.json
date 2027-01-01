@@ -988,6 +988,7 @@
  "Recover this upload": "Khôi phục lượt tải lên này",
  "Add as chapter {chapterNumber}": "Thêm làm chương {chapterNumber}",
  "Convert in the background": "Chuyển đổi ở chế độ ngầm",
+ "Queue background conversion": "Xếp hàng chuyển đổi ngầm",
  "Convert and add comic": "Chuyển đổi và thêm truyện tranh",
  "Export processed ZIP": "Xuất tệp ZIP đã xử lý",
  "Add comic (free)": "Thêm truyện tranh (miễn phí)",

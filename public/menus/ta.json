@@ -1000,6 +1000,7 @@
  "Recover this upload": "இந்த பதிவேற்றத்தை மீட்டெடு",
  "Add as chapter {chapterNumber}": "அத்தியாயம் {chapterNumber} ஆகச் சேர்",
  "Convert in the background": "பின்னணியில் மாற்றவும்",
+ "Queue background conversion": "பின்னணி மாற்றத்தை வரிசைப்படுத்து",
  "Convert and add comic": "மாற்றி, சித்திரக்கதையைச் சேர்",
  "Export processed ZIP": "செயலாக்கப்பட்ட ZIP கோப்பை ஏற்றுமதி செய்",
  "Add comic (free)": "சித்திரக்கதையைச் சேர் (இலவசம்)",

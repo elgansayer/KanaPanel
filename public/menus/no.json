@@ -1000,6 +1000,7 @@
  "Recover this upload": "Gjenopprett denne opplastingen",
  "Add as chapter {chapterNumber}": "Legg til som kapittel {chapterNumber}",
  "Convert in the background": "Konverter i bakgrunnen",
+ "Queue background conversion": "Sett bakgrunnskonvertering i kø",
  "Convert and add comic": "Konverter og legg til tegneserie",
  "Export processed ZIP": "Eksporter ferdigbehandlet ZIP",
  "Add comic (free)": "Legg til tegneserie (gratis)",

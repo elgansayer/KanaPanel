@@ -1000,6 +1000,7 @@
  "Recover this upload": "ഈ അപ്‌ലോഡ് വീണ്ടെടുക്കുക",
  "Add as chapter {chapterNumber}": "അധ്യായം {chapterNumber} ആയി ചേർക്കുക",
  "Convert in the background": "പശ്ചാത്തലത്തിൽ മാറ്റുക",
+ "Queue background conversion": "പശ്ചാത്തല മാറ്റം ക്യൂവിൽ ചേർക്കുക",
  "Convert and add comic": "മാറ്റി കോമിക് ചേർക്കുക",
  "Export processed ZIP": "പ്രോസസ്സ് ചെയ്‌ത ZIP എക്‌സ്‌പോർട്ട് ചെയ്യുക",
  "Add comic (free)": "കോമിക് ചേർക്കുക (സൗജന്യം)",

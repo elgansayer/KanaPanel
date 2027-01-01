@@ -988,6 +988,7 @@
  "Recover this upload": "이 업로드 복구",
  "Add as chapter {chapterNumber}": "{chapterNumber}화로 추가",
  "Convert in the background": "백그라운드에서 변환",
+ "Queue background conversion": "백그라운드 변환 대기열에 추가",
  "Convert and add comic": "만화 변환 및 추가",
  "Export processed ZIP": "처리된 ZIP 내보내기",
  "Add comic (free)": "만화 추가(무료)",

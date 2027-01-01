@@ -1036,6 +1036,7 @@
  "Recover this upload": "Aisghabh an t-uasluchtú seo",
  "Add as chapter {chapterNumber}": "Cuir leis mar Chaibidil {chapterNumber}",
  "Convert in the background": "Tiontaigh sa chúlra",
+ "Queue background conversion": "Cuir tiontú sa chúlra sa scuaine",
  "Convert and add comic": "Tiontaigh agus cuir greannán leis",
  "Export processed ZIP": "Easpórtáil ZIP próiseáilte",
  "Add comic (free)": "Cuir greannán leis (saor in aisce)",

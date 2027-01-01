@@ -1000,6 +1000,7 @@
  "Recover this upload": "Taasta see üleslaadimine",
  "Add as chapter {chapterNumber}": "Lisa peatükina {chapterNumber}",
  "Convert in the background": "Teisenda taustal",
+ "Queue background conversion": "Lisa taustateisendus järjekorda",
  "Convert and add comic": "Teisenda ja lisa koomiks",
  "Export processed ZIP": "Ekspordi töödeldud ZIP",
  "Add comic (free)": "Lisa koomiks (tasuta)",

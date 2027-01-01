@@ -1000,6 +1000,7 @@
  "Recover this upload": "Dzosera zvaiswa izvi",
  "Add as chapter {chapterNumber}": "Isa sechitsauko {chapterNumber}",
  "Convert in the background": "Shandura kuseri",
+ "Queue background conversion": "Isa kushandurwa kwekuseri mumutsetse",
  "Convert and add comic": "Shandura woisa bhuku remifananidzo",
  "Export processed ZIP": "Tumira kunze ZIP yakagadzirwa",
  "Add comic (free)": "Isa bhuku remifananidzo (remahara)",

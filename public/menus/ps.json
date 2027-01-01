@@ -1000,6 +1000,7 @@
  "Recover this upload": "دا پورته کول بېرته ترلاسه کړئ",
  "Add as chapter {chapterNumber}": "د څپرکي {chapterNumber} په توګه زیاتول",
  "Convert in the background": "په شاليد کې بدلول",
+ "Queue background conversion": "شاليد بدلول کتار ته ورزیات کړئ",
  "Convert and add comic": "کامیک بدل او اضافه کړئ",
  "Export processed ZIP": "پروسس شوی ZIP صادرول",
  "Add comic (free)": "کامیک زیاتول (وړیا)",

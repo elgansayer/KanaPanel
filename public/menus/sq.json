@@ -1000,6 +1000,7 @@
  "Recover this upload": "Rikthe këtë ngarkim",
  "Add as chapter {chapterNumber}": "Shto si kapitullin {chapterNumber}",
  "Convert in the background": "Konverto në sfond",
+ "Queue background conversion": "Fut në radhë konvertimin në sfond",
  "Convert and add comic": "Konverto dhe shto komikun",
  "Export processed ZIP": "Eksporto skedarin ZIP të përpunuar",
  "Add comic (free)": "Shto komik (falas)",

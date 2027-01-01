@@ -1012,6 +1012,7 @@
  "Recover this upload": "Oporavi ovo slanje",
  "Add as chapter {chapterNumber}": "Dodaj kao poglavlje {chapterNumber}",
  "Convert in the background": "Obradi u pozadini",
+ "Queue background conversion": "Stavi pozadinsku obradu na čekanje",
  "Convert and add comic": "Obradi i dodaj strip",
  "Export processed ZIP": "Izvezi obrađeni ZIP",
  "Add comic (free)": "Dodaj strip (besplatno)",

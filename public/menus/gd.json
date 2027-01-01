@@ -1024,6 +1024,7 @@
  "Recover this upload": "Faigh an luchdadh suas seo air ais",
  "Add as chapter {chapterNumber}": "Cuir ris mar chaibideil {chapterNumber}",
  "Convert in the background": "Iompaich air a' chùlaibh",
+ "Queue background conversion": "Cuir iompachadh cùlaibh ris a' chiutha",
  "Convert and add comic": "Iompaich is cuir leabhar-stiall ris",
  "Export processed ZIP": "Às-phortaich ZIP giullachtaichte",
  "Add comic (free)": "Cuir leabhar-stiall ris (an-asgaidh)",

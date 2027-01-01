@@ -988,6 +988,7 @@
  "Recover this upload": "このアップロードを復旧",
  "Add as chapter {chapterNumber}": "チャプター {chapterNumber} として追加",
  "Convert in the background": "バックグラウンドで変換",
+ "Queue background conversion": "バックグラウンド変換を予約",
  "Convert and add comic": "変換してマンガを追加",
  "Export processed ZIP": "処理済みZIPを書き出す",
  "Add comic (free)": "マンガを追加（無料）",

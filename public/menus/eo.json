@@ -1000,6 +1000,7 @@
  "Recover this upload": "Savakiri ĉi tiun alŝuton",
  "Add as chapter {chapterNumber}": "Aldoni kiel ĉapitron {chapterNumber}",
  "Convert in the background": "Konverti fone",
+ "Queue background conversion": "Enviciigi fonan konverton",
  "Convert and add comic": "Konverti kaj aldoni bildstrion",
  "Export processed ZIP": "Elporti prilaboritan ZIP",
  "Add comic (free)": "Aldoni bildstrion (senpage)",

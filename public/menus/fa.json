@@ -1000,6 +1000,7 @@
  "Recover this upload": "بازیابی این بارگذاری",
  "Add as chapter {chapterNumber}": "افزودن به عنوان فصل {chapterNumber}",
  "Convert in the background": "تبدیل در پس‌زمینه",
+ "Queue background conversion": "افزودن تبدیل پس‌زمینه به صف",
  "Convert and add comic": "تبدیل و افزودن کمیک",
  "Export processed ZIP": "خروجی گرفتن ZIP پردازش‌شده",
  "Add comic (free)": "افزودن کمیک (رایگان)",

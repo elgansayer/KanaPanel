@@ -1019,6 +1019,7 @@
  "Recover this upload": "Atkurti šį įkėlimą",
  "Add as chapter {chapterNumber}": "Pridėti kaip {chapterNumber} skyrių",
  "Convert in the background": "Apdoroti fone",
+ "Queue background conversion": "Pridėti fono apdorojimą į eilę",
  "Convert and add comic": "Apdoroti ir pridėti komiksą",
  "Export processed ZIP": "Eksportuoti apdorotą ZIP",
  "Add comic (free)": "Pridėti komiksą (nemokamai)",

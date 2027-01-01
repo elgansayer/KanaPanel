@@ -988,6 +988,7 @@
  "Recover this upload": "復原此上傳",
  "Add as chapter {chapterNumber}": "新增為第 {chapterNumber} 章",
  "Convert in the background": "在背景轉換",
+ "Queue background conversion": "排入背景轉換",
  "Convert and add comic": "轉換並新增漫畫",
  "Export processed ZIP": "匯出處理完成的 ZIP 檔",
  "Add comic (free)": "新增漫畫（免費）",

@@ -1004,6 +1004,7 @@
  "Recover this upload": "Recupera aquesta pujada",
  "Add as chapter {chapterNumber}": "Afegeix com a capítol {chapterNumber}",
  "Convert in the background": "Converteix en segon pla",
+ "Queue background conversion": "Posa a la cua la conversió en segon pla",
  "Convert and add comic": "Converteix i afegeix el còmic",
  "Export processed ZIP": "Exporta el ZIP processat",
  "Add comic (free)": "Afegeix còmic (gratis)",

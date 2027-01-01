@@ -1019,6 +1019,7 @@
  "Recover this upload": "Obnovit toto nahrávání",
  "Add as chapter {chapterNumber}": "Přidat jako kapitolu {chapterNumber}",
  "Convert in the background": "Převést na pozadí",
+ "Queue background conversion": "Zařadit převod na pozadí do fronty",
  "Convert and add comic": "Převést a přidat komiks",
  "Export processed ZIP": "Exportovat zpracovaný ZIP",
  "Add comic (free)": "Přidat komiks (zdarma)",
