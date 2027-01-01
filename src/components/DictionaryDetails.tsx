@@ -11,7 +11,7 @@ export function DictionarySource({ attribution }: { attribution: DictionaryAttri
       {attribution.words.map((word) => (
         <a
           key={word}
-          href={wiktionaryEntryUrl(word)}
+          href={wiktionaryEntryUrl(word, attribution.edition)}
           target="_blank"
           rel="noreferrer"
           className="underline"
@@ -25,16 +25,20 @@ export function DictionarySource({ attribution }: { attribution: DictionaryAttri
   );
 }
 
-export function DictionaryPackControl({ source, signedIn }: { source: string; signedIn: boolean }) {
+export function DictionaryPackControl({ source, target, signedIn }: {
+  source: string;
+  target: string;
+  signedIn: boolean;
+}) {
   const [installed, setInstalled] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let mounted = true;
-    void installedDictionary(source).then((stored) => { if (mounted) setInstalled(stored); });
+    void installedDictionary(source, target).then((stored) => { if (mounted) setInstalled(stored); });
     return () => { mounted = false; };
-  }, [source]);
+  }, [source, target]);
 
   if (installed === null || (!signedIn && !installed)) return null;
   const language = menuLanguageName(source);
@@ -44,8 +48,8 @@ export function DictionaryPackControl({ source, signedIn }: { source: string; si
     setBusy(true);
     setFailed(false);
     try {
-      if (installed) await removeDictionary(source);
-      else await installDictionary(source);
+      if (installed) await removeDictionary(source, target);
+      else await installDictionary(source, target);
       setInstalled(!installed);
     } catch {
       setFailed(true);

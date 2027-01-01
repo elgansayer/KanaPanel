@@ -223,6 +223,7 @@ import {
   getSeriesBookmarks,
   ISLAND_STORAGE_KEY,
   isChapterRead,
+  isNearChapterEnd,
   letterSpacingFor,
   makeBookmarkId,
   islandLanguages,
@@ -4493,10 +4494,13 @@ export default function App() {
     setCachedChapter(chapterDataSlug, next, activeProfileId);
   };
 
-  // Lines that have no translation into the reader's language yet, some at a time: every answer changes the
-  // chapter, which starts this again until nothing is missing.
+  const translatingOpenChapter = activeView === 'reader' && comicShowTranslation && Boolean(chapterData) &&
+    chapterDataSlug === activeSeries?.series_slug && chapterData?.chapter_id === currentChapterId &&
+    !chapterConverting && !splittingPanels;
+
+  // Each answer starts the next batch for the chapter the reader is viewing.
   useEffect(() => {
-    if (!comicShowTranslation || !chapterData || chapterConverting || splittingPanels) return;
+    if (!translatingOpenChapter || !chapterData) return;
     if (!isOnline && makers.translation !== 'device') return;
     if (!STORE_BUILD && makers.translation === 'kanapanel' && !(user && profileReady)) return;
     const reader = settings.readerLanguage;
@@ -4507,8 +4511,10 @@ export default function App() {
     let over = false;
     translateNextLines(chapterData, reader, language)
       .then((apply) => {
-        if (over) return;
-        const next = apply(chapterData);
+        const current = chapterDataRef.current;
+        if (over || !current || current.chapter_id !== chapterId) return;
+        const next = apply(current);
+        chapterDataRef.current = next;
         setChapterData(next);
         setCachedChapter(chapterDataSlug, next, activeProfileId);
         const savedAt = allChapterSummaries.find((c) => c.chapter_id === chapterId)?.data_url ?? '';
@@ -4529,7 +4535,43 @@ export default function App() {
     return () => {
       over = true;
     };
-  }, [comicShowTranslation, settings.readerLanguage, chapterData, chapterDataSlug, chapterConverting, splittingPanels, failedLanguages, activeSeries, user, profileReady, activeProfileId, allChapterSummaries, isOnline, makers.translation]);
+  }, [translatingOpenChapter, settings.readerLanguage, chapterData, chapterDataSlug, failedLanguages, activeSeries, user, profileReady, activeProfileId, allChapterSummaries, isOnline, makers.translation]);
+
+  const warmedTranslation = useRef('');
+  const readingProgress = progressBySeries[chapterDataSlug];
+  const nearingNextChapter = readingProgress?.lastChapterId === currentChapterId &&
+    isNearChapterEnd(readingProgress?.panelNumber ?? 0, chapterData?.panels.length ?? 0);
+
+  // Only the opening batch of the next chapter is warmed, after the reader has reached the end.
+  useEffect(() => {
+    if (!translatingOpenChapter || !nearingNextChapter || !nextChapter || !isOnline ||
+      !user || !profileReady || makers.translation !== 'kanapanel' || document.hidden) return;
+
+    const slug = chapterDataSlug;
+    const reader = settings.readerLanguage;
+    const id = nextChapter.chapter_id;
+    const key = JSON.stringify([activeProfileId, slug, id, reader]);
+    if (warmedTranslation.current === key) return;
+
+    let cancelled = false;
+    const warm = async () => {
+      const chapter = customChapters[id] ?? getCachedChapterSync(slug, id, activeProfileId) ??
+        await getCachedChapter(slug, id, activeProfileId) ??
+        (nextChapter.data_url ? await fetchChapterAndCache(slug, nextChapter, activeProfileId) : null);
+      if (cancelled || !chapter || chapter.requires_purchase || warmedTranslation.current === key) return;
+      const [source] = untranslatedLanguages(chapter, reader);
+      if (!source) return;
+      warmedTranslation.current = key;
+      const apply = await translateNextLines(chapter, reader, source);
+      if (!cancelled) {
+        const current = getCachedChapterSync(slug, id, activeProfileId) ?? chapter;
+        setCachedChapter(slug, apply(current), activeProfileId);
+      }
+    };
+    void warm().catch(() => {}); // The regular translation path can retry when the next chapter opens.
+    return () => { cancelled = true; };
+  }, [translatingOpenChapter, nearingNextChapter, nextChapter, isOnline, user, profileReady,
+    makers.translation, chapterDataSlug, settings.readerLanguage, activeProfileId, customChapters, fetchChapterAndCache]);
 
   // Automatically clear sign-in notices and retry/reveal pending translations once the user signs in
   useEffect(() => {

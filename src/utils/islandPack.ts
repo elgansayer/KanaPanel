@@ -79,8 +79,9 @@ function packItem(item: LanguageIslandItem): PackItem {
   if (item.romaji.trim()) out.romaji = item.romaji.trim();
   out.translation = { [item.translationLang || ENGLISH]: item.translation.trim() };
   if (item.dictionary) {
-    const sources = item.dictionary.words.map(wiktionaryEntryUrl);
-    out.note = `Adapted from Wiktionary (${item.dictionary.snapshot}). ${sources.join(' ')} CC BY-SA 4.0 ${WIKTIONARY_LICENSE}`;
+    const { edition, snapshot, words } = item.dictionary;
+    const sources = words.map((word) => wiktionaryEntryUrl(word, edition));
+    out.note = `Adapted from Wiktionary (${snapshot}). ${sources.join(' ')} CC BY-SA 4.0 ${WIKTIONARY_LICENSE}`;
   }
   const context: NonNullable<PackItem['context']> = {};
   if (item.seriesTitle.trim()) context.work = item.seriesTitle.trim();

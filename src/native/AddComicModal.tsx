@@ -397,6 +397,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     form.append('chapterNumber', String(meta.chapterNumber));
     form.append('chapterTitle', `Chapter ${meta.chapterNumber}`);
     form.append('language', readerLanguage);
+    form.append('deferTranslation', 'true');
     for (const file of files) form.append('files', file, file.name);
     const headers = { ...(await getFirebaseAuthHeaders()), ...ownKeyHeaders() };
     const res = await watchConversion('upload', { ownKey: Object.keys(ownKeyHeaders()).length > 0 }, () =>

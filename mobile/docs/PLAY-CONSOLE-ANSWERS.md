@@ -113,6 +113,8 @@ These went with the first version that could sell packs. Version 1.5.0 takes the
 | Content rating: users can buy digital goods | Yes. Random items: No. All other answers as before. | Submitted. The owner accepted the IARC terms. The ratings did not change; they now say "In-app purchases". |
 | Store listing | The text in `fastlane/metadata/android/en-GB/full_description.txt`, which no longer says "no purchases" | Submitted |
 
+When enabled, the optional background conversion sends selected page images to Google Gemini in a batch. Staged images wait in private server storage for up to two days and are removed when conversion ends or the account is deleted. Finished comics are kept like other uploads.
+
 The app gives Google Play a code made from the account ID (`setObfuscatedAccountId`). It is a user ID, which is
 declared already. `com.android.billingclient:billing` adds the `com.android.vending.BILLING` permission.
 

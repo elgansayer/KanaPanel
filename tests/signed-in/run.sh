@@ -24,7 +24,7 @@ done
 command cp "$run/tests/signed-in/firebase.json" "$run/firebase.json"
 cd "$run"
 project="$(node -p 'require("./firebase-applet-config.json").projectId')"
-suites=(link pay menus improve share admin dictionary boundaries selectable chapterEnd test)
+suites=(link pay menus improve share admin dictionary background lazyTranslation boundaries selectable chapterEnd test)
 command="$(printf 'node tests/signed-in/%s.mjs && rm -rf data .env && ' "${suites[@]}")true"
 [ $# -eq 0 ] || command="node tests/signed-in/$1.mjs"
 npx -y firebase-tools@16.0.1 emulators:exec --config firebase.json --project "$project" --only auth,firestore \

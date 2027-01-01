@@ -147,37 +147,52 @@ The signed-in reader uses `GET /api/gallery?language=th` and `/data/gallery/`. T
 
 ## Install dictionaries
 
-KanaPanel can look up English definitions for English, Japanese, Chinese, Korean, Thai and
-Arabic. Both Chinese scripts use the same index. Other reader languages keep the existing translation
-path. Obtain current English Wiktionary JSONL data from the [Kaikki download page](https://kaikki.org/dictionary/rawdata.html)
-and record the date of the Wiktionary dump. The compressed full download is about 3 GB.
+KanaPanel can look up definitions by comic language and the reader's translation language.
+Source languages include English, Japanese, Chinese, Korean, Thai, Arabic, Spanish, French,
+German, Italian, Portuguese, Czech, Greek, Indonesian, Dutch, Polish, Russian, Turkish and
+Vietnamese. Both Chinese scripts use the same headword index. A missing pack or entry uses the
+reader's usual translation service in their chosen language.
 
-Build the indexes on a workstation with Node and KanaPanel's dependencies installed. Use an empty
-output directory for each snapshot. The last argument can be a list of language codes to build
-fewer packs.
+Get Wiktionary JSONL data from the [Kaikki download page](https://kaikki.org/dictionary/rawdata.html)
+and record each Wiktionary dump date. The compressed full English download is about 3 GB.
+To build definitions in another language, use the raw data for that Wiktionary edition. The
+download page lists editions including French, German, Italian, Portuguese and Spanish.
+
+Build the indexes on a workstation with Node and KanaPanel's dependencies installed. Choose an
+output directory without an existing copy of the pairs you are building. List the source language
+codes you want to build, and pass `--target` for glosses in languages other than English.
 
 ```bash
 curl -fL https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz -o wiktionary.jsonl.gz
-npx tsx scripts/build-dictionaries.ts 2026-10-01 wiktionary.jsonl.gz dictionaries-2026-10-01 en ja zh ko th ar
+npx tsx scripts/build-dictionaries.ts 2026-10-01 wiktionary.jsonl.gz dictionaries en ja zh ko th ar
+npx tsx scripts/build-dictionaries.ts 2026-10-01 wiktionary.jsonl.gz dictionaries es fr de it pt nl pl ru
+curl -fL https://kaikki.org/dictionary/downloads/fr/fr-extract.jsonl.gz -o wiktionary-fr.jsonl.gz
+npx tsx scripts/build-dictionaries.ts 2026-12-01 wiktionary-fr.jsonl.gz dictionaries en ja es fr --target=fr --skip-invalid-lines
 ```
 
-Replace the example date with the date shown on the download page. The importer accepts the
-English-edition per-language JSONL when available. It indexes definitions, listed spellings and
-inflections and records the original Wiktionary headwords for attribution. It creates a full
-sharded server index and a downloadable JSON pack for each language. The offline pack is capped
-at about 24 MiB per language.
+Replace the example dates with those shown for the downloads. The French dump dated 2026-12-01 has
+malformed records. Use `--skip-invalid-lines` for affected dumps and record the count the importer prints.
+The importer accepts per-language JSONL when available. It indexes definitions, listed spellings and inflections and records the original
+Wiktionary headwords and edition for attribution. It creates a sharded server index and a downloadable
+pack of up to about 24 MiB for each source and definition language pair.
 
 Copy the built language directories into `data/dictionaries/` in the deployment directory so
-the app can read `/app/data/dictionaries/<language>/pack.json` and the other files beside it.
-Set `KANAPANEL_DICTIONARIES_DIR` in `app.env` if you use a different path inside the container.
+the app can read `/app/data/dictionaries/<source>/pack.json` for English definitions and
+`/app/data/dictionaries/localized/<target>/<source>/pack.json` for other definitions. Keep the
+shards and snapshot next to each pack. Set `KANAPANEL_DICTIONARIES_DIR` in `app.env` if you use a different path inside the container.
 Leave all files readable by container user 1000. When updating, stage a full directory, replace
 the old directory and restart the app to clear its in-memory index. No data migration is
-required. Until a language pack is installed on the server, word lookups use the existing
-translation path and downloads for that language return 404.
+required. Downloads return 404 when the requested source and definition language pair has no installed pack.
 
-Definitions and forms are adapted from [English Wiktionary](https://en.wiktionary.org/wiki/Wiktionary:Copyrights),
+Definitions and forms are adapted from [Wiktionary](https://www.wiktionary.org/),
 extracted by [Wiktextract](https://github.com/tatuylonen/wiktextract) through
 [Kaikki](https://kaikki.org/dictionary/), and remain available under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The UI links the originating
 entries and carries attribution into saved vocabulary and exports. The importer does not use
 quotations, usage examples or audio from the source.
+
+## Background conversion pilot
+
+Set `KANAPANEL_BACKGROUND_OCR=1` in `app.env` to accept background image uploads for signed-in readers. Leave it unset to keep accepting only foreground conversions. Pending jobs still reconcile when submissions are disabled. The pilot uses the server Gemini key, accepts up to 24 image pages and enforces the provider inline size limit. A completed conversion that costs one credit earns one free background conversion. The same mounted `data/` directory must be available across app restarts. Keep one app instance, as with the existing credit ledger.
+
+Start with test accounts. Check the advertised price, a restart during a pending job, completion and private import, and the returned credit after a failed job. Temporary input and job receipts are under `data/private/background-ocr/`; keep this directory private. A provider submission without a receipt is looked up by its unique display name before further processing. Uncertain requests are never automatically sent twice. If the app cannot reconcile the job in two days, it returns the credit and removes staged pages.
