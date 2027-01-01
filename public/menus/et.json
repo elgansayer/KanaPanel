@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Ühtegi faili ei laaditud üles.",
  "A file or folder name is too long.": "Faili või kausta nimi on liiga pikk.",
  "Sign in with Google to use AI OCR.": "Tehisintellektiga tekstituvastuse kasutamiseks logi sisse Google'i kontoga.",
- "Cloud AI OCR is not configured on this server.": "Pilvepõhine tehisintellektiga tekstituvastus pole selles serveris seadistatud.",
+ "Text recognition is not available on this server.": "Tekstituvastus pole selles serveris saadaval.",
  "The selected page numbers or files are invalid.": "Valitud leheküljenumbrid või failid on vigased.",
  "AI could not read the selected pages. Your conversion was refunded.": "Tehisintellekt ei suutnud valitud lehekülgi lugeda. Sinu teisendus tagastati.",
  "The uploaded file does not appear to be a valid PDF document.": "Üleslaaditud fail ei paista olevat sobiv PDF-dokument.",

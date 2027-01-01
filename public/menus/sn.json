@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Hapana mafaira aiswa.",
  "A file or folder name is too long.": "Zita refaira kana refoledha rakarebesa.",
  "Sign in with Google to use AI OCR.": "Pinda neGoogle kuti ushandise AI OCR.",
- "Cloud AI OCR is not configured on this server.": "Cloud AI OCR haina kugadzirwa pasevha ino.",
+ "Text recognition is not available on this server.": "Kuziva mavara hakusi kuwanikwa pane ino sevha.",
  "The selected page numbers or files are invalid.": "Manhamba emapeji kana mafaera asarudzwa haashande.",
  "AI could not read the selected pages. Your conversion was refunded.": "AI yatadza kuverenga mapeji asarudzwa. Kushandurwa kwako kwadzoserwa.",
  "The uploaded file does not appear to be a valid PDF document.": "Faira raiswa hariratidziki segwaro rePDF chairo.",

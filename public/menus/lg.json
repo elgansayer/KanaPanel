@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Tewali fayiro ziteekeddwako.",
  "A file or folder name is too long.": "Erinnya lya fayiro oba lye bbaasa lissukiridde obuwanvu.",
  "Sign in with Google to use AI OCR.": "Yingira ne Google okukozesa AI OCR.",
- "Cloud AI OCR is not configured on this server.": "Cloud AI OCR tenategekebwa ku sseeva eno.",
+ "Text recognition is not available on this server.": "Okusoma ebiwandiiko tekuliiko ku luseva luno.",
  "The selected page numbers or files are invalid.": "Ennamba z'emiko oba fayiro ezirondeddwa tezikkirizibwa.",
  "AI could not read the selected pages. Your conversion was refunded.": "AI tesobodde kusoma miko girondeddwa. Olukusa lwo olw'okukyusa luzziddwawo.",
  "The uploaded file does not appear to be a valid PDF document.": "Fayiro eteekeddwako tefaanana nga kiwandiiko kya PDF ekituufu.",

@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Yhtään tiedostoa ei lähetetty.",
  "A file or folder name is too long.": "Tiedoston tai kansion nimi on liian pitkä.",
  "Sign in with Google to use AI OCR.": "Kirjaudu sisään Google-tilillä käyttääksesi tekoälyn tekstintunnistusta.",
- "Cloud AI OCR is not configured on this server.": "Pilvipohjaista tekoälyn tekstintunnistusta ei ole määritetty tälle palvelimelle.",
+ "Text recognition is not available on this server.": "Tekstintunnistus ei ole käytettävissä tällä palvelimella.",
  "The selected page numbers or files are invalid.": "Valitut sivunumerot tai tiedostot ovat virheellisiä.",
  "AI could not read the selected pages. Your conversion was refunded.": "Tekoäly ei pystynyt lukemaan valittuja sivuja. Muunnoksesi palautettiin.",
  "The uploaded file does not appear to be a valid PDF document.": "Lähetetty tiedosto ei vaikuta kelvolliselta PDF-dokumentilta.",

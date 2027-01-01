@@ -1019,7 +1019,7 @@
  "No files were uploaded.": "לא הועלו קבצים.",
  "A file or folder name is too long.": "שם הקובץ או התיקייה ארוך מדי.",
  "Sign in with Google to use AI OCR.": "יש להתחבר באמצעות Google כדי להשתמש בזיהוי טקסט בבינה מלאכותית.",
- "Cloud AI OCR is not configured on this server.": "זיהוי טקסט בענן באמצעות בינה מלאכותית אינו מוגדר בשרת זה.",
+ "Text recognition is not available on this server.": "זיהוי טקסט אינו זמין בשרת זה.",
  "The selected page numbers or files are invalid.": "מספרי העמודים או הקבצים שנבחרו אינם תקינים.",
  "AI could not read the selected pages. Your conversion was refunded.": "הבינה המלאכותית לא הצליחה לקרוא את העמודים שנבחרו. ההמרה שלך הוחזרה לחשבונך.",
  "The uploaded file does not appear to be a valid PDF document.": "הקובץ שהועלה אינו קובץ PDF תקין.",

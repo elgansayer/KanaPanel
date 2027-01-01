@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Der binne gjin bestannen opladen.",
  "A file or folder name is too long.": "In bestâns- of mapnamme is te lang.",
  "Sign in with Google to use AI OCR.": "Meld dy oan mei Google om AI-OCR te brûken.",
- "Cloud AI OCR is not configured on this server.": "Cloud-AI-OCR is net ynsteld op dizze tsjinner.",
+ "Text recognition is not available on this server.": "Tekstherkenning is net beskikber op dizze tsjinner.",
  "The selected page numbers or files are invalid.": "De selektearre sidenûmers of bestannen binne net jildich.",
  "AI could not read the selected pages. Your conversion was refunded.": "AI koe de selektearre siden net lêze. Dyn omsetting is weromjûn.",
  "The uploaded file does not appear to be a valid PDF document.": "It opladen bestân liket gjin jildich PDF-dokumint te wêzen.",

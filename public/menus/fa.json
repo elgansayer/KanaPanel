@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "هیچ فایلی بارگذاری نشد.",
  "A file or folder name is too long.": "نام فایل یا پوشه بیش از حد طولانی است.",
  "Sign in with Google to use AI OCR.": "برای استفاده از نویسه‌خوان هوش مصنوعی، با Google وارد شوید.",
- "Cloud AI OCR is not configured on this server.": "نویسه‌خوان ابری هوش مصنوعی روی این سرور تنظیم نشده است.",
+ "Text recognition is not available on this server.": "تشخیص متن روی این سرور در دسترس نیست.",
  "The selected page numbers or files are invalid.": "شماره صفحه‌ها یا پرونده‌های انتخاب‌شده نامعتبر هستند.",
  "AI could not read the selected pages. Your conversion was refunded.": "هوش مصنوعی نتوانست صفحه‌های انتخاب‌شده را بخواند. سهمیه تبدیل شما بازگردانده شد.",
  "The uploaded file does not appear to be a valid PDF document.": "فایل بارگذاری‌شده یک سند معتبر PDF به نظر نمی‌رسد.",

@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Et goufe keng Fichieren eropgelueden.",
  "A file or folder name is too long.": "En Numm vun engem Fichier oder Dossier ass ze laang.",
  "Sign in with Google to use AI OCR.": "Mellt Iech mat Google un, fir d'KI-Texterkennung ze benotzen.",
- "Cloud AI OCR is not configured on this server.": "D'Cloud-KI-Texterkennung ass op dësem Server net konfiguréiert.",
+ "Text recognition is not available on this server.": "Texterkennung ass op dësem Server net disponibel.",
  "The selected page numbers or files are invalid.": "Déi gewielte Säitennummeren oder Fichiere sinn ongëlteg.",
  "AI could not read the selected pages. Your conversion was refunded.": "D'KI konnt déi gewielte Säiten net liesen. Är Ëmwandlung gouf zeréckerstatt.",
  "The uploaded file does not appear to be a valid PDF document.": "Den eropgeluedene Fichier schéngt kee gültegt PDF-Dokument ze sinn.",

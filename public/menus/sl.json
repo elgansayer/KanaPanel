@@ -1031,7 +1031,7 @@
  "No files were uploaded.": "Naložena ni bila nobena datoteka.",
  "A file or folder name is too long.": "Ime datoteke ali mape je predolgo.",
  "Sign in with Google to use AI OCR.": "Za uporabo prepoznavanja besedila z umetno inteligenco se prijavite z računom Google.",
- "Cloud AI OCR is not configured on this server.": "Oblačno prepoznavanje besedila z umetno inteligenco na tem strežniku ni nastavljeno.",
+ "Text recognition is not available on this server.": "Prepoznavanje besedila na tem strežniku ni na voljo.",
  "The selected page numbers or files are invalid.": "Izbrane številke strani ali datoteke niso veljavne.",
  "AI could not read the selected pages. Your conversion was refunded.": "Umetna inteligenca ni mogla prebrati izbranih strani. Vaša pretvorba je bila povrnjena.",
  "The uploaded file does not appear to be a valid PDF document.": "Naložena datoteka ni veljaven dokument PDF.",

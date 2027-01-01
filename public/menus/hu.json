@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Nem történt fájlfeltöltés.",
  "A file or folder name is too long.": "Egy fájl vagy mappa neve túl hosszú.",
  "Sign in with Google to use AI OCR.": "Jelentkezz be Google-fiókkal az MI-alapú szövegfelismerés használatához.",
- "Cloud AI OCR is not configured on this server.": "A felhőalapú MI-szövegfelismerés nincs beállítva ezen a kiszolgálón.",
+ "Text recognition is not available on this server.": "A szövegfelismerés nem érhető el ezen a szerveren.",
  "The selected page numbers or files are invalid.": "A kiválasztott oldalszámok vagy fájlok érvénytelenek.",
  "AI could not read the selected pages. Your conversion was refunded.": "Az MI nem tudta elolvasni a kiválasztott oldalakat. Az átalakítási lehetőségedet visszakaptad.",
  "The uploaded file does not appear to be a valid PDF document.": "A feltöltött fájl nem tűnik érvényes PDF-dokumentumnak.",

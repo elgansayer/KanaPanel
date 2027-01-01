@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Non se subiu ningún ficheiro.",
  "A file or folder name is too long.": "O nome dun ficheiro ou cartafol é longo de máis.",
  "Sign in with Google to use AI OCR.": "Inicia sesión con Google para usar o OCR con IA.",
- "Cloud AI OCR is not configured on this server.": "O OCR con IA na nube non está configurado neste servidor.",
+ "Text recognition is not available on this server.": "O recoñecemento de texto non está dispoñible neste servidor.",
  "The selected page numbers or files are invalid.": "Os números de páxina ou ficheiros seleccionados non son válidos.",
  "AI could not read the selected pages. Your conversion was refunded.": "A IA non puido ler as páxinas seleccionadas. Devolveuseche a túa conversión.",
  "The uploaded file does not appear to be a valid PDF document.": "O ficheiro subido non semella ser un documento PDF válido.",

@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Es wurden keine Dateien hochgeladen.",
  "A file or folder name is too long.": "Ein Datei- oder Ordnername ist zu lang.",
  "Sign in with Google to use AI OCR.": "Mit Google anmelden, um KI-Texterkennung zu nutzen.",
- "Cloud AI OCR is not configured on this server.": "Cloud-KI-Texterkennung ist auf diesem Server nicht eingerichtet.",
+ "Text recognition is not available on this server.": "Texterkennung ist auf diesem Server nicht verfügbar.",
  "The selected page numbers or files are invalid.": "Die ausgewählten Seitenzahlen oder Dateien sind ungültig.",
  "AI could not read the selected pages. Your conversion was refunded.": "Die KI konnte die ausgewählten Seiten nicht lesen. Deine KI-Umwandlung wurde erstattet.",
  "The uploaded file does not appear to be a valid PDF document.": "Die hochgeladene Datei scheint kein gültiges PDF-Dokument zu sein.",

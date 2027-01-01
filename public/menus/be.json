@@ -1031,7 +1031,7 @@
  "No files were uploaded.": "Файлы не запампаваныя.",
  "A file or folder name is too long.": "Назва файла або папкі занадта доўгая.",
  "Sign in with Google to use AI OCR.": "Увайдзіце праз Google, каб распазнаваць тэкст з дапамогай ШІ.",
- "Cloud AI OCR is not configured on this server.": "Воблачнае распазнаванне праз ШІ не наладжана на гэтым серверы.",
+ "Text recognition is not available on this server.": "Распазнаванне тэксту недаступнае на гэтым серверы.",
  "The selected page numbers or files are invalid.": "Выбраныя нумары старонак або файлы некарэктныя.",
  "AI could not read the selected pages. Your conversion was refunded.": "ШІ не змог прачытаць выбраныя старонкі. Апрацоўка вернута.",
  "The uploaded file does not appear to be a valid PDF document.": "Запампаваны файл не падобны на прыдатны дакумент PDF.",

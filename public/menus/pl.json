@@ -1031,7 +1031,7 @@
  "No files were uploaded.": "Nie przesłano żadnych plików.",
  "A file or folder name is too long.": "Nazwa pliku lub folderu jest za długa.",
  "Sign in with Google to use AI OCR.": "Zaloguj się przez Google, aby korzystać z OCR opartego na AI.",
- "Cloud AI OCR is not configured on this server.": "Chmurowy OCR oparty na AI nie jest skonfigurowany na tym serwerze.",
+ "Text recognition is not available on this server.": "Rozpoznawanie tekstu nie jest dostępne na tym serwerze.",
  "The selected page numbers or files are invalid.": "Wybrane numery stron lub pliki są nieprawidłowe.",
  "AI could not read the selected pages. Your conversion was refunded.": "AI nie mogło odczytać wybranych stron. Zwrócono Twoją konwersję.",
  "The uploaded file does not appear to be a valid PDF document.": "Przesłany plik nie wygląda na poprawny dokument PDF.",

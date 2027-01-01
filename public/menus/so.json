@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Wax faylal ah lama soo gelin.",
  "A file or folder name is too long.": "Magaca faylka ama fayl-galka ayaa aad u dheer.",
  "Sign in with Google to use AI OCR.": "Ku gal Google si aad u isticmaasho AI OCR.",
- "Cloud AI OCR is not configured on this server.": "Cloud AI OCR laguma habeynin adeegahaan.",
+ "Text recognition is not available on this server.": "Aqoonsiga qoraalka lagama heli karo adeegahan.",
  "The selected page numbers or files are invalid.": "Lambarrada boggaga ama faylasha la doortay sax ma aha.",
  "AI could not read the selected pages. Your conversion was refunded.": "AI ma awoodin inay akhriso boggaga la doortay. Beddeliddadii waa laguu celiyay.",
  "The uploaded file does not appear to be a valid PDF document.": "Faylka la soo geliyay uma eka dukumenti PDF oo sax ah.",

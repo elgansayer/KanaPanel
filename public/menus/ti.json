@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "ዝተሰደደ ፋይል የለን።",
  "A file or folder name is too long.": "ናይ ሓደ ፋይል ወይ ፎልደር ስም ኣዝዩ ነዊሕ እዩ።",
  "Sign in with Google to use AI OCR.": "ናይ AI OCR ንምጥቃም ብ Google እቶ።",
- "Cloud AI OCR is not configured on this server.": "ናይ ደበና AI OCR ኣብዚ ሰርቨር ኣይተዳለወን።",
+ "Text recognition is not available on this server.": "ኣብዚ ሰርቨር ጽሑፍ ምልላይ ኣይርከብን እዩ።",
  "The selected page numbers or files are invalid.": "እቶም ዝተመርጹ ቁጽርታት ገጽ ወይ ፋይላት ቅኑዓት ኣይኮኑን።",
  "AI could not read the selected pages. Your conversion was refunded.": "AI ነቶም ዝተመርጹ ገጻት ከንብቦም ኣይከኣለን። ምቕያርካ ተመሊሱልካ ኣሎ።",
  "The uploaded file does not appear to be a valid PDF document.": "እቲ ዝተሰደደ ፋይል ቅኑዕ ናይ PDF ሰነድ ኣይመስልን።",

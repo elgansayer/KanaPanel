@@ -995,7 +995,7 @@
  "No files were uploaded.": "Ora ana berkas sing diunggah.",
  "A file or folder name is too long.": "Jeneng berkas utawa folder dawa banget.",
  "Sign in with Google to use AI OCR.": "Mlebu nganggo Google kanggo nggunakake OCR AI.",
- "Cloud AI OCR is not configured on this server.": "OCR AI Cloud durung disetel ing server iki.",
+ "Text recognition is not available on this server.": "Pangenalan teks ora kasedhiya ing server iki.",
  "The selected page numbers or files are invalid.": "Nomer kaca utawa berkas sing dipilih ora bener.",
  "AI could not read the selected pages. Your conversion was refunded.": "AI ora bisa maca kaca sing dipilih. Konversimu dibalekake.",
  "The uploaded file does not appear to be a valid PDF document.": "Berkas sing diunggah katone dudu dokumen PDF sing bener.",

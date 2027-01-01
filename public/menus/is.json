@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Engum skrám var hlaðið upp.",
  "A file or folder name is too long.": "Nafn á skrá eða möppu er of langt.",
  "Sign in with Google to use AI OCR.": "Skráðu þig inn með Google til að nota textagreiningu með gervigreind.",
- "Cloud AI OCR is not configured on this server.": "Textagreining í skýi með gervigreind er ekki stillt á þessum netþjóni.",
+ "Text recognition is not available on this server.": "Textagreining er ekki í boði á þessum þjóni.",
  "The selected page numbers or files are invalid.": "Valin blaðsíðunúmer eða skrár eru ógild.",
  "AI could not read the selected pages. Your conversion was refunded.": "Gervigreindin gat ekki lesið valdar síður. Vinnslan var endurgreidd.",
  "The uploaded file does not appear to be a valid PDF document.": "Innsenda skráin virðist ekki vera gilt PDF-skjal.",

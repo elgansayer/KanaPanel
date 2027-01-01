@@ -1055,7 +1055,7 @@
  "No files were uploaded.": "لم يتم رفع أي ملفات.",
  "A file or folder name is too long.": "اسم الملف أو المجلد طويل جداً.",
  "Sign in with Google to use AI OCR.": "سجّل الدخول عبر Google لاستخدام ميزة التعرف الضوئي بالذكاء الاصطناعي.",
- "Cloud AI OCR is not configured on this server.": "لم يتم إعداد التعرف الضوئي السحابي بالذكاء الاصطناعي على هذا الخادم.",
+ "Text recognition is not available on this server.": "التعرف على النصوص غير متوفر في هذا الخادم.",
  "The selected page numbers or files are invalid.": "أرقام الصفحات أو الملفات المحددة غير صالحة.",
  "AI could not read the selected pages. Your conversion was refunded.": "لم يتمكن الذكاء الاصطناعي من قراءة الصفحات المحددة. تم استرداد رصيد التحويل الخاص بك.",
  "The uploaded file does not appear to be a valid PDF document.": "يبدو أن الملف المرفوع ليس مستند PDF صالحاً.",

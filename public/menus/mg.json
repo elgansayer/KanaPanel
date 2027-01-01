@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Tsy nisy rakitra nampidirina.",
  "A file or folder name is too long.": "Lava loatra ny anaran'ny rakitra na ny fampirimana.",
  "Sign in with Google to use AI OCR.": "Midira amin'ny alalan'ny Google mba hampiasana ny OCR amin'ny AI.",
- "Cloud AI OCR is not configured on this server.": "Tsy mbola voalamina ato amin'ity mpizara ity ny OCR AI an-tserasera.",
+ "Text recognition is not available on this server.": "Tsy misy fankantarana soratra amin'ity lohamilina ity.",
  "The selected page numbers or files are invalid.": "Misy tsy mety ny laharan'ny pejy na ny rakitra nofidina.",
  "AI could not read the selected pages. Your conversion was refunded.": "Tsy voavakin'ny AI ireo pejy nofidina. Naverina ny fikarakaranao.",
  "The uploaded file does not appear to be a valid PDF document.": "Toa tsy rakitra PDF manankery ny nampidirina.",

@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "कापि सञ्चिका न भारोपिता।",
  "A file or folder name is too long.": "सञ्चिकायाः सञ्चिकापेटिकायाः वा नाम अतिदीर्घम् अस्ति।",
  "Sign in with Google to use AI OCR.": "AI OCR इत्यस्य उपयोगाय Google द्वारा प्रवेशं कुर्वन्तु।",
- "Cloud AI OCR is not configured on this server.": "अस्मिन् वितरके मेघीय-AI OCR न विन्यस्तम्।",
+ "Text recognition is not available on this server.": "अस्मिन् वितरके पाठप्रत्यभिज्ञानं नोपलब्धम्।",
  "The selected page numbers or files are invalid.": "चयनितपृष्ठसङ्ख्याः सञ्चिकाः वा अमान्याः सन्ति।",
  "AI could not read the selected pages. Your conversion was refunded.": "चयनितपृष्ठानि AI पठितुं न अशक्नोत्। भवतः रूपान्तरं प्रत्यर्पितम्।",
  "The uploaded file does not appear to be a valid PDF document.": "भारोपिता सञ्चिका मान्या PDF सञ्चिका इव न दृश्यते।",

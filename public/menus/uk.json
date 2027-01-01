@@ -1031,7 +1031,7 @@
  "No files were uploaded.": "Жодного файлу не завантажено.",
  "A file or folder name is too long.": "Назва файлу або папки задовга.",
  "Sign in with Google to use AI OCR.": "Увійдіть через Google, щоб розпізнавати текст за допомогою ШІ.",
- "Cloud AI OCR is not configured on this server.": "Хмарне розпізнавання тексту через ШІ не налаштовано на цьому сервері.",
+ "Text recognition is not available on this server.": "Розпізнавання тексту недоступне на цьому сервері.",
  "The selected page numbers or files are invalid.": "Вибрані номери сторінок або файли неправильні.",
  "AI could not read the selected pages. Your conversion was refunded.": "ШІ не зміг прочитати вибрані сторінки. Ваше перетворення повернуто.",
  "The uploaded file does not appear to be a valid PDF document.": "Завантажений файл не схожий на дійсний документ PDF.",

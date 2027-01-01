@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Бернинди файл да йөкләнмәде.",
  "A file or folder name is too long.": "Файл яки папка исеме артык озын.",
  "Sign in with Google to use AI OCR.": "ЯИ ярдәмендә тану өчен Google аша керегез.",
- "Cloud AI OCR is not configured on this server.": "Бу серверда болытлы ЯИ ярдәмендә тану көйләнмәгән.",
+ "Text recognition is not available on this server.": "Бу серверда текст тану мөмкин түгел.",
  "The selected page numbers or files are invalid.": "Сайланган бит саннары яки файллар дөрес түгел.",
  "AI could not read the selected pages. Your conversion was refunded.": "ЯИ сайланган битләрне укый алмады. Эшкәртү квотагыз кире кайтарылды.",
  "The uploaded file does not appear to be a valid PDF document.": "Йөкләнгән файл дөрес PDF документына охшамаган.",

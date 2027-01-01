@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Ez da fitxategirik kargatu.",
  "A file or folder name is too long.": "Fitxategi- edo karpeta-izena luzeegia da.",
  "Sign in with Google to use AI OCR.": "Hasi saioa Google-rekin AA OCRa erabiltzeko.",
- "Cloud AI OCR is not configured on this server.": "Hodeiko AA OCRa ez dago konfiguratuta zerbitzari honetan.",
+ "Text recognition is not available on this server.": "Testuaren ezagutza ez dago erabilgarri zerbitzari honetan.",
  "The selected page numbers or files are invalid.": "Hautatutako orrialde-zenbakiak edo fitxategiak baliogabeak dira.",
  "AI could not read the selected pages. Your conversion was refunded.": "AAk ezin izan ditu irakurri hautatutako orrialdeak. Zure bihurketa itzuli egin da.",
  "The uploaded file does not appear to be a valid PDF document.": "Kargatutako fitxategia ez dirudi baliozko PDF dokumentu bat denik.",

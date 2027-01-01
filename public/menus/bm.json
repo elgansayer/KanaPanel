@@ -995,7 +995,7 @@
  "No files were uploaded.": "Dɔsiye si ma don.",
  "A file or folder name is too long.": "Dɔsiye walima dɔsiyebolo tɔgɔ ka jan kojugu.",
  "Sign in with Google to use AI OCR.": "I don ni Google ye walasa k'AI OCR kɛ.",
- "Cloud AI OCR is not configured on this server.": "Sankolo AI OCR man labɛn nin dɛmɛbaga-masin kan.",
+ "Text recognition is not available on this server.": "Sɛbɛn dɔnni tɛ sɔrɔ nin saribaga in kan.",
  "The selected page numbers or files are invalid.": "Ɲɛ jateminɛnw walima dosiyew minnu sugandira, olu tɛ tiɲɛ ye.",
  "AI could not read the selected pages. Your conversion was refunded.": "AI ma se ka ɲɛ sugandinenw kalan. I ka falenli seginna i ma.",
  "The uploaded file does not appear to be a valid PDF document.": "Dɔsiye min donna, o tɛ PDF sɛbɛn lakika ye.",

@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Hiçbir dosya yüklenmedi.",
  "A file or folder name is too long.": "Bir dosya veya klasör adı çok uzun.",
  "Sign in with Google to use AI OCR.": "Yapay zeka ile metin tanıma (OCR) özelliğini kullanmak için Google ile giriş yapın.",
- "Cloud AI OCR is not configured on this server.": "Bulut yapay zeka metin tanıma (OCR) bu sunucuda yapılandırılmamış.",
+ "Text recognition is not available on this server.": "Bu sunucuda metin tanıma kullanılamıyor.",
  "The selected page numbers or files are invalid.": "Seçilen sayfa numaraları veya dosyalar geçersiz.",
  "AI could not read the selected pages. Your conversion was refunded.": "Yapay zeka seçilen sayfaları okuyamadı. Dönüştürme hakkınız iade edildi.",
  "The uploaded file does not appear to be a valid PDF document.": "Yüklenen dosya geçerli bir PDF belgesi gibi görünmüyor.",

@@ -1027,7 +1027,7 @@
  "No files were uploaded.": "Failai neįkelti.",
  "A file or folder name is too long.": "Failo arba aplanko pavadinimas per ilgas.",
  "Sign in with Google to use AI OCR.": "Prisijunkite per „Google“, kad galėtumėte naudoti DI teksto atpažinimą.",
- "Cloud AI OCR is not configured on this server.": "Debesijos DI teksto atpažinimas šiame serveryje nesukonfigūruotas.",
+ "Text recognition is not available on this server.": "Teksto atpažinimas šiame serveryje neprieinamas.",
  "The selected page numbers or files are invalid.": "Pasirinkti puslapių numeriai arba failai netinkami.",
  "AI could not read the selected pages. Your conversion was refunded.": "DI nepavyko perskaityti pasirinktų puslapių. Jūsų apdorojimas grąžintas.",
  "The uploaded file does not appear to be a valid PDF document.": "Įkeltas failas nėra tinkamas PDF dokumentas.",

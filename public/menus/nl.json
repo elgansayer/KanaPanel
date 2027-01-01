@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Er zijn geen bestanden geüpload.",
  "A file or folder name is too long.": "Een bestands- of mapnaam is te lang.",
  "Sign in with Google to use AI OCR.": "Log in met Google om AI-tekstherkenning te gebruiken.",
- "Cloud AI OCR is not configured on this server.": "Cloud-AI-tekstherkenning is niet ingesteld op deze server.",
+ "Text recognition is not available on this server.": "Tekstherkenning is niet beschikbaar op deze server.",
  "The selected page numbers or files are invalid.": "De geselecteerde paginanummers of bestanden zijn ongeldig.",
  "AI could not read the selected pages. Your conversion was refunded.": "De AI kon de geselecteerde pagina's niet lezen. Je conversie is teruggestort.",
  "The uploaded file does not appear to be a valid PDF document.": "Het geüploade bestand lijkt geen geldig pdf-document te zijn.",

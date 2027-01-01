@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Manam ima khipupas apachisqachu karqan.",
  "A file or folder name is too long.": "Khipupa utaq wayqap sutinqa nisyu sunim.",
  "Sign in with Google to use AI OCR.": "IA OCR llamk'achinaykipaq Google nisqawan yaykuy.",
- "Cloud AI OCR is not configured on this server.": "Puyu IA OCR nisqaqa manam kay sirwiqpi allinchasqachu kachkan.",
+ "Text recognition is not available on this server.": "Kay sirwiqpiqa qillqa riqsiy manam kanchu.",
  "The selected page numbers or files are invalid.": "Akllasqa p'anqa yupaykuna utaq k'ipakunaqa manam allinchu.",
  "AI could not read the selected pages. Your conversion was refunded.": "IA nisqaqa manam akllasqa p'anqakunata ñawinchayta atirqanchu. T'ikrayniykiqa kutichisqam karqan.",
  "The uploaded file does not appear to be a valid PDF document.": "Apachisqa khipuqa manam allin PDF nisqa hinachu.",

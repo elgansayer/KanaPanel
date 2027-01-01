@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Awan ti file a na-upload.",
  "A file or folder name is too long.": "Atiddog unay ti nagan ti file wenno folder.",
  "Sign in with Google to use AI OCR.": "Ag-sign in babaen ti Google tapno mausar ti AI OCR.",
- "Cloud AI OCR is not configured on this server.": "Saan a naikonfigura ti Cloud AI OCR iti daytoy a server.",
+ "Text recognition is not available on this server.": "Saan a magun-od ti pannakabigbig ti teksto iti daytoy a server.",
  "The selected page numbers or files are invalid.": "Saan nga umiso dagiti napili a numero ti panid wenno files.",
  "AI could not read the selected pages. Your conversion was refunded.": "Saan a nabasa ti AI dagiti napili a panid. Naisubli ti panangibalbaliwmo.",
  "The uploaded file does not appear to be a valid PDF document.": "Kasla saan a husto a PDF a dokumento ti na-upload a file.",

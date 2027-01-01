@@ -995,7 +995,7 @@
  "No files were uploaded.": "업로드된 파일이 없습니다.",
  "A file or folder name is too long.": "파일이나 폴더 이름이 너무 깁니다.",
  "Sign in with Google to use AI OCR.": "AI OCR을 사용하려면 Google 계정으로 로그인하세요.",
- "Cloud AI OCR is not configured on this server.": "이 서버에 클라우드 AI OCR이 설정되어 있지 않습니다.",
+ "Text recognition is not available on this server.": "이 서버에서는 텍스트 인식을 사용할 수 없습니다.",
  "The selected page numbers or files are invalid.": "선택한 페이지 번호 또는 파일이 잘못되었습니다.",
  "AI could not read the selected pages. Your conversion was refunded.": "AI가 선택한 페이지를 읽지 못했습니다. 차감된 변환 작업이 환급되었습니다.",
  "The uploaded file does not appear to be a valid PDF document.": "업로드한 파일이 유효한 PDF 문서가 아닙니다.",

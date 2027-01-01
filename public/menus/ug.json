@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "ھېچقانداق ھۆججەت يۈكلەنمىدى.",
  "A file or folder name is too long.": "ھۆججەت ياكى قىسقۇچ نامى بەك ئۇزۇن.",
  "Sign in with Google to use AI OCR.": "سۈنئىي ئەقىللىق تېكىست تونۇشنى (OCR) ئىشلىتىش ئۈچۈن Google ھېساباتى بىلەن كىرىڭ.",
- "Cloud AI OCR is not configured on this server.": "بۇ مۇلازىمېتىردا بۇلۇتتىكى سۈنئىي ئەقىل تېكىست تونۇش سەپلەنمىگەن.",
+ "Text recognition is not available on this server.": "بۇ مۇلازىمېتېردا تېكىست تونۇتۇش ئىقتىدارى يوق.",
  "The selected page numbers or files are invalid.": "تاللانغان بەت نومۇرلىرى ياكى ھۆججەتلەر ئىناۋەتسىز.",
  "AI could not read the selected pages. Your conversion was refunded.": "سۈنئىي ئەقىل تاللانغان بەتلەرنى ئوقۇيالمىدى. ئىشلەتكەن ئايلاندۇرۇش قېتىم سانىڭىز قايتۇرۇپ بېرىلدى.",
  "The uploaded file does not appear to be a valid PDF document.": "يۈكلەنگەن ھۆججەت ئىناۋەتلىك PDF ئەمەستەك تۇرىدۇ.",

@@ -1031,7 +1031,7 @@
  "No files were uploaded.": "Cha deach faidhle sam bith a luchdachadh suas.",
  "A file or folder name is too long.": "Tha ainm faidhle no pasgain ro fhada.",
  "Sign in with Google to use AI OCR.": "Clàraich a-steach le Google gus OCR le AI a chleachdadh.",
- "Cloud AI OCR is not configured on this server.": "Chan eil OCR sgòtha le AI air a rèiteachadh air an fhrithealaiche seo.",
+ "Text recognition is not available on this server.": "Chan eil aithneachadh teacsa ri fhaighinn air an fhrithealaiche seo.",
  "The selected page numbers or files are invalid.": "Tha àireamhan nan duilleagan no na faidhlichean a thagh thu mì-dhligheach.",
  "AI could not read the selected pages. Your conversion was refunded.": "Cha b' urrainn dha AI na duilleagan a thagh thu a leughadh. Fhuair thu d' iompachadh air ais.",
  "The uploaded file does not appear to be a valid PDF document.": "Chan eil coltas gu bheil am faidhle a chaidh a luchdachadh suas na sgrìobhainn PDF dhligheach.",

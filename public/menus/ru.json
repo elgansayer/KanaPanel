@@ -1031,7 +1031,7 @@
  "No files were uploaded.": "Файлы не были загружены.",
  "A file or folder name is too long.": "Слишком длинное имя файла или папки.",
  "Sign in with Google to use AI OCR.": "Войдите с аккаунтом Google, чтобы использовать распознавание через ИИ.",
- "Cloud AI OCR is not configured on this server.": "Облачное распознавание текста через ИИ не настроено на этом сервере.",
+ "Text recognition is not available on this server.": "Распознавание текста недоступно на этом сервере.",
  "The selected page numbers or files are invalid.": "Выбраны некорректные номера страниц или файлы.",
  "AI could not read the selected pages. Your conversion was refunded.": "ИИ не удалось прочесть выбранные страницы. Преобразование возвращено на ваш счёт.",
  "The uploaded file does not appear to be a valid PDF document.": "Загруженный файл не похож на корректный документ PDF.",

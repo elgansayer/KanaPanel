@@ -1055,7 +1055,7 @@
  "No files were uploaded.": "Ni chafodd ffeiliau eu huwchlwytho.",
  "A file or folder name is too long.": "Mae enw ffeil neu ffolder yn rhy hir.",
  "Sign in with Google to use AI OCR.": "Mewngofnodwch gyda Google i ddefnyddio OCR AI.",
- "Cloud AI OCR is not configured on this server.": "Nid yw OCR AI cwmwl wedi'i ffurfweddu ar y gweinydd hwn.",
+ "Text recognition is not available on this server.": "Nid yw adnabod testun ar gael ar y gweinydd hwn.",
  "The selected page numbers or files are invalid.": "Mae'r rhifau tudalen neu ffeiliau a ddewiswyd yn annilys.",
  "AI could not read the selected pages. Your conversion was refunded.": "Ni lwyddodd AI i ddarllen y tudalennau a ddewiswyd. Ad-dalwyd eich troad.",
  "The uploaded file does not appear to be a valid PDF document.": "Nid yw'r ffeil a uwchlwythwyd i'w gweld yn ddogfen PDF ddilys.",

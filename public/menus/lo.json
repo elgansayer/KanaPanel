@@ -995,7 +995,7 @@
  "No files were uploaded.": "ບໍ່ມີໄຟລ໌ທີ່ຖືກອັບໂຫຼດ.",
  "A file or folder name is too long.": "ຊື່ໄຟລ໌ ຫຼື ໂຟນເດີຍາວເກີນໄປ.",
  "Sign in with Google to use AI OCR.": "ເຂົ້າສູ່ລະບົບດ້ວຍ Google ເພື່ອໃຊ້ AI OCR.",
- "Cloud AI OCR is not configured on this server.": "ລະບົບ OCR ຜ່ານ AI ເທິງຄລາວບໍ່ໄດ້ຖືກຕັ້ງຄ່າໄວ້ໃນເຊີບເວີນີ້.",
+ "Text recognition is not available on this server.": "ລະບົບຮັບຮູ້ຂໍ້ຄວາມບໍ່ພ້ອມໃຊ້ງານໃນເຊີບເວີນີ້.",
  "The selected page numbers or files are invalid.": "ເລກໜ້າ ຫຼື ໄຟລ໌ທີ່ເລືອກໄວ້ບໍ່ຖືກຕ້ອງ.",
  "AI could not read the selected pages. Your conversion was refunded.": "AI ບໍ່ສາມາດອ່ານໜ້າທີ່ເລືອກໄວ້ໄດ້. ສິດການແປງຂອງທ່ານໄດ້ຮັບການຄືນແລ້ວ.",
  "The uploaded file does not appear to be a valid PDF document.": "ໄຟລ໌ທີ່ອັບໂຫຼດບໍ່ແມ່ນເອກະສານ PDF ທີ່ຖືກຕ້ອງ.",

@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Tu pel nehatin barkirin.",
  "A file or folder name is too long.": "Navekî pel an peldankê pir dirêj e.",
  "Sign in with Google to use AI OCR.": "Ji bo bikaranîna OCR-a AI, bi Google têkeve.",
- "Cloud AI OCR is not configured on this server.": "OCR-a AI ya ewran li ser vê servîserê nehatiye mîhengkirin.",
+ "Text recognition is not available on this server.": "Tespîtkirina nivîsê li ser vê rajekerê nîne.",
  "The selected page numbers or files are invalid.": "Hejmarên rûpelan an pelên hilbijartî nederbasdar in.",
  "AI could not read the selected pages. Your conversion was refunded.": "AI nikarîbû rûpelên hilbijartî bixwîne. Veguherîna te hate vegerandin.",
  "The uploaded file does not appear to be a valid PDF document.": "Pela barkirî wekî belgeyeke PDF a derbasdar xuya nake.",

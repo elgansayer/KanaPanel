@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "هیچ پەڕگەیەک بارنەکرا.",
  "A file or folder name is too long.": "ناوی پەڕگەیەک یان بوخچەیەک زۆر درێژە.",
  "Sign in with Google to use AI OCR.": "بۆ بەکارهێنانی ناسینەوەی دەق بە ژیریی دەستکرد، لە ڕێگەی Google بچۆ ژوورەوە.",
- "Cloud AI OCR is not configured on this server.": "ناسینەوەی دەق بە ژیریی دەستکردی هەور لەسەر ئەم ڕاژەکارە دانەمەزراوە.",
+ "Text recognition is not available on this server.": "ناسینەوەی دەق لەسەر ئەم ڕاژەکارە بەردەست نییە.",
  "The selected page numbers or files are invalid.": "ژمارەی لاپەڕە یان پەڕگە هەڵبژێردراوەکان نادروستن.",
  "AI could not read the selected pages. Your conversion was refunded.": "ژیریی دەستکرد نەیتوانی لاپەڕە هەڵبژێردراوەکان بخوێنێتەوە. یەکەی گۆڕینەکەت بۆ گەڕێندرایەوە.",
  "The uploaded file does not appear to be a valid PDF document.": "پەڕگە بارکراوەکە بەڵگەنامەیەکی دروستی PDF نییە.",

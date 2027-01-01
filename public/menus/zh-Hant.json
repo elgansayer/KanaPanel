@@ -995,7 +995,7 @@
  "No files were uploaded.": "未上傳任何檔案。",
  "A file or folder name is too long.": "檔案或資料夾名稱過長。",
  "Sign in with Google to use AI OCR.": "使用 Google 登入以啟用 AI 文字識別。",
- "Cloud AI OCR is not configured on this server.": "此伺服器尚未設定雲端 AI 文字識別。",
+ "Text recognition is not available on this server.": "此伺服器無法使用文字辨識功能。",
  "The selected page numbers or files are invalid.": "所選的頁碼或檔案無效。",
  "AI could not read the selected pages. Your conversion was refunded.": "AI 無法識別所選頁面。已退還您的轉換額度。",
  "The uploaded file does not appear to be a valid PDF document.": "上傳的檔案似乎不是有效的 PDF 文件。",

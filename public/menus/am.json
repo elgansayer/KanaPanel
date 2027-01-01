@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "ምንም ፋይሎች አልተሰቀሉም።",
  "A file or folder name is too long.": "የፋይሉ ወይም የአቃፊው ስም በጣም ረጅም ነው።",
  "Sign in with Google to use AI OCR.": "የAI OCRን ለመጠቀም በGoogle ይግቡ።",
- "Cloud AI OCR is not configured on this server.": "የክላውድ AI OCR በዚህ አገልጋይ ላይ አልተዋቀረም።",
+ "Text recognition is not available on this server.": "የጽሁፍ ለየታ በዚህ አገልጋይ (ሰርቨር) ላይ አይገኝም።",
  "The selected page numbers or files are invalid.": "የተመረጡት የገጽ ቁጥሮች ወይም ፋይሎች ልክ አይደሉም።",
  "AI could not read the selected pages. Your conversion was refunded.": "AI የተመረጡትን ገጾች ማንበብ አልቻለም። የልወጣ ሂሳብዎ ተመላሽ ተደርጓል።",
  "The uploaded file does not appear to be a valid PDF document.": "የተሰቀለው ፋይል ትክክለኛ የPDF ሰነድ አይመስልም።",

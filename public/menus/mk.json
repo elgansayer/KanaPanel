@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Не се прикачени датотеки.",
  "A file or folder name is too long.": "Името на датотеката или папката е предолго.",
  "Sign in with Google to use AI OCR.": "Најавете се преку Google за да користите препознавање текст со вештачка интелигенција.",
- "Cloud AI OCR is not configured on this server.": "Облачното препознавање текст со вештачка интелигенција не е поставено на овој сервер.",
+ "Text recognition is not available on this server.": "Препознавањето текст не е достапно на овој сервер.",
  "The selected page numbers or files are invalid.": "Избраните броеви на страници или датотеки се неважечки.",
  "AI could not read the selected pages. Your conversion was refunded.": "Вештачката интелигенција не успеа да ги прочита избраните страници. Вашето препознавање ви е вратено.",
  "The uploaded file does not appear to be a valid PDF document.": "Прикачената датотека не изгледа како важечки PDF-документ.",

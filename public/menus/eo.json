@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Neniuj dosieroj estis alŝutitaj.",
  "A file or folder name is too long.": "Nomo de dosiero aŭ dosierujo estas tro longa.",
  "Sign in with Google to use AI OCR.": "Ensalutu per Google por uzi AI-tekstorekonon.",
- "Cloud AI OCR is not configured on this server.": "Nuba AI-tekstorekono ne estas agordita en ĉi tiu servilo.",
+ "Text recognition is not available on this server.": "Tekstotrovado ne haveblas en ĉi tiu servilo.",
  "The selected page numbers or files are invalid.": "La elektitaj paĝonumeroj aŭ dosieroj estas nevalidaj.",
  "AI could not read the selected pages. Your conversion was refunded.": "AI ne povis legi la elektitajn paĝojn. Via konverto estis repagita.",
  "The uploaded file does not appear to be a valid PDF document.": "La alŝutita dosiero ŝajne ne estas valida PDF-dokumento.",

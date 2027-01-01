@@ -201,6 +201,40 @@ test('local OCR fallback reads only the selected blank pages and preserves their
   assert.deepEqual(body.pages.map((item: { pageNumber: number }) => item.pageNumber), [2, 5]);
   assert.equal(pagesRead - before, 2, 'AI received only the two selected pages');
 
+  const chapter = {
+    chapter_id: 'chapter_0001',
+    panels: body.pages.map((item: { pageNumber: number; dialogues: unknown[] }) => ({
+      page_number: item.pageNumber,
+      image_url: `fallback-${item.pageNumber}.png`,
+      dialogues: item.dialogues,
+    })),
+  };
+  const saved = await upload([
+    ['data.json', chapter],
+    ...[2, 5].map((number): [string, unknown] => [`fallback-${number}.png`, page]),
+  ], 'selected-fallback');
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  assert.deepEqual(saved.body.chapters[0].panels.map((panel: { page_number: number }) => panel.page_number), [2, 5]);
+  assert.equal(saved.body.chapters[0].panels[0].dialogues[0].original_jp, '猫');
+
+  const cached = new FormData();
+  cached.append('language', 'th');
+  cached.append('pageNumbers', JSON.stringify([2, 5]));
+  cached.append('files', new Blob([new Uint8Array(page)], { type: 'image/png' }), 'page-2.png');
+  cached.append('files', new Blob([new Uint8Array(page)], { type: 'image/png' }), 'page-5.png');
+  const repeated = await post('/api/upload/cloud-ocr/selected-pages', cached, 'selected-fallback');
+  assert.equal(repeated.status, 200, JSON.stringify(repeated.body));
+  assert.deepEqual(repeated.body.quota, body.quota, 'a cache-only fallback does not consume a conversion');
+
+  const uncached = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#123456' } }).png().toBuffer();
+  const noCredits = new FormData();
+  noCredits.append('language', 'th');
+  noCredits.append('pageNumbers', JSON.stringify([7]));
+  noCredits.append('files', new Blob([new Uint8Array(uncached)], { type: 'image/png' }), 'uncached.png');
+  const denied = await post('/api/upload/cloud-ocr/selected-pages', noCredits, 'selected-fallback');
+  assert.equal(denied.status, 402);
+  assert.equal(pagesRead - before, 2, 'insufficient credit prevents any model call');
+
   const invalid = new FormData();
   invalid.append('language', 'th');
   invalid.append('pageNumbers', JSON.stringify([2, 2]));
@@ -209,6 +243,17 @@ test('local OCR fallback reads only the selected blank pages and preserves their
   const rejected = await post('/api/upload/cloud-ocr/selected-pages', invalid, 'selected-fallback-invalid');
   assert.equal(rejected.status, 400);
   assert.equal(pagesRead - before, 2, 'invalid page selections do not reach AI');
+
+  const blank = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#ffffff' } }).png().toBuffer();
+  const blankForm = new FormData();
+  blankForm.append('language', 'th');
+  blankForm.append('pageNumbers', JSON.stringify([3]));
+  blankForm.append('files', new Blob([new Uint8Array(blank)], { type: 'image/png' }), 'blank.png');
+  const blankResult = await post('/api/upload/cloud-ocr/selected-pages', blankForm, 'selected-fallback-blank');
+  assert.equal(blankResult.status, 200, JSON.stringify(blankResult.body));
+  assert.deepEqual(blankResult.body.pages[0].dialogues, []);
+  assert.equal(blankResult.body.quota.totalRemaining, 1, 'a blank page does not consume a conversion');
+  assert.equal(pagesRead - before, 2, 'blank pages never reach AI');
 });
 
 test('lines are translated together, each one only once, and never under another line', async () => {

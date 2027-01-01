@@ -995,7 +995,7 @@
  "No files were uploaded.": "ไม่มีไฟล์ที่ถูกอัปโหลด",
  "A file or folder name is too long.": "ชื่อไฟล์หรือโฟลเดอร์ยาวเกินไป",
  "Sign in with Google to use AI OCR.": "ลงชื่อเข้าใช้ด้วย Google เพื่อใช้ AI OCR",
- "Cloud AI OCR is not configured on this server.": "เซิร์ฟเวอร์นี้ยังไม่ได้กำหนดค่าระบบคลาวด์ AI OCR",
+ "Text recognition is not available on this server.": "เซิร์ฟเวอร์นี้ไม่รองรับการรู้จำข้อความ",
  "The selected page numbers or files are invalid.": "หมายเลขหน้าหรือไฟล์ที่เลือกไม่ถูกต้อง",
  "AI could not read the selected pages. Your conversion was refunded.": "AI ไม่สามารถอ่านหน้าที่เลือกได้ ระบบได้คืนสิทธิ์การแปลงของคุณแล้ว",
  "The uploaded file does not appear to be a valid PDF document.": "ไฟล์ที่อัปโหลดไม่ใช่เอกสาร PDF ที่ถูกต้อง",

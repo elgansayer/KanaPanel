@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Ingen filer ble lastet opp.",
  "A file or folder name is too long.": "Et fil- eller mappenavn er for langt.",
  "Sign in with Google to use AI OCR.": "Logg på med Google for å bruke KI-tekstgjenkjenning.",
- "Cloud AI OCR is not configured on this server.": "Nettskybasert KI-tekstgjenkjenning er ikke konfigurert på denne tjeneren.",
+ "Text recognition is not available on this server.": "Tekstgjenkjenning er ikke tilgjengelig på denne tjeneren.",
  "The selected page numbers or files are invalid.": "De valgte sidenumrene eller filene er ugyldige.",
  "AI could not read the selected pages. Your conversion was refunded.": "KI kunne ikke lese de valgte sidene. Konverteringen din ble refundert.",
  "The uploaded file does not appear to be a valid PDF document.": "Den opplastede filen ser ikke ut til å være et gyldig PDF-dokument.",

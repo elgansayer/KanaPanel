@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Nulli fasciculi impositi sunt.",
  "A file or folder name is too long.": "Nomen fasciculi vel capsulae nimis longum est.",
  "Sign in with Google to use AI OCR.": "Per Google te inscribe ut ratione OCR intellegentiae artificiosae utaris.",
- "Cloud AI OCR is not configured on this server.": "Ratio OCR per intellegentiam artificiosam nubilam in hoc computatro non est instructa.",
+ "Text recognition is not available on this server.": "Agnitio textus in hoc computatro centrali non praesto est.",
  "The selected page numbers or files are invalid.": "Numeri paginarum vel fasciculi selecti vitiosi sunt.",
  "AI could not read the selected pages. Your conversion was refunded.": "Intellegentia artificiosa paginas selectas legere non potuit. Conversio tua reddita est.",
  "The uploaded file does not appear to be a valid PDF document.": "Fasciculus impositus documentum PDF validum non videtur.",

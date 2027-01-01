@@ -995,7 +995,7 @@
  "No files were uploaded.": "မည်သည့်ဖိုင်မျှ တင်မထားပါ။",
  "A file or folder name is too long.": "ဖိုင် သို့မဟုတ် ဖိုဒါအမည် ရှည်လွန်းနေပါသည်။",
  "Sign in with Google to use AI OCR.": "AI OCR ကို အသုံးပြုရန် Google ဖြင့် အကောင့်ဝင်ပါ။",
- "Cloud AI OCR is not configured on this server.": "ဤဆာဗာတွင် ကလောက်ဒ် AI စာသားဖတ်စနစ်ကို ပြင်ဆင်သတ်မှတ်မထားပါ။",
+ "Text recognition is not available on this server.": "ဤဆာဗာတွင် စာသားမှတ်သားခြင်းစနစ် မရရှိနိုင်ပါ။",
  "The selected page numbers or files are invalid.": "ရွေးချယ်ထားသော စာမျက်နှာနံပါတ်များ သို့မဟုတ် ဖိုင်များ မမှန်ကန်ပါ။",
  "AI could not read the selected pages. Your conversion was refunded.": "ရွေးချယ်ထားသော စာမျက်နှာများကို AI က ဖတ်၍မရပါ။ သင့်ပြောင်းလဲခွင့်ကို ပြန်အမ်းပြီးပါပြီ။",
  "The uploaded file does not appear to be a valid PDF document.": "တင်ထားသောဖိုင်သည် မှန်ကန်သော PDF ဖိုင် မဟုတ်ပုံရပါသည်။",

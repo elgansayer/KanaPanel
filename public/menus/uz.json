@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Hech qanday fayl yuklanmadi.",
  "A file or folder name is too long.": "Fayl yoki jild nomi juda uzun.",
  "Sign in with Google to use AI OCR.": "Sun’iy intellekt orqali matnni aniqlash uchun Google bilan kiring.",
- "Cloud AI OCR is not configured on this server.": "Ushbu serverda bulutli sun’iy intellekt tahlili sozlanmagan.",
+ "Text recognition is not available on this server.": "Bu serverda matnni aniqlash imkoni mavjud emas.",
  "The selected page numbers or files are invalid.": "Tanlangan sahifa raqamlari yoki fayllar yaroqsiz.",
  "AI could not read the selected pages. Your conversion was refunded.": "Sun’iy intellekt tanlangan sahifalarni o‘qiy olmadi. Tahlil balansingiz qaytarildi.",
  "The uploaded file does not appear to be a valid PDF document.": "Yuklangan fayl yaroqli PDF hujjati emas.",

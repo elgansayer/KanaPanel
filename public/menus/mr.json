@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "कोणत्याही फायली अपलोड केल्या नाहीत.",
  "A file or folder name is too long.": "फाइल किंवा फोल्डरचे नाव खूप मोठे आहे.",
  "Sign in with Google to use AI OCR.": "AI OCR वापरण्यासाठी Google द्वारे साइन इन करा.",
- "Cloud AI OCR is not configured on this server.": "या सर्व्हरवर क्लाउड AI OCR कॉन्फिगर केलेले नाही.",
+ "Text recognition is not available on this server.": "या सर्व्हरवर मजकूर ओळखण्याची सुविधा उपलब्ध नाही.",
  "The selected page numbers or files are invalid.": "निवडलेले पान क्रमांक किंवा फाइल्स अवैध आहेत.",
  "AI could not read the selected pages. Your conversion was refunded.": "निवडलेली पाने AI वाचू शकले नाही. तुमचे रूपांतरण परत केले गेले आहे.",
  "The uploaded file does not appear to be a valid PDF document.": "अपलोड केलेली फाइल वैध PDF दस्तऐवज असल्याचे दिसत नाही.",

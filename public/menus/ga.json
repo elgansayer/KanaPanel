@@ -1043,7 +1043,7 @@
  "No files were uploaded.": "Níor uasluchtaíodh aon chomhad.",
  "A file or folder name is too long.": "Tá ainm comhaid nó fillteáin rófhada.",
  "Sign in with Google to use AI OCR.": "Sínigh isteach le Google chun OCR intleachta saorga a úsáid.",
- "Cloud AI OCR is not configured on this server.": "Níl OCR intleachta saorga sa scamall cumraithe ar an bhfreastalaí seo.",
+ "Text recognition is not available on this server.": "Níl aithint téacs ar fáil ar an bhfreastalaí seo.",
  "The selected page numbers or files are invalid.": "Tá na huimhreacha leathanaigh nó na comhaid roghnaithe neamhbhailí.",
  "AI could not read the selected pages. Your conversion was refunded.": "Níorbh fhéidir leis an intleacht shaorga na leathanaigh roghnaithe a léamh. Aisíocadh do thiontú.",
  "The uploaded file does not appear to be a valid PDF document.": "Ní cosúil gur doiciméad bailí PDF é an comhad uasluchtaithe.",

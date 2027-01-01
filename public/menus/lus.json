@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "File thawn luh a awm lo.",
  "A file or folder name is too long.": "File emaw folder hming a sei lutuk.",
  "Sign in with Google to use AI OCR.": "AI OCR hmang turin Google hmangin lut rawh.",
- "Cloud AI OCR is not configured on this server.": "He server-ah hian Cloud AI OCR a la inruahman lo.",
+ "Text recognition is not available on this server.": "He server-ah hian thu chhiarna (text recognition) a hman theih loh.",
  "The selected page numbers or files are invalid.": "I phek nambarte emaw fail thlante emaw a dik lo.",
  "AI could not read the selected pages. Your conversion was refunded.": "AI chuan phek thlante chu a chhiar thei lo. I thlakthlengna chu pek kir leh a ni.",
  "The uploaded file does not appear to be a valid PDF document.": "File thawn luh hi PDF dik tak a ang lo.",

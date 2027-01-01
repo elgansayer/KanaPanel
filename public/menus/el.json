@@ -1007,6 +1007,7 @@
  "No files were uploaded.": "Δεν μεταφορτώθηκαν αρχεία.",
  "A file or folder name is too long.": "Το όνομα ενός αρχείου ή φακέλου είναι πολύ μεγάλο.",
  "Sign in with Google to use AI OCR.": "Συνδεθείτε μέσω Google για να χρησιμοποιήσετε το AI OCR.",
+ "Text recognition is not available on this server.": "Η αναγνώριση κειμένου δεν είναι διαθέσιμη σε αυτόν τον διακομιστή.",
  "The selected page numbers or files are invalid.": "Οι επιλεγμένοι αριθμοί σελίδων ή τα αρχεία δεν είναι έγκυρα.",
  "AI could not read the selected pages. Your conversion was refunded.": "Το AI δεν μπόρεσε να διαβάσει τις επιλεγμένες σελίδες. Η μετατροπή σας επιστράφηκε.",
  "The uploaded file does not appear to be a valid PDF document.": "Το αρχείο που μεταφορτώθηκε δεν φαίνεται να είναι έγκυρο έγγραφο PDF.",

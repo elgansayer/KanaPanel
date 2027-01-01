@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Kāore he kōnae i tukuakengia.",
  "A file or folder name is too long.": "He roa rawa te ingoa o tētahi kōnae, kōpaki rānei.",
  "Sign in with Google to use AI OCR.": "Takiuru mā Google kia whakamahi i te AI OCR.",
- "Cloud AI OCR is not configured on this server.": "Kāore anō te Cloud AI OCR kia whirihorahia ki tēnei tūmau.",
+ "Text recognition is not available on this server.": "Kāore e wātea te tautuhi kuputuhi i tēnei tūmau.",
  "The selected page numbers or files are invalid.": "He muhu ngā nama whārangi, ngā kōnae rānei kua kōwhiria.",
  "AI could not read the selected pages. Your conversion was refunded.": "Kāore i taea e te AI ngā whārangi kua whiriwhiria te pānui. Kua whakahokia tō huringa.",
  "The uploaded file does not appear to be a valid PDF document.": "Kāore te kōnae i tukuakengia i te āhua nei he tuhinga PDF whaimana.",

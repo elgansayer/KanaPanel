@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "ფაილები არ ატვირთულა.",
  "A file or folder name is too long.": "ფაილის ან საქაღალდის სახელი ძალიან გრძელია.",
  "Sign in with Google to use AI OCR.": "შედით Google-ით AI ტექსტის ამოცნობის (OCR) გამოსაყენებლად.",
- "Cloud AI OCR is not configured on this server.": "ღრუბლოვანი AI OCR არ არის გამართული ამ სერვერზე.",
+ "Text recognition is not available on this server.": "ტექსტის ამოცნობა ამ სერვერზე მიუწვდომელია.",
  "The selected page numbers or files are invalid.": "არჩეული გვერდის ნომრები ან ფაილები არასწორია.",
  "AI could not read the selected pages. Your conversion was refunded.": "AI-მ ვერ შეძლო არჩეული გვერდების წაკითხვა. თქვენი კონვერტაცია უკან დაგიბრუნდათ.",
  "The uploaded file does not appear to be a valid PDF document.": "ატვირთული ფაილი არ ჰგავს სწორ PDF დოკუმენტს.",

@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Hiç hili faýl ýüklenmedi.",
  "A file or folder name is too long.": "Faýl ýa-da bukjanyň ady aşa uzyn.",
  "Sign in with Google to use AI OCR.": "AI OCR ulanmak üçin Google bilen giriň.",
- "Cloud AI OCR is not configured on this server.": "Bulut AI OCR bu serwerde sazlanmadyk.",
+ "Text recognition is not available on this server.": "Bu serwerde teksti tanamak elýeterli däl.",
  "The selected page numbers or files are invalid.": "Saýlanan sahypa belgileri ýa-da faýllar nädogry.",
  "AI could not read the selected pages. Your conversion was refunded.": "AI saýlanan sahypalary okap bilmedi. Öwürme hasabyňyza yzyna gaýtaryldy.",
  "The uploaded file does not appear to be a valid PDF document.": "Ýüklenen faýl dogry PDF resminamasy ýaly däl.",

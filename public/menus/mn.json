@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Ямар ч файл хуулсангүй.",
  "A file or folder name is too long.": "Файл эсвэл хавтасны нэр хэт урт байна.",
  "Sign in with Google to use AI OCR.": "AI OCR ашиглахын тулд Google хаягаараа нэвтэрнэ үү.",
- "Cloud AI OCR is not configured on this server.": "Энэ сервер дээр үүлэн AI OCR-ийг тохируулаагүй байна.",
+ "Text recognition is not available on this server.": "Энэ сервер дээр текст таних боломжгүй байна.",
  "The selected page numbers or files are invalid.": "Сонгосон хуудасны дугаар эсвэл файлууд буруу байна.",
  "AI could not read the selected pages. Your conversion was refunded.": "Сонгосон хуудсуудыг AI уншиж чадсангүй. Таны хөрвүүлэлтийн эрхийг буцаан олгосон.",
  "The uploaded file does not appear to be a valid PDF document.": "Хуулсан файл зөв PDF баримт биш байна.",

@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Nuk u ngarkua asnjë skedar.",
  "A file or folder name is too long.": "Emri i një skedari ose dosjeje është shumë i gjatë.",
  "Sign in with Google to use AI OCR.": "Identifikohuni me Google për të përdorur OCR me IA.",
- "Cloud AI OCR is not configured on this server.": "OCR-i me IA në renë kompjuterike nuk është konfiguruar në këtë server.",
+ "Text recognition is not available on this server.": "Njohja e tekstit nuk është e disponueshme në këtë server.",
  "The selected page numbers or files are invalid.": "Numrat e zgjedhur të faqeve ose skedarët janë të pavlefshëm.",
  "AI could not read the selected pages. Your conversion was refunded.": "IA nuk mundi t'i lexonte faqet e zgjedhura. Konvertimi juaj u rimbursua.",
  "The uploaded file does not appear to be a valid PDF document.": "Skedari i ngarkuar nuk duket të jetë një dokument PDF i vlefshëm.",

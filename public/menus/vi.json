@@ -995,7 +995,7 @@
  "No files were uploaded.": "Chưa có tệp nào được tải lên.",
  "A file or folder name is too long.": "Tên tệp hoặc tên thư mục quá dài.",
  "Sign in with Google to use AI OCR.": "Đăng nhập bằng Google để dùng OCR của AI.",
- "Cloud AI OCR is not configured on this server.": "OCR bằng AI đám mây chưa được thiết lập trên máy chủ này.",
+ "Text recognition is not available on this server.": "Tính năng nhận dạng văn bản không khả dụng trên máy chủ này.",
  "The selected page numbers or files are invalid.": "Số trang hoặc tệp đã chọn không hợp lệ.",
  "AI could not read the selected pages. Your conversion was refunded.": "AI không thể đọc các trang đã chọn. Lượt chuyển đổi của bạn đã được hoàn lại.",
  "The uploaded file does not appear to be a valid PDF document.": "Tệp đã tải lên không phải là tài liệu PDF hợp lệ.",

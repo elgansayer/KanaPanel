@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Walang na-upload na file.",
  "A file or folder name is too long.": "Masyadong mahaba ang pangalan ng file o folder.",
  "Sign in with Google to use AI OCR.": "Mag-sign in gamit ang Google para magamit ang AI OCR.",
- "Cloud AI OCR is not configured on this server.": "Hindi naka-configure ang Cloud AI OCR sa server na ito.",
+ "Text recognition is not available on this server.": "Hindi available ang pagkilala sa teksto sa server na ito.",
  "The selected page numbers or files are invalid.": "Hindi wasto ang mga napiling numero ng pahina o mga file.",
  "AI could not read the selected pages. Your conversion was refunded.": "Hindi nabasa ng AI ang mga napiling pahina. Isinauli ang iyong conversion.",
  "The uploaded file does not appear to be a valid PDF document.": "Mukhang hindi wastong dokumentong PDF ang na-upload na file.",

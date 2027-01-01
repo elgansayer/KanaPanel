@@ -1012,7 +1012,7 @@
  "No files were uploaded.": "No s'ha pujat cap fitxer.",
  "A file or folder name is too long.": "El nom d'un fitxer o d'una carpeta és massa llarg.",
  "Sign in with Google to use AI OCR.": "Inicia la sessió amb Google per utilitzar l'OCR amb IA.",
- "Cloud AI OCR is not configured on this server.": "L'OCR amb IA al núvol no està configurat en aquest servidor.",
+ "Text recognition is not available on this server.": "El reconeixement de text no està disponible en aquest servidor.",
  "The selected page numbers or files are invalid.": "Els números de pàgina o els fitxers seleccionats no són vàlids.",
  "AI could not read the selected pages. Your conversion was refunded.": "La IA no ha pogut llegir les pàgines seleccionades. Se t'ha retornat la conversió.",
  "The uploaded file does not appear to be a valid PDF document.": "El fitxer pujat no sembla un document PDF vàlid.",

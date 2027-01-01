@@ -1027,7 +1027,7 @@
  "No files were uploaded.": "Nebyly nahrány žádné soubory.",
  "A file or folder name is too long.": "Název souboru nebo složky je příliš dlouhý.",
  "Sign in with Google to use AI OCR.": "Pro použití AI OCR se přihlaste přes Google.",
- "Cloud AI OCR is not configured on this server.": "Cloudové AI OCR není na tomto serveru nastaveno.",
+ "Text recognition is not available on this server.": "Rozpoznávání textu není na tomto serveru k dispozici.",
  "The selected page numbers or files are invalid.": "Vybraná čísla stránek nebo soubory jsou neplatné.",
  "AI could not read the selected pages. Your conversion was refunded.": "AI nedokázala vybrané stránky přečíst. Váš převod byl vrácen.",
  "The uploaded file does not appear to be a valid PDF document.": "Nahraný soubor nevypadá jako platný dokument PDF.",

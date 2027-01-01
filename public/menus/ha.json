@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Ba a loda kowane fayil ba.",
  "A file or folder name is too long.": "Sunan fayil ko babban fayil ya yi tsawo da yawa.",
  "Sign in with Google to use AI OCR.": "Shiga da Google domin amfani da AI OCR.",
- "Cloud AI OCR is not configured on this server.": "Ba a saita Cloud AI OCR a wannan uwar garken ba.",
+ "Text recognition is not available on this server.": "Fasahar gane rubutu ba ta aiki a wannan uwar garken.",
  "The selected page numbers or files are invalid.": "Lambobin shafuka ko fayilolin da aka zaba ba daidai ba ne.",
  "AI could not read the selected pages. Your conversion was refunded.": "AI ba ta iya karanta shafukan da aka zaba ba. An mayar maka da sauyin da ka yi amfani da shi.",
  "The uploaded file does not appear to be a valid PDF document.": "Fayil ɗin da aka loda ba ingantaccen takardar PDF ba ne.",

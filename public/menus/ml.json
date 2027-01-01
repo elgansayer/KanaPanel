@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "ഫയലുകളൊന്നും അപ്‌ലോഡ് ചെയ്തില്ല.",
  "A file or folder name is too long.": "ഫയലിന്റെയോ ഫോൾഡറിന്റെയോ പേരിന് നീളം കൂടുതലാണ്.",
  "Sign in with Google to use AI OCR.": "AI OCR ഉപയോഗിക്കാൻ Google ഉപയോഗിച്ച് സൈൻ ഇൻ ചെയ്യുക.",
- "Cloud AI OCR is not configured on this server.": "ഈ സെർവറിൽ ക്ലൗഡ് AI OCR ക്രമീകരിച്ചിട്ടില്ല.",
+ "Text recognition is not available on this server.": "ഈ സെർവറിൽ ടെക്സ്റ്റ് തിരിച്ചറിയൽ ലഭ്യമല്ല.",
  "The selected page numbers or files are invalid.": "തിരഞ്ഞെടുത്ത പേജ് നമ്പറുകളോ ഫയലുകളോ അസാധുവാണ്.",
  "AI could not read the selected pages. Your conversion was refunded.": "തിരഞ്ഞെടുത്ത പേജുകൾ വായിക്കാൻ AI-ക്ക് കഴിഞ്ഞില്ല. ഉപയോഗിച്ച മാറ്റം തിരികെ നൽകിയിട്ടുണ്ട്.",
  "The uploaded file does not appear to be a valid PDF document.": "അപ്‌ലോഡ് ചെയ്ത ഫയൽ ശരിയായ ഒരു PDF രേഖയായി കാണുന്നില്ല.",

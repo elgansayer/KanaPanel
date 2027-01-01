@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Nta dosiye n'imwe yoherejwe.",
  "A file or folder name is too long.": "Izina rya dosiye cyangwa ububiko rirerire cyane.",
  "Sign in with Google to use AI OCR.": "Injira ukoresheje Google kugira ngo ukoreshe AI yo gusoma inyandiko.",
- "Cloud AI OCR is not configured on this server.": "Gusoma inyandiko hakoreshejwe AI yo kuri murandasi ntibikora kuri iyi seriveri.",
+ "Text recognition is not available on this server.": "Gusoma inyandiko ntibikora kuri iyi seriveri.",
  "The selected page numbers or files are invalid.": "Imibare y'amapaji cyangwa amadosiye watoranyije ntabwo byemewe.",
  "AI could not read the selected pages. Your conversion was refunded.": "AI ntiyabashije gusoma amapaji watoranyije. Ihindura ryawe wararisubijwe.",
  "The uploaded file does not appear to be a valid PDF document.": "Dosiye yoherejwe ntisa n'inyandiko yemewe ya PDF.",

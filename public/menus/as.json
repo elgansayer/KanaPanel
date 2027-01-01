@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "কোনো ফাইল আপলোড কৰা নহ’ল।",
  "A file or folder name is too long.": "এটা ফাইল বা ফোল্ডাৰৰ নাম অতি দীঘল।",
  "Sign in with Google to use AI OCR.": "AI OCR ব্যৱহাৰ কৰিবলৈ Google-ৰ সৈতে ছাইন ইন কৰক।",
- "Cloud AI OCR is not configured on this server.": "এই চাৰ্ভাৰত ক্লাউড AI OCR কনফিগাৰ কৰা হোৱা নাই।",
+ "Text recognition is not available on this server.": "এই চাৰ্ভাৰত পাঠ চিনাক্তকৰণ উপলব্ধ নহয়।",
  "The selected page numbers or files are invalid.": "বাছনি কৰা পৃষ্ঠা নম্বৰ বা ফাইলসমূহ অবৈধ।",
  "AI could not read the selected pages. Your conversion was refunded.": "AI-য়ে বাছনি কৰা পৃষ্ঠাবোৰ পঢ়িব নোৱাৰিলে। আপোনাৰ ৰূপান্তৰ ঘূৰাই দিয়া হৈছে।",
  "The uploaded file does not appear to be a valid PDF document.": "আপলোড কৰা ফাইলটো এটা বৈধ PDF নথি যেন লগা নাই।",

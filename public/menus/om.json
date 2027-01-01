@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Faayilli olfe'ame hin jiru.",
  "A file or folder name is too long.": "Maqaan faayilii yookiin qabduu garmalee dheerateera.",
  "Sign in with Google to use AI OCR.": "OCR AI fayyadamuuf Google kanaan seeni.",
- "Cloud AI OCR is not configured on this server.": "OCR AI duumessaa sarvaraa kana irratti hin qindeeffamne.",
+ "Text recognition is not available on this server.": "Barreeffama adda baasuu tajaajila kana irratti hin argamu.",
  "The selected page numbers or files are invalid.": "Lakkoofsonni fuulaa yookiin faayiloonni filataman sirrii miti.",
  "AI could not read the selected pages. Your conversion was refunded.": "AIn fuulota filataman dubbisuu hin dandeenye. Jijjiiramni kee deebifameera.",
  "The uploaded file does not appear to be a valid PDF document.": "Faayilli olfe'ame dokumantii PDF sirrii hin fakkaatu.",

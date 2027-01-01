@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Awekho amafayela alayishiwe.",
  "A file or folder name is too long.": "Igama lefayela noma lefolda lide kakhulu.",
  "Sign in with Google to use AI OCR.": "Ngena ngemvume nge-Google ukuze usebenzise i-OCR ye-AI.",
- "Cloud AI OCR is not configured on this server.": "I-OCR ye-AI yamafu ayilungiselelwe kule seva.",
+ "Text recognition is not available on this server.": "Ukubona umbhalo akutholakali kule seva.",
  "The selected page numbers or files are invalid.": "Izinombolo zamakhasi noma amafayela akhethiwe awasebenzi.",
  "AI could not read the selected pages. Your conversion was refunded.": "I-AI yehlulekile ukufunda amakhasi akhethiwe. Ukuguqulwa kwakho kubuyiselwe emuva.",
  "The uploaded file does not appear to be a valid PDF document.": "Ifayela elilayishiwe alibonakali liyidokhumenti evumelekile ye-PDF.",

@@ -1043,7 +1043,7 @@
  "No files were uploaded.": "Ma ttella' l-ebda fajl.",
  "A file or folder name is too long.": "Isem ta' fajl jew folder huwa twil wisq.",
  "Sign in with Google to use AI OCR.": "Idħol b'Google biex tuża l-AI OCR.",
- "Cloud AI OCR is not configured on this server.": "Il-Cloud AI OCR mhux ikkonfigurat fuq dan is-server.",
+ "Text recognition is not available on this server.": "L-għarfien tat-test mhux disponibbli fuq dan is-server.",
  "The selected page numbers or files are invalid.": "In-numri tal-paġni jew il-fajls magħżula mhumiex validi.",
  "AI could not read the selected pages. Your conversion was refunded.": "L-AI ma setgħetx taqra l-paġni magħżula. Il-konverżjoni tiegħek ingħatat lura.",
  "The uploaded file does not appear to be a valid PDF document.": "Il-fajl imtella' ma jidhirx li huwa dokument PDF validu.",

@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Nisun schedariu hè statu caricatu.",
  "A file or folder name is too long.": "U nome d'un schedariu o d'un cartulare hè troppu longu.",
  "Sign in with Google to use AI OCR.": "Cunnettatevi cù Google per aduprà l'OCR da l'IA.",
- "Cloud AI OCR is not configured on this server.": "L'OCR da l'IA in ligna ùn hè micca cunfiguratu nant'à stu servitore.",
+ "Text recognition is not available on this server.": "A ricunniscenza di u testu ùn hè micca dispunibile annantu à stu servitore.",
  "The selected page numbers or files are invalid.": "I numeri di pagina o i schedarii scelti ùn sò micca validi.",
  "AI could not read the selected pages. Your conversion was refunded.": "L'IA ùn hà micca pussutu leghje e pagine scelte. A vostra cunvirsione hè stata rimbursata.",
  "The uploaded file does not appear to be a valid PDF document.": "U schedariu caricatu ùn pare micca esse un documentu PDF validu.",

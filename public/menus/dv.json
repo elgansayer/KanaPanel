@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "އެއްވެސް ފައިލެއް އަޕްލޯޑެއް ނުކުރެވޭ.",
  "A file or folder name is too long.": "ފައިލެއްގެ ނުވަތަ ފޯލްޑަރެއްގެ ނަން މާ ދިގު.",
  "Sign in with Google to use AI OCR.": "AI OCR ބޭނުންކުރުމަށް Google އިން ވަދެވަޑައިގަންނަވާށެވެ.",
- "Cloud AI OCR is not configured on this server.": "މި ސާވަރުގައި ކްލައުޑް AI OCR ހަމަޖައްސާފައެއް ނެތެވެ.",
+ "Text recognition is not available on this server.": "މި ސާވަރުގައި ލިޔުން ދެނެގަތުމުގެ ޚިދުމަތެއް ނެތެވެ.",
  "The selected page numbers or files are invalid.": "ނެންގެވި ސަފްޙާ ނަންބަރުތައް ނުވަތަ ފައިލުތައް ރަނގަޅެއް ނޫނެވެ.",
  "AI could not read the selected pages. Your conversion was refunded.": "ނެންގެވި ސަފްޙާތައް ކިޔާކަށް AI އަކަށް ނޭނގުނެވެ. ތިޔަބޭފުޅާގެ ބަދަލުކުރުން ވަނީ އަނބުރާ ދެވިފައެވެ.",
  "The uploaded file does not appear to be a valid PDF document.": "އަޕްލޯޑްކުރި ފައިލަކީ ރަނގަޅު PDF ޑޮކިއުމެންޓެއް ކަމަކަށް ނުފެނޭ.",

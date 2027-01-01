@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "E leai ni faila na lafoina.",
  "A file or folder name is too long.": "Ua uumi tele le igoa o se faila po o se pusa faila.",
  "Sign in with Google to use AI OCR.": "Saini i totonu i le Google e faaaoga ai le AI OCR.",
- "Cloud AI OCR is not configured on this server.": "E le o setiina le Cloud AI OCR i lenei 'au'aunaga.",
+ "Text recognition is not available on this server.": "E le o maua le faitauina o tusitusiga i lenei 'au'aunaga.",
  "The selected page numbers or files are invalid.": "E le aoga numera o itulau po o faila ua filifilia.",
  "AI could not read the selected pages. Your conversion was refunded.": "E lei mafai e le AI ona faitauina itulau ua filifilia. Ua toe faafoi lau suiga.",
  "The uploaded file does not appear to be a valid PDF document.": "O le faila na lafo mai e le o se tusi PDF aoga.",

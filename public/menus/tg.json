@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Ягон файл бор карда нашуд.",
  "A file or folder name is too long.": "Номи файл ё ҷузвдон хеле дароз аст.",
  "Sign in with Google to use AI OCR.": "Барои истифодаи шинохти матн бо зеҳни сунъӣ (OCR), бо Google ворид шавед.",
- "Cloud AI OCR is not configured on this server.": "Шинохти матни абрӣ бо зеҳни сунъӣ дар ин сервер танзим нашудааст.",
+ "Text recognition is not available on this server.": "Шинохти матн дар ин сервер дастрас нест.",
  "The selected page numbers or files are invalid.": "Рақамҳои саҳифа ё файлҳои интихобшуда нодурустанд.",
  "AI could not read the selected pages. Your conversion was refunded.": "Зеҳни сунъӣ натавонист саҳифаҳои интихобшударо бихонад. Коркарди шумо баргардонида шуд.",
  "The uploaded file does not appear to be a valid PDF document.": "Файли боршуда ба ҳуҷҷати дурусти PDF монанд нест.",

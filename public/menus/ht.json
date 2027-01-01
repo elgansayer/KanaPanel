@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Pa gen fichye ki te televèse.",
  "A file or folder name is too long.": "Non yon fichye oswa yon dosye twò long.",
  "Sign in with Google to use AI OCR.": "Konekte ak Google pou w sèvi ak OCR pa AI.",
- "Cloud AI OCR is not configured on this server.": "OCR pa AI nan nwaj la pa konfigire sou sèvè sa a.",
+ "Text recognition is not available on this server.": "Rekonesans tèks pa disponib sou sèvè sa a.",
  "The selected page numbers or files are invalid.": "Nimewo paj oswa fichye ou chwazi yo pa valab.",
  "AI could not read the selected pages. Your conversion was refunded.": "AI a pa t ka li paj ou te chwazi yo. Yo remèt ou konvèsyon w lan.",
  "The uploaded file does not appear to be a valid PDF document.": "Fichye w televèse a sanble li pa yon dokiman PDF ki valab.",

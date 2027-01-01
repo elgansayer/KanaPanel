@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Ոչ մի ֆայլ չի վերբեռնվել:",
  "A file or folder name is too long.": "Ֆայլի կամ պանակի անունը չափազանց երկար է:",
  "Sign in with Google to use AI OCR.": "Մուտք գործեք Google-ով՝ AI OCR-ից օգտվելու համար։",
- "Cloud AI OCR is not configured on this server.": "Ամպային AI OCR-ը կարգավորված չէ այս սերվերում։",
+ "Text recognition is not available on this server.": "Տեքստի ճանաչումն անհասանելի է այս սերվերում:",
  "The selected page numbers or files are invalid.": "Ընտրված էջերի համարները կամ ֆայլերն անվավեր են։",
  "AI could not read the selected pages. Your conversion was refunded.": "AI-ը չկարողացավ կարդալ ընտրված էջերը։ Ձեր վերափոխումը վերադարձվել է։",
  "The uploaded file does not appear to be a valid PDF document.": "Վերբեռնված ֆայլը վավեր PDF փաստաթուղթ չէ:",

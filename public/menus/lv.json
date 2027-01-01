@@ -1019,7 +1019,7 @@
  "No files were uploaded.": "Netika augšupielādēts neviens fails.",
  "A file or folder name is too long.": "Faila vai mapes nosaukums ir pārāk garš.",
  "Sign in with Google to use AI OCR.": "Piesakieties ar Google, lai izmantotu AI teksta atpazīšanu.",
- "Cloud AI OCR is not configured on this server.": "Mākoņa AI teksta atpazīšana šajā serverī nav iestatīta.",
+ "Text recognition is not available on this server.": "Teksta atpazīšana šajā serverī nav pieejama.",
  "The selected page numbers or files are invalid.": "Atlasītie lappušu numuri vai faili ir nederīgi.",
  "AI could not read the selected pages. Your conversion was refunded.": "AI nevarēja izlasīt atlasītās lappuses. Jūsu apstrādes reize tika atmaksāta.",
  "The uploaded file does not appear to be a valid PDF document.": "Augšupielādētais fails nav derīgs PDF dokuments.",

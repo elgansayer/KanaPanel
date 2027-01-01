@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Geen lêers is opgelaai nie.",
  "A file or folder name is too long.": "'n Lêer- of vouernaam is te lank.",
  "Sign in with Google to use AI OCR.": "Meld aan met Google om KI-OCR te gebruik.",
- "Cloud AI OCR is not configured on this server.": "Wolk-gebaseerde KI-OCR is nie op hierdie bediener opgestel nie.",
+ "Text recognition is not available on this server.": "Teksherkenning is nie op hierdie bediener beskikbaar nie.",
  "The selected page numbers or files are invalid.": "Die gekose bladsynommers of lêers is ongeldig.",
  "AI could not read the selected pages. Your conversion was refunded.": "KI kon nie die gekose bladsye lees nie. Jou omskakeling is teruggestel.",
  "The uploaded file does not appear to be a valid PDF document.": "Die opgelaaide lêer blyk nie 'n geldige PDF-dokument te wees nie.",

@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Heç bir fayl yüklənmədi.",
  "A file or folder name is too long.": "Fayl və ya qovluq adı çox uzundur.",
  "Sign in with Google to use AI OCR.": "Sİ OCR-dən istifadə etmək üçün Google ilə daxil olun.",
- "Cloud AI OCR is not configured on this server.": "Bulud Sİ OCR bu serverdə quraşdırılmayıb.",
+ "Text recognition is not available on this server.": "Bu serverdə mətn tanıma əlçatan deyil.",
  "The selected page numbers or files are invalid.": "Seçilmiş səhifə nömrələri və ya fayllar yanlışdır.",
  "AI could not read the selected pages. Your conversion was refunded.": "Sİ seçilmiş səhifələri oxuya bilmədi. Çevirməniz geri qaytarıldı.",
  "The uploaded file does not appear to be a valid PDF document.": "Yüklənmiş fayl düzgün PDF sənədi deyil.",

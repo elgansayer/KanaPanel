@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Tsis muaj ntaub ntawv twg raug xa mus.",
  "A file or folder name is too long.": "Cov ntaub ntawv lossis lub npe nplaub tshev ntev dhau lawm.",
  "Sign in with Google to use AI OCR.": "Koom nrog Google mus nyeem nrog AI OCR.",
- "Cloud AI OCR is not configured on this server.": "Tsis tau teeb tsa Cloud AI OCR rau lub server no.",
+ "Text recognition is not available on this server.": "Kev nyeem ntawv tsis muaj nyob rau hauv lub server no.",
  "The selected page numbers or files are invalid.": "Cov xov tooj nplooj ntawv lossis cov ntaub ntawv xaiv tsis raug.",
  "AI could not read the selected pages. Your conversion was refunded.": "AI nyeem tsis tau cov nplooj ntawv uas koj tau xaiv. Tau thim koj qhov kev hloov rov qab lawm.",
  "The uploaded file does not appear to be a valid PDF document.": "Cov ntaub ntawv xa tuaj zoo li tsis yog ntaub ntawv PDF uas raug.",

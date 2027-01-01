@@ -995,7 +995,7 @@
  "No files were uploaded.": "ファイルがアップロードされませんでした。",
  "A file or folder name is too long.": "ファイル名またはフォルダー名が長すぎます。",
  "Sign in with Google to use AI OCR.": "AI OCRを利用するにはGoogleでログインしてください。",
- "Cloud AI OCR is not configured on this server.": "このサーバーではクラウドAI OCRが設定されていません。",
+ "Text recognition is not available on this server.": "このサーバーではテキスト認識を利用できません。",
  "The selected page numbers or files are invalid.": "選択されたページ番号またはファイルが無効です。",
  "AI could not read the selected pages. Your conversion was refunded.": "選択されたページをAIで読み取れませんでした。変換枠は返却されました。",
  "The uploaded file does not appear to be a valid PDF document.": "アップロードされたファイルは有効なPDFではないようです。",

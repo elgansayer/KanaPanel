@@ -995,7 +995,7 @@
  "No files were uploaded.": "គ្មានឯកសារត្រូវបានបង្ហោះទេ។",
  "A file or folder name is too long.": "ឈ្មោះឯកសារ ឬថតវែងពេកហើយ។",
  "Sign in with Google to use AI OCR.": "ចូលគណនីតាម Google ដើម្បីប្រើ AI OCR។",
- "Cloud AI OCR is not configured on this server.": "មិនទាន់បានកំណត់រចនាសម្ព័ន្ធ OCR លើពពក AI នៅលើម៉ាស៊ីនបម្រើនេះនៅឡើយទេ។",
+ "Text recognition is not available on this server.": "ការសម្គាល់អត្ថបទមិនអាចប្រើបានទេនៅលើម៉ាស៊ីនបម្រើនេះ។",
  "The selected page numbers or files are invalid.": "លេខទំព័រ ឬឯកសារដែលបានជ្រើសរើសមិនត្រឹមត្រូវទេ។",
  "AI could not read the selected pages. Your conversion was refunded.": "AI មិនអាចអានទំព័រដែលបានជ្រើសរើសទេ។ ការបម្លែងរបស់អ្នកត្រូវបានសងត្រឡប់វិញហើយ។",
  "The uploaded file does not appear to be a valid PDF document.": "ឯកសារដែលបានបង្ហោះហាក់ដូចជាមិនមែនជាឯកសារ PDF ត្រឹមត្រូវទេ។",

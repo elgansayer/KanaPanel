@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "A ku nghenisiwanga tifayili.",
  "A file or folder name is too long.": "Vito ra fayili kumbe foldara ri lehe ngopfu.",
  "Sign in with Google to use AI OCR.": "Ngena hi Google ku tirhisa OCR ya AI.",
- "Cloud AI OCR is not configured on this server.": "OCR ya AI ya le tlilawudini a yi lulamisiwanga eka sevha leyi.",
+ "Text recognition is not available on this server.": "Ku lemuka matsalwa a swi kumeki eka sevha leyi.",
  "The selected page numbers or files are invalid.": "Tinomboro ta matluka kumbe tifayili leti hlawuriweke a ti tirhi.",
  "AI could not read the selected pages. Your conversion was refunded.": "AI a yi swi kotanga ku hlaya matluka lama hlawuriweke. Ku hundzuluxa ka wena ku tlheriseriwile.",
  "The uploaded file does not appear to be a valid PDF document.": "Fayili leyi nghenisiweke a yi vonaki yi ri dokumende ya ntiyiso ya PDF.",

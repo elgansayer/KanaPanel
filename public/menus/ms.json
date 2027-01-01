@@ -995,7 +995,7 @@
  "No files were uploaded.": "Tiada fail dimuat naik.",
  "A file or folder name is too long.": "Nama fail atau folder terlalu panjang.",
  "Sign in with Google to use AI OCR.": "Log masuk dengan Google untuk menggunakan OCR AI.",
- "Cloud AI OCR is not configured on this server.": "OCR AI awan belum dikonfigurasikan pada pelayan ini.",
+ "Text recognition is not available on this server.": "Pengecaman teks tidak tersedia pada pelayan ini.",
  "The selected page numbers or files are invalid.": "Nombor halaman atau fail yang dipilih tidak sah.",
  "AI could not read the selected pages. Your conversion was refunded.": "AI tidak dapat membaca halaman yang dipilih. Penukaran anda telah dikembalikan.",
  "The uploaded file does not appear to be a valid PDF document.": "Fail yang dimuat naik nampaknya bukan dokumen PDF yang sah.",

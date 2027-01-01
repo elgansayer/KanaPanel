@@ -1042,6 +1042,7 @@ interface OcrRun {
   /** What the text is translated into. */
   language?: string;
   onProgress?: (done: number, total: number) => void;
+  beforeModelCall?: () => void;
 }
 
 const READER_KEY_REFUSED = 'Google did not accept your Gemini key. Check it in the upload window, then try again.';
@@ -1094,6 +1095,7 @@ async function ocrMangaPages<K>(
             break;
           }
           const pageReading = await ocrMangaPageWithGemini(pageBuffer, readerKey, language, (model) => {
+            run.beforeModelCall?.();
             modelCalls += 1;
             modelAttemptedPages.add(page.key);
             const usage = usageByModel[model] ??= { calls: 0, inputTokens: 0, outputTokens: 0, knownUsageCalls: 0 };
@@ -1109,6 +1111,11 @@ async function ocrMangaPages<K>(
           successfulPages += 1;
           if (cacheKey) OCR_PAGE_CACHE.set(cacheKey, structuredClone(pageReading));
         } catch (err) {
+          if (err instanceof Error && err.message === 'CLOUD_CREDITS_EXHAUSTED') {
+            lastError = err.message;
+            queue.length = 0;
+            break;
+          }
           const body = err && typeof err === 'object' && 'body' in err ? String(err.body || '') : '';
           lastError = `${err instanceof Error ? err.message : String(err)}${body ? ` — ${body.slice(0, 300)}` : ''}`;
           if (readerKey) {
@@ -3421,7 +3428,7 @@ async function startServer() {
       }
       const run = trackConversion(req, res);
       if (!getGeminiClient(run.readerKey)) {
-        res.status(503).json({ error: 'Cloud AI OCR is not configured on this server.' });
+        res.status(503).json({ error: 'Text recognition is not available on this server.' });
         return;
       }
       const body = (req.body ?? {}) as Record<string, unknown>;
@@ -3452,11 +3459,21 @@ async function startServer() {
 
       const userIsAdmin = isAdminUser(verifiedUser, ADMIN_EMAILS);
       const { accountId } = verifiedUser;
-      const reservation = run.readerKey ? null : cloudCreditLedger.reserveCredit(accountId, userIsAdmin);
-      if (reservation?.ok === false) {
-        res.status(402).json({ code: 'CLOUD_CREDITS_EXHAUSTED', error: CREDITS_USED_UP, quota: reservation.quota });
-        return;
-      }
+      let reservation: ReturnType<typeof cloudCreditLedger.reserveCredit> | null = null;
+      let checkedCredit = Boolean(run.readerKey);
+      let quotaDenied: ReturnType<typeof cloudCreditLedger.getQuota> | null = null;
+      const reserveBeforeFirstModelCall = () => {
+        if (checkedCredit) {
+          if (quotaDenied) throw new Error('CLOUD_CREDITS_EXHAUSTED');
+          return;
+        }
+        checkedCredit = true;
+        reservation = cloudCreditLedger.reserveCredit(accountId, userIsAdmin);
+        if (!reservation.ok) {
+          quotaDenied = reservation.quota;
+          throw new Error('CLOUD_CREDITS_EXHAUSTED');
+        }
+      };
       let creditRefunded = false;
       const refund = () => {
         if (creditRefunded || !reservation?.ok) return;
@@ -3467,8 +3484,20 @@ async function startServer() {
         const { results, modelCalls } = await ocrMangaPages(
           files.map((file, index) => ({ key: Number(pageNumbers[index]), buffer: () => fs.promises.readFile(file.path) })),
           `local-ocr-fallback/${accountId}`,
-          run
+          { ...run, beforeModelCall: reserveBeforeFirstModelCall }
         );
+        if (quotaDenied) {
+          if (results.size === 0) {
+            res.status(402).json({ code: 'CLOUD_CREDITS_EXHAUSTED', error: CREDITS_USED_UP, quota: quotaDenied });
+            return;
+          }
+          res.json({
+            pages: [...results.entries()].sort(([left], [right]) => left - right).map(([pageNumber, reading]) => ({ pageNumber, ...reading })),
+            failedPages: pageNumbers.filter((pageNumber) => !results.has(Number(pageNumber))),
+            quota: quotaDenied,
+          });
+          return;
+        }
         if (results.size === 0) {
           refund();
           res.status(502).json({ error: 'AI could not read the selected pages. Your conversion was refunded.', quota: cloudCreditLedger.getQuota(accountId, userIsAdmin) });

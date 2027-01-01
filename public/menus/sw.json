@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Hakuna faili zilizopakiwa.",
  "A file or folder name is too long.": "Jina la faili au folda ni refu mno.",
  "Sign in with Google to use AI OCR.": "Ingia kwa kutumia Google ili kutumia AI OCR.",
- "Cloud AI OCR is not configured on this server.": "AI OCR ya mtandaoni haijasanidiwa kwenye seva hii.",
+ "Text recognition is not available on this server.": "Utambuzi wa maandishi haupatikani kwenye seva hii.",
  "The selected page numbers or files are invalid.": "Nambari za kurasa au faili zilizochaguliwa si sahihi.",
  "AI could not read the selected pages. Your conversion was refunded.": "AI haikuweza kusoma kurasa zilizochaguliwa. Ubadilishaji wako umerejeshwa.",
  "The uploaded file does not appear to be a valid PDF document.": "Faili iliyopakiwa inaonekana si hati halali ya PDF.",

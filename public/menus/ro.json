@@ -1019,7 +1019,7 @@
  "No files were uploaded.": "Nu a fost încărcat niciun fișier.",
  "A file or folder name is too long.": "Numele unui fișier sau dosar este prea lung.",
  "Sign in with Google to use AI OCR.": "Conectează-te cu Google pentru a folosi recunoașterea textului prin inteligență artificială.",
- "Cloud AI OCR is not configured on this server.": "Recunoașterea textului prin inteligență artificială în cloud nu este configurată pe acest server.",
+ "Text recognition is not available on this server.": "Recunoașterea textului nu este disponibilă pe acest server.",
  "The selected page numbers or files are invalid.": "Numerele de pagină sau fișierele selectate nu sunt valide.",
  "AI could not read the selected pages. Your conversion was refunded.": "Inteligența artificială nu a putut citi paginile selectate. Conversia ți-a fost restituită.",
  "The uploaded file does not appear to be a valid PDF document.": "Fișierul încărcat nu pare a fi un document PDF valid.",

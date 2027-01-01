@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "هېڅ دوتنه پورته نشوه.",
  "A file or folder name is too long.": "د دوتنې یا پوښۍ نوم ډېر اوږد دی.",
  "Sign in with Google to use AI OCR.": "د هوښيار د ليکنې پېژندنې (OCR) کارولو لپاره له Google سره ننوځئ.",
- "Cloud AI OCR is not configured on this server.": "په دې سرور کې د کلاوډ AI OCR نه دی برابر شوی.",
+ "Text recognition is not available on this server.": "په دې سرور کې د متن پېژندنه شتون نه لري.",
  "The selected page numbers or files are invalid.": "د مخونو ټاکل شوې شمېرې يا فايلونه سم نه دي.",
  "AI could not read the selected pages. Your conversion was refunded.": "مصنوعي هوښيار ونه توانېد ټاکل شوي مخونه ولولي. ستاسو د هوښيار بدلول بېرته وګرځول شو.",
  "The uploaded file does not appear to be a valid PDF document.": "پورته شوې دوتنه سمه PDF نه ښکاري.",

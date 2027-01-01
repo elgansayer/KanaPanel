@@ -1007,7 +1007,7 @@
  "No files were uploaded.": "Ha ho difaele tse kentsweng.",
  "A file or folder name is too long.": "Lebitso la faele kapa la foldara le lelelele haholo.",
  "Sign in with Google to use AI OCR.": "Kena ka Google ho sebedisa OCR ya AI.",
- "Cloud AI OCR is not configured on this server.": "OCR ya Cloud AI ha e a hlophiswa ho sethaleng sena sa marang-rang.",
+ "Text recognition is not available on this server.": "Temoho ya mongolo ha e fumanehe ho seva ena.",
  "The selected page numbers or files are invalid.": "Dinomoro tsa maqephe kapa difaele tse kgethilweng ha di a nepahala.",
  "AI could not read the selected pages. Your conversion was refunded.": "AI ha e a kgona ho bala maqephe a kgethilweng. Phetolelo ya hao e kgutlisitswe.",
  "The uploaded file does not appear to be a valid PDF document.": "Faele e kentsweng ha e bonahale e le tokomane e nepahetseng ya PDF.",
