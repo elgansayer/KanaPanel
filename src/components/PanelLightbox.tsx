@@ -6,12 +6,12 @@ import { ComicImage } from './ComicImage';
 import { useStudyImageUrl } from './OfflineStudy';
 import { ComicLineAids, dialogueWords } from './ComicLine';
 import { shownLine } from '../utils/comicLine';
-import { textDirection } from '../utils/languages';
 import { fitPanel, type Size } from '../utils/panelFit';
-import { getFontCssFamily, MAX_ZOOM, MIN_ZOOM } from '../utils/readerState';
+import { MAX_ZOOM, MIN_ZOOM } from '../utils/readerState';
 import { usePinch } from '../utils/usePinch';
 import { useWindow } from './Sheet';
-import { pictureText, t } from '../i18n/messages';
+import { menuLanguage, pictureText, t } from '../i18n/messages';
+import { ReadingText } from './ReadingText';
 
 interface PanelLightboxProps {
   panel: PanelData;
@@ -168,16 +168,15 @@ export const PanelLightbox: React.FC<PanelLightboxProps> = ({ panel, panelNumber
                 const { words, lang } = shownLine(d, settings);
                 return (
                   <div key={idx} data-theme="yellow-black">
-                    <p lang={lang} dir={textDirection(lang)} className="reader-dialogue text-lg sm:text-xl leading-relaxed"
-                      style={{ color: 'var(--reader-text)', fontFamily: getFontCssFamily(settings.fontFamily, lang), fontWeight: settings.fontWeight }}>
-                      {settings.showSpeakerLabels && d.speaker_id ? `${t(d.speaker_id)}: ` : ''}
+                    <ReadingText lang={lang} settings={settings}>
+                      {settings.showSpeakerLabels && d.speaker_id && <><bdi lang={menuLanguage()}>{t(d.speaker_id)}</bdi>{': '}</>}
                       {dialogueWords(words, settings, lang).map(({ content, style, spaceAfter }, i) => (
                         <React.Fragment key={i}>
                           <span style={style}>{content}</span>
                           {spaceAfter ? ' ' : ''}
                         </React.Fragment>
                       ))}
-                    </p>
+                    </ReadingText>
                     <ComicLineAids line={d} lang={lang} settings={settings} testId={`lightbox-dialogue-${idx}`} />
                   </div>
                 );

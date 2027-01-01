@@ -17,6 +17,8 @@ The reader uses the same React controls in the browser and in the Android and iO
 | Reader text and panels | `--reader-word-*`, `--reader-panel-bg` | Use these roles in the comic reader. Distinguish selections by a second cue as well as colour. |
 | Motion | `prefers-reduced-motion` and `--ui-reduced-motion-duration` | Check that focus, state changes and progress are understandable with motion reduced. |
 
+The canonical [display examples](src/ui/foundations/display-samples.v1.json) are original synthetic text created for these tests and available under CC0-1.0. Version 1 exercises Arabic, Thai, Japanese ruby, Simplified and Traditional Chinese, Hangul, Devanagari, Latin combining marks and system fallback with an undetermined language. Shima Sanpo can copy the fixture and verify its SHA-256 digest.
+
 The base UI uses Plus Jakarta Sans with script-specific fallbacks. The website uses Atkinson Hyperlegible Next. Reader text has separate font and sizing settings so someone can enlarge dialogue without losing navigation. Use logical CSS properties and test long labels in the actual interface. Keep keyboard focus visible and give icon-only actions an accessible name.
 
 ## Component inventory

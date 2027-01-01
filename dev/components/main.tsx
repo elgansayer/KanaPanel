@@ -8,6 +8,9 @@ import { showMenusIn, useMenuLanguage } from '../../src/i18n/menus';
 import { t } from '../../src/i18n/messages';
 import { Button, EmptyState, IconButton, Select, Status, Switch, TextField } from '../../src/ui/components';
 import type { ThemeId } from '../../src/types/reader';
+import { ReadingPreview } from '../../src/components/ReadingPreview';
+import samples from '../../src/ui/foundations/display-samples.v1.json';
+import { DEFAULT_SETTINGS } from '../../src/utils/readerState';
 import '../../src/index.css';
 import './showcase.css';
 
@@ -25,6 +28,7 @@ function Showcase() {
   const [showTranslation, setShowTranslation] = useState(false);
   const [title, setTitle] = useState('');
   const [comicLanguage, setComicLanguage] = useState('en');
+  const [bold, setBold] = useState(false);
   const [message, setMessage] = useState<'ready' | 'saved' | 'added'>('ready');
 
   useEffect(() => {
@@ -82,6 +86,17 @@ function Showcase() {
           </Select>
           <Switch checked={showTranslation} onChange={setShowTranslation}>{t('Reveal translation')}</Switch>
           <Switch checked={false} onChange={() => {}} disabled>{t('Word translation')}</Switch>
+        </section>
+
+        <section className="showcase-panel" aria-labelledby="typography-heading">
+          <h2 id="typography-heading" lang="en">Reading text</h2>
+          <Switch checked={bold} onChange={setBold}>{t('Bold')}</Switch>
+          {samples.samples.map(({ lang }) => (
+            <div key={lang} data-testid={`display-sample-${lang}`}>
+              <ReadingPreview language={lang} settings={{ ...DEFAULT_SETTINGS, fontWeight: bold ? 700 : 400, kanaReading: 'above' }} />
+              <ReadingPreview language={lang} settings={{ ...DEFAULT_SETTINGS, fontWeight: bold ? 700 : 400 }} long />
+            </div>
+          ))}
         </section>
 
         <section className="showcase-panel" aria-labelledby="empty-heading">

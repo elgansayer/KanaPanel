@@ -5,6 +5,7 @@ import { lineLanguage, type LineWord } from '../utils/comicLine';
 import { chapterWordCounts, searchTranscriptLines, transcriptKey, transcriptLines, transcriptMarks, transcriptText, wordCountsAreReliable, type TranscriptLine } from '../utils/chapterTranscript';
 import { textDirection } from '../utils/languages';
 import { ComicLine } from './ComicLine';
+import { ReadingText } from './ReadingText';
 import { t } from '../i18n/messages';
 import { TextField } from '../ui/components';
 
@@ -145,9 +146,9 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
                     {t('OCR changed this line. Your edit was kept for review.')}
                   </p>
                 )}
-                <p lang={language} dir={textDirection(language)} className="reader-dialogue select-text" style={{ color: 'var(--reader-text)', fontSize: `${settings.fontSize}px`, fontWeight: settings.fontWeight, lineHeight: 1.5 }}>
+                <ReadingText lang={language} settings={settings} className="select-text">
                   {transcriptText(line, settings)}
-                </p>
+                </ReadingText>
                 <ComicLine
                   line={line}
                   settings={settings}

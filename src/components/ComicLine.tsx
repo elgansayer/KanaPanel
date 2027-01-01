@@ -8,10 +8,8 @@ import { t } from '../i18n/messages';
 import { WORD_TYPES, wordTypeColour, wordTypeOf } from '../utils/wordTypes';
 import { GoogleTranslationAttribution } from './GoogleTranslationAttribution';
 import { PronunciationGuide } from './PronunciationGuide';
+import { ReadingText } from './ReadingText';
 import {
-  getFontCssFamily,
-  letterSpacingFor,
-  LINE_HEIGHT_VALUES,
   makeIslandItemId,
   translationPx,
 } from '../utils/readerState';
@@ -191,38 +189,22 @@ export const ComicLine: React.FC<ComicLineProps> = ({
   return (
     <>
       {selectable && (
-        <p
+        <ReadingText
           lang={selectable.lang}
-          dir={selectable.dir}
+          settings={settings}
           data-testid={`${testId}-selectable`}
-          className="reader-dialogue w-full min-w-0 max-w-full"
-          style={{
-            fontSize: `${settings.fontSize}px`,
-            fontWeight: settings.fontWeight,
-            lineHeight: LINE_HEIGHT_VALUES[settings.lineHeight],
-            letterSpacing: letterSpacingFor(settings, selectable.lang),
-            fontFamily: getFontCssFamily(settings.fontFamily, selectable.lang),
-            color: 'var(--reader-text)',
-            userSelect: 'text',
-          }}
+          className="w-full min-w-0"
+          style={{ userSelect: 'text' }}
         >
           {selectable.text}
-        </p>
+        </ReadingText>
       )}
 
-      <p
+      <ReadingText
         lang={lang}
-        dir={textDirection(lang)}
+        settings={settings}
         data-testid={`${testId}-text`}
-        className="reader-dialogue w-full min-w-0 max-w-full"
-        style={{
-          fontSize: `${settings.fontSize}px`,
-          fontWeight: settings.fontWeight,
-          lineHeight: LINE_HEIGHT_VALUES[settings.lineHeight],
-          letterSpacing: letterSpacingFor(settings, lang),
-          fontFamily: getFontCssFamily(settings.fontFamily, lang),
-          color: 'var(--reader-text)',
-        }}
+        className="w-full min-w-0"
       >
         {dialogueWords(words, settings, lang).map(({ content, style, isPunctuation, spaceAfter, type, word }, i) => {
           const spokenNow = !isPunctuation && spokenWordIndex === i;
@@ -260,7 +242,7 @@ export const ComicLine: React.FC<ComicLineProps> = ({
             </React.Fragment>
           );
         })}
-      </p>
+      </ReadingText>
 
       <ComicLineAids line={line} lang={lang} settings={settings} testId={testId} />
 

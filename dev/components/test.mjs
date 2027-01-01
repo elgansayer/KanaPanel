@@ -61,6 +61,29 @@ try {
   assert.equal(await translation.isChecked(), false);
   console.log('ok - labelled controls, keyboard order and activation, focus outline and disabled states');
 
+  const sample = (code) => page.getByTestId(`display-sample-${code}`);
+  const sampleText = (code) => sample(code).getByTestId('reading-preview').first();
+  const fontWeight = (node) => node.evaluate((el) => getComputedStyle(el).fontWeight);
+  assert.equal(await fontWeight(sampleText('ar')), '400');
+  assert.equal(await sampleText('ar').getAttribute('dir'), 'rtl');
+  assert.equal(await sampleText('ar').locator('bdi').getAttribute('dir'), 'ltr');
+  assert.match(await sampleText('ar').textContent(), /١٢ KP-42/);
+  assert.equal(await sampleText('ar').evaluate((el) => getComputedStyle(el).letterSpacing), 'normal');
+  assert.equal(await sampleText('und').getAttribute('dir'), 'auto');
+  assert.equal(await sampleText('ja').locator('ruby rt').textContent(), 'しま');
+  assert.match(await sampleText('en').textContent(), /Cafe\u0301/);
+  const bold = page.getByRole('switch', { name: 'Bold', exact: true });
+  await bold.press('Space');
+  assert.equal(await bold.isChecked(), true);
+  for (const code of ['en', 'ja', 'th', 'ar', 'zh-Hans', 'zh-Hant', 'ko', 'hi', 'und']) {
+    assert.equal(await sampleText(code).getAttribute('lang'), code);
+    assert.equal(await fontWeight(sampleText(code)), '700');
+  }
+  assert.equal(await bold.evaluate((node) => document.activeElement === node), true);
+  await bold.press('Space');
+  assert.equal(await fontWeight(sampleText('th')), '400');
+  console.log('ok - live font weight, native script tags, RTL identifier isolation, ruby and fallback');
+
   const initialSize = await page.locator('html').evaluate((node) => parseFloat(getComputedStyle(node).fontSize));
   await scale.press('Space');
   await page.waitForFunction((size) => parseFloat(getComputedStyle(document.documentElement).fontSize) === size * 2, initialSize);
@@ -88,7 +111,7 @@ try {
         && getComputedStyle(document.documentElement).backgroundColor === background
       ), { name, background });
       const wide = await page.evaluate(() => {
-        const selectors = 'html, .showcase, .showcase-panel, .showcase-actions, .showcase-settings';
+        const selectors = 'html, .showcase, .showcase-panel, .showcase-actions, .showcase-settings, [data-testid="reading-preview"]';
         const overflowing = [...document.querySelectorAll(selectors)].filter((node) => node.scrollWidth > node.clientWidth + 1);
         return overflowing.map((node) => node.className || node.tagName);
       });

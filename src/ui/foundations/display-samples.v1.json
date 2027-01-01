@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "samples": [
+    {
+      "lang": "en",
+      "dir": "ltr",
+      "text": "Café by the bay",
+      "longText": "We left the blue notebook beside the café window, where the afternoon light would reach it.",
+      "identifier": "KP-42"
+    },
+    {
+      "lang": "ja",
+      "dir": "ltr",
+      "text": "島の朝",
+      "longText": "朝の光が港に届くころ、青いノートを持って家を出ました。",
+      "ruby": { "base": "島", "reading": "しま" }
+    },
+    {
+      "lang": "th",
+      "dir": "ltr",
+      "text": "เช้าที่ริมทะเล",
+      "longText": "เมื่อแสงยามเช้าส่องถึงท่าเรือ เราก็ออกจากบ้านพร้อมสมุดสีน้ำเงิน"
+    },
+    {
+      "lang": "ar",
+      "dir": "rtl",
+      "text": "صَبَاحٌ عِنْدَ الْمِينَاءِ، ١٢",
+      "longText": "عندما وصل ضوء الصباح إلى الميناء، غادرنا المنزل ومعنا دفتر أزرق.",
+      "identifier": "KP-42"
+    },
+    {
+      "lang": "zh-Hans",
+      "dir": "ltr",
+      "text": "岛上的早晨",
+      "longText": "晨光照到港口时，我们带着蓝色的笔记本离开了家。"
+    },
+    {
+      "lang": "zh-Hant",
+      "dir": "ltr",
+      "text": "島上的早晨",
+      "longText": "晨光照到港口時，我們帶著藍色的筆記本離開了家。"
+    },
+    {
+      "lang": "ko",
+      "dir": "ltr",
+      "text": "섬의 아침",
+      "longText": "아침 햇살이 항구에 닿을 무렵, 우리는 파란 공책을 들고 집을 나섰어요."
+    },
+    {
+      "lang": "hi",
+      "dir": "ltr",
+      "text": "द्वीप की सुबह",
+      "longText": "जब सुबह की रोशनी बंदरगाह तक पहुँची, तो हम नीली नोटबुक लेकर घर से निकले।"
+    },
+    {
+      "lang": "und",
+      "dir": "auto",
+      "text": "𐎠 𐎲",
+      "longText": "𐎠 𐎲 𐎤 𐎡 𐎽 𐎢"
+    }
+  ]
+}

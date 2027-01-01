@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -18,6 +18,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type {
+  DialogueEntry,
   FontFamilyId,
   LetterSpacingId,
   LineHeightId,
@@ -51,7 +52,8 @@ import { ReportProblem } from './ReportProblem';
 import { CAN_REPORT, count, useConsent } from '../utils/improve';
 import { useMakers } from '../utils/makers';
 import { menuLanguage, msg, t } from '../i18n/messages';
-import { Button, Select, Switch } from '../ui/components';
+import { Button, IconButton, Select, Switch } from '../ui/components';
+import { ReadingPreview } from './ReadingPreview';
 
 export type OptionsPage = 'text' | 'colours' | 'voice' | 'translation' | 'panels' | 'improve';
 
@@ -65,6 +67,7 @@ interface AccessibilityControlsProps {
   comicLanguage: string;
   /** Every language in the open chapter. */
   chapterLanguages?: string[];
+  previewLine?: DialogueEntry;
   onChange: (next: ReaderSettings) => void;
   onPreviewVoice?: (voice: VoiceId, rate: number) => void;
   onOpenAccountLegal?: (tab?: 'account' | 'privacy' | 'terms') => void;
@@ -141,16 +144,16 @@ const SliderControl: React.FC<SliderControlProps> = ({
       </div>
 
       <div className="flex items-center gap-3">
-        <button
+        <IconButton variant="unstyled"
           type="button"
           aria-label={decreaseLabel}
           disabled={value <= min}
-          onClick={() => onChange(value - buttonStep)}
+          onPress={() => onChange(value - buttonStep)}
           className={buttonClass}
           style={buttonStyle}
         >
           <Minus className="w-5 h-5" aria-hidden="true" />
-        </button>
+        </IconButton>
 
         <input
           id={sliderId}
@@ -164,16 +167,16 @@ const SliderControl: React.FC<SliderControlProps> = ({
           className="flex-1 min-w-0 h-10 cursor-pointer accent-current"
         />
 
-        <button
+        <IconButton variant="unstyled"
           type="button"
           aria-label={increaseLabel}
           disabled={value >= max}
-          onClick={() => onChange(value + buttonStep)}
+          onPress={() => onChange(value + buttonStep)}
           className={buttonClass}
           style={buttonStyle}
         >
           <Plus className="w-5 h-5" aria-hidden="true" />
-        </button>
+        </IconButton>
       </div>
     </div>
   );
@@ -185,6 +188,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
   settings,
   comicLanguage,
   chapterLanguages,
+  previewLine,
   onChange,
   onPreviewVoice,
   onOpenAccountLegal,
@@ -193,6 +197,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
   const consent = useConsent();
   const [reporting, setReporting] = useState(false);
   const languageId = useId();
+  const headingId = useId();
   const japanese = comicLanguage === JAPANESE;
   const letters = letterChoices(comicLanguage);
   const lettersNow = lettersShown(comicLanguage, settings);
@@ -226,6 +231,14 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
 
   // Escape and the phone's back button return to the menu, if the reader came from there
   const [sawMenu, setSawMenu] = useState(!startPage);
+  const controlsRef = useRef<HTMLDivElement>(null);
+  const previousPage = useRef(page);
+  useLayoutEffect(() => {
+    if (previousPage.current === page) return;
+    const target = page ? 'options-back' : `options-${previousPage.current}`;
+    controlsRef.current?.querySelector<HTMLButtonElement>(`[data-testid="${target}"]`)?.focus();
+    previousPage.current = page;
+  }, [page]);
   useEffect(() => {
     if (!inWindow || !page || !sawMenu) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -242,12 +255,12 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
   };
 
   return (
-    <div className="space-y-7">
+    <div ref={controlsRef} className="space-y-7">
       {page ? (
-        <button
+        <Button variant="unstyled"
           type="button"
           data-testid="options-back"
-          onClick={() => {
+          onPress={() => {
             setPage(null);
             setSawMenu(true);
           }}
@@ -256,15 +269,15 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
         >
           <ChevronLeft className="w-5 h-5 shrink-0 rtl:rotate-180" aria-hidden="true" />
           <span>{pages.find((p) => p.id === page)!.title}</span>
-        </button>
+        </Button>
       ) : (
         <nav aria-label={t('Options')} className="space-y-2">
           {pages.map(({ id, title, now, Icon }) => (
-            <button
+            <Button variant="unstyled"
               key={id}
               type="button"
               data-testid={`options-${id}`}
-              onClick={() => setPage(id)}
+              onPress={() => setPage(id)}
               className="w-full min-h-[60px] px-4 py-2.5 rounded-xl border flex items-center gap-3 text-start"
               style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface-elevated)' }}
             >
@@ -276,7 +289,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                 </span>
               </span>
               <ChevronRight className="w-5 h-5 shrink-0 rtl:rotate-180" aria-hidden="true" />
-            </button>
+            </Button>
           ))}
         </nav>
       )}
@@ -361,6 +374,11 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     </Button>
                   ))}
                 </div>
+                {key === 'fontWeight' && (
+                  <div className="mt-3 rounded-xl border border-[var(--reader-border)] bg-[var(--reader-surface)] p-3">
+                    <ReadingPreview language={comicLanguage} line={previewLine} settings={settings} />
+                  </div>
+                )}
               </fieldset>
             );
           })}
@@ -433,9 +451,9 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
             onChange={(percent) => update('translationScale', clampTranslationScale(percent / 100))}
           />
 
-          {letters.length > 0 && <section aria-labelledby="ctrl-letters-heading">
+          {letters.length > 0 && <section aria-labelledby={`${headingId}-letters`}>
             <h3
-              id="ctrl-letters-heading"
+              id={`${headingId}-letters`}
               className="text-sm font-bold mb-3"
               style={{ color: 'var(--reader-text-muted)' }}
             >
@@ -445,12 +463,12 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               {letters.map(({ id, label }) => {
                 const active = lettersNow === id;
                 return (
-                  <button
+                  <Button variant="unstyled"
                     key={id}
                     type="button"
                     data-testid={`letters-${id}`}
                     aria-pressed={active}
-                    onClick={() => {
+                    onPress={() => {
                       count('feature used', { feature: 'letters' });
                       onChange({ ...settings, ...withLetters(id) });
                     }}
@@ -462,7 +480,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     }}
                   >
                     {t(label)}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -513,9 +531,9 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
           ))}
 
           {/* 6. Font Family (Japanese UD Fonts) */}
-          {japanese && <section aria-labelledby="ctrl-font-heading">
+          {japanese && <section aria-labelledby={`${headingId}-font`}>
             <h3
-              id="ctrl-font-heading"
+              id={`${headingId}-font`}
               className="text-sm font-bold mb-3"
               style={{ color: 'var(--reader-text-muted)' }}
             >
@@ -525,11 +543,11 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               {FONT_OPTIONS.map((f) => {
                 const active = settings.fontFamily === f.id;
                 return (
-                  <button
+                  <Button variant="unstyled"
                     key={f.id}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => update('fontFamily', f.id as FontFamilyId)}
+                    onPress={() => update('fontFamily', f.id as FontFamilyId)}
                     className="w-full min-h-[56px] px-4 py-2.5 rounded-xl border text-start flex flex-col justify-center"
                     style={{
                       borderColor: active ? 'var(--reader-accent)' : 'var(--reader-border)',
@@ -542,16 +560,16 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     <span className="text-sm opacity-90" lang="ja">
                       {f.sample}
                     </span>
-                  </button>
+                  </Button>
                 );
               })}
             </div>
           </section>}
 
           {/* 4. Line Height */}
-          <section aria-labelledby="ctrl-lineheight-heading">
+          <section aria-labelledby={`${headingId}-lineheight`}>
             <h3
-              id="ctrl-lineheight-heading"
+              id={`${headingId}-lineheight`}
               className="text-sm font-bold mb-3"
               style={{ color: 'var(--reader-text-muted)' }}
             >
@@ -561,11 +579,11 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               {LINE_HEIGHT_CHOICES.map((opt) => {
                 const active = settings.lineHeight === opt.id;
                 return (
-                  <button
+                  <Button variant="unstyled"
                     key={opt.id}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => update('lineHeight', opt.id)}
+                    onPress={() => update('lineHeight', opt.id)}
                     className="min-h-[48px] px-2 rounded-xl border text-sm font-semibold en:whitespace-nowrap"
                     style={{
                       borderColor: active ? 'var(--reader-accent)' : 'var(--reader-border)',
@@ -574,16 +592,16 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     }}
                   >
                     {t(opt.label)}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
           </section>
 
           {/* 5. Letter Spacing */}
-          {!lettersJoin(otherLetters ? inLatinLetters(comicLanguage) : comicLanguage) && <section aria-labelledby="ctrl-spacing-heading">
+          {!lettersJoin(otherLetters ? inLatinLetters(comicLanguage) : comicLanguage) && <section aria-labelledby={`${headingId}-spacing`}>
             <h3
-              id="ctrl-spacing-heading"
+              id={`${headingId}-spacing`}
               className="text-sm font-bold mb-3"
               style={{ color: 'var(--reader-text-muted)' }}
             >
@@ -593,11 +611,11 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               {LETTER_SPACING_CHOICES.map((opt) => {
                 const active = settings.letterSpacing === opt.id;
                 return (
-                  <button
+                  <Button variant="unstyled"
                     key={opt.id}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => update('letterSpacing', opt.id)}
+                    onPress={() => update('letterSpacing', opt.id)}
                     className="min-h-[48px] px-2 rounded-xl border text-sm font-semibold en:whitespace-nowrap"
                     style={{
                       borderColor: active ? 'var(--reader-accent)' : 'var(--reader-border)',
@@ -606,7 +624,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     }}
                   >
                     {t(opt.label)}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -631,9 +649,9 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
       {page === 'colours' && (
         <>
           {/* 3. High-Contrast Themes */}
-          <section aria-labelledby="ctrl-theme-heading">
+          <section aria-labelledby={`${headingId}-theme`}>
             <h3
-              id="ctrl-theme-heading"
+              id={`${headingId}-theme`}
               className="text-sm font-bold mb-3"
               style={{ color: 'var(--reader-text-muted)' }}
             >
@@ -643,11 +661,11 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               {THEME_OPTIONS.map((theme) => {
                 const active = settings.theme === theme.id;
                 return (
-                  <button
+                  <Button variant="unstyled"
                     key={theme.id}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => update('theme', theme.id as ThemeId)}
+                    onPress={() => update('theme', theme.id as ThemeId)}
                     className="min-h-[60px] p-3 rounded-xl border-2 text-start flex flex-col justify-between transition-transform active:scale-[0.98]"
                     style={{
                       backgroundColor: theme.previewBg,
@@ -659,7 +677,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     <span className="text-sm opacity-90 mt-1" lang="ja">
                       あいう / Aa
                     </span>
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -669,19 +687,19 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
       {page === 'voice' && (
         <>
           {/* 6b. Voice */}
-          <section aria-labelledby="ctrl-voice-heading" className="space-y-3">
+          <section aria-labelledby={`${headingId}-voice`} className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h3
-                id="ctrl-voice-heading"
+                id={`${headingId}-voice`}
                 className="text-sm font-bold"
                 style={{ color: 'var(--reader-text-muted)' }}
               >
                 {t('Who reads aloud')}
               </h3>
               {onPreviewVoice && (
-                <button
+                <Button variant="unstyled"
                   type="button"
-                  onClick={() => onPreviewVoice(settings.ttsVoice, settings.ttsRate)}
+                  onPress={() => onPreviewVoice(settings.ttsVoice, settings.ttsRate)}
                   data-testid="preview-voice-btn"
                   className="min-h-[48px] px-3 rounded-lg border text-sm font-bold inline-flex items-center gap-1.5"
                   style={{
@@ -692,7 +710,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                 >
                   <Volume2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>{t('Try')}</span>
-                </button>
+                </Button>
               )}
             </div>
 
@@ -704,12 +722,12 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                 {VOICE_OPTIONS.map((v) => {
                   const active = settings.ttsVoice === v.id;
                   return (
-                    <button
+                    <Button variant="unstyled"
                       key={v.id}
                       type="button"
                       aria-pressed={active}
                       data-testid={`voice-option-${v.id}`}
-                      onClick={() => {
+                      onPress={() => {
                         update('ttsVoice', v.id);
                         onPreviewVoice?.(v.id, settings.ttsRate);
                       }}
@@ -722,7 +740,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     >
                       <span className="text-sm font-bold leading-tight">{v.label}</span>
                       <span className="text-sm opacity-85 leading-tight mt-0.5">{t(v.description)}</span>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -804,9 +822,9 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               <span aria-hidden="true">{settings.showTranslation ? t('On') : t('Off')}</span>
             </Switch>
           </section>
-          <section aria-labelledby="ctrl-translation-heading" className="space-y-3">
+          <section aria-labelledby={`${headingId}-translation`} className="space-y-3">
             <h3
-              id="ctrl-translation-heading"
+              id={`${headingId}-translation`}
               className="text-sm font-bold"
               style={{ color: 'var(--reader-text-muted)' }}
             >
@@ -819,9 +837,9 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
       {page === 'panels' && (
         <>
           {/* 7. Panel Lab swipe direction */}
-          <section aria-labelledby="ctrl-swipe-heading">
+          <section aria-labelledby={`${headingId}-swipe`}>
             <h3
-              id="ctrl-swipe-heading"
+              id={`${headingId}-swipe`}
               className="text-sm font-bold mb-2.5"
               style={{ color: 'var(--reader-text)' }}
             >
@@ -831,12 +849,12 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               {(['left', 'right'] as const).map((direction) => {
                 const selected = settings.panelSwipeNext === direction;
                 return (
-                  <button
+                  <Button variant="unstyled"
                     key={direction}
                     type="button"
                     aria-pressed={selected}
                     data-testid={`panel-swipe-next-${direction}`}
-                    onClick={() => update('panelSwipeNext', direction)}
+                    onPress={() => update('panelSwipeNext', direction)}
                     className="min-h-[48px] px-3 rounded-xl border text-sm font-bold"
                     style={{
                       borderColor: selected ? 'var(--reader-accent)' : 'var(--reader-border)',
@@ -845,7 +863,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     }}
                   >
                     {direction === 'left' ? t('Swipe left') : t('Swipe right (manga)')}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -882,20 +900,20 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
           </section>
 
           {/* 8. The order of panels that were cut without AI */}
-          <section aria-labelledby="ctrl-order-heading">
-            <h3 id="ctrl-order-heading" className="text-sm font-bold mb-2.5" style={{ color: 'var(--reader-text)' }}>
+          <section aria-labelledby={`${headingId}-order`}>
+            <h3 id={`${headingId}-order`} className="text-sm font-bold mb-2.5" style={{ color: 'var(--reader-text)' }}>
               {t('Pages are read from')}
             </h3>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15ch),1fr))] gap-2">
               {(['rtl', 'ltr'] as const).map((order) => {
                 const selected = settings.panelOrder === order;
                 return (
-                  <button
+                  <Button variant="unstyled"
                     key={order}
                     type="button"
                     aria-pressed={selected}
                     data-testid={`panel-order-${order}`}
-                    onClick={() => update('panelOrder', order)}
+                    onPress={() => update('panelOrder', order)}
                     className="min-h-[48px] px-3 rounded-xl border text-sm font-bold"
                     style={{
                       borderColor: selected ? 'var(--reader-accent)' : 'var(--reader-border)',
@@ -904,7 +922,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     }}
                   >
                     {order === 'rtl' ? t('The right (manga)') : t('The left')}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -914,20 +932,20 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
           </section>
 
           {/* 9. One page or two pages side by side */}
-          <section aria-labelledby="ctrl-page-layout-heading">
-            <h3 id="ctrl-page-layout-heading" className="text-sm font-bold mb-2.5" style={{ color: 'var(--reader-text)' }}>
+          <section aria-labelledby={`${headingId}-page-layout`}>
+            <h3 id={`${headingId}-page-layout`} className="text-sm font-bold mb-2.5" style={{ color: 'var(--reader-text)' }}>
               {t('Page layout')}
             </h3>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15ch),1fr))] gap-2">
               {(['single', 'spread'] as const).map((layout) => {
                 const selected = settings.pageLayout === layout;
                 return (
-                  <button
+                  <Button variant="unstyled"
                     key={layout}
                     type="button"
                     aria-pressed={selected}
                     data-testid={layout === 'single' ? 'page-layout-single' : 'page-layout-spread'}
-                    onClick={() => update('pageLayout', layout)}
+                    onPress={() => update('pageLayout', layout)}
                     className="min-h-[48px] px-3 rounded-xl border text-sm font-bold"
                     style={{
                       borderColor: selected ? 'var(--reader-accent)' : 'var(--reader-border)',
@@ -936,27 +954,27 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     }}
                   >
                     {layout === 'single' ? t('One page') : t('Two pages')}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
           </section>
 
           {/* 10. Whole page or page width */}
-          <section aria-labelledby="ctrl-page-fit-heading">
-            <h3 id="ctrl-page-fit-heading" className="text-sm font-bold mb-2.5" style={{ color: 'var(--reader-text)' }}>
+          <section aria-labelledby={`${headingId}-page-fit`}>
+            <h3 id={`${headingId}-page-fit`} className="text-sm font-bold mb-2.5" style={{ color: 'var(--reader-text)' }}>
               {t('Zoom')}
             </h3>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15ch),1fr))] gap-2">
               {(['page', 'width'] as const).map((fit) => {
                 const selected = settings.pageFit === fit;
                 return (
-                  <button
+                  <Button variant="unstyled"
                     key={fit}
                     type="button"
                     aria-pressed={selected}
                     data-testid={`options-page-fit-${fit}`}
-                    onClick={() => update('pageFit', fit)}
+                    onPress={() => update('pageFit', fit)}
                     className="min-h-[48px] px-3 rounded-xl border text-sm font-bold"
                     style={{
                       borderColor: selected ? 'var(--reader-accent)' : 'var(--reader-border)',
@@ -965,7 +983,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     }}
                   >
                     {fit === 'page' ? t('Whole picture') : t('Wide')}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
