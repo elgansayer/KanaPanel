@@ -309,7 +309,7 @@ export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters }
             ] as const).map(([axis, label]) => (
               <label className="grid min-w-0 gap-1 text-base" key={axis}>
                 <span>{label}</span>
-                <select
+                <Select
                   data-testid={'advanced-comic-' + axis}
                   value=""
                   className="button w-full min-w-0 max-w-full"
@@ -319,7 +319,7 @@ export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters }
                   {advancedFilterTags[axis].map((tag) => (
                     <option key={tag} value={tag} disabled={filter.tags.includes(tag)}>{tagLabel(tag)}</option>
                   ))}
-                </select>
+                </Select>
               </label>
             ))}
           </div>

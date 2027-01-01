@@ -20,6 +20,7 @@ import { seriesCover } from '../utils/libraryIdentification';
 import { plural, t } from '../i18n/messages';
 import { searchDeviceComicText, type DeviceTextSearchMatch } from './comicStore';
 import { textDirection } from '../utils/languages';
+import { Button, IconButton, TextField } from '../ui/components';
 
 interface StoreLibraryViewProps {
   signedOut: boolean;
@@ -134,7 +135,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
               backgroundColor: 'var(--reader-surface)',
             }}
           >
-            <button
+            <Button variant="unstyled"
               type="button"
               aria-haspopup={series.is_gallery ? 'dialog' : undefined}
               onClick={() => openComic(series)}
@@ -173,19 +174,19 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
                   </span>
                 )}
               </span>
-            </button>
+            </Button>
 
             <div className="flex flex-wrap gap-2">
-              <button
+              <IconButton
                 type="button"
-                className="button"
+
                 aria-label={t('More about {englishTitle}', { englishTitle: comicName(series.english_title) })}
                 data-testid={`comic-more-${series.series_slug}`}
                 aria-haspopup="dialog"
                 onClick={() => setDetailsSlug(series.series_slug)}
               >
                 <MoreHorizontal aria-hidden="true" />
-              </button>
+              </IconButton>
               {onDevice && (
                 <ConfirmButton
                   icon={Trash2}
@@ -213,19 +214,19 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
         <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>{t('Search stays on this device and includes original text, translations and reader corrections.')}</p>
         <form onSubmit={(event) => void searchText(event)} className="flex flex-wrap gap-2">
           <label className="sr-only" htmlFor="saved-comic-text-query">{t('Search saved comic text')}</label>
-          <input id="saved-comic-text-query" type="search" value={textQuery} onChange={(event) => setTextQuery(event.target.value)} className="min-w-0 flex-1 min-h-12 rounded-xl border px-3" style={{ backgroundColor: 'var(--reader-bg)', borderColor: 'var(--reader-border)', color: 'var(--reader-text)' }} />
-          <button type="submit" disabled={searchingText || !textQuery.trim()} className="button min-h-12" aria-label={searchingText ? t('Searching saved comics') : t('Search saved comic text')}>
+          <TextField id="saved-comic-text-query" type="search" value={textQuery} onChange={(event) => setTextQuery(event.target.value)} className="min-w-0 flex-1 min-h-12 rounded-xl border px-3" style={{ backgroundColor: 'var(--reader-bg)', borderColor: 'var(--reader-border)', color: 'var(--reader-text)' }} />
+          <Button type="submit" disabled={searchingText || !textQuery.trim()} className="min-h-12" aria-label={searchingText ? t('Searching saved comics') : t('Search saved comic text')}>
             <Search aria-hidden="true" />{searchingText ? t('Searching…') : t('Search')}
-          </button>
+          </Button>
         </form>
         {textMatches.length > 0 ? (
           <ol className="space-y-2" aria-label={t('Matching comic lines')}>
             {textMatches.map((match, index) => (
               <li key={`${match.seriesSlug}-${match.chapterId}-${match.panelId}-${index}`}>
-                <button type="button" onClick={() => onSelectTextMatch(match.seriesSlug, match.chapterId, match.panelId)} className="w-full rounded-xl border p-3 text-start space-y-1" style={{ borderColor: 'var(--reader-border)', color: 'var(--reader-text)' }}>
+                <Button variant="unstyled" type="button" onClick={() => onSelectTextMatch(match.seriesSlug, match.chapterId, match.panelId)} className="w-full rounded-xl border p-3 text-start space-y-1" style={{ borderColor: 'var(--reader-border)', color: 'var(--reader-text)' }}>
                   <span className="block text-sm font-semibold">{match.seriesTitle} · {match.chapterTitle} · {t('Page {pageNumber}', { pageNumber: match.panelNumber })}</span>
                   <span lang={match.language} dir={textDirection(match.language)} className="block break-words">{match.text}</span>
-                </button>
+                </Button>
               </li>
             ))}
           </ol>
@@ -238,7 +239,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-5">
       <h1 className="text-2xl sm:text-3xl font-bold">{t('My comics')}</h1>
 
-      <button
+      <Button variant="unstyled"
         type="button"
         onClick={onAddComic}
         className="w-full sm:w-auto min-h-[56px] px-6 rounded-xl font-bold text-lg inline-flex items-center justify-center gap-2"
@@ -246,7 +247,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
       >
         <Plus className="w-6 h-6 shrink-0" aria-hidden="true" />
         {t('Add a comic')}
-      </button>
+      </Button>
 
       {error && (
         <p role="alert" className="text-base font-bold">

@@ -277,6 +277,8 @@ export interface LanguageIslandItem {
   kind: 'word' | 'sentence';
   kana: string;
   originalJp: string;
+  /** Older local saves can display their reading when the original was not stored. */
+  originalUnavailable?: true;
   romaji: string;
   translation: string;
   /** Source of a saved dictionary gloss. */

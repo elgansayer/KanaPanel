@@ -1,4 +1,5 @@
-const STORAGE_KEY = 'kanapanel_local_line_translations_v1';
+// Earlier per-line entries could have come from a batch with different context.
+const STORAGE_KEY = 'kanapanel_local_line_translations_v2';
 const MAX_ENTRIES = 1200;
 
 const memory = new Map<string, string>();

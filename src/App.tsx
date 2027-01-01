@@ -64,6 +64,7 @@ import {
   loadSeriesProgressDoc,
   loadUserChapterPanels,
   type StoredChapterPanels,
+  loadUserIslandForExport,
   loadUserIslandPage,
   loadUserProgressPage,
   watchUserChapters,
@@ -83,14 +84,9 @@ import {
 } from './services/firestoreService';
 import {
   coalesceInFlight,
-  collectMissingChapterWords,
-  harvestChapterWordGlosses,
-  harvestIslandWordGlosses,
-  wordCacheKey,
   type CachedWordTranslation,
 } from './utils/cacheKeys';
 import {
-  bulkSeedWordTranslations,
   clearProfileCaches,
   clearSeriesCaches,
   getCachedChapter,
@@ -99,12 +95,11 @@ import {
   getCachedInspectionTranslation,
   getCachedManifest,
   getCachedManifestSync,
-  hasCachedWordTranslation,
+  getSavedDictionaryTranslation,
   loadBootSnapshot,
   saveBootSnapshot,
   setCachedChapter,
   setCachedManifest,
-  setCachedWordTranslation,
 } from './utils/clientCache';
 import {
   loadComicPreferences,
@@ -290,6 +285,7 @@ import { clearMakers, loadMakers, modelPickId, useMakers, voicePickId } from './
 import { OfflineDownloadControls, OfflineImages, useOfflineImages } from './components/OfflineStudy';
 import { getOfflineChapter, listOfflineDownloads, removeOfflineDownloads, saveOfflineChapter, type OfflineDownload } from './utils/offlineStudy';
 import { SignInNeeded, translateNextLines, translateText, untranslatedLanguages } from './utils/translateClient';
+import { isContextFreeWord, type TranslationRequest } from './utils/wordTranslation';
 import { canAutoTranslatePrivateOcr } from './utils/privateComicTranslation';
 import { clearOwnKeys } from './utils/ownKeys';
 import type { FilterMode } from './components/LanguageIslandView';
@@ -303,8 +299,10 @@ import { ChapterTranscript } from './components/ChapterTranscript';
 import type { AccountLegalTab } from './components/AccountLegalModal';
 import type { UploadedPipelineResult } from './components/UploadPipelineModal';
 import { loadInitialSettings } from './utils/startSettings';
+import { readingScrollBehavior } from './utils/readerMotion';
 import { showMenusIn, useMenuLanguage } from './i18n/menus';
 import { chapterName, msg, plural, t } from './i18n/messages';
+import { Button, IconButton, Status } from './ui/components';
 
 const AccountLegalModal = lazy(() =>
   import('./components/AccountLegalModal').then((m) => ({ default: m.AccountLegalModal }))
@@ -693,6 +691,28 @@ const NO_CHAPTERS: Record<string, ChapterData> = {};
 
 const OFFLINE_NOTICE = msg('Offline. Saved comics still work.');
 
+function inspectionTranslationRequest(target: InspectionTarget, again = false): TranslationRequest {
+  return {
+    kind: target.kind,
+    text: target.kana,
+    source: target.lang,
+    target: target.translationLang,
+    written: target.studyText,
+    contextual: again && Boolean(target.dictionary),
+    sentenceKana: target.contextSentenceKana,
+    sentenceJp: target.kind === 'word' ? target.contextSentenceJp : target.originalJp,
+    sentenceTranslation: target.contextSentenceTranslation,
+  };
+}
+
+function cachedInspectionTranslation(target: InspectionTarget, again = false): CachedWordTranslation | null {
+  if (target.kind !== 'word' || again) return null;
+  // Saved dictionary matches use the printed spelling; the shared word cache only holds context-free answers.
+  return isContextFreeWord(inspectionTranslationRequest(target))
+    ? getCachedInspectionTranslation(target.kana, target.studyText, target.lang, target.translationLang)
+    : getSavedDictionaryTranslation(target.studyText || target.kana, target.lang, target.translationLang);
+}
+
 export default function App() {
   // Determine initial profile ID synchronously so repeat cold starts load ONLY that profile's snapshot
   const menuCode = useMenuLanguage();
@@ -983,7 +1003,6 @@ export default function App() {
   const [libraryVisit, setLibraryVisit] = useState(0);
   const cloudChapterPanelsCacheRef = useRef<Map<string, StoredChapterPanels>>(new Map());
   const bootstrappedSlugRef = useRef<string | null>(null);
-  const warmedWordChaptersRef = useRef<Set<string>>(new Set());
 
   const islandItems = user && profileReady ? cloudIslandItems : localIslandItems;
   const bookmarks = user && profileReady ? cloudBookmarks : localBookmarks;
@@ -1031,7 +1050,7 @@ export default function App() {
     const offer = `${cloud.seriesSlug}::${cloud.lastChapterId}::${cloud.panelId}`;
     if (cloud.panelId && offeredPlaceRef.current !== offer) {
       offeredPlaceRef.current = offer;
-      const where = here.lastChapterId === cloud.lastChapterId 
+      const where = here.lastChapterId === cloud.lastChapterId
         ? t('You last read panel {panelNumber} on another device.', { panelNumber: cloud.panelNumber ?? 1 })
         : t('You last read another chapter on another device.');
       setActionNotice({ message: where, goTo: cloud });
@@ -1895,13 +1914,6 @@ export default function App() {
     writeScopedStorage(window.localStorage, ACCOUNT_SERIES_STORAGE_KEY, activeProfileId, JSON.stringify(cloudSeries));
   }, [cloudSeries, cloudLibraryChecked, activeProfileId]);
 
-  // Harvest known translations from saved Language Island words into the persistent word cache
-  useEffect(() => {
-    if (islandItems.length > 0) {
-      bulkSeedWordTranslations(harvestIslandWordGlosses(islandItems));
-    }
-  }, [islandItems]);
-
   // Fast single-request cold-start bootstrap (eliminates 3-hop library -> manifest -> chapter waterfall)
   const fetchLibrary = useCallback(async () => {
     const profileId = hydratedProfileIdRef.current;
@@ -1972,7 +1984,6 @@ export default function App() {
           if (payload.chapter) {
             const normalized = normalizeChapterData(payload.chapter);
             setCachedChapter(resolvedSlug, normalized, profileId);
-            bulkSeedWordTranslations(harvestChapterWordGlosses(normalized));
             setChapterData(normalized);
             setChapterDataSlug(resolvedSlug);
             setCurrentChapterId(normalized.chapter_id);
@@ -2105,6 +2116,7 @@ export default function App() {
   // A notice lies over whatever is open, so it goes away by itself. Longer when it offers something.
   const noticeMs = notice?.goTo || notice?.requiresAuth ? 20_000 : 10_000;
   const noticeText = notice?.message;
+  const passiveOfflineNotice = noticeText === OFFLINE_NOTICE;
   useEffect(() => {
     if (!noticeText || notice?.newVersion) return;
     const timer = window.setTimeout(dismissNotice, noticeMs);
@@ -2467,7 +2479,6 @@ export default function App() {
         const data = imagesBeside(summary.data_url, (await res.json()) as ChapterData);
         const normalized = normalizeChapterData(data);
         setCachedChapter(slug, normalized, profileId);
-        bulkSeedWordTranslations(harvestChapterWordGlosses(normalized));
         return normalized;
       });
     },
@@ -2489,7 +2500,6 @@ export default function App() {
     if (customChapters[currentChapterId]) {
       const normalized = normalizeChapterData(customChapters[currentChapterId]);
       showChapter(normalized);
-      bulkSeedWordTranslations(harvestChapterWordGlosses(normalized));
       setLoading(false);
       setError(null);
       return;
@@ -2512,7 +2522,6 @@ export default function App() {
         panels: summary.panels,
       });
       setCachedChapter(slug, normalized, activeProfileId);
-      bulkSeedWordTranslations(harvestChapterWordGlosses(normalized));
       showChapter(normalized);
       setLoading(false);
       setError(null);
@@ -2543,7 +2552,6 @@ export default function App() {
     const applyLoadedChapter = (normalized: ChapterData) => {
       showChapter(normalized);
       setLoading(false);
-      bulkSeedWordTranslations(harvestChapterWordGlosses(normalized));
       if (librarySeries.length > 0 && activeSeries) {
         saveBootSnapshot(
           {
@@ -2710,51 +2718,16 @@ export default function App() {
     };
   }, [activeSeries, activeProfileId, allChapterSummaries, currentChapterId, loadLatestChapter, openChapterId, profileReady, user]);
 
-  // Background idle prefetching:
-  // (a) Warm local word cache from server's persistent dictionary for any unglossed words in this chapter (0 Gemini calls)
-  // (b) Quietly prefetch the NEXT chapter JSON + first 2 panel images so "Next Chapter" opens instantaneously
+  // Prefetch the next chapter and its first two panel images while the reader is idle.
   useEffect(() => {
     if (!chapterData || !activeSeries) return;
     const slug = activeSeries.series_slug;
-    const chapterKey = `${slug}::${chapterData.chapter_id}`;
 
     let cancelled = false;
 
     const runIdleTasks = () => {
       if (cancelled) return;
 
-      // (a) Single batch server cache lookup for signed-in users only (login-only translations)
-      if (user && loadMakers().translation === 'kanapanel' && !warmedWordChaptersRef.current.has(chapterKey)) {
-        warmedWordChaptersRef.current.add(chapterKey);
-        const missingWords = collectMissingChapterWords(
-          chapterData,
-          settings.readerLanguage,
-          (key, raw) =>
-            hasCachedWordTranslation(key) || (settings.readerLanguage === ENGLISH && Boolean(lookupWordGloss(raw).gloss))
-        );
-        if (missingWords.length > 0) {
-          void getFirebaseAuthHeaders()
-            .then((authHeaders) => {
-              if (!authHeaders.Authorization) return null;
-              return fetch(resolveApiUrl('/api/translate/words/cache-lookup'), {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', ...authHeaders },
-                body: JSON.stringify({ words: missingWords }),
-              });
-            })
-            .then((r) => (r && r.ok ? (r.json() as Promise<{ hits?: Record<string, CachedWordTranslation> }>) : null))
-            .then((payload) => {
-              if (!payload?.hits) return;
-              const entries = Object.entries(payload.hits).map(([key, entry]) => ({ key, entry }));
-              if (entries.length > 0) {
-                bulkSeedWordTranslations(entries);
-              }
-            })
-            .catch(() => {});
-        }
-      }
-
-      // (b) Prefetch the next chapter JSON into memory + IndexedDB and warm its first 2 panel images
       const { next } = getAdjacentChapters(allChapterSummaries, chapterData.chapter_id);
       if (next && !customChapters[next.chapter_id]) {
         const existingSync = getCachedChapterSync(slug, next.chapter_id, activeProfileId);
@@ -3117,6 +3090,15 @@ export default function App() {
   );
   const comicLanguage =
     (chapterData && mainLanguage(chapterData.panels)) || (activeSeries && seriesLanguage(activeSeries)) || JAPANESE;
+  const optionsLanguage = activeSeries ? comicLanguage : readerSettings.readerLanguage;
+  const displayPreviewLine = useMemo(() => {
+    if (chapterDataSlug !== activeSeries?.series_slug) return;
+    for (const panel of chapterData?.panels ?? []) {
+      const line = panel.dialogues.find((line) =>
+        lineLanguage(line) === optionsLanguage && line.original_jp?.trim() && line.original_jp.length <= 160);
+      if (line) return line;
+    }
+  }, [chapterData, chapterDataSlug, activeSeries?.series_slug, optionsLanguage]);
 
   // Which kinds and languages of comics are read. Each comic counts once after every start.
   const countedComicsRef = useRef(new Set<string>());
@@ -4891,17 +4873,19 @@ export default function App() {
     : t('Loading chapter...');
 
   /** Words and sentences that were saved before their translation arrived, by ID. */
-  const savedUntranslatedRef = useRef(new Map<string, LanguageIslandItem>());
-  const completeSavedItemRef = useRef<(id: string, found: CachedWordTranslation) => void>(() => {});
-  completeSavedItemRef.current = (id, found) => {
+  const savedUntranslatedRef = useRef(new Map<string, { item: LanguageIslandItem; target: InspectionTarget }>());
+  const completeSavedItemRef = useRef<(target: InspectionTarget, found: CachedWordTranslation) => void>(() => {});
+  completeSavedItemRef.current = (target, found) => {
+    const id = makeIslandItemId(target.kind, target.kana, target.lang);
     const saved = savedUntranslatedRef.current.get(id);
-    if (!saved || !found.translation) return;
+    if (!saved || !found.translation || saved.target.dialogue !== target.dialogue ||
+      saved.target.studyText !== target.studyText || saved.target.translationLang !== target.translationLang) return;
     savedUntranslatedRef.current.delete(id);
     const item = {
-      ...saved,
+      ...saved.item,
       translation: found.translation,
-      originalJp: found.kanji || saved.originalJp,
-      romaji: found.reading || saved.romaji,
+      originalJp: found.kanji || saved.item.originalJp,
+      romaji: found.reading || saved.item.romaji,
       ...(found.dictionary && { dictionary: found.dictionary }),
     };
     const complete = (prev: LanguageIslandItem[]) => prev.map((it) => (it.id === id ? item : it));
@@ -4917,8 +4901,9 @@ export default function App() {
    */
   const fetchTranslation = useCallback(async (target: InspectionTarget, again = false) => {
     const reqId = ++wordTranslateReqRef.current;
+    const uid = auth.currentUser?.uid;
     const show = (change: Partial<InspectionTarget>) => {
-      if (wordTranslateReqRef.current !== reqId) return;
+      if (auth.currentUser?.uid !== uid || wordTranslateReqRef.current !== reqId) return;
       setInspectionTarget((prev) =>
         prev && prev.kind === target.kind && prev.kana === target.kana && prev.lang === target.lang
           ? { ...prev, translating: false, translationError: undefined, translationRequiresAuth: false, ...change }
@@ -4926,7 +4911,8 @@ export default function App() {
       );
     };
     const showResult = (found: CachedWordTranslation) => {
-      completeSavedItemRef.current(makeIslandItemId(target.kind, target.kana, target.lang), found);
+      if (auth.currentUser?.uid !== uid) return;
+      completeSavedItemRef.current(target, found);
       show({
         translation: found.translation,
         originalJp: found.kanji || target.originalJp,
@@ -4936,10 +4922,8 @@ export default function App() {
       });
     };
 
-    const cachedHit =
-      target.kind === 'word' && !again
-        ? getCachedInspectionTranslation(target.kana, target.studyText, target.lang, target.translationLang)
-        : null;
+    const request = inspectionTranslationRequest(target, again);
+    const cachedHit = cachedInspectionTranslation(target, again);
     if (cachedHit) {
       showResult(cachedHit);
       return;
@@ -4947,19 +4931,7 @@ export default function App() {
 
     show({ translating: true });
     try {
-      showResult(
-        await translateText({
-          kind: target.kind,
-          text: target.kana,
-          source: target.lang,
-          target: target.translationLang,
-          written: target.originalJp,
-          contextual: again && Boolean(target.dictionary),
-          sentenceKana: target.contextSentenceKana,
-          sentenceJp: target.kind === 'word' ? target.contextSentenceJp : target.originalJp,
-          sentenceTranslation: target.contextSentenceTranslation,
-        })
-      );
+      showResult(await translateText(request, { refresh: again }));
     } catch (err) {
       show({
         translationError: err instanceof MakerError ? err.message : t('Translation unavailable right now.'),
@@ -4981,6 +4953,7 @@ export default function App() {
   const revealLineTranslation = async (panelId: string, lineIndex: number, line: DialogueEntry) => {
     if (!chapterData || !needsTranslation(line, settings.readerLanguage)) return;
     const requestedChapterId = chapterData.chapter_id;
+    const uid = auth.currentUser?.uid;
     if (!STORE_BUILD && makers.translation === 'kanapanel' && !(user && profileReady)) throw new SignInNeeded('Sign in with Google to translate.');
     const result = await translateText({
       kind: 'sentence',
@@ -4990,7 +4963,7 @@ export default function App() {
       target: settings.readerLanguage,
     });
     const currentChapter = chapterDataRef.current;
-    if (!currentChapter || currentChapter.chapter_id !== requestedChapterId) return;
+    if (auth.currentUser?.uid !== uid || !currentChapter || currentChapter.chapter_id !== requestedChapterId) return;
     const next = {
       ...currentChapter,
       panels: currentChapter.panels.map((panel) => panel.panel_id !== panelId ? panel : {
@@ -5091,8 +5064,8 @@ export default function App() {
     setActionNotice(null);
     if (inspectionTarget?.translationRequiresAuth) {
       if (inspectionTarget.kind === 'word') {
-        const { kana, studyText, lang, translationLang } = inspectionTarget;
-        const cached = getCachedInspectionTranslation(kana, studyText, lang, translationLang);
+        const { kana, lang, translationLang } = inspectionTarget;
+        const cached = cachedInspectionTranslation(inspectionTarget);
         const dictHit = lang === JAPANESE && translationLang === ENGLISH ? lookupWordGloss(kana) : { gloss: '', kanji: '' };
         const resolved = cached?.translation || dictHit.gloss || '';
         if (resolved) {
@@ -5188,12 +5161,10 @@ export default function App() {
       }
 
       checkIslandSavedOnDemand('word', word.kana, lang);
-      const cacheKey = wordCacheKey(word.kana, lang, translationLang);
-      let known = getCachedInspectionTranslation(word.kana, target.studyText, lang, translationLang);
+      let known = cachedInspectionTranslation(target);
       // The words that comics and the app come with are explained in English
-      if (!known && word.gloss && translationLang === ENGLISH) {
+      if (word.gloss && translationLang === ENGLISH) {
         known = { translation: word.gloss, kanji: word.surface || '' };
-        setCachedWordTranslation(cacheKey, known);
       }
       const nextTarget: InspectionTarget = known
         ? {
@@ -5421,7 +5392,7 @@ export default function App() {
         ...islandSourceFields(target),
       };
       if (alreadySaved || cleanItem.translation) savedUntranslatedRef.current.delete(id);
-      else savedUntranslatedRef.current.set(id, { ...cleanItem, id, savedAt: Date.now() });
+      else savedUntranslatedRef.current.set(id, { item: { ...cleanItem, id, savedAt: Date.now() }, target });
 
       if (user && profileReady) {
         if (alreadySaved) {
@@ -5584,7 +5555,7 @@ export default function App() {
 
   const transcriptControl = toggleTranscript && (
     <div className="hidden pt-1 sm:block">
-      <button
+      <Button variant="unstyled"
         type="button"
         onClick={toggleTranscript}
         aria-pressed={comicViewMode === 'transcript'}
@@ -5592,7 +5563,7 @@ export default function App() {
         style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)', color: 'var(--reader-text)' }}
       >
         {comicViewMode === 'transcript' ? t('Return to pages') : t('Chapter transcript')}
-      </button>
+      </Button>
     </div>
   );
 
@@ -5623,17 +5594,17 @@ export default function App() {
           paddingTop: 'env(safe-area-inset-top, 0px)',
         }}
       >
-        <button
+        <Button variant="unstyled"
           type="button"
           onClick={() => {
             setActiveView('reader');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            window.scrollTo({ top: 0, behavior: readingScrollBehavior() });
           }}
           className="text-base sm:text-lg font-bold ltr:tracking-tight min-w-0 text-start min-h-[48px] flex items-center gap-2.5 sm:justify-self-start"
         >
           {!STORE_BUILD && <img src="/icon.png" alt="" className="w-8 h-8 shrink-0 rounded-md" />}
           <span className="block truncate">KanaPanel</span>
-        </button>
+        </Button>
 
         <nav aria-label={t('Primary navigation')} className="hidden sm:flex items-center gap-6 text-base font-semibold">
           {(
@@ -5645,7 +5616,7 @@ export default function App() {
           ).map(([view, label]) => {
             const active = activeView === view;
             return (
-              <button
+              <Button variant="unstyled"
                 key={view}
                 type="button"
                 onClick={() => setActiveView(view)}
@@ -5656,13 +5627,13 @@ export default function App() {
                 style={{ borderBottomColor: active ? 'var(--reader-accent)' : 'transparent' }}
               >
                 {label}
-              </button>
+              </Button>
             );
           })}
         </nav>
 
         <div className="flex items-center gap-2 shrink-0 sm:justify-self-end">
-          <button
+          <Button variant="unstyled"
             type="button"
             onClick={() => setOptionsOpen('menu')}
             aria-label={t('Options')}
@@ -5673,10 +5644,10 @@ export default function App() {
           >
             <SlidersHorizontal className="w-5 h-5 shrink-0" aria-hidden="true" />
             <span className="hidden sm:inline">{t('Options')}</span>
-          </button>
+          </Button>
 
           {user ? (
-            <button
+            <Button variant="unstyled"
               key="account"
               type="button"
               data-testid="account-btn"
@@ -5692,31 +5663,34 @@ export default function App() {
               ) : (
                 <UserRound className="w-6 h-6" aria-hidden="true" />
               )}
-            </button>
+            </Button>
           ) : !authReady ? null : (
-            <button
+            <Button
               key="sign-in"
               type="button"
               onClick={() => void handleGoogleSignIn()}
               aria-label={t('Sign in with Google')}
-              className="button en:whitespace-nowrap shrink-0"
+              className="en:whitespace-nowrap shrink-0"
             >
               <LogIn aria-hidden="true" />
               <span>{t('Sign in')}</span>
-            </button>
+            </Button>
           )}
         </div>
       </header>
 
-      {/* Above every window and in reach while scrolling. Beside an open window's close button, not over it. */}
+      {/* Keep action messages reachable during a sheet. Announce passive status without covering the form. */}
       {createPortal(
-        <div id={NOTICE_ID} role="status">
+        <div id={NOTICE_ID}>
+          <Status as="span" className="sr-only" data-testid="action-notice-status">
+            {noticeText && t(noticeText)}
+          </Status>
           {notice && (
             <div
               data-testid="action-notice-banner"
               className={`fixed z-[60] inset-x-2 [body:has([role=dialog])_&]:end-[76px] [body:has([role=dialog])_&]:top-2 rounded-2xl border-2 p-3 shadow-lg sm:max-w-xl sm:mx-auto ${
                 labCoversScreen ? 'top-2' : 'top-16'
-              }`}
+              } ${passiveOfflineNotice ? '[body:has([aria-modal=true])_&]:hidden' : ''}`}
               style={{
                 backgroundColor: 'var(--reader-surface)',
                 borderColor: 'var(--reader-text)',
@@ -5725,8 +5699,8 @@ export default function App() {
               }}
             >
               <div className="flex items-start gap-2">
-                <p className="flex-1 min-w-0 self-center text-base font-bold leading-snug break-words">{t(notice.message)}</p>
-                <button
+                <p aria-hidden="true" className="flex-1 min-w-0 self-center text-base font-bold leading-snug break-words">{t(notice.message)}</p>
+                <IconButton variant="unstyled"
                   type="button"
                   onClick={dismissNotice}
                   aria-label={t('Close message')}
@@ -5734,10 +5708,10 @@ export default function App() {
                   style={{ borderColor: 'var(--reader-border)' }}
                 >
                   <X className="w-5 h-5" aria-hidden="true" />
-                </button>
+                </IconButton>
               </div>
               {notice.goTo && (
-                <button
+                <Button variant="primary"
                   type="button"
                   data-testid="action-notice-go-btn"
                   onClick={() => {
@@ -5756,26 +5730,26 @@ export default function App() {
                       panelId: place.panelId ?? '',
                     });
                   }}
-                  className="button button-main mt-2"
+                  className="mt-2"
                 >
                   {t('Go there')}
-                </button>
+                </Button>
               )}
               {notice.newVersion && (
-                <button type="button" data-testid="new-version-btn" onClick={() => window.location.reload()} className="button button-main mt-2">
+                <Button variant="primary" type="button" data-testid="new-version-btn" onClick={() => window.location.reload()} className="mt-2">
                   {t('Reload')}
-                </button>
+                </Button>
               )}
               {notice.requiresAuth && !user && (
-                <button
+                <Button variant="primary"
                   type="button"
                   data-testid="action-notice-signin-btn"
                   onClick={() => void handleGoogleSignIn()}
-                  className="button button-main mt-2"
+                  className="mt-2"
                 >
                   <LogIn aria-hidden="true" />
                   {t('Sign in')}
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -5907,7 +5881,11 @@ export default function App() {
             }
           >
             <LanguageIslandView
+              key={activeProfileId}
               items={islandItems}
+              exportUnavailable={Boolean(user && !profileReady)}
+              loadExportItems={user && profileReady ? (signal) => loadUserIslandForExport(user.uid, signal) : undefined}
+              authorizeExport={(signal) => assertFirebaseAccount(user?.uid ?? null, signal)}
               settings={settings}
               speakingId={speakingId}
               loadingSpeechId={loadingSpeechId}
@@ -6071,12 +6049,11 @@ export default function App() {
 
                 {chapterData?.is_live_scraped && !chapterData.requires_purchase && chapterData.source_uri && (
                   <div className="pt-1 space-y-2">
-                    <button
+                    <Button variant="primary"
                       type="button"
                       disabled={chapterConverting}
                       onClick={() => void handleConvertCurrentChapterCloud()}
                       data-testid="convert-chapter-cloud-btn"
-                      className="button button-main"
                     >
                       <RefreshCw
                         className={chapterConverting ? 'animate-spin' : undefined}
@@ -6087,7 +6064,7 @@ export default function App() {
                           ? t('Converting...')
                           : t('Read with AI')}
                       </span>
-                    </button>
+                    </Button>
                     {chapterConverting && <ConversionProgressBar progress={conversionProgress} canLeave />}
                     {chapterConvertError && (
                       <p role="alert" className="text-sm font-bold">
@@ -6117,9 +6094,9 @@ export default function App() {
                   {STORE_BUILD && activeSeries?.manifest_url.startsWith(DEVICE_PREFIX) &&
                     /404|not found|missing|does not exist/i.test(error) && currentChapterId &&
                     !allChapterSummaries.find((item) => item.chapter_id === currentChapterId)?.has_spaced_kana && (
-                    <button
+                    <Button variant="primary"
                       type="button"
-                      className="button button-main"
+
                       onClick={() => {
                         const summary = allChapterSummaries.find((item) => item.chapter_id === currentChapterId);
                         if (!summary) return;
@@ -6132,19 +6109,18 @@ export default function App() {
                       }}
                     >
                       {t('Choose pages again')}
-                    </button>
+                    </Button>
                   )}
-                  <button
+                  <Button variant="primary"
                     type="button"
                     onClick={() =>
                       void (activeSeries && linkFoundNothing
                         ? openLinkedSeries(activeSeries)
                         : fetchLibrary())
                     }
-                    className="button button-main"
                   >
                     {t('Retry')}
-                  </button>
+                  </Button>
                 </div>
               ) : chapterData?.requires_purchase ? (
                 <div
@@ -6371,22 +6347,22 @@ export default function App() {
                   </p>
                   <div className="flex flex-wrap gap-2.5">
                     {!STORE_BUILD && activeSeries && (
-                      <button
+                      <Button variant="primary"
                         type="button"
                         onClick={() => void handleAutoScrapeSeries(activeSeries)}
-                        className="button button-main"
+
                       >
                         <RefreshCw aria-hidden="true" />
                         <span>{t('Look for chapters')}</span>
-                      </button>
+                      </Button>
                     )}
-                    <button
+                    <Button
                       type="button"
                       onClick={() => setActiveView('gallery')}
-                      className="button"
+
                     >
                       {t('My comics')}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
@@ -6395,7 +6371,7 @@ export default function App() {
               {chapterData && effectiveViewMode === 'stream' && (
                 <nav aria-label={t('Chapter navigation')} className="px-4 sm:px-6 py-10 space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <button
+                    <Button variant="unstyled"
                       type="button"
                       disabled={!prevChapter}
                       onClick={() => prevChapter && handleSelectChapter(prevChapter.chapter_id)}
@@ -6412,9 +6388,9 @@ export default function App() {
                           ? t('Previous: {prevChapter}', { prevChapter: formatChapterOrderLabel(prevChapter) })
                           : t('Previous chapter')}
                       </span>
-                    </button>
+                    </Button>
 
-                    <button
+                    <Button variant="unstyled"
                       type="button"
                       disabled={!nextChapter}
                       onClick={() => {
@@ -6438,17 +6414,17 @@ export default function App() {
                           : t('Last chapter')}
                       </span>
                       <ChevronRight className="w-5 h-5 shrink-0 rtl:rotate-180" aria-hidden="true" />
-                    </button>
+                    </Button>
                   </div>
 
-                  <button
+                  <Button
                     type="button"
                     onClick={() => setActiveView('gallery')}
-                    className="button w-full min-h-[52px]"
+                    className="w-full min-h-[52px]"
                   >
                     <BookOpen aria-hidden="true" />
                     <span>{t('My comics')}</span>
-                  </button>
+                  </Button>
                 </nav>
               )}
             </div>
@@ -6466,8 +6442,9 @@ export default function App() {
               <h2 className="text-base font-bold mb-5">{t('Options')}</h2>
               <AccessibilityControls
                 settings={readerSettings}
-                comicLanguage={comicLanguage}
+                comicLanguage={optionsLanguage}
                 chapterLanguages={chapterLanguages.length > 0 ? chapterLanguages : undefined}
+                previewLine={displayPreviewLine}
                 onChange={changeReaderSettings}
                 onPreviewVoice={handlePreviewVoice}
                 onOpenAccountLegal={handleOpenAccountLegal}
@@ -6500,7 +6477,7 @@ export default function App() {
           const Icon = tab.icon;
           const active = activeView === tab.id;
           return (
-            <button
+            <Button variant="unstyled"
               key={tab.id}
               type="button"
               onClick={() => setActiveView(tab.id)}
@@ -6518,7 +6495,7 @@ export default function App() {
               <span className="max-w-full text-center text-sm font-bold leading-tight">
                 {tab.label}
               </span>
-            </button>
+            </Button>
           );
         })}
       </nav>
@@ -6528,8 +6505,9 @@ export default function App() {
         isOpen={optionsOpen !== null}
         startPage={optionsOpen && optionsOpen !== 'menu' ? optionsOpen : undefined}
         settings={readerSettings}
-        comicLanguage={comicLanguage}
+        comicLanguage={optionsLanguage}
         chapterLanguages={chapterLanguages.length > 0 ? chapterLanguages : undefined}
+        previewLine={displayPreviewLine}
         onChange={changeReaderSettings}
         onPreviewVoice={handlePreviewVoice}
         onOpenAccountLegal={handleOpenAccountLegal}

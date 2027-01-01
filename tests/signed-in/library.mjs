@@ -41,6 +41,7 @@ const archive = (number, anotherPage = false) => ({
     ...(anotherPage && { '002.webp': pageImage }),
   })),
 });
+const synopsis = 'Two neighbours find a cat by the river.';
 const claim = (value) => [{ mainsnak: { datavalue: { value } } }];
 
 async function open(name) {
@@ -54,9 +55,14 @@ async function open(name) {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const action = parameters.get('action');
     const ids = parameters.get('ids');
-    const body = action === 'wbsearchentities' ? { search: [{ id: 'Q91' }] }
+    const resultId = parameters.get('search') === titleOf(10) ? 'Q93' : 'Q91';
+    const body = action === 'wbsearchentities' ? { search: [{ id: resultId }] }
+      : ids === 'Q93' ? { entities: { Q93: {
+        labels: { en: { value: titleOf(10) } }, descriptions: { en: { value: 'A new kitten arrives.' } },
+        claims: { P31: claim({ id: 'Q1004' }) },
+      } } }
       : ids === 'Q91' ? { entities: { Q91: {
-        labels: { en: { value: titleOf(2) } }, descriptions: { en: { value: 'Two neighbours find a cat by the river.' } },
+        labels: { en: { value: titleOf(2) } }, descriptions: { en: { value: synopsis } },
         claims: { P31: claim({ id: 'Q1004' }), P50: claim({ id: 'Q92' }), P577: claim({ time: '+2026-12-01T00:00:00Z', precision: 11 }) },
       } } } : { entities: { Q92: { labels: { en: { value: 'Different Studio' } } } } };
     await route.fulfill({ json: body, headers: cors });
@@ -82,6 +88,52 @@ async function upload(page, file, account) {
   await page.getByTestId('upload-submit-btn').click();
   await page.getByTestId('upload-submit-btn').waitFor({ state: 'detached' });
   await page.getByTestId('upload-pipeline-modal').waitFor({ state: 'detached' });
+}
+
+async function checkSeriesChanges(page, shelf) {
+  const cover = shelf.locator('summary img');
+  await cover.scrollIntoViewIfNeeded();
+  await page.waitForFunction((image) => image.naturalWidth === 300 && image.naturalHeight === 400, await cover.elementHandle());
+
+  await page.getByTestId('identify-selection-btn').click();
+  const review = page.getByTestId('identify-library-selection');
+  const button = (name) => review.getByRole('button', { name, exact: true });
+  await button('Send titles to Wikidata and search').click();
+  const save = button('Save selected changes');
+  await save.waitFor();
+  assert.equal(await review.getByRole('combobox').count(), 2);
+  assert.ok(await save.isDisabled());
+  const row = review.locator('section').filter({ has: page.getByRole('heading', { name: titleOf(2), exact: true }) }).last();
+  await row.getByRole('combobox').selectOption('0');
+  await row.getByText(synopsis, { exact: true }).waitFor();
+  assert.equal(await shelf.locator('details > p').count(), 0);
+  await save.click();
+  await review.getByText('Details saved.', { exact: true }).waitFor();
+  await shelf.locator('details > p').getByText(synopsis, { exact: true }).waitFor();
+  assert.equal(await review.getByRole('combobox').inputValue(), '');
+  await button('Undo changes to 1 comic').click();
+  await review.getByText('Previous details restored.').waitFor();
+  await shelf.locator('details > p').waitFor({ state: 'detached' });
+
+  const searches = catalogues.length;
+  await review.getByText('Change series for selected comics').click();
+  await review.getByRole('textbox', { name: 'Series' }).fill('Riverside stories');
+  await button('Preview series changes').click();
+  await save.waitFor();
+  assert.equal(await shelf.locator('summary bdi').innerText(), 'River Cats');
+  await save.click();
+  await review.getByText('Details saved.', { exact: true }).waitFor();
+  await shelf.locator('summary').getByText('Riverside stories', { exact: true }).waitFor();
+  await button('Undo changes to 2 comics').click();
+  await review.getByText('Previous details restored.').waitFor();
+  assert.equal(catalogues.length, searches);
+  await page.keyboard.press('Escape');
+  await review.waitFor({ state: 'detached' });
+  await page.reload();
+  await shelf.getByText('River Cats', { exact: true }).click();
+  await shelf.getByRole('button', { name: /Read next.*River Cats 2/ }).waitFor();
+  assert.equal(await shelf.locator('details > p').count(), 0);
+  console.log('ok - series cover, selective enrichment, description, manual regrouping and undo');
 }
 
 async function interruptFirstDraftDeletion(page) {
@@ -128,6 +180,7 @@ try {
   assert.match(cards[0], /River Cats 2/);
   assert.match(cards[1], /River Cats 10/);
   await capture(page, 'series');
+  await checkSeriesChanges(page, shelf);
 
   const two = shelf.locator('[data-testid^="gallery-card-"]').filter({ hasText: titleOf(2) });
   const slug = (await two.getAttribute('data-testid')).slice('gallery-card-'.length);

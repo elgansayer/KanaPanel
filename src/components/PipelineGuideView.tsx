@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import { Check, CloudUpload, Copy, Download, ExternalLink, GitBranch } from 'lucide-react';
 import scrapePySource from '../../pipeline/scrape.py?raw';
 import processPySource from '../../pipeline/process.py?raw';
@@ -6,6 +6,7 @@ import requirementsTxtSource from '../../pipeline/requirements.txt?raw';
 import pipelineReadmeSource from '../../pipeline/README.md?raw';
 import { sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
 import { msg, t } from '../i18n/messages';
+import { Button, Tab, TabList } from '../ui/components';
 
 type FileKey = 'readme' | 'requirements' | 'scrape' | 'process';
 
@@ -53,6 +54,7 @@ const PIPELINE_FILES: {
 ];
 
 export const PipelineGuideView: React.FC<PipelineGuideViewProps> = ({ onOpenMyComics }) => {
+  const tabsId = useId();
   const [activeFile, setActiveFile] = useState<FileKey>('readme');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -96,14 +98,13 @@ export const PipelineGuideView: React.FC<PipelineGuideViewProps> = ({ onOpenMyCo
         </p>
 
         <div className="pt-1 flex flex-wrap items-center gap-2.5">
-            <button
+            <Button variant="primary"
               type="button"
               onClick={onOpenMyComics}
-              className="button button-main"
             >
               <CloudUpload aria-hidden="true" />
               <span>{t('Add a comic')}</span>
-            </button>
+            </Button>
           <a
             href={githubRepoUrl}
             target="_blank"
@@ -131,7 +132,7 @@ export const PipelineGuideView: React.FC<PipelineGuideViewProps> = ({ onOpenMyCo
           <h2 id="quickstart-heading" className="text-lg font-bold">
             {t('The commands')}
           </h2>
-          <button
+          <Button
             type="button"
             onClick={() =>
               void handleCopy(
@@ -139,7 +140,6 @@ export const PipelineGuideView: React.FC<PipelineGuideViewProps> = ({ onOpenMyCo
                 'quickstart'
               )
             }
-            className="button"
           >
             {copiedId === 'quickstart' ? (
               <>
@@ -152,7 +152,7 @@ export const PipelineGuideView: React.FC<PipelineGuideViewProps> = ({ onOpenMyCo
                 <span>{t('Copy commands')}</span>
               </>
             )}
-          </button>
+          </Button>
         </div>
 
         <pre
@@ -186,15 +186,16 @@ python pipeline/process.py --series-slug my-manga --mask-bubbles --translate
           {t('The files')}
         </h2>
 
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label={t('Pipeline source files')}>
+        <TabList className="flex flex-wrap gap-2" aria-label={t('Pipeline source files')}>
           {PIPELINE_FILES.map((file) => {
             const active = file.id === activeFile;
             return (
-              <button
+              <Tab
                 key={file.id}
                 type="button"
-                role="tab"
-                aria-selected={active}
+                selected={active}
+                id={`${tabsId}-${file.id}`}
+                aria-controls={active ? `${tabsId}-content` : undefined}
                 onClick={() => setActiveFile(file.id)}
                 className="min-h-[48px] px-4 rounded-xl border text-sm font-semibold en:whitespace-nowrap"
                 style={{
@@ -204,12 +205,16 @@ python pipeline/process.py --series-slug my-manga --mask-bubbles --translate
                 }}
               >
                 {t(file.label)}
-              </button>
+              </Tab>
             );
           })}
-        </div>
+        </TabList>
 
         <div
+          role="tabpanel"
+          tabIndex={0}
+          id={`${tabsId}-content`}
+          aria-labelledby={`${tabsId}-${activeFile}`}
           className="rounded-2xl border overflow-hidden"
           style={{
             borderColor: 'var(--reader-border)',
@@ -227,10 +232,10 @@ python pipeline/process.py --series-slug my-manga --mask-bubbles --translate
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <button
+              <Button
                 type="button"
                 onClick={() => void handleCopy(selected.content, selected.id)}
-                className="button"
+
               >
                 {copiedId === selected.id ? (
                   <>
@@ -243,15 +248,15 @@ python pipeline/process.py --series-slug my-manga --mask-bubbles --translate
                     <span>{t('Copy')}</span>
                   </>
                 )}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 onClick={() => handleDownload(selected.filename, selected.content)}
-                className="button"
+
               >
                 <Download aria-hidden="true" />
                 <span>{t('Download')}</span>
-              </button>
+              </Button>
             </div>
           </div>
 

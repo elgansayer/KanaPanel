@@ -18,6 +18,7 @@ import { titleLanguage } from '../utils/languages';
 import { letterChoices, type Letters } from '../utils/letters';
 import { Sheet } from './Sheet';
 import { chapterName, t } from '../i18n/messages';
+import { Button, IconButton } from '../ui/components';
 
 interface ChapterBarProps {
   seriesTitle: string;
@@ -87,7 +88,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
   const plain = { borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' };
   const row = 'w-full min-h-[56px] px-4 py-2 rounded-xl border text-base font-bold flex items-center gap-3 text-start disabled:opacity-50';
   const item = (Icon: LucideIcon, label: string, testId: string, onClick: () => void, on?: boolean) => (
-    <button
+    <Button variant="unstyled"
       type="button"
       data-testid={testId}
       aria-pressed={on}
@@ -100,7 +101,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
     >
       <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
       <span className="min-w-0">{label}</span>
-    </button>
+    </Button>
   );
   const layouts = [
     { on: viewMode === 'stream', Icon: GalleryVertical, label: t('Scroll'), testId: 'reader-mode-stream', choose: () => onViewMode('stream') },
@@ -112,7 +113,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
 
   return (
     <div className="flex items-center gap-2">
-      <button
+      <Button variant="unstyled"
         type="button"
         data-testid="open-chapters-btn"
         aria-haspopup="dialog"
@@ -137,7 +138,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
         </span>
         <ChevronDown className="w-5 h-5 shrink-0" aria-hidden="true" />
         <span className="sr-only">{t('Choose a chapter')}</span>
-      </button>
+      </Button>
 
       <div
         role="group"
@@ -146,7 +147,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
         style={plain}
       >
         {layouts.map(({ on, Icon, label, testId, choose }) => (
-          <button
+          <Button variant="unstyled"
             key={testId}
             type="button"
             data-testid={testId}
@@ -157,10 +158,10 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
           >
             <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
             {label}
-          </button>
+          </Button>
         ))}
       </div>
-      <button
+      <Button variant="unstyled"
         type="button"
         data-testid="reader-mode-switch"
         aria-label={t('Switch to {label}', { label: other.label })}
@@ -169,9 +170,9 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
         style={plain}
       >
         <other.Icon className="w-6 h-6" aria-hidden="true" />
-      </button>
+      </Button>
       {onToggleTranscript && (
-        <button
+        <IconButton variant="unstyled"
           type="button"
           data-testid="reader-transcript-btn"
           aria-label={transcriptOpen ? t('Return to pages') : t('Chapter transcript')}
@@ -181,9 +182,9 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
           style={transcriptOpen ? accent : plain}
         >
           <FileText className="w-6 h-6" aria-hidden="true" />
-        </button>
+        </IconButton>
       )}
-      <button
+      <IconButton variant="unstyled"
         type="button"
         data-testid="chapter-more-btn"
         aria-label={t('More')}
@@ -193,7 +194,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
         style={plain}
       >
         <MoreHorizontal className="w-6 h-6" aria-hidden="true" />
-      </button>
+      </IconButton>
 
       {moreOpen && (
         <Sheet

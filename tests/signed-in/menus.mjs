@@ -4,6 +4,7 @@ import { showFreeComics } from './freeComics.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import path from 'node:path';
 import { chromium } from 'playwright-core';
 import { enlargeText, fits, openWholePage } from './largeText.mjs';
 import { waitForSavedAccountSettings } from './accountSettings.mjs';
@@ -14,6 +15,20 @@ const site = `http://127.0.0.1:${PORT}`;
 const { projectId, firestoreDatabaseId } = JSON.parse(fs.readFileSync('firebase-applet-config.json', 'utf8'));
 const users = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users`;
 const languages = (process.env.MENUS ?? 'th,ar,bn').split(',').filter(Boolean);
+const captureDir = process.env.KANAPANEL_MENU_CAPTURES;
+const readerTiming = process.env.KANAPANEL_READER_TIMING;
+const readings = [];
+if (captureDir) {
+  assert.ok(path.isAbsolute(captureDir), 'KANAPANEL_MENU_CAPTURES must be an absolute path outside the test checkout');
+  fs.mkdirSync(captureDir, { recursive: true });
+}
+
+async function capture(tab, name) {
+  if (!captureDir) return;
+  await tab.evaluate(() => document.fonts.ready);
+  await tab.screenshot({ path: path.join(captureDir, `${name.replace(/[^a-z0-9_-]/gi, '_')}.png`), animations: 'disabled' });
+}
+
 const step = (text) => console.log(`ok - ${text}`);
 
 fs.mkdirSync('data/processed', { recursive: true });
@@ -35,12 +50,22 @@ const NAMES =
 const problems = [];
 
 /** Opens a bundled comic through its guide and confirms the guide reaches the reader. */
+async function noteReadiness(tab, slug, phase, started) {
+  if (!readerTiming) return;
+  await tab.waitForFunction((name) => [...document.querySelectorAll('article img')].some(
+    (img) => img.src.includes(`/gallery/${name}/`) && img.naturalWidth > 0 && getComputedStyle(img).opacity === '1',
+  ), slug);
+  readings.push({ slug, phase, ms: Math.round(performance.now() - started) });
+}
+
 async function openGalleryComic(tab, slug) {
   await showFreeComics(tab);
+  const started = performance.now();
   await tab.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
   await tab.getByTestId('gallery-guide-read').waitFor();
   await tab.getByTestId('gallery-guide-read').click();
   await tab.getByTestId('dialogue-text').first().waitFor();
+  await noteReadiness(tab, slug, 'first opening through gallery guide', started);
 }
 
 /** Every screen of the reader fits, and has no English left, except in the technical details of a problem report. */
@@ -66,6 +91,7 @@ async function check(tab, language, screen, messages) {
     return [...found];
   }, { source: NAMES.source, flags: NAMES.flags, translated });
   for (const text of english) problems.push(`English on ${name}: ${text}`);
+  await capture(tab, name);
 }
 
 /** Opens every screen as a new reader whose phone has this language. */
@@ -256,15 +282,89 @@ async function walk(language) {
   await tab.getByTestId('dialogue-editor').waitFor();
   await look('add-bubble');
   await close();
+  if (language === 'th') {
+    await tab.emulateMedia({ reducedMotion: 'reduce' });
+    await tab.getByTestId('panel-lab-menu-btn').click();
+    await tab.getByTestId('panel-lab-mode-scroll').click();
+    await close();
+    await tab.getByTestId('panel-lab-scroll-stage').waitFor();
+    await tab.evaluate(() => {
+      const original = Element.prototype.scrollIntoView;
+      window.testPanelScroll = [];
+      Element.prototype.scrollIntoView = function (options) {
+        if (this.hasAttribute('data-panel-idx')) window.testPanelScroll.push(options?.behavior);
+        return original.call(this, options);
+      };
+    });
+    for (let step = 0; step < 4; step += 1) {
+      await tab.getByTestId('panel-lab-next-btn').click();
+      if (await tab.evaluate(() => window.testPanelScroll.includes('instant'))) break;
+    }
+    assert.ok(await tab.evaluate(() => window.testPanelScroll.includes('instant') && !window.testPanelScroll.includes('smooth')));
+    await tab.emulateMedia({ reducedMotion: 'no-preference' });
+  }
 
   // --- Saved words, options and account ---
   await tab.goto(`${site}/app/island`, { waitUntil: 'domcontentloaded' });
   await tab.getByTestId('island-list').waitFor();
   await enlargeText(tab);
   await look('island');
+  if (language === 'th' || language === 'ar') {
+    const originalViewport = tab.viewportSize();
+    for (const [width, height] of [[320, 720], [667, 360], [1280, 860]]) {
+      await tab.setViewportSize({ width, height });
+      const filters = tab.getByTestId('island-kind-filters');
+      const metrics = await filters.getByRole('tab').evaluateAll((buttons) => buttons.map((button) => {
+        const text = document.createRange();
+        text.selectNodeContents(button);
+        const lines = new Set([...text.getClientRects()].map((rect) => Math.round(rect.top)));
+        return { lines: lines.size, clipped: button.scrollWidth > button.clientWidth + 1 };
+      }));
+      assert.ok(metrics.every(({ clipped }) => !clipped), `${language} Island filters fit at ${width}px`);
+      if (language === 'th') assert.ok(metrics.every(({ lines }) => lines === 1), `Thai filter labels stay together at ${width}px`);
+      assert.doesNotMatch(await tab.getByTestId('island-context').first().innerText(), /(?:^|\n)\s*·(?:$|\n)/);
+      await fits(tab, `${language}-island-${width}x${height}`);
+      await capture(tab, `${language}-island-${width}x${height}`);
+    }
+    await tab.setViewportSize(originalViewport);
+  }
+  const quiz = tab.getByRole('button', { name: messages.Quiz, exact: true });
+  await quiz.press('Enter');
+  const showAnswer = tab.getByRole('button', { name: messages['Show answer'], exact: true }).first();
+  const answerId = await showAnswer.getAttribute('aria-controls');
+  assert.ok(answerId);
+  const answer = tab.locator(`[id="${answerId}"]`);
+  assert.equal(await answer.isHidden(), true);
+  await showAnswer.press('Space');
+  const hideAnswer = tab.getByRole('button', { name: messages['Hide answer'], exact: true }).first();
+  assert.equal(await hideAnswer.getAttribute('aria-expanded'), 'true');
+  assert.equal(await hideAnswer.evaluate((node) => document.activeElement === node), true);
+  await answer.waitFor({ state: 'visible' });
+  await look('island-quiz');
+  await hideAnswer.press('Enter');
+  assert.equal(await showAnswer.getAttribute('aria-expanded'), 'false');
+  assert.equal(await answer.isHidden(), true);
+  assert.equal(await showAnswer.evaluate((node) => document.activeElement === node), true);
+  await quiz.press('Enter');
+
   await tab.getByTestId('island-export-btn').click();
   await look('island-export');
   await close();
+
+  const optionsButton = tab.getByRole('button', { name: messages.Options, exact: true }).first();
+  await optionsButton.press('Enter');
+  const optionsDialog = tab.getByTestId('options-window');
+  await optionsDialog.waitFor();
+  assert.equal(await optionsDialog.getByRole('button', { name: messages.Close, exact: true })
+    .evaluate((control) => control === document.activeElement), true);
+  await tab.keyboard.press('Shift+Tab');
+  assert.equal(await tab.evaluate(() => Boolean(document.activeElement.closest('[aria-modal="true"], #app-notice'))), true);
+  await tab.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true })));
+  assert.equal(await optionsDialog.isVisible(), true);
+  await tab.keyboard.press('Escape');
+  await optionsDialog.waitFor({ state: 'detached' });
+  assert.equal(await optionsButton.evaluate((control) => control === document.activeElement), true);
+
   await openOptions();
   await look('options');
   for (const page of ['text', 'colours', 'panels', 'voice', 'improve', 'translation']) {
@@ -411,6 +511,21 @@ async function changeLetters() {
   await inWindow('options-text').getByText('Latin letters').waitFor();
   await inWindow('options-text').click();
   assert.equal(await inWindow('letters-latin').getAttribute('aria-pressed'), 'true');
+  const preview = inWindow('reading-preview');
+  const fontWeight = (locator) => locator.evaluate(el => getComputedStyle(el).fontWeight);
+  const bold = tab.getByRole('dialog').getByRole('button', { name: 'Bold', exact: true });
+  const regular = tab.getByRole('dialog').getByRole('button', { name: 'Regular', exact: true });
+  assert.equal(await preview.getAttribute('lang'), 'ar-Latn');
+  assert.equal(await preview.getAttribute('dir'), 'ltr');
+  assert.equal(await fontWeight(preview), '400');
+  await bold.press('Enter');
+  assert.equal(await fontWeight(preview), '700');
+  assert.equal(await fontWeight(line), '700');
+  assert.equal(await bold.evaluate(el => document.activeElement === el), true);
+  await regular.press('Space');
+  assert.equal(await fontWeight(preview), '400');
+  assert.equal(await fontWeight(line), '400');
+  await shows('uh, innaha tumtir.', 'ar-Latn', 'ltr');
   await fits(tab, 'letters-options');
   if ((await inWindow('show-showRomaji').getAttribute('aria-checked')) === 'false') await inWindow('show-showRomaji').click();
   await tab.keyboard.press('Escape');
@@ -434,8 +549,18 @@ async function changeLetters() {
     await synced.getByTestId('comic-filter-toggle').click();
     await synced.getByTestId('comic-language-picker').selectOption('*');
     await synced.getByTestId('comic-language-picker').selectOption('ko');
-    await openGalleryComic(synced, 'free-rainy-day-cat-ko');
-    await synced.locator('[data-testid="dialogue-text"][lang="ko-Latn"][dir="ltr"]').first().waitFor();
+    const koreaCard = synced.getByTestId('gallery-card-free-rainy-day-cat-ko').getByRole('button').first();
+    // Sync may already have moved this comic from the gallery into Continue reading.
+    const resumeKorean = synced.getByTestId('continue-reading').filter({ hasText: '비 오는 날의 고양이' })
+      .getByTestId('continue-reading-btn');
+    const koreanLine = synced.locator('[data-testid="dialogue-text"][lang="ko-Latn"][dir="ltr"]').first();
+    const started = performance.now();
+    await koreaCard.or(resumeKorean).filter({ visible: true }).first().click();
+    const guide = synced.getByTestId('gallery-guide-read');
+    await guide.or(koreanLine).filter({ visible: true }).first().waitFor();
+    if (await guide.isVisible()) await guide.click();
+    await koreanLine.waitFor();
+    await noteReadiness(synced, 'free-rainy-day-cat-ko', visit === 0 ? 'new browser after sign-in' : 'same browser reopened', started);
     const syncedLine = synced.getByTestId('dialogue-text').first();
     assert.deepEqual([(await syncedLine.innerText()).trim(), await syncedLine.getAttribute('lang'), await syncedLine.getAttribute('dir')],
       ['eo, biga one.', 'ko-Latn', 'ltr']);
@@ -471,7 +596,7 @@ async function changeLanguage(tab, inWindow, language) {
 
 try {
   await startedTestServer(site, PORT, server, () => serverLog);
-  const waiting = [...languages];
+  const waiting = readerTiming === 'only' ? [] : [...languages];
   await Promise.all([
     changeLetters(),
     ...Array.from({ length: 4 }, async () => {
@@ -481,6 +606,7 @@ try {
   const found = [...new Set(problems)];
   assert.equal(found.length, 0, 'English is left, or something does not fit with 200% text');
   step('no English is left, and everything fits with 200% text');
+  if (readerTiming) console.log('local reader click to visible text and art, 390x844 Chrome, service worker off: ' + JSON.stringify(readings));
 } catch (err) {
   console.error([...new Set(problems)].join('\n'));
   console.error(serverLog.slice(-2500));

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { loadAdminAiCosts } from '../services/administrators';
 import type { AiCostsReport } from '../utils/serverAiCosts';
+import { Button } from '../ui/components';
 
 const dollars = new Intl.NumberFormat('en', { style: 'currency', currency: 'USD', maximumFractionDigits: 6 });
 const percentages = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 1 });
@@ -29,11 +30,11 @@ export const AdminAiCosts: React.FC = () => {
         Dictionary rates cover supported server lookups, including misses when a pack is missing. Estimated calls avoided exclude existing
         translations and repeat hits in the temporary cache. The cache clears at server restart. Dictionary savings use the average cost
         of a comparable AI lookup. Batch savings compare reported batch usage with standard rates.</p>
-      <button type="button" className="button" disabled={!report && !error} onClick={() => {
+      <Button type="button" disabled={!report && !error} onClick={() => {
         setReport(null);
         setError('');
         setRevision((current) => current + 1);
-      }}>Refresh AI costs</button>
+      }}>Refresh AI costs</Button>
       {!report && !error && <p role="status">Loading AI costs…</p>}
       {error && <p role="alert">{error}</p>}
       {report && <>

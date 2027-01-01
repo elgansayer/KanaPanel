@@ -4,7 +4,7 @@ import type { CommunityReportReason, SeriesEntry } from '../types/reader';
 import { COMMUNITY_REPORT_REASONS, validateCommunityReportInput } from '../utils/moderationHelper';
 import { Sheet } from './Sheet';
 import { t } from '../i18n/messages';
-import { Button } from '../ui/components';
+import { Button, TextArea } from '../ui/components';
 
 interface ReportContentModalProps {
   series: SeriesEntry;
@@ -146,7 +146,7 @@ export const ReportContentModal: React.FC<ReportContentModalProps> = ({
                 <label htmlFor="report-details-textarea" className="block text-sm font-bold">
                   {reason === 'other' ? t('Additional details (required)') : t('Additional details (optional)')}
                 </label>
-                <textarea
+                <TextArea
                   id="report-details-textarea"
                   rows={3}
                   maxLength={1000}

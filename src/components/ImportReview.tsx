@@ -20,6 +20,7 @@ import { cleanLanguage } from '../utils/languages';
 import { ComicLanguageSelect, ComicMetadataFields } from './ComicMetadataFields';
 import { IdentificationSearch } from './IdentificationSearch';
 import { coverDataUrl, type ImportItem, type ImportQueue } from './useImportQueue';
+import { Button, Select, TextArea, TextField } from '../ui/components';
 
 const field = 'w-full min-h-[48px] rounded-xl border px-3';
 const fieldStyle = { color: 'var(--reader-text)', backgroundColor: 'var(--reader-bg)', borderColor: 'var(--reader-text-muted)' };
@@ -39,10 +40,10 @@ export function FolderImport({ onFiles, disabled }: { onFiles: (files: File[]) =
         event.target.value = '';
       }}
     />
-    <button type="button" className="button" disabled={disabled} onClick={() => input.current?.click()}>
+    <Button type="button" disabled={disabled} onClick={() => input.current?.click()}>
       <FolderUp aria-hidden="true" />
       {t('Choose a folder')}
-    </button>
+    </Button>
   </>;
 }
 
@@ -157,8 +158,8 @@ export function ImportQueueList({ queue, duplicateWarnings, onSave, canSave, con
     <progress className="w-full" max={total} value={finished} aria-label={t('Overall import progress')} />
     <span id={`${queueId}-progress`} hidden>{t('Comic import progress')}</span>
     {total > 1 && selectable && <div className="flex flex-wrap gap-2">
-      <button type="button" className="button" disabled={queue.saving} onClick={() => queue.selectAll(true)}>{t('Select all')}</button>
-      <button type="button" className="button" disabled={queue.saving} onClick={() => queue.selectAll(false)}>{t('Deselect all')}</button>
+      <Button type="button" disabled={queue.saving} onClick={() => queue.selectAll(true)}>{t('Select all')}</Button>
+      <Button type="button" disabled={queue.saving} onClick={() => queue.selectAll(false)}>{t('Deselect all')}</Button>
     </div>}
     <ul className="max-h-60 overflow-auto space-y-2">
       {pageItems.map((item, index) => <li key={item.id} className="flex flex-wrap items-start gap-2 border-b py-2" style={{ borderColor: 'var(--reader-border)' }}>
@@ -167,10 +168,10 @@ export function ImportQueueList({ queue, duplicateWarnings, onSave, canSave, con
           aria-label={t('Select {title}', { title: item.details?.metadata.title || item.name })}
           onChange={(event) => queue.patch(item.id, { selected: event.target.checked })} />
         <div className="min-w-0 flex-1 break-words">
-          <button id={`${queueId}-title-${item.id}`} type="button" className="min-h-[44px] block text-start font-bold underline decoration-dotted"
+          <Button id={`${queueId}-title-${item.id}`} variant="unstyled" type="button" className="min-h-[44px] block text-start font-bold underline decoration-dotted"
             onClick={() => queue.setActiveId(item.id)} aria-current={queue.activeId === item.id}>
             <bdi>{item.details?.metadata.title || item.name}</bdi>
-          </button>
+          </Button>
           <p className="text-sm">
             {item.resultNote || status(item)}{duplicateWarnings.has(item.id) && <> · {t('Possible duplicate')}</>}
             {hasInvalidPublication(item.publicationDraft) && <> · {t('Invalid edition details')}</>}
@@ -184,33 +185,33 @@ export function ImportQueueList({ queue, duplicateWarnings, onSave, canSave, con
           )}
           {item.error && <p role="alert" className="text-sm font-semibold">{t(item.error)}</p>}
         </div>
-        {item.state === 'failed' && item.kind !== 'unsupported' && (!item.sourceMissing || Boolean(item.attempted?.length)) && <button type="button" className="button" disabled={queue.saving}
-          onClick={() => queue.retry(item.id)}>{t('Retry')}</button>}
-        {item.state === 'failed' && !item.attempted?.includes('ai') && <button type="button" className="button"
-          onClick={() => queue.skip(item.id)}>{t('Skip')}</button>}
-        {item.undo && <button type="button" className="button" disabled={queue.saving || undoId !== undefined}
-          onClick={() => void undo(item)}>{t('Undo replacement')}</button>}
+        {item.state === 'failed' && item.kind !== 'unsupported' && (!item.sourceMissing || Boolean(item.attempted?.length)) && <Button type="button" disabled={queue.saving}
+          onClick={() => queue.retry(item.id)}>{t('Retry')}</Button>}
+        {item.state === 'failed' && !item.attempted?.includes('ai') && <Button type="button"
+          onClick={() => queue.skip(item.id)}>{t('Skip')}</Button>}
+        {item.undo && <Button type="button" disabled={queue.saving || undoId !== undefined}
+          onClick={() => void undo(item)}>{t('Undo replacement')}</Button>}
       </li>)}
     </ul>
     {total > pageSize && <div className="flex flex-wrap gap-2 items-center">
-      <button type="button" className="button" disabled={livePage === 0} onClick={() => setQueuePage(livePage - 1)}>{t('Previous page')}</button>
+      <Button type="button" disabled={livePage === 0} onClick={() => setQueuePage(livePage - 1)}>{t('Previous page')}</Button>
       <p>{t('Page {pageNumber}', { pageNumber: livePage + 1 })}</p>
-      <button type="button" className="button" disabled={(livePage + 1) * pageSize >= total} onClick={() => setQueuePage(livePage + 1)}>{t('Next page')}</button>
+      <Button type="button" disabled={(livePage + 1) * pageSize >= total} onClick={() => setQueuePage(livePage + 1)}>{t('Next page')}</Button>
     </div>}
     <div className="flex flex-wrap gap-2">
-      {queue.paused ? <button type="button" className="button" onClick={queue.resume}>{t('Resume')}</button>
-        : Boolean(pending.length || queue.saving) && <button type="button" className="button" onClick={queue.pause}>{t('Pause')}</button>}
-      {finished < total && <button type="button" className="button" onClick={queue.cancel}>{t('Cancel remaining imports')}</button>}
+      {queue.paused ? <Button type="button" onClick={queue.resume}>{t('Resume')}</Button>
+        : Boolean(pending.length || queue.saving) && <Button type="button" onClick={queue.pause}>{t('Pause')}</Button>}
+      {finished < total && <Button type="button" onClick={queue.cancel}>{t('Cancel remaining imports')}</Button>}
     </div>
     {total > 1 && ready.length > 0 && <>
       <details>
         <summary className="min-h-[44px] cursor-pointer font-bold">{t('Edit selected comics')}</summary>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14ch),1fr))] gap-3">
-          <label>{t('Series')}<input className={field} style={fieldStyle} value={bulkSeries} onChange={(event) => setBulkSeries(event.target.value)} /></label>
-          <label>{t('Author (optional)')}<input className={field} style={fieldStyle} value={bulkAuthor} onChange={(event) => setBulkAuthor(event.target.value)} /></label>
+          <label>{t('Series')}<TextField className={field} style={fieldStyle} value={bulkSeries} onChange={(event) => setBulkSeries(event.target.value)} /></label>
+          <label>{t('Author (optional)')}<TextField className={field} style={fieldStyle} value={bulkAuthor} onChange={(event) => setBulkAuthor(event.target.value)} /></label>
           <label>{t('Source language')}<ComicLanguageSelect value={bulkLanguage} onChange={setBulkLanguage} /></label>
         </div>
-        <button type="button" className="button mt-3" disabled={queue.saving || (!bulkSeries.trim() && !bulkAuthor.trim() && !bulkLanguage)}
+        <Button type="button" className="mt-3" disabled={queue.saving || (!bulkSeries.trim() && !bulkAuthor.trim() && !bulkLanguage)}
           onClick={() => {
             const changes = { series: bulkSeries.trim(), author: bulkAuthor.trim(), language: cleanLanguage(bulkLanguage) };
             for (const item of ready) {
@@ -221,7 +222,7 @@ export function ImportQueueList({ queue, duplicateWarnings, onSave, canSave, con
               if (changes.language) details = editImportMetadata(details, 'language', changes.language);
               queue.patch(item.id, { details, duplicate: undefined });
             }
-          }}>{t('Apply to selected comics')}</button>
+          }}>{t('Apply to selected comics')}</Button>
       </details>
       {aiSelection && <label className="flex gap-3 items-start">
         <input type="checkbox" className="h-5 w-5 mt-1 shrink-0" checked={consented === reviewedSelection}
@@ -231,7 +232,7 @@ export function ImportQueueList({ queue, duplicateWarnings, onSave, canSave, con
           : t('Check for the finished conversion')}
       </label>}
       {needsReview && <p>{t('Review missing titles and possible duplicates before adding the selected comics.')}</p>}
-      <button type="button" className="button button-main w-full" data-testid="import-save-selected"
+      <Button variant="primary" type="button" className="w-full" data-testid="import-save-selected"
         disabled={!canSave || queue.saving || queue.paused || Boolean(pending.length) || needsReview || hasInvalidDates || Boolean(aiSelection && consented !== reviewedSelection)}
         onClick={() => {
           const approved = consented === reviewedSelection ? aiItems.map((item) => item.id) : [];
@@ -239,7 +240,7 @@ export function ImportQueueList({ queue, duplicateWarnings, onSave, canSave, con
           onSave(ready.map((item) => item.id), approved);
         }}>
         {plural(ready.length, 'Add {count} selected comic', 'Add {count} selected comics')}
-      </button>
+      </Button>
     </>}
     {finished === total && !queue.saving && <p role="status" className="font-bold">
       {t('Import finished. Added {saved}, skipped {skipped}, failed {failed}.', { saved, skipped, failed })}
@@ -340,19 +341,19 @@ export function ImportPreview({ item, onChange, onSkip, duplicates, disabled, on
     {candidate && <div className="border rounded-lg p-3 space-y-2" style={{ borderColor: 'var(--reader-text-muted)' }}>
       <p className="font-bold">{candidate.exact ? t('This file is already in your library.') : t('Possible duplicate')}</p>
       {duplicates.length > 1
-        ? <label className="block">{t('Comic in your library')}<select className={field} style={fieldStyle}
+        ? <label className="block">{t('Comic in your library')}<Select className={field} style={fieldStyle}
             value={duplicateTarget?.entry.id} onChange={(event) => {
               setConfirming(event.target.value);
               onChange({ duplicate: undefined });
             }}>
             {duplicates.map(({ entry }) => <option key={entry.id} value={entry.id}>{entry.metadata.title || entry.id}</option>)}
-          </select></label>
+          </Select></label>
         : <bdi>{candidate.entry.metadata.title}</bdi>}
       <div className="flex flex-wrap gap-2">
-        {!item.attempted?.includes('ai') && <button type="button" className="button" disabled={disabled} onClick={onSkip}>{t('Skip')}</button>}
-        <button type="button" className="button" disabled={disabled} aria-pressed={item.duplicate?.kind === 'keep'} onClick={() => method({ kind: 'keep' })}>{t('Keep both')}</button>
-        <button type="button" className="button" disabled={disabled} aria-pressed={item.duplicate?.kind === 'edition'} onClick={() => method({ kind: 'edition' })}>{t('Add as another edition')}</button>
-        {!anotherQueuedComic && <button type="button" className="button" disabled={disabled} aria-pressed={item.duplicate?.kind === 'metadata'} onClick={() => method({ kind: 'metadata', slug: duplicateTarget?.entry.id ?? candidate.entry.id })}>{t('Update metadata only')}</button>}
+        {!item.attempted?.includes('ai') && <Button type="button" disabled={disabled} onClick={onSkip}>{t('Skip')}</Button>}
+        <Button type="button" disabled={disabled} aria-pressed={item.duplicate?.kind === 'keep'} onClick={() => method({ kind: 'keep' })}>{t('Keep both')}</Button>
+        <Button type="button" disabled={disabled} aria-pressed={item.duplicate?.kind === 'edition'} onClick={() => method({ kind: 'edition' })}>{t('Add as another edition')}</Button>
+        {!anotherQueuedComic && <Button type="button" disabled={disabled} aria-pressed={item.duplicate?.kind === 'metadata'} onClick={() => method({ kind: 'metadata', slug: duplicateTarget?.entry.id ?? candidate.entry.id })}>{t('Update metadata only')}</Button>}
         {!anotherQueuedComic && canReplace && <label className="flex items-center gap-2 min-h-[44px] border rounded-xl px-3" style={{ borderColor: 'var(--reader-border)' }}>
           <input type="checkbox" className="w-5 h-5" disabled={disabled} checked={item.duplicate?.kind === 'replace'}
             onChange={(event) => event.target.checked ? method({ kind: 'replace', slug: duplicateTarget?.entry.id ?? candidate.entry.id }) : onChange({ duplicate: undefined })} />
@@ -364,13 +365,13 @@ export function ImportPreview({ item, onChange, onSkip, duplicates, disabled, on
       </p>}
     </div>}
     <div className="flex flex-wrap gap-2">
-      {item.suggested && <button type="button" className="button" disabled={disabled} onClick={() => {
+      {item.suggested && <Button type="button" disabled={disabled} onClick={() => {
         onChange((previous) => ({
           details: mergeComicIdentification(previous.details ?? details, item.suggested!),
           duplicate: undefined,
         }));
-      }}>{t('Use suggested details')}</button>}
-      <button type="button" className="button" disabled={disabled} onClick={() => {
+      }}>{t('Use suggested details')}</Button>}
+      <Button type="button" disabled={disabled} onClick={() => {
         const fallback = parseComicFilename(item.name).title || item.name;
         const manual = details.manual ?? [];
         const metadata = Object.fromEntries(manual.map((key) => [key, info[key]]));
@@ -378,7 +379,7 @@ export function ImportPreview({ item, onChange, onSkip, duplicates, disabled, on
         onChange({ details: {
           ...details, metadata: { title: fallback, ...metadata }, provenance,
         }, duplicate: undefined });
-      }}>{t('Skip identification')}</button>
+      }}>{t('Skip identification')}</Button>
     </div>
     <details className="group/edit-details">
       <summary className="min-h-[44px] cursor-pointer font-bold">
@@ -386,23 +387,23 @@ export function ImportPreview({ item, onChange, onSkip, duplicates, disabled, on
         {hasInvalidPublication(item.publicationDraft) && <span className="ms-2 text-sm group-open/edit-details:hidden">{t('Invalid edition details')}</span>}
       </summary>
       <fieldset disabled={disabled} className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14ch),1fr))] gap-3">
-        <label>{t('Title')}<input dir="auto" maxLength={160} className={field} style={fieldStyle} value={info.title ?? ''} onChange={(event) => updateText('title', event.target.value)} /></label>
-        <label>{t('Author (optional)')}<input dir="auto" maxLength={160} className={field} style={fieldStyle} value={info.author ?? ''} onChange={(event) => updateText('author', event.target.value)} /></label>
-        <label>{t('Series')}<input dir="auto" maxLength={160} className={field} style={fieldStyle} value={info.series ?? ''} onChange={(event) => updateText('series', event.target.value)} /></label>
-        <label>{t('Volume')}<input dir="auto" maxLength={40} className={field} style={fieldStyle} value={info.volume ?? ''} onChange={(event) => updateText('volume', event.target.value)} /></label>
-        <label>{t('Chapter')}<input dir="auto" maxLength={40} className={field} style={fieldStyle} value={info.chapter ?? ''} onChange={(event) => updateText('chapter', event.target.value)} /></label>
+        <label>{t('Title')}<TextField dir="auto" maxLength={160} className={field} style={fieldStyle} value={info.title ?? ''} onChange={(event) => updateText('title', event.target.value)} /></label>
+        <label>{t('Author (optional)')}<TextField dir="auto" maxLength={160} className={field} style={fieldStyle} value={info.author ?? ''} onChange={(event) => updateText('author', event.target.value)} /></label>
+        <label>{t('Series')}<TextField dir="auto" maxLength={160} className={field} style={fieldStyle} value={info.series ?? ''} onChange={(event) => updateText('series', event.target.value)} /></label>
+        <label>{t('Volume')}<TextField dir="auto" maxLength={40} className={field} style={fieldStyle} value={info.volume ?? ''} onChange={(event) => updateText('volume', event.target.value)} /></label>
+        <label>{t('Chapter')}<TextField dir="auto" maxLength={40} className={field} style={fieldStyle} value={info.chapter ?? ''} onChange={(event) => updateText('chapter', event.target.value)} /></label>
         <label>{t('Source language')}<ComicLanguageSelect value={info.language ?? ''} onChange={(language) =>
           onChange((previous) => ({ details: editImportMetadata(previous.details ?? details, 'language', cleanLanguage(language) ?? undefined), duplicate: undefined }))} /></label>
-        <label>{t('Reading direction')}<select value={info.direction ?? ''} className={field} style={fieldStyle}
+        <label>{t('Reading direction')}<Select value={info.direction ?? ''} className={field} style={fieldStyle}
           onChange={(event) => onChange((previous) => ({
             details: editImportMetadata(previous.details ?? details, 'direction', (event.target.value || undefined) as ComicIdentificationMetadata['direction']),
           }))}>
           <option value="">{directionLabel(undefined)}</option>
           {(['ltr', 'rtl', 'vertical'] as const).map((option) => <option key={option} value={option}>{directionLabel(option)}</option>)}
-        </select></label>
-        <label>{t('Publisher (optional)')}<input dir="auto" maxLength={160} className={field} style={fieldStyle} value={info.publisher ?? ''} onChange={(event) => updateText('publisher', event.target.value)} /></label>
-        <label>{t('ISBN')}<input dir="ltr" maxLength={32} className={field} style={fieldStyle} value={info.isbn ?? ''} onChange={(event) => updateText('isbn', event.target.value)} /></label>
-        <label className="col-span-full">{t('Description')}<textarea dir="auto" maxLength={2500} className={field} style={fieldStyle} rows={3}
+        </Select></label>
+        <label>{t('Publisher (optional)')}<TextField dir="auto" maxLength={160} className={field} style={fieldStyle} value={info.publisher ?? ''} onChange={(event) => updateText('publisher', event.target.value)} /></label>
+        <label>{t('ISBN')}<TextField dir="ltr" maxLength={32} className={field} style={fieldStyle} value={info.isbn ?? ''} onChange={(event) => updateText('isbn', event.target.value)} /></label>
+        <label className="col-span-full">{t('Description')}<TextArea dir="auto" maxLength={2500} className={field} style={fieldStyle} rows={3}
           value={info.description ?? ''} onChange={(event) => updateText('description', event.target.value)} /></label>
         <ComicMetadataFields metadata={info} publicationDraft={item.publicationDraft}
           onPublicationDraft={(field, text) => onChange((previous) => ({
@@ -425,10 +426,10 @@ export function ImportPreview({ item, onChange, onSkip, duplicates, disabled, on
             }} />
         </label>
         {onPrepareCover && <div className="flex flex-wrap gap-2 items-end">
-          <label>{t('Page number')}<input className={field} style={fieldStyle} type="number" min={1} max={info.pageCount || undefined}
+          <label>{t('Page number')}<TextField className={field} style={fieldStyle} type="number" min={1} max={info.pageCount || undefined}
             value={coverPage} onChange={(event) => setCoverPage(event.target.value)} /></label>
-          <button className="button" type="button" disabled={!Number.isInteger(Number(coverPage)) || Number(coverPage) < 1}
-            onClick={() => void changeCover(onPrepareCover(Number(coverPage)))}>{t('Use this page')}</button>
+          <Button  type="button" disabled={!Number.isInteger(Number(coverPage)) || Number(coverPage) < 1}
+            onClick={() => void changeCover(onPrepareCover(Number(coverPage)))}>{t('Use this page')}</Button>
         </div>}
         <p id={descriptionId} className="text-sm">{t('Your cover is saved with the comic.')}</p>
         {coverError && <p role="alert">{t('This cover image could not be opened.')}</p>}

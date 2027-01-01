@@ -905,9 +905,9 @@ export function UploadPipelineModal({
               {activeRecoveringAi ? t('Check for the finished conversion')
                 : ownKey ? t('Convert with my key') : t('Convert (uses 1 conversion)')}
             </label>}
-            {!isSignedIn && <button type="button" className="button" onClick={onSignIn}>
+            {!isSignedIn && <Button type="button" onClick={onSignIn}>
               <LogIn aria-hidden="true" />{t('Sign in with Google')}
-            </button>}
+            </Button>}
           </>}
         </fieldset>}
         {localOcr.status && <Status as="p">{localOcr.status}</Status>}
@@ -977,7 +977,7 @@ export function UploadPipelineModal({
                   </p>
                   <div data-testid="credit-packs-grid" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {packs.map((pack) => (
-                      <button
+                      <Button variant="unstyled"
                         key={pack.id}
                         type="button"
                         disabled={uploading || opening !== null}
@@ -990,12 +990,12 @@ export function UploadPipelineModal({
                         <span className="block text-sm tabular-nums" style={{ color: 'var(--reader-text-muted)' }}>
                           {opening === pack.id ? t('Opening...') : pack.priceDisplay}
                         </span>
-                      </button>
+                      </Button>
                     ))}
                   </div>
                   {monthlyPlan?.forSale && !monthlyPlan.current && (
                     <>
-                      <button
+                      <Button variant="unstyled"
                         type="button"
                         disabled={uploading || opening !== null}
                         data-testid="buy-monthly-plan"
@@ -1009,7 +1009,7 @@ export function UploadPipelineModal({
                         <span className="block text-sm tabular-nums" style={{ color: 'var(--reader-text-muted)' }}>
                           {opening === 'monthly' ? t('Opening...') : t('{price} each month', { price: monthlyPlan.priceDisplay })}
                         </span>
-                      </button>
+                      </Button>
                       <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
                         {t('For readers who convert a lot. You pay again each month until you stop it here, with one button. Conversions you have not used stay yours.')}
                       </p>
@@ -1026,7 +1026,7 @@ export function UploadPipelineModal({
                         </p>
                         <div className="grid grid-cols-3 gap-2">
                           {tips.map((dollars) => (
-                            <button
+                            <Button variant="unstyled"
                               key={dollars}
                               type="button"
                               disabled={uploading || opening !== null}
@@ -1036,7 +1036,7 @@ export function UploadPipelineModal({
                               style={{ borderColor: 'var(--reader-text-muted)', backgroundColor: 'var(--reader-bg)' }}
                             >
                               {opening === `tip-${dollars}` ? t('Opening...') : `$${dollars}`}
-                            </button>
+                            </Button>
                           ))}
                         </div>
                       </div>
@@ -1069,8 +1069,8 @@ export function UploadPipelineModal({
           <details>
             <summary className="cursor-pointer font-bold min-h-[44px]">{t('Advanced options')}</summary>
             <p>{t('A comic you processed on a computer uses no AI conversions. Add as many as you want.')}</p>
-            <button type="button" data-testid="upload-open-pipeline-guide-btn" onClick={onOpenPipelineGuide}
-              className="button mt-2"><Terminal aria-hidden="true" />{t('How to make one')}</button>
+            <Button type="button" data-testid="upload-open-pipeline-guide-btn" onClick={onOpenPipelineGuide}
+              className="mt-2"><Terminal aria-hidden="true" />{t('How to make one')}</Button>
           </details>
         )}
       </div>

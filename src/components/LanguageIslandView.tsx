@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { BookOpen, Download, Eye, EyeOff, Loader2, Search, Square, Trash2, Volume2 } from 'lucide-react';
 import { count } from '../utils/improve';
 import { DictionarySource } from './DictionaryDetails';
@@ -6,17 +6,20 @@ import type { LanguageIslandItem, ReaderSettings } from '../types/reader';
 import { isNativeApp, shareTextFile } from '../native/platform';
 import { Sheet } from './Sheet';
 import { exportLanguageIslandCsv } from '../utils/japaneseLanguage';
-import { stringifyIslandPack, toAnki, toIslandPacks } from '../utils/islandPack';
+import { stringifyIslandPack, toAnki, toIslandPacks, toStudyIslandPacks } from '../utils/islandPack';
 import { comicName } from '../utils/gallery';
-import { ENGLISH, inLatinLetters, JAPANESE, textDirection, titleLanguage } from '../utils/languages';
+import { ENGLISH, inLatinLetters, JAPANESE, readingDirection, titleLanguage } from '../utils/languages';
 import { languageLabel } from '../i18n/languageNames';
 import { getFontCssFamily, scalePx } from '../utils/readerState';
 import { LanguageFilter } from './LanguageFilter';
 import { chapterName, t } from '../i18n/messages';
-import { Button } from '../ui/components';
+import { Button, IconButton, Status, Tab, TabList, TextField } from '../ui/components';
 
 interface LanguageIslandViewProps {
   items: LanguageIslandItem[];
+  exportUnavailable?: boolean;
+  loadExportItems?: (signal: AbortSignal) => Promise<LanguageIslandItem[]>;
+  authorizeExport: (signal: AbortSignal) => void;
   settings: ReaderSettings;
   speakingId: string | null;
   loadingSpeechId: string | null;
@@ -43,6 +46,9 @@ export type FilterMode = 'all' | 'word' | 'sentence';
 
 export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
   items,
+  exportUnavailable = false,
+  loadExportItems,
+  authorizeExport,
   settings,
   speakingId,
   loadingSpeechId,
@@ -58,6 +64,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
   onOpenSource,
   onBackToReader,
 }) => {
+  const tabsId = useId();
   const [localFilter, setLocalFilter] = useState<FilterMode>('all');
   const filter = activeFilter ?? localFilter;
   const setFilter = (next: FilterMode) => {
@@ -71,6 +78,19 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportLanguage, setExportLanguage] = useState('');
+  const [exportItems, setExportItems] = useState<LanguageIslandItem[] | null>(null);
+  const exportLanguages = useMemo(() => {
+    const codes = new Set(exportItems?.map((item) => item.lang || JAPANESE));
+    if (exportLanguage) codes.add(exportLanguage);
+    return [...codes];
+  }, [exportItems, exportLanguage]);
+  const scopedExportCount = exportItems?.filter((item) => !exportLanguage || (item.lang || JAPANESE) === exportLanguage).length;
+  const exportRequest = useRef<AbortController | null>(null);
+  const exportLanguageId = useId();
+  const exportScopeId = useId();
+  useEffect(() => () => exportRequest.current?.abort(), []);
 
   const counts = useMemo(() => {
     if (serverCounts) {
@@ -101,9 +121,13 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
     });
   }, [items, filter, language, query]);
 
-  const downloadFile = (fileName: string, type: string, content: string) => {
+  const downloadFile = async (fileName: string, type: string, content: string) => {
     if (isNativeApp) {
-      void shareTextFile(fileName, content).catch(() => setExportError(t('The export could not be shared.')));
+      try {
+        await shareTextFile(fileName, content);
+      } catch {
+        throw new Error(t('The export could not be shared.'));
+      }
       return;
     }
     const blob = new Blob([content], { type });
@@ -117,30 +141,81 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  const handleExportCsv = () => {
-    if (items.length === 0) return;
-    count('feature used', { feature: 'export' });
-    downloadFile('kanapanel-language-island.csv', 'text/csv;charset=utf-8', exportLanguageIslandCsv(items));
+  const closeExport = () => {
+    exportRequest.current?.abort();
+    exportRequest.current = null;
+    setExportBusy(false);
+    setExporting(false);
+    setExportItems(null);
   };
 
-  // Island pack and Anki file: the shared format read by Shima Sanpo and the Renshuu Islands website.
-  const handleExportPack = (format: 'pack' | 'anki') => {
-    if (items.length === 0) return;
+  const prepareExport = async () => {
+    if (exportRequest.current || exportUnavailable) return;
+    const request = new AbortController();
+    const { signal } = request;
+    exportRequest.current = request;
+    setExportBusy(true);
+    setExportError(null);
+    try {
+      authorizeExport(signal);
+      const snapshot = loadExportItems ? await loadExportItems(signal) : items;
+      authorizeExport(signal);
+      setExportItems(snapshot);
+    } catch {
+      if (!signal.aborted) setExportError(t('The export could not be made.'));
+    } finally {
+      if (exportRequest.current === request) {
+        exportRequest.current = null;
+        setExportBusy(false);
+      }
+    }
+  };
+
+  const handleExport = async (format: 'csv' | 'pack' | 'anki' | 'study-pack') => {
+    if (exportRequest.current || exportUnavailable || !exportItems) return;
+    const request = new AbortController();
+    const { signal } = request;
+    exportRequest.current = request;
+    setExportBusy(true);
+    setExportError(null);
     count('feature used', { feature: 'export' });
     try {
-      // A pack has one language. The phone shares one file at a time, so then the chosen language is the one.
-      const packs = toIslandPacks(language ? items.filter((item) => (item.lang ?? JAPANESE) === language) : items, new Date().toISOString());
-      setExportError(null);
-      if (format === 'anki') downloadFile('kanapanel.anki.txt', 'text/plain;charset=utf-8', toAnki(...packs));
-      else if (isNativeApp && packs.length > 1) setExportError(t('An island pack has one language. Choose a language first.'));
-      else {
-        for (const pack of packs) {
-          const name = pack.language === JAPANESE ? 'kanapanel' : `kanapanel-${pack.language}`;
-          downloadFile(`${name}.island-pack.json`, 'application/json', stringifyIslandPack(pack));
+      authorizeExport(signal);
+      if (exportItems.length === 0) throw new Error(t('Nothing matches.'));
+
+      if (format === 'csv') {
+        await downloadFile('kanapanel-language-island.csv', 'text/csv;charset=utf-8', exportLanguageIslandCsv(exportItems));
+      } else {
+        const rows = exportLanguage ? exportItems.filter((item) => (item.lang || JAPANESE) === exportLanguage) : exportItems;
+        if (rows.length === 0) throw new Error(t('Nothing matches.'));
+        const exportedAt = new Date().toISOString();
+        if (format === 'anki') {
+          const packs = toIslandPacks(rows, exportedAt);
+          await downloadFile('kanapanel.anki.txt', 'text/plain;charset=utf-8', toAnki(...packs));
+        } else {
+          const packs = format === 'study-pack' ? toStudyIslandPacks(rows, exportedAt) : toIslandPacks(rows, exportedAt);
+          if (isNativeApp && packs.length > 1) {
+            throw new Error(t('An island pack has one language. Choose a language first.'));
+          }
+          const files = packs.map((pack) => {
+            const name = pack.language === JAPANESE ? 'kanapanel' : `kanapanel-${pack.language}`;
+            const version = pack.version === 2 ? '.v2' : '';
+            return { name: `${name}${version}.island-pack.json`, content: stringifyIslandPack(pack) };
+          });
+          for (const file of files) {
+            authorizeExport(signal);
+            await downloadFile(file.name, 'application/json', file.content);
+          }
         }
       }
+      if (!signal.aborted) closeExport();
     } catch (error) {
-      setExportError(error instanceof Error ? error.message : t('The export could not be made.'));
+      if (!signal.aborted) setExportError(error instanceof Error ? error.message : t('The export could not be made.'));
+    } finally {
+      if (exportRequest.current === request) {
+        exportRequest.current = null;
+        setExportBusy(false);
+      }
     }
   };
 
@@ -158,7 +233,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl sm:text-3xl font-bold ltr:tracking-tight">{t('Language Island')}</h1>
-        <button
+        <Button variant="unstyled"
           type="button"
           onClick={() => {
             if (!quizMode) count('feature used', { feature: 'quiz' });
@@ -174,21 +249,15 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
             <Eye className="w-5 h-5 shrink-0" aria-hidden="true" />
           )}
           {t('Quiz')}
-        </button>
+        </Button>
       </div>
 
-      {exportError && (
-        <p role="alert" className="text-sm font-semibold" style={{ color: 'var(--reader-text)' }}>
-          {t(exportError)}
-        </p>
-      )}
-
       {/* Filter Tabs + Search */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div
-          role="tablist"
+      <div className="flex flex-wrap gap-3">
+        <TabList
           aria-label={t('Filter Language Island items')}
-          className="flex flex-wrap gap-2 sm:shrink-0"
+          data-testid="island-kind-filters"
+          className="flex flex-wrap gap-2 min-w-0 max-w-full"
         >
           {(
             [
@@ -199,13 +268,14 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
           ).map((tab) => {
             const active = filter === tab.id;
             return (
-              <button
+              <Tab
                 key={tab.id}
                 type="button"
-                role="tab"
-                aria-selected={active}
+                selected={active}
+                id={`${tabsId}-${tab.id}`}
+                aria-controls={active ? `${tabsId}-content` : undefined}
                 onClick={() => setFilter(tab.id)}
-                className="flex-1 min-h-[48px] px-4 rounded-xl border text-base font-bold en:whitespace-nowrap tabular-nums"
+                className="flex-[1_1_auto] min-w-0 max-w-full min-h-12 px-3 py-2 rounded-xl border text-base font-bold [overflow-wrap:normal] tabular-nums"
                 style={{
                   borderColor: active ? 'var(--reader-accent)' : 'var(--reader-border)',
                   backgroundColor: active ? 'var(--reader-accent)' : 'var(--reader-surface)',
@@ -213,19 +283,19 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                 }}
               >
                 {tab.label}
-              </button>
+              </Tab>
             );
           })}
-        </div>
+        </TabList>
 
-        <label className="relative flex-1 block">
+        <label className="relative flex-[1_1_18ch] min-w-0 block">
           <span className="sr-only">{t('Search Language Island')}</span>
           <Search
             className="w-5 h-5 absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
             style={{ color: 'var(--reader-text-muted)' }}
             aria-hidden="true"
           />
-          <input
+          <TextField
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -238,12 +308,17 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
             }}
           />
         </label>
-        {items.length > 0 && (
+        {(items.length > 0 || counts.all > 0) && (
           <Button
             type="button"
             data-testid="island-export-btn"
             aria-haspopup="dialog"
-            onPress={() => setExporting(true)}
+            disabled={exportUnavailable}
+            onPress={() => {
+              setExportLanguage(language);
+              setExporting(true);
+              void prepareExport();
+            }}
             className="self-start shrink-0"
           >
             <Download className="w-5 h-5 shrink-0" aria-hidden="true" />
@@ -257,222 +332,235 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
       )}
 
       {exporting && (
-        <Sheet bar label={t('Export')} testId="island-export" onClose={() => setExporting(false)}>
+        <Sheet bar label={t('Export')} testId="island-export" onClose={closeExport}>
+          <dl id={exportScopeId} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+            <dt className="font-bold">{t('Language Island')}</dt>
+            <dd>{exportItems ? t('All ({count})', { count: exportItems.length }) : t('All')}</dd>
+          </dl>
+          {exportItems && (exportLanguages.length > 1 || exportLanguage) && (
+            <LanguageFilter id={exportLanguageId} languages={exportLanguages}
+              value={exportLanguage} onChange={setExportLanguage} />
+          )}
+          {exportBusy && <Status as="p" className="text-sm font-semibold">{t('Please wait...')}</Status>}
+          {exportError && <Status as="p" tone="error" className="text-sm font-semibold">{exportError}</Status>}
+          {exportError && !exportItems && (
+            <Button type="button" onPress={() => void prepareExport()}>{t('Try again')}</Button>
+          )}
           {(
             [
-              ['Anki', t('Cards for the Anki app'), () => handleExportPack('anki')],
-              ['CSV', t('For Excel or Google Sheets'), handleExportCsv],
-              [t('Island pack'), t('For Shima Sanpo and Renshuu Islands'), () => handleExportPack('pack')],
+              ['Anki', t('Cards for the Anki app'), 'anki'],
+              ['CSV', t('For Excel or Google Sheets'), 'csv'],
+              [t('Island pack'), t('For Shima Sanpo and Renshuu Islands'), 'pack'],
+              [`${t('Island pack')} v2`, t('For Shima Sanpo and Renshuu Islands'), 'study-pack'],
             ] as const
-          ).map(([name, detail, run]) => (
-            <button
+          ).map(([name, detail, format]) => (
+            <Button variant="unstyled"
               key={name}
               type="button"
-              onClick={() => {
-                run();
-                setExporting(false);
-              }}
-              className="w-full min-h-[60px] px-4 py-2 rounded-xl border text-start"
+              aria-disabled={exportBusy || !exportItems || undefined}
+              aria-describedby={exportScopeId}
+              data-testid={`island-export-${format}`}
+              onPress={() => void handleExport(format)}
+              className="w-full min-h-[60px] px-4 py-2 rounded-xl border text-start aria-disabled:opacity-60"
               style={rowStyle}
             >
               <span className="block text-base font-bold">{name}</span>
               <span className="block text-sm" style={{ color: 'var(--reader-text-muted)' }}>
                 {detail}
               </span>
-            </button>
+              <span className="block text-sm font-semibold">
+                {format === 'csv' || !exportLanguage ? t('All languages') : languageLabel(exportLanguage)}
+                {format !== 'csv' && exportLanguage && scopedExportCount !== undefined ? ` (${scopedExportCount})` : null}
+              </span>
+            </Button>
           ))}
         </Sheet>
       )}
 
-      {/* Empty State or Saved Cards */}
-      {loadingItems && items.length === 0 ? (
-        <div
-          role="status"
-          className="rounded-2xl border p-8 sm:p-10 text-center space-y-2"
-          style={{
-            backgroundColor: 'var(--reader-surface)',
-            borderColor: 'var(--reader-border)',
-            color: 'var(--reader-text-muted)',
-          }}
-        >
-          <p className="text-base font-semibold">{t('Loading your Language Island...')}</p>
-        </div>
-      ) : items.length === 0 && (serverCounts ? serverCounts.all === 0 : true) ? (
-        <div
-          className="rounded-2xl border p-8 sm:p-10 text-center space-y-4"
-          style={{
-            backgroundColor: 'var(--reader-surface)',
-            borderColor: 'var(--reader-border)',
-          }}
-        >
-          <p className="text-xl font-bold">{t('Your Language Island is empty')}</p>
-          <p className="text-base max-w-md mx-auto" style={{ color: 'var(--reader-text-muted)' }}>
-            {t('Tap a word or a sentence in a comic, then choose Save.')}
-          </p>
-          <Button
-            type="button"
-            onClick={onBackToReader}
-            variant="primary"
+      <div role="tabpanel" tabIndex={0} id={`${tabsId}-content`} aria-labelledby={`${tabsId}-${filter}`}>
+        {/* Empty State or Saved Cards */}
+        {loadingItems && items.length === 0 ? (
+          <div
+            role="status"
+            className="rounded-2xl border p-8 sm:p-10 text-center space-y-2"
+            style={{
+              backgroundColor: 'var(--reader-surface)',
+              borderColor: 'var(--reader-border)',
+              color: 'var(--reader-text-muted)',
+            }}
           >
-            <BookOpen className="w-5 h-5" aria-hidden="true" />
-            <span>{t('Read')}</span>
-          </Button>
-        </div>
-      ) : filteredItems.length === 0 ? (
-        <div
-          className="rounded-2xl border p-8 text-center"
-          style={{
-            backgroundColor: 'var(--reader-surface)',
-            borderColor: 'var(--reader-border)',
-            color: 'var(--reader-text-muted)',
-          }}
-        >
-          {t('Nothing matches.')}
-        </div>
-      ) : (
-        <div data-testid="island-list" className="grid gap-4 lg:grid-cols-2 items-start">
-          {filteredItems.map((item) => {
-            const hideAnswer = quizMode && !revealedIds[item.id];
-            const lang = item.lang ?? JAPANESE;
-            const answerLang = item.translationLang ?? ENGLISH;
-            return (
-              <article
-                key={item.id}
-                className="rounded-2xl border p-5 space-y-3"
-                style={{
-                  backgroundColor: 'var(--reader-surface)',
-                  borderColor: 'var(--reader-border)',
-                }}
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div
-                    className="text-sm font-bold flex flex-wrap items-center gap-2"
-                    style={{ color: 'var(--reader-text-muted)' }}
-                  >
-                    <span>{item.kind === 'word' ? t('Word') : t('Sentence')}</span>
-                    {languages.length > 1 && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span>{languageLabel(lang)}</span>
-                      </>
-                    )}
-                    {item.seriesTitle && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span>{comicName(item.seriesTitle)}</span>
-                      </>
-                    )}
-                    {item.chapterTitle && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <bdi lang={titleLanguage(item.chapterTitle, lang)}>{chapterName(item.chapterTitle)}</bdi>
-                      </>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    {onOpenSource && item.sourceSeriesSlug && item.sourceChapterId && item.sourcePanelId && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenSource(item)}
-                        data-testid={`island-source-btn-${item.id}`}
-                        className="min-h-[48px] px-3 rounded-xl border text-sm font-semibold hover:opacity-80"
-                        style={rowStyle}
-                      >
-                        {t('Go there')}
-                      </button>
-                    )}
-                    {(() => {
-                      const speechKey = `island-${item.id}`;
-                      const isPlayingHere = speakingId === speechKey;
-                      const isLoadingHere = loadingSpeechId === speechKey;
-                      return (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onSpeakText({
-                              id: speechKey,
-                              kana: item.kana,
-                              originalJp: item.originalJp,
-                              lang: item.lang,
-                              kind: item.kind,
-                            })
-                          }
-                          aria-label={isPlayingHere ? t('Stop') : t('Listen')}
-                          data-testid={`island-listen-btn-${item.id}`}
-                          className="min-h-[48px] min-w-[48px] rounded-xl border inline-flex items-center justify-center shrink-0"
-                          style={
-                            isPlayingHere || isLoadingHere
-                              ? {
-                                  borderColor: 'var(--reader-accent)',
-                                  backgroundColor: 'var(--reader-accent)',
-                                  color: 'var(--reader-accent-fg)',
-                                }
-                              : rowStyle
-                          }
-                        >
-                          {isLoadingHere ? (
-                            <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
-                          ) : isPlayingHere ? (
-                            <Square className="w-5 h-5 fill-current" aria-hidden="true" />
-                          ) : (
-                            <Volume2 className="w-5 h-5" aria-hidden="true" />
-                          )}
-                        </button>
-                      );
-                    })()}
-
-                    <button
-                      type="button"
-                      onClick={() => onRemoveItem(item.id)}
-                      aria-label={t('Remove {kana}', { kana: item.kana })}
-                      className="min-h-[48px] min-w-[48px] rounded-xl border flex items-center justify-center shrink-0 hover:opacity-80"
-                      style={{
-                        borderColor: 'var(--reader-border)',
-                        color: 'var(--reader-text)',
-                      }}
-                    >
-                      <Trash2 className="w-5 h-5" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-
-                <p
-                  lang={lang}
-                  dir={textDirection(lang)}
-                  className="reader-dialogue font-bold leading-relaxed"
+            <p className="text-base font-semibold">{t('Loading your Language Island...')}</p>
+          </div>
+        ) : items.length === 0 && (serverCounts ? serverCounts.all === 0 : true) ? (
+          <div
+            className="rounded-2xl border p-8 sm:p-10 text-center space-y-4"
+            style={{
+              backgroundColor: 'var(--reader-surface)',
+              borderColor: 'var(--reader-border)',
+            }}
+          >
+            <p className="text-xl font-bold">{t('Your Language Island is empty')}</p>
+            <p className="text-base max-w-md mx-auto" style={{ color: 'var(--reader-text-muted)' }}>
+              {t('Tap a word or a sentence in a comic, then choose Save.')}
+            </p>
+            <Button
+              type="button"
+              onClick={onBackToReader}
+              variant="primary"
+            >
+              <BookOpen className="w-5 h-5" aria-hidden="true" />
+              <span>{t('Read')}</span>
+            </Button>
+          </div>
+        ) : filteredItems.length === 0 ? (
+          <div
+            className="rounded-2xl border p-8 text-center"
+            style={{
+              backgroundColor: 'var(--reader-surface)',
+              borderColor: 'var(--reader-border)',
+              color: 'var(--reader-text-muted)',
+            }}
+          >
+            {t('Nothing matches.')}
+          </div>
+        ) : (
+          <div data-testid="island-list" className="grid gap-4 lg:grid-cols-2 items-start">
+            {filteredItems.map((item) => {
+              const hideAnswer = quizMode && !revealedIds[item.id];
+              const lang = item.lang ?? JAPANESE;
+              const answerLang = item.translationLang ?? ENGLISH;
+              const cardId = `${tabsId}-item-${encodeURIComponent(item.id)}`;
+              const promptId = `${cardId}-prompt`;
+              const answerId = `${cardId}-answer`;
+              return (
+                <article
+                  key={item.id}
+                  className="rounded-2xl border p-5 space-y-3"
                   style={{
-                    fontFamily: getFontCssFamily(settings.fontFamily, lang),
-                    fontSize: `${scalePx(item.kind === 'word' ? 26 : 21, settings.translationScale, 18, 52)}px`,
+                    backgroundColor: 'var(--reader-surface)',
+                    borderColor: 'var(--reader-border)',
                   }}
                 >
-                  {item.kana}
-                </p>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div
+                      data-testid="island-context"
+                      className="text-sm font-bold flex-[1_1_14ch] min-w-0 flex flex-wrap items-baseline gap-x-3 gap-y-1"
+                      style={{ color: 'var(--reader-text-muted)' }}
+                    >
+                      <span>{item.kind === 'word' ? t('Word') : t('Sentence')}</span>
+                      {languages.length > 1 && <span>{languageLabel(lang)}</span>}
+                      {item.seriesTitle && <bdi lang={titleLanguage(item.seriesTitle, lang)}>{comicName(item.seriesTitle)}</bdi>}
+                      {item.chapterTitle && <bdi lang={titleLanguage(item.chapterTitle, lang)}>{chapterName(item.chapterTitle)}</bdi>}
+                    </div>
 
-                {item.originalJp && item.originalJp !== item.kana && (
+                    <div className="flex flex-wrap items-center gap-2 max-w-full">
+                      {onOpenSource && item.sourceSeriesSlug && item.sourceChapterId && item.sourcePanelId && (
+                        <Button variant="unstyled"
+                          type="button"
+                          onClick={() => onOpenSource(item)}
+                          data-testid={`island-source-btn-${item.id}`}
+                          aria-describedby={promptId}
+                          className="min-h-[48px] px-3 rounded-xl border text-sm font-semibold hover:opacity-80"
+                          style={rowStyle}
+                        >
+                          {t('Go there')}
+                        </Button>
+                      )}
+                      {(() => {
+                        const speechKey = `island-${item.id}`;
+                        const isPlayingHere = speakingId === speechKey;
+                        const isLoadingHere = loadingSpeechId === speechKey;
+                        return (
+                          <Button variant="unstyled"
+                            type="button"
+                            onClick={() =>
+                              onSpeakText({
+                                id: speechKey,
+                                kana: item.kana,
+                                originalJp: item.originalJp,
+                                lang: item.lang,
+                                kind: item.kind,
+                              })
+                            }
+                            aria-label={isPlayingHere ? t('Stop') : t('Listen')}
+                            data-testid={`island-listen-btn-${item.id}`}
+                            className="min-h-[48px] min-w-[48px] rounded-xl border inline-flex items-center justify-center shrink-0"
+                            style={
+                              isPlayingHere || isLoadingHere
+                                ? {
+                                    borderColor: 'var(--reader-accent)',
+                                    backgroundColor: 'var(--reader-accent)',
+                                    color: 'var(--reader-accent-fg)',
+                                  }
+                                : rowStyle
+                            }
+                          >
+                            {isLoadingHere ? (
+                              <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
+                            ) : isPlayingHere ? (
+                              <Square className="w-5 h-5 fill-current" aria-hidden="true" />
+                            ) : (
+                              <Volume2 className="w-5 h-5" aria-hidden="true" />
+                            )}
+                          </Button>
+                        );
+                      })()}
+
+                      <IconButton variant="unstyled"
+                        type="button"
+                        onClick={() => onRemoveItem(item.id)}
+                        aria-label={t('Remove {kana}', { kana: item.kana })}
+                        className="min-h-[48px] min-w-[48px] rounded-xl border flex items-center justify-center shrink-0 hover:opacity-80"
+                        style={{
+                          borderColor: 'var(--reader-border)',
+                          color: 'var(--reader-text)',
+                        }}
+                      >
+                        <Trash2 className="w-5 h-5" aria-hidden="true" />
+                      </IconButton>
+                    </div>
+                  </div>
+
                   <p
+                    id={promptId}
                     lang={lang}
-                    dir={textDirection(lang)}
-                    className="reader-dialogue"
+                    dir={readingDirection(lang, item.kana)}
+                    className="reader-dialogue font-bold leading-relaxed"
                     style={{
-                      color: 'var(--reader-text-muted)',
                       fontFamily: getFontCssFamily(settings.fontFamily, lang),
-                      fontSize: `${scalePx(16, settings.translationScale, 13, 34)}px`,
+                      fontSize: `${scalePx(item.kind === 'word' ? 26 : 21, settings.translationScale, 18, 52)}px`,
                     }}
                   >
-                    {item.originalJp}
+                    {item.kana}
                   </p>
-                )}
 
-                {hideAnswer ? (
-                  <Button
-                    type="button"
-                    onPress={() => toggleReveal(item.id)}
-                  >
-                    {t('Show answer')}
-                  </Button>
-                ) : (
-                  <div className="space-y-1.5 pt-2 border-t" style={{ borderColor: 'var(--reader-border)' }}>
+                  {item.originalJp && item.originalJp !== item.kana && (
+                    <p
+                      lang={lang}
+                      dir={readingDirection(lang, item.originalJp)}
+                      className="reader-dialogue"
+                      style={{
+                        color: 'var(--reader-text-muted)',
+                        fontFamily: getFontCssFamily(settings.fontFamily, lang),
+                        fontSize: `${scalePx(16, settings.translationScale, 13, 34)}px`,
+                      }}
+                    >
+                      {item.originalJp}
+                    </p>
+                  )}
+
+                  {quizMode && (
+                    <Button
+                      type="button"
+                      aria-controls={answerId}
+                      aria-describedby={promptId}
+                      aria-expanded={!hideAnswer}
+                      onPress={() => toggleReveal(item.id)}
+                    >
+                      {hideAnswer ? t('Show answer') : t('Hide answer')}
+                    </Button>
+                  )}
+                  <div id={answerId} hidden={hideAnswer} className="space-y-1.5 pt-2 border-t" style={{ borderColor: 'var(--reader-border)' }}>
                     {item.romaji && (
                       <p
                         lang={inLatinLetters(lang)}
@@ -488,7 +576,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                     )}
                     <p
                       lang={answerLang}
-                      dir={textDirection(answerLang)}
+                      dir={readingDirection(answerLang, item.translation)}
                       className="reader-dialogue font-semibold leading-snug"
                       style={{
                         fontSize: `${scalePx(19, settings.translationScale, 15, 42)}px`,
@@ -498,26 +586,25 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                     </p>
                     {item.dictionary && <DictionarySource attribution={item.dictionary} />}
                   </div>
-                )}
-              </article>
-            );
-          })}
-
-          {hasMore && onLoadMore && (
-            <div className="pt-2 flex justify-center lg:col-span-2">
-              <Button
-                type="button"
-                disabled={loadingMore}
-                onClick={onLoadMore}
-                data-testid="island-load-more-btn"
-              >
-                {loadingMore && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
-                <span>{loadingMore ? t('Loading more...') : t('Show more')}</span>
-              </Button>
-            </div>
-          )}
-        </div>
-      )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+        {!loadingItems && hasMore && onLoadMore && (
+          <div className="pt-2 flex justify-center">
+            <Button
+              type="button"
+              disabled={loadingMore}
+              onClick={onLoadMore}
+              data-testid="island-load-more-btn"
+            >
+              {loadingMore && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+              <span>{loadingMore ? t('Loading more...') : t('Show more')}</span>
+            </Button>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

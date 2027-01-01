@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Flag } from 'lucide-react';
 import { t } from '../i18n/messages';
 import { STORE_BUILD } from '../native/storeBuild';
-import { inLatinLetters, JAPANESE, textDirection, UNKNOWN_LANGUAGE, usesLatinLetters } from '../utils/languages';
+import { inLatinLetters, JAPANESE, readingDirection, UNKNOWN_LANGUAGE, usesLatinLetters } from '../utils/languages';
 import { MakerError } from '../utils/makerClient';
 import { useMakers } from '../utils/makers';
 import { MAX_STUDY_SENTENCE, MAX_STUDY_WORD, type StudyGuide, type StudyGuideRequest } from '../utils/studyGuide';
@@ -12,6 +12,7 @@ import type { InspectionTarget } from './InspectionModal';
 import { IpaTranscription, LinePronunciationGuides } from './ComicLine';
 import { PronunciationGuide } from './PronunciationGuide';
 import { ReportTranslation } from './ReportTranslation';
+import { Button, IconButton } from '../ui/components';
 
 interface Props {
   target: InspectionTarget;
@@ -112,13 +113,13 @@ export function InspectionStudyGuide({ target, showRomanization, showPronunciati
             {dictionaryForm && (
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <dt>{t('Dictionary form')}</dt>
-                <dd data-testid="inspect-dictionary-form" className="font-semibold" lang={target.lang} dir={textDirection(target.lang)}>{dictionaryForm}</dd>
+                <dd data-testid="inspect-dictionary-form" className="font-semibold" lang={target.lang} dir={readingDirection(target.lang, dictionaryForm)}>{dictionaryForm}</dd>
               </div>
             )}
             {partOfSpeech && (
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <dt>{t('Part of speech')}</dt>
-                <dd data-testid="inspect-part-of-speech" className="font-semibold" lang={tagLanguage} dir={textDirection(tagLanguage)}>{partOfSpeech}</dd>
+                <dd data-testid="inspect-part-of-speech" className="font-semibold" lang={tagLanguage} dir={readingDirection(tagLanguage, partOfSpeech)}>{partOfSpeech}</dd>
               </div>
             )}
           </dl>
@@ -126,30 +127,30 @@ export function InspectionStudyGuide({ target, showRomanization, showPronunciati
         {meaning && (
           <div style={textStyle}>
             <h3 className="font-semibold">{t('Meaning in context')}</h3>
-            <p data-testid="inspect-context-meaning" lang={target.translationLang} dir={textDirection(target.translationLang)}>{meaning}</p>
+            <p data-testid="inspect-context-meaning" lang={target.translationLang} dir={readingDirection(target.translationLang, meaning)}>{meaning}</p>
           </div>
         )}
         {requested?.grammar && (
           <div style={textStyle}>
             <h3 className="font-semibold">{t('Grammar')}</h3>
-            <p data-testid="inspect-grammar" lang={target.translationLang} dir={textDirection(target.translationLang)}>{requested.grammar}</p>
+            <p data-testid="inspect-grammar" lang={target.translationLang} dir={readingDirection(target.translationLang, requested.grammar)}>{requested.grammar}</p>
           </div>
         )}
         {excerpt && (
           <div style={textStyle}>
             <h3 className="font-semibold">{t('In this sentence')}</h3>
-            <p data-testid="inspect-comic-sentence" lang={target.lang} dir={textDirection(target.lang)}>{excerpt}</p>
+            <p data-testid="inspect-comic-sentence" lang={target.lang} dir={readingDirection(target.lang, excerpt)}>{excerpt}</p>
             {showMeaning && target.contextSentenceTranslation && (
-              <p lang={target.translationLang} dir={textDirection(target.translationLang)}>{target.contextSentenceTranslation}</p>
+              <p lang={target.translationLang} dir={readingDirection(target.translationLang, target.contextSentenceTranslation)}>{target.contextSentenceTranslation}</p>
             )}
           </div>
         )}
         {requested?.example && !exampleIsExcerpt && (
           <div style={textStyle}>
             <h3 className="font-semibold">{t('Usage example')}</h3>
-            <p data-testid="inspect-usage-example" lang={target.lang} dir={textDirection(target.lang)}>{requested.example}</p>
+            <p data-testid="inspect-usage-example" lang={target.lang} dir={readingDirection(target.lang, requested.example)}>{requested.example}</p>
             {showMeaning && requested.exampleTranslation && (
-              <p data-testid="inspect-usage-translation" lang={target.translationLang} dir={textDirection(target.translationLang)}>{requested.exampleTranslation}</p>
+              <p data-testid="inspect-usage-translation" lang={target.translationLang} dir={readingDirection(target.translationLang, requested.exampleTranslation)}>{requested.exampleTranslation}</p>
             )}
           </div>
         )}
@@ -158,7 +159,7 @@ export function InspectionStudyGuide({ target, showRomanization, showPronunciati
         {reportNote && <p style={textStyle}>{reportNote}</p>}
       </div>
       {canRequest && (
-        <button
+        <Button variant="unstyled"
           ref={requestButton}
           type="button"
           className="min-h-[52px] px-4 rounded-xl border text-base font-bold"
@@ -168,11 +169,11 @@ export function InspectionStudyGuide({ target, showRomanization, showPronunciati
           onClick={loading ? undefined : needsSignIn && onSignIn ? onSignIn : () => void load()}
         >
           {loading ? t('Loading...') : needsSignIn && onSignIn ? t('Sign in with Google') : word ? t('Word details') : t('Show IPA transcription')}
-        </button>
+        </Button>
       )}
       {STORE_BUILD && reportableText && (
         <div className="space-y-2">
-          <button
+          <IconButton variant="unstyled"
             type="button"
             aria-expanded={reporting}
             aria-label={t('Report a problem')}
@@ -181,7 +182,7 @@ export function InspectionStudyGuide({ target, showRomanization, showPronunciati
             onClick={() => setReporting(!reporting)}
           >
             <Flag className="w-6 h-6" aria-hidden="true" />
-          </button>
+          </IconButton>
           {reporting && (
             <ReportTranslation
               uid={uid}

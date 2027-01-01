@@ -2,6 +2,7 @@ import React from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { Sheet } from './Sheet';
 import { t } from '../i18n/messages';
+import { Button } from '../ui/components';
 
 export interface PanelLabMenuItem {
   icon: LucideIcon;
@@ -26,7 +27,7 @@ export const PanelLabMenu: React.FC<PanelLabMenuProps> = ({ items, onClose }) =>
         {/* Two columns, or one when the text is very large. Android's text size changes ch but not em or rem. */}
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20ch),1fr))] gap-2 text-sm">
           {items.map(({ icon: Icon, label, on, testId, disabled, onSelect }) => (
-            <button
+            <Button variant="unstyled"
               key={testId}
               type="button"
               data-testid={testId}
@@ -49,7 +50,7 @@ export const PanelLabMenu: React.FC<PanelLabMenuProps> = ({ items, onClose }) =>
             >
               <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
               <span className="min-w-0 break-words">{label}</span>
-            </button>
+            </Button>
           ))}
         </div>
     </Sheet>

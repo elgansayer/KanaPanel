@@ -6,6 +6,7 @@ import { librarySeriesItem, seriesCover } from '../utils/libraryIdentification';
 import { ComicImage } from './ComicImage';
 import { ComicsPage } from './ComicFilter';
 import { IdentifyLibrarySelection, type EditLibraryComic } from './LibraryIdentification';
+import { Button } from '../ui/components';
 
 export function useLibrarySeries(comics: readonly SeriesEntry[], progress: Record<string, SeriesProgressRecord>) {
   return useMemo(() => {
@@ -38,9 +39,9 @@ function SeriesShelf({ group, onOpen, render }: {
     </summary>
     {open && <>
       {group.description && <p dir="auto" className="whitespace-pre-line wrap-anywhere">{group.description}</p>}
-      {group.nextUnread && <button type="button" className="button button-main" onClick={() => onOpen(group.nextUnread!.id)}>
+      {group.nextUnread && <Button variant="primary" type="button" onClick={() => onOpen(group.nextUnread!.id)}>
         {t('Read next')} <bdi>{group.nextUnread.series.english_title}</bdi>
-      </button>}
+      </Button>}
       <ComicsPage comics={group.entries.map((entry) => entry.series)}>{render}</ComicsPage>
     </>}
   </details>;
@@ -56,7 +57,7 @@ export function LibrarySeries({ groups, onOpen, render }: {
   return <section className="space-y-3" aria-label={t('Comic series')} data-testid="library-series">
     <h2 className="text-lg font-bold">{t('Comic series')}</h2>
     {groups.slice(0, limit).map((group) => <SeriesShelf group={group} key={group.id} onOpen={onOpen} render={render} />)}
-    {groups.length > limit && <button type="button" className="button" onClick={() => setLimit(limit + 12)}>{t('Show more series')}</button>}
+    {groups.length > limit && <Button type="button" onClick={() => setLimit(limit + 12)}>{t('Show more series')}</Button>}
   </section>;
 }
 
@@ -65,9 +66,9 @@ export function IdentifyLibraryButton({ comics, onSave }: { comics: readonly Ser
   const editable = comics.filter((comic) => !comic.is_gallery && !comic.is_community && comic.source_type !== 'bundled');
   if (editable.length < 2 && !selection) return null;
   return <>
-    <button type="button" className="button" data-testid="identify-selection-btn" onClick={() => setSelection(editable)}>
+    <Button type="button" data-testid="identify-selection-btn" onClick={() => setSelection(editable)}>
       {t('Find information for several comics')}
-    </button>
+    </Button>
     {selection && <IdentifyLibrarySelection comics={selection} onSave={onSave} onClose={() => setSelection(undefined)} />}
   </>;
 }

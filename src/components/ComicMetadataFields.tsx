@@ -1,10 +1,10 @@
 import { useId, useState, type ReactNode } from 'react';
 import { t } from '../i18n/messages';
 import { menuLanguageName } from '../i18n/languageNames';
-import { Status } from '../ui/components';
 import { cleanLanguage, MENU_LANGUAGES } from '../utils/languages';
 import type { ComicIdentificationMetadata } from '../utils/identificationModel';
 import { hasInvalidPublication, identifiersFromLines, valuesFromLines, numberField, publicationDate, publicationYear, type PublicationDraft } from '../utils/identificationEdits';
+import { Select, Status, TextArea, TextField } from '../ui/components';
 
 export interface ComicMetadataFieldsProps {
   metadata: ComicIdentificationMetadata;
@@ -30,10 +30,10 @@ export function ComicLanguageSelect({ value, onChange }: { value: string; onChan
   const languages = [...new Set([...MENU_LANGUAGES, ...(value ? [value] : [])])]
     .map((code) => ({ code, label: menuLanguageName(code) }))
     .sort((a, b) => a.label.localeCompare(b.label));
-  return <select value={value} className={input} style={inputStyle} onChange={(event) => onChange(event.target.value)}>
+  return <Select value={value} className={input} style={inputStyle} onChange={(event) => onChange(event.target.value)}>
     <option value="">{t('Unknown')}</option>
     {languages.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
-  </select>;
+  </Select>;
 }
 
 function PublicationField<T extends string | number>({ label, value, help, example, parse, onEdit, numeric, draft, onDraft }: {
@@ -65,7 +65,7 @@ function PublicationField<T extends string | number>({ label, value, help, examp
 
   return <div className="min-w-0">
     <label htmlFor={id}>{label}</label>
-    <input id={id} dir="ltr" className={input} style={inputStyle} inputMode={numeric ? 'numeric' : undefined}
+    <TextField id={id} dir="ltr" className={input} style={inputStyle} inputMode={numeric ? 'numeric' : undefined}
       ref={(field) => { if (field && invalidDraft) field.setCustomValidity(validityMessage); }}
       defaultValue={draft ?? value ?? ''} maxLength={32} aria-invalid={invalid || undefined}
       aria-describedby={invalid ? `${helpId} ${errorId}` : helpId}
@@ -101,7 +101,7 @@ export function ComicMetadataFields({ metadata, onEdit, publicationDraft, onPubl
         const value = metadata[field]?.join('\n') ?? '';
         return <label key={field} className="min-w-0">
           {listLabel(field)}
-          <textarea key={value} defaultValue={value} aria-describedby={id + '-lines'} dir="auto"
+          <TextArea key={value} defaultValue={value} aria-describedby={id + '-lines'} dir="auto"
             rows={2} maxLength={2000} className={input} style={inputStyle}
             onBlur={(event) => {
               if (event.target.value !== value) onEdit(field, valuesFromLines(event.target.value));
@@ -109,7 +109,7 @@ export function ComicMetadataFields({ metadata, onEdit, publicationDraft, onPubl
         </label>;
       })}
       <label>{t('Edition')}
-        <input dir="auto" maxLength={160} className={input} style={inputStyle} value={metadata.edition ?? ''}
+        <TextField dir="auto" maxLength={160} className={input} style={inputStyle} value={metadata.edition ?? ''}
           onChange={(event) => onEdit('edition', event.target.value || undefined)} />
       </label>
       <PublicationField key={`year-${metadata.publicationYear ?? ''}`} label={t('Publication year')} value={metadata.publicationYear}
@@ -124,11 +124,11 @@ export function ComicMetadataFields({ metadata, onEdit, publicationDraft, onPubl
         <ComicLanguageSelect value={metadata.originalLanguage ?? ''} onChange={(value) => onEdit('originalLanguage', cleanLanguage(value) ?? undefined)} />
       </label>
       <label>{t('Region')}
-        <input dir="auto" maxLength={160} className={input} style={inputStyle} value={metadata.region ?? ''}
+        <TextField dir="auto" maxLength={160} className={input} style={inputStyle} value={metadata.region ?? ''}
           onChange={(event) => onEdit('region', event.target.value || undefined)} />
       </label>
       <label>{t('Pages')}
-        <input dir="ltr" inputMode="numeric" maxLength={6} className={input} style={inputStyle} defaultValue={metadata.pageCount ?? ''}
+        <TextField dir="ltr" inputMode="numeric" maxLength={6} className={input} style={inputStyle} defaultValue={metadata.pageCount ?? ''}
           key={metadata.pageCount ?? ''}
           onBlur={(event) => {
             const value = event.target.value.trim();
@@ -139,7 +139,7 @@ export function ComicMetadataFields({ metadata, onEdit, publicationDraft, onPubl
           }} />
       </label>
       <label className="col-span-full">{t('Other identifiers')}
-        <textarea dir="auto" rows={3} maxLength={2000} className={input} style={inputStyle}
+        <TextArea dir="auto" rows={3} maxLength={2000} className={input} style={inputStyle}
           defaultValue={Object.entries(metadata.identifiers ?? {}).map(([kind, value]) => kind + ': ' + value).join('\n')}
           key={JSON.stringify(metadata.identifiers ?? {})} aria-describedby={id + '-identifiers'}
           onBlur={(event) => {

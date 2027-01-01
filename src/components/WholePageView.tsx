@@ -13,7 +13,7 @@ import {
 import type { ChapterData, DialogueEntry, PanelData, ReaderSettings } from '../types/reader';
 import { resolveMediaUrl } from '../native/devicePaths';
 import { lineLanguage, lineSyncTokens, lineToSave, shownLine, type LineWord } from '../utils/comicLine';
-import { isReadersLanguage, textDirection } from '../utils/languages';
+import { isReadersLanguage, readingDirection } from '../utils/languages';
 import { fitPanel, type Size } from '../utils/panelFit';
 import { getFontCssFamily, letterSpacingFor, LINE_HEIGHT_VALUES, makeIslandItemId } from '../utils/readerState';
 import type { SyncTokenInput } from '../utils/speechSync';
@@ -27,6 +27,7 @@ import {
 } from '../utils/wholePage';
 import { ComicLine } from './ComicLine';
 import { pictureText, t } from '../i18n/messages';
+import { Button, IconButton } from '../ui/components';
 
 interface WholePageViewProps {
   chapter: ChapterData;
@@ -375,7 +376,7 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {hasUnboxedLines && (
-              <button
+              <Button variant="unstyled"
                 ref={transcriptToggleRef}
                 type="button"
                 aria-expanded={transcriptOpen}
@@ -386,10 +387,10 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
                 style={plainStyle}
               >
                 {transcriptOpen ? t('Hide text') : t('Show text ({count})', { count: hotspots.length })}
-              </button>
+              </Button>
             )}
             {owner && (
-              <button
+              <IconButton variant="unstyled"
                 type="button"
                 onClick={() => onToggleBookmark(owner, ownerNumber)}
                 aria-pressed={isBookmarked}
@@ -399,10 +400,10 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
                 style={isBookmarked ? accentStyle : plainStyle}
               >
                 <Heart className="w-5 h-5" fill={isBookmarked ? 'currentColor' : 'none'} aria-hidden="true" />
-              </button>
+              </IconButton>
             )}
             {dialogueOpen && (
-              <button
+              <Button variant="unstyled"
                 ref={dismissRef}
                 type="button"
                 data-testid="whole-page-dismiss-btn"
@@ -411,7 +412,7 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
                 style={plainStyle}
               >
                 {t('Dismiss')}
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -428,13 +429,13 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
               const { text, lang } = bubbleText(spot.dialogue, settings);
               return (
                 <li key={key}>
-                  <button
+                  <Button variant="unstyled"
                     type="button"
                     aria-controls={dialogueId}
                     aria-pressed={selected === key}
                     onClick={() => pin(spot)}
                     lang={lang}
-                    dir={textDirection(lang)}
+                    dir={readingDirection(lang, text)}
                     className="reader-dialogue min-h-[48px] min-w-[48px] max-w-full rounded-xl border px-3 py-2 text-start"
                     style={{
                       ...(activeSpot === spot ? accentStyle : plainStyle),
@@ -446,7 +447,7 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
                     }}
                   >
                     {text}
-                  </button>
+                  </Button>
                 </li>
               );
             })}
@@ -468,7 +469,7 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
                 <span className="flex-1 min-w-0 break-words text-sm font-bold" style={{ color: 'var(--reader-text-muted)' }}>
                   {settings.showSpeakerLabels && line.speaker_id && t(line.speaker_id)}
                 </span>
-                <button
+                <IconButton variant="unstyled"
                   type="button"
                   onClick={() =>
                     onSpeakText({
@@ -492,9 +493,9 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
                   ) : (
                     <Volume2 className="w-5 h-5" aria-hidden="true" />
                   )}
-                </button>
+                </IconButton>
                 {!isReadersLanguage(language, settings.readerLanguage) && (
-                  <button
+                  <IconButton variant="unstyled"
                     type="button"
                     onClick={() => onInspectSentence(line)}
                     aria-label={sentenceSaved ? t('Translate (saved)') : t('Translate')}
@@ -503,9 +504,9 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
                     style={sentenceSaved ? accentStyle : plainStyle}
                   >
                     <Languages className="w-5 h-5" aria-hidden="true" />
-                  </button>
+                  </IconButton>
                 )}
-                <button
+                <IconButton variant="unstyled"
                   type="button"
                   onClick={() => onEditDialogue(owner, lineIndex)}
                   aria-label={t('Edit text')}
@@ -514,7 +515,7 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
                   style={plainStyle}
                 >
                   <Pencil className="w-5 h-5" aria-hidden="true" />
-                </button>
+                </IconButton>
               </div>
 
               <div className="[&_button]:min-h-[48px] [&_button]:min-w-[48px] [&_.reader-word-btn]:inline-block">
@@ -536,7 +537,7 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
       </section>
 
       <nav aria-label={t('Page {pageNumber}', { pageNumber })} className="flex flex-wrap items-center justify-between gap-3">
-        <button
+        <Button variant="unstyled"
           type="button"
           data-testid="whole-page-prev-btn"
           disabled={pageIndex <= 0}
@@ -550,11 +551,11 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
         >
           <ChevronLeft className="w-5 h-5 shrink-0" aria-hidden="true" />
           <span>{t('Previous page')}</span>
-        </button>
+        </Button>
         <span className="text-sm font-bold tabular-nums" style={{ color: 'var(--reader-text-muted)' }}>
           {t('Page {pageNumber}', { pageNumber })}
         </span>
-        <button
+        <Button variant="unstyled"
           type="button"
           data-testid="whole-page-next-btn"
           disabled={pageIndex >= pages.length - 1}
@@ -568,7 +569,7 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
         >
           <span>{t('Next page')}</span>
           <ChevronRight className="w-5 h-5 shrink-0" aria-hidden="true" />
-        </button>
+        </Button>
       </nav>
     </div>
   );

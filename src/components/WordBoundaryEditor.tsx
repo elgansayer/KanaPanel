@@ -48,7 +48,7 @@ export function WordBoundaryEditor({ line, onSave }: WordBoundaryEditorProps) {
           {parts.map((part) => part.isPunctuation
             ? <span key={part.start}>{part.text}</span>
             : (
-              <button
+              <Button variant="unstyled"
                 key={part.start}
                 type="button"
                 aria-pressed={part.start === selectedStart}
@@ -57,7 +57,7 @@ export function WordBoundaryEditor({ line, onSave }: WordBoundaryEditorProps) {
                 data-testid="word-boundary-word"
               >
                 {part.text}
-              </button>
+              </Button>
             ))}
         </div>
         {selected && (

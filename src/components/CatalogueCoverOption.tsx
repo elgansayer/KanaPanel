@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n/messages';
 import { findCatalogueArtwork, type CatalogueArtwork } from '../utils/catalogueCover';
+import { Button } from '../ui/components';
 
 export function CatalogueCoverOption({ filename, onApply, disclosureId }: {
   filename: string; onApply: (image: Blob) => void; disclosureId: string;
@@ -38,13 +39,13 @@ export function CatalogueCoverOption({ filename, onApply, disclosureId }: {
   }
 
   return <div className="mt-3 space-y-2">
-    {!artwork && <button type="button" className="button" aria-describedby={disclosureId} disabled={busy} onClick={() => void checkArtwork()}>
+    {!artwork && <Button type="button" aria-describedby={disclosureId} disabled={busy} onClick={() => void checkArtwork()}>
       {t('Check for reusable artwork')}
-    </button>}
+    </Button>}
     {artwork && preview && <div className="space-y-2">
       <img src={preview} alt={t('Catalogue artwork')} className="h-auto max-w-32 object-contain" />
       <div className="flex gap-2 flex-wrap items-center">
-        <button type="button" className="button" onClick={() => onApply(artwork.image)}>{t('Use artwork as cover')}</button>
+        <Button type="button" onClick={() => onApply(artwork.image)}>{t('Use artwork as cover')}</Button>
         <a target="_blank" rel="noreferrer noopener" href={artwork.source} className="button">{t('Wikimedia Commons')}</a>
         <a target="_blank" rel="noreferrer noopener" href={artwork.license} className="button">{t('CC0 license')}</a>
       </div>
