@@ -5,10 +5,13 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { chromium } from 'playwright-core';
 import { enlargeText, fits } from './largeText.mjs';
+import { waitForSavedAccountSettings } from './accountSettings.mjs';
 import { ephemeralTestPort, startedTestServer } from './serverPort.mjs';
 
 const PORT = await ephemeralTestPort();
 const site = `http://127.0.0.1:${PORT}`;
+const { projectId, firestoreDatabaseId } = JSON.parse(fs.readFileSync('firebase-applet-config.json', 'utf8'));
+const users = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users`;
 const languages = (process.env.MENUS ?? 'th,ar,bn').split(',').filter(Boolean);
 const step = (text) => console.log(`ok - ${text}`);
 
@@ -72,6 +75,7 @@ async function walk(language) {
   assert.ok(translation, `the test line has a translation for ${language}`);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block', locale: language });
   context.setDefaultTimeout(20_000);
+  context.setDefaultNavigationTimeout(60_000);
   await context.addInitScript((name) => localStorage.setItem('test_reader', name), language);
   const tab = await context.newPage();
   tab.on('pageerror', (err) => problems.push(`${language}: ${err.message}`));
@@ -87,7 +91,7 @@ async function walk(language) {
   };
 
   // Without a choice the menus have the language of the phone, also before the sign-in
-  await tab.goto(`${site}/app`);
+  await tab.goto(`${site}/app`, { waitUntil: 'domcontentloaded' });
   await tab.locator(`html[lang="${language}"]`).waitFor({ state: 'attached' });
   await enlargeText(tab);
   await look('sign-in');
@@ -98,7 +102,7 @@ async function walk(language) {
   await tab.getByTestId('improve-no').click();
 
   // --- My comics, with the free comics and the window that adds one ---
-  await tab.goto(`${site}/app/comics`);
+  await tab.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
   await tab.getByTestId('open-upload-pipeline-btn').waitFor();
   await enlargeText(tab);
   await look('my-comics');
@@ -117,7 +121,7 @@ async function walk(language) {
     await look('gallery-guide');
     await tab.getByTestId('gallery-guide-read').click();
     await tab.getByTestId('dialogue-text').first().waitFor();
-    await tab.goto(`${site}/app/comics`);
+    await tab.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
     await tab.getByTestId('open-upload-pipeline-btn').waitFor();
   }
   await tab.getByTestId('open-upload-pipeline-btn').click();
@@ -226,7 +230,7 @@ async function walk(language) {
   await close();
 
   // --- Saved words, options and account ---
-  await tab.goto(`${site}/app/island`);
+  await tab.goto(`${site}/app/island`, { waitUntil: 'domcontentloaded' });
   await tab.getByTestId('island-list').waitFor();
   await enlargeText(tab);
   await look('island');
@@ -264,7 +268,7 @@ async function walk(language) {
   await tab.getByTestId('start-delete-account-btn').click();
   await look('account');
   await close();
-  await tab.goto(`${site}/app/guide`);
+  await tab.goto(`${site}/app/guide`, { waitUntil: 'domcontentloaded' });
   await tab.getByRole('tablist').waitFor();
   await enlargeText(tab);
   await look('guide');
@@ -276,6 +280,7 @@ async function walk(language) {
 async function changeLetters() {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block', locale: 'en-GB' });
   context.setDefaultTimeout(20_000);
+  context.setDefaultNavigationTimeout(60_000);
   await context.addInitScript(() => localStorage.setItem('test_reader', 'letters'));
   const tab = await context.newPage();
   tab.on('pageerror', (err) => problems.push(`letters: ${err.message}`));
@@ -284,7 +289,9 @@ async function changeLetters() {
     await tab.locator(`[data-testid="dialogue-text"][lang="${lang}"][dir="${dir}"]`).first().waitFor();
     assert.equal((await line.innerText()).trim(), text);
   };
-  await tab.goto(`${site}/app`);
+  const saved = (letters, showRomaji) => waitForSavedAccountSettings(tab, users,
+    { letters, ...(showRomaji !== undefined && { showRomaji }) });
+  await tab.goto(`${site}/app`, { waitUntil: 'domcontentloaded' });
   await tab.getByTestId('gate-sign-in').click();
   await tab.getByTestId('account-btn').waitFor();
   for (const [comic, own, others] of [
@@ -294,7 +301,7 @@ async function changeLetters() {
     ['th', ['อ๊ะ ฝนตก', 'ltr'], { latin: ['a fon tok', 'th-Latn'], printed: ['อ๊ะ ฝนตก', 'th'] }],
     ['ar', ['أوه، إنها تمطر.', 'rtl'], { latin: ['uh, innaha tumtir.', 'ar-Latn'] }],
   ]) {
-    await tab.goto(`${site}/app/comics`);
+    await tab.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
     await tab.getByTestId('comic-filter-toggle').click();
     await tab.getByTestId('comic-language-picker').selectOption('*');
     await tab.getByTestId('comic-language-picker').selectOption(comic);
@@ -309,6 +316,7 @@ async function changeLetters() {
       if (await choice.count()) await choice.click();
       else await tab.keyboard.press('Escape'); // The menu omits the current choice.
       await shows(text, lang, 'ltr');
+      await saved(letters === 'latin' || letters === 'zhuyin' ? letters : 'own');
       if (comic === 'ja' && letters === 'printed') {
         await tab.getByRole('button', { name: 'Options', exact: true }).first().click();
         const options = tab.getByRole('dialog');
@@ -362,10 +370,8 @@ async function changeLetters() {
       if (await printed.count()) await printed.click();
       else await tab.keyboard.press('Escape');
       await shows(own[0], comic, own[1]);
+      await saved('own');
     }
-    // Each script change restarts the account save timer, and the next comic starts with a full page
-    // load. Let the final choice reach the account so a stale cloud value cannot win on reload.
-    await tab.waitForTimeout(3000);
   }
 
   // The last comic is Arabic in Latin letters. A tap still asks about the Arabic word, and the line below is Arabic
@@ -384,21 +390,35 @@ async function changeLetters() {
   const below = tab.getByTestId('dialogue-romaji').first();
   assert.deepEqual([await below.innerText(), await below.getAttribute('lang'), await below.getAttribute('dir')], ['أوه، إنها تمطر.', 'ar', 'rtl']);
   // The account keeps the choice
-  await tab.waitForTimeout(2500);
-  await tab.evaluate(() => { for (const key of Object.keys(localStorage)) if (key !== 'test_reader') localStorage.removeItem(key); });
-  await tab.goto(`${site}/app/comics`);
-  await tab.getByTestId('comic-filter-toggle').click();
-  await tab.getByTestId('comic-language-picker').selectOption('*');
-  await tab.getByTestId('comic-language-picker').selectOption('ko');
-  await openGalleryComic(tab, 'free-rainy-day-cat-ko');
-  await shows('eo, biga one.', 'ko-Latn', 'ltr');
-  const savedStyle = await line.getByRole('button').nth(1).evaluate(el => {
-    const style = getComputedStyle(el);
-    return [style.textDecorationLine, parseFloat(style.marginInlineEnd) / parseFloat(style.fontSize)];
-  });
-  assert.deepEqual(savedStyle, ['underline', 0.5]);
-  assert.equal(await below.evaluate(el => getComputedStyle(el).fontSize), '31px');
+  await saved('latin', true);
   await context.close();
+  // Start a second browser session with no saved Firebase or KanaPanel data on this device.
+  const another = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block', locale: 'en-GB' });
+  another.setDefaultTimeout(20_000);
+  another.setDefaultNavigationTimeout(60_000);
+  await another.addInitScript(() => localStorage.setItem('test_reader', 'letters'));
+  const synced = await another.newPage();
+  synced.on('pageerror', (err) => problems.push(`letters after sign in: ${err.message}`));
+  await synced.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
+  await synced.getByTestId('gate-sign-in').click({ timeout: 60_000 });
+  for (let visit = 0; visit < 2; visit++) {
+    if (visit > 0) await synced.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
+    await synced.getByTestId('comic-filter-toggle').click();
+    await synced.getByTestId('comic-language-picker').selectOption('*');
+    await synced.getByTestId('comic-language-picker').selectOption('ko');
+    await openGalleryComic(synced, 'free-rainy-day-cat-ko');
+    await synced.locator('[data-testid="dialogue-text"][lang="ko-Latn"][dir="ltr"]').first().waitFor();
+    const syncedLine = synced.getByTestId('dialogue-text').first();
+    assert.deepEqual([(await syncedLine.innerText()).trim(), await syncedLine.getAttribute('lang'), await syncedLine.getAttribute('dir')],
+      ['eo, biga one.', 'ko-Latn', 'ltr']);
+    const savedStyle = await syncedLine.getByRole('button').nth(1).evaluate(el => {
+      const style = getComputedStyle(el);
+      return [style.textDecorationLine, parseFloat(style.marginInlineEnd) / parseFloat(style.fontSize)];
+    });
+    assert.deepEqual(savedStyle, ['underline', 0.5]);
+    assert.equal(await synced.getByTestId('dialogue-romaji').first().evaluate(el => getComputedStyle(el).fontSize), '31px');
+  }
+  await another.close();
   step('comics can be shown in kana, kanji, Latin letters and zhuyin, with every word to tap, and the account keeps the choice');
 }
 

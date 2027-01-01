@@ -481,6 +481,18 @@ test('the account accepts every text size and language that the app can save', (
   for (const code of [...Object.values(readerLanguages('en')).flat(), 'und']) assert.match(code, new RegExp(pattern), code);
 });
 
+test('Firestore accepts the settings the reader actually saves and checks page choices', () => {
+  const rules = fs.readFileSync('firestore.rules', 'utf8');
+  const settings = /function isValidSettings\(s\) \{([\s\S]*?)\n    \}/.exec(rules)?.[1];
+  assert.ok(settings);
+  const acceptedFields = /s\.keys\(\)\.hasOnly\(\[([\s\S]*?)\]\)/.exec(settings)?.[1];
+  assert.ok(acceptedFields);
+  const accepted = new Set([...acceptedFields.matchAll(/'([^']+)'/g)].map(([, key]) => key));
+  for (const key of Object.keys(DEFAULT_SETTINGS)) assert.ok(accepted.has(key), key);
+  assert.match(settings, /s\.pageLayout in \['single', 'spread'\]/);
+  assert.match(settings, /s\.pageFit in \['page', 'width'\]/);
+});
+
 test('the same letters in two languages are two saved words', () => {
   assert.equal(makeIslandItemId('word', 'ねこ'), makeIslandItemId('word', 'ねこ', 'ja'));
   assert.notEqual(makeIslandItemId('word', 'pain', 'fr'), makeIslandItemId('word', 'pain', 'en'));

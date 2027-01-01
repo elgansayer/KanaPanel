@@ -137,6 +137,9 @@ export interface SeriesManifest {
 export type SeriesSourceType = 'bundled' | 'uploaded' | 'scraped';
 
 export interface SeriesEntry {
+  /** A previous, compatible set of locally stored pages can be restored. */
+  can_restore_pages?: boolean;
+  identification?: import('../utils/libraryIdentification').StoredComicIdentification;
   tags?: string[];
   tag_suggestions?: string[];
   /** Automatically suggested tags the reader explicitly removed. */

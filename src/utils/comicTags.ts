@@ -122,6 +122,11 @@ export function cleanTags(value: unknown): string[] {
   ))];
 }
 
+/** The account stores language separately. Language facets can be rebuilt when loading a comic. */
+export function accountComicTags(value: unknown): string[] {
+  return cleanTags(value).filter((tag) => COMIC_TAGS.includes(tag));
+}
+
 /** Store language and personal tags in private fields while keeping public tag codes fixed. */
 export function serializeUserTagFields(tags: unknown, removed: unknown) {
   const selected = cleanTags(tags);

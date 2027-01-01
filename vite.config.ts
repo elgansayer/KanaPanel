@@ -159,7 +159,7 @@ export default defineConfig(({ mode }) => {
           // One file that cannot be loaded stops the whole service worker, and /data needs a sign-in
           // Free comics, menus in other languages and parts of the fonts are saved when they are used, not all of them for every visitor
           globIgnores: ['**/node_modules/**/*', 'data/**', 'gallery/**', 'menus/**', 'assets/{biz-udpgothic,noto-sans-jp,jetbrains-mono}-*', 'play-store-feature-graphic.png'],
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webp,json,woff,woff2}', 'licenses/*.txt'],
+          globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,jpg,webp,json,woff,woff2,bcmap,pfb,ttf,wasm}', 'licenses/*.txt'],
           runtimeCaching: [
             {
               urlPattern: /\/menus\/.*/i,

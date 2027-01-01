@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { CloudCreditLedger } from '../utils/cloudCredits';
 import type { PageReading } from '../utils/pageReading';
+import { cleanIdentification, MAX_COMIC_COVER_URL, type StoredComicIdentification } from '../utils/libraryIdentification';
 
 const ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 export const isBackgroundJobId = (value: unknown): value is string => typeof value === 'string' && ID.test(value);
@@ -29,6 +30,19 @@ export interface BackgroundComic {
   volume?: number;
   chapterTitle: string;
   language: string | null;
+  identification?: StoredComicIdentification;
+}
+
+/** Store only reviewable metadata for the owner. The batch provider receives page images separately. */
+export function readBackgroundIdentification(raw: unknown): StoredComicIdentification | undefined {
+  if (typeof raw !== 'string' || raw.length > MAX_COMIC_COVER_URL + 16_000) return;
+  try {
+    const clean = cleanIdentification(JSON.parse(raw));
+    if (clean) {
+      const { editionPreference: _edition, fingerprints: _fingerprints, ...details } = clean;
+      return details;
+    }
+  } catch { /* Ignore malformed optional metadata. */ }
 }
 
 export interface BackgroundJob {

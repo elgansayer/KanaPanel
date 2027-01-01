@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 import sharp from 'sharp';
-import { APP, SCREENS, startEmulator } from './emulator.mjs';
+import { APP, SCREENS, openComicFilters, startEmulator } from './emulator.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const at = (...p) => path.join(root, ...p);
@@ -19,7 +19,7 @@ const [what, only] = process.argv.slice(2);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kanapanel-store-'));
 process.once('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
 
-const phone = await startEmulator();
+const phone = await startEmulator({ port: Number(process.env.PORT) || 5584 });
 phone.install(at('android/app/build/outputs/apk/debug/app-debug.apk'));
 
 // --- What a reader does ---
@@ -138,13 +138,16 @@ async function pictures(size) {
   await id(page, 'island-list').waitFor();
   await take(page, 'saved', 'Keep the words you want to learn');
   await shown(page.getByRole('button', { name: 'My comics' })).click();
-  await page.getByText('The Cat on a Rainy Day').last().waitFor();
   await page.evaluate(() => scrollTo(0, 0));
+  await id(page, 'comic-rainy-day-cat').evaluate((card) => {
+    const nav = document.querySelector('nav[aria-label="Mobile navigation"]');
+    const bottom = nav?.getBoundingClientRect().top || innerHeight;
+    const hidden = card.getBoundingClientRect().bottom - bottom;
+    window.scrollBy({ top: Math.max(0, hidden + 12), behavior: 'instant' });
+  });
   await take(page, 'comics', 'Bring your own comics and read them offline');
-  const filters = id(page, 'comic-filter-toggle');
+  await openComicFilters(page);
   const picker = id(page, 'comic-language-picker');
-  await picker.or(filters).filter({ visible: true }).first().waitFor();
-  if (!(await picker.isVisible())) await phone.tap(page, filters);
   if (await picker.locator('option[value="*"]').count()) await picker.selectOption('*');
   await picker.selectOption('th');
   // On tablets the bottom navigation can cover the centre of a partially visible card.
@@ -152,9 +155,10 @@ async function pictures(size) {
   await comic.evaluate((button) => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await phone.tap(page, comic);
   await phone.tap(page, id(page, 'gallery-guide-read'));
+  await id(page, 'open-chapters-btn').or(id(page, 'panel-lab-swipe-stage')).filter({ visible: true }).first().waitFor();
   // The reader replaces the previous comic's controls when the new pages arrive.
   await page.waitForFunction(() => [...document.images].some(
-    (image) => image.src.includes('/gallery/free-lost-hat-th/') && image.naturalWidth > 300
+    (image) => image.src.includes('/gallery/free-lost-hat-th/panel_1.webp') && image.naturalWidth > 300
   ));
   await settle(page);
   await firstWords(page);
