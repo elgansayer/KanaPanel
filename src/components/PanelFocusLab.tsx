@@ -31,6 +31,8 @@ import {
 } from 'lucide-react';
 import type { ChapterData, DialogueEntry, NormalizedBox2D, PanelData, ReaderSettings } from '../types/reader';
 import { resolveMediaUrl } from '../native/devicePaths';
+import { isBrowserComicFile } from '../native/browserComicFiles';
+import { ComicImage } from './ComicImage';
 import { STORE_BUILD } from '../native/storeBuild';
 import { lineLanguage, lineSyncTokens, lineText, lineToCopy, lineToSave, pageSide, type LineWord } from '../utils/comicLine';
 import type { ConversionProgress } from '../utils/conversionClient';
@@ -354,9 +356,9 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
             )}
           </div>
         )}
-        <img
+        <ComicImage
           ref={imgRef}
-          src={resolveMediaUrl(panel.image_url)}
+          src={panel.image_url}
           alt={(panel.alt && pictureText(panel.alt)) || t('Panel {panelNumber} of {totalPanels}', { panelNumber, totalPanels })}
           draggable={false}
           referrerPolicy="no-referrer"
@@ -575,6 +577,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   // Have the next panels ready before the reader gets to them.
   useEffect(() => {
     for (const panel of panels.slice(activeIndex + 1, activeIndex + 3)) {
+      if (isBrowserComicFile(panel.image_url)) continue;
       const img = new Image();
       img.referrerPolicy = 'no-referrer';
       img.src = resolveMediaUrl(panel.image_url);

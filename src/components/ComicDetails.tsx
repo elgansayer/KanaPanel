@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { BookOpen, ExternalLink, Flag, Pencil, RefreshCw, Trash2, type LucideIcon } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { BookOpen, ExternalLink, Flag, Image, Pencil, RefreshCw, Search, Trash2, type LucideIcon } from 'lucide-react';
 import type { SeriesEntry } from '../types/reader';
 import { sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
 import { comicName } from '../utils/gallery';
@@ -8,12 +8,14 @@ import { collectionName, comicTags, tagLabel } from '../utils/comicTags';
 import { EditComic } from './EditComic';
 import { Sheet } from './Sheet';
 import { t } from '../i18n/messages';
+import { ComicCoverEditor, existingCoverThumbnail } from './ComicCoverEditor';
+import { IdentificationDetails, IdentifyLibraryComic, type EditLibraryComic } from './LibraryIdentification';
 
 interface ComicDetailsProps {
   series: SeriesEntry;
   findingChapters: boolean;
   profileId: string;
-  onEditSeries: (series: SeriesEntry) => Promise<void>;
+  onEditSeries: EditLibraryComic;
   seriesList: SeriesEntry[];
   onClose: () => void;
   onContinue?: () => void;
@@ -38,9 +40,13 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
   onReport,
 }) => {
   const [editing, setEditing] = useState(false);
+  const [identifying, setIdentifying] = useState(false);
+  const [editingCover, setEditingCover] = useState(false);
+  const [coverSample, setCoverSample] = useState<string>();
   const canEdit = (comic: SeriesEntry) =>
     !comic.is_gallery && comic.source_type !== 'bundled' && (!comic.is_community || comic.created_by_uid === profileId);
   const editable = canEdit(series);
+  const privateEditable = editable && !series.is_community;
   const tags = comicTags(series);
   const collection = collectionName(series);
   const [confirming, setConfirming] = useState(false);
@@ -48,6 +54,15 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
   const [error, setError] = useState<string | null>(null);
   const slug = series.series_slug;
   const originalUrl = sanitizeAttributionUrl(series.start_url);
+  useEffect(() => {
+    setCoverSample(undefined);
+    if (!identifying || !privateEditable) return;
+    const request = new AbortController();
+    void existingCoverThumbnail(series, request.signal).then((data) => {
+      if (!request.signal.aborted) setCoverSample(data);
+    }).catch(() => undefined);
+    return () => request.abort();
+  }, [identifying, privateEditable, slug, series.cover_image_url, series.identification?.coverDataUrl]);
 
   const row = 'w-full min-h-[56px] px-4 rounded-xl border text-base font-bold flex items-center gap-3 text-start disabled:opacity-50';
   const rowStyle = { borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' };
@@ -123,8 +138,14 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
           ))}
         </ul>
       )}
+      {series.identification && <details className="space-y-3">
+        <summary className="cursor-pointer min-h-12 py-3 font-bold">{t('Comic information')}</summary>
+        <IdentificationDetails after={series} />
+      </details>}
       <div className="space-y-2">
         {editable && !confirming && action(Pencil, t('Edit comic'), 'edit-comic-btn', () => setEditing(true))}
+        {privateEditable && !confirming && action(Search, t('Find comic information'), 'identify-comic-btn', () => setIdentifying(true))}
+        {privateEditable && !confirming && action(Image, t('Choose a cover'), 'edit-comic-cover-btn', () => setEditingCover(true))}
         {originalUrl && (
           <a
             href={originalUrl}
@@ -202,6 +223,10 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
           collections={[...new Set(seriesList.flatMap((s) => s.collection && canEdit(s) ? [s.collection] : []))]}
         />
       )}
+      {identifying && privateEditable && <IdentifyLibraryComic series={series} cover={coverSample}
+        onSave={onEditSeries} onClose={() => setIdentifying(false)} />}
+      {editingCover && privateEditable && <ComicCoverEditor series={series}
+        onSave={onEditSeries} onClose={() => setEditingCover(false)} />}
     </Sheet>
   );
 };

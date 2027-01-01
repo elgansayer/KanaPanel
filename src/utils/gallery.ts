@@ -65,12 +65,14 @@ export function comicLanguages(series: ReadonlyArray<Pick<SeriesEntry, 'language
 
 /** The comics in any selected language (empty for all) that have the words in their title, author or publisher. */
 export function findComics(series: readonly SeriesEntry[], languages: readonly string[], words: string): SeriesEntry[] {
-  const query = words.trim().toLowerCase();
+  const query = words.trim().normalize('NFKC').toLowerCase();
   return series.filter(
     (s) =>
       (!languages.length || languages.includes(seriesLanguage(s) ?? '')) &&
-      [s.english_title, comicName(s.english_title), s.series_title, s.series_title_kana, s.source_site, s.original_author, s.source_publisher, s.created_by_name].some(
-        (text) => (text ?? '').toLowerCase().includes(query)
+      [s.english_title, comicName(s.english_title), s.series_title, s.series_title_kana, s.source_site, s.original_author,
+        s.source_publisher, s.created_by_name, s.identification?.metadata.series, s.identification?.metadata.isbn,
+        ...(s.identification?.metadata.alternativeTitles ?? []), ...(s.identification?.metadata.artists ?? [])].some(
+        (text) => (text ?? '').normalize('NFKC').toLowerCase().includes(query)
       )
   );
 }

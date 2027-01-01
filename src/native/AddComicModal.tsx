@@ -1,385 +1,135 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { ImagePlus, Link, LogIn } from 'lucide-react';
 import { tonariEpisode } from '../utils/gigaviewer';
 import { downloadComic } from './downloadComic';
 import { Sheet } from '../components/Sheet';
 import { getFirebaseAuthHeaders } from '../firebase';
-import type { ChapterData, CloudQuotaStatus } from '../types/reader';
+import type { ChapterData, CloudQuotaStatus, SeriesEntry } from '../types/reader';
 import { MAX_CLOUD_UPLOAD_PAGES } from '../utils/pdfUploadHelper';
-import { readProcessedComic, readCbzComic, readImageZipComic, readEpubComic, unzipComic, type ComicFileEntry, type ProcessedComic } from '../utils/processedComic';
-import { mokuroToProcessedComic, readMokuroJson, type MokuroPageStatus, type MokuroPreview } from '../utils/mokuro';
 import { deleteUploadedComicFiles } from '../utils/uploadedFiles';
 import { menuLanguageName } from '../i18n/languageNames';
 import { resolveApiUrl } from '../utils/profileStorage';
 import { watchConversion } from '../utils/improve';
 import { ownKeyHeaders, useOwnKey } from '../utils/ownKeys';
-import {
-  chapterIdFor,
-  folderFor,
-  isPageImage,
-  nextChapterNumber,
-  sortPages,
-  type ComicMeta,
-  type DeviceComics,
-} from './comicImport';
-import {
-  findDeviceComics,
-  PagesGoneError,
-  savePlainComic,
-  saveConvertedComic,
-  saveProcessedComic,
-  type SavedComic,
-} from './comicStore';
-import {
-  conversionId,
-  forgetUnsavedConversion,
-  keepUnsavedConversion,
-  loadUnsavedConversions,
-} from './unsavedConversions';
+import { chapterIdFor, folderFor, isPageImage, sortPages, type ComicMeta } from './comicImport';
+import { findDeviceComics, PagesGoneError, savePlainComic, saveConvertedComic, type SavedComic } from './comicStore';
+import { conversionId, forgetUnsavedConversion, keepUnsavedConversion, loadUnsavedConversions } from './unsavedConversions';
 import { plural, t } from '../i18n/messages';
-import { suggestComicMetadata } from '../utils/uploadSuggestions';
-
-type Method = 'ai' | 'plain' | 'processed' | 'mokuro';
-
-/** A .mokuro file with the page images it was made for, and what the page-mapping preview found. */
-interface MokuroDraft {
-  data: unknown;
-  entries: ComicFileEntry[];
-  preview: MokuroPreview;
-  fileName: string;
-  volume: string;
-}
+import { FolderImport, ImportPreview, ImportQueueList, pendingDuplicate, useImportDrop } from '../components/ImportReview';
+import { type ImportItem, useImportQueue } from '../components/useImportQueue';
+import { COMIC_FILE_ACCEPT, importLibraryEntries } from '../utils/importQueue';
+import type { StoredComicIdentification } from '../utils/identification';
+import { importCoverPage, isUnprocessedImport } from '../utils/prepareComicImport';
+import { applyDuplicateChoice, saveDeviceImport } from './saveComicImport';
 
 interface AddComicModalProps {
-  initialMethod: Method;
+  initialMethod: 'ai' | 'plain' | 'processed' | 'mokuro';
   relink?: { title: string; chapterNumber: number };
   profileId: string;
   isSignedIn: boolean;
-  /** What the lines are translated into. */
+  library?: readonly SeriesEntry[];
   readerLanguage: string;
   onSignIn: () => void;
   onReadFromLink: (url: string, englishTitle: string) => Promise<void>;
-  onSaved: (comic: SavedComic, uploadToAccount?: boolean) => Promise<void>;
+  onSaved: (comic: SavedComic, uploadToAccount?: boolean, open?: boolean) => Promise<void>;
+  onUpdateIdentification?: (slug: string, details: StoredComicIdentification) => Promise<void>;
   onClose: () => void;
 }
 
-/** Google Play lets an app that sells nothing name its website in words, but not link to it. Apple mostly allows neither. */
 const MAY_NAME_WEBSITE = Capacitor.getPlatform() !== 'ios';
-
-const MAX_TOTAL_BYTES = 30 * 1024 * 1024; // Cloud Run rejects request bodies over 32 MB.
-
-const fieldStyle: React.CSSProperties = {
+const MAX_TOTAL_BYTES = 30 * 1024 * 1024;
+const fieldStyle = {
   backgroundColor: 'var(--reader-surface)',
   borderColor: 'var(--reader-text-muted)',
   color: 'var(--reader-text)',
 };
+const showMessage = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'center' });
 
-/** The page-mapping status shown next to each Mokuro page. */
-function pageStatus(status: MokuroPageStatus): string {
-  if (status === 'matched') return t('matched');
-  if (status === 'mismatched') return t('mismatched');
-  if (status === 'duplicate') return t('duplicate');
-  return t('missing');
-}
-
-/** The form is taller than a phone screen, so bring a new message to the reader. */
-const showMessage = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'center' });
-
-export const AddComicModal: React.FC<AddComicModalProps> = ({
-  initialMethod,
-  relink,
-  profileId,
-  isSignedIn,
-  readerLanguage,
-  onSignIn,
-  onReadFromLink,
-  onSaved,
-  onClose,
-}) => {
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const autoTitleRef = useRef(true);
-  const autoAuthorRef = useRef(true);
+export function AddComicModal({
+  relink, profileId, isSignedIn, library = [], readerLanguage, onSignIn, onReadFromLink,
+  onSaved, onUpdateIdentification, onClose,
+}: AddComicModalProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const queue = useImportQueue();
   const [link, setLink] = useState('');
-  const [downloading, setDownloading] = useState(false);
-  const [method, setMethod] = useState<Method>(relink ? 'plain' : initialMethod);
-  const [files, setFiles] = useState<File[]>([]);
-  const [processed, setProcessed] = useState<ProcessedComic | null>(null);
-  const [mokuro, setMokuro] = useState<MokuroDraft | null>(null);
-  const [title, setTitle] = useState(relink?.title ?? '');
-  const [author, setAuthor] = useState('');
-  /** Null until the reader types a number: then the next free one is used. */
-  const [typedChapter, setChapter] = useState<string | null>(relink ? String(relink.chapterNumber) : null);
-  const [comics, setComics] = useState<DeviceComics>(() => new Map());
-  /** Chapters that would be replaced, for the title and number that were in the form. */
-  const [conflict, setConflict] = useState<{ form: string; chapters: number[] } | null>(null);
   const [remaining, setRemaining] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pdfNote, setPdfNote] = useState(false);
-  const [uploadPlainToAccount, setUploadPlainToAccount] = useState(false);
+  const [uploadToAccount, setUploadToAccount] = useState(false);
+  const [relinkFiles, setRelinkFiles] = useState<File[]>([]);
+  const [aiConsent, setAiConsent] = useState<number | null>(null);
+  const hasOwnKey = useOwnKey('gemini') !== '';
+  const active = queue.items.find((item) => item.id === queue.activeId);
+  const occupied = useRef(library);
+  occupied.current = library;
+  const justSaved = useRef<SeriesEntry[]>([]);
+  const libraryEntries = importLibraryEntries(library);
+  const committing = busy || queue.saving;
+  const identifying = queue.items.some((item) => item.state === 'queued' || item.state === 'identifying');
+  const noneLeft = remaining === 0 && !hasOwnKey && loadUnsavedConversions(profileId).length === 0;
 
   useEffect(() => {
-    let cancelled = false;
-    void findDeviceComics(profileId)
-      .then((found) => {
-        if (!cancelled) setComics(found.manifests);
-      })
-      .catch(() => {
-        // Only the offered number depends on this. It is checked again before anything is saved.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [profileId]);
-
-  const freeChapter = nextChapterNumber(
-    comics.get(folderFor(comics, title, method === 'processed' ? processed?.slug : ''))?.chapters ?? []
-  );
-  const chapter = typedChapter ?? String(freeChapter);
-  const form = `${method}|${title}|${chapter}|${processed?.slug ?? ''}|${mokuro?.fileName ?? ''}`;
-
-  const showQuota = (quota: CloudQuotaStatus) =>
-    setRemaining(quota.isUnlimitedAdmin ? Infinity : quota.totalRemaining);
-
-  useEffect(() => {
-    if (!isSignedIn) {
-      setRemaining(null);
-      return;
-    }
-    let cancelled = false;
+    if (!isSignedIn) return;
+    const controller = new AbortController();
     void (async () => {
-      const res = await fetch(resolveApiUrl('/api/upload/quota'), { headers: await getFirebaseAuthHeaders() });
-      if (!res.ok) return;
-      const { quota } = (await res.json()) as { quota?: CloudQuotaStatus };
-      if (cancelled) return;
-      if (quota) showQuota(quota);
-    })().catch(() => {
-      // The server checks the allowance again when the comic is sent.
-    });
-    return () => {
-      cancelled = true;
-    };
+      const response = await fetch(resolveApiUrl('/api/upload/quota'), {
+        headers: await getFirebaseAuthHeaders(),
+        signal: controller.signal,
+      });
+      if (!response.ok) return;
+      const { quota } = (await response.json()) as { quota?: CloudQuotaStatus };
+      if (quota && !controller.signal.aborted) setRemaining(quota.isUnlimitedAdmin ? Infinity : quota.totalRemaining);
+    })().catch(() => {});
+    return () => controller.abort();
   }, [isSignedIn]);
 
-  const loadMokuro = (entries: ComicFileEntry[], jsonText: string, fileName: string) => {
-    const imagePaths = entries.filter((entry) => isPageImage(entry.path)).map((entry) => entry.path);
-    const parsed = readMokuroJson(jsonText, imagePaths);
-    const data = JSON.parse(jsonText) as unknown;
-    setMokuro({ data, entries, preview: parsed.preview, fileName, volume: parsed.meta.volume });
-    setTitle(parsed.meta.title || parsed.meta.volume || fileName.replace(/\.mokuro$/i, ''));
-  };
-
-  const pickProcessed = async (file: File, mokuroFile?: File) => {
-    setProcessed(null);
-    setMokuro(null);
-    setFiles([]);
-    setBusy(true);
-    try {
-      const entries = await unzipComic(file);
-      const embeddedMokuro = entries.find((entry) => /\.mokuro$/i.test(entry.path));
-      const hasProcessedData = entries.some(({ path }) => /(?:^|\/)(?:manifest|data)\.json$/i.test(path));
-      if (mokuroFile || (embeddedMokuro && !hasProcessedData)) {
-        setMethod('mokuro');
-        loadMokuro(
-          entries,
-          mokuroFile ? await mokuroFile.text() : new TextDecoder().decode(embeddedMokuro!.bytes),
-          mokuroFile?.name ?? embeddedMokuro!.path
-        );
-        return;
-      }
-      const comic = /\.epub$/i.test(file.name) || entries.some(({ path }) => /^META-INF\/container\.xml$/i.test(path))
-        ? readEpubComic(entries, file.name.replace(/\.epub$/i, '').replace(/[-_]+/g, ' '))
-        : /\.cbz$/i.test(file.name)
-          ? readCbzComic(entries, file.name.replace(/\.cbz$/i, '').replace(/[-_]+/g, ' '))
-          : hasProcessedData
-            ? readProcessedComic(entries)
-            : readImageZipComic(entries, file.name.replace(/\.zip$/i, '').replace(/[-_]+/g, ' '));
-      setProcessed(comic);
-      if (autoTitleRef.current) setTitle(comic.title);
-      if (autoAuthorRef.current) setAuthor(comic.author);
-    } catch (err) {
-      setProcessed(null);
-      setTitle('');
-      setAuthor('');
-      autoTitleRef.current = true;
-      autoAuthorRef.current = true;
-      setError(err instanceof Error ? err.message : t('The comic file could not be opened.'));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  /** Reads a .mokuro file with its page images, or one ZIP or CBZ that holds both, and previews the mapping. */
-  const pickMokuro = async (picked: File[]) => {
-    setMokuro(null);
-    setBusy(true);
+  function addPicked(files: File[]) {
     setError(null);
-    try {
-      const archives = picked.filter((f) => /\.(zip|cbz)$/i.test(f.name));
-      let entries: ComicFileEntry[];
-      let jsonText: string;
-      let fileName: string;
-      if (archives.length > 0) {
-        if (picked.length > 1) {
-          setError(t('Pick one ZIP or CBZ, or one .mokuro file with its page images.'));
-          return;
-        }
-        const unzipped = await unzipComic(archives[0]);
-        const mokuroEntry = unzipped.find((entry) => /\.mokuro$/i.test(entry.path));
-        if (!mokuroEntry) {
-          setError(t('This archive has no .mokuro file inside.'));
-          return;
-        }
-        entries = unzipped;
-        jsonText = new TextDecoder().decode(mokuroEntry.bytes);
-        fileName = mokuroEntry.path;
-      } else {
-        const mokuroFiles = picked.filter((f) => /\.mokuro$/i.test(f.name));
-        const imageFiles = picked.filter((f) => isPageImage(f.name));
-        if (mokuroFiles.length !== 1) {
-          setError(t('Pick one .mokuro file with its page images.'));
-          return;
-        }
-        if (mokuroFiles.length + imageFiles.length !== picked.length) {
-          setError(t('Pick one .mokuro file with PNG, JPG or WebP page images, or one ZIP or CBZ.'));
-          return;
-        }
-        entries = await Promise.all(
-          imageFiles.map(async (file) => ({
-            path: file.name,
-            bytes: new Uint8Array(await file.arrayBuffer()) as Uint8Array<ArrayBuffer>,
-          }))
-        );
-        jsonText = await mokuroFiles[0].text();
-        fileName = mokuroFiles[0].name;
-      }
-      loadMokuro(entries, jsonText, fileName);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('The comic file could not be opened.'));
-    } finally {
-      setBusy(false);
+    if (!relink) {
+      queue.add(files);
+      return;
     }
-  };
+    const pages = files.filter((file) => isPageImage(file.name));
+    if (pages.length !== files.length || !pages.length) {
+      setRelinkFiles([]);
+      setError(t('Choose PNG, JPG or WebP page images.'));
+      return;
+    }
+    setRelinkFiles(sortPages(pages));
+  }
 
-  const pickFiles = (list: FileList | File[] | null, reading = method) => {
-    setError(null);
-    if (!list || list.length === 0) return;
-    if (relink) {
-      const picked = Array.from(list);
-      const blocked = picked.some((file) => /\.(pdf|zip|cbz|epub|mokuro)$/i.test(file.name));
-      const images = picked.filter((file) => isPageImage(file.name));
-      if (blocked || images.length === 0) {
-        setFiles([]);
-        setError(t('Pick one PDF, or one or more PNG, JPG or WebP page images.'));
-        return;
-      }
-      setPdfNote(false);
-      setFiles(sortPages(images));
-      return;
-    }
-    if (reading === 'mokuro') {
-      void pickMokuro(Array.from(list));
-      return;
-    }
-    const picked = Array.from(list);
-    const archives = picked.filter((file) => /\.(zip|cbz|epub)$/i.test(file.name));
-    const mokuroFiles = picked.filter((file) => /\.mokuro$/i.test(file.name));
-    const archive = archives[0];
-    const mokuro = mokuroFiles[0];
-    if (mokuroFiles.length > 0 && archives.length === 0) {
-      void pickMokuro(picked);
-      return;
-    }
-    if (archive || mokuro) {
-      if (archives.length > 1 || mokuroFiles.length > 1 || !archive || picked.length !== archives.length + mokuroFiles.length) {
-        setFiles([]);
-        setProcessed(null);
-        setTitle('');
-        setAuthor('');
-        setError(t('Choose one EPUB, ZIP, or CBZ file, optionally with its matching Mokuro file.'));
-        return;
-      }
-      setMethod('processed');
-      void pickProcessed(archive, mokuro);
-      return;
-    }
-    const readingMethod = reading === 'processed' ? 'plain' : reading;
-    const pdfs = picked.filter((f) => /\.pdf$/i.test(f.name));
-    const images = picked.filter((f) => isPageImage(f.name));
-    if (pdfs.length > 0 ? pdfs.length > 1 || images.length > 0 : images.length === 0) {
-      setError(t('Pick one PDF, or one or more PNG, JPG or WebP page images.'));
-      return;
-    }
-    // Only AI reading can open a PDF. Nothing is sent before the reader presses Add comic.
-    setPdfNote(readingMethod === 'plain' && pdfs.length > 0);
-    if (pdfs.length > 0) setMethod('ai');
-    else if (reading === 'processed') setMethod('plain');
-    const selected = pdfs.length > 0 ? pdfs : sortPages(images);
-    const replacingPdf = files.some((file) => /\.pdf$/i.test(file.name));
-    if (pdfs.length === 0 && replacingPdf) setMethod('plain');
-    setFiles(selected);
-    if (selected.length > 0) {
-      const suggestion = suggestComicMetadata(selected[0].name);
-      if (autoTitleRef.current) setTitle(suggestion.title);
-      if (autoAuthorRef.current && suggestion.author) setAuthor(suggestion.author);
-    }
-  };
-
+  const drop = useImportDrop(addPicked, committing);
   const episode = tonariEpisode(link);
-  const openLink = async (event: React.FormEvent) => {
+
+  async function openLink(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !link.trim()) return;
-    if (episode) {
-      if (!isSignedIn) return onSignIn();
-      setBusy(true);
-      setError(null);
-      try {
-        await onReadFromLink(episode, '');
-      } catch (err) {
-        setError(err instanceof Error ? err.message : t('This link could not be opened.'));
-      } finally {
-        setBusy(false);
-      }
-      return;
-    }
-    setError(null);
+    if (committing || !link.trim()) return;
+    if (episode && !isSignedIn) return onSignIn();
     setBusy(true);
-    setDownloading(true);
+    setError(null);
     const details = event.currentTarget.closest('details');
     try {
-      const file = await downloadComic(link);
-      setFiles([]);
-      setProcessed(null);
-      setMokuro(null);
-      setConflict(null);
-      setPdfNote(false);
-      setLink('');
-      if (details) details.open = false;
-      if (method === 'processed') {
-        setTitle('');
-        setAuthor('');
-      }
-      if (file.type === 'application/zip' || /\.(zip|cbz|epub)$/i.test(file.name)) {
-        setMethod('processed');
-        await pickProcessed(file);
+      if (episode) {
+        await onReadFromLink(episode, '');
       } else {
-        const reading = method === 'processed' ? 'plain' : method;
-        setMethod(reading);
-        pickFiles([file], reading);
+        const file = await downloadComic(link);
+        setLink('');
+        if (details) details.open = false;
+        drop.choose([file]);
       }
-    } catch (err) {
-      setError(err instanceof RangeError
+    } catch (error) {
+      setError(error instanceof RangeError
         ? t('This comic file is too large. Split it into files with fewer chapters.')
+        : episode ? t('This link could not be opened.')
         : t('Cannot open this link. Check that it goes straight to a file and the host allows downloads from other apps.'));
     } finally {
-      setDownloading(false);
       setBusy(false);
     }
-  };
+  }
 
   /** Asks the server to read the pages, unless it did so before and only saving them failed. */
-  const readWithAi = async (meta: ComicMeta, id: string) => {
+  const readWithAi = async (meta: ComicMeta, id: string, files: File[]) => {
     const made = loadUnsavedConversions(profileId).find((c) => c.id === id);
     if (made) return made;
     const total = files.reduce((sum, f) => sum + f.size, 0);
@@ -387,7 +137,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
       throw new Error(t('AI reading takes up to {count} pages at a time.', { count: MAX_CLOUD_UPLOAD_PAGES }));
     }
     if (total > MAX_TOTAL_BYTES) {
-      throw new Error('AI reading takes up to 30 MB at a time. Add fewer pages.');
+      throw new Error(t('AI reading takes up to 30 MB at a time. Add fewer pages.'));
     }
     const form = new FormData();
     // Kept apart from website uploads with the same title, because this copy is deleted below.
@@ -411,8 +161,8 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     if (!res.ok || !payload.chapters?.[0]) {
       throw new Error(
         res.status === 402
-          ? 'You have no AI conversions left. You can still add page images without AI.'
-          : payload.error || 'The comic could not be converted.'
+          ? t('You have no AI conversions left. You can still add page images without AI.')
+          : payload.error || t('The comic could not be converted.')
       );
     }
     const conversion = { id, chapter: payload.chapters[0], manifestUrl: payload.manifestUrl ?? '' };
@@ -420,9 +170,9 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     return conversion;
   };
 
-  const convert = async (meta: ComicMeta): Promise<SavedComic> => {
+  const convert = async (meta: ComicMeta, files: File[]): Promise<SavedComic> => {
     const id = conversionId(files);
-    const { chapter: read, manifestUrl } = await readWithAi(meta, id);
+    const { chapter: read, manifestUrl } = await readWithAi(meta, id, files);
     let saved: SavedComic;
     try {
       const name = `Chapter ${meta.chapterNumber}`;
@@ -438,10 +188,10 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
       console.error('The converted comic was not saved:', err);
       if (err instanceof PagesGoneError) {
         forgetUnsavedConversion(profileId, id);
-        throw new Error('The finished pages are no longer on the server. Add the comic again to read them again.');
+        throw new Error(t('The finished pages are no longer on the server. Add the comic again to read them again.'));
       }
       throw new Error(
-        'AI has read the pages, but they could not be saved on this phone. Check your connection and free space, then try again with the same files. It will not use another conversion.'
+        t('AI has read the pages, but they could not be saved on this phone. Check your connection and free space, then try again with the same files. It will not use another conversion.')
       );
     }
     forgetUnsavedConversion(profileId, id);
@@ -452,345 +202,136 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     return saved;
   };
 
-  const add = async (choice: { replace?: boolean; chapterNumber?: number } = {}) => {
-    setError(null);
-    setConflict(null);
-    const cleanTitle = title.trim().slice(0, 160);
-    const chapterNumber = choice.chapterNumber ?? Number(chapter);
-    if (method === 'mokuro' && !mokuro) return setError(t('Choose the comic file first.'));
-    if (method === 'mokuro' && !mokuro!.preview.importable) {
-      return setError(t('Fix the missing or duplicate pages before adding this comic.'));
-    }
-    if (method === 'processed' ? !processed : method === 'mokuro' ? false : files.length === 0) {
-      return setError(method === 'processed' ? t('Choose the comic file first.') : t('Choose the pages first.'));
-    }
-    if (!cleanTitle) return setError(t('Enter a title.'));
-    if (method !== 'processed' && (!Number.isInteger(chapterNumber) || chapterNumber < 1 || chapterNumber > 9999)) {
-      return setError(t('Enter a chapter number from 1 to 9999.'));
-    }
-    setBusy(true);
-    try {
-      const { manifests } = await findDeviceComics(profileId);
-      setComics(manifests);
-      const meta: ComicMeta = {
-        slug: folderFor(manifests, cleanTitle, method === 'processed' ? processed?.slug : ''),
-        title: cleanTitle,
-        author: author.trim().slice(0, 160),
-        chapterNumber,
-        sourceUrl: method === 'processed' ? processed?.sourceUrl : undefined,
-      };
-      const adding = method === 'processed' ? processed!.chapters.map((c) => c.chapter_id) : [chapterIdFor(chapterNumber)];
-      const taken = (manifests.get(meta.slug)?.chapters ?? []).filter((c) => adding.includes(c.chapter_id));
-      if (taken.length > 0 && !choice.replace) {
-        setConflict({ form, chapters: taken.map((c) => c.chapter_number) });
+  function save(ids: number[]) {
+    const open = queue.items.length === 1;
+    queue.save(ids, async (item, { signal, progress }) => {
+      const currentLibrary = [...occupied.current, ...justSaved.current.filter((comic) =>
+        !occupied.current.some((entry) => entry.series_slug === comic.series_slug))];
+      signal.throwIfAborted();
+      if (await applyDuplicateChoice(item, currentLibrary, onUpdateIdentification)) {
+        if (open) onClose();
         return;
       }
-      await onSaved(
-        method === 'processed' && processed
-          ? await saveProcessedComic(profileId, meta, processed)
-          : method === 'mokuro' && mokuro
-          ? await saveProcessedComic(
-              profileId,
-              meta,
-              mokuroToProcessedComic(mokuro.data, mokuro.entries, {
-                chapterNumber,
-                chapterId: chapterIdFor(chapterNumber),
-                chapterTitle: mokuro.volume || `Chapter ${chapterNumber}`,
-                title: cleanTitle,
-                slug: meta.slug,
-                author: meta.author,
-              }).comic
-            )
-          : method === 'ai'
-          ? await convert(meta)
-          : await savePlainComic(profileId, meta, files),
-        !relink && (method !== 'plain' || uploadPlainToAccount)
-      );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('The comic could not be added.'));
+      if (item.ai && (!isSignedIn || noneLeft)) throw new Error(t('You have no AI conversions left. You can still add page images without AI.'));
+      const comic = await saveDeviceImport(profileId, item, {
+        library: currentLibrary, signal, onProgress: progress, convert: item.ai ? convert : undefined,
+      });
+      justSaved.current.push(comic.series);
+      await onSaved(comic, uploadToAccount || !isUnprocessedImport(item) || item.ai, open);
+    });
+  }
+
+  async function saveRelink() {
+    if (!relink || !relinkFiles.length) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const { manifests } = await findDeviceComics(profileId);
+      const meta: ComicMeta = { slug: folderFor(manifests, relink.title), ...relink, author: '' };
+      await onSaved(await savePlainComic(profileId, meta, relinkFiles), false);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : t('The comic could not be added.'));
     } finally {
       setBusy(false);
     }
-  };
+  }
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    void add();
-  };
+  const mayUseAi = Boolean(active && isUnprocessedImport(active));
+  const maySubmit = Boolean(active?.state === 'ready' && !queue.paused && !identifying && !committing &&
+    active.details?.metadata.title?.trim() && !pendingDuplicate(active, libraryEntries) &&
+    (!active.ai || !noneLeft && isSignedIn && aiConsent === active.id));
 
-  const needsSignIn = method === 'ai' && !isSignedIn;
-  const hasOwnKey = useOwnKey('gemini') !== '';
-  const noneLeft =
-    method === 'ai' &&
-    remaining !== null &&
-    remaining <= 0 &&
-    !hasOwnKey &&
-    // Pages that were read but not saved need no other conversion
-    loadUnsavedConversions(profileId).length === 0;
-
-  return (
-    <Sheet bar form label={t('Add a comic')} testId="add-comic" busy={busy} onClose={onClose}>
-      {!relink && <details className="mb-5">
-        <summary className="cursor-pointer text-lg font-bold py-3">
-          <Link aria-hidden="true" className="inline me-2" />
-          {t('Add from a link')}
-        </summary>
-        <form onSubmit={openLink} className="space-y-3">
-          <label className="block space-y-2">
-            <span className="block">{t('Paste a free episode link from {publisher}. Sign in to read it with AI. This uses a conversion.', { publisher: 'Tonari no Young Jump' })}</span>
-            <span className="block">{t('Paste a direct HTTPS link to a PDF, page image, EPUB, ZIP, or CBZ file (up to 30 MB).')}</span>
-            <input
-              type="url"
-              dir="ltr"
-              autoComplete="off"
-              placeholder="https://…"
-              value={link}
-              onChange={(event) => setLink(event.target.value)}
-              disabled={busy}
-              className="w-full min-h-[52px] px-4 rounded-xl border text-base"
-              style={fieldStyle}
-            />
-          </label>
-          <button disabled={busy || !link.trim()} className="button button-main w-full min-h-[52px]">
-            {episode && !isSignedIn ? t('Sign in with Google')
-              : downloading ? t('Downloading…') : busy ? t('Opening link...') : t('Read this link')}
-          </button>
-        </form>
-      </details>}
-      <form onSubmit={submit} className="space-y-5">
-        {relink && (
-          <p role="status" className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
-            {t('Choose the missing chapter pages again in the same order as before. They will be saved on this device.')}
-          </p>
-        )}
-        {isSignedIn && method === 'plain' && !relink && (
-          <label className="flex items-start gap-3 text-sm">
-            <input
-              type="checkbox"
-              checked={uploadPlainToAccount}
-              onChange={(event) => setUploadPlainToAccount(event.target.checked)}
-              className="mt-1 w-5 h-5 shrink-0"
-            />
-            <span>{t('Save a copy to my account so this comic is available on my other devices.')}</span>
-          </label>
-        )}
-        {!relink && files.length > 0 && method !== 'processed' && method !== 'mokuro' && !/\.pdf$/i.test(files[0].name) && <fieldset className="space-y-2.5" disabled={busy}>
-          <legend className="text-base font-bold">{t('How do you want to read it?')}</legend>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              aria-pressed={method === 'plain'}
-              onClick={() => { setMethod('plain'); setPdfNote(false); }}
-              className="min-h-[52px] rounded-xl border-2 px-3 text-sm font-bold"
-              style={{ borderColor: method === 'plain' ? 'var(--reader-accent)' : 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
-            >
-              {t('Show the pages')}<span className="block font-normal">{t('Free and offline.')}</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={method === 'ai'}
-              onClick={() => { setMethod('ai'); setPdfNote(false); }}
-              className="min-h-[52px] rounded-xl border-2 px-3 text-sm font-bold"
-              style={{ borderColor: method === 'ai' ? 'var(--reader-accent)' : 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
-            >
-              {t('Read with AI')}
-            </button>
-          </div>
-          {method === 'ai' && <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
-            {t('Finds the words and translates them into this language: {language}. The pages go to KanaPanel and Google Gemini.', { language: menuLanguageName(readerLanguage) })}
-          </p>}
-          {method === 'ai' && !hasOwnKey && remaining !== null && Number.isFinite(remaining) && (
-            <p role="status" className="text-base font-bold">{t('AI conversions left: {remaining}', { remaining })}
-            </p>
-          )}
-        </fieldset>}
-
-        {needsSignIn ? (
-          <button
-            type="button"
-            onClick={onSignIn}
-            className="button button-main w-full min-h-[52px]"
-          >
-            <LogIn aria-hidden="true" />
-            {t('Sign in with Google')}
-          </button>
-        ) : (
-          <>
-            <input
-              ref={inputRef}
-              type="file"
-              multiple
-              // Listing PDF opens the file browser on Android. An image-only list opens the photo picker,
-              // which hides downloads and replaces the file names that set the page order.
-              accept={
-                '.pdf,.png,.jpg,.jpeg,.webp,.epub,.zip,.cbz,.mokuro,application/pdf,image/png,image/jpeg,image/webp,application/epub+zip,application/zip,application/x-zip-compressed,application/octet-stream'
-              }
-              onChange={(e) => {
-                pickFiles(e.target.files);
-                e.target.value = ''; // Lets the same file be chosen again after an error.
-              }}
-              className="hidden"
-              aria-label={method === 'mokuro' ? t('Mokuro file and page images') : t('Choose comic files')}
-            />
-            <button
-              ref={files.length || processed || mokuro ? showMessage : undefined}
-              type="button"
-              disabled={busy}
-              onClick={() => inputRef.current?.click()}
-              className="w-full min-h-[52px] px-4 rounded-xl border-2 border-dashed font-bold text-base inline-flex items-center justify-center gap-2 disabled:opacity-50"
-              style={fieldStyle}
-            >
-              <ImagePlus className="w-5 h-5" aria-hidden="true" />
-              {method === 'mokuro'
-                ? mokuro
-                  ? plural(mokuro.preview.pages.length, '{count} Mokuro page found', '{count} Mokuro pages found')
-                  : t('Choose a .mokuro file, a ZIP or CBZ, or its page images')
-                : method === 'processed' && processed
-                ? plural(processed.chapters.length, '{count} chapter found', '{count} chapters found')
-                : method !== 'processed' && files.length > 0
-                  ? plural(files.length, '{count} file chosen', '{count} files chosen')
-                  : t('Choose comic files')}
-            </button>
-            {pdfNote && (
-              <div ref={showMessage} role="status" className="space-y-1 text-base">
-                <p className="font-bold">{t('A PDF needs AI, so “Read with AI” is now chosen.')}</p>
-                <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
-                  {t('Finds the words and translates them into this language: {language}. The pages go to KanaPanel and Google Gemini.', { language: menuLanguageName(readerLanguage) })}
-                </p>
-              </div>
-            )}
-            {method === 'mokuro' && mokuro && (
-              <div ref={showMessage} data-testid="mokuro-preview" className="rounded-xl border p-3 space-y-2 text-sm" style={fieldStyle}>
-                <p className="font-bold">
-                  {plural(mokuro.preview.matched, '{count} page image matched', '{count} page images matched')}
-                </p>
-                <ul className="space-y-1" aria-label={t('Page mapping')}>
-                  {mokuro.preview.pages.map((page) => (
-                    <li key={`${page.index}:${page.imgPath}`}>
-                      {t('Page {pageNumber}', { pageNumber: page.index })}: {page.imgPath} → {page.image ?? t('missing')} ({pageStatus(page.status)})
-                    </li>
-                  ))}
-                </ul>
-                {mokuro.preview.missing.length > 0 && (
-                  <p role="alert" className="font-bold">
-                    {t('Missing pages')}: {mokuro.preview.missing.join(', ')}
-                  </p>
-                )}
-                {mokuro.preview.duplicate.length > 0 && (
-                  <p role="alert" className="font-bold">
-                    {t('Duplicate pages')}: {mokuro.preview.duplicate.join(', ')}
-                  </p>
-                )}
-                {mokuro.preview.mismatched.length > 0 && (
-                  <p>
-                    {t('Mismatched pages')}: {mokuro.preview.mismatched.join(', ')}
-                  </p>
-                )}
-                {!mokuro.preview.importable && (
-                  <p role="alert" className="font-bold">{t('Fix the missing or duplicate pages before adding this comic.')}</p>
-                )}
-              </div>
-            )}
-
-            <label className="block space-y-1.5">
-              <span className="text-base font-bold">{t('Title')}</span>
-              <input
-                value={title}
-                readOnly={Boolean(relink)}
-                onChange={(e) => {
-                  autoTitleRef.current = false;
-                  setTitle(e.target.value);
-                }}
-                disabled={busy}
-                className="w-full min-h-[52px] px-4 rounded-xl border text-base"
-                style={fieldStyle}
-              />
-            </label>
-            <div className={method === 'processed' ? '' : 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,14ch),1fr))] gap-3'}>
-              <label className="block space-y-1.5">
-                <span className="text-base font-bold">{t('Author (optional)')}</span>
-                <input
-                  value={author}
-                  onChange={(e) => {
-                    autoAuthorRef.current = false;
-                    setAuthor(e.target.value);
-                  }}
-                  disabled={busy}
-                  className="w-full min-h-[52px] px-4 rounded-xl border text-base"
-                  style={fieldStyle}
-                />
+  return <Sheet bar form label={t('Add a comic')} testId="add-comic" busy={committing} onClose={onClose}>
+    <div className="space-y-4">
+      {relink && <p role="status">{t('Choose the missing chapter pages again in the same order as before. They will be saved on this device.')}</p>}
+      <div {...drop.dropProps} className="rounded-xl border-2 border-dashed p-4 space-y-3"
+        style={{ borderColor: drop.dragging ? 'var(--reader-accent)' : 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}>
+        {!relink && <p className="text-sm">{t('Drop files here, or choose comic files.')}</p>}
+        <input ref={inputRef} type="file" multiple accept={relink ? '.png,.jpg,.jpeg,.webp' : COMIC_FILE_ACCEPT}
+          onChange={(event) => {
+            if (event.target.files?.length) drop.choose(Array.from(event.target.files));
+            event.target.value = '';
+          }}
+          className="hidden" aria-label={t('Choose comic files')} />
+        <button type="button" disabled={committing} className="button button-main w-full min-h-[52px]"
+          onClick={() => inputRef.current?.click()}>
+          <ImagePlus aria-hidden="true" />
+          {t('Choose comic files')}
+        </button>
+        {!relink && <>
+          <FolderImport disabled={committing} onFiles={drop.choose} />
+          <details>
+            <summary className="cursor-pointer font-bold min-h-[44px]">
+              <Link aria-hidden="true" className="inline me-2" />{t('Add from a link')}
+            </summary>
+            <form onSubmit={openLink} className="space-y-3">
+              <p className="text-sm">{t('Paste a free episode link from {publisher}. Sign in to read it with AI. This uses a conversion.', { publisher: 'Tonari no Young Jump' })}</p>
+              <label className="block space-y-2">
+                <span className="block">{t('Paste a direct HTTPS link to a PDF, page image, EPUB, ZIP, or CBZ file (up to 30 MB).')}</span>
+                <input type="url" dir="ltr" autoComplete="off" placeholder="https://…" value={link}
+                  onChange={(event) => setLink(event.target.value)} disabled={committing}
+                  className="w-full min-h-[52px] px-4 rounded-xl border text-base" style={fieldStyle} />
               </label>
-              {method !== 'processed' && (
-                <label className="block space-y-1.5">
-                  <span className="text-base font-bold">{t('Chapter')}</span>
-                  <input
-                    value={chapter}
-                    readOnly={Boolean(relink)}
-                    onChange={(e) => setChapter(e.target.value)}
-                    inputMode="numeric"
-                    disabled={busy}
-                    className="w-full min-h-[52px] px-4 rounded-xl border text-base"
-                    style={fieldStyle}
-                  />
-                </label>
-              )}
-            </div>
-            <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
-              {t('Only add comics you own or have permission to use.')}
-            </p>
-            <button
-              type="submit"
-              disabled={busy || noneLeft || (method === 'mokuro' && !mokuro?.preview.importable)}
-              className="button button-main w-full min-h-[52px]"
-            >
-              {downloading ? t('Downloading…') : busy ? (method === 'ai' ? t('Reading the pages. This can take a minute...') : t('Saving...')) : t('Add comic')}
-            </button>
-          </>
-        )}
-
-        {noneLeft && (
-          <div role="status" data-testid="none-left" className="space-y-3 text-base font-bold">
-            <p>
-              {t('You have used your free AI conversions. We are not trying to make money, but we pay for the AI and the server each time a comic is converted. You can still add page images without AI.')}
-            </p>
-            {MAY_NAME_WEBSITE && (
-              <p>{t('You can buy more on our website, {website}, and use them here with the same account.', { website: 'kanapanel.com' })}</p>
-            )}
-          </div>
-        )}
-        {conflict?.form === form && !busy && (
-          <div ref={showMessage} role="alert" className="space-y-3 text-base font-bold">
-            <p>
-              {conflict.chapters.length === 1
-                ? t('This comic already has chapter {chapterNumber}.', { chapterNumber: conflict.chapters[0] })
-                : t('This comic already has some of these chapters: {count}', { count: conflict.chapters.length })}
-            </p>
-            {method !== 'processed' && !relink && (
-              <button
-                type="button"
-                onClick={() => void add({ chapterNumber: freeChapter })}
-                className="w-full min-h-[52px] px-4 rounded-xl border-2"
-                style={fieldStyle}
-              >
-                {t('Add as chapter {chapterNumber}', { chapterNumber: freeChapter })}
+              <button disabled={committing || !link.trim()} className="button button-main w-full min-h-[52px]">
+                {episode && !isSignedIn ? t('Sign in with Google') : busy ? t('Opening link...') : t('Read this link')}
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => void add({ replace: true })}
-              className="w-full min-h-[52px] px-4 rounded-xl border-2"
-              style={fieldStyle}
-            >
-              {conflict.chapters.length === 1 ? t('Replace chapter {chapterNumber}', { chapterNumber: conflict.chapters[0] }) : t('Replace these chapters')}
-            </button>
-          </div>
+            </form>
+          </details>
+        </>}
+      </div>
+
+      {relink ? <button type="button" disabled={busy || !relinkFiles.length} className="button button-main w-full"
+        onClick={() => void saveRelink()}>{t('Add comic')}</button> : <>
+        <ImportQueueList queue={queue} library={libraryEntries} onSave={save}
+          canSave={!busy && (!queue.items.some((item) => item.selected && item.ai) || isSignedIn && !noneLeft)} />
+        {active && active.chapterCount !== undefined && active.state === 'ready' && <p role="status">
+          {plural(active.chapterCount, '{count} chapter found', '{count} chapters found')}
+        </p>}
+        {active && <ImportPreview key={active.id} item={active} library={libraryEntries} disabled={committing}
+          onChange={(change) => queue.patch(active.id, change)} onSkip={() => queue.skip(active.id)}
+          onPrepareCover={(page) => importCoverPage(active, page)} />}
+        {active?.state === 'ready' && mayUseAi && <fieldset disabled={committing} className="space-y-2">
+          <legend className="font-bold">{t('How do you want to read it?')}</legend>
+          <label className="flex gap-2 min-h-[44px] items-center">
+            <input type="radio" name="import-reading-method" className="h-5 w-5 shrink-0" checked={!active.ai}
+              onChange={() => { queue.patch(active.id, { ai: false }); setAiConsent(null); }} />
+            {t('Show the pages')} · {t('Free and offline.')}
+          </label>
+          <label className="flex gap-2 min-h-[44px] items-center">
+            <input type="radio" name="import-reading-method" className="h-5 w-5 shrink-0" checked={active.ai}
+              onChange={() => { queue.patch(active.id, { ai: true }); setAiConsent(null); }} />
+            {t('Read with AI')}
+          </label>
+          {active.ai && <>
+            <p>{t('Finds the words and translates them into this language: {language}. The pages go to KanaPanel and Google Gemini.', { language: menuLanguageName(readerLanguage) })}</p>
+            {isSignedIn && !noneLeft && <label className="flex gap-2 min-h-[44px] items-center">
+              <input type="checkbox" className="h-5 w-5 shrink-0" checked={aiConsent === active.id}
+                onChange={(event) => setAiConsent(event.target.checked ? active.id : null)} />
+              {hasOwnKey ? t('Convert with my key') : t('Convert (uses 1 conversion)')}
+            </label>}
+            {!isSignedIn && <button type="button" className="button" onClick={onSignIn}>
+              <LogIn aria-hidden="true" />{t('Sign in with Google')}
+            </button>}
+            {!hasOwnKey && remaining !== null && Number.isFinite(remaining) &&
+              <p role="status" className="font-bold">{t('AI conversions left: {remaining}', { remaining })}</p>}
+            {noneLeft && <p role="status" data-testid="none-left" className="space-y-2 font-bold">
+              <span className="block">{t('You have used your free AI conversions. We are not trying to make money, but we pay for the AI and the server each time a comic is converted. You can still add page images without AI.')}</span>
+              {MAY_NAME_WEBSITE && <span className="block">{t('You can buy more on our website, {website}, and use them here with the same account.', { website: 'kanapanel.com' })}</span>}
+            </p>}
+          </>}
+        </fieldset>}
+        {isSignedIn && (queue.items.length > 1 || active?.state === 'ready' && mayUseAi && !active.ai) && (
+          <label className="flex gap-3 items-start">
+            <input type="checkbox" className="h-5 w-5 mt-1 shrink-0" checked={uploadToAccount}
+              onChange={(event) => setUploadToAccount(event.target.checked)} disabled={committing} />
+            {t('Save a copy to my account so this comic is available on my other devices.')}
+          </label>
         )}
-        {error && (
-          <p key={error} ref={showMessage} role="alert" className="text-base font-bold">
-            {t(error)}
-          </p>
-        )}
-      </form>
-    </Sheet>
-  );
-};
+        {active?.state === 'ready' && <p className="text-sm">{t('Only add comics you own or have permission to use.')}</p>}
+        {active?.state === 'ready' && <button type="button" className="button button-main w-full" disabled={!maySubmit}
+          onClick={() => save([active.id])}>{t('Add comic')}</button>}
+      </>}
+      {(error || drop.dropError) && <p ref={showMessage} role="alert" className="font-bold">{t(error || drop.dropError)}</p>}
+    </div>
+  </Sheet>;
+}

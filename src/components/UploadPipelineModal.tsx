@@ -1,22 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  BookOpen,
-  FolderUp,
-  Globe,
-  Infinity as InfinityIcon,
-  LogIn,
-  Terminal,
-  Upload,
-} from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { BookOpen, Globe, LogIn, Terminal, Upload } from 'lucide-react';
 import type {
-  ChapterData,
-  CloudQuotaStatus,
-  CreditPackInfo,
-  MonthlyPlanInfo,
-  SeriesEntry,
-  SeriesManifest,
+  ChapterData, CloudQuotaStatus, CreditPackInfo, MonthlyPlanInfo, SeriesEntry, SeriesManifest,
 } from '../types/reader';
-import { comicSlug } from '../native/comicImport';
 import { resolveApiUrl } from '../utils/profileStorage';
 import { MonthlyPlan } from './MonthlyPlan';
 import { getFirebaseAuthHeaders } from '../firebase';
@@ -25,13 +11,19 @@ import { useOwnKey } from '../utils/ownKeys';
 import { OwnKey } from './OwnKey';
 import { ConversionProgressBar } from './ConversionProgressBar';
 import { Sheet } from './Sheet';
-import { unzipComic, readProcessedComic, readMokuroComic, readCbzComic, readImageZipComic, readEpubComic, type ProcessedComic } from '../utils/processedComic';
+import type { ProcessedComic } from '../utils/processedComic';
 import { mainLanguage } from '../utils/comicLine';
 import { UNKNOWN_LANGUAGE } from '../utils/languages';
-import { MAX_CLOUD_UPLOAD_PAGES, MAX_PDF_BYTES, sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
-import { suggestComicMetadata } from '../utils/uploadSuggestions';
-import { msg, t } from '../i18n/messages';
+import { msg, plural, t } from '../i18n/messages';
 import { downloadComic } from '../native/downloadComic';
+import { FolderImport, ImportPreview, ImportQueueList, pendingDuplicate, useImportDrop } from './ImportReview';
+import { useImportQueue, type ImportItem } from './useImportQueue';
+import { COMIC_FILE_ACCEPT, freeImportSlug, importChapterNumber, importLibraryEntries } from '../utils/importQueue';
+import { importCoverPage, importPageFiles, isUnprocessedImport, prepareComicImport } from '../utils/prepareComicImport';
+import { applyDuplicateChoice, importBaseSlug, renumberImportedComic, requireImportDetails, saveDeviceImport } from '../native/saveComicImport';
+import type { StoredComicIdentification } from '../utils/identification';
+import type { SavedComic } from '../native/comicStore';
+import { menuLanguageName } from '../i18n/languageNames';
 
 export interface UploadedPipelineResult {
   series: SeriesEntry;
@@ -53,76 +45,50 @@ const DEFAULT_CREDIT_PACKS: CreditPackInfo[] = [
 interface UploadPipelineModalProps {
   initialMode?: UploadMode;
   isSignedIn: boolean;
-  /** Slugs of the comics that the reader already has. */
   ownSlugs: string[];
-  /** What the lines are translated into. */
+  profileId: string;
+  library?: readonly SeriesEntry[];
   readerLanguage: string;
   onSignIn?: () => void;
   onOpenPipelineGuide?: () => void;
-  onUploadComplete: (result: UploadedPipelineResult) => Promise<void> | void;
+  onUploadComplete: (result: UploadedPipelineResult, open?: boolean) => Promise<void> | void;
+  onDeviceSaved: (comic: SavedComic, uploadToAccount?: boolean, open?: boolean) => Promise<void>;
+  onUpdateIdentification?: (slug: string, details: StoredComicIdentification) => Promise<void>;
   onClose: () => void;
 }
 
-/** The form is taller than a phone screen, so bring a new error to the reader. */
-const showError = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'center' });
-
-/** Convert normalized page data back to the processed upload contract; this path never invokes AI. */
-function filesForProcessedComic(comic: ProcessedComic): Array<{ file: File; path: string }> {
-  const files: Array<{ file: File; path: string }> = [];
+function appendProcessed(form: FormData, comic: ProcessedComic) {
+  const paths: string[] = [];
+  // The cloud importer accepts ASCII names. Preserve source page order and map
+  // every panel to a unique path inside its own chapter.
   for (const chapter of comic.chapters) {
-    const path = `${chapter.chapter_id}/data.json`;
-    files.push({ file: new File([JSON.stringify(chapter)], 'data.json', { type: 'application/json' }), path });
+    const mapped = new Map<string, string>();
+    const chapterPath = /^chapter_\d/.test(chapter.chapter_id) ? chapter.chapter_id : `chapter_${String(chapter.chapter_number).padStart(4, '0')}`;
+    const panels = chapter.panels.map((panel) => {
+      const reused = mapped.get(panel.image_url);
+      if (reused) return { ...panel, image_url: reused };
+      const bytes = comic.images.get(panel.image_url);
+      if (!bytes) throw new Error(t('A page image was not saved on this device.'));
+      const ext = /\.(png|jpe?g|webp)$/i.exec(panel.image_url)?.[0].toLowerCase() ?? '.jpg';
+      const name = `page_${String(mapped.size + 1).padStart(4, '0')}${ext}`;
+      const path = `${chapterPath}/${name}`;
+      mapped.set(panel.image_url, path);
+      paths.push(path);
+      form.append('files', new Blob([bytes]), name);
+      return { ...panel, image_url: path };
+    });
+    paths.push(`${chapterPath}/data.json`);
+    form.append('files', new Blob([JSON.stringify({ ...chapter, panels })], { type: 'application/json' }), 'data.json');
   }
-  for (const [path, bytes] of comic.images) {
-    files.push({ file: new File([bytes], path.split('/').pop() || 'page.jpg'), path });
-  }
-  return files;
+  form.append('relativePaths', JSON.stringify(paths));
 }
 
-export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
-  initialMode = 'cloud-pdf',
-  isSignedIn,
-  ownSlugs,
-  readerLanguage,
-  onSignIn,
-  onOpenPipelineGuide,
-  onUploadComplete,
-  onClose,
-}) => {
-  const folderInputRef = useRef<HTMLInputElement | null>(null);
-  const filesInputRef = useRef<HTMLInputElement | null>(null);
-  const autoInputRef = useRef<HTMLInputElement | null>(null);
-  const autoFieldsRef = useRef({ title: true, slug: true, author: true, url: true });
-
-  const [mode, setMode] = useState<UploadMode>(initialMode);
-  const [englishTitle, setEnglishTitle] = useState('');
-  const [japaneseTitle, setJapaneseTitle] = useState('');
-  const [seriesSlug, setSeriesSlug] = useState('');
-  const [originalAuthor, setOriginalAuthor] = useState('');
-  const [sourcePublisher, setSourcePublisher] = useState('');
-  const [startUrl, setStartUrl] = useState('');
-  const [chapterNumber, setChapterNumber] = useState('1');
-  /** The comic and chapter that the reader agreed to add to a comic they already have. */
-  const agreedRef = useRef('');
-  const [chapterTitle, setChapterTitle] = useState('');
-  const [shareToCommunity, setShareToCommunity] = useState(false);
-
-  const [cloudFiles, setCloudFiles] = useState<File[]>([]);
-  const [selectedPageFiles, setSelectedPageFiles] = useState<File[]>([]);
-  const [useAiForPageImages, setUseAiForPageImages] = useState(false);
-  const [pythonFiles, setPythonFiles] = useState<Array<{ file: File; path: string }>>([]);
-  const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-
-  const applyArchiveMetadata = (comic: ProcessedComic, fallbackTitle: string) => {
-    if (autoFieldsRef.current.title) setEnglishTitle(comic.title || fallbackTitle);
-    if (autoFieldsRef.current.slug) setSeriesSlug(comic.slug);
-    if (autoFieldsRef.current.author) setOriginalAuthor(comic.author);
-    if (autoFieldsRef.current.url) setStartUrl(comic.sourceUrl);
-  };
-
-  // Server-authoritative Cloud AI upload quota & top-up packs
+export function UploadPipelineModal({
+  initialMode = 'cloud-pdf', isSignedIn, ownSlugs, library = [], profileId, readerLanguage,
+  onSignIn, onOpenPipelineGuide, onUploadComplete, onDeviceSaved, onUpdateIdentification, onClose,
+}: UploadPipelineModalProps) {
+  const autoInputRef = useRef<HTMLInputElement>(null);
+  const queue = useImportQueue();
   const [quota, setQuota] = useState<CloudQuotaStatus | null>(null);
   const [packs, setPacks] = useState<CreditPackInfo[]>(DEFAULT_CREDIT_PACKS);
   const [stripeEnabled, setStripeEnabled] = useState(false);
@@ -131,11 +97,39 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   const [progress, setProgress] = useState<ConversionProgress>({ done: 0, total: 0 });
   const ownKey = useOwnKey('gemini');
   const [loadingQuota, setLoadingQuota] = useState(false);
-  /** The button that is opening Stripe's page. */
   const [opening, setOpening] = useState<string | null>(null);
   const [billingNotice, setBillingNotice] = useState<string | null>(null);
   const [directUrl, setDirectUrl] = useState('');
-  const [draggingFiles, setDraggingFiles] = useState(false);
+  const [fetchingFile, setFetchingFile] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [shareToCommunity, setShareToCommunity] = useState(false);
+  const [saveToAccount, setSaveToAccount] = useState(navigator.onLine);
+  const [online, setOnline] = useState(navigator.onLine);
+  const [aiConsent, setAiConsent] = useState<number | null>(null);
+  const [aiBusy, setAiBusy] = useState<number | null>(null);
+  const recent = useRef<SeriesEntry[]>([]);
+  const uploadedAwaitingPublish = useRef<Map<number, UploadedPipelineResult>>(new Map());
+  const visibleLibrary = useRef(library);
+  visibleLibrary.current = library;
+  const active = queue.items.find((item) => item.id === queue.activeId);
+  const uploading = fetchingFile || queue.saving;
+  const identifying = queue.items.some((item) => item.state === 'queued' || item.state === 'identifying');
+  const cloudCreditsExhausted = !ownKey && quota !== null && !quota.isUnlimitedAdmin && quota.totalRemaining <= 0;
+  const libraryEntries = importLibraryEntries(library);
+  const drop = useImportDrop((files) => {
+    setError(null);
+    queue.add(files);
+  }, uploading);
+
+  useEffect(() => {
+    const change = () => setOnline(navigator.onLine);
+    window.addEventListener('online', change);
+    window.addEventListener('offline', change);
+    return () => {
+      window.removeEventListener('online', change);
+      window.removeEventListener('offline', change);
+    };
+  }, []);
 
   const fetchQuota = useCallback(async () => {
     if (!isSignedIn) {
@@ -175,15 +169,6 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     }
   }, [isSignedIn, fetchQuota]);
 
-  const activeFiles = mode === 'cloud-pdf' ? cloudFiles : pythonFiles;
-  const cloudCreditsExhausted =
-    mode === 'cloud-pdf' &&
-    isSignedIn &&
-    !ownKey &&
-    quota !== null &&
-    !quota.isUnlimitedAdmin &&
-    quota.totalRemaining <= 0;
-
   const pay = async (what: { packId: string } | { tip: number }) => {
     setError(null);
     setBillingNotice(null);
@@ -222,492 +207,217 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     }
   };
 
-  const handleCloudFilesSelected = (fileList: FileList | File[] | null) => {
+  async function openDirectUrl(event: React.FormEvent) {
+    event.preventDefault();
     setError(null);
-    setStatusMessage(null);
-    if (!fileList || fileList.length === 0) return;
-    setCloudFiles([]);
-    const picked = Array.from(fileList).filter((f) =>
-      /\.(pdf|png|jpg|jpeg|webp)$/i.test(f.name)
-    );
-    if (picked.length === 0) {
-      setError(t('Choose a PDF, or PNG, JPG or WebP page images.'));
-      return;
-    }
-    setCloudFiles(picked);
-
-    if (autoFieldsRef.current.title && picked[0]) {
-      const suggestion = suggestComicMetadata(picked[0].name);
-      if (!/^page\s*\d+$/i.test(suggestion.title)) {
-        setEnglishTitle(suggestion.title.slice(0, 80));
-      }
-      if (autoFieldsRef.current.author && suggestion.author) setOriginalAuthor(suggestion.author);
-    }
-  };
-
-  const handleAutoFilesSelected = async (fileList: FileList | File[] | null) => {
-    if (!fileList?.length) return;
-    const picked = Array.from(fileList);
-    setSelectedPageFiles([]);
-    setUseAiForPageImages(false);
-    const archives = picked.filter((file) => /\.(epub|zip|cbz)$/i.test(file.name));
-    const mokuroFiles = picked.filter((file) => /\.mokuro$/i.test(file.name));
-    const pdfs = picked.filter((file) => /\.pdf$/i.test(file.name));
-    const pages = picked.filter((file) => /\.(png|jpe?g|webp)$/i.test(file.name));
-    if (archives.length || mokuroFiles.length) {
-      if (archives.length > 1 || mokuroFiles.length > 1 || (archives.length === 0 && mokuroFiles.length > 0) || picked.length !== archives.length + mokuroFiles.length) {
-        setPythonFiles([]);
-        setCloudFiles([]);
-        setEnglishTitle('');
-        setSeriesSlug('');
-        setOriginalAuthor('');
-        setStartUrl('');
-        autoFieldsRef.current = { title: true, slug: true, author: true, url: true };
-        setError(t('Choose one EPUB, ZIP, or CBZ file, optionally with its matching Mokuro file.'));
-        return;
-      }
-      setMode('python-folder');
-      setCloudFiles([]);
-      await handlePythonFilesSelected(picked);
-      return;
-    }
-    if (pdfs.length) {
-      if (pdfs.length > 1 || pages.length) {
-        setCloudFiles([]);
-        setPythonFiles([]);
-        setError(t('Choose one PDF or page images, not both.'));
-        return;
-      }
-      setMode('cloud-pdf');
-      setPythonFiles([]);
-      handleCloudFilesSelected(picked);
-      return;
-    }
-    if (pages.length) {
-      if (pages.length !== picked.length) {
-        setCloudFiles([]);
-        setPythonFiles([]);
-        setError(t('Choose page images of one kind at a time.'));
-        return;
-      }
-      setError(null);
-      setStatusMessage(null);
-      setSelectedPageFiles(pages);
-      try {
-        const entries = await Promise.all(pages.map(async (file) => ({
-          path: file.webkitRelativePath || file.name,
-          bytes: new Uint8Array(await file.arrayBuffer()) as Uint8Array<ArrayBuffer>,
-        })));
-        const suggestedTitle = suggestComicMetadata(pages[0].name).title;
-        const comic = readImageZipComic(entries, suggestedTitle);
-        setMode('python-folder');
-        setCloudFiles([]);
-        setPythonFiles(filesForProcessedComic(comic));
-        applyArchiveMetadata(comic, suggestedTitle);
-        const suggestion = suggestComicMetadata(pages[0].name);
-        if (autoFieldsRef.current.author && !comic.author && suggestion.author) setOriginalAuthor(suggestion.author);
-      } catch (err) {
-        setCloudFiles([]);
-        setPythonFiles([]);
-        setEnglishTitle('');
-        setSeriesSlug('');
-        setOriginalAuthor('');
-        setStartUrl('');
-        autoFieldsRef.current = { title: true, slug: true, author: true, url: true };
-        setError(err instanceof Error ? err.message : t('The comic file could not be opened.'));
-      }
-      return;
-    }
-    setError(t('Choose a PDF, page images, EPUB, ZIP, CBZ, or Mokuro files.'));
-  };
-
-  const openDirectUrl = async () => {
-    setError(null);
+    setFetchingFile(true);
     try {
       const file = await downloadComic(directUrl);
       setDirectUrl('');
-      await handleAutoFilesSelected([file]);
+      drop.choose([file]);
     } catch (err) {
-      setCloudFiles([]);
-      setPythonFiles([]);
-      setEnglishTitle('');
-      setSeriesSlug('');
-      setOriginalAuthor('');
-      setStartUrl('');
-      autoFieldsRef.current = { title: true, slug: true, author: true, url: true };
       setError(err instanceof RangeError
         ? t('This comic file is too large. Split it into files with fewer chapters.')
         : t('Cannot open this link. Check that it goes straight to a file and the host allows downloads from other apps.'));
+    } finally {
+      setFetchingFile(false);
     }
-  };
+  }
 
-  const handlePythonFilesSelected = async (fileList: FileList | File[] | null) => {
-    setError(null);
-    setStatusMessage(null);
-    if (!fileList || fileList.length === 0) return;
-    const picked = Array.from(fileList);
-    setPythonFiles([]);
-    setCloudFiles([]);
-    const archive = picked.find((f) => /\.(zip|cbz|epub)$/i.test(f.name));
-    const mokuro = picked.find((f) => /\.mokuro$/i.test(f.name));
-    if (mokuro && !archive) {
-      setEnglishTitle('');
-      setSeriesSlug('');
-      setOriginalAuthor('');
-      setStartUrl('');
-      autoFieldsRef.current = { title: true, slug: true, author: true, url: true };
-      setError(t('Choose the matching .zip or .cbz file with this .mokuro file.'));
-      return;
+  async function upload(item: ImportItem, taken: string[], signal: AbortSignal): Promise<UploadedPipelineResult> {
+    const details = requireImportDetails(item);
+    const cleanTitle = details.metadata.title!.trim().slice(0, 160);
+    const comic = item.ai ? undefined : await prepareComicImport(item, cleanTitle, { signal });
+    signal.throwIfAborted();
+    const slug = freeImportSlug(importBaseSlug(details, comic?.slug), taken);
+    const alternateTitle = details.metadata.alternativeTitles?.[0]?.slice(0, 160) || cleanTitle;
+    const author = details.metadata.author?.trim().slice(0, 160) ?? '';
+    const publisher = details.metadata.publisher?.trim().slice(0, 160) ?? '';
+    const chapterNumber = importChapterNumber(details);
+    const form = new FormData();
+    form.append('seriesSlug', slug);
+    form.append('englishTitle', cleanTitle);
+    form.append('japaneseTitle', alternateTitle);
+    form.append('titleKana', alternateTitle);
+    form.append('originalAuthor', author);
+    form.append('sourcePublisher', publisher);
+    form.append('startUrl', comic?.sourceUrl ?? '');
+    form.append('language', readerLanguage);
+    const endpoint = item.ai ? '/api/upload/cloud-ocr' : '/api/upload/processed';
+    if (item.ai) {
+      form.append('chapterNumber', String(chapterNumber));
+      form.append('chapterTitle', `Chapter ${chapterNumber}`);
+      for (const file of item.kind === 'pages' ? importPageFiles(item) : item.files) form.append('files', file, file.name);
+    } else {
+      appendProcessed(form, renumberImportedComic(comic!, chapterNumber));
     }
-    if (archive) {
-      try {
-        const entries = await unzipComic(archive);
-        const isEpub = /\.epub$/i.test(archive.name) || entries.some(({ path }) => /^META-INF\/container\.xml$/i.test(path));
-        const isCbz = /\.cbz$/i.test(archive.name);
-        const hasProcessedData = entries.some(({ path }) => /(?:^|\/)(?:manifest|data)\.json$/i.test(path));
-        const titleFromName = suggestComicMetadata(archive.name).title;
-        const comic = mokuro
-          ? readMokuroComic(JSON.parse(await mokuro.text()), entries)
-          : isEpub
-            ? readEpubComic(entries, titleFromName)
-            : isCbz
-              ? readCbzComic(entries, titleFromName)
-              : hasProcessedData
-                ? readProcessedComic(entries)
-                : readImageZipComic(entries, titleFromName);
-        setPythonFiles(mokuro || isEpub || isCbz || !hasProcessedData
-          ? filesForProcessedComic(comic)
-          : entries.map(({ path, bytes }) => ({ file: new File([bytes], path.split('/').pop() ?? path), path })));
-        applyArchiveMetadata(comic, titleFromName);
-        const suggestion = suggestComicMetadata(archive.name);
-        if (autoFieldsRef.current.author && !comic.author && suggestion.author) setOriginalAuthor(suggestion.author);
-      } catch (err) {
-        const message = err instanceof Error ? err.message : t('The comic file could not be opened.');
-        setPythonFiles([]);
-        setEnglishTitle('');
-        setSeriesSlug('');
-        setOriginalAuthor('');
-        setStartUrl('');
-        autoFieldsRef.current = { title: true, slug: true, author: true, url: true };
-        setError(message.startsWith('A Mokuro page image is missing:')
-          ? t('A page image listed in the Mokuro file is missing from the archive: {file}', { file: message.slice(message.indexOf(':') + 1).trim() })
-          : message);
-      }
-      return;
-    }
-    if (picked.some((f) => /\.mokuro$/i.test(f.name))) {
-      setPythonFiles([]);
-      setEnglishTitle('');
-      setSeriesSlug('');
-      setOriginalAuthor('');
-      setStartUrl('');
-      autoFieldsRef.current = { title: true, slug: true, author: true, url: true };
-      setError(t('Choose the matching .zip or .cbz file with this .mokuro file.'));
-      return;
-    }
-    const allowed = picked
-      .filter((f) => /\.(json|webp|jpg|jpeg|png)$/i.test(f.name))
-      .map((file) => ({ file, path: file.webkitRelativePath || file.name }));
-    setPythonFiles(allowed);
+    const response = item.ai
+      ? await runConversion(endpoint, { body: form }, setProgress)
+      : await fetch(resolveApiUrl(endpoint), { method: 'POST', headers: await getFirebaseAuthHeaders(), body: form });
+    const payload = await response.json();
+    if (payload.quota) setQuota(payload.quota as CloudQuotaStatus);
+    if (!response.ok) throw new Error(payload.error || t('Upload failed.'));
+    const chapters = payload.chapters as UploadedPipelineResult['chapters'];
+    const series: SeriesEntry = {
+      series_slug: payload.seriesSlug,
+      english_title: cleanTitle,
+      series_title: alternateTitle,
+      series_title_kana: alternateTitle,
+      cover_image_url: payload.coverImageUrl || '',
+      source_site: publisher || 'community-upload',
+      start_url: comic?.sourceUrl ?? '',
+      manifest_url: payload.manifestUrl,
+      chapter_count: payload.chapterCount,
+      source_type: 'uploaded',
+      language: details.metadata.language ?? mainLanguage(chapters.flatMap((chapter) => chapter.panels)) ?? UNKNOWN_LANGUAGE,
+      original_author: author || undefined,
+      source_publisher: publisher || undefined,
+      source_attribution: [publisher && `Original source: ${publisher}`, author && `Creator rights belong to ${author}.`]
+        .filter(Boolean).join('. '),
+      identification: item.duplicate?.kind === 'edition' && !details.metadata.edition
+        ? { ...details, metadata: { ...details.metadata, edition: t('Another edition') } }
+        : details,
+    };
+    return {
+      series,
+      manifest: payload.manifest,
+      chapters,
+      uploadedImageCount: payload.uploadedImageCount,
+      shareToCommunity: false,
+    };
+  }
 
-    const firstRel = allowed[0]?.file.webkitRelativePath || '';
-    if (firstRel && !seriesSlug) {
-      const topFolder = firstRel.split('/')[0];
-      if (topFolder && !/^chapter_/i.test(topFolder)) {
-        const suggestedTitle = suggestComicMetadata(topFolder).title;
-        const suggestion = suggestComicMetadata(topFolder);
-        const inferredSlug = comicSlug(suggestedTitle);
-        setSeriesSlug(inferredSlug);
-        if (autoFieldsRef.current.title) {
-          setEnglishTitle(suggestedTitle);
-        }
-        if (autoFieldsRef.current.author && suggestion.author) setOriginalAuthor(suggestion.author);
-      }
-    }
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setStatusMessage(null);
-
-    if (cloudCreditsExhausted) {
-      setError(
-        t('You have used your free AI conversion. Add credits or your own Gemini key above, or upload a comic you processed yourself.')
-      );
-      return;
-    }
-
-    const cleanEnglish = englishTitle.trim();
-    if (!cleanEnglish) {
-      setError(t('Enter the title.'));
-      return;
-    }
-    const finalSlug = comicSlug(seriesSlug.trim() || cleanEnglish);
-    if (activeFiles.length === 0) {
-      setError(
-        mode === 'cloud-pdf'
-          ? t('Choose a PDF or page images.')
-          : t('Please select your processed folder or chapter data.json + WebP panel files.')
-      );
-      return;
-    }
-
-    const joining = `${finalSlug}|${chapterNumber}`;
-    if (ownSlugs.includes(finalSlug) && agreedRef.current !== joining) {
-      agreedRef.current = joining;
-      setError(
-        mode === 'cloud-pdf'
-          ? t('You already have this comic. This adds chapter {chapterNumber} to it. If it has a chapter {chapterNumber}, that one is replaced. Press the button again to go on, or change the chapter number.', { chapterNumber })
-          : t('You already have this comic. This adds the chapters to it, and replaces chapters that have the same number. Press the button again to go on.')
-      );
-      return;
-    }
-
-    const cleanAuthor = originalAuthor.trim().slice(0, 160);
-    const cleanPublisher = sourcePublisher.trim().slice(0, 160);
-    const cleanSourceUrl = sanitizeAttributionUrl(startUrl, 500);
-
-    setUploading(true);
-    setStatusMessage(
-      mode === 'cloud-pdf'
-        ? t('Uploading, and reading the pages with AI. This can take a minute. Files: {count}', { count: activeFiles.length })
-        : t('Uploading. Files: {count}', { count: activeFiles.length })
-    );
-
-    try {
-      const formData = new FormData();
-      formData.append('seriesSlug', finalSlug);
-      formData.append('englishTitle', cleanEnglish);
-      formData.append('japaneseTitle', japaneseTitle.trim() || cleanEnglish);
-      formData.append('titleKana', japaneseTitle.trim() || cleanEnglish);
-      formData.append('originalAuthor', cleanAuthor);
-      formData.append('sourcePublisher', cleanPublisher);
-      formData.append('startUrl', cleanSourceUrl);
-      formData.append('language', readerLanguage);
-
-      if (mode === 'cloud-pdf') {
-        const parsedChNum = Number.parseInt(chapterNumber, 10);
-        const safeChNum = Number.isFinite(parsedChNum) && parsedChNum >= 1 ? parsedChNum : 1;
-        formData.append('chapterNumber', String(safeChNum));
-        formData.append('chapterTitle', chapterTitle.trim() || `Chapter ${safeChNum}`);
-        for (const file of cloudFiles) {
-          formData.append('files', file, file.name);
-        }
-      } else {
-        formData.append('relativePaths', JSON.stringify(pythonFiles.map((f) => f.path)));
-        for (const { file } of pythonFiles) {
-          formData.append('files', file, file.name);
-        }
-      }
-
-      const endpoint = mode === 'cloud-pdf' ? '/api/upload/cloud-ocr' : '/api/upload/processed';
-      const res =
-        mode === 'cloud-pdf'
-          ? await runConversion(endpoint, { body: formData }, setProgress)
-          : await fetch(resolveApiUrl(endpoint), {
-              method: 'POST',
-              headers: await getFirebaseAuthHeaders(),
-              body: formData,
-            });
-      const payload = await res.json();
-      if (payload.quota) {
-        setQuota(payload.quota as CloudQuotaStatus);
-      }
-      if (!res.ok) {
-        setError(payload.error || t('Upload failed.'));
-        if (mode === 'cloud-pdf') void notifyInBackground(t('Conversion stopped'), payload.error || t('Upload failed.'));
-        setUploading(false);
+  function save(ids: number[]) {
+    const open = queue.items.length === 1;
+    queue.save(ids, async (item, { signal, progress: itemProgress }) => {
+      const currentLibrary = [...visibleLibrary.current, ...recent.current.filter((comic) =>
+        !visibleLibrary.current.some((entry) => entry.series_slug === comic.series_slug))];
+      signal.throwIfAborted();
+      if (await applyDuplicateChoice(item, currentLibrary, onUpdateIdentification)) {
+        if (open) onClose();
         return;
       }
-
-      let sourceSite = cleanPublisher || 'community-upload';
-      if (cleanSourceUrl) {
-        try {
-          sourceSite = new URL(cleanSourceUrl).hostname.toLowerCase();
-        } catch {
-          // keep fallback
-        }
+      const account = isSignedIn && online && (saveToAccount || shareToCommunity || item.ai);
+      if (!account && item.ai) throw new Error(t('Sign in and connect to the internet to use AI.'));
+      if (!account) {
+        const saved = await saveDeviceImport(profileId, item, { library: currentLibrary, signal, onProgress: itemProgress });
+        recent.current.push(saved.series);
+        await onDeviceSaved(saved, false, open);
+        return;
       }
-
-      const attributionParts: string[] = [];
-      if (cleanPublisher) {
-        attributionParts.push(`Original source: ${cleanPublisher}`);
-      } else if (cleanSourceUrl) {
-        attributionParts.push(`Original source: ${sourceSite}`);
-      } else {
-        attributionParts.push(
-          mode === 'cloud-pdf'
-            ? 'Converted from user-supplied PDF/page scans via Cloud AI OCR'
-            : 'Uploaded from local Python spaced-kana pipeline'
-        );
+      const completed = uploadedAwaitingPublish.current.get(item.id);
+      if (item.ai && cloudCreditsExhausted && !completed) throw new Error(t('No AI conversions left'));
+      if (item.ai) setAiBusy(item.id);
+      try {
+        const result = completed ?? await upload(item, [...ownSlugs, ...currentLibrary.map((comic) => comic.series_slug)], signal);
+        uploadedAwaitingPublish.current.set(item.id, result);
+        await onUploadComplete({ ...result, shareToCommunity }, open);
+        uploadedAwaitingPublish.current.delete(item.id);
+        recent.current.push(result.series);
+        if (item.ai) void notifyInBackground(t('Ready to read'), t('{cleanEnglish} is converted.', { cleanEnglish: result.series.english_title }));
+        if (open) onClose();
+      } catch (error) {
+        if (item.ai) void notifyInBackground(t('Conversion stopped'), t('Upload failed.'));
+        throw error;
+      } finally {
+        setAiBusy(null);
       }
-      if (cleanAuthor) {
-        attributionParts.push(`Creator rights belong to ${cleanAuthor}.`);
-      }
+    });
+  }
 
-      const newSeries: SeriesEntry = {
-        series_slug: payload.seriesSlug,
-        english_title: cleanEnglish,
-        series_title: japaneseTitle.trim() || cleanEnglish,
-        series_title_kana: japaneseTitle.trim() || cleanEnglish,
-        cover_image_url: payload.coverImageUrl || '',
-        source_site: sourceSite,
-        start_url: cleanSourceUrl,
-        manifest_url: payload.manifestUrl,
-        chapter_count: payload.chapterCount,
-        source_type: 'uploaded',
-        language: mainLanguage((payload.chapters as ChapterData[]).flatMap((c) => c.panels)) ?? UNKNOWN_LANGUAGE,
-        original_author: cleanAuthor || undefined,
-        source_publisher: cleanPublisher || undefined,
-        source_attribution: attributionParts.join('. '),
-      };
-
-      setStatusMessage(
-        shareToCommunity
-          ? t('Ready. Sharing with other readers. Chapters: {count}', { count: payload.chapterCount ?? 1 })
-          : t('Ready. Saving to your comics. Chapters: {count}', { count: payload.chapterCount ?? 1 })
-      );
-
-      await onUploadComplete({
-        series: newSeries,
-        manifest: payload.manifest as SeriesManifest,
-        chapters: payload.chapters,
-        uploadedImageCount: payload.uploadedImageCount,
-        shareToCommunity,
-      });
-
-      if (mode === 'cloud-pdf') void notifyInBackground(t('Ready to read'), t('{cleanEnglish} is converted.', { cleanEnglish }));
-
-      setCloudFiles([]);
-      setPythonFiles([]);
-      setEnglishTitle('');
-      setJapaneseTitle('');
-      setSeriesSlug('');
-      setOriginalAuthor('');
-      setSourcePublisher('');
-      setStartUrl('');
-      setChapterNumber('1');
-      setChapterTitle('');
-      setShareToCommunity(false);
-      onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('Upload failed.'));
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const hasPdfSelected = cloudFiles.some((f) => /\.pdf$/i.test(f.name));
+  const canUseAi = Boolean(active && isUnprocessedImport(active));
+  const maySubmit = Boolean(active?.state === 'ready' && !queue.paused && !identifying && !uploading &&
+    active.details?.metadata.title?.trim() && !pendingDuplicate(active, libraryEntries) &&
+    (!active.ai || isSignedIn && online && (!cloudCreditsExhausted || uploadedAwaitingPublish.current.has(active.id)) && aiConsent === active.id));
 
   return (
     <Sheet bar form label={t('Add a comic')} testId="upload-pipeline-modal" busy={uploading} onClose={onClose}>
-        <div
-          className="rounded-xl border-2 border-dashed p-4 space-y-3 transition-colors"
-          style={{
-            borderColor: draggingFiles ? 'var(--reader-accent)' : 'var(--reader-border)',
-            backgroundColor: 'var(--reader-surface)',
-          }}
-          onDragOver={(event) => {
-            event.preventDefault();
-            if (!uploading) setDraggingFiles(true);
-          }}
-          onDragLeave={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDraggingFiles(false);
-          }}
-          onDrop={(event) => {
-            event.preventDefault();
-            setDraggingFiles(false);
-            if (!uploading) void handleAutoFilesSelected(event.dataTransfer.files);
-          }}
-        >
-          <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-            {t('Choose a PDF, page images, EPUB, ZIP, CBZ, or Mokuro files. Page images and comic archives use no AI; PDFs use AI when you submit.')}
-          </p>
-          <p className="text-sm font-bold" style={{ color: 'var(--reader-text-muted)' }}>{t('Drop files here, or choose comic files.')}</p>
-          {mode === 'cloud-pdf' && (
-            <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
-              {t('Choose a PDF or page images.')} ≤ {MAX_PDF_BYTES / 1048576} MB · {t('Page {pageNumber}', { pageNumber: `1–${MAX_CLOUD_UPLOAD_PAGES}` })}
-            </p>
-          )}
-          <input
-            ref={autoInputRef}
-            type="file"
-            multiple
-            accept=".pdf,.png,.jpg,.jpeg,.webp,.epub,.zip,.cbz,.mokuro,application/pdf,image/png,image/jpeg,image/webp,application/epub+zip,application/zip,application/x-zip-compressed,application/octet-stream"
-            onChange={(e) => {
-              void handleAutoFilesSelected(e.target.files);
-              e.target.value = '';
-            }}
-            className="hidden"
-            aria-label={t('Choose comic files')}
-            data-testid="upload-auto-file-input"
-          />
-          <button
-            type="button"
-            disabled={uploading}
-            onClick={() => autoInputRef.current?.click()}
-            className="button button-main w-full"
-            data-testid="upload-auto-file-btn"
-          >
-            <Upload aria-hidden="true" />
-            <span>{t('Choose comic files')}</span>
+      <div className="space-y-4">
+        <div {...drop.dropProps} className="rounded-xl border-2 border-dashed p-4 space-y-3"
+          style={{ borderColor: drop.dragging ? 'var(--reader-accent)' : 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}>
+          <p>{t('Drop files here, or choose comic files.')}</p>
+          <input ref={autoInputRef} type="file" multiple accept={COMIC_FILE_ACCEPT}
+            className="hidden" aria-label={t('Choose comic files')} data-testid="upload-auto-file-input"
+            onChange={(event) => {
+              if (event.target.files?.length) drop.choose(Array.from(event.target.files));
+              event.target.value = '';
+            }} />
+          <button type="button" disabled={uploading} onClick={() => autoInputRef.current?.click()}
+            className="button button-main w-full" data-testid="upload-auto-file-btn">
+            <Upload aria-hidden="true" />{t('Choose comic files')}
           </button>
-          <details className="text-sm">
-            <summary className="cursor-pointer font-bold">{t('Add from a link')}</summary>
-            <div className="pt-3 space-y-2">
-              <label htmlFor="upload-direct-url" className="block text-sm">{t('Direct HTTPS file URL')}</label>
+          <FolderImport disabled={uploading} onFiles={drop.choose} />
+          <details>
+            <summary className="cursor-pointer font-bold min-h-[44px]">{t('Add from a link')}</summary>
+            <form onSubmit={openDirectUrl} className="space-y-2">
+              <label htmlFor="upload-direct-url" className="block">{t('Direct HTTPS file URL')}</label>
               <div className="flex flex-wrap gap-2">
-                <input
-                  id="upload-direct-url"
-                  type="url"
-                  dir="ltr"
-                  autoComplete="off"
-                  value={directUrl}
-                  onChange={(event) => setDirectUrl(event.target.value)}
-                  placeholder="https://…"
-                  disabled={uploading}
-                  className="flex-1 min-w-0 min-h-[48px] px-3 rounded-xl border text-sm"
-                  style={{ backgroundColor: 'var(--reader-bg)', borderColor: 'var(--reader-text-muted)', color: 'var(--reader-text)' }}
-                />
-                <button type="button" className="button" disabled={uploading || !directUrl.trim()} onClick={() => void openDirectUrl()}>
-                  {t('Open file')}
-                </button>
+                <input id="upload-direct-url" type="url" dir="ltr" autoComplete="off" value={directUrl}
+                  onChange={(event) => setDirectUrl(event.target.value)} placeholder="https://…" disabled={uploading}
+                  className="flex-1 min-w-0 min-h-[48px] px-3 rounded-xl border"
+                  style={{ backgroundColor: 'var(--reader-bg)', borderColor: 'var(--reader-text-muted)', color: 'var(--reader-text)' }} />
+                <button className="button" disabled={uploading || !directUrl.trim()}>{t('Open file')}</button>
               </div>
-            </div>
+            </form>
           </details>
-          {pythonFiles.length > 0 && (
-            <p className="text-sm font-bold tabular-nums">
-              {t('Files ready to upload: {count} (JSON: {json}, images: {images})', {
-                count: pythonFiles.length,
-                json: pythonFiles.filter((f) => f.path.endsWith('.json')).length,
-                images: pythonFiles.filter((f) => !f.path.endsWith('.json')).length,
-              })}
-            </p>
-          )}
-          {selectedPageFiles.length > 0 && (
-            <label className="flex items-start gap-3 rounded-xl border p-3.5 cursor-pointer" style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-bg)' }}>
-              <input
-                type="checkbox"
-                checked={useAiForPageImages}
-                onChange={(event) => {
-                  const enabled = event.target.checked;
-                  setUseAiForPageImages(enabled);
-                  setMode(enabled ? 'cloud-pdf' : 'python-folder');
-                  if (enabled) handleCloudFilesSelected(selectedPageFiles);
-                  else setCloudFiles([]);
-                }}
-                className="mt-1 w-5 h-5 shrink-0"
-              />
-              <span>
-                <span className="block text-sm font-bold">{t('Read text in these images with AI')}</span>
-                <span className="block text-sm" style={{ color: 'var(--reader-text-muted)' }}>{t('Uses an AI conversion.')}</span>
-              </span>
-            </label>
-          )}
         </div>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* What an AI conversion costs, and the ways to pay for it */}
+        <ImportQueueList queue={queue} library={libraryEntries} onSave={save}
+          canSave={!uploading && (!queue.items.some((item) => item.selected && item.ai) || isSignedIn && online && !cloudCreditsExhausted)} />
+        {active && active.chapterCount !== undefined && active.state === 'ready' && <p role="status">
+          {plural(active.chapterCount, '{count} chapter found', '{count} chapters found')}
+        </p>}
+        {active && <ImportPreview key={active.id} item={active} library={libraryEntries} disabled={uploading}
+          onChange={(change) => queue.patch(active.id, change)} onSkip={() => queue.skip(active.id)}
+          onPrepareCover={(page) => importCoverPage(active, page)} />}
+        {active?.state === 'ready' && canUseAi && <fieldset disabled={uploading} className="space-y-2">
+          <legend className="font-bold">{t('How do you want to read it?')}</legend>
+          <label className="flex gap-2 min-h-[44px] items-center">
+            <input type="radio" name="upload-reading-method" className="h-5 w-5 shrink-0" checked={!active.ai}
+              onChange={() => { queue.patch(active.id, { ai: false }); setAiConsent(null); }} />
+            {t('Show the pages')} · {t('Free and offline.')}
+          </label>
+          <label className="flex gap-2 min-h-[44px] items-center">
+            <input type="radio" name="upload-reading-method" className="h-5 w-5 shrink-0" checked={active.ai}
+              onChange={() => { queue.patch(active.id, { ai: true }); setAiConsent(null); }} />
+            {t('Read with AI')}
+          </label>
+          {active.ai && <>
+            <p>{t('Finds the words and translates them into this language: {language}. The pages go to KanaPanel and Google Gemini.', { language: menuLanguageName(readerLanguage) })}</p>
+            <label className="flex gap-2 min-h-[44px] items-center">
+              <input type="checkbox" className="h-5 w-5 shrink-0" checked={aiConsent === active.id}
+                onChange={(event) => setAiConsent(event.target.checked ? active.id : null)} />
+              {ownKey ? t('Convert with my key') : t('Convert (uses 1 conversion)')}
+            </label>
+            {!isSignedIn && <button type="button" className="button" onClick={onSignIn}>
+              <LogIn aria-hidden="true" />{t('Sign in with Google')}
+            </button>}
+          </>}
+        </fieldset>}
+        {isSignedIn && online && <>
+          <label className="flex gap-3 items-start">
+            <input type="checkbox" className="h-5 w-5 mt-1 shrink-0" checked={saveToAccount}
+              onChange={(event) => setSaveToAccount(event.target.checked)} disabled={uploading || shareToCommunity} />
+            {t('Save a copy to my account so this comic is available on my other devices.')}
+          </label>
+          <label className="flex gap-3 items-start rounded-xl border p-3.5"
+            style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}>
+            <input type="checkbox" className="h-5 w-5 mt-1 shrink-0" checked={shareToCommunity} disabled={uploading}
+              onChange={(event) => setShareToCommunity(event.target.checked)} />
+            <span>
+              <span className="font-bold flex items-center gap-1.5"><Globe className="w-4 h-4 shrink-0" aria-hidden="true" />{t('Share with other readers')}</span>
+              <span className="block text-sm">{t('Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.')}</span>
+            </span>
+          </label>
+        </>}
+        {(error || drop.dropError) && <p role="alert" className="font-bold">{t(error || drop.dropError)}</p>}
+        {aiBusy !== null && <ConversionProgressBar progress={progress} startingLabel={t('Uploading and preparing pages...')} />}
+        {active?.state === 'ready' && <button type="button" disabled={!maySubmit} data-testid="upload-submit-btn"
+          className="button button-main w-full min-h-[52px]" onClick={() => save([active.id])}>
+          <BookOpen aria-hidden="true" />{active.ai ? t('Convert and add comic') : t('Add comic (free)')}
+        </button>}
+        {isSignedIn && online && (
+          <details open={Boolean(active?.ai) || (!queue.items.length && initialMode === 'cloud-pdf')}>
+            <summary className="cursor-pointer font-bold min-h-[44px]">{t('AI conversions')}</summary>
           <section
             aria-label={t('AI conversions')}
             data-testid="cloud-ai-cost-notice"
@@ -835,364 +545,17 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 </details>
               )}
           </section>
-          {mode === 'python-folder' && (
-            <div
-              data-testid="unlimited-python-banner"
-              className="rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              style={{
-                borderColor: 'var(--reader-border)',
-                backgroundColor: 'var(--reader-surface)',
-              }}
-            >
-              <div className="flex items-start gap-2.5">
-                <InfinityIcon className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
-                <div className="space-y-0.5 text-sm leading-relaxed">
-                  <div className="font-bold text-sm">{t('Free')}</div>
-                  <p style={{ color: 'var(--reader-text-muted)' }}>
-                    {t('A comic you processed on a computer uses no AI conversions. Add as many as you want.')}
-                  </p>
-                </div>
-              </div>
-              {onOpenPipelineGuide && (
-                <button
-                  type="button"
-                  data-testid="upload-open-pipeline-guide-btn"
-                  onClick={() => onOpenPipelineGuide()}
-                  className="button en:whitespace-nowrap shrink-0"
-                >
-                  <Terminal aria-hidden="true" />
-                  <span>{t('How to make one')}</span>
-                </button>
-              )}
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label htmlFor="upload-en-title" className="block text-sm font-bold">
-                {t('Title *')}
-              </label>
-              <input
-                id="upload-en-title"
-                type="text"
-                required
-                value={englishTitle}
-                onChange={(e) => {
-                  autoFieldsRef.current.title = false;
-                  setEnglishTitle(e.target.value);
-                }}
-                placeholder={t('e.g. Yotsuba&!')}
-                className="w-full min-h-[48px] px-3 rounded-xl border text-sm"
-                style={{
-                  backgroundColor: 'var(--reader-surface)',
-                  borderColor: 'var(--reader-text-muted)',
-                  color: 'var(--reader-text)',
-                }}
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor="upload-jp-title" className="block text-sm font-bold">
-                {t('Title in its own language')}
-              </label>
-              <input
-                id="upload-jp-title"
-                type="text"
-                value={japaneseTitle}
-                onChange={(e) => setJapaneseTitle(e.target.value)}
-                placeholder="e.g. よつばと！"
-                className="w-full min-h-[48px] px-3 rounded-xl border text-sm"
-                style={{
-                  backgroundColor: 'var(--reader-surface)',
-                  borderColor: 'var(--reader-text-muted)',
-                  color: 'var(--reader-text)',
-                }}
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label htmlFor="upload-author" className="block text-sm font-bold">
-                {t('Original Author / Creator')}
-              </label>
-              <input
-                id="upload-author"
-                type="text"
-                value={originalAuthor}
-                onChange={(e) => {
-                  autoFieldsRef.current.author = false;
-                  setOriginalAuthor(e.target.value);
-                }}
-                placeholder={t('e.g. Kiyohiko Azuma')}
-                className="w-full min-h-[48px] px-3 rounded-xl border text-sm"
-                style={{
-                  backgroundColor: 'var(--reader-surface)',
-                  borderColor: 'var(--reader-text-muted)',
-                  color: 'var(--reader-text)',
-                }}
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor="upload-publisher" className="block text-sm font-bold">
-                {t('Publisher / Source Name')}
-              </label>
-              <input
-                id="upload-publisher"
-                type="text"
-                value={sourcePublisher}
-                onChange={(e) => setSourcePublisher(e.target.value)}
-                placeholder={t('e.g. Shonen Jump+ / Personal Scan')}
-                className="w-full min-h-[48px] px-3 rounded-xl border text-sm"
-                style={{
-                  backgroundColor: 'var(--reader-surface)',
-                  borderColor: 'var(--reader-text-muted)',
-                  color: 'var(--reader-text)',
-                }}
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label htmlFor="upload-start-url" className="block text-sm font-bold">
-                {t('Official Source URL (optional, https://)')}
-              </label>
-              <input
-                id="upload-start-url"
-                type="url"
-                value={startUrl}
-                onChange={(e) => {
-                  autoFieldsRef.current.url = false;
-                  setStartUrl(e.target.value);
-                }}
-                placeholder="https://shonenjumpplus.com/..."
-                className="w-full min-h-[48px] px-3 rounded-xl border text-sm"
-                style={{
-                  backgroundColor: 'var(--reader-surface)',
-                  borderColor: 'var(--reader-text-muted)',
-                  color: 'var(--reader-text)',
-                }}
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor="upload-slug" className="block text-sm font-bold">
-                {t('Short name for the address')}
-              </label>
-              <input
-                id="upload-slug"
-                type="text"
-                value={seriesSlug}
-                onChange={(e) => {
-                  autoFieldsRef.current.slug = false;
-                  setSeriesSlug(e.target.value.toLowerCase());
-                }}
-                placeholder={englishTitle.trim() ? comicSlug(englishTitle) : 'yotsuba'}
-                className="w-full min-h-[48px] px-3 rounded-xl border text-sm font-mono-code"
-                style={{
-                  backgroundColor: 'var(--reader-surface)',
-                  borderColor: 'var(--reader-text-muted)',
-                  color: 'var(--reader-text)',
-                }}
-              />
-            </div>
-          </div>
-
-          {mode === 'cloud-pdf' && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="space-y-1">
-                <label htmlFor="upload-chapter-number" className="block text-sm font-bold">
-                  {t('Chapter #')}
-                </label>
-                <input
-                  id="upload-chapter-number"
-                  type="number"
-                  min={1}
-                  max={10000}
-                  value={chapterNumber}
-                  onChange={(e) => setChapterNumber(e.target.value)}
-                  className="w-full min-h-[48px] px-3 rounded-xl border text-sm tabular-nums"
-                  style={{
-                    backgroundColor: 'var(--reader-surface)',
-                    borderColor: 'var(--reader-text-muted)',
-                    color: 'var(--reader-text)',
-                  }}
-                />
-              </div>
-
-              <div className="space-y-1 sm:col-span-2">
-                <label htmlFor="upload-chapter-title" className="block text-sm font-bold">
-                  {t('Chapter Title (optional)')}
-                </label>
-                <input
-                  id="upload-chapter-title"
-                  type="text"
-                  value={chapterTitle}
-                  onChange={(e) => setChapterTitle(e.target.value)}
-                  placeholder={t('e.g. Chapter {chapterNumber}', { chapterNumber: chapterNumber || '1' })}
-                  className="w-full min-h-[48px] px-3 rounded-xl border text-sm"
-                  style={{
-                    backgroundColor: 'var(--reader-surface)',
-                    borderColor: 'var(--reader-text-muted)',
-                    color: 'var(--reader-text)',
-                  }}
-                />
-              </div>
-            </div>
-          )}
-
-          {mode === 'cloud-pdf' && cloudFiles.length > 0 && (
-            <p className="text-sm font-bold tabular-nums" role="status">
-              {hasPdfSelected
-                ? t('PDF ready: {name} ({size} MB)', { name: cloudFiles[0].name, size: (cloudFiles[0].size / (1024 * 1024)).toFixed(1) })
-                : t('Page images ready, in the order of their names: {count}', { count: cloudFiles.length })}
-            </p>
-          )}
-          <details className="rounded-xl border p-4 space-y-3" style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}>
-            <summary className="cursor-pointer font-bold">{t('Advanced: choose a folder or chapter files')}</summary>
-            <div className="pt-2 space-y-3">
-              <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                {t('Please select your processed folder or chapter data.json + WebP panel files.')}
-              </p>
-              <input
-                ref={folderInputRef}
-                type="file"
-                multiple
-                {...({ webkitdirectory: '' } as React.InputHTMLAttributes<HTMLInputElement>)}
-                onChange={(e) => {
-                  setSelectedPageFiles([]);
-                  setUseAiForPageImages(false);
-                  setMode('python-folder');
-                  void handlePythonFilesSelected(e.target.files);
-                  e.target.value = '';
-                }}
-                className="hidden"
-                aria-label={t('Processed comic folder')}
-              />
-              <input
-                ref={filesInputRef}
-                type="file"
-                multiple
-                accept=".json,.webp,.jpg,.jpeg,.png,application/json,image/webp,image/jpeg,image/png"
-                onChange={(e) => {
-                  setSelectedPageFiles([]);
-                  setUseAiForPageImages(false);
-                  setMode('python-folder');
-                  void handlePythonFilesSelected(e.target.files);
-                  e.target.value = '';
-                }}
-                className="hidden"
-                aria-label={t('Select a comic archive or processed files')}
-              />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button type="button" onClick={() => folderInputRef.current?.click()} className="button">
-                  <FolderUp aria-hidden="true" />
-                  <span>{t('Choose a folder')}</span>
-                </button>
-                <button type="button" onClick={() => filesInputRef.current?.click()} className="button">
-                  <Upload aria-hidden="true" />
-                  <span>{t('Choose an archive or chapter files')}</span>
-                </button>
-              </div>
-            </div>
           </details>
-
-          {/* Share to Community Gallery Toggle */}
-          <label
-            htmlFor="upload-share-community"
-            className="flex items-start gap-3 rounded-xl border p-3.5 cursor-pointer"
-            style={{
-              borderColor: 'var(--reader-border)',
-              backgroundColor: 'var(--reader-surface)',
-            }}
-          >
-            <input
-              id="upload-share-community"
-              type="checkbox"
-              checked={shareToCommunity}
-              onChange={(e) => setShareToCommunity(e.target.checked)}
-              className="mt-0.5 h-5 w-5 shrink-0"
-            />
-            <div className="space-y-0.5 text-sm">
-              <div className="font-bold flex items-center gap-1.5">
-                <Globe className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>{t('Share with other readers')}</span>
-              </div>
-              <p className="leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                {t('Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.')}
-              </p>
-            </div>
-          </label>
-
-          {!isSignedIn && (
-            <div
-              role="status"
-              data-testid="upload-auth-required"
-              className="rounded-xl border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              style={{
-                borderColor: 'var(--reader-border)',
-                backgroundColor: 'var(--reader-surface)',
-              }}
-            >
-              <p className="text-sm font-semibold leading-relaxed">
-                {t('Sign in with Google to add comics.')}
-              </p>
-              {onSignIn && (
-                <button
-                  type="button"
-                  data-testid="upload-signin-btn"
-                  onClick={onSignIn}
-                  className="button button-main shrink-0"
-                >
-                  <LogIn aria-hidden="true" />
-                  <span>{t('Sign in with Google')}</span>
-                </button>
-              )}
-            </div>
-          )}
-
-          {error && (
-            <p key={error} ref={showError} role="alert" className="text-sm font-bold">
-              {t(error)}
-            </p>
-          )}
-
-          {uploading && mode === 'cloud-pdf' && (
-            <ConversionProgressBar progress={progress} startingLabel={t('Uploading and preparing pages...')} />
-          )}
-
-          {statusMessage && (
-            <p role="status" className="text-sm font-bold">
-              {t(statusMessage)}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={!isSignedIn || uploading || activeFiles.length === 0 || cloudCreditsExhausted}
-            data-testid="upload-submit-btn"
-            className="button button-main w-full min-h-[52px]"
-          >
-            <BookOpen aria-hidden="true" />
-            <span>
-              {uploading
-                ? mode === 'cloud-pdf'
-                  ? t('Converting...')
-                  : t('Uploading...')
-                : !isSignedIn
-                ? t('Sign in first')
-                : cloudCreditsExhausted
-                ? t('No AI conversions left')
-                : mode === 'cloud-pdf'
-                ? ownKey
-                  ? t('Convert with my key')
-                  : t('Convert (uses 1 conversion)')
-                : t('Add comic (free)')}
-            </span>
-          </button>
-        </form>
+        )}
+        {onOpenPipelineGuide && (
+          <details>
+            <summary className="cursor-pointer font-bold min-h-[44px]">{t('Advanced options')}</summary>
+            <p>{t('A comic you processed on a computer uses no AI conversions. Add as many as you want.')}</p>
+            <button type="button" data-testid="upload-open-pipeline-guide-btn" onClick={onOpenPipelineGuide}
+              className="button mt-2"><Terminal aria-hidden="true" />{t('How to make one')}</button>
+          </details>
+        )}
+      </div>
     </Sheet>
   );
-};
+}

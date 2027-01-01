@@ -1,6 +1,7 @@
 import type { SeriesEntry } from '../types/reader';
 import { buildSeriesEntry, comicSlug, comicTitleKey, safeSegment, type ComicManifest } from './comicImport';
 import { DEVICE_PREFIX } from './devicePaths';
+import { mergeStoredIdentification } from '../utils/libraryIdentification';
 
 /** The file actions that the comics need, with paths inside the app's `comics` folder. */
 export interface ComicFiles {
@@ -147,17 +148,25 @@ async function moveComic(files: ComicFiles, from: string, to: string, slug: stri
   const chapterOfUrl = (url: string) => url.slice(DEVICE_PREFIX.length).split('/')[2];
   const oldCover = there?.cover_image_url;
   const newCover = moving.cover_image_url;
+  const coverFile = newCover?.slice(`${DEVICE_PREFIX}${source}/`.length);
+  const movingCover = coverFile && /^cover\.(jpe?g|webp|png)$/.test(coverFile) && !oldCover;
   const cover =
-    oldCover && !won.has(chapterOfUrl(oldCover))
+    movingCover && newCover
+      ? newUrl(newCover)
+      : oldCover && !won.has(chapterOfUrl(oldCover))
       ? oldCover
       : newCover && won.has(chapterOfUrl(newCover))
       ? newUrl(newCover)
       : '';
   await files.makeFolder(target);
+  if (movingCover && coverFile && await files.exists(`${source}/${coverFile}`)) {
+    await files.move(`${source}/${coverFile}`, `${target}/${coverFile}`);
+  }
   await writeManifest(files, target, {
     ...moving,
     ...there,
     series_slug: targetSlug,
+    identification: mergeStoredIdentification(moving.identification, there?.identification),
     cover_image_url: cover,
     chapters: [
       ...(there?.chapters ?? []).filter((c) => !won.has(safeSegment(c.chapter_id))),

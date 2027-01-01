@@ -3,6 +3,8 @@ import type { SeriesEntry } from '../types/reader';
 import { cleanTags, COMIC_TAGS, tagLabel } from '../utils/comicTags';
 import { t } from '../i18n/messages';
 import { Sheet } from './Sheet';
+import { manualIdentification } from '../utils/libraryIdentification';
+import { savedLanguage } from '../utils/languages';
 
 interface EditComicProps {
   series: SeriesEntry;
@@ -20,6 +22,12 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
   const [description, setDescription] = useState(series.description ?? '');
   const [collection, setCollection] = useState(series.collection ?? '');
   const [position, setPosition] = useState(String(series.collection_order || ''));
+  const [seriesName, setSeriesName] = useState(series.identification?.metadata.series ?? '');
+  const [volume, setVolume] = useState(series.identification?.metadata.volume ?? '');
+  const [chapter, setChapter] = useState(series.identification?.metadata.chapter ?? '');
+  const [edition, setEdition] = useState(series.identification?.metadata.edition ?? '');
+  const [language, setLanguage] = useState(series.identification?.metadata.language ?? series.language ?? '');
+  const [direction, setDirection] = useState<'' | 'ltr' | 'rtl' | 'vertical'>(series.identification?.metadata.direction ?? '');
   const [tags, setTags] = useState(() => cleanTags(series.tags));
   const suggestions = cleanTags(series.tag_suggestions).filter((code) => !series.tags?.includes(code));
   const [saving, setSaving] = useState(false);
@@ -42,6 +50,12 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
         collection_order: collection.trim() ? Number(position) : 0,
         tags,
         tag_suggestions: [],
+        language: savedLanguage(language) ?? series.language,
+        identification: manualIdentification(series, {
+          title: title.trim(), author: author.trim(), description: description.trim(), publisher: publisher.trim(),
+          series: seriesName.trim(), volume: volume.trim(), chapter: chapter.trim(), edition: edition.trim(),
+          language: savedLanguage(language), direction: direction || undefined,
+        }),
       });
       onClose();
     } catch {
@@ -102,6 +116,40 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
             {t('Description')}
             <textarea className={input} rows={3} maxLength={1000} value={description} onChange={(e) => setDescription(e.target.value)} dir="auto" />
           </label>
+          <details className="space-y-3">
+            <summary className="cursor-pointer min-h-12 py-3">{t('Advanced options')}</summary>
+            <label className="block">
+              {t('Series')}
+              <input className={input} maxLength={160} value={seriesName} onChange={(e) => setSeriesName(e.target.value)} dir="auto" />
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block">
+                {t('Volume')}
+                <input className={input} maxLength={50} value={volume} onChange={(e) => setVolume(e.target.value)} dir="auto" />
+              </label>
+              <label className="block">
+                {t('Chapter')}
+                <input className={input} maxLength={50} value={chapter} onChange={(e) => setChapter(e.target.value)} dir="auto" />
+              </label>
+            </div>
+            <label className="block">
+              {t('Edition')}
+              <input className={input} maxLength={100} value={edition} onChange={(e) => setEdition(e.target.value)} dir="auto" />
+            </label>
+            <label className="block">
+              {t('Language code')}
+              <input className={input} maxLength={12} spellCheck={false} value={language} onChange={(e) => setLanguage(e.target.value)} dir="ltr" />
+            </label>
+            <label className="block">
+              {t('Reading direction')}
+              <select className={input} value={direction} onChange={(e) => setDirection(e.target.value as typeof direction)}>
+                <option value="">{t('Automatic')}</option>
+                <option value="ltr">{t('Left to right')}</option>
+                <option value="rtl">{t('Right to left')}</option>
+                <option value="vertical">{t('Vertical scrolling')}</option>
+              </select>
+            </label>
+          </details>
           {suggestions.length > 0 && (
             <fieldset className="min-w-0">
               <legend>{t('AI suggestions')}</legend>

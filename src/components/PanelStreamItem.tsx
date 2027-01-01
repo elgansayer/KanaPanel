@@ -13,7 +13,7 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import type { DialogueEntry, PanelData, ReaderSettings } from '../types/reader';
-import { resolveMediaUrl } from '../native/devicePaths';
+import { ComicImage } from './ComicImage';
 import { lineLanguage, lineSyncTokens, lineToCopy, lineToSave, pageSide, type LineWord } from '../utils/comicLine';
 import { isReadersLanguage } from '../utils/languages';
 import type { SyncTokenInput } from '../utils/speechSync';
@@ -166,8 +166,8 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                 </div>
               )}
 
-              <img
-                src={resolveMediaUrl(effectiveImageSrc)}
+              <ComicImage
+                src={effectiveImageSrc}
                 alt={(panel.alt && pictureText(panel.alt)) || t('Comic panel {panelNumber}', { panelNumber })}
                 loading={panelNumber <= 4 ? 'eager' : 'lazy'}
                 decoding="async"

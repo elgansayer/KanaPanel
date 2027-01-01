@@ -188,6 +188,13 @@ export async function identifyComic(files: readonly File[], options: IdentifyCom
       result.cover = await inspectArchive(document, result, signal);
     } else if (document) {
       setEvidence(result, await pdfMetadata(document, signal), 'pdf', 0.90);
+      if (typeof window !== 'undefined' && typeof window.document !== 'undefined') {
+        const { readLocalPdfPreview } = await import('./importPdf');
+        const preview = await readLocalPdfPreview(document, signal);
+        setEvidence(result, preview.metadata, 'pdf', 0.96);
+        setEvidence(result, { language: preview.textLanguage }, 'text', 0.80);
+        if (preview.cover) result.cover = await resizeComicCover(preview.cover);
+      }
     } else {
       const annotation = files.find((file) => /\.mokuro$/i.test(file.name));
       if (annotation && annotation.size <= DIALOGUE_LIMIT) {

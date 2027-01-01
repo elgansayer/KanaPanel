@@ -15,6 +15,10 @@ import { cleanLanguage } from '../utils/languages';
 import { languageLabel } from '../i18n/languageNames';
 import { AddComicBar } from './AddComicBar';
 import { ComicDetails } from './ComicDetails';
+import { ComicImage } from './ComicImage';
+import { LibrarySeries, IdentifyLibraryButton, useLibrarySeries } from './LibrarySeries';
+import { seriesCover } from '../utils/libraryIdentification';
+import type { EditLibraryComic } from './LibraryIdentification';
 import { Sheet } from './Sheet';
 import { ComicFilter, ComicsPage, FreeComics, useComicFilter } from './ComicFilter';
 import { pictureText, plural, t } from '../i18n/messages';
@@ -31,7 +35,7 @@ interface MangaGalleryViewProps {
   activePlace: string | null;
   progressBySeries: Record<string, SeriesProgressRecord>;
   scrapeJobs: Record<string, ScrapeJobStatus>;
-  onEditSeries: (series: SeriesEntry) => Promise<void>;
+  onEditSeries: EditLibraryComic;
   onSelectSeries: (seriesSlug: string) => void;
   onReadFromLink: (url: string, englishTitle: string) => Promise<void>;
   onDeleteOwnSeries: (series: SeriesEntry) => Promise<void>;
@@ -119,9 +123,10 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   }, [guided]);
 
   const { mine, shared } = partitionProfileComics(found, profileId);
+  const { groups, grouped } = useLibrarySeries(mine, progressBySeries);
   const free = readersLanguageFirst(found.filter((s) => s.is_gallery), readerLanguage);
   const current = filter.active ? undefined : found.find((s) => s.series_slug === activeSeriesSlug);
-  const others = mine.filter((s) => s !== current);
+  const others = mine.filter((s) => s !== current && !grouped.has(s.series_slug));
 
   const chapterCount = (s: SeriesEntry) =>
     Math.max(s.chapter_count || 0, scrapeJobs[s.series_slug]?.discoveredCount || 0);
@@ -141,14 +146,14 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   };
 
   const cover = (s: SeriesEntry, className: string) => {
-    const src = scrapeJobs[s.series_slug]?.coverImageUrl || s.cover_image_url;
+    const src = seriesCover(s) || scrapeJobs[s.series_slug]?.coverImageUrl;
     return (
       <span
         className={`block overflow-hidden shrink-0 ${className}`}
         style={{ backgroundColor: 'var(--reader-panel-bg)' }}
       >
         {src ? (
-          <img src={src} alt="" loading="lazy" className="w-full h-full object-cover" />
+          <ComicImage src={src} alt="" loading="lazy" referrerPolicy="no-referrer" className="w-full h-full object-contain" />
         ) : (
           <span className="w-full h-full flex items-center justify-center" style={{ color: 'var(--reader-text-muted)' }}>
             <BookOpen className="w-8 h-8" aria-hidden="true" />
@@ -259,6 +264,8 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       </div>
 
       <ComicFilter filter={filter} />
+      <IdentifyLibraryButton comics={mine} onSave={onEditSeries} />
+      <LibrarySeries groups={groups} onOpen={onSelectSeries} render={grid} />
 
       {(others.length > 0 || hasMoreCloudSeries) && (
         <section aria-labelledby="my-comics-heading" className="space-y-3">

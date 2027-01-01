@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import type { ChapterData, SeriesEntry, SeriesManifest } from '../types/reader';
 import type { ProcessedComic } from '../utils/processedComic';
+import { cleanIdentification, validCoverDataUrl, type StoredComicIdentification } from '../utils/libraryIdentification';
 import { auth, getFirebaseAuthHeaders } from '../firebase';
 import { GUEST_PROFILE_ID, resolveApiUrl } from '../utils/profileStorage';
 import {
@@ -148,7 +149,37 @@ export async function saveChapterWith(
 }
 
 async function saveChapter(profileId: string, meta: ComicMeta, chapter: ChapterData): Promise<SavedComic> {
-  return saveChapterWith(disk, profileId, meta, chapter);
+  const saved = await saveChapterWith(disk, profileId, meta, chapter);
+  const coverUrl = await storeCover(profileId, meta.slug, meta.identification?.coverDataUrl);
+  if (!coverUrl) return saved;
+  const { coverDataUrl: _thumbnail, ...identification } = saved.series.identification!;
+  const manifest = { ...saved.manifest, cover_image_url: coverUrl, identification };
+  await writeManifest(disk, comicFolder(profileId, meta.slug), manifest);
+  return { ...saved, manifest, series: { ...saved.series, cover_image_url: coverUrl, identification } };
+}
+
+async function storeCover(profileId: string, slug: string, dataUrl: string | undefined): Promise<string | undefined> {
+  if (!validCoverDataUrl(dataUrl)) return;
+  const media = /^data:image\/(jpeg|png|webp);base64,/.exec(dataUrl);
+  if (!media) return;
+  const bytes = Uint8Array.from(atob(dataUrl.slice(media[0].length)), (ch) => ch.charCodeAt(0));
+  return saveImage(comicFolder(profileId, slug), `cover.${media[1]}`, new Blob([bytes], { type: `image/${media[1]}` }));
+}
+
+/** Writes approved identification independently of page data, progress and conversion results. */
+export function editDeviceIdentification(profileId: string, slug: string, update: StoredComicIdentification | undefined) {
+  return inTurn(async () => {
+    const identification = cleanIdentification(update);
+    if (!identification) return;
+    const folder = comicFolder(profileId, slug);
+    const previous = await readManifest(disk, folder);
+    if (!previous) throw new Error('Missing submission');
+    const cover = await storeCover(profileId, slug, identification.coverDataUrl);
+    const { coverDataUrl: _cover, ...details } = identification;
+    const coverImageUrl = cover || previous.cover_image_url || '';
+    await writeManifest(disk, folder, { ...previous, cover_image_url: coverImageUrl, identification: details });
+    return { identification: details, coverImageUrl };
+  });
 }
 
 /** Saves a changed chapter over its old copy through any ComicFiles disk. */

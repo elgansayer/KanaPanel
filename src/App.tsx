@@ -161,12 +161,15 @@ import {
   deleteComic,
   deleteProfileComics,
   findDeviceComics,
+  editDeviceIdentification,
   moveGuestComics,
   uploadDeviceComic,
   type SavedComic,
 } from './native/comicStore';
 import { ProgressQueue } from './utils/progressQueue';
 import { autoUploadTags, cleanTags, uploadLanguageTags, uploadHints } from './utils/comicTags';
+import { cleanIdentification, mergeStoredIdentification, withIdentification, type StoredComicIdentification } from './utils/libraryIdentification';
+import { isBrowserComicFile, readBrowserComicFile } from './native/browserComicFiles';
 import { comicName, GALLERY_COMICS, onlineGallery, seriesLanguage } from './utils/gallery';
 import { DEVICE_PREFIX, isInApp, resolveMediaUrl } from './native/devicePaths';
 import { endImageSession, restoreImageSession, startImageSession } from './native/imageSession';
@@ -311,6 +314,7 @@ function isAccountFile(path: string): boolean {
 }
 
 async function fetchComicFile(url: string, path: string, cache?: RequestCache) {
+  if (isBrowserComicFile(path)) return new Response(await readBrowserComicFile(path));
   const internal = isAccountFile(path) || path?.startsWith('/api/gigaviewer/episode?');
   const headers = STORE_BUILD && internal && url === resolveApiUrl(path) ? await getFirebaseAuthHeaders() : undefined;
   return fetch(url, { headers, cache });
@@ -334,7 +338,7 @@ function prefetchChapterImages(chapter: ChapterData, limit = 2): void {
   const panels = chapter.panels || [];
   for (let i = 0; i < Math.min(limit, panels.length); i += 1) {
     const url = panels[i]?.image_url;
-    if (!url || prefetchedImageUrls.has(url)) continue;
+    if (!url || prefetchedImageUrls.has(url) || isBrowserComicFile(url)) continue;
     prefetchedImageUrls.add(url);
     const img = new Image();
     img.decoding = 'async';
@@ -492,6 +496,7 @@ async function rememberAdmin(user: User): Promise<AdminRole | null> {
 
 /** Keep editorial changes when refreshing a manifest or importing another chapter. */
 function withComicDetails(series: SeriesEntry, saved: SeriesEntry | undefined, chapters: ChapterData[] = []): SeriesEntry {
+  const identification = mergeStoredIdentification(saved?.identification, series.identification);
   const hints = uploadHints(series.english_title, chapters.flatMap((chapter) => chapter.panels));
   const detectedLanguage = hints.language ?? (series.language !== UNKNOWN_LANGUAGE ? series.language : undefined);
   const languageTags = uploadLanguageTags(detectedLanguage);
@@ -501,14 +506,14 @@ function withComicDetails(series: SeriesEntry, saved: SeriesEntry | undefined, c
   ]);
   if (hints.language) series = { ...series, language: hints.language };
   else if (series.language === 'und' && saved?.language) series = { ...series, language: saved.language };
-  if (!saved?.tags) return {
+  if (!saved?.tags) return withIdentification({
     ...series,
     tags: !saved && series.source_type === 'uploaded'
       ? autoUploadTags(series.tags, tag_suggestions, detectedLanguage)
       : cleanTags(series.tags),
     tag_suggestions,
-  };
-  return {
+  }, identification);
+  return withIdentification({
     ...series,
     english_title: saved.english_title,
     series_title: saved.series_title,
@@ -520,7 +525,7 @@ function withComicDetails(series: SeriesEntry, saved: SeriesEntry | undefined, c
     collection_order: saved.collection_order,
     tags: saved.tags,
     tag_suggestions,
-  };
+  }, identification);
 }
 
 function loadCustomSeries(profileId: string): SeriesEntry[] {
@@ -807,13 +812,6 @@ export default function App() {
   const [comicFitNow, setComicFitNow] = useState<ComicFit>('whole');
   const comicFit = resolveComicFit(comicPrefs, activeSeriesSlug, 'whole');
   const comicShowTranslation = resolveComicShowTranslation(comicPrefs, activeSeriesSlug, settings.showTranslation);
-  const readerSettings = useMemo(
-    () =>
-      comicShowTranslation === settings.showTranslation
-        ? settings
-        : { ...settings, showTranslation: comicShowTranslation },
-    [settings, comicShowTranslation]
-  );
   /** Applies option changes, keeping a comic's translation override on that comic instead of the usual setting. */
   const changeReaderSettings = useCallback(
     (next: ReaderSettings) => {
@@ -1050,6 +1048,7 @@ export default function App() {
           // A copy saved on this phone also opens without a connection
           manifest_url: s.manifest_url.startsWith(DEVICE_PREFIX) ? s.manifest_url : prev.manifest_url,
           cover_image_url: prev.cover_image_url || s.cover_image_url,
+          identification: mergeStoredIdentification(s.identification, prev.identification),
           chapter_count: Math.max(prev.chapter_count || 0, s.chapter_count || 0),
           original_author: prev.original_author || s.original_author,
           source_publisher: prev.source_publisher || s.source_publisher,
@@ -1068,6 +1067,16 @@ export default function App() {
       null,
     [allSeries, activeSeriesSlug]
   );
+  const readingDirection = activeSeries?.identification?.metadata.direction;
+  const readerSettings = useMemo<ReaderSettings>(() => ({
+    ...settings,
+    showTranslation: comicShowTranslation,
+    ...((readingDirection === 'ltr' || readingDirection === 'rtl') && {
+      panelOrder: readingDirection,
+      panelSwipeNext: readingDirection === 'rtl' ? 'right' : 'left',
+    }),
+    ...(readingDirection === 'vertical' && { pageLayout: 'single' }),
+  }), [settings, comicShowTranslation, readingDirection]);
 
   const customChapters = customChaptersBySeries[activeSeries?.series_slug ?? ''] ?? NO_CHAPTERS;
 
@@ -1175,7 +1184,7 @@ export default function App() {
         }
       }
 
-      if (isNativeApp) {
+      {
         // The files are the truth. The saved list of comics can be lost or old.
         void findDeviceComics(nextProfileId)
           .then((found) => {
@@ -1186,7 +1195,7 @@ export default function App() {
               });
             }
           })
-          .catch((err) => console.error('The comics on this phone could not be listed:', err));
+          .catch((err) => console.error('The comics on this device could not be listed:', err));
       }
 
       if (!firebaseUser) {
@@ -1979,7 +1988,7 @@ export default function App() {
           : Promise.resolve(null);
 
       const scrapedPromise =
-        STORE_BUILD || activeSeries.is_gallery
+        STORE_BUILD || activeSeries.is_gallery || isInApp(activeSeries.manifest_url)
           ? Promise.resolve(null)
           : alreadyBootstrapped && scrapeJobs[slug]?.chapters.length
           ? Promise.resolve(scrapeJobs[slug])
@@ -3525,9 +3534,9 @@ export default function App() {
     setSplittingPanels(true);
     setSplitError(null);
     try {
-      if (STORE_BUILD && savedDataUrl.startsWith(DEVICE_PREFIX)) {
+      if (savedDataUrl.startsWith(DEVICE_PREFIX)) {
         const { cutDeviceChapter } = await import('./native/cutPages');
-        const rawCut = await cutDeviceChapter(chapterData, savedDataUrl, settings.panelOrder, (done, total) => setConversionProgress({ done, total }));
+        const rawCut = await cutDeviceChapter(chapterData, savedDataUrl, readerSettings.panelOrder, (done, total) => setConversionProgress({ done, total }));
         const mergedCut = mergeChapterReaderEdits(rawCut, chapterData);
         const cut = mergedCut.chapter;
         if (isOpen()) setChapterData(cut);
@@ -3576,7 +3585,7 @@ export default function App() {
             useAi: Boolean(user),
             auto,
             language: settings.readerLanguage,
-            direction: settings.panelOrder,
+            direction: readerSettings.panelOrder,
           }),
         },
         setConversionProgress,
@@ -3610,7 +3619,7 @@ export default function App() {
           panels: payload.panels,
           tag_suggestions: payload.tag_suggestions ?? source.tag_suggestions,
           panel_split_mode: payload.panelSplitMode ?? source.panel_split_mode,
-          panel_order: payload.panelSplitMode === 'gutter' ? settings.panelOrder : source.panel_order,
+          panel_order: payload.panelSplitMode === 'gutter' ? readerSettings.panelOrder : source.panel_order,
           updated_at: payload.updatedAt,
         }),
         source
@@ -3644,10 +3653,11 @@ export default function App() {
     } finally {
       setSplittingPanels(false);
     }
-  }, [chapterData, user, activeSeries, activeSeriesSlug, activeProfileId, allChapterSummaries, addCustomChapters, announce, saveChapterToAccount, settings.readerLanguage, settings.panelOrder]);
+  }, [chapterData, user, activeSeries, activeSeriesSlug, activeProfileId, allChapterSummaries, addCustomChapters, announce, saveChapterToAccount, settings.readerLanguage, readerSettings.panelOrder]);
 
   // Whole pages are too small to read on a phone, so they are cut as soon as a chapter opens
   useEffect(() => {
+    if (readingDirection === 'vertical') return;
     if (!chapterData || chapterData.chapter_id !== currentChapterId || splittingPanels || chapterConverting) return;
     if (chapterDataSlug !== (activeSeries?.series_slug || 'default')) return; // Still the comic that was open before
     const onDevice = chapterData.panels[0]?.image_url.startsWith(DEVICE_PREFIX);
@@ -3658,7 +3668,7 @@ export default function App() {
     if (autoCutRef.current.has(openChapterRef.current) || findWholePageIndexes(chapterData.panels).size === 0) return;
     autoCutRef.current.add(openChapterRef.current);
     void handleSplitCurrentChapterPanels(true);
-  }, [chapterData, chapterDataSlug, activeSeries, currentChapterId, splittingPanels, chapterConverting, user, profileReady, activeProfileId, handleSplitCurrentChapterPanels]);
+  }, [chapterData, chapterDataSlug, activeSeries, currentChapterId, splittingPanels, chapterConverting, user, profileReady, activeProfileId, readingDirection, handleSplitCurrentChapterPanels]);
 
   // Panels that were cut without AI follow the reader's choice at once
   useEffect(() => {
@@ -3666,11 +3676,11 @@ export default function App() {
     const hasText = chapterData.panels.some((p) => p.dialogues.length > 0);
     if (chapterData.panel_split_mode !== 'gutter' && hasText) return;
     // Panels from the account do not say their order. With text they are from before there was a choice.
-    if ((chapterData.panel_order ?? (hasText ? 'rtl' : undefined)) === settings.panelOrder) return;
-    const ordered = orderPanels(chapterData, settings.panelOrder);
+    if ((chapterData.panel_order ?? (hasText ? 'rtl' : undefined)) === readerSettings.panelOrder) return;
+    const ordered = orderPanels(chapterData, readerSettings.panelOrder);
     setChapterData(ordered);
     setCachedChapter(chapterDataSlug, ordered, activeProfileId);
-  }, [chapterData, chapterDataSlug, settings.panelOrder, activeProfileId]);
+  }, [chapterData, chapterDataSlug, readerSettings.panelOrder, activeProfileId]);
 
   /** Opens a comic from a link and looks for its chapters. */
   const openLinkedSeries = useCallback(
@@ -3767,7 +3777,7 @@ export default function App() {
   }, [activeSeries, activeScrapeJob, allChapterSummaries, currentChapterId, chapterData, chapterConverting, handleConvertCurrentChapterCloud]);
 
   const handleUploadComplete = useCallback(
-    async (result: UploadedPipelineResult) => {
+    async (result: UploadedPipelineResult, open = true) => {
       const previous = [...cloudSeries, ...customSeries].find((s) => s.series_slug === result.series.series_slug);
       const series = withComicDetails(result.series, previous, result.chapters);
       const publishInputs = result.chapters.map((ch) => ({
@@ -3834,6 +3844,7 @@ export default function App() {
       }
 
       addCustomChapters(finalActiveSlug, result.chapters);
+      if (!open) return;
       setActiveSeriesSlug(finalActiveSlug);
       setManifest({ ...result.manifest, series_slug: finalActiveSlug });
       if (result.chapters[0]) {
@@ -3846,13 +3857,13 @@ export default function App() {
   );
 
   const handleComicSaved = useCallback(
-    async (comic: SavedComic, uploadToAccount = true) => {
+    async (comic: SavedComic, uploadToAccount = true, open = true) => {
       const { manifest: savedManifest, chapter } = comic;
       const previous = [...cloudSeries, ...customSeries].find((s) => s.series_slug === comic.series.series_slug);
       const series = withComicDetails(comic.series, previous, [chapter]);
       let savedPlace: SeriesProgressRecord | undefined =
         progressBySeries[series.series_slug] ?? localProgressMap[series.series_slug];
-      if (user && profileReady) {
+      if (user && profileReady && (uploadToAccount || open) && navigator.onLine) {
         try {
           const cloudPlace = await loadSeriesProgressDoc(user.uid, series.series_slug);
           loadedProgressSlugsRef.current.add(series.series_slug);
@@ -3906,11 +3917,12 @@ export default function App() {
       }
       setCustomSeries((prev) => [...prev.filter((s) => s.series_slug !== series.series_slug), series]);
       // Replaced chapters must not open from their old copies
-      void clearSeriesCaches(series.series_slug, activeProfileId);
+      if (previous) await clearSeriesCaches(series.series_slug, activeProfileId);
       for (const key of autoCutRef.current) if (key.startsWith(`${series.series_slug}::`)) autoCutRef.current.delete(key);
       setCachedManifest(series.series_slug, savedManifest, null, activeProfileId);
       const restoredChapter = normalizeChapterData(chapter);
       setCachedChapter(series.series_slug, restoredChapter, activeProfileId);
+      if (!open) return;
       setChapterData(restoredChapter);
       setChapterDataSlug(series.series_slug);
       setLoading(false);
@@ -3936,7 +3948,7 @@ export default function App() {
     [activeProfileId, user, profileReady, cloudSeries, customSeries, progressBySeries, localProgressMap, placeFromAccount, observeCloudProgress]
   );
 
-  const handleEditSeries = async (edited: SeriesEntry) => {
+  const handleEditSeries = async (edited: SeriesEntry, privateOnly = false) => {
     const current = allSeries.find((s) => s.series_slug === edited.series_slug);
     if (!current || current.is_gallery || current.source_type === 'bundled' ||
         (current.is_community && (!user || current.created_by_uid !== user.uid))) {
@@ -3945,7 +3957,7 @@ export default function App() {
     const slug = current.account_slug ?? current.series_slug;
     const local = customSeries.some((s) => s.series_slug === slug);
     const account = current.is_community || cloudSeries.some((s) => s.series_slug === slug);
-    const details = {
+    const details: SeriesEntry = {
       ...edited,
       tags: cleanTags(edited.tags),
       series_title: current.series_title === current.english_title ? edited.english_title : current.series_title,
@@ -3953,27 +3965,49 @@ export default function App() {
     };
     if (account) {
       if (!user || !profileReady || user.uid !== activeProfileId) throw new Error('Account unavailable');
-      await editComicDetails(user.uid, details);
+      await editComicDetails(user.uid, details, privateOnly);
       if (hydratedProfileIdRef.current !== activeProfileId) return;
     } else if (!local) {
       throw new Error('Missing submission');
     }
-    const update = (items: SeriesEntry[]) => items.map((s) =>
+    if (local && details.identification) {
+      const deviceEntry = customSeries.find((s) => s.series_slug === slug);
+      if (deviceEntry?.manifest_url.startsWith(DEVICE_PREFIX)) {
+        const saved = await editDeviceIdentification(activeProfileId, slug, details.identification);
+        if (saved) {
+          details.identification = saved.identification;
+          details.cover_image_url = saved.coverImageUrl;
+        }
+      }
+    }
+    const update = (items: SeriesEntry[], device = false) => items.map((s) =>
       (s.is_community ? s.created_by_uid === activeProfileId && s.account_slug === slug : s.series_slug === slug)
-        ? withComicDetails(s, details)
+        ? {
+            ...withComicDetails({ ...s, identification: undefined }, details),
+            identification: details.identification,
+            language: details.language,
+            ...(device && { cover_image_url: details.cover_image_url }),
+          }
         : s
     );
     if (local) {
       if (!account) {
         const key = scopedStorageKey(CUSTOM_SERIES_STORAGE_KEY, activeProfileId);
-        window.localStorage.setItem(key, JSON.stringify(update(customSeries)));
+        window.localStorage.setItem(key, JSON.stringify(update(customSeries, true)));
       }
-      setCustomSeries(update);
+      setCustomSeries((prev) => update(prev, true));
     }
     if (account) {
-      setCloudSeries(update);
-      setCommunitySeries(update);
+      setCloudSeries((prev) => update(prev));
+      if (!privateOnly) setCommunitySeries((prev) => update(prev).map((s) => s.is_community ? { ...s, identification: undefined } : s));
     }
+  };
+
+  const handleUpdateIdentification = async (slug: string, incoming: StoredComicIdentification) => {
+    const current = allSeries.find((s) => s.series_slug === slug && !s.is_community);
+    if (!current) throw new Error('Missing submission');
+    const merged = mergeStoredIdentification(current.identification, { ...incoming, fingerprint: undefined, fingerprints: undefined });
+    await handleEditSeries(withIdentification(current, cleanIdentification(merged)), true);
   };
 
   const handleDeleteComic = useCallback(
@@ -5377,7 +5411,7 @@ export default function App() {
                     if (readerSettings.pageLayout !== 'spread') {
                       return chapterData.panels.map((panel, index) => renderPanel(panel, index + 1));
                     }
-                    const direction = chapterData.panel_order ?? readerSettings.panelOrder;
+                    const direction = readingDirection === 'ltr' || readingDirection === 'rtl' ? readingDirection : chapterData.panel_order ?? readerSettings.panelOrder;
                     const sizeOf = (panel: PanelData) =>
                       panel.img_width && panel.img_height
                         ? { width: panel.img_width, height: panel.img_height }
@@ -5622,6 +5656,8 @@ export default function App() {
             initialMethod={relinkTarget ? 'plain' : uploadMode === 'python-folder' ? 'processed' : 'plain'}
             relink={relinkTarget ?? undefined}
             profileId={activeProfileId}
+            library={allSeries}
+            onUpdateIdentification={handleUpdateIdentification}
             isSignedIn={Boolean(user && profileReady)}
             readerLanguage={settings.readerLanguage}
             onSignIn={() => void handleGoogleSignIn()}
@@ -5641,6 +5677,10 @@ export default function App() {
             initialMode={uploadMode}
             isSignedIn={Boolean(user && profileReady)}
             ownSlugs={cloudSeries.map((s) => s.series_slug)}
+            profileId={activeProfileId}
+            library={allSeries}
+            onUpdateIdentification={handleUpdateIdentification}
+            onDeviceSaved={handleComicSaved}
             readerLanguage={settings.readerLanguage}
             onSignIn={() => void handleGoogleSignIn()}
             onOpenPipelineGuide={() => {

@@ -2,7 +2,7 @@ import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { PanelData, ReaderSettings } from '../types/reader';
-import { resolveMediaUrl } from '../native/devicePaths';
+import { ComicImage } from './ComicImage';
 import { belowKana, dialogueWords } from './ComicLine';
 import { shownLine } from '../utils/comicLine';
 import { textDirection } from '../utils/languages';
@@ -134,9 +134,9 @@ export const PanelLightbox: React.FC<PanelLightboxProps> = ({ panel, panelNumber
           if (e.pointerType === 'mouse' && e.buttons === 1) e.currentTarget.scrollBy(-e.movementX, -e.movementY);
         }}
       >
-        <img
+        <ComicImage
           ref={imgRef}
-          src={resolveMediaUrl(panel.image_url)}
+          src={panel.image_url}
           alt={(panel.alt && pictureText(panel.alt)) || t('Panel {panelNumber}', { panelNumber })}
           draggable={false}
           referrerPolicy="no-referrer"

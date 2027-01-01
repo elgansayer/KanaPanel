@@ -1,0 +1,155 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import { getFirebaseAuthHeaders } from '../firebase';
+import { t } from '../i18n/messages';
+import { searchCatalogue } from '../utils/catalogue';
+import type { ComicIdentificationMetadata } from '../utils/identification';
+import { resolveApiUrl } from '../utils/profileStorage';
+
+interface Props {
+  details: ComicIdentificationMetadata;
+  onApply: (details: ComicIdentificationMetadata, source?: 'catalogue' | 'ai', confidence?: number) => void;
+  cover?: string;
+}
+
+async function sampleCover(cover: string) {
+  if (!/^data:image\/(jpeg|png|webp);base64,/i.test(cover)) throw new Error();
+  const image = new Image();
+  image.src = cover;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  const scale = Math.min(1, 768 / Math.max(image.naturalWidth, image.naturalHeight));
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error();
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  for (const quality of [0.8, 0.55, 0.35]) {
+    const data = canvas.toDataURL('image/jpeg', quality).split(',')[1];
+    if (data.length <= 256 * 1024) return data;
+  }
+  throw new Error();
+}
+
+function reasonLabel(reason: string) {
+  switch (reason) {
+    case 'exactTitle': case 'title': return t('Title');
+    case 'creator': case 'author': return t('Author');
+    case 'series': return t('Series');
+    case 'year': case 'publicationYear': return t('Publication year');
+    case 'language': return t('Language');
+    case 'publisher': return t('Publisher');
+    case 'isbn': return t('ISBN');
+    case 'alternativeTitle': case 'alias': return t('Alternative title');
+    case 'artist': return t('Artist');
+    case 'volume': return t('Volume');
+    case 'identifier': return t('Identifier');
+    default: return '';
+  }
+}
+
+export function IdentificationSearch({ details, onApply, cover }: Props) {
+  const id = useId();
+  const initial = details.title || details.series || '';
+  const [query, setQuery] = useState(initial);
+  const [matches, setMatches] = useState<Awaited<ReturnType<typeof searchCatalogue>>>([]);
+  const [suggestion, setSuggestion] = useState('');
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState(false);
+  const request = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    setQuery(initial);
+    setMatches([]);
+    setSuggestion('');
+    setStatus('');
+    setBusy(false);
+    return () => request.current?.abort();
+  }, [initial, cover]);
+
+  async function search(ai: boolean) {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    const { signal } = controller;
+    setBusy(true);
+    setMatches([]);
+    setSuggestion('');
+    setStatus(t('Searching…'));
+    const timer = window.setTimeout(() => {
+      controller.abort();
+      setBusy(false);
+      setStatus(t('The search timed out. Try again.'));
+    }, 30000);
+    signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+    try {
+      if (ai && cover) {
+        const headers = await getFirebaseAuthHeaders();
+        if (signal.aborted) return;
+        if (!headers.Authorization) return setStatus(t('Sign in to identify a cover.'));
+        const image = await sampleCover(cover);
+        const response = await fetch(resolveApiUrl('/api/identify-cover'), {
+          method: 'POST', signal, headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image, consent: true }),
+        });
+        if (signal.aborted) return;
+        if (response.status === 429) return setStatus(t('Cover identification limit reached. Try again later.'));
+        if (!response.ok) throw new Error();
+        const { title } = await response.json();
+        if (signal.aborted) return;
+        setSuggestion(title);
+        setStatus(title ? t('Check the title suggested by Gemini.') : t('No title found.'));
+      } else {
+        const results = await searchCatalogue({ ...details, title: query.trim() }, signal);
+        if (signal.aborted) return;
+        setMatches(results);
+        setStatus(results.length ? t('Check the matches before choosing one.') : t('No matches found.'));
+      }
+    } catch {
+      if (!signal.aborted) setStatus(t('Search failed. Try again.'));
+    } finally {
+      clearTimeout(timer);
+      if (!signal.aborted) setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-3 text-start">
+      <label className="block">
+        {t('Title to search for')}
+        <input className="block w-full" dir="auto" maxLength={200} value={query} disabled={busy}
+          onChange={event => { setQuery(event.target.value); setSuggestion(''); setMatches([]); setStatus(''); }}
+          onKeyDown={event => { if (event.key === 'Enter') event.preventDefault(); }} />
+      </label>
+      <p id={id}>{t('Wikidata will receive only this title and can see your IP address. Other details are compared on your device.')}</p>
+      <button type="button" className="button" aria-describedby={id} disabled={busy || !query.trim()}
+        onClick={() => search(false)}>{t('Send title to Wikidata and search')}</button>
+      {cover && <>
+        <p id={id + '-ai'}>{t('If you sign in, you can send one small cover image through KanaPanel to Google Gemini to read the title. The image may contain personal information. KanaPanel does not save this sample. This uses no credits.')}</p>
+        <button type="button" className="button" aria-describedby={id + '-ai'} disabled={busy}
+          onClick={() => search(true)}>{t('Send cover to Gemini')}</button>
+      </>}
+      <p role="status">{status}</p>
+      {suggestion && <div>
+        <bdi>{suggestion}</bdi>{' '}
+        <button type="button" className="button" onClick={() => {
+          setQuery(suggestion);
+          onApply({ title: suggestion }, 'ai', 0.45);
+        }}>{t('Use this title')}</button>
+      </div>}
+      {matches.length > 0 && <ol className="space-y-3">
+        {matches.map(({ matchReasons, matchConfidence, ...metadata }, index) => (
+          <li key={index} className="break-words">
+            <strong dir="auto">{metadata.title}</strong>
+            <p dir="auto">{[metadata.author, metadata.publisher, metadata.publicationYear, metadata.language].filter(Boolean).join(' · ')}</p>
+            <p dir="auto">{metadata.description}</p>
+            <p>{t('Match confidence: {percent}%', { percent: Math.round(matchConfidence * 100) })}</p>
+            <p>{t('Matching details: {details}', { details: matchReasons.map(reasonLabel).filter(Boolean).join(', ') || t('No confirmed details') })}</p>
+            <button type="button" className="button" onClick={() => onApply(metadata, 'catalogue', matchConfidence)}>
+              {t('Use match {number}', { number: index + 1 })}
+            </button>
+          </li>
+        ))}
+      </ol>}
+    </div>
+  );
+}

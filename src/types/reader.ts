@@ -119,6 +119,7 @@ export interface SeriesManifest {
 export type SeriesSourceType = 'bundled' | 'uploaded' | 'scraped';
 
 export interface SeriesEntry {
+  identification?: import('../utils/libraryIdentification').StoredComicIdentification;
   tags?: string[];
   tag_suggestions?: string[];
   description?: string;

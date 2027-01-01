@@ -8,7 +8,11 @@ import type { SeriesEntry, SeriesProgressRecord } from '../types/reader';
 import { comicName, readersLanguageFirst } from '../utils/gallery';
 import { cleanLanguage, JAPANESE, titleLanguage } from '../utils/languages';
 import { languageLabel } from '../i18n/languageNames';
-import { DEVICE_PREFIX, resolveMediaUrl } from './devicePaths';
+import { DEVICE_PREFIX } from './devicePaths';
+import { ComicImage } from '../components/ComicImage';
+import { LibrarySeries, IdentifyLibraryButton, useLibrarySeries } from '../components/LibrarySeries';
+import type { EditLibraryComic } from '../components/LibraryIdentification';
+import { seriesCover } from '../utils/libraryIdentification';
 import { plural, t } from '../i18n/messages';
 
 interface StoreLibraryViewProps {
@@ -20,7 +24,7 @@ interface StoreLibraryViewProps {
   activeSeriesSlug: string;
   progressBySeries: Record<string, SeriesProgressRecord>;
   onAddComic: () => void;
-  onEditSeries: (series: SeriesEntry) => Promise<void>;
+  onEditSeries: EditLibraryComic;
   onSelectSeries: (slug: string) => void;
   onDeleteComic: (slug: string) => Promise<void>;
 }
@@ -44,6 +48,8 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   const filter = useComicFilter(seriesList, readerLanguage, activeSeriesSlug, profileId);
   const pageKey = JSON.stringify([filter.words, filter.languages, filter.tags, filter.collection]);
   const mine = filter.found.filter((s) => !s.is_gallery);
+  const { groups, grouped } = useLibrarySeries(mine, progressBySeries);
+  const ungrouped = mine.filter((comic) => !grouped.has(comic.series_slug));
   const free = readersLanguageFirst(filter.found.filter((s) => s.is_gallery), readerLanguage);
 
   const remove = async (slug: string) => {
@@ -77,11 +83,13 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
               onClick={() => onSelectSeries(series.series_slug)}
               className="w-full flex items-center gap-4 text-start"
             >
-              {series.cover_image_url && (
-                <img
-                  src={resolveMediaUrl(series.cover_image_url)}
+              {seriesCover(series) && (
+                <ComicImage
+                  src={seriesCover(series)}
                   alt=""
-                  className="w-20 h-28 rounded-lg object-cover shrink-0"
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  className="w-20 h-28 rounded-lg object-contain shrink-0"
                 />
               )}
               <span className="min-w-0">
@@ -160,6 +168,8 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
       )}
 
       <ComicFilter filter={filter} />
+      <IdentifyLibraryButton comics={mine} onSave={onEditSeries} />
+      <LibrarySeries groups={groups} onOpen={onSelectSeries} render={list} />
 
       {!filter.active && mine.length === 0 && (
         <p className="text-lg leading-relaxed">
@@ -167,7 +177,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
         </p>
       )}
 
-      {mine.length > 0 && <ComicsPage key={pageKey} comics={mine}>{list}</ComicsPage>}
+      {ungrouped.length > 0 && <ComicsPage key={pageKey} comics={ungrouped}>{list}</ComicsPage>}
 
       {linkComics && <LinkComicsNote />}
 

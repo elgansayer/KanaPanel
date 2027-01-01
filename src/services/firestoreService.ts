@@ -2,6 +2,7 @@ import type { User } from 'firebase/auth';
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   documentId,
   getCountFromServer,
@@ -61,6 +62,7 @@ import { savedLanguage, UNKNOWN_LANGUAGE } from '../utils/languages';
 import { cleanTags } from '../utils/comicTags';
 import { buildCommunitySeriesId } from '../utils/pdfUploadHelper';
 import { buildCommunityReportId } from '../utils/moderationHelper';
+import { decodeIdentification, encodeIdentification, mergeStoredIdentification, validCoverDataUrl } from '../utils/libraryIdentification';
 
 export type PageCursor = QueryDocumentSnapshot<DocumentData> | null;
 
@@ -173,8 +175,17 @@ function listingFields(series: SeriesEntry) {
   };
 }
 
+function identificationFields(series: SeriesEntry) {
+  const encoded = encodeIdentification(series.identification);
+  const cover = series.identification?.coverDataUrl;
+  return {
+    ...(encoded && { identification: encoded }),
+    ...(validCoverDataUrl(cover) && { identificationCover: cover }),
+  };
+}
+
 /** A submission and its public copy must change together, even when only one was loaded in the gallery. */
-export async function editComicDetails(uid: string, series: SeriesEntry) {
+export async function editComicDetails(uid: string, series: SeriesEntry, privateOnly = false) {
   const slug = series.account_slug ?? series.series_slug;
   const publicId = series.is_community ? series.series_slug : buildCommunitySeriesId(uid, slug);
   const privateRef = doc(db, 'users', uid, 'series', slug);
@@ -189,11 +200,21 @@ export async function editComicDetails(uid: string, series: SeriesEntry) {
     updatedAt: serverTimestamp(),
   };
   await runTransaction(db, async (transaction) => {
-    const [personal, shared] = await Promise.all([transaction.get(privateRef), transaction.get(publicRef)]);
-    const hasShare = shared.exists() && shared.data().ownerId === uid && shared.data().seriesSlug === slug;
-    if (series.is_community ? !hasShare : !personal.exists()) throw new Error('Missing submission');
-    if (personal.exists()) transaction.update(privateRef, { ...fields, tagSuggestions: cleanTags(series.tag_suggestions) });
-    if (hasShare) transaction.update(publicRef, fields);
+    const [personal, shared] = await Promise.all([transaction.get(privateRef), privateOnly ? undefined : transaction.get(publicRef)]);
+    const hasShare = shared?.exists() && shared.data().ownerId === uid && shared.data().seriesSlug === slug;
+    if (privateOnly || !series.is_community ? !personal.exists() : !hasShare) throw new Error('Missing submission');
+    if (personal.exists()) {
+      const stored = identificationFields(series);
+      const language = savedLanguage(series.language);
+      transaction.update(privateRef, {
+        ...fields, tagSuggestions: cleanTags(series.tag_suggestions),
+        ...(language && { language }),
+        ...stored,
+        ...(privateOnly && !stored.identification && { identification: deleteField() }),
+        ...(privateOnly && !stored.identificationCover && { identificationCover: deleteField() }),
+      });
+    }
+    if (!privateOnly && hasShare) transaction.update(publicRef, fields);
   });
 }
 
@@ -201,6 +222,7 @@ function mapUserSeriesDoc(d: QueryDocumentSnapshot<DocumentData>): SeriesEntry {
   const data = d.data();
   return {
     ...comicDetails(data),
+    identification: decodeIdentification(data.identification, data.identificationCover),
     tag_suggestions: cleanTags(data.tagSuggestions),
     series_slug: String(data.seriesSlug ?? d.id),
     english_title: String(data.englishTitle ?? data.japaneseTitle ?? d.id),
@@ -1024,7 +1046,8 @@ export async function publishUserSeriesAndChaptersAtomic(
   // Check series doc once if we don't yet know whether it exists (preserves createdAt & chapterCount max)
   let seriesExists = knownExistingPaths.has(seriesPath);
   let prevChapterCount = 0;
-  if (!seriesExists) {
+  let existingIdentification: SeriesEntry['identification'];
+  if (!seriesExists || series.identification) {
     try {
       const snap = await getDoc(seriesRef);
       if (snap.exists()) {
@@ -1032,11 +1055,14 @@ export async function publishUserSeriesAndChaptersAtomic(
         knownExistingPaths.add(seriesPath);
         const prev = snap.data();
         prevChapterCount = typeof prev.chapterCount === 'number' ? prev.chapterCount : 0;
+        existingIdentification = decodeIdentification(prev.identification, prev.identificationCover);
       }
     } catch (err) {
       handleFirestoreError(err, OperationType.GET, seriesPath);
     }
   }
+  const identification = mergeStoredIdentification(existingIdentification, series.identification);
+  const privateIdentification = identificationFields({ ...series, identification });
 
   const startUrl = series.start_url.startsWith('https://')
     ? series.start_url.slice(0, 500)
@@ -1115,6 +1141,7 @@ export async function publishUserSeriesAndChaptersAtomic(
             const cleanAttribution = (series.source_attribution ?? '').trim().slice(0, 500);
             if (seriesExists) {
               batch.update(seriesRef, {
+                ...privateIdentification,
                 englishTitle: (series.english_title || series.series_title).slice(0, 160),
                 japaneseTitle: (series.series_title || series.english_title).slice(0, 160),
                 titleKana: (series.series_title_kana || series.series_title || series.english_title).slice(0, 200),
@@ -1133,6 +1160,7 @@ export async function publishUserSeriesAndChaptersAtomic(
               });
             } else {
               batch.set(seriesRef, {
+                ...privateIdentification,
                 seriesSlug: slug,
                 ownerId: uid,
                 ...(series.tags && listingFields(series)),
