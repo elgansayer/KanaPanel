@@ -50,6 +50,27 @@ test('the app applies the comic’s remembered fit and translation reveal to the
   assert.match(panelLab, /setZoomed\(\{ panelId: panel\.panel_id, zoom \}\)/, 'a pinch in scroll mode sets an explicit panel zoom');
 });
 
+test('the options show the comic translation override and change it on that comic', () => {
+  const app = fs.readFileSync('src/App.tsx', 'utf8');
+  assert.match(app, /const changeReaderSettings = useCallback\(/);
+  assert.match(
+    app,
+    /setComicPreference\(window\.localStorage, activeProfileId, activeSeriesSlug, \{\s*\.\.\.comicPrefs\[activeSeriesSlug\],\s*showTranslation: next\.showTranslation,/,
+    'toggling translation updates the open comic override',
+  );
+  assert.match(app, /<AccessibilityControls\s+settings=\{readerSettings\}/, 'the sidebar shows the comic translation override');
+  assert.match(
+    app,
+    /<DisplayDrawer[\s\S]*?settings=\{readerSettings\}[\s\S]*?onChange=\{changeReaderSettings\}/,
+    'the options window shows and changes the comic translation override',
+  );
+  assert.match(
+    app,
+    /<AccessibilityControls[\s\S]*?onChange=\{changeReaderSettings\}/,
+    'the sidebar changes the comic translation override',
+  );
+});
+
 test('the chapter More sheet offers remember and reset layout rows', () => {
   const source = fs.readFileSync('src/components/ChapterBar.tsx', 'utf8');
   assert.match(source, /['"]remember-layout-btn['"]/);

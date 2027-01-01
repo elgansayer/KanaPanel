@@ -10,7 +10,7 @@ import express from 'express';
 import multer from 'multer';
 import sharp from 'sharp';
 import { forwardAsyncErrors, sendError } from './asyncRoutes.ts';
-import { cappedMemoryStorage } from './uploadLimits.ts';
+import { prepareUploadTempDir, uploadTempDiskStorage } from './uploadLimits.ts';
 
 const { projectId } = JSON.parse(fs.readFileSync('firebase-applet-config.json', 'utf8')) as { projectId: string };
 
@@ -197,16 +197,22 @@ test('lines are translated together, each one only once, and never under another
   assert.equal((await fetch(`${site}/api/translate/lines`, { method: 'POST' })).status, 401);
 });
 
-test('a failing route answers 500 without the reason, and uploads are limited while they arrive', async (t) => {
+test('a failing route answers 500 without the reason, and uploads keep their per-file limits', async (t) => {
   t.mock.method(console, 'error', () => {});
   const app = express();
   forwardAsyncErrors(app);
   app.get('/fails', async () => {
     throw new Error('secret reason');
   });
-  app.post('/upload', multer({ storage: cappedMemoryStorage(1000) }).array('files'), async (req, res) => {
-    res.json((req.files as Express.Multer.File[]).map((f) => f.buffer.length));
-  });
+  app.post(
+    '/upload',
+    prepareUploadTempDir,
+    multer({
+      storage: uploadTempDiskStorage(),
+      limits: { fileSize: 12 * 1024 * 1024, files: 250 },
+    }).array('files', 250),
+    async (req, res) => res.json((req.files as Express.Multer.File[]).map((file) => file.size))
+  );
   app.use(sendError);
   const local = app.listen(0, '127.0.0.1');
   t.after(() => local.close());
@@ -220,7 +226,10 @@ test('a failing route answers 500 without the reason, and uploads are limited wh
     return fetch(`${base}/upload`, { method: 'POST', body: form });
   };
   assert.deepEqual(await (await send([400, 600])).json(), [400, 600]);
-  assert.equal((await send([400, 601])).status, 413);
+  assert.equal((await send([12 * 1024 * 1024 + 1])).status, 413);
+  const chapterBatch = await send(Array(6).fill(11 * 1024 * 1024));
+  assert.equal(chapterBatch.status, 200);
+  assert.deepEqual(await chapterBatch.json(), Array(6).fill(11 * 1024 * 1024));
 });
 
 test('the front page asks for files by an address that changes with their content', async () => {
