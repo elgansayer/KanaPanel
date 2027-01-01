@@ -5224,6 +5224,13 @@ export default function App() {
                     setReaderViewMode(next);
                     setComicViewMode(next);
                   }}
+                  onOpenTranscript={chapterData && !chapterData.requires_purchase && comicViewMode === 'panel-lab'
+                    ? () => {
+                        usualViewModeRef.current = 'transcript';
+                        setReaderViewMode('transcript');
+                        setComicViewMode('transcript');
+                      }
+                    : undefined}
                   onRememberLayout={
                     activeSeriesSlug
                       ? () => {
@@ -5270,7 +5277,7 @@ export default function App() {
                   findingChapters={activeScrapeJob?.status === 'running'}
                 />
 
-                {chapterData && !chapterData.requires_purchase && (
+                {chapterData && !chapterData.requires_purchase && comicViewMode !== 'panel-lab' && (
                   <div className="pt-1">
                     <button
                       type="button"
