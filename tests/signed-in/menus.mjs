@@ -248,6 +248,25 @@ async function walk(language) {
   await tab.getByTestId('island-list').waitFor();
   await enlargeText(tab);
   await look('island');
+  if (language === 'th' || language === 'ar') {
+    const originalViewport = tab.viewportSize();
+    for (const [width, height] of [[320, 720], [667, 360], [1280, 860]]) {
+      await tab.setViewportSize({ width, height });
+      const filters = tab.getByTestId('island-kind-filters');
+      const metrics = await filters.getByRole('tab').evaluateAll((buttons) => buttons.map((button) => {
+        const text = document.createRange();
+        text.selectNodeContents(button);
+        const lines = new Set([...text.getClientRects()].map((rect) => Math.round(rect.top)));
+        return { lines: lines.size, clipped: button.scrollWidth > button.clientWidth + 1 };
+      }));
+      assert.ok(metrics.every(({ clipped }) => !clipped), `${language} Island filters fit at ${width}px`);
+      if (language === 'th') assert.ok(metrics.every(({ lines }) => lines === 1), `Thai filter labels stay together at ${width}px`);
+      assert.doesNotMatch(await tab.getByTestId('island-context').first().innerText(), /(?:^|\n)\s*·(?:$|\n)/);
+      await fits(tab, `${language}-island-${width}x${height}`);
+      await capture(tab, `${language}-island-${width}x${height}`);
+    }
+    await tab.setViewportSize(originalViewport);
+  }
   await tab.getByTestId('island-export-btn').click();
   await look('island-export');
   await close();

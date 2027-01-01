@@ -64,6 +64,7 @@ import {
   loadSeriesProgressDoc,
   loadUserChapterPanels,
   type StoredChapterPanels,
+  loadUserIslandForExport,
   loadUserIslandPage,
   loadUserProgressPage,
   watchUserChapters,
@@ -5919,6 +5920,8 @@ export default function App() {
               loadingSpeechId={loadingSpeechId}
               serverCounts={user && profileReady ? cloudIslandCounts : null}
               activeFilter={islandFilter}
+              exportUnavailable={Boolean(user && !profileReady)}
+              loadExportItems={user && profileReady ? (signal) => loadUserIslandForExport(user.uid, signal) : undefined}
               onFilterChange={setIslandFilter}
               loadingItems={Boolean(user && profileReady && loadingCloudIsland)}
               hasMore={Boolean(user && profileReady && cloudIslandHasMore)}

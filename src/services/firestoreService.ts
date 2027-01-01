@@ -9,6 +9,7 @@ import {
   getDoc,
   getDocFromServer,
   getDocs,
+  getDocsFromServer,
   limit,
   onSnapshot,
   orderBy,
@@ -627,6 +628,14 @@ export async function loadUserIslandPage(
     }
     handleFirestoreError(error, OperationType.LIST, path);
   }
+}
+
+/** Export one server snapshot rather than a visible page or a possibly incomplete local cache. */
+export async function loadUserIslandForExport(uid: string, signal: AbortSignal): Promise<LanguageIslandItem[]> {
+  assertFirebaseAccount(uid, signal);
+  const snapshot = await getDocsFromServer(query(collection(db, 'users', uid, 'island'), where('ownerId', '==', uid)));
+  assertFirebaseAccount(uid, signal);
+  return snapshot.docs.map(mapIslandDoc).sort((a, b) => b.savedAt - a.savedAt || b.id.localeCompare(a.id));
 }
 
 export async function upsertCloudIslandItem(
