@@ -85,19 +85,20 @@ function wordsOf(line: DialogueEntry, language: string): LineWord[] {
   const markedWords = marked?.filter((part) => !part.isPunctuation);
   // Unpaired OCR spaces may delimit phrases. Preserve boundaries backed by matching word readings.
   const paired = sounds.length > 0 && sounds.length === markedWords?.length;
+  // Saved metadata belongs to the printed words only if the surfaces still cover this text.
+  const savedText = line.tokens?.map((token) => token.surface).join(' ');
+  const saved = line.tokens?.filter((token) => token.surface && WORD_CHAR.test(token.surface)) ?? [];
+  const savedParts = unspaced && savedText ? markedParts(text, savedText) : null;
+  const tagged = saved.some((token) => token.wordType) && savedParts;
   const preferDictionary = (language === 'th' || usesChineseCharacters(language)) && !paired;
-  const dictionary = unspaced && (!marked || preferDictionary) ? dictionaryParts(text, language) : null;
-  const parts = (preferDictionary ? dictionary ?? marked : marked ?? dictionary) ?? textParts(text, 0);
+  const dictionary = !tagged && unspaced && (!marked || preferDictionary) ? dictionaryParts(text, language) : null;
+  const parts = tagged || (preferDictionary ? dictionary ?? marked : marked ?? dictionary) || textParts(text, 0);
   const spoken = markedWords ?? parts.filter((part) => !part.isPunctuation);
   const byStart = new Map(sounds.length === spoken.length
     ? spoken.map((part, i) => [part.start, { end: part.end, reading: sounds[i] }] as const)
     : []);
-
-  // Saved metadata belongs to the printed words only if the surfaces still cover this text.
-  const savedText = line.tokens?.map((token) => token.surface).join(' ');
-  const saved = line.tokens?.filter((token) => token.surface && WORD_CHAR.test(token.surface)) ?? [];
   const savedWords = savedText?.replace(/\s+/g, '') === text.replace(/\s+/g, '')
-    ? (markedParts(text, savedText) ?? parts).filter((part) => !part.isPunctuation)
+    ? (savedParts ?? parts).filter((part) => !part.isPunctuation)
     : [];
   const savedByStart = new Map(saved.length === savedWords.length && saved.every((token, i) => token.surface === savedWords[i].surface)
     ? savedWords.map((part, i) => [part.start, { end: part.end, token: saved[i] }] as const)

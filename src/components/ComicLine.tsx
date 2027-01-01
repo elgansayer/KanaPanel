@@ -4,6 +4,7 @@ import type { DialogueEntry, ReaderSettings } from '../types/reader';
 import { lineLanguage, linePronunciation, lineText, lineTranslation, rubyReading, selectableLine, shownLine, shownTranslation, type ShownWord, type LineWord } from '../utils/comicLine';
 import { JAPANESE, inLatinLetters, isReadersLanguage, textDirection } from '../utils/languages';
 import { t } from '../i18n/messages';
+import { WORD_TYPES, wordTypeColour, wordTypeOf } from '../utils/wordTypes';
 import {
   getFontCssFamily,
   letterSpacingFor,
@@ -27,11 +28,13 @@ export function dialogueWords(words: ShownWord[], settings: ReaderSettings, lang
   const gap = settings.wordSpacing === 'wide' ? 0.5 : settings.wordSpacing === 'small' ? 0.2 : 0;
   return words.map(({ text, word, isPunctuation, spaceAfter }, i) => {
     const known = !isPunctuation && word !== null;
+    const type = known && settings.wordBoundaries === 'type' ? wordTypeOf(word) : undefined;
     const alternate = known && count % 2 === 1 && settings.wordBoundaries === 'alternate';
     let color = alternate ? WORD_COLOURS[0] : undefined;
     if (!isPunctuation && settings.wordBoundaries === 'colour') {
       color = WORD_COLOURS[colourIndex++ % WORD_COLOURS.length];
     }
+    if (type) color = wordTypeColour(type, settings.wordTypeColours);
     if (known) count++;
     const next = words[i + 1];
     // Keep a comma against its word. If a space follows it, widen that gap instead.
@@ -41,7 +44,7 @@ export function dialogueWords(words: ShownWord[], settings: ReaderSettings, lang
       <>{ruby.before}<ruby>{ruby.base}<rt style={{ fontSize: settings.pronunciationSize, letterSpacing: 'normal' }}>{ruby.sound}</rt></ruby>{ruby.after}</>
     ) : text;
     return {
-      content, word, isPunctuation, spaceAfter,
+      content, word, isPunctuation, spaceAfter, type,
       style: {
         color,
         textDecorationLine: known && settings.wordBoundaries === 'underline' ? 'underline' : undefined,
@@ -144,9 +147,10 @@ export const ComicLine: React.FC<ComicLineProps> = ({
           lang={selectable.lang}
           dir={selectable.dir}
           data-testid={`${testId}-selectable`}
-          className="reader-dialogue font-normal w-full min-w-0 max-w-full"
+          className="reader-dialogue w-full min-w-0 max-w-full"
           style={{
             fontSize: `${settings.fontSize}px`,
+            fontWeight: settings.fontWeight,
             lineHeight: LINE_HEIGHT_VALUES[settings.lineHeight],
             letterSpacing: letterSpacingFor(settings, selectable.lang),
             fontFamily: getFontCssFamily(settings.fontFamily, selectable.lang),
@@ -162,16 +166,17 @@ export const ComicLine: React.FC<ComicLineProps> = ({
         lang={lang}
         dir={textDirection(lang)}
         data-testid={`${testId}-text`}
-        className="reader-dialogue font-normal w-full min-w-0 max-w-full"
+        className="reader-dialogue w-full min-w-0 max-w-full"
         style={{
           fontSize: `${settings.fontSize}px`,
+          fontWeight: settings.fontWeight,
           lineHeight: LINE_HEIGHT_VALUES[settings.lineHeight],
           letterSpacing: letterSpacingFor(settings, lang),
           fontFamily: getFontCssFamily(settings.fontFamily, lang),
           color: 'var(--reader-text)',
         }}
       >
-        {dialogueWords(words, settings, lang).map(({ content, style, isPunctuation, spaceAfter, word }, i) => {
+        {dialogueWords(words, settings, lang).map(({ content, style, isPunctuation, spaceAfter, type, word }, i) => {
           const spokenNow = !isPunctuation && spokenWordIndex === i;
           const spokenBefore = !isPunctuation && spokenWordIndex !== null && i < spokenWordIndex;
           const saved = !isPunctuation && word !== null && savedItemIds.has(makeIslandItemId('word', word.kana, language));
@@ -183,6 +188,7 @@ export const ComicLine: React.FC<ComicLineProps> = ({
                 <button
                   type="button"
                   onClick={() => (word ? onInspectWord(word, line) : onInspectSentence(line))}
+                  aria-description={type ? t(WORD_TYPES[type].label) : undefined}
                   data-spoken-active={spokenNow ? 'true' : undefined}
                   className={`reader-word-btn rounded transition-colors duration-100 hover:underline underline-offset-4 decoration-2 cursor-pointer ${
                     word || spaceAfter ? 'px-0.5 -mx-0.5' : ''

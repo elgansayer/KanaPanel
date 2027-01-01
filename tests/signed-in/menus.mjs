@@ -237,6 +237,15 @@ async function walk(language) {
   for (const page of ['text', 'colours', 'panels', 'voice', 'improve', 'translation']) {
     await inWindow(`options-${page}`).click();
     await look(`options-${page}`);
+    if (page === 'text') {
+      const textOptions = tab.getByRole('dialog');
+      await textOptions.getByRole('button', { name: messages['Colour by word type'], exact: true }).click();
+      await textOptions.getByText(messages['Word type colours'], { exact: true }).click();
+      await textOptions.getByRole('combobox', { name: messages.Noun, exact: true }).selectOption('green');
+      await look('options-word-types');
+      await textOptions.getByRole('group', { name: messages['Word boundaries'], exact: true })
+        .getByRole('button', { name: messages.Off, exact: true }).click();
+    }
     if (page !== 'translation') await inWindow('options-back').click();
   }
   await inWindow('options-back').click();

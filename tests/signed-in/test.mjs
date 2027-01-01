@@ -99,7 +99,15 @@ const gemini = http.createServer(async (req, res) => {
     reading_direction: 'rtl',
     panels: frames.map((f) => ({ box_2d: box(f) })),
     dialogues: [
-      { speaker_id: 'A', language: 'ja', text: '猫です。', reading: 'ねこ です。', romanization: 'neko desu', translation: 'It is a cat.', box_2d: [80, 780, 140, 860] },
+      {
+        speaker_id: 'A', language: 'ja', text: '猫です。', reading: 'ねこ です。', romanization: 'neko desu',
+        translation: 'It is a cat.', box_2d: [80, 780, 140, 860],
+        words: [
+          { surface: '猫', kana: 'ねこ', word_type: 'noun' },
+          { surface: 'です', kana: 'です', word_type: 'verb' },
+          { surface: '。', kana: '。', word_type: 'unknown' },
+        ],
+      },
     ],
   };
   const text = JSON.stringify(
@@ -458,9 +466,35 @@ try {
   }
   assert.equal(cloudWordBoundaries, 'colour', 'the account saves the word colour option');
   await phone.getByTestId('panel-lab-display').click();
+  const fontWeight = displayOptions.getByRole('group', { name: 'Font weight' });
+  await fontWeight.getByRole('button', { name: 'Bold', exact: true }).click();
+  await wordBoundaries.getByRole('button', { name: 'Colour by word type', exact: true }).click();
+  await displayOptions.getByText('Word type colours', { exact: true }).click();
+  await displayOptions.getByRole('combobox', { name: 'Noun', exact: true }).selectOption('none');
+  await closeDisplay();
+  const wordButtons = dialogueText(phone).getByRole('button');
+  assert.equal(await wordButtons.first().getAttribute('aria-description'), 'Noun');
+  assert.equal(await wordButtons.nth(1).getAttribute('aria-description'), 'Verb');
+  assert.equal(await wordButtons.first().evaluate((word) => getComputedStyle(word).fontWeight), '700');
+  const typedColours = await wordButtons.evaluateAll((words) => words.slice(0, 2).map((word) => getComputedStyle(word).color));
+  assert.equal(typedColours[0], await dialogueText(phone).evaluate((line) => getComputedStyle(line).color));
+  assert.notEqual(typedColours[1], typedColours[0]);
+  let cloudTypography;
+  for (let i = 0; i < 30; i++) {
+    const res = await fetch(settingsUrl, { headers: { Authorization: 'Bearer owner' } });
+    const { fields } = await res.json();
+    cloudTypography = fields?.settings?.mapValue?.fields;
+    if (cloudTypography?.wordTypeColours?.mapValue?.fields?.noun?.stringValue === 'none') break;
+    await phone.waitForTimeout(200);
+  }
+  assert.equal(cloudTypography?.wordBoundaries?.stringValue, 'type');
+  assert.equal(cloudTypography?.wordTypeColours?.mapValue?.fields?.noun?.stringValue, 'none');
+  assert.equal(Number(cloudTypography?.fontWeight?.integerValue), 700);
+  await phone.getByTestId('panel-lab-display').click();
+  await fontWeight.getByRole('button', { name: 'Regular', exact: true }).click();
   await wordBoundaries.getByRole('button', { name: 'Off', exact: true }).click();
   await closeDisplay();
-  step('neighbouring words are coloured differently and the account saves the setting');
+  step('individual colours and font weight appear in the reader and are saved to the account');
   await phone.waitForTimeout(300);
   await shot(phone, 'text');
   const withText = await box(phone, 'panel-lab-swipe-stage');
