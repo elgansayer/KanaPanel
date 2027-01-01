@@ -262,7 +262,8 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
   useLayoutEffect(() => {
     if (previousPage.current === page) return;
     const target = page ? 'options-back' : `options-${previousPage.current}`;
-    controlsRef.current?.querySelector<HTMLButtonElement>(`[data-testid="${target}"]`)?.focus();
+    (controlsRef.current?.querySelector<HTMLButtonElement>(`[data-testid="${target}"]`)
+      ?? controlsRef.current?.querySelector<HTMLButtonElement>('[data-testid="options-text"]'))?.focus();
     previousPage.current = page;
   }, [page]);
   useEffect(() => {
@@ -294,7 +295,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
           style={{ borderColor: 'var(--reader-border)' }}
         >
           <ChevronLeft className="w-5 h-5 shrink-0 rtl:rotate-180" aria-hidden="true" />
-          <span>{pages.find((p) => p.id === page)!.title}</span>
+          <span>{page === 'quick-text' ? t('Text size') : pages.find((p) => p.id === page)?.title}</span>
         </Button>
       ) : (
         <nav aria-label={t('Options')} className="space-y-2">
@@ -328,7 +329,12 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
 
       {page === 'quick-text' && (
         <>
-          <AppearanceSizing appearance={appearance} onChange={onAppearanceChange} readerOnly />
+          <ReadingPreview language={comicLanguage} settings={settings} line={previewLine} testId="quick-reading-preview" />
+          <AppearanceSizing appearance={appearance} onChange={onAppearanceChange} readerOnly
+            onReset={() => onChange({
+              ...settings, fontSize: DEFAULT_SETTINGS.fontSize, pronunciationSize: DEFAULT_SETTINGS.pronunciationSize,
+              translationScale: DEFAULT_SETTINGS.translationScale, lineHeight: DEFAULT_SETTINGS.lineHeight,
+            })} />
           <Button type="button" onPress={() => setPage('text')}>{t('More options')}</Button>
         </>
       )}

@@ -26,6 +26,7 @@ export function importAppearance(text: string, current: AppAppearance): AppAppea
   try {
     const raw = JSON.parse(text) as Record<string, unknown> | null;
     if (!raw || raw.format !== PORTABLE_APPEARANCE_FORMAT || raw.version !== PORTABLE_APPEARANCE_VERSION) return null;
+    if (![...appearanceScaleKeys, 'theme', 'accent', 'density', 'lineSpacing', 'cardSpacing', 'icons'].some(key => key in raw)) return null;
     const next = { ...current };
     const theme = THEME_PALETTES.find(({ id }) => id === raw.theme);
     const density = DENSITY_OPTIONS.find(({ id }) => id === raw.density);

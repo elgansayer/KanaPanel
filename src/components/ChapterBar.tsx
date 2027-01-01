@@ -123,7 +123,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
   const other = viewMode === 'panel-lab' ? layouts[0] : layouts[1];
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="@container flex items-center gap-[var(--ui-space-small)]">
       <Button variant="unstyled"
         type="button"
         data-testid="open-chapters-btn"
@@ -148,7 +148,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
       <div
         role="group"
         aria-label={t('Layout')}
-        className="hidden lg:flex items-center p-1 rounded-xl border shrink-0"
+        className="hidden @min-[36rem]:flex items-center p-1 rounded-xl border shrink-0"
         style={plain}
       >
         {layouts.map(({ on, Icon, label, testId, choose }) => (
@@ -171,7 +171,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
         data-testid="reader-mode-switch"
         aria-label={t('Switch to {label}', { label: other.label })}
         onClick={other.choose}
-        className="lg:hidden min-h-[var(--ui-control-min-size)] min-w-[var(--ui-control-min-size)] rounded-xl border flex items-center justify-center shrink-0"
+        className="@min-[36rem]:hidden min-h-[var(--ui-control-min-size)] min-w-[var(--ui-control-min-size)] rounded-xl border flex items-center justify-center shrink-0"
         style={plain}
       >
         <other.Icon className="w-6 h-6" aria-hidden="true" />

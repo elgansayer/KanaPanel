@@ -20,7 +20,7 @@ export function applyAppearanceToDocument(appearance: AppAppearance, legacyTheme
   root.dataset.accent = appearance.accent;
   const setScale = (name: string, value: number, percentage = false) => {
     if (value === 1) root.style.removeProperty(name);
-    else root.style.setProperty(name, percentage ? `${value * 100}%` : String(value));
+    else root.style.setProperty(name, percentage ? `${Math.round(value * 100)}%` : String(value));
   };
   setScale('--app-text-scale', appearance.menuScale / 100, true);
   setScale('--app-ui-scale', appearance.uiScale / 100);

@@ -103,7 +103,7 @@ export function AppearanceDetails({ name, title, children }: { name: string; tit
     try { return localStorage.getItem(key) === 'true'; } catch { return false; }
   });
   return (
-    <details open={open} onToggle={event => {
+    <details open={open} data-testid={`appearance-details-${name}`} onToggle={event => {
       const next = event.currentTarget.open;
       setOpen(next);
       saveDevicePreference(localStorage, key, String(next));
@@ -133,14 +133,14 @@ export function AppearancePresets({ appearance, onChange }: AppearanceControlPro
             <span className="min-w-0 break-words">{t(label)}</span>
           </Button>
         ))}
-        <Button type="button" aria-pressed={editing || preset === 'custom'} onPress={() => setEditing(!editing)}>{t('Custom')}</Button>
+        <Button type="button" aria-pressed={editing || preset === 'custom'} aria-expanded={editing} data-testid="appearance-custom" onPress={() => setEditing(!editing)}>{t('Custom')}</Button>
       </div>
       {editing && <div className="mt-3 grid gap-3"><AppearanceSizing appearance={appearance} onChange={onChange} /></div>}
     </fieldset>
   );
 }
 
-export function AppearanceSizing({ appearance, onChange, readerOnly = false }: AppearanceControlProps & { readerOnly?: boolean }) {
+export function AppearanceSizing({ appearance, onChange, readerOnly = false, onReset }: AppearanceControlProps & { readerOnly?: boolean; onReset?: () => void }) {
   const id = useId();
   const percent = new Intl.NumberFormat(menuLanguage(), { style: 'percent' });
   const keys = readerOnly ? appearanceScaleKeys.filter(key => key === 'studyScale' || key === 'translationScale' || key === 'furiganaScale') : appearanceScaleKeys;
@@ -177,9 +177,12 @@ export function AppearanceSizing({ appearance, onChange, readerOnly = false }: A
         </>
       )}
       <div>
-        <Button type="button" onPress={() => onChange(readerOnly ? {
-          ...appearance, studyScale: 100, translationScale: 100, furiganaScale: 100, lineSpacing: 'normal',
-        } : { ...appearance, ...APPEARANCE_PRESETS[1].values })}>{t('Reset text size')}</Button>
+        <Button type="button" data-testid="reset-appearance-text" onPress={() => {
+          onChange(readerOnly ? {
+            ...appearance, studyScale: 100, translationScale: 100, furiganaScale: 100, lineSpacing: 'normal',
+          } : { ...appearance, ...APPEARANCE_PRESETS[1].values });
+          onReset?.();
+        }}>{t('Reset text size')}</Button>
       </div>
     </>
   );
@@ -189,7 +192,7 @@ export function LayoutControls({ appearance, onChange }: AppearanceControlProps)
   const id = useId();
   return (
     <>
-      <Select label={t('Library layout')} value={appearance.libraryLayout}
+      <Select label={t('Library layout')} data-testid="appearance-library-layout" value={appearance.libraryLayout}
         onChange={event => onChange({ ...appearance, libraryLayout: event.currentTarget.value as AppAppearance['libraryLayout'] })}>
         <option value="auto">{t('Default')}</option>
         <option value="grid">{t('Grid')}</option>

@@ -45,7 +45,7 @@ export function SetupWizard({ appearance, theme, language, languages, plan, onPr
       {step === 'language' ? (
         <>
           <StudyLanguageControl languages={languages} language={studyLanguage} onChange={setStudyLanguage} />
-          <details className="space-y-2">
+          <details className="space-y-2" data-testid="setup-study-plan">
             <summary className="min-h-12 cursor-pointer py-3 font-bold">{t('Learning goals')}</summary>
             <StudyPlanControls plan={studyPlan} onChange={setStudyPlan} />
           </details>
