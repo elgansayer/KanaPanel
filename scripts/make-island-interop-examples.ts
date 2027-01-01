@@ -73,3 +73,21 @@ for (const [name, pack] of [
   writeFileSync(path.join(output, name), stringifyIslandPack(pack));
 }
 writeFileSync(path.join(output, 'kanapanel-ja-v1.anki.txt'), toAnki(japanese));
+
+// Compatibility probe only. The reader still exports v1. Keep the supplied text and
+// reading verbatim and omit timing, span and origin data that KanaPanel does not own.
+const thaiV2Probe = {
+  ...thaiPack,
+  version: 2,
+  islands: thaiPack.islands.map((island) => ({
+    ...island,
+    items: island.items.map(({ kana: _kana, romaji: _romaji, ...item }) => ({
+      ...item,
+      text: thai.originalJp,
+      forms: {
+        latin: { tag: 'th-Latn', system: 'Latin letters', text: thai.romaji, latin: true },
+      },
+    })),
+  })),
+};
+writeFileSync(path.join(output, 'kanapanel-th-v2-probe.json'), JSON.stringify(thaiV2Probe, null, 2) + '\n');
