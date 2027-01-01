@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { DialogueEntry } from '../types/reader';
+import type { DialogueEntry, LanguageIslandItem } from '../types/reader';
 import { mapCharIndexToTokenIndex } from './speechSync';
 import {
   alternateLineText,
+  islandStudyLine,
   lineRomanization,
   lineSyncTokens,
   lineText,
@@ -346,4 +347,35 @@ test('a corrected split without aligned readings keeps taps in Latin and zhuyin 
     assert.equal(display.lang, 'zh-Hans');
     assert.deepEqual(display.words.filter(({ isPunctuation }) => !isPunctuation).map(({ word }) => word?.surface), ['我', '们', '一起', '走']);
   }
+});
+
+test('saved lines use reader word segmentation and keep their saved answer in its language', () => {
+  const item: LanguageIslandItem = {
+    id: 'sentence', kind: 'sentence', kana: 'เด็กสวมหมวก', originalJp: 'เด็กสวมหมวก', lang: 'th',
+    romaji: '', translation: 'أين القبعة؟', translationLang: 'ar',
+    seriesTitle: '', chapterTitle: '', savedAt: 0,
+  };
+  const study = islandStudyLine(item);
+  assert.deepEqual(tappable(study), ['เด็ก', 'สวม', 'หมวก']);
+  assert.equal(shown(study), item.originalJp);
+  assert.equal(lineTranslation(study, 'ar'), item.translation);
+  assert.equal(lineTranslation(study, 'en'), '');
+  assert.deepEqual(shownTranslation(study, 'ar'), { text: item.translation, lang: 'ar' });
+});
+
+test('saved lines reuse matching source pronunciation and word boundaries only', () => {
+  const item: LanguageIslandItem = {
+    id: 'sentence', kind: 'sentence', kana: 'ねこ です。', originalJp: '猫です。',
+    romaji: 'neko desu', translation: 'It is a cat.', seriesTitle: '', chapterTitle: '', savedAt: 0,
+  };
+  const source = line(undefined, item.originalJp, item.kana, {
+    word_boundaries: [1], pronunciation: 'ne̞ko̞', translation_en: item.translation,
+  });
+  assert.equal(islandStudyLine(item, source), source);
+  const edited = { ...source, original_jp: '犬です。', spaced_kana: 'いぬ です。' };
+  const study = islandStudyLine(item, edited);
+  assert.equal(study.pronunciation, undefined);
+  assert.equal(study.word_boundaries, undefined);
+  assert.equal(study.original_jp, item.originalJp);
+  assert.equal(lineTranslation(study, 'en'), item.translation);
 });

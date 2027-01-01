@@ -167,7 +167,10 @@ try {
   await counter('2/5');
   await page.waitForFunction(() => [...document.querySelectorAll('img')].some((i) => i.naturalWidth > 300));
   await nav(/Island/).click();
-  await id('island-list').getByText('meow').waitFor();
+  await id('island-list').getByRole('button', { name: 'にゃあ', exact: true }).click();
+  await id('inspect-translation').filter({ hasText: 'meow' }).waitFor();
+  await back();
+  await id('inspection-window').waitFor({ state: 'detached' });
   await nav('Reader').click();
   await counter('2/5');
   step('without internet, after a restart, the comic opens at the same panel and the word is still saved');

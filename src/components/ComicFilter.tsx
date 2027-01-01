@@ -146,9 +146,10 @@ export function useComicFilter(
 interface ComicFilterProps {
   filter: ReturnType<typeof useComicFilter>;
   extraFilters?: React.ReactNode;
+  collapseOnDesktop?: boolean;
 }
 
-export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters }) => {
+export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters, collapseOnDesktop = false }) => {
   const search = useRef<HTMLInputElement>(null);
   const picker = useRef<HTMLSelectElement>(null);
   const tagPicker = useRef<HTMLSelectElement>(null);
@@ -161,7 +162,7 @@ export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters }
 
   return (
     <div role="search" aria-label={t('Find comics')} className="min-w-0 space-y-2">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:block">
+      <div className={`grid grid-cols-[minmax(0,1fr)_auto] gap-2 ${collapseOnDesktop ? '' : 'sm:block'}`}>
         <div className="flex min-w-0 items-center rounded-xl border border-[var(--reader-text-muted)] bg-[var(--reader-surface)] has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-[var(--reader-focus)]">
           <label className="flex min-w-0 flex-1 items-center gap-2 ps-3">
             <Search className="size-5 shrink-0 text-[var(--reader-text-muted)]" aria-hidden="true" />
@@ -176,28 +177,28 @@ export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters }
             />
           </label>
           {filter.words && (
-            <IconButton
+            <Button
               type="button"
               variant="unstyled"
               aria-label={t('Clear')}
               data-testid="clear-comic-search"
-              className="menu-row grid place-items-center rounded-xl"
+              className="menu-row grid size-[48px] shrink-0 place-items-center rounded-xl"
               onPress={() => {
                 filter.setWords('');
                 search.current?.focus();
               }}
             >
               <X className="size-5" aria-hidden="true" />
-            </IconButton>
+            </Button>
           )}
         </div>
-        <Button type="button" className="gap-1 px-2 sm:hidden!" data-testid="comic-filter-toggle" aria-expanded={expanded}
+        <Button type="button" className={`gap-1 px-2 ${collapseOnDesktop ? '' : 'sm:hidden!'}`} data-testid="comic-filter-toggle" aria-expanded={expanded}
           aria-controls={id} onPress={() => setExpanded(!expanded)}>
           <SlidersHorizontal aria-hidden="true" />
           <span className="sr-only">{t('Find comics')} </span>{count > 0 && <bdi>{count}</bdi>}
         </Button>
       </div>
-      <div id={id} className={`min-w-0 max-w-full flex-wrap items-center gap-2 ${expanded ? 'flex' : 'hidden sm:flex'}`}>
+      <div id={id} className={`min-w-0 max-w-full flex-wrap items-center gap-2 ${expanded ? 'flex' : collapseOnDesktop ? 'hidden' : 'hidden sm:flex'}`}>
         <Button type="button" variant={filter.freeOnly ? 'primary' : 'default'} aria-pressed={filter.freeOnly}
           data-testid="comic-free-filter" onPress={() => filter.setFreeOnly(!filter.freeOnly)}>
           {t('Free comics')}
@@ -356,7 +357,7 @@ export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters }
         </details>
       </div>
       {/* Always there, because a screen reader says only what changes in it */}
-      <Status as="p" className={filter.active || expanded ? 'text-base font-semibold' : filtered ? 'sr-only sm:not-sr-only' : 'sr-only'}>
+      <Status as="p" className={filter.active || expanded ? 'text-base font-semibold' : filtered && !collapseOnDesktop ? 'sr-only sm:not-sr-only' : 'sr-only'}>
         {!filtered
           ? ''
           : filter.found.length === 0

@@ -255,7 +255,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
         </p>
       )}
 
-      <ComicFilter filter={filter} extraFilters={<>
+      <ComicFilter filter={filter} collapseOnDesktop extraFilters={<>
         {savedTextSearch}
         <LibraryDiscovery
           library={availableComics}
