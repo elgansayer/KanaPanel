@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { chromium } from 'playwright-core';
 import { enlargeText, fits } from './largeText.mjs';
+import { waitForSavedAccountSettings } from './accountSettings.mjs';
 
 const PORT = 3066;
 const site = `http://127.0.0.1:${PORT}`;
@@ -173,17 +174,7 @@ try {
 
   // Arabic: right-to-left language, logical order unchanged when copied.
   // Check the saved account setting before the next full page load.
-  await tab.waitForFunction(async (base) => {
-    try {
-      const { auth } = await import('/src/firebase.ts');
-      const reader = auth.currentUser;
-      if (!reader) return false;
-      const response = await fetch(`${base}/${reader.uid}`, { headers: { Authorization: `Bearer ${await reader.getIdToken()}` } });
-      return response.ok && (await response.json()).fields?.settings?.mapValue?.fields?.selectableText?.booleanValue === true;
-    } catch {
-      return false;
-    }
-  }, users, { polling: 250, timeout: 20000 });
+  await waitForSavedAccountSettings(tab, users, { selectableText: true });
   await tab.goto(`${site}/app/comics`);
   await tab.getByTestId('comic-filter-toggle').click();
   await tab.getByTestId('comic-language-picker').selectOption('*');

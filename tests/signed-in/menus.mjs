@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { chromium } from 'playwright-core';
 import { enlargeText, fits } from './largeText.mjs';
+import { waitForSavedAccountSettings } from './accountSettings.mjs';
 
 const PORT = 3062;
 const site = `http://127.0.0.1:${PORT}`;
@@ -256,19 +257,8 @@ async function changeLetters() {
     await tab.locator(`[data-testid="dialogue-text"][lang="${lang}"][dir="${dir}"]`).first().waitFor();
     assert.equal((await line.innerText()).trim(), text);
   };
-  const saved = (letters, showRomaji) => tab.waitForFunction(async ({ base, letters, showRomaji }) => {
-    try {
-      const { auth } = await import('/src/firebase.ts');
-      const reader = auth.currentUser;
-      if (!reader) return false;
-      const response = await fetch(`${base}/${reader.uid}`, { headers: { Authorization: `Bearer ${await reader.getIdToken()}` } });
-      if (!response.ok) return false;
-      const fields = (await response.json()).fields?.settings?.mapValue?.fields;
-      return fields?.letters?.stringValue === letters && (showRomaji === undefined || fields.showRomaji?.booleanValue === showRomaji);
-    } catch {
-      return false;
-    }
-  }, { base: users, letters, showRomaji }, { polling: 250, timeout: 30000 });
+  const saved = (letters, showRomaji) => waitForSavedAccountSettings(tab, users,
+    { letters, ...(showRomaji !== undefined && { showRomaji }) });
   await tab.goto(`${site}/app`);
   await tab.getByTestId('gate-sign-in').click();
   await tab.getByTestId('account-btn').waitFor();
@@ -345,20 +335,33 @@ async function changeLetters() {
   assert.deepEqual([await below.innerText(), await below.getAttribute('lang'), await below.getAttribute('dir')], ['أوه، إنها تمطر.', 'ar', 'rtl']);
   // The account keeps the choice
   await saved('latin', true);
-  await tab.evaluate(() => { for (const key of Object.keys(localStorage)) if (key !== 'test_reader') localStorage.removeItem(key); });
-  await tab.goto(`${site}/app/comics`);
-  await tab.getByTestId('comic-filter-toggle').click();
-  await tab.getByTestId('comic-language-picker').selectOption('*');
-  await tab.getByTestId('comic-language-picker').selectOption('ko');
-  await openGalleryComic(tab, 'free-rainy-day-cat-ko');
-  await shows('eo, biga one.', 'ko-Latn', 'ltr');
-  const savedStyle = await line.getByRole('button').nth(1).evaluate(el => {
-    const style = getComputedStyle(el);
-    return [style.textDecorationLine, parseFloat(style.marginInlineEnd) / parseFloat(style.fontSize)];
-  });
-  assert.deepEqual(savedStyle, ['underline', 0.5]);
-  assert.equal(await below.evaluate(el => getComputedStyle(el).fontSize), '31px');
   await context.close();
+  // Start a second browser session with no saved Firebase or KanaPanel data on this device.
+  const another = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block', locale: 'en-GB' });
+  another.setDefaultTimeout(20_000);
+  await another.addInitScript(() => localStorage.setItem('test_reader', 'letters'));
+  const synced = await another.newPage();
+  synced.on('pageerror', (err) => problems.push(`letters after sign in: ${err.message}`));
+  await synced.goto(`${site}/app/comics`);
+  await synced.getByTestId('gate-sign-in').click({ timeout: 60_000 });
+  for (let visit = 0; visit < 2; visit++) {
+    if (visit > 0) await synced.goto(`${site}/app/comics`);
+    await synced.getByTestId('comic-filter-toggle').click();
+    await synced.getByTestId('comic-language-picker').selectOption('*');
+    await synced.getByTestId('comic-language-picker').selectOption('ko');
+    await openGalleryComic(synced, 'free-rainy-day-cat-ko');
+    await synced.locator('[data-testid="dialogue-text"][lang="ko-Latn"][dir="ltr"]').first().waitFor();
+    const syncedLine = synced.getByTestId('dialogue-text').first();
+    assert.deepEqual([(await syncedLine.innerText()).trim(), await syncedLine.getAttribute('lang'), await syncedLine.getAttribute('dir')],
+      ['eo, biga one.', 'ko-Latn', 'ltr']);
+    const savedStyle = await syncedLine.getByRole('button').nth(1).evaluate(el => {
+      const style = getComputedStyle(el);
+      return [style.textDecorationLine, parseFloat(style.marginInlineEnd) / parseFloat(style.fontSize)];
+    });
+    assert.deepEqual(savedStyle, ['underline', 0.5]);
+    assert.equal(await synced.getByTestId('dialogue-romaji').first().evaluate(el => getComputedStyle(el).fontSize), '31px');
+  }
+  await another.close();
   step('comics can be shown in kana, kanji, Latin letters and zhuyin, with every word to tap, and the account keeps the choice');
 }
 
