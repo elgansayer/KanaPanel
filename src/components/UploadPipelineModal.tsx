@@ -143,6 +143,7 @@ export function UploadPipelineModal({
   const queue = useImportQueue(libraryEntries, profileUid ?? GUEST_PROFILE_ID);
   const [quota, setQuota] = useState<CloudQuotaStatus | null>(null);
   const quotaRequest = useRef(0);
+  const quotaRevision = useRef(0);
   const [packs, setPacks] = useState<CreditPackInfo[]>(DEFAULT_CREDIT_PACKS);
   const [stripeEnabled, setStripeEnabled] = useState(false);
   const [monthlyPlan, setMonthlyPlan] = useState<MonthlyPlanInfo | null>(null);
@@ -241,6 +242,7 @@ export function UploadPipelineModal({
 
   const fetchQuota = useCallback(async (signal?: AbortSignal) => {
     const request = ++quotaRequest.current;
+    const revision = quotaRevision.current;
     if (!isSignedIn || !profileUid) {
       setQuota(null);
       setLoadingQuota(false);
@@ -264,7 +266,7 @@ export function UploadPipelineModal({
         };
         assertFirebaseAccount(profileUid, signal);
         if (request !== quotaRequest.current) return;
-        if (data.quota) setQuota(data.quota);
+        if (data.quota && revision === quotaRevision.current) setQuota(data.quota);
         if (Array.isArray(data.packs) && data.packs.length > 0) setPacks(data.packs);
         setStripeEnabled(Boolean(data.billingProviders?.stripeEnabled));
         setMonthlyPlan(data.monthlyPlan ?? null);
@@ -276,6 +278,12 @@ export function UploadPipelineModal({
       if (request === quotaRequest.current && !signal?.aborted) setLoadingQuota(false);
     }
   }, [isSignedIn, profileUid]);
+
+  function applyConversionQuota(balance: CloudQuotaStatus) {
+    quotaRevision.current += 1;
+    setQuota(balance);
+    setLoadingQuota(false);
+  }
 
   const returnedBackgroundCredits = background?.jobs.filter(({ phase }) => phase === 'failed').map(({ id }) => id).join(',') || '';
   useEffect(() => {
@@ -464,7 +472,11 @@ export function UploadPipelineModal({
           localOcr.setStatusMessage(t('Reading pages on this device. The page images stay here during recognition. Files: {count}', { count: pages.length }));
           const { chapter, imagePaths } = await recognizeImportPages(pages, {
             ...ocr, readerLanguage, chapterNumber, volume, signal, uid: profileUid,
-            setStatusMessage: localOcr.setStatusMessage, preview: localOcr.setPreview, setProgress, setQuota,
+            setStatusMessage: localOcr.setStatusMessage, preview: localOcr.setPreview, setProgress,
+            setQuota: (balance) => {
+              assertFirebaseAccount(profileUid, signal);
+              applyConversionQuota(balance);
+            },
           });
           const comic: PreparedComic = {
             slug, title: cleanTitle, author, sourceUrl, chapters: [chapter],
@@ -511,11 +523,7 @@ export function UploadPipelineModal({
       }
       throw new Error(refusal || payload.error || t('Upload failed.'));
     }
-    if (payload.quota) {
-      quotaRequest.current += 1;
-      setQuota(payload.quota as CloudQuotaStatus);
-      setLoadingQuota(false);
-    }
+    if (payload.quota) applyConversionQuota(payload.quota as CloudQuotaStatus);
     if (response.status === 409 && payload.code === 'UPLOAD_EXISTS' && item.declaredSlug === slug && !item.ai && !item.appendToExisting) {
       await queue.markAttempt(item.id, kind, false);
       throw new Error(t('Choose how to handle this duplicate.'));

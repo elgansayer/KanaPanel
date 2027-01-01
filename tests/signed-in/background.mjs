@@ -16,10 +16,18 @@ const chapterReading = {
 };
 const remoteJobs = new Map();
 let submissions = 0;
+let fallbackReads = 0;
 let allowedToComplete = false;
 const pretendGemini = http.createServer(async (req, res) => {
   res.setHeader('Content-Type', 'application/json');
   try {
+    if (req.method === 'POST' && req.url.endsWith('/interactions')) {
+      req.resume();
+      fallbackReads++;
+      const text = JSON.stringify(chapterReading);
+      res.end(JSON.stringify({ id: 'local-fallback', status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'text', text }] }] }));
+      return;
+    }
     if (req.method === 'POST' && req.url.includes(':batchGenerateContent')) {
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
@@ -107,6 +115,32 @@ async function waitForJob(page, phase) {
   assert.fail(`Background conversion did not reach ${phase}.`);
 }
 
+async function openWithDelayedQuota(page, stripeEnabled = false) {
+  const ready = Promise.withResolvers();
+  let intercepted = false;
+  await page.route(`${site}/api/upload/quota`, async (route) => {
+    if (intercepted) return route.continue();
+    intercepted = true;
+    try {
+      const response = await route.fetch();
+      const json = await response.json();
+      assert.equal(json.quota.totalRemaining, 1);
+      json.billingProviders = { ...json.billingProviders, stripeEnabled };
+      ready.resolve(async () => {
+        const delivered = page.waitForResponse((result) => result.headers()['x-test-quota'] === 'initial');
+        await route.fulfill({ json, headers: { 'x-test-quota': 'initial' } });
+        await (await delivered).finished();
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        await page.unroute(`${site}/api/upload/quota`);
+      });
+    } catch (error) {
+      ready.reject(error);
+      await route.abort();
+    }
+  });
+  return Promise.all([uploadModal(page), ready.promise]);
+}
+
 try {
   for (let i = 0; !(await fetch(`${site}/api/health`).then((r) => r.ok, () => false)); i++) {
     assert.ok(i < 120, 'Server did not start');
@@ -117,21 +151,7 @@ try {
   const reader = await logIn('background-ocr-reader');
   const other = await logIn('background-ocr-other');
   const panel = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#aaa' } }).png().toBuffer();
-  const initialQuotaReady = Promise.withResolvers();
-  let delayingInitialQuota = false;
-  await reader.route(`${site}/api/upload/quota`, async (route) => {
-    if (delayingInitialQuota) return route.continue();
-    delayingInitialQuota = true;
-    try {
-      const response = await route.fetch();
-      assert.equal((await response.json()).quota.totalRemaining, 1);
-      initialQuotaReady.resolve(() => route.fulfill({ response, headers: { ...response.headers(), 'x-test-quota': 'initial' } }));
-    } catch (error) {
-      initialQuotaReady.reject(error);
-      await route.abort();
-    }
-  });
-  const [upload, releaseInitialQuota] = await Promise.all([uploadModal(reader), initialQuotaReady.promise]);
+  const [upload, releaseInitialQuota] = await openWithDelayedQuota(reader);
   let modal = upload;
   await modal.getByLabel('Choose comic files').setInputFiles({ name: 'Background Cat.png', mimeType: 'image/png', buffer: panel });
   await modal.getByRole('radio', { name: 'Read with AI', exact: true }).check();
@@ -145,12 +165,8 @@ try {
   await modal.getByText(/Queued\. Open Add a comic again/).waitFor();
   const balance = modal.getByTestId('cloud-quota-summary');
   await balance.getByText('AI conversions left: 0', { exact: true }).waitFor();
-  const initialQuota = reader.waitForResponse((response) => response.headers()['x-test-quota'] === 'initial');
   await releaseInitialQuota();
-  await (await initialQuota).finished();
-  await reader.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   assert.equal(await balance.getByRole('heading').textContent(), 'AI conversions left: 0', 'a late initial response cannot restore a spent credit');
-  await reader.unroute(`${site}/api/upload/quota`);
   await reader.keyboard.press('Escape');
   await modal.waitFor({ state: 'detached' });
   await reader.waitForFunction(() => !history.state?.over);
@@ -175,6 +191,36 @@ try {
   await modal.waitFor({ state: 'detached' });
   assert.equal((await ask(reader, '/api/upload/background')).body.jobs.length, 0);
   console.log('ok - private background job, one debit, durable free reward and account-owned import');
+
+  await other.route('**/tesseract/worker.min.js', (route) => route.fulfill({
+    contentType: 'application/javascript',
+    body: `self.onmessage = ({ data: { workerId, jobId, action } }) => {
+      self.postMessage({ workerId, jobId, action, status: 'resolve', data: { text: '', blocks: [] } });
+    };`,
+  }));
+  const [local, releaseLocalQuota] = await openWithDelayedQuota(other, true);
+  await local.getByLabel('Choose comic files').setInputFiles([
+    { name: 'Smart Cat.png', mimeType: 'image/png', buffer: panel },
+    { name: 'Rainy Day Cat.pdf', mimeType: 'application/pdf', buffer: fs.readFileSync('examples/rainy-day-cat.pdf') },
+  ]);
+  await local.getByRole('button', { name: 'Smart Cat', exact: true }).click();
+  await local.getByRole('radio', { name: 'Smart', exact: true }).check();
+  await local.getByTestId('local-ocr-notice').getByRole('combobox', { name: /Text language/ }).selectOption('en');
+  await local.getByTestId('smart-fallback-empty-pages').check();
+  await local.getByTestId('local-account-save-consent').check();
+  assert.equal(fallbackReads, 0, 'the local OCR settings alone cannot send pages to AI');
+  await local.getByTestId('upload-submit-btn').click();
+  await local.getByRole('listitem').filter({ hasText: 'Smart Cat' }).getByText('Added', { exact: true }).waitFor();
+  await local.locator('summary').filter({ hasText: /^AI conversions$/ }).click();
+  const localBalance = local.getByTestId('cloud-quota-summary');
+  await localBalance.getByText('AI conversions left: 0', { exact: true }).waitFor();
+  assert.equal(await local.getByTestId('credit-packs-grid').count(), 0);
+  await releaseLocalQuota();
+  await local.getByTestId('credit-packs-grid').waitFor();
+  assert.equal(await localBalance.getByRole('heading').textContent(), 'AI conversions left: 0');
+  assert.equal((await ask(other, '/api/upload/quota')).body.quota.totalRemaining, 0);
+  assert.equal(fallbackReads, 1, 'one explicitly approved missing-text fallback spends one credit');
+  console.log('ok - late billing details remain available without undoing the local OCR fallback debit');
 } catch (err) {
   console.error(serverLog.slice(-4500));
   throw err;
