@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Hindi maaasahan ang bilang ng salita para sa wikang ito",
  "No matching lines": "Walang tumutugmang linya",
  "Edited": "Na-edit",
+ "Show bubble image (this device only)": "Ipakita ang larawan ng lobo ng diyalogo (sa device na ito lang)",
  "Added bubble": "Naidagdag na bubble",
  "OCR changed this line. Your edit was kept for review.": "Binago ng OCR ang linyang ito. Napanatili ang iyong pag-edit para masuri.",
  "Page {pageNumber}, panel {panelNumber}": "Pahina {pageNumber}, panel {panelNumber}",

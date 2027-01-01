@@ -309,6 +309,7 @@
  "Word counts are not reliable for this language": "El recompte de paraules no és fiable per a aquesta llengua",
  "No matching lines": "No s'han trobat línies coincidents",
  "Edited": "Editat",
+ "Show bubble image (this device only)": "Mostra la imatge de la bafarada (només en aquest dispositiu)",
  "Added bubble": "Bafarada afegida",
  "OCR changed this line. Your edit was kept for review.": "L'OCR ha modificat aquesta línia. S'ha mantingut la teva edició per revisar-la.",
  "Page {pageNumber}, panel {panelNumber}": "Pàgina {pageNumber}, vinyeta {panelNumber}",

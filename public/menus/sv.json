@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Ordräkningen är inte tillförlitlig för det här språket",
  "No matching lines": "Inga rader matchar",
  "Edited": "Redigerad",
+ "Show bubble image (this device only)": "Visa bild på pratbubblan (endast på den här enheten)",
  "Added bubble": "Tillagd bubbla",
  "OCR changed this line. Your edit was kept for review.": "OCR ändrade den här raden. Din redigering behölls för granskning.",
  "Page {pageNumber}, panel {panelNumber}": "Sida {pageNumber}, ruta {panelNumber}",

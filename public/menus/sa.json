@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "अस्याः भाषायाः कृते शब्दगणना विश्वसनीया न भवति",
  "No matching lines": "अनुरूपाः पङ्क्तयः न लब्धाः",
  "Edited": "सम्पादितम्",
+ "Show bubble image (this device only)": "संवादबुद्बुदस्य चित्रं दर्शयतु (केवलम् अस्मिन् उपकरणे)",
  "Added bubble": "योजितं संवादगुच्छम्",
  "OCR changed this line. Your edit was kept for review.": "OCR द्वारा इयं पङ्क्तिः परिवर्तिता। भवद्भिः कृतं सम्पादनं पुनरीक्षणार्थं रक्षितम्।",
  "Page {pageNumber}, panel {panelNumber}": "पृष्ठम् {pageNumber}, फलकम् {panelNumber}",

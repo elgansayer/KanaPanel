@@ -312,6 +312,7 @@
  "Word counts are not reliable for this language": "Бројање речи није поуздано за овај језик",
  "No matching lines": "Нема подударања",
  "Edited": "Измењено",
+ "Show bubble image (this device only)": "Прикажи слику облачића с текстом (само на овом уређају)",
  "Added bubble": "Додати облачић",
  "OCR changed this line. Your edit was kept for review.": "OCR је променио овај ред. Ваша измена је задржана за преглед.",
  "Page {pageNumber}, panel {panelNumber}": "Страница {pageNumber}, кадар {panelNumber}",

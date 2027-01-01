@@ -302,6 +302,7 @@
  "Word counts are not reliable for this language": "Cacahing tembung ora pati akurat kanggo basa iki",
  "No matching lines": "Ora ana teks sing cocog",
  "Edited": "Wis dibesut",
+ "Show bubble image (this device only)": "Tampilaké gambar balon dialog (mung ing piranti iki)",
  "Added bubble": "Gelembung ditambahake",
  "OCR changed this line. Your edit was kept for review.": "OCR ngowahi larik iki. Besutan panjenengan tetep disimpen kanggo dipriksa.",
  "Page {pageNumber}, panel {panelNumber}": "Kaca {pageNumber}, panel {panelNumber}",

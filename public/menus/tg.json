@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Ҳисоби калимаҳо барои ин забон дақиқ нест",
  "No matching lines": "Ҳеҷ сатре ёфт нашуд",
  "Edited": "Таҳриршуда",
+ "Show bubble image (this device only)": "Намоиш додани тасвири ҳубоби гуфтор (танҳо дар ин дастгоҳ)",
  "Added bubble": "Ҳубобчаи иловашуда",
  "OCR changed this line. Your edit was kept for review.": "Шинохти матн (OCR) ин сатрро иваз кард. Таҳрири шумо барои бозбинӣ нигоҳ дошта шуд.",
  "Page {pageNumber}, panel {panelNumber}": "Саҳифаи {pageNumber}, кадр {panelNumber}",

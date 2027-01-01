@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Ukubalwa kwamagama akuthembekile kulolu limi",
  "No matching lines": "Awekho imigqa efanayo",
  "Edited": "Kuhleliwe",
+ "Show bubble image (this device only)": "Bonisa isithombe sebhamuza lenkulumo (kule divayisi kuphela)",
  "Added bubble": "Ibhamuza elifakiwe",
  "OCR changed this line. Your edit was kept for review.": "I-OCR ishintshe lo mugqa. Ukuhlela kwakho kugciniwe ukuze kubuyekezwe.",
  "Page {pageNumber}, panel {panelNumber}": "Ikhasi {pageNumber}, isithombe {panelNumber}",

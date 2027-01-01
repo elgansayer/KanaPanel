@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Энэ хэлний хувьд үгийн тооцоолол найдвартай бус байна",
  "No matching lines": "Тохирох мөр олдсонгүй",
  "Edited": "Зассан",
+ "Show bubble image (this device only)": "Ярианы бөмбөлгийн зургийг харуулах (зөвхөн энэ төхөөрөмж дээр)",
  "Added bubble": "Нэмсэн бөмбөлөг",
  "OCR changed this line. Your edit was kept for review.": "OCR энэ мөрийг өөрчиллөө. Таны засварыг шалгахаар хадгалж үлдээв.",
  "Page {pageNumber}, panel {panelNumber}": "Хуудас {pageNumber}, кадр {panelNumber}",

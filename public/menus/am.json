@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "ለዚህ ቋንቋ የቃላት ብዛት አስተማማኝ አይደለም",
  "No matching lines": "ምንም የሚዛመድ መስመር የለም",
  "Edited": "የተስተካከለ",
+ "Show bubble image (this device only)": "የንግግር አረፋውን ምስል አሳይ (በዚህ መሣሪያ ብቻ)",
  "Added bubble": "የተጨመረ አረፋ",
  "OCR changed this line. Your edit was kept for review.": "OCR ይህን መስመር ለውጦታል። እርሶ ያረሙት እንዲገመገም ተቀምጧል።",
  "Page {pageNumber}, panel {panelNumber}": "ገጽ {pageNumber}፣ ምስል {panelNumber}",

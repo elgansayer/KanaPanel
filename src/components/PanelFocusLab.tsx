@@ -52,12 +52,20 @@ import {
   type TextSize,
 } from '../utils/readerState';
 import { menuLanguage, pictureText, t } from '../i18n/messages';
+import { Switch } from '../ui/components';
+import { bubbleCrop } from '../utils/bubbleCrop';
+import { BubbleCropPreview, type SavedBubbleCrop } from './BubbleCropPreview';
 
 export type PanelLabNavigationMode = 'swipe' | 'scroll';
 
 interface PanelFocusLabProps {
   chapter: ChapterData;
+  seriesSlug: string;
   settings: ReaderSettings;
+  bubbleCropEnabled: boolean;
+  savedBubbleCrop?: SavedBubbleCrop;
+  onBubbleCropEnabledChange: (enabled: boolean) => void;
+  onSaveBubbleCrop: (crop: SavedBubbleCrop) => void;
   savedItemIds: Set<string>;
   bookmarkedPanelKeys: Set<string>;
   speakingId: string | null;
@@ -431,7 +439,12 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
 
 export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   chapter,
+  seriesSlug,
   settings,
+  bubbleCropEnabled,
+  savedBubbleCrop,
+  onBubbleCropEnabledChange,
+  onSaveBubbleCrop,
   savedItemIds,
   bookmarkedPanelKeys,
   speakingId,
@@ -937,6 +950,14 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   const activeSentenceSaved = activeDialogue
     ? savedItemIds.has(makeIslandItemId('sentence', lineToSave(activeDialogue), activeLanguage))
     : false;
+  const bubbleBox = activeDialogue?.bbox;
+  const cropKey = bubbleCropEnabled && bubbleCrop(1000, 1000, bubbleBox)
+    ? JSON.stringify([
+        seriesSlug, chapter.chapter_id, chapter.updated_at, activePanel.panel_id,
+        /^(data|blob):/i.test(activePanel.image_url) ? null : activePanel.image_url.split(/[?#]/, 1)[0],
+        bubbleBox,
+      ])
+    : null;
 
   const iconButton =
     'min-h-[48px] min-w-[48px] rounded-xl border inline-flex items-center justify-center shrink-0 disabled:opacity-35';
@@ -1271,6 +1292,23 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
               onInspectWord={onInspectWord}
               onInspectSentence={onInspectSentence}
             />
+            <Switch
+              data-testid="panel-lab-bubble-crop-toggle"
+              checked={bubbleCropEnabled}
+              onChange={onBubbleCropEnabledChange}
+            >
+              {t('Show bubble image (this device only)')}
+            </Switch>
+            {cropKey && bubbleBox && (
+              <BubbleCropPreview
+                key={cropKey}
+                cropKey={cropKey}
+                imageSrc={studyImageUrl(activePanel.image_url)}
+                box={bubbleBox}
+                savedSrc={savedBubbleCrop?.key === cropKey ? savedBubbleCrop.src : undefined}
+                onSave={onSaveBubbleCrop}
+              />
+            )}
             {copyErrorKey === activeSpeechKey && (
               <p
                 role="alert"

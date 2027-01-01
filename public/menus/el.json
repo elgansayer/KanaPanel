@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Η καταμέτρηση λέξεων δεν είναι αξιόπιστη για αυτή τη γλώσσα",
  "No matching lines": "Δεν βρέθηκαν αποτελέσματα",
  "Edited": "Τροποποιήθηκε",
+ "Show bubble image (this device only)": "Εμφάνιση εικόνας του μπαλονιού διαλόγου (μόνο σε αυτήν τη συσκευή)",
  "Added bubble": "Προστέθηκε συννεφάκι",
  "OCR changed this line. Your edit was kept for review.": "Το OCR άλλαξε αυτή τη γραμμή. Η επεξεργασία σας διατηρήθηκε για έλεγχο.",
  "Page {pageNumber}, panel {panelNumber}": "Σελίδα {pageNumber}, καρέ {panelNumber}",

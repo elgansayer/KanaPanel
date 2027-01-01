@@ -317,6 +317,7 @@
  "Word counts are not reliable for this language": "Для гэтай мовы падлік слоў не зусім дакладны",
  "No matching lines": "Нічога не знойдзена",
  "Edited": "Адрэдагавана",
+ "Show bubble image (this device only)": "Паказваць выяву воблачка з тэкстам (толькі на гэтай прыладзе)",
  "Added bubble": "Дададзеная хмарка",
  "OCR changed this line. Your edit was kept for review.": "Распазнаванне тэксту змяніла гэты радок. Вашы праўкі захаваны для праверкі.",
  "Page {pageNumber}, panel {panelNumber}": "Старонка {pageNumber}, кадр {panelNumber}",

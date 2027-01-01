@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Бул тилде сөздөрдүн саны так эмес болушу мүмкүн",
  "No matching lines": "Эч нерсе табылган жок",
  "Edited": "Түзөтүлдү",
+ "Show bubble image (this device only)": "Сүйлөө көбүгүнүн сүрөтүн көрсөтүү (ушул түзмөктө гана)",
  "Added bubble": "Кошулган балон",
  "OCR changed this line. Your edit was kept for review.": "Текстти таануу (OCR) бул сапты өзгөрттү. Сиздин түзөтүүңүз текшерүү үчүн сакталды.",
  "Page {pageNumber}, panel {panelNumber}": "{pageNumber}-бет, {panelNumber}-кадр",

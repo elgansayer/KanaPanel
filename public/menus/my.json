@@ -302,6 +302,7 @@
  "Word counts are not reliable for this language": "ဤဘာသာစကားအတွက် စကားလုံးအရေအတွက် မတိကျနိုင်ပါ",
  "No matching lines": "ကိုက်ညီသည့် စာကြောင်း မရှိပါ",
  "Edited": "ပြင်ဆင်ပြီး",
+ "Show bubble image (this device only)": "စကားပြောပူဖောင်းပုံကို ပြရန် (ဤစက်တွင်သာ)",
  "Added bubble": "ထည့်ထားသော ပူဖောင်း",
  "OCR changed this line. Your edit was kept for review.": "OCR က ဤစာကြောင်းကို ပြောင်းလဲခဲ့သည်။ ပြန်လည်စစ်ဆေးနိုင်ရန် သင်ပြင်ဆင်ထားမှုကို သိမ်းဆည်းထားပါသည်။",
  "Page {pageNumber}, panel {panelNumber}": "စာမျက်နှာ {pageNumber}၊ ပုံကွက် {panelNumber}",

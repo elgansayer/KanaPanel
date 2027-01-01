@@ -302,6 +302,7 @@
  "Word counts are not reliable for this language": "Kumaden jateminɛ man tiɲɛ nin kan in na",
  "No matching lines": "Cogo kelen ciden si ma sɔrɔ",
  "Edited": "Ladilannen",
+ "Show bubble image (this device only)": "Kumakaba ja jira (nin minɛn kelen kan)",
  "Added bubble": "Bulu faralen",
  "OCR changed this line. Your edit was kept for review.": "OCR ye nin ciden in yɛlɛma. I ka yɛlɛmali mara walasa k'a lajɛ kɔfɛ.",
  "Page {pageNumber}, panel {panelNumber}": "Ɲɛ {pageNumber}, ja {panelNumber}",

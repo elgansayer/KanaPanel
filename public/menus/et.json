@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Sõnade arv ei pruugi selles keeles olla täpne",
  "No matching lines": "Vastavaid ridu ei leitud",
  "Edited": "Muudetud",
+ "Show bubble image (this device only)": "Kuva jutumulli pilt (ainult selles seadmes)",
  "Added bubble": "Lisatud mull",
  "OCR changed this line. Your edit was kept for review.": "Tekstituvastus muutis seda rida. Sinu muudatus jäeti ülevaatamiseks alles.",
  "Page {pageNumber}, panel {panelNumber}": "Lehekülg {pageNumber}, pilt {panelNumber}",

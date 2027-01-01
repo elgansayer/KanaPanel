@@ -120,11 +120,13 @@ import {
   GUEST_PROFILE_ID,
   normalizeProfileId,
   readScopedStorage,
+  removeScopedStorage,
   resolveApiUrl,
   scopedStorageKey,
   setLastActiveProfileId,
   writeScopedStorage,
 } from './utils/profileStorage';
+import type { SavedBubbleCrop } from './components/BubbleCropPreview';
 import {
   canStorePanelsDoc,
   hasSettingsChanged,
@@ -361,6 +363,9 @@ type ReaderViewMode = 'stream' | 'panel-lab' | 'transcript';
 
 const NO_PROGRESS: ConversionProgress = { done: 0, total: 0 };
 const READER_VIEW_STORAGE_KEY = 'kanapanel.reader_view.v1';
+const BUBBLE_CROP_STORAGE_KEY = 'kanapanel.bubble_crop.v1';
+
+type LocalBubbleCrop = { enabled: true; preview?: SavedBubbleCrop } | null;
 
 /** The phone app's copy of the account's list of comics, so that it opens at once. */
 const ACCOUNT_SERIES_STORAGE_KEY = 'kanapanel.account_series.v1';
@@ -379,6 +384,7 @@ const PROFILE_STORAGE_KEYS = [
   PROGRESS_REVISIONS_STORAGE_KEY,
   READ_CHAPTERS_STORAGE_KEY,
   ISLAND_STORAGE_KEY,
+  BUBBLE_CROP_STORAGE_KEY,
   BOOKMARKS_STORAGE_KEY,
   CUSTOM_SERIES_STORAGE_KEY,
   ACCOUNT_SERIES_STORAGE_KEY,
@@ -437,6 +443,23 @@ function loadSavedIsland(profileId: string): LanguageIslandItem[] {
     return sanitizeIslandItems(JSON.parse(raw));
   } catch {
     return [];
+  }
+}
+
+function loadSavedBubbleCrop(profileId: string): LocalBubbleCrop {
+  try {
+    const raw = readScopedStorage(window.localStorage, BUBBLE_CROP_STORAGE_KEY, profileId);
+    if (!raw) return null;
+    const saved = JSON.parse(raw);
+    if (saved?.enabled !== true) return null;
+    const crop = saved.preview;
+    const preview = typeof crop?.key === 'string' && typeof crop.src === 'string' &&
+      crop.src.startsWith('data:image/jpeg;base64,')
+      ? { key: crop.key, src: crop.src }
+      : undefined;
+    return { enabled: true, preview };
+  } catch {
+    return null;
   }
 }
 
@@ -750,6 +773,17 @@ export default function App() {
   const [localIslandItems, setLocalIslandItems] = useState<LanguageIslandItem[]>(() =>
     loadSavedIsland(initialProfileIdRef.current)
   );
+  const [localBubbleCrop, setLocalBubbleCrop] = useState<LocalBubbleCrop>(() =>
+    loadSavedBubbleCrop(initialProfileIdRef.current)
+  );
+  const changeBubbleCropEnabled = useCallback((enabled: boolean) => {
+    if (hydratedProfileIdRef.current !== activeProfileId) return;
+    setLocalBubbleCrop((saved) => enabled ? saved ?? { enabled: true } : null);
+  }, [activeProfileId]);
+  const saveBubbleCrop = useCallback((preview: SavedBubbleCrop) => {
+    if (hydratedProfileIdRef.current !== activeProfileId) return;
+    setLocalBubbleCrop((saved) => saved && { enabled: true, preview });
+  }, [activeProfileId]);
   const [cloudIslandItems, setCloudIslandItems] = useState<LanguageIslandItem[]>([]);
   const [cloudIslandCounts, setCloudIslandCounts] = useState<IslandCounts | null>(null);
   const [islandFilter, setIslandFilter] = useState<FilterMode>('all');
@@ -1217,6 +1251,7 @@ export default function App() {
         settingsAtOpenRef.current = loadInitialSettings(nextProfileId);
         setSettings(settingsAtOpenRef.current);
         setLocalIslandItems(loadSavedIsland(nextProfileId));
+        setLocalBubbleCrop(loadSavedBubbleCrop(nextProfileId));
         setLocalBookmarks(loadSavedBookmarks(nextProfileId));
         setLocalProgressMap(loadLocalReadMap(nextProfileId));
         setCustomSeries(loadCustomSeries(nextProfileId));
@@ -1734,6 +1769,16 @@ export default function App() {
       JSON.stringify(localIslandItems)
     );
   }, [localIslandItems, activeProfileId]);
+
+  // This preference and the single most recent preview stay on this device.
+  useEffect(() => {
+    if (hydratedProfileIdRef.current !== activeProfileId) return;
+    if (localBubbleCrop) {
+      writeScopedStorage(window.localStorage, BUBBLE_CROP_STORAGE_KEY, activeProfileId, JSON.stringify(localBubbleCrop));
+    } else {
+      removeScopedStorage(window.localStorage, BUBBLE_CROP_STORAGE_KEY, activeProfileId);
+    }
+  }, [localBubbleCrop, activeProfileId]);
 
   // Persist profile-scoped per-manga bookmarks locally
   useEffect(() => {
@@ -4347,6 +4392,7 @@ export default function App() {
   const handleClearLocalProfileData = useCallback(async () => {
     const profileToClear = activeProfileId;
     progressQueue.current.reset();
+    setLocalBubbleCrop(null);
     clearPendingReadingPlaces(profileToClear);
     clearProfileStorage(progressStorage(), profileToClear, PROFILE_STORAGE_KEYS);
     forgetAllUnsavedConversions(profileToClear);
@@ -4388,6 +4434,7 @@ export default function App() {
       throw new Error('Some of your data could not be deleted, so your account is still there. Check your connection and try again.');
     }
     // 3. Wipe all device-local profile storage & IndexedDB caches for this UID
+    setLocalBubbleCrop(null);
     clearPendingReadingPlaces(uid);
     clearProfileStorage(progressStorage(), uid, PROFILE_STORAGE_KEYS);
     await clearProfileCaches(uid);
@@ -5772,10 +5819,15 @@ export default function App() {
                   }
                 >
                   <PanelFocusLab
-                    // Chapters of different comics can have the same ID and as many panels
-                    key={chapterDataSlug}
+                    // Chapters of different comics can have the same ID and as many panels.
+                    key={JSON.stringify([activeProfileId, chapterDataSlug])}
                     chapter={chapterData}
+                    seriesSlug={chapterDataSlug}
                     settings={readerSettings}
+                    bubbleCropEnabled={localBubbleCrop?.enabled === true}
+                    savedBubbleCrop={localBubbleCrop?.preview}
+                    onBubbleCropEnabledChange={changeBubbleCropEnabled}
+                    onSaveBubbleCrop={saveBubbleCrop}
                     rememberedFit={comicFit}
                     onFitChange={setComicFitNow}
                     savedItemIds={savedItemIds}

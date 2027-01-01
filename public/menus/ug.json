@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "بۇ تىلدا سۆز سانى ئېنىق بولماسلىقى مۇمكىن",
  "No matching lines": "ماس كېلىدىغان قۇر تېپىلمىدى",
  "Edited": "تەھرىرلەنگەن",
+ "Show bubble image (this device only)": "سۆز كۆپۈكچىسىنىڭ سۈرىتىنى كۆرسەت (پەقەت بۇ ئۈسكۈنىدە)",
  "Added bubble": "قوشۇلغان كۆپۈكچە",
  "OCR changed this line. Your edit was kept for review.": "OCR بۇ قۇرنى ئۆزگەرتتى. تەھرىرىڭىز تەكشۈرۈش ئۈچۈن ساقلاپ قېلىندى.",
  "Page {pageNumber}, panel {panelNumber}": "{pageNumber}-بەت، {panelNumber}-رەسىم",

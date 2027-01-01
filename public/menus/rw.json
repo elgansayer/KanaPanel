@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Ibarura ry'amagambo ntiryizewe muri uru rurimi",
  "No matching lines": "Nta mirongo ibonetse",
  "Edited": "Byakosowe",
+ "Show bubble image (this device only)": "Erekana ishusho y’agasanduku k’amagambo (kuri iki gikoresho gusa)",
  "Added bubble": "Ibivugwa byongeweho",
  "OCR changed this line. Your edit was kept for review.": "OCR yahinduye uyu murongo. Ibyo wahinduye byagumyeho kugira ngo bisuzumwe.",
  "Page {pageNumber}, panel {panelNumber}": "Ipaji {pageNumber}, agace {panelNumber}",

@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Бу тел өчен сүзләр саны төгәл түгел",
  "No matching lines": "туры килгән юллар табылмады",
  "Edited": "Төзәтелгән",
+ "Show bubble image (this device only)": "Сөйләм болытының рәсемен күрсәтү (бу җайланмада гына)",
  "Added bubble": "Өстәлгән куык",
  "OCR changed this line. Your edit was kept for review.": "Текст тану бу юлны үзгәртте. Төзәтүегез тикшерү өчен калдырылды.",
  "Page {pageNumber}, panel {panelNumber}": "{pageNumber} бит, кадр {panelNumber}",

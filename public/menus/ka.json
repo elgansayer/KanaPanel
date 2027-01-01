@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "ამ ენისთვის სიტყვების რაოდენობა არაზუსტია",
  "No matching lines": "შესაბამისი სტრიქონები არ მოიძებნა",
  "Edited": "ჩასწორებულია",
+ "Show bubble image (this device only)": "დიალოგის ბუშტის სურათის ჩვენება (მხოლოდ ამ მოწყობილობაზე)",
  "Added bubble": "დამატებული ბუშტი",
  "OCR changed this line. Your edit was kept for review.": "ტექსტის ამოცნობამ (OCR) შეცვალა ეს სტრიქონი. თქვენი ჩასწორება შენახულია გადასამოწმებლად.",
  "Page {pageNumber}, panel {panelNumber}": "გვერდი {pageNumber}, კადრი {panelNumber}",

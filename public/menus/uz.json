@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Ushbu til uchun so‘zlar soni noaniq bo‘lishi mumkin",
  "No matching lines": "Mos satrlar topilmadi",
  "Edited": "Tahrirlangan",
+ "Show bubble image (this device only)": "Nutq pufagi rasmini ko‘rsatish (faqat shu qurilmada)",
  "Added bubble": "Pufakcha qo‘shildi",
  "OCR changed this line. Your edit was kept for review.": "Matnni aniqlash bu qatorni o‘zgartirdi. Tahriringiz ko‘rib chiqish uchun saqlab qolindi.",
  "Page {pageNumber}, panel {panelNumber}": "{pageNumber}-sahifa, {panelNumber}-kadr",

@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "या भाषेसाठी शब्दांची संख्या अचूक नाही",
  "No matching lines": "काहीही जुळले नाही",
  "Edited": "संपादित केले",
+ "Show bubble image (this device only)": "संवादाच्या फुग्याचे चित्र दाखवा (फक्त या डिव्हाइसवर)",
  "Added bubble": "जोडलेला बबल",
  "OCR changed this line. Your edit was kept for review.": "OCR ने ही ओळ बदलली. तुमचे संपादन पुनरावलोकनासाठी ठेवले आहे.",
  "Page {pageNumber}, panel {panelNumber}": "पान {pageNumber}, पॅनेल {panelNumber}",

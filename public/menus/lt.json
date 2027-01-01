@@ -316,6 +316,7 @@
  "Word counts are not reliable for this language": "Šios kalbos žodžių skaičius nėra tikslus",
  "No matching lines": "Atitinkančių eilučių nerasta",
  "Edited": "Pataisyta",
+ "Show bubble image (this device only)": "Rodyti kalbos burbulo vaizdą (tik šiame įrenginyje)",
  "Added bubble": "Pridėtas debesėlis",
  "OCR changed this line. Your edit was kept for review.": "OCR pakeitė šią eilutę. Jūsų pataisymas paliktas peržiūrai.",
  "Page {pageNumber}, panel {panelNumber}": "{pageNumber} puslapis, {panelNumber} kadras",

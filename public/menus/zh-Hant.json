@@ -302,6 +302,7 @@
  "Word counts are not reliable for this language": "此語言的詞頻統計可能不夠準確",
  "No matching lines": "無符合的內容",
  "Edited": "已編輯",
+ "Show bubble image (this device only)": "顯示對話框圖片（僅限這部裝置）",
  "Added bubble": "已新增對話框",
  "OCR changed this line. Your edit was kept for review.": "OCR 變更了此行文字。系統已保留您的修改以供檢查。",
  "Page {pageNumber}, panel {panelNumber}": "第 {pageNumber} 頁，分鏡 {panelNumber}",

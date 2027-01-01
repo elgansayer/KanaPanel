@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "ഈ ഭാഷയിലെ വാക്കുകളുടെ എണ്ണം കൃത്യമായിരിക്കില്ല",
  "No matching lines": "പൊരുത്തപ്പെടുന്ന വരികളൊന്നുമില്ല",
  "Edited": "തിരുത്തിയത്",
+ "Show bubble image (this device only)": "സംഭാഷണ കുമിളയുടെ ചിത്രം കാണിക്കുക (ഈ ഉപകരണത്തിൽ മാത്രം)",
  "Added bubble": "ചേർത്ത കുമിള",
  "OCR changed this line. Your edit was kept for review.": "OCR ഈ വരി മാറ്റിയിട്ടുണ്ട്. പരിശോധിക്കുന്നതിനായി നിങ്ങളുടെ തിരുത്തൽ നിലനിർത്തിയിട്ടുണ്ട്.",
  "Page {pageNumber}, panel {panelNumber}": "പേജ് {pageNumber}, പാനൽ {panelNumber}",

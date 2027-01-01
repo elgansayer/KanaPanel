@@ -302,6 +302,7 @@
  "Word counts are not reliable for this language": "この言語では単語数が正確でない場合があります",
  "No matching lines": "一致するセリフがありません",
  "Edited": "編集済み",
+ "Show bubble image (this device only)": "吹き出しの画像を表示（この端末のみ）",
  "Added bubble": "追加された吹き出し",
  "OCR changed this line. Your edit was kept for review.": "OCRによってこの行が変更されました。確認用に編集内容を保持しました。",
  "Page {pageNumber}, panel {panelNumber}": "{pageNumber}ページ、コマ {panelNumber}",

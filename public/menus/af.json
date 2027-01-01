@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Woordtellings is nie betroubaar vir hierdie taal nie",
  "No matching lines": "Geen passende reëls nie",
  "Edited": "Gewysig",
+ "Show bubble image (this device only)": "Wys die spraakborrel se beeld (slegs op hierdie toestel)",
  "Added bubble": "Bygevoegde borrel",
  "OCR changed this line. Your edit was kept for review.": "Teksherkenning het hierdie reël verander. Jou wysiging is behou vir hersiening.",
  "Page {pageNumber}, panel {panelNumber}": "Bladsy {pageNumber}, paneel {panelNumber}",

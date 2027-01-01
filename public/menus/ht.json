@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Konte mo yo pa fin egzat pou lang sa a",
  "No matching lines": "Pa gen liy ki koresponn",
  "Edited": "Modifye",
+ "Show bubble image (this device only)": "Montre imaj ti wonn dyalòg la (sou aparèy sa a sèlman)",
  "Added bubble": "Bil ki ajoute",
  "OCR changed this line. Your edit was kept for review.": "OCR chanje liy sa a. Nou kenbe modifikasyon ou an pou w revize l.",
  "Page {pageNumber}, panel {panelNumber}": "Paj {pageNumber}, kare {panelNumber}",

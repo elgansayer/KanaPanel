@@ -302,6 +302,7 @@
  "Word counts are not reliable for this language": "此语言的词频统计可能不够准确",
  "No matching lines": "无匹配台词",
  "Edited": "已编辑",
+ "Show bubble image (this device only)": "显示对话气泡图片（仅限此设备）",
  "Added bubble": "已添加气泡",
  "OCR changed this line. Your edit was kept for review.": "文字识别更改了此行。已保留您的修改以供复核。",
  "Page {pageNumber}, panel {panelNumber}": "第 {pageNumber} 页，分镜 {panelNumber}",

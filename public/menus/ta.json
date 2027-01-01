@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "இந்த மொழிக்குச் சொற்களின் எண்ணிக்கை துல்லியமாக இருக்காது",
  "No matching lines": "பொருந்தும் வரிகள் இல்லை",
  "Edited": "திருத்தப்பட்டது",
+ "Show bubble image (this device only)": "பேச்சுக் குமிழியின் படத்தைக் காட்டு (இந்தச் சாதனத்தில் மட்டும்)",
  "Added bubble": "குமிழி சேர்க்கப்பட்டது",
  "OCR changed this line. Your edit was kept for review.": "OCR இந்த வரியை மாற்றியது. உங்கள் திருத்தம் மதிப்பாய்வுக்காக வைக்கப்பட்டுள்ளது.",
  "Page {pageNumber}, panel {panelNumber}": "பக்கம் {pageNumber}, படம் {panelNumber}",

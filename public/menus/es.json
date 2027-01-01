@@ -311,6 +311,7 @@
  "Word counts are not reliable for this language": "El recuento de palabras no es fiable para este idioma",
  "No matching lines": "No hay líneas que coincidan",
  "Edited": "Editado",
+ "Show bubble image (this device only)": "Mostrar la imagen del bocadillo (solo en este dispositivo)",
  "Added bubble": "Bocadillo añadido",
  "OCR changed this line. Your edit was kept for review.": "El OCR modificó esta línea. Se mantuvo tu edición para revisarla.",
  "Page {pageNumber}, panel {panelNumber}": "Página {pageNumber}, viñeta {panelNumber}",

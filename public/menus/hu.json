@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "A szószámok ennél a nyelvnél nem megbízhatóak",
  "No matching lines": "Nincs találat",
  "Edited": "Szerkesztve",
+ "Show bubble image (this device only)": "A szövegbuborék képének megjelenítése (csak ezen az eszközön)",
  "Added bubble": "Hozzáadott buborék",
  "OCR changed this line. Your edit was kept for review.": "Az OCR módosította ezt a sort. A szerkesztésed megmaradt ellenőrzésre.",
  "Page {pageNumber}, panel {panelNumber}": "{pageNumber}. oldal, {panelNumber}. képkocka",

@@ -312,6 +312,7 @@
  "Word counts are not reliable for this language": "Brojanje riječi nije pouzdano za ovaj jezik",
  "No matching lines": "Nema podudarnih redaka",
  "Edited": "Uređeno",
+ "Show bubble image (this device only)": "Prikaži sliku oblačića s tekstom (samo na ovom uređaju)",
  "Added bubble": "Dodan oblačić",
  "OCR changed this line. Your edit was kept for review.": "OCR je promijenio ovaj redak. Vaša izmjena sačuvana je za pregled.",
  "Page {pageNumber}, panel {panelNumber}": "Stranica {pageNumber}, kadar {panelNumber}",

@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Nhlayo ya marito a yi tshembeki eka ririmi leri",
  "No matching lines": "Ku hava mitsila leyi fambisanaka",
  "Edited": "Leswi lulamisiweke",
+ "Show bubble image (this device only)": "Kombisa xifaniso xa bubulu ya mbulavulo (eka xitirhisiwa lexi ntsena)",
  "Added bubble": "Xiputsu lexi engeteriweke",
  "OCR changed this line. Your edit was kept for review.": "OCR yi cince layini leyi. Ku lulamisa ka wena ku hlayisiwile leswaku ku kamberiwa.",
  "Page {pageNumber}, panel {panelNumber}": "Tluka {pageNumber}, phaneli ya {panelNumber}",

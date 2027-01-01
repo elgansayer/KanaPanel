@@ -302,6 +302,7 @@
  "Word counts are not reliable for this language": "การนับจำนวนคำสำหรับภาษานี้อาจไม่แม่นยำ",
  "No matching lines": "ไม่พบบรรทัดที่ตรงกัน",
  "Edited": "แก้ไขแล้ว",
+ "Show bubble image (this device only)": "แสดงภาพกรอบคำพูด (เฉพาะในอุปกรณ์นี้)",
  "Added bubble": "บอลลูนที่เพิ่มเข้ามา",
  "OCR changed this line. Your edit was kept for review.": "OCR เปลี่ยนแปลงบรรทัดนี้ แต่ยังคงข้อความที่คุณแก้ไขไว้ให้ตรวจสอบ",
  "Page {pageNumber}, panel {panelNumber}": "หน้า {pageNumber} ช่อง {panelNumber}",

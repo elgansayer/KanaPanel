@@ -327,6 +327,7 @@
  "Word counts are not reliable for this language": "Nid yw nifer y geiriau'n ddibynadwy ar gyfer yr iaith hon",
  "No matching lines": "Dim llinellau sy'n cyfateb",
  "Edited": "Golygwyd",
+ "Show bubble image (this device only)": "Dangos llun y swigen siarad (ar y ddyfais hon yn unig)",
  "Added bubble": "Swigen a ychwanegwyd",
  "OCR changed this line. Your edit was kept for review.": "Newidiodd OCR y llinell hon. Cadwyd eich golygiad i'w adolygu.",
  "Page {pageNumber}, panel {panelNumber}": "Tudalen {pageNumber}, panel {panelNumber}",

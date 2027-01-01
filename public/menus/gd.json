@@ -317,6 +317,7 @@
  "Word counts are not reliable for this language": "Chan eil cunntasan fhacal earbsach anns a' chànan seo",
  "No matching lines": "Cha deach loidhne a lorg",
  "Edited": "Deasaichte",
+ "Show bubble image (this device only)": "Seall dealbh a’ bhuilgein-cainnte (air an uidheam seo a-mhàin)",
  "Added bubble": "Builgean air a chur ris",
  "OCR changed this line. Your edit was kept for review.": "Dh'atharraich OCR an loidhne seo. Chaidh do dheasachadh a ghleidheadh airson lèirmheas.",
  "Page {pageNumber}, panel {panelNumber}": "Duilleag {pageNumber}, panaile {panelNumber}",

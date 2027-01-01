@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Ordtellinger er ikke pålitelige for dette språket",
  "No matching lines": "Ingen linjer matcher",
  "Edited": "Redigert",
+ "Show bubble image (this device only)": "Vis bilde av snakkeboblen (bare på denne enheten)",
  "Added bubble": "Lagt til snakkeboble",
  "OCR changed this line. Your edit was kept for review.": "Tekstgjenkjenning endret denne linjen. Endringen din ble beholdt for gjennomgang.",
  "Page {pageNumber}, panel {panelNumber}": "Side {pageNumber}, rute {panelNumber}",

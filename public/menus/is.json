@@ -307,6 +307,7 @@
  "Word counts are not reliable for this language": "Orðafjöldi er ekki áreiðanlegur fyrir þetta tungumál",
  "No matching lines": "Engar línur fundust",
  "Edited": "Breytt",
+ "Show bubble image (this device only)": "Sýna mynd af talblöðru (aðeins á þessu tæki)",
  "Added bubble": "Bólu bætt við",
  "OCR changed this line. Your edit was kept for review.": "OCR breytti þessari línu. Þín breyting var geymd til yfirlestrar.",
  "Page {pageNumber}, panel {panelNumber}": "Síða {pageNumber}, rammi {panelNumber}",

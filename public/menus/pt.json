@@ -311,6 +311,7 @@
  "Word counts are not reliable for this language": "A contagem de palavras não é confiável para este idioma",
  "No matching lines": "Nenhuma linha encontrada",
  "Edited": "Editado",
+ "Show bubble image (this device only)": "Mostrar imagem do balão de fala (apenas neste dispositivo)",
  "Added bubble": "Balão adicionado",
  "OCR changed this line. Your edit was kept for review.": "O OCR alterou esta linha. A sua edição foi mantida para revisão.",
  "Page {pageNumber}, panel {panelNumber}": "Página {pageNumber}, quadro {panelNumber}",
