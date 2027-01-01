@@ -103,8 +103,11 @@ import {
 } from './utils/clientCache';
 import {
   loadComicPreferences,
+  resolveComicFit,
+  resolveComicShowTranslation,
   resolveComicViewMode,
   setComicPreference,
+  type ComicFit,
   type ComicPreferences,
 } from './utils/comicPreferences';
 import {
@@ -786,6 +789,16 @@ export default function App() {
   /** The layout shown for the open comic, which may come from that comic's own remembered layout. */
   const [comicViewMode, setComicViewMode] = useState<ReaderViewMode>(readerViewMode);
   const [comicPrefs, setComicPrefs] = useState<Record<string, ComicPreferences>>({});
+  const [comicFitNow, setComicFitNow] = useState<ComicFit>('whole');
+  const comicFit = resolveComicFit(comicPrefs, activeSeriesSlug, 'whole');
+  const comicShowTranslation = resolveComicShowTranslation(comicPrefs, activeSeriesSlug, settings.showTranslation);
+  const readerSettings = useMemo(
+    () =>
+      comicShowTranslation === settings.showTranslation
+        ? settings
+        : { ...settings, showTranslation: comicShowTranslation },
+    [settings, comicShowTranslation]
+  );
   const usualViewModeRef = useRef<ReaderViewMode>(readerViewMode);
   usualViewModeRef.current = readerViewMode;
   // Load the open comic's own layout when the comic or profile changes. It never writes the usual layout.
@@ -799,6 +812,10 @@ export default function App() {
       setComicViewMode(resolveComicViewMode(map, activeSeriesSlug, usual === 'transcript' ? 'stream' : usual));
     }
   }, [activeSeriesSlug, activeProfileId]);
+  // Keep what Remember writes in step with the open comic, without feeding panel changes back into storage.
+  useEffect(() => {
+    setComicFitNow(comicFit);
+  }, [activeSeriesSlug, comicFit, comicViewMode]);
   const [splittingPanels, setSplittingPanels] = useState(false);
   const [conversionProgress, setConversionProgress] = useState<ConversionProgress>(NO_PROGRESS);
   const [labFullScreen, setLabFullScreen] = useState(false);
@@ -4277,7 +4294,7 @@ export default function App() {
     tryAgain();
     window.addEventListener(TRANSLATOR_READY, tryAgain);
     return () => window.removeEventListener(TRANSLATOR_READY, tryAgain);
-  }, [chapterDataSlug, chapterData?.chapter_id, settings.showTranslation, settings.readerLanguage, makers, user, isOnline]);
+  }, [chapterDataSlug, chapterData?.chapter_id, comicShowTranslation, settings.readerLanguage, makers, user, isOnline]);
 
   const revealLineTranslation = async (panelId: string, lineIndex: number, line: DialogueEntry) => {
     if (!chapterData || !needsTranslation(line, settings.readerLanguage)) return;
@@ -4309,7 +4326,7 @@ export default function App() {
   // Lines that have no translation into the reader's language yet, some at a time: every answer changes the
   // chapter, which starts this again until nothing is missing.
   useEffect(() => {
-    if (!settings.showTranslation || !chapterData || chapterConverting || splittingPanels) return;
+    if (!comicShowTranslation || !chapterData || chapterConverting || splittingPanels) return;
     if (!STORE_BUILD && !(user && profileReady)) return;
     const reader = settings.readerLanguage;
     const chapterId = chapterData.chapter_id;
@@ -4341,7 +4358,7 @@ export default function App() {
     return () => {
       over = true;
     };
-  }, [settings.showTranslation, settings.readerLanguage, chapterData, chapterDataSlug, chapterConverting, splittingPanels, failedLanguages, activeSeries, user, profileReady, activeProfileId, allChapterSummaries]);
+  }, [comicShowTranslation, settings.readerLanguage, chapterData, chapterDataSlug, chapterConverting, splittingPanels, failedLanguages, activeSeries, user, profileReady, activeProfileId, allChapterSummaries]);
 
   // Automatically clear sign-in notices and retry/reveal pending translations once the user signs in
   useEffect(() => {
@@ -5061,6 +5078,8 @@ export default function App() {
                           if (comicViewMode === 'transcript') return;
                           setComicPreference(window.localStorage, activeProfileId, activeSeriesSlug, {
                             viewMode: comicViewMode,
+                            fit: comicFitNow,
+                            showTranslation: comicShowTranslation,
                           });
                           setComicPrefs(loadComicPreferences(window.localStorage, activeProfileId));
                         }
@@ -5230,7 +5249,9 @@ export default function App() {
                     // Chapters of different comics can have the same ID and as many panels
                     key={chapterDataSlug}
                     chapter={chapterData}
-                    settings={settings}
+                    settings={readerSettings}
+                    rememberedFit={comicFit}
+                    onFitChange={setComicFitNow}
                     savedItemIds={savedItemIds}
                     bookmarkedPanelKeys={bookmarkedPanelKeys}
                     speakingId={speakingId}
@@ -5284,7 +5305,7 @@ export default function App() {
                 <ChapterTranscript
                   key={`${chapterDataSlug}-${chapterData.chapter_id}`}
                   chapter={chapterData}
-                  settings={settings}
+                  settings={readerSettings}
                   savedItemIds={savedItemIds}
                   onInspectWord={handleInspectWord}
                   onInspectSentence={handleInspectSentence}
@@ -5307,7 +5328,7 @@ export default function App() {
                       panel={panel}
                       panelNumber={index + 1}
                       totalPanels={chapterData.panels.length}
-                      settings={settings}
+                      settings={readerSettings}
                       savedItemIds={savedItemIds}
                       isBookmarked={bookmarkedPanelKeys.has(`${chapterData.chapter_id}::${panel.panel_id}`)}
                       isHighlighted={highlightedPanelId === panel.panel_id}
