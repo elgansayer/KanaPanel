@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { Bookmark, Languages, Loader2 } from 'lucide-react';
 import type { DialogueEntry, ReaderSettings } from '../types/reader';
 import { alternateLineText, belowKana, lineLanguage, lineTranslation, lineWordBoundaryParts, selectableLine, shownLine, shownTranslation, type LineWord } from '../utils/comicLine';
+import { MakerError } from '../utils/makerClient';
 import { hasPronunciationGuide } from '../utils/pronunciation';
 import { JAPANESE, isReadersLanguage, readingDirection } from '../utils/languages';
 import { t } from '../i18n/messages';
@@ -219,18 +220,18 @@ export const ComicLine: React.FC<ComicLineProps> = ({
       setVisibilityOverride(false);
       return;
     }
+    setTranslationError('');
     if (!revealedTranslation) {
       setTranslating(true);
       try {
         await onRevealTranslation?.(line);
-      } catch {
-        setTranslationError(t('Translation unavailable right now.'));
-        setTranslating(false);
+      } catch (error) {
+        setTranslationError(error instanceof MakerError ? t(error.message) : t('Translation unavailable right now.'));
         return;
+      } finally {
+        setTranslating(false);
       }
-      setTranslating(false);
     }
-    setTranslationError('');
     setVisibilityOverride(true);
   };
 

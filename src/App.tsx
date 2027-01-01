@@ -5020,7 +5020,6 @@ export default function App() {
     if (!chapterData || !needsTranslation(line, settings.readerLanguage)) return;
     const requestedChapterId = chapterData.chapter_id;
     const uid = auth.currentUser?.uid;
-    if (!STORE_BUILD && makers.translation === 'kanapanel' && !(user && profileReady)) throw new SignInNeeded('Sign in with Google to translate.');
     const result = await translateText({
       kind: 'sentence',
       text: line.original_jp || line.spaced_kana,

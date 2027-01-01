@@ -10,14 +10,15 @@ const slug = 'test-comic';
 const base = `data/processed/${slug}`;
 const gallery = 'public/gallery/free-lost-hat-ja';
 
-const chapters = [1, 2].map((number) => {
+const chapters = [1, 2, 3].map((number) => {
   const chapterId = `chapter_000${number}`;
   const title = `Chapter ${number}`;
   const directory = `${base}/${chapterId}`;
   fs.mkdirSync(directory, { recursive: true });
   const panels = [1, 2].map((page) => {
     const file = `page_00${page}.webp`;
-    fs.copyFileSync(`${gallery}/panel_${2 * (number - 1) + page}.webp`, `${directory}/${file}`);
+    const picture = number === 3 ? page : 2 * (number - 1) + page;
+    fs.copyFileSync(`${gallery}/panel_${picture}.webp`, `${directory}/${file}`);
     return {
       panel_id: `${chapterId}_p${page}`,
       page_number: page,
@@ -40,7 +41,7 @@ const names = {
 fs.writeFileSync(`${base}/manifest.json`, JSON.stringify({ ...names, source_url: '', chapters }));
 fs.writeFileSync('data/processed/library.json', JSON.stringify({
   default_series: slug,
-  series: [{ ...names, source_site: 'test', start_url: '', manifest_url: `/${base}/manifest.json`, chapter_count: 2 }],
+  series: [{ ...names, source_site: 'test', start_url: '', manifest_url: `/${base}/manifest.json`, chapter_count: chapters.length }],
 }));
 fs.writeFileSync('.env', 'GEMINI_API_KEY=server-test-key-000000000000\nGOOGLE_GEMINI_BASE_URL=http://127.0.0.1:9\n');
 
@@ -71,9 +72,16 @@ try {
   await context.addInitScript(() => localStorage.setItem('test_reader', 'lazy-translation'));
   const tab = await context.newPage();
   const requests = [];
+  const error = 'The translation did not work. Please try again.';
+  let failNextTranslation = false;
   await tab.route('**/api/translate/lines', async (route) => {
     const { lines } = route.request().postDataJSON();
     requests.push(lines);
+    if (failNextTranslation) {
+      failNextTranslation = false;
+      await route.fulfill({ status: 502, json: { error } });
+      return;
+    }
     await route.fulfill({ json: { translations: lines.map((line) => `Translated ${line}`) } });
   });
   await tab.goto(`${site}/app`);
@@ -114,6 +122,25 @@ try {
   await tab.getByText('Translated 2話の1番。', { exact: true }).waitFor();
   assert.equal(requests.length, 2);
   console.log('ok - translation waits for the current chapter and warms the next only near the end, using its cache on open');
+
+  await tab.evaluate(async () => {
+    const { auth } = await import('/src/firebase.ts');
+    const { setComicPreference } = await import('/src/utils/comicPreferences.ts');
+    setComicPreference(localStorage, auth.currentUser.uid, 'test-comic', { showTranslation: false });
+  });
+  await tab.reload();
+  await tab.getByTestId('open-chapters-btn').click();
+  await tab.getByTestId('chapter-drawer').getByRole('button', { name: /^Chapter 3/ }).click();
+  const reveal = tab.getByTestId('dialogue-reveal-translation').first();
+  failNextTranslation = true;
+  await reveal.click();
+  const message = tab.getByRole('alert').filter({ hasText: error });
+  await message.waitFor();
+  await reveal.click();
+  await tab.getByText('Translated 3話の1番。', { exact: true }).waitFor();
+  await message.waitFor({ state: 'detached' });
+  assert.deepEqual(requests.slice(2), [['3話の1番。'], ['3話の1番。']]);
+  console.log('ok - revealing a line shows the translation service error and lets the reader retry successfully');
 } catch (error) {
   console.error(serverLog.slice(-4500));
   throw error;
