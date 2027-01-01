@@ -7,6 +7,7 @@ interface ReportTranslationProps {
   /** The signed-in reader, who can send a report without leaving the app. */
   uid: string | null;
   report: Omit<AiReport, 'id' | 'reason'>;
+  study?: boolean;
   onSignIn?: () => void;
   onDone: (note: string) => void;
 }
@@ -16,8 +17,8 @@ const REASONS: { id: AiReportReason; label: string }[] = [
   { id: 'wrong', label: msg('Wrong') },
 ];
 
-/** Asks what is wrong with a translation made by AI, and tells us. */
-export const ReportTranslation: React.FC<ReportTranslationProps> = ({ uid, report, onSignIn, onDone }) => {
+/** Reports a translation or study guide made by AI. */
+export const ReportTranslation: React.FC<ReportTranslationProps> = ({ uid, report, study, onSignIn, onDone }) => {
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -38,14 +39,16 @@ export const ReportTranslation: React.FC<ReportTranslationProps> = ({ uid, repor
 
   const button = 'min-h-[52px] px-4 rounded-xl border text-base font-bold inline-flex items-center disabled:opacity-50';
   const plain = { borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)', color: 'var(--reader-text)' };
+  const label = study ? t('Report a problem') : t('Report this translation');
+  const question = study ? t('Report a problem') : t('What is wrong with this translation?');
 
   return (
-    <div role="group" aria-label={t('Report this translation')} data-testid="report-translation" className="space-y-2">
+    <div role="group" aria-label={label} data-testid="report-translation" className="space-y-2">
       <p className="text-base font-bold" role={failed ? 'alert' : undefined}>
         {failed
           ? t('The report was not sent. Check your connection and try again.')
           : uid
-            ? t('What is wrong with this translation?')
+            ? question
             : t('Sign in to report it here, or send an email.')}
       </p>
       <div className="flex flex-wrap gap-2">

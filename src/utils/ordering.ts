@@ -126,6 +126,7 @@ export function isNewerChapter(remote: ChapterData, local: ChapterData): boolean
         p.dialogues.map((d) => [
           d.original_jp,
           d.spaced_kana,
+          d.word_boundaries ?? null,
           d.bbox ?? null,
           d.lang ?? null,
           d.speaker_id ?? null,

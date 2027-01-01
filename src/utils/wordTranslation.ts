@@ -11,6 +11,8 @@ export interface TranslationRequest {
   target: string;
   /** The word with its kanji, if known. Simple translators often do not know a word in kana. */
   written?: string;
+  /** Explicit request to explain this use of the word, bypassing generic dictionary entries. */
+  contextual?: boolean;
   sentenceKana?: string;
   sentenceJp?: string;
   sentenceTranslation?: string;
@@ -80,6 +82,7 @@ export function buildTranslationPrompt(req: TranslationRequest): { instruction: 
     instruction: wordInstruction(source, target),
     input: [
       source === JAPANESE ? `Target word (kana): ${req.text}` : `Target word: ${req.text}`,
+      req.written && req.written !== req.text ? `Printed target word: ${req.written}` : '',
       req.sentenceJp ? `Original sentence (${languageName(source)}): ${req.sentenceJp}` : '',
       req.sentenceKana && source === JAPANESE ? `Sentence (spaced kana): ${req.sentenceKana}` : '',
       req.sentenceTranslation ? `Sentence ${languageName(target)} meaning: ${req.sentenceTranslation}` : '',

@@ -7,6 +7,7 @@ import {
   type CachedWordTranslation,
 } from './cacheKeys';
 import { normalizeChapterData } from './ordering';
+import { removeOfflineDownloads, updateOfflineChapter } from './offlineStudy';
 import {
   GUEST_PROFILE_ID,
   normalizeProfileId,
@@ -388,6 +389,43 @@ export async function getCachedChapter(
   return null;
 }
 
+/** Read chapters already cached for a comic and profile without fetching or changing storage. */
+export async function getCachedChaptersForSeries(
+  seriesSlug: string,
+  profileId: string = GUEST_PROFILE_ID
+): Promise<ChapterData[]> {
+  const prefix = `${normalizeProfileId(profileId)}::${seriesSlug.trim().toLowerCase()}::`;
+  const chapters = new Map<string, ChapterData>();
+  for (const [key, chapter] of chapterMemoryCache) {
+    if (key.startsWith(prefix)) chapters.set(chapter.chapter_id, chapter);
+  }
+  const db = await openCacheDb();
+  if (!db) return [...chapters.values()];
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction(STORE_CHAPTERS, 'readonly');
+      const request = tx.objectStore(STORE_CHAPTERS).openCursor(IDBKeyRange.bound(prefix, `${prefix}\uffff`));
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) return;
+        if (String(cursor.key).startsWith(prefix)) {
+          const chapter = cursor.value as ChapterData;
+          if (chapter?.chapter_id && !chapters.has(chapter.chapter_id)) {
+            chapters.set(chapter.chapter_id, normalizeChapterData(chapter));
+          }
+        }
+        cursor.continue();
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+  return [...chapters.values()];
+}
+
 export function setCachedChapter(
   seriesSlug: string,
   chapter: ChapterData,
@@ -396,6 +434,7 @@ export function setCachedChapter(
   const key = scopedChapterKey(profileId, seriesSlug, chapter.chapter_id);
   setLruMapEntry(chapterMemoryCache, key, chapter, MAX_MEMORY_CHAPTERS);
   void idbPut(STORE_CHAPTERS, key, chapter, MAX_IDB_CHAPTERS);
+  void updateOfflineChapter(profileId, seriesSlug, chapter).catch(() => {});
 }
 
 // ============================================================================
@@ -494,6 +533,7 @@ export async function clearProfileCaches(profileId: string): Promise<void> {
   await Promise.all([
     idbDeleteByPrefix(STORE_CHAPTERS, prefix),
     idbDeleteByPrefix(STORE_MANIFESTS, prefix),
+    removeOfflineDownloads(safeProfile).catch(() => {}),
   ]);
 }
 

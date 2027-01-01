@@ -30,7 +30,7 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import type { ChapterData, DialogueEntry, NormalizedBox2D, PanelData, ReaderSettings } from '../types/reader';
-import { resolveMediaUrl } from '../native/devicePaths';
+import { useStudyImageUrl } from './OfflineStudy';
 import { STORE_BUILD } from '../native/storeBuild';
 import { lineLanguage, lineSyncTokens, lineText, lineToCopy, lineToSave, pageSide, type LineWord } from '../utils/comicLine';
 import type { ConversionProgress } from '../utils/conversionClient';
@@ -169,6 +169,8 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
 }) => {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<{ url: string; image: Size } | null>(null);
+  const studyImageUrl = useStudyImageUrl();
+  const imageSrc = studyImageUrl(panel.image_url);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const slideRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
@@ -232,8 +234,8 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
   const image = loaded?.url === panel.image_url ? loaded.image : null;
   // Marks at guessed positions would cover the art and take taps meant for it.
   const hotspots = useMemo(
-    () => resolveBubbleHotspots(panel.dialogues).filter((spot) => spot.hasExactBox),
-    [panel.dialogues]
+    () => resolveBubbleHotspots(panel.dialogues, image ?? undefined).filter((spot) => spot.hasExactBox),
+    [panel.dialogues, image]
   );
 
   // Bring the open bubble to the middle, as large as fits. A size chosen with the fingers is kept.
@@ -305,7 +307,7 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
       className={`flex select-none ${sliding ? 'overflow-auto overscroll-contain [touch-action:pan-x_pan-y]' : 'overflow-clip'}`}
       style={{ width: room.width, height: room.height }}
     >
-      {failedUrl === panel.image_url && (
+      {failedUrl === imageSrc && (
         <div
           className="m-auto flex flex-col items-center gap-3 p-6 text-center"
           style={{ color: 'var(--reader-text-muted)' }}
@@ -357,12 +359,12 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
         )}
         <img
           ref={imgRef}
-          src={resolveMediaUrl(panel.image_url)}
+          src={imageSrc}
           alt={(panel.alt && pictureText(panel.alt)) || t('Panel {panelNumber} of {totalPanels}', { panelNumber, totalPanels })}
           draggable={false}
           referrerPolicy="no-referrer"
           onLoad={noteLoaded}
-          onError={() => setFailedUrl(panel.image_url)}
+          onError={() => setFailedUrl(imageSrc)}
           className="block w-full h-full"
         />
 
@@ -373,51 +375,54 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
           // Enlarged, the marks would grow too and cover the text being read.
           const plain = Boolean(zoomTransform);
           return (
-            <button
-              key={`${panel.panel_id}-bubble-${spot.dialogueIndex}`}
-              type="button"
-              data-testid={`panel-bubble-hotspot-${panelNumber}-${bubbleNum}`}
-              aria-label={t('Show text for speech bubble {bubbleNum} in panel {panelNumber}', { bubbleNum, panelNumber })}
-              aria-pressed={isSelected}
-              onClick={(e) => {
-                e.stopPropagation();
-                onSelectBubble(spot.dialogueIndex, e);
-              }}
-              className="absolute min-h-[44px] min-w-[44px] rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
-              style={{
-                top: `${spot.topPct}%`,
-                left: `${spot.leftPct}%`,
-                width: `${spot.widthPct}%`,
-                height: `${spot.heightPct}%`,
-                border: isSelected
-                  ? `${3 / zoomScale}px solid var(--reader-accent)`
-                  : showBubbleHints && !plain
-                    ? '2px dashed var(--reader-accent)'
-                    : '2px solid transparent',
-                backgroundColor: plain
-                  ? 'transparent'
-                  : isSelected
-                    ? 'rgba(255, 214, 10, 0.24)'
-                    : showBubbleHints
-                      ? 'rgba(15, 23, 42, 0.16)'
-                      : 'transparent',
-                boxShadow: isSelected ? `0 0 0 ${3 / zoomScale}px rgba(0, 0, 0, 0.45)` : undefined,
-              }}
-            >
-              {(showBubbleHints || isSelected) && !plain && (
+            <React.Fragment key={`${panel.panel_id}-bubble-${spot.dialogueIndex}`}>
+              <button
+                type="button"
+                data-testid={`panel-bubble-hotspot-${panelNumber}-${bubbleNum}`}
+                aria-label={t('Show text for speech bubble {bubbleNum} in panel {panelNumber}', { bubbleNum, panelNumber })}
+                aria-pressed={isSelected}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectBubble(spot.dialogueIndex, e);
+                }}
+                className="absolute rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
+                style={{
+                  // Center the minimum touch target on the highlight and keep it inside the image.
+                  top: `max(0px, min(${spot.topPct}%, ${spot.centerYPct}% - 22px, 100% - 44px))`,
+                  left: `max(0px, min(${spot.leftPct}%, ${spot.centerXPct}% - 22px, 100% - 44px))`,
+                  width: `min(100%, max(44px, ${spot.widthPct}%))`,
+                  height: `min(100%, max(44px, ${spot.heightPct}%))`,
+                }}
+              />
+              {(isSelected || (showBubbleHints && !plain)) && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/2 w-[2.8ch] h-[2.8ch] rounded-full text-[11px] font-extrabold tabular-nums flex items-center justify-center shadow-md"
+                  className="absolute pointer-events-none rounded-xl"
                   style={{
-                    backgroundColor: isSelected ? 'var(--reader-accent)' : 'var(--reader-surface)',
-                    color: isSelected ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
-                    border: '1.5px solid var(--reader-accent)',
+                    top: `${spot.topPct}%`,
+                    left: `${spot.leftPct}%`,
+                    width: `${spot.widthPct}%`,
+                    height: `${spot.heightPct}%`,
+                    border: isSelected ? `${3 / zoomScale}px solid var(--reader-accent)` : '2px dashed var(--reader-accent)',
+                    backgroundColor: plain ? 'transparent' : isSelected ? 'rgba(255, 214, 10, 0.24)' : 'rgba(15, 23, 42, 0.16)',
+                    boxShadow: isSelected ? `0 0 0 ${3 / zoomScale}px rgba(0, 0, 0, 0.45)` : undefined,
                   }}
                 >
-                  {bubbleNum}
+                  {!plain && (
+                    <span
+                      className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/2 w-[2.8ch] h-[2.8ch] rounded-full text-[11px] font-extrabold tabular-nums flex items-center justify-center shadow-md"
+                      style={{
+                        backgroundColor: isSelected ? 'var(--reader-accent)' : 'var(--reader-surface)',
+                        color: isSelected ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
+                        border: '1.5px solid var(--reader-accent)',
+                      }}
+                    >
+                      {bubbleNum}
+                    </span>
+                  )}
                 </span>
               )}
-            </button>
+            </React.Fragment>
           );
         })}
       </div>
@@ -570,6 +575,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navMode]);
 
+  const studyImageUrl = useStudyImageUrl();
   // Have the next panels ready before the reader gets to them.
   const preloadConfig = useMemo(() => pagePreloadConfig(), []);
   useEffect(() => {
@@ -578,8 +584,8 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
       for (let step = 1; step <= preloadConfig.depth; step += 1) {
         const before = panels[activeIndex - step];
         const after = panels[activeIndex + step];
-        if (before) urls.push(resolveMediaUrl(before.image_url));
-        if (after) urls.push(resolveMediaUrl(after.image_url));
+        if (before) urls.push(studyImageUrl(before.image_url));
+        if (after) urls.push(studyImageUrl(after.image_url));
       }
       const preloaded = urls.map((url) => {
         const img = new Image();
@@ -600,9 +606,9 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     for (const panel of panels.slice(activeIndex + 1, activeIndex + 3)) {
       const img = new Image();
       img.referrerPolicy = 'no-referrer';
-      img.src = resolveMediaUrl(panel.image_url);
+      img.src = studyImageUrl(panel.image_url);
     }
-  }, [activeIndex, panels, preloadConfig]);
+  }, [activeIndex, panels, preloadConfig, studyImageUrl]);
 
   const safeIndex = Math.max(0, Math.min(Math.max(0, totalPanels - 1), activeIndex));
   const activePanel: PanelData | undefined = panels[safeIndex];

@@ -9,7 +9,7 @@ import type {
 import { ALLOWED_GIGAVIEWER_HOSTS } from '../utils/readerState';
 import { sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
 import { canDeleteCommunitySeries } from '../utils/moderationHelper';
-import { comicName, readersLanguageFirst } from '../utils/gallery';
+import { comicName, partitionProfileComics, readersLanguageFirst } from '../utils/gallery';
 import { readingGuide, type GallerySampleChapter } from '../utils/readingGuide';
 import { cleanLanguage } from '../utils/languages';
 import { languageLabel } from '../i18n/languageNames';
@@ -37,6 +37,7 @@ interface MangaGalleryViewProps {
   onDeleteOwnSeries: (series: SeriesEntry) => Promise<void>;
   onAutoScrapeSeries: (series: SeriesEntry) => Promise<void> | void;
   onOpenUploadModal: () => void;
+  onRetag?: () => Promise<void>;
   onReportCommunitySeries: (series: SeriesEntry) => void;
   onDeleteCommunitySeries: (seriesId: string) => Promise<void>;
   hasMoreCloudSeries: boolean;
@@ -74,6 +75,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   onDeleteOwnSeries,
   onAutoScrapeSeries,
   onOpenUploadModal,
+  onRetag,
   onReportCommunitySeries,
   onDeleteCommunitySeries,
   hasMoreCloudSeries,
@@ -90,6 +92,8 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   const [guideSlug, setGuideSlug] = useState<string | null>(null);
   const [sampleChapter, setSampleChapter] = useState<GallerySampleChapter | null>(null);
   const [sampleFailed, setSampleFailed] = useState(false);
+  const [retagging, setRetagging] = useState(false);
+  const [retagStatus, setRetagStatus] = useState('');
   const detailed = seriesList.find((s) => s.series_slug === detailsSlug) ?? null;
   const guided = seriesList.find((s) => s.series_slug === guideSlug && s.is_gallery) ?? null;
   const sampleGuide = readingGuide(sampleChapter, readerLanguage);
@@ -118,10 +122,8 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
     return () => { current = false; };
   }, [guided]);
 
-  const ownCollection = filter.collection && found.some((s) => !s.is_gallery && !s.is_community);
-  const mine = found.filter((s) => !s.is_gallery && (ownCollection || !s.is_community));
+  const { mine, shared } = partitionProfileComics(found, profileId);
   const free = readersLanguageFirst(found.filter((s) => s.is_gallery), readerLanguage);
-  const shared = ownCollection ? [] : found.filter((s) => s.is_community);
   const current = filter.active ? undefined : found.find((s) => s.series_slug === activeSeriesSlug);
   const others = mine.filter((s) => s !== current);
 
@@ -261,6 +263,21 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       </div>
 
       <ComicFilter filter={filter} />
+
+      {onRetag && seriesList.length > 0 && <div className="space-y-1">
+        <button type="button" className="button" data-testid="retag-library" disabled={retagging} aria-busy={retagging}
+          onClick={() => {
+            if (retagging) return;
+            setRetagging(true);
+            setRetagStatus(t('Updating tags...'));
+            void onRetag().then(() => setRetagStatus(t('Tags updated')))
+              .catch(() => setRetagStatus(t('The tags could not be updated. Please try again.')))
+              .finally(() => setRetagging(false));
+          }}>
+          {retagging ? t('Updating tags...') : t('Update tags in my library')}
+        </button>
+        <p role="status" className="text-sm" aria-live="polite">{retagStatus}</p>
+      </div>}
 
       {(others.length > 0 || hasMoreCloudSeries) && (
         <section aria-labelledby="my-comics-heading" className="space-y-3">

@@ -5,6 +5,39 @@ export const MAX_INLINE_PANELS = 150;
 export const MAX_INLINE_PANEL_BYTES = 250_000;
 export const SCROLL_SYNC_MIN_DELTA_PX = 120;
 
+const TRANSIENT_FIRESTORE_WRITE_CODES = new Set(['aborted', 'deadline-exceeded', 'unavailable']);
+
+function firestoreErrorCode(error: unknown): string | null {
+  if (!error || typeof error !== 'object' || !('code' in error)) return null;
+  const code = String((error as { code: unknown }).code);
+  return code.startsWith('firestore/') ? code.slice('firestore/'.length) : code;
+}
+
+/** Retry a safely replayable Firestore batch after short-lived service failures. */
+export async function retryTransientFirestoreWrite<T>(
+  operation: (attempt: number) => Promise<T>,
+  options: { maxAttempts?: number; wait?: (milliseconds: number) => Promise<void> } = {}
+): Promise<T> {
+  const requestedAttempts = options.maxAttempts ?? 3;
+  const maxAttempts = Number.isFinite(requestedAttempts)
+    ? Math.max(1, Math.min(3, Math.floor(requestedAttempts)))
+    : 3;
+  const wait = options.wait ?? ((milliseconds: number) =>
+    new Promise<void>((resolve) => setTimeout(resolve, milliseconds)));
+
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await operation(attempt);
+    } catch (error) {
+      const code = firestoreErrorCode(error);
+      if (attempt >= maxAttempts || !code || !TRANSIENT_FIRESTORE_WRITE_CODES.has(code)) {
+        throw error;
+      }
+      await wait(200 * 2 ** (attempt - 1));
+    }
+  }
+}
+
 export interface PublishChapterInput extends ChapterSummary {
   fullPanels?: ChapterData['panels'];
 }
@@ -116,7 +149,8 @@ export function hasSettingsChanged(prev: ReaderSettings | null, next: ReaderSett
     prev.menusInEnglish !== next.menusInEnglish ||
     prev.letters !== next.letters ||
     prev.panelOrder !== next.panelOrder ||
-    prev.pageLayout !== next.pageLayout
+    prev.pageLayout !== next.pageLayout ||
+    prev.pageFit !== next.pageFit
   );
 }
 

@@ -12,6 +12,10 @@
   --reader-text: #ffffff;
   --reader-text-muted: #c7c7cc;
   --reader-word-alt: #78dbff;
+  --reader-word-pink: #ffc0e9;
+  --reader-word-green: #a9ef99;
+  --reader-word-orange: #ffba8c;
+  --reader-word-purple: #c7b4ff;
   --reader-accent: #ffffff;
   --reader-accent-fg: #000000;
   --reader-border: #333333;
@@ -28,6 +32,10 @@
   --reader-text: #ffe600;
   --reader-text-muted: #e6cf00;
   --reader-word-alt: #80efff;
+  --reader-word-pink: #ffc0e9;
+  --reader-word-green: #a9ef99;
+  --reader-word-orange: #ffba8c;
+  --reader-word-purple: #c7b4ff;
   --reader-accent: #ffe600;
   --reader-accent-fg: #000000;
   --reader-border: #5c5200;
@@ -44,6 +52,10 @@
   --reader-text: #000000;
   --reader-text-muted: #3f3f46;
   --reader-word-alt: #00418b;
+  --reader-word-pink: #781251;
+  --reader-word-green: #145128;
+  --reader-word-orange: #713605;
+  --reader-word-purple: #49227e;
   --reader-accent: #000000;
   --reader-accent-fg: #ffffff;
   --reader-border: #d4d4d8;
@@ -60,6 +72,10 @@
   --reader-text: #231a10;
   --reader-text-muted: #5a4632;
   --reader-word-alt: #00405d;
+  --reader-word-pink: #781251;
+  --reader-word-green: #0e4420;
+  --reader-word-orange: #5f2a00;
+  --reader-word-purple: #49227e;
   --reader-accent: #3d2814;
   --reader-accent-fg: #fdf8ee;
   --reader-border: #cbb996;

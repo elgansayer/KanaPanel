@@ -305,7 +305,9 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
           {([
             ['kanaReading', t('Kana reading'), [['above', t('Above kanji')], ['below', t('Below the line')], ['off', t('Off')]]],
             ['wordSpacing', t('Word spacing'), [['original', t('Original')], ['small', t('Small')], ['wide', t('Wide')]]],
-            ['wordBoundaries', t('Word boundaries'), [['off', t('Off')], ['alternate', t('Alternating colours')], ['underline', t('Underline')]]],
+            ['wordBoundaries', t('Word boundaries'), [
+              ['off', t('Off')], ['alternate', t('Alternating colours')], ['colour', t('Colour each word')], ['underline', t('Underline')],
+            ]],
           ] as const).map(([key, label, choices]) => {
             if (key === 'kanaReading' && !japanese && !chapterLanguages?.includes(JAPANESE)) return null;
             return (
@@ -872,6 +874,35 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     }}
                   >
                     {layout === 'single' ? t('One page') : t('Two pages')}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 10. Whole page or page width */}
+          <section aria-labelledby="ctrl-page-fit-heading">
+            <h3 id="ctrl-page-fit-heading" className="text-sm font-bold mb-2.5" style={{ color: 'var(--reader-text)' }}>
+              {t('Zoom')}
+            </h3>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15ch),1fr))] gap-2">
+              {(['page', 'width'] as const).map((fit) => {
+                const selected = settings.pageFit === fit;
+                return (
+                  <button
+                    key={fit}
+                    type="button"
+                    aria-pressed={selected}
+                    data-testid={`options-page-fit-${fit}`}
+                    onClick={() => update('pageFit', fit)}
+                    className="min-h-[48px] px-3 rounded-xl border text-sm font-bold"
+                    style={{
+                      borderColor: selected ? 'var(--reader-accent)' : 'var(--reader-border)',
+                      backgroundColor: selected ? 'var(--reader-accent)' : 'var(--reader-surface-elevated)',
+                      color: selected ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
+                    }}
+                  >
+                    {fit === 'page' ? t('Whole picture') : t('Wide')}
                   </button>
                 );
               })}

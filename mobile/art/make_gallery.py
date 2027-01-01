@@ -388,6 +388,9 @@ STORIES = {
 }
 
 
+MARGIN = 40  # Around and between the panels of one page
+GUTTER = 40
+
 if __name__ == "__main__":
     out = pathlib.Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
@@ -395,10 +398,19 @@ if __name__ == "__main__":
     for story, words in json.load(sys.stdin).items():
         random.seed(7)
         art = list(STORIES[story]())
+        page_w = W + 2 * MARGIN
+        page_h = 2 * MARGIN + len(art) * H + (len(art) - 1) * GUTTER
+        panel_boxes = [
+            [round((MARGIN + i * (H + GUTTER)) * 1000 / page_h), round(MARGIN * 1000 / page_w),
+             round((MARGIN + i * (H + GUTTER) + H) * 1000 / page_h), round((MARGIN + W) * 1000 / page_w)]
+            for i in range(len(art))
+        ]
         for language, panels in words.items():
             found = boxes.setdefault(story, {}).setdefault(language, [])
             for number, ((picture, tip), lines) in enumerate(zip(art, panels, strict=True), 1):
                 drawn, place = say(lines, language, tip)
                 (out / f"{story}-{language}_{number}.svg").write_text(page(picture + drawn), encoding="utf-8")
                 found.append([round(place[0] * 1000 / H), round(place[1] * 1000 / W), round(place[2] * 1000 / H), round(place[3] * 1000 / W)])
+            (out / f"{story}-{language}_page.json").write_text(
+                json.dumps({"width": page_w, "height": page_h, "panel_boxes": panel_boxes}), encoding="utf-8")
     json.dump(boxes, sys.stdout)
