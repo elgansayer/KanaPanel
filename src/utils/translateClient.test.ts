@@ -4,6 +4,8 @@ import { auth } from '../firebase.ts';
 import type { ChapterData, DialogueEntry } from '../types/reader';
 import { wordCacheKey } from './cacheKeys';
 import { getCachedWordTranslation } from './clientCache';
+import { saveMakers } from './makers';
+import { saveOwnKey } from './ownKeys';
 import { SignInNeeded, translateNextLines, translateText, untranslatedLanguages } from './translateClient';
 import type { TranslationRequest } from './wordTranslation';
 
@@ -89,6 +91,38 @@ test('ordinary word lookups coalesce within the same context and account', async
   user({ uid: 'second-reader', getIdToken: async () => 'x' });
   await translateText(bridge);
   assert.equal(fetched.mock.callCount(), 3);
+});
+
+test('a failed refresh keeps the external translation for the same word, context and account', async (t) => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const storage = new Map<string, string>();
+  const browser = Object.assign(new EventTarget(), { localStorage: {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+  } });
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: browser });
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'window', previous);
+    else Reflect.deleteProperty(globalThis, 'window');
+  });
+  saveMakers({ translation: 'own', translationService: 'gemini' });
+  saveOwnKey('gemini', 'test-key-used-by-browser-000');
+  user({ uid: 'own-key-reader' });
+  const fetched = t.mock.method(globalThis, 'fetch', async (url: string) => {
+    assert.match(url, /^https:\/\/generativelanguage\.googleapis\.com\//);
+    return Response.json({ steps: [{ type: 'model_output', content: [{ text: '{"translation":"a bridge"}' }] }] });
+  });
+  const request: TranslationRequest = { kind: 'word', text: 'はし', source: 'ja', target: 'en', sentenceJp: '橋を渡る' };
+  assert.equal((await translateText(request)).translation, 'a bridge');
+  fetched.mock.mockImplementation(async () => new Response(null, { status: 403 }));
+  await assert.rejects(translateText(request, { refresh: true }));
+  assert.equal((await translateText(request)).translation, 'a bridge');
+  assert.equal(fetched.mock.callCount(), 2, 'reopening the unchanged word does not contact Gemini');
+  assert.equal(getCachedWordTranslation(wordCacheKey(request.text, request.source, request.target)), null);
+  await assert.rejects(translateText({ ...request, sentenceJp: '箸を持つ' }));
+  user({ uid: 'another-own-key-reader' });
+  await assert.rejects(translateText(request));
+  assert.equal(fetched.mock.callCount(), 4);
 });
 
 test('a visitor is told to sign in, and a short or empty answer is an error', async (t) => {

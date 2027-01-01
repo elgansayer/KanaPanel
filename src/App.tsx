@@ -4913,7 +4913,7 @@ export default function App() {
 
     show({ translating: true });
     try {
-      showResult(await translateText(request));
+      showResult(await translateText(request, { refresh: again }));
     } catch (err) {
       show({
         translationError: err instanceof MakerError ? err.message : t('Translation unavailable right now.'),

@@ -77,7 +77,7 @@ const inFlight = new Map<string, Promise<CachedWordTranslation>>();
 const recentContextualWords = new Map<string, CachedWordTranslation>();
 
 /** One word or sentence. Contextual AI answers are remembered only for this session. */
-export async function translateText(req: TranslationRequest): Promise<CachedWordTranslation> {
+export async function translateText(req: TranslationRequest, { refresh = false } = {}): Promise<CachedWordTranslation> {
   const makers = loadMakers();
   const maker = makers.translation;
   const model = modelPickId(makers);
@@ -95,8 +95,8 @@ export async function translateText(req: TranslationRequest): Promise<CachedWord
   const key = JSON.stringify([maker, model, makers.picks[model]?.id, makers.aiUrl, account, req.kind, req.source, req.target,
     req.text, req.written ?? '', req.contextual === true, req.sentenceKana ?? '', req.sentenceJp ?? '', req.sentenceTranslation ?? '']);
   const contextFreeWord = isContextFreeWord(req);
-  const rememberContext = maker === 'kanapanel' && req.kind === 'word' && !contextFreeWord;
-  const known = rememberContext ? getLruMapEntry(recentContextualWords, key) : undefined;
+  const rememberContext = req.kind === 'word' && !contextFreeWord;
+  const known = rememberContext && !refresh ? getLruMapEntry(recentContextualWords, key) : undefined;
   if (known) return known;
   return coalesceInFlight(inFlight, key, async () => {
     if (req.kind === 'word' && !req.contextual) {
