@@ -145,11 +145,16 @@ try {
   console.log('ok - create-only uploads preserve undisplayed comics and only one concurrent request can claim an ID');
 
   const otherTab = await web.newPage();
-  async function startWebUpload(tab) {
+  async function prepareWebUpload(tab) {
     await tab.goto(`${site}/app/comics`);
     await tab.getByTestId('open-upload-pipeline-btn').click();
     const dialog = tab.getByTestId('upload-pipeline-modal');
     await dialog.getByLabel('Choose comic files').setInputFiles(processed('Same name, two tabs'));
+    await dialog.locator('[data-testid="upload-submit-btn"]:enabled').waitFor();
+    return { tab, dialog };
+  }
+  const prepared = await Promise.all([prepareWebUpload(page), prepareWebUpload(otherTab)]);
+  const ids = await Promise.all(prepared.map(async ({ tab, dialog }) => {
     const uploaded = tab.waitForResponse((response) => response.request().method() === 'POST' && response.url() === `${site}/api/upload/processed`);
     await dialog.getByTestId('upload-submit-btn').click();
     const response = await uploaded;
@@ -158,8 +163,7 @@ try {
     assert.match(slug, /^import-[a-f0-9]{32}$/, 'ordinary imports use an opaque per-item ID');
     await dialog.waitFor({ state: 'detached' });
     return slug;
-  }
-  const ids = await Promise.all([startWebUpload(page), startWebUpload(otherTab)]);
+  }));
   assert.notEqual(ids[0], ids[1], 'same titles in different tabs never share a storage destination');
   console.log('ok - concurrent ordinary web imports use different IDs and both finish');
 } catch (error) {
