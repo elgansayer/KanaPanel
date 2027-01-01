@@ -23,6 +23,18 @@ export function transcriptKey(panelId: string, lineNumber: number): string {
   return `${panelId}-${lineNumber}`;
 }
 
+export function transcriptText(line: DialogueEntry, settings: Pick<ReaderSettings, 'showOriginalJp'>): string {
+  return line.original_jp || lineText(line, settings);
+}
+
+export function transcriptMarks(line: DialogueEntry): { edited: boolean; added: boolean; conflict: boolean } {
+  return {
+    edited: line.reader_edited === true,
+    added: line.reader_added === true,
+    conflict: line.edit_conflict === true,
+  };
+}
+
 export function searchTranscriptLines(
   lines: TranscriptLine[],
   query: string,
@@ -32,7 +44,7 @@ export function searchTranscriptLines(
   const needle = query.trim().toLocaleLowerCase();
   if (!needle) return lines;
   return lines.filter(({ panel, line, lineNumber }) => {
-    const searchable = [lineText(line, settings)];
+    const searchable = [lineText(line, settings), transcriptText(line, settings)];
     if (lineLanguage(line) === JAPANESE && !settings.showOriginalJp) {
       searchable.push(lineText(line, { showOriginalJp: true }));
     }

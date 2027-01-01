@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowUpRight, Search } from 'lucide-react';
 import type { ChapterData, DialogueEntry, PanelData, ReaderSettings } from '../types/reader';
-import { lineLanguage, lineText, type LineWord } from '../utils/comicLine';
-import { searchTranscriptLines, transcriptKey, transcriptLines, type TranscriptLine } from '../utils/chapterTranscript';
+import { lineLanguage, type LineWord } from '../utils/comicLine';
+import { searchTranscriptLines, transcriptKey, transcriptLines, transcriptMarks, transcriptText, type TranscriptLine } from '../utils/chapterTranscript';
 import { textDirection } from '../utils/languages';
 import { ComicLine } from './ComicLine';
 import { t } from '../i18n/messages';
@@ -66,10 +66,22 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
           {visibleLines.map(({ panel, panelNumber, line, lineNumber }) => {
             const language = lineLanguage(line);
             const key = transcriptKey(panel.panel_id, lineNumber);
+            const marks = transcriptMarks(line);
             return (
               <li key={`${panel.panel_id}-${lineNumber}`} className="rounded-2xl border p-4 space-y-3" style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}>
+                {marks.edited && !marks.added && (
+                  <span data-testid={`transcript-edited-badge-${panel.panel_id}-${lineNumber}`}>{t('Edited')}</span>
+                )}
+                {marks.added && (
+                  <span data-testid={`transcript-edited-badge-${panel.panel_id}-${lineNumber}`}>{t('Added bubble')}</span>
+                )}
+                {marks.conflict && (
+                  <p role="status" data-testid={`transcript-edit-conflict-${panel.panel_id}-${lineNumber}`}>
+                    {t('OCR changed this line. Your edit was kept for review.')}
+                  </p>
+                )}
                 <p lang={language} dir={textDirection(language)} className="reader-dialogue select-text" style={{ color: 'var(--reader-text)', fontSize: `${settings.fontSize}px`, lineHeight: 1.5 }}>
-                  {line.original_jp || lineText(line, settings)}
+                  {transcriptText(line, settings)}
                 </p>
                 <ComicLine
                   line={line}
