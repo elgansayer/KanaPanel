@@ -1,0 +1,25 @@
+# Local OCR benchmark and model notes
+
+Run `node scripts/benchmark-local-ocr.mjs` to exercise the Tesseract.js engine used by browser OCR against KanaPanel's own sample comic and six KanaPanel-rendered known-text examples. It records exact transcription matches, recognizer confidence and elapsed time. Tesseract downloads trained data the first time it runs, so network access is needed for that first run.
+
+## Result recorded 1 January 2027
+
+Tesseract.js 6 with the `jpn` trained data was run on the five Japanese single-panel images produced by `mobile/store/sample-comic.mjs`. It returned **0 exact transcription matches out of 5**. Its mean confidence was also low. This small test does not measure text-region detection, reading order or other languages. It is enough to show that the current Tesseract path should not silently replace cloud OCR for Japanese comics.
+
+The same run also tested one rendered line per script using system Noto fonts and language-specific trained data. Tesseract matched the known text exactly in Japanese, Korean, Arabic and English, and missed it in simplified Chinese and Thai. These are six synthetic single-line text bubbles with one line each, not a representative comic corpus. The run took about 9.6 seconds with trained data already cached. This evidence supports keeping cloud fallback available and measuring real reader pages before relying on local OCR by script.
+
+PaddleOCR 3.4.1 with PP-OCRv5 server models, run on CPU with MKLDNN disabled, matched all six of those synthetic lines exactly. Average reported line confidence was 0.981. The complete run across the six synthetic lines and five sample comic panels took 246.7 seconds. PaddleOCR's default MKLDNN CPU path failed here with a Paddle runtime `NotImplementedError`; disabling MKLDNN allowed inference.
+
+Manga OCR 0.1.16 with `kha-white/manga-ocr-base` matched none of the five KanaPanel sample comic panel transcripts and missed one glyph in the clean Japanese synthetic line. The reproducible run took 103.5 seconds on CPU. Tesseract matched none of the five sample comic panels.
+
+PaddleOCR matched 2 of the same 5 sample comic panels, with mean confidence 0.806. The Japanese CPU run took 187 seconds. It detected text on all pages, but exact-match accuracy remained below half. High confidence did not ensure an exact transcription. This is too slow for a per-page mobile fallback without further optimization.
+
+The sample comic test fixture uses the panel images, not full pages, so its result is a first smoke test rather than a representative corpus benchmark. Run the command again after changing trained data or preprocessing and compare the JSON output. Add more KanaPanel-owned examples with verified transcripts before making a broader accuracy claim.
+
+## Engine and model license review
+
+- [Tesseract.js](https://github.com/naptha/tesseract.js) lists Apache-2.0 for its JavaScript wrapper. Its OCR engine is a WebAssembly build of [Tesseract](https://github.com/tesseract-ocr/tesseract), also Apache-2.0. Review the license for each trained-data file separately before redistributing it. The test downloads `jpn` at runtime and does not bundle it.
+- [Manga OCR](https://github.com/kha-white/manga-ocr) source code and its [base model card](https://huggingface.co/kha-white/manga-ocr-base) list Apache-2.0. It is focused on Japanese text recognition, so it still needs integration and quality tests for the speech-bubble regions and page layout used by KanaPanel.
+- [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) lists Apache-2.0 for its source. Review the exact recognition and detection model artifacts and their notices before bundling them. The tested models were downloaded to the local benchmark cache and are not bundled in KanaPanel.
+
+Manga OCR and PaddleOCR were installed only in an isolated cache environment for these tests. The Python environments, model weights, generated fixtures and Tesseract trained data are kept outside the repository. The test scripts do not add Python OCR libraries to KanaPanel dependencies.

@@ -73,6 +73,8 @@ export interface PanelData {
 }
 
 export interface ChapterData {
+  /** OCR was performed locally and this chapter remains private to the device. */
+  local_ocr?: boolean;
   tag_suggestions?: string[];
   chapter_id: string;
   chapter_number: number;

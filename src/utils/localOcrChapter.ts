@@ -59,6 +59,7 @@ export function buildLocalOcrChapter(
       chapter_id: chapterId,
       chapter_number: options.number,
       title: options.title,
+      local_ocr: true,
       panel_split_mode: 'none',
       panels,
     },

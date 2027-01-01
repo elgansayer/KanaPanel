@@ -259,6 +259,7 @@ import { TRANSLATOR_READY } from './native/phoneAi';
 import { MakerError } from './utils/makerClient';
 import { clearMakers, loadMakers, modelPickId, useMakers, voicePickId } from './utils/makers';
 import { SignInNeeded, translateNextLines, translateText, untranslatedLanguages } from './utils/translateClient';
+import { canAutoTranslatePrivateOcr } from './utils/privateComicTranslation';
 import { clearOwnKeys } from './utils/ownKeys';
 import type { FilterMode } from './components/LanguageIslandView';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
@@ -4350,6 +4351,7 @@ export default function App() {
   // chapter, which starts this again until nothing is missing.
   useEffect(() => {
     if (!comicShowTranslation || !chapterData || chapterConverting || splittingPanels) return;
+    if (STORE_BUILD && chapterData.local_ocr && !canAutoTranslatePrivateOcr(makers.translation)) return;
     if (!STORE_BUILD && !(user && profileReady)) return;
     const reader = settings.readerLanguage;
     const chapterId = chapterData.chapter_id;
