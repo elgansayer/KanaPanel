@@ -168,6 +168,7 @@ import {
 } from './native/comicStore';
 import { ProgressQueue } from './utils/progressQueue';
 import { autoUploadTags, cleanTags, inferTags, mergeAutoTags, uploadLanguageTags, uploadHints } from './utils/comicTags';
+import { backgroundUploadTagging, type PreparedUploadTagging } from './utils/uploadTagging';
 import { comicName, GALLERY_COMICS, onlineGallery, seriesLanguage } from './utils/gallery';
 import { DEVICE_PREFIX, isInApp, resolveMediaUrl } from './native/devicePaths';
 import { endImageSession, restoreImageSession, startImageSession } from './native/imageSession';
@@ -492,9 +493,14 @@ async function rememberAdmin(user: User): Promise<AdminRole | null> {
 }
 
 /** Keep editorial changes when refreshing a manifest or importing another chapter. */
-function withComicDetails(series: SeriesEntry, saved: SeriesEntry | undefined, chapters: ChapterData[] = []): SeriesEntry {
-  const hints = uploadHints(series.english_title, chapters.flatMap((chapter) => chapter.panels));
-  const inferred = inferTags(series, chapters);
+function withComicDetails(
+  series: SeriesEntry,
+  saved: SeriesEntry | undefined,
+  chapters: ChapterData[] = [],
+  prepared?: PreparedUploadTagging,
+): SeriesEntry {
+  const hints = prepared?.hints ?? uploadHints(series.english_title, chapters.flatMap((chapter) => chapter.panels));
+  const inferred = prepared?.inferred ?? inferTags(series, chapters);
   const removed_tags = cleanTags(saved?.removed_tags);
   const detectedLanguage = hints.language ?? (series.language !== UNKNOWN_LANGUAGE ? series.language : undefined);
   const languageTags = uploadLanguageTags(detectedLanguage);
@@ -3774,7 +3780,16 @@ export default function App() {
   const handleUploadComplete = useCallback(
     async (result: UploadedPipelineResult) => {
       const previous = [...cloudSeries, ...customSeries].find((s) => s.series_slug === result.series.series_slug);
-      const series = withComicDetails(result.series, previous, result.chapters);
+      const profileAtStart = activeProfileId;
+      const initialSeries = withComicDetails(result.series, previous, [], {
+        hints: { language: undefined, tags: [] },
+        inferred: { applied: [], suggestions: [] },
+      });
+      const tagging = backgroundUploadTagging(result.series, result.chapters)
+        .then((prepared) => withComicDetails(result.series, previous, result.chapters, prepared));
+      let series = initialSeries;
+      if (user && profileReady) series = await tagging;
+      if (user && profileReady && hydratedProfileIdRef.current !== profileAtStart) return;
       const publishInputs = result.chapters.map((ch) => ({
         chapter_id: ch.chapter_id,
         chapter_number: ch.chapter_number,
@@ -3838,6 +3853,11 @@ export default function App() {
         ]);
       }
 
+      if (!(user && profileReady)) void tagging.then((taggedSeries) => {
+        if (hydratedProfileIdRef.current !== profileAtStart) return;
+        setCustomSeries((prev) => prev.map((item) => item === initialSeries ? taggedSeries : item));
+      }).catch((error) => console.warn('Background comic tagging failed:', error));
+
       addCustomChapters(finalActiveSlug, result.chapters);
       setActiveSeriesSlug(finalActiveSlug);
       setManifest({ ...result.manifest, series_slug: finalActiveSlug });
@@ -3847,14 +3867,23 @@ export default function App() {
       setActiveView('reader');
       window.scrollTo({ top: 0, behavior: 'auto' });
     },
-    [user, profileReady, cloudSeries, customSeries]
+    [activeProfileId, user, profileReady, cloudSeries, customSeries]
   );
 
   const handleComicSaved = useCallback(
     async (comic: SavedComic, uploadToAccount = true) => {
       const { manifest: savedManifest, chapter } = comic;
       const previous = [...cloudSeries, ...customSeries].find((s) => s.series_slug === comic.series.series_slug);
-      const series = withComicDetails(comic.series, previous, [chapter]);
+      const profileAtStart = activeProfileId;
+      const initialSeries = withComicDetails(comic.series, previous, [], {
+        hints: { language: undefined, tags: [] },
+        inferred: { applied: [], suggestions: [] },
+      });
+      const tagging = backgroundUploadTagging(comic.series, [chapter])
+        .then((prepared) => withComicDetails(comic.series, previous, [chapter], prepared));
+      let series = initialSeries;
+      if (user && profileReady && uploadToAccount) series = await tagging;
+      if (user && profileReady && uploadToAccount && hydratedProfileIdRef.current !== profileAtStart) return;
       let savedPlace: SeriesProgressRecord | undefined =
         progressBySeries[series.series_slug] ?? localProgressMap[series.series_slug];
       if (user && profileReady) {
@@ -3910,6 +3939,10 @@ export default function App() {
         }
       }
       setCustomSeries((prev) => [...prev.filter((s) => s.series_slug !== series.series_slug), series]);
+      if (!(user && profileReady && uploadToAccount)) void tagging.then((taggedSeries) => {
+        if (hydratedProfileIdRef.current !== profileAtStart) return;
+        setCustomSeries((prev) => prev.map((item) => item === initialSeries ? taggedSeries : item));
+      }).catch((error) => console.warn('Background comic tagging failed:', error));
       // Replaced chapters must not open from their old copies
       void clearSeriesCaches(series.series_slug, activeProfileId);
       for (const key of autoCutRef.current) if (key.startsWith(`${series.series_slug}::`)) autoCutRef.current.delete(key);

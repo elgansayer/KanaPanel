@@ -1,0 +1,100 @@
+import type { ChapterData, DialogueEntry, SeriesEntry } from '../types/reader';
+import { inferTags, uploadHints } from './comicTags';
+
+export interface PreparedUploadTagging {
+  hints: ReturnType<typeof uploadHints>;
+  inferred: ReturnType<typeof inferTags>;
+}
+
+export type UploadTagChapter = Pick<ChapterData, 'chapter_id' | 'chapter_number' | 'title' | 'tag_suggestions' | 'tag_confidence'> & {
+  panels: Array<{
+    panel_id: string;
+    image_url: string;
+    dialogues: Array<Pick<DialogueEntry, 'original_jp' | 'lang'>>;
+  }>;
+};
+
+export interface UploadTagRequest {
+  series: Pick<SeriesEntry, 'english_title' | 'language'>;
+  chapters: UploadTagChapter[];
+}
+
+export type UploadTagResponse = PreparedUploadTagging;
+
+const WORKER_TIMEOUT_MS = 15_000;
+const MAX_TAG_CHAPTERS = 80;
+const MAX_TAG_PANELS = 2_400;
+const MAX_TAG_LINES = 6_000;
+const MAX_TAG_TEXT_CHARS = 500_000;
+
+function minimalInput(series: SeriesEntry, chapters: readonly ChapterData[]): UploadTagRequest {
+  let panelsLeft = MAX_TAG_PANELS;
+  let linesLeft = MAX_TAG_LINES;
+  let textLeft = MAX_TAG_TEXT_CHARS;
+  return {
+    series: { english_title: series.english_title.slice(0, 200), language: series.language },
+    chapters: chapters.slice(0, MAX_TAG_CHAPTERS).map((chapter) => ({
+      chapter_id: chapter.chapter_id,
+      chapter_number: chapter.chapter_number,
+      title: chapter.title,
+      tag_suggestions: chapter.tag_suggestions,
+      tag_confidence: chapter.tag_confidence,
+      panels: chapter.panels.slice(0, panelsLeft).map((panel, panelIndex) => {
+        panelsLeft -= 1;
+        const dialogues = panel.dialogues.slice(0, linesLeft).map((line) => {
+          linesLeft -= 1;
+          const original_jp = (line.original_jp ?? '').slice(0, Math.max(0, textLeft));
+          textLeft -= original_jp.length;
+          return { original_jp, lang: line.lang };
+        });
+        return {
+        panel_id: panel.panel_id || String(panelIndex),
+        image_url: '',
+        dialogues,
+        };
+      }),
+    })),
+  };
+}
+
+function synchronousTagging(input: UploadTagRequest): UploadTagResponse {
+  const series = input.series as SeriesEntry;
+  const chapters = input.chapters as ChapterData[];
+  return {
+    hints: uploadHints(series.english_title, chapters.flatMap((chapter) => chapter.panels)),
+    inferred: inferTags(series, chapters),
+  };
+}
+
+/** Compute upload hints away from the reader thread and only send text metadata to the worker. */
+export function backgroundUploadTagging(series: SeriesEntry, chapters: readonly ChapterData[]): Promise<PreparedUploadTagging> {
+  const input = minimalInput(series, chapters);
+  return new Promise((resolve) => {
+    const fallback = () => resolve(synchronousTagging(input));
+    if (typeof Worker === 'undefined') {
+      setTimeout(fallback, 0);
+      return;
+    }
+
+    let worker: Worker | undefined;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    let finished = false;
+    const finish = (result?: UploadTagResponse) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timeout);
+      worker?.terminate();
+      resolve(result ?? synchronousTagging(input));
+    };
+    try {
+      worker = new Worker(new URL('./uploadTagWorker.ts', import.meta.url), { type: 'module' });
+      worker.onmessage = ({ data }: MessageEvent<UploadTagResponse>) => finish(data);
+      worker.onerror = () => finish();
+      worker.onmessageerror = () => finish();
+      timeout = setTimeout(() => finish(), WORKER_TIMEOUT_MS);
+      worker.postMessage(input);
+    } catch {
+      finish();
+    }
+  });
+}

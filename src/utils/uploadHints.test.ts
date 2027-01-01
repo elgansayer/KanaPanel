@@ -2,6 +2,7 @@ import test from 'node:test';
 import type { SeriesEntry } from '../types/reader.ts';
 import assert from 'node:assert/strict';
 import { uploadHints, comicTags, cleanTags, languageTag, tagLabel, uploadLanguageTags, autoUploadTags, customTag, inferTags, mergeAutoTags } from './comicTags.ts';
+import { backgroundUploadTagging, type UploadTagRequest } from './uploadTagging.ts';
 
 test('derive topics from titles or repeated lines, and prefer explicit fixes', () => {
   const hints = uploadHints('School', [{ dialogues: [{ original_jp: '猫です' }, { original_jp: 'ねこ' }] }]);
@@ -102,4 +103,73 @@ test('conflicting level or density evidence stays unclassified', () => {
   assert.ok(!inferred.applied.includes('advanced'));
   assert.ok(inferred.suggestions.includes('beginner'));
   assert.ok(inferred.suggestions.includes('advanced'));
+});
+
+test('background upload tagging runs in a worker and sends only comic text metadata', async (t) => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'Worker');
+  let request: UploadTagRequest | undefined;
+  let terminated = false;
+  class FakeWorker {
+    onmessage?: (event: { data: unknown }) => void;
+    onerror?: () => void;
+    onmessageerror?: () => void;
+    postMessage(message: UploadTagRequest) {
+      request = message;
+      queueMicrotask(() => this.onmessage?.({ data: {
+        hints: { language: 'th', tags: [] },
+        inferred: { applied: ['language:th'], suggestions: ['food'] },
+      } }));
+    }
+    terminate() { terminated = true; }
+  }
+  Object.defineProperty(globalThis, 'Worker', { configurable: true, value: FakeWorker });
+  t.after(() => {
+    if (descriptor) Object.defineProperty(globalThis, 'Worker', descriptor);
+    else Reflect.deleteProperty(globalThis, 'Worker');
+  });
+  const series = { english_title: 'Comic', language: 'und' } as SeriesEntry;
+  const dialogueLines = Array.from({ length: 6_010 }, (_, index) => ({
+    speaker_id: `Reader ${index}`, original_jp: index === 0 ? `อาหาร${'x'.repeat(96)}` : 'x'.repeat(100),
+    spaced_kana: '', lang: 'th', tokens: [{ surface: 'secret', kana: 'secret' }],
+  }));
+  const chapters = [{
+    chapter_id: '1', chapter_number: 1, title: 'One', panels: [{
+      panel_id: 'p', image_url: 'large-page-image', dialogues: dialogueLines,
+    }],
+  }];
+  const pending = backgroundUploadTagging(series, chapters);
+  assert.ok(request);
+  const result = await pending;
+  assert.deepEqual(result.inferred.applied, ['language:th']);
+  assert.equal(request?.chapters[0].panels[0].image_url, '');
+  assert.equal(request?.chapters[0].panels[0].dialogues[0].original_jp?.startsWith('อาหาร'), true);
+  assert.equal(request?.chapters[0].panels[0].dialogues.length, 6_000);
+  assert.equal(request?.chapters[0].panels.reduce((total, panel) => total + panel.dialogues.reduce((sum, line) => sum + (line.original_jp?.length ?? 0), 0), 0), 500_000);
+  assert.equal(JSON.stringify(request).includes('large-page-image'), false);
+  assert.equal(JSON.stringify(request).includes('Reader name'), false);
+  assert.equal(JSON.stringify(request).includes('secret'), false);
+  assert.equal(terminated, true);
+});
+
+test('background worker failures fall back to inference and terminate the worker', async (t) => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'Worker');
+  let terminated = false;
+  class BrokenWorker {
+    onmessage?: (event: { data: unknown }) => void;
+    onerror?: () => void;
+    onmessageerror?: () => void;
+    postMessage() { queueMicrotask(() => this.onerror?.()); }
+    terminate() { terminated = true; }
+  }
+  Object.defineProperty(globalThis, 'Worker', { configurable: true, value: BrokenWorker });
+  t.after(() => {
+    if (descriptor) Object.defineProperty(globalThis, 'Worker', descriptor);
+    else Reflect.deleteProperty(globalThis, 'Worker');
+  });
+  const result = await backgroundUploadTagging(
+    { english_title: 'School', language: 'und' } as SeriesEntry,
+    [{ chapter_id: '1', chapter_number: 1, title: 'One', panels: [] }],
+  );
+  assert.ok(result.inferred.applied.includes('school'));
+  assert.equal(terminated, true);
 });
