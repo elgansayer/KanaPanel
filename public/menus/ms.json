@@ -899,7 +899,7 @@
  "Recording…": "Merakam…",
  "Waiting for microphone permission…": "Menunggu kebenaran mikrofon…",
  "Your recorded pronunciation": "Sebutan yang anda rakam",
- "Check my pronunciation": "Semak sebutan saya",
+ "Microphone recording is unavailable here.": "Audio tidak boleh dirakam menggunakan mikrofon di sini.",
  "Compare your recording with the example. Listen for where the pitch drops.": "Bandingkan rakaman anda dengan contoh. Dengar bahagian nada yang menurun.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Bandingkan rakaman anda dengan contoh. Dengar perubahan nada pada setiap suku kata.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Bandingkan rakaman anda dengan contoh. Dengar suku kata yang ditekankan.",
