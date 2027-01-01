@@ -7,6 +7,8 @@ const pageNames = ['page_1.webp', ...Array.from({ length: 5 }, (_, i) => `panel_
 const editionByEpisode = new Map([
   ['123', 'free-cat-clock-ja'],
   ['456', 'free-hungry-cat-ja'],
+  // Metadata lookup succeeds before the test blocks the chapter listing.
+  ['789', 'free-cat-in-box-ja'],
   ['13932016480028985383', 'free-lost-hat-ja'],
 ]);
 const comicFor = (episode) => JSON.stringify({

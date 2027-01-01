@@ -31,10 +31,11 @@ const counter = (text) => id('panel-lab-counter').filter({ hasText: text }).wait
 const back = () => phone.shell('input keyevent KEYCODE_BACK');
 const online = (yes) => phone.shell(`cmd connectivity airplane-mode ${yes ? 'disable' : 'enable'}`);
 async function openComicFilters() {
-  const toggle = id('comic-filter-toggle');
-  if (await toggle.isVisible() && await toggle.getAttribute('aria-expanded') === 'false') {
-    await phone.tap(page, toggle);
-  }
+  const picker = id('comic-language-picker');
+  await picker.waitFor({ state: 'attached' });
+  if (await picker.isVisible()) return;
+  await id('comic-filter-toggle').click();
+  await picker.waitFor();
 }
 
 async function readGalleryComic(card) {
