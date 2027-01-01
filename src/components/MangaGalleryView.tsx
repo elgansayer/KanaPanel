@@ -16,14 +16,14 @@ import { languageLabel } from '../i18n/languageNames';
 import { AddComicBar } from './AddComicBar';
 import { ComicDetails } from './ComicDetails';
 import { ComicImage } from './ComicImage';
-import { LibrarySeries, IdentifyLibraryButton, useLibrarySeries } from './LibrarySeries';
+import { LibraryActions } from './LibraryActions';
+import { LibrarySeries, useLibrarySeries } from './LibrarySeries';
 import { LibraryEditionHistory, useLibraryEditions, type SetPreferredEdition } from './LibraryEditionHistory';
 import { seriesCover } from '../utils/libraryIdentification';
 import type { EditLibraryComic } from './LibraryIdentification';
 import { Sheet } from './Sheet';
 import { LibraryDiscovery } from './LibraryDiscovery';
 import { GalleryReadingGuide } from './GalleryReadingGuide';
-import { RetagLibraryButton } from './RetagLibraryButton';
 import { ComicFilter, ComicsPage, FreeComics, useComicFilter } from './ComicFilter';
 import { plural, t } from '../i18n/messages';
 import { rich } from '../i18n/rich';
@@ -277,12 +277,10 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       />} />
       {!filter.freeOnly && (
         <>
-          <IdentifyLibraryButton comics={mine} onSave={onEditSeries} />
+          <LibraryActions comics={mine} onSave={onEditSeries} onRetag={onRetag} />
           <LibrarySeries groups={groups} onOpen={onSelectSeries} render={grid} />
           <LibraryEditionHistory groups={editions.groups} compatible={mine.filter((comic) => comic.can_restore_pages)}
             onOpen={onSelectSeries} onSetPreferredEdition={onSetPreferredEdition} onRestoreEarlierPages={onRestoreEarlierPages} />
-
-          {onRetag && <RetagLibraryButton update={onRetag} />}
 
           {(others.length > 0 || hasMoreCloudSeries) && (
             <section aria-labelledby="my-comics-heading" className="space-y-3">

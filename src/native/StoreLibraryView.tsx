@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { MoreHorizontal, Plus, Search, Trash2 } from 'lucide-react';
 import { ComicDetails } from '../components/ComicDetails';
 import { GalleryReadingGuide } from '../components/GalleryReadingGuide';
-import { RetagLibraryButton } from '../components/RetagLibraryButton';
+import { LibraryActions } from '../components/LibraryActions';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { ComicFilter, ComicsPage, FreeComics, useComicFilter } from '../components/ComicFilter';
 import { LinkComicsNote } from '../components/EmptyLibrary';
@@ -12,7 +12,7 @@ import { cleanLanguage, JAPANESE, titleLanguage } from '../utils/languages';
 import { languageLabel } from '../i18n/languageNames';
 import { DEVICE_PREFIX } from './devicePaths';
 import { ComicImage } from '../components/ComicImage';
-import { LibrarySeries, IdentifyLibraryButton, useLibrarySeries } from '../components/LibrarySeries';
+import { LibrarySeries, useLibrarySeries } from '../components/LibrarySeries';
 import { LibraryEditionHistory, useLibraryEditions, type SetPreferredEdition } from '../components/LibraryEditionHistory';
 import type { EditLibraryComic } from '../components/LibraryIdentification';
 import { seriesCover } from '../utils/libraryIdentification';
@@ -248,8 +248,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
 
       <ComicFilter filter={filter} collapseOnDesktop collapseOnFreeSelection extraFilters={filter.freeOnly ? undefined : savedTextSearch} />
       {!filter.freeOnly && <>
-        {onRetag && <RetagLibraryButton update={onRetag} />}
-        <IdentifyLibraryButton comics={mine} onSave={onEditSeries} />
+        <LibraryActions comics={mine} onSave={onEditSeries} onRetag={onRetag} />
         <LibrarySeries groups={groups} onOpen={onSelectSeries} render={list} />
         <LibraryEditionHistory groups={editions.groups} compatible={mine.filter((comic) => comic.can_restore_pages)}
           onOpen={onSelectSeries} onSetPreferredEdition={onSetPreferredEdition} onRestoreEarlierPages={onRestoreEarlierPages} />
