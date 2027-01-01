@@ -752,7 +752,8 @@ service cloud.firestore {
             'englishTitle', 'japaneseTitle', 'titleKana', 'coverImageUrl',
             'lastEpisodeUrl', 'manifestUrl', 'chapterCount', 'sourceType',
             'originalAuthor', 'sourcePublisher', 'sourceAttribution', 'language',
-            'tags', 'description', 'collection', 'collectionOrder', 'tagSuggestions', 'updatedAt'
+            'tags', 'description', 'collection', 'collectionOrder', 'tagSuggestions',
+            'identification', 'identificationCover', 'updatedAt'
           ]);
 
         allow delete: if isValidId(userId) && isValidSlug(seriesSlug) && isOwner(userId)

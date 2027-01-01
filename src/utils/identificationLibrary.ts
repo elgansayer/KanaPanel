@@ -6,6 +6,7 @@ export interface LibraryIdentificationEntry {
   id: string;
   metadata: ComicIdentificationMetadata;
   fingerprint?: string;
+  fingerprints?: string[];
   read?: boolean;
   groupId?: string;
 }
@@ -84,7 +85,7 @@ export function findComicDuplicates(
   const candidateSeries = metadataNames(a, 'series');
   for (const entry of library) {
     const b = entry.metadata;
-    if (candidate.fingerprint && entry.fingerprint === candidate.fingerprint) {
+    if (candidate.fingerprint && (entry.fingerprint === candidate.fingerprint || entry.fingerprints?.includes(candidate.fingerprint))) {
       results.push({ entry, exact: true, score: 1, reasons: ['fingerprint'] });
       continue;
     }
@@ -185,4 +186,24 @@ export function groupComicSeries<T extends LibraryIdentificationEntry>(entries: 
     group.nextUnread = group.entries.find((entry) => entry.read !== true);
   }
   return [...groups.values()].sort((a, b) => collator.compare(a.title, b.title));
+}
+
+/** A unique, already named series can fill gaps when its title or an alias agrees. */
+export function matchExistingComicSeries(
+  candidate: ComicIdentificationMetadata, entries: readonly LibraryIdentificationEntry[],
+): ComicIdentificationMetadata | undefined {
+  const name = comicMetadataKey(candidate.series ?? candidate.title);
+  const author = comicMetadataKey(candidate.author);
+  if (!name) return;
+  const matches = entries.filter(({ metadata }) => {
+    if (!metadata.series || !metadataNames(metadata, 'series').includes(name)) return false;
+    const creator = comicMetadataKey(metadata.author);
+    return !author || !creator || creator === author;
+  });
+  if (!matches.length) return;
+  const sameSeries = new Set(matches.map(({ metadata }) => comicMetadataKey(metadata.series)));
+  const authors = new Set(matches.map(({ metadata }) => comicMetadataKey(metadata.author)).filter(Boolean));
+  if (sameSeries.size !== 1 || authors.size > 1) return;
+  const { metadata } = matches.find(({ metadata }) => metadata.author) ?? matches[0];
+  return { series: metadata.series, author: metadata.author };
 }

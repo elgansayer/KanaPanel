@@ -9,6 +9,7 @@ import {
 import { COMIC_COVER_EXT, resizeComicCover } from './identificationCover';
 import { openComicZip, type ComicZipIndex } from './identificationZip';
 import { pdfMetadata } from './identificationPdf';
+import { matchExistingComicSeries, type LibraryIdentificationEntry } from './identificationLibrary';
 
 export * from './identificationModel';
 export * from './identificationLibrary';
@@ -25,6 +26,8 @@ const COVER_LIMIT = 20 * 1024 * 1024;
 export interface IdentifyComicOptions {
   signal?: AbortSignal;
   folder?: string;
+  library?: readonly LibraryIdentificationEntry[];
+  archiveIndex?: ComicZipIndex;
 }
 
 type IndexedEntry = ComicZipIndex['entries'][number];
@@ -39,8 +42,11 @@ const jsonRecord = (text: string) => {
   try { return asRecord(JSON.parse(text)); } catch { return {}; }
 };
 
-function orderedImages<T extends { name: string }>(files: readonly T[]): T[] {
-  return files.filter((entry) => PAGE.test(entry.name)).sort((a, b) => naturalCompareFilenames(a.name, b.name));
+function sourcePath(file: { name: string; webkitRelativePath?: string }): string {
+  return file.webkitRelativePath || file.name;
+}
+function orderedImages<T extends { name: string; webkitRelativePath?: string }>(files: readonly T[]): T[] {
+  return files.filter((entry) => PAGE.test(entry.name)).sort((a, b) => naturalCompareFilenames(sourcePath(a), sourcePath(b)));
 }
 
 /** Exact file bytes, streamed in bounded slices. For a folder, the reader's page order is part of its identity. */
@@ -48,7 +54,7 @@ export async function fingerprintComic(files: readonly File[], signal?: AbortSig
   signal?.throwIfAborted();
   if (!globalThis.crypto?.subtle || !files.length) return '';
   const pages = orderedImages(files);
-  const rest = files.filter((file) => !PAGE.test(file.name)).sort((a, b) => naturalCompareFilenames(a.name, b.name));
+  const rest = files.filter((file) => !PAGE.test(file.name)).sort((a, b) => naturalCompareFilenames(sourcePath(a), sourcePath(b)));
   const fingerprints: ArrayBuffer[] = [];
   for (const file of [...pages, ...rest]) {
     signal?.throwIfAborted();
@@ -91,8 +97,7 @@ function applyDialogueSample(result: LocalComicIdentification, chapter: Record<s
   setEvidence(result, { direction }, 'kanapanel', 0.90);
 }
 
-async function inspectArchive(file: File, result: LocalComicIdentification, signal?: AbortSignal): Promise<Blob | undefined> {
-  const zip = await openComicZip(file, signal);
+async function inspectArchive(zip: ComicZipIndex, result: LocalComicIdentification): Promise<Blob | undefined> {
   const entries = zip.entries;
   const byPath = new Map(entries.map((entry) => [entry.name, entry]));
   const findBase = (name: string) => entries.find((item) => item.name.split('/').at(-1)?.toLowerCase() === name);
@@ -167,7 +172,7 @@ async function inspectArchive(file: File, result: LocalComicIdentification, sign
 }
 
 function identificationName(files: readonly File[], folder?: string): string | undefined {
-  return files.find((item) => !PAGE.test(item.name) && !/^comicinfo\.xml$/i.test(item.name))?.name
+  return files.find((item) => !PAGE.test(item.name) && !/^(?:comicinfo\.xml|manifest\.json|data\.json)$/i.test(item.name))?.name
     ?? folder ?? files[0]?.name;
 }
 
@@ -185,7 +190,7 @@ export async function identifyComic(files: readonly File[], options: IdentifyCom
   const document = files.find((file) => ARCHIVE.test(file.name) || /\.pdf$/i.test(file.name));
   try {
     if (document && ARCHIVE.test(document.name)) {
-      result.cover = await inspectArchive(document, result, signal);
+      result.cover = await inspectArchive(options.archiveIndex ?? await openComicZip(document, signal), result);
     } else if (document) {
       setEvidence(result, await pdfMetadata(document, signal), 'pdf', 0.90);
       if (typeof window !== 'undefined' && typeof window.document !== 'undefined') {
@@ -203,15 +208,35 @@ export async function identifyComic(files: readonly File[], options: IdentifyCom
       const comicInfo = files.find((file) => /^comicinfo\.xml$/i.test(file.name));
       const info = comicInfo && comicInfo.size <= EMBEDDED_LIMIT ? comicInfoMetadata(await comicInfo.text()) : undefined;
       if (info) setEvidence(result, info.metadata, 'comicinfo', 0.97);
+      const manifestFile = files.find((file) => /^manifest\.json$/i.test(file.name));
+      const firstChapter = files.find((file) => /^data\.json$/i.test(file.name));
+      if (manifestFile && manifestFile.size <= EMBEDDED_LIMIT) {
+        setEvidence(result, kanapanelMetadata(jsonRecord(await manifestFile.text())), 'kanapanel', 0.98);
+      }
+      if (firstChapter && firstChapter.size <= DIALOGUE_LIMIT) {
+        const chapter = jsonRecord(await firstChapter.text());
+        applyDialogueSample(result, chapter);
+        if (files.filter((file) => /^data\.json$/i.test(file.name)).length === 1) {
+          setEvidence(result, { chapter: ordinal(chapter.chapter_number) }, 'kanapanel', 0.99);
+          if (Array.isArray(chapter.panels)) {
+            const pageNumbers = chapter.panels.map((panel) => asRecord(panel).page_number);
+            if (pageNumbers.length && pageNumbers.every((number) => typeof number === 'number' && number > 0)) {
+              setEvidence(result, { pageCount: new Set(pageNumbers).size }, 'kanapanel', 0.99);
+            }
+          }
+        }
+      }
       const images = orderedImages(files);
       const cover = images[info?.coverIndex ?? 0];
       if (cover) result.cover = await resizeComicCover(cover);
-      if (images.length) setEvidence(result, { pageCount: images.length }, 'existing', 0.98);
+      if (images.length && !firstChapter) setEvidence(result, { pageCount: images.length }, 'existing', 0.98);
     }
   } catch {
     signal?.throwIfAborted();
     // The original importer remains responsible for validation and reader-facing format errors.
   }
+  const existing = options.library && matchExistingComicSeries(result.metadata, options.library);
+  if (existing) setEvidence(result, existing, 'existing', 0.64);
   result.fingerprint = await fingerprintComic(files, signal);
   signal?.throwIfAborted();
   return result;
