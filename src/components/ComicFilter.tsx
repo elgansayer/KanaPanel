@@ -138,7 +138,7 @@ export function useComicFilter(
     words, setWords: updateWords, languages, setLanguages: updateLanguages, available, found,
     tags, setTags: updateTags, availableTags, collection, setCollection: updateCollection, collections,
     smartCollections: profileSmartCollections, smartCollectionId, saveSmartCollection, selectSmartCollection, deleteSmartCollection,
-    freeOnly, setFreeOnly,
+    freeOnly, setFreeOnly, hasComics: sourceSeries.length > 0,
     active: Boolean(freeOnly || words.trim() || tags.length || collection || smartCollectionId),
   };
 }
@@ -157,11 +157,11 @@ export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters }
   const [smartCollectionName, setSmartCollectionName] = useState('');
   const id = React.useId();
   const count = filter.languages.length + filter.tags.length + Number(Boolean(filter.collection)) + Number(filter.freeOnly);
-  const filtered = filter.languages.length > 0 || filter.active;
+  const filtered = filter.active || (filter.hasComics && filter.languages.length > 0);
 
   return (
     <div role="search" aria-label={t('Find comics')} className="min-w-0 space-y-2">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:block">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:block">
         <div className="relative">
           <Search
             className="size-5 absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
