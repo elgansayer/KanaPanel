@@ -5,7 +5,7 @@ import { GalleryReadingGuide } from '../components/GalleryReadingGuide';
 import { LibraryDiscovery } from '../components/LibraryDiscovery';
 import { RetagLibraryButton } from '../components/RetagLibraryButton';
 import { ConfirmButton } from '../components/ConfirmButton';
-import { ComicFilter, ComicsPage, FreeComics, useComicFilter } from '../components/ComicFilter';
+import { ComicFilter, ComicsPage, useComicFilter } from '../components/ComicFilter';
 import { LinkComicsNote } from '../components/EmptyLibrary';
 import type { LanguageIslandItem, SeriesEntry, SeriesProgressRecord } from '../types/reader';
 import { comicName, readersLanguageFirst } from '../utils/gallery';
@@ -119,27 +119,25 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
     else onSelectSeries(comic.series_slug);
   };
   const list = (comics: SeriesEntry[]) => (
-    <ul className="space-y-3">
+    <ul className="divide-y divide-[var(--reader-border)] rounded-xl border border-[var(--reader-border)] bg-[var(--reader-surface)]">
       {comics.map((series) => {
         const onDevice = series.manifest_url.startsWith(DEVICE_PREFIX);
         const place = progressBySeries[series.series_slug];
         const language = cleanLanguage(series.language);
+        const current = series.series_slug === activeSeriesSlug;
         return (
           <li
             key={series.series_slug}
             data-testid={`comic-${series.series_slug}`}
-            className="rounded-2xl border-2 p-3.5 space-y-3"
-            style={{
-              borderColor:
-                series.series_slug === activeSeriesSlug ? 'var(--reader-accent)' : 'var(--reader-border)',
-              backgroundColor: 'var(--reader-surface)',
-            }}
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-1 p-2 first:rounded-t-xl last:rounded-b-xl"
+            style={current ? { boxShadow: 'inset 0 0 0 2px var(--reader-accent)' } : undefined}
           >
             <Button variant="unstyled"
               type="button"
               aria-haspopup={series.is_gallery ? 'dialog' : undefined}
+              aria-current={current || undefined}
               onClick={() => openComic(series)}
-              className="w-full flex items-center gap-4 text-start"
+              className="menu-row flex min-w-0 items-center gap-3 self-stretch rounded-lg p-1 text-start"
             >
               {seriesCover(series) && (
                 <ComicImage
@@ -147,7 +145,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
                   alt=""
                   loading="lazy"
                   referrerPolicy="no-referrer"
-                  className="w-20 h-28 rounded-lg object-contain shrink-0"
+                  className="h-20 w-14 shrink-0 rounded-md object-contain sm:h-24 sm:w-16"
                 />
               )}
               <span className="min-w-0">
@@ -176,18 +174,19 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
               </span>
             </Button>
 
-            <div className="flex flex-wrap gap-2">
-              <IconButton
-                type="button"
-
-                aria-label={t('More about {englishTitle}', { englishTitle: comicName(series.english_title) })}
-                data-testid={`comic-more-${series.series_slug}`}
-                aria-haspopup="dialog"
-                onClick={() => setDetailsSlug(series.series_slug)}
-              >
-                <MoreHorizontal aria-hidden="true" />
-              </IconButton>
-              {onDevice && (
+            <IconButton
+              type="button"
+              variant="unstyled"
+              aria-label={t('More about {englishTitle}', { englishTitle: comicName(series.english_title) })}
+              data-testid={`comic-more-${series.series_slug}`}
+              aria-haspopup="dialog"
+              className="menu-row grid place-items-center rounded-lg"
+              onClick={() => setDetailsSlug(series.series_slug)}
+            >
+              <MoreHorizontal className="size-6" aria-hidden="true" />
+            </IconButton>
+            {onDevice && (
+              <div className="col-span-2 mt-2 flex justify-end">
                 <ConfirmButton
                   icon={Trash2}
                   label={t('Delete')}
@@ -197,8 +196,8 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
                   testId={`delete-comic-${series.series_slug}`}
                   onConfirm={() => void remove(series.series_slug)}
                 />
-              )}
-            </div>
+              </div>
+            )}
           </li>
         );
       })}
@@ -281,13 +280,11 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
         </p>
       )}
 
-      {ungrouped.length > 0 && <ComicsPage key={`mine:${pageKey}`} comics={ungrouped}>{list}</ComicsPage>}
-
       {linkComics && <LinkComicsNote />}
 
-      {filter.freeOnly && <FreeComics key={`free:${pageKey}`} comics={free} all>
+      <ComicsPage key={`${filter.freeOnly}:${pageKey}`} comics={filter.freeOnly ? free : ungrouped} free={filter.freeOnly}>
         {list}
-      </FreeComics>}
+      </ComicsPage>
       {guided && (
         <GalleryReadingGuide key={guided.series_slug} comic={guided} readerLanguage={readerLanguage}
           onClose={() => setGuideSlug(null)}

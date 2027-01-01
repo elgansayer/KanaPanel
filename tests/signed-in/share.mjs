@@ -387,6 +387,7 @@ try {
   assert.equal(await restoredForm.getByLabel(customLabel, { exact: true }).isChecked(), true, 'the account restores the owner’s custom tag on a new device');
   await comics(restored);
   await restored.getByTestId('comic-tag-picker').selectOption('custom:' + customLabel);
+  await restored.getByText('Advanced search', { exact: true }).click();
   await restored.getByLabel('Name this smart collection').fill('School finds');
   await restored.getByTestId('save-smart-collection').click();
   await more(restored, sharedTitle + ' edited').click();
@@ -399,7 +400,9 @@ try {
   await restoredForm.getByRole('button', { name: 'Save', exact: true }).click();
   await restoredForm.waitFor({ state: 'detached' });
   await comics(restored);
-  await restored.getByTestId('smart-collection-picker').selectOption({ label: 'School finds' });
+  const smartCollections = restored.getByTestId('smart-collection-picker');
+  if (!(await smartCollections.isVisible())) await restored.getByText('Advanced search', { exact: true }).click();
+  await smartCollections.selectOption({ label: 'School finds' });
   await restored.getByText('No comics found.', { exact: true }).waitFor();
   step('renaming a saved custom tag updates membership in a smart collection');
   await stale.getByTestId('upload-submit-btn').click();
