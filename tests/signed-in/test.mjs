@@ -1916,6 +1916,9 @@ try {
   // --- The phone app without an account ---
   const guest = await openDevice({ width: 393, height: 851 }, { hasTouch: true, isMobile: true }, serveApp);
   await guest.getByTestId('empty-add-comic').waitFor();
+  const empty = guest.getByTestId('empty-library');
+  assert.equal(await empty.getByRole('button', { name: 'Free comics' }).count(), 0);
+  assert.equal(await empty.getByText('Use a link, your own PDF or page images.').count(), 0);
   await enlargeText(guest);
   await fits(guest, 'app-empty');
   assert.equal(await guest.getByRole('button', { name: /^Sign in/ }).count(), 1, 'signing in is offered once');
@@ -1968,11 +1971,33 @@ try {
   const banglaPill = guest.getByTestId('comic-language-bn');
   const picker = guest.getByTestId('comic-language-picker');
   const banglaComic = guest.getByTestId('comic-free-lost-hat-bn');
+  const comicSearch = guest.getByTestId('comic-search-field');
+  const query = comicSearch.getByRole('searchbox');
+  await query.fill('القط');
+  const clearSearch = comicSearch.getByRole('button', { name: 'Clear' });
+  const [queryBox, clearBox] = await Promise.all([query.boundingBox(), clearSearch.boundingBox()]);
+  assert.ok(clearBox.x >= queryBox.x + queryBox.width, 'Clear stays at the end when the query is right to left');
+  await clearSearch.click();
+  assert.equal(await query.inputValue(), '');
+  assert.equal(await query.evaluate((element) => element === document.activeElement), true);
+  assert.equal(await picker.isVisible(), false, 'the narrow layout starts with filters collapsed');
   await guest.getByTestId('comic-filter-toggle').click();
   await englishPill.waitFor();
+  const savedTextSearch = guest.getByTestId('local-comic-text-search');
+  assert.equal(await savedTextSearch.isVisible(), false, 'saved text search starts inside closed advanced search');
+  await guest.getByText('Advanced search', { exact: true }).press('Enter');
+  await savedTextSearch.waitFor();
+  assert.equal(await guest.getByTestId('library-recommendations').count(), 0);
+  await guest.getByText('Advanced search', { exact: true }).press('Enter');
   assert.equal(await guest.getByTestId('free-comics').count(), 0, 'free comics stay out of My comics until selected');
   await showFreeComics(guest);
-  await guest.getByTestId('comic-free-lost-hat-en').waitFor();
+  const freeComic = guest.getByTestId('comic-free-lost-hat-en');
+  await freeComic.waitFor();
+  const [readBox, moreBox] = await Promise.all([
+    freeComic.getByRole('button').first().boundingBox(),
+    freeComic.getByTestId('comic-more-free-lost-hat-en').boundingBox(),
+  ]);
+  assert.ok(moreBox.x >= readBox.x + readBox.width && moreBox.y === readBox.y, 'More sits at the top end of the comic row');
   assert.equal(await banglaPill.count(), 0);
   assert.equal(await banglaComic.count(), 0);
   await picker.selectOption('bn');

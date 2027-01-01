@@ -162,12 +162,12 @@ export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters }
   return (
     <div role="search" aria-label={t('Find comics')} className="min-w-0 space-y-2">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:block">
-        <div className="relative">
-          <Search
-            className="size-5 absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-            style={{ color: 'var(--reader-text-muted)' }}
-            aria-hidden="true"
-          />
+        <div
+          data-testid="comic-search-field"
+          className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-xl border-2 ps-3 pe-0.5"
+          style={{ backgroundColor: 'var(--reader-surface)', borderColor: 'var(--reader-text-muted)' }}
+        >
+          <Search className="size-5 text-[var(--reader-text-muted)]" aria-hidden="true" />
           <TextField
             ref={search}
             type="search"
@@ -175,16 +175,11 @@ export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters }
             onChange={(e) => filter.setWords(e.target.value)}
             placeholder={t('Search')}
             aria-label={t('Search comics by title, author or publisher')}
-            className="w-full min-w-0 min-h-[52px] ps-11 pe-[52px] rounded-xl border-2 text-base [&::-webkit-search-cancel-button]:appearance-none"
-            style={{
-              backgroundColor: 'var(--reader-surface)',
-              borderColor: 'var(--reader-text-muted)',
-              color: 'var(--reader-text)',
-            }}
+            className="w-full min-w-0 min-h-12 rounded-md bg-transparent text-base text-[var(--reader-text)] [&::-webkit-search-cancel-button]:appearance-none"
           />
           {filter.words && (
             <Button type="button" variant="unstyled" aria-label={t('Clear')} data-testid="clear-comic-search"
-              className="absolute end-0.5 top-1/2 flex size-[48px] -translate-y-1/2 items-center justify-center rounded-lg"
+              className="flex size-12 items-center justify-center rounded-lg hover:bg-[var(--reader-bg)]"
               onPress={() => {
                 filter.setWords('');
                 search.current?.focus();
@@ -200,7 +195,7 @@ export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters }
         </Button>
       </div>
       <div id={id} className={expanded ? 'block' : 'hidden sm:block'}>
-      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 min-w-0 max-w-full">
+      <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
         <Button type="button" variant={filter.freeOnly ? 'primary' : 'default'} aria-pressed={filter.freeOnly}
           data-testid="comic-free-filter" onPress={() => filter.setFreeOnly(!filter.freeOnly)}>
           {t('Free comics')}
@@ -401,20 +396,22 @@ export const ComicsPage: React.FC<ComicsPageProps> = ({ comics, children, size =
         onPress={() => go(page + 1)}><span className="rtl:rotate-180">→</span></Button>
     </div>
   );
+  const range = pages > 1 && (
+    <Status as="p" className="text-center tabular-nums"><bdi>{page * size + 1}–{Math.min((page + 1) * size, comics.length)} / {comics.length}</bdi></Status>
+  );
   return (
     <div className="min-w-0 space-y-3 scroll-mt-24" ref={start} tabIndex={-1}>
-      {navigation(false)}
-      {pages > 1 && <Status as="p" className="text-center tabular-nums"><bdi>{page * size + 1}–{Math.min((page + 1) * size, comics.length)} / {comics.length}</bdi></Status>}
+      {!free && <>{navigation(false)}{range}</>}
       {children(comics.slice(page * size, (page + 1) * size))}
+      {free && range}
       {navigation(true)}
     </div>
   );
 };
 
-export const FreeComics: React.FC<ComicsPageProps & { all: boolean }> = ({ comics, children }) =>
+export const FreeComics: React.FC<Pick<ComicsPageProps, 'comics' | 'children'>> = ({ comics, children }) =>
   comics.length ? (
-    <section aria-labelledby="free-comics-heading" data-testid="free-comics" className="space-y-3">
-      <h2 id="free-comics-heading" className="text-xl font-bold">{t('Free comics')}</h2>
+    <section aria-label={t('Free comics')} data-testid="free-comics">
       <ComicsPage comics={comics} size={6} free>{children}</ComicsPage>
     </section>
   ) : null;

@@ -5780,7 +5780,6 @@ export default function App() {
                 readerLanguage={settings.readerLanguage}
                 activeSeriesSlug={activeSeries?.series_slug ?? ''}
                 progressBySeries={progressBySeries}
-                savedItems={islandItems}
                 onAddComic={() => openUploadModal()}
                 onSelectSeries={handleSelectSeries}
                 onSelectTextMatch={(seriesSlug, chapterId, panelId) => {
