@@ -910,7 +910,7 @@
  "Recording…": "د ثبتولو په حال کې…",
  "Waiting for microphone permission…": "د مایکروفون اجازې ته انتظار دی…",
  "Your recorded pronunciation": "ستاسو ثبت شوی تلفظ",
- "Check my pronunciation": "زما تلفظ وګورئ",
+ "Microphone recording is unavailable here.": "دلته په مایکروفون غږ نه شي ثبتېدای.",
  "Compare your recording with the example. Listen for where the pitch drops.": "خپل ثبت له بېلګې سره پرتله کړئ. غوږ ونیسئ چې د غږ جګوالی او ټيټوالی چېرته راټیټیږي.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "خپل ثبت له بېلګې سره پرتله کړئ. غوږ ونیسئ چې په هر څپې (هجا) کې د غږ جګوالی څنګه بدلیږي.",
  "Compare your recording with the example. Listen for which syllables stand out.": "خپل ثبت له بېلګې سره پرتله کړئ. واورئ چې کومې څپې (هجاوې) ډېرې څرګندې دي.",

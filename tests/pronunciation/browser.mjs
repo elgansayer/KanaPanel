@@ -6,6 +6,14 @@ import { createServer } from 'vite';
 
 // Run with node tests/pronunciation/browser.mjs. Chrome uses a synthetic microphone.
 const root = fileURLToPath(new URL('../..', import.meta.url));
+async function simulateBackgrounding(page) {
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete document.hidden;
+  });
+}
+
 const server = await createServer({
   root,
   configFile: false,
@@ -51,13 +59,16 @@ try {
   });
   const page = await browser.newPage({ viewport: { width: 360, height: 660 } });
   await page.addInitScript(() => {
+    window.micRequests = 0;
     window.micStreams = [];
     window.revoked = [];
     window.pitchSounds = 0;
     Math.random = () => 0;
     const get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia = async (constraints) => {
+      window.micRequests += 1;
       if (window.denyMic) throw new DOMException('denied', 'NotAllowedError');
+      if (window.deferMic) await new Promise((resolve) => { window.releaseMic = resolve; });
       const stream = await get(constraints);
       window.micStreams.push(stream);
       return stream;
@@ -73,9 +84,11 @@ try {
       return create.call(this);
     };
   });
-  page.on('pageerror', (err) => console.error('Page error', err));
+  const pageErrors = [];
+  page.on('pageerror', (err) => pageErrors.push(err.message));
   page.setDefaultTimeout(10000);
-  await page.goto(new URL('guide.html', server.resolvedUrls.local[0]).href);
+  const fixtureUrl = new URL('guide.html', server.resolvedUrls.local[0]).href;
+  await page.goto(fixtureUrl);
   const guide = page.getByTestId('pronunciation-guide').first();
   await guide.getByText('Tokyo pitch accent', { exact: true }).waitFor();
   assert.equal(await guide.locator('figure').first().locator('svg polyline').count(), 3);
@@ -102,30 +115,86 @@ try {
   await guide.getByRole('button', { name: '橋', exact: true }).click();
   await guide.getByText('Correct.', { exact: true }).waitFor();
 
-  await guide.getByRole('button', { name: 'Record my pronunciation' }).click();
-  await guide.getByRole('button', { name: 'Stop recording' }).waitFor();
+  assert.equal(await page.evaluate(() => window.micRequests), 0);
+  const record = guide.getByRole('button', { name: 'Record my pronunciation' });
+  const stop = guide.getByRole('button', { name: 'Stop recording' });
+  await record.click();
+  await stop.waitFor();
   await page.waitForTimeout(500);
-  await guide.getByRole('button', { name: 'Stop recording' }).click();
+  await stop.click();
   const playback = guide.locator('audio');
   await playback.waitFor();
+  await guide.getByRole('status').filter({ hasText: 'Your recorded pronunciation' }).waitFor();
   const blob = await playback.getAttribute('src');
   assert.match(blob, /^blob:/);
   await playback.evaluate((player) => player.play());
   assert.equal(await playback.evaluate((player) => player.error), null);
   assert.equal(await page.evaluate(() => window.micStreams[0].getTracks()[0].readyState), 'ended');
-  await guide.getByRole('button', { name: 'Check my pronunciation' }).click();
   await guide.getByText('Compare your recording with the example. Listen for where the pitch drops.').waitFor();
   await guide.getByRole('button', { name: 'Delete recording' }).click();
   assert.ok(await page.evaluate((url) => window.revoked.includes(url), blob));
+  assert.ok(await record.evaluate((button) => button === document.activeElement));
 
-  await guide.getByRole('button', { name: 'Record my pronunciation' }).click();
-  await guide.getByRole('button', { name: 'Stop recording' }).waitFor();
+  await record.click();
+  await stop.waitFor();
   await practice.click();
   await page.waitForFunction(() => window.micStreams[1].getTracks()[0].readyState === 'ended');
   await page.evaluate(() => { window.denyMic = true; });
   await practice.click();
-  await guide.getByRole('button', { name: 'Record my pronunciation' }).click();
+  await record.click();
   await guide.getByText('Could not use the microphone. Check your browser settings and try again.').waitFor();
+
+  await page.evaluate(() => { window.denyMic = false; window.deferMic = true; });
+  await record.click();
+  await guide.getByText('Waiting for microphone permission…').waitFor();
+  await guide.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await record.waitFor();
+  await page.evaluate(() => { window.deferMic = false; });
+  await record.click();
+  await stop.waitFor();
+  await page.evaluate(() => window.releaseMic());
+  await page.waitForFunction(() => window.micStreams.length === 4 && window.micStreams[3].getTracks()[0].readyState === 'ended');
+  assert.equal(await page.evaluate(() => window.micStreams[2].getTracks()[0].readyState), 'live');
+  await stop.click();
+  await playback.waitFor();
+  const retryBlob = await playback.getAttribute('src');
+  await playback.dispatchEvent('error', { bubbles: false });
+  await guide.getByRole('status').filter({ hasText: 'This sound could not be played. Please try again.' }).waitFor();
+  await playback.waitFor({ state: 'detached' });
+  await record.click();
+  await stop.waitFor();
+  await page.waitForFunction((url) => window.revoked.includes(url), retryBlob);
+  await page.waitForTimeout(500);
+  await stop.click();
+  await playback.waitFor();
+  const backgroundBlob = await playback.getAttribute('src');
+  await simulateBackgrounding(page);
+  await playback.waitFor({ state: 'detached' });
+  await page.waitForFunction((url) => window.revoked.includes(url), backgroundBlob);
+  assert.equal(await guide.getByRole('button', { name: 'Delete recording' }).count(), 0);
+
+  await record.click();
+  await stop.waitFor();
+  await simulateBackgrounding(page);
+  await record.waitFor();
+  await page.waitForFunction(() => window.micStreams[5].getTracks()[0].readyState === 'ended');
+  assert.equal(await playback.count(), 0);
+
+  await page.evaluate(() => { window.deferMic = true; });
+  await record.click();
+  await guide.getByText('Waiting for microphone permission…').waitFor();
+  await practice.click();
+  await page.evaluate(() => window.releaseMic());
+  await page.waitForFunction(() => window.micStreams.length === 7 && window.micStreams[6].getTracks()[0].readyState === 'ended');
+  assert.deepEqual(pageErrors, []);
+
+  const unsupported = await browser.newPage();
+  await unsupported.addInitScript(() => { Object.defineProperty(window, 'MediaRecorder', { value: undefined }); });
+  await unsupported.goto(fixtureUrl);
+  const unsupportedGuide = unsupported.getByTestId('pronunciation-guide').first();
+  await unsupportedGuide.getByText('Practise pronunciation', { exact: true }).click();
+  await unsupportedGuide.getByText('Microphone recording is unavailable here.').waitFor();
+  assert.equal(await unsupportedGuide.getByRole('button', { name: 'Record my pronunciation' }).count(), 0);
   const overflow = await page.evaluate(() => ({
     viewport: window.innerWidth,
     document: document.documentElement.scrollWidth,
@@ -137,7 +206,7 @@ try {
     ).slice(0, 10).map(el => [el.tagName, el.className.baseVal ?? el.className, el.getBoundingClientRect().right]),
   }));
   assert.ok(overflow.document <= 360, JSON.stringify(overflow));
-  console.log('PASS: Tokyo particle and stroke, Mandarin tone, US stress, Thai tone, Arabic RTL vowel length, lexical scope, quiz and flashcard, microphone record/replay/delete, close cleanup and denial, 360px layout.');
+  console.log('PASS: multilingual guides, quiz and flashcard, explicit microphone opt-in, record/replay/delete, late permission after cancellation and closure, retry, background cleanup, denial, unavailable capture and playback errors, 360px layout.');
 } finally {
   await browser?.close();
   await server.close();

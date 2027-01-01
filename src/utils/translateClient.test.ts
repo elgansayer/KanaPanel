@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { auth } from '../firebase.ts';
 import type { ChapterData, DialogueEntry } from '../types/reader';
+import { harvestIslandWordGlosses, serializeBoundedWordCache, wordCacheKey } from './cacheKeys';
+import { bulkSeedWordTranslations, getCachedInspectionTranslation, getCachedWordTranslation, setCachedWordTranslation } from './clientCache';
 import { SignInNeeded, translateNextLines, translateText, untranslatedLanguages } from './translateClient';
 
 const line = (text: string, over: Partial<DialogueEntry> = {}): DialogueEntry => ({ speaker_id: 'A', original_jp: text, spaced_kana: text, romaji: '', translation_en: '', lang: 'bn', ...over });
@@ -45,4 +47,30 @@ test('a visitor is told to sign in, and a short or empty answer is an error', as
   await assert.rejects(translateText({ kind: 'sentence', text: 'ঘ', source: 'bn', target: 'th' }), /unavailable/);
   fetched.mock.mockImplementation(async () => Response.json({ translations: [' '] }));
   await assert.rejects(translateNextLines(chapterOf(line('ঙ')), 'th', 'bn'), /unavailable/);
+});
+
+test('a saved dictionary gloss keeps its credit and matches only the printed word and language pair', async () => {
+  user(null);
+  const dictionary = { snapshot: '2026-10-01', words: ['独楽'] };
+  const saved = harvestIslandWordGlosses([{
+    id: 'saved-gloss', kind: 'word', kana: 'こま', originalJp: '独楽', romaji: 'koma',
+    translation: 'spinning top', lang: 'ja', translationLang: 'en', dictionary,
+    chapterTitle: '', seriesTitle: '', savedAt: 1,
+  }]);
+  assert.equal(bulkSeedWordTranslations(saved), 1);
+  assert.equal(getCachedWordTranslation(wordCacheKey('こま', 'ja', 'en')), null);
+  const [{ key, entry }] = saved;
+  assert.deepEqual(serializeBoundedWordCache([[key, entry]], 1)[key].dictionary, dictionary);
+
+  const request = { kind: 'word', text: 'こま', written: '独楽', source: 'ja', target: 'en' } as const;
+  const general = { translation: 'playing piece', kanji: '駒' };
+  setCachedWordTranslation(wordCacheKey('こま', 'ja', 'en'), general);
+  assert.deepEqual(getCachedInspectionTranslation('こま', '独楽', 'ja', 'en'), entry);
+  assert.deepEqual(getCachedInspectionTranslation('こま', '駒', 'ja', 'en'), general);
+  const offline = await translateText(request);
+  assert.deepEqual(offline, { translation: 'spinning top', kanji: '独楽', dictionary });
+  await assert.rejects(translateText({ ...request, written: '駒' }), SignInNeeded);
+  await assert.rejects(translateText({ ...request, target: 'fr' }), SignInNeeded);
+  await assert.rejects(translateText({ ...request, source: 'zh-Hant' }), SignInNeeded);
+  await assert.rejects(translateText({ ...request, contextual: true }), SignInNeeded);
 });

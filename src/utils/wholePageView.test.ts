@@ -92,7 +92,7 @@ test('the scrolling view resolves the visible panel from its rendered ID in an R
 test('the whole page view follows a bookmark target and keeps wordless pages tracked', () => {
   const whole = fs.readFileSync('src/components/WholePageView.tsx', 'utf8');
   assert.match(whole, /wholePageOwnerPanel\(/, 'a wordless page still reports its panel');
-  assert.match(whole, /if \(reportedRef\.current !== initialPanelId\) setSelected\(null\)/, 'a new bookmark target replaces the open bubble');
+  assert.match(whole, /if \(reportedRef\.current !== initialPanelId\) resetDialogue\(\)/, 'a new bookmark target replaces the open bubble');
   const app = fs.readFileSync('src/App.tsx', 'utf8');
   assert.match(app, /streamPanelIdAtReadingLine\(/, 'the visible article is resolved from its data-panel-id');
   assert.doesNotMatch(app, /chapterData\.panels\[shown\]/, 'DOM position is not used as a chapter panel index');
