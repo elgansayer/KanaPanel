@@ -1,6 +1,7 @@
 // Read-only observations of chapter-end navigation: focus, right-to-left reading, a missing
 // next chapter, offline, and a single-chapter gallery comic. It changes no reader behaviour.
 // Run with `npm run test:signed-in chapterEnd`.
+import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { chromium } from 'playwright-core';
@@ -210,6 +211,44 @@ try {
     if (await fetch(`${site}/api/health`).then((r) => r.ok, () => false)) break;
     if (i >= 120) throw new Error(`the server did not start:\n${serverLog}`);
     await new Promise((r) => setTimeout(r, 500));
+  }
+
+  {
+    const { context, tab } = await newPage('download-comic');
+    await signInAndOpen(tab);
+    const chapterImages = (number) => tab.locator(`article[data-panel-id^="chapter_000${number}_"] img`);
+    const assertOfflineImages = async (number) => {
+      await chapterImages(number).first().waitFor();
+      await tab.waitForFunction((chapter) => {
+        const images = [...document.querySelectorAll(`article[data-panel-id^="chapter_000${chapter}_"] img`)];
+        return images.length === 2 && images.every((image) =>
+          image.src.startsWith('blob:') && image.complete && image.naturalWidth > 0);
+      }, number);
+    };
+
+    // One unavailable page prevents the chapter from being marked as saved.
+    const failingPage = '**/chapter_0001/page_002.webp';
+    await tab.route(failingPage, (route) => route.abort());
+    await tab.getByTestId('offline-save-chapter').click();
+    await tab.getByRole('alert').filter({ hasText: 'Could not save or remove the offline copy' }).waitFor();
+    assert.equal(await tab.getByTestId('offline-save-chapter').innerText(), 'Save chapter for offline reading');
+    await tab.unroute(failingPage);
+
+    await tab.getByTestId('offline-save-comic').click();
+    await tab.getByRole('status').filter({ hasText: 'Comic available offline.' }).waitFor();
+    await assertOfflineImages(1);
+    // Reload the app with the image server unavailable, then lose the rest of the connection.
+    await tab.route('**/data/processed/**/*.webp', (route) => route.abort());
+    await tab.reload();
+    await assertOfflineImages(1);
+    await context.setOffline(true);
+    await openChapterViaDrawer(tab, 'Chapter 2');
+    await assertOfflineImages(2);
+    await tab.getByTestId('offline-save-comic').click();
+    await tab.getByTestId('offline-save-comic').filter({ hasText: 'Save comic for offline reading' }).waitFor();
+    assert.equal(await tab.getByTestId('offline-save-comic').isDisabled(), true);
+    await context.close();
+    step('a saved comic reopens from storage, switches chapters offline, and can be removed offline');
   }
 
   // === a: keyboard focus, and c: missing next chapter ===
@@ -450,8 +489,11 @@ try {
     const { context, tab } = await newPage('gallery');
     await signInAndOpen(tab);
     await tab.goto(`${site}/app/comics`);
-    await tab.getByTestId('comic-language-picker').selectOption('*');
-    await tab.getByTestId('comic-language-picker').selectOption('ja');
+    const picker = tab.getByTestId('comic-language-picker');
+    await picker.waitFor({ state: 'attached' });
+    if (!(await picker.isVisible())) await tab.getByTestId('comic-filter-toggle').click();
+    await picker.selectOption('*');
+    await picker.selectOption('ja');
     await openGalleryComic(tab, 'free-lost-hat-ja');
     const nav = footerNav(tab);
     await nav.scrollIntoViewIfNeeded();
