@@ -156,11 +156,21 @@ export function groupComicSeries<T extends LibraryIdentificationEntry>(entries: 
     const author = comicMetadataKey(metadata.author);
     let group = entry.groupId ? groups.get('manual:' + entry.groupId) : undefined;
     if (!entry.groupId) {
-      const candidates = new Set(keys.flatMap((key) => [...known.get(key) ?? []]).filter((item) => {
+      const candidates = new Set(keys.flatMap((key) => [...known.get(key) ?? []]));
+      const sameCreator = [...candidates].filter((item) => {
         const authors = authorKeys.get(item);
         return !author || !authors?.size || authors.has(author);
-      }));
-      if (candidates.size === 1) group = [...candidates][0];
+      });
+      if (sameCreator.length === 1) group = sameCreator[0];
+      if (!group && candidates.size === 1 && metadata.series) {
+        const [candidate] = candidates;
+        // Explicit installments of the same series can have different writers or artists.
+        const series = comicMetadataKey(metadata.series);
+        const related = candidate.entries.some((item) => comicMetadataKey(item.metadata.series) === series &&
+          (comparedOrdinal(metadata.volume, item.metadata.volume) === false ||
+            comparedOrdinal(metadata.chapter, item.metadata.chapter) === false));
+        if (related) group = candidate;
+      }
     }
     if (!group) {
       const title = metadata.series || metadata.title || '';

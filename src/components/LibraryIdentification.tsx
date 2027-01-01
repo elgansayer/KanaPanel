@@ -3,7 +3,9 @@ import type { SeriesEntry } from '../types/reader';
 import { plural, t } from '../i18n/messages';
 import { languageLabel } from '../i18n/languageNames';
 import { searchCatalogue } from '../utils/catalogue';
-import { identificationFields, metadataFromSeries, previewLibraryIdentification } from '../utils/libraryIdentification';
+import { identificationFields, manualIdentification, metadataFromSeries, previewLibraryIdentification } from '../utils/libraryIdentification';
+import { thumbnailDataUrl } from './ComicCoverEditor';
+import { ComicImage } from './ComicImage';
 import { IdentificationSearch } from './IdentificationSearch';
 import { Sheet } from './Sheet';
 
@@ -73,6 +75,8 @@ export function IdentifyLibraryComic({ series, onClose, onSave, cover }: {
   const [busy, setBusy] = useState(false);
   const [previous, setPrevious] = useState<SeriesEntry>();
   const original = useRef(series);
+  const coverAttempt = useRef(0);
+  useEffect(() => () => { coverAttempt.current += 1; }, []);
   const apply = async (comic: SeriesEntry, undo = false) => {
     setBusy(true);
     setStatus('');
@@ -90,12 +94,31 @@ export function IdentifyLibraryComic({ series, onClose, onSave, cover }: {
   return <Sheet label={t('Find comic information')} onClose={onClose} busy={busy} testId="identify-library-comic">
     <IdentificationSearch details={metadataFromSeries(series)} cover={cover} onApply={(metadata, source, confidence) => {
       const next = previewLibraryIdentification(series, metadata, source, confidence);
-      setPreview(next === series ? undefined : next);
+      setPreview((current) => {
+        const thumbnail = current?.identification?.coverDataUrl;
+        return thumbnail ? { ...next, identification: { ...next.identification, metadata: next.identification?.metadata ?? {}, coverDataUrl: thumbnail } }
+          : next === series ? undefined : next;
+      });
       setStatus(next === series ? t('There are no new details to save.') : '');
+    }} onApplyCover={(image) => {
+      const attempt = ++coverAttempt.current;
+      void thumbnailDataUrl(image).then((thumbnail) => {
+        if (attempt !== coverAttempt.current) return;
+        if (!thumbnail) return setStatus(t('That cover could not be loaded. Try another image.'));
+        setStatus('');
+        setPreview((current) => {
+          const selected = current ?? series;
+          return { ...selected, identification: { ...selected.identification, metadata: selected.identification?.metadata ?? {}, coverDataUrl: thumbnail } };
+        });
+      }).catch(() => {
+        if (attempt === coverAttempt.current) setStatus(t('That cover could not be loaded. Try another image.'));
+      });
     }} />
     {preview && <section className="space-y-3 border-t pt-3">
       <h3 className="text-lg font-bold">{t('Review changes')}</h3>
       <IdentificationDetails before={series} after={preview} />
+      {preview.identification?.coverDataUrl && preview.identification.coverDataUrl !== series.identification?.coverDataUrl &&
+        <ComicImage src={preview.identification.coverDataUrl} alt={t('Comic cover')} className="max-h-48 max-w-full object-contain" />}
       <div className="flex flex-wrap gap-2">
         <button type="button" className="button button-main" disabled={busy} onClick={() => void apply(preview)}>{t('Save details')}</button>
         <button type="button" className="button" disabled={busy} onClick={() => setPreview(undefined)}>{t('Discard suggestion')}</button>
@@ -125,6 +148,7 @@ export function IdentifyLibrarySelection({ comics, onSave, onClose }: {
   const [status, setStatus] = useState('');
   const [saving, setSaving] = useState(false);
   const [previous, setPrevious] = useState<SeriesEntry[]>([]);
+  const [newSeries, setNewSeries] = useState('');
   useEffect(() => () => request.current?.abort(), []);
 
   async function search() {
@@ -181,6 +205,16 @@ export function IdentifyLibrarySelection({ comics, onSave, onClose }: {
     setSaving(false);
   }
 
+  function previewSeries() {
+    const seriesName = newSeries.trim();
+    setStatus('');
+    setRows(comics.filter((comic) => selected.has(comic.series_slug)).map((series) => {
+      const identification = manualIdentification(series, { series: seriesName });
+      if (identification === series.identification) return { series, matches: [] };
+      return { series, matches: [{ next: { ...series, identification }, title: seriesName, confidence: 1 }], selected: 0 };
+    }));
+  }
+
   return <Sheet label={t('Find information for several comics')} onClose={onClose} busy={saving} testId="identify-library-selection">
     <p>{t('Wikidata receives the title of each selected comic and can see your IP address. The pages stay on this device.')}</p>
     <fieldset className="space-y-2" disabled={Boolean(progress) || saving}>
@@ -201,6 +235,17 @@ export function IdentifyLibrarySelection({ comics, onSave, onClose }: {
         </label>)}
       </div>
       <button type="button" className="button" disabled={!selected.size} onClick={() => void search()}>{t('Send titles to Wikidata and search')}</button>
+      <details className="space-y-2">
+        <summary className="min-h-12 cursor-pointer py-3">{t('Change series for selected comics')}</summary>
+        <label className="block">
+          {t('Series')}
+          <input className="block w-full min-h-12 border rounded-lg px-3" dir="auto" maxLength={160}
+            value={newSeries} onChange={(event) => setNewSeries(event.target.value)} />
+        </label>
+        <button type="button" className="button" disabled={!selected.size || !newSeries.trim()} onClick={previewSeries}>
+          {t('Preview series changes')}
+        </button>
+      </details>
     </fieldset>
     {progress && <div className="space-y-2">
       <p role="status">{t('Searched {done} of {total}', progress)}</p>

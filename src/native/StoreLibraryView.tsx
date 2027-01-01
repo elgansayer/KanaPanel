@@ -177,11 +177,11 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
         </p>
       )}
 
-      {ungrouped.length > 0 && <ComicsPage key={pageKey} comics={ungrouped}>{list}</ComicsPage>}
+      {ungrouped.length > 0 && <ComicsPage key={`library:${pageKey}`} comics={ungrouped}>{list}</ComicsPage>}
 
       {linkComics && <LinkComicsNote />}
 
-      <FreeComics key={pageKey} comics={free} all={filter.active}>
+      <FreeComics key={`free:${pageKey}`} comics={free} all={filter.active}>
         {list}
       </FreeComics>
       {detailed && (

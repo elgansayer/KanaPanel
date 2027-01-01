@@ -1,18 +1,20 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { BookOpen, FolderUp } from 'lucide-react';
 import { menuLanguageName } from '../i18n/languageNames';
 import { plural, t } from '../i18n/messages';
 import {
   findComicDuplicates,
   mergeComicIdentification,
+  parseComicFilename,
   resizeComicCover,
   setEvidence,
   type ComicIdentificationMetadata,
   type LibraryIdentificationEntry,
   type StoredComicIdentification,
 } from '../utils/identification';
-import { editImportMetadata, editImportMetadataText, readDroppedComics, type DuplicateDecision } from '../utils/importQueue';
-import { cleanLanguage, MENU_LANGUAGES } from '../utils/languages';
+import { editImportMetadata, editImportMetadataText, duplicateReviewEntries, readDroppedComics, type DuplicateDecision, type ImportLibraryEntry } from '../utils/importQueue';
+import { cleanLanguage } from '../utils/languages';
+import { ComicLanguageSelect, ComicMetadataFields } from './ComicMetadataFields';
 import { IdentificationSearch } from './IdentificationSearch';
 import { coverDataUrl, type ImportItem, type ImportQueue } from './useImportQueue';
 
@@ -100,6 +102,12 @@ export function ImportQueueList({ queue, library, onSave, canSave }: {
   const [bulkSeries, setBulkSeries] = useState('');
   const [bulkLanguage, setBulkLanguage] = useState('');
   const [bulkAuthor, setBulkAuthor] = useState('');
+  const [undoId, setUndoId] = useState<number>();
+  const [queuePage, setQueuePage] = useState(0);
+  const pageSize = 20;
+  const duplicateWarnings = useMemo(() => new Set(queue.items
+    .filter((item) => item.state === 'ready' && pendingDuplicate(item, duplicateReviewEntries(item, queue.items, library)))
+    .map((item) => item.id)), [queue.items, library]);
   const [consented, setConsented] = useState('');
   const pending = queue.items.filter((item) => item.state === 'queued' || item.state === 'identifying');
   const ready = queue.items.filter((item) => item.selected && item.state === 'ready');
@@ -110,8 +118,22 @@ export function ImportQueueList({ queue, library, onSave, canSave }: {
   const aiItems = ready.filter((item) => item.ai);
   const aiSelection = aiItems.map((item) => item.id).join(',');
   const finished = saved + skipped + failed;
-  const needsReview = ready.some((item) => pendingDuplicate(item, library) || !item.details?.metadata.title?.trim());
+  const needsReview = ready.some((item) => duplicateWarnings.has(item.id) || !item.details?.metadata.title?.trim());
   if (!total || (total === 1 && ready.length === 1 && !queue.saving)) return null;
+
+  const livePage = Math.min(queuePage, Math.max(0, Math.ceil(total / pageSize) - 1));
+  const pageItems = queue.items.slice(livePage * pageSize, (livePage + 1) * pageSize);
+  async function undo(item: ImportItem) {
+    setUndoId(item.id);
+    try {
+      await item.undo?.();
+      queue.patch(item.id, { undo: undefined, resultNote: t('Restored previous pages'), error: undefined });
+    } catch (error) {
+      queue.patch(item.id, { error: error instanceof Error ? error.message : t('This comic is no longer available.') });
+    } finally {
+      setUndoId(undefined);
+    }
+  }
 
   return <section aria-label={t('Import queue')} className="space-y-3 rounded-xl border p-4" style={{ borderColor: 'var(--reader-border)' }}>
     <h3 className="text-lg font-bold">{t('Import queue')}</h3>
@@ -122,7 +144,7 @@ export function ImportQueueList({ queue, library, onSave, canSave }: {
       <button type="button" className="button" disabled={queue.saving} onClick={() => queue.selectAll(false)}>{t('Deselect all')}</button>
     </div>}
     <ul className="max-h-60 overflow-auto space-y-2">
-      {queue.items.map((item) => <li key={item.id} className="flex flex-wrap items-start gap-2 border-b py-2" style={{ borderColor: 'var(--reader-border)' }}>
+      {pageItems.map((item) => <li key={item.id} className="flex flex-wrap items-start gap-2 border-b py-2" style={{ borderColor: 'var(--reader-border)' }}>
         <input type="checkbox" checked={item.selected} className="mt-3 h-5 w-5 shrink-0"
           disabled={queue.saving || !['ready', 'queued', 'identifying'].includes(item.state)}
           aria-label={t('Select {title}', { title: item.details?.metadata.title || item.name })}
@@ -133,7 +155,7 @@ export function ImportQueueList({ queue, library, onSave, canSave }: {
             <bdi>{item.details?.metadata.title || item.name}</bdi>
           </button>
           <p className="text-sm">
-            {status(item)}{pendingDuplicate(item, library) && <> · {t('Possible duplicate')}</>}
+            {item.resultNote || status(item)}{duplicateWarnings.has(item.id) && <> · {t('Possible duplicate')}</>}
           </p>
           {item.progress && item.progress.total > 0 && (
             <progress className="w-full" max={item.progress.total} value={item.progress.done} aria-label={t('Comic import progress')} />
@@ -142,8 +164,15 @@ export function ImportQueueList({ queue, library, onSave, canSave }: {
         </div>
         {item.state === 'failed' && item.kind !== 'unsupported' && <button type="button" className="button" disabled={queue.saving}
           onClick={() => queue.retry(item.id)}>{t('Retry')}</button>}
+        {item.undo && <button type="button" className="button" disabled={queue.saving || undoId !== undefined}
+          onClick={() => void undo(item)}>{t('Undo replacement')}</button>}
       </li>)}
     </ul>
+    {total > pageSize && <div className="flex flex-wrap gap-2 items-center">
+      <button type="button" className="button" disabled={livePage === 0} onClick={() => setQueuePage(livePage - 1)}>{t('Previous page')}</button>
+      <p>{t('Page {pageNumber}', { pageNumber: livePage + 1 })}</p>
+      <button type="button" className="button" disabled={(livePage + 1) * pageSize >= total} onClick={() => setQueuePage(livePage + 1)}>{t('Next page')}</button>
+    </div>}
     <div className="flex flex-wrap gap-2">
       {queue.paused ? <button type="button" className="button" onClick={queue.resume}>{t('Resume')}</button>
         : Boolean(pending.length || queue.saving) && <button type="button" className="button" onClick={queue.pause}>{t('Pause')}</button>}
@@ -155,7 +184,7 @@ export function ImportQueueList({ queue, library, onSave, canSave }: {
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14ch),1fr))] gap-3">
           <label>{t('Series')}<input className={field} style={fieldStyle} value={bulkSeries} onChange={(event) => setBulkSeries(event.target.value)} /></label>
           <label>{t('Author (optional)')}<input className={field} style={fieldStyle} value={bulkAuthor} onChange={(event) => setBulkAuthor(event.target.value)} /></label>
-          <label>{t('Source language')}<LanguageSelect value={bulkLanguage} onChange={setBulkLanguage} /></label>
+          <label>{t('Source language')}<ComicLanguageSelect value={bulkLanguage} onChange={setBulkLanguage} /></label>
         </div>
         <button type="button" className="button mt-3" disabled={queue.saving || (!bulkSeries.trim() && !bulkAuthor.trim() && !bulkLanguage)}
           onClick={() => {
@@ -188,16 +217,6 @@ export function ImportQueueList({ queue, library, onSave, canSave }: {
   </section>;
 }
 
-function LanguageSelect({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const languages = [...new Set([...MENU_LANGUAGES, ...(value ? [value] : [])])]
-    .map((code) => ({ code, label: menuLanguageName(code) }))
-    .sort((a, b) => a.label.localeCompare(b.label));
-  return <select value={value} className={field} style={fieldStyle} onChange={(event) => onChange(event.target.value)}>
-    <option value="">{t('Unknown')}</option>
-    {languages.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
-  </select>;
-}
-
 function directionLabel(direction: ComicIdentificationMetadata['direction']) {
   return direction === 'ltr' ? t('Left to right') : direction === 'rtl' ? t('Right to left')
     : direction === 'vertical' ? t('Vertical scrolling') : t('Unknown');
@@ -222,7 +241,12 @@ export function ImportPreview({ item, onChange, onSkip, library, disabled, onPre
   const duplicates = findComicDuplicates({ metadata: info, fingerprint: details.fingerprint ?? '' }, library);
   const candidate = duplicates[0];
   const duplicateTarget = duplicates.find(({ entry }) => entry.id === confirming) ?? candidate;
-  const method = (choice: DuplicateDecision) => { onChange({ duplicate: choice }); setConfirming(''); };
+  const anotherQueuedComic = duplicateTarget?.entry.id.startsWith('queue:');
+  const canReplace = duplicateTarget?.exact || (duplicateTarget?.entry as ImportLibraryEntry | undefined)?.canReplace;
+  const method = (choice: DuplicateDecision) => {
+    onChange({ duplicate: choice, ...('slug' in choice && { ai: false }) });
+    setConfirming('');
+  };
 
   async function changeCover(cover: Promise<Blob | undefined>) {
     setCoverWaiting(true);
@@ -286,7 +310,10 @@ export function ImportPreview({ item, onChange, onSkip, library, disabled, onPre
       <p className="font-bold">{candidate.exact ? t('This file is already in your library.') : t('Possible duplicate')}</p>
       {duplicates.length > 1
         ? <label className="block">{t('Comic in your library')}<select className={field} style={fieldStyle}
-            value={confirming || candidate.entry.id} onChange={(event) => setConfirming(event.target.value)}>
+            value={confirming || candidate.entry.id} onChange={(event) => {
+              setConfirming(event.target.value);
+              onChange({ duplicate: undefined });
+            }}>
             {duplicates.map(({ entry }) => <option key={entry.id} value={entry.id}>{entry.metadata.title || entry.id}</option>)}
           </select></label>
         : <bdi>{candidate.entry.metadata.title}</bdi>}
@@ -294,13 +321,15 @@ export function ImportPreview({ item, onChange, onSkip, library, disabled, onPre
         <button type="button" className="button" disabled={disabled} onClick={onSkip}>{t('Skip')}</button>
         <button type="button" className="button" disabled={disabled} aria-pressed={item.duplicate?.kind === 'keep'} onClick={() => method({ kind: 'keep' })}>{t('Keep both')}</button>
         <button type="button" className="button" disabled={disabled} aria-pressed={item.duplicate?.kind === 'edition'} onClick={() => method({ kind: 'edition' })}>{t('Add as another edition')}</button>
-        <button type="button" className="button" disabled={disabled} aria-pressed={item.duplicate?.kind === 'metadata'} onClick={() => method({ kind: 'metadata', slug: confirming || candidate.entry.id })}>{t('Update metadata only')}</button>
-        {duplicateTarget?.exact && <label className="flex items-center gap-2 min-h-[44px] border rounded-xl px-3" style={{ borderColor: 'var(--reader-border)' }}>
+        {!anotherQueuedComic && <button type="button" className="button" disabled={disabled} aria-pressed={item.duplicate?.kind === 'metadata'} onClick={() => method({ kind: 'metadata', slug: confirming || candidate.entry.id })}>{t('Update metadata only')}</button>}
+        {!anotherQueuedComic && canReplace && <label className="flex items-center gap-2 min-h-[44px] border rounded-xl px-3" style={{ borderColor: 'var(--reader-border)' }}>
           <input type="checkbox" className="w-5 h-5" disabled={disabled} checked={item.duplicate?.kind === 'replace'}
             onChange={(event) => event.target.checked ? method({ kind: 'replace', slug: confirming || candidate.entry.id }) : onChange({ duplicate: undefined })} />
-          {t('Use these details and keep the existing pages')}
+          {duplicateTarget?.exact ? t('Use these details and keep the existing pages') : t('Replace pages on this device')}
         </label>}
       </div>
+      {!anotherQueuedComic && canReplace && !duplicateTarget?.exact &&
+        <p className="text-sm">{t('Replacing keeps the earlier pages and your reading data. It requires matching page layouts.')}</p>}
     </div>}
     <div className="flex flex-wrap gap-2">
       {item.suggested && <button type="button" className="button" disabled={disabled} onClick={() => {
@@ -310,8 +339,13 @@ export function ImportPreview({ item, onChange, onSkip, library, disabled, onPre
         }));
       }}>{t('Use suggested details')}</button>}
       <button type="button" className="button" disabled={disabled} onClick={() => {
-        const { title } = item.suggested?.metadata ?? {};
-        onChange({ details: { metadata: { title: title || item.name }, fingerprint: details.fingerprint, provenance: {} }, duplicate: undefined });
+        const fallback = parseComicFilename(item.name).title || item.name;
+        const manual = details.manual ?? [];
+        const metadata = Object.fromEntries(manual.map((key) => [key, info[key]]));
+        const provenance = Object.fromEntries(manual.map((key) => [key, details.provenance?.[key]]));
+        onChange({ details: {
+          ...details, metadata: { title: fallback, ...metadata }, provenance,
+        }, duplicate: undefined });
       }}>{t('Skip identification')}</button>
     </div>
     <details>
@@ -322,7 +356,7 @@ export function ImportPreview({ item, onChange, onSkip, library, disabled, onPre
         <label>{t('Series')}<input dir="auto" maxLength={160} className={field} style={fieldStyle} value={info.series ?? ''} onChange={(event) => updateText('series', event.target.value)} /></label>
         <label>{t('Volume')}<input dir="auto" maxLength={40} className={field} style={fieldStyle} value={info.volume ?? ''} onChange={(event) => updateText('volume', event.target.value)} /></label>
         <label>{t('Chapter')}<input dir="auto" maxLength={40} className={field} style={fieldStyle} value={info.chapter ?? ''} onChange={(event) => updateText('chapter', event.target.value)} /></label>
-        <label>{t('Source language')}<LanguageSelect value={info.language ?? ''} onChange={(language) =>
+        <label>{t('Source language')}<ComicLanguageSelect value={info.language ?? ''} onChange={(language) =>
           onChange((previous) => ({ details: editImportMetadata(previous.details ?? details, 'language', cleanLanguage(language) ?? undefined), duplicate: undefined }))} /></label>
         <label>{t('Reading direction')}<select value={info.direction ?? ''} className={field} style={fieldStyle}
           onChange={(event) => onChange((previous) => ({
@@ -335,6 +369,8 @@ export function ImportPreview({ item, onChange, onSkip, library, disabled, onPre
         <label>{t('ISBN')}<input dir="ltr" maxLength={32} className={field} style={fieldStyle} value={info.isbn ?? ''} onChange={(event) => updateText('isbn', event.target.value)} /></label>
         <label className="col-span-full">{t('Description')}<textarea dir="auto" maxLength={2500} className={field} style={fieldStyle} rows={3}
           value={info.description ?? ''} onChange={(event) => updateText('description', event.target.value)} /></label>
+        <ComicMetadataFields metadata={info} onEdit={(field, value) =>
+          onChange((previous) => ({ details: editImportMetadata(previous.details ?? details, field, value), duplicate: undefined }))} />
       </fieldset>
     </details>
     <details>
@@ -360,7 +396,8 @@ export function ImportPreview({ item, onChange, onSkip, library, disabled, onPre
     </details>
     {!disabled && <details>
       <summary className="min-h-[44px] cursor-pointer font-bold">{t('Other matches')}</summary>
-      <IdentificationSearch details={info} onApply={catalogueApply} cover={details.coverDataUrl} />
+      <IdentificationSearch details={info} onApply={catalogueApply} cover={details.coverDataUrl}
+        onApplyCover={(cover) => void changeCover(Promise.resolve(cover))} />
     </details>}
   </section>;
 }

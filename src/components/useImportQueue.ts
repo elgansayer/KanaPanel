@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n/messages';
-import { identifyComic, type StoredComicIdentification } from '../utils/identification';
+import { identifyComic, type LibraryIdentificationEntry, type StoredComicIdentification } from '../utils/identification';
 import { openComicZip } from '../utils/identificationZip';
 import { splitComicSelection, type DuplicateDecision, type ImportSource } from '../utils/importQueue';
 
@@ -16,6 +16,8 @@ export interface ImportItem extends ImportSource {
   error?: string;
   progress?: { done: number; total: number };
   chapterCount?: number;
+  undo?: () => Promise<void>;
+  resultNote?: string;
 }
 
 type SaveItem = (item: ImportItem, operation: {
@@ -32,12 +34,14 @@ export function coverDataUrl(cover: Blob): Promise<string> {
   });
 }
 
-export function useImportQueue() {
+export function useImportQueue(library: readonly LibraryIdentificationEntry[] = []) {
   const [items, setItems] = useState<ImportItem[]>([]);
   const [activeId, setActiveId] = useState<number>();
   const [paused, setPaused] = useState(false);
   const [saving, setSaving] = useState(false);
   const current = useRef(items);
+  const available = useRef(library);
+  available.current = library;
   const pausedRef = useRef(false);
   const nextId = useRef(0);
   const identifying = useRef<AbortController | null>(null);
@@ -60,14 +64,21 @@ export function useImportQueue() {
     identifying.current = controller;
     patch(item.id, { state: 'identifying', error: undefined });
     try {
+      let archiveIndex: Awaited<ReturnType<typeof openComicZip>> | undefined;
       let chapterCount: number | undefined;
       if (item.kind === 'archive') {
-        const archive = await openComicZip(item.files[0], controller.signal).catch(() => {
+        archiveIndex = await openComicZip(item.files[0], controller.signal).catch(() => {
           throw new Error(t('This file is not a readable .zip file.'));
         });
-        chapterCount = archive.entries.filter(({ name }) => /(?:^|\/)data\.json$/i.test(name)).length || 1;
+        chapterCount = archiveIndex.entries.filter(({ name }) => /(?:^|\/)data\.json$/i.test(name)).length || 1;
       }
-      const { cover, ...details } = await identifyComic(item.files, { signal: controller.signal, folder: item.folder });
+      const { cover, ...details } = await identifyComic(item.files, {
+        signal: controller.signal, folder: item.folder, library: available.current, archiveIndex,
+      });
+      if (!details.metadata.title?.trim()) {
+        details.metadata.title = item.name.replace(/\.(?:kanapanel\.)?[a-z0-9]+$/i, '').trim() || item.name;
+        details.provenance.title = { source: item.folder ? 'folder' : 'filename', confidence: 0.35 };
+      }
       if (cover) details.coverDataUrl = await coverDataUrl(cover).catch(() => undefined);
       if (!controller.signal.aborted) patch(item.id, { state: 'ready', details, suggested: details, chapterCount });
     } catch (error) {

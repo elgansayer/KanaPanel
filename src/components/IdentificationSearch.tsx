@@ -4,11 +4,13 @@ import { t } from '../i18n/messages';
 import { searchCatalogue } from '../utils/catalogue';
 import type { ComicIdentificationMetadata } from '../utils/identification';
 import { resolveApiUrl } from '../utils/profileStorage';
+import { CatalogueCoverOption } from './CatalogueCoverOption';
 
 interface Props {
   details: ComicIdentificationMetadata;
   onApply: (details: ComicIdentificationMetadata, source?: 'catalogue' | 'ai', confidence?: number) => void;
   cover?: string;
+  onApplyCover?: (cover: Blob) => void;
 }
 
 async function sampleCover(cover: string) {
@@ -42,12 +44,13 @@ function reasonLabel(reason: string) {
     case 'alternativeTitle': case 'alias': return t('Alternative title');
     case 'artist': return t('Artist');
     case 'volume': return t('Volume');
+    case 'chapter': return t('Chapter');
     case 'identifier': return t('Identifier');
     default: return '';
   }
 }
 
-export function IdentificationSearch({ details, onApply, cover }: Props) {
+export function IdentificationSearch({ details, onApply, cover, onApplyCover }: Props) {
   const id = useId();
   const initial = details.title || details.series || '';
   const [query, setQuery] = useState(initial);
@@ -137,8 +140,8 @@ export function IdentificationSearch({ details, onApply, cover }: Props) {
         }}>{t('Use this title')}</button>
       </div>}
       {matches.length > 0 && <ol className="space-y-3">
-        {matches.map(({ matchReasons, matchConfidence, ...metadata }, index) => (
-          <li key={index} className="break-words">
+        {matches.map(({ matchReasons, matchConfidence, coverFilename, ...metadata }, index) => (
+          <li key={metadata.identifiers?.wikidata ?? index} className="break-words">
             <strong dir="auto">{metadata.title}</strong>
             <p dir="auto">{[metadata.author, metadata.publisher, metadata.publicationYear, metadata.language].filter(Boolean).join(' · ')}</p>
             <p dir="auto">{metadata.description}</p>
@@ -147,6 +150,7 @@ export function IdentificationSearch({ details, onApply, cover }: Props) {
             <button type="button" className="button" onClick={() => onApply(metadata, 'catalogue', matchConfidence)}>
               {t('Use match {number}', { number: index + 1 })}
             </button>
+            {coverFilename && onApplyCover && <CatalogueCoverOption filename={coverFilename} onApply={onApplyCover} />}
           </li>
         ))}
       </ol>}

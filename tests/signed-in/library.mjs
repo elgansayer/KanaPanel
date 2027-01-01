@@ -1,0 +1,144 @@
+// Run with npm run test:signed-in library. Catalogue responses and comic artwork are fixtures.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { zipSync } from 'fflate';
+import { chromium } from 'playwright-core';
+import sharp from 'sharp';
+
+const port = 3066;
+const site = `http://127.0.0.1:${port}`;
+const server = spawn('npx', ['tsx', 'server.ts'], {
+  env: {
+    ...process.env,
+    PORT: String(port), NODE_ENV: 'development', DISABLE_HMR: 'true',
+    FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099', VITE_FIREBASE_EMULATORS: 'true',
+    GEMINI_API_KEY: 'server-test-key-000000000000', GOOGLE_GEMINI_BASE_URL: 'http://127.0.0.1:9',
+  },
+  stdio: ['ignore', 'pipe', 'pipe'], detached: true,
+});
+let log = '';
+for (const stream of [server.stdout, server.stderr]) stream.on('data', (chunk) => { log = `${log}${chunk}`.slice(-20000); });
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' });
+const catalogues = [];
+const uploads = [];
+const pageImage = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#f2dca8' } }).webp().toBuffer();
+const titleOf = (number) => `River Cats ${number}`;
+const archive = (number) => ({
+  name: `River Cats Vol ${number}.cbz`, mimeType: 'application/vnd.comicbook+zip',
+  buffer: Buffer.from(zipSync({
+    'ComicInfo.xml': new TextEncoder().encode(`<ComicInfo><Title>${titleOf(number)}</Title><Series>River Cats</Series><Volume>${number}</Volume><Writer>Neighbour Studio</Writer><LanguageISO>en</LanguageISO></ComicInfo>`),
+    '001.webp': pageImage,
+  })),
+});
+const claim = (value) => [{ mainsnak: { datavalue: { value } } }];
+
+async function open(name) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', locale: 'en-GB' });
+  context.setDefaultTimeout(20000);
+  await context.addInitScript((reader) => localStorage.setItem('test_reader', reader), name);
+  await context.route('https://www.wikidata.org/w/api.php?*', async (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    catalogues.push(String(parameters));
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Api-User-Agent' };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const action = parameters.get('action');
+    const ids = parameters.get('ids');
+    const body = action === 'wbsearchentities' ? { search: [{ id: 'Q91' }] }
+      : ids === 'Q91' ? { entities: { Q91: {
+        labels: { en: { value: titleOf(2) } }, descriptions: { en: { value: 'Two neighbours find a cat by the river.' } },
+        claims: { P31: claim({ id: 'Q1004' }), P50: claim({ id: 'Q92' }), P577: claim({ time: '+2026-12-01T00:00:00Z', precision: 11 }) },
+      } } } : { entities: { Q92: { labels: { en: { value: 'Different Studio' } } } } };
+    await route.fulfill({ json: body, headers: cors });
+  });
+  const page = await context.newPage();
+  page.on('request', (request) => { if (request.method() === 'POST' && request.url().includes('/api/upload/')) uploads.push(request.url()); });
+  await page.goto(`${site}/app`);
+  const signIn = page.getByTestId('gate-sign-in');
+  await signIn.click();
+  await page.getByTestId('account-btn').waitFor();
+  await page.goto(`${site}/app/comics`);
+  await page.getByTestId('open-upload-pipeline-btn').waitFor();
+  return { page, context };
+}
+
+async function upload(page, file, account) {
+  await page.goto(`${site}/app/comics`);
+  await page.getByTestId('open-upload-pipeline-btn').click();
+  await page.getByLabel('Choose comic files').setInputFiles(file);
+  await page.getByTestId('upload-submit-btn').waitFor();
+  const accountBox = page.getByRole('checkbox', { name: /^Save a copy to my account/ });
+  await accountBox.setChecked(account);
+  await page.getByTestId('upload-submit-btn').click();
+  await page.getByTestId('upload-submit-btn').waitFor({ state: 'detached' });
+  await page.getByTestId('upload-pipeline-modal').waitFor({ state: 'detached' });
+}
+
+try {
+  for (let attempt = 0; !(await fetch(`${site}/api/health`).then((response) => response.ok, () => false)); attempt += 1) {
+    assert.ok(attempt < 120, log);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  const { page } = await open('library-owner');
+  await upload(page, archive(10), true);
+  await upload(page, archive(2), true);
+  assert.equal(catalogues.length, 0, 'identification is local until the reader requests a search');
+  assert.ok(uploads.every((url) => url.endsWith('/api/upload/processed')), 'none of the comics uses AI');
+
+  await page.goto(`${site}/app/comics`);
+  const shelf = page.getByTestId('library-series');
+  await shelf.getByText('River Cats', { exact: true }).click();
+  await shelf.getByRole('button', { name: /Read next.*River Cats 2/ }).waitFor();
+  const cards = await shelf.locator('[data-testid^="gallery-card-"]').allTextContents();
+  assert.equal(cards.length, 2);
+  assert.match(cards[0], /River Cats 2/);
+  assert.match(cards[1], /River Cats 10/);
+
+  const two = shelf.locator('[data-testid^="gallery-card-"]').filter({ hasText: titleOf(2) });
+  await two.getByRole('button', { name: /^More about/ }).click();
+  const details = page.getByTestId('comic-details');
+  await details.getByTestId('edit-comic-btn').click();
+  await page.getByTestId('edit-comic').getByLabel('Author (optional)').fill('Reader correction');
+  await page.getByTestId('edit-comic').getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByTestId('edit-comic').waitFor({ state: 'detached' });
+  await details.getByTestId('identify-comic-btn').click();
+  const identification = page.getByTestId('identify-library-comic');
+  await identification.getByRole('button', { name: 'Send title to Wikidata and search' }).click();
+  await identification.getByRole('button', { name: 'Use match 1' }).click();
+  await identification.getByRole('button', { name: 'Save details' }).click();
+  await identification.getByText('Details saved.', { exact: true }).waitFor();
+  assert.ok(catalogues.some((request) => request.includes('search=River+Cats+2')));
+  assert.ok(catalogues.every((request) => !request.includes('Reader+correction')), 'protected private fields stay local');
+  await page.keyboard.press('Escape');
+  await details.getByText(/^Author: Reader correction$/).waitFor();
+  const refreshed = await open('library-owner');
+  const otherShelf = refreshed.page.getByTestId('library-series');
+  await otherShelf.getByText('River Cats', { exact: true }).click();
+  await otherShelf.locator('[data-testid^="gallery-card-"]').filter({ hasText: titleOf(2) }).getByRole('button', { name: /^More about/ }).click();
+  const synced = refreshed.page.getByTestId('comic-details');
+  await synced.getByText(/^Author: Reader correction$/).waitFor();
+  await synced.getByText('Comic information', { exact: true }).click();
+  await synced.getByText('2026', { exact: true }).waitFor();
+  console.log('ok - volumes sort naturally, paid processing stays optional, manual metadata survives lookup and sync');
+
+  const changed = await open('library-other');
+  assert.equal(await changed.page.getByTestId('library-series').count(), 0, 'a different account cannot see private metadata');
+  const before = uploads.length;
+  await upload(changed.page, archive(7), false);
+  assert.equal(uploads.length, before, 'storing in this browser does not upload the comic');
+  await changed.page.goto(`${site}/app/comics`);
+  await changed.page.locator('[data-testid^="gallery-card-"]').filter({ hasText: titleOf(7) }).getByRole('button', { name: /River Cats 7/ }).click();
+  await changed.page.locator('img[src^="blob:"]').first().waitFor();
+  await changed.page.waitForFunction(() => [...document.querySelectorAll('img[src^="blob:"]')]
+    .some((image) => image.complete && image.naturalWidth > 0));
+  assert.equal(await changed.page.locator('img[src^="blob:"]').first().evaluate((image) => image.complete && image.naturalWidth > 0), true);
+  console.log('ok - a comic saved in this browser opens from disk after reload');
+} catch (error) {
+  console.error(log);
+  for (const context of browser.contexts()) for (const page of context.pages()) {
+    console.error(page.url(), (await page.locator('body').innerText()).slice(-6000));
+  }
+  throw error;
+} finally {
+  await browser.close();
+  try { process.kill(-server.pid, 'SIGTERM'); } catch { /* The server already closed. */ }
+}

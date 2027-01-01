@@ -163,12 +163,27 @@ export function previewLibraryIdentification(
 export function manualIdentification(series: SeriesEntry, changes: ComicIdentificationMetadata): StoredComicIdentification | undefined {
   const existing = metadataFromSeries(series);
   const changed = identificationFields.filter((field) => Object.hasOwn(changes, field) &&
-    (changes[field] || undefined) !== (existing[field] || undefined));
+    JSON.stringify(changes[field] || undefined) !== JSON.stringify(existing[field] || undefined));
   if (!changed.length) return series.identification;
   const provenance: Provenance = {};
   for (const field of changed) provenance[field] = { source: 'manual', confidence: 1 };
   const metadata = Object.fromEntries(changed.map((field) => [field, changes[field]])) as ComicIdentificationMetadata;
   return mergeStoredIdentification(series.identification, { metadata, manual: changed, provenance });
+}
+
+/** An accepted duplicate lookup changes details without replacing the stored file's identity. */
+export function identifyExistingDuplicate(series: SeriesEntry, incoming: StoredComicIdentification): SeriesEntry {
+  const existing = metadataFromSeries(series);
+  const current = series.identification;
+  const safe = (field: Field) => !current?.manual?.includes(field) && current?.provenance?.[field]?.source !== 'manual' &&
+    (current?.provenance?.[field] || existing[field] === undefined || existing[field] === '' || existing[field] === 'und');
+  const metadata = Object.fromEntries(identificationFields.filter(safe).map((field) => [field, incoming.metadata[field]]));
+  const identification = mergeStoredIdentification(current, {
+    metadata,
+    provenance: incoming.provenance,
+    manual: incoming.manual?.filter(safe),
+  });
+  return withIdentification(series, identification);
 }
 
 /** Mirror approved public-facing details without changing a comic or chapter ID. */
@@ -193,6 +208,7 @@ export function librarySeriesItem(series: SeriesEntry, progress?: SeriesProgress
   const metadata = metadataFromSeries(series);
   // A reader's own collections remain the organising authority for those comics.
   if (series.collection) metadata.series = undefined;
+  if (series.identification?.manual?.includes('series')) metadata.alternativeTitles = [];
   return {
     id: series.series_slug,
     metadata,

@@ -4,9 +4,10 @@ import { findComicDuplicates, type StoredComicIdentification } from '../utils/id
 import { freeImportSlug, importChapterNumber, importLibraryEntries } from '../utils/importQueue';
 import { importPageFiles, isUnprocessedImport, prepareComicImport } from '../utils/prepareComicImport';
 import type { SeriesEntry } from '../types/reader';
+import { DEVICE_PREFIX } from './devicePaths';
 import type { ProcessedComic } from '../utils/processedComic';
 import { chapterIdFor, comicSlug, type ComicMeta } from './comicImport';
-import { findDeviceComics, savePlainComic, saveProcessedComic, type SavedComic } from './comicStore';
+import { findDeviceComics, savePlainComic, saveProcessedComic, replaceDeviceComic, type SavedComic } from './comicStore';
 
 export function requireImportDetails(item: ImportItem): StoredComicIdentification {
   if (!item.details?.metadata.title?.trim()) throw new Error(t('Enter a title.'));
@@ -16,28 +17,45 @@ export function requireImportDetails(item: ImportItem): StoredComicIdentificatio
 export async function applyDuplicateChoice(
   item: ImportItem,
   library: readonly SeriesEntry[],
-  update?: (slug: string, details: StoredComicIdentification) => Promise<void>,
-) {
+  options: {
+    profileId: string;
+    update?: (slug: string, details: StoredComicIdentification) => Promise<void>;
+    signal?: AbortSignal;
+    onProgress?: (done: number, total: number) => void;
+  },
+): Promise<{ handled: boolean; replacement?: Awaited<ReturnType<typeof replaceDeviceComic>> }> {
   const details = requireImportDetails(item);
   const duplicates = findComicDuplicates({ metadata: details.metadata, fingerprint: details.fingerprint ?? '' }, importLibraryEntries(library));
   if (duplicates.length && !item.duplicate) throw new Error(t('Choose how to handle this duplicate.'));
   const decision = item.duplicate;
-  if (decision?.kind !== 'metadata' && decision?.kind !== 'replace') return false;
+  if (decision?.kind !== 'metadata' && decision?.kind !== 'replace') return { handled: false };
   const candidate = duplicates.find(({ entry }) => entry.id === decision.slug);
-  if (!candidate || !update) throw new Error(t('This comic is no longer available.'));
-  if (decision.kind === 'replace' && !candidate.exact) throw new Error(t('Choose a separate edition to keep reading data safe.'));
+  if (!candidate) throw new Error(t('This comic is no longer available.'));
+  if (decision.kind === 'replace' && !candidate.exact) {
+    const existing = library.find((comic) => comic.series_slug === decision.slug);
+    if (!existing?.manifest_url.startsWith(DEVICE_PREFIX)) {
+      throw new Error(t('Open a copy on this device before replacing its pages.'));
+    }
+    const chapterNumber = importChapterNumber(details);
+    const comic = renumberImportedComic(await prepareComicImport(item, details.metadata.title!, options), chapterNumber);
+    return {
+      handled: true,
+      replacement: await replaceDeviceComic(options.profileId, decision.slug, comic, details, options.signal),
+    };
+  }
+  if (!options.update) throw new Error(t('This comic is no longer available.'));
   // An exact copy keeps its existing pages and any subsequent AI, bookmark or note changes.
   // A metadata-only choice never records a fingerprint for pages that were not saved.
   const { fingerprint, fingerprints, manual, ...metadata } = details;
   const provenance = Object.fromEntries(Object.entries(details.provenance ?? {}).map(([field, evidence]) =>
     [field, evidence?.source === 'manual' ? { source: 'existing', confidence: 1 } : evidence]));
-  await update(decision.slug, { ...metadata, provenance });
-  return true;
+  await options.update(decision.slug, { ...metadata, provenance });
+  return { handled: true };
 }
 
 export function importBaseSlug(details: StoredComicIdentification, suppliedSlug?: string) {
   const { title, volume, chapter } = details.metadata;
-  return comicSlug(suppliedSlug || [title, volume && `v${volume}`, chapter && `ch${chapter}`].filter(Boolean).join(' '));
+  return comicSlug(suppliedSlug || [title, volume && `v${volume}`, chapter && chapter !== '1' && `ch${chapter}`].filter(Boolean).join(' '));
 }
 
 export function renumberImportedComic(comic: ProcessedComic, chapterNumber: number): ProcessedComic {

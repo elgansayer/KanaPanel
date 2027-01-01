@@ -272,13 +272,13 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
           <h2 id="my-comics-heading" className="text-lg font-bold">
             {filter.active ? t('Found in my comics') : current ? t('My other comics') : t('All my comics')}
           </h2>
-          <ComicsPage key={pageKey} comics={others}>{grid}</ComicsPage>
+          <ComicsPage key={`library:${pageKey}`} comics={others}>{grid}</ComicsPage>
           {hasMoreCloudSeries &&
             loadMore(t('Show more of my comics'), loadingMoreCloudSeries, onLoadMoreCloudSeries, 'gallery-load-more-btn')}
         </section>
       )}
 
-      <FreeComics key={pageKey} comics={free.filter((s) => s !== current)} all={filter.active}>
+      <FreeComics key={`free:${pageKey}`} comics={free.filter((s) => s !== current)} all={filter.active}>
         {grid}
       </FreeComics>
 
@@ -287,7 +287,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
           <h2 id="shared-comics-heading" className="text-lg font-bold">
             {t('Shared by other readers')}
           </h2>
-          <ComicsPage key={pageKey} comics={shared.filter((s) => s !== current)}>{grid}</ComicsPage>
+          <ComicsPage key={`shared:${pageKey}`} comics={shared.filter((s) => s !== current)}>{grid}</ComicsPage>
           {hasMoreCommunitySeries &&
             loadMore(
               t('Show more shared comics'),

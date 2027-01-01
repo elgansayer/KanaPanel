@@ -205,3 +205,33 @@ test('protects edited and explicitly cleared fields during refresh', () => {
   assert.equal(result.provenance?.author?.source, 'catalogue');
   assert.equal(result.fingerprint, 'my fingerprint');
 });
+
+
+test('groups declared installments after creator correction while protecting standalone titles', () => {
+  const groups = groupComicSeries([
+    { id: 'v2', metadata: { series: 'Oceans', author: 'First creator', volume: '2' } },
+    { id: 'v10', metadata: { series: 'Oceans', author: 'Revised creator', volume: '10' } },
+    { id: 'standalone1', metadata: { title: 'Rain', author: 'Author One' } },
+    { id: 'standalone2', metadata: { title: 'Rain', author: 'Author Two' } },
+  ]);
+  assert.deepEqual(groups.find((group) => group.title === 'Oceans')?.entries.map(({ id }) => id), ['v2', 'v10']);
+  assert.deepEqual(groups.filter((group) => group.title === 'Rain').map((group) => group.entries.length), [1, 1]);
+});
+
+test('extracts a loose KanaPanel manifest and suggests a uniquely named existing series', async () => {
+  const file = new File([JSON.stringify({ english_title: 'The Sun', series_title: 'Soleil',
+    chapters: [{ chapter_number: 2 }], language: 'fr' })], 'manifest.json');
+  const chapter = new File([JSON.stringify({ chapter_number: 2, panels: [
+    { page_number: 1 }, { page_number: 1 }, { page_number: 2 },
+  ] })], 'data.json');
+  const saved = await identifyComic([file, chapter, new File([image()], '01.png')], { folder: 'Sunset' });
+  assert.equal(saved.metadata.title, 'The Sun');
+  assert.equal(saved.metadata.chapter, '2');
+  assert.equal(saved.metadata.pageCount, 2);
+  const suggestion = await identifyComic([new File(['data'], 'Moonlight Vol 5.pdf')], {
+    library: [{ id: 'night', metadata: { series: 'Lune', author: 'Rami', alternativeTitles: ['Moonlight'] } }],
+  });
+  assert.equal(suggestion.metadata.series, 'Lune');
+  assert.equal(suggestion.metadata.author, 'Rami');
+  assert.equal(suggestion.provenance.series?.source, 'existing');
+});

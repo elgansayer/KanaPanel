@@ -6,9 +6,16 @@ export function isBrowserComicFile(path: string): boolean {
   return !Capacitor.isNativePlatform() && path.startsWith(DEVICE_PREFIX);
 }
 
+let browserProfile = 'guest';
+
+export function setBrowserComicProfile(profileId: string): void {
+  browserProfile = profileId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
+}
+
 export async function readBrowserComicFile(url: string): Promise<Blob> {
   const path = url.slice(DEVICE_PREFIX.length).split('?')[0];
-  if (!isBrowserComicFile(url) || !/^[\w.-]+(?:\/[\w.-]+)+$/.test(path) || path.split('/').some((part) => part === '.' || part === '..')) {
+  if (!isBrowserComicFile(url) || !path.startsWith(`${browserProfile}/`) ||
+      !/^[\w.-]+(?:\/[\w.-]+)+$/.test(path) || path.split('/').some((part) => part === '.' || part === '..')) {
     throw new Error('Invalid comic path');
   }
   const json = path.endsWith('.json');

@@ -1,3 +1,4 @@
+import { validCommonsFile } from './catalogueCover';
 import { asRecord } from './identificationEmbedded';
 import {
   cleanIsbn, compactMetadata, evidenceLanguage, metadataText, ordinal,
@@ -82,9 +83,11 @@ function dateClaim(entity: Entity): [date?: string, year?: number] {
   return [];
 }
 
+export interface CatalogueRecord extends ComicIdentificationMetadata { coverFilename?: string }
+
 export function wikidataDetails(
   id: string, entity: Entity, dependencies: Record<string, Entity>, locales: string[],
-): ComicIdentificationMetadata {
+): CatalogueRecord {
   const label = (id: string) => translatedTerms(dependencies[id] ?? {}, 'labels', locales)[0];
   const labels = (key: string) => related(entity, key).map(label).filter((item): item is string => Boolean(item));
   const languages = (source: Entity) => related(source, 'P407').map((lang) =>
@@ -116,7 +119,8 @@ export function wikidataDetails(
   const originalLanguages = isEdition ? languages(dependencies[originalWork] ?? {}) : languageValues;
   const directions = related(entity, 'P1406');
   const direction = directions.length === 1 ? ({ Q17321844: 'ltr', Q7333457: 'rtl' } as const)[directions[0] as 'Q17321844' | 'Q7333457'] : undefined;
-  return compactMetadata({
+  const coverFilename = properties(entity, 'P18').find(validCommonsFile);
+  return { ...compactMetadata({
     title,
     alternativeTitles,
     author: metadataText([...labels('P50'), ...properties(entity, 'P2093')].join(', ')),
@@ -136,5 +140,5 @@ export function wikidataDetails(
     description: translatedTerms(entity, 'descriptions', locales, 1000)[0],
     genres: labels('P136'),
     identifiers,
-  });
+  }), ...(coverFilename && { coverFilename }) };
 }

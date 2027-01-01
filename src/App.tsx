@@ -168,8 +168,8 @@ import {
 } from './native/comicStore';
 import { ProgressQueue } from './utils/progressQueue';
 import { autoUploadTags, cleanTags, uploadLanguageTags, uploadHints } from './utils/comicTags';
-import { cleanIdentification, mergeStoredIdentification, withIdentification, type StoredComicIdentification } from './utils/libraryIdentification';
-import { isBrowserComicFile, readBrowserComicFile } from './native/browserComicFiles';
+import { identifyExistingDuplicate, mergeStoredIdentification, withIdentification, type StoredComicIdentification } from './utils/libraryIdentification';
+import { isBrowserComicFile, readBrowserComicFile, setBrowserComicProfile } from './native/browserComicFiles';
 import { comicName, GALLERY_COMICS, onlineGallery, seriesLanguage } from './utils/gallery';
 import { DEVICE_PREFIX, isInApp, resolveMediaUrl } from './native/devicePaths';
 import { endImageSession, restoreImageSession, startImageSession } from './native/imageSession';
@@ -662,6 +662,7 @@ export default function App() {
 
   const [activeProfileId, setActiveProfileId] = useState<string>(initialProfileIdRef.current);
   const hydratedProfileIdRef = useRef<string>(initialProfileIdRef.current);
+  useEffect(() => setBrowserComicProfile(initialProfileIdRef.current), []);
 
   const makers = useMakers();
   const [settings, setSettings] = useState<ReaderSettings>(() =>
@@ -1115,6 +1116,7 @@ export default function App() {
   useEffect(() => {
     const openProfile = (firebaseUser: User | null, movedComics: string[] = []) => {
       const nextProfileId = normalizeProfileId(firebaseUser?.uid);
+      setBrowserComicProfile(nextProfileId);
       const profileSwitched = hydratedProfileIdRef.current !== nextProfileId;
       const guestMoved =
         STORE_BUILD && firebaseUser !== null && (moveGuestProfile(nextProfileId) || movedComics.length > 0);
@@ -3970,23 +3972,23 @@ export default function App() {
     } else if (!local) {
       throw new Error('Missing submission');
     }
-    if (local && details.identification) {
+    let localDetails = details;
+    if (local && (privateOnly || details.identification)) {
       const deviceEntry = customSeries.find((s) => s.series_slug === slug);
       if (deviceEntry?.manifest_url.startsWith(DEVICE_PREFIX)) {
         const saved = await editDeviceIdentification(activeProfileId, slug, details.identification);
         if (saved) {
-          details.identification = saved.identification;
-          details.cover_image_url = saved.coverImageUrl;
+          localDetails = { ...details, identification: saved.identification, cover_image_url: saved.coverImageUrl };
         }
       }
     }
     const update = (items: SeriesEntry[], device = false) => items.map((s) =>
       (s.is_community ? s.created_by_uid === activeProfileId && s.account_slug === slug : s.series_slug === slug)
         ? {
-            ...withComicDetails({ ...s, identification: undefined }, details),
-            identification: details.identification,
+            ...withComicDetails({ ...s, identification: undefined }, device ? localDetails : details),
+            identification: device ? localDetails.identification : details.identification,
             language: details.language,
-            ...(device && { cover_image_url: details.cover_image_url }),
+            ...(device && { cover_image_url: localDetails.cover_image_url }),
           }
         : s
     );
@@ -4006,8 +4008,7 @@ export default function App() {
   const handleUpdateIdentification = async (slug: string, incoming: StoredComicIdentification) => {
     const current = allSeries.find((s) => s.series_slug === slug && !s.is_community);
     if (!current) throw new Error('Missing submission');
-    const merged = mergeStoredIdentification(current.identification, { ...incoming, fingerprint: undefined, fingerprints: undefined });
-    await handleEditSeries(withIdentification(current, cleanIdentification(merged)), true);
+    await handleEditSeries(identifyExistingDuplicate(current, incoming), true);
   };
 
   const handleDeleteComic = useCallback(
@@ -5306,6 +5307,7 @@ export default function App() {
                     // Chapters of different comics can have the same ID and as many panels
                     key={chapterDataSlug}
                     chapter={chapterData}
+                    verticalReading={readingDirection === 'vertical'}
                     settings={readerSettings}
                     rememberedFit={comicFit}
                     onFitChange={setComicFitNow}

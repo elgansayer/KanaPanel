@@ -1,6 +1,7 @@
 const MAX_COVER_BYTES = 20 * 1024 * 1024;
 const MAX_PIXELS = 24 * 1024 * 1024;
 const TARGET_EDGE = 480;
+const SAVED_COVER_BYTES = 74_000;
 export const COMIC_COVER_EXT = /\.(?:jpe?g|png|webp|gif)$/i;
 
 interface CoverShape { width: number; height: number; type: string }
@@ -57,7 +58,7 @@ export async function resizeComicCover(blob: Blob): Promise<Blob | undefined> {
   if (!shape || !shape.width || !shape.height || shape.width * shape.height > MAX_PIXELS) return;
   const safeBlob = blob.slice(0, blob.size, shape.type);
   if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') {
-    return shape.type !== 'image/gif' && blob.size <= 256 * 1024 && Math.max(shape.width, shape.height) <= TARGET_EDGE
+    return shape.type !== 'image/gif' && blob.size <= SAVED_COVER_BYTES && Math.max(shape.width, shape.height) <= TARGET_EDGE
       ? safeBlob : undefined;
   }
   try {
@@ -65,13 +66,25 @@ export async function resizeComicCover(blob: Blob): Promise<Blob | undefined> {
     const bitmap = await createImageBitmap(safeBlob);
     try {
       const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-      const context = canvas.getContext('2d');
-      if (!context) return;
-      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      return await new Promise<Blob | undefined>((resolve) =>
-        canvas.toBlob((image) => resolve(image ?? undefined), 'image/webp', 0.82));
+      const encode = (type: string, quality: number) => new Promise<Blob | undefined>((resolve) =>
+        canvas.toBlob((image) => resolve(image ?? undefined), type, quality));
+      try {
+        for (const resize of [1, 0.8, 0.6]) {
+          canvas.width = Math.max(1, Math.round(bitmap.width * scale * resize));
+          canvas.height = Math.max(1, Math.round(bitmap.height * scale * resize));
+          const context = canvas.getContext('2d');
+          if (!context) return;
+          context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+          for (const quality of [0.82, 0.64, 0.46]) {
+            const image = await encode('image/webp', quality);
+            if (image && image.size <= SAVED_COVER_BYTES) return image;
+            if (image?.type !== 'image/webp') break;
+          }
+          // Older WebViews may encode the WebP request as a large lossless PNG.
+          const jpeg = await encode('image/jpeg', 0.7);
+          if (jpeg && jpeg.size <= SAVED_COVER_BYTES) return jpeg;
+        }
+      } finally { canvas.width = canvas.height = 0; }
     } finally { bitmap.close(); }
   } catch { return; }
 }

@@ -1,5 +1,6 @@
 import type { SeriesEntry } from '../types/reader';
 import type { ComicIdentificationMetadata, LibraryIdentificationEntry, StoredComicIdentification } from './identification';
+import { DEVICE_PREFIX } from '../native/devicePaths';
 import { naturalCompareFilenames } from './pdfUploadHelper';
 
 const archivePattern = /\.(epub|zip|cbz)$/i;
@@ -68,14 +69,19 @@ export function splitComicSelection(list: ArrayLike<File>): ImportSource[] {
   }
 
   const annotations = files.filter((file) => !used.has(file) && mokuroPattern.test(file.name));
+  const archives = files.filter((file) => !used.has(file) && archivePattern.test(file.name));
   for (const file of files) {
     if (used.has(file)) continue;
     if (/\.pdf$/i.test(file.name)) {
       used.add(file);
       results.push({ kind: 'pdf', name: file.name, folder: folderPath(file), files: [file] });
     } else if (archivePattern.test(file.name)) {
-      const sibling = annotations.find((other) => !used.has(other)
-        && folderPath(other) === folderPath(file) && stem(other.name) === stem(file.name));
+      const folder = folderPath(file);
+      const siblings = annotations.filter((other) => !used.has(other) && folderPath(other) === folder);
+      const matching = siblings.find((other) => stem(other.name) === stem(file.name));
+      const singlePair = siblings.length === 1 && archives.filter((other) => folderPath(other) === folder).length === 1
+        && !files.some((other) => !used.has(other) && folderPath(other) === folder && imagePattern.test(other.name));
+      const sibling = matching ?? (singlePair ? siblings[0] : undefined);
       used.add(file);
       if (sibling) used.add(sibling);
       results.push({ kind: 'archive', name: file.name, folder: folderPath(file), files: sibling ? [file, sibling] : [file] });
@@ -135,8 +141,10 @@ export async function readDroppedComics(transfer: DataTransfer): Promise<File[]>
   return result;
 }
 
-export function importLibraryEntries(library: readonly SeriesEntry[]): LibraryIdentificationEntry[] {
-  return library.map((series) => ({
+export type ImportLibraryEntry = LibraryIdentificationEntry & { canReplace?: boolean };
+
+export function importLibraryEntries(library: readonly SeriesEntry[]): ImportLibraryEntry[] {
+  return library.filter((series) => !series.is_gallery && !series.is_community && series.source_type !== 'bundled').map((series) => ({
     id: series.series_slug,
     metadata: {
       title: series.english_title,
@@ -145,6 +153,8 @@ export function importLibraryEntries(library: readonly SeriesEntry[]): LibraryId
       ...series.identification?.metadata,
     },
     fingerprint: series.identification?.fingerprint,
+    fingerprints: series.identification?.fingerprints,
+    canReplace: series.manifest_url.startsWith(DEVICE_PREFIX),
   }));
 }
 
@@ -156,7 +166,11 @@ export function editImportMetadata<K extends keyof ComicIdentificationMetadata>(
   const metadata = { ...details.metadata };
   if (value === undefined || value === '') delete metadata[field];
   else metadata[field] = value;
-  return { ...details, metadata, provenance: { ...details.provenance, [field]: { source: 'manual', confidence: 1 } } };
+  return {
+    ...details, metadata,
+    manual: [...new Set([...(details.manual ?? []), field])],
+    provenance: { ...details.provenance, [field]: { source: 'manual', confidence: 1 } },
+  };
 }
 
 /** Match completion can preserve an explicit deletion when reviewing metadata. */
@@ -182,4 +196,32 @@ export function freeImportSlug(base: string, occupied: Iterable<string>): string
 export function importChapterNumber(details: StoredComicIdentification): number {
   const chapter = Number(details.metadata.chapter?.trim());
   return Number.isFinite(chapter) && chapter > 0 && chapter <= 9999 ? chapter : 1;
+}
+
+interface DuplicateQueueItem {
+  id: number;
+  details?: StoredComicIdentification;
+  selected?: boolean;
+  state?: string;
+}
+
+/** Earlier selected imports are potential duplicates even before any of them reach the library. */
+export function duplicateReviewEntries(
+  item: DuplicateQueueItem,
+  items: readonly DuplicateQueueItem[],
+  library: readonly LibraryIdentificationEntry[],
+): LibraryIdentificationEntry[] {
+  return [
+    ...library,
+    ...items.flatMap((candidate): LibraryIdentificationEntry[] => {
+      if (candidate.id >= item.id || !candidate.details || !candidate.selected
+        || candidate.state === 'failed' || candidate.state === 'skipped') return [];
+      return [{
+        id: 'queue:' + candidate.id,
+        metadata: candidate.details.metadata,
+        fingerprint: candidate.details.fingerprint,
+        fingerprints: candidate.details.fingerprints,
+      }];
+    }),
+  ];
 }

@@ -1,8 +1,9 @@
 import { t } from '../i18n/messages';
 import { isPageImage } from '../native/comicImport';
+import { openComicZip } from './identificationZip';
 import { importPath, type ImportSource } from './importQueue';
 import {
-  readCbzComic, readEpubComic, readImageZipComic, readMokuroComic, readProcessedComic, unzipComic,
+  readCbzComic, readEpubComic, readImageZipComic, readMokuroComic, readProcessedComic,
   type ComicFileEntry, type ProcessedComic,
 } from './processedComic';
 
@@ -25,7 +26,26 @@ async function looseFiles(files: File[], options: Options): Promise<ComicFileEnt
   for (const file of files) {
     options.signal?.throwIfAborted();
     entries.push({ path: importPath(file), bytes: new Uint8Array(await file.arrayBuffer()) });
-    options.onProgress?.(entries.length, files.length);
+    if (entries.length === files.length || entries.length % 8 === 0) options.onProgress?.(entries.length, files.length);
+  }
+  return entries;
+}
+
+async function safeArchive(file: File, { signal, onProgress }: Options): Promise<ComicFileEntry[]> {
+  const entries: ComicFileEntry[] = [];
+  try {
+    const zip = await openComicZip(file, signal);
+    const comicEntries = zip.entries.filter(({ name }) => /\.(json|webp|jpe?g|png|xhtml?|opf|xml|mokuro)$/i.test(name));
+    for (const entry of comicEntries) {
+      const data = await zip.read(entry, 20 * 1024 * 1024);
+      signal?.throwIfAborted();
+      if (!data) throw new Error();
+      entries.push({ path: entry.name, bytes: data });
+      if (entries.length === comicEntries.length || entries.length % 8 === 0) onProgress?.(entries.length, comicEntries.length);
+    }
+  } catch {
+    signal?.throwIfAborted();
+    throw new Error(t('This file is not a readable .zip file.'));
   }
   return entries;
 }
@@ -42,7 +62,7 @@ export async function prepareComicImport(source: ImportSource, title: string, op
   }
   const mokuro = source.files.find((file) => /\.mokuro$/i.test(file.name));
   const entries = source.kind === 'archive'
-    ? await unzipComic(source.files[0])
+    ? await safeArchive(source.files[0], options)
     : await looseFiles(source.files, options);
   options.signal?.throwIfAborted();
   if (mokuro) return readMokuroComic(JSON.parse(await mokuro.text()), entries);

@@ -1,18 +1,18 @@
 import { asRecord } from './identificationEmbedded';
 import { comicMetadataKey, comicTitleSimilarity } from './identificationLibrary';
 import { cleanIsbn, languageFromLocalText, metadataText, ordinal, type ComicIdentificationMetadata } from './identificationModel';
-import { entityMap, isComicEntity, searchIds, wikidataDependencies, wikidataDetails } from './catalogueWikidata';
+import { entityMap, isComicEntity, searchIds, wikidataDependencies, wikidataDetails, type CatalogueRecord } from './catalogueWikidata';
 
 export type CatalogueMatchReason = 'title' | 'alternativeTitle' | 'author' | 'artist' | 'series' | 'volume'
   | 'chapter' | 'publicationYear' | 'publisher' | 'isbn' | 'language' | 'identifier';
 
-export interface CatalogueMatch extends ComicIdentificationMetadata {
+export interface CatalogueMatch extends CatalogueRecord {
   matchConfidence: number;
   matchReasons: CatalogueMatchReason[];
 }
 
 interface Provider {
-  search(title: string, signal: AbortSignal): Promise<ComicIdentificationMetadata[]>;
+  search(title: string, signal: AbortSignal): Promise<CatalogueRecord[]>;
 }
 
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
@@ -139,7 +139,7 @@ export function createWikidataProvider(fetcher: typeof fetch = fetch, interval =
 }
 
 export function rankCatalogueMatches(
-  input: ComicIdentificationMetadata, candidates: readonly ComicIdentificationMetadata[],
+  input: ComicIdentificationMetadata, candidates: readonly CatalogueRecord[],
 ): CatalogueMatch[] {
   const sort = (a: CatalogueMatch, b: CatalogueMatch) => b.matchConfidence - a.matchConfidence
     || (a.title ?? '').localeCompare(b.title ?? '');
@@ -192,12 +192,12 @@ export function rankCatalogueMatches(
 interface SearchEntry {
   controller: AbortController;
   subscribers: number;
-  promise: Promise<ComicIdentificationMetadata[]>;
+  promise: Promise<CatalogueRecord[]>;
 }
 
 export function createCatalogueSearch(providers: readonly Provider[]) {
   const inFlight = new Map<string, SearchEntry>();
-  const cache = new Map<string, { results: ComicIdentificationMetadata[]; expires: number }>();
+  const cache = new Map<string, { results: CatalogueRecord[]; expires: number }>();
   return async (details: ComicIdentificationMetadata, signal: AbortSignal): Promise<CatalogueMatch[]> => {
     signal.throwIfAborted();
     const title = metadataText(details.title || details.series, 200);
@@ -211,7 +211,7 @@ export function createCatalogueSearch(providers: readonly Provider[]) {
       const controller = new AbortController();
       const promise = (async () => {
         let completed = false;
-        const results: ComicIdentificationMetadata[] = [];
+        const results: CatalogueRecord[] = [];
         for (const provider of providers) {
           try {
             results.push(...await provider.search(title, controller.signal));

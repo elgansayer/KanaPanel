@@ -3,8 +3,10 @@ import type { SeriesEntry } from '../types/reader';
 import { cleanTags, COMIC_TAGS, tagLabel } from '../utils/comicTags';
 import { t } from '../i18n/messages';
 import { Sheet } from './Sheet';
-import { manualIdentification } from '../utils/libraryIdentification';
+import { manualIdentification, metadataFromSeries } from '../utils/libraryIdentification';
 import { savedLanguage } from '../utils/languages';
+import { ComicLanguageSelect, ComicMetadataFields } from './ComicMetadataFields';
+import type { ComicIdentificationMetadata } from '../utils/identificationModel';
 
 interface EditComicProps {
   series: SeriesEntry;
@@ -25,7 +27,7 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
   const [seriesName, setSeriesName] = useState(series.identification?.metadata.series ?? '');
   const [volume, setVolume] = useState(series.identification?.metadata.volume ?? '');
   const [chapter, setChapter] = useState(series.identification?.metadata.chapter ?? '');
-  const [edition, setEdition] = useState(series.identification?.metadata.edition ?? '');
+  const [extraDetails, setExtraDetails] = useState<ComicIdentificationMetadata>({});
   const [language, setLanguage] = useState(series.identification?.metadata.language ?? series.language ?? '');
   const [direction, setDirection] = useState<'' | 'ltr' | 'rtl' | 'vertical'>(series.identification?.metadata.direction ?? '');
   const [tags, setTags] = useState(() => cleanTags(series.tags));
@@ -52,8 +54,9 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
         tag_suggestions: [],
         language: savedLanguage(language) ?? series.language,
         identification: manualIdentification(series, {
+          ...extraDetails,
           title: title.trim(), author: author.trim(), description: description.trim(), publisher: publisher.trim(),
-          series: seriesName.trim(), volume: volume.trim(), chapter: chapter.trim(), edition: edition.trim(),
+          series: seriesName.trim(), volume: volume.trim(), chapter: chapter.trim(),
           language: savedLanguage(language), direction: direction || undefined,
         }),
       });
@@ -133,13 +136,11 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
               </label>
             </div>
             <label className="block">
-              {t('Edition')}
-              <input className={input} maxLength={100} value={edition} onChange={(e) => setEdition(e.target.value)} dir="auto" />
+              {t('Language')}
+              <ComicLanguageSelect value={language === 'und' ? '' : language} onChange={setLanguage} />
             </label>
-            <label className="block">
-              {t('Language code')}
-              <input className={input} maxLength={12} spellCheck={false} value={language} onChange={(e) => setLanguage(e.target.value)} dir="ltr" />
-            </label>
+            <ComicMetadataFields metadata={{ ...metadataFromSeries(series), ...extraDetails }}
+              onEdit={(field, value) => setExtraDetails((draft) => ({ ...draft, [field]: value }))} />
             <label className="block">
               {t('Reading direction')}
               <select className={input} value={direction} onChange={(e) => setDirection(e.target.value as typeof direction)}>

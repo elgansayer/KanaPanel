@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { ImagePlus, Link, LogIn } from 'lucide-react';
 import { tonariEpisode } from '../utils/gigaviewer';
@@ -18,7 +18,7 @@ import { conversionId, forgetUnsavedConversion, keepUnsavedConversion, loadUnsav
 import { plural, t } from '../i18n/messages';
 import { FolderImport, ImportPreview, ImportQueueList, pendingDuplicate, useImportDrop } from '../components/ImportReview';
 import { type ImportItem, useImportQueue } from '../components/useImportQueue';
-import { COMIC_FILE_ACCEPT, importLibraryEntries } from '../utils/importQueue';
+import { COMIC_FILE_ACCEPT, duplicateReviewEntries, importLibraryEntries } from '../utils/importQueue';
 import type { StoredComicIdentification } from '../utils/identification';
 import { importCoverPage, isUnprocessedImport } from '../utils/prepareComicImport';
 import { applyDuplicateChoice, saveDeviceImport } from './saveComicImport';
@@ -51,7 +51,8 @@ export function AddComicModal({
   onSaved, onUpdateIdentification, onClose,
 }: AddComicModalProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const queue = useImportQueue();
+  const libraryEntries = useMemo(() => importLibraryEntries(library), [library]);
+  const queue = useImportQueue(libraryEntries);
   const [link, setLink] = useState('');
   const [remaining, setRemaining] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -61,10 +62,10 @@ export function AddComicModal({
   const [aiConsent, setAiConsent] = useState<number | null>(null);
   const hasOwnKey = useOwnKey('gemini') !== '';
   const active = queue.items.find((item) => item.id === queue.activeId);
+  const reviewEntries = active ? duplicateReviewEntries(active, queue.items, libraryEntries) : libraryEntries;
   const occupied = useRef(library);
   occupied.current = library;
   const justSaved = useRef<SeriesEntry[]>([]);
-  const libraryEntries = importLibraryEntries(library);
   const committing = busy || queue.saving;
   const identifying = queue.items.some((item) => item.state === 'queued' || item.state === 'identifying');
   const noneLeft = remaining === 0 && !hasOwnKey && loadUnsavedConversions(profileId).length === 0;
@@ -208,8 +209,18 @@ export function AddComicModal({
       const currentLibrary = [...occupied.current, ...justSaved.current.filter((comic) =>
         !occupied.current.some((entry) => entry.series_slug === comic.series_slug))];
       signal.throwIfAborted();
-      if (await applyDuplicateChoice(item, currentLibrary, onUpdateIdentification)) {
-        if (open) onClose();
+      const duplicate = await applyDuplicateChoice(item, currentLibrary, {
+        profileId, update: onUpdateIdentification, signal, onProgress: progress,
+      });
+      if (duplicate.handled) {
+        if (duplicate.replacement) {
+          const { saved, undo } = duplicate.replacement;
+          await onSaved(saved, false, false);
+          queue.patch(item.id, { undo: async () => onSaved(await undo(), false, false) });
+        } else {
+          queue.patch(item.id, { resultNote: t('Updated metadata') });
+          if (open) onClose();
+        }
         return;
       }
       if (item.ai && (!isSignedIn || noneLeft)) throw new Error(t('You have no AI conversions left. You can still add page images without AI.'));
@@ -236,9 +247,9 @@ export function AddComicModal({
     }
   }
 
-  const mayUseAi = Boolean(active && isUnprocessedImport(active));
+  const mayUseAi = Boolean(active && isUnprocessedImport(active) && active.duplicate?.kind !== 'replace' && active.duplicate?.kind !== 'metadata');
   const maySubmit = Boolean(active?.state === 'ready' && !queue.paused && !identifying && !committing &&
-    active.details?.metadata.title?.trim() && !pendingDuplicate(active, libraryEntries) &&
+    active.details?.metadata.title?.trim() && !pendingDuplicate(active, reviewEntries) &&
     (!active.ai || !noneLeft && isSignedIn && aiConsent === active.id));
 
   return <Sheet bar form label={t('Add a comic')} testId="add-comic" busy={committing} onClose={onClose}>
@@ -287,7 +298,7 @@ export function AddComicModal({
         {active && active.chapterCount !== undefined && active.state === 'ready' && <p role="status">
           {plural(active.chapterCount, '{count} chapter found', '{count} chapters found')}
         </p>}
-        {active && <ImportPreview key={active.id} item={active} library={libraryEntries} disabled={committing}
+        {active && <ImportPreview key={active.id} item={active} library={reviewEntries} disabled={committing}
           onChange={(change) => queue.patch(active.id, change)} onSkip={() => queue.skip(active.id)}
           onPrepareCover={(page) => importCoverPage(active, page)} />}
         {active?.state === 'ready' && mayUseAi && <fieldset disabled={committing} className="space-y-2">

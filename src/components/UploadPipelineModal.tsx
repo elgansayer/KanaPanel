@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Globe, LogIn, Terminal, Upload } from 'lucide-react';
 import type {
   ChapterData, CloudQuotaStatus, CreditPackInfo, MonthlyPlanInfo, SeriesEntry, SeriesManifest,
@@ -18,7 +18,7 @@ import { msg, plural, t } from '../i18n/messages';
 import { downloadComic } from '../native/downloadComic';
 import { FolderImport, ImportPreview, ImportQueueList, pendingDuplicate, useImportDrop } from './ImportReview';
 import { useImportQueue, type ImportItem } from './useImportQueue';
-import { COMIC_FILE_ACCEPT, freeImportSlug, importChapterNumber, importLibraryEntries } from '../utils/importQueue';
+import { COMIC_FILE_ACCEPT, freeImportSlug, importChapterNumber, duplicateReviewEntries, importLibraryEntries } from '../utils/importQueue';
 import { importCoverPage, importPageFiles, isUnprocessedImport, prepareComicImport } from '../utils/prepareComicImport';
 import { applyDuplicateChoice, importBaseSlug, renumberImportedComic, requireImportDetails, saveDeviceImport } from '../native/saveComicImport';
 import type { StoredComicIdentification } from '../utils/identification';
@@ -88,7 +88,8 @@ export function UploadPipelineModal({
   onSignIn, onOpenPipelineGuide, onUploadComplete, onDeviceSaved, onUpdateIdentification, onClose,
 }: UploadPipelineModalProps) {
   const autoInputRef = useRef<HTMLInputElement>(null);
-  const queue = useImportQueue();
+  const libraryEntries = useMemo(() => importLibraryEntries(library), [library]);
+  const queue = useImportQueue(libraryEntries);
   const [quota, setQuota] = useState<CloudQuotaStatus | null>(null);
   const [packs, setPacks] = useState<CreditPackInfo[]>(DEFAULT_CREDIT_PACKS);
   const [stripeEnabled, setStripeEnabled] = useState(false);
@@ -112,10 +113,10 @@ export function UploadPipelineModal({
   const visibleLibrary = useRef(library);
   visibleLibrary.current = library;
   const active = queue.items.find((item) => item.id === queue.activeId);
+  const reviewEntries = active ? duplicateReviewEntries(active, queue.items, libraryEntries) : libraryEntries;
   const uploading = fetchingFile || queue.saving;
   const identifying = queue.items.some((item) => item.state === 'queued' || item.state === 'identifying');
   const cloudCreditsExhausted = !ownKey && quota !== null && !quota.isUnlimitedAdmin && quota.totalRemaining <= 0;
-  const libraryEntries = importLibraryEntries(library);
   const drop = useImportDrop((files) => {
     setError(null);
     queue.add(files);
@@ -293,8 +294,18 @@ export function UploadPipelineModal({
       const currentLibrary = [...visibleLibrary.current, ...recent.current.filter((comic) =>
         !visibleLibrary.current.some((entry) => entry.series_slug === comic.series_slug))];
       signal.throwIfAborted();
-      if (await applyDuplicateChoice(item, currentLibrary, onUpdateIdentification)) {
-        if (open) onClose();
+      const duplicate = await applyDuplicateChoice(item, currentLibrary, {
+        profileId, update: onUpdateIdentification, signal, onProgress: itemProgress,
+      });
+      if (duplicate.handled) {
+        if (duplicate.replacement) {
+          const { saved, undo } = duplicate.replacement;
+          await onDeviceSaved(saved, false, false);
+          queue.patch(item.id, { undo: async () => onDeviceSaved(await undo(), false, false) });
+        } else {
+          queue.patch(item.id, { resultNote: t('Updated metadata') });
+          if (open) onClose();
+        }
         return;
       }
       const account = isSignedIn && online && (saveToAccount || shareToCommunity || item.ai);
@@ -325,9 +336,9 @@ export function UploadPipelineModal({
     });
   }
 
-  const canUseAi = Boolean(active && isUnprocessedImport(active));
+  const canUseAi = Boolean(active && isUnprocessedImport(active) && active.duplicate?.kind !== 'replace' && active.duplicate?.kind !== 'metadata');
   const maySubmit = Boolean(active?.state === 'ready' && !queue.paused && !identifying && !uploading &&
-    active.details?.metadata.title?.trim() && !pendingDuplicate(active, libraryEntries) &&
+    active.details?.metadata.title?.trim() && !pendingDuplicate(active, reviewEntries) &&
     (!active.ai || isSignedIn && online && (!cloudCreditsExhausted || uploadedAwaitingPublish.current.has(active.id)) && aiConsent === active.id));
 
   return (
@@ -366,7 +377,7 @@ export function UploadPipelineModal({
         {active && active.chapterCount !== undefined && active.state === 'ready' && <p role="status">
           {plural(active.chapterCount, '{count} chapter found', '{count} chapters found')}
         </p>}
-        {active && <ImportPreview key={active.id} item={active} library={libraryEntries} disabled={uploading}
+        {active && <ImportPreview key={active.id} item={active} library={reviewEntries} disabled={uploading}
           onChange={(change) => queue.patch(active.id, change)} onSkip={() => queue.skip(active.id)}
           onPrepareCover={(page) => importCoverPage(active, page)} />}
         {active?.state === 'ready' && canUseAi && <fieldset disabled={uploading} className="space-y-2">
