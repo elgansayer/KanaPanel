@@ -4843,6 +4843,11 @@ export default function App() {
     .filter(({ series }) => series.series_slug === activeSeries?.series_slug)
     .map(({ summary }) => summary.chapter_id)), [offlineDownloads, activeSeries?.series_slug]);
   const offlineImages = useOfflineImages(activeProfileId, chapterDataSlug, chapterData?.chapter_id ?? '', offlineDownloads);
+  const canSaveWholeComic = !cloudChaptersHasMore &&
+    allChapterSummaries.length > 1 &&
+    allChapterSummaries.length >= (activeSeries?.chapter_count ?? 0);
+  const comicSaved = canSaveWholeComic &&
+    allChapterSummaries.every(({ chapter_id }) => savedChapters.has(chapter_id));
 
   const toggleDownload = async (wholeComic: boolean, remove: boolean) => {
     if (!activeSeries || !chapterData || offlineOperation.current) return;
@@ -5277,8 +5282,8 @@ export default function App() {
                   !(STORE_BUILD && isInApp(activeSeries.manifest_url)) && (
                     <OfflineDownloadControls
                       chapterSaved={savedChapters.has(chapterData.chapter_id)}
-                      comicSaved={allChapterSummaries.every(({ chapter_id }) => savedChapters.has(chapter_id))}
-                      chapterCount={cloudChaptersHasMore ? 1 : allChapterSummaries.length}
+                      comicSaved={comicSaved}
+                      chapterCount={canSaveWholeComic ? allChapterSummaries.length : 1}
                       online={isOnline}
                       progress={offlineProgress}
                       error={offlineError}
