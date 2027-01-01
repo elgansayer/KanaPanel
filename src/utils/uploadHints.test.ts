@@ -1,7 +1,8 @@
 import test from 'node:test';
+import type { SeriesEntry } from '../types/reader.ts';
 import assert from 'node:assert/strict';
-import { uploadHints, comicTags, cleanTags, languageTag, tagLabel, uploadLanguageTags, autoUploadTags } from './comicTags.ts';
-import { backgroundUploadHints } from './uploadTagging.ts';
+import { uploadHints, comicTags, cleanTags, languageTag, tagLabel, uploadLanguageTags, autoUploadTags, customTag, inferTags, mergeAutoTags } from './comicTags.ts';
+import { backgroundUploadTagging, type UploadTagRequest } from './uploadTagging.ts';
 
 test('derive topics from titles or repeated lines, and prefer explicit fixes', () => {
   const hints = uploadHints('School', [{ dialogues: [{ original_jp: '猫です' }, { original_jp: 'ねこ' }] }]);
@@ -28,64 +29,147 @@ test('language tags accept canonical languages, display their names, and ignore 
   assert.deepEqual(autoUploadTags([], ['food'], 'und'), ['food']);
 });
 
-test('background tagging defers work and sends only imported dialogue to the worker', async (t) => {
-  type TagRequest = { title: string; dialogues: { original_jp?: string; lang?: string }[] };
+test('custom tags normalize reader labels and reject empty or unsafe values', () => {
+  assert.equal(customTag('  Café & Cats! '), 'custom:café-cats');
+  assert.equal(customTag('   '), undefined);
+  assert.deepEqual(cleanTags(['custom:café-cats', 'custom:', 'custom:a'.repeat(60)]), ['custom:café-cats']);
+  assert.equal(tagLabel('custom:café-cats'), 'café cats');
+});
+
+test('automatic tags respect dismissals without removing saved reader choices', () => {
+  assert.deepEqual(mergeAutoTags(['cats'], ['school', 'food'], ['school']), ['cats', 'food']);
+  assert.deepEqual(mergeAutoTags(['school'], ['school'], ['school']), ['school']);
+});
+
+test('inference applies repeated or direct signals and keeps weaker signals as suggestions', () => {
+  const series = { english_title: 'School manga', series_slug: 'school', language: 'und' } as SeriesEntry;
+  const chapter = (tag_suggestions: string[]) => ({
+    chapter_id: '1', chapter_number: 1, title: 'First', panels: [], tag_suggestions,
+  });
+  const inferred = inferTags(series, [chapter(['family']), chapter(['family', 'romance'])]);
+  assert.ok(inferred.applied.includes('school'));
+  assert.ok(inferred.applied.includes('manga'));
+  assert.ok(inferred.applied.includes('family'));
+  assert.ok(inferred.suggestions.includes('romance'));
+});
+
+test('inference keeps every evidenced language, including Thai and Arabic', () => {
+  const series = { english_title: 'Visit', series_slug: 'visit', language: 'und' } as SeriesEntry;
+  const chapter = {
+    chapter_id: '1', chapter_number: 1, title: 'Visit', panels: [{ panel_id: 'a', image_url: '', dialogues: [
+      { speaker_id: 'A', lang: 'th', original_jp: 'สวัสดี', spaced_kana: 'สวัสดี' },
+      { speaker_id: 'B', lang: 'ar', original_jp: 'مرحبا', spaced_kana: 'مرحبا' },
+      { speaker_id: 'C', lang: 'und', original_jp: '', spaced_kana: '' },
+    ] }],
+  };
+  const inferred = inferTags(series, [chapter]);
+  assert.ok(inferred.applied.includes('language:th'));
+  assert.ok(inferred.applied.includes('language:ar'));
+  assert.ok(inferred.suggestions.includes('multilingual'));
+});
+
+test('high AI confidence is applied while weaker model guesses remain suggestions', () => {
+  const series = { english_title: 'A story', series_slug: 'story', language: 'und' } as SeriesEntry;
+  const chapter = {
+    chapter_id: '1', chapter_number: 1, title: 'Story', panels: [],
+    tag_suggestions: ['romance', 'horror'], tag_confidence: { romance: 0.91, horror: 0.62 },
+  };
+  const inferred = inferTags(series, [chapter]);
+  assert.ok(inferred.applied.includes('romance'));
+  assert.ok(!inferred.suggestions.includes('romance'));
+  assert.ok(inferred.suggestions.includes('horror'));
+});
+
+test('short Thai conversation lines can receive cautious learning suggestions', () => {
+  const series = { english_title: 'Conversation', series_slug: 'conversation', language: 'th' } as SeriesEntry;
+  const chapter = {
+    chapter_id: '1', chapter_number: 1, title: 'Conversation', tag_suggestions: [], panels: [{ panel_id: 'a', image_url: '', dialogues: [
+      ...Array.from({ length: 4 }, (_, index) => ({ speaker_id: `P${index}`, lang: 'th', original_jp: 'สวัสดีค่ะ วันนี้ไปตลาดไหม', spaced_kana: 'สวัสดีค่ะ วันนี้ไปตลาดไหม' })),
+    ] }],
+  };
+  const inferred = inferTags(series, [chapter]);
+  assert.ok(inferred.suggestions.includes('beginner'));
+  assert.ok(inferred.suggestions.includes('short-conversation'));
+});
+
+test('conflicting level or density evidence stays unclassified', () => {
+  const series = { english_title: 'Story', series_slug: 'story', language: 'und' } as SeriesEntry;
+  const chapter = {
+    chapter_id: '1', chapter_number: 1, title: 'Story', panels: [],
+    tag_suggestions: ['beginner', 'advanced'], tag_confidence: { beginner: 0.9, advanced: 0.9 },
+  };
+  const inferred = inferTags(series, [chapter]);
+  assert.ok(!inferred.applied.includes('beginner'));
+  assert.ok(!inferred.applied.includes('advanced'));
+  assert.ok(inferred.suggestions.includes('beginner'));
+  assert.ok(inferred.suggestions.includes('advanced'));
+});
+
+test('background upload tagging runs in a worker and sends only comic text metadata', async (t) => {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'Worker');
-  let request: TagRequest | undefined;
+  let request: UploadTagRequest | undefined;
   let terminated = false;
-  class TagWorker {
-    onmessage?: (event: { data: ReturnType<typeof uploadHints> }) => void;
-    postMessage(message: TagRequest) {
+  class FakeWorker {
+    onmessage?: (event: { data: unknown }) => void;
+    onerror?: () => void;
+    onmessageerror?: () => void;
+    postMessage(message: UploadTagRequest) {
       request = message;
-      queueMicrotask(() => this.onmessage?.({ data: uploadHints(message.title, [message]) }));
+      queueMicrotask(() => this.onmessage?.({ data: {
+        hints: { language: 'th', tags: [] },
+        inferred: { applied: ['language:th'], suggestions: ['food'] },
+      } }));
     }
     terminate() { terminated = true; }
   }
-
-  Object.defineProperty(globalThis, 'Worker', { configurable: true, value: TagWorker });
+  Object.defineProperty(globalThis, 'Worker', { configurable: true, value: FakeWorker });
   t.after(() => {
     if (descriptor) Object.defineProperty(globalThis, 'Worker', descriptor);
     else Reflect.deleteProperty(globalThis, 'Worker');
   });
-
-  const chapters = [
-    { panels: [{ image_url: 'page1.webp', dialogues: [{ original_jp: 'receta', lang: 'es', tokens: ['receta'] }] }] },
-    { panels: [{ image_url: 'page2.webp', dialogues: [{ original_jp: 'receta', lang: 'es' }] }, { dialogues: [] }] },
-  ];
-  const tags = backgroundUploadHints('A day out', chapters);
-  assert.equal(request, undefined);
-  assert.deepEqual(await tags, { language: 'es', tags: ['food'] });
-  assert.deepEqual(request, { title: 'A day out', dialogues: [
-    { original_jp: 'receta', lang: 'es' }, { original_jp: 'receta', lang: 'es' },
-  ] });
+  const series = { english_title: 'Comic', language: 'und' } as SeriesEntry;
+  const dialogueLines = Array.from({ length: 6_010 }, (_, index) => ({
+    speaker_id: `Reader ${index}`, original_jp: index === 0 ? `อาหาร${'x'.repeat(96)}` : 'x'.repeat(100),
+    spaced_kana: '', lang: 'th', tokens: [{ surface: 'secret', kana: 'secret' }],
+  }));
+  const chapters = [{
+    chapter_id: '1', chapter_number: 1, title: 'One', panels: [{
+      panel_id: 'p', image_url: 'large-page-image', dialogues: dialogueLines,
+    }],
+  }];
+  const pending = backgroundUploadTagging(series, chapters);
+  assert.ok(request);
+  const result = await pending;
+  assert.deepEqual(result.inferred.applied, ['language:th']);
+  assert.equal(request?.chapters[0].panels[0].image_url, '');
+  assert.equal(request?.chapters[0].panels[0].dialogues[0].original_jp?.startsWith('อาหาร'), true);
+  assert.equal(request?.chapters[0].panels[0].dialogues.length, 6_000);
+  assert.equal(request?.chapters[0].panels.reduce((total, panel) => total + panel.dialogues.reduce((sum, line) => sum + (line.original_jp?.length ?? 0), 0), 0), 500_000);
+  assert.equal(JSON.stringify(request).includes('large-page-image'), false);
+  assert.equal(JSON.stringify(request).includes('Reader name'), false);
+  assert.equal(JSON.stringify(request).includes('secret'), false);
   assert.equal(terminated, true);
 });
 
-test('background tagging handles an imported comic without dialogue', async () => {
-  assert.deepEqual(await backgroundUploadHints('School', [{ panels: [{ dialogues: [] }] }]), {
-    language: undefined,
-    tags: ['school'],
-  });
-});
-
-test('a stalled tagging worker falls back without holding up the save indefinitely', async (t) => {
+test('background worker failures fall back to inference and terminate the worker', async (t) => {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'Worker');
   let terminated = false;
-  class StalledWorker {
-    postMessage() {}
+  class BrokenWorker {
+    onmessage?: (event: { data: unknown }) => void;
+    onerror?: () => void;
+    onmessageerror?: () => void;
+    postMessage() { queueMicrotask(() => this.onerror?.()); }
     terminate() { terminated = true; }
   }
-  Object.defineProperty(globalThis, 'Worker', { configurable: true, value: StalledWorker });
+  Object.defineProperty(globalThis, 'Worker', { configurable: true, value: BrokenWorker });
   t.after(() => {
     if (descriptor) Object.defineProperty(globalThis, 'Worker', descriptor);
     else Reflect.deleteProperty(globalThis, 'Worker');
   });
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-
-  const tags = backgroundUploadHints('School', [{ panels: [{ dialogues: [{ original_jp: 'hola', lang: 'es' }] }] }]);
-  t.mock.timers.tick(1);
-  assert.equal(terminated, false);
-  t.mock.timers.tick(5_000);
-  assert.deepEqual(await tags, { language: undefined, tags: ['school'] });
+  const result = await backgroundUploadTagging(
+    { english_title: 'School', language: 'und' } as SeriesEntry,
+    [{ chapter_id: '1', chapter_number: 1, title: 'One', panels: [] }],
+  );
+  assert.ok(result.inferred.applied.includes('school'));
   assert.equal(terminated, true);
 });

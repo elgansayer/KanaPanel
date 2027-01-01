@@ -1,8 +1,9 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { SlidersHorizontal, Library, Plus, Search, Tag, X } from 'lucide-react';
 import type { SeriesEntry } from '../types/reader';
 import { comicLanguages, findComics, seriesLanguage } from '../utils/gallery';
 import { COMIC_LANGUAGE_STORAGE_KEY, readScopedStorage, writeScopedStorage } from '../utils/profileStorage';
+import { makeSmartCollection, readSmartCollections, writeSmartCollections, type SmartCollection } from '../utils/smartCollections';
 import { COMIC_TAGS, collectionKey, collectionName, comicTags, filterByTopics, tagLabel } from '../utils/comicTags';
 import { menuLanguageName } from '../i18n/languageNames';
 import { plural, t } from '../i18n/messages';
@@ -42,7 +43,58 @@ export function useComicFilter(
     }
   };
   const [tags, setTags] = useState<string[]>([]);
+  const [smartCollections, setSmartCollections] = useState<SmartCollection[]>([]);
+  const [smartCollectionsProfile, setSmartCollectionsProfile] = useState('');
+  const profileSmartCollections = smartCollectionsProfile === profileId ? smartCollections : [];
+  const [smartCollectionId, setSmartCollectionId] = useState('');
   const [selectedCollection, setCollection] = useState('');
+  const previousProfile = useRef(profileId);
+  const updateTags = (next: string[]) => { setTags(next); setSmartCollectionId(''); };
+  const updateLanguages = (next: string[]) => { setLanguages(next); setSmartCollectionId(''); };
+  const updateWords = (next: string) => { setWords(next); setSmartCollectionId(''); };
+  const updateCollection = (next: string) => { setCollection(next); setSmartCollectionId(''); };
+  useEffect(() => {
+    setSmartCollections(readSmartCollections(window.localStorage, profileId));
+    setSmartCollectionsProfile(profileId);
+    if (previousProfile.current === profileId) return;
+    previousProfile.current = profileId;
+    setSmartCollectionId('');
+    setTags([]);
+    setCollection('');
+    const stored = readScopedStorage(window.localStorage, COMIC_LANGUAGE_STORAGE_KEY, profileId);
+    let saved: string[] | null = null;
+    if (stored) {
+      if (!stored.startsWith('[')) saved = [stored];
+      else {
+        try {
+          const parsed: unknown = JSON.parse(stored);
+          saved = Array.isArray(parsed) ? parsed.filter((code): code is string => typeof code === 'string' && Boolean(code)) : null;
+        } catch { saved = null; }
+      }
+    }
+    setPreference(saved);
+    setShowAll(!saved?.length);
+  }, [profileId]);
+  const saveSmartCollection = (name: string) => {
+    const item = makeSmartCollection(name, tags, languages);
+    if (!item) return;
+    const next = [...profileSmartCollections, item];
+    setSmartCollections(next);
+    writeSmartCollections(window.localStorage, profileId, next);
+    setSmartCollectionId(item.id);
+  };
+  const selectSmartCollection = (id: string) => {
+    setSmartCollectionId(id);
+    const item = profileSmartCollections.find((entry) => entry.id === id);
+    if (item) { setTags(item.tags); setLanguages(item.languages); setCollection(''); }
+    else { setTags([]); setLanguages([]); }
+  };
+  const deleteSmartCollection = (id: string) => {
+    const next = profileSmartCollections.filter((item) => item.id !== id);
+    setSmartCollections(next);
+    writeSmartCollections(window.localStorage, profileId, next);
+    if (smartCollectionId === id) selectSmartCollection('');
+  };
   const collections = new Map<string, string>();
   for (const comic of series) {
     const key = collectionKey(comic, profileId);
@@ -58,17 +110,18 @@ export function useComicFilter(
   );
   const remaining = new Set(found.flatMap(comicTags));
   const availableTags = [
+    ...[...remaining].filter((tag) => !COMIC_TAGS.includes(tag as typeof COMIC_TAGS[number]) && !tags.includes(tag)),
     ...COMIC_TAGS.filter((tag) => remaining.has(tag) && !tags.includes(tag)),
-    ...[...remaining].filter((tag) => tag.startsWith('language:') && !tags.includes(tag)),
   ];
   const available = useMemo(
     () => comicLanguages(series, defaultLanguage).filter((code) => !languages.includes(code)),
     [series, defaultLanguage, languages],
   );
   return {
-    words, setWords, languages, setLanguages, available, found,
-    tags, setTags, availableTags, collection, setCollection, collections,
-    active: Boolean(words.trim() || tags.length || collection),
+    words, setWords: updateWords, languages, setLanguages: updateLanguages, available, found,
+    tags, setTags: updateTags, availableTags, collection, setCollection: updateCollection, collections,
+    smartCollections: profileSmartCollections, smartCollectionId, saveSmartCollection, selectSmartCollection, deleteSmartCollection,
+    active: Boolean(words.trim() || tags.length || collection || smartCollectionId),
   };
 }
 
@@ -77,6 +130,7 @@ export const ComicFilter: React.FC<{ filter: ReturnType<typeof useComicFilter> }
   const tagPicker = useRef<HTMLSelectElement>(null);
   const collectionPicker = useRef<HTMLSelectElement>(null);
   const [expanded, setExpanded] = useState(false);
+  const [smartCollectionName, setSmartCollectionName] = useState('');
   const id = React.useId();
   const count = filter.languages.length + filter.tags.length + Number(Boolean(filter.collection));
   const filtered = filter.languages.length > 0 || filter.active;
@@ -121,6 +175,20 @@ export const ComicFilter: React.FC<{ filter: ReturnType<typeof useComicFilter> }
       </p>}
       <div id={id} className={expanded ? 'block' : 'hidden sm:block'}>
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 min-w-0 max-w-full">
+        {filter.smartCollections.length > 0 && <select aria-label={t('Saved smart collections')} data-testid="smart-collection-picker" className="button min-w-0 max-w-full" value={filter.smartCollectionId} onChange={(event) => filter.selectSmartCollection(event.currentTarget.value)}>
+          <option value="">{t('Saved smart collections')}</option>
+          {filter.smartCollections.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>}
+        {filter.smartCollectionId && <button type="button" className="button" aria-label={t('Delete smart collection {name}', { name: filter.smartCollections.find((item) => item.id === filter.smartCollectionId)?.name ?? '' })} onClick={() => filter.deleteSmartCollection(filter.smartCollectionId)}>
+          {t('Delete smart collection')}
+        </button>}
+        {(filter.tags.length > 0 || filter.languages.length > 0) && <>
+          <input type="text" maxLength={60} aria-label={t('Name this smart collection')} placeholder={t('Name this smart collection')} value={smartCollectionName} onChange={(event) => setSmartCollectionName(event.currentTarget.value)} className="button min-w-0 max-w-full" />
+          <button type="button" className="button" data-testid="save-smart-collection" disabled={!smartCollectionName.trim()} onClick={() => {
+            filter.saveSmartCollection(smartCollectionName);
+            setSmartCollectionName('');
+          }}>{t('Save smart collection')}</button>
+        </>}
         <div role="group" aria-label={t('Language')} data-testid="comic-language" className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
           {filter.languages.map((code) => {
             const name = menuLanguageName(code);

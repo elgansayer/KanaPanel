@@ -1,4 +1,5 @@
 import type { ChapterData, DialogueEntry, NormalizedBox2D, PanelData } from '../types/reader';
+import type { Size } from './panelFit';
 
 export interface PixelRect {
   left: number;
@@ -456,27 +457,52 @@ export function assignDialoguesToDetectedPanels(
   return buckets;
 }
 
-/**
- * Converts a panel's dialogues into percentage CSS overlay boxes for interactive bubble tapping.
- * Enforces readable, tappable bounds and generates clean fallback anchor coordinates when `bbox` is absent.
- */
-export function resolveBubbleHotspots(dialogues: DialogueEntry[]): ResolvedBubbleHotspot[] {
-  const total = dialogues.length;
-  return dialogues.map((dialogue, idx) => {
-    const box = normalizeBox2d(dialogue.bbox, 10);
-    if (box) {
-      const rawTop = box[0] / 10;
-      const rawLeft = box[1] / 10;
-      const rawHeight = (box[2] - box[0]) / 10;
-      const rawWidth = (box[3] - box[1]) / 10;
+/** Gives automatic text boxes room for clipped strokes and characters without crowding adjacent bubbles. */
+function padBubbleBox(box: NormalizedBox2D, index: number, boxes: Array<NormalizedBox2D | null>, image: Size): NormalizedBox2D {
+  const width = ((box[3] - box[1]) * image.width) / 1000;
+  const height = ((box[2] - box[0]) * image.height) / 1000;
+  const margin = Math.min(width, height) * 0.32;
+  // Allow more room along a long line or column and a little room across it.
+  const padX = (Math.min(margin, width * 0.1) * 1000) / image.width;
+  const padY = (Math.min(margin, height * 0.1) * 1000) / image.height;
+  const padded: NormalizedBox2D = [
+    Math.max(0, box[0] - padY),
+    Math.max(0, box[1] - padX),
+    Math.min(1000, box[2] + padY),
+    Math.min(1000, box[3] + padX),
+  ];
 
-      // Guarantee generous touch target visually (at least 9% width x 9% height)
-      const widthPct = Math.min(96, Math.max(9, rawWidth));
-      const heightPct = Math.min(96, Math.max(9, rawHeight));
-      const centerXPct = Math.min(96, Math.max(4, rawLeft + rawWidth / 2));
-      const centerYPct = Math.min(96, Math.max(4, rawTop + rawHeight / 2));
-      const leftPct = Math.min(100 - widthPct, Math.max(0, centerXPct - widthPct / 2));
-      const topPct = Math.min(100 - heightPct, Math.max(0, centerYPct - heightPct / 2));
+  for (const [otherIndex, other] of boxes.entries()) {
+    if (!other || otherIndex === index) continue;
+    const xGap = Math.max(other[1] - box[3], box[1] - other[3]);
+    const yGap = Math.max(other[0] - box[2], box[0] - other[2]);
+    if (xGap < 0 && yGap < 0) continue;
+    // Split the gap on the axis that best separates the boxes, including diagonal neighbors.
+    if (xGap * image.width >= yGap * image.height) {
+      if (box[3] <= other[1]) padded[3] = Math.min(padded[3], box[3] + xGap / 2);
+      else padded[1] = Math.max(padded[1], box[1] - xGap / 2);
+    } else {
+      if (box[2] <= other[0]) padded[2] = Math.min(padded[2], box[2] + yGap / 2);
+      else padded[0] = Math.max(padded[0], box[0] - yGap / 2);
+    }
+  }
+  return padded;
+}
+
+/** Converts dialogue boxes into percentages of the image, with fallback anchors for unboxed lines. */
+export function resolveBubbleHotspots(dialogues: DialogueEntry[], image?: Size): ResolvedBubbleHotspot[] {
+  const total = dialogues.length;
+  const boxes = dialogues.map((dialogue) => normalizeBox2d(dialogue.bbox, 10));
+  return dialogues.map((dialogue, idx) => {
+    const sourceBox = boxes[idx];
+    if (sourceBox) {
+      const box = image && image.width > 0 && image.height > 0 && !dialogue.reader_edited && !dialogue.reader_added
+        ? padBubbleBox(sourceBox, idx, boxes, image)
+        : sourceBox;
+      const topPct = box[0] / 10;
+      const leftPct = box[1] / 10;
+      const widthPct = (box[3] - box[1]) / 10;
+      const heightPct = (box[2] - box[0]) / 10;
 
       return {
         dialogueIndex: idx,
@@ -486,8 +512,8 @@ export function resolveBubbleHotspots(dialogues: DialogueEntry[]): ResolvedBubbl
         leftPct,
         widthPct,
         heightPct,
-        centerXPct,
-        centerYPct,
+        centerXPct: leftPct + widthPct / 2,
+        centerYPct: topPct + heightPct / 2,
       };
     }
 
