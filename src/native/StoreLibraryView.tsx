@@ -155,7 +155,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
                     <bdi>{series.series_title}</bdi>
                   </span>
                 )}
-                <span className="block text-sm mt-1" style={{ color: 'var(--reader-text-muted)' }}>
+                <span className="mt-1 block text-sm wrap-anywhere" style={{ color: 'var(--reader-text-muted)' }}>
                   {[
                     language && languageLabel(language),
                     series.original_author,

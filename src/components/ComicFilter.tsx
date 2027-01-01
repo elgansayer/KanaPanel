@@ -192,7 +192,7 @@ export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters, 
             </Button>
           )}
         </div>
-        <Button type="button" className={`gap-1 px-2 ${collapseOnDesktop ? '' : 'sm:hidden!'}`} data-testid="comic-filter-toggle" aria-expanded={expanded}
+        <Button type="button" className={`min-w-[48px] gap-1 px-2 ${collapseOnDesktop ? '' : 'sm:hidden!'}`} data-testid="comic-filter-toggle" aria-expanded={expanded}
           aria-controls={id} onPress={() => setExpanded(!expanded)}>
           <SlidersHorizontal aria-hidden="true" />
           <span className="sr-only">{t('Find comics')} </span>{count > 0 && <bdi>{count}</bdi>}

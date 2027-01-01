@@ -21,7 +21,7 @@ for (const stream of [server.stdout, server.stderr]) stream.on('data', (chunk) =
 const step = (message) => console.log(`ok - ${message}`);
 const shots = process.env.SCREENSHOTS;
 if (shots) fs.mkdirSync(shots, { recursive: true });
-const screenshot = (page, name) => shots && page.screenshot({ path: path.join(shots, `${name}.png`) });
+const screenshot = async (page, name) => shots && page.screenshot({ path: path.join(shots, `${name}.png`) });
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const archive = await sampleComicZip();

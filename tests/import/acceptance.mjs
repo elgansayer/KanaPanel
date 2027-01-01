@@ -177,7 +177,10 @@ export async function exerciseImportAcceptance(browser, local, step, screenshot)
     await page.reload();
     await library.click();
     // The default English filter hides a comic whose language was left unspecified.
-    await page.getByRole('button', { name: 'Clear', exact: true }).click();
+    const filterToggle = page.getByTestId('comic-filter-toggle');
+    if (await filterToggle.getAttribute('aria-expanded') === 'false') await filterToggle.click();
+    const comicLanguages = page.getByTestId('comic-language-picker');
+    if (await comicLanguages.locator('option[value="*"]').count()) await comicLanguages.selectOption('*');
     await page.getByRole('searchbox', { name: 'Search comics by title, author or publisher' }).fill('Garden Almanac');
     const card = page.locator('[data-testid^="comic-"]').filter({ has: page.getByText('Garden Almanac', { exact: true }) });
     const savedCover = card.locator('img[src^="blob:"]');
