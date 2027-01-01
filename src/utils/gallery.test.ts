@@ -112,3 +112,9 @@ test('topics intersect, exclude suggestions, and keep collections separate by up
   assert.deepEqual(filterByTopics([own], ['cute', 'funny'], ''), []);
   assert.deepEqual(filterByTopics([own, shared, another], ['cute', 'cats'], collectionKey(shared)), [shared]);
 });
+
+test('language tags can filter comics', () => {
+  const thai = { series_slug: 'thai', tags: ['language:th'] } as SeriesEntry;
+  const french = { series_slug: 'french', tags: ['language:fr'] } as SeriesEntry;
+  assert.deepEqual(filterByTopics([thai, french], ['language:th'], ''), [thai]);
+});
