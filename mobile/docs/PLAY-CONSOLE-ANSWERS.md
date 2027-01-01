@@ -45,10 +45,12 @@ no data type either. The free comics are files of the app: opening them sends no
 | Data type | Purpose |
 |---|---|
 | Name, email address, user IDs | App functionality, account management |
-| Photos (profile photo; comic pages sent for AI reading) | App functionality, account management |
+| Photos (profile photo; comic pages sent for AI reading or cover identification) | App functionality, account management |
 | Files and docs (comic files synced to an account or sent for AI reading) | App functionality |
 | App interactions (reading progress, bookmarks, conversion count) | App functionality |
 | Other user-generated content (saved words; text sent for translation or audio; reported translations) | App functionality |
+
+Catalogue search is a separate optional user-initiated transfer. After disclosure and consent, the device sends the search title directly to Wikidata, which sees the IP address. Review the user-initiated sharing exception for this transfer before release. Optional signed-in cover identification sends one reduced image via KanaPanel to Google Gemini for title recognition, processed in memory without saving the sample.
 
 "Shared: No" relies on Google Cloud, Firebase and Gemini acting as service providers for the app.
 
