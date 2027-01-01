@@ -3,6 +3,11 @@ export interface WordToken {
   kana: string;
   romaji?: string;
   gloss?: string;
+  /** The pronunciation in the International Phonetic Alphabet. */
+  pronunciation?: string;
+  dictionaryForm?: string;
+  /** The grammatical category in context, labelled in the comic's language. */
+  partOfSpeech?: string;
 }
 
 /** Normalized 2D bounding box `[ymin, xmin, ymax, xmax]` in 0..1000 coordinate space. */
@@ -22,10 +27,14 @@ export interface DialogueEntry {
   original_jp: string;
   /** The pronunciation in Latin letters. */
   romaji?: string;
+  /** A sentence-level guide in the International Phonetic Alphabet. */
+  pronunciation?: string;
   translation_en?: string;
   /** Translations into languages other than English, by language. */
   translations?: Record<string, string>;
   tokens?: WordToken[];
+  /** Reader-selected word starts, as UTF-16 offsets into the trimmed printed text. */
+  word_boundaries?: number[];
   /** Panel-relative normalized `[ymin, xmin, ymax, xmax]` (0..1000) for tappable speech-bubble overlays. */
   bbox?: NormalizedBox2D;
   /** Page-relative normalized `[ymin, xmin, ymax, xmax]` (0..1000) for tappable speech-bubble overlays on the uncut page. */
@@ -168,7 +177,7 @@ export interface ReaderSettings {
   fontSize: number; // 18px to 56px
   kanaReading: 'off' | 'above' | 'below';
   wordSpacing: 'original' | 'small' | 'wide';
-  wordBoundaries: 'off' | 'alternate' | 'underline';
+  wordBoundaries: 'off' | 'alternate' | 'colour' | 'underline';
   pronunciationSize: number;
   translationScale: number; // 0.8 to 2.0 (80% to 200%)
   lineHeight: LineHeightId;
@@ -218,6 +227,8 @@ export interface ReadingProgress {
   panelNumber?: number;
   readChapters: string[];
   updatedAt: number;
+  /** Account revision observed before this device moved to the saved place. */
+  baseRevision?: string;
 }
 
 export interface SeriesProgressRecord {

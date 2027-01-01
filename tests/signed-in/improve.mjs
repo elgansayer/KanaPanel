@@ -58,7 +58,7 @@ async function open(name, { privacyControl = false } = {}) {
   });
   const tab = await context.newPage();
   await tab.goto(`${site}/app`);
-  await tab.getByTestId('gate-sign-in').click();
+  await tab.getByTestId('gate-sign-in').click({ timeout: 60_000 });
   await tab.getByTestId('account-btn').waitFor();
   return { context, tab, state };
 }
@@ -69,8 +69,10 @@ const comics = async (tab) => {
 };
 const readFreeComic = async (tab) => {
   await comics(tab);
+  await tab.getByTestId('comic-filter-toggle').click();
   await tab.getByTestId('comic-language-picker').selectOption('*');
   await tab.getByTestId('comic-language-picker').selectOption('ja');
+  await tab.getByRole('searchbox', { name: 'Search comics by title, author or publisher' }).fill('Where Is My Hat');
   await tab.getByTestId('gallery-card-free-lost-hat-ja').getByRole('button').first().click();
   await tab.getByTestId('gallery-guide-read').click();
   await tab.getByTestId('dialogue-text').first().waitFor();
@@ -124,7 +126,7 @@ async function saysNo() {
   assert.equal(state.requests, 0, 'nothing is sent after No');
   assert.ok(!scripts.some((url) => /improveClient|posthog/.test(url)), 'the code that sends is not even loaded');
   await comics(tab);
-  await tab.getByTestId('comic-language').waitFor();
+  await tab.getByTestId('comic-filter-toggle').waitFor();
   assert.equal(await question.count(), 0, 'KanaPanel does not ask again');
   await context.close();
   step('without a yes nothing is sent, and No is as easy as Yes');

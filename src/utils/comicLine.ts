@@ -4,11 +4,12 @@ import {
   kanaToRomaji,
   katakanaToHiragana,
   resolveDialogueTokens,
+  resolvePrintedJapaneseWord,
   segmentOriginalJpTokens,
   shouldInsertSpaceBetweenTokens,
   type ResolvedWordToken,
 } from './japaneseLanguage';
-import { ENGLISH, inLatinLetters, isReadersLanguage, JAPANESE, textDirection, writesWithoutSpaces } from './languages';
+import { ENGLISH, inLatinLetters, isReadersLanguage, JAPANESE, textDirection, usesChineseCharacters, writesWithoutSpaces } from './languages';
 import { lettersShown } from './letters';
 import type { SyncTokenInput } from './speechSync';
 import { pinyinToZhuyin } from './zhuyin';
@@ -22,55 +23,105 @@ export interface LineWord extends ResolvedWordToken {
 
 export const lineLanguage = (line: Pick<DialogueEntry, 'lang'>): string => line.lang || JAPANESE;
 
-/** Letters, digits and marks make a word. What is around them is punctuation. */
-const WORD_IN_PUNCTUATION = /^([^\p{L}\p{N}\p{M}]*)(.*?)([^\p{L}\p{N}\p{M}]*)$/su;
+// Keep apostrophes, hyphens and script joiners when they are inside a word.
+const WORD_CHAR = /[\p{L}\p{N}\p{M}]/u;
+const LINE_PART = /[\p{L}\p{N}\p{M}]+(?:(?:['’\u2010\u2011\u200c\u200d-]|(?<=\p{N})[.,،٫٬](?=\p{N}))[\p{L}\p{N}\p{M}]+)*|[^\s\p{L}\p{N}\p{M}]+/gu;
 
-/** Splits text that is written without spaces between words. */
-function wordsWithoutSpaces(text: string, spaced: string, language: string): string[] {
-  const bare = text.replace(/\s+/g, '');
-  // The AI that read the page also marked its words, which works on every device
-  if (spaced.trim() !== text.trim() && spaced.replace(/\s+/g, '') === bare) return spaced.split(/\s+/);
-  if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) {
-    return Array.from(new Intl.Segmenter(language, { granularity: 'word' }).segment(text), (part) => part.segment);
+interface TextPart {
+  surface: string;
+  start: number;
+  end: number;
+  isPunctuation: boolean;
+}
+
+function textParts(text: string, start: number): TextPart[] {
+  return Array.from(text.matchAll(LINE_PART), ({ 0: surface, index }) => {
+    const indexInLine = start + index;
+    return { surface, start: indexInLine, end: indexInLine + surface.length, isPunctuation: !WORD_CHAR.test(surface) };
+  });
+}
+
+/** Apply supplied word boundaries to printed text without moving its spaces or punctuation. */
+function markedParts(text: string, spaced: string): TextPart[] | null {
+  if (spaced.trim() === text || spaced.replace(/\s+/g, '') !== text.replace(/\s+/g, '')) return null;
+  let compactEnd = 0;
+  const boundaries = new Set(Array.from(spaced.matchAll(/\S+/g), (match) => (compactEnd += match[0].length)));
+  let compactStart = 0;
+  const result: TextPart[] = [];
+  for (const { 0: chunk, index } of text.matchAll(/\S+/g)) {
+    let start = 0;
+    for (let end = 1; end <= chunk.length; end++) {
+      if (end !== chunk.length && (!boundaries.has(compactStart + end) || /^[\p{M}\uDC00-\uDFFF]/u.test(chunk.slice(end)))) continue;
+      result.push(...textParts(chunk.slice(start, end), index + start));
+      start = end;
+    }
+    compactStart += chunk.length;
   }
-  return text.split(/\s+/);
+  return result;
+}
+
+const wordSegmenters = new Map<string, Intl.Segmenter>();
+
+function dictionaryParts(text: string, language: string): TextPart[] | null {
+  if (typeof Intl.Segmenter !== 'function') return null;
+  let segmenter = wordSegmenters.get(language);
+  if (!segmenter) {
+    try {
+      if (Intl.Segmenter.supportedLocalesOf(language).length === 0) return null;
+      segmenter = new Intl.Segmenter(language, { granularity: 'word' });
+      wordSegmenters.set(language, segmenter);
+    } catch {
+      return null;
+    }
+  }
+  return Array.from(segmenter.segment(text)).flatMap(({ segment, index }) => textParts(segment, index));
 }
 
 function wordsOf(line: DialogueEntry, language: string): LineWord[] {
   const text = (line.original_jp || line.spaced_kana).trim();
-  const chunks = writesWithoutSpaces(language) ? wordsWithoutSpaces(text, line.spaced_kana, language) : text.split(/\s+/);
-  const words: LineWord[] = [];
-  let at = 0;
-  for (const chunk of chunks) {
-    const [, before = '', word = '', after = ''] = WORD_IN_PUNCTUATION.exec(chunk.trim()) ?? [];
-    for (const part of [before, word, after]) {
-      if (!part) continue;
-      while (/\s/.test(text[at] ?? '')) at += 1;
-      at += part.length;
-      words.push({
-        surface: part,
-        kana: part,
-        romaji: '',
-        gloss: '',
-        isPunctuation: part !== word,
-        spaceAfter: /\s/.test(text[at] ?? ''),
-      });
-    }
-  }
-  // The AI writes the sound of the whole line, one part for each word
+  const unspaced = writesWithoutSpaces(language);
+  const marked = unspaced ? markedParts(text, line.spaced_kana) : null;
   const sounds = soundsOf(line.romaji ?? '');
-  const spoken = words.filter((word) => !word.isPunctuation);
-  if (sounds.length === spoken.length) spoken.forEach((word, i) => (word.romaji = sounds[i]));
-  return words;
+  const markedWords = marked?.filter((part) => !part.isPunctuation);
+  // Unpaired OCR spaces may delimit phrases. Preserve boundaries backed by matching word readings.
+  const paired = sounds.length > 0 && sounds.length === markedWords?.length;
+  const preferDictionary = (language === 'th' || usesChineseCharacters(language)) && !paired;
+  const dictionary = unspaced && (!marked || preferDictionary) ? dictionaryParts(text, language) : null;
+  const parts = (preferDictionary ? dictionary ?? marked : marked ?? dictionary) ?? textParts(text, 0);
+  const spoken = markedWords ?? parts.filter((part) => !part.isPunctuation);
+  const byStart = new Map(sounds.length === spoken.length
+    ? spoken.map((part, i) => [part.start, { end: part.end, reading: sounds[i] }] as const)
+    : []);
+
+  // Saved metadata belongs to the printed words only if the surfaces still cover this text.
+  const savedText = line.tokens?.map((token) => token.surface).join(' ');
+  const saved = line.tokens?.filter((token) => token.surface && WORD_CHAR.test(token.surface)) ?? [];
+  const savedWords = savedText?.replace(/\s+/g, '') === text.replace(/\s+/g, '')
+    ? (markedParts(text, savedText) ?? parts).filter((part) => !part.isPunctuation)
+    : [];
+  const savedByStart = new Map(saved.length === savedWords.length && saved.every((token, i) => token.surface === savedWords[i].surface)
+    ? savedWords.map((part, i) => [part.start, { end: part.end, token: saved[i] }] as const)
+    : []);
+
+  return parts.map(({ surface, start, end, isPunctuation }) => {
+    const sound = byStart.get(start);
+    const saved = savedByStart.get(start);
+    const token = saved?.end === end ? saved.token : undefined;
+    return {
+      ...token,
+      surface,
+      kana: surface,
+      romaji: token?.romaji || (sound?.end === end ? sound.reading : ''),
+      gloss: token?.gloss || '',
+      isPunctuation,
+      spaceAfter: /\s/.test(text[end] ?? ''),
+    };
+  });
 }
 
 /** The words of a line in Latin letters, without the punctuation around them. */
 const soundsOf = (latin: string): string[] =>
-  latin
-    .trim()
-    .split(/\s+/)
-    .map((part) => WORD_IN_PUNCTUATION.exec(part)?.[2] ?? '')
-    .filter(Boolean);
+  textParts(latin, 0).filter(({ isPunctuation }) => !isPunctuation).map(({ surface }) => surface);
 
 type LetterSettings = Pick<ReaderSettings, 'letters' | 'showOriginalJp'>;
 
@@ -79,7 +130,7 @@ const showsKanji = (line: DialogueEntry, settings: LetterSettings): boolean =>
   lineLanguage(line) === JAPANESE && lettersShown(JAPANESE, settings) === 'printed';
 
 /** The words to show and tap. Japanese words are in kana. */
-export function lineWords(line: DialogueEntry): LineWord[] {
+function automaticWords(line: DialogueEntry): LineWord[] {
   const language = lineLanguage(line);
   if (language !== JAPANESE) return wordsOf(line, language);
   const tokens = resolveDialogueTokens(line);
@@ -111,8 +162,22 @@ export function rubyReading(text: string, kana: string) {
   return sound ? { before, base, after, sound } : null;
 }
 
-function printedWords(line: DialogueEntry): ShownWord[] {
-  const tokens = lineWords(line);
+/** A later printed token can delimit one legacy reading, even when earlier words lack surfaces. */
+function wordBeforeAnchor(text: string, word: LineWord, next: LineWord): string | undefined {
+  const prefixes = new Set<string>();
+  for (const anchor of new Set([next.surface, next.kana])) {
+    if (!anchor) continue;
+    for (let at = text.indexOf(anchor, 1); at >= 0; at = text.indexOf(anchor, at + anchor.length)) {
+      const before = text.slice(0, at).trimEnd();
+      if (rubyReading(before, word.kana)) prefixes.add(before);
+      if (prefixes.size > 1) return undefined;
+    }
+  }
+  return prefixes.size === 1 ? prefixes.values().next().value : undefined;
+}
+
+function automaticPrintedWords(line: DialogueEntry): ShownWord[] {
+  const tokens = automaticWords(line);
   const original = line.original_jp.trim();
   // Match from both ends so one uncertain reading does not shift later taps.
   // A dictionary may offer kanji even when the author printed the word in kana.
@@ -123,9 +188,10 @@ function printedWords(line: DialogueEntry): ShownWord[] {
   let right = tokens.length - 1;
   while (left <= right && rest) {
     const word = tokens[left];
-    const text = [word.surface, word.kana].find(part => part && rest.startsWith(part));
+    const match = [word.surface, word.kana].find(part => part && rest.startsWith(part));
+    const text = match || (!line.tokens?.length && left < right ? wordBeforeAnchor(rest, word, tokens[left + 1]) : undefined);
     if (!text) break;
-    first.push({ text, word, isPunctuation: Boolean(word.isPunctuation), spaceAfter: false });
+    first.push({ text, word: match ? word : { ...word, surface: text }, isPunctuation: Boolean(word.isPunctuation), spaceAfter: false });
     rest = rest.slice(text.length).trimStart();
     left++;
   }
@@ -141,11 +207,143 @@ function printedWords(line: DialogueEntry): ShownWord[] {
   const inferred = left === right && !line.tokens?.length && rubyReading(rest, tokens[left].kana);
   const middle: ShownWord[] = inferred
     ? [{ text: rest, word: { ...tokens[left], surface: rest }, isPunctuation: false, spaceAfter: false }]
-    : segmentOriginalJpTokens(rest).map(piece => ({ ...piece, word: null, spaceAfter: false }));
+    : segmentOriginalJpTokens(rest).map(piece => ({
+      ...piece,
+      word: piece.isPunctuation ? null : { ...resolvePrintedJapaneseWord(piece.text), spaceAfter: false },
+      spaceAfter: false,
+    }));
   let at = 0;
   return [...first, ...middle, ...last.reverse()].map(piece => {
     at = original.indexOf(piece.text, at) + piece.text.length;
-    return { ...piece, spaceAfter: /\s/.test(original[at] ?? '') };
+    const spaceAfter = /\s/.test(original[at] ?? '');
+    return { ...piece, spaceAfter, word: piece.word && { ...piece.word, spaceAfter } };
+  });
+}
+
+export interface WordBoundaryPart extends ShownWord {
+  start: number;
+  end: number;
+}
+
+function boundaryText(line: DialogueEntry): string {
+  return (line.original_jp || line.spaced_kana).trim();
+}
+
+function automaticBoundaryParts(line: DialogueEntry): WordBoundaryPart[] {
+  const text = boundaryText(line);
+  const parts = lineLanguage(line) === JAPANESE && line.original_jp.trim()
+    ? automaticPrintedWords(line)
+    : automaticWords(line).map((word) => ({
+        text: word.surface,
+        isPunctuation: word.isPunctuation,
+        word,
+        spaceAfter: word.spaceAfter,
+      }));
+  let at = 0;
+  return parts.flatMap((part) => {
+    const start = text.indexOf(part.text, at);
+    if (start === -1) return [];
+    at = start + part.text.length;
+    return [{ ...part, start, end: at }];
+  });
+}
+
+const WORD_BOUNDARY_AFTER = /[\s\p{L}\p{N}\p{M}]$/u;
+const WORD_BOUNDARY_BEFORE = /^[\p{L}\p{N}]/u;
+let graphemeSegmenter: Intl.Segmenter | undefined;
+
+export function splitWordAt(text: string): number[] {
+  // Old devices can still join whole words. Splitting is only available when graphemes can be located safely.
+  if (typeof Intl.Segmenter !== 'function') return [];
+  graphemeSegmenter ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+  return Array.from(graphemeSegmenter.segment(text)).flatMap(({ index }) =>
+    index > 0 && WORD_BOUNDARY_AFTER.test(text.slice(0, index)) && WORD_BOUNDARY_BEFORE.test(text.slice(index)) ? [index] : []);
+}
+
+export function automaticWordBoundaries(line: DialogueEntry): number[] {
+  const parts = automaticBoundaryParts(line);
+  return parts.flatMap((part, i) => !part.isPunctuation && parts[i - 1] && !parts[i - 1].isPunctuation ? [part.start] : []);
+}
+
+const sameBoundaries = (left: readonly number[], right: readonly number[]): boolean =>
+  left.length === right.length && left.every((offset, i) => offset === right[i]);
+
+/** Invalid positions are ignored and a selection identical to automatic segmentation is stored as a reset. */
+export function cleanWordBoundaries(line: DialogueEntry, boundaries: readonly number[] | undefined): number[] | undefined {
+  if (!boundaries) return undefined;
+  const automatic = automaticWordBoundaries(line);
+  const eligible = new Set([...automatic, ...splitWordAt(boundaryText(line))]);
+  if (boundaries.some((offset) => !eligible.has(offset))) return undefined;
+  const cuts = [...new Set(boundaries)].sort((a, b) => a - b);
+  return sameBoundaries(automatic, cuts) ? undefined : cuts;
+}
+
+function correctedWord(
+  text: string,
+  start: number,
+  end: number,
+  sources: WordBoundaryPart[],
+  japanese: boolean,
+  spaceAfter: boolean,
+): LineWord {
+  const items = sources.map(({ word }) => word);
+  const complete = sources[0]?.start === start && sources.at(-1)?.end === end;
+  if (complete && items.length === 1 && items[0]) return { ...items[0], surface: text, spaceAfter };
+  const paired = complete && items.every((word): word is LineWord => Boolean(word?.romaji));
+  return {
+    surface: text,
+    kana: japanese && paired ? items.map(({ kana }) => kana).join('') : text,
+    romaji: paired ? items.map(({ romaji }) => romaji).join(' ') : japanese ? resolvePrintedJapaneseWord(text).romaji : '',
+    gloss: '',
+    isPunctuation: false,
+    spaceAfter,
+  };
+}
+
+export function lineWordBoundaryParts(line: DialogueEntry): WordBoundaryPart[] {
+  const automatic = automaticBoundaryParts(line);
+  const cuts = cleanWordBoundaries(line, line.word_boundaries);
+  if (!cuts) return automatic;
+
+  const text = boundaryText(line);
+  const japanese = lineLanguage(line) === JAPANESE;
+  const punctuation = automatic.filter((part) => part.isPunctuation);
+  const ends = [...new Set([...cuts, ...punctuation.flatMap(({ start, end }) => [start, end]), text.length])].sort((a, b) => a - b);
+  const result: WordBoundaryPart[] = [];
+  let at = 0;
+  for (const boundary of ends) {
+    const raw = text.slice(at, boundary);
+    const value = raw.trim();
+    const start = at + (raw.length - raw.trimStart().length);
+    const end = start + value.length;
+    at = boundary;
+    if (!value) continue;
+    const spaceAfter = /\s/.test(text[end] ?? '');
+    const punct = punctuation.find((part) => part.start === start && part.end === end);
+    const sources = automatic.filter((part) => !part.isPunctuation && part.start < end && part.end > start);
+    const word = punct ? punct.word : correctedWord(value, start, end, sources, japanese, spaceAfter);
+    result.push({ text: value, start, end, isPunctuation: Boolean(punct), spaceAfter, word });
+  }
+  return result;
+}
+
+function printedWords(line: DialogueEntry): ShownWord[] {
+  return line.word_boundaries ? lineWordBoundaryParts(line) : automaticPrintedWords(line);
+}
+
+/** The words to show and tap. Japanese words are in kana when their reading is known. */
+export function lineWords(line: DialogueEntry): LineWord[] {
+  if (!line.word_boundaries) return automaticWords(line);
+  const japanese = lineLanguage(line) === JAPANESE;
+  const parts = lineWordBoundaryParts(line);
+  return parts.map(({ word, text, isPunctuation, spaceAfter }, i) => {
+    const reading = word ?? { surface: text, kana: text, gloss: '', romaji: '', isPunctuation };
+    const next = parts[i + 1];
+    return {
+      ...reading,
+      isPunctuation,
+      spaceAfter: japanese ? Boolean(next && shouldInsertSpaceBetweenTokens(reading.kana, next.word?.kana || next.text)) : spaceAfter,
+    };
   });
 }
 
@@ -175,7 +373,9 @@ export function shownLine(line: DialogueEntry, settings: LetterSettings): { word
       lang,
     };
   }
-  // The AI divided the sound in another way than the text, so nobody knows which word is which
+  // A manual split may leave the new words without a reading. Keep the corrected taps available.
+  if (line.word_boundaries) return own;
+  // The AI divided the sound in another way than the text, so nobody knows which word is which.
   const sounds = linePronunciation(line).split(/\s+/).filter(Boolean);
   if (sounds.length === 0) return own;
   return { words: sounds.map((text) => ({ text, isPunctuation: false, spaceAfter: true, word: null })), lang: inLatinLetters(language) };
@@ -195,7 +395,10 @@ export function selectableLine(line: DialogueEntry): { text: string; lang: strin
 
 /** The pronunciation in Latin letters. Empty when it is not known, or when the text has Latin letters already. */
 export function linePronunciation(line: DialogueEntry): string {
-  return line.romaji?.trim() || (lineLanguage(line) === JAPANESE ? kanaToRomaji(line.spaced_kana) : '');
+  const supplied = line.romaji?.trim();
+  if (supplied) return supplied;
+  if (lineLanguage(line) !== JAPANESE || /\p{Script=Han}/u.test(line.spaced_kana)) return '';
+  return kanaToRomaji(line.spaced_kana);
 }
 
 export function lineTranslation(line: DialogueEntry, reader: string): string {
@@ -256,8 +459,9 @@ export function lineSyncTokens(line: DialogueEntry, settings: LetterSettings): S
   const spoken = lineWords(line);
   if (lineLanguage(line) !== JAPANESE) return spoken.map((w) => ({ text: w.kana, isPunctuation: w.isPunctuation, spaceAfter: w.spaceAfter }));
   // Japanese is spoken from the original text, which has kanji and no spaces
-  const known = spoken.map((w) => w.surface).join('') === line.original_jp.replace(/\s+/g, '');
-  return spoken.map((w) => ({ text: w.kana, isPunctuation: w.isPunctuation, ...(known && { written: w.surface }) }));
+  const printed = printedWords(line);
+  const aligned = printed.length === spoken.length && printed.every((piece, index) => piece.word?.kana === spoken[index].kana);
+  return spoken.map((w, index) => ({ text: w.kana, isPunctuation: w.isPunctuation, ...(aligned && { written: printed[index].text }) }));
 }
 
 /** The side of a picture where its first words are. A comic without text is taken for a Japanese one. */

@@ -102,6 +102,7 @@ try {
 
   // A Japanese gallery comic: the setting is off at first, so no selectable line exists.
   await tab.goto(`${site}/app/comics`);
+  await tab.getByTestId('comic-filter-toggle').click();
   await tab.getByTestId('comic-language-picker').selectOption('*');
   await tab.getByTestId('comic-language-picker').selectOption('ja');
   await openGalleryComic(tab, 'free-lost-hat-ja');
@@ -173,6 +174,7 @@ try {
   // Let the choice reach the account so a stale cloud value cannot undo it on reload.
   await tab.waitForTimeout(3000);
   await tab.goto(`${site}/app/comics`);
+  await tab.getByTestId('comic-filter-toggle').click();
   await tab.getByTestId('comic-language-picker').selectOption('*');
   await tab.getByTestId('comic-language-picker').selectOption('ar');
   await openGalleryComic(tab, 'free-rainy-day-cat-ar');
