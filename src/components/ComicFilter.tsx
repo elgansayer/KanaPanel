@@ -101,7 +101,7 @@ export const ComicFilter: React.FC<{ filter: ReturnType<typeof useComicFilter> }
         />
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="button min-w-0 flex-1 sm:hidden! wrap-anywhere" aria-expanded={expanded}
+        <button type="button" className="button min-w-0 flex-1 sm:hidden! wrap-anywhere" data-testid="comic-filter-toggle" aria-expanded={expanded}
           aria-controls={id} onClick={() => setExpanded(!expanded)}>
           <SlidersHorizontal aria-hidden="true" /> {t('Find comics')} ({count})
         </button>
@@ -112,6 +112,10 @@ export const ComicFilter: React.FC<{ filter: ReturnType<typeof useComicFilter> }
           filter.setWords('');
         }}>{t('Clear')}</button>}
       </div>
+      {!expanded && <p className="sm:hidden text-sm wrap-anywhere">
+        {[filter.languages.length ? filter.languages.map((code) => menuLanguageName(code)).join(', ') : t('All languages'),
+          ...filter.tags.map(tagLabel), filter.collections.get(filter.collection)].filter(Boolean).join(' · ')}
+      </p>}
       <div id={id} className={expanded ? 'block' : 'hidden sm:block'}>
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 min-w-0 max-w-full">
         <div role="group" aria-label={t('Language')} data-testid="comic-language" className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">

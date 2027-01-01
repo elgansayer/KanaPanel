@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { MoreHorizontal, Plus, Trash2 } from 'lucide-react';
 import { ComicDetails } from '../components/ComicDetails';
 import { ConfirmButton } from '../components/ConfirmButton';
-import { ComicFilter, FreeComics, useComicFilter } from '../components/ComicFilter';
+import { ComicFilter, ComicsPage, FreeComics, useComicFilter } from '../components/ComicFilter';
 import { LinkComicsNote } from '../components/EmptyLibrary';
 import type { SeriesEntry, SeriesProgressRecord } from '../types/reader';
 import { comicName, readersLanguageFirst } from '../utils/gallery';
@@ -42,6 +42,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   const [detailsSlug, setDetailsSlug] = useState<string | null>(null);
   const detailed = seriesList.find((s) => s.series_slug === detailsSlug);
   const filter = useComicFilter(seriesList, readerLanguage, activeSeriesSlug, profileId);
+  const pageKey = JSON.stringify([filter.words, filter.languages, filter.tags, filter.collection]);
   const mine = filter.found.filter((s) => !s.is_gallery);
   const free = readersLanguageFirst(filter.found.filter((s) => s.is_gallery), readerLanguage);
 
@@ -166,11 +167,11 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
         </p>
       )}
 
-      {mine.length > 0 && list(mine)}
+      {mine.length > 0 && <ComicsPage key={pageKey} comics={mine}>{list}</ComicsPage>}
 
       {linkComics && <LinkComicsNote />}
 
-      <FreeComics key={filter.languages.join(',')} comics={free} all={filter.active}>
+      <FreeComics key={pageKey} comics={free} all={filter.active}>
         {list}
       </FreeComics>
       {detailed && (

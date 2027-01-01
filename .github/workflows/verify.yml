@@ -14,3 +14,8 @@ jobs:
         with:
           node-version: 22
       - run: bash .factory/verify.sh
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm run test:signed-in share

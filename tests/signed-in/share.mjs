@@ -50,6 +50,7 @@ const comics = async (tab) => {
   await tab.goto(`${site}/app/comics`);
   await tab.getByTestId('open-upload-pipeline-btn').waitFor();
   // The fixtures have no dialogue, so a single-language filter hides them.
+  await tab.getByTestId('comic-filter-toggle').click();
   await tab.getByTestId('comic-language-picker').selectOption('*');
 };
 const shareBox = (tab) => tab.getByRole('checkbox', { name: /^Share with other readers/ });
@@ -101,7 +102,11 @@ try {
   await collections.selectOption({ label: 'Start with cats' });
   const lessons = writer.getByTestId('free-comics').getByRole('listitem');
   await writer.getByTestId('gallery-card-free-hello-cat-th').waitFor();
-  assert.equal(await lessons.count(), 10);
+  assert.equal(await lessons.count(), 6);
+  await writer.getByTestId('more-free-comics').click();
+  assert.equal(await lessons.count(), 4);
+  await writer.getByTestId('free-comics').getByRole('combobox').first().selectOption('0');
+  assert.equal(await writer.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.equal(await lessons.first().getAttribute('data-testid'), 'gallery-card-free-hello-cat-th');
   await writer.getByTestId('comic-tag-picker').selectOption('food');
   await writer.getByTestId('gallery-card-free-three-fish-th').waitFor();
