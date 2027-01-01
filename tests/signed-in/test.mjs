@@ -447,10 +447,14 @@ try {
     await layoutReader.waitForTimeout(100);
   };
   const scrollToPanel = async (id) => {
-    await layoutReader.locator(`article[data-panel-id="${id}"]`).evaluate((el) => {
-      el.scrollIntoView({ block: 'start', behavior: 'instant' });
-    });
-    await layoutReader.waitForTimeout(100);
+    // The reader restores its own place just after a comic opens, so put the page back until it stays.
+    for (let i = 0; i < 10; i += 1) {
+      await layoutReader.locator(`article[data-panel-id="${id}"]`).evaluate((el) => {
+        el.scrollIntoView({ block: 'start', behavior: 'instant' });
+      });
+      await layoutReader.waitForTimeout(100);
+      if ((await firstInViewPanel(layoutReader)) === id) return;
+    }
   };
   const keepsPlace = async (name, id) => {
     await scrollToPanel(id);
@@ -467,11 +471,45 @@ try {
     }
   };
 
+  const spreadRows = () =>
+    layoutReader.evaluate(() =>
+      [...document.querySelectorAll('[data-testid="page-spread"]')].map((row) => ({
+        panels: [...row.querySelectorAll('article[data-panel-id]')].map((el) => el.getAttribute('data-panel-id')),
+        lefts: [...row.querySelectorAll('article[data-panel-id]')].map((el) => Math.round(el.getBoundingClientRect().left)),
+      }))
+    );
+
   await openLibraryComic('ltr-comic');
   await keepsPlace('left-to-right comic', 'ltr-comic_ch1_p2');
   await keepsPlace('landscape page', 'ltr-comic_ch1_p4');
+  await chooseReaderOption(layoutReader, 'panels', 'page-layout-spread');
+  const ltrRows = await spreadRows();
+  assert.deepEqual(
+    ltrRows.map((row) => row.panels),
+    [['ltr-comic_ch1_p2', 'ltr-comic_ch1_p3']],
+    'left-to-right pages pair in order and the last odd page stays alone'
+  );
+  assert.ok(ltrRows[0].lefts[0] < ltrRows[0].lefts[1], 'the earlier left-to-right page sits on the left');
+  assert.deepEqual(
+    await layoutReader.evaluate(() => ({
+      cover: Boolean(document.querySelector('article[data-panel-id="ltr-comic_ch1_p1"]')?.closest('[data-testid="page-spread"]')),
+      wide: Boolean(document.querySelector('article[data-panel-id="ltr-comic_ch1_p4"]')?.closest('[data-testid="page-spread"]')),
+    })),
+    { cover: false, wide: false },
+    'the cover and the landscape page stand alone'
+  );
+  await chooseReaderOption(layoutReader, 'panels', 'page-layout-single');
   await openLibraryComic('rtl-comic');
   await keepsPlace('right-to-left comic', 'rtl-comic_ch1_p3');
+  await chooseReaderOption(layoutReader, 'panels', 'page-layout-spread');
+  const rtlRows = await spreadRows();
+  assert.deepEqual(
+    rtlRows.map((row) => row.panels),
+    [['rtl-comic_ch1_p3', 'rtl-comic_ch1_p2'], ['rtl-comic_ch1_p5', 'rtl-comic_ch1_p4']],
+    'right-to-left pages pair with the earlier page later in the row'
+  );
+  assert.ok(rtlRows[0].lefts[1] > rtlRows[0].lefts[0], 'the earlier right-to-left page sits on the right');
+  await chooseReaderOption(layoutReader, 'panels', 'page-layout-single');
   await layoutReader.evaluate(() => {
     window.scrollTo(0, 0);
     document.activeElement?.blur();
@@ -533,6 +571,75 @@ try {
   }
   assert.ok(leftReader, 'Tab leaves the reader without a keyboard trap');
   step('the stream reader keeps its page across layout and fit changes, for both reading directions and a landscape page, and every page and control is reached with Tab');
+
+  await openLibraryComic('ltr-comic');
+  await chooseReaderOption(layoutReader, 'panels', 'page-layout-single');
+  await chooseReaderOption(layoutReader, 'panels', 'options-page-fit-width');
+  await scrollToPanel('ltr-comic_ch1_p3');
+  await chooseReaderOption(layoutReader, 'panels', 'options-page-fit-page');
+  assert.equal(await firstInViewPanel(layoutReader), 'ltr-comic_ch1_p3', 'fit page starts on the same page');
+  await layoutReader.setViewportSize({ width: 844, height: 390 });
+  await layoutReader.waitForTimeout(400);
+  assert.equal(await firstInViewPanel(layoutReader), 'ltr-comic_ch1_p3', 'turning the phone sideways keeps the page');
+  await layoutReader.setViewportSize({ width: 390, height: 844 });
+  await layoutReader.waitForTimeout(400);
+  assert.equal(await firstInViewPanel(layoutReader), 'ltr-comic_ch1_p3', 'turning the phone back keeps the page');
+  await chooseReaderOption(layoutReader, 'panels', 'options-page-fit-width');
+
+  // A zoomed ltr page pans across before the next page comes. A trackpad pinch reaches the
+  // same zoom path as two fingers; the stream is still open, so its zoom stays in place.
+  const pinchPage = async (id) => {
+    await layoutReader.locator(`article[data-panel-id="${id}"] [data-page-slide] button`).evaluate((el) => {
+      el.dispatchEvent(
+        new WheelEvent('wheel', { deltaY: -139, ctrlKey: true, clientX: 200, clientY: 400, bubbles: true, cancelable: true })
+      );
+    });
+    await layoutReader.waitForTimeout(300);
+  };
+  const pageZoom = () =>
+    layoutReader.evaluate(() =>
+      Number(document.querySelector('[data-testid="panel-stream"]')?.style.getPropertyValue('--page-zoom') ?? 0)
+    );
+  const slideState = (id) =>
+    layoutReader.evaluate((panelId) => {
+      const article = document.querySelector(`article[data-panel-id="${panelId}"]`);
+      const slide = article?.querySelector('[data-page-slide]');
+      return slide ? [slide.scrollLeft, slide.scrollWidth, slide.clientWidth] : null;
+    }, id);
+
+  await scrollToPanel('ltr-comic_ch1_p4');
+  await pinchPage('ltr-comic_ch1_p4');
+  assert.ok((await pageZoom()) > 1, 'the pinch zooms the stream');
+  await layoutReader.evaluate(() => document.activeElement?.blur());
+  await layoutReader.keyboard.press('PageDown');
+  await layoutReader.waitForTimeout(200);
+  assert.equal(await firstInViewPanel(layoutReader), 'ltr-comic_ch1_p4', 'Page Down pans the zoomed landscape page before moving on');
+  const wideSlide = await slideState('ltr-comic_ch1_p4');
+  assert.notEqual(wideSlide[0], 0, 'Page Down moved across the wide zoomed page');
+  assert.ok(wideSlide[1] > wideSlide[2], 'the zoomed landscape page is wider than its column');
+  await layoutReader.keyboard.press('PageDown');
+  await layoutReader.waitForTimeout(200);
+  await layoutReader.keyboard.press('PageDown');
+  await layoutReader.waitForTimeout(500);
+  assert.notEqual(await firstInViewPanel(layoutReader), 'ltr-comic_ch1_p4', 'after the page has been panned through, Page Down moves on');
+
+  // A zoomed tall page scrolls down through itself before the next page comes
+  await scrollToPanel('ltr-comic_ch1_p2');
+  await layoutReader.evaluate(() => document.activeElement?.blur());
+  await layoutReader.keyboard.press('PageDown');
+  await layoutReader.waitForTimeout(300);
+  assert.equal(await firstInViewPanel(layoutReader), 'ltr-comic_ch1_p2', 'Page Down stays on the zoomed tall page');
+  const tallSlide = await slideState('ltr-comic_ch1_p2');
+  assert.notEqual(tallSlide[0], 0, 'Page Down panned across the tall zoomed page');
+  assert.ok(tallSlide[1] > tallSlide[2], 'the zoomed tall page is wider than its column');
+  let movedOn = false;
+  for (let i = 0; i < 8 && !movedOn; i += 1) {
+    await layoutReader.keyboard.press('PageDown');
+    await layoutReader.waitForTimeout(500);
+    movedOn = (await firstInViewPanel(layoutReader)) !== 'ltr-comic_ch1_p2';
+  }
+  assert.ok(movedOn, 'Page Down reaches the next page after scrolling through the tall zoomed page');
+  step('the stream reader pairs pages in both directions, keeps the page when the phone turns, and Page Down pans a zoomed page before advancing');
   await layoutReader.context().close();
 
   const phone = await openDevice({ width: 390, height: 844 }, { hasTouch: true, isMobile: true });
