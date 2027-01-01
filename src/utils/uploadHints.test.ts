@@ -33,6 +33,14 @@ test('account writes include only the approved topic tags', () => {
   assert.deepEqual(accountComicTags(['cats', 'language:ja', 'surprise', 'cats', 'language:zh-Hant', 'travel']), ['cats', 'travel']);
 });
 
+test('a singular cat in an uploaded title is a confident signal for the Cats filter', () => {
+  const frame = { english_title: 'Private Cat', language: 'und' } as SeriesEntry;
+  const cat = inferTags(frame, []);
+  assert.ok(cat.applied.includes('cats'));
+  assert.ok(!cat.suggestions.includes('cats'));
+  assert.ok(!inferTags({ ...frame, english_title: 'Catalogue' }, []).applied.includes('cats'));
+});
+
 test('custom tags normalize reader labels and reject empty or unsafe values', () => {
   assert.equal(customTag('  Café & Cats! '), 'custom:café-cats');
   assert.equal(customTag('   '), undefined);

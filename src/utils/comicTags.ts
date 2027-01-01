@@ -240,9 +240,12 @@ export function inferTags(series: SeriesEntry, chapters: ChapterData[]): { appli
     for (const [tag, score] of Object.entries(chapter.tag_confidence ?? {})) confidence.set(tag, Math.max(confidence.get(tag) ?? 0, score));
   }
   const recurring = Math.max(2, Math.ceil(chapters.length / 2));
+  const directTitleEvidence = (tag: string): boolean => tag === 'cats'
+    ? /\bcats?\b/iu.test(series.english_title)
+    : (tag === 'school' || tag === 'food' || tag === 'manga' || tag === 'webtoon') && new RegExp(`\\b${tag}\\b`, 'iu').test(series.english_title);
   const applied = new Set([...hints.tags, ...[...evidence].filter(([, count]) => count >= recurring).map(([tag]) => tag), ...[...confidence].filter(([, score]) => score >= 0.8).map(([tag]) => tag)].filter((tag) =>
     (evidence.get(tag) ?? 0) >= recurring || (confidence.get(tag) ?? 0) >= 0.8 ||
-    (tag === 'school' || tag === 'food' || tag === 'cats' || tag === 'manga' || tag === 'webtoon') && new RegExp(`\\b${tag}\\b`, 'iu').test(series.english_title)
+    directTitleEvidence(tag)
   ));
   const suggestions = new Set([...hints.tags, ...chapters.flatMap((chapter) => chapter.tag_suggestions ?? [])]);
   for (const tag of applied) suggestions.delete(tag);
