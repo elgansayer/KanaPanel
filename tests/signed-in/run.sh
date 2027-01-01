@@ -25,7 +25,8 @@ command cp "$run/tests/signed-in/firebase.json" "$run/firebase.json"
 cd "$run"
 project="$(node -p 'require("./firebase-applet-config.json").projectId')"
 # Admin checks the exact upload count and withdraws its shared comic. Share leaves one published.
-command="node tests/signed-in/link.mjs && rm -rf data .env && node tests/signed-in/pay.mjs && rm -rf data .env && node tests/signed-in/menus.mjs && rm -rf data .env && node tests/signed-in/improve.mjs && rm -rf data .env && node tests/signed-in/admin.mjs && rm -rf data .env && node tests/signed-in/share.mjs && rm -rf data .env && node tests/signed-in/library.mjs && rm -rf data .env && node tests/signed-in/import-consent.mjs && rm -rf data .env && node tests/signed-in/test.mjs"
+# The optimizer cache belongs to the fixture server that produced it.
+command="clearFixtureData() { rm -rf data .env node_modules/.vite; }; node tests/signed-in/link.mjs && clearFixtureData && node tests/signed-in/pay.mjs && clearFixtureData && node tests/signed-in/menus.mjs && clearFixtureData && node tests/signed-in/improve.mjs && clearFixtureData && node tests/signed-in/admin.mjs && clearFixtureData && node tests/signed-in/share.mjs && clearFixtureData && node tests/signed-in/library.mjs && clearFixtureData && node tests/signed-in/import-consent.mjs && clearFixtureData && node tests/signed-in/test.mjs"
 [ $# -eq 0 ] || command="node tests/signed-in/$1.mjs"
 npx -y firebase-tools@16.0.1 emulators:exec --config firebase.json --project "$project" --only auth,firestore \
   "$command"
