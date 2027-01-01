@@ -13,6 +13,7 @@ import type {
   ThemeId,
 } from '../types/reader';
 import { cleanLanguage, deviceLanguage, ENGLISH, JAPANESE, lettersJoin, menusFor } from './languages';
+import { isBox } from './chapterShape';
 import { ALLOWED_GIGAVIEWER_HOSTS, makeFirestoreSafeId, seriesSlugForEpisodeUrl } from './gigaviewer';
 import { sanitizeSpeechRate, sanitizeVoiceId } from './speech';
 import { msg } from '../i18n/messages';
@@ -543,7 +544,30 @@ export function validateChapterJson(raw: unknown): { ok: true; data: ChapterData
       return { ok: false, error: `Panel at index ${i} is missing valid panel_id, safe image_url, or dialogues array.` };
     }
   }
-  return { ok: true, data: obj as unknown as ChapterData };
+  let changed = false;
+  const panels = (obj.panels as Record<string, unknown>[]).map((panel) => {
+    let nextPanel = panel;
+    if ('page_image_url' in panel && typeof panel.page_image_url !== 'string') {
+      const { page_image_url: _drop, ...rest } = panel;
+      nextPanel = rest;
+    }
+    const lines = nextPanel.dialogues as unknown[];
+    let nextLines = lines;
+    for (let j = 0; j < lines.length; j++) {
+      const line = lines[j];
+      if (!line || typeof line !== 'object' || Array.isArray(line)) continue;
+      const entry = line as Record<string, unknown>;
+      if ('page_bbox' in entry && !isBox(entry.page_bbox)) {
+        if (nextLines === lines) nextLines = lines.slice();
+        const { page_bbox: _drop, ...rest } = entry;
+        nextLines[j] = rest;
+      }
+    }
+    if (nextPanel === panel && nextLines === lines) return panel;
+    changed = true;
+    return nextLines === lines ? nextPanel : { ...nextPanel, dialogues: nextLines };
+  });
+  return { ok: true, data: (changed ? { ...obj, panels } : obj) as unknown as ChapterData };
 }
 
 export function validateMangaSeriesInput(input: {

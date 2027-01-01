@@ -6,7 +6,7 @@ type Raw = Record<string, unknown>;
 const isObject = (value: unknown): value is Raw => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const isText = (value: unknown): value is string => typeof value === 'string';
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
-const isBox = (value: unknown): value is NormalizedBox2D =>
+export const isBox = (value: unknown): value is NormalizedBox2D =>
   Array.isArray(value) && value.length === 4 && value.every(isNumber);
 /** A missing field is fine, a field of another type is not. */
 const absentOr = (value: unknown, check: (value: unknown) => boolean) => value == null || check(value);
@@ -32,14 +32,15 @@ export function isSoundDialogue(line: unknown): line is DialogueEntry {
     [line.reader_edited, line.reader_added, line.edit_conflict].every((v) => absentOr(v, isBoolean)) &&
     absentOr(line.translations, isTranslations) &&
     absentOr(line.tokens, (tokens) => Array.isArray(tokens) && tokens.every(isSoundToken)) &&
-    absentOr(line.bbox, isBox)
+    absentOr(line.bbox, isBox) &&
+    absentOr(line.page_bbox, isBox)
   );
 }
 
 /** Everything of a panel except its picture and its lines. */
 export function hasSoundPanelFields(panel: Raw): boolean {
   return (
-    [panel.panel_id, panel.alt, panel.uncut_image_url].every((v) => absentOr(v, isText)) &&
+    [panel.panel_id, panel.alt, panel.uncut_image_url, panel.page_image_url].every((v) => absentOr(v, isText)) &&
     [panel.page_number, panel.panel_index].every((v) => absentOr(v, isNumber)) &&
     absentOr(panel.panel_bbox, isBox) &&
     absentOr(panel.is_panel_cut, (v) => typeof v === 'boolean')
@@ -61,6 +62,7 @@ function repairDialogue(line: unknown): DialogueEntry | null {
     translations: isTranslations(line.translations) ? line.translations : undefined,
     tokens: Array.isArray(line.tokens) && line.tokens.every(isSoundToken) ? line.tokens : undefined,
     bbox: isBox(line.bbox) ? line.bbox : undefined,
+    page_bbox: isBox(line.page_bbox) ? line.page_bbox : undefined,
     reader_edited: flag(line.reader_edited),
     reader_added: flag(line.reader_added),
     ocr_original_jp: text(line.ocr_original_jp),
@@ -83,7 +85,7 @@ export function repairPanels(panels: unknown, chapterId: string): PanelData[] {
     const sound = hasSoundPanelFields(panel);
     return [
       {
-        ...(sound ? panel : { is_panel_cut: panel.is_panel_cut === true || undefined }),
+        ...(sound ? panel : { is_panel_cut: panel.is_panel_cut === true || undefined, page_image_url: isText(panel.page_image_url) ? panel.page_image_url : undefined }),
         image_url: panel.image_url,
         panel_id: isText(panel.panel_id) && panel.panel_id ? panel.panel_id : `${chapterId}_p${String(i + 1).padStart(3, '0')}`,
         dialogues: lines.map(repairDialogue).filter((line) => line !== null),
