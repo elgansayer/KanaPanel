@@ -31,7 +31,9 @@ async function options(page, name, change) {
   await id(page, 'panel-lab-display').click();
   const dialog = page.getByRole('dialog');
   await dialog.getByTestId('options-back').waitFor();
-  if (name !== 'text') {
+  if (name === 'text') {
+    await dialog.getByTestId('quick-text-more').click();
+  } else {
     await dialog.getByTestId('options-back').click();
     await dialog.getByTestId(`options-${name}`).click();
   }
@@ -223,7 +225,9 @@ async function video() {
     await say('Make the text as large as you need');
     await phone.tap(page, id(page, 'panel-lab-display'));
     await settle(page, 900);
-    const slider = page.getByRole('dialog').getByRole('slider', { name: 'Text size', exact: true });
+    const dialog = page.getByRole('dialog');
+    await phone.tap(page, dialog.getByTestId('quick-text-more'));
+    const slider = dialog.getByRole('slider', { name: 'Text size', exact: true });
     for (let px = 38; px <= 60; px += 2) { await slider.fill(String(px)); await settle(page, 60); }
     await settle(page, 500);
     await phone.tap(page, page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }));
