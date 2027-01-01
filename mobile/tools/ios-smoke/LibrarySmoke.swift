@@ -53,13 +53,13 @@ final class LibrarySmoke: XCTestCase {
 
     private func selectFixture(in app: XCUIApplication, browser: XCUIElement, browse: XCUIElement) {
         let fixture = app.descendants(matching: .any).matching(
-            NSPredicate(format: "label BEGINSWITH %@", "KanaPanel Import Smoke")
+            NSPredicate(format: "label BEGINSWITH %@ AND NOT label CONTAINS %@", "KanaPanel Import Smoke", "Actions Menu")
         ).firstMatch
         if !fixture.isHittable {
             reachable(browse)
             browse.tap()
             let documents = browser.descendants(matching: .any).matching(
-                NSPredicate(format: "label == %@ OR label BEGINSWITH %@", "KanaPanel", "KanaPanel,")
+                NSPredicate(format: "label == %@ OR label BEGINSWITH %@", "KanaPanel", "KanaPanel, Folder")
             ).firstMatch
             if !documents.isHittable {
                 let local = label("On My iPhone", in: app)
@@ -70,7 +70,14 @@ final class LibrarySmoke: XCTestCase {
             documents.tap()
         }
         reachable(fixture)
+        capture("Seeded comic in Files")
         fixture.tap()
+
+        let confirm = app.buttons.matching(NSPredicate(format: "label IN %@", ["Open", "Add", "Done"])).firstMatch
+        if browser.exists && confirm.waitForExistence(timeout: 3) && confirm.isHittable {
+            reachable(confirm)
+            confirm.tap()
+        }
     }
 
     func testLibraryAndFilePicker() {
