@@ -3,11 +3,6 @@ import test from 'node:test';
 import type { DialogueEntry } from '../types/reader';
 import { lineWords } from './comicLine';
 
-/**
- * Records what `lineWords()` returns today for Thai, Arabic and Japanese, so that
- * counting words as vocabulary waits until the surface forms are known to be stable.
- * This probe only observes behaviour; it does not improve segmentation.
- */
 const line = (lang: string, text: string, spaced = text): DialogueEntry => ({
   speaker_id: 'Girl',
   lang,
@@ -31,23 +26,24 @@ const recorded = (entry: DialogueEntry): RecordedWord[] =>
     spaceAfter: word.spaceAfter,
   }));
 
-test('Thai (AI spacing matched) words come from spaced_kana split on spaces', () => {
+test('Thai dictionary boundaries split OCR phrases without affecting printed spaces', () => {
   const thai = line('th', 'หนาวใช่ไหม กลับบ้านกันเถอะ!', 'หนาว ใช่ไหม กลับบ้าน กันเถอะ!');
   const words = recorded(thai);
-  console.log('Thai (spaced_kana):', JSON.stringify(words, null, 2));
   assert.deepEqual(words, [
     { surface: 'หนาว', kana: 'หนาว', isPunctuation: false, spaceAfter: false },
-    { surface: 'ใช่ไหม', kana: 'ใช่ไหม', isPunctuation: false, spaceAfter: true },
-    { surface: 'กลับบ้าน', kana: 'กลับบ้าน', isPunctuation: false, spaceAfter: false },
-    { surface: 'กันเถอะ', kana: 'กันเถอะ', isPunctuation: false, spaceAfter: false },
+    { surface: 'ใช่', kana: 'ใช่', isPunctuation: false, spaceAfter: false },
+    { surface: 'ไหม', kana: 'ไหม', isPunctuation: false, spaceAfter: true },
+    { surface: 'กลับ', kana: 'กลับ', isPunctuation: false, spaceAfter: false },
+    { surface: 'บ้าน', kana: 'บ้าน', isPunctuation: false, spaceAfter: false },
+    { surface: 'กัน', kana: 'กัน', isPunctuation: false, spaceAfter: false },
+    { surface: 'เถอะ', kana: 'เถอะ', isPunctuation: false, spaceAfter: false },
     { surface: '!', kana: '!', isPunctuation: true, spaceAfter: false },
   ]);
 });
 
-test('Arabic words are a plain whitespace split with punctuation split off', () => {
+test('Arabic keeps attached clitics with their printed words and separates punctuation', () => {
   const arabic = line('ar', 'أين قبعتي؟');
   const words = recorded(arabic);
-  console.log('Arabic (whitespace):', JSON.stringify(words, null, 2));
   assert.deepEqual(words, [
     { surface: 'أين', kana: 'أين', isPunctuation: false, spaceAfter: true },
     { surface: 'قبعتي', kana: 'قبعتي', isPunctuation: false, spaceAfter: false },
@@ -55,20 +51,19 @@ test('Arabic words are a plain whitespace split with punctuation split off', () 
   ]);
 });
 
-test('Japanese words come from resolveDialogueTokens', () => {
+test('Japanese punctuation is kept out of the word it touches', () => {
   const japanese = line('ja', '猫です。', 'ねこ です。');
   const words = recorded(japanese);
-  console.log('Japanese (resolveDialogueTokens):', JSON.stringify(words, null, 2));
   assert.deepEqual(words, [
     { surface: 'ねこ', kana: 'ねこ', isPunctuation: false, spaceAfter: true },
-    { surface: 'です。', kana: 'です。', isPunctuation: false, spaceAfter: false },
+    { surface: 'です', kana: 'です', isPunctuation: false, spaceAfter: false },
+    { surface: '。', kana: '。', isPunctuation: true, spaceAfter: false },
   ]);
 });
 
 test('Thai without usable AI spacing falls back to Intl.Segmenter and still covers the text', () => {
   const thai = line('th', 'ฉันหิว', 'ฉันหิว');
   const words = recorded(thai);
-  console.log('Thai (Intl.Segmenter):', JSON.stringify(words, null, 2));
   // ICU data can differ between Node builds, so assert the invariant, not the segments.
   assert.ok(words.length > 0);
   assert.ok(words.every((word) => word.surface.length > 0 && word.kana.length > 0));

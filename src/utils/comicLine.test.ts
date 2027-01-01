@@ -57,7 +57,7 @@ test('until a line is translated for the reader, its English translation is show
 
 test('Thai has tappable words but no spaces that the comic does not have', () => {
   const thai = line('th', 'หนาวใช่ไหม กลับบ้านกันเถอะ!', 'หนาว ใช่ไหม กลับบ้าน กันเถอะ!');
-  assert.deepEqual(tappable(thai), ['หนาว', 'ใช่ไหม', 'กลับบ้าน', 'กันเถอะ']);
+  assert.deepEqual(tappable(thai), ['หนาว', 'ใช่', 'ไหม', 'กลับ', 'บ้าน', 'กัน', 'เถอะ']);
   assert.equal(shown(thai), 'หนาวใช่ไหม กลับบ้านกันเถอะ!');
 });
 
@@ -219,6 +219,47 @@ test('printed Japanese keeps taps and speech aligned across compounds, kana and 
   assert.equal(rubyReading('かな', 'かな'), null);
   entry.tokens![0].surface = '大学';
   const partial = shownLine(entry, settings).words;
-  assert.equal(partial[0].word, null);
+  assert.equal(partial[0].word?.surface, '学校');
+  assert.equal(partial[0].word?.romaji, '');
   assert.equal(partial.at(-2)?.word?.kana, 'たべる');
+});
+
+test('words are separated at internal punctuation, keeping contractions, joiners and decimals', () => {
+  const text = 'Go…now — re-read 1.5, l’arbre!';
+  assert.deepEqual(tappable(line('en', text)), ['Go', 'now', 're-read', '1.5', 'l’arbre']);
+  assert.equal(shown(line('en', text)), text);
+  const persian = 'می‌روم؛چرا؟';
+  assert.deepEqual(tappable(line('fa', persian)), ['می‌روم', 'چرا']);
+  assert.equal(shown(line('fa', persian)), persian);
+});
+
+test('OCR boundaries cannot create a word that crosses a printed space', () => {
+  const entry = line('zh-Hans', '你好 下雨了。', '你好下 雨 了。');
+  assert.deepEqual(tappable(entry), ['你好', '下', '雨', '了']);
+  assert.equal(shown(entry), '你好 下雨了。');
+});
+
+test('old Thai readings still attach to words whose boundaries match', () => {
+  const thai = line('th', 'หนาวใช่ไหม!', 'หนาว ใช่ไหม!', { romaji: 'nao chaimai' });
+  assert.deepEqual(lineWords(thai).map(({ surface, romaji }) => [surface, romaji]), [
+    ['หนาว', 'nao'], ['ใช่', ''], ['ไหม', ''], ['!', ''],
+  ]);
+});
+
+test('printed Japanese finds legacy readings between kana particles', () => {
+  const settings = { letters: 'own', showOriginalJp: true } as const;
+  const entry = line('ja', '昨日は映画を見ました。', 'きのう は えいが を みました。');
+  const words = shownLine(entry, settings).words.filter(({ isPunctuation }) => !isPunctuation);
+  assert.deepEqual(words.map(({ text, word }) => [text, word?.kana]), [
+    ['昨日', 'きのう'], ['は', 'は'], ['映画', 'えいが'], ['を', 'を'], ['見ました', 'みました'],
+  ]);
+  assert.equal(mapCharIndexToTokenIndex(lineSyncTokens(entry, { ...settings, showOriginalJp: false }), 6, entry.original_jp), 4);
+});
+
+test('unread Japanese kanji have tap targets without mislabelled pronunciation', () => {
+  const entry = line('ja', '図書館に行った。');
+  assert.deepEqual(tappable(entry), ['図書館', 'に', '行った']);
+  assert.equal(large(entry, 'own', true).tappable, true);
+  assert.equal(linePronunciation(entry), '');
+  assert.equal(lineWords(entry)[0].romaji, '');
 });
