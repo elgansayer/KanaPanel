@@ -4959,7 +4959,7 @@ export default function App() {
           sentenceKana: target.contextSentenceKana,
           sentenceJp: target.kind === 'word' ? target.contextSentenceJp : target.originalJp,
           sentenceTranslation: target.contextSentenceTranslation,
-        })
+        }, again)
       );
     } catch (err) {
       show({

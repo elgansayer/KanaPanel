@@ -4,7 +4,7 @@ import type { VoiceId } from '../types/reader';
 import type { CachedWordTranslation } from './cacheKeys';
 import { geminiSpeechRequest } from './geminiSpeech';
 import { cleanLanguage, ENGLISH, isReadersLanguage, JAPANESE, languageName, speechLocale } from './languages';
-import { cleanServerUrl, loadMakers, modelPickId, voicePickId, type Maker, type MakerSettings } from './makers';
+import { cleanServerUrl, loadMakers, modelPickId, voicePickId, type Maker } from './makers';
 import { loadOwnKey } from './ownKeys';
 import { CHAT_SERVICES, SERVICES, textModels, type KeyId, type Pick, type TranslationService, type VoiceService } from './services';
 import { parseStudyGuide, studyGuidePrompt, type StudyGuide, type StudyGuideRequest } from './studyGuide';
@@ -496,11 +496,11 @@ async function askWithLocalServer({ instruction, input, schema }: TextQuestion, 
 }
 
 /** For every maker except KanaPanel, whose translations come from its server. */
-export async function translateWith(makers: MakerSettings & { translation: Exclude<Maker, 'kanapanel'> }, req: TranslationRequest): Promise<CachedWordTranslation> {
-  if (makers.translation === 'device') return translateOnDevice(req);
+export async function translateWith(maker: Exclude<Maker, 'kanapanel'>, req: TranslationRequest, makers = loadMakers()): Promise<CachedWordTranslation> {
+  if (maker === 'device') return translateOnDevice(req);
   const { instruction, input } = buildTranslationPrompt(req);
   const question = { instruction: `${instruction} ${jsonInstruction(req.source)}`, input, schema: translationSchema(req.source, req.target) };
-  const raw = makers.translation === 'own' ? await askWithOwnKey(question, makers) : await askWithLocalServer(question, makers);
+  const raw = maker === 'own' ? await askWithOwnKey(question, makers) : await askWithLocalServer(question, makers);
   try {
     return parseTranslationReply(raw, req.kind);
   } catch {

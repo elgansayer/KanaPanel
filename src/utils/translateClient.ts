@@ -1,13 +1,15 @@
 import { getFirebaseAuthHeaders } from '../firebase';
+import { isNativeApp } from '../native/platform';
 import type { ChapterData, DialogueEntry } from '../types/reader';
 import { coalesceInFlight, getLruMapEntry, setLruMapEntry, wordCacheKey, type CachedWordTranslation } from './cacheKeys';
 import { setCachedWordTranslation } from './clientCache';
 import { lineLanguage, needsTranslation, withTranslation } from './comicLine';
 import { cleanDictionaryAttribution } from './dictionary';
 import { lookupDownloadedDictionary } from './dictionaryClient';
-import { MakerError, studyGuideWith, translateWith } from './makerClient';
-import { loadMakers, modelPickId, type MakerSettings } from './makers';
+import { DEFAULT_AI_URL, MakerError, studyGuideWith, translateWith } from './makerClient';
+import { cleanServerUrl, loadMakers, modelPickId, type MakerSettings } from './makers';
 import { resolveApiUrl } from './profileStorage';
+import { TRANSLATION_SERVICES } from './services';
 import { cleanStudyGuide, MAX_STUDY_SENTENCE, MAX_STUDY_WORD, type StudyGuide, type StudyGuideRequest } from './studyGuide';
 import { MAX_LINES_TOGETHER, type TranslationRequest } from './wordTranslation';
 import { getLocalLineTranslation, setLocalLineTranslation } from './localLineCache';
@@ -65,27 +67,38 @@ function translationRoute(makers: MakerSettings): string {
   const { translation: maker, aiUrl, picks } = makers;
   const model = modelPickId(makers);
   if (maker === 'own' || maker === 'local') {
-    return JSON.stringify([maker, model, picks[model]?.id, maker === 'local' ? aiUrl : '']);
+    const server = maker === 'local' ? cleanServerUrl(aiUrl || DEFAULT_AI_URL, !isNativeApp) : null;
+    return JSON.stringify([maker, model, picks[model]?.id, server]);
   }
-  // Keep the existing caches for KanaPanel and the device's built-in translator.
-  return `${maker}|${model}`;
+  return maker;
 }
 
 const lineCacheKey = (route: string, source: string, target: string, text: string): string =>
   `${route}|${source}>${target}|${text}`;
 
-/** One word or sentence. Words are remembered on this device. */
-export function translateText(req: TranslationRequest): Promise<CachedWordTranslation> {
-  return translateUsing(req, loadMakers());
+function cachedLine(route: string, source: string, target: string, text: string) {
+  const entry = getLocalLineTranslation(lineCacheKey(route, source, target, text));
+  if (entry || (route !== 'kanapanel' && route !== 'device')) return entry;
+  // Older caches used the reader's unrelated choice of a provider for their own key.
+  for (const service of TRANSLATION_SERVICES) {
+    const legacy = getLocalLineTranslation(lineCacheKey(`${route}|translation:${service}`, source, target, text));
+    if (legacy) return legacy;
+  }
+  return undefined;
 }
 
-function translateUsing(req: TranslationRequest, makers: MakerSettings): Promise<CachedWordTranslation> {
+/** One word or sentence. Words are remembered on this device. */
+export function translateText(req: TranslationRequest, again = false): Promise<CachedWordTranslation> {
+  return translateUsing(req, loadMakers(), again);
+}
+
+function translateUsing(req: TranslationRequest, makers: MakerSettings, again = false): Promise<CachedWordTranslation> {
   const maker = makers.translation;
   const route = translationRoute(makers);
   const text = (req.sentenceJp || req.text).trim();
   const lineKey = req.kind === 'sentence' ? lineCacheKey(route, req.source, req.target, text) : '';
-  const cachedLine = lineKey ? getLocalLineTranslation(lineKey) : undefined;
-  if (cachedLine) return Promise.resolve({ ...cachedLine, kanji: '' });
+  const known = lineKey && !again ? cachedLine(route, req.source, req.target, text) : undefined;
+  if (known) return Promise.resolve({ ...known, kanji: '' });
   const key = JSON.stringify([route, req.kind, req.source, req.target, req.kind === 'sentence' ? text : req.text,
     req.written, req.contextual && [req.sentenceKana, req.sentenceJp, req.sentenceTranslation]]);
   return coalesceInFlight(inFlight, key, async () => {
@@ -93,8 +106,8 @@ function translateUsing(req: TranslationRequest, makers: MakerSettings): Promise
       const definition = await lookupDownloadedDictionary(req.text, req.written ?? '', req.source, req.target);
       if (definition) return definition;
     }
-    const made = maker !== 'kanapanel'
-      ? await translateWith({ ...makers, translation: maker }, req)
+    const made: CachedWordTranslation = maker !== 'kanapanel'
+      ? await translateWith(maker, req, makers)
       : req.kind === 'sentence'
         ? { translation: (await linesFromServer([text], req.source, req.target))[0], kanji: '' }
         : await wordFromServer(req);
@@ -181,7 +194,7 @@ export async function translateNextLines(
   const lines = nextLines(chapter, reader, source, maker);
   const texts = lines.map(textOf);
   const cached = new Map(texts.map((text) => {
-    const entry = getLocalLineTranslation(lineCacheKey(route, source, reader, text));
+    const entry = cachedLine(route, source, reader, text);
     return [text, entry ? { ...entry, kanji: '' } : undefined] as const;
   }));
   const missing = texts.filter((text) => !cached.get(text));

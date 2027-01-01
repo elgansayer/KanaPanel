@@ -67,7 +67,8 @@ test('a visitor is told to sign in, and a short or empty answer is an error', as
 });
 
 test('a downloaded browser model translates offline and the saved line works after the model goes missing', async (t) => {
-  useTranslationMaker(t, { translation: 'device' });
+  const choose = useTranslationMaker(t, { translation: 'device' });
+  stubGlobal(t, 'navigator', { onLine: false });
   const fetched = t.mock.method(globalThis, 'fetch', async () => { throw new Error('offline'); });
   const create = t.mock.fn(async () => ({ translate: async (text: string) => {
     assert.equal(text, 'สวัสดี');
@@ -83,6 +84,7 @@ test('a downloaded browser model translates offline and the saved line works aft
   });
   assert.deepEqual(await translateText({ kind: 'sentence', text: 'สวัสดี', source: 'th', target: 'ar' }), { translation: 'مرحبًا', kanji: '' });
   available = false;
+  choose({ translation: 'device', translationService: 'openai' });
 
   const saved = chapterOf(line('สวัสดี', { lang: 'th' }));
   const change = await translateNextLines(saved, 'ar', 'th');
@@ -92,10 +94,15 @@ test('a downloaded browser model translates offline and the saved line works aft
   assert.equal(create.mock.callCount(), 1, 'a missing model does not start a download in the background');
   assert.equal(fetched.mock.callCount(), 0, 'the selected device maker never falls back to a server');
   assert.equal(loadMakers().translation, 'device');
+
+  choose({ translation: 'kanapanel' });
+  user({ getIdToken: async () => 'x' });
+  await assert.rejects(translateNextLines(saved, 'ar', 'th'), /Check your connection/);
+  assert.equal(fetched.mock.callCount(), 1, 'an explicit KanaPanel choice does not use a cached device translation');
 });
 
 test('a cached line translated by the phone keeps its Google Translate attribution', async (t) => {
-  useTranslationMaker(t, { translation: 'device' });
+  useTranslationMaker(t, { translation: 'device', translationService: 'openai' });
   setLocalLineTranslation('device|translation:gemini|fr>en|Bonjour.', { translation: 'Hello.', googleTranslate: true });
   const start = chapterOf(line('Bonjour.', { lang: 'fr' }));
   const updated = (await translateNextLines(start, 'en', 'fr'))(start);
@@ -112,7 +119,11 @@ test('changing the model on an explicit local server bypasses the old model’s 
   });
   const request = { kind: 'sentence' as const, text: '雨。', source: 'ja', target: 'en' };
   assert.equal((await translateText(request)).translation, 'first');
+  assert.equal((await translateText(request)).translation, 'first');
+  assert.equal(fetched.mock.callCount(), 1);
+  assert.equal((await translateText(request, true)).translation, 'first');
+  assert.equal(fetched.mock.callCount(), 2, 'Translate again asks the selected maker even after a cache hit');
   select({ translation: 'local', aiUrl: 'https://localhost', picks: { 'translation:local': { id: 'second' } } });
   assert.equal((await translateText(request)).translation, 'second');
-  assert.equal(fetched.mock.callCount(), 2);
+  assert.equal(fetched.mock.callCount(), 3);
 });
