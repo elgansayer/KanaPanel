@@ -46,8 +46,18 @@ async function openChapter(storageState) {
   await tab.getByTestId('comic-filter-toggle').click();
   await tab.getByTestId('comic-language-picker').selectOption('*');
   await tab.getByTestId('comic-language-picker').selectOption('ja');
-  await tab.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
-  await tab.getByTestId('gallery-guide-read').click();
+  const card = tab.getByTestId(`gallery-card-${slug}`).getByRole('button').first();
+  const resume = tab.getByTestId('continue-reading')
+    .filter({ has: tab.getByTestId(`comic-more-${slug}`) })
+    .getByTestId('continue-reading-btn');
+  // Restored reading progress can put this comic in Continue reading.
+  await resume.or(card).first().waitFor();
+  if (await resume.isVisible()) {
+    await resume.click();
+  } else {
+    await card.click();
+    await tab.getByTestId('gallery-guide-read').click();
+  }
   await line(tab).waitFor();
   return tab;
 }
