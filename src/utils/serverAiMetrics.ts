@@ -1,7 +1,7 @@
 export type AiFeature = 'ocr' | 'word' | 'lines' | 'speech';
 type KeyOwner = 'server' | 'reader';
 type CacheFeature = AiFeature | 'ocrPage';
-type CacheResult = 'hit' | 'miss' | 'coalesced' | 'dictionary';
+type CacheResult = 'hit' | 'miss' | 'coalesced' | 'dictionary' | 'blank';
 
 interface GeminiUsage {
   total_input_tokens?: number;
@@ -71,7 +71,7 @@ export class ServerAiMetrics {
 
   cache(feature: CacheFeature, result: CacheResult, entries = 1): void {
     if (!entries) return;
-    const totals = this.caches.get(feature) ?? { hit: 0, miss: 0, coalesced: 0, dictionary: 0 };
+    const totals = this.caches.get(feature) ?? { hit: 0, miss: 0, coalesced: 0, dictionary: 0, blank: 0 };
     totals[result] += entries;
     this.caches.set(feature, totals);
     this.changed = true;

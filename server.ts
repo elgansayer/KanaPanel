@@ -81,6 +81,7 @@ import {
 import { lineTranslationBatchKey, SavedTranslations } from './src/utils/serverTranslationCache.ts';
 import { ServerAiMetrics } from './src/utils/serverAiMetrics.ts';
 import { createDictionaryStore } from './src/server/dictionaries.ts';
+import { isNearlyBlankPage, OcrPageCache } from './src/utils/ocrPageCache.ts';
 import {
   buildLinesPrompt,
   buildTranslationPrompt,
@@ -925,7 +926,7 @@ async function slicePageIntoCroppedPanels(params: {
 }
 
 /** Reads one page. Several pages in one request made the model misplace panels and bubbles. */
-async function ocrMangaPageWithGemini(pageBuffer: Buffer, readerKey: string | null, language: string): Promise<PageReading> {
+async function ocrMangaPageWithGemini(pageBuffer: Buffer, readerKey: string | null, language: string, onModelCall?: (model: string) => void): Promise<PageReading> {
   const geminiClient = getGeminiClient(readerKey);
   if (!geminiClient) {
     throw new Error('Server GEMINI_API_KEY is not configured for cloud OCR conversion.');
@@ -954,6 +955,7 @@ async function ocrMangaPageWithGemini(pageBuffer: Buffer, readerKey: string | nu
   for (let attempt = 0; attempt < modelsToTry.length; attempt += 1) {
     const cfg = modelsToTry[attempt];
     try {
+      onModelCall?.(cfg.model);
       return await aiMetrics.run(
         { feature: 'ocr', model: cfg.model, keyOwner: readerKey ? 'reader' : 'server', fallback: attempt > 0 },
         () => geminiClient.interactions.create({
@@ -1023,9 +1025,13 @@ async function askTranslator<T>(
 }
 
 const OCR_PAGE_CONCURRENCY = 4;
+const OCR_PAGE_CACHE = new OcrPageCache<PageReading>(1_000, 24 * HOUR_MS);
+const OCR_CACHE_PROMPT_REVISION = 'page-reading-v1';
 
 interface OcrRun {
   readerKey?: string | null;
+  /** Authenticated account scope prevents one reader's OCR result being reused by another. */
+  cacheScope?: string;
   /** What the text is translated into. */
   language?: string;
   onProgress?: (done: number, total: number) => void;
@@ -1043,22 +1049,64 @@ async function ocrMangaPages<K>(
   const reads = new Map<string, Promise<PageReading>>();
   let lastError: string | null = null;
   const queue = [...pages];
-  const { readerKey = null, language = ENGLISH, onProgress } = run;
+  const { readerKey = null, language = ENGLISH, onProgress, cacheScope } = run;
   let done = 0;
+  let cacheHits = 0;
+  let blankPages = 0;
+  let modelCalls = 0;
+  let successfulPages = 0;
+  const callsByModel: Record<string, number> = {};
   onProgress?.(0, pages.length);
   const worker = async () => {
     for (let page = queue.shift(); page; page = queue.shift()) {
       for (let attempt = 0; attempt < 2 && !results.has(page.key); attempt += 1) {
         try {
-          const buffer = typeof page.buffer === 'function' ? await page.buffer() : page.buffer;
-          const reading = await readIdenticalOcrPage(reads, buffer, attempt,
-            () => {
-              if (attempt > 0) aiMetrics.retryOcrPage();
-              return ocrMangaPageWithGemini(buffer, readerKey, language);
+          const pageBuffer = typeof page.buffer === 'function' ? await page.buffer() : page.buffer;
+          const cacheKey = cacheScope && !readerKey
+            ? crypto
+                .createHash('sha256')
+                .update(cacheScope)
+                .update('\0')
+                .update(language)
+                .update('\0')
+                .update(OCR_CACHE_PROMPT_REVISION)
+                .update('\0')
+                .update(pageBuffer)
+                .digest('hex')
+            : null;
+          const cached = cacheKey ? OCR_PAGE_CACHE.get(cacheKey) : undefined;
+          if (cached) {
+            results.set(page.key, structuredClone(cached));
+            cacheHits += 1;
+            aiMetrics.cache('ocrPage', 'hit');
+            break;
+          }
+          const grayPixels = await openImage(pageBuffer).flatten({ background: '#fff' }).greyscale().raw().toBuffer();
+          if (isNearlyBlankPage(grayPixels)) {
+            results.set(page.key, { panelBoxes: [], dialogues: [], direction: 'ltr' });
+            blankPages += 1;
+            aiMetrics.cache('ocrPage', 'blank');
+            break;
+          }
+          const pageReading = await readIdenticalOcrPage(
+            reads, pageBuffer, attempt,
+            async () => {
+              if (attempt === 0) aiMetrics.cache('ocrPage', 'miss');
+              else aiMetrics.retryOcrPage();
+              const reading = await ocrMangaPageWithGemini(pageBuffer, readerKey, language, (model) => {
+                modelCalls += 1;
+                callsByModel[model] = (callsByModel[model] ?? 0) + 1;
+              });
+              successfulPages += 1;
+              if (cacheKey) OCR_PAGE_CACHE.set(cacheKey, structuredClone(reading));
+              return reading;
             },
-            () => aiMetrics.cache('ocrPage', 'coalesced'),
+            () => {
+              cacheHits += 1;
+              aiMetrics.cache('ocrPage', 'coalesced');
+            },
           );
-          results.set(page.key, reading);
+          results.set(page.key, pageReading);
         } catch (err) {
           const body = err && typeof err === 'object' && 'body' in err ? String(err.body || '') : '';
           lastError = `${err instanceof Error ? err.message : String(err)}${body ? ` — ${body.slice(0, 300)}` : ''}`;
@@ -1078,6 +1126,20 @@ async function ocrMangaPages<K>(
     }
   };
   await Promise.all(Array.from({ length: OCR_PAGE_CONCURRENCY }, worker));
+  // Aggregate only counts. Never log page text, hashes, account IDs, URLs, or titles.
+  console.info(
+    'OCR usage',
+    JSON.stringify({
+      conversionId: crypto.randomUUID(),
+      pages: pages.length,
+      cacheHits,
+      blankPages,
+      modelCalls,
+      callsByModel,
+      successfulPages,
+      failedPages: pages.length - cacheHits - blankPages - successfulPages,
+    })
+  );
   return { results, lastError };
 }
 
@@ -1794,7 +1856,7 @@ async function startServer() {
     // Apps before 1.3.0 do not send a language and show English
     const language = cleanLanguage((req.body as Record<string, unknown> | undefined)?.language) ?? ENGLISH;
     const jobId = req.get('x-job-id') || '';
-    if (!/^[0-9a-f-]{36}$/.test(jobId)) return { readerKey, language };
+    if (!/^[0-9a-f-]{36}$/.test(jobId)) return { readerKey, language, cacheScope: String(res.locals.uid ?? '') || undefined };
     const key = `${res.locals.uid}:${jobId}`;
     const job: ConversionJob = { done: 0, total: 0 };
     conversionJobs.set(key, job);
@@ -1804,7 +1866,7 @@ async function startServer() {
       setTimeout(() => conversionJobs.delete(key), HOUR_MS).unref();
       return sendJson(body);
     };
-    return { readerKey, language, onProgress: (done, total) => Object.assign(job, { done, total }) };
+    return { readerKey, language, cacheScope: String(res.locals.uid ?? '') || undefined, onProgress: (done, total) => Object.assign(job, { done, total }) };
   };
 
   // Uploads and conversions hold whole comics in memory, which is enough for two at a time.

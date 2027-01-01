@@ -8,6 +8,7 @@ test('reports aggregate usage, cache activity, fallback attempts and server cost
   const metrics = new ServerAiMetrics();
   metrics.cache('ocr', 'hit');
   metrics.retryOcrPage();
+  metrics.cache('ocrPage', 'blank');
   metrics.cache('lines', 'miss', 2);
   metrics.cache('lines', 'coalesced', 2);
   await assert.rejects(metrics.run(
@@ -20,7 +21,7 @@ test('reports aggregate usage, cache activity, fallback attempts and server cost
   await metrics.run({ feature: 'ocr', model: 'gemini-helium', keyOwner: 'reader' }, async () => reply, (value) => value.text);
 
   const report = metrics.takeReport()!;
-  assert.deepEqual(report.cache.lines, { hit: 0, miss: 2, coalesced: 2, dictionary: 0 });
+  assert.deepEqual(report.cache.lines, { hit: 0, miss: 2, coalesced: 2, dictionary: 0, blank: 0 });
   assert.equal(report.attempts[0].failed, 1);
   assert.equal(report.attempts[0].cachedInputTokens, 100);
   assert.equal(report.attempts[0].thinkingTokens, 50);
@@ -28,6 +29,7 @@ test('reports aggregate usage, cache activity, fallback attempts and server cost
   assert.equal(report.attempts[2].estimatedUsd, null);
   assert.equal(report.ocrUniquePagesCompleted, 1);
   assert.equal(report.ocrPageRetries, 1);
+  assert.deepEqual(report.cache.ocrPage, { hit: 0, miss: 0, coalesced: 0, dictionary: 0, blank: 1 });
   assert.ok(Math.abs(report.ocr100PageEstimatedUsd! - 0.38325) < 1e-10);
   assert.doesNotMatch(JSON.stringify(report), /private comic dialogue|could not read result/);
   assert.equal(metrics.takeReport(), null);
