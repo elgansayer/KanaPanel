@@ -1605,10 +1605,19 @@ try {
     await publishUserSeriesAndChaptersAtomic(auth.currentUser.uid, series, [chapter]);
   }, [{ ...names, start_url: '', source_site: 'test', manifest_url: `/${base}/manifest.json`, chapter_count: 3 }, third]);
   const loadedThird = app.waitForResponse((response) => response.url() === site + third.data_url && response.status() === 200);
+  const cutThird = app.waitForResponse((response) =>
+    response.url() === site + '/api/panels/split-chapter' &&
+    response.request().method() === 'POST' &&
+    response.request().postDataJSON().chapterId === third.chapter_id,
+  { timeout: 45_000 });
   await drawerApp.getByText('Chapter 3', { exact: true }).click();
   await loadedThird;
   await app.getByTestId('chapter-title').getByText('Chapter 3').waitFor();
-  // The app cuts the two pages into eight panels. The open website should see that change.
+  // Give the cut time to finish before waiting for the result to reach the open website.
+  const thirdResponse = await cutThird;
+  const thirdCut = await thirdResponse.json();
+  assert.equal(thirdResponse.status(), 200, thirdCut.error);
+  assert.equal(thirdCut.panels?.length, 8);
   await webDrawer.getByRole('button', { name: /^Chapter 3/ }).filter({ hasText: /8 (pages|panels)/ }).waitFor();
   await computer.context().close();
   step('the app opens a new file-backed chapter and the website receives its cut panels');
