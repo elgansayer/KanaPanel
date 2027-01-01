@@ -1926,7 +1926,7 @@ try {
   const guest = await openDevice({ width: 393, height: 851 }, { hasTouch: true, isMobile: true }, serveApp);
   await guest.getByTestId('empty-add-comic').waitFor();
   const empty = guest.getByTestId('empty-library');
-  assert.equal(await empty.getByRole('button', { name: 'Free comics' }).count(), 0);
+  assert.equal(await empty.getByRole('button', { name: 'KanaPanel comics' }).count(), 0);
   assert.equal(await empty.getByText('Use a link, your own PDF or page images.').count(), 0);
   await enlargeText(guest);
   await fits(guest, 'app-empty');
@@ -2011,7 +2011,7 @@ try {
   assert.equal(await picker.isVisible(), false, 'choosing free comics collapses the narrow filter panel');
   const filterToggle = guest.getByTestId('comic-filter-toggle');
   assert.equal(await filterToggle.evaluate((element) => element === document.activeElement), true);
-  await guest.getByRole('heading', { name: 'Free comics' }).waitFor();
+  await guest.getByRole('heading', { name: 'KanaPanel comics' }).waitFor();
   const freeComic = guest.getByTestId('comic-free-lost-hat-en');
   await freeComic.waitFor();
   await guest.setViewportSize({ width: 320, height: 851 });
