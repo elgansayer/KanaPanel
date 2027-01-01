@@ -5341,7 +5341,7 @@ export default function App() {
                   }}
                 />
               ) : chapterData ? (
-                <PanelStream>
+                <PanelStream settings={readerSettings} onChange={changeReaderSettings}>
                   {(() => {
                     const renderPanel = (panel: PanelData, panelNumber: number) => (
                       <PanelStreamItem

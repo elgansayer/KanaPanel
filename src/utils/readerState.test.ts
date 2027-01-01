@@ -37,6 +37,12 @@ import {
 import type { ChapterSummary } from '../types/reader';
 
 test('default settings keep romaji and translations hidden by default', () => {
+  assert.equal(DEFAULT_SETTINGS.pageFit, 'width');
+  assert.equal(sanitizeSettings({}).pageFit, 'width');
+  assert.equal(sanitizeSettings({ pageFit: 'page' }).pageFit, 'page');
+  assert.equal(sanitizeSettings({ pageFit: 'width' }).pageFit, 'width');
+  assert.equal(sanitizeSettings({ pageFit: 'garbage' }).pageFit, 'width');
+  assert.equal(sanitizeSettings({ pageFit: 42 }).pageFit, 'width');
   assert.equal(DEFAULT_SETTINGS.showRomaji, false);
   assert.equal(DEFAULT_SETTINGS.showTranslation, false);
   assert.equal(DEFAULT_SETTINGS.showOriginalJp, false);

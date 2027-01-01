@@ -109,6 +109,7 @@ test('hasSettingsChanged detects identical vs modified settings accurately', () 
   );
   assert.equal(hasSettingsChanged(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, panelSwipeNext: 'right' }), true);
   assert.equal(hasSettingsChanged(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, selectableText: true }), true);
+  assert.equal(hasSettingsChanged(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, pageFit: 'page' }), true);
 });
 
 test('shouldSyncProgressToCloud skips tiny scroll jitter and no-op writes', () => {

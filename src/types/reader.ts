@@ -203,6 +203,8 @@ export interface ReaderSettings {
   panelOrder: 'rtl' | 'ltr';
   /** One page at a time, or two pages side by side paired in the reading direction. */
   pageLayout: 'single' | 'spread';
+  /** The whole page fits the window, or the page is as wide as the column. */
+  pageFit: 'page' | 'width';
 }
 
 export interface ReadingProgress {
