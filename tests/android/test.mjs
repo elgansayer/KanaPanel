@@ -238,7 +238,7 @@ try {
     phone.shell(`pm clear ${APP}`);
     phone.shell(`cmd locale set-app-locales ${APP} --user 0 --locales ${language}`);
     page = await phone.open();
-    await page.locator(`html[lang="${language}"][dir="${direction}"]`).waitFor({ state: 'attached' });
+    await page.locator(`html[lang="${language}"][dir="${direction}"]`).waitFor({ state: 'attached', timeout: 30_000 });
     const messages = await page.evaluate((code) => fetch(`/menus/${code}.json`).then((res) => res.json()), language);
     await fits(`the first screen in ${language} at 200% text`);
     await nav(messages['My comics']).click();
