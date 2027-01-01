@@ -90,6 +90,7 @@ import {
   clearProfileCaches,
   clearSeriesCaches,
   getCachedChapter,
+  getCachedChaptersForSeries,
   getCachedChapterSync,
   getCachedManifest,
   getCachedManifestSync,
@@ -166,7 +167,7 @@ import {
   type SavedComic,
 } from './native/comicStore';
 import { ProgressQueue } from './utils/progressQueue';
-import { autoUploadTags, cleanTags, uploadLanguageTags, uploadHints } from './utils/comicTags';
+import { autoUploadTags, cleanTags, inferTags, uploadLanguageTags, uploadHints } from './utils/comicTags';
 import { comicName, GALLERY_COMICS, onlineGallery, seriesLanguage } from './utils/gallery';
 import { DEVICE_PREFIX, isInApp, resolveMediaUrl } from './native/devicePaths';
 import { endImageSession, restoreImageSession, startImageSession } from './native/imageSession';
@@ -493,20 +494,23 @@ async function rememberAdmin(user: User): Promise<AdminRole | null> {
 /** Keep editorial changes when refreshing a manifest or importing another chapter. */
 function withComicDetails(series: SeriesEntry, saved: SeriesEntry | undefined, chapters: ChapterData[] = []): SeriesEntry {
   const hints = uploadHints(series.english_title, chapters.flatMap((chapter) => chapter.panels));
+  const inferred = inferTags(series, chapters);
+  const removed_tags = cleanTags(saved?.removed_tags);
   const detectedLanguage = hints.language ?? (series.language !== UNKNOWN_LANGUAGE ? series.language : undefined);
   const languageTags = uploadLanguageTags(detectedLanguage);
   const tag_suggestions = cleanTags([
     ...(saved?.tag_suggestions ?? []), ...(series.tag_suggestions ?? []),
-    ...chapters.flatMap((chapter) => chapter.tag_suggestions ?? []), ...hints.tags, ...languageTags,
+    ...chapters.flatMap((chapter) => chapter.tag_suggestions ?? []), ...inferred.suggestions, ...languageTags,
   ]);
   if (hints.language) series = { ...series, language: hints.language };
   else if (series.language === 'und' && saved?.language) series = { ...series, language: saved.language };
   if (!saved?.tags) return {
     ...series,
     tags: !saved && series.source_type === 'uploaded'
-      ? autoUploadTags(series.tags, tag_suggestions, detectedLanguage)
+      ? autoUploadTags([...cleanTags(series.tags), ...inferred.applied.filter((tag) => !removed_tags.includes(tag))], inferred.applied, detectedLanguage)
       : cleanTags(series.tags),
     tag_suggestions,
+    removed_tags,
   };
   return {
     ...series,
@@ -518,8 +522,9 @@ function withComicDetails(series: SeriesEntry, saved: SeriesEntry | undefined, c
     description: saved.description,
     collection: saved.collection,
     collection_order: saved.collection_order,
-    tags: saved.tags,
+    tags: cleanTags([...saved.tags, ...inferred.applied.filter((tag) => !removed_tags.includes(tag))]),
     tag_suggestions,
+    removed_tags,
   };
 }
 
@@ -3948,6 +3953,7 @@ export default function App() {
     const details = {
       ...edited,
       tags: cleanTags(edited.tags),
+      removed_tags: cleanTags(edited.removed_tags),
       series_title: current.series_title === current.english_title ? edited.english_title : current.series_title,
       series_title_kana: current.series_title_kana === current.english_title ? edited.english_title : current.series_title_kana,
     };
@@ -3975,6 +3981,21 @@ export default function App() {
       setCommunitySeries(update);
     }
   };
+
+  const handleRetagLibrary = useCallback(async () => {
+    const savedSlugs = new Set([
+      ...customSeries.map((series) => series.series_slug),
+      ...cloudSeries.map((series) => series.series_slug),
+    ]);
+    const targets = allSeries.filter((series) => savedSlugs.has(series.series_slug) && !series.is_gallery &&
+      (!series.is_community || series.created_by_uid === activeProfileId));
+    for (const [index, series] of targets.entries()) {
+      const chapters = await getCachedChaptersForSeries(series.series_slug, activeProfileId);
+      if (activeSeries?.series_slug === series.series_slug && chapterData && !chapters.some((chapter) => chapter.chapter_id === chapterData.chapter_id)) chapters.push(chapterData);
+      await handleEditSeries(withComicDetails(series, series, chapters));
+      if ((index + 1) % 3 === 0) await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+    }
+  }, [activeProfileId, activeSeries, allSeries, chapterData, cloudSeries, customSeries, handleEditSeries]);
 
   const handleDeleteComic = useCallback(
     async (slug: string) => {
@@ -4986,6 +5007,7 @@ export default function App() {
               onDeleteOwnSeries={handleDeleteOwnSeries}
               onAutoScrapeSeries={handleAutoScrapeSeries}
               onOpenUploadModal={() => openUploadModal()}
+              onRetag={handleRetagLibrary}
               onReportCommunitySeries={(series) => setReportingSeries(series)}
               onDeleteCommunitySeries={handleDeleteCommunitySeries}
               hasMoreCloudSeries={Boolean(user && profileReady && cloudSeriesHasMore)}

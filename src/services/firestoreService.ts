@@ -154,18 +154,19 @@ function mapProgressDoc(d: QueryDocumentSnapshot<DocumentData> | { id: string; d
   };
 }
 
-function comicDetails(data: DocumentData) {
+function comicDetails(data: DocumentData, includeCustomTags = true) {
+  const tags = cleanTags(data.tags);
   return {
-    tags: data.tags && cleanTags(data.tags),
+    tags: data.tags && (includeCustomTags ? tags : tags.filter((tag) => !tag.startsWith('custom:'))),
     description: typeof data.description === 'string' ? data.description : undefined,
     collection: typeof data.collection === 'string' ? data.collection : undefined,
     collection_order: typeof data.collectionOrder === 'number' ? data.collectionOrder : undefined,
   };
 }
 
-function listingFields(series: SeriesEntry) {
+function listingFields(series: SeriesEntry, includeCustomTags = true) {
   return {
-    tags: cleanTags(series.tags),
+    tags: cleanTags(series.tags).filter((tag) => includeCustomTags || !tag.startsWith('custom:')),
     description: series.description?.trim() ?? '',
     collection: series.collection?.trim() ?? '',
     collectionOrder: series.collection_order ?? null,
@@ -191,8 +192,12 @@ export async function editComicDetails(uid: string, series: SeriesEntry) {
     const [personal, shared] = await Promise.all([transaction.get(privateRef), transaction.get(publicRef)]);
     const hasShare = shared.exists() && shared.data().ownerId === uid && shared.data().seriesSlug === slug;
     if (series.is_community ? !hasShare : !personal.exists()) throw new Error('Missing submission');
-    if (personal.exists()) transaction.update(privateRef, { ...fields, tagSuggestions: cleanTags(series.tag_suggestions) });
-    if (hasShare) transaction.update(publicRef, fields);
+    if (personal.exists()) transaction.update(privateRef, {
+      ...fields,
+      tagSuggestions: cleanTags(series.tag_suggestions),
+      tagCorrections: cleanTags(series.removed_tags),
+    });
+    if (hasShare) transaction.update(publicRef, { ...fields, tags: cleanTags(series.tags).filter((tag) => !tag.startsWith('custom:')) });
   });
 }
 
@@ -201,6 +206,7 @@ function mapUserSeriesDoc(d: QueryDocumentSnapshot<DocumentData>): SeriesEntry {
   return {
     ...comicDetails(data),
     tag_suggestions: cleanTags(data.tagSuggestions),
+    removed_tags: cleanTags(data.tagCorrections),
     series_slug: String(data.seriesSlug ?? d.id),
     english_title: String(data.englishTitle ?? data.japaneseTitle ?? d.id),
     series_title: String(data.japaneseTitle ?? data.englishTitle ?? d.id),
@@ -226,7 +232,7 @@ function mapUserSeriesDoc(d: QueryDocumentSnapshot<DocumentData>): SeriesEntry {
 function mapCommunitySeriesDoc(d: QueryDocumentSnapshot<DocumentData>): SeriesEntry {
   const data = d.data();
   return {
-    ...comicDetails(data),
+    ...comicDetails(data, false),
     account_slug: data.seriesSlug,
     series_slug: String(data.seriesId ?? d.id),
     english_title: String(data.englishTitle ?? data.japaneseTitle ?? d.id),
@@ -1102,6 +1108,7 @@ export async function publishUserSeriesAndChaptersAtomic(
             sourcePublisher: cleanPublisher,
             sourceAttribution: cleanAttribution,
             ...(series.tag_suggestions?.length && { tagSuggestions: cleanTags(series.tag_suggestions) }),
+            tagCorrections: cleanTags(series.removed_tags),
             // Pages that were not read say nothing about the comic's language
             ...(series.language && series.language !== UNKNOWN_LANGUAGE && { language: series.language }),
             updatedAt: serverTimestamp(),
@@ -1125,6 +1132,7 @@ export async function publishUserSeriesAndChaptersAtomic(
             sourcePublisher: cleanPublisher,
             sourceAttribution: cleanAttribution,
             ...(series.tag_suggestions?.length && { tagSuggestions: cleanTags(series.tag_suggestions) }),
+            tagCorrections: cleanTags(series.removed_tags),
             ...(series.language && { language: series.language }),
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
@@ -1433,7 +1441,7 @@ export async function publishCommunitySeriesAndChaptersAtomic(
         } else {
           batch.set(seriesRef, {
             seriesId: communityId,
-            ...(series.tags && listingFields(series)),
+            ...(series.tags && listingFields(series, false)),
             seriesSlug: series.series_slug,
             ownerId: uid,
             uploaderName,

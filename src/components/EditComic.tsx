@@ -1,6 +1,6 @@
 import React, { useId, useState } from 'react';
 import type { SeriesEntry } from '../types/reader';
-import { cleanTags, COMIC_TAGS, tagLabel } from '../utils/comicTags';
+import { cleanTags, COMIC_TAGS, customTag, tagLabel } from '../utils/comicTags';
 import { t } from '../i18n/messages';
 import { Sheet } from './Sheet';
 
@@ -21,6 +21,7 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
   const [collection, setCollection] = useState(series.collection ?? '');
   const [position, setPosition] = useState(String(series.collection_order || ''));
   const [tags, setTags] = useState(() => cleanTags(series.tags));
+  const [newTag, setNewTag] = useState('');
   const suggestions = cleanTags(series.tag_suggestions).filter((code) => !series.tags?.includes(code));
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -41,6 +42,8 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
         collection: collection.trim(),
         collection_order: collection.trim() ? Number(position) : 0,
         tags,
+        removed_tags: cleanTags([...(series.removed_tags ?? []), ...(series.tags ?? []), ...(series.tag_suggestions ?? [])]
+          .filter((code) => !tags.includes(code))),
         tag_suggestions: [],
       });
       onClose();
@@ -112,6 +115,17 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
           <fieldset className="min-w-0">
             <legend className="mb-2">{t('Tags')}</legend>
             {tagOptions([...new Set([...COMIC_TAGS, ...tags])].filter((code) => !suggestions.includes(code)))}
+            <label className="block mt-3">
+              {t('Add a custom tag')}
+              <span className="flex gap-2">
+                <input className={input} maxLength={48} value={newTag} onChange={(event) => setNewTag(event.target.value)} dir="auto" />
+                <button type="button" className="button shrink-0" onClick={() => {
+                  const tag = customTag(newTag);
+                  if (tag) setTags((current) => cleanTags([...current, tag]));
+                  setNewTag('');
+                }}>{t('Add tag')}</button>
+              </span>
+            </label>
           </fieldset>
           <label className="block">
             {t('Collection')}
