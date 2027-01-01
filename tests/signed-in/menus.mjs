@@ -202,10 +202,10 @@ async function walk(language) {
   await tab.getByTestId('comic-language-picker').selectOption('*');
   await tab.getByTestId('comic-language-picker').selectOption('ja');
   const chapterPath = '/gallery/free-lost-hat-ja/chapter.json';
-  const chapter = JSON.parse(fs.readFileSync(`public${chapterPath}`, 'utf8'));
+  const longChapter = JSON.parse(fs.readFileSync(`public${chapterPath}`, 'utf8'));
   const longTitle = '長い章の題名'.repeat(16);
   await tab.route(`**${chapterPath}`, (route) => route.fulfill({
-    json: { ...chapter, title: longTitle, title_kana: longTitle },
+    json: { ...longChapter, title: longTitle, title_kana: longTitle },
   }));
   await openGalleryComic(tab, 'free-lost-hat-ja');
   await tab.getByTestId('dialogue-text').first().waitFor();
