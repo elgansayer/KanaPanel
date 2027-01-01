@@ -24,7 +24,7 @@ export function readPriorUploadManifest(filename: string): { chapters: Record<st
   const parsed = JSON.parse(text) as { chapters?: unknown; cover_image_url?: unknown } | null;
   if (!parsed || !Array.isArray(parsed.chapters) || parsed.chapters.some((chapter) =>
     !chapter || typeof chapter !== 'object' || typeof chapter.chapter_id !== 'string'
-  )) throw new Error('Invalid existing upload manifest.');
+  )) throw new Error('Upload failed.', { cause: new TypeError('Invalid manifest') });
   return {
     chapters: parsed.chapters,
     cover_image_url: typeof parsed.cover_image_url === 'string' ? parsed.cover_image_url : undefined,

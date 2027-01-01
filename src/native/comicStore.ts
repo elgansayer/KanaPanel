@@ -3,7 +3,7 @@ import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import type { ChapterData, SeriesEntry, SeriesManifest } from '../types/reader';
 import type { ProcessedComic } from '../utils/processedComic';
 import { auth, getFirebaseAuthHeaders } from '../firebase';
-import { GUEST_PROFILE_ID, resolveApiUrl } from '../utils/profileStorage';
+import { getLastActiveProfileId, GUEST_PROFILE_ID, resolveApiUrl } from '../utils/profileStorage';
 import {
   buildPlainChapter,
   buildSeriesEntry,
@@ -21,11 +21,13 @@ import {
   findProfileComics,
   moveProfileComics,
   readManifest,
+  recoverProfileImports,
   writeManifest,
   type ComicFiles,
   type FoundComics,
 } from './profileComics';
 import { t } from '../i18n/messages';
+import { importStagePrefix, markImportCommitted, recoverImportStage, registerActiveImport, writeImportJournal } from './importJournal';
 
 const ROOT = 'comics';
 
@@ -40,6 +42,11 @@ export interface SavedComic {
 export async function initComicStore(): Promise<void> {
   const { uri } = await Filesystem.getUri({ directory: Directory.Data, path: ROOT });
   setDeviceBase(Capacitor.convertFileSrc(uri));
+  const profile = getLastActiveProfileId(window.localStorage);
+  await recoverProfileImports(disk, profile).catch((error) => console.error('Could not check saved comics for interrupted imports:', error));
+  if (profile !== GUEST_PROFILE_ID) {
+    await recoverProfileImports(disk, GUEST_PROFILE_ID).catch((error) => console.error('Could not check guest imports:', error));
+  }
 }
 
 function toBase64(blob: Blob): Promise<string> {
@@ -138,9 +145,10 @@ export async function saveChapterWith(
 ): Promise<SavedComic> {
   const folder = comicFolder(profileId, meta.slug);
   const dataRel = `${folder}/${safeSegment(chapter.chapter_id)}/data.json`;
+  const previous = await readManifest(files, folder);
   await files.write(dataRel, JSON.stringify(chapter));
   const manifest = mergeChapterIntoManifest(
-    await readManifest(files, folder).catch(() => null), // Adding the comic again repairs a damaged one
+    previous,
     meta,
     chapter,
     `${DEVICE_PREFIX}${dataRel}`
@@ -152,9 +160,9 @@ export async function saveChapterWith(
 /** Saves a changed chapter over its old copy through any ComicFiles disk. */
 export async function replaceChapterWith(files: ComicFiles, chapter: ChapterData, dataUrl: string): Promise<void> {
   const dataRel = dataUrl.slice(DEVICE_PREFIX.length);
-  await files.write(dataRel, JSON.stringify(chapter));
   const folder = dataRel.split('/').slice(0, 2).join('/');
   const manifest = await readManifest(files, folder);
+  await files.write(dataRel, JSON.stringify(chapter));
   if (!manifest) return;
   await writeManifest(files, folder, {
     ...manifest,
@@ -189,15 +197,12 @@ export async function saveImportedChaptersWith(
 ): Promise<SavedComic> {
   if (!imports.length) throw new Error(t('Choose the comic file first.'));
   const folder = comicFolder(profileId, meta.slug);
-  const stage = `${folder}/.import-${crypto.randomUUID()}`;
+  const stage = folder + '/' + importStagePrefix + crypto.randomUUID();
   const chapters: ChapterData[] = [];
-  const published: Array<{ destination: string; backup: string; movedPrevious: boolean; incomingAttempted: boolean }> = [];
-  let cleanup = true;
   let manifest = await readManifest(files, folder);
-  const manifestPath = `${folder}/manifest.json`;
-  const backupManifest = `${stage}/previous-manifest.json`;
-  let manifestAttempted = false;
-  let hadManifest = false;
+  const manifestPath = folder + '/manifest.json';
+  const backupManifest = stage + '/previous-manifest.json';
+  const release = registerActiveImport(files, stage);
   try {
     const destinations = new Set<string>();
     for (const [index, entry] of imports.entries()) {
@@ -219,27 +224,21 @@ export async function saveImportedChaptersWith(
     if (!manifest) throw new Error(t('The comic could not be added.'));
     const stagedManifest = `${stage}/manifest.json`;
     await files.write(stagedManifest, JSON.stringify(manifest));
-    hadManifest = await files.exists(manifestPath);
+    const hadManifest = await files.exists(manifestPath);
     if (hadManifest) await files.write(backupManifest, await files.read(manifestPath));
-
-    for (const [index, destination] of [...destinations].entries()) {
-      const backup = `${stage}/previous-${index}`;
-      const swap = { destination, backup, movedPrevious: false, incomingAttempted: false };
-      published.push(swap);
-      if (await files.exists(destination)) {
-        try {
-          await files.move(destination, backup);
-        } catch (error) {
-          if (await files.exists(backup)) cleanup = false;
-          throw error;
-        }
-        swap.movedPrevious = true;
-      }
-      swap.incomingAttempted = true;
-      await files.move(`${stage}/incoming-${index}`, destination);
+    const swaps = await Promise.all([...destinations].map(async (destination) => ({
+      id: destination.slice(folder.length + 1),
+      hadOriginal: await files.exists(destination),
+    })));
+    await writeImportJournal(files, stage, { hadManifest, chapters: swaps });
+    for (const [index, { id, hadOriginal }] of swaps.entries()) {
+      const destination = folder + '/' + id;
+      if (hadOriginal) await files.move(destination, stage + '/previous-' + index);
+      await files.move(stage + '/incoming-' + index, destination);
     }
-    manifestAttempted = true;
     await files.move(stagedManifest, manifestPath);
+    await markImportCommitted(files, stage);
+    await recoverImportStage(files, folder, stage).catch(() => {});
     return {
       series: buildSeriesEntry(profileId, meta, manifest),
       manifest,
@@ -248,21 +247,14 @@ export async function saveImportedChaptersWith(
     };
   } catch (error) {
     try {
-      for (const { destination, backup, movedPrevious, incomingAttempted } of published.reverse()) {
-        if (incomingAttempted && await files.exists(destination)) await files.removeFolder(destination);
-        if (movedPrevious) await files.move(backup, destination);
-      }
-      if (manifestAttempted && hadManifest) await files.move(backupManifest, manifestPath);
-      else if (manifestAttempted && await files.exists(manifestPath)) {
-        await files.move(manifestPath, `${stage}/interrupted-manifest.json`);
-      }
+      await recoverImportStage(files, folder, stage);
     } catch (restoreError) {
-      cleanup = false; // Preserve the only remaining copy if the filesystem will not let us move it back.
+      // A restart will retry recovery. Keep the journal and any original files until then.
       console.error('Could not restore an interrupted comic replacement:', restoreError);
     }
     throw error;
   } finally {
-    if (cleanup) await files.removeFolder(stage).catch(() => {});
+    release();
   }
 }
 

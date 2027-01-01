@@ -62,6 +62,7 @@ try {
   phone.shell('logcat -b crash -c');
   online(true);
   page = await phone.open();
+  await page.waitForLoadState();
   await page.getByRole('heading', { name: /No comics yet|Welcome|KanaPanel/ }).first().waitFor();
   step('a new install opens with no comics');
   // Only in a build with a PostHog key

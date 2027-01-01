@@ -37,7 +37,7 @@ test('processed imports distinguish a new manifest from one that cannot be read 
   const filename = path.join(dir, 'manifest.json');
   assert.deepEqual(readPriorUploadManifest(filename), { chapters: [] });
   fs.writeFileSync(filename, '{"chapters":[{}]}');
-  assert.throws(() => readPriorUploadManifest(filename), /Invalid existing upload manifest/);
+  assert.throws(() => readPriorUploadManifest(filename), /Upload failed/);
   assert.equal(fs.readFileSync(filename, 'utf8'), '{"chapters":[{}]}');
   assert.throws(() => resolveUploadFile(dir, '../chapter.json'), /Invalid upload file path/);
 });

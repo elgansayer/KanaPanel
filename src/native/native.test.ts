@@ -457,3 +457,97 @@ test('local replacement stops before staging if the previous manifest cannot be 
   ), /Storage is unreadable/);
   assert.deepEqual([...disk.files], original);
 });
+
+test('closing the app during an import recovers a complete native comic on restart', async () => {
+  let interruptedLive = 0;
+  let committed = 0;
+  const folder = 'guest/' + meta.slug;
+  const inspect = async (disk: MemoryFiles, profile: string) => {
+    const found = await findProfileComics(disk, profile);
+    assert.deepEqual(found.unreadable, []);
+    const manifest = found.manifests.get(meta.slug);
+    assert.ok(manifest);
+    const pages = [];
+    for (const chapter of manifest.chapters) {
+      const data = JSON.parse(await disk.read(chapter.data_url.slice('/device/'.length)));
+      const { image_url } = imagesBeside(chapter.data_url, data).panels[0];
+      assert.ok(await disk.exists(image_url.slice('/device/'.length)));
+      pages.push(await disk.read(image_url.slice('/device/'.length)));
+    }
+    assert.ok(await disk.exists(manifest.cover_image_url!.slice('/device/'.length)));
+    assert.ok(![...disk.files.keys()].some((file) => file.includes('/.import-')));
+    return pages;
+  };
+
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    for (let stopAfter = 0; stopAfter < 24; stopAfter += 1) {
+      const disk = new MemoryFiles();
+      await disk.addChapter('guest', meta.slug, meta.title, 1, 'old');
+      disk.stopAfter = stopAfter;
+      await saveImportedChaptersWith(
+        disk, async (dir, name, image) => disk.write(dir + '/' + name, await image.text()),
+        'guest', meta, [importFixture(1, 'new'), importFixture(2, 'extra')],
+      ).catch(() => {});
+
+      const hadMissingChapter = !(await disk.exists(folder + '/chapter_0001'));
+      const restarted = new MemoryFiles();
+      restarted.files = new Map(disk.files);
+      if (hadMissingChapter) {
+        interruptedLive++;
+        const migrated = new MemoryFiles();
+        migrated.files = new Map(disk.files);
+        await moveProfileComics(migrated, 'guest', 'uid');
+        assert.deepEqual(await inspect(migrated, 'uid'), ['old']);
+        assert.equal(await migrated.exists('guest'), false);
+        restarted.stopAfter = 1;
+        await findProfileComics(restarted, 'guest');
+        restarted.stopAfter = Infinity;
+      }
+      const pages = await inspect(restarted, 'guest');
+      if (pages[0] === 'new') {
+        committed++;
+        assert.deepEqual(pages, ['new', 'extra'], 'stopped after ' + stopAfter);
+      } else {
+        assert.deepEqual(pages, ['old'], 'stopped after ' + stopAfter);
+      }
+    }
+  } finally {
+    console.error = quiet;
+  }
+  assert.ok(interruptedLive > 0, 'the test interrupted a swap while its original chapter was in backup');
+  assert.ok(committed > 0, 'the test also reached committed imports');
+});
+
+test('a simultaneous device library read leaves a live import transaction alone', async (runner) => {
+  const disk = new MemoryFiles();
+  const folder = 'guest/' + meta.slug;
+  await disk.addChapter('guest', meta.slug, meta.title, 1, 'original');
+  const move = disk.move.bind(disk);
+  let movedOriginal!: () => void;
+  let finishImport!: () => void;
+  const paused = new Promise<void>((resolve) => { movedOriginal = resolve; });
+  const finish = new Promise<void>((resolve) => { finishImport = resolve; });
+  runner.mock.method(disk, 'move', async (from: string, to: string) => {
+    await move(from, to);
+    if (from === folder + '/chapter_0001') {
+      movedOriginal();
+      await finish;
+    }
+  });
+  const importing = saveImportedChaptersWith(
+    disk, async (dir, name, image) => disk.write(dir + '/' + name, await image.text()),
+    'guest', meta, [importFixture(1, 'replacement')],
+  );
+  try {
+    await paused;
+    assert.deepEqual((await findProfileComics(disk, 'guest')).unreadable, [meta.slug]);
+    assert.equal(await disk.exists(folder + '/chapter_0001'), false);
+  } finally {
+    finishImport();
+  }
+  await importing;
+  assert.equal(await disk.read(folder + '/chapter_0001/page_001.jpg'), 'replacement');
+  assert.deepEqual((await findProfileComics(disk, 'guest')).unreadable, []);
+});
