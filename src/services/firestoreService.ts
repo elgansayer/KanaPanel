@@ -706,7 +706,7 @@ export async function saveSeriesProgressCloud(
   uid: string,
   record: SeriesProgressRecord,
   expectedRevision: string | null
-): Promise<{ applied: boolean; record: SeriesProgressRecord | null }> {
+): Promise<{ applied: boolean; record: SeriesProgressRecord | null; conflict?: boolean }> {
   if (!/^[a-z0-9-]{2,80}$/.test(record.seriesSlug)) return { applied: false, record: null };
   const ref = doc(db, 'users', uid, 'progress', record.seriesSlug);
   const cleanRead = sanitizeReadChapters(record.readChapters);
@@ -719,7 +719,7 @@ export async function saveSeriesProgressCloud(
     const result = await runTransaction(db, async (transaction) => {
       const snap = await transaction.get(ref);
       const current = snap.exists() ? mapProgressDoc(snap) : null;
-      if (!canApplyProgressWrite(expectedRevision, current)) return { applied: false, record: current };
+      if (!canApplyProgressWrite(expectedRevision, current)) return { applied: false, record: current, conflict: true };
       const common = {
         lastChapterId: cleanChapterId,
         scrollY: cleanScroll,

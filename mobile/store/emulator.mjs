@@ -166,6 +166,7 @@ export async function startEmulator({ api = 35, port = 5584, screen = SCREENS.ph
       }
       const [x, y] = await onScreen(page, box.x + box.width / 2, box.y + box.height / 2);
       shell(`input tap ${x} ${y}`);
+      return { x, y };
     },
     async swipe(page, target, dx, dy = 0) {
       const box = await target.boundingBox();

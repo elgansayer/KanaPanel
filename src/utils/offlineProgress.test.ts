@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { SeriesProgressRecord } from '../types/reader';
-import { pendingReadingPlaces, queueReadingPlace, rememberReadingRevision, settleReadingPlace } from './offlineProgress';
+import { clearPendingReadingPlaces, pendingReadingPlaces, queueReadingPlace, rememberReadingRevision, settleReadingPlace } from './offlineProgress';
 import { canApplyProgressWrite } from './readerState';
 
 function store() {
@@ -51,4 +51,27 @@ test('an acknowledgement from this device advances the anchor of a queued newer 
   const next = pendingReadingPlaces(disk, 'reader-a').get('comic')!;
   assert.equal(next.expectedRevision, 'committed');
   assert.equal(next.record.panelNumber, 9);
+});
+
+test('blocked storage has a profile-scoped fallback which clear-device drops', () => {
+  const unavailable = {
+    getItem: () => { throw new Error('Access denied'); },
+    setItem: () => { throw new Error('Quota exceeded'); },
+    removeItem: () => {},
+  };
+  rememberReadingRevision(unavailable, 'blocked-reader', place(2, 'known'));
+  queueReadingPlace(unavailable, 'blocked-reader', place(3));
+  assert.equal(pendingReadingPlaces(null, 'blocked-reader').get('comic')?.expectedRevision, 'known');
+  assert.equal(pendingReadingPlaces(null, 'a-different-reader').size, 0);
+  clearPendingReadingPlaces('blocked-reader');
+  assert.equal(pendingReadingPlaces(unavailable, 'blocked-reader').size, 0);
+});
+
+test('deleting a remote position rejects a pending update to the deleted revision', () => {
+  const disk = store();
+  rememberReadingRevision(disk, 'reader-a', place(7, 'deleted'));
+  const pending = queueReadingPlace(disk, 'reader-a', place(8));
+  assert.equal(canApplyProgressWrite(pending.expectedRevision, null), false);
+  settleReadingPlace(disk, 'reader-a', pending, false, null);
+  assert.equal(pendingReadingPlaces(disk, 'reader-a').size, 0);
 });

@@ -1,5 +1,5 @@
 import type { SeriesProgressRecord } from '../types/reader';
-import { readScopedStorage, writeScopedStorage, type StorageLike } from './profileStorage';
+import { normalizeProfileId, scopedStorageKey, type StorageLike } from './profileStorage';
 import { progressRevision, sanitizePanelPlace, sanitizeReadChapters } from './readerState';
 
 export const OFFLINE_PROGRESS_STORAGE_KEY = 'kanapanel.offline_progress.v1';
@@ -14,11 +14,43 @@ const slugPattern = /^[a-z0-9-]{2,80}$/;
 const isRevision = (value: unknown): value is string | null =>
   value === null || (typeof value === 'string' && value.length > 0 && value.length <= 128);
 
-function load(storage: StorageLike, profileId: string) {
+interface ProgressState {
+  revisions: Map<string, string | null>;
+  pending: Map<string, PendingPlace>;
+}
+
+const memoryFallback = new Map<string, ProgressState>();
+
+export function progressStorage(): StorageLike | null {
+  try {
+    return typeof window === 'undefined' ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+export function clearPendingReadingPlaces(profileId: string, storage = progressStorage()): void {
+  const id = normalizeProfileId(profileId);
+  try {
+    if (storage) {
+      storage.removeItem(scopedStorageKey(OFFLINE_PROGRESS_STORAGE_KEY, id));
+      memoryFallback.delete(id);
+      return;
+    }
+  } catch {
+    // Ignore an inaccessible on-disk journal for the rest of this session.
+  }
+  memoryFallback.set(id, { revisions: new Map(), pending: new Map() });
+}
+
+function load(storage: StorageLike | null, profileId: string): ProgressState {
+  const id = normalizeProfileId(profileId);
+  const memory = memoryFallback.get(id);
+  if (memory) return memory;
   const revisions = new Map<string, string | null>();
   const pending = new Map<string, PendingPlace>();
   try {
-    const data = JSON.parse(readScopedStorage(storage, OFFLINE_PROGRESS_STORAGE_KEY, profileId) ?? '{}');
+    const data = JSON.parse(storage?.getItem(scopedStorageKey(OFFLINE_PROGRESS_STORAGE_KEY, id)) ?? '{}');
     for (const [slug, value] of Object.entries(data?.revisions ?? {})) {
       if (slugPattern.test(slug) && isRevision(value)) revisions.set(slug, value);
     }
@@ -47,14 +79,24 @@ function load(storage: StorageLike, profileId: string) {
   return { revisions, pending };
 }
 
-function store(storage: StorageLike, profileId: string, state: ReturnType<typeof load>): void {
-  writeScopedStorage(storage, OFFLINE_PROGRESS_STORAGE_KEY, profileId, JSON.stringify({
-    revisions: Object.fromEntries(state.revisions),
-    pending: Object.fromEntries(state.pending),
-  }));
+function store(storage: StorageLike | null, profileId: string, state: ProgressState): void {
+  const id = normalizeProfileId(profileId);
+  if (storage) {
+    try {
+      storage.setItem(scopedStorageKey(OFFLINE_PROGRESS_STORAGE_KEY, id), JSON.stringify({
+        revisions: Object.fromEntries(state.revisions),
+        pending: Object.fromEntries(state.pending),
+      }));
+      memoryFallback.delete(id);
+      return;
+    } catch {
+      // An online reader can still sync if browser storage is blocked or full.
+    }
+  }
+  memoryFallback.set(id, state);
 }
 
-export function rememberReadingRevision(storage: StorageLike, profileId: string, record: SeriesProgressRecord): void {
+export function rememberReadingRevision(storage: StorageLike | null, profileId: string, record: SeriesProgressRecord): void {
   const state = load(storage, profileId);
   const revision = progressRevision(record);
   if (state.revisions.get(record.seriesSlug) === revision) return;
@@ -62,12 +104,12 @@ export function rememberReadingRevision(storage: StorageLike, profileId: string,
   store(storage, profileId, state);
 }
 
-export function pendingReadingPlaces(storage: StorageLike, profileId: string): ReadonlyMap<string, PendingPlace> {
+export function pendingReadingPlaces(storage: StorageLike | null, profileId: string): ReadonlyMap<string, PendingPlace> {
   return load(storage, profileId).pending;
 }
 
 /** A newer unsent position still belongs to the revision on which the reader was working. */
-export function queueReadingPlace(storage: StorageLike, profileId: string, record: SeriesProgressRecord): PendingPlace {
+export function queueReadingPlace(storage: StorageLike | null, profileId: string, record: SeriesProgressRecord): PendingPlace {
   const state = load(storage, profileId);
   const previous = state.pending.get(record.seriesSlug);
   const entry = {
@@ -82,7 +124,7 @@ export function queueReadingPlace(storage: StorageLike, profileId: string, recor
 
 /** Only acknowledge related work. A conflict never moves an older local place to a new revision. */
 export function settleReadingPlace(
-  storage: StorageLike, profileId: string, attempted: PendingPlace, applied: boolean, current: SeriesProgressRecord,
+  storage: StorageLike | null, profileId: string, attempted: PendingPlace, applied: boolean, current: SeriesProgressRecord | null,
 ): void {
   const state = load(storage, profileId);
   const slug = attempted.record.seriesSlug;

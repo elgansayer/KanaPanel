@@ -223,8 +223,34 @@ try {
     await fits(`My comics in ${language} at 200% text`);
     const addComic = nav(messages['Add a comic']);
     await addComic.evaluate((button) => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
-    await phone.tap(page, addComic);
-    await page.getByText(messages['Add from a link'], { exact: true }).click();
+    const button = await addComic.elementHandle();
+    await page.waitForFunction((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    }, button);
+    await button.evaluate((el) => {
+      window.__addComicTouch = null;
+      el.addEventListener('pointerdown', ({ clientX, clientY }) => {
+        window.__addComicTouch = { clientX, clientY };
+      }, { once: true });
+    });
+    const tap = await phone.tap(page, addComic);
+    const uploadDialog = page.getByRole('dialog');
+    try {
+      await uploadDialog.waitFor();
+    } catch (error) {
+      const geometry = await button.evaluate((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return {
+          button: { x, y, width, height },
+          viewport: { width: innerWidth, height: innerHeight, ratio: devicePixelRatio },
+          pointer: window.__addComicTouch,
+        };
+      });
+      console.error('Localized Add comic touch:', { language, tap, ...geometry });
+      throw error;
+    }
+    await uploadDialog.getByText(messages['Add from a link'], { exact: true }).click();
     await page.locator('input[type=url]').waitFor();
     await fits(`adding a link in ${language} at 200% text`);
     await page.keyboard.press('Escape');
