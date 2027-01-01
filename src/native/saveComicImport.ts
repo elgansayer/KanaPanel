@@ -55,7 +55,7 @@ export async function applyDuplicateChoice(
       return withPreparedComicImport(item, details.metadata.title!, options, async (prepared) => {
         const comic = renumberImportedComic(prepared, chapterNumber);
         if (options.profileId !== GUEST_PROFILE_ID && existing.manifest_url.startsWith(DEVICE_PREFIX) &&
-            isUnprocessedImport(item)) {
+            comic.chapters.every((chapter) => chapter.panels.every((panel) => panel.dialogues.length === 0))) {
           try {
             const replacement = await replaceDeviceComic(options.profileId, decision.slug, comic, details, options.signal);
             return { handled: true, replacement: { kind: 'pages', ...replacement } };
@@ -72,6 +72,7 @@ export async function applyDuplicateChoice(
           chapterNumber,
           identification,
           sourceUrl: comic.sourceUrl,
+          editionUploadToken: item.operationToken,
         };
         const saved = await saveProcessedComic(options.profileId, meta, comic, options.signal, options.onProgress);
         return { handled: true, replacement: { kind: 'edition', saved } };

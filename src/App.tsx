@@ -168,6 +168,7 @@ import {
   findDeviceComics,
   editDeviceIdentification,
   setDeviceEditionPreference,
+  restoreDeviceComicPages,
   deviceCoverForAccount,
   moveGuestComics,
   uploadDeviceComic,
@@ -1066,6 +1067,7 @@ export default function App() {
           ...prev,
           // A copy saved on this phone also opens without a connection
           manifest_url: s.manifest_url.startsWith(DEVICE_PREFIX) ? s.manifest_url : prev.manifest_url,
+          can_restore_pages: s.can_restore_pages,
           cover_image_url: prev.cover_image_url || s.cover_image_url,
           identification: mergeStoredIdentification(s.identification, prev.identification),
           chapter_count: Math.max(prev.chapter_count || 0, s.chapter_count || 0),
@@ -4021,7 +4023,7 @@ export default function App() {
             data_url: item.data_url,
             source_uri: item.source_uri,
             has_spaced_kana: item.panels.some((panel) => panel.dialogues.length > 0),
-          })), undefined, false, signal);
+          })), undefined, Boolean(series.identification?.editionPreference), signal);
           verify();
           setCloudSeries((previous) => [
             ...previous.filter((item) => item.series_slug !== series.series_slug),
@@ -4129,6 +4131,15 @@ export default function App() {
       setCloudSeries((prev) => update(prev));
       if (!privateOnly) setCommunitySeries((prev) => update(prev).map((s) => s.is_community ? { ...s, identification: undefined } : s));
     }
+  };
+
+  const handleRestoreEarlierPages = async (slug: string) => {
+    const uid = user?.uid ?? null;
+    assertFirebaseAccount(uid);
+    if (hydratedProfileIdRef.current !== activeProfileId) throw new Error('Account unavailable');
+    const restored = await restoreDeviceComicPages(activeProfileId, slug);
+    assertFirebaseAccount(uid);
+    await handleComicSaved(restored, false, false);
   };
 
   const handleSetPreferredEdition = async (slug: string, preferred: boolean) => {
@@ -4259,13 +4270,15 @@ export default function App() {
 
   const handleClearLocalProfileData = useCallback(async () => {
     const profileToClear = activeProfileId;
+    setIsUploadModalOpen(false);
     clearProfileStorage(window.localStorage, profileToClear, PROFILE_STORAGE_KEYS);
     forgetAllUnsavedConversions(profileToClear);
-    await clearImportDrafts(user?.uid ?? GUEST_PROFILE_ID).catch(() => {});
     clearOwnKeys();
     clearMakers();
+    await clearImportDrafts(user?.uid ?? GUEST_PROFILE_ID).catch(() => {});
     await clearProfileCaches(profileToClear);
     if (isNativeApp) await deleteProfileComics(profileToClear);
+    if (hydratedProfileIdRef.current !== profileToClear || (auth.currentUser?.uid ?? null) !== (user?.uid ?? null)) return;
     setCustomSeries([]);
     setCustomChaptersBySeries({});
     setLocalIslandItems([]);
@@ -4287,6 +4300,7 @@ export default function App() {
     }
     // A reading place that still waits to be saved would come back after the deletion
     progressQueue.current.reset();
+    setIsUploadModalOpen(false);
     // 2. Delete uploaded comics and all user-owned Firestore documents while still authenticated
     try {
       await deleteAllUploadedComicFiles();
@@ -5211,6 +5225,7 @@ export default function App() {
                 onSelectSeries={handleSelectSeries}
                 onEditSeries={handleEditSeries}
                 onSetPreferredEdition={handleSetPreferredEdition}
+                onRestoreEarlierPages={handleRestoreEarlierPages}
                 onDeleteComic={handleDeleteComic}
               />
             ) : (
@@ -5237,6 +5252,7 @@ export default function App() {
               onReadFromLink={handleReadFromLink}
               onEditSeries={handleEditSeries}
               onSetPreferredEdition={handleSetPreferredEdition}
+              onRestoreEarlierPages={handleRestoreEarlierPages}
               onDeleteOwnSeries={handleDeleteOwnSeries}
               onAutoScrapeSeries={handleAutoScrapeSeries}
               onOpenUploadModal={() => openUploadModal()}

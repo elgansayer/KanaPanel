@@ -9,20 +9,22 @@ export function useLibraryEditions(comics: readonly SeriesEntry[]) {
 
 export type SetPreferredEdition = (slug: string, preferred: boolean) => Promise<void>;
 
-export function LibraryEditionHistory({ groups, onOpen, onSetPreferredEdition }: {
+export function LibraryEditionHistory({ groups, compatible, onOpen, onSetPreferredEdition, onRestoreEarlierPages }: {
   groups: ReturnType<typeof useLibraryEditions>['groups'];
+  compatible: readonly SeriesEntry[];
   onOpen: (slug: string) => void;
+  onRestoreEarlierPages: (slug: string) => Promise<void>;
   onSetPreferredEdition: SetPreferredEdition;
 }) {
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
-  if (!groups.length) return null;
+  if (!groups.length && !compatible.length) return null;
 
-  const update = async (slug: string, preferred: boolean) => {
+  const run = async (action: () => Promise<void>) => {
     setPending(true);
     setFailed(false);
     try {
-      await onSetPreferredEdition(slug, preferred);
+      await action();
     } catch {
       setFailed(true);
     } finally {
@@ -35,12 +37,19 @@ export function LibraryEditionHistory({ groups, onOpen, onSetPreferredEdition }:
     <summary className="min-h-12 p-2 font-bold cursor-pointer">{t('Earlier versions')}</summary>
     {failed && <p role="alert">{t('The current version could not be changed. Please try again.')}</p>}
     <ul className="space-y-4">
+      {compatible.map((comic) => <li key={comic.series_slug} className="space-y-2">
+        <h2 className="text-lg font-bold wrap-anywhere"><bdi>{comic.english_title}</bdi></h2>
+        <button type="button" className="button" disabled={pending}
+            onClick={() => void run(() => onRestoreEarlierPages(comic.series_slug))}>
+          {t('Restore earlier pages')}
+        </button>
+      </li>)}
       {groups.map(({ active, earlier }) => (
-        <li key={active.series_slug} className="space-y-2">
+        <li key={`edition:${active.series_slug}`} className="space-y-2">
           <h2 className="text-lg font-bold wrap-anywhere"><bdi>{active.english_title}</bdi></h2>
           {active.identification?.editionPreference?.preferred && <button type="button" className="button"
               disabled={pending} data-testid="restore-earlier-edition"
-              onClick={() => void update(active.series_slug, false)}>
+              onClick={() => void run(() => onSetPreferredEdition(active.series_slug, false))}>
             {t('Restore earlier version')}
           </button>}
           <ul className="space-y-2">
@@ -50,7 +59,7 @@ export function LibraryEditionHistory({ groups, onOpen, onSetPreferredEdition }:
                 {t('Read earlier version')} <bdi>{comic.english_title}</bdi>
               </button>
               {comic.identification?.editionPreference && <button type="button" className="button"
-                  disabled={pending} onClick={() => void update(comic.series_slug, true)}>
+                  disabled={pending} onClick={() => void run(() => onSetPreferredEdition(comic.series_slug, true))}>
                 {t('Make this the current version')}
               </button>}
             </li>)}

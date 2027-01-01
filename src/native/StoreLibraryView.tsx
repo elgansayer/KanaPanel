@@ -27,6 +27,7 @@ interface StoreLibraryViewProps {
   onAddComic: () => void;
   onEditSeries: EditLibraryComic;
   onSetPreferredEdition: SetPreferredEdition;
+  onRestoreEarlierPages: (slug: string) => Promise<void>;
   onSelectSeries: (slug: string) => void;
   onDeleteComic: (slug: string) => Promise<void>;
 }
@@ -42,6 +43,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   onAddComic,
   onEditSeries,
   onSetPreferredEdition,
+  onRestoreEarlierPages,
   onSelectSeries,
   onDeleteComic,
 }) => {
@@ -174,7 +176,8 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
       <ComicFilter filter={filter} />
       <IdentifyLibraryButton comics={mine} onSave={onEditSeries} />
       <LibrarySeries groups={groups} onOpen={onSelectSeries} render={list} />
-      <LibraryEditionHistory groups={editions.groups} onOpen={onSelectSeries} onSetPreferredEdition={onSetPreferredEdition} />
+      <LibraryEditionHistory groups={editions.groups} compatible={mine.filter((comic) => comic.can_restore_pages)}
+        onOpen={onSelectSeries} onSetPreferredEdition={onSetPreferredEdition} onRestoreEarlierPages={onRestoreEarlierPages} />
 
       {!filter.active && mine.length === 0 && (
         <p className="text-lg leading-relaxed">

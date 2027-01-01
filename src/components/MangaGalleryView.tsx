@@ -38,6 +38,7 @@ interface MangaGalleryViewProps {
   scrapeJobs: Record<string, ScrapeJobStatus>;
   onEditSeries: EditLibraryComic;
   onSetPreferredEdition: SetPreferredEdition;
+  onRestoreEarlierPages: (slug: string) => Promise<void>;
   onSelectSeries: (seriesSlug: string) => void;
   onReadFromLink: (url: string, englishTitle: string) => Promise<void>;
   onDeleteOwnSeries: (series: SeriesEntry) => Promise<void>;
@@ -77,6 +78,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   scrapeJobs,
   onEditSeries,
   onSetPreferredEdition,
+  onRestoreEarlierPages,
   onSelectSeries,
   onReadFromLink,
   onDeleteOwnSeries,
@@ -275,7 +277,8 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       <ComicFilter filter={filter} />
       <IdentifyLibraryButton comics={mine} onSave={onEditSeries} />
       <LibrarySeries groups={groups} onOpen={onSelectSeries} render={grid} />
-      <LibraryEditionHistory groups={editions.groups} onOpen={onSelectSeries} onSetPreferredEdition={onSetPreferredEdition} />
+      <LibraryEditionHistory groups={editions.groups} compatible={mine.filter((comic) => comic.can_restore_pages)}
+        onOpen={onSelectSeries} onSetPreferredEdition={onSetPreferredEdition} onRestoreEarlierPages={onRestoreEarlierPages} />
 
       {onRetag && seriesList.length > 0 && <div className="space-y-1">
         <button type="button" className="button" data-testid="retag-library" disabled={retagging} aria-busy={retagging}

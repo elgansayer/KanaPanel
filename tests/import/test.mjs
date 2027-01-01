@@ -179,7 +179,7 @@ try {
   await open();
   await picker.setInputFiles(replacement);
   await preview.getByText('Possible duplicate', { exact: true }).waitFor();
-  await preview.getByRole('checkbox', { name: 'Replace pages on this device' }).check();
+  await preview.getByRole('checkbox', { name: 'Replace comic and keep the earlier version' }).check();
   await dialog.getByRole('button', { name: 'Add comic', exact: true }).click();
   await dialog.getByRole('button', { name: 'Undo replacement' }).click();
   await dialog.getByText('Restored previous pages', { exact: true }).waitFor();
@@ -237,6 +237,39 @@ try {
   await page.getByTestId('open-chapters-btn').waitFor();
   await page.waitForFunction(() => Array.from(document.querySelectorAll('main img')).some((image) => image.naturalWidth > 0));
   step('reopening the queue preserves the pages and manual edits without restarting the import');
+
+  const storage = await page.evaluate(async () => {
+    const { createImportDraftStore, clearImportDrafts, DRAFT_LIFETIME } = await import('/src/utils/importDrafts.ts');
+    const owner = createImportDraftStore('draft-test-a');
+    const other = createImportDraftStore('draft-test-b');
+    const page = new File(['page bytes'], 'page_001.webp', { type: 'image/webp' });
+    Object.defineProperty(page, 'webkitRelativePath', { value: 'Collected/Chapter 2/page_001.webp' });
+    const draft = {
+      id: 1, name: 'Chapter 2', kind: 'pages', uploadSlug: 'import-test-draft',
+      operationToken: 'b'.repeat(32), state: 'ready', ai: false, selected: true,
+    };
+    await owner.load();
+    await owner.save(draft, [page]);
+    const peerCount = (await other.load()).length;
+    const restored = (await owner.load())[0].files[0];
+    const relativePath = restored.webkitRelativePath;
+    const sourceText = await restored.text();
+    const originalClock = Date.now;
+    Date.now = () => originalClock() + DRAFT_LIFETIME + 1000;
+    let expired;
+    try { expired = (await owner.load()).length; } finally { Date.now = originalClock; }
+    await owner.save(draft, [page]);
+    await clearImportDrafts('draft-test-a');
+    const oldOwnerCanWrite = await owner.save(draft, [page]);
+    const afterClearCount = (await createImportDraftStore('draft-test-a').load()).length;
+    return { peerCount, relativePath, sourceText, expired, oldOwnerCanWrite, afterClearCount };
+  });
+  assert.deepEqual(storage, {
+    peerCount: 0, relativePath: 'Collected/Chapter 2/page_001.webp', sourceText: 'page bytes',
+    expired: 0, oldOwnerCanWrite: false, afterClearCount: 0,
+  });
+  step('queue storage preserves folder paths, expires drafts, and rejects stale writes after profile cleanup');
+
 } catch (error) {
   if (shots) await screenshot(page, 'import-test-failure');
   console.error(log);

@@ -15,6 +15,7 @@ export interface ComicMeta {
   sourceUrl?: string;
   identification?: StoredComicIdentification;
   coverImageUrl?: string;
+  editionUploadToken?: string;
 }
 
 /** The list of chapters in a comic's folder. It also keeps what the app's list of comics shows. */
@@ -22,6 +23,7 @@ export interface ComicManifest extends SeriesManifest {
   original_author?: string;
   identification?: StoredComicIdentification;
   pageReplacementId?: string;
+  editionUploadToken?: string;
   /** Language of the comic's text. Missing in comics from before 1.3.0, whose text is Japanese. */
   language?: string;
 }
@@ -130,6 +132,7 @@ export function mergeChapterIntoManifest(
     language: mainLanguage(chapter.panels) ?? previous?.language,
     generated_at: new Date().toISOString(),
     pageReplacementId: previous?.pageReplacementId,
+    editionUploadToken: previous?.editionUploadToken ?? meta.editionUploadToken,
     chapters,
   };
 }

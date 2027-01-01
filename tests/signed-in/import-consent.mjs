@@ -247,16 +247,40 @@ try {
   assert.deepEqual(await (await receipt(auth)).json(), processedResult);
   console.log('ok - completed upload receipts replay and remain private to the originating account and token');
 
+  const missing = await page.evaluate(async () => {
+    const { auth } = await import('/src/firebase.ts');
+    const { sendImportUpload } = await import('/src/utils/importUploadClient.ts');
+    let uploaded = false;
+    let approvalCleared = false;
+    try {
+      await sendImportUpload({
+        seriesSlug: 'missing-paid-result', operationToken: 'a'.repeat(32), kind: 'ai',
+      }, auth.currentUser.uid, new AbortController().signal, true, async () => {
+        uploaded = true;
+        return new Response(null, { status: 200 });
+      }, async () => { approvalCleared = true; });
+      return { uploaded, approvalCleared, stopped: false };
+    } catch {
+      return { uploaded, approvalCleared, stopped: true };
+    }
+  });
+  assert.deepEqual(missing, { uploaded: false, approvalCleared: true, stopped: true },
+    'a missing paid receipt stops the old attempt before any new upload');
+
   const otherTab = await web.newPage();
-  async function prepareWebUpload(tab) {
+  async function openWebUpload(tab) {
     await tab.goto(`${site}/app/comics`);
     await tab.getByTestId('open-upload-pipeline-btn').click();
     const dialog = tab.getByTestId('upload-pipeline-modal');
-    await dialog.getByLabel('Choose comic files').setInputFiles(processed('Same name, two tabs'));
-    await dialog.locator('[data-testid="upload-submit-btn"]:enabled').waitFor();
+    await dialog.locator('[data-testid="upload-auto-file-btn"]:enabled').waitFor();
     return { tab, dialog };
   }
-  const prepared = await Promise.all([prepareWebUpload(page), prepareWebUpload(otherTab)]);
+  // Both tabs finish loading their own queue before either creates a new draft.
+  const prepared = await Promise.all([openWebUpload(page), openWebUpload(otherTab)]);
+  await Promise.all(prepared.map(async ({ dialog }) => {
+    await dialog.getByLabel('Choose comic files').setInputFiles(processed('Same name, two tabs'));
+    await dialog.locator('[data-testid="upload-submit-btn"]:enabled').waitFor();
+  }));
   const ids = await Promise.all(prepared.map(async ({ tab, dialog }) => {
     const uploaded = tab.waitForResponse((response) => response.request().method() === 'POST' && response.url() === `${site}/api/upload/processed`);
     await dialog.getByTestId('upload-submit-btn').click();

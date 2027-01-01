@@ -30,6 +30,7 @@ import {
 import { t } from '../i18n/messages';
 import { replacementImages, withReplacementImages } from './comicReplacement';
 import { changeEditionPreference } from '../utils/comicEditions';
+import { sendImportUpload } from '../utils/importUploadClient';
 
 const ROOT = 'comics';
 
@@ -567,48 +568,60 @@ export function deleteProfileComics(profileId: string): Promise<void> {
 export async function uploadDeviceComic(uid: string, comic: SavedComic, signal?: AbortSignal) {
   assertFirebaseAccount(uid, signal);
   const { series, manifest } = comic;
-  const form = new FormData();
-  const paths: string[] = [];
-  form.set('seriesSlug', `device-${series.series_slug}`);
-  form.set('englishTitle', series.english_title);
-  form.set('originalAuthor', series.original_author ?? '');
-  form.set('startUrl', series.start_url);
-
-  const append = (path: string, blob: Blob) => {
-    paths.push(path);
-    form.append('files', blob, path.slice(path.lastIndexOf('/') + 1));
-  };
-  for (const summary of manifest.chapters) {
-    assertFirebaseAccount(uid, signal);
-    const url = summary.data_url;
-    if (!url?.startsWith(DEVICE_PREFIX)) throw new Error(t('Upload failed.'));
-    const chapter = imagesBeside(url, JSON.parse(await disk.read(url.slice(DEVICE_PREFIX.length))) as ChapterData);
-    const pictures = new Map<string, string>();
-    for (const { image_url } of chapter.panels) {
-      if (pictures.has(image_url)) continue;
-      const local = resolveAppFileUrl(image_url);
-      if (!local) throw new Error(t('Upload failed.'));
-      const name = `page_${paths.length + 1}.${extensionOf(image_url)}`;
-      const image = isBrowserComicFile(image_url) ? await readBrowserComicFile(image_url) : await fetch(local).then((response) => {
-        if (!response.ok) throw new Error(t('Upload failed.'));
-        return response.blob();
-      });
-      append(`${chapter.chapter_id}/${name}`, image);
-      pictures.set(image_url, name);
+  const seriesSlug = `device-${series.series_slug}`;
+  const operationToken = (manifest as ComicManifest).editionUploadToken;
+  const send = async () => {
+    const form = new FormData();
+    const paths: string[] = [];
+    form.set('seriesSlug', seriesSlug);
+    if (operationToken) {
+      form.set('createOnly', '1');
+      form.set('operationToken', operationToken);
     }
-    const data = rewritePanelImages(chapter, pictures);
-    append(`${chapter.chapter_id}/data.json`, new Blob([JSON.stringify(data)], { type: 'application/json' }));
-  }
-  form.set('relativePaths', JSON.stringify(paths));
+    form.set('englishTitle', series.english_title);
+    form.set('originalAuthor', series.original_author ?? '');
+    form.set('startUrl', series.start_url);
 
-  const headers = await getFirebaseAuthHeaders(uid, signal);
-  assertFirebaseAccount(uid, signal);
-  const response = await fetch(resolveApiUrl('/api/upload/processed'), {
-    method: 'POST',
-    headers,
-    body: form,
-    signal,
-  });
+    const append = (path: string, blob: Blob) => {
+      paths.push(path);
+      form.append('files', blob, path.slice(path.lastIndexOf('/') + 1));
+    };
+    for (const summary of manifest.chapters) {
+      assertFirebaseAccount(uid, signal);
+      const url = summary.data_url;
+      if (!url?.startsWith(DEVICE_PREFIX)) throw new Error(t('Upload failed.'));
+      const chapter = imagesBeside(url, JSON.parse(await disk.read(url.slice(DEVICE_PREFIX.length))) as ChapterData);
+      const pictures = new Map<string, string>();
+      for (const { image_url } of chapter.panels) {
+        if (pictures.has(image_url)) continue;
+        const local = resolveAppFileUrl(image_url);
+        if (!local) throw new Error(t('Upload failed.'));
+        const name = `page_${paths.length + 1}.${extensionOf(image_url)}`;
+        const image = isBrowserComicFile(image_url) ? await readBrowserComicFile(image_url) : await fetch(local).then((response) => {
+          if (!response.ok) throw new Error(t('Upload failed.'));
+          return response.blob();
+        });
+        append(`${chapter.chapter_id}/${name}`, image);
+        pictures.set(image_url, name);
+      }
+      const data = rewritePanelImages(chapter, pictures);
+      append(`${chapter.chapter_id}/data.json`, new Blob([JSON.stringify(data)], { type: 'application/json' }));
+    }
+    form.set('relativePaths', JSON.stringify(paths));
+
+    const headers = await getFirebaseAuthHeaders(uid, signal);
+    assertFirebaseAccount(uid, signal);
+    return fetch(resolveApiUrl('/api/upload/processed'), {
+      method: 'POST',
+      headers,
+      body: form,
+      signal,
+    });
+  };
+  const response = operationToken
+    ? await sendImportUpload({ seriesSlug, operationToken, kind: 'processed' }, uid,
+      signal ?? new AbortController().signal, true, send)
+    : await send();
   assertFirebaseAccount(uid, signal);
   if (!response.ok) throw new Error(`Comic upload failed (${response.status}).`);
   return response.json() as Promise<{
