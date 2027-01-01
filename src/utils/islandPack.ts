@@ -79,12 +79,19 @@ function packItem(item: LanguageIslandItem): PackItem {
   if (item.romaji.trim()) out.romaji = item.romaji.trim();
   out.translation = { [item.translationLang || ENGLISH]: item.translation.trim() };
   if (item.dictionary) {
-    const sources = item.dictionary.words.map(wiktionaryEntryUrl);
-    out.note = `Adapted from Wiktionary (${item.dictionary.snapshot}). ${sources.join(' ')} CC BY-SA 4.0 ${WIKTIONARY_LICENSE}`;
+    const { edition, snapshot, words } = item.dictionary;
+    const sources = words.map((word) => wiktionaryEntryUrl(word, edition));
+    out.note = `Adapted from Wiktionary (${snapshot}). ${sources.join(' ')} CC BY-SA 4.0 ${WIKTIONARY_LICENSE}`;
   }
   const context: NonNullable<PackItem['context']> = {};
   if (item.seriesTitle.trim()) context.work = item.seriesTitle.trim();
   if (item.chapterTitle.trim()) context.section = item.chapterTitle.trim();
+  const place = [
+    typeof item.sourcePageNumber === 'number' ? `page ${item.sourcePageNumber}` : '',
+    item.sourcePanelId ? `panel ${item.sourcePanelId}` : '',
+    typeof item.sourceBubbleIndex === 'number' ? `bubble ${item.sourceBubbleIndex}` : '',
+  ].filter(Boolean);
+  if (place.length) context.location = place.join(' · ');
   if (Object.keys(context).length) out.context = context;
   const saved = new Date(item.savedAt);
   if (Number.isFinite(item.savedAt) && !Number.isNaN(saved.getTime())) out.addedAt = saved.toISOString();

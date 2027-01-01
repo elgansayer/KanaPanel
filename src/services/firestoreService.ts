@@ -54,6 +54,7 @@ import {
 import {
   makeBookmarkId,
   islandLanguages,
+  islandSourceFields,
   makeIslandItemId,
   canApplyProgressWrite,
   progressRevision,
@@ -126,6 +127,7 @@ function mapIslandDoc(d: QueryDocumentSnapshot<DocumentData>): LanguageIslandIte
     ...(dictionary && { dictionary }),
     seriesTitle: String(data.seriesTitle ?? ''),
     chapterTitle: String(data.chapterTitle ?? ''),
+    ...islandSourceFields(data),
     savedAt: typeof data.savedAt === 'number' ? data.savedAt : Date.now(),
   };
 }
@@ -188,9 +190,19 @@ function identificationFields(series: SeriesEntry) {
   const encoded = encodeIdentification(series.identification);
   const cover = series.identification?.coverDataUrl;
   return {
-    ...(encoded && { identification: encoded }),
+    ...(encoded && {
+      identification: encoded,
+      comicFingerprints: indexedComicFingerprints(series.identification),
+    }),
     ...(validCoverDataUrl(cover) && { identificationCover: cover }),
   };
+}
+
+function indexedComicFingerprints(details: SeriesEntry['identification']): string[] {
+  const hashes = [details?.fingerprint, ...details?.fingerprints ?? []];
+  return [...new Set(hashes.filter((value): value is string =>
+    typeof value === 'string' && /^sha256-v1:[a-f0-9]{64}$/.test(value)
+  ))].slice(0, 49);
 }
 
 export async function setAccountEditionPreference(uid: string, slug: string, preferred: boolean) {
@@ -241,7 +253,7 @@ export async function editComicDetails(uid: string, series: SeriesEntry, private
         ...fields, tagSuggestions: publicTagCodes(series.tag_suggestions),
         ...(language && { language }),
         ...stored,
-        ...(privateOnly && !stored.identification && { identification: deleteField() }),
+        ...(privateOnly && !stored.identification && { identification: deleteField(), comicFingerprints: deleteField() }),
         ...(privateOnly && !stored.identificationCover && { identificationCover: deleteField() }),
       });
     }
@@ -621,6 +633,7 @@ export async function upsertCloudIslandItem(
   const path = `users/${uid}/island/${id}`;
   const ref = doc(db, 'users', uid, 'island', id);
   const savedAt = item.savedAt ?? Date.now();
+  const source = islandSourceFields(item);
   const dictionary = item.kind === 'word' && cleanDictionaryAttribution(item.dictionary);
   const normalized: LanguageIslandItem = {
     id,
@@ -633,6 +646,7 @@ export async function upsertCloudIslandItem(
     ...(dictionary && { dictionary }),
     seriesTitle: item.seriesTitle.slice(0, 200),
     chapterTitle: item.chapterTitle.slice(0, 200),
+    ...source,
     savedAt,
   };
 
@@ -651,6 +665,7 @@ export async function upsertCloudIslandItem(
       ...languages,
       seriesTitle: normalized.seriesTitle,
       chapterTitle: normalized.chapterTitle,
+      ...source,
       savedAt: normalized.savedAt,
       updatedAt: serverTimestamp(),
     },
@@ -666,6 +681,7 @@ export async function upsertCloudIslandItem(
       ...languages,
       seriesTitle: normalized.seriesTitle,
       chapterTitle: normalized.chapterTitle,
+      ...source,
       savedAt: normalized.savedAt,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -990,6 +1006,16 @@ export async function deleteCloudBookmark(uid: string, id: string): Promise<void
 export async function loadOwnComicDetails(uid: string, slug: string): Promise<SeriesEntry | undefined> {
   const record = await getDoc(doc(db, 'users', uid, 'series', slug));
   return record.exists() ? mapUserSeriesDoc(record) : undefined;
+}
+
+/** Find an exact match anywhere in the reader's account without scanning the library. */
+export async function findOwnedComicFingerprints(uid: string, fingerprint: string): Promise<SeriesEntry[]> {
+  if (!/^sha256-v1:[a-f0-9]{64}$/.test(fingerprint)) return [];
+  assertFirebaseAccount(uid);
+  const matches = await getDocs(query(collection(db, 'users', uid, 'series'),
+    where('ownerId', '==', uid), where('comicFingerprints', 'array-contains', fingerprint), limit(20)));
+  assertFirebaseAccount(uid);
+  return matches.docs.map(mapUserSeriesDoc).filter((entry) => indexedComicFingerprints(entry.identification).includes(fingerprint));
 }
 
 export async function loadUserSeriesPage(

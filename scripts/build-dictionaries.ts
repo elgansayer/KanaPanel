@@ -1,4 +1,4 @@
-/** Build KanaPanel dictionary data from English Wiktionary's Kaikki JSONL (optionally gzip-compressed). */
+/** Build KanaPanel dictionary data from one Kaikki Wiktionary edition's JSONL (optionally gzip-compressed). */
 import { createReadStream } from 'node:fs';
 import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -7,16 +7,22 @@ import { createGunzip } from 'node:zlib';
 import {
   DICTIONARY_LANGUAGES,
   dictionaryLanguage,
+  dictionaryPackKey,
+  dictionaryTarget,
   WIKTIONARY_LICENSE,
   type DictionaryLanguage,
   type DictionaryPack,
 } from '../src/utils/dictionary';
 import { buildDictionary, offlineDictionaryShards } from '../src/server/kaikkiDictionary';
 
-const [snapshot, input, output, ...wanted] = process.argv.slice(2);
+const [snapshot, input, output, ...options] = process.argv.slice(2);
+const targetOption = options.find((option) => option.startsWith('--target='));
+const target = dictionaryTarget(targetOption ? targetOption.slice('--target='.length) : 'en');
+const skipInvalidLines = options.includes('--skip-invalid-lines');
+const wanted = options.filter((option) => option !== targetOption && option !== '--skip-invalid-lines');
 const languages = wanted.length ? wanted.map(dictionaryLanguage) : DICTIONARY_LANGUAGES;
-if (!/^\d{4}-\d{2}-\d{2}$/.test(snapshot ?? '') || !input || !output || languages.some((lang) => lang === null)) {
-  console.error('Usage: npx tsx scripts/build-dictionaries.ts YYYY-MM-DD INPUT.jsonl[.gz] OUTPUT [en ja zh ko th ar]');
+if (!/^\d{4}-\d{2}-\d{2}$/.test(snapshot ?? '') || !input || !output || !target || languages.some((lang) => lang === null)) {
+  console.error('Usage: npx tsx scripts/build-dictionaries.ts YYYY-MM-DD INPUT.jsonl[.gz] OUTPUT [SOURCE...] [--target=LANGUAGE] [--skip-invalid-lines]');
   process.exit(2);
 }
 
@@ -41,26 +47,31 @@ for await (const line of createInterface({ input: stream, crlfDelay: Infinity })
     if (language) builders.get(language)?.add(raw);
   }
 }
-if (badLines) throw new Error(`Input contained ${badLines} invalid JSON lines.`);
+if (badLines) {
+  const message = `Input contained ${badLines} invalid JSON lines.`;
+  if (!skipInvalidLines) throw new Error(message);
+  console.warn(`${message} Skipped those lines.`);
+}
 
-await mkdir(output, { recursive: true });
 for (const [source, builder] of builders) {
   const shards = builder.shards();
   const indexed = shards.reduce((sum, shard) => sum + Object.keys(shard).length, 0);
-  if (!indexed) throw new Error(`No definitions for ${source} in input.`);
-  const stage = await mkdtemp(path.join(output, `.${source}-`));
+  if (!indexed) throw new Error(`No ${target} definitions for ${source} in input.`);
+  const destination = path.join(output, dictionaryPackKey(source, target));
+  await mkdir(path.dirname(destination), { recursive: true });
+  const stage = await mkdtemp(path.join(path.dirname(destination), `.${source}-`));
   try {
     for (let number = 0; number < shards.length; number += 1) {
       await writeFile(path.join(stage, `${number}.json`), JSON.stringify(shards[number]));
     }
     const pack: DictionaryPack = {
-      version: 1,
+      version: target === 'en' ? 1 : 2,
       source,
-      target: 'en',
+      target,
       snapshot,
       attribution: {
-        contributor: 'English Wiktionary contributors',
-        sourceUrl: 'https://en.wiktionary.org/',
+        contributor: 'Wiktionary contributors',
+        sourceUrl: `https://${target}.wiktionary.org/`,
         licenseUrl: WIKTIONARY_LICENSE,
         changes: 'Selected and indexed glosses and word forms from Kaikki data.',
       },
@@ -68,9 +79,9 @@ for (const [source, builder] of builders) {
     };
     await writeFile(path.join(stage, 'pack.json'), JSON.stringify(pack));
     await writeFile(path.join(stage, 'snapshot'), `${snapshot}\n`);
-    await rename(stage, path.join(output, source));
+    await rename(stage, destination);
     const downloadable = pack.shards.reduce((sum, shard) => sum + Object.keys(shard).length, 0);
-    console.log(`${source}: ${indexed} server lookup keys, ${downloadable} in the offline pack`);
+    console.log(`${source} → ${target}: ${indexed} server lookup keys, ${downloadable} in the offline pack`);
   } finally {
     await rm(stage, { recursive: true, force: true });
   }

@@ -282,7 +282,7 @@ try {
   assert.equal(publicComic.status, 200);
   const { fields } = await publicComic.json();
   assert.equal(fields.chapterCount.integerValue, '1', 'private append leaves the public chapter count unchanged');
-  for (const key of ['customTags', 'tagCorrections', 'languageTags', 'removedLanguageTags', 'tagSuggestions', 'tagConfidence']) {
+  for (const key of ['customTags', 'tagCorrections', 'languageTags', 'removedLanguageTags', 'tagSuggestions', 'tagConfidence', 'comicFingerprints']) {
     assert.equal(Object.hasOwn(fields, key), false, `the public document omits ${key}`);
   }
   assert.ok(fields.tags.arrayValue.values.some((entry) => entry.stringValue === 'cats'));
@@ -395,11 +395,15 @@ try {
   const chooseGroupedArchive = async (tab) => {
     await tab.getByTestId('open-upload-pipeline-btn').click();
     await tab.getByLabel('Choose comic files').setInputFiles(groupedArchive);
-    await tab.waitForFunction(() => document.querySelector('#upload-en-title')?.value === 'แมวทดสอบ');
-    assert.equal(await tab.getByLabel('Chapter #', { exact: true }).inputValue(), '3');
-    assert.equal(await tab.getByLabel('Volume (optional)', { exact: true }).inputValue(), '2');
-    await tab.getByLabel('Chapter #', { exact: true }).fill('4');
-    await tab.getByLabel('Volume (optional)', { exact: true }).fill('7');
+    const sheet = tab.getByTestId('upload-pipeline-modal');
+    await sheet.getByText('Edit details', { exact: true }).click();
+    assert.equal(await sheet.getByLabel('Title', { exact: true }).inputValue(), 'แมวทดสอบ');
+    const chapter = sheet.getByLabel('Chapter', { exact: true });
+    const volume = sheet.getByLabel('Volume', { exact: true });
+    assert.equal(await chapter.inputValue(), '3');
+    assert.equal(await volume.inputValue(), '2');
+    await chapter.fill('4');
+    await volume.fill('7');
   };
   let processedRequests = 0;
   const isProcessedUpload = (request) =>
@@ -425,6 +429,23 @@ try {
   });
   assert.equal(savedSeries.status, 200);
   const { fields: savedSeriesFields } = await savedSeries.json();
+  const indexedHash = savedSeriesFields.comicFingerprints.arrayValue.values[0].stringValue;
+  assert.match(indexedHash, /^sha256-v1:[0-9a-f]{64}$/);
+  const foreignLookup = await fetch(`${documents}/users/${groupedAuth.uid}:runQuery`, {
+    method: 'POST',
+    headers: { authorization: otherAuth.authorization, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ structuredQuery: {
+      from: [{ collectionId: 'series' }],
+      where: { compositeFilter: { op: 'AND', filters: [
+        { fieldFilter: { field: { fieldPath: 'ownerId' }, op: 'EQUAL', value: { stringValue: groupedAuth.uid } } },
+        { fieldFilter: { field: { fieldPath: 'comicFingerprints' }, op: 'ARRAY_CONTAINS', value: { stringValue: indexedHash } } },
+      ] } },
+    } }),
+  });
+  assert.equal(foreignLookup.status, 403, 'another account cannot search private comic fingerprints');
+  delete savedSeriesFields.identification;
+  delete savedSeriesFields.identificationCover;
+  delete savedSeriesFields.comicFingerprints;
   // Move the duplicate past the first account page before reopening on a fresh device.
   const moreRecent = await fetch(`${documents}:commit`, {
     method: 'POST', headers: { authorization: 'Bearer owner', 'Content-Type': 'application/json' },
@@ -450,7 +471,11 @@ try {
   assert.equal(await reopened.getByText('แมวทดสอบ', { exact: true }).count(), 0);
   await chooseGroupedArchive(reopened);
   await reopened.getByTestId('upload-submit-btn').click();
-  await reopened.getByText(/You already have this comic/).waitFor();
+  const duplicateNotice = reopened.getByText('This file is already in your library.', { exact: true });
+  await duplicateNotice.waitFor();
+  const duplicateReview = duplicateNotice.locator('..');
+  await duplicateReview.getByText('แมวทดสอบ', { exact: true }).waitFor();
+  assert.equal(await reopened.getByTestId('upload-submit-btn').isEnabled(), false);
   assert.equal(processedRequests, 1, 'a suspected duplicate is held before it sends files');
   step('a raw Thai CBZ suggests editable grouping and protects an existing chapter from replacement');
 } catch (err) {

@@ -14,6 +14,7 @@ import {
   progressRevision,
   DEFAULT_SETTINGS,
   getAdjacentChapters,
+  isNearChapterEnd,
   getFontCssFamily,
   getSeriesBookmarks,
   isChapterRead,
@@ -26,6 +27,7 @@ import {
   removeBookmark,
   removeIslandItem,
   sanitizeBookmarks,
+  sanitizeIslandItems,
   sanitizeProgress,
   sanitizeSettings,
   scalePx,
@@ -200,6 +202,77 @@ test('upsertIslandItem deduplicates and removeIslandItem deletes cleanly', () =>
 
   const list3 = removeIslandItem(list2, list2[0].id);
   assert.equal(list3.length, 0);
+});
+
+test('saved lines keep a valid source place and drop damaged or over-long source fields', () => {
+  const [kept] = sanitizeIslandItems([
+    {
+      id: 'sentence_source_ok',
+      kind: 'sentence',
+      kana: 'まって',
+      sourceSeriesSlug: 's'.repeat(200),
+      sourceChapterId: 'chapter_0001',
+      sourcePanelId: 'panel_0002',
+      sourcePageNumber: 7,
+      sourceBubbleIndex: 2,
+    },
+  ]);
+  assert.equal(kept.sourceSeriesSlug, 's'.repeat(128));
+  assert.equal(kept.sourceChapterId, 'chapter_0001');
+  assert.equal(kept.sourcePanelId, 'panel_0002');
+  assert.equal(kept.sourcePageNumber, 7);
+  assert.equal(kept.sourceBubbleIndex, 2);
+
+  const [dropped] = sanitizeIslandItems([
+    {
+      id: 'sentence_source_bad',
+      kind: 'sentence',
+      kana: 'またね',
+      sourceSeriesSlug: 42,
+      sourceChapterId: '',
+      sourcePanelId: null,
+      sourcePageNumber: 1.5,
+      sourceBubbleIndex: -1,
+    },
+  ]);
+  for (const key of ['sourceSeriesSlug', 'sourceChapterId', 'sourcePanelId', 'sourcePageNumber', 'sourceBubbleIndex']) {
+    assert.equal(key in dropped, false, key);
+  }
+});
+
+test('upsertIslandItem keeps source fields without changing the item id', () => {
+  const next = {
+    kind: 'sentence' as const,
+    kana: 'まって',
+    originalJp: '待って',
+    romaji: 'matte',
+    translation: 'Wait',
+    seriesTitle: 'Sample Manga',
+    chapterTitle: '第1話',
+    sourceSeriesSlug: 'sample-manga',
+    sourceChapterId: 'chapter_0001',
+    sourcePanelId: 'panel_0002',
+    sourcePageNumber: 4,
+    sourceBubbleIndex: 1,
+  };
+  const [saved] = upsertIslandItem([], next);
+  assert.equal(saved.id, makeIslandItemId('sentence', 'まって'));
+  assert.deepEqual(
+    {
+      sourceSeriesSlug: saved.sourceSeriesSlug,
+      sourceChapterId: saved.sourceChapterId,
+      sourcePanelId: saved.sourcePanelId,
+      sourcePageNumber: saved.sourcePageNumber,
+      sourceBubbleIndex: saved.sourceBubbleIndex,
+    },
+    {
+      sourceSeriesSlug: 'sample-manga',
+      sourceChapterId: 'chapter_0001',
+      sourcePanelId: 'panel_0002',
+      sourcePageNumber: 4,
+      sourceBubbleIndex: 1,
+    }
+  );
 });
 
 test('validateMangaSeriesInput accepts English titles, cover photos, and allowlisted GigaViewer sites', () => {
@@ -426,6 +499,16 @@ test('word boundary settings retain each display option', () => {
     assert.equal(sanitizeSettings({ wordBoundaries }).wordBoundaries, wordBoundaries);
   }
   assert.equal(sanitizeSettings({ wordBoundaries: 'unknown' }).wordBoundaries, 'off');
+});
+
+test('only the final part of a chapter qualifies for warming the next chapter', () => {
+  assert.equal(isNearChapterEnd(1, 1), false);
+  assert.equal(isNearChapterEnd(1, 2), false);
+  assert.equal(isNearChapterEnd(2, 2), true);
+  assert.equal(isNearChapterEnd(8, 10), false);
+  assert.equal(isNearChapterEnd(9, 10), true);
+  assert.equal(isNearChapterEnd(10, 10), true);
+  assert.equal(isNearChapterEnd(11, 10), false);
 });
 
 test('font weight and custom word colours survive old and damaged settings', () => {

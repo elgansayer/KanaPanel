@@ -3,6 +3,7 @@ import { STORE_BUILD, HOSTED_PRIVACY_URL } from '../native/storeBuild';
 import { CAN_REPORT, saveConsent, saysNoToAll, useConsent, type Consent } from '../utils/improve';
 import { msg, t } from '../i18n/messages';
 import { rich } from '../i18n/rich';
+import { Button, Switch } from '../ui/components';
 
 const privacyLink = (inner: string) => (
   <a href={STORE_BUILD ? HOSTED_PRIVACY_URL : '/privacy'} target="_blank" rel="noopener noreferrer" className="underline font-bold">
@@ -52,15 +53,15 @@ export const ImproveQuestion: React.FC<{ onChoose: () => void }> = ({ onChoose }
         )}
       </p>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2">
-        <button type="button" data-testid="improve-yes" onClick={answer(true)} className="button w-full">
+        <Button type="button" data-testid="improve-yes" onClick={answer(true)} className="w-full">
           {t('Yes')}
-        </button>
-        <button type="button" data-testid="improve-no" onClick={answer(false)} className="button w-full">
+        </Button>
+        <Button type="button" data-testid="improve-no" onClick={answer(false)} className="w-full">
           {t('No')}
-        </button>
-        <button type="button" data-testid="improve-choose" onClick={onChoose} className="button w-full">
+        </Button>
+        <Button type="button" data-testid="improve-choose" onClick={onChoose} className="w-full">
           {t('Choose')}
-        </button>
+        </Button>
       </div>
     </section>
   );
@@ -86,13 +87,12 @@ export const ImproveChoices: React.FC = () => {
     <section className="space-y-4" aria-label={t('Help improve KanaPanel')}>
       {CHOICES.map(({ id, label, about }) => (
         <div key={id} className="space-y-2">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={consent[id]}
+          <Switch
+            indicator={false}
+            checked={consent[id]}
             aria-describedby={`improve-${id}-about`}
             data-testid={`improve-${id}`}
-            onClick={() => saveConsent({ ...consent, [id]: !consent[id] })}
+            onChange={(checked) => saveConsent({ ...consent, [id]: checked })}
             className="w-full min-h-[52px] px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-start text-base font-bold"
             style={{
               borderColor: 'var(--reader-border)',
@@ -101,8 +101,8 @@ export const ImproveChoices: React.FC = () => {
             }}
           >
             <span>{t(label)}</span>
-            <span>{consent[id] ? t('On') : t('Off')}</span>
-          </button>
+            <span aria-hidden="true">{consent[id] ? t('On') : t('Off')}</span>
+          </Switch>
           <p id={`improve-${id}-about`} className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
             {t(about)}
           </p>

@@ -3,6 +3,7 @@ import { t } from '../i18n/messages';
 import { menuLanguageName } from '../i18n/languageNames';
 import { WIKTIONARY_LICENSE, wiktionaryEntryUrl, type DictionaryAttribution } from '../utils/dictionary';
 import { installDictionary, installedDictionary, removeDictionary } from '../utils/dictionaryClient';
+import { Status } from '../ui/components';
 
 export function DictionarySource({ attribution }: { attribution: DictionaryAttribution }) {
   return (
@@ -11,7 +12,7 @@ export function DictionarySource({ attribution }: { attribution: DictionaryAttri
       {attribution.words.map((word) => (
         <a
           key={word}
-          href={wiktionaryEntryUrl(word)}
+          href={wiktionaryEntryUrl(word, attribution.edition)}
           target="_blank"
           rel="noreferrer"
           className="underline"
@@ -25,16 +26,20 @@ export function DictionarySource({ attribution }: { attribution: DictionaryAttri
   );
 }
 
-export function DictionaryPackControl({ source, signedIn }: { source: string; signedIn: boolean }) {
+export function DictionaryPackControl({ source, target, signedIn }: {
+  source: string;
+  target: string;
+  signedIn: boolean;
+}) {
   const [installed, setInstalled] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let mounted = true;
-    void installedDictionary(source).then((stored) => { if (mounted) setInstalled(stored); });
+    void installedDictionary(source, target).then((stored) => { if (mounted) setInstalled(stored); });
     return () => { mounted = false; };
-  }, [source]);
+  }, [source, target]);
 
   if (installed === null || (!signedIn && !installed)) return null;
   const language = menuLanguageName(source);
@@ -44,8 +49,8 @@ export function DictionaryPackControl({ source, signedIn }: { source: string; si
     setBusy(true);
     setFailed(false);
     try {
-      if (installed) await removeDictionary(source);
-      else await installDictionary(source);
+      if (installed) await removeDictionary(source, target);
+      else await installDictionary(source, target);
       setInstalled(!installed);
     } catch {
       setFailed(true);
@@ -68,7 +73,7 @@ export function DictionaryPackControl({ source, signedIn }: { source: string; si
           ? t('Remove downloaded dictionary ({language})', { language })
           : t('Download dictionary for offline use ({language})', { language })}
       </button>
-      {failed && <p role="status" className="text-sm">{t('Could not change the downloaded dictionary.')}</p>}
+      {failed && <Status as="p" className="text-sm">{t('Could not change the downloaded dictionary.')}</Status>}
     </div>
   );
 }

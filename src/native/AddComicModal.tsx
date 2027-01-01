@@ -163,6 +163,7 @@ export function AddComicModal({
     if (meta.volume) form.append('volume', String(meta.volume));
     form.append('chapterTitle', `Chapter ${meta.chapterNumber}`);
     form.append('language', readerLanguage);
+    form.append('deferTranslation', 'true');
     for (const file of files) form.append('files', file, file.name);
     const keyHeaders = ownKeyHeaders();
     const res = await sendImportUpload({ seriesSlug, operationToken: item.operationToken, kind: 'ai' }, profileUid, signal,

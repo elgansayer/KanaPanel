@@ -1,9 +1,18 @@
 import type { CachedWordTranslation } from './cacheKeys';
 import { cleanLanguage, ENGLISH, JAPANESE } from './languages';
 
-/** V1 packs contain English Wiktionary glosses for these languages. Chinese scripts share a pack. */
-export const DICTIONARY_LANGUAGES = ['en', 'ja', 'zh', 'ko', 'th', 'ar'] as const;
+// Chinese scripts share a headword index, which includes attested alternative forms.
+export const DICTIONARY_LANGUAGES = [
+  'en', 'ja', 'zh', 'ko', 'th', 'ar', 'es', 'fr', 'de', 'it', 'pt',
+  'cs', 'el', 'id', 'nl', 'pl', 'ru', 'tr', 'vi',
+] as const;
 export type DictionaryLanguage = (typeof DICTIONARY_LANGUAGES)[number];
+
+// Kaikki editions with glosses in these reader languages.
+export const DICTIONARY_TARGETS = [
+  'en', 'cs', 'de', 'el', 'es', 'fr', 'id', 'it', 'ja', 'ko', 'nl', 'pl', 'pt', 'ru', 'th', 'tr', 'vi',
+] as const;
+export type DictionaryTarget = (typeof DICTIONARY_TARGETS)[number];
 export const DICTIONARY_SHARDS = 64;
 export const MAX_DICTIONARY_BYTES = 64 * 1024 * 1024;
 export const WIKTIONARY_LICENSE = 'https://creativecommons.org/licenses/by-sa/4.0/';
@@ -17,9 +26,9 @@ export interface DictionaryEntry {
 
 export type DictionaryIndex = Record<string, DictionaryEntry[]>;
 export interface DictionaryPack {
-  version: 1;
+  version: 1 | 2;
   source: DictionaryLanguage;
-  target: 'en';
+  target: DictionaryTarget;
   /** The date of the Wiktionary dump, for attribution and reproducible updates. */
   snapshot: string;
   /** Included in files distributed outside the reader. V1 packs made before this field still open. */
@@ -33,8 +42,18 @@ export function dictionaryLanguage(source: unknown): DictionaryLanguage | null {
   return DICTIONARY_LANGUAGES.find((supported) => supported === language) ?? null;
 }
 
+export function dictionaryTarget(target: unknown): DictionaryTarget | null {
+  const canonical = cleanLanguage(target);
+  return DICTIONARY_TARGETS.find((supported) => supported === canonical) ?? null;
+}
+
 export function canUseDictionary(source: string, target: string): boolean {
-  return cleanLanguage(target) === ENGLISH && dictionaryLanguage(source) !== null;
+  return dictionaryLanguage(source) !== null && dictionaryTarget(target) !== null;
+}
+
+// Keep the original English pack directories and IndexedDB keys readable.
+export function dictionaryPackKey(source: DictionaryLanguage, target: DictionaryTarget): string {
+  return target === ENGLISH ? source : `localized/${target}/${source}`;
 }
 
 export function normalizeDictionaryWord(raw: string): string {
@@ -85,20 +104,23 @@ export function dictionaryEntries(shard: DictionaryIndex, key: string): Dictiona
 
 export interface DictionaryAttribution {
   snapshot: string;
+  edition?: DictionaryTarget;
   words: string[];
 }
 
 export function cleanDictionaryAttribution(raw: unknown): DictionaryAttribution | undefined {
   if (!raw || typeof raw !== 'object') return;
-  const { words, snapshot } = raw as Partial<DictionaryAttribution>;
+  const { words, snapshot, edition } = raw as Partial<DictionaryAttribution>;
+  if (edition !== undefined && !DICTIONARY_TARGETS.includes(edition)) return;
   if (typeof snapshot !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(snapshot) || !Array.isArray(words)) return;
   const validWords = words.filter((word) => typeof word === 'string' && word.length <= 80 && normalizeDictionaryWord(word)).slice(0, 3);
-  if (validWords.length) return { words: validWords, snapshot };
+  if (validWords.length) return { words: validWords, snapshot, ...(edition && { edition }) };
 }
 
 export function dictionaryReply(
   entries: readonly DictionaryEntry[],
   snapshot: string,
+  target: DictionaryTarget = ENGLISH,
 ): CachedWordTranslation | null {
   const words = new Set<string>();
   const glosses = new Set<string>();
@@ -112,19 +134,26 @@ export function dictionaryReply(
     }
   }
   if (!glosses.size) return null;
-  const dictionary = cleanDictionaryAttribution({ words: [...words], snapshot });
+  const dictionary = cleanDictionaryAttribution({
+    words: [...words], snapshot, ...(target !== ENGLISH && { edition: target }),
+  });
   if (!dictionary) return null;
   const reading = entries.find((entry) => entry.reading)?.reading;
   return { translation: [...glosses].join(' · '), kanji: '', ...(reading && { reading }), dictionary };
 }
 
-export function isDictionaryPack(raw: unknown, source: DictionaryLanguage): raw is DictionaryPack {
+export function isDictionaryPack(
+  raw: unknown,
+  source: DictionaryLanguage,
+  target: DictionaryTarget = ENGLISH,
+): raw is DictionaryPack {
   if (!raw || typeof raw !== 'object') return false;
   const pack = raw as Partial<DictionaryPack>;
-  return pack.version === 1 && pack.source === source && pack.target === 'en' &&
+  return pack.version === (target === ENGLISH ? 1 : 2) && pack.source === source && pack.target === target &&
     typeof pack.snapshot === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(pack.snapshot) &&
     Array.isArray(pack.shards) && pack.shards.length === DICTIONARY_SHARDS &&
     pack.shards.every((shard) => shard && typeof shard === 'object' && !Array.isArray(shard));
 }
 
-export const wiktionaryEntryUrl = (word: string) => `https://en.wiktionary.org/wiki/${encodeURIComponent(word)}`;
+export const wiktionaryEntryUrl = (word: string, edition: DictionaryTarget = ENGLISH) =>
+  `https://${dictionaryTarget(edition) ?? ENGLISH}.wiktionary.org/wiki/${encodeURIComponent(word)}`;

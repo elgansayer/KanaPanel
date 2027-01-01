@@ -7,6 +7,7 @@ import { manualIdentification, metadataFromSeries } from '../utils/libraryIdenti
 import { savedLanguage } from '../utils/languages';
 import { ComicLanguageSelect, ComicMetadataFields } from './ComicMetadataFields';
 import type { ComicIdentificationMetadata } from '../utils/identificationModel';
+import { Button, TextField } from '../ui/components';
 
 interface EditComicProps {
   series: SeriesEntry;
@@ -112,9 +113,9 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
       footer={
         <div className="space-y-2 p-4 border-t" style={{ borderColor: 'var(--reader-border)' }}>
           {failed && <p role="alert">{t('The changes could not be saved. Please try again.')}</p>}
-          <button form={formId} type="submit" className="button button-main w-full" disabled={saving || !title.trim()}>
+          <Button form={formId} type="submit" variant="primary" className="w-full" disabled={saving || !title.trim()}>
             {saving ? t('Saving...') : t('Save')}
-          </button>
+          </Button>
         </div>
       }
     >
@@ -122,15 +123,15 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
         <fieldset className="space-y-4 min-w-0 text-base font-bold" disabled={saving}>
           <label className="block">
             {t('Title')}
-            <input className={input} required maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} dir="auto" />
+            <TextField className={input} required maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} dir="auto" />
           </label>
           <label className="block">
             {t('Author (optional)')}
-            <input className={input} maxLength={160} value={author} onChange={(e) => setAuthor(e.target.value)} dir="auto" />
+            <TextField className={input} maxLength={160} value={author} onChange={(e) => setAuthor(e.target.value)} dir="auto" />
           </label>
           <label className="block">
             {t('Publisher / Source Name')}
-            <input className={input} maxLength={160} value={publisher} onChange={(e) => setPublisher(e.target.value)} dir="auto" />
+            <TextField className={input} maxLength={160} value={publisher} onChange={(e) => setPublisher(e.target.value)} dir="auto" />
           </label>
           <label className="block">
             {t('Description')}
@@ -199,13 +200,13 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
             <label className="block mt-3">
               {t('Add a custom tag')}
               <span className="flex gap-2">
-                <input className={input} maxLength={48} value={newTag} onChange={(event) => setNewTag(event.target.value)} dir="auto"
+                <TextField className={input} maxLength={48} value={newTag} onChange={(event) => setNewTag(event.target.value)} dir="auto"
                   aria-describedby={customLimitId} disabled={customLimitReached} />
-                <button type="button" className="button shrink-0" disabled={customLimitReached} onClick={() => {
+                <Button type="button" className="shrink-0" disabled={customLimitReached} onPress={() => {
                   const tag = customTag(newTag);
                   if (tag) setTags((current) => cleanTags([...current, tag]));
                   setNewTag('');
-                }}>{t('Add tag')}</button>
+                }}>{t('Add tag')}</Button>
               </span>
             </label>
             <p id={customLimitId} role="status" className="mt-2 text-sm font-normal">
@@ -214,7 +215,7 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
           </fieldset>
           <label className="block">
             {t('Collection')}
-            <input className={input} list={collectionList} maxLength={100} value={collection} onChange={(e) => setCollection(e.target.value)} dir="auto" />
+            <TextField className={input} list={collectionList} maxLength={100} value={collection} onChange={(e) => setCollection(e.target.value)} dir="auto" />
           </label>
           <datalist id={collectionList}>
             {collections.map((name) => <option key={name} value={name} />)}
@@ -222,7 +223,7 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
           {collection.trim() && (
             <label className="block">
               {t('Position in collection')}
-              <input className={input} type="number" min={1} max={9999} value={position} onChange={(e) => setPosition(e.target.value)} />
+              <TextField className={input} type="number" min={1} max={9999} value={position} onChange={(e) => setPosition(e.target.value)} />
             </label>
           )}
           <p className="font-normal">{t('If this comic is shared, other readers can see these details.')}</p>

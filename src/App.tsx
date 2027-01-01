@@ -241,9 +241,11 @@ import {
   getSeriesBookmarks,
   ISLAND_STORAGE_KEY,
   isChapterRead,
+  isNearChapterEnd,
   letterSpacingFor,
   makeBookmarkId,
   islandLanguages,
+  islandSourceFields,
   makeIslandItemId,
   markChapterRead,
   PROGRESS_STORAGE_KEY,
@@ -865,7 +867,7 @@ export default function App() {
   const [conversionProgress, setConversionProgress] = useState<ConversionProgress>(NO_PROGRESS);
   const [labFullScreen, setLabFullScreen] = useState(false);
   /** Panel that Panel Lab should open next. Only a bookmark sets this. */
-  const [labJump, setLabJump] = useState<{ panelId: string } | null>(null);
+  const [labJump, setLabJump] = useState<{ panelId: string; bubbleIndex?: number } | null>(null);
   const [splitError, setSplitError] = useState<string | null>(null);
   const [inspectionTarget, setInspectionTarget] = useState<InspectionTarget | null>(null);
   const wordTranslateReqRef = useRef(0);
@@ -912,6 +914,7 @@ export default function App() {
     seriesSlug: string;
     chapterId: string;
     panelId: string;
+    bubbleIndex?: number;
   } | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
   const pollTimersRef = useRef<Record<string, number>>({});
@@ -3144,9 +3147,9 @@ export default function App() {
     [handleSpeak, chapterData, comicLanguage]
   );
 
-  const scrollToPanelId = useCallback((panelId: string, behavior: ScrollBehavior = 'smooth') => {
+  const scrollToPanelId = useCallback((panelId: string, behavior: ScrollBehavior = 'smooth', bubbleIndex?: number) => {
     if (comicViewMode === 'panel-lab') {
-      setLabJump({ panelId });
+      setLabJump(typeof bubbleIndex === 'number' ? { panelId, bubbleIndex } : { panelId });
       return;
     }
     const escaped =
@@ -3180,7 +3183,7 @@ export default function App() {
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
         // Avoid saving an intermediate panel while restoring a long scroll.
-        scrollToPanelId(pending.panelId, 'instant');
+        scrollToPanelId(pending.panelId, 'instant', pending.bubbleIndex);
       });
     });
   }, [activeView, loading, chapterData, chapterDataSlug, activeSeries, scrollToPanelId]);
@@ -3302,7 +3305,7 @@ export default function App() {
   );
 
   const handleJumpToBookmark = useCallback(
-    (bookmark: Pick<MangaBookmark, 'seriesSlug' | 'chapterId' | 'panelId'>) => {
+    (bookmark: Pick<MangaBookmark, 'seriesSlug' | 'chapterId' | 'panelId'> & { bubbleIndex?: number }) => {
       stopSpeech();
       setSpeakingId(null);
       setLoadingSpeechId(null);
@@ -3318,13 +3321,14 @@ export default function App() {
         ) {
           pendingBookmarkTargetRef.current = null;
           window.requestAnimationFrame(() => {
-            scrollToPanelId(bookmark.panelId);
+            scrollToPanelId(bookmark.panelId, 'smooth', bookmark.bubbleIndex);
           });
         } else {
           pendingBookmarkTargetRef.current = {
             seriesSlug: bookmark.seriesSlug,
             chapterId: bookmark.chapterId,
             panelId: bookmark.panelId,
+            ...(typeof bookmark.bubbleIndex === 'number' ? { bubbleIndex: bookmark.bubbleIndex } : {}),
           };
           if (currentChapterId !== bookmark.chapterId) {
             setCurrentChapterId(bookmark.chapterId);
@@ -3338,6 +3342,7 @@ export default function App() {
         seriesSlug: bookmark.seriesSlug,
         chapterId: bookmark.chapterId,
         panelId: bookmark.panelId,
+        ...(typeof bookmark.bubbleIndex === 'number' ? { bubbleIndex: bookmark.bubbleIndex } : {}),
       };
       setActiveSeriesSlug(bookmark.seriesSlug);
     },
@@ -4000,6 +4005,7 @@ export default function App() {
 
   const handleUploadComplete = useCallback(
     async (result: UploadedPipelineResult, open = true, signal?: AbortSignal, beforeOpen?: () => Promise<void>) => {
+      if (result.accountUid && (user?.uid !== result.accountUid || !profileReady)) return false;
       const uid = user?.uid ?? null;
       const verify = () => assertFirebaseAccount(uid, signal);
       verify();
@@ -4019,7 +4025,7 @@ export default function App() {
       const finalized = (details: PreparedUploadTagging) => withComicDetails(result.series, previous, result.chapters, details);
       let series = prepared ? finalized(prepared) : initialSeries;
       verify();
-      if (!isCurrentProfile()) return;
+      if (!isCurrentProfile()) return false;
       const publishInputs = result.chapters.map((ch) => ({
         chapter_id: ch.chapter_id,
         chapter_number: ch.chapter_number,
@@ -4040,7 +4046,7 @@ export default function App() {
           user.uid, series, publishInputs, undefined, true, signal, prepared?.inferred, result.appendToExisting,
         );
         verify();
-        if (!isCurrentProfile()) return;
+        if (!isCurrentProfile()) return false;
         if (!result.appendToExisting) {
           for (const ch of result.chapters) {
             cloudChapterPanelsCacheRef.current.set(
@@ -4064,7 +4070,7 @@ export default function App() {
               signal,
             );
             verify();
-            if (!isCurrentProfile()) return;
+            if (!isCurrentProfile()) return false;
             finalActiveSlug = communityEntry.series_slug;
             for (const ch of result.chapters) {
               cloudChapterPanelsCacheRef.current.set(
@@ -4078,7 +4084,7 @@ export default function App() {
             ]);
           } catch (err) {
             verify();
-            if (!isCurrentProfile()) return;
+            if (!isCurrentProfile()) return false;
             setActionNotice({
               message:
                 err instanceof Error
@@ -4100,9 +4106,10 @@ export default function App() {
       }).catch((error) => console.warn('Background comic tagging failed:', error));
 
       if (!result.appendToExisting) addCustomChapters(finalActiveSlug, result.chapters);
-      if (!open) return;
+      if (!open) return true;
       await beforeOpen?.();
       verify();
+      if (!isCurrentProfile()) return false;
       setActiveSeriesSlug(finalActiveSlug);
       if (!result.appendToExisting) setManifest({ ...result.manifest, series_slug: finalActiveSlug });
       if (result.chapters[0]) {
@@ -4110,6 +4117,7 @@ export default function App() {
       }
       setActiveView('reader');
       window.scrollTo({ top: 0, behavior: 'auto' });
+      return true;
     },
     [activeProfileId, user, profileReady, cloudSeries, customSeries]
   );
@@ -4824,10 +4832,13 @@ export default function App() {
     setCachedChapter(chapterDataSlug, next, activeProfileId);
   };
 
-  // Lines that have no translation into the reader's language yet, some at a time: every answer changes the
-  // chapter, which starts this again until nothing is missing.
+  const translatingOpenChapter = activeView === 'reader' && comicShowTranslation && Boolean(chapterData) &&
+    chapterDataSlug === activeSeries?.series_slug && chapterData?.chapter_id === currentChapterId &&
+    !chapterConverting && !splittingPanels;
+
+  // Each answer starts the next batch for the chapter the reader is viewing.
   useEffect(() => {
-    if (!comicShowTranslation || !chapterData || chapterConverting || splittingPanels) return;
+    if (!translatingOpenChapter || !chapterData) return;
     if (!isOnline && makers.translation !== 'device') return;
     if (!STORE_BUILD && makers.translation === 'kanapanel' && !(user && profileReady)) return;
     const reader = settings.readerLanguage;
@@ -4838,8 +4849,10 @@ export default function App() {
     let over = false;
     translateNextLines(chapterData, reader, language)
       .then((apply) => {
-        if (over) return;
-        const next = apply(chapterData);
+        const current = chapterDataRef.current;
+        if (over || !current || current.chapter_id !== chapterId) return;
+        const next = apply(current);
+        chapterDataRef.current = next;
         setChapterData(next);
         setCachedChapter(chapterDataSlug, next, activeProfileId);
         const savedAt = allChapterSummaries.find((c) => c.chapter_id === chapterId)?.data_url ?? '';
@@ -4860,7 +4873,43 @@ export default function App() {
     return () => {
       over = true;
     };
-  }, [comicShowTranslation, settings.readerLanguage, chapterData, chapterDataSlug, chapterConverting, splittingPanels, failedLanguages, activeSeries, user, profileReady, activeProfileId, allChapterSummaries, isOnline, makers.translation]);
+  }, [translatingOpenChapter, settings.readerLanguage, chapterData, chapterDataSlug, failedLanguages, activeSeries, user, profileReady, activeProfileId, allChapterSummaries, isOnline, makers.translation]);
+
+  const warmedTranslation = useRef('');
+  const readingProgress = progressBySeries[chapterDataSlug];
+  const nearingNextChapter = readingProgress?.lastChapterId === currentChapterId &&
+    isNearChapterEnd(readingProgress?.panelNumber ?? 0, chapterData?.panels.length ?? 0);
+
+  // Only the opening batch of the next chapter is warmed, after the reader has reached the end.
+  useEffect(() => {
+    if (!translatingOpenChapter || !nearingNextChapter || !nextChapter || !isOnline ||
+      !user || !profileReady || makers.translation !== 'kanapanel' || document.hidden) return;
+
+    const slug = chapterDataSlug;
+    const reader = settings.readerLanguage;
+    const id = nextChapter.chapter_id;
+    const key = JSON.stringify([activeProfileId, slug, id, reader]);
+    if (warmedTranslation.current === key) return;
+
+    let cancelled = false;
+    const warm = async () => {
+      const chapter = customChapters[id] ?? getCachedChapterSync(slug, id, activeProfileId) ??
+        await getCachedChapter(slug, id, activeProfileId) ??
+        (nextChapter.data_url ? await fetchChapterAndCache(slug, nextChapter, activeProfileId) : null);
+      if (cancelled || !chapter || chapter.requires_purchase || warmedTranslation.current === key) return;
+      const [source] = untranslatedLanguages(chapter, reader);
+      if (!source) return;
+      warmedTranslation.current = key;
+      const apply = await translateNextLines(chapter, reader, source);
+      if (!cancelled) {
+        const current = getCachedChapterSync(slug, id, activeProfileId) ?? chapter;
+        setCachedChapter(slug, apply(current), activeProfileId);
+      }
+    };
+    void warm().catch(() => {}); // The regular translation path can retry when the next chapter opens.
+    return () => { cancelled = true; };
+  }, [translatingOpenChapter, nearingNextChapter, nextChapter, isOnline, user, profileReady,
+    makers.translation, chapterDataSlug, settings.readerLanguage, activeProfileId, customChapters, fetchChapterAndCache]);
 
   // Automatically clear sign-in notices and retry/reveal pending translations once the user signs in
   useEffect(() => {
@@ -4988,6 +5037,15 @@ export default function App() {
       const lang = lineLanguage(dialogue);
       const translationLang = settings.readerLanguage;
       const translation = lineTranslation(dialogue, translationLang);
+      const panel = chapterData?.panels.find((p) => p.dialogues.includes(dialogue));
+      const bubbleIndex = panel ? panel.dialogues.indexOf(dialogue) : -1;
+      const source = islandSourceFields({
+        sourceSeriesSlug: activeSeries?.series_slug || chapterDataSlug,
+        sourceChapterId: chapterData?.chapter_id,
+        sourcePanelId: panel?.panel_id,
+        sourcePageNumber: panel?.page_number,
+        sourceBubbleIndex: bubbleIndex >= 0 ? bubbleIndex : undefined,
+      });
       const target: InspectionTarget = {
         kind: 'sentence',
         kana: lineToSave(dialogue),
@@ -5001,6 +5059,7 @@ export default function App() {
         translationLang,
         seriesTitle: activeSeries?.english_title || activeSeriesTitle,
         chapterTitle: activeChapterTitle,
+        ...source,
       };
       if (!user && !STORE_BUILD) {
         setInspectionTarget({
@@ -5017,7 +5076,7 @@ export default function App() {
       setInspectionTarget(target);
       if (needsTranslation(dialogue, translationLang)) void fetchTranslation(target);
     },
-    [user, settings.readerLanguage, activeSeries, activeSeriesTitle, activeChapterTitle, fetchTranslation, checkIslandSavedOnDemand]
+    [user, settings.readerLanguage, activeSeries, activeSeriesTitle, activeChapterTitle, chapterData, chapterDataSlug, fetchTranslation, checkIslandSavedOnDemand]
   );
 
   /** Keeps a corrected chapter on this device, in the account and in the open reader. */
@@ -5180,6 +5239,7 @@ export default function App() {
         ...islandLanguages(target.lang, target.translationLang),
         seriesTitle: target.seriesTitle,
         chapterTitle: target.chapterTitle,
+        ...islandSourceFields(target),
       };
       if (alreadySaved || cleanItem.translation) savedUntranslatedRef.current.delete(id);
       else savedUntranslatedRef.current.set(id, { ...cleanItem, id, savedAt: Date.now() });
@@ -5670,6 +5730,14 @@ export default function App() {
               onLoadMore={() => void handleLoadMoreIsland()}
               onSpeakText={handleSpeak}
               onRemoveItem={handleRemoveIslandItem}
+              onOpenSource={(item) =>
+                handleJumpToBookmark({
+                  seriesSlug: item.sourceSeriesSlug!,
+                  chapterId: item.sourceChapterId!,
+                  panelId: item.sourcePanelId!,
+                  bubbleIndex: item.sourceBubbleIndex,
+                })
+              }
               onBackToReader={() => setActiveView('reader')}
             />
           </Suspense>

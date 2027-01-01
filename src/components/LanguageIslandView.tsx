@@ -13,6 +13,7 @@ import { languageLabel } from '../i18n/languageNames';
 import { getFontCssFamily, scalePx } from '../utils/readerState';
 import { LanguageFilter } from './LanguageFilter';
 import { chapterName, t } from '../i18n/messages';
+import { Button } from '../ui/components';
 
 interface LanguageIslandViewProps {
   items: LanguageIslandItem[];
@@ -34,6 +35,7 @@ interface LanguageIslandViewProps {
     kind: 'word' | 'sentence';
   }) => void;
   onRemoveItem: (id: string) => void;
+  onOpenSource?: (item: LanguageIslandItem) => void;
   onBackToReader: () => void;
 }
 
@@ -53,6 +55,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
   onLoadMore,
   onSpeakText,
   onRemoveItem,
+  onOpenSource,
   onBackToReader,
 }) => {
   const [localFilter, setLocalFilter] = useState<FilterMode>('all');
@@ -236,16 +239,16 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
           />
         </label>
         {items.length > 0 && (
-          <button
+          <Button
             type="button"
             data-testid="island-export-btn"
             aria-haspopup="dialog"
-            onClick={() => setExporting(true)}
-            className="button self-start shrink-0"
+            onPress={() => setExporting(true)}
+            className="self-start shrink-0"
           >
             <Download className="w-5 h-5 shrink-0" aria-hidden="true" />
             {t('Export')}
-          </button>
+          </Button>
         )}
       </div>
 
@@ -306,14 +309,14 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
           <p className="text-base max-w-md mx-auto" style={{ color: 'var(--reader-text-muted)' }}>
             {t('Tap a word or a sentence in a comic, then choose Save.')}
           </p>
-          <button
+          <Button
             type="button"
             onClick={onBackToReader}
-            className="button button-main"
+            variant="primary"
           >
             <BookOpen className="w-5 h-5" aria-hidden="true" />
             <span>{t('Read')}</span>
-          </button>
+          </Button>
         </div>
       ) : filteredItems.length === 0 ? (
         <div
@@ -368,6 +371,17 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
+                    {onOpenSource && item.sourceSeriesSlug && item.sourceChapterId && item.sourcePanelId && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenSource(item)}
+                        data-testid={`island-source-btn-${item.id}`}
+                        className="min-h-[48px] px-3 rounded-xl border text-sm font-semibold hover:opacity-80"
+                        style={rowStyle}
+                      >
+                        {t('Go there')}
+                      </button>
+                    )}
                     {(() => {
                       const speechKey = `island-${item.id}`;
                       const isPlayingHere = speakingId === speechKey;
@@ -451,13 +465,12 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                 )}
 
                 {hideAnswer ? (
-                  <button
+                  <Button
                     type="button"
-                    onClick={() => toggleReveal(item.id)}
-                    className="button"
+                    onPress={() => toggleReveal(item.id)}
                   >
                     {t('Show answer')}
-                  </button>
+                  </Button>
                 ) : (
                   <div className="space-y-1.5 pt-2 border-t" style={{ borderColor: 'var(--reader-border)' }}>
                     {item.romaji && (
@@ -492,16 +505,15 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
 
           {hasMore && onLoadMore && (
             <div className="pt-2 flex justify-center lg:col-span-2">
-              <button
+              <Button
                 type="button"
                 disabled={loadingMore}
                 onClick={onLoadMore}
                 data-testid="island-load-more-btn"
-                className="button"
               >
                 {loadingMore && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
                 <span>{loadingMore ? t('Loading more...') : t('Show more')}</span>
-              </button>
+              </Button>
             </div>
           )}
         </div>

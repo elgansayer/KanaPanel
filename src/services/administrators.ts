@@ -2,6 +2,7 @@ import type { User } from 'firebase/auth';
 import { collection, deleteDoc, doc, getDocFromServer, getDocs, limit, query, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db, getFirebaseAuthHeaders } from '../firebase';
 import type { AdminComic, AdminLinkComic } from '../utils/adminComics';
+import type { AiCostsReport } from '../utils/serverAiCosts';
 import { resolveApiUrl } from '../utils/profileStorage';
 
 /** An owner cannot be removed, and only owners convert comics without limits. */
@@ -74,6 +75,7 @@ const accountErrors = {
 export const loadAdminAccounts = (pageToken: string | null) =>
   askServer<AdminAccountPage>(`/api/admin/users${pageToken ? `?pageToken=${encodeURIComponent(pageToken)}` : ''}`, 'GET', accountErrors);
 
+export const loadAdminAiCosts = () => askServer<AiCostsReport>('/api/admin/ai-costs');
 export const loadAdminComics = () => askServer<{ comics: AdminComic[]; linkComics: AdminLinkComic[] }>('/api/admin/comics');
 export const loadPictures = async (id: string) => (await askServer<{ pictures: string[] }>(`/api/admin/comics/${id}`)).pictures;
 export const deleteUploadedFiles = (id: string) => askServer<{ ok: boolean }>(`/api/admin/comics/${id}`, 'DELETE');

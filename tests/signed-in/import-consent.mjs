@@ -371,6 +371,48 @@ try {
   await blocked.dialog.waitFor({ state: 'detached' });
   console.log('ok - account duplicate review finds older entries and blocks uploads when the lookup fails');
 
+  let savedBackgroundJob;
+  let backgroundRequests = 0;
+  await page.route(`${site}/api/upload/background`, (route) => route.fulfill({
+    json: { enabled: true, quote: 0, maxPages: 10, jobs: savedBackgroundJob ? [savedBackgroundJob] : [] },
+  }));
+  await page.route(`${site}/api/upload/cloud-ocr`, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    backgroundRequests++;
+    const bytes = route.request().postDataBuffer().toString('latin1');
+    assert.match(bytes, /name="background"\r\n\r\ntrue\r\n/);
+    assert.match(bytes, /name="backgroundQuote"\r\n\r\n0\r\n/);
+    const match = /name="backgroundId"\r\n\r\n([a-f0-9-]{36})\r\n/.exec(bytes);
+    assert.ok(match, 'the background job has a durable operation ID');
+    savedBackgroundJob = { id: match[1], title: 'Background review', phase: 'queued' };
+    await route.abort('connectionreset');
+  });
+  const backgroundReview = await openWebUpload(page);
+  await backgroundReview.dialog.getByLabel('Choose comic files').setInputFiles(makeFile('Background review.webp', 'image/webp', picture));
+  await backgroundReview.dialog.getByRole('radio', { name: 'Read with AI', exact: true }).check();
+  const backgroundOptIn = backgroundReview.dialog.getByRole('checkbox', { name: /Convert in the background/ });
+  await backgroundOptIn.waitFor();
+  assert.equal(await backgroundOptIn.isChecked(), false, 'a free background conversion starts with consent unchecked');
+  assert.equal(await backgroundReview.dialog.getByTestId('upload-submit-btn').isDisabled(), true);
+  await backgroundOptIn.check();
+  assert.equal(backgroundRequests, 0, 'reviewing the quote never sends pages');
+  await backgroundReview.dialog.getByTestId('upload-submit-btn').click();
+  await backgroundReview.dialog.getByRole('button', { name: 'Retry', exact: true }).waitFor();
+  await page.keyboard.press('Escape');
+  await backgroundReview.dialog.waitFor({ state: 'detached' });
+  const resumedBackground = await openWebUpload(page);
+  await resumedBackground.dialog.getByText('Conversion pending', { exact: true }).waitFor();
+  await resumedBackground.dialog.getByRole('button', { name: 'Retry', exact: true }).click();
+  const reviewRecovery = resumedBackground.dialog.getByRole('checkbox', { name: 'Check for the finished conversion' });
+  assert.equal(await reviewRecovery.isChecked(), false, 'a reloaded background receipt needs explicit recovery');
+  await reviewRecovery.check();
+  await resumedBackground.dialog.getByTestId('upload-submit-btn').click();
+  await resumedBackground.dialog.waitFor({ state: 'detached' });
+  assert.equal(backgroundRequests, 1, 'recovering a queued paid or free background job never uploads a second copy');
+  await page.unroute(`${site}/api/upload/cloud-ocr`);
+  await page.unroute(`${site}/api/upload/background`);
+  console.log('ok - background conversion needs quote approval and recovers the same job after response loss');
+
   async function abortOnAccountChange(ai) {
     const name = ai ? 'cross-account-ai' : 'cross-account-processed';
     const context = await contextFor(name + '-original');

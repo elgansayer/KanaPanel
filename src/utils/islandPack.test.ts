@@ -96,6 +96,50 @@ test('a KanaPanel line keeps its id, so its Anki note GUID matches the other app
   assert.equal(row.split('\t').filter((_, i) => i !== 2).join('\t'), example.split('\t').filter((_, i) => i !== 2).join('\t'));
 });
 
+test('a saved line with a source writes its place into context.location', () => {
+  const pack = toIslandPack([
+    item({
+      sourceSeriesSlug: 'sample-manga',
+      sourceChapterId: 'chapter_0001',
+      sourcePanelId: 'panel_0002',
+      sourcePageNumber: 4,
+      sourceBubbleIndex: 1,
+    }),
+  ]);
+  assert.equal(pack.islands[0].items[0].context?.location, 'page 4 · panel panel_0002 · bubble 1');
+});
+
+test('a saved line without a source packs byte-identically', () => {
+  const pack = toIslandPack([item({})], '2026-12-20T09:30:00.000Z');
+  const expected = {
+    format: 'island-pack',
+    version: 1,
+    language: 'ja',
+    app: { ...KANAPANEL_APP },
+    exportedAt: '2026-12-20T09:30:00.000Z',
+    islands: [
+      {
+        id: seriesIslandId('ほしの まち'),
+        name: 'ほしの まち',
+        items: [
+          {
+            id: 'sentence_1a2b3c4d5e6f7a8b',
+            kind: 'sentence',
+            kana: 'まって ください！',
+            text: '待ってください！',
+            romaji: 'matte kudasai!',
+            translation: { en: 'Please wait!' },
+            context: { work: 'ほしの まち', section: '第1話' },
+            addedAt: '2026-12-19T21:04:05.000Z',
+          },
+        ],
+      },
+    ],
+  };
+  assert.equal(stringifyIslandPack(pack), JSON.stringify(expected, null, 2) + '\n');
+  assert.equal('location' in (pack.islands[0].items[0].context ?? {}), false);
+});
+
 test('island ids are stable, series order follows first save, lines are oldest first', () => {
   const items = [
     item({ id: 'sentence_b', kana: 'b', seriesTitle: 'Two', savedAt: 30 }),

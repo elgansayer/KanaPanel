@@ -15,6 +15,7 @@ export interface ImportDraft {
   uploadSlug: string;
   declaredSlug?: string;
   appendToExisting?: boolean;
+  backgroundQuote?: 0 | 1;
   operationToken: string;
   state: 'queued' | 'identifying' | 'ready' | 'saving' | 'saved' | 'skipped' | 'failed';
   selected: boolean;
