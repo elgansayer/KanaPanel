@@ -42,7 +42,7 @@ export function WordBoundaryEditor({ line, onSave }: WordBoundaryEditorProps) {
       >
         {t('Fix word boundaries')}
       </summary>
-      <div className="space-y-3">
+      <div className="space-y-3" role="group" aria-label={t('Fix word boundaries')}>
         <div className="flex flex-wrap items-center gap-1" lang={lang} dir={dir}>
           {parts.map((part) => part.isPunctuation
             ? <span key={part.start}>{part.text}</span>

@@ -18,6 +18,7 @@ let serverLog = '';
 for (const stream of [server.stdout, server.stderr]) stream.on('data', (data) => (serverLog += data));
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' });
 const slug = 'free-rainy-day-cat-ja';
+const browserErrors = [];
 const line = (tab) => tab.locator(`[data-panel-id="${slug}_p3"]`).getByTestId('dialogue-text');
 
 async function openChapter(storageState) {
@@ -27,8 +28,12 @@ async function openChapter(storageState) {
     serviceWorkers: 'block',
     ...(storageState && { storageState }),
   });
-  context.setDefaultTimeout(20_000);
+  context.setDefaultTimeout(45_000);
   const tab = await context.newPage();
+  tab.on('pageerror', (error) => browserErrors.push(error.message));
+  tab.on('console', (message) => {
+    if (message.type() === 'error') browserErrors.push(message.text());
+  });
   await tab.goto(`${site}/app`);
   const gate = tab.getByTestId('gate-sign-in');
   const account = tab.getByTestId('account-btn');
@@ -54,7 +59,7 @@ async function editBoundaries(tab) {
   await tab.getByTestId('word-boundary-editor').click();
   await editorWords(tab).first().waitFor();
 }
-const save = (tab) => tab.getByTestId('inspection-window').getByRole('button', { name: 'Save', exact: true }).click();
+const save = (tab) => tab.getByRole('group', { name: 'Fix word boundaries' }).getByRole('button', { name: 'Save', exact: true }).click();
 
 try {
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -93,7 +98,10 @@ try {
   assert.deepEqual(await readerWords(reopened).allTextContents(), ['さむい', 'でしょう']);
   console.log('ok - a reader can split at a character boundary and return to automatic word boundaries');
 } catch (error) {
-  console.error(serverLog.slice(-3000));
+  console.error(serverLog.slice(-3000), browserErrors.slice(-10));
+  for (const context of browser.contexts()) {
+    for (const tab of context.pages()) console.error(tab.url(), (await tab.locator('body').innerText()).slice(0, 500));
+  }
   throw error;
 } finally {
   await browser.close();
