@@ -64,6 +64,7 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   menusInEnglish: false,
   letters: 'own',
   panelOrder: 'rtl',
+  pageLayout: 'single',
 };
 
 export interface ThemeDefinition {
@@ -261,6 +262,7 @@ export function sanitizeSettings(raw: unknown): ReaderSettings {
     menusInEnglish: obj.menusInEnglish === true,
     letters: obj.letters === 'latin' || obj.letters === 'zhuyin' ? obj.letters : 'own',
     panelOrder: obj.panelOrder === 'ltr' ? 'ltr' : 'rtl',
+    pageLayout: obj.pageLayout === 'spread' ? 'spread' : 'single',
   };
 }
 

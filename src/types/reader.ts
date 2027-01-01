@@ -201,6 +201,8 @@ export interface ReaderSettings {
   letters: 'own' | 'latin' | 'zhuyin';
   /** The side pages are read from when they are cut into panels without AI, which finds it out by itself. */
   panelOrder: 'rtl' | 'ltr';
+  /** One page at a time, or two pages side by side paired in the reading direction. */
+  pageLayout: 'single' | 'spread';
 }
 
 export interface ReadingProgress {
