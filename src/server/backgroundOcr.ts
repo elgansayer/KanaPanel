@@ -174,6 +174,8 @@ export class BackgroundOcrQueue {
   }
 
   async deleteUser(uid: string): Promise<void> {
+    const inProgress = this.deleting.get(uid);
+    if (inProgress) return inProgress;
     writePrivateJson(this.deletionFile(uid), { pending: true, until: this.now() + DELETION_FENCE_TIMEOUT } satisfies DeletionReceipt);
     await this.purgeUser(uid);
   }

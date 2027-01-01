@@ -158,6 +158,15 @@ test('account deletion waits for staging and fences a late upload across restart
   assert.equal(queue.begin({ ...late, uid: 'other-reader', accountId: 'other-account' })?.phase, 'staging');
 });
 
+test('duplicate empty-account cleanup does not renew a completed deletion fence', async (t) => {
+  const h = harness(t, {});
+  let { queue } = h.open();
+  await Promise.all([queue.deleteUser(input.uid), queue.deleteUser(input.uid)]);
+  h.time(3 * 3_600_000);
+  ({ queue } = h.open());
+  assert.equal(queue.begin(input)?.phase, 'staging');
+});
+
 test('restart resumes an interrupted deletion before submitting its queued job', async (t) => {
   let submits = 0;
   const h = harness(t, { async submit() { submits++; return 'batches/job'; } });
