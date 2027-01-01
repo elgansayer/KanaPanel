@@ -421,7 +421,10 @@ try {
   await resumedBackground.dialog.getByText('Conversion pending', { exact: true }).waitFor();
   await resumedBackground.dialog.getByRole('button', { name: 'Background review', exact: true }).click();
   await resumedBackground.dialog.getByRole('button', { name: 'Retry', exact: true }).click();
-  const reviewRecovery = resumedBackground.dialog.getByRole('checkbox', { name: 'Check for the finished conversion' });
+  const recoveryOptions = resumedBackground.dialog.getByRole('group', { name: 'How do you want to read it?' });
+  const reviewRecovery = recoveryOptions.getByRole('checkbox', { name: 'Check for the finished conversion' });
+  assert.equal(await resumedBackground.dialog.getByRole('region', { name: 'Import queue' })
+    .getByRole('checkbox', { name: 'Check for the finished conversion' }).count(), 0, 'background recovery is separate from bulk consent');
   assert.equal(await reviewRecovery.isChecked(), false, 'a reloaded background receipt needs explicit recovery');
   await reviewRecovery.check();
   await resumedBackground.dialog.getByTestId('upload-submit-btn').click();
