@@ -348,12 +348,14 @@ export function canApplyProgressWrite(
 
 /** An account response must agree with any position acknowledged while its request was in flight. */
 export function canObserveProgressRead(
-  revisionAtRequest: string | null,
-  acknowledged: SeriesProgressRecord | undefined,
+  atRequest: SeriesProgressRecord | null | undefined,
+  acknowledged: SeriesProgressRecord | null | undefined,
   received: SeriesProgressRecord | null,
 ): boolean {
-  const revision = progressRevision(acknowledged);
-  return revision === revisionAtRequest || revision === progressRevision(received);
+  // Undefined means the device has never observed the document. Null records a confirmed absence.
+  const before = atRequest === undefined ? undefined : progressRevision(atRequest);
+  const revision = acknowledged === undefined ? undefined : progressRevision(acknowledged);
+  return revision === before || revision === progressRevision(received);
 }
 
 /** The panel part of a saved place; empty when it is missing or damaged. */

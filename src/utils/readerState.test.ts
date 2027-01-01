@@ -72,12 +72,14 @@ test('progress writes require the exact cloud revision observed by this device',
 test('a library request cannot restore progress replaced by a write during that request', () => {
   const earlier = { seriesSlug: 'local-pages', lastChapterId: 'chapter_0001', scrollY: 0, readChapters: [], panelNumber: 7, revision: 'earlier' };
   const committed = { ...earlier, panelNumber: 1, revision: 'committed' };
-  const request = progressRevision(earlier);
-  assert.equal(canObserveProgressRead(request, committed, earlier), false);
-  assert.equal(canObserveProgressRead(request, committed, null), false);
-  assert.equal(canObserveProgressRead(request, committed, committed), true);
-  assert.equal(canObserveProgressRead(request, earlier, committed), true);
+  assert.equal(canObserveProgressRead(earlier, committed, earlier), false);
+  assert.equal(canObserveProgressRead(earlier, committed, null), false);
+  assert.equal(canObserveProgressRead(earlier, committed, committed), true);
+  assert.equal(canObserveProgressRead(earlier, earlier, committed), true);
+  assert.equal(canObserveProgressRead(earlier, null, earlier), false);
+  assert.equal(canObserveProgressRead(undefined, null, earlier), false);
   assert.equal(canObserveProgressRead(null, committed, null), false);
+  assert.equal(canObserveProgressRead(undefined, undefined, earlier), true);
 });
 
 test('clampFontSize respects 18px to 96px bounds', () => {
