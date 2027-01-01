@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import test from 'node:test';
 import type { ChapterData, SeriesEntry, SeriesManifest } from '../types/reader';
 import { isSoundDialogue } from './chapterShape';
+import { mapPageBubbleToPanelBox } from './panelSplitter';
 import { untranslatedLanguages } from './translateClient';
 import { lineWords, mainLanguage } from './comicLine';
 import { cleanTags, collectionKey, filterByTopics } from './comicTags';
@@ -23,8 +24,22 @@ test('every free comic has its files, is in its language and needs no AI for its
     assert.equal(mainLanguage(chapter.panels), comic.language);
     for (const panel of chapter.panels) {
       assert.ok(fs.existsSync(file(panel.image_url)) && panel.alt, panel.panel_id);
+      const pageUrl = panel.page_image_url;
+      assert.ok(pageUrl && pageUrl.endsWith('/page_1.webp'), panel.panel_id);
+      assert.ok(fs.existsSync(file(pageUrl)), panel.panel_id);
+      const panelBox = panel.panel_bbox;
+      assert.ok(panelBox && panelBox.length === 4, panel.panel_id);
+      for (const value of panelBox) assert.ok(Number.isInteger(value) && value >= 0 && value <= 1000, panel.panel_id);
+      assert.ok(panelBox[2] > panelBox[0] && panelBox[3] > panelBox[1], panel.panel_id);
       for (const line of panel.dialogues) {
         assert.ok(isSoundDialogue(line) && line.bbox, panel.panel_id);
+        assert.ok(line.page_bbox, panel.panel_id);
+        const mapped = mapPageBubbleToPanelBox(line.page_bbox, panelBox);
+        assert.ok(mapped, `page box maps back to its panel: ${panel.panel_id}`);
+        for (let axis = 0; axis < 4; axis++) {
+          // Page boxes are rounded to 0..1000, so mapping back can move a panel coordinate by up to 3
+          assert.ok(Math.abs(mapped[axis] - line.bbox[axis]) <= 3, `${panel.panel_id} box axis ${axis}: ${mapped} vs ${line.bbox}`);
+        }
         // The words that can be tapped are the whole line
         const all = lineWords(line);
         if (!usesLatinLetters(comic.language!)) assert.ok(all.every((w) => w.isPunctuation || w.romaji), `every word has its sound: ${line.original_jp} ${line.romaji}`);
