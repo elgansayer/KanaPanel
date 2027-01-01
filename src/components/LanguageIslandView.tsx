@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { BookOpen, Download, Eye, EyeOff, Loader2, Search, Square, Trash2, Volume2 } from 'lucide-react';
 import { count } from '../utils/improve';
+import { DictionarySource } from './DictionaryDetails';
 import type { LanguageIslandItem, ReaderSettings } from '../types/reader';
 import { isNativeApp, shareTextFile } from '../native/platform';
 import { Sheet } from './Sheet';
@@ -495,6 +496,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                     >
                       {item.translation}
                     </p>
+                    {item.dictionary && <DictionarySource attribution={item.dictionary} />}
                   </div>
                 )}
               </article>

@@ -2,6 +2,21 @@
 
 KanaPanel is an open-source, accessibility-first reader and study tool for comics in any language, for low-vision readers and language learners.
 
+## Never leave a pull request unfinished
+
+- Push the task branch and open a normal pull request as soon as the first commit exists. Publish
+  even when checks are pending or failing, then keep working in the same pull request.
+- Stay with the pull request through review and verification. Run the required local checks, monitor
+  GitHub checks, fix failures, resolve merge conflicts and address actionable review findings. Push
+  the fixes and rerun the affected checks until all required checks pass on the final revision.
+- Verify that the remote branch and pull request head match the final local commit. Record that
+  revision and its verification results in the pull request. Follow the repository's merge and
+  release gates, and merge when authorized and all merge requirements are met.
+- Only pause for a concrete external blocker after exhausting the available recovery steps.
+  Record the blocker, evidence, tested revision and exact next action in the pull request and
+  report them to the operator. Never report a pull request as finished with required checks
+  pending, failing or unrun, or with unresolved conflicts or required review findings.
+
 ## Checks
 
 The project defines three checks in `package.json`:
