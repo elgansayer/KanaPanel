@@ -1512,5 +1512,8 @@
  "Menu text size": "Rozmiar tekstu w menu",
  "Set up KanaPanel": "Skonfiguruj KanaPanel",
  "Standard": "Standardowy",
- "Large": "Duży"
+ "Large": "Duży",
+ "Offline dictionaries": "Słowniki offline",
+ "No dictionaries downloaded.": "Brak pobranych słowników.",
+ "Credits": "Autorzy i źródła"
 }

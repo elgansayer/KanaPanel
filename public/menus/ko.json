@@ -1476,5 +1476,8 @@
  "Menu text size": "메뉴 글자 크기",
  "Set up KanaPanel": "KanaPanel 설정",
  "Standard": "표준",
- "Large": "크게"
+ "Large": "크게",
+ "Offline dictionaries": "오프라인 사전",
+ "No dictionaries downloaded.": "다운로드한 사전이 없습니다.",
+ "Credits": "출처 및 기여자"
 }

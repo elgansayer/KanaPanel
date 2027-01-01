@@ -1495,5 +1495,8 @@
  "Menu text size": "Tamanho do texto dos menus",
  "Set up KanaPanel": "Configurar o KanaPanel",
  "Standard": "Padrão",
- "Large": "Grande"
+ "Large": "Grande",
+ "Offline dictionaries": "Dicionários offline",
+ "No dictionaries downloaded.": "Nenhum dicionário baixado.",
+ "Credits": "Créditos"
 }

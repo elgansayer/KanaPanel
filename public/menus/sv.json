@@ -1488,5 +1488,8 @@
  "Menu text size": "Textstorlek i menyerna",
  "Set up KanaPanel": "Konfigurera KanaPanel",
  "Standard": "Standard",
- "Large": "Stor"
+ "Large": "Stor",
+ "Offline dictionaries": "Offlineordböcker",
+ "No dictionaries downloaded.": "Inga ordböcker har hämtats.",
+ "Credits": "Medverkande och källor"
 }

@@ -1536,5 +1536,8 @@
  "Menu text size": "حجم نص القوائم",
  "Set up KanaPanel": "إعداد KanaPanel",
  "Standard": "قياسي",
- "Large": "كبير"
+ "Large": "كبير",
+ "Offline dictionaries": "قواميس بلا إنترنت",
+ "No dictionaries downloaded.": "لم تُنزّل أي قواميس.",
+ "Credits": "المصادر والمساهمون"
 }

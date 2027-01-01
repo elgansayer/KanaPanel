@@ -1476,5 +1476,8 @@
  "Menu text size": "Ukuran teks menu",
  "Set up KanaPanel": "Siapkan KanaPanel",
  "Standard": "Standar",
- "Large": "Besar"
+ "Large": "Besar",
+ "Offline dictionaries": "Kamus luring",
+ "No dictionaries downloaded.": "Belum ada kamus yang diunduh.",
+ "Credits": "Kredit"
 }

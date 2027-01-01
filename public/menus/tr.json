@@ -1488,5 +1488,8 @@
  "Menu text size": "Menü metni boyutu",
  "Set up KanaPanel": "KanaPanel’i kur",
  "Standard": "Standart",
- "Large": "Büyük"
+ "Large": "Büyük",
+ "Offline dictionaries": "Çevrimdışı sözlükler",
+ "No dictionaries downloaded.": "İndirilmiş sözlük yok.",
+ "Credits": "Katkıda bulunanlar ve kaynaklar"
 }

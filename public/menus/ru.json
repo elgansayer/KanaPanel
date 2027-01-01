@@ -1512,5 +1512,8 @@
  "Menu text size": "Размер текста в меню",
  "Set up KanaPanel": "Настройка KanaPanel",
  "Standard": "Стандартный",
- "Large": "Большой"
+ "Large": "Большой",
+ "Offline dictionaries": "Офлайн-словари",
+ "No dictionaries downloaded.": "Нет скачанных словарей.",
+ "Credits": "Авторы и источники"
 }

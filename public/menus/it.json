@@ -1493,5 +1493,8 @@
  "Menu text size": "Dimensione del testo dei menu",
  "Set up KanaPanel": "Configura KanaPanel",
  "Standard": "Standard",
- "Large": "Grande"
+ "Large": "Grande",
+ "Offline dictionaries": "Dizionari offline",
+ "No dictionaries downloaded.": "Nessun dizionario scaricato.",
+ "Credits": "Crediti"
 }

@@ -1488,5 +1488,8 @@
  "Menu text size": "Menüschriftgröße",
  "Set up KanaPanel": "KanaPanel einrichten",
  "Standard": "Standard",
- "Large": "Groß"
+ "Large": "Groß",
+ "Offline dictionaries": "Offline-Wörterbücher",
+ "No dictionaries downloaded.": "Keine Wörterbücher heruntergeladen.",
+ "Credits": "Mitwirkende und Quellen"
 }

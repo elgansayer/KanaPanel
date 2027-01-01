@@ -1476,5 +1476,8 @@
  "Menu text size": "ขนาดข้อความในเมนู",
  "Set up KanaPanel": "ตั้งค่า KanaPanel",
  "Standard": "มาตรฐาน",
- "Large": "ใหญ่"
+ "Large": "ใหญ่",
+ "Offline dictionaries": "พจนานุกรมออฟไลน์",
+ "No dictionaries downloaded.": "ยังไม่มีพจนานุกรมที่ดาวน์โหลดไว้",
+ "Credits": "แหล่งที่มาและผู้มีส่วนร่วม"
 }

@@ -1488,5 +1488,8 @@
  "Menu text size": "Tekstgrootte van menu’s",
  "Set up KanaPanel": "KanaPanel instellen",
  "Standard": "Standaard",
- "Large": "Groot"
+ "Large": "Groot",
+ "Offline dictionaries": "Offlinewoordenboeken",
+ "No dictionaries downloaded.": "Geen woordenboeken gedownload.",
+ "Credits": "Medewerkers en bronnen"
 }

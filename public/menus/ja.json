@@ -1476,5 +1476,8 @@
  "Menu text size": "メニューの文字サイズ",
  "Set up KanaPanel": "KanaPanel を設定",
  "Standard": "標準",
- "Large": "大きい"
+ "Large": "大きい",
+ "Offline dictionaries": "オフライン辞書",
+ "No dictionaries downloaded.": "ダウンロード済みの辞書はありません。",
+ "Credits": "クレジット"
 }

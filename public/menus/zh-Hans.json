@@ -1476,5 +1476,8 @@
  "Menu text size": "菜单文字大小",
  "Set up KanaPanel": "设置 KanaPanel",
  "Standard": "标准",
- "Large": "大"
+ "Large": "大",
+ "Offline dictionaries": "离线词典",
+ "No dictionaries downloaded.": "尚未下载任何词典。",
+ "Credits": "来源与致谢"
 }

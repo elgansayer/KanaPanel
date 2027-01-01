@@ -1488,5 +1488,8 @@
  "Menu text size": "মেনুর লেখার আকার",
  "Set up KanaPanel": "KanaPanel সেট আপ করুন",
  "Standard": "মাঝারি",
- "Large": "বড়"
+ "Large": "বড়",
+ "Offline dictionaries": "অফলাইন অভিধান",
+ "No dictionaries downloaded.": "কোনো অভিধান ডাউনলোড করা হয়নি।",
+ "Credits": "কৃতিত্ব"
 }
