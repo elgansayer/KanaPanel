@@ -1165,6 +1165,9 @@ export default function App() {
       if (profileSwitched || guestMoved) {
         hydratedProfileIdRef.current = nextProfileId;
         setActiveProfileId(nextProfileId);
+        setChapterConverting(false);
+        setChapterConvertError(null);
+        setConversionProgress(NO_PROGRESS);
         setCustomChaptersBySeries({});
         savedUntranslatedRef.current.clear();
         settingsAtOpenRef.current = loadInitialSettings(nextProfileId);
@@ -3414,13 +3417,21 @@ export default function App() {
   );
 
   /** Tells the reader that a conversion ended, outside KanaPanel if it is in the background. */
-  const announce = useCallback(async (title: string, body: string) => {
-    if (!(await notifyInBackground(title, body))) setActionNotice({ message: `${title}. ${body}` });
+  const announce = useCallback(async (title: string, body: string, isCurrent = () => true) => {
+    if (isCurrent() && !(await notifyInBackground(title, body)) && isCurrent()) {
+      setActionNotice({ message: `${title}. ${body}` });
+    }
   }, []);
 
   /** `waitingJobId` is a conversion that was started before the page was closed. */
   const handleConvertCurrentChapterCloud = useCallback(async (waitingJobId?: string) => {
     if (!activeSeries || !chapterData?.source_uri) return;
+    const uid = auth.currentUser?.uid;
+    const isCurrentProfile = () => auth.currentUser?.uid === uid && hydratedProfileIdRef.current === activeProfileId;
+    if (!isCurrentProfile()) return;
+    const showProgress = (progress: ConversionProgress) => {
+      if (isCurrentProfile()) setConversionProgress(progress);
+    };
     const chapterKey = `${activeProfileId}::${activeSeries.series_slug}::${chapterData.chapter_id}`;
     const isOpen = () => openChapterRef.current === `${activeSeries.series_slug}::${chapterData.chapter_id}`;
     const jobId = waitingJobId ?? crypto.randomUUID();
@@ -3429,12 +3440,13 @@ export default function App() {
     setChapterConvertError(null);
     try {
       if (waitingJobId) setConversionProgress(NO_PROGRESS);
-      const waited = waitingJobId ? await waitForConversion(waitingJobId, setConversionProgress) : undefined;
+      const waited = waitingJobId ? await waitForConversion(waitingJobId, showProgress) : undefined;
+      if (!isCurrentProfile()) return;
       if (waited === null) {
         // It ended in another tab, or the server forgot it. A chapter that was finished is on the server.
         const summary = allChapterSummaries.find((c) => c.chapter_id === chapterData.chapter_id);
         const finished = summary && (await loadLatestChapter(activeSeries, summary));
-        if (finished) {
+        if (finished && isCurrentProfile()) {
           const merged = mergeChapterReaderEdits(finished, chapterData);
           if (isOpen()) setChapterData(merged.chapter);
           if (merged.conflicts > 0) {
@@ -3466,11 +3478,12 @@ export default function App() {
             language: settings.readerLanguage,
           }),
         },
-        setConversionProgress,
+        showProgress,
         true,
         jobId
       ));
       const payload = await res.json();
+      if (!isCurrentProfile()) return;
       if (!res.ok) {
         const errMsg = payload.error || msg('The conversion did not work.');
         if (res.status === 401 || res.status === 429) {
@@ -3492,18 +3505,20 @@ export default function App() {
           ),
         });
       }
-      void announce(t('Ready to read'), t('{title} is converted.', { title: chapterName(converted.title) }));
       addCustomChapters(activeSeries.series_slug, [converted]);
       setCachedChapter(activeSeries.series_slug, converted, activeProfileId);
       await saveChapterToAccount(
         converted,
         `/data/processed/${activeSeries.series_slug}/${converted.chapter_id}/data.json`
       );
+      if (merged.conflicts === 0 && isCurrentProfile()) {
+        void announce(t('Ready to read'), t('{title} is converted.', { title: chapterName(converted.title) }), isCurrentProfile);
+      }
     } catch (err) {
-      setChapterConvertError(err instanceof Error ? err.message : t('The conversion did not work.'));
+      if (isCurrentProfile()) setChapterConvertError(err instanceof Error ? err.message : t('The conversion did not work.'));
     } finally {
       forgetConversion(chapterKey, jobId);
-      setChapterConverting(false);
+      if (isCurrentProfile()) setChapterConverting(false);
     }
   }, [activeSeries, chapterData, activeProfileId, allChapterSummaries, loadLatestChapter, addCustomChapters, announce, saveChapterToAccount, settings.readerLanguage]);
 
