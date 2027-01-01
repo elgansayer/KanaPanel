@@ -197,8 +197,8 @@ service cloud.firestore {
         'cats', 'animals', 'cute', 'funny', 'adventure', 'fantasy', 'friendship',
         'family', 'food', 'school', 'travel', 'everyday', 'short', 'beginner',
         'comedy', 'romance', 'horror', 'multilingual', 'intermediate', 'advanced',
-        'food-vocabulary', 'transport-vocabulary', 'manga', 'webtoon', 'comic-strip',
-        'reading-rtl', 'reading-ltr', 'reading-vertical', 'colour', 'monochrome',
+        'food-vocabulary', 'transport-vocabulary', 'everyday-vocabulary', 'manga', 'webtoon', 'comic-strip',
+        'reading-rtl', 'reading-ltr', 'reading-vertical', 'reading-down', 'colour', 'monochrome',
         'light-text', 'dialogue-heavy', 'moderate-text', 'short-conversation', 'large-text',
         'furigana', 'translations', 'romanisation'
       ]);

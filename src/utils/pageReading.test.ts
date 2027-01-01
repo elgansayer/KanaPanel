@@ -13,6 +13,13 @@ test('a page is asked for in the language of the reader', () => {
   assert.match(translation.description, /Bangla translation/);
 });
 
+test('page tagging distinguishes everyday vocabulary and downward reading progression', () => {
+  const tags = pageReadingSchema('en').properties.tags.items.properties.code.enum;
+  assert.ok(tags.includes('everyday-vocabulary'));
+  assert.ok(tags.includes('reading-down'));
+  assert.match(pageReadingSchema('en').properties.tags.description, /reading-down/);
+});
+
 test('Japanese for an English reader is kept as apps before 1.3.0 know it', () => {
   const { dialogues } = parsePageReading(page([line({})]), 'en');
   assert.deepEqual(dialogues, [

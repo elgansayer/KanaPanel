@@ -58,7 +58,7 @@ import {
   sanitizeSettings,
 } from '../utils/readerState';
 import { savedLanguage, UNKNOWN_LANGUAGE } from '../utils/languages';
-import { cleanTags } from '../utils/comicTags';
+import { cleanTags, restoreUserTagFields, serializeUserTagFields } from '../utils/comicTags';
 import { buildCommunitySeriesId } from '../utils/pdfUploadHelper';
 import { buildCommunityReportId } from '../utils/moderationHelper';
 
@@ -156,30 +156,19 @@ function mapProgressDoc(d: QueryDocumentSnapshot<DocumentData> | { id: string; d
 }
 
 function comicDetails(data: DocumentData, includeCustomTags = true) {
-  const tags = cleanTags(data.tags);
+  const privateTags = restoreUserTagFields(data);
   return {
-    tags: data.tags && [
-      ...tags.filter((tag) => !tag.startsWith('custom:') && !tag.startsWith('language:')),
-      ...(includeCustomTags && Array.isArray(data.languageTags) ? data.languageTags.map((tag: string) => `language:${tag}`) : []),
-      ...(includeCustomTags && Array.isArray(data.customTags) ? data.customTags.map((tag: string) => `custom:${tag}`) : []),
-    ],
+    tags: data.tags && (includeCustomTags ? privateTags.tags : cleanTags(data.tags)),
     description: typeof data.description === 'string' ? data.description : undefined,
     collection: typeof data.collection === 'string' ? data.collection : undefined,
     collection_order: typeof data.collectionOrder === 'number' ? data.collectionOrder : undefined,
-    removed_tags: cleanTags([...(Array.isArray(data.tagCorrections) ? data.tagCorrections : []),
-      ...(includeCustomTags && Array.isArray(data.removedLanguageTags) ? data.removedLanguageTags.map((tag: string) => `language:${tag}`) : [])]),
+    removed_tags: includeCustomTags ? privateTags.removed_tags : cleanTags(data.tagCorrections),
   };
 }
 
 function listingFields(series: SeriesEntry, includeCustomTags = true) {
   return {
-    tags: cleanTags(series.tags).filter((tag) => !tag.startsWith('custom:') && !tag.startsWith('language:')),
-    ...(includeCustomTags ? {
-      customTags: cleanTags(series.tags).filter((tag) => tag.startsWith('custom:')).map((tag) => tag.slice('custom:'.length)),
-      languageTags: cleanTags(series.tags).filter((tag) => tag.startsWith('language:')).map((tag) => tag.slice('language:'.length)),
-      removedLanguageTags: cleanTags(series.removed_tags).filter((tag) => tag.startsWith('language:')).map((tag) => tag.slice('language:'.length)),
-      tagCorrections: cleanTags(series.removed_tags).filter((tag) => !tag.startsWith('language:') && !tag.startsWith('custom:')),
-    } : {}),
+    ...(includeCustomTags ? serializeUserTagFields(series.tags, series.removed_tags) : { tags: cleanTags(series.tags).filter((tag) => !tag.startsWith('custom:') && !tag.startsWith('language:')) }),
     description: series.description?.trim() ?? '',
     collection: series.collection?.trim() ?? '',
     collectionOrder: series.collection_order ?? null,

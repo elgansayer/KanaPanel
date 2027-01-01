@@ -26,12 +26,14 @@ const names: Record<string, string> = {
   advanced: msg('Advanced'),
   'food-vocabulary': msg('Food vocabulary'),
   'transport-vocabulary': msg('Transport vocabulary'),
+  'everyday-vocabulary': msg('Everyday vocabulary'),
   manga: msg('Manga'),
   webtoon: msg('Webtoon'),
   'comic-strip': msg('Comic strip'),
   'reading-rtl': msg('Right-to-left page progression'),
   'reading-ltr': msg('Left-to-right page progression'),
   'reading-vertical': msg('Vertical text orientation'),
+  'reading-down': msg('Top-to-bottom page progression'),
   colour: msg('Colour'),
   monochrome: msg('Black and white'),
   'light-text': msg('Light text'),
@@ -83,6 +85,34 @@ export function cleanTags(value: unknown): string[] {
     typeof id === 'string' && (COMIC_TAGS.includes(id) || languageTag(id.slice('language:'.length)) === id ||
       (id.startsWith('custom:') && customTag(id.slice('custom:'.length)) === id))
   ))];
+}
+
+/** Store language and personal tags in private fields while keeping public tag codes fixed. */
+export function serializeUserTagFields(tags: unknown, removed: unknown) {
+  const selected = cleanTags(tags);
+  const corrections = cleanTags(removed);
+  return {
+    tags: selected.filter((tag) => !tag.startsWith('custom:') && !tag.startsWith('language:')),
+    customTags: selected.filter((tag) => tag.startsWith('custom:')).map((tag) => tag.slice('custom:'.length)),
+    languageTags: selected.filter((tag) => tag.startsWith('language:')).map((tag) => tag.slice('language:'.length)),
+    removedLanguageTags: corrections.filter((tag) => tag.startsWith('language:')).map((tag) => tag.slice('language:'.length)),
+    tagCorrections: corrections.filter((tag) => !tag.startsWith('language:') && !tag.startsWith('custom:')),
+  };
+}
+
+/** Rebuild the reader's full tag list from a private Firestore comic record. */
+export function restoreUserTagFields(fields: Record<string, unknown>) {
+  return {
+    tags: cleanTags([
+      ...(Array.isArray(fields.tags) ? fields.tags : []),
+      ...(Array.isArray(fields.languageTags) ? fields.languageTags.map((tag) => `language:${String(tag)}`) : []),
+      ...(Array.isArray(fields.customTags) ? fields.customTags.map((tag) => `custom:${String(tag)}`) : []),
+    ]),
+    removed_tags: cleanTags([
+      ...(Array.isArray(fields.tagCorrections) ? fields.tagCorrections : []),
+      ...(Array.isArray(fields.removedLanguageTags) ? fields.removedLanguageTags.map((tag) => `language:${String(tag)}`) : []),
+    ]),
+  };
 }
 
 // The same reading order applies to each translation. Start with greetings and counting.
