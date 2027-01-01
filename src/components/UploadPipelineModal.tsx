@@ -54,6 +54,7 @@ const DEFAULT_CREDIT_PACKS: CreditPackInfo[] = [
 interface UploadPipelineModalProps {
   initialMode?: UploadMode;
   isSignedIn: boolean;
+  userId: string | null;
   /** Slugs of the comics that the reader already has. */
   ownSeries: readonly SeriesEntry[];
   /** What the lines are translated into. */
@@ -94,6 +95,7 @@ function filesForProcessedComic(comic: ProcessedComic): Array<{ file: File; path
 export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   initialMode = 'cloud-pdf',
   isSignedIn,
+  userId,
   ownSeries,
   readerLanguage,
   onSignIn,
@@ -106,6 +108,11 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   const autoInputRef = useRef<HTMLInputElement | null>(null);
   const autoFieldsRef = useRef({ title: true, slug: true, author: true, url: true });
   const groupingEdited = useRef({ chapter: false, volume: false });
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   const [mode, setMode] = useState<UploadMode>(initialMode);
   const [englishTitle, setEnglishTitle] = useState('');
@@ -469,8 +476,8 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const uid = auth.currentUser?.uid;
-    if (uploading || !isSignedIn || !uid) return;
+    const isCurrentUser = () => mounted.current && auth.currentUser?.uid === userId;
+    if (uploading || !isSignedIn || !userId || !isCurrentUser()) return;
     setError(null);
     setStatusMessage(null);
 
@@ -518,8 +525,8 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     try {
       // The library is paginated and its in-flight read may predate a recent upload.
       const alreadySaved = ownSeries.some((series) => series.series_slug === finalSlug) ||
-        Boolean(await loadOwnComicDetails(uid, finalSlug));
-      if (auth.currentUser?.uid !== uid) return;
+        Boolean(await loadOwnComicDetails(userId, finalSlug));
+      if (!isCurrentUser()) return;
       const confirmReplacement = alreadySaved && replaceRef.current !== joining;
       const confirmFiles = duplicateFiles && agreedRef.current !== joining;
       if (confirmReplacement || confirmFiles) {
@@ -572,15 +579,17 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       }
 
       const endpoint = mode === 'cloud-pdf' ? '/api/upload/cloud-ocr' : '/api/upload/processed';
+      const headers = mode === 'cloud-pdf' ? undefined : await getFirebaseAuthHeaders();
+      if (!isCurrentUser()) return;
       const res =
         mode === 'cloud-pdf'
-          ? await runConversion(endpoint, { body: formData }, setProgress)
-          : await fetch(resolveApiUrl(endpoint), {
-              method: 'POST',
-              headers: await getFirebaseAuthHeaders(),
-              body: formData,
-            });
+          ? await runConversion(endpoint, { body: formData }, (progress) => {
+              if (isCurrentUser()) setProgress(progress);
+            })
+          : await fetch(resolveApiUrl(endpoint), { method: 'POST', headers, body: formData });
+      if (!isCurrentUser()) return;
       const payload = await res.json();
+      if (!isCurrentUser()) return;
       if (payload.quota) {
         setQuota(payload.quota as CloudQuotaStatus);
       }
@@ -588,12 +597,10 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         if (res.status === 409 && payload.code === 'CHAPTER_EXISTS') {
           replaceRef.current = joining;
           setError(t('You already have this comic. This adds the chapters to it, and replaces chapters that have the same number. Press the button again to go on.'));
-          setUploading(false);
           return;
         }
         setError(payload.error || t('Upload failed.'));
         if (mode === 'cloud-pdf') void notifyInBackground(t('Conversion stopped'), payload.error || t('Upload failed.'));
-        setUploading(false);
         return;
       }
 
@@ -652,6 +659,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         uploadedImageCount: payload.uploadedImageCount,
         shareToCommunity,
       });
+      if (!isCurrentUser()) return;
 
       if (mode === 'cloud-pdf') void notifyInBackground(t('Ready to read'), t('{cleanEnglish} is converted.', { cleanEnglish }));
 
@@ -669,9 +677,9 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       setShareToCommunity(false);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('Upload failed.'));
+      if (isCurrentUser()) setError(err instanceof Error ? err.message : t('Upload failed.'));
     } finally {
-      setUploading(false);
+      if (isCurrentUser()) setUploading(false);
     }
   };
 

@@ -6084,8 +6084,10 @@ export default function App() {
       {isUploadModalOpen && !STORE_BUILD && (
         <Suspense fallback={null}>
           <UploadPipelineModal
+            key={user?.uid ?? 'guest'}
             initialMode={uploadMode}
             isSignedIn={Boolean(user && profileReady)}
+            userId={user?.uid ?? null}
             ownSeries={cloudSeries}
             readerLanguage={settings.readerLanguage}
             onSignIn={() => void handleGoogleSignIn()}
