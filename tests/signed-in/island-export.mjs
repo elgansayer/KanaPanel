@@ -20,7 +20,7 @@ const server = spawn('npx', ['tsx', 'server.ts'], {
 let serverLog = '';
 for (const stream of [server.stdout, server.stderr]) stream.on('data', (data) => { serverLog += data; });
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' });
-async function seed(uid) {
+async function seed(uid, mark = 'Synthetic example') {
   const rows = Array.from({ length: 32 }, (_, index) => ({
     id: `synthetic-${index}`,
     ownerId: uid,
@@ -29,7 +29,7 @@ async function seed(uid) {
     kana: index < 30 ? `とうだい ${index}！` : `ท่าเรือ ${index}`,
     originalJp: index < 30 ? `灯台 ${index}！` : `ท่าเรือ ${index}`,
     romaji: '',
-    translation: `Synthetic example ${index}`,
+    translation: `${mark} ${index}`,
     seriesTitle: 'Lighthouse fixture',
     chapterTitle: 'Synthetic context',
     savedAt: Date.UTC(2026, 11, 29, 9, index),
@@ -64,16 +64,19 @@ try {
   await seed(uid);
   await tab.goto(site + '/app/island');
   const exported = [];
+  const elapsed = [];
   tab.on('download', (download) => exported.push(download.suggestedFilename()));
   const open = () => tab.getByTestId('island-export-btn').click();
   const dialog = tab.getByTestId('island-export');
   async function file(name) {
     await open();
+    const started = performance.now();
     const [download] = await Promise.all([
       tab.waitForEvent('download'),
       dialog.getByRole('button', { name }).click(),
     ]);
     const contents = fs.readFileSync(await download.path(), 'utf8');
+    elapsed.push(`${download.suggestedFilename()} ${Math.round(performance.now() - started)} ms`);
     await dialog.waitFor({ state: 'detached' });
     return { name: download.suggestedFilename(), contents };
   }
@@ -81,6 +84,12 @@ try {
   await tab.getByTestId('island-load-more-btn').waitFor();
   await tab.getByRole('tab', { name: /^Words/ }).click();
   await tab.locator('#island-language').selectOption('ja');
+  await open();
+  await dialog.getByText('All (32)', { exact: true }).waitFor();
+  assert.match(await dialog.getByTestId('island-export-csv').innerText(), /All languages/);
+  assert.match(await dialog.getByTestId('island-export-pack').innerText(), /Japanese/);
+  assert.doesNotMatch(await dialog.getByTestId('island-export-pack').innerText(), /All languages/);
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   const japanese = await file(/^Island pack/);
   assert.equal(japanese.name, 'kanapanel.island-pack.json');
   const pack = JSON.parse(japanese.contents);
@@ -104,6 +113,29 @@ try {
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   assert.deepEqual(JSON.parse((await file(/^Island pack/)).contents).islands, pack.islands);
   console.log('ok - offline failure writes no file and reconnecting exports the same complete Island');
+
+  const otherUid = await tab.evaluate(async () => {
+    const { auth, signInWithGoogle, signOutUser } = await import('/src/firebase.ts');
+    await signOutUser();
+    localStorage.setItem('test_reader', 'another-island-export');
+    await signInWithGoogle();
+    return auth.currentUser.uid;
+  });
+  assert.notEqual(otherUid, uid);
+  await seed(otherUid, 'Second reader example');
+  // Use app navigation to remount the Island without clearing the previous reader's in-memory controls.
+  await tab.getByRole('button', { name: /^My comics$/ }).first().click();
+  await tab.getByRole('button', { name: /^Island/ }).first().click();
+  await tab.getByText('Second reader example 31', { exact: true }).waitFor();
+  assert.equal(await tab.locator('#island-language').inputValue(), '');
+  await open();
+  assert.match(await dialog.getByTestId('island-export-pack').innerText(), /All languages/);
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  const otherCsv = (await file(/^CSV/)).contents;
+  assert.match(otherCsv, /Second reader example 31/);
+  assert.doesNotMatch(otherCsv, /Synthetic example/);
+  console.log('ok - switching readers clears the language scope and exports only that reader’s Island');
+  console.log(`local Chrome and Firestore export, button to saved file: ${elapsed.join(', ')}`);
 } finally {
   await browser.close();
   try {

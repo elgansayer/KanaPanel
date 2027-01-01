@@ -81,6 +81,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
   const [exportLanguages, setExportLanguages] = useState<string[]>([]);
   const exportRequest = useRef<AbortController | null>(null);
   const exportLanguageId = useId();
+  const exportScopeId = useId();
   useEffect(() => () => exportRequest.current?.abort(), []);
 
   const counts = useMemo(() => {
@@ -306,8 +307,13 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
 
       {exporting && (
         <Sheet bar label={t('Export')} testId="island-export" onClose={closeExport}>
-          {exportLanguages.length > 1 && (
-            <LanguageFilter id={exportLanguageId} languages={exportLanguages} value={exportLanguage} onChange={setExportLanguage} />
+          <dl id={exportScopeId} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+            <dt className="font-bold">{t('Language Island')}</dt>
+            <dd>{loadExportItems && !serverCounts ? t('All') : t('All ({count})', { count: counts.all })}</dd>
+          </dl>
+          {(exportLanguages.length > 1 || languages.length > 1) && (
+            <LanguageFilter id={exportLanguageId} languages={exportLanguages.length > 1 ? exportLanguages : languages}
+              value={exportLanguage} onChange={setExportLanguage} />
           )}
           {exportBusy && <Status as="p" className="text-sm font-semibold">{t('Please wait...')}</Status>}
           {exportError && <Status as="p" tone="error" className="text-sm font-semibold">{exportError}</Status>}
@@ -322,6 +328,8 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
               key={name}
               type="button"
               aria-disabled={exportBusy || undefined}
+              aria-describedby={exportScopeId}
+              data-testid={`island-export-${format}`}
               onPress={() => void handleExport(format)}
               className="w-full min-h-[60px] px-4 py-2 rounded-xl border text-start aria-disabled:opacity-60"
               style={rowStyle}
@@ -329,6 +337,9 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
               <span className="block text-base font-bold">{name}</span>
               <span className="block text-sm" style={{ color: 'var(--reader-text-muted)' }}>
                 {detail}
+              </span>
+              <span className="block text-sm font-semibold">
+                {format === 'csv' || !exportLanguage ? t('All languages') : languageLabel(exportLanguage)}
               </span>
             </Button>
           ))}
@@ -387,6 +398,9 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
               const hideAnswer = quizMode && !revealedIds[item.id];
               const lang = item.lang ?? JAPANESE;
               const answerLang = item.translationLang ?? ENGLISH;
+              const cardId = `${tabsId}-item-${encodeURIComponent(item.id)}`;
+              const promptId = `${cardId}-prompt`;
+              const answerId = `${cardId}-answer`;
               return (
                 <article
                   key={item.id}
@@ -414,6 +428,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                           type="button"
                           onClick={() => onOpenSource(item)}
                           data-testid={`island-source-btn-${item.id}`}
+                          aria-describedby={promptId}
                           className="min-h-[48px] px-3 rounded-xl border text-sm font-semibold hover:opacity-80"
                           style={rowStyle}
                         >
@@ -476,6 +491,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                   </div>
 
                   <p
+                    id={promptId}
                     lang={lang}
                     dir={readingDirection(lang, item.kana)}
                     className="reader-dialogue font-bold leading-relaxed"
@@ -502,41 +518,43 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                     </p>
                   )}
 
-                  {hideAnswer ? (
+                  {quizMode && (
                     <Button
                       type="button"
+                      aria-controls={answerId}
+                      aria-describedby={promptId}
+                      aria-expanded={!hideAnswer}
                       onPress={() => toggleReveal(item.id)}
                     >
-                      {t('Show answer')}
+                      {hideAnswer ? t('Show answer') : t('Hide answer')}
                     </Button>
-                  ) : (
-                    <div className="space-y-1.5 pt-2 border-t" style={{ borderColor: 'var(--reader-border)' }}>
-                      {item.romaji && (
-                        <p
-                          lang={inLatinLetters(lang)}
-                          dir="ltr"
-                          className="reader-dialogue font-semibold"
-                          style={{
-                            color: 'var(--reader-text-muted)',
-                            fontSize: `${scalePx(15, settings.translationScale, 13, 32)}px`,
-                          }}
-                        >
-                          {item.romaji}
-                        </p>
-                      )}
+                  )}
+                  <div id={answerId} hidden={hideAnswer} className="space-y-1.5 pt-2 border-t" style={{ borderColor: 'var(--reader-border)' }}>
+                    {item.romaji && (
                       <p
-                        lang={answerLang}
-                        dir={readingDirection(answerLang, item.translation)}
-                        className="reader-dialogue font-semibold leading-snug"
+                        lang={inLatinLetters(lang)}
+                        dir="ltr"
+                        className="reader-dialogue font-semibold"
                         style={{
-                          fontSize: `${scalePx(19, settings.translationScale, 15, 42)}px`,
+                          color: 'var(--reader-text-muted)',
+                          fontSize: `${scalePx(15, settings.translationScale, 13, 32)}px`,
                         }}
                       >
-                        {item.translation}
+                        {item.romaji}
                       </p>
-                      {item.dictionary && <DictionarySource attribution={item.dictionary} />}
-                    </div>
-                  )}
+                    )}
+                    <p
+                      lang={answerLang}
+                      dir={readingDirection(answerLang, item.translation)}
+                      className="reader-dialogue font-semibold leading-snug"
+                      style={{
+                        fontSize: `${scalePx(19, settings.translationScale, 15, 42)}px`,
+                      }}
+                    >
+                      {item.translation}
+                    </p>
+                    {item.dictionary && <DictionarySource attribution={item.dictionary} />}
+                  </div>
                 </article>
               );
             })}

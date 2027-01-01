@@ -15,6 +15,8 @@ const { projectId, firestoreDatabaseId } = JSON.parse(fs.readFileSync('firebase-
 const users = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users`;
 const languages = (process.env.MENUS ?? 'th,ar,bn').split(',').filter(Boolean);
 const captureDir = process.env.KANAPANEL_MENU_CAPTURES;
+const readerTiming = process.env.KANAPANEL_READER_TIMING;
+const readings = [];
 if (captureDir) {
   assert.ok(path.isAbsolute(captureDir), 'KANAPANEL_MENU_CAPTURES must be an absolute path outside the test checkout');
   fs.mkdirSync(captureDir, { recursive: true });
@@ -47,11 +49,21 @@ const NAMES =
 const problems = [];
 
 /** Opens a bundled comic through its guide and confirms the guide reaches the reader. */
+async function noteReadiness(tab, slug, phase, started) {
+  if (!readerTiming) return;
+  await tab.waitForFunction((name) => [...document.querySelectorAll('article img')].some(
+    (img) => img.src.includes(`/gallery/${name}/`) && img.naturalWidth > 0 && getComputedStyle(img).opacity === '1',
+  ), slug);
+  readings.push({ slug, phase, ms: Math.round(performance.now() - started) });
+}
+
 async function openGalleryComic(tab, slug) {
+  const started = performance.now();
   await tab.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
   await tab.getByTestId('gallery-guide-read').waitFor();
   await tab.getByTestId('gallery-guide-read').click();
   await tab.getByTestId('dialogue-text').first().waitFor();
+  await noteReadiness(tab, slug, 'first opening through gallery guide', started);
 }
 
 /** Every screen of the reader fits, and has no English left, except in the technical details of a problem report. */
@@ -267,6 +279,25 @@ async function walk(language) {
     }
     await tab.setViewportSize(originalViewport);
   }
+  const quiz = tab.getByRole('button', { name: messages.Quiz, exact: true });
+  await quiz.press('Enter');
+  const showAnswer = tab.getByRole('button', { name: messages['Show answer'], exact: true }).first();
+  const answerId = await showAnswer.getAttribute('aria-controls');
+  assert.ok(answerId);
+  const answer = tab.locator(`[id="${answerId}"]`);
+  assert.equal(await answer.isHidden(), true);
+  await showAnswer.press('Space');
+  const hideAnswer = tab.getByRole('button', { name: messages['Hide answer'], exact: true }).first();
+  assert.equal(await hideAnswer.getAttribute('aria-expanded'), 'true');
+  assert.equal(await hideAnswer.evaluate((node) => document.activeElement === node), true);
+  await answer.waitFor({ state: 'visible' });
+  await look('island-quiz');
+  await hideAnswer.press('Enter');
+  assert.equal(await showAnswer.getAttribute('aria-expanded'), 'false');
+  assert.equal(await answer.isHidden(), true);
+  assert.equal(await showAnswer.evaluate((node) => document.activeElement === node), true);
+  await quiz.press('Enter');
+
   await tab.getByTestId('island-export-btn').click();
   await look('island-export');
   await close();
@@ -459,11 +490,13 @@ async function changeLetters() {
     const resumeKorean = synced.getByTestId('continue-reading').filter({ hasText: '비 오는 날의 고양이' })
       .getByTestId('continue-reading-btn');
     const koreanLine = synced.locator('[data-testid="dialogue-text"][lang="ko-Latn"][dir="ltr"]').first();
+    const started = performance.now();
     await koreaCard.or(resumeKorean).filter({ visible: true }).first().click();
     const guide = synced.getByTestId('gallery-guide-read');
     await guide.or(koreanLine).filter({ visible: true }).first().waitFor();
     if (await guide.isVisible()) await guide.click();
     await koreanLine.waitFor();
+    await noteReadiness(synced, 'free-rainy-day-cat-ko', visit === 0 ? 'new browser after sign-in' : 'same browser reopened', started);
     const syncedLine = synced.getByTestId('dialogue-text').first();
     assert.deepEqual([(await syncedLine.innerText()).trim(), await syncedLine.getAttribute('lang'), await syncedLine.getAttribute('dir')],
       ['eo, biga one.', 'ko-Latn', 'ltr']);
@@ -499,7 +532,7 @@ async function changeLanguage(tab, inWindow, language) {
 
 try {
   await startedTestServer(site, PORT, server, () => serverLog);
-  const waiting = [...languages];
+  const waiting = readerTiming === 'only' ? [] : [...languages];
   await Promise.all([
     changeLetters(),
     ...Array.from({ length: 4 }, async () => {
@@ -509,6 +542,7 @@ try {
   const found = [...new Set(problems)];
   assert.equal(found.length, 0, 'English is left, or something does not fit with 200% text');
   step('no English is left, and everything fits with 200% text');
+  if (readerTiming) console.log('local reader click to visible text and art, 390x844 Chrome, service worker off: ' + JSON.stringify(readings));
 } catch (err) {
   console.error([...new Set(problems)].join('\n'));
   console.error(serverLog.slice(-2500));

@@ -306,7 +306,7 @@ import type { UploadedPipelineResult } from './components/UploadPipelineModal';
 import { loadInitialSettings } from './utils/startSettings';
 import { showMenusIn, useMenuLanguage } from './i18n/menus';
 import { chapterName, msg, plural, t } from './i18n/messages';
-import { Button, IconButton } from './ui/components';
+import { Button, IconButton, Status } from './ui/components';
 
 const AccountLegalModal = lazy(() =>
   import('./components/AccountLegalModal').then((m) => ({ default: m.AccountLegalModal }))
@@ -2107,6 +2107,7 @@ export default function App() {
   // A notice lies over whatever is open, so it goes away by itself. Longer when it offers something.
   const noticeMs = notice?.goTo || notice?.requiresAuth ? 20_000 : 10_000;
   const noticeText = notice?.message;
+  const passiveOfflineNotice = noticeText === OFFLINE_NOTICE;
   useEffect(() => {
     if (!noticeText || notice?.newVersion) return;
     const timer = window.setTimeout(dismissNotice, noticeMs);
@@ -5715,15 +5716,18 @@ export default function App() {
         </div>
       </header>
 
-      {/* Above every window and in reach while scrolling. Beside an open window's close button, not over it. */}
+      {/* Keep action messages reachable during a sheet. Announce passive status without covering the form. */}
       {createPortal(
-        <div id={NOTICE_ID} role="status">
+        <div id={NOTICE_ID}>
+          <Status as="span" className="sr-only" data-testid="action-notice-status">
+            {noticeText && t(noticeText)}
+          </Status>
           {notice && (
             <div
               data-testid="action-notice-banner"
               className={`fixed z-[60] inset-x-2 [body:has([role=dialog])_&]:end-[76px] [body:has([role=dialog])_&]:top-2 rounded-2xl border-2 p-3 shadow-lg sm:max-w-xl sm:mx-auto ${
                 labCoversScreen ? 'top-2' : 'top-16'
-              }`}
+              } ${passiveOfflineNotice ? '[body:has([aria-modal=true])_&]:hidden' : ''}`}
               style={{
                 backgroundColor: 'var(--reader-surface)',
                 borderColor: 'var(--reader-text)',
@@ -5732,7 +5736,7 @@ export default function App() {
               }}
             >
               <div className="flex items-start gap-2">
-                <p className="flex-1 min-w-0 self-center text-base font-bold leading-snug break-words">{t(notice.message)}</p>
+                <p aria-hidden="true" className="flex-1 min-w-0 self-center text-base font-bold leading-snug break-words">{t(notice.message)}</p>
                 <IconButton variant="unstyled"
                   type="button"
                   onClick={dismissNotice}
@@ -5914,14 +5918,15 @@ export default function App() {
             }
           >
             <LanguageIslandView
+              key={activeProfileId}
               items={islandItems}
+              exportUnavailable={Boolean(user && !profileReady)}
+              loadExportItems={user && profileReady ? (signal) => loadUserIslandForExport(user.uid, signal) : undefined}
               settings={settings}
               speakingId={speakingId}
               loadingSpeechId={loadingSpeechId}
               serverCounts={user && profileReady ? cloudIslandCounts : null}
               activeFilter={islandFilter}
-              exportUnavailable={Boolean(user && !profileReady)}
-              loadExportItems={user && profileReady ? (signal) => loadUserIslandForExport(user.uid, signal) : undefined}
               onFilterChange={setIslandFilter}
               loadingItems={Boolean(user && profileReady && loadingCloudIsland)}
               hasMore={Boolean(user && profileReady && cloudIslandHasMore)}

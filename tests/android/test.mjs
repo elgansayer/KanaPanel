@@ -222,8 +222,12 @@ try {
   await openAgain();
   await counter('2/5');
   await fits('the reader at 200% text');
+  const offlineNotice = id('action-notice-status').filter({ hasText: 'Offline. Saved comics still work.' });
+  await offlineNotice.waitFor({ state: 'attached' });
   await nav('Options').click();
   await page.getByRole('dialog').getByTestId('options-text').click();
+  await id('action-notice-banner').waitFor({ state: 'hidden' });
+  await offlineNotice.waitFor({ state: 'attached' });
   await fits('the text options at 200%');
   const weight = (el) => el.evaluate(node => getComputedStyle(node).fontWeight);
   const preview = () => page.getByRole('dialog').getByTestId('reading-preview');
