@@ -76,6 +76,7 @@ export function askToNotify(): void {
 
 const KINDS: Record<string, ConversionKind> = {
   '/api/upload/cloud-ocr': 'upload',
+  '/api/upload/cloud-ocr/selected-pages': 'upload',
   '/api/series/convert-chapter': 'link',
   '/api/panels/split-chapter': 'panels',
 };

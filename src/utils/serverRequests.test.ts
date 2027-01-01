@@ -188,6 +188,29 @@ test('a comic is read into the language of the reader', async () => {
   assert.deepEqual([line.original_jp, line.translation_en, line.translations], ['猫', '', { th: 'Thai cat' }]);
 });
 
+test('local OCR fallback reads only the selected blank pages and preserves their page numbers', async () => {
+  const page = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#446688' } }).png().toBuffer();
+  const before = pagesRead;
+  const form = new FormData();
+  form.append('language', 'th');
+  form.append('pageNumbers', JSON.stringify([2, 5]));
+  form.append('files', new Blob([new Uint8Array(page)], { type: 'image/png' }), 'page-2.png');
+  form.append('files', new Blob([new Uint8Array(page)], { type: 'image/png' }), 'page-5.png');
+  const { status, body } = await post('/api/upload/cloud-ocr/selected-pages', form, 'selected-fallback');
+  assert.equal(status, 200, JSON.stringify(body));
+  assert.deepEqual(body.pages.map((item: { pageNumber: number }) => item.pageNumber), [2, 5]);
+  assert.equal(pagesRead - before, 2, 'AI received only the two selected pages');
+
+  const invalid = new FormData();
+  invalid.append('language', 'th');
+  invalid.append('pageNumbers', JSON.stringify([2, 2]));
+  invalid.append('files', new Blob([new Uint8Array(page)], { type: 'image/png' }), 'duplicate.png');
+  invalid.append('files', new Blob([new Uint8Array(page)], { type: 'image/png' }), 'duplicate-again.png');
+  const rejected = await post('/api/upload/cloud-ocr/selected-pages', invalid, 'selected-fallback-invalid');
+  assert.equal(rejected.status, 400);
+  assert.equal(pagesRead - before, 2, 'invalid page selections do not reach AI');
+});
+
 test('lines are translated together, each one only once, and never under another line', async () => {
   linesAsked = [];
   const ask = (lines: unknown, target = 'th') => post('/api/translate/lines', { lines, source: 'bn', target }, 'lines');

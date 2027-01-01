@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
+  CloudUpload,
   FolderUp,
   Globe,
+  Images,
   Infinity as InfinityIcon,
   LogIn,
   Terminal,
@@ -235,6 +237,8 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   const handleCloudFilesSelected = (fileList: FileList | File[] | null) => {
     setError(null);
     setStatusMessage(null);
+    setLocalUploadConsent(false);
+    setAllowCloudFallback(false);
     if (!fileList || fileList.length === 0) return;
     setCloudFiles([]);
     const picked = Array.from(fileList).filter((f) =>
@@ -499,6 +503,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       formData.append('language', readerLanguage);
 
       let useCloudOcr = mode === 'cloud-pdf';
+      let usedSelectedAiFallback = false;
       if (mode === 'local-ocr') {
         if (!ocrLanguage) throw new Error(t('Choose the language printed on the pages.'));
         if (!localUploadConsent) throw new Error(t('Confirm that you want to upload these pages and recognized text to your account.'));
@@ -526,15 +531,31 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
             onProgress: (done, total) => setStatusMessage(t('Checking unclear text {done} of {total}.', { done, total })),
           });
         }
-        useCloudOcr = allowCloudFallback && recognized.some((page) => page.boxes.length === 0);
-        if (useCloudOcr) {
-          setStatusMessage(t('Local OCR found a page with no text. Sending the selected pages to AI as you allowed. This uses one conversion.'));
-          const safeNumber = Number.parseInt(chapterNumber, 10) || 1;
-          formData.append('chapterNumber', String(safeNumber));
-          formData.append('chapterTitle', chapterTitle.trim() || `Chapter ${safeNumber}`);
-          for (const file of pages) formData.append('files', file, file.name);
+        const missingIndexes = recognized.flatMap((page, index) => page.boxes.length === 0 ? [index] : []);
+        if (allowCloudFallback && missingIndexes.length > 0) {
+          usedSelectedAiFallback = true;
+          setStatusMessage(t('Local OCR found pages with no recognized text. Sending only those pages to AI as you allowed. This uses one conversion.'));
+          const fallbackForm = new FormData();
+          fallbackForm.append('language', readerLanguage);
+          fallbackForm.append('pageNumbers', JSON.stringify(missingIndexes.map((index) => index + 1)));
+          missingIndexes.forEach((index) => fallbackForm.append('files', pages[index], pages[index].name));
+          const fallbackResponse = await runConversion('/api/upload/cloud-ocr/selected-pages', { body: fallbackForm }, setProgress);
+          const fallbackPayload = await fallbackResponse.json();
+          if (fallbackPayload.quota) setQuota(fallbackPayload.quota as CloudQuotaStatus);
+          if (!fallbackResponse.ok) throw new Error(fallbackPayload.error || t('AI could not read the pages with no recognized text.'));
+          const fallbackPages = Array.isArray(fallbackPayload.pages) ? fallbackPayload.pages as Array<{ pageNumber: number; dialogues?: Array<{ original_jp?: string; bbox?: [number, number, number, number] }> }> : [];
+          for (const fallbackPage of fallbackPages) {
+            const index = Number(fallbackPage.pageNumber) - 1;
+            if (!Number.isInteger(index) || index < 0 || index >= recognized.length || !missingIndexes.includes(index)) continue;
+            const boxes = (fallbackPage.dialogues ?? []).flatMap((line) => {
+              if (typeof line.original_jp !== 'string' || !line.original_jp.trim()) return [];
+              const [y0, x0, y1, x1] = line.bbox ?? [0, 0, 0, 0];
+              return [{ text: line.original_jp, x: x0 / 1000, y: y0 / 1000, width: Math.max(0, x1 - x0) / 1000, height: Math.max(0, y1 - y0) / 1000 }];
+            });
+            if (boxes.length > 0) recognized[index] = { text: boxes.map((box) => box.text).join('\n'), boxes };
+          }
+          setOcrPreview([...recognized]);
         }
-        if (!useCloudOcr) {
         const safeChapterNumber = Number.parseInt(chapterNumber, 10) || 1;
         const { chapter, imagePaths } = buildLocalOcrChapter(pages, recognized, {
           language: ocrLanguage,
@@ -546,7 +567,6 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         formData.append('relativePaths', JSON.stringify([`${chapterId}/data.json`, ...imagePaths]));
         formData.append('files', new File([JSON.stringify(chapter)], 'data.json', { type: 'application/json' }), 'data.json');
         pages.forEach((file, index) => formData.append('files', file, imagePaths[index].split('/').pop() || 'page.jpg'));
-        }
       } else if (mode === 'cloud-pdf') {
         const parsedChNum = Number.parseInt(chapterNumber, 10);
         const safeChNum = Number.isFinite(parsedChNum) && parsedChNum >= 1 ? parsedChNum : 1;
@@ -640,7 +660,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         shareToCommunity,
       });
 
-      if (useCloudOcr) void notifyInBackground(t('Ready to read'), t('{cleanEnglish} is converted.', { cleanEnglish }));
+      if (useCloudOcr || usedSelectedAiFallback) void notifyInBackground(t('Ready to read'), t('{cleanEnglish} is converted.', { cleanEnglish }));
 
       setCloudFiles([]);
       setPythonFiles([]);
@@ -653,6 +673,8 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       setChapterNumber('1');
       setChapterTitle('');
       setShareToCommunity(false);
+      setLocalUploadConsent(false);
+      setAllowCloudFallback(false);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : t('Upload failed.'));
@@ -696,7 +718,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
             <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
               {t('Choose a PDF or page images.')} ≤ {MAX_PDF_BYTES / 1048576} MB · {t('Page {pageNumber}', { pageNumber: `1–${MAX_CLOUD_UPLOAD_PAGES}` })}
             </p>
-          ) : null}
+          )}
           <input
             ref={autoInputRef}
             type="file"
@@ -862,13 +884,13 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               </label>
               <label className="flex items-start gap-3 text-sm leading-relaxed">
                 <input type="checkbox" checked={allowCloudFallback} onChange={(event) => setAllowCloudFallback(event.target.checked)} disabled={uploading} className="mt-1 size-5 shrink-0" />
-                <span>{t('If a page has no text, send the selected pages to AI. This uploads them to KanaPanel and Google Gemini and uses one conversion.')}</span>
+                <span>{t('If a page has no recognized text, send only those pages to Google Gemini. This uses one conversion.')}</span>
               </label>
               {ocrPreview.length > 0 && <div aria-live="polite" aria-label={t('Recognized pages')} className="max-h-64 overflow-auto rounded-xl border p-3 space-y-3" style={{ borderColor: 'var(--reader-border)' }}>
                 {ocrPreview.map((page, index) => <article key={index} className="space-y-1"><h4 className="text-sm font-bold">{t('Page {pageNumber}', { pageNumber: index + 1 })}</h4><p className="text-sm whitespace-pre-wrap">{page.text || t('No text was recognized on this page.')}</p></article>)}
               </div>}
             </section>
-          ) : mode === 'cloud-pdf' || (mode === 'local-ocr' && allowCloudFallback) ? (
+          ) : mode === 'cloud-pdf' ? (
             <section
               aria-label={t('AI conversions')}
               data-testid="cloud-ai-cost-notice"
@@ -996,7 +1018,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 </details>
               )}
           </section>
-          )}
+          ) : null}
           {mode === 'python-folder' && (
             <div
               data-testid="unlimited-python-banner"

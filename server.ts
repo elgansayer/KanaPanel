@@ -1051,7 +1051,7 @@ async function ocrMangaPages<K>(
   pages: Array<{ key: K; buffer: Buffer | (() => Promise<Buffer>) }>,
   label: string,
   run: OcrRun = {}
-): Promise<{ results: Map<K, PageReading>; lastError: string | null }> {
+): Promise<{ results: Map<K, PageReading>; lastError: string | null; modelCalls: number }> {
   const results = new Map<K, PageReading>();
   let lastError: string | null = null;
   const queue = [...pages];
@@ -1148,7 +1148,7 @@ async function ocrMangaPages<K>(
       failedPages: pages.length - cacheHits - blankPages - successfulPages,
     })
   );
-  return { results, lastError };
+  return { results, lastError, modelCalls };
 }
 
 async function convertSingleChapterCloud(params: {
@@ -3395,6 +3395,97 @@ async function startServer() {
       fields: 30,
     },
   });
+
+  /** Reads only selected pages for an explicitly consented local-OCR fallback. */
+  app.post(
+    '/api/upload/cloud-ocr/selected-pages',
+    async (req, res, next) => {
+      const verifiedUser = await requireVerifiedUser(req, res, 'Sign in with Google to use AI OCR.');
+      if (!verifiedUser) return;
+      if (!isAdminUser(verifiedUser, ADMIN_EMAILS) && !enforceRateLimit(
+        res,
+        `cloud-upload:hr:${verifiedUser.accountId}`,
+        10,
+        HOUR_MS,
+        'Hourly cloud AI processing burst limit reached. Please pause briefly and try again.'
+      )) return;
+      (req as express.Request & { verifiedUser?: SignedInUser }).verifiedUser = verifiedUser;
+      next();
+    },
+    prepareUploadTempDir,
+    inWorkSlot(async (req, res) => {
+      const verifiedUser = (req as express.Request & { verifiedUser?: SignedInUser }).verifiedUser;
+      if (!verifiedUser) {
+        res.status(401).json({ code: 'AUTH_REQUIRED', error: 'Sign in with Google to use AI OCR.' });
+        return;
+      }
+      const run = trackConversion(req, res);
+      if (!getGeminiClient(run.readerKey)) {
+        res.status(503).json({ error: 'Cloud AI OCR is not configured on this server.' });
+        return;
+      }
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      let requestedPages: unknown;
+      try {
+        requestedPages = typeof body.pageNumbers === 'string' ? JSON.parse(body.pageNumbers) : null;
+      } catch {
+        requestedPages = null;
+      }
+      const files = (req.files as Express.Multer.File[] | undefined) ?? [];
+      const classification = classifyCloudUploadFiles(files.map((file) => ({
+        originalname: file.originalname,
+        size: file.size,
+        mimetype: file.mimetype,
+      })));
+      if (classification.ok === false || classification.mode !== 'images') {
+        res.status(400).json({ error: classification.ok ? 'Choose page images only.' : classification.error });
+        return;
+      }
+      const pageNumbers = Array.isArray(requestedPages) ? requestedPages : [];
+      const validPages = pageNumbers.length === files.length && pageNumbers.length > 0 && pageNumbers.length <= MAX_CLOUD_UPLOAD_PAGES &&
+        pageNumbers.every((page, index) => Number.isInteger(page) && Number(page) >= 1 && Number(page) <= MAX_CLOUD_UPLOAD_PAGES && (index === 0 || Number(page) > Number(pageNumbers[index - 1])));
+      const totalBytes = files.reduce((sum, file) => sum + (file.size || 0), 0);
+      if (!validPages || totalBytes > MAX_PDF_BYTES) {
+        res.status(400).json({ error: 'The selected page numbers or files are invalid.' });
+        return;
+      }
+
+      const userIsAdmin = isAdminUser(verifiedUser, ADMIN_EMAILS);
+      const { accountId } = verifiedUser;
+      const reservation = run.readerKey ? null : cloudCreditLedger.reserveCredit(accountId, userIsAdmin);
+      if (reservation?.ok === false) {
+        res.status(402).json({ code: 'CLOUD_CREDITS_EXHAUSTED', error: CREDITS_USED_UP, quota: reservation.quota });
+        return;
+      }
+      let creditRefunded = false;
+      const refund = () => {
+        if (creditRefunded || !reservation?.ok) return;
+        creditRefunded = true;
+        cloudCreditLedger.refundPages(accountId, reservation.source, [], userIsAdmin);
+      };
+      try {
+        const { results, modelCalls } = await ocrMangaPages(
+          files.map((file, index) => ({ key: Number(pageNumbers[index]), buffer: () => fs.promises.readFile(file.path) })),
+          `local-ocr-fallback/${accountId}`,
+          run
+        );
+        if (results.size === 0) {
+          refund();
+          res.status(502).json({ error: 'AI could not read the selected pages. Your conversion was refunded.', quota: cloudCreditLedger.getQuota(accountId, userIsAdmin) });
+          return;
+        }
+        if (modelCalls === 0) refund();
+        res.json({
+          pages: [...results.entries()].sort(([left], [right]) => left - right).map(([pageNumber, reading]) => ({ pageNumber, ...reading })),
+          failedPages: pageNumbers.filter((pageNumber) => !results.has(Number(pageNumber))),
+          quota: cloudCreditLedger.getQuota(accountId, userIsAdmin),
+        });
+      } catch {
+        refund();
+        res.status(502).json({ error: 'AI could not read the selected pages. Your conversion was refunded.', quota: cloudCreditLedger.getQuota(accountId, userIsAdmin) });
+      }
+    }, cloudOcrUpload.array('files', MAX_CLOUD_UPLOAD_PAGES))
+  );
 
   app.post(
     '/api/upload/cloud-ocr',
