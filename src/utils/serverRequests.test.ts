@@ -523,6 +523,7 @@ test('a deferred upload keeps transcriptions and only calls the translator on de
   assert.deepEqual((await translate()).body.translations, ['Thai: 猫']);
   assert.deepEqual(linesAsked, [['猫']]);
 });
+
 test('lines are translated together, each one only once, and never under another line', async () => {
   linesAsked = [];
   const ask = (lines: unknown, target = 'th') => post('/api/translate/lines', { lines, source: 'bn', target }, 'lines');

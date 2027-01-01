@@ -960,8 +960,8 @@ async function ocrMangaPageWithGemini(
   readerKey: string | null,
   language: string | null,
   onModelCall?: (model: string) => void,
-  cost?: AiRequestCost,
   onModelUsage?: (model: string, inputTokens: number, outputTokens: number) => void,
+  cost?: AiRequestCost,
 ): Promise<PageReading> {
   const geminiClient = getGeminiClient(readerKey);
   if (!geminiClient) {
@@ -1244,9 +1244,9 @@ async function ocrMangaPages<K>(
                 modelCalls += 1;
                 modelAttemptedPages.add(page.key);
                 recordOcrModelCall(usageByModel, model);
-              }, run.cost, (model, inputTokens, outputTokens) => {
+              }, (model, inputTokens, outputTokens) => {
                 recordOcrModelUsage(usageByModel, model, inputTokens, outputTokens);
-              });
+              }, run.cost);
               successfulPages += 1;
               if (cacheKey) OCR_PAGE_CACHE.set(cacheKey, structuredClone(reading));
               return reading;
