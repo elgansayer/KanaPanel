@@ -95,6 +95,7 @@ export function editDialogueLine(
 
   const {
     romaji: _romaji,
+    pronunciation: _pronunciation,
     tokens: _tokens,
     translation_en: _translationEn,
     translations: _translations,

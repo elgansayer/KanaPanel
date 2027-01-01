@@ -92,10 +92,13 @@ export const ComicLine: React.FC<ComicLineProps> = ({
   const [translationError, setTranslationError] = useState('');
   const language = lineLanguage(line);
   const { words, lang } = shownLine(line, settings);
+  const romanization = linePronunciation(line);
   const small = !settings.showRomaji
     ? null
     : lang === language
-      ? { text: linePronunciation(line), lang: inLatinLetters(language) }
+      ? line.pronunciation && !romanization
+        ? { text: line.pronunciation, lang: `${language}-fonipa`, dir: 'ltr' as const }
+        : { text: romanization, lang: inLatinLetters(language) }
       : { text: lineText(line, settings), lang: language };
   const kana = belowKana(line, settings, lang);
   const revealedTranslation = lineTranslation(line, settings.readerLanguage);
@@ -215,7 +218,7 @@ export const ComicLine: React.FC<ComicLineProps> = ({
       {small?.text && (
         <p
           lang={small.lang}
-          dir={textDirection(small.lang)}
+          dir={small.dir ?? textDirection(small.lang)}
           data-testid={`${testId}-romaji`}
           className="reader-dialogue font-medium tracking-wide"
           style={{

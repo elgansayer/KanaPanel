@@ -239,11 +239,14 @@ test('OCR boundaries cannot create a word that crosses a printed space', () => {
   assert.equal(shown(entry), '你好 下雨了。');
 });
 
-test('old Thai readings still attach to words whose boundaries match', () => {
+test('Thai words with pronunciation guides keep their validated boundaries', () => {
   const thai = line('th', 'หนาวใช่ไหม!', 'หนาว ใช่ไหม!', { romaji: 'nao chaimai' });
   assert.deepEqual(lineWords(thai).map(({ surface, romaji }) => [surface, romaji]), [
-    ['หนาว', 'nao'], ['ใช่', ''], ['ไหม', ''], ['!', ''],
+    ['หนาว', 'nao'], ['ใช่ไหม', 'chaimai'], ['!', ''],
   ]);
+  const incomplete = { ...thai, romaji: 'nao' };
+  assert.deepEqual(tappable(incomplete), ['หนาว', 'ใช่', 'ไหม']);
+  assert.ok(lineWords(incomplete).every(({ romaji }) => !romaji));
 });
 
 test('printed Japanese finds legacy readings between kana particles', () => {

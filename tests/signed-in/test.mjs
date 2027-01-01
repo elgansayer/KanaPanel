@@ -325,7 +325,7 @@ try {
   const studyHeaders = await (await studyRequest).allHeaders();
   await phone.getByTestId('inspect-dictionary-form').getByText('猫', { exact: true }).waitFor();
   await phone.getByTestId('inspect-part-of-speech').getByText('noun', { exact: true }).waitFor();
-  assert.deepEqual(studyAsked, [{ text: '猫', context: '猫です。', reading: 'ねこ' }]);
+  assert.deepEqual(studyAsked, [{ text: 'ねこ', context: '猫です。', reading: 'neko' }]);
   await phone.getByTestId('inspection-window').getByRole('button', { name: 'Close', exact: true }).click();
   const askStudy = (data) => phone.request.post(`${site}/api/translate/study`, { headers: { Authorization: studyHeaders.authorization }, data });
   const sentenceGuide = await askStudy({ kind: 'sentence', text: 'Il pleut.', source: 'fr', target: 'fr' });

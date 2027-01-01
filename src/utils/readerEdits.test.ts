@@ -18,6 +18,7 @@ const japanese: DialogueEntry = {
   original_jp: '猫です。',
   spaced_kana: 'ねこ です。',
   romaji: 'neko desu',
+  pronunciation: 'neko desɯ',
   translation_en: 'It is a cat.',
   translations: { th: 'แมว' },
   tokens: [
@@ -78,6 +79,7 @@ test('editing a line sets the new text, drops stale derived fields and keeps its
   assert.equal(line.ocr_original_jp, '猫です。');
   assert.equal(line.ocr_spaced_kana, 'ねこ です。');
   assert.equal(line.romaji, undefined);
+  assert.equal(line.pronunciation, undefined);
   assert.equal(line.tokens, undefined);
   assert.equal(line.translation_en, undefined);
   assert.equal(line.translations, undefined);

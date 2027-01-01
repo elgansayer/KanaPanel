@@ -351,6 +351,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
           target={target}
           showPronunciation={showRomaji}
           size={romajiSize}
+          uid={uid}
           onSignIn={onSignIn}
         />
       </div>

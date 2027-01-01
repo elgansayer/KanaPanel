@@ -51,7 +51,7 @@ function markedParts(text: string, spaced: string): TextPart[] | null {
   for (const { 0: chunk, index } of text.matchAll(/\S+/g)) {
     let start = 0;
     for (let end = 1; end <= chunk.length; end++) {
-      if (end !== chunk.length && !boundaries.has(compactStart + end)) continue;
+      if (end !== chunk.length && (!boundaries.has(compactStart + end) || /^[\p{M}\uDC00-\uDFFF]/u.test(chunk.slice(end)))) continue;
       result.push(...textParts(chunk.slice(start, end), index + start));
       start = end;
     }
@@ -81,11 +81,13 @@ function wordsOf(line: DialogueEntry, language: string): LineWord[] {
   const text = (line.original_jp || line.spaced_kana).trim();
   const unspaced = writesWithoutSpaces(language);
   const marked = unspaced ? markedParts(text, line.spaced_kana) : null;
-  const dictionary = unspaced && (!marked || language === 'th') ? dictionaryParts(text, language) : null;
-  // Thai OCR often gives short phrases. Chinese OCR can keep compounds and names the dictionary splits.
-  const parts = (language === 'th' ? dictionary ?? marked : marked ?? dictionary) ?? textParts(text, 0);
-  const spoken = (marked ?? parts).filter((part) => !part.isPunctuation);
   const sounds = soundsOf(line.romaji ?? '');
+  const markedWords = marked?.filter((part) => !part.isPunctuation);
+  // Thai OCR often gives short phrases. Keep its boundaries when every word already has a guide.
+  const preferDictionary = language === 'th' && (!sounds.length || sounds.length !== markedWords?.length);
+  const dictionary = unspaced && (!marked || preferDictionary) ? dictionaryParts(text, language) : null;
+  const parts = (preferDictionary ? dictionary ?? marked : marked ?? dictionary) ?? textParts(text, 0);
+  const spoken = markedWords ?? parts.filter((part) => !part.isPunctuation);
   const byStart = new Map(sounds.length === spoken.length
     ? spoken.map((part, i) => [part.start, { end: part.end, reading: sounds[i] }] as const)
     : []);
