@@ -61,6 +61,8 @@ export interface PanelData {
   is_panel_cut?: boolean;
   /** The whole page this came from, set while its text could not be read yet so it can be tried again. */
   uncut_image_url?: string;
+  /** Original page retained for an explicit OCR retry after a successful cut. */
+  source_page_url?: string;
   /** Pixel size of the source page image, from a Mokuro file. */
   img_width?: number;
   img_height?: number;

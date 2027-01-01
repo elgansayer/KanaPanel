@@ -21,6 +21,8 @@ export interface ComicManifest extends SeriesManifest {
   language?: string;
 }
 
+export type DeviceComics = Map<string, ComicManifest>;
+
 /** Titles that differ only in letter case, letter width or spaces are the same comic. */
 export function comicTitleKey(title: string): string {
   return title.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -35,6 +37,19 @@ export function comicSlug(title: string): string {
   const ascii = key.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
   if (ascii.length >= 2 && !/[^\x00-\x7f]/.test(key)) return ascii;
   return makeFirestoreSafeId(ascii.slice(0, 24).replace(/-+$/, '') || 'manga', key).replace('_', '-');
+}
+
+/** The folder a comic belongs in. Comics added by older versions keep the folder they have. */
+export function folderFor(comics: DeviceComics, title: string, fileSlug = ''): string {
+  if (fileSlug) return comicSlug(fileSlug); // The file's own slug, so adding a newer file updates the same comic
+  const key = comicTitleKey(title);
+  for (const [slug, comic] of comics) if (comicTitleKey(comic.series_title) === key) return slug;
+  return comicSlug(title);
+}
+
+/** The title a comic was imported with, even after the reader renames its details. */
+export function relinkTitle(manifest: SeriesManifest | null | undefined, series: SeriesEntry | null | undefined): string {
+  return manifest?.series_title || series?.english_title || '';
 }
 
 export function safeSegment(value: string): string {
