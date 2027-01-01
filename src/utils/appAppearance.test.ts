@@ -25,7 +25,10 @@ test('setup remains available after interruption and skips existing installs or 
   assert.equal(needsSetup(storage({ [SETTINGS_STORAGE_KEY]: '{}' }), 'guest'), false);
 });
 
-test('appearance defaults to compact and recovers from invalid local settings', () => {
+test('appearance defaults to standard at the device text size and preserves explicit sizes', () => {
+  assert.equal(DEFAULT_APPEARANCE.density, 'standard');
+  assert.equal(DEFAULT_APPEARANCE.textScale, 100);
+  assert.equal(loadAppearance(storage({ [APPEARANCE_KEY]: '{"density":"compact"}' })).density, 'compact');
   assert.deepEqual(loadAppearance(storage()), DEFAULT_APPEARANCE);
   assert.deepEqual(loadAppearance(storage({ [APPEARANCE_KEY]: 'malformed' })), DEFAULT_APPEARANCE);
   assert.deepEqual(loadAppearance(storage({ [APPEARANCE_KEY]: '{"accent":"purple","density":"large","textScale":135}' })), {

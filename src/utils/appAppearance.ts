@@ -30,7 +30,7 @@ export interface AppAppearance {
 }
 
 export const DEFAULT_APPEARANCE: AppAppearance = {
-  density: 'compact',
+  density: 'standard',
   accent: 'default',
   textScale: 100,
 };

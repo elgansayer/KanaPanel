@@ -4,17 +4,17 @@
   --ui-font-body: var(--ui-font-family), system-ui, sans-serif;
   --ui-font-japanese: var(--ui-font-family), "BIZ UDPGothic", "Noto Sans JP", system-ui, sans-serif;
   --ui-font-code: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --ui-space-small: 0.375rem;
-  --ui-control-inline-padding: 0.75rem;
-  --ui-nav-height: 48px;
-  --ui-row-height: 48px;
-  --ui-section-space: 1rem;
-  --ui-card-padding: 0.625rem;
-  --ui-card-gap: 0.5rem;
-  --ui-cover-width: 3.5rem;
-  --ui-cover-height: 4.75rem;
-  --ui-gallery-column: 8rem;
-  --ui-gallery-wide-column: 10.5rem;
+  --ui-space-small: 0.5rem;
+  --ui-control-inline-padding: 1.25rem;
+  --ui-nav-height: 56px;
+  --ui-row-height: 60px;
+  --ui-section-space: 1.75rem;
+  --ui-card-padding: 0.875rem;
+  --ui-card-gap: 0.75rem;
+  --ui-cover-width: 5rem;
+  --ui-cover-height: 7rem;
+  --ui-gallery-column: 9.375rem;
+  --ui-gallery-wide-column: 11.875rem;
   --ui-control-radius: 0.75rem;
   --ui-control-min-size: 48px;
   --ui-control-icon-size: 1.25rem;
@@ -136,18 +136,18 @@
 }
 
 /* Density scales component space without shrinking the 48px touch targets. */
-:root[data-density="standard"] {
-  --ui-space-small: 0.5rem;
-  --ui-control-inline-padding: 1.25rem;
-  --ui-nav-height: 56px;
-  --ui-row-height: 60px;
-  --ui-section-space: 1.75rem;
-  --ui-card-padding: 0.875rem;
-  --ui-card-gap: 0.75rem;
-  --ui-cover-width: 5rem;
-  --ui-cover-height: 7rem;
-  --ui-gallery-column: 9.375rem;
-  --ui-gallery-wide-column: 11.875rem;
+:root[data-density="compact"] {
+  --ui-space-small: 0.375rem;
+  --ui-control-inline-padding: 0.75rem;
+  --ui-nav-height: 48px;
+  --ui-row-height: 48px;
+  --ui-section-space: 1rem;
+  --ui-card-padding: 0.625rem;
+  --ui-card-gap: 0.5rem;
+  --ui-cover-width: 3.5rem;
+  --ui-cover-height: 4.75rem;
+  --ui-gallery-column: 8rem;
+  --ui-gallery-wide-column: 10.5rem;
 }
 
 :root[data-density="large"] {

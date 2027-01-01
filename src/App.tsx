@@ -301,7 +301,7 @@ import type { UploadedPipelineResult } from './components/UploadPipelineModal';
 import { loadInitialSettings } from './utils/startSettings';
 import { SetupWizard, type SetupPreview } from './components/SetupWizard';
 import {
-  APPEARANCE_KEY, SETUP_KEY, SETUP_THEME_KEY, STUDY_LANGUAGE_KEY, loadAppearance, loadStudyLanguage,
+  APPEARANCE_KEY, DEFAULT_APPEARANCE, SETUP_KEY, SETUP_THEME_KEY, STUDY_LANGUAGE_KEY, loadAppearance, loadStudyLanguage,
   needsSetup, saveDevicePreference, type AppAppearance,
 } from './utils/appAppearance';
 import gallery from './gallery.json';
@@ -1856,7 +1856,11 @@ export default function App() {
     root.dataset.theme = visibleTheme;
     root.dataset.density = visibleAppearance.density;
     root.dataset.accent = visibleAppearance.accent;
-    root.style.setProperty('--app-text-scale', `${visibleAppearance.textScale}%`);
+    if (visibleAppearance.textScale === DEFAULT_APPEARANCE.textScale) {
+      root.style.removeProperty('--app-text-scale');
+    } else {
+      root.style.setProperty('--app-text-scale', `${visibleAppearance.textScale}%`);
+    }
     const activeTheme = THEME_OPTIONS.find((theme) => theme.id === visibleTheme);
     if (activeTheme) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', activeTheme.themeColor);
   }, [visibleAppearance, visibleTheme]);
