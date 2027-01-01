@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import type { ChapterData, SeriesEntry, SeriesManifest } from '../types/reader';
 import type { ProcessedComic } from '../utils/processedComic';
-import { cleanIdentification, mergeStoredIdentification, validCoverDataUrl, type StoredComicIdentification } from '../utils/libraryIdentification';
+import { cleanIdentification, identifyExistingDuplicate, mergeImportedIdentification, validCoverDataUrl, type StoredComicIdentification } from '../utils/libraryIdentification';
 import { auth, getFirebaseAuthHeaders } from '../firebase';
 import { GUEST_PROFILE_ID, resolveApiUrl } from '../utils/profileStorage';
 import {
@@ -253,26 +253,60 @@ export function saveConvertedComic(
 export function saveProcessedComic(
   profileId: string,
   meta: ComicMeta,
-  comic: ProcessedComic
+  comic: ProcessedComic,
+  signal?: AbortSignal,
 ): Promise<SavedComic> {
   return inTurn(async () => {
-    const results: SavedComic[] = [];
     const coverImageUrl = await storeCover(profileId, meta.slug, meta.identification?.coverDataUrl).catch(() => undefined);
     const { coverDataUrl: _cover, ...details } = meta.identification ?? {};
     const savedMeta = { ...meta, identification: cleanIdentification(details), coverImageUrl };
+    return saveProcessedComicWith(disk, saveImage, profileId, savedMeta, comic, signal);
+  });
+}
+
+/** Writes chapters under versioned paths and publishes one manifest after the entire import succeeds. */
+export async function saveProcessedComicWith(
+  files: ComicFiles,
+  writeImage: typeof saveImage,
+  profileId: string,
+  meta: ComicMeta,
+  comic: Pick<ProcessedComic, 'chapters' | 'images'>,
+  signal?: AbortSignal,
+): Promise<SavedComic> {
+  const root = comicFolder(profileId, meta.slug);
+  const staged = `${root}/import-${crypto.randomUUID()}`;
+  let manifest = await readManifest(files, root);
+  let first: ChapterData | undefined;
+  try {
     for (const chapter of comic.chapters) {
-      const folder = `${comicFolder(profileId, meta.slug)}/${safeSegment(chapter.chapter_id)}`;
+      signal?.throwIfAborted();
+      const folder = `${staged}/${safeSegment(chapter.chapter_id)}`;
       const saved = new Map<string, string>();
-      for (const path of new Set(chapter.panels.map((p) => p.image_url))) {
+      for (const path of new Set(chapter.panels.map((page) => page.image_url))) {
+        signal?.throwIfAborted();
         const bytes = comic.images.get(path);
         if (!bytes) throw new Error('A page image is missing.');
         const name = `page_${String(saved.size + 1).padStart(3, '0')}.${extensionOf(path)}`;
-        saved.set(path, await saveImage(folder, name, new Blob([bytes])));
+        saved.set(path, await writeImage(folder, name, new Blob([bytes])));
       }
-      results.push(await saveChapter(profileId, savedMeta, rewritePanelImages(chapter, saved)));
+      const updated = rewritePanelImages(chapter, saved);
+      const data = `${folder}/data.json`;
+      await files.write(data, JSON.stringify(updated));
+      manifest = mergeChapterIntoManifest(manifest, meta, updated, DEVICE_PREFIX + data);
+      first ??= updated;
     }
-    return { ...results[results.length - 1], chapter: results[0].chapter };
-  });
+    if (!manifest || !first) throw new Error('No comic chapters were found.');
+    signal?.throwIfAborted();
+    await writeManifest(files, root, manifest);
+    return { series: buildSeriesEntry(profileId, meta, manifest), manifest, chapter: first };
+  } catch (error) {
+    // An interrupted manifest move may still be recoverable. Keep staged files if a readable manifest links to them.
+    const current = await readManifest(files, root).catch(() => undefined);
+    if (current !== undefined && !current?.chapters.some((chapter) => chapter.data_url.startsWith(`${DEVICE_PREFIX}${staged}/`)) && await files.exists(staged)) {
+      await files.removeFolder(staged).catch(() => undefined);
+    }
+    throw error;
+  }
 }
 
 /** A backed-up comic carries a small copy of a locally chosen cover. */
@@ -324,6 +358,12 @@ function fromReplacement(profileId: string, slug: string, manifest: ComicManifes
   return { series: buildSeriesEntry(profileId, meta, manifest), manifest, chapter };
 }
 
+export function replacementIdentification(previous: ComicManifest, details: StoredComicIdentification) {
+  const original = buildSeriesEntry('', { slug: '', title: previous.english_title || previous.series_title, author: '', chapterNumber: 0 }, previous);
+  const approved = identifyExistingDuplicate(original, details).identification;
+  return mergeImportedIdentification(approved, { metadata: {}, fingerprint: details.fingerprint, fingerprints: details.fingerprints });
+}
+
 /** Stages alternate pages under new file names and swaps the manifest only after every page is safe. */
 export function replaceDeviceComic(
   profileId: string,
@@ -367,7 +407,7 @@ export function replaceDeviceComic(
         replacements.set(summary.chapter_id, { chapter: stored, oldData: summary.data_url, newData: DEVICE_PREFIX + data });
       }
       signal?.throwIfAborted();
-      const identification = mergeStoredIdentification(previous.identification, { ...details, coverDataUrl: undefined });
+      const identification = replacementIdentification(previous, details);
       const manifest: ComicManifest = {
         ...previous,
         identification,
