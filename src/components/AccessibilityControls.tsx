@@ -555,6 +555,16 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                   </Switch>
                 ))}
               </div>
+              {translation === 'showTranslation' && settings.showTranslation && (
+                <Switch
+                  data-testid="show-hideTranslationUntilTapped"
+                  checked={settings.hideTranslationUntilTapped}
+                  onChange={(checked) => update('hideTranslationUntilTapped', checked)}
+                  className="mt-2.5 w-full min-h-[var(--ui-control-min-size)] px-3 py-2 rounded-xl border flex items-center gap-2.5 text-start text-sm font-semibold"
+                >
+                  {t('Hide translation until tapped')}
+                </Switch>
+              )}
             </section>
           ))}
 
@@ -849,9 +859,18 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                 color: 'var(--reader-text)',
               }}
             >
-              <span>{t('Show it under every line')}</span>
+              <span>{menuLanguageName(reader)}</span>
               <span aria-hidden="true">{settings.showTranslation ? t('On') : t('Off')}</span>
             </Switch>
+            {settings.showTranslation && (
+              <Switch
+                data-testid="hide-translation-until-tapped"
+                checked={settings.hideTranslationUntilTapped}
+                onChange={(checked) => update('hideTranslationUntilTapped', checked)}
+              >
+                {t('Hide translation until tapped')}
+              </Switch>
+            )}
           </section>
           <section aria-labelledby={`${headingId}-translation`} className="space-y-3">
             <h3
