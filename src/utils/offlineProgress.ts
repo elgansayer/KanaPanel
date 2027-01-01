@@ -104,6 +104,19 @@ export function rememberReadingRevision(storage: StorageLike | null, profileId: 
   store(storage, profileId, state);
 }
 
+/** An earlier write from this device has a new revision for local edits that followed it. */
+export function acknowledgeConcurrentReadingWrite(
+  storage: StorageLike | null, profileId: string, expected: string | null, committed: SeriesProgressRecord,
+): void {
+  const state = load(storage, profileId);
+  const slug = committed.seriesSlug;
+  const revision = progressRevision(committed);
+  const waiting = state.pending.get(slug);
+  if (waiting?.expectedRevision === expected) state.pending.set(slug, { ...waiting, expectedRevision: revision });
+  state.revisions.set(slug, revision);
+  store(storage, profileId, state);
+}
+
 export function pendingReadingPlaces(storage: StorageLike | null, profileId: string): ReadonlyMap<string, PendingPlace> {
   return load(storage, profileId).pending;
 }

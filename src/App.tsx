@@ -172,7 +172,7 @@ import { ProgressQueue } from './utils/progressQueue';
 import { cleanTags, inferTags, mergeInferredTagFields, publicTagCodes, uploadHints } from './utils/comicTags';
 import { VOCABULARY_STORAGE_KEY } from './utils/libraryDiscovery';
 import {
-  clearPendingReadingPlaces, OFFLINE_PROGRESS_STORAGE_KEY, pendingReadingPlaces, progressStorage,
+  acknowledgeConcurrentReadingWrite, clearPendingReadingPlaces, OFFLINE_PROGRESS_STORAGE_KEY, pendingReadingPlaces, progressStorage,
   queueReadingPlace, rememberReadingRevision, settleReadingPlace,
 } from './utils/offlineProgress';
 import { SMART_COLLECTIONS_KEY } from './utils/smartCollections';
@@ -603,33 +603,26 @@ function moveGuestProfile(profileId: string): boolean {
   return true;
 }
 
-/**
- * Adds the places a guest read to, to the account. Returns how they are now. Firestore keeps a write until
- * there is a connection, so this does not wait for one.
- */
-async function uploadGuestPlaces(uid: string): Promise<Record<string, SeriesProgressRecord>> {
+/** Add guest reading places without racing a pending signed-in write for the same comic. */
+async function uploadGuestPlaces(uid: string, isCurrent: () => boolean): Promise<Record<string, SeriesProgressRecord>> {
   const waiting = loadLocalReadMap(uid, PLACES_TO_UPLOAD_STORAGE_KEY);
-  const accountPlaces = pendingReadingPlaces(progressStorage(), uid);
+  const storage = progressStorage();
   const places: Record<string, SeriesProgressRecord> = {};
-  await Promise.all(
-    Object.entries(waiting).filter(([slug]) => !accountPlaces.has(slug)).map(async ([slug, place]) => {
-      places[slug] = place;
-      let cloud: SeriesProgressRecord | null;
-      try {
-        cloud = await loadSeriesProgressDoc(uid, slug);
-        places[slug] = mergePlace(cloud, place);
-      } catch {
-        return; // Tried again at the next start
-      }
-      void saveSeriesProgressCloud(uid, places[slug], progressRevision(cloud))
-        .then(({ applied }) => {
-          if (!applied) return;
-          const { [slug]: _done, ...rest } = loadLocalReadMap(uid, PLACES_TO_UPLOAD_STORAGE_KEY);
-          writeScopedStorage(window.localStorage, PLACES_TO_UPLOAD_STORAGE_KEY, uid, JSON.stringify(rest));
-        })
-        .catch(() => {});
-    })
-  );
+  await Promise.all(Object.entries(waiting).map(async ([slug, place]) => {
+    const hasAccountPlace = () => pendingReadingPlaces(storage, uid).has(slug);
+    if (hasAccountPlace() || !isCurrent()) return;
+    const cloud = await loadSeriesProgressDoc(uid, slug).catch(() => undefined);
+    if (cloud === undefined || hasAccountPlace() || !isCurrent()) return;
+    const expected = progressRevision(cloud);
+    const result = await saveSeriesProgressCloud(uid, mergePlace(cloud, place), expected);
+    if (!isCurrent()) return;
+    if (result.applied && result.record) {
+      acknowledgeConcurrentReadingWrite(storage, uid, expected, result.record);
+      const { [slug]: _done, ...rest } = loadLocalReadMap(uid, PLACES_TO_UPLOAD_STORAGE_KEY);
+      writeScopedStorage(storage, PLACES_TO_UPLOAD_STORAGE_KEY, uid, JSON.stringify(rest));
+    }
+    if (result.record && !hasAccountPlace()) places[slug] = result.record;
+  }));
   return places;
 }
 
@@ -1306,9 +1299,10 @@ export default function App() {
     void (async () => {
       try {
         const cloudSettings = await ensureUserProfile(user, loadInitialSettings(profileId));
-        const places = await uploadGuestPlaces(uid);
+        const places = await uploadGuestPlaces(uid, isCurrent);
         if (!isCurrent()) return;
         const waiting = [...pendingReadingPlaces(progressStorage(), profileId).keys()];
+        for (const slug of waiting) delete places[slug];
         await Promise.all(waiting.map((slug) => syncPendingReadingPlace(uid, profileId, slug, isCurrent)));
         if (!isCurrent()) return;
         lastCloudSettingsRef.current = cloudSettings;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { SeriesProgressRecord } from '../types/reader';
-import { clearPendingReadingPlaces, pendingReadingPlaces, queueReadingPlace, rememberReadingRevision, settleReadingPlace } from './offlineProgress';
+import { acknowledgeConcurrentReadingWrite, clearPendingReadingPlaces, pendingReadingPlaces, queueReadingPlace, rememberReadingRevision, settleReadingPlace } from './offlineProgress';
 import { canApplyProgressWrite } from './readerState';
 
 function store() {
@@ -74,4 +74,15 @@ test('deleting a remote position rejects a pending update to the deleted revisio
   assert.equal(canApplyProgressWrite(pending.expectedRevision, null), false);
   settleReadingPlace(disk, 'reader-a', pending, false, null);
   assert.equal(pendingReadingPlaces(disk, 'reader-a').size, 0);
+});
+
+test('a guest transaction already in flight can advance the exact anchor of a newer account edit', () => {
+  const disk = store();
+  rememberReadingRevision(disk, 'reader-a', place(6, 'original'));
+  queueReadingPlace(disk, 'reader-a', place(8));
+  acknowledgeConcurrentReadingWrite(disk, 'reader-a', 'another-revision', place(3, 'unrelated'));
+  assert.equal(pendingReadingPlaces(disk, 'reader-a').get('comic')?.expectedRevision, 'original');
+  acknowledgeConcurrentReadingWrite(disk, 'reader-a', 'original', place(5, 'guest-commit'));
+  assert.equal(pendingReadingPlaces(disk, 'reader-a').get('comic')?.expectedRevision, 'guest-commit');
+  assert.equal(pendingReadingPlaces(disk, 'reader-a').get('comic')?.record.panelNumber, 8);
 });

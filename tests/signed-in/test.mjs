@@ -148,7 +148,7 @@ async function pressStart(tab) {
 const focused = (tab) => tab.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.getAttribute('aria-label'));
 async function until(check, what) {
   for (let i = 0; i < 100; i++) {
-    if (check()) return;
+    if (await check()) return;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   assert.fail(what);
@@ -634,10 +634,30 @@ try {
   await app.getByTestId('account-btn').waitFor();
   await app.waitForTimeout(1500);
   await counter(app, '8 / 8');
-  // The place from another device arrives while the reader is touching the comic: it is only offered
+  const restoredPlaceUrl = 'http://127.0.0.1:8085/v1/projects/' + projectId + '/databases/' + firestoreDatabaseId +
+    '/documents/users/' + readerId + '/progress/' + SLUG;
+  const restoredPlace = async () => {
+    const response = await fetch(restoredPlaceUrl, { headers: asOwner });
+    assert.equal(response.status, 200);
+    const { fields } = await response.json();
+    return { panel: Number(fields.panelNumber.integerValue), revision: fields.revision.stringValue };
+  };
+  await until(async () => (await restoredPlace()).panel === 8, 'the account records the offline position after reconnecting');
+  const onlinePosition = await restoredPlace();
+  await counter(phone, '7 / 8');
   await phone.getByTestId('panel-lab-prev-btn').click();
   await counter(phone, '6 / 8');
   await phone.waitForTimeout(4500);
+  assert.deepEqual(await restoredPlace(), onlinePosition, 'a stale second device cannot replace the synced position');
+  // Start from the synced offline place before making a deliberate change on the other device.
+  await phone.reload();
+  await counter(phone, '8 / 8');
+  // The place from another device arrives while the reader is touching the comic: it is only offered
+  await phone.getByTestId('panel-lab-prev-btn').click();
+  await counter(phone, '7 / 8');
+  await phone.getByTestId('panel-lab-prev-btn').click();
+  await counter(phone, '6 / 8');
+  await until(async () => (await restoredPlace()).panel === 6, 'the account accepts the second device after it refreshes');
   for (const port of [9099, 8085]) {
     await app.route(`http://127.0.0.1:${port}/**`, (route) => setTimeout(() => route.continue().catch(() => {}), 1200));
   }
