@@ -1,4 +1,5 @@
 import type { ChapterData, ChapterSummary, ReaderSettings, SeriesProgressRecord } from '../types/reader';
+import { WORD_TYPE_IDS } from './wordTypes';
 
 export const MAX_BATCH_OPS = 400;
 export const MAX_INLINE_PANELS = 150;
@@ -122,10 +123,12 @@ export function hasSettingsChanged(prev: ReaderSettings | null, next: ReaderSett
   if (!prev) return true;
   return (
     prev.fontSize !== next.fontSize ||
+    prev.fontWeight !== next.fontWeight ||
     prev.translationScale !== next.translationScale ||
     prev.kanaReading !== next.kanaReading ||
     prev.wordSpacing !== next.wordSpacing ||
     prev.wordBoundaries !== next.wordBoundaries ||
+    WORD_TYPE_IDS.some((type) => prev.wordTypeColours[type] !== next.wordTypeColours[type]) ||
     prev.pronunciationSize !== next.pronunciationSize ||
     prev.lineHeight !== next.lineHeight ||
     prev.letterSpacing !== next.letterSpacing ||
@@ -159,8 +162,15 @@ export function hasSettingsChanged(prev: ReaderSettings | null, next: ReaderSett
  * answer seconds after the comic opened, and must not undo a change made in the meantime.
  */
 export function keepRecentSettings(before: ReaderSettings, now: ReaderSettings, account: ReaderSettings): ReaderSettings {
-  const changed = Object.entries(now).filter(([key, value]) => value !== before[key as keyof ReaderSettings]);
-  return { ...account, ...Object.fromEntries(changed) };
+  const changed = Object.entries(now).filter(([key, value]) => key !== 'wordTypeColours' && value !== before[key as keyof ReaderSettings]);
+  const wordTypeColours = { ...account.wordTypeColours };
+  for (const type of WORD_TYPE_IDS) {
+    const colour = now.wordTypeColours[type];
+    if (colour === before.wordTypeColours[type]) continue;
+    if (colour) wordTypeColours[type] = colour;
+    else delete wordTypeColours[type];
+  }
+  return { ...account, ...Object.fromEntries(changed), wordTypeColours };
 }
 
 export function shouldSyncProgressToCloud(
