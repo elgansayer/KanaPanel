@@ -233,6 +233,11 @@ try {
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await counter('2/5');
+  await page.waitForFunction(() =>
+    JSON.parse(localStorage.getItem('kanapanel.settings.v1::guest') ?? '{}').fontWeight === 700);
+  // Leave the app as a reader would before killing the process for a cold restart.
+  phone.shell('input keyevent KEYCODE_HOME');
+  await phone.sleep(6000);
   await openAgain();
   await counter('2/5');
   await nav('Options').click();
