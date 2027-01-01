@@ -6,8 +6,9 @@ import { gunzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
 import { enlargeText, fits } from './largeText.mjs';
 import gallery from '../../src/gallery.json' with { type: 'json' };
+import { ephemeralTestPort, startedTestServer } from './serverPort.mjs';
 
-const PORT = 3063;
+const PORT = await ephemeralTestPort();
 const site = `http://127.0.0.1:${PORT}`;
 const step = (text) => console.log(`ok - ${text}`);
 
@@ -242,11 +243,7 @@ async function reports() {
 
 let failed = false;
 try {
-  for (let i = 0; ; i += 1) {
-    if (await fetch(`${site}/api/health`).then((r) => r.ok, () => false)) break;
-    assert.ok(i < 120, `the server did not start:\n${serverLog}`);
-    await new Promise((r) => setTimeout(r, 500));
-  }
+  await startedTestServer(site, PORT, server, () => serverLog);
   const results = await Promise.allSettled([saysNo(), saysYes(), changesMind(), reports()]);
   for (const { reason } of results) if (reason) console.error(reason);
   failed = results.some((r) => r.status === 'rejected');
