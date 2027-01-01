@@ -7,14 +7,18 @@ import {
   dictionaryReply,
   dictionaryShard,
   dictionaryTarget,
+  DICTIONARY_LANGUAGES,
   DICTIONARY_SHARDS,
+  DICTIONARY_TARGETS,
   isDictionaryPack,
   MAX_DICTIONARY_BYTES,
   type DictionaryIndex,
+  type DictionaryPair,
 } from './dictionary';
 import { resolveApiUrl } from './profileStorage';
 
 const STORE = 'entries';
+const changes = new EventTarget();
 let database: Promise<IDBDatabase> | undefined;
 
 function openDictionaries(): Promise<IDBDatabase> {
@@ -58,6 +62,37 @@ async function write(change: (store: IDBObjectStore) => void): Promise<void> {
 const dateKey = (pack: string) => `${pack}:snapshot`;
 const shardKey = (pack: string, number: number) => `${pack}:${number}`;
 
+export function subscribeToDictionaryChanges(listener: () => void) {
+  changes.addEventListener('change', listener);
+  return () => changes.removeEventListener('change', listener);
+}
+
+export async function downloadedDictionaries(): Promise<DictionaryPair[]> {
+  const db = await openDictionaries();
+  const keys = await new Promise<Set<IDBValidKey>>((resolve, reject) => {
+    const request = db.transaction(STORE).objectStore(STORE).getAllKeys();
+    request.onsuccess = () => resolve(new Set(request.result));
+    request.onerror = () => reject(request.error);
+  });
+  return DICTIONARY_LANGUAGES.flatMap((source) => DICTIONARY_TARGETS
+    .filter((target) => keys.has(dateKey(dictionaryPackKey(source, target))))
+    .map((target) => ({ source, target })));
+}
+
+export async function availableDictionaries(signal: AbortSignal): Promise<DictionaryPair[]> {
+  const headers = await getFirebaseAuthHeaders();
+  if (!headers.Authorization) throw new Error('Dictionary download requires signing in.');
+  const response = await fetch(resolveApiUrl('/api/dictionaries'), { headers, signal });
+  if (!response.ok) throw new Error('Dictionary list unavailable.');
+  const pairs: unknown = await response.json();
+  if (!Array.isArray(pairs)) throw new Error('Invalid dictionary list.');
+  return pairs.flatMap((pair) => {
+    const source = dictionaryLanguage(pair?.source);
+    const target = dictionaryTarget(pair?.target);
+    return source && target ? [{ source, target }] : [];
+  });
+}
+
 export async function installedDictionary(source: string, target = 'en'): Promise<boolean> {
   const language = dictionaryLanguage(source);
   const edition = dictionaryTarget(target);
@@ -84,6 +119,7 @@ export async function installDictionary(source: string, target = 'en'): Promise<
     store.put(pack.snapshot, dateKey(key));
     pack.shards.forEach((index, number) => store.put(index, shardKey(key, number)));
   });
+  changes.dispatchEvent(new Event('change'));
 }
 
 export async function removeDictionary(source: string, target = 'en'): Promise<void> {
@@ -95,6 +131,7 @@ export async function removeDictionary(source: string, target = 'en'): Promise<v
     store.delete(dateKey(key));
     for (let i = 0; i < DICTIONARY_SHARDS; i += 1) store.delete(shardKey(key, i));
   });
+  changes.dispatchEvent(new Event('change'));
 }
 
 async function readWordShards(pack: string, numbers: Set<number>) {

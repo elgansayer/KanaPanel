@@ -5375,6 +5375,12 @@ async function startServer() {
     res.json({ hits });
   });
 
+  app.get('/api/dictionaries', async (req, res) => {
+    const user = await requireVerifiedUser(req, res, 'Sign in with Google to see downloadable dictionaries.');
+    if (!user) return;
+    res.set('Cache-Control', 'private, no-store').json(await dictionaries.available());
+  });
+
   app.get('/api/dictionaries/:source', async (req, res, next) => {
     const user = await requireVerifiedUser(req, res, 'Sign in with Google to download a dictionary.');
     if (!user) return;

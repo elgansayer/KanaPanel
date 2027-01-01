@@ -25,10 +25,13 @@ export interface DictionaryEntry {
 }
 
 export type DictionaryIndex = Record<string, DictionaryEntry[]>;
-export interface DictionaryPack {
-  version: 1 | 2;
+export interface DictionaryPair {
   source: DictionaryLanguage;
   target: DictionaryTarget;
+}
+
+export interface DictionaryPack extends DictionaryPair {
+  version: 1 | 2;
   /** The date of the Wiktionary dump, for attribution and reproducible updates. */
   snapshot: string;
   /** Included in files distributed outside the reader. V1 packs made before this field still open. */

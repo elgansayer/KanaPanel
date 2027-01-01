@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { t } from '../i18n/messages';
 import { menuLanguageName } from '../i18n/languageNames';
 import { WIKTIONARY_LICENSE, wiktionaryEntryUrl, type DictionaryAttribution } from '../utils/dictionary';
-import { installDictionary, installedDictionary, removeDictionary } from '../utils/dictionaryClient';
+import { installDictionary, installedDictionary, removeDictionary, subscribeToDictionaryChanges } from '../utils/dictionaryClient';
 import { Status, Button } from '../ui/components';
 
 export function DictionarySource({ attribution }: { attribution: DictionaryAttribution }) {
@@ -37,8 +37,12 @@ export function DictionaryPackControl({ source, target, signedIn }: {
 
   useEffect(() => {
     let mounted = true;
-    void installedDictionary(source, target).then((stored) => { if (mounted) setInstalled(stored); });
-    return () => { mounted = false; };
+    const refresh = () => {
+      void installedDictionary(source, target).then((stored) => { if (mounted) setInstalled(stored); });
+    };
+    refresh();
+    const unsubscribe = subscribeToDictionaryChanges(refresh);
+    return () => { mounted = false; unsubscribe(); };
   }, [source, target]);
 
   if (installed === null || (!signedIn && !installed)) return null;
@@ -51,7 +55,6 @@ export function DictionaryPackControl({ source, target, signedIn }: {
     try {
       if (installed) await removeDictionary(source, target);
       else await installDictionary(source, target);
-      setInstalled(!installed);
     } catch {
       setFailed(true);
     } finally {

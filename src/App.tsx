@@ -5668,6 +5668,8 @@ export default function App() {
     ...allSeries.flatMap(comic => comic.language && comic.language !== UNKNOWN_LANGUAGE ? [comic.language] : []),
   ])], [allSeries]);
   const appOptions = {
+    signedIn: Boolean(user),
+    online: isOnline,
     appearance,
     onAppearanceChange: updateAppearance,
     studyLanguage,
