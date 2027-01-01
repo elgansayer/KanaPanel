@@ -26,7 +26,7 @@ jobs:
           -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
           -derivedDataPath "$RUNNER_TEMP/KanaPanelDerivedData"
           CODE_SIGNING_ALLOWED=NO
-      - name: Open My comics and the file picker on an iPhone
+      - name: Import and reopen a comic on an iPhone simulator
         run: |
           # Keep one canonical location for Capacitor's generated Swift package references.
           python3 mobile/tools/ios-smoke/prepare.py ios/App
@@ -35,9 +35,17 @@ jobs:
           print(next(d["udid"] for runtime, devices in json.load(sys.stdin)["devices"].items()
                      if ".iOS-" in runtime for d in devices if d["name"].startswith("iPhone")))
           ')
-          xcodebuild test -project ios/App/App.xcodeproj -scheme Smoke \
-            -derivedDataPath "$RUNNER_TEMP/KanaPanelDerivedData" \
-            -destination "platform=iOS Simulator,id=$device" \
+          derived="$RUNNER_TEMP/KanaPanelDerivedData"
+          destination="platform=iOS Simulator,id=$device"
+          xcodebuild build-for-testing -project ios/App/App.xcodeproj -scheme Smoke \
+            -derivedDataPath "$derived" -destination "$destination"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$derived/Build/Products/Debug-iphonesimulator/App.app"
+          documents="$(xcrun simctl get_app_container "$device" app.kanapanel.reader data)/Documents"
+          mkdir -p "$documents"
+          node mobile/tools/ios-smoke/make-fixture.mjs "$documents/KanaPanel Import Smoke.zip"
+          xcodebuild test-without-building -project ios/App/App.xcodeproj -scheme Smoke \
+            -derivedDataPath "$derived" -destination "$destination" \
             -parallel-testing-enabled NO -testLanguage en -testRegion US \
             -resultBundlePath "$RUNNER_TEMP/Smoke.xcresult"
       - name: Export simulator screenshots

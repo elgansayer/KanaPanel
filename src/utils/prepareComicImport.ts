@@ -30,6 +30,14 @@ export function importPageFiles(source: ImportSource): File[] {
   return source.files.filter((file) => isPageImage(file.name));
 }
 
+/** Keep metadata sidecars local, including when retrying a restored import. */
+export function conversionFiles(source: ImportSource): File[] {
+  if (source.kind === 'pages') return importPageFiles(source);
+  if (source.kind !== 'pdf') return [];
+  const pdf = source.files.find((file) => /\.pdf$/i.test(file.name));
+  return pdf ? [pdf] : [];
+}
+
 export function isUnprocessedImport(source: ImportSource) {
   return source.kind === 'pdf' || (source.kind === 'pages' && !source.files.some((file) => /\.mokuro$/i.test(file.name)));
 }

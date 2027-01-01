@@ -1,5 +1,6 @@
 import type { SeriesEntry } from '../types/reader';
-import { buildSeriesEntry, comicSlug, comicTitleKey, safeSegment, type ComicManifest } from './comicImport';
+import { importSlugCandidate } from '../utils/importQueue';
+import { buildSeriesEntry, comicFolder, comicSlug, comicTitleKey, safeSegment, type ComicManifest } from './comicImport';
 import { DEVICE_PREFIX } from './devicePaths';
 import { mergeStoredIdentification } from '../utils/libraryIdentification';
 import { recoverComicImports } from './importJournal';
@@ -69,6 +70,24 @@ export interface FoundComics {
   manifests: Map<string, ComicManifest>;
   /** Comics whose manifest cannot be read now. They are kept. */
   unreadable: string[];
+}
+
+/** Unreadable or interrupted imports still occupy their folders. Check only candidates for this book. */
+export async function findFreeComicSlug(
+  files: Pick<ComicFiles, 'exists'>,
+  profileId: string,
+  base: string,
+  occupied: ReadonlySet<string>,
+  signal?: AbortSignal,
+): Promise<string> {
+  for (let number = 1; ; number += 1) {
+    const slug = importSlugCandidate(base, number);
+    signal?.throwIfAborted();
+    if (occupied.has(slug)) continue;
+    const exists = await files.exists(comicFolder(profileId, slug));
+    signal?.throwIfAborted();
+    if (!exists) return slug;
+  }
 }
 
 /**
