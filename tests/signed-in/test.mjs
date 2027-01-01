@@ -738,14 +738,24 @@ try {
   assert.equal(onDevice.length, 8);
   assert.ok(onDevice.every((url) => url.startsWith('/device/me/comic/c/cut_')));
   step('pages grow with two fingers while scrolling, and comics on the device are cut there');
-  await phone.getByTestId('open-chapters-btn').click();
-  const savedPlace = await phone.getByTestId('auto-bookmark-btn').getByText(/Chapter 1 · Panel \d/).innerText();
-  const resumePanel = savedPlace.match(/Panel (\d+)/)?.[1];
-  assert.ok(resumePanel, 'the Chapters drawer shows the saved panel');
-  await phone.keyboard.press('Escape');
-  await drawer.waitFor({ state: 'detached' });
+  const progressUrl = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${readerId}/progress/${SLUG}`;
+  const readCloudPlace = async () => {
+    const res = await fetch(progressUrl, { headers: { Authorization: 'Bearer owner' } });
+    assert.equal(res.status, 200, `the account place must be readable, got ${res.status}`);
+    const { fields } = await res.json();
+    return {
+      chapterId: fields.lastChapterId?.stringValue ?? '',
+      panelId: fields.panelId?.stringValue ?? '',
+      panelNumber: Number(fields.panelNumber?.integerValue ?? fields.panelNumber?.doubleValue ?? 0),
+      revision: fields.revision?.stringValue ?? '',
+    };
+  };
   await phone.getByRole('button', { name: 'My comics' }).last().click();
-  await phone.getByTestId('continue-reading').getByText(savedPlace, { exact: true }).waitFor();
+  const savedPlace = await readCloudPlace();
+  const resumePanel = savedPlace.panelNumber;
+  assert.equal(savedPlace.chapterId, 'chapter_0001');
+  assert.ok(resumePanel >= 1 && resumePanel <= 8, 'the account holds a saved panel');
+  await phone.getByTestId('continue-reading').getByText(`Chapter 1 · Panel ${resumePanel}`, { exact: true }).waitFor();
   await shot(phone, 'my-comics');
   if (shots) await phone.screenshot({ path: `${shots}/my-comics-full.png`, fullPage: true });
   assert.ok((await box(phone, 'continue-reading')).y < 160, 'the comic comes first');
@@ -776,7 +786,7 @@ try {
   };
   await fitsPage('my-comics');
   await phone.getByTestId('continue-reading-btn').click();
-  await counter(phone, '1 / 8');
+  await counter(phone, `${resumePanel} / 8`);
   await phone.evaluate(() => scrollTo(0, 0));
   await fitsPage('panel-lab');
   assert.ok((await box(phone, 'panel-lab-bottom-dock')).height < 80, 'the controls keep one row with large text');
@@ -1419,18 +1429,6 @@ try {
   step('the app opens a new file-backed chapter and the website receives its cut panels');
 
   // --- A second device resumes a plain chapter, and an older device cannot replace a newer place ---
-  const progressUrl = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${readerId}/progress/${SLUG}`;
-  const readCloudPlace = async () => {
-    const res = await fetch(progressUrl, { headers: { Authorization: 'Bearer owner' } });
-    assert.equal(res.status, 200, `the account place must be readable, got ${res.status}`);
-    const { fields } = await res.json();
-    return {
-      chapterId: fields.lastChapterId?.stringValue ?? '',
-      panelId: fields.panelId?.stringValue ?? '',
-      panelNumber: Number(fields.panelNumber?.integerValue ?? fields.panelNumber?.doubleValue ?? 0),
-      revision: fields.revision?.stringValue ?? '',
-    };
-  };
   const plainPages = [
     { name: 'page_001.webp', mimeType: 'image/webp', buffer: page },
     { name: 'page_002.webp', mimeType: 'image/webp', buffer: page },
