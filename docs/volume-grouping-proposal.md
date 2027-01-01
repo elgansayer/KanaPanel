@@ -108,9 +108,10 @@ public pages named in that section.
   only after the reader has agreed, and `src/utils/improveRules.ts` decides what may be in them:
   `onlyAllowed` keeps a fixed list of keys, `safeMessage` takes the reader's text out of a message,
   and `collectionsOf` reduces a document path such as an account and a comic to `users/progress`.
-- A volume identity is an ID, so it is not an allowed value. Nothing about a volume may be sent as
-  telemetry: no title, no identity, no file name, no address, and no count of a reader's volumes.
-  Counting that a placeholder was shown would need a new allowed key, which is not proposed here.
+- A volume identity is an ID, so it must never be passed to `reportError` or `count` at all.
+  Nothing about a volume may be sent as telemetry: no title, no identity, no file name, no address,
+  and no count of a reader's volumes. Counting that a placeholder was shown would need a new
+  allowed key in `src/utils/improveRules.ts`, which is not proposed here.
 - Publisher-link comics stay admin-only. `src/utils/adminComics.ts` builds what the administration
   screen shows, `src/components/AdminView.tsx` shows it, and who is an administrator is the
   `admins` collection in `firestore.rules`. A placeholder or a download must never make a
