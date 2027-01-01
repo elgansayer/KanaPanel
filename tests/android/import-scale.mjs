@@ -1,7 +1,7 @@
 // node tests/android/import-scale.mjs debug.apk [6..200]
 // A synthetic FileList exercises the application queue, bypassing the system picker.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -156,17 +156,20 @@ async function android(apk, count = 200) {
   fs.mkdirSync(path.join(home, 'emulator'));
   fs.writeFileSync(path.join(home, 'emulator/emulator'), `#!/bin/sh
 export ANDROID_HOME="$SCALE_SDK" ANDROID_SDK_ROOT="$SCALE_SDK"
-exec "$SCALE_SDK/emulator/emulator" "$@" -memory 2048 -cores 2
+exec "$SCALE_SDK/emulator/emulator" "$@" -memory 2048 -cores 2 -qemu -m 2048
 `, { mode: 0o700 });
   const { APP, startEmulator } = await import('../../mobile/store/emulator.mjs');
   // Bind explicitly, excluding physical USB devices and the default server.
-  server = spawn(path.join(sdk, 'platform-tools/adb'), [
-    '-L', socket, '--one-device', 'emulator-' + port, 'server', 'nodaemon',
+  const adb = path.join(sdk, 'platform-tools/adb');
+  server = spawn(adb, [
+    '-L', 'tcp:' + adbPort, '--one-device', 'emulator-' + port, 'server', 'nodaemon',
   ], { stdio: 'inherit' });
   const deadline = setTimeout(() => process.exit(124), 35 * 60000);
   try {
     await sleep(1000);
     assert.ok(server.exitCode === null && !server.signalCode, 'Private ADB failed to start');
+    const initialDevices = execFileSync(adb, ['devices'], { encoding: 'utf8', timeout: 3000 });
+    assert.match(initialDevices, /^List of devices attached\s*$/);
     phone = await startEmulator({ api: 35, port, screen: { width: 720, height: 1280, density: 320 } });
     const ramKiB = Number(phone.shell('grep MemTotal /proc/meminfo').split(/\s+/)[1]);
     const cores = Number(phone.shell('nproc'));
@@ -214,12 +217,17 @@ exec "$SCALE_SDK/emulator/emulator" "$@" -memory 2048 -cores 2
     throw error;
   } finally {
     clearInterval(timer);
+    const launcherLog = path.join(home, 'kanapanel-emulator', `kanapanel_35_${port}.log`);
+    if (fs.existsSync(launcherLog)) fs.copyFileSync(launcherLog, path.join(evidence, 'emulator.log'));
     fs.writeFileSync(path.join(evidence, 'memory.json'), JSON.stringify(report, null, 2) + '\n');
     console.log({ peak, evidence });
     try { await device?.close(); } finally {
       clearTimeout(deadline);
       process.removeListener('exit', cleanup);
       cleanup();
+      // The emulator may recreate its network lock while its child processes exit.
+      await sleep(500);
+      fs.rmSync(home, { recursive: true, force: true });
     }
   }
 }
