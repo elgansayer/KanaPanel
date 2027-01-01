@@ -17,7 +17,7 @@ import { isReadersLanguage } from '../utils/languages';
 import { fitPanel, type Size } from '../utils/panelFit';
 import { makeIslandItemId } from '../utils/readerState';
 import type { SyncTokenInput } from '../utils/speechSync';
-import { groupPanelsIntoPages, pageIndexOfPanel, wholePageAt, type WholePageHotspot } from '../utils/wholePage';
+import { groupPanelsIntoPages, pageIndexOfPanel, pagePanelsAt, wholePageAt, type WholePageHotspot } from '../utils/wholePage';
 import { ComicLine } from './ComicLine';
 import { pictureText, t } from '../i18n/messages';
 
@@ -47,8 +47,8 @@ interface WholePageViewProps {
   onRevealTranslation: (panelId: string, lineIndex: number, dialogue: DialogueEntry) => Promise<void>;
   /** The panel whose text is shown, so the reader's place follows this view. */
   onPanelShown: (panel: PanelData, panelNumber: number) => void;
-  /** The page the reader moved to has no uncut page image, so the panel view shows it. */
-  onPageUnavailable: () => void;
+  /** The page the reader moved to has no uncut page image, so the panel view shows its first panel. */
+  onPageUnavailable: (panel: PanelData, panelNumber: number) => void;
 }
 
 /** Share of the window's height that the page may take, so the text under it stays in view. */
@@ -98,13 +98,27 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
     setPageIndex((current) => Math.min(current, Math.max(0, pages.length - 1)));
   }, [pages]);
 
-  // A page without an uncut image cannot be shown whole; the panel view shows it instead.
+  // A page without an uncut image cannot be shown whole; the panel view shows its first panel instead.
+  const pageUnavailable = Boolean(page) && !whole;
+  const unavailablePanel = useMemo(
+    () => (pageUnavailable ? pagePanelsAt(panels, pageIndex, direction)[0] : undefined),
+    [pageUnavailable, panels, pageIndex, direction]
+  );
+  const unavailableNumber = unavailablePanel
+    ? panels.findIndex((panel) => panel.panel_id === unavailablePanel.panel_id) + 1
+    : 0;
   const unavailableRef = useRef(onPageUnavailable);
   unavailableRef.current = onPageUnavailable;
-  const pageUnavailable = Boolean(page) && !whole;
+  const unavailablePanelRef = useRef<PanelData | undefined>(undefined);
+  unavailablePanelRef.current = unavailablePanel;
+  const unavailableNumberRef = useRef(0);
+  unavailableNumberRef.current = unavailableNumber;
+  const unavailablePanelId = unavailablePanel?.panel_id;
   useEffect(() => {
-    if (pageUnavailable) unavailableRef.current();
-  }, [pageUnavailable]);
+    if (!pageUnavailable || !unavailablePanelId) return;
+    const panel = unavailablePanelRef.current;
+    if (panel && unavailableNumberRef.current > 0) unavailableRef.current(panel, unavailableNumberRef.current);
+  }, [pageUnavailable, unavailablePanelId, unavailableNumber]);
 
   useLayoutEffect(() => {
     const element = stageRef.current;

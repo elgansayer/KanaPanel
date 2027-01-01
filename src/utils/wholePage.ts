@@ -95,6 +95,12 @@ export function wholePageAt(panels: PanelData[], index: number, direction: 'rtl'
   return page ? buildWholePage(page, direction) : null;
 }
 
+/** The panels of a page in reading order. Empty when the page is not in the chapter. */
+export function pagePanelsAt(panels: PanelData[], index: number, direction: 'rtl' | 'ltr'): PanelData[] {
+  const page = groupPanelsIntoPages(panels)[index];
+  return page ? orderPagePanels(page, direction) : [];
+}
+
 /**
  * Builds a whole page view for one page's panels: the page image, the panels in reading order and
  * one page-relative hotspot per dialogue. Returns null when the page has no page image.

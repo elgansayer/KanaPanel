@@ -2610,6 +2610,14 @@ export default function App() {
         const shown = Array.from(document.querySelectorAll<HTMLElement>('article[data-panel-id]')).findIndex(
           (el) => el.getBoundingClientRect().bottom > window.innerHeight / 3
         );
+        const current = chapterData.panels[shown];
+        if (current) {
+          setShownPanel((cur) =>
+            cur?.chapterId === chapterData.chapter_id && cur.panelId === current.panel_id
+              ? cur
+              : { chapterId: chapterData.chapter_id, panelId: current.panel_id }
+          );
+        }
         persistProgressRecord(
           slug,
           {
@@ -2617,7 +2625,7 @@ export default function App() {
             lastChapterId: currentChapterId,
             scrollY: Math.round(window.scrollY),
             readChapters: currentRead,
-            panelId: chapterData.panels[shown]?.panel_id,
+            panelId: current?.panel_id,
             panelNumber: shown + 1,
           },
           false
@@ -2949,12 +2957,7 @@ export default function App() {
     [handleSpeak, chapterData, comicLanguage]
   );
 
-  const scrollToPanelId = useCallback((panelId: string, behavior: ScrollBehavior = 'smooth') => {
-    if (chapterData) setShownPanel({ chapterId: chapterData.chapter_id, panelId });
-    if (comicViewMode === 'panel-lab') {
-      setLabJump({ panelId });
-      return;
-    }
+  const scrollStreamToPanelId = useCallback((panelId: string, behavior: ScrollBehavior = 'smooth') => {
     const escaped =
       typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
         ? CSS.escape(panelId)
@@ -2972,7 +2975,74 @@ export default function App() {
       setHighlightedDialogue((cur) => (cur?.panelId === panelId ? null : cur));
       highlightTimerRef.current = null;
     }, 2400);
-  }, [comicViewMode, chapterData]);
+  }, []);
+
+  const scrollToPanelId = useCallback((panelId: string, behavior: ScrollBehavior = 'smooth') => {
+    if (chapterData) setShownPanel({ chapterId: chapterData.chapter_id, panelId });
+    if (comicViewMode === 'panel-lab') {
+      setLabJump({ panelId });
+      return;
+    }
+    scrollStreamToPanelId(panelId, behavior);
+  }, [comicViewMode, chapterData, scrollStreamToPanelId]);
+
+  /** Keeps a panel at the top while its pictures finish loading and the page grows. */
+  const streamScrollCancelRef = useRef<(() => void) | null>(null);
+  const scrollStreamToPanelWhenReady = useCallback((panelId: string) => {
+    streamScrollCancelRef.current?.();
+    const escaped =
+      typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+        ? CSS.escape(panelId)
+        : panelId.replace(/"/g, '\\"');
+    let frames = 0;
+    let stable = 0;
+    let lastHeight = -1;
+    let raf = 0;
+    let timer = 0;
+    const stop = () => {
+      if (raf) window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+      window.removeEventListener('wheel', stop);
+      window.removeEventListener('touchstart', stop);
+      window.removeEventListener('keydown', stop);
+      streamScrollCancelRef.current = null;
+    };
+    const tick = () => {
+      const targetEl = document.querySelector<HTMLElement>(`article[data-panel-id="${escaped}"]`);
+      const height = document.documentElement.scrollHeight;
+      if (targetEl) {
+        targetEl.scrollIntoView({ behavior: 'instant', block: 'start' });
+        const margin = parseFloat(window.getComputedStyle(targetEl).scrollMarginTop) || 0;
+        const aligned = Math.abs(targetEl.getBoundingClientRect().top - margin) <= 2;
+        if (aligned && height === lastHeight) stable += 1;
+        else stable = 0;
+      } else {
+        stable = 0;
+      }
+      lastHeight = height;
+      frames += 1;
+      if (stable >= 8 || frames > 180) {
+        stop();
+        return;
+      }
+      raf = window.requestAnimationFrame(tick);
+    };
+    window.addEventListener('wheel', stop, { passive: true });
+    window.addEventListener('touchstart', stop, { passive: true });
+    window.addEventListener('keydown', stop);
+    raf = window.requestAnimationFrame(tick);
+    timer = window.setTimeout(stop, 2500);
+    streamScrollCancelRef.current = stop;
+  }, []);
+
+  /** The panel whose place the scrolling view shows now. */
+  const streamPanelIdInView = useCallback((): string | undefined => {
+    if (!chapterData) return undefined;
+    const shown = Array.from(document.querySelectorAll<HTMLElement>('article[data-panel-id]')).findIndex(
+      (el) => el.getBoundingClientRect().bottom > window.innerHeight / 3
+    );
+    return chapterData.panels[shown]?.panel_id;
+  }, [chapterData]);
 
   /** Where the whole page layout opens: the page of the panel being read, when that page has an uncut image. */
   const wholePageStart = useMemo(() => {
@@ -2985,7 +3055,15 @@ export default function App() {
     const index = pageIndexOfPanel(chapterData.panels, panelId, direction);
     return { direction, panelId, available: wholePageAt(chapterData.panels, index, direction) !== null };
   }, [chapterData, shownPanel, labJump, autoBookmark, settings.panelOrder]);
-  const leaveWholePage = useCallback(() => setComicViewMode('stream'), []);
+  /** A page without an uncut image has no whole page view, so the panel view shows its first panel. */
+  const leaveWholePage = useCallback(
+    (panel: PanelData, panelNumber: number) => {
+      handlePanelShown(panel, panelNumber);
+      setComicViewMode('stream');
+      scrollStreamToPanelWhenReady(panel.panel_id);
+    },
+    [handlePanelShown, scrollStreamToPanelWhenReady]
+  );
 
   // Automatically jump to a pending bookmark panel once the target series + chapter finishes rendering
   useEffect(() => {
@@ -3007,6 +3085,7 @@ export default function App() {
   useEffect(() => {
     return () => {
       stopSpeech();
+      streamScrollCancelRef.current?.();
       if (highlightTimerRef.current !== null) {
         window.clearTimeout(highlightTimerRef.current);
       }
@@ -5113,9 +5192,31 @@ export default function App() {
                   }
                   onViewMode={(next) => {
                     if (next === 'panel-lab') count('feature used', { feature: 'panel-lab' });
+                    let panelId =
+                      (shownPanel && shownPanel.chapterId === chapterData?.chapter_id ? shownPanel.panelId : undefined) ??
+                      labJump?.panelId ??
+                      (autoBookmark && autoBookmark.chapterId === chapterData?.chapter_id ? autoBookmark.panelId : undefined);
+                    if (comicViewMode === 'stream') {
+                      const inView = streamPanelIdInView();
+                      if (inView && chapterData) {
+                        panelId = inView;
+                        setShownPanel({ chapterId: chapterData.chapter_id, panelId: inView });
+                      }
+                    }
+                    const direction = chapterData ? chapterData.panel_order ?? settings.panelOrder : settings.panelOrder;
+                    const nextPageAvailable = chapterData && panelId
+                      ? wholePageAt(chapterData.panels, pageIndexOfPanel(chapterData.panels, panelId, direction), direction) !== null
+                      : true;
+                    const scrollStreamTo =
+                      chapterData && panelId &&
+                      ((next === 'whole-page' && !nextPageAvailable) ||
+                        (next === 'stream' && comicViewMode === 'whole-page'))
+                        ? panelId
+                        : undefined;
                     usualViewModeRef.current = next;
                     setReaderViewMode(next);
                     setComicViewMode(next);
+                    if (scrollStreamTo) scrollStreamToPanelWhenReady(scrollStreamTo);
                   }}
                   onRememberLayout={
                     activeSeriesSlug

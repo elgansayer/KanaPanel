@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import type { DialogueEntry, PanelData } from '../types/reader';
-import { pageIndexOfPanel, wholePageAt } from './wholePage';
+import { pageIndexOfPanel, pagePanelsAt, wholePageAt } from './wholePage';
 
 const line = (text: string): DialogueEntry => ({ speaker_id: 'S', spaced_kana: text, original_jp: text });
 
@@ -47,6 +47,17 @@ test('wholePageAt is null for a page without a page image or outside the chapter
   assert.equal(wholePageAt(pages(), 2, 'rtl'), null);
   assert.equal(wholePageAt(pages(), 9, 'rtl'), null);
   assert.equal(wholePageAt(pages(), -1, 'rtl'), null);
+});
+
+test('pagePanelsAt gives a page in reading order and nothing outside the chapter', () => {
+  const boxes = [
+    panel('left', { page_number: 1, panel_bbox: [0, 0, 480, 490] }),
+    panel('right', { page_number: 1, panel_bbox: [0, 510, 480, 1000] }),
+    panel('next', { page_number: 2 }),
+  ];
+  assert.deepEqual(pagePanelsAt(boxes, 0, 'rtl').map((entry) => entry.panel_id), ['right', 'left']);
+  assert.deepEqual(pagePanelsAt(boxes, 0, 'ltr').map((entry) => entry.panel_id), ['left', 'right']);
+  assert.deepEqual(pagePanelsAt(boxes, 9, 'rtl'), []);
 });
 
 test('the chapter bar offers the whole page layout', () => {
