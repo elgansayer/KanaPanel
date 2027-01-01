@@ -204,11 +204,21 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function validLanguageTags(tags) {
+      let joined = tags.join('|');
+      // Checking the segment count prevents a separator embedded in a single tag.
+      return joined.split('[|]').size() == tags.size()
+        && joined.matches('^language:([a-z]{2,3}|zh-(Hans|Hant))([|]language:([a-z]{2,3}|zh-(Hans|Hant)))*$')
+        && !tags.hasAny(['language:und', 'language:mul', 'language:zxx', 'language:mis', 'language:zh']);
+    }
+
     function validComicTags(tags) {
-      return tags is list && tags.size() <= 14 && tags.hasOnly([
+      let topics = [
         'cats', 'animals', 'cute', 'funny', 'adventure', 'fantasy', 'friendship',
         'family', 'food', 'school', 'travel', 'everyday', 'short', 'beginner'
-      ]);
+      ];
+      return tags is list && tags.size() <= 14
+        && (tags.hasOnly(topics) || validLanguageTags(tags.removeAll(topics)));
     }
 
     function validComicDetails(data) {

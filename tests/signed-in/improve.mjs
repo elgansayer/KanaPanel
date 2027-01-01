@@ -69,8 +69,11 @@ const comics = async (tab) => {
 };
 const readFreeComic = async (tab) => {
   await comics(tab);
-  await tab.getByTestId('comic-language-picker').selectOption('*');
-  await tab.getByTestId('comic-language-picker').selectOption('ja');
+  const picker = tab.getByTestId('comic-language-picker');
+  await picker.waitFor({ state: 'attached' });
+  if (!(await picker.isVisible())) await tab.getByTestId('comic-filter-toggle').click();
+  await picker.selectOption('*');
+  await picker.selectOption('ja');
   await tab.getByTestId('gallery-card-free-lost-hat-ja').getByRole('button').first().click();
   await tab.getByTestId('gallery-guide-read').click();
   await tab.getByTestId('dialogue-text').first().waitFor();
@@ -124,7 +127,7 @@ async function saysNo() {
   assert.equal(state.requests, 0, 'nothing is sent after No');
   assert.ok(!scripts.some((url) => /improveClient|posthog/.test(url)), 'the code that sends is not even loaded');
   await comics(tab);
-  await tab.getByTestId('comic-language').waitFor();
+  await tab.getByTestId('comic-language').waitFor({ state: 'attached' });
   assert.equal(await question.count(), 0, 'KanaPanel does not ask again');
   await context.close();
   step('without a yes nothing is sent, and No is as easy as Yes');
