@@ -1468,5 +1468,12 @@
  "Momo’s Day": "หนึ่งวันของโมโมะ",
  "Camping on the Mountain": "ตั้งแคมป์บนภูเขา",
  "Momo at the Café": "โมโมะไปคาเฟ่",
- "Reduce motion": "ลดการเคลื่อนไหว"
+ "Reduce motion": "ลดการเคลื่อนไหว",
+ "Display size": "ขนาดองค์ประกอบบนหน้าจอ",
+ "What language do you want to learn?": "คุณอยากเรียนภาษาอะไร",
+ "Accent colour": "สีเน้น",
+ "Menu text size": "ขนาดข้อความในเมนู",
+ "Set up KanaPanel": "ตั้งค่า KanaPanel",
+ "Standard": "มาตรฐาน",
+ "Large": "ใหญ่"
 }

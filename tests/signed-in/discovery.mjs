@@ -40,6 +40,37 @@ async function verify(language, dir) {
   await tab.goto(site + '/app');
   await tab.getByTestId('gate-sign-in').click();
   await tab.getByTestId('account-btn').waitFor();
+
+  const setup = tab.getByTestId('setup-wizard');
+  await setup.waitFor();
+  assert.equal(await tab.locator('html').getAttribute('data-density'), 'compact');
+  await setup.getByTestId('study-language').selectOption(language);
+  await setup.getByRole('button', { name: messages.Next, exact: true }).click();
+  const density = setup.getByTestId('app-density');
+  const compactHeight = (await density.boundingBox()).height;
+  assert.ok(compactHeight >= 48, 'compact controls keep a 48px touch target');
+  await density.selectOption('large');
+  assert.ok((await density.boundingBox()).height > compactHeight, 'large controls take up more space');
+  await setup.getByTestId('app-text-scale').selectOption('200');
+  assert.equal(await tab.locator('html').evaluate(root => getComputedStyle(root).fontSize), '32px');
+  await setup.getByTestId('setup-theme').selectOption('light-hc');
+  await setup.getByTestId('app-accent').selectOption('blue');
+  assert.equal(await tab.locator('html').getAttribute('data-theme'), 'light-hc');
+  assert.equal(await tab.locator('html').getAttribute('data-accent'), 'blue');
+  assert.ok(await setup.evaluate(form => form.scrollWidth <= form.offsetWidth), 'setup fits at 200% text');
+  await setup.getByTestId('app-text-scale').selectOption('100');
+  await setup.getByRole('button', { name: messages.Done, exact: true }).click();
+  await setup.waitFor({ state: 'detached' });
+  await tab.reload();
+  await tab.waitForFunction(() => document.documentElement.dataset.accent === 'blue');
+  assert.equal(await setup.count(), 0, 'finished setup does not reopen on reload');
+  await tab.getByRole('button', { name: messages.Options, exact: true }).click();
+  await tab.getByTestId('options-display').click();
+  await tab.getByTestId('app-density').selectOption('compact');
+  await tab.keyboard.press('Escape');
+  await tab.keyboard.press('Escape');
+  console.log('ok - ' + language + ' setup, live preview, persistence and display options');
+
   await openLibrary(tab);
   assert.equal(await tab.locator('html').getAttribute('dir'), dir);
 

@@ -37,7 +37,7 @@ export function SetupWizard({ appearance, theme, language, languages, onPreview,
   return (
     <section aria-labelledby={headingId} data-testid="setup-wizard"
       className="mx-auto w-full max-w-xl rounded-2xl border border-[var(--reader-border)] bg-[var(--reader-surface)] p-[var(--ui-card-padding)] space-y-4">
-      <h2 ref={heading} id={headingId} tabIndex={-1} className="text-xl font-bold">{step === 'language' ? t('Set up KanaPanel') : t('Display size')}</h2>
+      <h2 ref={heading} id={headingId} tabIndex={-1} className="text-xl font-bold">{step === 'language' ? t('Set up KanaPanel') : t('Options')}</h2>
       {step === 'language' ? (
         <StudyLanguageControl languages={languages} language={studyLanguage} onChange={setStudyLanguage} />
       ) : (
@@ -50,7 +50,7 @@ export function SetupWizard({ appearance, theme, language, languages, onPreview,
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        {step === 'display' && <Button type="button" onPress={() => setStep('language')}>{t('Back')}</Button>}
+        {step === 'display' && <Button type="button" onPress={() => setStep('language')}>{t('Previous page')}</Button>}
         {step === 'language'
           ? <Button variant="primary" type="button" onPress={() => setStep('display')}>{t('Next')}</Button>
           : <Button variant="primary" type="button" onPress={() => onFinish(preview, studyLanguage)}>{t('Done')}</Button>}

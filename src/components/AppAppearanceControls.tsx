@@ -19,7 +19,7 @@ export function StudyLanguageControl({ languages, language, onChange }: {
   return (
     <Select label={t('What language do you want to learn?')} value={language} onChange={event => onChange(event.currentTarget.value)}
       data-testid="study-language">
-      <option value="">{t('No preference')}</option>
+      <option value="">{t('Default')}</option>
       {options.map(option)}
       <optgroup label={t('More languages')}>{more.map(option)}</optgroup>
     </Select>
@@ -59,7 +59,7 @@ export function DisplaySizeControls({ appearance, onChange }: {
         data-testid="app-text-scale">
         {MENU_TEXT_SIZES.map(size => <option key={size} value={size}>{percent.format(size / 100)}</option>)}
       </Select>
-      <Select label={t('Interface size')} value={appearance.density}
+      <Select label={t('Display size')} value={appearance.density}
         onChange={event => onChange({ ...appearance, density: event.currentTarget.value as AppAppearance['density'] })}
         data-testid="app-density">
         {DENSITY_OPTIONS.map(({ id, label }) => <option key={id} value={id}>{t(label)}</option>)}
