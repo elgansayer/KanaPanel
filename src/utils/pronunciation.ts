@@ -51,10 +51,12 @@ export interface PronunciationGuideData {
   source?: { name: string; href: string; license: string; licenseUrl: string };
 }
 
-const GUIDE_LANGUAGES = new Set(['ja', 'zh', 'yue', 'th', 'vi', 'en', 'es', 'ru', 'ar', 'ko']);
+const PITCH_AND_TONE_LANGUAGES = new Set(['ja', 'zh', 'yue', 'th', 'vi']);
+const GUIDE_LANGUAGES = new Set([...PITCH_AND_TONE_LANGUAGES, 'en', 'es', 'ru', 'ar', 'ko']);
 const guideLanguage = (lang: string) => cleanLanguage(lang)?.split('-')[0];
 
 export const hasPronunciationGuide = (lang: string): boolean => GUIDE_LANGUAGES.has(guideLanguage(lang) ?? '');
+export const hasPitchOrToneGuide = (lang: string): boolean => PITCH_AND_TONE_LANGUAGES.has(guideLanguage(lang) ?? '');
 
 export function loadPronunciation(lang: string): Promise<void> {
   if (guideLanguage(lang) === 'ja') return loadJapanesePronunciation();

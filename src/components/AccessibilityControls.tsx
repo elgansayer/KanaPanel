@@ -37,9 +37,9 @@ import {
   MIN_TRANSLATION_SCALE,
   THEME_OPTIONS,
 } from '../utils/readerState';
-import { ENGLISH, inLatinLetters, JAPANESE, lettersJoin, MENU_LANGUAGES, readerLanguages } from '../utils/languages';
+import { ENGLISH, inLatinLetters, JAPANESE, lettersJoin, MENU_LANGUAGES, readerLanguages, UNKNOWN_LANGUAGE } from '../utils/languages';
 import { letterChoices, lettersShown, withLetters } from '../utils/letters';
-import { hasPronunciationGuide } from '../utils/pronunciation';
+import { hasPitchOrToneGuide, hasPronunciationGuide } from '../utils/pronunciation';
 import { isWordColour, WORD_COLOURS, WORD_TYPES, WORD_TYPE_IDS, wordTypeColour } from '../utils/wordTypes';
 import { languageLabel, menuLanguageName } from '../i18n/languageNames';
 import { STORE_BUILD } from '../native/storeBuild';
@@ -199,6 +199,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
   const lettersName = (id: string) => t(letters.find((choice) => choice.id === id)?.label ?? '');
   const languagesInComic = [comicLanguage, ...(chapterLanguages ?? [])];
   const canShowGuide = languagesInComic.some(hasPronunciationGuide);
+  const canAdjustPitchLine = languagesInComic.some((language) => language === UNKNOWN_LANGUAGE || hasPitchOrToneGuide(language));
   const canShowAlternateLetters = languagesInComic.some((language) => letterChoices(language).length > 0);
   const mixedLanguages = new Set(languagesInComic).size > 1;
   const romanizationLabel = mixedLanguages ? t('Romanization') : lettersName('latin');
@@ -310,7 +311,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
             onChange={(size) => update('pronunciationSize', Math.max(13, Math.min(64, size)))}
           />
 
-          {canShowGuide && (
+          {canAdjustPitchLine && (
             <SliderControl
               valueTestId="pronunciation-stroke-value"
               label={t('Pitch line thickness')}

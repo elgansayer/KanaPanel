@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { hasPronunciationGuide, pronunciationGuide, type PronunciationInput } from './pronunciation';
+import { hasPitchOrToneGuide, hasPronunciationGuide, pronunciationGuide, type PronunciationInput } from './pronunciation';
 import { englishStress, japaneseMora, japanesePitch, parseEnglishLexicon, parseJapaneseLexicon } from './pronunciationLexicon';
 
 const units = (input: PronunciationInput) => pronunciationGuide(input)?.patterns[0].units;
@@ -93,4 +93,15 @@ test('never concatenates lexical tones into sentence intonation', () => {
   assert.equal(hasPronunciationGuide('zh-Hant'), true);
   assert.equal(hasPronunciationGuide('el'), false);
   assert.equal(pronunciationGuide({ lang: 'zh', text: '你好', romanization: 'nǐhǎo', scope: 'sentence' }), undefined);
+});
+
+test('pitch and tone controls belong to the guide languages that draw a contour', () => {
+  for (const language of ['ja-JP', 'zh-Hant', 'yue', 'th', 'vi']) {
+    assert.ok(hasPitchOrToneGuide(language));
+    assert.ok(hasPronunciationGuide(language));
+  }
+  for (const language of ['en', 'es', 'ru', 'ar', 'ko']) {
+    assert.equal(hasPitchOrToneGuide(language), false);
+    assert.ok(hasPronunciationGuide(language));
+  }
 });
