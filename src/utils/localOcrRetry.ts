@@ -10,6 +10,26 @@ export function uncertainLocalBoxes(page: LocalOcrPage): LocalOcrBox[] {
   ).slice(0, MAX_REGIONS_PER_PAGE);
 }
 
+/** Keeps confident local lines and adds AI lines that do not duplicate their text or geometry. */
+export function mergeAiFallbackPage(local: LocalOcrPage, aiBoxes: LocalOcrBox[]): LocalOcrPage {
+  const kept = local.boxes.filter((box) => (box.confidence ?? 0) >= LOW_CONFIDENCE);
+  const merged = [...kept];
+  for (const aiBox of aiBoxes) {
+    const duplicate = kept.some((localBox) => {
+      if (localBox.text.trim().toLocaleLowerCase() === aiBox.text.trim().toLocaleLowerCase()) return true;
+      const left = Math.max(aiBox.x, localBox.x);
+      const top = Math.max(aiBox.y, localBox.y);
+      const right = Math.min(aiBox.x + aiBox.width, localBox.x + localBox.width);
+      const bottom = Math.min(aiBox.y + aiBox.height, localBox.y + localBox.height);
+      const intersection = Math.max(0, right - left) * Math.max(0, bottom - top);
+      const smallerArea = Math.min(aiBox.width * aiBox.height, localBox.width * localBox.height);
+      return smallerArea > 0 && intersection / smallerArea > 0.3;
+    });
+    if (!duplicate) merged.push(aiBox);
+  }
+  return { text: merged.map((box) => box.text).join('\n'), boxes: merged };
+}
+
 /** Re-reads only low-confidence local OCR crops at 2x resolution. It never calls a cloud service. */
 export async function retryBrowserLocalRegions(
   files: File[],

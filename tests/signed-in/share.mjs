@@ -56,6 +56,19 @@ const comics = async (tab) => {
 const shareBox = (tab) => tab.getByRole('checkbox', { name: /^Share with other readers/ });
 async function upload(tab, file, share) {
   await tab.getByTestId('open-upload-pipeline-btn').click();
+  const smart = tab.getByTestId('upload-tab-local-ocr');
+  await smart.waitFor();
+  assert.equal(await tab.getByTestId('upload-tab-cloud-pdf').getAttribute('aria-selected'), 'true', 'existing AI upload remains the initial choice');
+  const rawPage = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#ddd' } }).png().toBuffer();
+  await tab.getByLabel('Choose comic files').setInputFiles({ name: 'local-page.png', mimeType: 'image/png', buffer: rawPage });
+  await tab.waitForFunction(() => document.querySelector('[data-testid="upload-tab-local-ocr"]')?.getAttribute('aria-selected') === 'true');
+  assert.equal(await tab.getByTestId('smart-fallback-empty-pages').isChecked(), false, 'paid fallback is opt-in');
+  assert.equal(await tab.getByTestId('smart-fallback-uncertain-pages').isChecked(), false, 'uncertain-page fallback is opt-in');
+  await tab.getByTestId('upload-tab-offline').click();
+  assert.equal(await tab.getByTestId('local-ocr-notice').getByText('Offline mode never sends page images to AI. Browser language data must be available on this device.').count(), 1);
+  assert.equal(await tab.getByTestId('smart-fallback-empty-pages').count(), 0, 'offline mode has no cloud fallback control');
+  assert.equal(await tab.getByTestId('local-account-save-consent').count(), 0, 'offline export has no account upload consent');
+  await smart.click();
   await tab.getByLabel('Choose comic files').setInputFiles(file);
   assert.equal(await shareBox(tab).isChecked(), false, 'sharing is the choice of the reader each time');
   if (share) await shareBox(tab).check();

@@ -102,6 +102,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const autoTitleRef = useRef(true);
   const autoAuthorRef = useRef(true);
+  const methodChosenRef = useRef(false);
   const [link, setLink] = useState('');
   const [downloading, setDownloading] = useState(false);
   const [method, setMethod] = useState<Method>(relink ? 'plain' : initialMethod);
@@ -323,6 +324,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     setPdfNote(readingMethod === 'plain' && pdfs.length > 0);
     if (pdfs.length > 0) setMethod('ai');
     else if (reading === 'processed') setMethod('plain');
+    else if (method === 'plain' && !methodChosenRef.current) setMethod('local-ocr');
     const selected = pdfs.length > 0 ? pdfs : sortPages(images);
     const replacingPdf = files.some((file) => /\.pdf$/i.test(file.name));
     if (pdfs.length === 0 && replacingPdf) setMethod('plain');
@@ -639,13 +641,13 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
               },
               {
                 id: 'ai',
-                label: t('Read with AI'),
+                label: t('Enhanced AI'),
                 detail: t('Finds the words and translates them into this language: {language}. The pages go to KanaPanel and Google Gemini.', { language: menuLanguageName(readerLanguage) }),
               },
               {
                 id: 'local-ocr',
-                label: t('Read locally'),
-                detail: t('Reads the text on this device. No conversion credits are used, and pages are not uploaded.'),
+                label: t('Offline'),
+                detail: t('Reads text on this device. Page images are not sent to AI and no conversion credits are used.'),
               },
               {
                 id: 'mokuro',
@@ -672,6 +674,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
                 name="method"
                 checked={method === option.id}
                 onChange={() => {
+                  methodChosenRef.current = true;
                   setMethod(option.id);
                   setFiles([]);
                   setProcessed(null);

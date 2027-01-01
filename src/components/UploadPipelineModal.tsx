@@ -36,8 +36,9 @@ import { msg, t } from '../i18n/messages';
 import { downloadComic } from '../native/downloadComic';
 import { createBrowserOcrWorker, recognizeBrowserPages, type LocalOcrPage } from '../utils/browserLocalOcr';
 import { recognizeNativeLocalPage, supportsNativeLocalOcr } from '../native/localOcr';
-import { retryBrowserLocalRegions } from '../utils/localOcrRetry';
+import { mergeAiFallbackPage, retryBrowserLocalRegions, uncertainLocalBoxes } from '../utils/localOcrRetry';
 import { buildLocalOcrChapter } from '../utils/localOcrChapter';
+import { buildLocalOcrExport } from '../utils/localOcrExport';
 
 export interface UploadedPipelineResult {
   series: SeriesEntry;
@@ -47,7 +48,9 @@ export interface UploadedPipelineResult {
   shareToCommunity: boolean;
 }
 
-export type UploadMode = 'cloud-pdf' | 'local-ocr' | 'python-folder';
+export type UploadMode = 'cloud-pdf' | 'local-ocr' | 'offline' | 'python-folder';
+
+const isLocalOcrMode = (mode: UploadMode) => mode === 'local-ocr' || mode === 'offline';
 
 const DEFAULT_CREDIT_PACKS: CreditPackInfo[] = [
   { id: 'pack_2', credits: 2, label: msg('+2 Comics'), priceCents: 199, priceDisplay: '$1.99' },
@@ -85,6 +88,16 @@ function filesForProcessedComic(comic: ProcessedComic): Array<{ file: File; path
   return files;
 }
 
+const LocalOcrPageImage: React.FC<{ file: File; pageNumber: number }> = ({ file, pageNumber }) => {
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    const objectUrl = URL.createObjectURL(file);
+    setSrc(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [file]);
+  return <img src={src} alt={t('Page image {pageNumber}', { pageNumber })} className="max-h-80 w-full object-contain rounded-lg" />;
+};
+
 export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   initialMode = 'cloud-pdf',
   isSignedIn,
@@ -101,10 +114,12 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   const autoFieldsRef = useRef({ title: true, slug: true, author: true, url: true });
 
   const [mode, setMode] = useState<UploadMode>(initialMode);
+  const modeChosenRef = useRef(false);
   const [ocrLanguage, setOcrLanguage] = useState('');
   const [ocrDirection, setOcrDirection] = useState<'horizontal' | 'vertical' | 'rtl'>('horizontal');
   const [localUploadConsent, setLocalUploadConsent] = useState(false);
   const [allowCloudFallback, setAllowCloudFallback] = useState(false);
+  const [allowUncertainAiFallback, setAllowUncertainAiFallback] = useState(false);
   const [englishTitle, setEnglishTitle] = useState('');
   const [japaneseTitle, setJapaneseTitle] = useState('');
   const [seriesSlug, setSeriesSlug] = useState('');
@@ -125,6 +140,8 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [ocrPreview, setOcrPreview] = useState<LocalOcrPage[]>([]);
+  const [ocrPreviewFiles, setOcrPreviewFiles] = useState<File[]>([]);
+  const [ocrPreviewIndex, setOcrPreviewIndex] = useState(0);
   const ocrControllerRef = useRef<AbortController | null>(null);
 
   const applyArchiveMetadata = (comic: ProcessedComic, fallbackTitle: string) => {
@@ -187,7 +204,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     }
   }, [isSignedIn, fetchQuota]);
 
-  const activeFiles = mode === 'cloud-pdf' || mode === 'local-ocr' ? cloudFiles : pythonFiles;
+  const activeFiles = mode === 'cloud-pdf' || isLocalOcrMode(mode) ? cloudFiles : pythonFiles;
   const cloudCreditsExhausted =
     (mode === 'cloud-pdf' || (mode === 'local-ocr' && allowCloudFallback)) &&
     isSignedIn &&
@@ -239,7 +256,10 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     setStatusMessage(null);
     setLocalUploadConsent(false);
     setAllowCloudFallback(false);
+    setAllowUncertainAiFallback(false);
     setOcrPreview([]);
+    setOcrPreviewFiles([]);
+    setOcrPreviewIndex(0);
     if (!fileList || fileList.length === 0) return;
     setCloudFiles([]);
     const picked = Array.from(fileList).filter((f) =>
@@ -262,9 +282,14 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
 
   const handleAutoFilesSelected = async (fileList: FileList | File[] | null) => {
     if (!fileList?.length) return;
+    setLocalUploadConsent(false);
+    setAllowCloudFallback(false);
+    setAllowUncertainAiFallback(false);
+    setOcrPreview([]);
+    setOcrPreviewFiles([]);
     const picked = Array.from(fileList);
     setSelectedPageFiles([]);
-    setUseAiForPageImages(false);
+    setUseAiForPageImages(modeChosenRef.current && mode === 'cloud-pdf');
     const archives = picked.filter((file) => /\.(epub|zip|cbz)$/i.test(file.name));
     const mokuroFiles = picked.filter((file) => /\.mokuro$/i.test(file.name));
     const pdfs = picked.filter((file) => /\.pdf$/i.test(file.name));
@@ -315,8 +340,8 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         })));
         const suggestedTitle = suggestComicMetadata(pages[0].name).title;
         const comic = readImageZipComic(entries, suggestedTitle);
-        setMode('python-folder');
-        setCloudFiles([]);
+        if (!modeChosenRef.current) setMode('local-ocr');
+        setCloudFiles(pages);
         setPythonFiles(filesForProcessedComic(comic));
         applyArchiveMetadata(comic, suggestedTitle);
         const suggestion = suggestComicMetadata(pages[0].name);
@@ -461,7 +486,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     const finalSlug = comicSlug(seriesSlug.trim() || cleanEnglish);
     if (activeFiles.length === 0) {
       setError(
-        mode === 'cloud-pdf' || mode === 'local-ocr'
+        mode === 'cloud-pdf' || isLocalOcrMode(mode)
           ? t('Choose a PDF or page images.')
           : t('Please select your processed folder or chapter data.json + WebP panel files.')
       );
@@ -472,7 +497,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     if (ownSlugs.includes(finalSlug) && agreedRef.current !== joining) {
       agreedRef.current = joining;
       setError(
-        mode === 'cloud-pdf' || mode === 'local-ocr'
+        mode === 'cloud-pdf' || isLocalOcrMode(mode)
           ? t('You already have this comic. This adds chapter {chapterNumber} to it. If it has a chapter {chapterNumber}, that one is replaced. Press the button again to go on, or change the chapter number.', { chapterNumber })
           : t('You already have this comic. This adds the chapters to it, and replaces chapters that have the same number. Press the button again to go on.')
       );
@@ -487,7 +512,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     setStatusMessage(
       mode === 'cloud-pdf'
         ? t('Uploading, and reading the pages with AI. This can take a minute. Files: {count}', { count: activeFiles.length })
-        : mode === 'local-ocr'
+        : isLocalOcrMode(mode)
           ? t('Reading pages on this device. The page images stay here during recognition. Files: {count}', { count: activeFiles.length })
           : t('Uploading. Files: {count}', { count: activeFiles.length })
     );
@@ -505,9 +530,9 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
 
       let useCloudOcr = mode === 'cloud-pdf';
       let usedSelectedAiFallback = false;
-      if (mode === 'local-ocr') {
+      if (isLocalOcrMode(mode)) {
         if (!ocrLanguage) throw new Error(t('Choose the language printed on the pages.'));
-        if (!localUploadConsent) throw new Error(t('Confirm that you want to upload these pages and recognized text to your account.'));
+        if (mode !== 'offline' && !localUploadConsent) throw new Error(t('Confirm that you want to upload these pages and recognized text to your account.'));
         const pages = cloudFiles.filter((file) => /\.(png|jpe?g|webp)$/i.test(file.name));
         if (pages.length !== cloudFiles.length || pages.length === 0) {
           throw new Error(t('Local OCR works with PNG, JPG or WebP page images. Choose page images or use AI conversion for a PDF.'));
@@ -516,6 +541,8 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         const controller = new AbortController();
         ocrControllerRef.current = controller;
         setOcrPreview([]);
+        setOcrPreviewFiles(pages);
+        setOcrPreviewIndex(0);
         const useNativeOcr = supportsNativeLocalOcr(ocrLanguage);
         const browserWorker = useNativeOcr ? undefined : await createBrowserOcrWorker(ocrLanguage);
         try {
@@ -541,14 +568,18 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         } finally {
           await browserWorker?.terminate();
         }
-        const missingIndexes = recognized.flatMap((page, index) => page.boxes.length === 0 ? [index] : []);
-        if (allowCloudFallback && missingIndexes.length > 0) {
+        const fallbackIndexes = recognized.flatMap((page, index) => {
+          const noText = page.boxes.length === 0 && allowCloudFallback;
+          const uncertain = allowUncertainAiFallback && uncertainLocalBoxes(page).length > 0;
+          return noText || uncertain ? [index] : [];
+        });
+        if (mode === 'local-ocr' && fallbackIndexes.length > 0) {
           usedSelectedAiFallback = true;
-          setStatusMessage(t('Local OCR found pages with no recognized text. Sending only those pages to AI as you allowed. This uses one conversion.'));
+          setStatusMessage(t('Sending only pages with missing or unclear text to AI, as you allowed. Clear local text stays in the comic. This uses one conversion.'));
           const fallbackForm = new FormData();
           fallbackForm.append('language', readerLanguage);
-          fallbackForm.append('pageNumbers', JSON.stringify(missingIndexes.map((index) => index + 1)));
-          missingIndexes.forEach((index) => fallbackForm.append('files', pages[index], pages[index].name));
+          fallbackForm.append('pageNumbers', JSON.stringify(fallbackIndexes.map((index) => index + 1)));
+          fallbackIndexes.forEach((index) => fallbackForm.append('files', pages[index], pages[index].name));
           const fallbackResponse = await runConversion('/api/upload/cloud-ocr/selected-pages', { body: fallbackForm, signal: controller.signal }, setProgress);
           if (controller.signal.aborted) throw new DOMException('OCR cancelled.', 'AbortError');
           const fallbackPayload = await fallbackResponse.json();
@@ -557,13 +588,15 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
           const fallbackPages = Array.isArray(fallbackPayload.pages) ? fallbackPayload.pages as Array<{ pageNumber: number; dialogues?: Array<{ original_jp?: string; bbox?: [number, number, number, number] }> }> : [];
           for (const fallbackPage of fallbackPages) {
             const index = Number(fallbackPage.pageNumber) - 1;
-            if (!Number.isInteger(index) || index < 0 || index >= recognized.length || !missingIndexes.includes(index)) continue;
+            if (!Number.isInteger(index) || index < 0 || index >= recognized.length || !fallbackIndexes.includes(index)) continue;
             const boxes = (fallbackPage.dialogues ?? []).flatMap((line) => {
               if (typeof line.original_jp !== 'string' || !line.original_jp.trim()) return [];
               const [y0, x0, y1, x1] = line.bbox ?? [0, 0, 0, 0];
               return [{ text: line.original_jp, x: x0 / 1000, y: y0 / 1000, width: Math.max(0, x1 - x0) / 1000, height: Math.max(0, y1 - y0) / 1000 }];
             });
-            if (boxes.length > 0) recognized[index] = { text: boxes.map((box) => box.text).join('\n'), boxes };
+            if (boxes.length > 0) {
+              recognized[index] = mergeAiFallbackPage(recognized[index], boxes);
+            }
           }
           setOcrPreview([...recognized]);
         }
@@ -575,6 +608,24 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
           title: chapterTitle.trim() || `Chapter ${safeChapterNumber}`,
         });
         const chapterId = chapter.chapter_id;
+        if (mode === 'offline') {
+          const archive = await buildLocalOcrExport({
+            slug: finalSlug,
+            title: cleanEnglish,
+            seriesTitle: japaneseTitle.trim() || cleanEnglish,
+            author: cleanAuthor,
+            sourceUrl: cleanSourceUrl,
+          }, chapter, imagePaths, pages);
+          if (controller.signal.aborted) throw new DOMException('OCR cancelled.', 'AbortError');
+          const objectUrl = URL.createObjectURL(new Blob([archive], { type: 'application/zip' }));
+          const download = document.createElement('a');
+          download.href = objectUrl;
+          download.download = `${finalSlug}.kanapanel.zip`;
+          download.click();
+          window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+          setStatusMessage(t('Offline comic exported as a processed ZIP. Nothing was uploaded.'));
+          return;
+        }
         formData.append('relativePaths', JSON.stringify([`${chapterId}/data.json`, ...imagePaths]));
         formData.append('files', new File([JSON.stringify(chapter)], 'data.json', { type: 'application/json' }), 'data.json');
         pages.forEach((file, index) => formData.append('files', file, imagePaths[index].split('/').pop() || 'page.jpg'));
@@ -594,7 +645,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       }
 
       const endpoint = useCloudOcr ? '/api/upload/cloud-ocr' : '/api/upload/processed';
-      const localSignal = mode === 'local-ocr' ? ocrControllerRef.current?.signal : undefined;
+      const localSignal = isLocalOcrMode(mode) ? ocrControllerRef.current?.signal : undefined;
       if (localSignal?.aborted) throw new DOMException('OCR cancelled.', 'AbortError');
       const res =
         useCloudOcr
@@ -634,7 +685,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         attributionParts.push(
           useCloudOcr
             ? 'Converted from user-supplied PDF/page scans via Cloud AI OCR'
-            : mode === 'local-ocr'
+              : isLocalOcrMode(mode)
               ? 'Converted with local OCR on the reader’s device'
               : 'Uploaded from local Python spaced-kana pipeline'
         );
@@ -689,6 +740,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       setShareToCommunity(false);
       setLocalUploadConsent(false);
       setAllowCloudFallback(false);
+      setAllowUncertainAiFallback(false);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : t('Upload failed.'));
@@ -722,7 +774,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
           }}
         >
           <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-            {t('Choose a PDF, page images, EPUB, ZIP, CBZ, or Mokuro files. Page images and comic archives use no AI; PDFs use AI when you submit.')}
+            {t('Choose a PDF, page images, EPUB, ZIP, CBZ, or Mokuro files. Page images use Smart local recognition by default. You choose whether unclear pages go to AI. PDFs use Enhanced AI when submitted.')}
           </p>
           <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
             {t('Mokuro files reuse their OCR text and positions. Add the .mokuro file with matching page images, or include it with the images in a ZIP or CBZ.')}
@@ -795,16 +847,25 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 checked={useAiForPageImages}
                 onChange={(event) => {
                   const enabled = event.target.checked;
+                  modeChosenRef.current = true;
                   setUseAiForPageImages(enabled);
-                  setMode(enabled ? 'cloud-pdf' : 'python-folder');
-                  if (enabled) handleCloudFilesSelected(selectedPageFiles);
-                  else setCloudFiles([]);
+                  setMode(enabled ? 'cloud-pdf' : 'local-ocr');
+                  if (enabled) {
+                    setAllowCloudFallback(false);
+                    setAllowUncertainAiFallback(false);
+                    handleCloudFilesSelected(selectedPageFiles);
+                  }
+                  else {
+                    setCloudFiles(selectedPageFiles);
+                    setAllowCloudFallback(false);
+                    setAllowUncertainAiFallback(false);
+                  }
                 }}
                 className="mt-1 w-5 h-5 shrink-0"
               />
               <span>
-                <span className="block text-sm font-bold">{t('Read text in these images with AI')}</span>
-                <span className="block text-sm" style={{ color: 'var(--reader-text-muted)' }}>{t('Uses an AI conversion.')}</span>
+                <span className="block text-sm font-bold">{t('Use Enhanced AI instead of Smart')}</span>
+                <span className="block text-sm" style={{ color: 'var(--reader-text-muted)' }}>{t('Sends the page images for AI reading and uses one conversion.')}</span>
               </span>
             </label>
           )}
@@ -822,7 +883,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
             aria-selected={mode === 'local-ocr'}
             data-testid="upload-tab-local-ocr"
             disabled={uploading}
-            onClick={() => { setMode('local-ocr'); setError(null); }}
+            onClick={() => { modeChosenRef.current = true; setMode('local-ocr'); setError(null); }}
             className="flex-1 min-h-[48px] px-2 text-sm font-bold border-b-2 inline-flex items-center justify-center gap-1.5 en:whitespace-nowrap"
             style={{
               borderBottomColor: mode === 'local-ocr' ? 'var(--reader-accent)' : 'transparent',
@@ -830,7 +891,23 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
             }}
           >
             <Images className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>{t('Local OCR')}</span>
+            <span>{t('Smart')}</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'offline'}
+            data-testid="upload-tab-offline"
+            disabled={uploading}
+            onClick={() => { modeChosenRef.current = true; setMode('offline'); setLocalUploadConsent(false); setAllowCloudFallback(false); setAllowUncertainAiFallback(false); setError(null); }}
+            className="flex-1 min-h-[48px] px-2 text-sm font-bold border-b-2 inline-flex items-center justify-center gap-1.5 en:whitespace-nowrap"
+            style={{
+              borderBottomColor: mode === 'offline' ? 'var(--reader-accent)' : 'transparent',
+              color: mode === 'offline' ? 'var(--reader-text)' : 'var(--reader-text-muted)',
+            }}
+          >
+            <span>{t('Offline')}</span>
           </button>
 
           <button
@@ -840,6 +917,10 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
             data-testid="upload-tab-cloud-pdf"
             disabled={uploading}
             onClick={() => {
+              modeChosenRef.current = true;
+              setLocalUploadConsent(false);
+              setAllowCloudFallback(false);
+              setAllowUncertainAiFallback(false);
               setMode('cloud-pdf');
               setError(null);
             }}
@@ -850,7 +931,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
             }}
           >
             <CloudUpload className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>{t('PDF or images')}</span>
+            <span>{t('Enhanced AI')}</span>
           </button>
 
           <button
@@ -860,6 +941,10 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
             data-testid="upload-tab-python-folder"
             disabled={uploading}
             onClick={() => {
+              modeChosenRef.current = true;
+              setLocalUploadConsent(false);
+              setAllowCloudFallback(false);
+              setAllowUncertainAiFallback(false);
               setMode('python-folder');
               setError(null);
             }}
@@ -876,9 +961,9 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* What an AI conversion costs, and the ways to pay for it */}
-          {mode === 'local-ocr' ? (
+          {isLocalOcrMode(mode) ? (
             <section className="rounded-2xl border p-4 space-y-3" data-testid="local-ocr-notice" style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}>
-              <h3 className="font-bold">{t('Recognize page images on this device')}</h3>
+              <h3 className="font-bold">{mode === 'offline' ? t('Recognize page images offline') : t('Smart: recognize page images on this device first')}</h3>
               <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>{t('Recognition runs in your browser and does not use AI credits. The OCR language data downloads the first time you use it. Saving the comic uploads its pages and recognized text to your KanaPanel account.')}</p>
               <label className="block space-y-1.5">
                 <span className="block text-sm font-bold">{t('Text language')}</span>
@@ -892,17 +977,32 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                   <option value="horizontal">{t('Horizontal')}</option><option value="vertical">{t('Vertical, right to left')}</option><option value="rtl">{t('Horizontal, right to left')}</option>
                 </select>
               </label>
-              <label className="flex items-start gap-3 text-sm leading-relaxed">
-                <input type="checkbox" checked={localUploadConsent} onChange={(event) => setLocalUploadConsent(event.target.checked)} disabled={uploading} className="mt-1 size-5 shrink-0" />
+              {mode !== 'offline' && <label className="flex items-start gap-3 text-sm leading-relaxed">
+                <input type="checkbox" data-testid="local-account-save-consent" checked={localUploadConsent} onChange={(event) => setLocalUploadConsent(event.target.checked)} disabled={uploading} className="mt-1 size-5 shrink-0" />
                 <span>{t('I want to save this comic to my KanaPanel account. Its page images and recognized text will be uploaded.')}</span>
-              </label>
-              <label className="flex items-start gap-3 text-sm leading-relaxed">
-                <input type="checkbox" checked={allowCloudFallback} onChange={(event) => setAllowCloudFallback(event.target.checked)} disabled={uploading} className="mt-1 size-5 shrink-0" />
-                <span>{t('If a page has no recognized text, send only those pages to Google Gemini. This uses one conversion.')}</span>
-              </label>
-              {ocrPreview.length > 0 && <div aria-live="polite" aria-label={t('Recognized pages')} className="max-h-64 overflow-auto rounded-xl border p-3 space-y-3" style={{ borderColor: 'var(--reader-border)' }}>
-                {ocrPreview.map((page, index) => <article key={index} className="space-y-1"><h4 className="text-sm font-bold">{t('Page {pageNumber}', { pageNumber: index + 1 })}</h4><p className="text-sm whitespace-pre-wrap">{page.text || t('No text was recognized on this page.')}</p></article>)}
-              </div>}
+              </label>}
+              {mode === 'local-ocr' && <>
+                <label className="flex items-start gap-3 text-sm leading-relaxed">
+                  <input type="checkbox" data-testid="smart-fallback-empty-pages" checked={allowCloudFallback} onChange={(event) => setAllowCloudFallback(event.target.checked)} disabled={uploading} className="mt-1 size-5 shrink-0" />
+                  <span>{t('If a page has no recognized text, send only those pages to Google Gemini. This uses one conversion.')}</span>
+                </label>
+                <label className="flex items-start gap-3 text-sm leading-relaxed">
+                  <input type="checkbox" data-testid="smart-fallback-uncertain-pages" checked={allowUncertainAiFallback} onChange={(event) => setAllowUncertainAiFallback(event.target.checked)} disabled={uploading} className="mt-1 size-5 shrink-0" />
+                  <span>{t('For pages with unclear text, you may also send those page images to Google Gemini. Clear local text stays in the comic. This uses one conversion.')}</span>
+                </label>
+              </>}
+              {mode === 'offline' && <p className="text-sm leading-relaxed">{t('Offline mode never sends page images to AI. Browser language data must be available on this device.')}</p>}
+              {ocrPreviewFiles.length > 0 && <section aria-label={t('Local page preview')} className="rounded-xl border p-3 space-y-3" style={{ borderColor: 'var(--reader-border)' }}>
+                <div className="flex items-center justify-between gap-2">
+                  <button type="button" className="button min-h-[44px]" aria-label={t('Previous page')} disabled={ocrPreviewIndex <= 0} onClick={() => setOcrPreviewIndex((index) => Math.max(0, index - 1))}>{t('Previous page')}</button>
+                  <p className="text-sm font-bold tabular-nums" aria-live="polite">{t('Page {pageNumber} of {total}', { pageNumber: ocrPreviewIndex + 1, total: ocrPreviewFiles.length })}</p>
+                  <button type="button" className="button min-h-[44px]" aria-label={t('Next page')} disabled={ocrPreviewIndex >= ocrPreviewFiles.length - 1} onClick={() => setOcrPreviewIndex((index) => Math.min(ocrPreviewFiles.length - 1, index + 1))}>{t('Next page')}</button>
+                </div>
+                <LocalOcrPageImage file={ocrPreviewFiles[ocrPreviewIndex]} pageNumber={ocrPreviewIndex + 1} />
+                <div aria-live="polite" aria-label={t('Recognized text')} className="min-h-16 rounded-lg border p-3" style={{ borderColor: 'var(--reader-border)' }}>
+                  <p className="text-sm whitespace-pre-wrap">{ocrPreview[ocrPreviewIndex]?.text || (ocrPreviewIndex < ocrPreview.length ? t('No text was recognized on this page.') : t('This page is waiting to be read.'))}</p>
+                </div>
+              </section>}
             </section>
           ) : mode === 'cloud-pdf' ? (
             <section
@@ -1298,7 +1398,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
           </details>
 
           {/* Share to Community Gallery Toggle */}
-          <label
+          {mode !== 'offline' && <label
             htmlFor="upload-share-community"
             className="flex items-start gap-3 rounded-xl border p-3.5 cursor-pointer"
             style={{
@@ -1322,9 +1422,9 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 {t('Shows this comic to every reader (with your display name, original creator credit, and source link — your email is never shown). You can delete your own upload anytime, and community members can report copyright or safety issues.')}
               </p>
             </div>
-          </label>
+          </label>}
 
-          {!isSignedIn && (
+          {!isSignedIn && mode !== 'offline' && (
             <div
               role="status"
               data-testid="upload-auth-required"
@@ -1369,7 +1469,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
 
           <button
             type="submit"
-            disabled={!isSignedIn || uploading || activeFiles.length === 0 || cloudCreditsExhausted}
+            disabled={(mode !== 'offline' && !isSignedIn) || uploading || activeFiles.length === 0 || cloudCreditsExhausted}
             data-testid="upload-submit-btn"
             className="button button-main w-full min-h-[52px]"
           >
@@ -1379,8 +1479,10 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 ? mode === 'cloud-pdf'
                   ? t('Converting...')
                   : t('Uploading...')
-                : !isSignedIn
+                : !isSignedIn && mode !== 'offline'
                 ? t('Sign in first')
+                : mode === 'offline'
+                ? t('Export processed ZIP')
                 : cloudCreditsExhausted
                 ? t('No AI conversions left')
                 : mode === 'cloud-pdf'
@@ -1390,7 +1492,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 : t('Add comic (free)')}
             </span>
           </button>
-          {uploading && mode === 'local-ocr' && <button type="button" className="button w-full min-h-[48px]" onClick={() => ocrControllerRef.current?.abort()}>{t('Cancel local OCR')}</button>}
+          {uploading && isLocalOcrMode(mode) && <button type="button" className="button w-full min-h-[48px]" onClick={() => ocrControllerRef.current?.abort()}>{t('Cancel local OCR')}</button>}
         </form>
     </Sheet>
   );
