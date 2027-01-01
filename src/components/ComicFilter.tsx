@@ -23,6 +23,7 @@ export function useComicFilter(
   readerLanguage: string,
   activeSeriesSlug: string,
   profileId: string,
+  studyLanguage: string,
 ) {
   const [words, setWords] = useState('');
   const [freeOnly, setFreeOnly] = useState(false);
@@ -44,7 +45,7 @@ export function useComicFilter(
   });
   const [showAll, setShowAll] = useState(false);
   const reading = series.find((comic) => comic.series_slug === activeSeriesSlug);
-  const defaultLanguage = (reading && seriesLanguage(reading)) || readerLanguage;
+  const defaultLanguage = (freeOnly && studyLanguage) || (reading && seriesLanguage(reading)) || readerLanguage;
   const languages = useMemo(
     () => showAll ? [] : preference?.length ? preference : [defaultLanguage],
     [showAll, preference, defaultLanguage],
@@ -136,6 +137,7 @@ export function useComicFilter(
   );
   return {
     words, setWords: updateWords, languages, setLanguages: updateLanguages, available, found,
+    discoveryLanguages: !showAll && !preference?.length && studyLanguage ? [studyLanguage] : languages,
     tags, setTags: updateTags, availableTags, collection, setCollection: updateCollection, collections,
     smartCollections: profileSmartCollections, smartCollectionId, saveSmartCollection, selectSmartCollection, deleteSmartCollection,
     freeOnly, setFreeOnly,
@@ -175,7 +177,7 @@ export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters }
             onChange={(e) => filter.setWords(e.target.value)}
             placeholder={t('Search')}
             aria-label={t('Search comics by title, author or publisher')}
-            className="w-full min-w-0 min-h-[52px] ps-11 pe-[52px] rounded-xl border-2 text-base [&::-webkit-search-cancel-button]:appearance-none"
+            className="w-full min-w-0 min-h-[var(--ui-control-min-size)] ps-11 pe-[52px] rounded-xl border-2 text-base [&::-webkit-search-cancel-button]:appearance-none"
             style={{
               backgroundColor: 'var(--reader-surface)',
               borderColor: 'var(--reader-text-muted)',

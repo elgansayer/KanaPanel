@@ -5,7 +5,7 @@ interface FieldLabelProps {
   description?: ReactNode;
 }
 
-const fieldClasses = 'w-full min-h-12 px-3 py-2 rounded-xl border border-[var(--reader-text-muted)] bg-[var(--reader-surface)] text-[var(--reader-text)] disabled:opacity-60';
+const fieldClasses = 'w-full min-h-[var(--ui-control-min-size)] px-3 py-2 rounded-xl border border-[var(--reader-text-muted)] bg-[var(--reader-surface)] text-[var(--reader-text)] disabled:opacity-60';
 
 function FieldLabel({ id, label, description, children }: FieldLabelProps & { id: string; children: ReactNode }) {
   if (label == null && description == null) return children;

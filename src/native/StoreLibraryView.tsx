@@ -27,6 +27,7 @@ interface StoreLibraryViewProps {
   linkComics: boolean;
   seriesList: SeriesEntry[];
   readerLanguage: string;
+  studyLanguage: string;
   profileId: string;
   activeSeriesSlug: string;
   progressBySeries: Record<string, SeriesProgressRecord>;
@@ -46,6 +47,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   linkComics,
   seriesList,
   readerLanguage,
+  studyLanguage,
   profileId,
   activeSeriesSlug,
   progressBySeries,
@@ -67,7 +69,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   const [guideSlug, setGuideSlug] = useState<string | null>(null);
   const detailed = seriesList.find((s) => s.series_slug === detailsSlug);
   const guided = seriesList.find((s) => s.series_slug === guideSlug && s.is_gallery);
-  const filter = useComicFilter(seriesList, readerLanguage, activeSeriesSlug, profileId);
+  const filter = useComicFilter(seriesList, readerLanguage, activeSeriesSlug, profileId, studyLanguage);
   const pageKey = JSON.stringify([filter.words, filter.languages, filter.tags, filter.collection]);
   const editions = useLibraryEditions(seriesList);
   const availableComics = useMemo(
@@ -119,7 +121,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
     else onSelectSeries(comic.series_slug);
   };
   const list = (comics: SeriesEntry[]) => (
-    <ul className="space-y-3">
+    <ul className="space-y-[var(--ui-card-gap)]">
       {comics.map((series) => {
         const onDevice = series.manifest_url.startsWith(DEVICE_PREFIX);
         const place = progressBySeries[series.series_slug];
@@ -128,7 +130,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
           <li
             key={series.series_slug}
             data-testid={`comic-${series.series_slug}`}
-            className="rounded-2xl border-2 p-3.5 space-y-3"
+            className="rounded-2xl border p-[var(--ui-card-padding)] space-y-[var(--ui-card-gap)]"
             style={{
               borderColor:
                 series.series_slug === activeSeriesSlug ? 'var(--reader-accent)' : 'var(--reader-border)',
@@ -139,7 +141,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
               type="button"
               aria-haspopup={series.is_gallery ? 'dialog' : undefined}
               onClick={() => openComic(series)}
-              className="w-full flex items-center gap-4 text-start"
+              className="w-full flex items-center gap-[var(--ui-card-padding)] text-start"
             >
               {seriesCover(series) && (
                 <ComicImage
@@ -147,7 +149,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
                   alt=""
                   loading="lazy"
                   referrerPolicy="no-referrer"
-                  className="w-20 h-28 rounded-lg object-contain shrink-0"
+                  className="w-[var(--ui-cover-width)] h-[var(--ui-cover-height)] rounded-lg object-contain shrink-0"
                 />
               )}
               <span className="min-w-0">
@@ -262,7 +264,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
           profileId={profileId}
           progress={progressBySeries}
           savedItems={savedItems}
-          preferredLanguages={filter.languages}
+          preferredLanguages={filter.discoveryLanguages}
           readerLanguage={readerLanguage}
           onSelect={openComic}
         />

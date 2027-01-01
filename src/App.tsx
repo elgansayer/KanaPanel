@@ -299,6 +299,12 @@ import { ChapterTranscript } from './components/ChapterTranscript';
 import type { AccountLegalTab } from './components/AccountLegalModal';
 import type { UploadedPipelineResult } from './components/UploadPipelineModal';
 import { loadInitialSettings } from './utils/startSettings';
+import { SetupWizard, type SetupPreview } from './components/SetupWizard';
+import {
+  APPEARANCE_KEY, SETUP_KEY, STUDY_LANGUAGE_KEY, loadAppearance, loadStudyLanguage,
+  needsSetup, saveDevicePreference, type AppAppearance,
+} from './utils/appAppearance';
+import gallery from './gallery.json';
 import { readingScrollBehavior } from './utils/readerMotion';
 import { showMenusIn, useMenuLanguage } from './i18n/menus';
 import { chapterName, msg, plural, t } from './i18n/messages';
@@ -401,6 +407,7 @@ const PLACES_TO_UPLOAD_STORAGE_KEY = 'kanapanel.places_to_upload.v1';
 const PROFILE_STORAGE_KEYS = [
   WORD_BOUNDARY_STORAGE_KEY,
   COMIC_LANGUAGE_STORAGE_KEY,
+  STUDY_LANGUAGE_KEY,
   VOCABULARY_STORAGE_KEY,
   SMART_COLLECTIONS_KEY,
   SETTINGS_STORAGE_KEY,
@@ -626,6 +633,10 @@ function moveGuestProfile(profileId: string): boolean {
     if (readScopedStorage(storage, SETTINGS_STORAGE_KEY, profileId) === null) {
       save(SETTINGS_STORAGE_KEY, loadInitialSettings(GUEST_PROFILE_ID));
     }
+    const studyLanguage = loadStudyLanguage(storage, GUEST_PROFILE_ID);
+    if (studyLanguage && readScopedStorage(storage, STUDY_LANGUAGE_KEY, profileId) === null) {
+      writeScopedStorage(storage, STUDY_LANGUAGE_KEY, profileId, studyLanguage);
+    }
     if (!hasProfileData(guest)) return false;
     const inAccountFolder = (url: string) => url.replace(`${DEVICE_PREFIX}${GUEST_PROFILE_ID}/`, `${DEVICE_PREFIX}${profileId}/`);
     guest.comics = guest.comics.map((s) => ({
@@ -733,6 +744,28 @@ export default function App() {
   const [settings, setSettings] = useState<ReaderSettings>(() =>
     loadInitialSettings(initialProfileIdRef.current)
   );
+  const [appearance, setAppearance] = useState(() => loadAppearance(window.localStorage));
+  const [studyLanguage, setStudyLanguage] = useState(() => loadStudyLanguage(window.localStorage, initialProfileIdRef.current));
+  const [showSetup, setShowSetup] = useState(() => needsSetup(window.localStorage, initialProfileIdRef.current));
+  const [setupPreview, setSetupPreview] = useState<SetupPreview | null>(null);
+  // Mark pending before settings are written on first launch, so reloading during setup still opens it.
+  useEffect(() => {
+    saveDevicePreference(window.localStorage, SETUP_KEY, showSetup ? 'pending' : 'done');
+  }, [showSetup]);
+  const updateAppearance = (next: AppAppearance) => {
+    setAppearance(next);
+    saveDevicePreference(window.localStorage, APPEARANCE_KEY, JSON.stringify(next));
+  };
+  const updateStudyLanguage = (language: string) => {
+    setStudyLanguage(language);
+    writeScopedStorage(window.localStorage, STUDY_LANGUAGE_KEY, activeProfileId, language);
+  };
+  const finishSetup = (preview: SetupPreview, language: string) => {
+    updateAppearance(preview.appearance);
+    updateStudyLanguage(language);
+    setSettings(current => ({ ...current, theme: preview.theme }));
+    setShowSetup(false);
+  };
   /** As they were when this profile opened, to tell what the reader changed before the account answered. */
   const settingsAtOpenRef = useRef(settings);
   const [activeView, setActiveView] = useAppView();
@@ -1323,6 +1356,7 @@ export default function App() {
         savedUntranslatedRef.current.clear();
         settingsAtOpenRef.current = loadInitialSettings(nextProfileId);
         setSettings(settingsAtOpenRef.current);
+        setStudyLanguage(loadStudyLanguage(window.localStorage, nextProfileId));
         setLocalIslandItems(loadSavedIsland(nextProfileId));
         setLocalBubbleCrop(loadSavedBubbleCrop(nextProfileId));
         setLocalBookmarks(loadSavedBookmarks(nextProfileId));
@@ -1803,14 +1837,20 @@ export default function App() {
   const menus = menusOf(settings);
   useEffect(() => void showMenusIn(menus), [menus]);
 
+  const visibleAppearance = setupPreview?.appearance ?? appearance;
+  const visibleTheme = setupPreview?.theme ?? settings.theme;
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = visibleTheme;
+    root.dataset.density = visibleAppearance.density;
+    root.dataset.accent = visibleAppearance.accent;
+    root.style.setProperty('--app-text-scale', `${visibleAppearance.textScale}%`);
+    const activeTheme = THEME_OPTIONS.find((theme) => theme.id === visibleTheme);
+    if (activeTheme) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', activeTheme.themeColor);
+  }, [visibleAppearance, visibleTheme]);
+
   // Persist settings scoped to activeProfileId & debounce sync to Firestore when signed in
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', settings.theme);
-    const activeTheme = THEME_OPTIONS.find((t) => t.id === settings.theme);
-    const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme && activeTheme) {
-      metaTheme.setAttribute('content', activeTheme.themeColor);
-    }
     if (hydratedProfileIdRef.current === activeProfileId) {
       writeScopedStorage(
         window.localStorage,
@@ -4687,6 +4727,7 @@ export default function App() {
     setCustomChaptersBySeries({});
     setLocalIslandItems([]);
     setLocalBookmarks([]);
+    setStudyLanguage('');
     setLibraryDataVersion((version) => version + 1);
     if (!user) {
       setSettings({ ...DEFAULT_SETTINGS });
@@ -5571,6 +5612,18 @@ export default function App() {
     ? savedItemIds.has(makeIslandItemId(inspectionTarget.kind, inspectionTarget.kana, inspectionTarget.lang))
     : false;
 
+  const studyLanguages = useMemo(() => [...new Set([
+    ...gallery.map(comic => comic.language),
+    ...allSeries.flatMap(comic => comic.language && comic.language !== UNKNOWN_LANGUAGE ? [comic.language] : []),
+  ])], [allSeries]);
+  const appOptions = {
+    appearance,
+    onAppearanceChange: updateAppearance,
+    studyLanguage,
+    studyLanguages,
+    onStudyLanguageChange: updateStudyLanguage,
+  };
+
   const currentChapterIsRead = currentChapterId
     ? isChapterRead(activeReadChapters, currentChapterId)
     : false;
@@ -5587,7 +5640,7 @@ export default function App() {
       {/* Top bar. The pages stay in the middle whatever stands at the right. On a phone they are at the bottom. */}
       <header
         inert={labCoversScreen}
-        className="sticky top-0 z-30 min-h-14 border-b px-3 sm:px-6 flex sm:grid sm:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center justify-between gap-x-3 sm:gap-x-6 max-w-full"
+        className="sticky top-0 z-30 min-h-[var(--ui-nav-height)] border-b px-3 sm:px-6 flex sm:grid sm:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center justify-between gap-x-3 sm:gap-x-6 max-w-full"
         style={{
           backgroundColor: 'var(--reader-bg)',
           borderColor: 'var(--reader-border)',
@@ -5759,6 +5812,20 @@ export default function App() {
 
       {/* Main Content (with bottom safe padding for fixed mobile tab bar) */}
       <main className="flex-1 w-full max-w-full min-w-0 pb-[max(5rem,var(--tab-bar-height,0px))] sm:pb-0">
+        {showSetup && authReady && (STORE_BUILD || (user && profileReady)) && activeView === 'reader' && !chapterData && (
+          <div className="px-3 pt-4">
+            <SetupWizard
+              key={activeProfileId}
+              appearance={appearance}
+              theme={settings.theme}
+              language={studyLanguage}
+              languages={studyLanguages}
+              onPreview={setSetupPreview}
+              onFinish={finishSetup}
+              onSkip={() => setShowSetup(false)}
+            />
+          </div>
+        )}
         {(activeView === 'gallery' || (!activeSeries && !chapterData && !loading)) && (
           <ImproveQuestion onChoose={() => setOptionsOpen('improve')} />
         )}
@@ -5778,6 +5845,7 @@ export default function App() {
                 linkComics={linkComicsInAccount}
                 seriesList={allSeries}
                 readerLanguage={settings.readerLanguage}
+                studyLanguage={studyLanguage}
                 activeSeriesSlug={activeSeries?.series_slug ?? ''}
                 progressBySeries={progressBySeries}
                 savedItems={islandItems}
@@ -5808,6 +5876,7 @@ export default function App() {
               isAdmin={isAdmin}
               seriesList={allSeries}
               readerLanguage={settings.readerLanguage}
+              studyLanguage={studyLanguage}
               activeSeriesSlug={activeSeries?.series_slug ?? ''}
               activePlace={
                 autoBookmark &&
@@ -6442,6 +6511,7 @@ export default function App() {
               <h2 className="text-base font-bold mb-5">{t('Options')}</h2>
               <AccessibilityControls
                 settings={readerSettings}
+                {...appOptions}
                 comicLanguage={optionsLanguage}
                 chapterLanguages={chapterLanguages.length > 0 ? chapterLanguages : undefined}
                 previewLine={displayPreviewLine}
@@ -6483,7 +6553,7 @@ export default function App() {
               onClick={() => setActiveView(tab.id)}
               aria-label={tab.name}
               aria-current={active ? 'page' : undefined}
-              className={`min-h-[56px] py-1.5 flex flex-col items-center justify-center gap-1 border-t-2 transition-opacity ${
+              className={`min-h-[var(--ui-nav-height)] py-1.5 flex flex-col items-center justify-center gap-1 border-t-2 transition-opacity ${
                 active ? 'opacity-100' : 'opacity-85'
               }`}
               style={{
@@ -6505,6 +6575,7 @@ export default function App() {
         isOpen={optionsOpen !== null}
         startPage={optionsOpen && optionsOpen !== 'menu' ? optionsOpen : undefined}
         settings={readerSettings}
+        {...appOptions}
         comicLanguage={optionsLanguage}
         chapterLanguages={chapterLanguages.length > 0 ? chapterLanguages : undefined}
         previewLine={displayPreviewLine}
