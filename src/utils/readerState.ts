@@ -346,6 +346,16 @@ export function canApplyProgressWrite(
   return expectedRevision === progressRevision(current);
 }
 
+/** An account response must agree with any position acknowledged while its request was in flight. */
+export function canObserveProgressRead(
+  revisionAtRequest: string | null,
+  acknowledged: SeriesProgressRecord | undefined,
+  received: SeriesProgressRecord | null,
+): boolean {
+  const revision = progressRevision(acknowledged);
+  return revision === revisionAtRequest || revision === progressRevision(received);
+}
+
 /** The panel part of a saved place; empty when it is missing or damaged. */
 export function sanitizePanelPlace(obj: Record<string, unknown>): { panelId?: string; panelNumber?: number } {
   if (typeof obj.panelId !== 'string' || !obj.panelId || obj.panelId.length > 128) return {};

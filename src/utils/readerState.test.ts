@@ -10,6 +10,7 @@ import {
   clampTranslationScale,
   clampZoom,
   canApplyProgressWrite,
+  canObserveProgressRead,
   progressRevision,
   DEFAULT_SETTINGS,
   getAdjacentChapters,
@@ -66,6 +67,17 @@ test('progress writes require the exact cloud revision observed by this device',
   const nextWrite = { ...newer, scrollY: 700, updatedAt: 21, revision: 'device-c' };
   assert.equal(canApplyProgressWrite(progressRevision(newer), nextWrite), false, 'a concurrent device change blocks an older baseline');
   assert.equal(canApplyProgressWrite(progressRevision(nextWrite), nextWrite), true, 'the writer can make its next save against its own returned token');
+});
+
+test('a library request cannot restore progress replaced by a write during that request', () => {
+  const earlier = { seriesSlug: 'local-pages', lastChapterId: 'chapter_0001', scrollY: 0, readChapters: [], panelNumber: 7, revision: 'earlier' };
+  const committed = { ...earlier, panelNumber: 1, revision: 'committed' };
+  const request = progressRevision(earlier);
+  assert.equal(canObserveProgressRead(request, committed, earlier), false);
+  assert.equal(canObserveProgressRead(request, committed, null), false);
+  assert.equal(canObserveProgressRead(request, committed, committed), true);
+  assert.equal(canObserveProgressRead(request, earlier, committed), true);
+  assert.equal(canObserveProgressRead(null, committed, null), false);
 });
 
 test('clampFontSize respects 18px to 96px bounds', () => {
