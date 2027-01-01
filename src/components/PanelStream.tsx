@@ -13,6 +13,16 @@ function savedPageZoom(): number {
 }
 
 /**
+ * Two pages side by side. The rows are already in visual left-to-right order, so the grid does not
+ * follow the direction of the menus; each page keeps its own direction inside.
+ */
+export const PanelSpreadRow: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div data-testid="page-spread" dir="ltr" className="grid grid-cols-2 gap-3 sm:gap-4 items-start">
+    {children}
+  </div>
+);
+
+/**
  * The scrolling pages. Two fingers enlarge every page at once, and the size is kept for the next
  * chapter. The size is a CSS variable, so that a pinch does not draw the whole app again.
  */
