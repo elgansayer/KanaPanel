@@ -169,7 +169,7 @@ export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters }
             color: 'var(--reader-text)',
           }}>
           <Search
-            className="size-5 shrink-0 pointer-events-none"
+            className={`size-5 shrink-0 pointer-events-none ${filter.words ? 'hidden sm:block' : ''}`}
             style={{ color: 'var(--reader-text-muted)' }}
             aria-hidden="true"
           />
@@ -180,7 +180,7 @@ export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters }
             onChange={(e) => filter.setWords(e.target.value)}
             placeholder={t('Search')}
             aria-label={t('Search comics by title, author or publisher')}
-            className="min-h-12 min-w-0 flex-1 rounded-sm bg-transparent py-1 text-base [&::-webkit-search-cancel-button]:appearance-none"
+            className="min-h-[48px] min-w-0 flex-1 rounded-sm bg-transparent py-1 text-base [&::-webkit-search-cancel-button]:appearance-none"
           />
           {filter.words && (
             <Button type="button" variant="unstyled" aria-label={t('Clear')} data-testid="clear-comic-search"
