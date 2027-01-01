@@ -171,6 +171,9 @@ import {
 import { ProgressQueue } from './utils/progressQueue';
 import { cleanTags, inferTags, mergeInferredTagFields, publicTagCodes, uploadHints } from './utils/comicTags';
 import { VOCABULARY_STORAGE_KEY } from './utils/libraryDiscovery';
+import {
+  OFFLINE_PROGRESS_STORAGE_KEY, pendingReadingPlaces, queueReadingPlace, rememberReadingRevision, settleReadingPlace,
+} from './utils/offlineProgress';
 import { SMART_COLLECTIONS_KEY } from './utils/smartCollections';
 import { backgroundUploadTagging, type PreparedUploadTagging } from './utils/uploadTagging';
 import { chapterVolume } from './utils/uploadSuggestions';
@@ -363,6 +366,7 @@ const PROFILE_STORAGE_KEYS = [
   CUSTOM_SERIES_STORAGE_KEY,
   ACCOUNT_SERIES_STORAGE_KEY,
   PLACES_TO_UPLOAD_STORAGE_KEY,
+  OFFLINE_PROGRESS_STORAGE_KEY,
   UNSAVED_CONVERSIONS_KEY,
   ADMIN_STORAGE_KEY,
 ] as const;
@@ -950,10 +954,13 @@ export default function App() {
   const placeFromAccount = useCallback((profileId: string, cloud: SeriesProgressRecord): SeriesProgressRecord => {
     // Only progress changed during this active reading session can outrank a fresh cloud read.
     // A timestamp alone must not let an old cached local place replace another device's position.
-    const place = locallyEditedProgressSlugsRef.current.has(cloud.seriesSlug) &&
-      !conflictedProgressSlugsRef.current.has(cloud.seriesSlug)
-      ? newestPlace(profileId, cloud)
-      : cloud;
+    const pending = pendingReadingPlaces(window.localStorage, profileId).get(cloud.seriesSlug);
+    const place = pending?.expectedRevision === progressRevision(cloud)
+      ? { ...cloud, ...pending.record }
+      : locallyEditedProgressSlugsRef.current.has(cloud.seriesSlug) &&
+        !conflictedProgressSlugsRef.current.has(cloud.seriesSlug)
+        ? newestPlace(profileId, cloud)
+        : cloud;
     const here = localProgressRef.current[cloud.seriesSlug];
     if (place !== cloud || touchedComicRef.current !== cloud.seriesSlug || !here?.lastChapterId) return place;
     if (here.lastChapterId === cloud.lastChapterId && here.panelId === cloud.panelId) return place;
@@ -981,7 +988,10 @@ export default function App() {
     ) {
       conflictedProgressSlugsRef.current.add(slug);
     }
-    if (!conflictedProgressSlugsRef.current.has(slug)) lastCloudProgressRef.current[slug] = record;
+    if (!conflictedProgressSlugsRef.current.has(slug)) {
+      lastCloudProgressRef.current[slug] = record;
+      rememberReadingRevision(window.localStorage, hydratedProfileIdRef.current, record);
+    }
   }, []);
   const islandBadgeCount =
     user && profileReady && cloudIslandCounts ? cloudIslandCounts.all : islandItems.length;
@@ -1248,6 +1258,32 @@ export default function App() {
     };
   }, []);
 
+  const syncPendingReadingPlace = useCallback(async (
+    uid: string, profileId: string, slug: string, current: () => boolean,
+  ): Promise<'saved' | 'retry' | 'conflict'> => {
+    const storage = window.localStorage;
+    if (!current() || auth.currentUser?.uid !== uid || hydratedProfileIdRef.current !== profileId) return 'conflict';
+    const pending = pendingReadingPlaces(storage, profileId).get(slug);
+    if (!pending) return 'saved';
+    const result = await saveSeriesProgressCloud(uid, pending.record, pending.expectedRevision);
+    if (!current() || auth.currentUser?.uid !== uid || hydratedProfileIdRef.current !== profileId) return 'conflict';
+    if (!result.record) return 'retry';
+    settleReadingPlace(storage, profileId, pending, result.applied, result.record);
+    if (!result.applied) {
+      conflictedProgressSlugsRef.current.add(slug);
+      setCloudProgressMap((prev) => ({ ...prev, [slug]: result.record! }));
+      return 'conflict';
+    }
+    lastCloudProgressRef.current[slug] = result.record;
+    setCloudProgressMap((prev) => pendingReadingPlaces(storage, profileId).has(slug)
+      ? prev : { ...prev, [slug]: result.record! });
+    return 'saved';
+  }, []);
+
+  const queuePendingReadingPlace = useCallback((uid: string, profileId: string, slug: string, immediately: boolean) => {
+    progressQueue.current.enqueue(slug, (current) => syncPendingReadingPlace(uid, profileId, slug, current), immediately);
+  }, [syncPendingReadingPlace]);
+
   // 1a. Open the account. Without a connection this fails, so it is tried again.
   useEffect(() => {
     if (!user || profileReady || connectingUidRef.current === user.uid) return;
@@ -1260,11 +1296,17 @@ export default function App() {
         const cloudSettings = await ensureUserProfile(user, loadInitialSettings(profileId));
         const places = await uploadGuestPlaces(uid);
         if (!isCurrent()) return;
+        const waiting = [...pendingReadingPlaces(window.localStorage, profileId).keys()];
+        await Promise.all(waiting.map((slug) => syncPendingReadingPlace(uid, profileId, slug, isCurrent)));
+        if (!isCurrent()) return;
         lastCloudSettingsRef.current = cloudSettings;
         setSettings((now) => keepRecentSettings(settingsAtOpenRef.current, now, cloudSettings));
         setCloudProgressMap((prev) => ({ ...prev, ...places }));
         setAuthError(null);
         setProfileReady(true);
+        for (const slug of pendingReadingPlaces(window.localStorage, profileId).keys()) {
+          queuePendingReadingPlace(uid, profileId, slug, false);
+        }
         if (guestMovedRef.current) {
           guestMovedRef.current = false;
           setActionNotice({ message: t('Your comics and words on this phone are now in your account.') });
@@ -1277,7 +1319,7 @@ export default function App() {
         if (connectingUidRef.current === uid) connectingUidRef.current = '';
       }
     })();
-  }, [user, profileReady, comebacks]);
+  }, [user, profileReady, comebacks, syncPendingReadingPlace, queuePendingReadingPlace]);
 
   // 1b. Words and bookmarks that were saved before the account was open are kept on this device until now
   useEffect(() => {
@@ -2550,8 +2592,10 @@ export default function App() {
   const persistProgressRecord = useCallback(
     (seriesSlug: string, nextRecord: SeriesProgressRecord, syncCloudImmediately = false) => {
       const now = Date.now();
-      locallyEditedProgressSlugsRef.current.add(seriesSlug);
-      setLocalProgressMap((prev) => ({ ...prev, [seriesSlug]: { ...nextRecord, updatedAt: now } }));
+      const place = { ...nextRecord, updatedAt: now };
+      const changed = shouldSyncProgressToCloud(localProgressRef.current[seriesSlug], place, syncCloudImmediately);
+      if (changed) locallyEditedProgressSlugsRef.current.add(seriesSlug);
+      setLocalProgressMap((prev) => ({ ...prev, [seriesSlug]: place }));
       writeScopedStorage(
         window.localStorage,
         PROGRESS_STORAGE_KEY,
@@ -2567,33 +2611,17 @@ export default function App() {
         })
       );
 
-      if (user && profileReady) {
-        setCloudProgressMap((prev) => ({ ...prev, [seriesSlug]: nextRecord }));
-
-        // Read the revision after the preceding write settles. Retries keep that same
-        // revision so an offline device cannot overwrite a different device's newer place.
-        let expected: string | null | undefined;
-        if (!/^[a-z0-9-]{2,80}$/.test(seriesSlug)) return;
-        progressQueue.current.enqueue(seriesSlug, async (current) => {
-          if (expected === undefined) {
-            const previous = lastCloudProgressRef.current[seriesSlug];
-            if (!shouldSyncProgressToCloud(previous, nextRecord, syncCloudImmediately)) return 'saved';
-            expected = progressRevision(previous);
-          }
-          const result = await saveSeriesProgressCloud(user.uid, nextRecord, expected);
-          if (!current()) return 'conflict';
-          if (!result.applied) {
-            if (!result.record) return 'retry';
-            conflictedProgressSlugsRef.current.add(seriesSlug);
-            setCloudProgressMap((prev) => ({ ...prev, [seriesSlug]: result.record! }));
-            return 'conflict';
-          }
-          if (result.record) lastCloudProgressRef.current[seriesSlug] = result.record;
-          return 'saved';
-        }, syncCloudImmediately);
+      if (user && changed && /^[a-z0-9-]{2,80}$/.test(seriesSlug) && auth.currentUser?.uid === user.uid &&
+          hydratedProfileIdRef.current === activeProfileId) {
+        const storage = window.localStorage;
+        queueReadingPlace(storage, activeProfileId, place);
+        if (profileReady) {
+          setCloudProgressMap((prev) => ({ ...prev, [seriesSlug]: place }));
+          queuePendingReadingPlace(user.uid, activeProfileId, seriesSlug, syncCloudImmediately);
+        }
       }
     },
-    [user, profileReady, activeProfileId]
+    [user, profileReady, activeProfileId, queuePendingReadingPlace]
   );
 
   // Track scroll position for reading progress
