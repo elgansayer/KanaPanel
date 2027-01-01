@@ -30,6 +30,7 @@ const previouslyFailedPage = '/sample/page_001.webp';
 // Pretend Gemini: finds one panel with one bubble, unless the page has the `unreadable` shade of grey, and
 // "translates" lines by putting the reader's language before them.
 let geminiCalls = 0;
+let geminiPrepaymentDepleted = false;
 let pagesRead = 0;
 let textCorrections = 0;
 let unreadable = -1;
@@ -40,6 +41,11 @@ const gemini = http.createServer(async (req, res) => {
   let body = '';
   for await (const chunk of req) body += chunk;
   res.setHeader('Content-Type', 'application/json');
+  if (geminiPrepaymentDepleted) {
+    res.statusCode = 402;
+    res.end(JSON.stringify({ error: { message: 'Prepayment credits depleted.', code: 402 } }));
+    return;
+  }
   const answer = (value: unknown) =>
     res.end(JSON.stringify({ id: 'x', status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'text', text: JSON.stringify(value) }] }] }));
   const into = /natural, concise (\w+)/i.exec(body)?.[1];
@@ -575,6 +581,30 @@ test('word and study requests coalesce only in matching context and context-free
   const guides = await Promise.all([askStudy(river), askStudy(financial), askStudy(river)]);
   assert.deepEqual(guides.map(({ body }) => body.pronunciation), [river, financial, river]);
   assert.equal(geminiCalls, before + 5);
+});
+
+test('hosted translation explains a provider billing outage and still serves cached lines', async () => {
+  const pair = { source: 'fr', target: 'th' };
+  const askLines = (line: string) => post('/api/translate/lines', { ...pair, lines: [line] }, 'outage');
+  const cached = await askLines('Bonsoir.');
+  assert.deepEqual(cached.body.translations, ['Thai: Bonsoir.']);
+  const before = geminiCalls;
+  geminiPrepaymentDepleted = true;
+  try {
+    for (const response of await Promise.all([
+      askLines('Au revoir.'),
+      post('/api/translate/word', { ...pair, word: 'étoile' }, 'outage'),
+      post('/api/translate/study', { ...pair, kind: 'sentence', text: 'Une étoile.' }, 'outage'),
+    ])) {
+      assert.equal(response.status, 503);
+      assert.deepEqual(response.body, { error: 'The translation service is not available.' });
+    }
+    assert.deepEqual((await askLines('Bonsoir.')).body, cached.body);
+    assert.equal(geminiCalls, before + 3, 'a billing failure never retries with another model on the same key');
+  } finally {
+    geminiPrepaymentDepleted = false;
+  }
+  assert.deepEqual((await askLines('Au revoir.')).body.translations, ['Thai: Au revoir.']);
 });
 
 test('a failing route answers 500 without the reason, and uploads keep their per-file limits', async (t) => {

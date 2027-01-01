@@ -1141,6 +1141,20 @@ async function correctOcrTextWithGemini(
   throw lastError instanceof Error ? lastError : new Error('AI could not read the selected pages.');
 }
 
+class TranslationServiceUnavailable extends Error {
+  constructor(options?: ErrorOptions) {
+    super('The translation service is not available.', options);
+  }
+}
+
+function sendTranslationFailure(res: express.Response, error: unknown, fallback: string): void {
+  if (error instanceof TranslationServiceUnavailable) {
+    res.status(503).json({ error: error.message });
+    return;
+  }
+  res.status(502).json({ error: fallback });
+}
+
 /** Asks Gemini for a translation, and a second model if the first one fails. `read` throws on a bad answer. */
 async function askTranslator<T>(
   feature: 'word' | 'lines' | 'study',
@@ -1149,7 +1163,7 @@ async function askTranslator<T>(
   cost?: AiRequestCost
 ): Promise<T> {
   const geminiClient = getGeminiClient();
-  if (!geminiClient) throw new Error('The translation service is not available.');
+  if (!geminiClient) throw new TranslationServiceUnavailable();
   let lastErr: unknown = null;
   for (const { model, thinking } of [
     { model: 'gemini-3.5-flash-lite', thinking: 'minimal' },
@@ -1169,6 +1183,10 @@ async function askTranslator<T>(
         (reply) => read(reply.output_text ?? ''),
       );
     } catch (err) {
+      // Both models use KanaPanel's key, so a billing failure would affect the fallback too.
+      if (err instanceof Error && 'status' in err && err.status === 402) {
+        throw new TranslationServiceUnavailable({ cause: err });
+      }
       lastErr = err;
     }
   }
@@ -5495,8 +5513,8 @@ async function startServer() {
 
       res.setHeader('X-Cache', 'MISS');
       res.json(result);
-    } catch {
-      res.status(502).json({ error: 'The translation did not work. Please try again.' });
+    } catch (error) {
+      sendTranslationFailure(res, error, 'The translation did not work. Please try again.');
     }
   });
 
@@ -5549,8 +5567,8 @@ async function startServer() {
         });
         res.json({ translations });
         return;
-      } catch {
-        res.status(502).json({ error: 'The translation did not work. Please try again.' });
+      } catch (error) {
+        sendTranslationFailure(res, error, 'The translation did not work. Please try again.');
         return;
       }
     }
@@ -5587,8 +5605,8 @@ async function startServer() {
       if (inFlightStudyGuides.has(requestKey)) aiMetrics.cache('study', 'coalesced');
       res.json(await coalesceInFlight(inFlightStudyGuides, requestKey, () =>
         askTranslator('study', question, (answer) => parseStudyGuide(answer, kind))));
-    } catch {
-      res.status(502).json({ error: 'Study details are unavailable right now.' });
+    } catch (error) {
+      sendTranslationFailure(res, error, 'Study details are unavailable right now.');
     }
   });
 
