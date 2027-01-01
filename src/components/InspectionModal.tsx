@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import type { DialogueEntry, ReaderSettings } from '../types/reader';
 import { STORE_BUILD } from '../native/storeBuild';
-import { textDirection } from '../utils/languages';
+import { readingDirection } from '../utils/languages';
 import { menuLanguageName } from '../i18n/languageNames';
 import { usePinch } from '../utils/usePinch';
 import {
@@ -340,7 +340,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
       <div className="space-y-1.5">
         <p
           lang={target.lang}
-          dir={textDirection(target.lang)}
+          dir={readingDirection(target.lang, target.kana)}
           data-testid="inspect-kana"
           className="reader-dialogue font-bold leading-snug"
           style={{
@@ -353,7 +353,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
         {target.originalJp && target.originalJp !== target.kana && (
           <p
             lang={target.lang}
-            dir={textDirection(target.lang)}
+            dir={readingDirection(target.lang, target.originalJp)}
             data-testid="inspect-kanji"
             className="reader-dialogue font-semibold leading-snug"
             style={{
@@ -395,7 +395,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
           <>
             <p
               lang={target.translationLang}
-              dir={textDirection(target.translationLang)}
+              dir={readingDirection(target.translationLang, target.translation)}
               data-testid="inspect-translation"
               className="reader-dialogue font-bold leading-snug"
               style={{ fontSize: `${translationSize}px` }}

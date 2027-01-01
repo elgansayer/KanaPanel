@@ -10,7 +10,6 @@ interface DisplayDrawerProps {
   settings: ReaderSettings;
   comicLanguage: string;
   chapterLanguages?: string[];
-  previewLanguage?: string;
   previewLine?: DialogueEntry;
   onChange: (next: ReaderSettings) => void;
   onPreviewVoice?: (voice: VoiceId, rate: number) => void;

@@ -1,9 +1,9 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Bookmark, Languages, Loader2 } from 'lucide-react';
 import type { DialogueEntry, ReaderSettings } from '../types/reader';
-import { alternateLineText, lineLanguage, lineText, lineTranslation, lineWordBoundaryParts, selectableLine, shownLine, shownTranslation, type LineWord } from '../utils/comicLine';
+import { alternateLineText, belowKana, lineLanguage, lineTranslation, lineWordBoundaryParts, selectableLine, shownLine, shownTranslation, type LineWord } from '../utils/comicLine';
 import { hasPronunciationGuide } from '../utils/pronunciation';
-import { JAPANESE, isReadersLanguage, textDirection } from '../utils/languages';
+import { JAPANESE, isReadersLanguage, readingDirection } from '../utils/languages';
 import { t } from '../i18n/messages';
 import { WORD_TYPES } from '../utils/wordTypes';
 import { GoogleTranslationAttribution } from './GoogleTranslationAttribution';
@@ -15,13 +15,6 @@ import {
   translationPx,
 } from '../utils/readerState';
 import { Button } from '../ui/components';
-
-export function belowKana(line: DialogueEntry, settings: ReaderSettings, lang: string) {
-  if (settings.kanaReading !== 'below' || lineLanguage(line) !== JAPANESE) return null;
-  // Avoid repeating kana already shown as the main line or as the original under rōmaji.
-  if (!settings.showOriginalJp && (lang === JAPANESE || settings.showRomaji)) return null;
-  return lineText(line, { showOriginalJp: false });
-}
 
 export function IpaTranscription({ lang, ipa, size, testId }: { lang: string; ipa: string; size: number; testId: string }) {
   return (
@@ -65,7 +58,7 @@ export function ComicLineAids({ line, lang, settings, testId }: {
         </p>
       )}
       {alternate && alternate.text && (
-        <p lang={alternate.lang} dir={textDirection(alternate.lang)} data-testid={`${testId}-romaji`}
+        <p lang={alternate.lang} dir={readingDirection(alternate.lang, alternate.text)} data-testid={`${testId}-romaji`}
           className="reader-dialogue font-medium tracking-wide" style={textStyle}>
           {alternate.text}
         </p>
@@ -163,6 +156,7 @@ export const ComicLine: React.FC<ComicLineProps> = ({
 
       <ReadingText
         lang={lang}
+        directionText={words.map((word) => word.text).join('')}
         settings={settings}
         data-testid={`${testId}-text`}
         className="w-full min-w-0"
@@ -211,7 +205,7 @@ export const ComicLine: React.FC<ComicLineProps> = ({
         {translation && (
           <p
             lang={translation.lang}
-            dir={textDirection(translation.lang)}
+            dir={readingDirection(translation.lang, translation.text)}
             data-testid={`${testId}-translation`}
             className="reader-dialogue font-semibold"
             style={{ color: 'var(--reader-text)', fontSize: `${translationPx(settings)}px`, lineHeight: 1.55 }}

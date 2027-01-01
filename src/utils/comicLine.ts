@@ -390,6 +390,13 @@ export function lineText(line: DialogueEntry, settings: Pick<ReaderSettings, 'sh
   return formatSpacedKanaTokens(resolveDialogueTokens(line));
 }
 
+export function belowKana(line: DialogueEntry, settings: Pick<ReaderSettings, 'kanaReading' | 'showOriginalJp' | 'showRomaji'>, lang: string) {
+  if (settings.kanaReading !== 'below' || lineLanguage(line) !== JAPANESE) return null;
+  // Avoid repeating kana already shown as the main line or as the original under rōmaji.
+  if (!settings.showOriginalJp && (lang === JAPANESE || settings.showRomaji)) return null;
+  return lineText(line, { showOriginalJp: false });
+}
+
 /** The printed line as one continuous text, for selection and browser dictionaries. */
 export function selectableLine(line: DialogueEntry): { text: string; lang: string; dir: 'ltr' | 'rtl' } {
   const lang = lineLanguage(line);

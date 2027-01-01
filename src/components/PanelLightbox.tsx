@@ -170,7 +170,7 @@ export const PanelLightbox: React.FC<PanelLightboxProps> = ({ panel, panelNumber
                 const { words, lang } = shownLine(d, settings);
                 return (
                   <div key={idx} data-theme="yellow-black">
-                    <ReadingText lang={lang} settings={settings}>
+                    <ReadingText lang={lang} directionText={words.map((word) => word.text).join('')} settings={settings}>
                       {settings.showSpeakerLabels && d.speaker_id && <><bdi lang={menuLanguage()}>{t(d.speaker_id)}</bdi>{': '}</>}
                       {dialogueWords(words, settings, lang).map(({ content, style, spaceAfter }, i) => (
                         <React.Fragment key={i}>

@@ -3,7 +3,7 @@ import { ArrowUpRight, Search } from 'lucide-react';
 import type { ChapterData, DialogueEntry, PanelData, ReaderSettings } from '../types/reader';
 import { lineLanguage, type LineWord } from '../utils/comicLine';
 import { chapterWordCounts, searchTranscriptLines, transcriptKey, transcriptLines, transcriptMarks, transcriptText, wordCountsAreReliable, type TranscriptLine } from '../utils/chapterTranscript';
-import { textDirection } from '../utils/languages';
+import { readingDirection } from '../utils/languages';
 import { ComicLine } from './ComicLine';
 import { ReadingText } from './ReadingText';
 import { t } from '../i18n/messages';
@@ -88,7 +88,7 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
                       type="button"
                       data-testid={`transcript-word-${index}`}
                       lang={language}
-                      dir={textDirection(language)}
+                      dir={readingDirection(language, word)}
                       aria-expanded={open}
                       onClick={() => setOpenWord(open ? null : key)}
                       className="min-h-11 px-3 rounded-lg border inline-flex flex-wrap items-center gap-2 font-semibold max-w-full text-start break-words whitespace-normal"
@@ -105,7 +105,7 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
                               type="button"
                               data-testid={`transcript-word-line-${panel.panel_id}-${lineNumber}`}
                               lang={language}
-                              dir={textDirection(language)}
+                              dir={readingDirection(language, transcriptText(line, settings))}
                               onClick={() => onJumpToPanel(panel, lineNumber)}
                               className="w-full min-h-11 px-3 py-2 rounded-lg border text-start break-words whitespace-normal"
                               style={{ borderColor: 'var(--reader-border)', color: 'var(--reader-text)' }}

@@ -178,6 +178,20 @@ function scriptOf(code: string): string {
 }
 
 export const textDirection = (code: string): 'rtl' | 'ltr' => (RIGHT_TO_LEFT.has(scriptOf(code)) ? 'rtl' : 'ltr');
+
+/** Use the locale for neutral text and let the browser resolve lines that start in another script. */
+export function readingDirection(language: string, text: string): 'ltr' | 'rtl' | 'auto' {
+  if (language === UNKNOWN_LANGUAGE) return 'auto';
+  const firstStrong = text.match(/[\p{L}\u061c\u200e\u200f]/u)?.[0];
+  if (!firstStrong) return textDirection(language);
+  try {
+    if (scriptPattern(language).test(firstStrong)) return textDirection(language);
+  } catch {
+    // The browser can resolve the direction even if Intl reports a script without a matching Unicode alias.
+  }
+  return 'auto';
+}
+
 /** The `lang` of the sound of a word in Latin letters, such as rōmaji. */
 export const inLatinLetters = (code: string): string => `${code.split('-')[0]}-Latn`;
 export const lettersJoin = (code: string): boolean => JOINED_LETTERS.has(scriptOf(code));

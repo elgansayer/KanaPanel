@@ -8,7 +8,7 @@ import { Sheet } from './Sheet';
 import { exportLanguageIslandCsv } from '../utils/japaneseLanguage';
 import { stringifyIslandPack, toAnki, toIslandPacks } from '../utils/islandPack';
 import { comicName } from '../utils/gallery';
-import { ENGLISH, inLatinLetters, JAPANESE, textDirection, titleLanguage } from '../utils/languages';
+import { ENGLISH, inLatinLetters, JAPANESE, readingDirection, titleLanguage } from '../utils/languages';
 import { languageLabel } from '../i18n/languageNames';
 import { getFontCssFamily, scalePx } from '../utils/readerState';
 import { LanguageFilter } from './LanguageFilter';
@@ -441,7 +441,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
 
                   <p
                     lang={lang}
-                    dir={textDirection(lang)}
+                    dir={readingDirection(lang, item.kana)}
                     className="reader-dialogue font-bold leading-relaxed"
                     style={{
                       fontFamily: getFontCssFamily(settings.fontFamily, lang),
@@ -454,7 +454,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                   {item.originalJp && item.originalJp !== item.kana && (
                     <p
                       lang={lang}
-                      dir={textDirection(lang)}
+                      dir={readingDirection(lang, item.originalJp)}
                       className="reader-dialogue"
                       style={{
                         color: 'var(--reader-text-muted)',
@@ -490,7 +490,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                       )}
                       <p
                         lang={answerLang}
-                        dir={textDirection(answerLang)}
+                        dir={readingDirection(answerLang, item.translation)}
                         className="reader-dialogue font-semibold leading-snug"
                         style={{
                           fontSize: `${scalePx(19, settings.translationScale, 15, 42)}px`,

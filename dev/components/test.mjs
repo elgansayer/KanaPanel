@@ -70,7 +70,7 @@ try {
   assert.match(await sampleText('ar').textContent(), /١٢ KP-42/);
   assert.equal(await sampleText('ar').evaluate((el) => getComputedStyle(el).letterSpacing), 'normal');
   assert.equal(await sampleText('und').getAttribute('dir'), 'auto');
-  assert.equal(await sampleText('ja').locator('ruby rt').textContent(), 'しま');
+  assert.deepEqual(await sampleText('ja').locator('ruby rt').allTextContents(), ['しま', 'あさ']);
   assert.match(await sampleText('en').textContent(), /Cafe\u0301/);
   const bold = page.getByRole('switch', { name: 'Bold', exact: true });
   await bold.press('Space');
@@ -83,6 +83,44 @@ try {
   await bold.press('Space');
   assert.equal(await fontWeight(sampleText('th')), '400');
   console.log('ok - live font weight, native script tags, RTL identifier isolation, ruby and fallback');
+  const leadingLatin = page.getByTestId('leading-latin');
+  assert.equal(await leadingLatin.getAttribute('lang'), 'ar');
+  assert.equal(await leadingLatin.getAttribute('dir'), 'auto');
+  assert.equal(await leadingLatin.evaluate((el) => getComputedStyle(el).direction), 'ltr');
+  assert.equal(await page.getByTestId('neutral-arabic').evaluate((el) => getComputedStyle(el).direction), 'rtl');
+
+  const script = page.getByRole('combobox', { name: 'Example script' });
+  const below = page.getByRole('switch', { name: 'Below the line' });
+  await below.press('Space');
+  assert.equal(await sampleText('ja').locator('ruby').count(), 0);
+  const kana = sample('ja').getByTestId('reading-preview-kana');
+  assert.equal(await kana.getAttribute('lang'), 'ja');
+  assert.match(await kana.textContent(), /しま.*の.*あさ/);
+  await script.selectOption('kana');
+  assert.equal(await kana.count(), 0);
+  assert.equal(await sampleText('ja').getAttribute('lang'), 'ja');
+  assert.match(await sampleText('ja').textContent(), /しま.*の.*あさ/);
+  assert.doesNotMatch(await sampleText('ja').textContent(), /[島朝]/);
+  await script.selectOption('latin');
+  for (const code of ['ja', 'th', 'ar', 'ko', 'hi']) {
+    assert.equal(await sampleText(code).getAttribute('lang'), `${code}-Latn`);
+    assert.equal(await sampleText(code).getAttribute('dir'), 'ltr');
+  }
+  assert.equal(await sampleText('ar').locator('bdi').textContent(), 'KP-42');
+  assert.match(await sampleText('ja').textContent(), /shima no asa/);
+  for (const code of ['zh-Hans', 'zh-Hant']) {
+    assert.equal(await sampleText(code).getAttribute('lang'), 'zh-Latn');
+    assert.match(await sampleText(code).textContent(), /dǎo shàng de zǎo chén/);
+  }
+  await script.selectOption('zhuyin');
+  for (const code of ['zh-Hans', 'zh-Hant']) {
+    assert.equal(await sampleText(code).getAttribute('lang'), 'zh-Bopo');
+    assert.match(await sampleText(code).textContent(), /ㄉㄠˇ/);
+  }
+  assert.equal(await sampleText('ko').getAttribute('lang'), 'ko');
+  await script.selectOption('printed');
+  await below.press('Space');
+  console.log('ok - fallback examples follow the selected script and below-line readings');
 
   const reading = page.getByRole('tab', { name: 'Reading' });
   const writing = page.getByRole('tab', { name: 'Writing' });
@@ -99,6 +137,7 @@ try {
   assert.equal(await reading.evaluate((el) => document.activeElement === el), true);
   await menu.selectOption('ar');
   await page.locator('html[lang="ar"][dir="rtl"]').waitFor({ state: 'attached' });
+  assert.equal(await leadingLatin.evaluate((el) => getComputedStyle(el).direction), 'ltr');
   await reading.press('ArrowLeft');
   assert.equal(await writing.getAttribute('aria-selected'), 'true');
   await writing.press('Home');
