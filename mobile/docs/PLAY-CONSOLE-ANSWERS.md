@@ -55,10 +55,14 @@ no data type either. The free comics are files of the app: opening them sends no
 | Data type | Purpose |
 |---|---|
 | Name, email address, user IDs | App functionality, account management |
-| Photos (profile photo; comic pages sent for AI reading) | App functionality, account management |
+| Photos (profile photo; comic pages sent for AI reading or cover identification) | App functionality, account management |
 | Files and docs (comic files synced to an account or sent for AI reading) | App functionality |
 | App interactions (reading progress, bookmarks, conversion count) | App functionality |
 | Other user-generated content (saved words; text sent for translation or audio; reported translations) | App functionality |
+
+Unfinished import files, metadata and references used to retry an upload stay in private app storage under the initiating profile. They expire after seven days and are removed the next time the importer opens. They are removed by cancelling the import or clearing that profile's local data. Checking for an already completed upload sends its operation reference to KanaPanel under the signed-in account. It does not upload another copy or use credits.
+
+Catalogue search is a separate optional user-initiated transfer. After disclosure and consent, the device sends the search title directly to the selected provider (Wikidata or Open Library), which sees the IP address. Each requires a separate action. Results are cached separately in memory for up to 15 minutes. Checking catalogue artwork separately sends the catalogue image name to Wikimedia Commons and its image service, which also see the IP address. The device only offers artwork marked CC0 and saves a small copy with the comic if chosen. Review the user-initiated sharing exception for this transfer before release. Optional signed-in cover identification sends one reduced image via KanaPanel to Google Gemini for title recognition, processed in memory without saving the sample.
 
 "Shared: No" relies on Google Cloud, Firebase and Gemini acting as service providers for the app.
 
@@ -125,7 +129,7 @@ These went with the first version that could sell packs. Version 1.5.0 takes the
 | Content rating: users can buy digital goods | Yes. Random items: No. All other answers as before. | Submitted. The owner accepted the IARC terms. The ratings did not change; they now say "In-app purchases". |
 | Store listing | The text in `fastlane/metadata/android/en-GB/full_description.txt`, which no longer says "no purchases" | Submitted |
 
-When enabled, the optional background conversion sends selected page images to Google Gemini in a batch. Staged images wait in private server storage for up to two days and are removed when conversion ends or the account is deleted. Finished comics are kept like other uploads.
+When enabled, the optional background conversion sends selected page images to Google Gemini in a batch. Staged images wait in private server storage for up to two days and are removed when conversion ends or the account is deleted. Reviewed comic details, cover and file fingerprint stay in private job storage and are saved to the account with the comic. Finished comics are kept like other uploads.
 
 The app gives Google Play a code made from the account ID (`setObfuscatedAccountId`). It is a user ID, which is
 declared already. `com.android.billingclient:billing` adds the `com.android.vending.BILLING` permission.

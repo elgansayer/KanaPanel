@@ -4,7 +4,7 @@ import { rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test, { type TestContext } from 'node:test';
-import { BackgroundOcrQueue, type BackgroundJob, type ReaderBatchProvider } from '../server/backgroundOcr';
+import { BackgroundOcrQueue, readBackgroundIdentification, type BackgroundJob, type ReaderBatchProvider } from '../server/backgroundOcr';
 import { CloudCreditLedger } from './cloudCredits';
 
 const input = {
@@ -53,7 +53,16 @@ test('reconciles an uncertain submission across restart and earns one private re
     async remove(remote) { removed.push(remote); },
   });
   let { queue, ledger } = h.open();
-  enqueue(queue);
+  const identification = readBackgroundIdentification(JSON.stringify({
+    metadata: { title: 'Manually titled comic' }, manual: ['title'], fingerprint: 'kp1:' + 'a'.repeat(64),
+    coverDataUrl: 'data:image/webp;base64,AAAA',
+    editionPreference: { previousSlug: 'unrelated-comic', preferred: true, updatedAt: 1 },
+  }));
+  assert.deepEqual(identification, {
+    metadata: { title: 'Manually titled comic' }, manual: ['title'], fingerprint: 'kp1:' + 'a'.repeat(64),
+    coverDataUrl: 'data:image/webp;base64,AAAA',
+  });
+  enqueue(queue, { ...input, comic: { ...input.comic, identification } });
   assert.equal(queue.find('other-reader', input.id), undefined);
   assert.equal(queue.acknowledge('other-reader', input.id), false);
   assert.equal(queue.begin({ ...input, id: '22222222-2222-4222-8222-222222222222' }), null);
@@ -61,6 +70,8 @@ test('reconciles an uncertain submission across restart and earns one private re
   await queue.tick();
   assert.equal(queue.find(input.uid, input.id)?.phase, 'submitting');
   ({ queue, ledger } = h.open());
+  assert.deepEqual(queue.find(input.uid, input.id)?.comic.identification, identification, 'restart retains the private reviewed metadata and fingerprint');
+  assert.equal(queue.find('other-reader', input.id), undefined);
   await queue.tick();
   assert.equal(queue.find(input.uid, input.id)?.phase, 'running');
   await queue.tick();

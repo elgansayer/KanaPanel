@@ -2,6 +2,7 @@ import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { PanelData, ReaderSettings } from '../types/reader';
+import { ComicImage } from './ComicImage';
 import { useStudyImageUrl } from './OfflineStudy';
 import { ComicLineAids, dialogueWords } from './ComicLine';
 import { shownLine } from '../utils/comicLine';
@@ -135,7 +136,7 @@ export const PanelLightbox: React.FC<PanelLightboxProps> = ({ panel, panelNumber
           if (e.pointerType === 'mouse' && e.buttons === 1) e.currentTarget.scrollBy(-e.movementX, -e.movementY);
         }}
       >
-        <img
+        <ComicImage
           ref={imgRef}
           src={studyImageUrl(panel.image_url)}
           alt={(panel.alt && pictureText(panel.alt)) || t('Panel {panelNumber}', { panelNumber })}

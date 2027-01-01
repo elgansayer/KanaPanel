@@ -30,8 +30,10 @@ const words = () => id('panel-lab-dialogue-text');
 const counter = (text) => id('panel-lab-counter').filter({ hasText: text }).waitFor();
 const back = () => phone.shell('input keyevent KEYCODE_BACK');
 const online = (yes) => phone.shell(`cmd connectivity airplane-mode ${yes ? 'disable' : 'enable'}`);
-async function readGalleryComic(card) {
-  await phone.tap(page, card.getByRole('button').first());
+async function readGalleryComic(slug) {
+  const button = id('comic-' + slug).getByRole('button').first();
+  await button.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await phone.tap(page, button);
   const guide = id('gallery-guide-read');
   const entry = await Promise.any([
     guide.waitFor({ state: 'visible' }).then(() => 'guide'),
@@ -44,6 +46,9 @@ async function readGalleryComic(card) {
   } else if (entry !== 'reader') {
     throw new Error('The gallery comic opened neither its reading guide nor its first page.');
   }
+  await page.waitForFunction(slug => [...document.images].some(image =>
+    image.src.includes('/gallery/' + slug + '/panel_1.webp') && image.naturalWidth > 300), slug);
+  await fits('the gallery reader at 200% text');
 }
 async function openAgain() {
   await phone.close();
@@ -84,7 +89,7 @@ try {
   await page.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
   const upload = page.getByRole('dialog');
   await upload.getByRole('button', { name: 'Choose comic files' }).waitFor();
-  await upload.locator('input[type="file"]').setInputFiles({
+  await upload.getByLabel('Choose comic files').setInputFiles({
     name: 'broken.kanapanel.zip', mimeType: 'application/zip', buffer: Buffer.from('this is not a zip file'),
   });
   await page.getByRole('dialog').getByRole('alert').waitFor();
@@ -171,7 +176,7 @@ try {
   await chooseComicLanguage(page, 'th');
   const galleryCount = gallery.filter((comic) => comic.language === 'th').length;
   await page.getByRole('status').filter({ hasText: new RegExp(`^${galleryCount} comics found[.]$`) }).waitFor();
-  await readGalleryComic(id('comic-free-lost-hat-th'));
+  await readGalleryComic('free-lost-hat-th');
   await counter('1/5');
   await phone.tap(page, id('panel-bubble-hotspot-1-1'));
   await words().getByRole('button', { name: 'หมวก' }).waitFor();
@@ -282,7 +287,7 @@ try {
     await fits(`adding a link in ${language} at 200% text`);
     await page.keyboard.press('Escape');
     await page.getByRole('dialog').waitFor({ state: 'detached' });
-    await readGalleryComic(page.locator(`[data-testid="comic-free-lost-hat-${language}"]`));
+    await readGalleryComic(`free-lost-hat-${language}`);
     // A picture that is on the phone is there at once, and must not stay behind "Loading"
     await page.waitForFunction(() => [...document.querySelectorAll('article img')].some((i) => i.src.includes('/gallery/') && getComputedStyle(i).opacity === '1'));
     await id('reader-mode-switch').click();

@@ -1,4 +1,4 @@
-import { getFirebaseAuthHeaders } from '../firebase';
+import { assertFirebaseAccount, getFirebaseAuthHeaders } from '../firebase';
 import { watchConversion, type ConversionKind } from './improve';
 import { ownKeyHeaders } from './ownKeys';
 import { resolveApiUrl } from './profileStorage';
@@ -20,8 +20,20 @@ const POLL_MS = 1000;
 const LOST_AFTER_TRIES = 120;
 const WAITING_KEY = 'kanapanel_waiting_conversion';
 
-async function conversionState(jobId: string): Promise<ConversionState> {
-  const res = await fetch(resolveApiUrl(`/api/conversion-progress/${jobId}`), { headers: await getFirebaseAuthHeaders() });
+interface ConversionAccount {
+  uid: string;
+  signal?: AbortSignal;
+}
+
+function assertConversionAccount(account?: ConversionAccount) {
+  if (account) assertFirebaseAccount(account.uid, account.signal);
+}
+
+async function conversionState(jobId: string, account?: ConversionAccount): Promise<ConversionState> {
+  const headers = await getFirebaseAuthHeaders(account?.uid, account?.signal);
+  assertConversionAccount(account);
+  const res = await fetch(resolveApiUrl(`/api/conversion-progress/${jobId}`), { headers, signal: account?.signal });
+  assertConversionAccount(account);
   if (!res.ok) throw new Error(`No progress (${res.status})`);
   return (await res.json()) as ConversionState;
 }
@@ -29,16 +41,19 @@ async function conversionState(jobId: string): Promise<ConversionState> {
 /** Waits for a conversion whose request ended before it did. Null when the server no longer knows it. */
 export async function waitForConversion(
   jobId: string,
-  onProgress: (progress: ConversionProgress) => void
+  onProgress: (progress: ConversionProgress) => void,
+  account?: ConversionAccount,
 ): Promise<Response | null> {
   for (let failures = 0; failures < LOST_AFTER_TRIES; ) {
     try {
-      const { done, total, unknown, answer } = await conversionState(jobId);
+      const { done, total, unknown, answer } = await conversionState(jobId, account);
+      assertConversionAccount(account);
       failures = 0;
       if (answer) return new Response(JSON.stringify(answer.body), { status: answer.status });
       if (unknown) return null;
       onProgress({ done, total });
     } catch {
+      assertConversionAccount(account);
       failures += 1; // Without a connection for a moment. The server works on.
     }
     await new Promise((resolve) => window.setTimeout(resolve, POLL_MS));
@@ -91,12 +106,15 @@ export async function runConversion(
   onProgress: (progress: ConversionProgress) => void,
   /** False for the cut that starts by itself. It uses no AI, so it gets no key, and it asks for nothing. */
   startedByReader = true,
-  jobId: string = crypto.randomUUID()
+  jobId: string = crypto.randomUUID(),
+  account?: ConversionAccount,
 ): Promise<Response> {
+  assertConversionAccount(account);
   if (startedByReader) askToNotify();
-  const ownKey = startedByReader && Object.keys(ownKeyHeaders()).length > 0;
+  const keyHeaders = startedByReader ? ownKeyHeaders() : {};
+  const ownKey = Object.keys(keyHeaders).length > 0;
   return watchConversion(KINDS[path] ?? 'panels', { ownKey, startedByReader }, () =>
-    sendConversion(path, init, onProgress, startedByReader, jobId)
+    sendConversion(path, init, onProgress, keyHeaders, jobId, account)
   );
 }
 
@@ -104,10 +122,12 @@ async function sendConversion(
   path: string,
   init: { headers?: Record<string, string>; body: BodyInit; signal?: AbortSignal },
   onProgress: (progress: ConversionProgress) => void,
-  startedByReader: boolean,
-  jobId: string
+  keyHeaders: Record<string, string>,
+  jobId: string,
+  account?: ConversionAccount,
 ): Promise<Response> {
-  const auth = await getFirebaseAuthHeaders();
+  const auth = await getFirebaseAuthHeaders(account?.uid, account?.signal);
+  assertConversionAccount(account);
   onProgress({ done: 0, total: 0 });
   let polling = false;
   let finished = false;
@@ -116,7 +136,8 @@ async function sendConversion(
     if (polling) return;
     polling = true;
     try {
-      const { done, total, unknown } = await conversionState(jobId);
+      const { done, total, unknown } = await conversionState(jobId, account);
+      assertConversionAccount(account);
       if (!unknown) started = true;
       if (!finished && total > 0) onProgress({ done, total });
     } catch {
@@ -129,21 +150,23 @@ async function sendConversion(
   try {
     const res = await fetch(resolveApiUrl(path), {
       method: 'POST',
-      headers: { ...init.headers, ...auth, ...(startedByReader ? ownKeyHeaders() : {}), 'X-Job-Id': jobId },
+      headers: { ...init.headers, ...auth, ...keyHeaders, 'X-Job-Id': jobId },
       body: init.body,
-      signal: init.signal,
+      signal: account?.signal ?? init.signal,
     });
+    assertConversionAccount(account);
     // The server always answers with JSON. Anything else comes from what is in between, such as Cloudflare.
     if (res.headers.get('content-type')?.includes('json')) return res;
     cutOff = new Error('The connection to KanaPanel was lost. Please try again.');
   } catch (err) {
+    assertConversionAccount(account);
     if (!started) throw err; // It never reached the server
     cutOff = err;
   } finally {
     finished = true;
     window.clearInterval(timer);
   }
-  const late = await waitForConversion(jobId, onProgress);
+  const late = await waitForConversion(jobId, onProgress, account);
   if (!late) throw cutOff;
   return late;
 }

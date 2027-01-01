@@ -11,7 +11,12 @@ import type { LanguageIslandItem, SeriesEntry, SeriesProgressRecord } from '../t
 import { comicName, readersLanguageFirst } from '../utils/gallery';
 import { cleanLanguage, JAPANESE, titleLanguage } from '../utils/languages';
 import { languageLabel } from '../i18n/languageNames';
-import { DEVICE_PREFIX, resolveMediaUrl } from './devicePaths';
+import { DEVICE_PREFIX } from './devicePaths';
+import { ComicImage } from '../components/ComicImage';
+import { LibrarySeries, IdentifyLibraryButton, useLibrarySeries } from '../components/LibrarySeries';
+import { LibraryEditionHistory, useLibraryEditions, type SetPreferredEdition } from '../components/LibraryEditionHistory';
+import type { EditLibraryComic } from '../components/LibraryIdentification';
+import { seriesCover } from '../utils/libraryIdentification';
 import { plural, t } from '../i18n/messages';
 import { searchDeviceComicText, type DeviceTextSearchMatch } from './comicStore';
 import { textDirection } from '../utils/languages';
@@ -26,7 +31,9 @@ interface StoreLibraryViewProps {
   progressBySeries: Record<string, SeriesProgressRecord>;
   savedItems: readonly LanguageIslandItem[];
   onAddComic: () => void;
-  onEditSeries: (series: SeriesEntry) => Promise<void>;
+  onEditSeries: EditLibraryComic;
+  onSetPreferredEdition: SetPreferredEdition;
+  onRestoreEarlierPages: (slug: string) => Promise<void>;
   onSelectSeries: (slug: string) => void;
   onSelectTextMatch: (seriesSlug: string, chapterId: string, panelId: string) => void;
   onDeleteComic: (slug: string) => Promise<void>;
@@ -44,6 +51,8 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   savedItems,
   onAddComic,
   onEditSeries,
+  onSetPreferredEdition,
+  onRestoreEarlierPages,
   onSelectSeries,
   onSelectTextMatch,
   onDeleteComic,
@@ -59,7 +68,10 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   const guided = seriesList.find((s) => s.series_slug === guideSlug && s.is_gallery);
   const filter = useComicFilter(seriesList, readerLanguage, activeSeriesSlug, profileId);
   const pageKey = JSON.stringify([filter.words, filter.languages, filter.tags, filter.collection]);
-  const mine = filter.found.filter((s) => !s.is_gallery);
+  const editions = useLibraryEditions(seriesList);
+  const mine = filter.found.filter((s) => !s.is_gallery && !editions.archived.has(s.series_slug));
+  const { groups, grouped } = useLibrarySeries(mine, progressBySeries);
+  const ungrouped = mine.filter((comic) => !grouped.has(comic.series_slug));
   const free = readersLanguageFirst(filter.found.filter((s) => s.is_gallery), readerLanguage);
 
   useEffect(() => {
@@ -124,11 +136,13 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
               onClick={() => openComic(series)}
               className="w-full flex items-center gap-4 text-start"
             >
-              {series.cover_image_url && (
-                <img
-                  src={resolveMediaUrl(series.cover_image_url)}
+              {seriesCover(series) && (
+                <ComicImage
+                  src={seriesCover(series)}
                   alt=""
-                  className="w-20 h-28 rounded-lg object-cover shrink-0"
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  className="w-20 h-28 rounded-lg object-contain shrink-0"
                 />
               )}
               <span className="min-w-0">
@@ -208,7 +222,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
 
       <ComicFilter filter={filter} />
       {!filter.active && <LibraryDiscovery
-        library={seriesList}
+        library={seriesList.filter((comic) => !editions.archived.has(comic.series_slug))}
         profileId={profileId}
         progress={progressBySeries}
         savedItems={savedItems}
@@ -217,6 +231,10 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
         onSelect={openComic}
       />}
       {onRetag && <RetagLibraryButton update={onRetag} />}
+      <IdentifyLibraryButton comics={mine} onSave={onEditSeries} />
+      <LibrarySeries groups={groups} onOpen={onSelectSeries} render={list} />
+      <LibraryEditionHistory groups={editions.groups} compatible={mine.filter((comic) => comic.can_restore_pages)}
+        onOpen={onSelectSeries} onSetPreferredEdition={onSetPreferredEdition} onRestoreEarlierPages={onRestoreEarlierPages} />
 
       <section className="rounded-2xl border p-4 space-y-3" aria-labelledby="local-comic-text-search" data-testid="local-comic-text-search" style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}>
         <h2 id="local-comic-text-search" className="font-semibold">{t('Search text in saved comics')}</h2>
@@ -248,7 +266,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
         </p>
       )}
 
-      {mine.length > 0 && <ComicsPage key={`mine:${pageKey}`} comics={mine}>{list}</ComicsPage>}
+      {ungrouped.length > 0 && <ComicsPage key={`mine:${pageKey}`} comics={ungrouped}>{list}</ComicsPage>}
 
       {linkComics && <LinkComicsNote />}
 

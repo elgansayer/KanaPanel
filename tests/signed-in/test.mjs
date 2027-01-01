@@ -31,7 +31,7 @@ const frames = [
   [430, 620, 330, 540],
   [40, 620, 350, 540],
 ];
-const page = await sharp(
+const pageImage = await sharp(
   Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect width="100%" height="100%" fill="#fff"/>${frames
       .map(([x, y, w, h], i) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#${'bcd9'[i].repeat(3)}" stroke="#000" stroke-width="6"/>`)
@@ -45,7 +45,7 @@ const chapters = [1, 2].map((n) => {
   const id = `chapter_000${n}`;
   fs.mkdirSync(`${base}/${id}`, { recursive: true });
   const panels = [1, 2].map((p) => {
-    fs.writeFileSync(`${base}/${id}/page_00${p}.webp`, page);
+    fs.writeFileSync(`${base}/${id}/page_00${p}.webp`, pageImage);
     return {
       panel_id: `${id}_page_00${p}`,
       page_number: p,
@@ -59,7 +59,7 @@ const chapters = [1, 2].map((n) => {
   fs.writeFileSync(`${base}/${id}/data.json`, JSON.stringify({ ...chapter, source_uri: '', panels }));
   return { ...chapter, panel_count: 2, data_url: dataUrl, has_spaced_kana: true };
 });
-const names = { series_slug: SLUG, english_title: 'Test Comic', series_title: 'テスト', series_title_kana: 'テスト', cover_image_url: `/${base}/chapter_0001/page_001.webp` };
+const names = { series_slug: SLUG, language: 'ja', english_title: 'Test Comic', series_title: 'テスト', series_title_kana: 'テスト', cover_image_url: `/${base}/chapter_0001/page_001.webp` };
 fs.writeFileSync(`${base}/manifest.json`, JSON.stringify({ ...names, source_url: '', chapters }));
 
 // --- Two five-page comics for whole-page layout and fit: tall portrait pages and one landscape page ---
@@ -384,7 +384,7 @@ try {
     const wide = await front.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.ok(wide <= 0, `the front page at 200% is ${wide}px too wide on a ${width}px screen`);
     await front.getByRole('link', { name: 'Open the reader' }).filter({ visible: true }).first().click();
-    await front.getByTestId('gate-sign-in').waitFor({ timeout: 30_000 });
+    await front.getByTestId('gate-sign-in').waitFor({ timeout: 60_000 }); // Vite optimizes dependencies on first open.
     assert.equal(new URL(front.url()).pathname, '/app');
     await front.context().close();
   }
@@ -987,9 +987,11 @@ try {
 
   await app.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
   const addComic = app.getByRole('dialog');
-  await addComic.getByLabel('Choose comic files').setInputFiles({
-    name: 'comic.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4'),
-  });
+  await addComic.getByLabel('Choose comic files').setInputFiles('examples/rainy-day-cat.pdf');
+  const freePdf = addComic.getByRole('radio', { name: /^Show the pages/ });
+  await freePdf.and(addComic.locator(':checked')).waitFor();
+  assert.equal(await freePdf.isChecked(), true);
+  await addComic.getByRole('radio', { name: /^Read with AI/ }).click();
   await addComic.getByTestId('none-left').getByText('You can buy more on our website, kanapanel.com, and use them here with the same account.').waitFor();
   assert.equal(await addComic.locator('a[href]').count(), 0, 'Google Play forbids a link to where packs are sold');
   assert.equal(await addComic.getByRole('button', { name: /[$£€]|buy/i }).count(), 0, 'the phone app sells nothing');
@@ -1028,6 +1030,12 @@ try {
   await app.getByTestId('panel-lab-next-btn').click();
   await counter(app, '8 / 8');
   assert.equal(await app.getByRole('button', { name: /^Sign in/i }).count(), 0, 'a signed-in reader is not asked to sign in');
+  // The counter renders before the reader saves the new place. Stay offline until it is durable.
+  await app.waitForFunction(slug => Object.keys(localStorage).some(key => {
+    if (!key.includes('kanapanel.progress.v2')) return false;
+    const place = JSON.parse(localStorage.getItem(key));
+    return place?.seriesSlug === slug && place.panelNumber === 8;
+  }), SLUG);
   await app.unroute('http://127.0.0.1:9099/**');
   await app.unroute('http://127.0.0.1:8085/**');
   // Back online: the account still says panel 7, but the reader went on here
@@ -1035,30 +1043,45 @@ try {
   await app.getByTestId('account-btn').waitFor();
   await app.waitForTimeout(1500);
   await counter(app, '8 / 8');
-  const restoredPlaceUrl = 'http://127.0.0.1:8085/v1/projects/' + projectId + '/databases/' + firestoreDatabaseId +
-    '/documents/users/' + readerId + '/progress/' + SLUG;
-  const restoredPlace = async () => {
-    const response = await fetch(restoredPlaceUrl, { headers: asOwner });
-    assert.equal(response.status, 200);
+  // Wait for the offline move to sync. The other device must read that revision before
+  // moving back, otherwise its stale write is correctly rejected.
+  const readCloudPlace = async (slug = SLUG, pending = false) => {
+    const url = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${readerId}/progress/${slug}`;
+    const response = await fetch(url, { headers: { Authorization: 'Bearer owner' } });
+    if (pending && response.status === 404) return null;
+    assert.equal(response.status, 200, `the account place must be readable, got ${response.status}`);
     const { fields } = await response.json();
-    return { panel: Number(fields.panelNumber.integerValue), revision: fields.revision.stringValue };
+    return {
+      chapterId: fields.lastChapterId?.stringValue ?? '',
+      panelId: fields.panelId?.stringValue ?? '',
+      panelNumber: Number(fields.panelNumber?.integerValue ?? fields.panelNumber?.doubleValue ?? 0),
+      revision: fields.revision?.stringValue ?? '',
+    };
   };
-  await until(async () => (await restoredPlace()).panel === 8, 'the account records the offline position after reconnecting');
-  const onlinePosition = await restoredPlace();
+  const readAccountPanel = async () => (await readCloudPlace()).panelNumber;
+  const waitForSyncedPanel = async (number) => {
+    for (let i = 0; ; i++) {
+      const panel = await readAccountPanel();
+      if (panel === number) return;
+      assert.ok(i < 60, `expected account panel ${number}, got ${panel}`);
+      await phone.waitForTimeout(250);
+    }
+  };
+  await waitForSyncedPanel(8);
+  const onlinePosition = await readCloudPlace();
   await counter(phone, '7 / 8');
   await phone.getByTestId('panel-lab-prev-btn').click();
   await counter(phone, '6 / 8');
   await phone.waitForTimeout(4500);
-  assert.deepEqual(await restoredPlace(), onlinePosition, 'a stale second device cannot replace the synced position');
-  // Start from the synced offline place before making a deliberate change on the other device.
+  assert.deepEqual(await readCloudPlace(), onlinePosition, 'a stale second device cannot replace the synced position');
   await phone.reload();
   await counter(phone, '8 / 8');
+  for (const number of [7, 6]) {
+    await phone.getByTestId('panel-lab-prev-btn').click();
+    await counter(phone, `${number} / 8`);
+  }
+  await waitForSyncedPanel(6);
   // The place from another device arrives while the reader is touching the comic: it is only offered
-  await phone.getByTestId('panel-lab-prev-btn').click();
-  await counter(phone, '7 / 8');
-  await phone.getByTestId('panel-lab-prev-btn').click();
-  await counter(phone, '6 / 8');
-  await until(async () => (await restoredPlace()).panel === 6, 'the account accepts the second device after it refreshes');
   for (const port of [9099, 8085]) {
     await app.route(`http://127.0.0.1:${port}/**`, (route) => setTimeout(() => route.continue().catch(() => {}), 1200));
   }
@@ -1086,6 +1109,7 @@ try {
   await phone.getByTestId('panel-lab-next-btn').click();
   await counter(phone, '7 / 8');
   await phone.keyboard.press('Escape');
+  await waitForSyncedPanel(7);
   step('the phone app opens the reader\'s own comics of the account at once, without those from publishers, at the same place, and does not move while it is touched');
 
   // --- The free conversion is used up ---
@@ -1131,19 +1155,19 @@ try {
   await phone.getByTestId('auto-bookmark-btn').click();
   await counter(phone, '7 / 8');
   await phone.getByTestId('reader-mode-switch').click();
-  const pageImage = phone.locator('[data-page-slide] img').first();
-  await pageImage.scrollIntoViewIfNeeded();
+  const pageImageLocator = phone.locator('[data-page-slide] img').first();
+  await pageImageLocator.scrollIntoViewIfNeeded();
   await phone.waitForTimeout(500);
-  const narrow = await pageImage.boundingBox();
+  const narrow = await pageImageLocator.boundingBox();
   await pinch(phone, { x: 195, y: narrow.y + narrow.height / 2 }, 60, 150);
-  const wide = await pageImage.boundingBox();
+  const wide = await pageImageLocator.boundingBox();
   assert.ok(Math.abs(wide.width / narrow.width - 2.5) < 0.15, `pages grow with two fingers, not ${wide.width / narrow.width}`);
   assert.ok(Math.abs(wide.y + wide.height / 2 - (narrow.y + narrow.height / 2)) < 30, 'and stay under them');
   assert.equal(await phone.getByRole('dialog').count(), 0, 'a pinch does not open the page');
   assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth), 390, 'only the page slides sideways');
   await shot(phone, 'scroll-pinched');
   await pinch(phone, { x: 195, y: 400 }, 250, 40);
-  assert.equal(Math.round((await pageImage.boundingBox()).width), Math.round(narrow.width));
+  assert.equal(Math.round((await pageImageLocator.boundingBox()).width), Math.round(narrow.width));
   await phone.getByTestId('reader-mode-switch').click();
   await counter(phone, '1 / 8');
   await phone.getByTestId('panel-bubble-hotspot-1-1').waitFor();
@@ -1160,19 +1184,6 @@ try {
   assert.equal(onDevice.length, 8);
   assert.ok(onDevice.every((url) => url.startsWith('/device/me/comic/c/cut_')));
   step('pages grow with two fingers while scrolling, and comics on the device are cut there');
-  const readCloudPlace = async (slug = SLUG, pending = false) => {
-    const url = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${readerId}/progress/${slug}`;
-    const res = await fetch(url, { headers: { Authorization: 'Bearer owner' } });
-    if (pending && res.status === 404) return null;
-    assert.equal(res.status, 200, `the account place must be readable, got ${res.status}`);
-    const { fields } = await res.json();
-    return {
-      chapterId: fields.lastChapterId?.stringValue ?? '',
-      panelId: fields.panelId?.stringValue ?? '',
-      panelNumber: Number(fields.panelNumber?.integerValue ?? fields.panelNumber?.doubleValue ?? 0),
-      revision: fields.revision?.stringValue ?? '',
-    };
-  };
   const continueCard = phone.getByTestId('continue-reading');
   const onCard = (place) => continueCard.getByText(`Chapter 1 · Panel ${place.panelNumber}`, { exact: true });
   // A pending local place may be ahead of the account after switching layouts.
@@ -1227,6 +1238,7 @@ try {
   assert.ok((await box(phone, 'continue-reading')).y < 160, 'the comic comes first');
   assert.ok((await phone.getByLabel('Chapter link').boundingBox()).y < 600, 'adding from a link needs no scrolling');
   assert.equal(await phone.getByText('Sign out').count(), 0, 'the account is only behind the account button');
+  assert.equal(await readAccountPanel(), savedPlace.panelNumber, 'opening the library kept the bookmark');
   await sameSavedPlace();
   await phone.getByTestId('continue-reading-btn').click();
   await counter(phone, `${resumePanel} / 8`);
@@ -1723,26 +1735,42 @@ try {
   await guest.getByTestId('empty-add-comic').tap();
   await guest.getByTestId('add-comic').waitFor();
   await fits(guest, 'app-add-comic');
-  const pdf = { name: 'comic.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') };
-  const guestFileInput = guest.getByTestId('add-comic').locator('input[type=file]');
-  const pdfNotice = guest.getByRole('group', { name: 'How do you want to read it?' }).getByRole('status').filter({ hasText: 'A PDF needs AI, so “Read with AI” is now chosen.' });
-  await guestFileInput.setInputFiles(pdf);
-  await pdfNotice.waitFor();
-  await guestFileInput.setInputFiles({ ...pdf, name: 'another-comic.pdf' });
-  await pdfNotice.waitFor();
-  assert.equal(await guest.getByRole('alert').count(), 0, 'a PDF is not an error');
-  await guest.getByTestId('add-comic').getByRole('button', { name: 'Sign in with Google' }).waitFor();
-  assert.equal(await guest.getByTestId('add-comic').locator('button[type=submit]').count(), 0, 'a guest cannot start AI conversion');
+  const guestUpload = guest.getByTestId('add-comic');
+  const showPages = guestUpload.getByRole('radio', { name: /^Show the pages/ });
+  const guestAi = guestUpload.getByRole('radio', { name: /^Read with AI/ });
+  const pdf = fs.readFileSync('examples/rainy-day-cat.pdf');
+  for (const name of ['comic.pdf', 'another-comic.pdf']) {
+    await guestUpload.getByLabel('Choose comic files').setInputFiles({ name, mimeType: 'application/pdf', buffer: pdf });
+    await showPages.and(guest.locator(':checked')).waitFor();
+    assert.equal(await showPages.isChecked(), true, 'each PDF defaults to offline import');
+    await guestAi.click();
+    await guestAi.and(guest.locator(':checked')).waitFor();
+    await guestUpload.getByRole('button', { name: 'Sign in with Google', exact: true }).waitFor();
+    assert.equal(await guest.getByRole('alert').count(), 0, 'a PDF is not an error');
+    assert.equal(await guestUpload.locator('button[type=submit], [data-testid="upload-submit-btn"]:enabled').count(), 0,
+      'a guest cannot start AI conversion');
+    if (name === 'comic.pdf') {
+      await guest.keyboard.press('Escape');
+      await guestUpload.waitFor({ state: 'detached' });
+      await guest.getByTestId('empty-add-comic').tap();
+    }
+  }
   await fits(guest, 'app-add-pdf');
-  await guestFileInput.setInputFiles({
+  await showPages.click();
+  await guestUpload.getByText('Edit details', { exact: true }).click();
+  await guestUpload.getByRole('textbox', { name: 'Title' }).scrollIntoViewIfNeeded();
+  await guest.keyboard.press('Escape');
+  await guestUpload.waitFor({ state: 'detached' });
+  await guest.getByTestId('empty-add-comic').tap();
+  await guestUpload.getByLabel('Choose comic files').setInputFiles({
     name: 'page.webp', mimeType: 'image/webp', buffer: fs.readFileSync('public/gallery/free-cat-clock-en/panel_1.webp'),
   });
-  const pagesOnly = guest.getByRole('radio', { name: /^Show the pages/ });
-  await pagesOnly.waitFor();
-  assert.equal(await pagesOnly.isChecked(), true, 'switching to an image restores offline import');
-  await pagesOnly.click();
-  assert.equal(await pagesOnly.isChecked(), true);
-  await guest.getByRole('textbox', { name: 'Title' }).scrollIntoViewIfNeeded();
+  await showPages.and(guest.locator(':checked')).waitFor();
+  assert.equal(await showPages.isChecked(), true, 'switching to an image restores offline import');
+  await showPages.click();
+  assert.equal(await showPages.isChecked(), true);
+  await guestUpload.getByText('Edit details', { exact: true }).click();
+  await guestUpload.getByRole('textbox', { name: 'Title' }).scrollIntoViewIfNeeded();
   await fits(guest, 'app-add-fields');
   await guest.keyboard.press('Escape');
   await guest.getByRole('button', { name: 'My comics' }).click();
@@ -1786,6 +1814,8 @@ try {
   }
   await banglaComic.getByRole('button').first().click();
   await guest.getByTestId('gallery-guide-read').click();
+  await guest.waitForFunction(() => [...document.images].some(image =>
+    image.src.includes('/gallery/free-lost-hat-bn/panel_1.webp') && image.naturalWidth > 300));
   const bangla = guest.getByTestId('dialogue-text').first();
   await bangla.filter({ hasText: 'আমার' }).waitFor();
   assert.equal(await bangla.evaluate((el) => el.closest('[lang]').lang), 'bn');
@@ -1951,18 +1981,22 @@ try {
     }
     assert.fail(`the account did not save plain comic panel ${panelNumber}: ${JSON.stringify(last)}`);
   };
-  const plainPages = [1, 2].map((number) => `${base}/chapter_0001/page_00${number}.webp`);
+  const plainPages = [
+    { name: 'page_001.webp', mimeType: 'image/webp', buffer: pageImage },
+    { name: 'page_002.webp', mimeType: 'image/webp', buffer: pageImage },
+  ];
   const importPlainTestComic = async (tab, landing) => {
     await tab.getByRole('button', { name: /^Sign in with Google/ }).first().click();
     await tab.getByTestId('account-btn').waitFor();
     await tab.getByRole('button', { name: 'My comics' }).last().click();
     await tab.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
     const sheet = tab.getByRole('dialog');
-    await sheet.locator('input[type=file]').setInputFiles(plainPages);
-    await sheet.getByRole('button', { name: /^Show the pages/, pressed: true }).waitFor();
-    await sheet.getByLabel('Title').fill('Plain Test Comic');
-    await sheet.getByLabel('Chapter').fill('1');
-    assert.equal(await sheet.getByRole('checkbox').isChecked(), false, 'the plain chapter stays on this device');
+    await sheet.getByLabel('Choose comic files').setInputFiles(plainPages);
+    assert.equal(await sheet.getByRole('radio', { name: /^Show the pages/ }).isChecked(), true);
+    await sheet.getByText('Edit details', { exact: true }).click();
+    await sheet.getByLabel('Title', { exact: true }).fill('Plain Test Comic');
+    await sheet.getByLabel('Chapter', { exact: true }).fill('1');
+    assert.equal(await sheet.getByRole('checkbox', { name: /^Save a copy to my account/ }).isChecked(), false, 'the plain chapter stays on this device');
     await sheet.getByRole('button', { name: 'Add comic' }).click();
     await sheet.waitFor({ state: 'detached' });
     await tab.getByTestId('reader-mode-switch').waitFor();

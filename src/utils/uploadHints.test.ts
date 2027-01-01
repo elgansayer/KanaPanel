@@ -1,7 +1,7 @@
 import test from 'node:test';
 import type { SeriesEntry } from '../types/reader.ts';
 import assert from 'node:assert/strict';
-import { uploadHints, comicTags, cleanTags, languageTag, tagLabel, uploadLanguageTags, autoUploadTags, customTag, inferTags, mergeAutoTags, mergeInferredTagFields } from './comicTags.ts';
+import { uploadHints, comicTags, cleanTags, languageTag, tagLabel, uploadLanguageTags, autoUploadTags, customTag, inferTags, mergeAutoTags, accountComicTags, mergeInferredTagFields } from './comicTags.ts';
 import { backgroundUploadTagging, type UploadTagRequest } from './uploadTagging.ts';
 
 test('derive topics from titles or repeated lines, and prefer explicit fixes', () => {
@@ -27,6 +27,18 @@ test('language tags accept canonical languages, display their names, and ignore 
   assert.deepEqual(uploadLanguageTags('und'), []);
   assert.deepEqual(autoUploadTags(['school'], ['cats', 'language:fr'], 'fr'), ['school', 'cats', 'language:fr']);
   assert.deepEqual(autoUploadTags([], ['food'], 'und'), ['food']);
+});
+
+test('account writes include only the approved topic tags', () => {
+  assert.deepEqual(accountComicTags(['cats', 'language:ja', 'surprise', 'cats', 'language:zh-Hant', 'travel']), ['cats', 'travel']);
+});
+
+test('a singular cat in an uploaded title is a confident signal for the Cats filter', () => {
+  const frame = { english_title: 'Private Cat', language: 'und' } as SeriesEntry;
+  const cat = inferTags(frame, []);
+  assert.ok(cat.applied.includes('cats'));
+  assert.ok(!cat.suggestions.includes('cats'));
+  assert.ok(!inferTags({ ...frame, english_title: 'Catalogue' }, []).applied.includes('cats'));
 });
 
 test('custom tags normalize reader labels and reject empty or unsafe values', () => {

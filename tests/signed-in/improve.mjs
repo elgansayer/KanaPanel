@@ -65,9 +65,12 @@ async function open(name, { privacyControl = false } = {}) {
   return { context, tab, state };
 }
 
-const comics = async (tab) => {
-  await tab.goto(`${site}/app/comics`);
+const comics = async (tab, restart = false) => {
+  if (restart) await tab.goto(`${site}/app/comics`);
+  else if (new URL(tab.url()).pathname !== '/app/comics') await tab.getByRole('button', { name: 'My comics', exact: true }).last().click();
   await tab.getByTestId('open-upload-pipeline-btn').waitFor();
+  const filter = tab.getByTestId('comic-filter-toggle');
+  if (await filter.getAttribute('aria-expanded') === 'false') await filter.click();
 };
 const readFreeComic = async (tab) => {
   await comics(tab);
@@ -132,7 +135,8 @@ async function saysNo() {
   await quiet();
   assert.equal(state.requests, 0, 'nothing is sent after No');
   assert.ok(!scripts.some((url) => /improveClient|posthog/.test(url)), 'the code that sends is not even loaded');
-  await comics(tab);
+  await comics(tab, true);
+  await tab.getByTestId('comic-filter-toggle').waitFor();
   await tab.getByTestId('comic-language').waitFor({ state: 'attached' });
   assert.equal(await question.count(), 0, 'KanaPanel does not ask again');
   await context.close();
@@ -174,6 +178,10 @@ async function saysYes() {
     await inWindow(tab, id).click();
     assert.equal(await inWindow(tab, id).getAttribute('aria-checked'), 'false');
   }
+  await tab.keyboard.press('Escape');
+  await inWindow(tab, 'options-improve').waitFor();
+  await tab.keyboard.press('Escape');
+  await tab.getByRole('dialog').waitFor({ state: 'hidden' });
   await quiet();
   const before = state.requests;
   await readFreeComic(tab);

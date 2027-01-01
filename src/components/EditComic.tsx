@@ -3,6 +3,10 @@ import type { SeriesEntry } from '../types/reader';
 import { cleanTags, COMIC_TAGS, customTag, editTagCorrections, MAX_CUSTOM_COMIC_TAGS, tagLabel } from '../utils/comicTags';
 import { t } from '../i18n/messages';
 import { Sheet } from './Sheet';
+import { manualIdentification, metadataFromSeries } from '../utils/libraryIdentification';
+import { savedLanguage } from '../utils/languages';
+import { ComicLanguageSelect, ComicMetadataFields } from './ComicMetadataFields';
+import type { ComicIdentificationMetadata } from '../utils/identificationModel';
 import { Button, TextField } from '../ui/components';
 
 interface EditComicProps {
@@ -21,6 +25,12 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
   const [description, setDescription] = useState(series.description ?? '');
   const [collection, setCollection] = useState(series.collection ?? '');
   const [position, setPosition] = useState(String(series.collection_order || ''));
+  const [seriesName, setSeriesName] = useState(series.identification?.metadata.series ?? '');
+  const [volume, setVolume] = useState(series.identification?.metadata.volume ?? '');
+  const [chapter, setChapter] = useState(series.identification?.metadata.chapter ?? '');
+  const [extraDetails, setExtraDetails] = useState<ComicIdentificationMetadata>({});
+  const [language, setLanguage] = useState(series.identification?.metadata.language ?? series.language ?? '');
+  const [direction, setDirection] = useState<'' | 'ltr' | 'rtl' | 'vertical'>(series.identification?.metadata.direction ?? '');
   const [tags, setTags] = useState(() => cleanTags(series.tags));
   const [newTag, setNewTag] = useState('');
   const [renamingTag, setRenamingTag] = useState('');
@@ -50,6 +60,15 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
         tags,
         removed_tags: editTagCorrections(series, tags),
         tag_suggestions: [],
+        ...(!series.is_community && {
+          language: savedLanguage(language) ?? series.language,
+          identification: manualIdentification(series, {
+            ...extraDetails,
+            title: title.trim(), author: author.trim(), description: description.trim(), publisher: publisher.trim(),
+            series: seriesName.trim(), volume: volume.trim(), chapter: chapter.trim(),
+            language: savedLanguage(language), direction: direction || undefined,
+          }),
+        }),
       });
       onClose();
     } catch {
@@ -118,6 +137,38 @@ export const EditComic: React.FC<EditComicProps> = ({ series, collections, onSav
             {t('Description')}
             <textarea className={input} rows={3} maxLength={1000} value={description} onChange={(e) => setDescription(e.target.value)} dir="auto" />
           </label>
+          {!series.is_community && <details className="space-y-3">
+            <summary className="cursor-pointer min-h-12 py-3">{t('Advanced options')}</summary>
+            <label className="block">
+              {t('Series')}
+              <input className={input} maxLength={160} value={seriesName} onChange={(e) => setSeriesName(e.target.value)} dir="auto" />
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block">
+                {t('Volume')}
+                <input className={input} maxLength={50} value={volume} onChange={(e) => setVolume(e.target.value)} dir="auto" />
+              </label>
+              <label className="block">
+                {t('Chapter')}
+                <input className={input} maxLength={50} value={chapter} onChange={(e) => setChapter(e.target.value)} dir="auto" />
+              </label>
+            </div>
+            <label className="block">
+              {t('Language')}
+              <ComicLanguageSelect value={language === 'und' ? '' : language} onChange={setLanguage} />
+            </label>
+            <ComicMetadataFields metadata={{ ...metadataFromSeries(series), ...extraDetails }}
+              onEdit={(field, value) => setExtraDetails((draft) => ({ ...draft, [field]: value }))} />
+            <label className="block">
+              {t('Reading direction')}
+              <select className={input} value={direction} onChange={(e) => setDirection(e.target.value as typeof direction)}>
+                <option value="">{t('Automatic')}</option>
+                <option value="ltr">{t('Left to right')}</option>
+                <option value="rtl">{t('Right to left')}</option>
+                <option value="vertical">{t('Vertical scrolling')}</option>
+              </select>
+            </label>
+          </details>}
           {suggestions.length > 0 && (
             <fieldset className="min-w-0">
               <legend>{t('AI suggestions')}</legend>

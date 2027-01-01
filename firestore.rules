@@ -287,9 +287,16 @@ service cloud.firestore {
           'originalAuthor', 'sourcePublisher', 'sourceAttribution', 'language',
           'tags', 'description', 'collection', 'collectionOrder', 'tagSuggestions', 'tagCorrections',
           'customTags', 'languageTags', 'removedLanguageTags',
+          'identification', 'identificationCover', 'comicFingerprints',
           'createdAt', 'updatedAt'
         ])
         && validComicDetails(data)
+        && (!('identification' in data) || (data.identification is string && data.identification.size() <= 16000))
+        && (!('comicFingerprints' in data) || (data.comicFingerprints is list
+          && data.comicFingerprints.size() <= 49
+          && data.comicFingerprints.join(',').matches('^(sha256-v1:[0-9a-f]{64}(,sha256-v1:[0-9a-f]{64}){0,48})?$')))
+        && (!('identificationCover' in data) || (data.identificationCover is string && data.identificationCover.size() <= 100000
+          && data.identificationCover.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$')))
         && (!('language' in data) || isLanguage(data.language))
         && data.seriesSlug is string && data.seriesSlug == seriesSlug && isValidSlug(data.seriesSlug)
         && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
@@ -815,7 +822,8 @@ service cloud.firestore {
             'lastEpisodeUrl', 'manifestUrl', 'chapterCount', 'sourceType',
             'originalAuthor', 'sourcePublisher', 'sourceAttribution', 'language',
             'tags', 'description', 'collection', 'collectionOrder', 'tagSuggestions', 'tagCorrections',
-            'customTags', 'languageTags', 'removedLanguageTags', 'updatedAt'
+            'customTags', 'languageTags', 'removedLanguageTags',
+            'identification', 'identificationCover', 'comicFingerprints', 'updatedAt'
           ]);
 
         allow delete: if isValidId(userId) && isValidSlug(seriesSlug) && isOwner(userId)

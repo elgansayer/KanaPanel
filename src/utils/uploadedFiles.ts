@@ -1,14 +1,14 @@
-import { getFirebaseAuthHeaders } from '../firebase';
+import { assertFirebaseAccount, getFirebaseAuthHeaders } from '../firebase';
 import { resolveApiUrl } from './profileStorage';
 
 /** Service worker cache that holds copies of comic files on this device (see vite.config.ts). */
 const COMIC_FILES_CACHE = 'manga-data-cache';
 
-async function sendDelete(path: string): Promise<void> {
-  const res = await fetch(resolveApiUrl(path), {
-    method: 'DELETE',
-    headers: await getFirebaseAuthHeaders(),
-  });
+async function sendDelete(path: string, account?: { uid: string; signal?: AbortSignal }): Promise<void> {
+  const headers = await getFirebaseAuthHeaders(account?.uid, account?.signal);
+  if (account) assertFirebaseAccount(account.uid, account.signal);
+  const res = await fetch(resolveApiUrl(path), { method: 'DELETE', headers, signal: account?.signal });
+  if (account) assertFirebaseAccount(account.uid, account.signal);
   if (res.ok) return;
   const payload = (await res.json().catch(() => ({}))) as { error?: string };
   throw new Error(payload.error || 'The uploaded files could not be deleted. Please try again.');
@@ -27,10 +27,10 @@ async function forgetCachedFiles(urlPrefix: string): Promise<void> {
 }
 
 /** Deletes one uploaded comic from the server. Does nothing for comics that were not uploaded. */
-export async function deleteUploadedComicFiles(manifestUrl: string): Promise<void> {
+export async function deleteUploadedComicFiles(manifestUrl: string, account?: { uid: string; signal?: AbortSignal }): Promise<void> {
   const folder = /^\/data\/uploads\/([\w-]{32})\/([\w-]{32})\//.exec(manifestUrl);
   if (!folder) return;
-  await sendDelete(`/api/uploads/${folder[1]}/${folder[2]}`);
+  await sendDelete(`/api/uploads/${folder[1]}/${folder[2]}`, account);
   await forgetCachedFiles(folder[0]);
 }
 

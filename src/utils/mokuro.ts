@@ -2,7 +2,7 @@ import type { ChapterData, DialogueEntry, NormalizedBox2D, PanelData } from '../
 import { chapterIdFor, comicSlug } from '../native/comicImport';
 import { UNKNOWN_LANGUAGE } from './languages';
 import { normalizeBox2d } from './panelSplitter';
-import type { ComicFileEntry, ProcessedComic } from './processedComic';
+import type { ComicFileEntry, ComicImageSource, ProcessedComic } from './processedComic';
 
 /**
  * Reader for the .mokuro JSON format written by kha-white/mokuro.
@@ -387,11 +387,11 @@ export function previewMokuro(raw: unknown, imagePaths: readonly string[]): Moku
  */
 const MOKURO_IMAGE_FILE = /\.(png|jpe?g|webp)$/i;
 
-export function mokuroToProcessedComic(
+export function mokuroToProcessedComic<Image extends ComicImageSource>(
   raw: unknown,
-  entries: readonly ComicFileEntry[],
+  entries: readonly ComicFileEntry<Image>[],
   options: MokuroParseOptions & { title?: string; author?: string; slug?: string } = {}
-): { comic: ProcessedComic; preview: MokuroPreview; meta: MokuroMeta } {
+): { comic: ProcessedComic<Image>; preview: MokuroPreview; meta: MokuroMeta } {
   const imageEntries = entries.filter((entry) => MOKURO_IMAGE_FILE.test(entry.path));
   const imagePaths = imageEntries.map((entry) => entry.path);
   const parsed = parseMokuro(raw, imagePaths, options);
@@ -402,7 +402,7 @@ export function mokuroToProcessedComic(
     throw new Error('This Mokuro volume has duplicated pages, so it cannot be imported.');
   }
   const byPath = new Map(imageEntries.map((entry) => [entry.path, entry.bytes]));
-  const images = new Map<string, Uint8Array<ArrayBuffer>>();
+  const images = new Map<string, Image>();
   for (const page of parsed.preview.pages) {
     if (!page.image) continue;
     const bytes = byPath.get(page.image);
