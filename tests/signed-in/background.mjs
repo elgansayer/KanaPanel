@@ -138,7 +138,12 @@ async function openWithDelayedQuota(page, stripeEnabled = false) {
       await route.abort();
     }
   });
-  return Promise.all([uploadModal(page), ready.promise]);
+  const timeout = setTimeout(() => ready.reject(new Error('The initial quota request did not finish within 40 seconds.')), 40_000);
+  try {
+    return await Promise.all([uploadModal(page), ready.promise]);
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 try {
