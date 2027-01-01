@@ -140,10 +140,16 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'ownerId', 'kind', 'kana', 'originalJp', 'romaji',
           'translation', 'seriesTitle', 'chapterTitle', 'savedAt', 'createdAt', 'updatedAt',
-          'lang', 'translationLang', 'dictionary'
+          'lang', 'translationLang', 'dictionary',
+          'sourceSeriesSlug', 'sourceChapterId', 'sourcePanelId', 'sourcePageNumber', 'sourceBubbleIndex'
         ])
         && (!('lang' in data) || isLanguage(data.lang))
         && (!('translationLang' in data) || isLanguage(data.translationLang))
+        && (!('sourceSeriesSlug' in data) || (data.sourceSeriesSlug is string && data.sourceSeriesSlug.size() <= 128))
+        && (!('sourceChapterId' in data) || (data.sourceChapterId is string && data.sourceChapterId.size() <= 128))
+        && (!('sourcePanelId' in data) || (data.sourcePanelId is string && data.sourcePanelId.size() <= 128))
+        && (!('sourcePageNumber' in data) || (data.sourcePageNumber is int && data.sourcePageNumber >= 0 && data.sourcePageNumber <= 100000))
+        && (!('sourceBubbleIndex' in data) || (data.sourceBubbleIndex is int && data.sourceBubbleIndex >= 0 && data.sourceBubbleIndex <= 999))
         && data.id is string && data.id == itemId && isValidId(data.id)
         && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
         && data.kind is string && data.kind in ['word', 'sentence']
@@ -691,7 +697,8 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'kana', 'originalJp', 'romaji', 'translation', 'seriesTitle', 'chapterTitle', 'savedAt', 'updatedAt',
-            'lang', 'translationLang', 'dictionary'
+            'lang', 'translationLang', 'dictionary',
+            'sourceSeriesSlug', 'sourceChapterId', 'sourcePanelId', 'sourcePageNumber', 'sourceBubbleIndex'
           ]);
 
         allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId)

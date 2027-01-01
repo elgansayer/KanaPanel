@@ -235,6 +235,7 @@ import {
   letterSpacingFor,
   makeBookmarkId,
   islandLanguages,
+  islandSourceFields,
   makeIslandItemId,
   markChapterRead,
   PROGRESS_STORAGE_KEY,
@@ -857,7 +858,7 @@ export default function App() {
   const [conversionProgress, setConversionProgress] = useState<ConversionProgress>(NO_PROGRESS);
   const [labFullScreen, setLabFullScreen] = useState(false);
   /** Panel that Panel Lab should open next. Only a bookmark sets this. */
-  const [labJump, setLabJump] = useState<{ panelId: string } | null>(null);
+  const [labJump, setLabJump] = useState<{ panelId: string; bubbleIndex?: number } | null>(null);
   const [splitError, setSplitError] = useState<string | null>(null);
   const [inspectionTarget, setInspectionTarget] = useState<InspectionTarget | null>(null);
   const wordTranslateReqRef = useRef(0);
@@ -904,6 +905,7 @@ export default function App() {
     seriesSlug: string;
     chapterId: string;
     panelId: string;
+    bubbleIndex?: number;
   } | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
   const pollTimersRef = useRef<Record<string, number>>({});
@@ -3098,9 +3100,9 @@ export default function App() {
     [handleSpeak, chapterData, comicLanguage]
   );
 
-  const scrollToPanelId = useCallback((panelId: string, behavior: ScrollBehavior = 'smooth') => {
+  const scrollToPanelId = useCallback((panelId: string, behavior: ScrollBehavior = 'smooth', bubbleIndex?: number) => {
     if (comicViewMode === 'panel-lab') {
-      setLabJump({ panelId });
+      setLabJump(typeof bubbleIndex === 'number' ? { panelId, bubbleIndex } : { panelId });
       return;
     }
     const escaped =
@@ -3134,7 +3136,7 @@ export default function App() {
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
         // Avoid saving an intermediate panel while restoring a long scroll.
-        scrollToPanelId(pending.panelId, 'instant');
+        scrollToPanelId(pending.panelId, 'instant', pending.bubbleIndex);
       });
     });
   }, [activeView, loading, chapterData, chapterDataSlug, activeSeries, scrollToPanelId]);
@@ -3256,7 +3258,7 @@ export default function App() {
   );
 
   const handleJumpToBookmark = useCallback(
-    (bookmark: Pick<MangaBookmark, 'seriesSlug' | 'chapterId' | 'panelId'>) => {
+    (bookmark: Pick<MangaBookmark, 'seriesSlug' | 'chapterId' | 'panelId'> & { bubbleIndex?: number }) => {
       stopSpeech();
       setSpeakingId(null);
       setLoadingSpeechId(null);
@@ -3272,13 +3274,14 @@ export default function App() {
         ) {
           pendingBookmarkTargetRef.current = null;
           window.requestAnimationFrame(() => {
-            scrollToPanelId(bookmark.panelId);
+            scrollToPanelId(bookmark.panelId, 'smooth', bookmark.bubbleIndex);
           });
         } else {
           pendingBookmarkTargetRef.current = {
             seriesSlug: bookmark.seriesSlug,
             chapterId: bookmark.chapterId,
             panelId: bookmark.panelId,
+            ...(typeof bookmark.bubbleIndex === 'number' ? { bubbleIndex: bookmark.bubbleIndex } : {}),
           };
           if (currentChapterId !== bookmark.chapterId) {
             setCurrentChapterId(bookmark.chapterId);
@@ -3292,6 +3295,7 @@ export default function App() {
         seriesSlug: bookmark.seriesSlug,
         chapterId: bookmark.chapterId,
         panelId: bookmark.panelId,
+        ...(typeof bookmark.bubbleIndex === 'number' ? { bubbleIndex: bookmark.bubbleIndex } : {}),
       };
       setActiveSeriesSlug(bookmark.seriesSlug);
     },
@@ -4810,6 +4814,15 @@ export default function App() {
       const lang = lineLanguage(dialogue);
       const translationLang = settings.readerLanguage;
       const translation = lineTranslation(dialogue, translationLang);
+      const panel = chapterData?.panels.find((p) => p.dialogues.includes(dialogue));
+      const bubbleIndex = panel ? panel.dialogues.indexOf(dialogue) : -1;
+      const source = islandSourceFields({
+        sourceSeriesSlug: activeSeries?.series_slug || chapterDataSlug,
+        sourceChapterId: chapterData?.chapter_id,
+        sourcePanelId: panel?.panel_id,
+        sourcePageNumber: panel?.page_number,
+        sourceBubbleIndex: bubbleIndex >= 0 ? bubbleIndex : undefined,
+      });
       const target: InspectionTarget = {
         kind: 'sentence',
         kana: lineToSave(dialogue),
@@ -4823,6 +4836,7 @@ export default function App() {
         translationLang,
         seriesTitle: activeSeries?.english_title || activeSeriesTitle,
         chapterTitle: activeChapterTitle,
+        ...source,
       };
       if (!user && !STORE_BUILD) {
         setInspectionTarget({
@@ -4839,7 +4853,7 @@ export default function App() {
       setInspectionTarget(target);
       if (needsTranslation(dialogue, translationLang)) void fetchTranslation(target);
     },
-    [user, settings.readerLanguage, activeSeries, activeSeriesTitle, activeChapterTitle, fetchTranslation, checkIslandSavedOnDemand]
+    [user, settings.readerLanguage, activeSeries, activeSeriesTitle, activeChapterTitle, chapterData, chapterDataSlug, fetchTranslation, checkIslandSavedOnDemand]
   );
 
   /** Keeps a corrected chapter on this device, in the account and in the open reader. */
@@ -5002,6 +5016,7 @@ export default function App() {
         ...islandLanguages(target.lang, target.translationLang),
         seriesTitle: target.seriesTitle,
         chapterTitle: target.chapterTitle,
+        ...islandSourceFields(target),
       };
       if (alreadySaved || cleanItem.translation) savedUntranslatedRef.current.delete(id);
       else savedUntranslatedRef.current.set(id, { ...cleanItem, id, savedAt: Date.now() });
@@ -5481,6 +5496,14 @@ export default function App() {
               onLoadMore={() => void handleLoadMoreIsland()}
               onSpeakText={handleSpeak}
               onRemoveItem={handleRemoveIslandItem}
+              onOpenSource={(item) =>
+                handleJumpToBookmark({
+                  seriesSlug: item.sourceSeriesSlug!,
+                  chapterId: item.sourceChapterId!,
+                  panelId: item.sourcePanelId!,
+                  bubbleIndex: item.sourceBubbleIndex,
+                })
+              }
               onBackToReader={() => setActiveView('reader')}
             />
           </Suspense>

@@ -70,7 +70,7 @@ interface PanelFocusLabProps {
   /** Where reading stopped in this chapter. Followed until the reader moves. */
   savedPanelId?: string;
   /** A bookmark to open now. `onJumped` clears it, so opening Panel Lab again does not repeat it. */
-  jumpTo: { panelId: string } | null;
+  jumpTo: { panelId: string; bubbleIndex?: number } | null;
   onJumped: () => void;
   onPanelShown: (panel: PanelData, panelNumber: number) => void;
   onSettingsChange: (change: Partial<ReaderSettings>) => void;
@@ -564,7 +564,11 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     const index = findPanelIndex(panels, jumpTo.panelId);
     if (index < 0) return;
     moveTo(index);
-    setSelectedDialogueIndex(null);
+    const bubbleIndex = jumpTo.bubbleIndex;
+    const lines = panels[index]?.dialogues.length ?? 0;
+    setSelectedDialogueIndex(
+      typeof bubbleIndex === 'number' && bubbleIndex >= 0 && bubbleIndex < lines ? bubbleIndex : null
+    );
     showScrollCard(index);
   }, [jumpTo, moveTo, onJumped, panels, showScrollCard]);
 
