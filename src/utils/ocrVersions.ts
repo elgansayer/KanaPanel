@@ -5,6 +5,17 @@ import { matchesOcrBaseline } from './readerEdits';
 /**
  * Pure comparison of two OCR versions of the same chapter. It classifies what changed in the printed
  * text, bubble boxes, reading order, and panels, while ignoring reader-edit bookkeeping fields.
+ *
+ * Panels are matched by `panel_id`, else `image_url`, else `page_number` + `panel_index`, and both sides
+ * go through `repairPanels()` first so damaged data cannot break the comparison. Note that `repairPanels()`
+ * gives a panel without an id of its own an id made from the chapter id and its position, and leaves out a
+ * panel whose `image_url` is not text; panels are deliberately not re-sorted, so a reading-order change
+ * inside a panel is not hidden.
+ *
+ * Only the printed text (`original_jp` and `spaced_kana`) decides `textChanged`. Reader-edit bookkeeping
+ * (`reader_edited`, `reader_added`, `ocr_*`, `edit_conflict`, `conflict_*`) is reported on its own and
+ * never changes the OCR categories. Boxes are compared as they are: they are not normalized, so a small
+ * move stays visible.
  */
 
 export interface PanelChange {
@@ -68,6 +79,11 @@ const bookkeepingChanged = (a: DialogueEntry, b: DialogueEntry): boolean => {
   return false;
 };
 
+/** A line whose kept OCR baseline is not its printed text: a reader changed it after the last OCR pass. */
+const hasKeptBaseline = (line: DialogueEntry): boolean =>
+  (line.ocr_original_jp !== undefined && line.ocr_original_jp !== line.original_jp) ||
+  (line.ocr_spaced_kana !== undefined && line.ocr_spaced_kana !== line.spaced_kana);
+
 const lineKey = (line: DialogueEntry): string => {
   const box = hasBox(line) ? line.bbox.join(',') : 'none';
   return `${line.original_jp}\u0000${line.spaced_kana}\u0000${box}`;
@@ -115,17 +131,15 @@ function matchLines(previous: DialogueEntry[], next: DialogueEntry[]): LinePair[
   // 2. Same printed text with both boxes present and different: a moved box.
   pass((a, b) => printedTextEqual(a, b) && hasBox(a) && hasBox(b));
 
-  // 3. Same box, different printed text, or an edited line paired with its fresh OCR baseline.
-  // `matchesOcrBaseline` only pairs lines here; `textChanged` is still decided from printed text.
-  pass(
-    (a, b) =>
-      hasBox(a) &&
-      hasBox(b) &&
-      boxesEqual(a, b) &&
-      (!printedTextEqual(a, b) || matchesOcrBaseline(a, b) || matchesOcrBaseline(b, a))
-  );
+  // 3. Same box, different printed text: the same bubble read differently.
+  pass((a, b) => hasBox(a) && hasBox(b) && boxesEqual(a, b));
 
-  // 4. Same position with the same box presence, catching a changed line with no box (or both text and box changed).
+  // 4. A reader-edited line paired with the fresh OCR line that reads the baseline it kept. This only
+  // decides which two lines are compared; `textChanged` is still decided from the printed text alone.
+  pass((a, b) => hasKeptBaseline(a) && matchesOcrBaseline(a, b));
+
+  // 5. Same position with the same box presence, catching a changed line with no box (or both text and box
+  // changed). A line read differently in the same place is a text change, not a removal plus an addition.
   pass((a, b, previousIndex, nextIndex) => previousIndex === nextIndex && hasBox(a) === hasBox(b));
 
   // One-sided boxes are deliberately not paired: they count as a removed line plus an added line.

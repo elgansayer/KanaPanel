@@ -203,3 +203,79 @@ test('panels match by image_url and page_number plus panel_index when panel_id d
   assert.equal(diff.panels.find((change) => change.key === 'new-1')?.matchedBy, 'image_url');
   assert.equal(diff.panels.find((change) => change.key === 'new-2')?.matchedBy, 'page_index');
 });
+
+test('a box on one side only is not a move: the line counts as removed and added', () => {
+  const previous = chapter([panel('p1', [japanese])]);
+  const withoutBox = { ...japanese, bbox: undefined };
+  const next = chapter([panel('p1', [withoutBox])]);
+  const diff = diffOcrVersions(previous, next);
+  const change = diff.panels[0];
+  assert.equal(change.boxMoved, false);
+  assert.equal(change.textChanged, false);
+  assert.equal(change.previousBox, null);
+  assert.equal(change.nextBox, null);
+  assert.equal(change.linesAdded, 1);
+  assert.equal(change.linesRemoved, 1);
+  assert.equal(diff.summary.boxMoved, 0);
+});
+
+test('a line added to or removed from an existing panel is counted, not called a text change', () => {
+  const withTwo = chapter([panel('p1', [japanese, secondJapanese])]);
+  const withOne = chapter([panel('p1', [japanese])]);
+  const withThree = chapter([panel('p1', [japanese, secondJapanese, thai])]);
+
+  const removed = diffOcrVersions(withTwo, withOne).panels[0];
+  assert.equal(removed.added, false);
+  assert.equal(removed.removed, false);
+  assert.equal(removed.linesRemoved, 1);
+  assert.equal(removed.linesAdded, 0);
+  assert.equal(removed.textChanged, false);
+  assert.equal(removed.reordered, false);
+
+  const added = diffOcrVersions(withTwo, withThree).panels[0];
+  assert.equal(added.linesAdded, 1);
+  assert.equal(added.linesRemoved, 0);
+  assert.equal(added.textChanged, false);
+  assert.equal(added.reordered, false);
+});
+
+test('a line read differently at the same place in the panel is a text change', () => {
+  const previous = chapter([panel('p1', [japanese, secondJapanese])]);
+  const next = chapter([panel('p1', [japanese, thai])]);
+  const change = diffOcrVersions(previous, next).panels[0];
+  assert.equal(change.textChanged, true);
+  assert.equal(change.linesAdded, 0);
+  assert.equal(change.linesRemoved, 0);
+  assert.equal(change.reordered, false);
+});
+
+test('a reader-edited line paired with the fresh OCR line that reads its kept baseline is a text change', () => {
+  const edited = { ...japanese, reader_edited: true, ocr_original_jp: '猫です。', ocr_spaced_kana: 'ねこ です。' };
+  const previous = chapter([panel('p1', [edited])]);
+  const fresh = { ...japanese, original_jp: '猫です。', spaced_kana: 'ねこ です。' };
+  const next = chapter([panel('p1', [fresh])]);
+  const diff = diffOcrVersions(previous, next);
+  const change = diff.panels[0];
+  assert.equal(change.textChanged, true);
+  assert.equal(change.linesAdded, 0);
+  assert.equal(change.linesRemoved, 0);
+  assert.equal(change.bookkeepingChanged, true);
+  assert.equal(change.boxMoved, false);
+});
+
+test('damaged lines are left out instead of breaking the comparison', () => {
+  const damaged = [japanese, null as unknown as DialogueEntry];
+  const previous = chapter([panel('p1', damaged)]);
+  const next = chapter([panel('p1', [japanese])]);
+  const diff = diffOcrVersions(previous, next);
+  assert.deepEqual(diff.summary, {
+    textChanged: 0,
+    boxMoved: 0,
+    reordered: 0,
+    added: 0,
+    removed: 0,
+    bookkeepingChanged: 0,
+    linesAdded: 0,
+    linesRemoved: 0,
+  });
+});
