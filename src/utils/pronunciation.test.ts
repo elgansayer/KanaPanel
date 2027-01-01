@@ -12,7 +12,11 @@ test('matches Kanjium spelling and reading, and distinguishes the pitch of homop
   assert.ok(index.byText.size > 80_000);
   const bridge = japanesePitch(index, '橋', 'ハシ')!;
   assert.deepEqual(bridge.patterns[0].units.map(unit => unit.contour), [[0], [4]]);
-  assert.deepEqual(bridge.patterns[0].particle?.contour, [0]);
+  assert.deepEqual(bridge.patterns[0].particle, { text: 'が', contour: [0] });
+  assert.equal(bridge.patterns[0].spokenExample, '橋が');
+  const cold = japanesePitch(index, '寒い', 'さむい')!;
+  assert.deepEqual(cold.patterns[0].particle, { text: '…', contour: [0] });
+  assert.equal(cold.patterns[0].spokenExample, undefined);
   assert.equal(bridge.patterns[0].pitchPattern, 'odaka');
   assert.deepEqual(japanesePitch(index, '端', 'はし')?.patterns[0].particle?.contour, [4]);
   assert.equal(japanesePitch(index, '箸', 'はし')?.patterns[0].pitchPattern, 'atamadaka');

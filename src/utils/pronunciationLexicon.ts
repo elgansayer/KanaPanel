@@ -67,14 +67,23 @@ export function parseJapaneseLexicon(raw: string): JapaneseLexicon {
   return index;
 }
 
-function pitchPattern(reading: string, accent: number): PronunciationPattern {
-  const mora = japaneseMora(reading);
+// Kanjium's plain numeric rows lack part-of-speech information. The named
+// particle is used only with vetted nouns. An ellipsis shows continuation
+// for other words without presenting an arbitrary spoken phrase.
+const PARTICLE_EXAMPLES = new Set([
+  '橋:はし', '箸:はし', '端:はし', '飴:あめ', '雨:あめ', '胡椒:こしょう',
+]);
+
+function pitchPattern(entry: PitchEntry, accent: number): PronunciationPattern {
+  const mora = japaneseMora(entry.reading);
+  const hasParticleExample = PARTICLE_EXAMPLES.has(`${entry.text}:${entry.reading}`);
   return {
     units: mora.map((text, i) => ({
       text,
       contour: [i === 0 ? Number(accent === 1) * 4 : (accent === 0 || i < accent) ? 4 : 0],
     })),
-    particle: { text: 'が', contour: [accent === 0 ? 4 : 0] },
+    particle: { text: hasParticleExample ? 'が' : '…', contour: [accent === 0 ? 4 : 0] },
+    ...(hasParticleExample && { spokenExample: entry.text + 'が' }),
     accent,
     pitchPattern: accent === 0 ? 'heiban'
       : accent === 1 ? 'atamadaka'
@@ -99,12 +108,12 @@ export function japanesePitch(lexicon: JapaneseLexicon, spelling: string, knownR
     const accent = [...entry.accents].find(candidate => !accents.has(candidate));
     if (accent === undefined) continue;
     accents.add(accent);
-    comparisons.push({ text: entry.text, reading: entry.reading, pattern: pitchPattern(entry.reading, accent) });
+    comparisons.push({ text: entry.text, reading: entry.reading, pattern: pitchPattern(entry, accent) });
     if (comparisons.length === 3) break;
   }
   return {
     kind: 'pitch', locale: 'ja-JP', source: KANJIUM_SOURCE,
-    patterns: [...selected.accents].map(accent => pitchPattern(selected.reading, accent)),
+    patterns: [...selected.accents].map(accent => pitchPattern(selected, accent)),
     comparisons,
   };
 }

@@ -34,6 +34,7 @@ export interface PronunciationPattern {
   accent?: number;
   pitchPattern?: 'heiban' | 'atamadaka' | 'nakadaka' | 'odaka';
   particle?: PronunciationUnit;
+  spokenExample?: string;
 }
 
 export interface PronunciationComparison {

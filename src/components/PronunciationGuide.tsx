@@ -198,8 +198,7 @@ export function PronunciationGuide({
 
   if (lang === UNKNOWN_LANGUAGE || !/\p{L}/u.test(text)) return null;
 
-  const particle = pattern?.particle?.text;
-  const practiceText = particle ? text + particle : text;
+  const practiceText = pattern?.spokenExample ?? text;
   return (
     <section data-testid="pronunciation-guide" aria-label={t('Pronunciation guide')} className="min-w-0 space-y-2" style={{ fontSize: size }}>
       {guide && pattern && (
