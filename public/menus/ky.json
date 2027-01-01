@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Бул комикс китепканаңыздан өчүрүлсүнбү? Сиз жүктөгөн беттер жана анын бардык бөлүшүлгөн көчүрмөлөрү серверибизден өчүрүлөт. Бул аракетти артка кайтаруу мүмкүн эмес.",
  "Delete": "Өчүрүү",
  "Keep": "Калтыруу",
+ "Similar comics": "Окшош комикстер",
  "{count} comics found.": {
   "one": "{count} комикс табылды.",
   "other": "{count} комикс табылды."

@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Ta bort denna serie från ditt bibliotek? Sidor du laddat upp raderas från vår server, liksom eventuella delade kopior. Detta går inte att ångra.",
  "Delete": "Ta bort",
  "Keep": "Behåll",
+ "Similar comics": "Liknande serier",
  "{count} comics found.": {
   "one": "{count} serie hittades.",
   "other": "{count} serier hittades."

@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "ነዚ ኮሚክ ካብ መኽዘንካ ክስረዝ? ዘእተኻዮም ገጻት ምስ ዝተኻፈሉ ቅዳሓት ሓቢሮም ካብ ሰርቨርና ክስረዙ እዮም። እዚ ክቕየር ኣይከኣልን እዩ።",
  "Delete": "ሰርዝ",
  "Keep": "ኣጽንሕ",
+ "Similar comics": "ተመሳሰልቲ ኮሚክታት",
  "{count} comics found.": {
   "one": "{count} ኮሚክ ተረኺቡ።",
   "other": "{count} ኮሚክታት ተረኺቦም።"

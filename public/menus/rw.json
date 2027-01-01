@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Gusiba iki gifoto mu bika byawe? Amapaji washyizeho arasibwa kuri seriveri yacu n'ahandi hose byasangijwe. Ibi ntibizashobora gusubizwaho.",
  "Delete": "Siba",
  "Keep": "Bireke",
+ "Similar comics": "Ibifoto bisa",
  "{count} comics found.": {
   "one": "Habonetse igifoto {count}.",
   "other": "Habonetse ibifoto {count}."

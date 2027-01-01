@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Ĉu forigi ĉi tiun bildstrion el via biblioteko? Alŝutitaj paĝoj foriĝos el nia servilo kune kun ĉiu kunhavigita kopio. Tio ne estas malfarebla.",
  "Delete": "Forigi",
  "Keep": "Gardi",
+ "Similar comics": "Similaj bildstrioj",
  "{count} comics found.": {
   "other": "Trovitaj bildstrioj: {count}.",
   "one": "Trovita bildstrio: {count}."

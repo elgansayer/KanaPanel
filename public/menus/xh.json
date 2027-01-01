@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Ufuna ukucima le khomiki kwithala leencwadi lakho? Amaphepha owafakileyo aya kucinywa kwiseva yethu, kunye nakwii-kopi ekwabelwene ngazo. Oku akunakubuyiselwa umva.",
  "Delete": "Cima",
  "Keep": "Gcina",
+ "Similar comics": "Iikhomiki ezifanayo",
  "{count} comics found.": {
   "one": "Kufunyenwe ikhomiki engu-{count}.",
   "other": "Kufunyenwe iikhomiki ezingama-{count}."

@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Tututu nɔnɔmetata sia le wò agbalẽdzraɖoƒea? Wò axa siwo nèkɔ ɖo la atutu le míaƒe kɔmpiuta kpekpeɖeŋutɔ dzi, kpe ɖe emamawo katã ŋu. Màyate ŋu agbugbɔe ava o.",
  "Delete": "Tututu",
  "Keep": "Dzudzɔ",
+ "Similar comics": "Nɔnɔmetata siwo sɔ",
  "{count} comics found.": {
   "other": "Woke ɖe nɔnɔmetata {count} ŋu.",
   "one": "Woke ɖe nɔnɔmetata {count} ŋu."

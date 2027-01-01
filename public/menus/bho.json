@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "का ई कॉमिक्स अपना लाइब्रेरी से हटावे के बा? राउर अपलोड कइल पन्ना आ साझा कइल कॉपी हमनी के सर्वर से हटा दिहल जाई। ई काम फेर से वापस ना हो सकी।",
  "Delete": "हटाईं",
  "Keep": "राखीं",
+ "Similar comics": "एह जइसन कॉमिक्स",
  "{count} comics found.": {
   "one": "{count} कॉमिक्स मिलल।",
   "other": "{count} कॉमिक्स मिलल।"

@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Phimola khoniki e mo motlobong wa gago? Ditsebe tse o di tsentseng di tla phimolwa mo sesoleng sa rona, mmogo le dikhopi tsotlhe tse di arolelanweng. Ga o kake wa busetsa se morago.",
  "Delete": "Phimola",
  "Keep": "Boloka",
+ "Similar comics": "Dikhoniki tse di tshwanang",
  "{count} comics found.": {
   "other": "Go bonwe dikhoniki di le {count}.",
   "one": "Go bonwe khoniki e le {count}."

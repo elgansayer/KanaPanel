@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Бу комиксны китапханәгездән бетерергәме? Сез йөкләгән битләр безнең сервердан һәм уртаклашылган нөсхәләрдән бетереләчәк. Бу гамәлне кире кагып булмый.",
  "Delete": "Бетерү",
  "Keep": "Калдыру",
+ "Similar comics": "Охшаш комикслар",
  "{count} comics found.": {
   "other": "{count} комикс табылды.",
   "one": "{count} комикс табылды."

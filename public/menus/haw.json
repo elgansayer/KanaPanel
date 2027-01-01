@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Kāpae i kēia kōmike mai kāu waihona mai? E kāpae ʻia nā ʻaoʻao āu i hoʻouka ai mai kā mākou kikowaena pūnaewele aku, me nā kope like a pau. ʻAʻole hiki ke hoʻihoʻi hou.",
  "Delete": "Kāpae",
  "Keep": "Mālama",
+ "Similar comics": "Nā kōmike like",
  "{count} comics found.": {
   "other": "Ua loaʻa he {count} kōmike.",
   "one": "Ua loaʻa he {count} kōmike."

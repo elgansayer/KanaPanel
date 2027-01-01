@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Të fshihet ky komik nga biblioteka juaj? Faqet që keni ngarkuar do të fshihen nga serveri ynë, bashkë me çdo kopje të shpërndarë. Ky veprim nuk mund të kthehet prapa.",
  "Delete": "Fshi",
  "Keep": "Mbaj",
+ "Similar comics": "Komiqe të ngjashme",
  "{count} comics found.": {
   "one": "U gjet {count} komik.",
   "other": "U gjetën {count} komiqe."

@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Sangula ekifaananyi kino mu tterekero lyo? Emiko gye wataddeko giggibwawo ku sseeva yaffe, awamu n'ebikoppa byonna ebyagabanyizibwa. Kino tekisobola kuzzibwawo.",
  "Delete": "Sangula",
  "Keep": "Kikuume",
+ "Similar comics": "Ebitabo ebifaanagana",
  "{count} comics found.": {
   "other": "Walabise ebitabo by'ebifaananyi {count}.",
   "one": "Walabise ekikitabo ky'ebifaananyi {count}."

@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "I-delete ang komiks na ito mula sa iyong library? Ang mga na-upload mong pahina ay ide-delete mula sa aming server, pati ang anumang naibahaging kopya. Hindi na ito mababawi.",
  "Delete": "I-delete",
  "Keep": "Panatilihin",
+ "Similar comics": "Mga katulad na komiks",
  "{count} comics found.": {
   "one": "{count} komiks ang nahanap.",
   "other": "{count} na komiks ang nahanap."

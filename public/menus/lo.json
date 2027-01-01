@@ -313,6 +313,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "ລຶບກາຕູນນີ້ອອກຈາກຄັງຂອງທ່ານບໍ? ໜ້າທີ່ທ່ານອັບໂຫຼດຈະຖືກລຶບອອກຈາກເຊີບເວີຂອງພວກເຮົາ ລວມທັງສະບັບທີ່ແບ່ງປັນທັງໝົດ. ການດຳເນີນການນີ້ບໍ່ສາມາດຍົກເລີກໄດ້.",
  "Delete": "ລຶບ",
  "Keep": "ເກັບໄວ້",
+ "Similar comics": "ກາຕູນທີ່ຄ້າຍຄືກັນ",
  "{count} comics found.": {
   "other": "ພົບກາຕູນ {count} ເລື່ອງ."
  },

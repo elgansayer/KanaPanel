@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "¿Queres eliminar este cómic da túa biblioteca? As páxinas que subiches borraranse do noso servidor, xunto con calquera copia compartida. Esta acción non se pode desfacer.",
  "Delete": "Eliminar",
  "Keep": "Manter",
+ "Similar comics": "Cómics semellantes",
  "{count} comics found.": {
   "one": "Atopouse {count} cómic.",
   "other": "Atopáronse {count} cómics."

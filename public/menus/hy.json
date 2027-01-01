@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Ջնջե՞լ այս կոմիքսը ձեր գրադարանից: Ձեր վերբեռնած էջերը և տարածված պատճենները կջնջվեն սերվերից: Սա հնարավոր չի լինի չեղարկել:",
  "Delete": "Ջնջել",
  "Keep": "Պահել",
+ "Similar comics": "Նմանատիպ կոմիքսներ",
  "{count} comics found.": {
   "one": "Գտնվել է {count} կոմիքս:",
   "other": "Գտնվել է {count} կոմիքս:"

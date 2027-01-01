@@ -323,6 +323,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Ștergi această bandă desenată din bibliotecă? Paginile încărcate de tine vor fi șterse de pe server, împreună cu copiile distribuite. Acțiunea nu poate fi anulată.",
  "Delete": "Șterge",
  "Keep": "Păstrează",
+ "Similar comics": "Benzi desenate similare",
  "{count} comics found.": {
   "one": "A fost găsită {count} bandă desenată.",
   "few": "Au fost găsite {count} benzi desenate.",

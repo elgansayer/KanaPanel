@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Dëse Comic aus Ärer Bibliothéik läschen? Säiten, déi Dir eropgelueden hutt, gi vun eisem Server geläscht, zesumme mat all gedeelter Kopie. Dëst kann net réckgängeg gemaach ginn.",
  "Delete": "Läschen",
  "Keep": "Behalen",
+ "Similar comics": "Änlech Comics",
  "{count} comics found.": {
   "one": "{count} Comic fonnt.",
   "other": "{count} Comics fonnt."

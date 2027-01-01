@@ -313,6 +313,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Padamkan komik ini daripada pustaka anda? Halaman yang anda muat naik akan dipadamkan daripada pelayan kami, bersama-sama salinan yang dikongsi. Tindakan ini tidak boleh dibuat asal.",
  "Delete": "Padam",
  "Keep": "Simpan",
+ "Similar comics": "Komik serupa",
  "{count} comics found.": {
   "other": "{count} komik ditemui."
  },

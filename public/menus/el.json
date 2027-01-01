@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Διαγραφή αυτού του κόμικ από τη βιβλιοθήκη σας; Οι σελίδες που ανεβάσατε θα διαγραφούν από τον διακομιστή μας, μαζί με κάθε κοινόχρηστο αντίγραφο. Αυτή η ενέργεια δεν μπορεί να αναιρεθεί.",
  "Delete": "Διαγραφή",
  "Keep": "Διατήρηση",
+ "Similar comics": "Παρόμοια κόμικς",
  "{count} comics found.": {
   "one": "Βρέθηκε {count} κόμικ.",
   "other": "Βρέθηκαν {count} κόμικς."

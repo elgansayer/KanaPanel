@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Bu komiks kitaphanaňyzdan pozulsynmy? Ýüklän sahypalaryňyz we paýlaşylan ähli nusgalar serwerimizden pozular. Bu yzyna gaýtarylyp bilinmeýär.",
  "Delete": "Poz",
  "Keep": "Galsyn",
+ "Similar comics": "Meňzeş komiksler",
  "{count} comics found.": {
   "one": "{count} komiks tapyldy.",
   "other": "{count} komiks tapyldy."

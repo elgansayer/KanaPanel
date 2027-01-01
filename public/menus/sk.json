@@ -327,6 +327,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Vymazať tento komiks z knižnice? Vami nahrané strany sa vymažú z nášho servera spolu so všetkými zdieľanými kópiami. Túto akciu nemožno vrátiť späť.",
  "Delete": "Vymazať",
  "Keep": "Ponechať",
+ "Similar comics": "Podobné komiksy",
  "{count} comics found.": {
   "one": "Našiel sa {count} komiks.",
   "few": "Našli sa {count} komiksy.",

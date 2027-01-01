@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Puas xav rho tawm phau ntawv tas luav no tawm hauv koj lub tsev ceev ntawv? Cov nplooj ntawv koj muab tso rau saum huab cua yuav raug rho tawm hauv peb lub koos pis tawj, nrog rau tej qauv uas koj tau muab faib rau luag. Ua li no lawm yuav thim tsis tau.",
  "Delete": "Rho tawm",
  "Keep": "Ceev cia",
+ "Similar comics": "Cov ntawv tas luav zoo sib xws",
  "{count} comics found.": {
   "other": "Pom {count} phau ntawv tas luav.",
   "one": "Pom {count} phau ntawv tas luav."

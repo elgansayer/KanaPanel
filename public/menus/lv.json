@@ -323,6 +323,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Vai dzēst šo komiksu no savas bibliotēkas? Jūsu augšupielādētās lapas un visas kopīgotās kopijas tiks dzēstas no servera. To nevarēs atsaukt.",
  "Delete": "Dzēst",
  "Keep": "Paturēt",
+ "Similar comics": "Līdzīgi komiksi",
  "{count} comics found.": {
   "zero": "Atrasts {count} komiksu.",
   "one": "Atrasts {count} komikss.",

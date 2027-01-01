@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Vil du slette denne tegneserie fra dit bibliotek? Sider, du har uploadet, slettes fra vores server sammen med alle delte kopier. Dette kan ikke fortrydes.",
  "Delete": "Slet",
  "Keep": "Behold",
+ "Similar comics": "Lignende tegneserier",
  "{count} comics found.": {
   "one": "{count} tegneserie fundet.",
   "other": "{count} tegneserier fundet."

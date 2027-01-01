@@ -313,6 +313,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "要从您的书库中删除这本漫画吗？您上传的页面将从我们的服务器中删除，包括任何共享副本。此操作无法撤销。",
  "Delete": "删除",
  "Keep": "保留",
+ "Similar comics": "类似漫画",
  "{count} comics found.": {
   "other": "找到 {count} 部漫画。"
  },

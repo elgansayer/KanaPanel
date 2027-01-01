@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Mukua tēnei pukapuka kōmeke i tō kohinga? Ka mukua ngā whārangi i tuku ai koe mai i tā mātou tūmau, me ngā tārua kua tiria. Kāore e taea te whakahoki.",
  "Delete": "Mukua",
  "Keep": "Puri tonu",
+ "Similar comics": "Pukapuka kōmeke ōrite",
  "{count} comics found.": {
   "one": "{count} te pukapuka kōmeke kua kitea.",
   "other": "{count} ngā pukapuka kōmeke kua kitea."

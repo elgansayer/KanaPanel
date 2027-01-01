@@ -182,6 +182,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
           findingChapters={false}
           onEditSeries={onEditSeries}
           onClose={() => setDetailsSlug(null)}
+          onSelectSeries={(series) => onSelectSeries(series.series_slug)}
         />
       )}
     </div>

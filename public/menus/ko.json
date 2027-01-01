@@ -313,6 +313,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "내 서재에서 이 만화를 삭제할까요? 업로드한 페이지는 공유된 사본과 함께 서버에서 완전히 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
  "Delete": "삭제",
  "Keep": "유지",
+ "Similar comics": "비슷한 만화",
  "{count} comics found.": {
   "other": "만화 {count}개를 찾았습니다."
  },

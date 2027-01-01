@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "हें कॉमिक तुमच्या संग्रहांतल्यान काडून उडोवचें? तुमी अपलोड केल्लीं पानां आनी ताच्यो वांटिल्ल्यो प्रती आमच्या सर्व्हरार सावन काडून उडयतले. हें परतून पयलींसारकें जावचेंना.",
  "Delete": "काडून उडयात",
  "Keep": "दवरात",
+ "Similar comics": "ह्या सारकींच कॉमिक्स",
  "{count} comics found.": {
   "one": "{count} कॉमिक मेळ्ळें.",
   "other": "{count} कॉमिक्स मेळ्ळीं."

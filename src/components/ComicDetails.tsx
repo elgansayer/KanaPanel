@@ -2,12 +2,13 @@ import React, { useState } from 'react';
 import { BookOpen, ExternalLink, Flag, Pencil, RefreshCw, Trash2, type LucideIcon } from 'lucide-react';
 import type { SeriesEntry } from '../types/reader';
 import { sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
-import { comicName } from '../utils/gallery';
+import { comicName, seriesLanguage } from '../utils/gallery';
 import { JAPANESE, titleLanguage } from '../utils/languages';
-import { collectionName, comicTags, tagLabel } from '../utils/comicTags';
+import { collectionName, comicTags, similarComics, tagLabel } from '../utils/comicTags';
 import { EditComic } from './EditComic';
 import { Sheet } from './Sheet';
 import { t } from '../i18n/messages';
+import { languageLabel } from '../i18n/languageNames';
 
 interface ComicDetailsProps {
   series: SeriesEntry;
@@ -16,6 +17,7 @@ interface ComicDetailsProps {
   onEditSeries: (series: SeriesEntry) => Promise<void>;
   seriesList: SeriesEntry[];
   onClose: () => void;
+  onSelectSeries: (series: SeriesEntry) => void;
   onContinue?: () => void;
   /** Absent when the comic does not come from a publisher's site. */
   onFindChapters?: () => void;
@@ -32,6 +34,7 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
   seriesList,
   profileId,
   onClose,
+  onSelectSeries,
   onContinue,
   onFindChapters,
   onDelete,
@@ -42,6 +45,7 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
     !comic.is_gallery && comic.source_type !== 'bundled' && (!comic.is_community || comic.created_by_uid === profileId);
   const editable = canEdit(series);
   const tags = comicTags(series);
+  const similar = similarComics(series, seriesList);
   const collection = collectionName(series);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -193,6 +197,35 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
         <p role="alert" className="text-base font-bold">
           {t(error)}
         </p>
+      )}
+      {similar.length > 0 && (
+        <details>
+          <summary className="min-h-[48px] py-3 text-base font-bold underline underline-offset-4 cursor-pointer">
+            {t('Similar comics')}
+          </summary>
+          <ol role="list" className="space-y-2">
+            {similar.map((comic) => {
+              const language = seriesLanguage(comic);
+              const title = comicName(comic.english_title);
+              return (
+                <li key={comic.series_slug}>
+                  <button type="button" className={row} style={rowStyle} onClick={() => {
+                    onClose();
+                    onSelectSeries(comic);
+                  }}>
+                    <BookOpen className="w-5 h-5 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 wrap-anywhere">
+                      <bdi lang={title ? undefined : titleLanguage(comic.series_title, comic.language ?? JAPANESE)}>
+                        {title || comic.series_title}
+                      </bdi>
+                      {language && <span className="block font-normal">{languageLabel(language)}</span>}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </details>
       )}
       {editing && editable && (
         <EditComic

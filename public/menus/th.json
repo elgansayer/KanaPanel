@@ -313,6 +313,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "ต้องการลบการ์ตูนเรื่องนี้ออกจากคลังของคุณหรือไม่ หน้าที่คุณอัปโหลดและฉบับที่แชร์ไว้จะถูกลบออกจากเซิร์ฟเวอร์ของเรา การดำเนินการนี้ไม่สามารถยกเลิกได้",
  "Delete": "ลบ",
  "Keep": "เก็บไว้",
+ "Similar comics": "การ์ตูนที่คล้ายกัน",
  "{count} comics found.": {
   "other": "พบการ์ตูน {count} เรื่อง"
  },

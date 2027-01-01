@@ -320,6 +320,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Vuoi eliminare questo fumetto dalla tua libreria? Le pagine caricate verranno eliminate dal nostro server, insieme a ogni copia condivisa. L'operazione non può essere annullata.",
  "Delete": "Elimina",
  "Keep": "Annulla",
+ "Similar comics": "Fumetti simili",
  "{count} comics found.": {
   "one": "{count} fumetto trovato.",
   "many": "{count} fumetti trovati.",

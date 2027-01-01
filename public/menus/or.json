@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "ଆପଣଙ୍କ ଲାଇବ୍ରେରୀରୁ ଏହି କମିକ୍ସ ଡିଲିଟ୍ କରିବେ କି? ଆପଣ ଅପଲୋଡ୍ କରିଥିବା ପୃଷ୍ଠାଗୁଡ଼ିକ ଏବଂ ସମସ୍ତ ଶେୟାର୍ ହୋଇଥିବା କପି ଆମ ସର୍ଭରରୁ ଡିଲିଟ୍ ହୋଇଯିବ। ଏହା ପୂର୍ବପରି ଫେରାଇ ହେବ ନାହିଁ।",
  "Delete": "ଡିଲିଟ୍ କରନ୍ତୁ",
  "Keep": "ରଖନ୍ତୁ",
+ "Similar comics": "ସମାନ କମିକ୍ସ",
  "{count} comics found.": {
   "one": "{count} କମିକ୍ସ ମିଳିଲା।",
   "other": "{count} କମିକ୍ସ ମିଳିଲା।"

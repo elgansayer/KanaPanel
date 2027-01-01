@@ -328,6 +328,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "A bheil thu airson an leabhar-stiall seo a sguabadh às an leabharlann agad? Thèid duilleagan a luchdaich thu suas a sguabadh às an fhrithealaiche againn, còmhla ri lethbhreacan co-roinnte sam bith. Cha ghabh seo a thilleadh.",
  "Delete": "Sguab às",
  "Keep": "Cùm",
+ "Similar comics": "Leabhraichean-stiall coltach ris",
  "{count} comics found.": {
   "other": "Fhuaras {count} leabhraichean-stiall.",
   "one": "Fhuaras {count} leabhar-stiall.",

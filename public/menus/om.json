@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Koomikiin kun kuusaa kee keessaa haa haqamuu? Fuulli ati ol feete hundi tajaajilaa keenya irraa ni haqamu, garagalchi qoodames akkasuma. Kun hin deebi'u.",
  "Delete": "Haqi",
  "Keep": "Dhiisi",
+ "Similar comics": "Koomikoota wal-fakkaatan",
  "{count} comics found.": {
   "other": "Koomikoota {count} argaman.",
   "one": "Koomikii {count} argame."

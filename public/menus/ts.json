@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Sula khomiki leyi eka layiburari ya wena? Matluka lawa u nga ma nghenisa ma ta suriwa eka sevha ya hina, swin'we ni tikopi hinkwato leti avelaniweke. Leswi a swi nge he cinciwi.",
  "Delete": "Sula",
  "Keep": "Hlayisa",
+ "Similar comics": "Tikhomiki to fana",
  "{count} comics found.": {
   "other": "Ku kumiwe tikhomiki ta {count}.",
   "one": "Ku kumiwe khomiki ya {count}."

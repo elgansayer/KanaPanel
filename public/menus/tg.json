@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Ин комикс аз китобхонаи шумо нест карда шавад? Саҳифаҳои боркардаи шумо ва нусхаҳои умумӣ аз сервери мо нест мешаванд. Ин амалро бекор кардан номумкин аст.",
  "Delete": "Нест кардан",
  "Keep": "Нигоҳ доштан",
+ "Similar comics": "Комиксҳои монанд",
  "{count} comics found.": {
   "one": "{count} комикс ёфт шуд.",
   "other": "{count} комикс ёфт шуд."

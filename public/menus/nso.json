@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Phumola khômiki ye go bokgobapuku bja gago? Matlakala a o a laitšego a tla phumolwa go sethabi sa rena, gotee le khophi efe goba efe ye e abilwego. Se se ka se fetošwe.",
  "Delete": "Phumola",
  "Keep": "Boloka",
+ "Similar comics": "Dikhômiki tše di swanago",
  "{count} comics found.": {
   "one": "Go hweditšwe khômiki e {count}.",
   "other": "Go hweditšwe dikhômiki tše {count}."

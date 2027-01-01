@@ -313,6 +313,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Hichapụ kọmiks a n'ọbá akwụkwọ gị? A ga-ehichapụ ihu akwụkwọ ị budatara na sava anyị, tinyere nke ọ bụla e kesara. Ihe a agaghị agbanwe agbanwe.",
  "Delete": "Hichapụ",
  "Keep": "Dobe",
+ "Similar comics": "Kọmiks ndị yiri nke a",
  "{count} comics found.": {
   "other": "A hụrụ kọmiks {count}."
  },

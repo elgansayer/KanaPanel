@@ -338,6 +338,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Dileu'r comic hwn o'ch llyfrgell? Caiff tudalennau a uwchlwythwyd eu dileu o'n gweinydd, ynghyd ag unrhyw gopi a rennir. Ni ellir dadwneud hyn.",
  "Delete": "Dileu",
  "Keep": "Cadw",
+ "Similar comics": "Comics tebyg",
  "{count} comics found.": {
   "zero": "Dim comics wedi'u canfod.",
   "one": "{count} comic wedi'i ganfod.",

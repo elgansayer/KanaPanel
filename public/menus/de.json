@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Diesen Comic aus deiner Bibliothek löschen? Von dir hochgeladene Seiten und geteilte Kopien werden vom Server gelöscht. Dies kann nicht rückgängig gemacht werden.",
  "Delete": "Löschen",
  "Keep": "Behalten",
+ "Similar comics": "Ähnliche Comics",
  "{count} comics found.": {
   "one": "{count} Comic gefunden.",
   "other": "{count} Comics gefunden."

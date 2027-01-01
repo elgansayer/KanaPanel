@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Koomikskan ma ka tirtirtaa maktabaddaada? Bogagga aad soo gelisay waxaa laga tirtirayaa serfarkayaga, iyo sidoo kale nuqul kasta oo la wadaagay. Tallaabadan dib loogama noqon karo.",
  "Delete": "Tirtir",
  "Keep": "Hayso",
+ "Similar comics": "Koomiksyada la midka ah",
  "{count} comics found.": {
   "one": "Waxaa la helay {count} koomik.",
   "other": "Waxaa la helay {count} koomik."

@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "ይህ ኮሚክስ ከቤተ-መጽሐፍትዎ ይሰረዝ? የጫኗቸው ገጾች እና የተጋሩ ቅጂዎች ከሰርቨራችን ላይ ይሰረዛሉ። ይህ እርምጃ ሊቀለበስ አይችልም።",
  "Delete": "ሰርዝ",
  "Keep": "ይቅር",
+ "Similar comics": "ተመሳሳይ ኮሚክስ",
  "{count} comics found.": {
   "one": "{count} ኮሚክስ ተገኝቷል።",
   "other": "{count} ኮሚክሶች ተገኝተዋል።"

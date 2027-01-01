@@ -313,6 +313,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Pa àwòkẹ́kọ̀ọ́ yìí rẹ́ kúrò nínú àkójọ rẹ? Àwọn ojú ewé tí o gbé sókè yóò parẹ́ látorí ẹ̀rọ wa, pẹ̀lú ẹ̀dà èyíkéyìí tí a pín. A kò ní lè yí èyí padà mọ́.",
  "Delete": "Pa rẹ́",
  "Keep": "Dúró tì í",
+ "Similar comics": "Àwọn àwòkẹ́kọ̀ọ́ tó jọra",
  "{count} comics found.": {
   "other": "A rí àwòkẹ́kọ̀ọ́ {count}."
  },

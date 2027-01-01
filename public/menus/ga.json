@@ -333,6 +333,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Scrios an greannán seo ó do leabharlann? Scriosfar leathanaigh a d'uaslódáil tú ónár bhfreastalaí, mar aon le haon chóip roinnte. Ní féidir é seo a chur ar ceal.",
  "Delete": "Scrios",
  "Keep": "Coinnigh",
+ "Similar comics": "Greannáin den chineál céanna",
  "{count} comics found.": {
   "one": "{count} ghreannán aimsithe.",
   "two": "{count} ghreannán aimsithe.",

@@ -328,6 +328,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Выдаліць гэты комікс з вашай бібліятэкі? Запампаваныя вамі старонкі і агульныя копіі будуць выдаленыя з нашага сервера. Гэта дзеянне нельга адмяніць.",
  "Delete": "Выдаліць",
  "Keep": "Пакінуць",
+ "Similar comics": "Падобныя коміксы",
  "{count} comics found.": {
   "one": "Знойдзены {count} комікс.",
   "few": "Знойдзена {count} коміксы.",

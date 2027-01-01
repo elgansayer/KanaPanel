@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "तपाईंको पुस्तकालयबाट यो कमिक मेटाउने? तपाईंले अपलोड गर्नुभएका पृष्ठहरू र साझेदारी गरिएका प्रतिलिपि हाम्रो सर्भरबाट मेटिनेछन्। यसलाई फर्काउन सकिँदैन।",
  "Delete": "मेटाउनुहोस्",
  "Keep": "राख्नुहोस्",
+ "Similar comics": "उस्तै कमिक्स",
  "{count} comics found.": {
   "one": "{count} कमिक भेटियो।",
   "other": "{count} कमिक्स भेटिए।"

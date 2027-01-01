@@ -328,6 +328,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Želite izbrisati ta strip iz svoje knjižnice? Strani, ki ste jih naložili, bodo izbrisane iz našega strežnika skupaj z vsemi deljenimi kopijami. Tega dejanja ni mogoče razveljaviti.",
  "Delete": "Izbriši",
  "Keep": "Obdrži",
+ "Similar comics": "Podobni stripi",
  "{count} comics found.": {
   "one": "Najden je {count} strip.",
   "two": "Najdena sta {count} stripa.",

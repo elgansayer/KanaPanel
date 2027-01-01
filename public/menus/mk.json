@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Да се избрише овој стрип од вашата библиотека? Страниците што ги прикачивте се бришат од нашиот сервер заедно со споделените копии. Ова не може да се врати назад.",
  "Delete": "Избриши",
  "Keep": "Задржи",
+ "Similar comics": "Слични стрипови",
  "{count} comics found.": {
   "one": "Пронајден е {count} стрип.",
   "other": "Пронајдени се {count} стрипови."

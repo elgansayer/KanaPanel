@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "کیا یہ کامک آپ کی لائبریری سے حذف کر دی جائے؟ آپ کے اپ لوڈ کردہ صفحات ہمارے سرور اور مشترکہ نقول سے حذف ہو جائیں گے۔ یہ عمل واپس نہیں ہو سکتا۔",
  "Delete": "حذف کریں",
  "Keep": "رکھیں",
+ "Similar comics": "ملتے جلتے کامکس",
  "{count} comics found.": {
   "one": "{count} کامک مل گئی۔",
   "other": "{count} کامکس مل گئیں۔"
