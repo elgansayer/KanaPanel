@@ -2,9 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { ArrowUpRight, Search } from 'lucide-react';
 import type { ChapterData, DialogueEntry, PanelData, ReaderSettings } from '../types/reader';
 import { lineLanguage, type LineWord } from '../utils/comicLine';
-import { chapterWordCounts, searchTranscriptLines, transcriptKey, transcriptLines, transcriptMarks, transcriptText, wordCountsAreReliable, type TranscriptLine } from '../utils/chapterTranscript';
+import { chapterWordCounts, searchTranscriptLines, transcriptLines, transcriptMarks, transcriptText, wordCountsAreReliable, type TranscriptLine } from '../utils/chapterTranscript';
 import { readingDirection } from '../utils/languages';
 import { ComicLine } from './ComicLine';
+import { useReaderTranslationVisibility } from './ReaderTranslationVisibility';
 import { ReadingText } from './ReadingText';
 import { t } from '../i18n/messages';
 import { TextField, Button } from '../ui/components';
@@ -30,20 +31,11 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
 }) => {
   const [query, setQuery] = useState('');
   const [openWord, setOpenWord] = useState<string | null>(null);
-  const [shownKeys, setShownKeys] = useState<Set<string>>(() => new Set());
-  const setTranslationShown = (key: string, visible: boolean) => {
-    setShownKeys((current) => {
-      if (current.has(key) === visible) return current;
-      const next = new Set(current);
-      if (visible) next.add(key);
-      else next.delete(key);
-      return next;
-    });
-  };
+  const { revealedKeys } = useReaderTranslationVisibility();
   const lines = useMemo(() => transcriptLines(chapter), [chapter.panels]);
   const visibleLines = useMemo(
-    () => searchTranscriptLines(lines, query, settings, shownKeys),
-    [lines, query, settings.readerLanguage, settings.showTranslation, settings.showOriginalJp, shownKeys]
+    () => searchTranscriptLines(lines, query, settings, revealedKeys),
+    [lines, query, settings.readerLanguage, settings.showTranslation, settings.hideTranslationUntilTapped, settings.showOriginalJp, revealedKeys]
   );
   const wordCounts = useMemo(() => chapterWordCounts(lines), [lines]);
   const reliableWordCounts = useMemo(
@@ -131,7 +123,6 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
         <ol className="space-y-3">
           {visibleLines.map(({ panel, panelNumber, line, lineNumber }) => {
             const language = lineLanguage(line);
-            const key = transcriptKey(panel.panel_id, lineNumber);
             const marks = transcriptMarks(line);
             return (
               <li key={`${panel.panel_id}-${lineNumber}`} className="rounded-2xl border p-4 space-y-3" style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}>
@@ -150,6 +141,8 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
                   {transcriptText(line, settings)}
                 </ReadingText>
                 <ComicLine
+                  panelId={panel.panel_id}
+                  lineIndex={lineNumber}
                   line={line}
                   settings={settings}
                   savedItemIds={savedItemIds}
@@ -158,7 +151,6 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
                   onInspectWord={onInspectWord}
                   onInspectSentence={onInspectSentence}
                   onRevealTranslation={(dialogue) => onRevealTranslation(panel.panel_id, lineNumber, dialogue)}
-                  onTranslationVisibilityChange={(visible) => setTranslationShown(key, visible)}
                 />
                 <Button variant="unstyled"
                   type="button"

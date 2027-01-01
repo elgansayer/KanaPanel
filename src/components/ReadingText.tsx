@@ -21,9 +21,9 @@ export function ReadingText({ lang, directionText, settings, style, className, c
       style={{
         color: 'var(--reader-text)',
         fontFamily: getFontCssFamily(settings.fontFamily, lang),
-        fontSize: `${settings.fontSize}px`,
+        fontSize: `calc(${settings.fontSize}px * var(--app-study-scale, 1))`,
         fontWeight: settings.fontWeight,
-        lineHeight: LINE_HEIGHT_VALUES[settings.lineHeight],
+        lineHeight: `calc(${LINE_HEIGHT_VALUES[settings.lineHeight]} * var(--app-line-spacing, 1))`,
         letterSpacing: letterSpacingFor(settings, lang),
         ...style,
       }}

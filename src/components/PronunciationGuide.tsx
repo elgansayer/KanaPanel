@@ -18,6 +18,7 @@ interface PronunciationGuideProps {
   ipa?: string;
   scope?: 'word' | 'sentence';
   compact?: boolean;
+  hidePractice?: boolean;
   size?: number;
   stroke?: number;
 }
@@ -169,17 +170,24 @@ function Diagram({ lang, kind, pattern, stroke, compact }: {
   );
 }
 
-export function PronunciationGuide({
-  lang, text, reading, romanization, ipa, scope = 'word', compact, size, stroke = 2,
-}: PronunciationGuideProps) {
+export function usePronunciationGuide(
+  { lang, text, reading, romanization, ipa, scope = 'word' }: PronunciationGuideProps,
+  enabled = true,
+) {
   const [, refresh] = useReducer((count: number) => count + 1, 0);
   useEffect(() => {
-    if (scope === 'sentence') return;
+    if (!enabled || scope === 'sentence') return;
     let mounted = true;
     void loadPronunciation(lang).then(() => { if (mounted) refresh(); }).catch(() => {});
     return () => { mounted = false; };
-  }, [lang, scope]);
-  const guide = pronunciationGuide({ lang, text, reading, romanization, ipa, scope });
+  }, [enabled, lang, scope]);
+  return enabled ? pronunciationGuide({ lang, text, reading, romanization, ipa, scope }) : undefined;
+}
+
+export function PronunciationGuide({
+  lang, text, reading, romanization, ipa, scope = 'word', compact, hidePractice, size, stroke = 2,
+}: PronunciationGuideProps) {
+  const guide = usePronunciationGuide({ lang, text, reading, romanization, ipa, scope });
   const weight = Number.isFinite(stroke) ? Math.max(1, Math.min(5, stroke)) : 2;
   const pattern = guide?.patterns[0];
 
@@ -191,7 +199,7 @@ export function PronunciationGuide({
     ) : null;
   }
 
-  if (lang === UNKNOWN_LANGUAGE || !/\p{L}/u.test(text)) return null;
+  if (lang === UNKNOWN_LANGUAGE || !/\p{L}/u.test(text) || (hidePractice && !pattern)) return null;
 
   const practiceText = pattern?.spokenExample ?? text;
   return (
@@ -237,13 +245,13 @@ export function PronunciationGuide({
           )}
         </>
       )}
-      <PronunciationPractice
+      {!hidePractice && <PronunciationPractice
         key={JSON.stringify([lang, scope, text, reading])}
         lang={lang}
         text={practiceText}
         word={text}
         guide={guide}
-      />
+      />}
     </section>
   );
 }

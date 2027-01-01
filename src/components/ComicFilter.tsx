@@ -140,7 +140,7 @@ export function useComicFilter(
     discoveryLanguages: !showAll && !preference?.length && studyLanguage ? [studyLanguage] : languages,
     tags, setTags: updateTags, availableTags, collection, setCollection: updateCollection, collections,
     smartCollections: profileSmartCollections, smartCollectionId, saveSmartCollection, selectSmartCollection, deleteSmartCollection,
-    freeOnly, setFreeOnly,
+    freeOnly, setFreeOnly, hasComics: sourceSeries.length > 0,
     active: Boolean(freeOnly || words.trim() || tags.length || collection || smartCollectionId),
   };
 }
@@ -162,7 +162,7 @@ export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters, 
   const [smartCollectionName, setSmartCollectionName] = useState('');
   const id = React.useId();
   const count = filter.languages.length + filter.tags.length + Number(Boolean(filter.collection)) + Number(filter.freeOnly);
-  const filtered = filter.languages.length > 0 || filter.active;
+  const filtered = filter.active || (filter.hasComics && filter.languages.length > 0);
   const toggleFreeComics = () => {
     filter.setFreeOnly(!filter.freeOnly);
     if (!filter.freeOnly && collapseOnFreeSelection && filterToggle.current?.getClientRects().length) {
@@ -173,13 +173,16 @@ export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters, 
 
   return (
     <div role="search" aria-label={t('Find comics')} className="min-w-0 space-y-2">
-      <div className={`grid grid-cols-[minmax(0,1fr)_auto] gap-[8px] ${collapseOnDesktop ? '' : 'sm:block'}`}>
+      <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-[8px] ${collapseOnDesktop ? '' : 'sm:block'}`}>
         <div
           data-testid="comic-search-field"
-          className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-[8px] rounded-xl border-2 ps-[12px] pe-[2px] min-[360px]:grid-cols-[auto_minmax(0,1fr)_auto]"
+          className={`grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-[8px] rounded-xl border-2 ps-[12px] pe-[2px] ${filter.words ? 'sm:grid-cols-[auto_minmax(0,1fr)_auto]' : 'min-[360px]:grid-cols-[auto_minmax(0,1fr)_auto]'}`}
           style={{ backgroundColor: 'var(--reader-surface)', borderColor: 'var(--reader-text-muted)' }}
         >
-          <Search className="hidden size-[20px] text-[var(--reader-text-muted)] min-[360px]:block" aria-hidden="true" />
+          <Search
+            className={`hidden size-[20px] pointer-events-none text-[var(--reader-text-muted)] ${filter.words ? 'sm:block' : 'min-[360px]:block'}`}
+            aria-hidden="true"
+          />
           <TextField
             ref={search}
             type="search"

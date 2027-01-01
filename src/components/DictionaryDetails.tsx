@@ -7,7 +7,7 @@ import { Status, Button } from '../ui/components';
 
 export function DictionarySource({ attribution }: { attribution: DictionaryAttribution }) {
   return (
-    <div className="flex flex-wrap items-baseline gap-x-2 text-sm" style={{ color: 'var(--reader-text-muted)' }}>
+    <div className="flex flex-wrap items-baseline gap-x-2 text-sm wrap-anywhere" style={{ color: 'var(--reader-text-muted)' }}>
       <span>{t('Adapted from Wiktionary')}</span>
       {attribution.words.map((word) => (
         <a
@@ -66,8 +66,7 @@ export function DictionaryPackControl({ source, target, signedIn }: {
     <div className="space-y-1">
       <Button variant="unstyled"
         type="button"
-        className="min-h-[44px] rounded-xl border px-3 text-sm font-semibold text-start"
-        style={{ borderColor: 'var(--reader-border)' }}
+        className="min-h-[var(--ui-control-min-size)] max-w-full rounded-lg py-2 text-start text-sm font-semibold underline underline-offset-4"
         aria-busy={busy}
         disabled={busy}
         onClick={() => void toggle()}

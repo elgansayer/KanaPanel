@@ -467,6 +467,11 @@ export function setCachedChapter(
   const key = scopedChapterKey(profileId, seriesSlug, chapter.chapter_id);
   setLruMapEntry(chapterMemoryCache, key, chapter, MAX_MEMORY_CHAPTERS);
   void idbPut(STORE_CHAPTERS, key, chapter, MAX_IDB_CHAPTERS);
+}
+
+/** A reader edit or translation should also update an existing download. */
+export function setEditedChapter(seriesSlug: string, chapter: ChapterData, profileId: string): void {
+  setCachedChapter(seriesSlug, chapter, profileId);
   void updateOfflineChapter(profileId, seriesSlug, chapter).catch(() => {});
 }
 

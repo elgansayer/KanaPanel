@@ -29,9 +29,10 @@ const chapter: ChapterData = {
   ],
 };
 
-const settings = (more: Partial<Pick<ReaderSettings, 'showOriginalJp' | 'showTranslation' | 'readerLanguage'>> = {}) => ({
+const settings = (more: Partial<Pick<ReaderSettings, 'showOriginalJp' | 'showTranslation' | 'hideTranslationUntilTapped' | 'readerLanguage'>> = {}) => ({
   showOriginalJp: false,
   showTranslation: false,
+  hideTranslationUntilTapped: false,
   readerLanguage: 'en',
   ...more,
 });
@@ -104,16 +105,14 @@ test('case-insensitive matching uses toLocaleLowerCase on text in any case', () 
   assert.equal(found[0].panel.panel_id, 'p3');
 });
 
-test('a revealed line translation matches even when showTranslation is off', () => {
+test('only revealed lines match in hide-until-tapped mode', () => {
   const lines = transcriptLines(chapter);
-  assert.deepEqual(searchTranscriptLines(lines, 'greeting', settings({ showTranslation: false })), []);
+  const hidden = settings({ showTranslation: true, hideTranslationUntilTapped: true });
+  const revealedKeys = new Set([transcriptKey('p2', 0)]);
+  assert.deepEqual(searchTranscriptLines(lines, 'greeting', hidden), []);
+  assert.deepEqual(searchTranscriptLines(lines, 'greeting', { ...hidden, showTranslation: false }, revealedKeys), []);
 
-  const revealed = searchTranscriptLines(
-    lines,
-    'greeting',
-    settings({ showTranslation: false }),
-    new Set([transcriptKey('p2', 0)])
-  );
+  const revealed = searchTranscriptLines(lines, 'greeting', hidden, revealedKeys);
   assert.equal(revealed.length, 1);
   assert.equal(revealed[0].panel.panel_id, 'p2');
   assert.equal(revealed[0].lineNumber, 0);
@@ -121,7 +120,7 @@ test('a revealed line translation matches even when showTranslation is off', () 
   const otherLine = searchTranscriptLines(
     lines,
     'greeting',
-    settings({ showTranslation: false }),
+    hidden,
     new Set([transcriptKey('p1', 0)])
   );
   assert.deepEqual(otherLine, []);

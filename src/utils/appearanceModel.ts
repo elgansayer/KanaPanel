@@ -1,8 +1,8 @@
 import { msg } from '../i18n/messages';
 
 export const THEME_PALETTES = [
-  { id: 'system', label: msg('System') }, { id: 'light', label: msg('Light High-Contrast') },
-  { id: 'dark', label: msg('Dark High-Contrast') }, { id: 'paper', label: msg('Paper') },
+  { id: 'system', label: msg('System') }, { id: 'light', label: msg('Light') },
+  { id: 'dark', label: msg('Dark') }, { id: 'paper', label: msg('Paper') },
   { id: 'midnight', label: msg('Midnight') }, { id: 'oled', label: 'OLED' },
   { id: 'matcha', label: msg('Matcha') }, { id: 'sakura', label: msg('Sakura') },
   { id: 'ocean', label: msg('Ocean') }, { id: 'contrast', label: msg('High Contrast') },
@@ -13,7 +13,7 @@ export const APPEARANCE_RANGES = {
   menuScale: { min: 85, max: 200, label: msg('Menu text size') },
   studyScale: { min: 80, max: 250, label: msg('Study text size') },
   translationScale: { min: 80, max: 200, label: msg('Translation size') },
-  furiganaScale: { min: 75, max: 200, label: msg('Furigana size') },
+  furiganaScale: { min: 75, max: 200, label: msg('Furigana') },
 } as const;
 
 export const SPACING_OPTIONS = [
@@ -48,7 +48,6 @@ export interface AppAppearance extends Record<AppearanceScale, number> {
   desktopSidebar: boolean;
   readerWidth: number;
   sidebarWidth: number;
-  keepSettingsExpanded: boolean;
 }
 
 type PresetValues = Pick<AppAppearance, AppearanceScale | 'density' | 'lineSpacing' | 'cardSpacing' | 'icons'>;
@@ -61,7 +60,7 @@ export const DEFAULT_APPEARANCE: AppAppearance = {
   ...sizingDefaults,
   accent: 'default', customAccent: '#4275ba', theme: 'default',
   libraryLayout: 'auto', tabletSplit: false, desktopSidebar: true,
-  readerWidth: 100, sidebarWidth: 340, keepSettingsExpanded: false,
+  readerWidth: 100, sidebarWidth: 340,
 };
 
 export const APPEARANCE_PRESETS = [
@@ -106,7 +105,6 @@ export function sanitizeAppearance(raw: unknown): AppAppearance {
     desktopSidebar: saved.desktopSidebar !== false,
     readerWidth: boundedAppearanceValue(saved.readerWidth, 60, 140, DEFAULT_APPEARANCE.readerWidth),
     sidebarWidth: boundedAppearanceValue(saved.sidebarWidth, 260, 480, DEFAULT_APPEARANCE.sidebarWidth),
-    keepSettingsExpanded: saved.keepSettingsExpanded === true,
   };
   for (const key of appearanceScaleKeys) {
     const { min, max } = APPEARANCE_RANGES[key];
@@ -115,10 +113,41 @@ export function sanitizeAppearance(raw: unknown): AppAppearance {
   return result;
 }
 
-export function accentForeground(accent: string): string {
-  const [r, g, b] = [1, 3, 5].map(start => {
-    const value = parseInt(accent.slice(start, start + 2), 16) / 255;
+function accentRgb(hex: string): number[] {
+  const value = hex.replace(/^#/, '');
+  const full = value.length === 3 ? [...value].map(channel => channel.repeat(2)).join('') : value;
+  return [0, 2, 4].map(start => parseInt(full.slice(start, start + 2), 16));
+}
+
+function relativeLuminance(rgb: readonly number[]): number {
+  const [r, g, b] = rgb.map(channel => {
+    const value = channel / 255;
     return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
   });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000000' : '#ffffff';
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+export function contrastRatio(first: string, second: string): number {
+  const luminance = [relativeLuminance(accentRgb(first)), relativeLuminance(accentRgb(second))];
+  return (Math.max(...luminance) + 0.05) / (Math.min(...luminance) + 0.05);
+}
+
+export function accentForeground(accent: string): string {
+  return relativeLuminance(accentRgb(accent)) > 0.179 ? '#000000' : '#ffffff';
+}
+
+/** Keep the requested colour where possible and move it toward the strongest surface contrast when needed. */
+export function accessibleAccent(accent: string, surfaces: readonly string[]): string {
+  const minimumContrast = (candidate: string) => Math.min(...surfaces.map(surface => contrastRatio(candidate, surface)));
+  if (minimumContrast(accent) >= 4.5) return accent;
+  const towardsWhite = minimumContrast('#ffffff') > minimumContrast('#000000');
+  const target = towardsWhite ? 255 : 0;
+  const channels = accentRgb(accent);
+  for (let step = 1; step <= 20; step++) {
+    const candidate = '#' + channels.map(value =>
+      Math.round(value + (target - value) * step / 20).toString(16).padStart(2, '0'),
+    ).join('');
+    if (minimumContrast(candidate) >= 4.5) return candidate;
+  }
+  return towardsWhite ? '#ffffff' : '#000000';
 }

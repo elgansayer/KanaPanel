@@ -1,7 +1,7 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
-import { Bookmark, Languages, Loader2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { Bookmark, EyeOff, Loader2 } from 'lucide-react';
 import type { DialogueEntry, ReaderSettings } from '../types/reader';
-import { alternateLineText, belowKana, lineLanguage, lineTranslation, lineWordBoundaryParts, selectableLine, shownLine, shownTranslation, type LineWord } from '../utils/comicLine';
+import { alternateLineText, belowKana, lineLanguage, lineWordBoundaryParts, needsTranslation, selectableLine, shownLine, shownTranslation, type LineWord } from '../utils/comicLine';
 import { MakerError } from '../utils/makerClient';
 import { hasPronunciationGuide } from '../utils/pronunciation';
 import { JAPANESE, isReadersLanguage, readingDirection } from '../utils/languages';
@@ -16,6 +16,8 @@ import {
   translationPx,
 } from '../utils/readerState';
 import { Button } from '../ui/components';
+import { transcriptKey } from '../utils/chapterTranscript';
+import { useReaderTranslationVisibility } from './ReaderTranslationVisibility';
 
 export function IpaTranscription({ lang, ipa, size, testId }: { lang: string; ipa: string; size: number; testId: string }) {
   return (
@@ -50,7 +52,7 @@ export function ComicLineAids({ line, lang, settings, testId }: {
   const language = lineLanguage(line);
   const alternate = settings.showRomaji && alternateLineText(line, lang, settings);
   const kana = belowKana(line, settings, lang);
-  const textStyle = { color: 'var(--reader-text-muted)', fontSize: settings.pronunciationSize, lineHeight: 1.5 };
+  const textStyle = { color: 'var(--reader-text-muted)', fontSize: `calc(${settings.pronunciationSize}px * var(--app-furigana-scale, 1))`, lineHeight: 1.5 };
   return (
     <>
       {kana && (
@@ -83,8 +85,6 @@ interface ComicLineProps {
   testId: string;
   onInspectWord: (word: LineWord, line: DialogueEntry) => void;
   onInspectSentence: (line: DialogueEntry) => void;
-  onRevealTranslation?: (line: DialogueEntry) => Promise<void>;
-  onTranslationVisibilityChange?: (visible: boolean) => void;
 }
 
 /** The selectable copy and tappable words, shared by the reader and saved study cards. */
@@ -97,7 +97,7 @@ export function ComicLineText({
   onInspectWord,
   onInspectSentence,
   showAids = true,
-}: Omit<ComicLineProps, 'onRevealTranslation' | 'onTranslationVisibilityChange'> & { showAids?: boolean }) {
+}: ComicLineProps & { showAids?: boolean }) {
   const language = lineLanguage(line);
   const { words, lang } = shownLine(line, settings);
   const selectable = settings.selectableText ? selectableLine(line) : null;
@@ -164,122 +164,120 @@ export function ComicLineText({
   );
 }
 
-export function ComicLineTranslation({ text, lang, settings, testId }: {
+export function ComicLineTranslation({ text, lang, settings, testId, as: Text = 'p' }: {
   text: string;
   lang: string;
   settings: ReaderSettings;
   testId: string;
+  as?: 'p' | 'span';
 }) {
   return (
-    <p
+    <Text
       lang={lang}
       dir={readingDirection(lang, text)}
       data-testid={`${testId}-translation`}
       className="reader-dialogue font-semibold"
-      style={{ color: 'var(--reader-text)', fontSize: `${translationPx(settings)}px`, lineHeight: 1.55 }}
+      style={{ color: 'var(--reader-text)', fontSize: `calc(${translationPx(settings)}px * var(--app-translation-scale, 1))`, lineHeight: `calc(1.55 * var(--app-line-spacing, 1))` }}
     >
       {text}
-    </p>
+    </Text>
   );
 }
 
+interface ReaderComicLineProps extends ComicLineProps {
+  panelId: string;
+  lineIndex: number;
+  onRevealTranslation: (line: DialogueEntry) => Promise<void>;
+}
+
 /** One line of a comic with words to tap, with optional reading aids and translation underneath. */
-export const ComicLine: React.FC<ComicLineProps> = ({
-  line,
-  settings,
-  savedItemIds,
-  spokenWordIndex,
-  testId,
-  onInspectWord,
-  onInspectSentence,
-  onRevealTranslation,
-  onTranslationVisibilityChange,
-}) => {
-  const translationId = useId();
-  const [visibilityOverride, setVisibilityOverride] = useState<boolean | null>(null);
+export function ComicLine({ panelId, lineIndex, onRevealTranslation, ...textProps }: ReaderComicLineProps) {
+  const { line, settings, testId } = textProps;
+  return (
+    <>
+      <ComicLineText {...textProps} />
+      {settings.showTranslation && !isReadersLanguage(lineLanguage(line), settings.readerLanguage) && (
+        <ReaderLineTranslation
+          key={settings.readerLanguage}
+          line={line}
+          settings={settings}
+          testId={testId}
+          lineKey={transcriptKey(panelId, lineIndex)}
+          onRevealTranslation={onRevealTranslation}
+        />
+      )}
+    </>
+  );
+}
+
+function ReaderLineTranslation({ line, settings, testId, lineKey, onRevealTranslation }: {
+  line: DialogueEntry;
+  settings: ReaderSettings;
+  testId: string;
+  lineKey: string;
+  onRevealTranslation: (line: DialogueEntry) => Promise<void>;
+}) {
+  const { revealedKeys, setRevealed } = useReaderTranslationVisibility();
   const [translating, setTranslating] = useState(false);
   const [translationError, setTranslationError] = useState('');
-  const language = lineLanguage(line);
-  const revealedTranslation = lineTranslation(line, settings.readerLanguage);
-  const translation = visibilityOverride === false
-    ? null
-    : visibilityOverride === true
-      ? (revealedTranslation ? { text: revealedTranslation, lang: settings.readerLanguage } : null)
-      : settings.showTranslation ? shownTranslation(line, settings.readerLanguage) : null;
-  const translationVisible = Boolean(translation);
-  const visibilityChangeRef = useRef(onTranslationVisibilityChange);
-  visibilityChangeRef.current = onTranslationVisibilityChange;
-  useEffect(() => {
-    visibilityChangeRef.current?.(translationVisible);
-  }, [translationVisible]);
-  const canReveal = Boolean(onRevealTranslation) && !isReadersLanguage(language, settings.readerLanguage);
+  const canToggle = settings.hideTranslationUntilTapped;
+  const visible = !canToggle || revealedKeys.has(lineKey);
+  const translation = visible ? shownTranslation(line, settings.readerLanguage) : null;
+  const attributed = translation && line.google_translated_languages?.some((language) => isReadersLanguage(language, translation.lang));
 
   const toggleTranslation = async () => {
     if (translating) return;
-    if (translationVisible) {
-      setVisibilityOverride(false);
+    if (visible) {
+      setRevealed(lineKey, false);
       return;
     }
     setTranslationError('');
-    if (!revealedTranslation) {
+    if (needsTranslation(line, settings.readerLanguage)) {
       setTranslating(true);
       try {
-        await onRevealTranslation?.(line);
+        await onRevealTranslation(line);
       } catch (error) {
-        setTranslationError(error instanceof MakerError ? t(error.message) : t('Translation unavailable right now.'));
+        setTranslationError(error instanceof MakerError ? error.message : 'Translation unavailable right now.');
         return;
       } finally {
         setTranslating(false);
       }
     }
-    setVisibilityOverride(true);
+    setRevealed(lineKey, true);
   };
 
   return (
     <>
-      <ComicLineText
-        line={line}
-        settings={settings}
-        savedItemIds={savedItemIds}
-        spokenWordIndex={spokenWordIndex}
-        testId={testId}
-        onInspectWord={onInspectWord}
-        onInspectSentence={onInspectSentence}
-      />
-
-      <div id={translationId} hidden={!translation} aria-live="polite">
-        {translation && (
-          <ComicLineTranslation text={translation.text} lang={translation.lang} settings={settings} testId={testId} />
-        )}
-        {translation && line.google_translated_languages?.some((language) => isReadersLanguage(language, translation.lang)) && (
-          <GoogleTranslationAttribution />
-        )}
-      </div>
-
-      {canReveal && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="unstyled"
-            type="button"
-            aria-expanded={translationVisible}
-            aria-controls={translationId}
-            aria-disabled={translating}
-            aria-busy={translating}
-            aria-label={translationVisible ? t('Hide translation') : t('Reveal translation')}
-            onClick={() => void toggleTranslation()}
-            data-testid={`${testId}-reveal-translation`}
-            className="min-h-[44px] px-3 rounded-lg border inline-flex items-center gap-2 text-sm font-semibold"
-            style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)', color: 'var(--reader-text)' }}
-          >
-            {translating ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Languages className="w-4 h-4" aria-hidden="true" />}
-            {translationVisible ? t('Hide translation') : translating ? t('Loading translation') : t('Reveal translation')}
-          </Button>
-          {translationError && (
-            <span role="alert" className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
-              {translationError}
-            </span>
+      {canToggle ? (
+        <Button
+          variant="unstyled"
+          aria-expanded={visible}
+          aria-busy={translating}
+          aria-label={visible ? undefined : translating ? t('Loading translation') : t('Reveal translation')}
+          onPress={() => void toggleTranslation()}
+          data-testid={`${testId}-translation-toggle`}
+          className="min-h-[var(--ui-control-min-size)] max-w-full rounded inline-flex items-center gap-2 text-start hover:underline underline-offset-4"
+          style={{ color: 'var(--reader-text)' }}
+        >
+          {translation ? (
+            <>
+              <ComicLineTranslation as="span" text={translation.text} lang={translation.lang} settings={settings} testId={testId} />
+              <span className="sr-only">{t('Hide translation')}</span>
+            </>
+          ) : (
+            <>
+              {translating ? <Loader2 className="size-5 shrink-0 animate-spin" aria-hidden="true" /> : <EyeOff className="size-5 shrink-0" aria-hidden="true" />}
+              <span className="text-sm font-semibold">{translating ? t('Loading translation') : t('Reveal translation')}</span>
+            </>
           )}
-        </div>
+        </Button>
+      ) : translation && <ComicLineTranslation text={translation.text} lang={translation.lang} settings={settings} testId={testId} />}
+      {attributed && <GoogleTranslationAttribution />}
+      {canToggle && translationError && (
+        <span role="alert" className="block text-sm" style={{ color: 'var(--reader-text-muted)' }}>
+          {t(translationError)}
+        </span>
       )}
     </>
   );
-};
+}

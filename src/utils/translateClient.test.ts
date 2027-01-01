@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { createHash } from 'node:crypto';
+import test, { type TestContext } from 'node:test';
 import { auth } from '../firebase.ts';
 import type { ChapterData, DialogueEntry } from '../types/reader';
 import { harvestIslandWordGlosses, serializeBoundedWordCache, wordCacheKey } from './cacheKeys';
 import { bulkSeedWordTranslations, getCachedInspectionTranslation, getCachedWordTranslation, setCachedWordTranslation } from './clientCache';
-import { saveMakers } from './makers';
+import { setLocalLineTranslation } from './localLineCache';
+import { loadMakers, saveMakers } from './makers';
 import { saveOwnKey } from './ownKeys';
 import { SignInNeeded, translateNextLines, translateText, untranslatedLanguages } from './translateClient';
 import type { TranslationRequest } from './wordTranslation';
@@ -13,6 +15,23 @@ const line = (text: string, over: Partial<DialogueEntry> = {}): DialogueEntry =>
 const chapterOf = (...dialogues: DialogueEntry[]) =>
   ({ chapter_id: 'c', chapter_number: 1, title: '', panels: [{ panel_id: 'p', image_url: '', alt: '', dialogues }] }) as unknown as ChapterData;
 const user = (value: unknown) => Object.defineProperty(auth, 'currentUser', { configurable: true, value });
+
+function stubGlobal(t: TestContext, key: string, value: unknown) {
+  const prior = Object.getOwnPropertyDescriptor(globalThis, key);
+  Object.defineProperty(globalThis, key, { configurable: true, value });
+  t.after(() => {
+    if (prior) Object.defineProperty(globalThis, key, prior);
+    else Reflect.deleteProperty(globalThis, key);
+  });
+}
+
+function useTranslationMaker(t: TestContext, settings: object) {
+  const storage = new Map<string, string>();
+  const select = (choice: object) => storage.set('kanapanel.makers.v1', JSON.stringify(choice));
+  stubGlobal(t, 'window', { localStorage: { getItem: storage.get.bind(storage), setItem: storage.set.bind(storage) } });
+  select(settings);
+  return select;
+}
 
 test('a chapter gets the translations it does not have, and keeps what changed meanwhile', async (t) => {
   user({ uid: 'chapter-reader', getIdToken: async () => 'x' });
@@ -160,4 +179,116 @@ test('a saved dictionary gloss keeps its credit and matches only the printed wor
   await assert.rejects(translateText({ ...request, target: 'fr' }), SignInNeeded);
   await assert.rejects(translateText({ ...request, source: 'zh-Hant' }), SignInNeeded);
   await assert.rejects(translateText({ ...request, contextual: true }), SignInNeeded);
+});
+
+function lineCacheKey(kind: 'single' | 'batch', context: unknown[]): string {
+  return kind + ':' + createHash('sha256').update(JSON.stringify(context)).digest('hex');
+}
+
+test('a downloaded browser model translates offline and the saved line works after the model goes missing', async (t) => {
+  user(null);
+  const choose = useTranslationMaker(t, { translation: 'device' });
+  stubGlobal(t, 'navigator', { onLine: false });
+  const fetched = t.mock.method(globalThis, 'fetch', async () => { throw new Error('offline'); });
+  const create = t.mock.fn(async () => ({ translate: async (text: string) => {
+    assert.equal(text, 'สวัสดี');
+    return 'مرحبًا';
+  }, destroy() {} }));
+  let available = true;
+  stubGlobal(t, 'Translator', {
+    async availability(pair: object) {
+      assert.deepEqual(pair, { sourceLanguage: 'th', targetLanguage: 'ar' });
+      return available ? 'available' : 'downloadable';
+    },
+    create,
+  });
+  assert.deepEqual(await translateText({ kind: 'sentence', text: 'สวัสดี', source: 'th', target: 'ar' }), { translation: 'مرحبًا', kanji: '' });
+  available = false;
+  choose({ translation: 'device', translationService: 'openai' });
+
+  const saved = chapterOf(line('สวัสดี', { lang: 'th' }));
+  const change = await translateNextLines(saved, 'ar', 'th');
+  assert.equal(change(saved).panels[0].dialogues[0].translations?.ar, 'مرحبًا');
+  const missing = chapterOf(line('แมว', { lang: 'th' }));
+  await assert.rejects(translateNextLines(missing, 'ar', 'th'), /Download the offline translator/);
+  assert.equal(create.mock.callCount(), 1, 'a missing model does not start a download in the background');
+  assert.equal(fetched.mock.callCount(), 0, 'the selected device maker never falls back to a server');
+  assert.equal(loadMakers().translation, 'device');
+
+  choose({ translation: 'kanapanel' });
+  user({ uid: 'offline-reader', getIdToken: async () => 'x' });
+  await assert.rejects(translateNextLines(saved, 'ar', 'th'), /Check your connection/);
+  assert.equal(fetched.mock.callCount(), 1, 'an explicit KanaPanel choice does not use a cached device translation');
+});
+
+test('a cached line translated by the phone keeps its Google Translate attribution', async (t) => {
+  user(null);
+  useTranslationMaker(t, { translation: 'device', translationService: 'openai' });
+  const key = lineCacheKey('single', ['device', null, 'fr', 'en', 'Bonjour.']);
+  setLocalLineTranslation(key, { translation: 'Hello.', googleTranslate: true });
+  const start = chapterOf(line('Bonjour.', { lang: 'fr' }));
+  const updated = (await translateNextLines(start, 'en', 'fr'))(start);
+  assert.equal(updated.panels[0].dialogues[0].translation_en, 'Hello.');
+  assert.deepEqual(updated.panels[0].dialogues[0].google_translated_languages, ['en']);
+});
+
+test('changing the model on an explicit local server bypasses the old model’s sentence cache', async (t) => {
+  user(null);
+  const select = useTranslationMaker(t, { translation: 'local', aiUrl: 'https://localhost', picks: { 'translation:local': { id: 'first' } } });
+  const fetched = t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    assert.equal(url, 'https://localhost/v1/chat/completions');
+    const { model } = JSON.parse(String(init.body));
+    return Response.json({ choices: [{ message: { content: JSON.stringify({ translation: model }) } }] });
+  });
+  const request = { kind: 'sentence' as const, text: '雨。', source: 'ja', target: 'en' };
+  assert.equal((await translateText(request)).translation, 'first');
+  assert.equal((await translateText(request)).translation, 'first');
+  assert.equal(fetched.mock.callCount(), 1);
+  assert.equal((await translateText(request, { refresh: true })).translation, 'first');
+  assert.equal(fetched.mock.callCount(), 2, 'Translate again asks the selected maker even after a cache hit');
+  select({ translation: 'local', aiUrl: 'https://localhost', picks: { 'translation:local': { id: 'second' } } });
+  assert.equal((await translateText(request)).translation, 'second');
+  assert.equal(fetched.mock.callCount(), 3);
+});
+
+test('a stored KanaPanel batch belongs to the same reader and the same ordered dialogue', async (t) => {
+  useTranslationMaker(t, { translation: 'kanapanel' });
+  const switchReader = (uid: string) => user({ uid, getIdToken: async () => 'x' });
+  switchReader('saved-reader');
+  const asked = t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    const { lines } = JSON.parse(String(init.body)) as { lines: string[] };
+    return Response.json({ translations: lines.map((original) => 'network ' + original) });
+  });
+
+  const dialogue = ['শুধু', 'শুধু', 'মেঘ'];
+  const key = lineCacheKey('batch', ['saved-reader', 'bn', 'th', dialogue]);
+  ['first', 'second', 'third'].forEach((translation, index) => {
+    setLocalLineTranslation(key + ':' + index, { translation });
+  });
+  const translate = async (originals: string[]) => {
+    const chapter = chapterOf(...originals.map((original) => line(original)));
+    const update = await translateNextLines(chapter, 'th', 'bn');
+    return update(chapter).panels[0].dialogues.map((entry) => entry.translations?.th);
+  };
+  assert.deepEqual(await translate(dialogue), ['first', 'second', 'third']);
+  assert.equal(asked.mock.callCount(), 0);
+  const reordered = [dialogue[2], ...dialogue.slice(0, 2)];
+  assert.deepEqual(await translate(reordered), reordered.map((original) => 'network ' + original));
+  switchReader('other-reader');
+  assert.deepEqual(await translate(dialogue), dialogue.map((original) => 'network ' + original));
+  assert.equal(asked.mock.callCount(), 2);
+});
+
+test('Translate again replaces the saved KanaPanel sentence after a successful refresh', async (t) => {
+  user({ uid: 'refresh-reader', getIdToken: async () => 'x' });
+  useTranslationMaker(t, { translation: 'kanapanel' });
+  let next = 'initial';
+  const fetched = t.mock.method(globalThis, 'fetch', async () => Response.json({ translations: [next] }));
+  const request = { kind: 'sentence', text: 'বাংলা', source: 'bn', target: 'th' } as const;
+  assert.equal((await translateText(request)).translation, 'initial');
+  next = 'refreshed';
+  assert.equal((await translateText(request)).translation, 'initial');
+  assert.equal((await translateText(request, { refresh: true })).translation, 'refreshed');
+  assert.equal((await translateText(request)).translation, 'refreshed');
+  assert.equal(fetched.mock.callCount(), 2);
 });

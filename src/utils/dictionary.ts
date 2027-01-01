@@ -16,6 +16,7 @@ export type DictionaryTarget = (typeof DICTIONARY_TARGETS)[number];
 export const DICTIONARY_SHARDS = 64;
 export const MAX_DICTIONARY_BYTES = 64 * 1024 * 1024;
 export const WIKTIONARY_LICENSE = 'https://creativecommons.org/licenses/by-sa/4.0/';
+export const DICTIONARY_GLOSS_SEPARATOR = ' · ';
 
 export interface DictionaryEntry {
   /** The Wiktionary page/lemma that supplied the gloss. */
@@ -144,7 +145,7 @@ export function dictionaryReply(
   });
   if (!dictionary) return null;
   const reading = entries.find((entry) => entry.reading)?.reading;
-  return { translation: [...glosses].join(' · '), kanji: '', ...(reading && { reading }), dictionary };
+  return { translation: [...glosses].join(DICTIONARY_GLOSS_SEPARATOR), kanji: '', ...(reading && { reading }), dictionary };
 }
 
 export function isDictionaryPack(

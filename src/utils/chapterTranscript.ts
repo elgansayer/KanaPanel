@@ -1,6 +1,6 @@
 import type { ChapterData, DialogueEntry, PanelData, ReaderSettings } from '../types/reader';
 import { JAPANESE } from './languages';
-import { lineLanguage, lineText, lineTranslation, lineWords, shownTranslation } from './comicLine';
+import { lineLanguage, lineText, lineWords, shownTranslation } from './comicLine';
 
 export interface TranscriptLine {
   panel: PanelData;
@@ -71,7 +71,7 @@ export function transcriptMarks(line: DialogueEntry): { edited: boolean; added: 
 export function searchTranscriptLines(
   lines: TranscriptLine[],
   query: string,
-  settings: Pick<ReaderSettings, 'showOriginalJp' | 'showTranslation' | 'readerLanguage'>,
+  settings: Pick<ReaderSettings, 'showOriginalJp' | 'showTranslation' | 'hideTranslationUntilTapped' | 'readerLanguage'>,
   revealedKeys: Set<string> = new Set()
 ): TranscriptLine[] {
   const needle = query.trim().toLocaleLowerCase();
@@ -81,10 +81,9 @@ export function searchTranscriptLines(
     if (lineLanguage(line) === JAPANESE && !settings.showOriginalJp) {
       searchable.push(lineText(line, { showOriginalJp: true }));
     }
-    if (settings.showTranslation) {
+    if (settings.showTranslation &&
+        (!settings.hideTranslationUntilTapped || revealedKeys.has(transcriptKey(panel.panel_id, lineNumber)))) {
       searchable.push(shownTranslation(line, settings.readerLanguage)?.text ?? '');
-    } else if (revealedKeys.has(transcriptKey(panel.panel_id, lineNumber))) {
-      searchable.push(lineTranslation(line, settings.readerLanguage));
     }
     return searchable.some((value) => value.toLocaleLowerCase().includes(needle));
   });

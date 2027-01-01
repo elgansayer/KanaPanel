@@ -5,7 +5,6 @@ import { groupComicSeries } from '../utils/identificationLibrary';
 import { librarySeriesItem, seriesCover } from '../utils/libraryIdentification';
 import { ComicImage } from './ComicImage';
 import { ComicsPage } from './ComicFilter';
-import { IdentifyLibrarySelection, type EditLibraryComic } from './LibraryIdentification';
 import { Button } from '../ui/components';
 
 export function useLibrarySeries(comics: readonly SeriesEntry[], progress: Record<string, SeriesProgressRecord>) {
@@ -59,16 +58,4 @@ export function LibrarySeries({ groups, onOpen, render }: {
     {groups.slice(0, limit).map((group) => <SeriesShelf group={group} key={group.id} onOpen={onOpen} render={render} />)}
     {groups.length > limit && <Button type="button" onClick={() => setLimit(limit + 12)}>{t('Show more series')}</Button>}
   </section>;
-}
-
-export function IdentifyLibraryButton({ comics, onSave }: { comics: readonly SeriesEntry[]; onSave: EditLibraryComic }) {
-  const [selection, setSelection] = useState<SeriesEntry[]>();
-  const editable = comics.filter((comic) => !comic.is_gallery && !comic.is_community && comic.source_type !== 'bundled');
-  if (editable.length < 2 && !selection) return null;
-  return <>
-    <Button type="button" data-testid="identify-selection-btn" onClick={() => setSelection(editable)}>
-      {t('Find information for several comics')}
-    </Button>
-    {selection && <IdentifyLibrarySelection comics={selection} onSave={onSave} onClose={() => setSelection(undefined)} />}
-  </>;
 }

@@ -74,6 +74,7 @@ service cloud.firestore {
           'kanaReading', 'wordSpacing', 'wordBoundaries', 'wordTypeColours', 'pronunciationSize', 'pronunciationStroke',
           'fontSize', 'fontWeight', 'translationScale', 'lineHeight', 'letterSpacing', 'fontFamily',
           'theme', 'showOriginalJp', 'selectableText', 'showSpeakerLabels', 'showRomaji', 'showTranslation',
+          'hideTranslationUntilTapped',
           'ttsVoice', 'ttsRate', 'panelSwipeNext', 'panelZoomToBubble', 'panelKeepControls',
           'wordRomaji', 'wordEnglish', 'sentenceRomaji', 'sentenceEnglish',
           'showIpa', 'wordIpa', 'sentenceIpa',
@@ -100,6 +101,7 @@ service cloud.firestore {
         && (!('showIpa' in s) || s.showIpa is bool)
         && (!('showPronunciationGuide' in s) || s.showPronunciationGuide is bool)
         && s.showTranslation is bool
+        && (!('hideTranslationUntilTapped' in s) || s.hideTranslationUntilTapped is bool)
         && (!('ttsVoice' in s) || (s.ttsVoice is string && s.ttsVoice.size() <= 32 && s.ttsVoice in ['Kore', 'Zephyr', 'Puck', 'Charon', 'Fenrir']))
         && (!('panelSwipeNext' in s) || (s.panelSwipeNext is string && s.panelSwipeNext in ['left', 'right']))
         && (!('panelZoomToBubble' in s) || s.panelZoomToBubble is bool)

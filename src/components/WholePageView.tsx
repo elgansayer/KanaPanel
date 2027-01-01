@@ -441,9 +441,9 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
                     className="reader-dialogue min-h-[48px] min-w-[48px] max-w-full rounded-xl border px-3 py-2 text-start"
                     style={{
                       ...(activeSpot === spot ? accentStyle : plainStyle),
-                      fontSize: settings.fontSize,
+                      fontSize: `calc(${settings.fontSize}px * var(--app-study-scale, 1))`,
                       fontWeight: settings.fontWeight,
-                      lineHeight: LINE_HEIGHT_VALUES[settings.lineHeight],
+                      lineHeight: `calc(${LINE_HEIGHT_VALUES[settings.lineHeight]} * var(--app-line-spacing, 1))`,
                       letterSpacing: letterSpacingFor(settings, lang),
                       fontFamily: getFontCssFamily(settings.fontFamily, lang),
                     }}
@@ -523,6 +523,8 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
               <div className="[&_button]:min-h-[48px] [&_button]:min-w-[48px] [&_.reader-word-btn]:inline-block">
                 <ComicLine
                   key={speechKey}
+                  panelId={owner.panel_id}
+                  lineIndex={lineIndex}
                   line={line}
                   settings={settings}
                   savedItemIds={savedItemIds}
