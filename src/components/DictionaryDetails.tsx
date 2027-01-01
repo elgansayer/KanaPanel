@@ -3,6 +3,7 @@ import { t } from '../i18n/messages';
 import { menuLanguageName } from '../i18n/languageNames';
 import { WIKTIONARY_LICENSE, wiktionaryEntryUrl, type DictionaryAttribution } from '../utils/dictionary';
 import { installDictionary, installedDictionary, removeDictionary } from '../utils/dictionaryClient';
+import { Status } from '../ui/components';
 
 export function DictionarySource({ attribution }: { attribution: DictionaryAttribution }) {
   return (
@@ -68,7 +69,7 @@ export function DictionaryPackControl({ source, signedIn }: { source: string; si
           ? t('Remove downloaded dictionary ({language})', { language })
           : t('Download dictionary for offline use ({language})', { language })}
       </button>
-      {failed && <p role="status" className="text-sm">{t('Could not change the downloaded dictionary.')}</p>}
+      {failed && <Status as="p" className="text-sm">{t('Could not change the downloaded dictionary.')}</Status>}
     </div>
   );
 }
