@@ -1,4 +1,4 @@
-export type AiFeature = 'ocr' | 'ocrCorrection' | 'word' | 'lines' | 'speech' | 'study';
+export type AiFeature = 'ocr' | 'ocrCorrection' | 'word' | 'lines' | 'speech' | 'study' | 'cover';
 type KeyOwner = 'server' | 'reader';
 type CacheFeature = AiFeature | 'ocrPage';
 type CacheResult = 'hit' | 'miss' | 'coalesced' | 'dictionary' | 'blank';
@@ -15,11 +15,14 @@ interface AttemptTotals {
   completed: number;
   failed: number;
   fallbackAttempts: number;
+  attemptsWithoutResponse: number;
   responsesWithoutUsage: number;
   inputTokens: number;
   cachedInputTokens: number;
   outputTokens: number;
   thinkingTokens: number;
+  pricedAttempts: number;
+  reportedUsd: number;
 }
 
 interface AttemptGroup extends AttemptTotals {
@@ -48,8 +51,12 @@ const prices = new Map<string, { input: number; output: number; cachedInput?: nu
   ['gemini-3.8-flash-lite-tts', { input: 1.00, output: 12.00 }],
 ]);
 
+function isTokenCount(value?: number): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
 function count(value?: number): number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0;
+  return isTokenCount(value) ? value : 0;
 }
 
 function estimatedUsd(model: string, row: Pick<AttemptTotals, 'inputTokens' | 'cachedInputTokens' | 'outputTokens' | 'thinkingTokens'>): number | null {
@@ -82,6 +89,7 @@ export class AiRequestCost {
 export class ServerAiMetrics {
   private readonly attempts = new Map<string, AttemptGroup>();
   private readonly caches = new Map<CacheFeature, Record<CacheResult, number>>();
+  private readonly fallbacks = new Map<AiFeature, number>();
   private changed = false;
   private ocrPageRetries = 0;
 
@@ -100,6 +108,11 @@ export class ServerAiMetrics {
     this.changed = true;
   }
 
+  fallback(feature: AiFeature): void {
+    this.fallbacks.set(feature, (this.fallbacks.get(feature) ?? 0) + 1);
+    this.changed = true;
+  }
+
   async run<T extends { usage?: GeminiUsage }, R>(
     { feature, model, keyOwner = 'server', fallback, cost }: AttemptOptions,
     ask: () => Promise<T>,
@@ -110,13 +123,17 @@ export class ServerAiMetrics {
     if (!totals) {
       totals = {
         feature, model, keyOwner, attempts: 0, completed: 0, failed: 0, fallbackAttempts: 0,
-        responsesWithoutUsage: 0, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, thinkingTokens: 0,
+        attemptsWithoutResponse: 0, responsesWithoutUsage: 0,
+        inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, thinkingTokens: 0,
+        pricedAttempts: 0, reportedUsd: 0,
       };
       this.attempts.set(key, totals);
     }
     let estimate: number | null = null;
+    let received = false;
     try {
       const reply = await ask();
+      received = true;
       const usage = reply.usage;
       const inputTokens = count(usage?.total_input_tokens);
       const tokens = {
@@ -125,7 +142,7 @@ export class ServerAiMetrics {
         outputTokens: count(usage?.total_output_tokens),
         thinkingTokens: count(usage?.total_thought_tokens),
       };
-      if (usage?.total_input_tokens == null || usage.total_output_tokens == null) totals.responsesWithoutUsage++;
+      if (!isTokenCount(usage?.total_input_tokens) || !isTokenCount(usage.total_output_tokens)) totals.responsesWithoutUsage++;
       else if (keyOwner === 'server') estimate = estimatedUsd(model, tokens);
       totals.inputTokens += tokens.inputTokens;
       totals.cachedInputTokens += tokens.cachedInputTokens;
@@ -139,7 +156,12 @@ export class ServerAiMetrics {
       throw err;
     } finally {
       totals.attempts++;
+      if (!received) totals.attemptsWithoutResponse++;
       if (fallback) totals.fallbackAttempts++;
+      if (estimate !== null) {
+        totals.pricedAttempts++;
+        totals.reportedUsd += estimate;
+      }
       this.changed = true;
       if (keyOwner === 'server') {
         cost?.record(estimate);
@@ -154,7 +176,8 @@ export class ServerAiMetrics {
     const attempts = [...this.attempts.values()].filter((row) => row.attempts > 0)
       .map((row) => ({
         ...row,
-        estimatedUsd: row.keyOwner === 'server' && !row.responsesWithoutUsage ? estimatedUsd(row.model, row) : null,
+        estimatedUsd: row.attempts === row.pricedAttempts ? row.reportedUsd : null,
+        reportedUsd: row.pricedAttempts ? row.reportedUsd : null,
       }));
     const ocr = attempts.filter((row) => row.feature === 'ocr' && row.keyOwner === 'server');
     const ocrCorrections = attempts.filter((row) => row.feature === 'ocrCorrection' && row.keyOwner === 'server');
@@ -162,15 +185,17 @@ export class ServerAiMetrics {
       ? ocrCorrections.reduce((sum, row) => sum + (row.estimatedUsd ?? 0), 0)
       : null;
     const ocrUniquePagesCompleted = ocr.reduce((sum, row) => sum + row.completed, 0);
-    const ocr100PageEstimatedUsd = ocrUniquePagesCompleted && ocr.every((row) => row.estimatedUsd !== null)
-      ? 100 * ocr.reduce((sum, row) => sum + (row.estimatedUsd ?? 0), 0) / ocrUniquePagesCompleted
+    const ocr100PageReportedUsd = ocrUniquePagesCompleted && ocr.some((row) => row.pricedAttempts > 0)
+      ? 100 * ocr.reduce((sum, row) => sum + (row.reportedUsd ?? 0), 0) / ocrUniquePagesCompleted
       : null;
     return {
       cache: Object.fromEntries([...this.caches].map(([feature, totals]) => [feature, { ...totals }])),
+      fallbacks: Object.fromEntries(this.fallbacks),
       attempts,
       ocrUniquePagesCompleted,
       ocrPageRetries: this.ocrPageRetries,
-      ocr100PageEstimatedUsd,
+      ocr100PageEstimatedUsd: ocr.every((row) => row.estimatedUsd !== null) ? ocr100PageReportedUsd : null,
+      ocr100PageReportedUsd,
       ocrCorrectionEstimatedUsd,
     };
   }

@@ -1,8 +1,24 @@
 # OCR cost and accessibility
 
-Production logs include process-wide usage totals after each 15-minute interval in which the figures changed. They contain model and feature names, source of payment, token counts, failed attempts, model fallbacks and cache counts. Keys, text, comic identifiers and account identifiers are excluded. Counts start over when the process restarts. Sum usage across instances using changes between reports from the same process. The USD estimates use the [standard paid-tier rates](https://aistudio.google.com/docs/pricing) checked on January 1, 2027. Compare them with billing before using them as a budget.
+Production logs include process-wide usage totals after each 15-minute interval in which the figures changed. They contain model and feature names, source of payment, token counts, failed attempts, fallbacks and cache counts. Keys, text, comic identifiers and account identifiers are excluded. Counts start over when the process restarts. Sum usage across instances using changes between reports from the same process. The USD estimates use the [standard paid-tier rates](https://aistudio.google.com/docs/pricing) checked on January 1, 2027. Compare them with billing before using them as a budget.
 
-`ocr100PageEstimatedUsd` scales the reported server-key cost to 100 unique pages that completed in their own conversion jobs. It includes reported spend from failed parsing or model fallback attempts. Reader-key calls, cached pages, identical copies sharing an in-progress read and blank pages are excluded from the estimate. `ocrPageRetries` counts when the server tried reading a page again. The individual model rows count fallbacks within those attempts separately. Identical input images share one request per attempt in a job. Successful readings can also be reused for the same account, language and OCR prompt revision. Pages whose decoded pixels are uniformly at the same black or white extreme keep their position in the finished comic and skip model processing. No page is skipped on local OCR confidence.
+Each model and feature row reports `pricedAttempts` and `reportedUsd` for server-key requests with known rates and usage. `estimatedUsd` requires a price for every attempt in that row. A request that fails before returning usage still counts as an attempt, and its cost stays unknown. Reader-key requests report usage counts only. `fallbackAttempts` counts attempts on an alternate model, and `fallbacks` counts alternatives that need no model call, such as browser speech.
+
+The administrator's 30-day AI cost report at `/api/admin/ai-costs` includes background OCR in its daily spend and priced or unpriced attempt totals. That lane uses Gemini Helium in Batch API mode, with discounted rates. `batchSavingsUsd` gives its estimated discount relative to standard rates. Background batch results stay separate from the synchronous model rows and 100-page calculation in the logs.
+
+## 100-page OCR baseline
+
+`ocr100PageEstimatedUsd` is 100 times the known server-key OCR spend divided by `ocrUniquePagesCompleted`. Spend includes failed parsing, page retries and model fallbacks when their usage is known. The page count excludes reader-key calls, cached pages, identical copies sharing an in-progress read and blank pages. If some costs are unknown, `ocr100PageReportedUsd` still shows the scaled portion covered by known costs, and the complete estimate stays empty. `ocrPageRetries` counts when the server tried reading a page again. The individual model rows count model fallbacks within those attempts separately.
+
+For a reproducible reference, use the four-page Gemini 3.5 Flash-Lite pilot below. It returned four pages at a reported $0.01102. Scaling that sample assumes 100 uncached pages with the same token use per page and no retries or fallbacks. It covers the page OCR calls. Other services such as speech are tracked in their own rows.
+
+```sh
+node -e 'console.log((100 * 0.01102 / 4).toFixed(4))'
+```
+
+This gives **$0.2755 per 100 pages**. Use the benchmark command below to repeat the measurement on the bundled pages with a Gemini API key.
+
+Identical input images share one request per attempt in a job. Successful readings can also be reused for the same account, language and OCR prompt revision. Pages whose decoded pixels are uniformly at the same black or white extreme keep their position in the finished comic and skip model processing. No page is skipped on local OCR confidence.
 
 ## Discounted gallery experiment
 
