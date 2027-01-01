@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { islandInteropExamples } from '../../scripts/make-island-interop-examples';
 import type { LanguageIslandItem } from '../types/reader';
 import {
   KANAPANEL_APP,
@@ -208,4 +210,11 @@ test('each language gets its own pack, and Anki gets all of them', () => {
   const anki = toAnki(...packs);
   assert.match(anki, /<div lang="th">แมว<\/div>\t<b>বিড়াল<\/b>/);
   assert.equal(anki.match(/^#guid/gm)?.length, 1);
+});
+
+test('the synthetic interoperability exports still match their recorded bytes', () => {
+  const receipt = readFileSync(new URL('../../scripts/island-interop.sha256', import.meta.url), 'utf8').trim().split('\n');
+  const actual = Object.entries(islandInteropExamples)
+    .map(([file, content]) => `${createHash('sha256').update(content).digest('hex')}  ${file}`);
+  assert.deepEqual(receipt.sort(), actual.sort());
 });

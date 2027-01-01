@@ -2,13 +2,10 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { LanguageIslandItem } from '../src/types/reader';
 import { stringifyIslandPack, toAnki, toIslandPacks } from '../src/utils/islandPack';
 import { makeIslandItemId } from '../src/utils/readerState';
-
-const output = process.argv[2];
-assert.ok(output, 'Usage: npx tsx scripts/make-island-interop-examples.ts OUTPUT_DIRECTORY');
-mkdirSync(output, { recursive: true });
 
 const savedAt = Date.parse('2026-12-29T09:00:00Z');
 const sentence: LanguageIslandItem = {
@@ -64,16 +61,6 @@ const [amended] = toIslandPacks([
 assert.equal(amended.islands[0].id, japanese.islands[0].id);
 assert.deepEqual(amended.islands[0].items.map((item) => item.id), japanese.islands[0].items.map((item) => item.id));
 
-for (const [name, pack] of [
-  ['kanapanel-ja-v1.json', japanese],
-  ['kanapanel-ja-replay-v1.json', replayed],
-  ['kanapanel-ja-amended-v1.json', amended],
-  ['kanapanel-th-v1.json', thaiPack],
-] as const) {
-  writeFileSync(path.join(output, name), stringifyIslandPack(pack));
-}
-writeFileSync(path.join(output, 'kanapanel-ja-v1.anki.txt'), toAnki(japanese));
-
 // Compatibility probe only. The reader still exports v1. Keep the supplied text and
 // reading verbatim and omit timing, span and origin data that KanaPanel does not own.
 const thaiV2Probe = {
@@ -90,4 +77,20 @@ const thaiV2Probe = {
     })),
   })),
 };
-writeFileSync(path.join(output, 'kanapanel-th-v2-probe.json'), JSON.stringify(thaiV2Probe, null, 2) + '\n');
+export const islandInteropExamples: Readonly<Record<string, string>> = {
+  'kanapanel-ja-v1.json': stringifyIslandPack(japanese),
+  'kanapanel-ja-replay-v1.json': stringifyIslandPack(replayed),
+  'kanapanel-ja-amended-v1.json': stringifyIslandPack(amended),
+  'kanapanel-th-v1.json': stringifyIslandPack(thaiPack),
+  'kanapanel-ja-v1.anki.txt': toAnki(japanese),
+  'kanapanel-th-v2-probe.json': JSON.stringify(thaiV2Probe, null, 2) + '\n',
+};
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const output = process.argv[2];
+  assert.ok(output, 'Usage: npx tsx scripts/make-island-interop-examples.ts OUTPUT_DIRECTORY');
+  mkdirSync(output, { recursive: true });
+  for (const [name, content] of Object.entries(islandInteropExamples)) {
+    writeFileSync(path.join(output, name), content);
+  }
+}
