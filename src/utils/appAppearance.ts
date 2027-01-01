@@ -1,4 +1,5 @@
-import { msg } from '../i18n/messages';
+import { sanitizeAppearance, type AppAppearance } from './appearanceModel';
+export { ACCENT_OPTIONS, DEFAULT_APPEARANCE, DENSITY_OPTIONS, type AppAppearance } from './appearanceModel';
 import { cleanLanguage } from './languages';
 import { readScopedStorage, type StorageLike } from './profileStorage';
 import { SETTINGS_STORAGE_KEY } from './readerState';
@@ -8,43 +9,11 @@ export const SETUP_KEY = 'kanapanel.setup.v1';
 export const SETUP_THEME_KEY = 'kanapanel.setup_theme.v1';
 export const STUDY_LANGUAGE_KEY = 'kanapanel.study_language.v1';
 
-export const DENSITY_OPTIONS = [
-  { id: 'compact', label: msg('Compact') },
-  { id: 'standard', label: msg('Standard') },
-  { id: 'large', label: msg('Large') },
-] as const;
-
-export const ACCENT_OPTIONS = [
-  { id: 'default', label: msg('Default') },
-  { id: 'blue', label: msg('Blue') },
-  { id: 'green', label: msg('Green') },
-  { id: 'purple', label: msg('Purple') },
-] as const;
-
-export const MENU_TEXT_SIZES = [100, 115, 135, 160, 200] as const;
-
-export interface AppAppearance {
-  density: typeof DENSITY_OPTIONS[number]['id'];
-  accent: typeof ACCENT_OPTIONS[number]['id'];
-  textScale: typeof MENU_TEXT_SIZES[number];
-}
-
-export const DEFAULT_APPEARANCE: AppAppearance = {
-  density: 'standard',
-  accent: 'default',
-  textScale: 100,
-};
-
 export function loadAppearance(storage: StorageLike): AppAppearance {
   try {
-    const saved = JSON.parse(storage.getItem(APPEARANCE_KEY) ?? 'null') as Partial<AppAppearance> | null;
-    return {
-      density: DENSITY_OPTIONS.find(({ id }) => id === saved?.density)?.id ?? DEFAULT_APPEARANCE.density,
-      accent: ACCENT_OPTIONS.find(({ id }) => id === saved?.accent)?.id ?? DEFAULT_APPEARANCE.accent,
-      textScale: MENU_TEXT_SIZES.find(size => size === saved?.textScale) ?? DEFAULT_APPEARANCE.textScale,
-    };
+    return sanitizeAppearance(JSON.parse(storage.getItem(APPEARANCE_KEY) ?? 'null'));
   } catch {
-    return DEFAULT_APPEARANCE;
+    return sanitizeAppearance(null);
   }
 }
 

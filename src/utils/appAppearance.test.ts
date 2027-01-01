@@ -27,14 +27,14 @@ test('setup remains available after interruption and skips existing installs or 
 
 test('appearance defaults to standard at the device text size and preserves explicit sizes', () => {
   assert.equal(DEFAULT_APPEARANCE.density, 'standard');
-  assert.equal(DEFAULT_APPEARANCE.textScale, 100);
+  assert.equal(DEFAULT_APPEARANCE.menuScale, 100);
   assert.equal(loadAppearance(storage({ [APPEARANCE_KEY]: '{"density":"compact"}' })).density, 'compact');
   assert.deepEqual(loadAppearance(storage()), DEFAULT_APPEARANCE);
   assert.deepEqual(loadAppearance(storage({ [APPEARANCE_KEY]: 'malformed' })), DEFAULT_APPEARANCE);
-  assert.deepEqual(loadAppearance(storage({ [APPEARANCE_KEY]: '{"accent":"purple","density":"large","textScale":135}' })), {
-    accent: 'purple', density: 'large', textScale: 135,
+  assert.deepEqual(loadAppearance(storage({ [APPEARANCE_KEY]: '{"accent":"purple","density":"large","menuScale":135}' })), {
+    accent: 'purple', density: 'large', menuScale: 135,
   });
-  assert.deepEqual(loadAppearance(storage({ [APPEARANCE_KEY]: '{"accent":1,"density":"giant","textScale":50}' })), DEFAULT_APPEARANCE);
+  assert.deepEqual(loadAppearance(storage({ [APPEARANCE_KEY]: '{"accent":1,"density":"giant","menuScale":50}' })), DEFAULT_APPEARANCE);
 });
 
 test('study language stays separate for each local profile', () => {
