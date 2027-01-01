@@ -234,6 +234,12 @@ export interface LanguageIslandItem {
   translationLang?: string;
   seriesTitle: string;
   chapterTitle: string;
+  /** Where the saved line came from, when the reader was open in a comic. */
+  sourceSeriesSlug?: string;
+  sourceChapterId?: string;
+  sourcePanelId?: string;
+  sourcePageNumber?: number;
+  sourceBubbleIndex?: number;
   savedAt: number;
 }
 

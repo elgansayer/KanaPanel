@@ -40,6 +40,11 @@ export interface InspectionTarget {
   translationLang: string;
   seriesTitle: string;
   chapterTitle: string;
+  sourceSeriesSlug?: string;
+  sourceChapterId?: string;
+  sourcePanelId?: string;
+  sourcePageNumber?: number;
+  sourceBubbleIndex?: number;
   googleTranslate?: boolean;
   translating?: boolean;
   translationError?: string;
