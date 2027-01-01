@@ -60,7 +60,7 @@ export function galleryTopics(slug: string, language: string) {
   return { tags: [...tags, 'beginner'], collection: msg('Start with cats'), collection_order: position + 1 };
 }
 
-export const comicTags = (comic: SeriesEntry) => cleanTags(comic.tags);
+export const comicTags = (comic: SeriesEntry) => cleanTags(comic.tags ?? comic.tag_suggestions);
 
 export function collectionName(comic: SeriesEntry): string {
   const name = comic.collection?.trim() ?? '';
@@ -85,4 +85,39 @@ export function filterByTopics(comics: SeriesEntry[], tags: string[], collection
   });
   if (collection) matches.sort((a, b) => (a.collection_order || Infinity) - (b.collection_order || Infinity));
   return matches;
+}
+
+/** Prefer OCR language codes. Only infer an unlabelled line from distinctive script or several words. */
+export function uploadHints(title: string, panels: readonly { dialogues: readonly { original_jp?: string; lang?: string }[] }[]) {
+  const votes = new Map<string, number>();
+  const tags = new Set<string>();
+  const topics: Array<[string, RegExp]> = [
+    ['cats', /\b(?:cats?|kittens?|gatos?|chats?)\b|猫|ねこ|고양이/iu],
+    ['school', /\b(?:classroom|school|escuela|école)\b|学校|학교/iu],
+    ['food', /\b(?:cooking|recipe|restaurant|kitchen|receta|cuisine)\b|料理|レストラン|요리/iu],
+    ['fantasy', /\b(?:dragons?|wizards?|witches|魔法)\b|魔法|ドラゴン/iu],
+    ['travel', /\b(?:travel|journey|voyage|viaje)\b|旅行|여행/iu],
+  ];
+  const hits = new Map<string, number>();
+  const inspect = (text: string, weight: number) => {
+    for (const [tag, pattern] of topics) {
+      if (!pattern.test(text)) continue;
+      const n = (hits.get(tag) ?? 0) + weight;
+      hits.set(tag, n);
+      if (n >= 2) tags.add(tag);
+    }
+  };
+  inspect(title, 2);
+  for (const panel of panels) for (const line of panel.dialogues) {
+    const text = line.original_jp ?? '';
+    inspect(text, 1);
+    const code = line.lang && line.lang !== 'und' ? line.lang :
+      /[ぁ-ヿ]/u.test(text) ? 'ja' : /[가-힣]/u.test(text) ? 'ko' :
+      /[ก-๛]/u.test(text) ? 'th' : /[א-ת]/u.test(text) ? 'he' :
+      new Set(text.toLowerCase().match(/\b(the|and|you|this|that|are|with|have|what|your)\b/g)).size >= 2 ? 'en' : '';
+    if (code) votes.set(code, (votes.get(code) ?? 0) + 1);
+  }
+  if (tags.has('cats')) tags.add('animals');
+  const [first, second] = [...votes].sort((a, b) => b[1] - a[1]);
+  return { language: first && first[1] !== second?.[1] ? first[0] : undefined, tags: [...tags] };
 }
