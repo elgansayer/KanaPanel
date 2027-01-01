@@ -138,3 +138,14 @@
     transition-duration: var(--ui-reduced-motion-duration) !important;
   }
 }
+
+html[data-reduce-motion] {
+  scroll-behavior: auto;
+}
+[data-reduce-motion] *,
+[data-reduce-motion] *::before,
+[data-reduce-motion] *::after {
+  animation-duration: var(--ui-reduced-motion-duration) !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: var(--ui-reduced-motion-duration) !important;
+}

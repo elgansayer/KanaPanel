@@ -54,6 +54,7 @@ import { useMakers } from '../utils/makers';
 import { menuLanguage, msg, t } from '../i18n/messages';
 import { Button, IconButton, Select, Switch } from '../ui/components';
 import { ReadingPreview } from './ReadingPreview';
+import { setReaderReduceMotion, useReaderReduceMotion } from '../utils/readerMotion';
 
 export type OptionsPage = 'text' | 'colours' | 'voice' | 'translation' | 'panels' | 'improve';
 
@@ -197,6 +198,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
   const consent = useConsent();
   const [reporting, setReporting] = useState(false);
   const languageId = useId();
+  const reduceMotion = useReaderReduceMotion();
   const headingId = useId();
   const letters = letterChoices(comicLanguage);
   const lettersNow = lettersShown(comicLanguage, settings);
@@ -292,6 +294,12 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
             </Button>
           ))}
         </nav>
+      )}
+
+      {!page && (
+        <Switch checked={reduceMotion} onChange={setReaderReduceMotion} data-testid="reduce-motion">
+          {t('Reduce motion')}
+        </Switch>
       )}
 
       {page === 'text' && (

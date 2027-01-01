@@ -58,6 +58,7 @@ import {
 import { menuLanguage, pictureText, t } from '../i18n/messages';
 import { Switch, Button, IconButton } from '../ui/components';
 import { bubbleCrop } from '../utils/bubbleCrop';
+import { readingScrollBehavior } from '../utils/readerMotion';
 import { BubbleCropPreview, type SavedBubbleCrop } from './BubbleCropPreview';
 
 export type PanelLabNavigationMode = 'swipe' | 'scroll';
@@ -700,7 +701,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
       window.setTimeout(() => {
         if (scrollingToRef.current === index) scrollingToRef.current = null;
       }, 1000);
-      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      card.scrollIntoView({ behavior: readingScrollBehavior(), block: 'start' });
     }
   };
 

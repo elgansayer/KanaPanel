@@ -304,6 +304,7 @@ import { ChapterTranscript } from './components/ChapterTranscript';
 import type { AccountLegalTab } from './components/AccountLegalModal';
 import type { UploadedPipelineResult } from './components/UploadPipelineModal';
 import { loadInitialSettings } from './utils/startSettings';
+import { readingScrollBehavior } from './utils/readerMotion';
 import { showMenusIn, useMenuLanguage } from './i18n/menus';
 import { chapterName, msg, plural, t } from './i18n/messages';
 import { Button, IconButton, Status } from './ui/components';
@@ -5635,7 +5636,7 @@ export default function App() {
           type="button"
           onClick={() => {
             setActiveView('reader');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            window.scrollTo({ top: 0, behavior: readingScrollBehavior() });
           }}
           className="text-base sm:text-lg font-bold ltr:tracking-tight min-w-0 text-start min-h-[48px] flex items-center gap-2.5 sm:justify-self-start"
         >

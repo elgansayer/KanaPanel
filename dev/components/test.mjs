@@ -177,8 +177,21 @@ try {
     return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
   });
   assert.ok(scaleLabelLines <= 2, 'the switch indicator leaves room for the label at 320px and 200% text');
+  const scrollBehavior = (localChoice) => page.evaluate(async (reduced) => {
+    const { setReaderReduceMotion, readingScrollBehavior } = await import('/src/utils/readerMotion.ts');
+    setReaderReduceMotion(reduced);
+    return [readingScrollBehavior(), getComputedStyle(document.documentElement).scrollBehavior];
+  }, localChoice);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  assert.deepEqual(await scrollBehavior(true), ['instant', 'auto']);
+  await page.reload();
+  await page.locator('html[data-reduce-motion]').waitFor({ state: 'attached' });
+  // A reload resets the showcase controls. Restore the test scale before checking themes.
+  await scale.press('Space');
+  await page.waitForFunction((size) => parseFloat(getComputedStyle(document.documentElement).fontSize) === size * 2, initialSize);
+  assert.deepEqual(await scrollBehavior(false), ['smooth', 'smooth']);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  assert.equal(await page.locator('html').evaluate((node) => getComputedStyle(node).scrollBehavior), 'auto');
+  assert.deepEqual(await scrollBehavior(false), ['instant', 'auto']);
 
   const themes = {
     'dark-hc': 'rgb(0, 0, 0)',

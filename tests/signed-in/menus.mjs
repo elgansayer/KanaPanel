@@ -254,6 +254,27 @@ async function walk(language) {
   await tab.getByTestId('dialogue-editor').waitFor();
   await look('add-bubble');
   await close();
+  if (language === 'th') {
+    await tab.emulateMedia({ reducedMotion: 'reduce' });
+    await tab.getByTestId('panel-lab-menu-btn').click();
+    await tab.getByTestId('panel-lab-mode-scroll').click();
+    await close();
+    await tab.getByTestId('panel-lab-scroll-stage').waitFor();
+    await tab.evaluate(() => {
+      const original = Element.prototype.scrollIntoView;
+      window.testPanelScroll = [];
+      Element.prototype.scrollIntoView = function (options) {
+        if (this.hasAttribute('data-panel-idx')) window.testPanelScroll.push(options?.behavior);
+        return original.call(this, options);
+      };
+    });
+    for (let step = 0; step < 4; step += 1) {
+      await tab.getByTestId('panel-lab-next-btn').click();
+      if (await tab.evaluate(() => window.testPanelScroll.includes('instant'))) break;
+    }
+    assert.ok(await tab.evaluate(() => window.testPanelScroll.includes('instant') && !window.testPanelScroll.includes('smooth')));
+    await tab.emulateMedia({ reducedMotion: 'no-preference' });
+  }
 
   // --- Saved words, options and account ---
   await tab.goto(`${site}/app/island`, { waitUntil: 'domcontentloaded' });
