@@ -325,6 +325,8 @@ try {
     await fits(`adding a link in ${language} at 200% text`);
     await page.keyboard.press('Escape');
     await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await setFreeComicFilter(page, true);
+    assert.equal(await id('comic-filter-toggle').getAttribute('aria-expanded'), 'false');
     await readGalleryComic(`free-lost-hat-${language}`);
     // A picture that is on the phone is there at once, and must not stay behind "Loading"
     await page.waitForFunction(() => [...document.querySelectorAll('article img')].some((i) => i.src.includes('/gallery/') && getComputedStyle(i).opacity === '1'));

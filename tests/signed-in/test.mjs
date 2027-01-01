@@ -1097,6 +1097,7 @@ try {
     await app.getByTestId('link-comics-note').evaluate((note) => Boolean(note.compareDocumentPosition(document.querySelector('[data-testid="free-comics"]')) & Node.DOCUMENT_POSITION_FOLLOWING)),
     'why a comic is missing is said before the free comics'
   );
+  await app.getByTestId('comic-filter-toggle').click();
   await app.getByTestId('comic-free-filter').click();
   const appPublisherComics = app.getByRole('button', { name: /^Link Comic / });
   assert.equal(await appPublisherComics.count(), 0, 'the phone app does not list comics from other publishers');
@@ -1244,7 +1245,7 @@ try {
   await app.keyboard.press('Escape');
   await app.keyboard.press('Escape');
   await app.getByTestId('action-notice-go-btn').waitFor({ timeout: 25_000 });
-  await app.getByText('You last read panel 6 on another device.').waitFor();
+  await app.getByTestId('action-notice-banner').getByText('You last read panel 6 on another device.').waitFor();
   await counter(app, '8 / 8');
   await shot(app, 'app-offer');
   await app.getByTestId('action-notice-go-btn').click();
@@ -1924,6 +1925,9 @@ try {
   // --- The phone app without an account ---
   const guest = await openDevice({ width: 393, height: 851 }, { hasTouch: true, isMobile: true }, serveApp);
   await guest.getByTestId('empty-add-comic').waitFor();
+  const empty = guest.getByTestId('empty-library');
+  assert.equal(await empty.getByRole('button', { name: 'Free comics' }).count(), 0);
+  assert.equal(await empty.getByText('Use a link, your own PDF or page images.').count(), 0);
   await enlargeText(guest);
   await fits(guest, 'app-empty');
   assert.equal(await guest.getByRole('button', { name: /^Sign in/ }).count(), 1, 'signing in is offered once');
@@ -1976,13 +1980,48 @@ try {
   const banglaPill = guest.getByTestId('comic-language-bn');
   const picker = guest.getByTestId('comic-language-picker');
   const banglaComic = guest.getByTestId('comic-free-lost-hat-bn');
+  const comicSearch = guest.getByTestId('comic-search-field');
+  const query = comicSearch.getByRole('searchbox');
+  await query.fill('القط');
+  const clearSearch = comicSearch.getByRole('button', { name: 'Clear' });
+  await guest.setViewportSize({ width: 320, height: 851 });
+  const [fieldBox, queryBox, clearBox] = await Promise.all([comicSearch.boundingBox(), query.boundingBox(), clearSearch.boundingBox()]);
+  assert.ok(queryBox.width >= 80, 'the query stays editable in the narrow layout at double text size');
+  assert.ok(clearBox.x >= queryBox.x + queryBox.width, 'Clear stays at the end when the query is right to left');
+  assert.ok(clearBox.x + clearBox.width <= fieldBox.x + fieldBox.width, 'Clear is inside the search border');
+  await guest.setViewportSize({ width: 393, height: 851 });
+  await clearSearch.click();
+  assert.equal(await query.inputValue(), '');
+  assert.equal(await query.evaluate((element) => element === document.activeElement), true);
+  assert.equal(await picker.isVisible(), false, 'the narrow layout starts with filters collapsed');
   await guest.getByTestId('comic-filter-toggle').click();
   await englishPill.waitFor();
+  const savedTextSearch = guest.getByTestId('local-comic-text-search');
+  assert.equal(await savedTextSearch.isVisible(), false, 'saved text search starts inside closed advanced search');
+  await guest.getByText('Advanced search', { exact: true }).press('Enter');
+  await savedTextSearch.waitFor();
+  assert.equal(await guest.getByTestId('library-recommendations').count(), 0);
+  await guest.getByText('Advanced search', { exact: true }).press('Enter');
   assert.equal(await guest.getByTestId('free-comics').count(), 0, 'free comics stay out of My comics until selected');
   await showFreeComics(guest);
-  await guest.getByTestId('comic-free-lost-hat-en').waitFor();
+  assert.equal(await picker.isVisible(), false, 'choosing free comics collapses the narrow filter panel');
+  const filterToggle = guest.getByTestId('comic-filter-toggle');
+  assert.equal(await filterToggle.evaluate((element) => element === document.activeElement), true);
+  await guest.getByRole('heading', { name: 'Free comics' }).waitFor();
+  const freeComic = guest.getByTestId('comic-free-lost-hat-en');
+  await freeComic.waitFor();
+  await guest.setViewportSize({ width: 320, height: 851 });
+  const [readBox, moreBox, titleBox] = await Promise.all([
+    freeComic.getByRole('button').first().boundingBox(),
+    freeComic.getByTestId('comic-more-free-lost-hat-en').boundingBox(),
+    freeComic.getByText('Where Is My Hat?', { exact: true }).boundingBox(),
+  ]);
+  assert.ok(moreBox.x >= readBox.x + readBox.width && moreBox.y === readBox.y, 'More sits at the top end of the comic row');
+  assert.ok(titleBox.width >= 90, 'the comic title can wrap at double text size on a narrow phone');
+  await guest.setViewportSize({ width: 393, height: 851 });
   assert.equal(await banglaPill.count(), 0);
   assert.equal(await banglaComic.count(), 0);
+  await filterToggle.click();
   await picker.selectOption('bn');
   await banglaPill.waitFor();
   assert.equal(await englishPill.count(), 1);
