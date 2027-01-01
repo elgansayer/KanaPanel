@@ -224,6 +224,8 @@ export interface ReadingProgress {
   panelNumber?: number;
   readChapters: string[];
   updatedAt: number;
+  /** Account revision observed before this device moved to the saved place. */
+  baseRevision?: string;
 }
 
 export interface SeriesProgressRecord {
