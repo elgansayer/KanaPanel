@@ -31,7 +31,7 @@ import { Sheet } from './Sheet';
 import { unzipComic, readProcessedComic, readMokuroComic, readCbzComic, readImageZipComic, readEpubComic, type ProcessedComic } from '../utils/processedComic';
 import { mainLanguage } from '../utils/comicLine';
 import { UNKNOWN_LANGUAGE } from '../utils/languages';
-import { sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
+import { MAX_CLOUD_UPLOAD_PAGES, MAX_PDF_BYTES, sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
 import { msg, t } from '../i18n/messages';
 import { downloadComic } from '../native/downloadComic';
 
@@ -720,7 +720,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                         ? t('AI conversions left: {count}', { count: quota.totalRemaining })
                         : loadingQuota
                           ? t('Checking your AI conversions...')
-                          : t('Your first AI conversion is free')}
+                          : t('Read with AI')}
                 </h3>
                 <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
                   {ownKey
@@ -1049,7 +1049,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               }}
             >
               <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
-                {t('Choose a PDF or page images.')}
+                {t('Choose a PDF or page images.')} ≤ {MAX_PDF_BYTES / 1048576} MB · {t('Page {pageNumber}', { pageNumber: `1–${MAX_CLOUD_UPLOAD_PAGES}` })}
               </p>
 
               <input
