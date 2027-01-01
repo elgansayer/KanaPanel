@@ -24,7 +24,7 @@ import { applyDuplicateChoice, importBaseSlug, renumberImportedComic, requireImp
 import { comicSlug } from '../native/comicImport';
 import { findOwnedComicFingerprints, loadOwnComicDetails } from '../services/firestoreService';
 import { chapterVolume, validVolume } from '../utils/uploadSuggestions';
-import type { StoredComicIdentification } from '../utils/identification';
+import { findComicDuplicates, type StoredComicIdentification } from '../utils/identification';
 import { cleanIdentification } from '../utils/libraryIdentification';
 import type { SavedComic } from '../native/comicStore';
 import { sendImportUpload } from '../utils/importUploadClient';
@@ -564,6 +564,9 @@ export function UploadPipelineModal({
             return 'review';
           }
         }
+        if (!decision && !target && found.length && findComicDuplicates({
+          metadata: details.metadata, fingerprint: details.fingerprint ?? '',
+        }, importLibraryEntries(found)).length) return 'review';
       }
       if (item.appendToExisting && !item.attempted?.length && !target) {
         throw new Error(t('This comic is no longer available.'));
