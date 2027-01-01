@@ -3980,11 +3980,6 @@ async function startServer() {
     let cuts = cutsFor(useAi);
     let cachedSplit = await readCachedSplit(cuts.dir);
     let pageInputs = pagesToCut(useAi);
-    if (!cachedSplit && pageInputs.length > 80) {
-      res.status(400).json({ error: 'Provide at most 80 pages to split.' });
-      return;
-    }
-
     // AI reading costs one credit per chapter. Without one, the pages are still cut, but without AI.
     const { accountId } = verifiedUser;
     const pageUrls = pageInputs.map((item) => item.imageUrl);

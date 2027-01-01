@@ -120,6 +120,11 @@ test('requests that used to end the server are refused', async () => {
     status: 400,
     body: { error: 'Every panel must be an object.' },
   });
+  const manyPages = Array.from({ length: 81 }, (_, i) => ({ image_url: '/data/processed/missing.webp', page_number: i + 1 }));
+  assert.deepEqual(await post('/api/panels/split-chapter', { panels: manyPages, useAi: false }), {
+    status: 502,
+    body: { error: 'The page images could not be loaded. Please try again.' },
+  });
   const chapter = (panels: unknown[]) => ({ chapter_id: 'chapter_0001', panels });
   assert.equal((await upload([['data.json', chapter([null])]])).status, 400);
   assert.equal((await upload([['data.json', chapter(Array(2001).fill({}))]])).status, 400);
