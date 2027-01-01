@@ -14,6 +14,7 @@ import {
   progressRevision,
   DEFAULT_SETTINGS,
   getAdjacentChapters,
+  isNearChapterEnd,
   getFontCssFamily,
   getSeriesBookmarks,
   isChapterRead,
@@ -486,6 +487,16 @@ test('word boundary settings retain each display option', () => {
     assert.equal(sanitizeSettings({ wordBoundaries }).wordBoundaries, wordBoundaries);
   }
   assert.equal(sanitizeSettings({ wordBoundaries: 'unknown' }).wordBoundaries, 'off');
+});
+
+test('only the final part of a chapter qualifies for warming the next chapter', () => {
+  assert.equal(isNearChapterEnd(1, 1), false);
+  assert.equal(isNearChapterEnd(1, 2), false);
+  assert.equal(isNearChapterEnd(2, 2), true);
+  assert.equal(isNearChapterEnd(8, 10), false);
+  assert.equal(isNearChapterEnd(9, 10), true);
+  assert.equal(isNearChapterEnd(10, 10), true);
+  assert.equal(isNearChapterEnd(11, 10), false);
 });
 
 test('font weight and custom word colours survive old and damaged settings', () => {

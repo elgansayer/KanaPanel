@@ -12,6 +12,7 @@ import {
 } from '../services/administrators';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { AdminAccounts } from './AdminAccounts';
+import { AdminAiCosts } from './AdminAiCosts';
 import { AdminComics } from './AdminComics';
 import { AdminQueue, type AdminQueueProps } from './AdminQueue';
 import { ConfirmButton } from './ConfirmButton';
@@ -118,6 +119,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ user, role, ...queue }) =>
       <>
         <nav aria-label="Administration sections" className="flex flex-wrap gap-2">
           <a className="button" href="#admin-comics-heading">Uploads</a>
+          <a className="button" href="#admin-ai-costs-heading">AI costs</a>
           <a className="button" href="#admin-reports-heading">Moderation</a>
           {role === 'owner' && <a className="button" href="#admin-accounts-heading">Reader accounts</a>}
           <a className="button" href="#admin-people-heading">Administrators</a>
@@ -134,6 +136,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ user, role, ...queue }) =>
             )}
           </div>
         </section>
+        <AdminAiCosts />
         <AdminComics />
         <AdminQueue {...queue} canConvertAll={role === 'owner'} />
         {role === 'owner' && <AdminAccounts key={user.uid} />}

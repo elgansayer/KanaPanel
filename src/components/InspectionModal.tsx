@@ -479,7 +479,12 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
         )}
       </div>
       {isWord && canUseDictionary(target.lang, target.translationLang) && (
-        <DictionaryPackControl key={target.lang} source={target.lang} signedIn={Boolean(uid)} />
+        <DictionaryPackControl
+          key={JSON.stringify([target.lang, target.translationLang])}
+          source={target.lang}
+          target={target.translationLang}
+          signedIn={Boolean(uid)}
+        />
       )}
       <InspectionStudyGuide
         key={JSON.stringify([target.kind, target.lang, target.translationLang, target.studyText, target.contextSentenceJp, makers])}

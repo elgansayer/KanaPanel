@@ -41,6 +41,25 @@ export interface UploadedPipelineResult {
   chapters: Array<ChapterData & { data_url: string; has_spaced_kana: boolean }>;
   uploadedImageCount: number;
   shareToCommunity: boolean;
+  /** A pending background result must be saved to this account before its receipt is cleared. */
+  accountUid?: string;
+}
+
+interface BackgroundUploads {
+  enabled: boolean;
+  quote: 0 | 1 | null;
+  maxPages: number;
+  jobs: Array<{ id: string; title: string; phase: 'staging' | 'queued' | 'submitting' | 'running' | 'ready' | 'failed' }>;
+}
+
+interface BackgroundUploadResult {
+  seriesSlug: string;
+  coverImageUrl: string;
+  manifestUrl: string;
+  chapterCount: number;
+  uploadedImageCount: number;
+  manifest: SeriesManifest & { original_author?: string; source_publisher?: string };
+  chapters: UploadedPipelineResult['chapters'];
 }
 
 export type UploadMode = 'cloud-pdf' | 'python-folder';
@@ -62,7 +81,7 @@ interface UploadPipelineModalProps {
   readerLanguage: string;
   onSignIn?: () => void;
   onOpenPipelineGuide?: () => void;
-  onUploadComplete: (result: UploadedPipelineResult) => Promise<void> | void;
+  onUploadComplete: (result: UploadedPipelineResult) => Promise<boolean>;
   onClose: () => void;
 }
 
@@ -175,6 +194,36 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   const [billingNotice, setBillingNotice] = useState<string | null>(null);
   const [directUrl, setDirectUrl] = useState('');
   const [draggingFiles, setDraggingFiles] = useState(false);
+  const [backgroundState, setBackground] = useState<{ owner: string; data: BackgroundUploads } | null>(null);
+  const backgroundOwner = isSignedIn ? auth.currentUser?.uid : undefined;
+  const background = backgroundOwner && backgroundState?.owner === backgroundOwner ? backgroundState.data : null;
+  const [backgroundChoice, setBackgroundChoice] = useState(false);
+  const backgroundAttempt = useRef<{ input: string; id: string } | null>(null);
+
+  const fetchBackground = useCallback(async () => {
+    if (!backgroundOwner) return;
+    try {
+      const headers = await getFirebaseAuthHeaders();
+      if (auth.currentUser?.uid !== backgroundOwner) return;
+      const res = await fetch(resolveApiUrl('/api/upload/background'), { headers });
+      if (!res.ok) return;
+      const data = await res.json() as BackgroundUploads;
+      if (auth.currentUser?.uid === backgroundOwner) setBackground({ owner: backgroundOwner, data });
+    } catch {
+      // A connection drop does not cancel a submitted job.
+    }
+  }, [backgroundOwner]);
+
+  useEffect(() => {
+    setBackgroundChoice(false);
+    backgroundAttempt.current = null;
+    setBackground(null);
+    if (!backgroundOwner) return;
+    void fetchBackground();
+    const timer = window.setInterval(() => void fetchBackground(), 15_000);
+    return () => window.clearInterval(timer);
+  }, [backgroundOwner, fetchBackground]);
+
 
   const fetchQuota = useCallback(async () => {
     if (!isSignedIn) {
@@ -215,13 +264,17 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   }, [isSignedIn, fetchQuota]);
 
   const activeFiles = mode === 'cloud-pdf' ? cloudFiles : pythonFiles;
+  const backgroundOption = isSignedIn && !ownKey && mode === 'cloud-pdf' && background?.enabled &&
+    background.quote !== null && cloudFiles.length > 0 && cloudFiles.length <= background.maxPages &&
+    cloudFiles.every((file) => file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name));
+  const useBackground = Boolean(backgroundChoice && backgroundOption);
   const cloudCreditsExhausted =
     mode === 'cloud-pdf' &&
     isSignedIn &&
     !ownKey &&
     quota !== null &&
     !quota.isUnlimitedAdmin &&
-    quota.totalRemaining <= 0;
+    quota.totalRemaining <= 0 && !(useBackground && background?.quote === 0);
 
   const pay = async (what: { packId: string } | { tip: number }) => {
     setError(null);
@@ -475,6 +528,56 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     }
   };
 
+  const openBackground = async (id: string, ready: boolean) => {
+    if (!backgroundOwner || auth.currentUser?.uid !== backgroundOwner) return;
+    setUploading(true);
+    setError(null);
+    try {
+      const endpoint = resolveApiUrl(`/api/upload/background/${id}`);
+      const headers = await getFirebaseAuthHeaders();
+      if (auth.currentUser?.uid !== backgroundOwner) return;
+      if (ready) {
+        const res = await fetch(endpoint, { headers });
+        if (!res.ok) throw new Error(t('This background conversion could not be opened. Please try again.'));
+        const result = await res.json() as BackgroundUploadResult;
+        if (auth.currentUser?.uid !== backgroundOwner) return;
+        const { manifest } = result;
+        const saved = await onUploadComplete({
+          series: {
+            series_slug: result.seriesSlug,
+            english_title: manifest.english_title || manifest.series_title,
+            series_title: manifest.series_title,
+            series_title_kana: manifest.series_title_kana ?? manifest.series_title,
+            cover_image_url: result.coverImageUrl,
+            source_site: manifest.source_publisher || 'community-upload',
+            start_url: manifest.source_url || '',
+            manifest_url: result.manifestUrl,
+            chapter_count: result.chapterCount,
+            source_type: 'uploaded',
+            language: mainLanguage(result.chapters.flatMap((chapter) => chapter.panels)) ?? UNKNOWN_LANGUAGE,
+            original_author: manifest.original_author,
+            source_publisher: manifest.source_publisher,
+          },
+          manifest,
+          chapters: result.chapters,
+          uploadedImageCount: result.uploadedImageCount,
+          shareToCommunity: false,
+          accountUid: backgroundOwner,
+        });
+        if (!saved) throw new Error(t('Upload failed.'));
+      }
+      if (auth.currentUser?.uid !== backgroundOwner) return;
+      const acknowledged = await fetch(endpoint, { method: 'DELETE', headers });
+      if (!acknowledged.ok) throw new Error(t('This background conversion could not be cleared. Please try again.'));
+      if (ready) onClose();
+      else await fetchBackground();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('Upload failed.'));
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const isCurrentUser = () => mounted.current && auth.currentUser?.uid === userId;
@@ -528,7 +631,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       const alreadySaved = ownSeries.some((series) => series.series_slug === finalSlug) ||
         Boolean(await loadOwnComicDetails(userId, finalSlug));
       if (!isCurrentUser()) return;
-      const confirmReplacement = alreadySaved && replaceRef.current !== joining;
+      const confirmReplacement = !useBackground && alreadySaved && replaceRef.current !== joining;
       const confirmFiles = duplicateFiles && agreedRef.current !== joining;
       if (confirmReplacement || confirmFiles) {
         if (confirmReplacement) replaceRef.current = joining;
@@ -544,7 +647,9 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         return;
       }
       setStatusMessage(
-        mode === 'cloud-pdf'
+        useBackground
+          ? t('Uploading pages for background conversion…')
+          : mode === 'cloud-pdf'
           ? t('Uploading, and reading the pages with AI. This can take a minute. Files: {count}', { count: activeFiles.length })
           : t('Uploading. Files: {count}', { count: activeFiles.length })
       );
@@ -562,6 +667,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
 
       const safeChNum = validVolume(chapterNumber) ?? 1;
       if (mode === 'cloud-pdf') {
+        formData.append('deferTranslation', 'true');
         formData.append('chapterNumber', String(safeChNum));
         if (chapterVolume) formData.append('volume', String(chapterVolume));
         formData.append('chapterTitle', chapterTitle.trim() || `Chapter ${safeChNum}`);
@@ -577,6 +683,14 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         for (const { file } of filesToUpload) {
           formData.append('files', file, file.name);
         }
+      }
+
+      if (useBackground) {
+        const input = JSON.stringify([finalSlug, cleanEnglish, chapterNumber, chapterTitle, cloudFiles.map(({ name, size, lastModified }) => [name, size, lastModified])]);
+        if (backgroundAttempt.current?.input !== input) backgroundAttempt.current = { input, id: crypto.randomUUID() };
+        formData.append('background', 'true');
+        formData.append('backgroundId', backgroundAttempt.current.id);
+        formData.append('backgroundQuote', String(background?.quote));
       }
 
       const endpoint = mode === 'cloud-pdf' ? '/api/upload/cloud-ocr' : '/api/upload/processed';
@@ -600,8 +714,26 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
           setError(t('You already have this comic. This adds the chapters to it, and replaces chapters that have the same number. Press the button again to go on.'));
           return;
         }
-        setError(payload.error || t('Upload failed.'));
-        if (mode === 'cloud-pdf') void notifyInBackground(t('Conversion stopped'), payload.error || t('Upload failed.'));
+        const backgroundError = useBackground ? ({
+          BACKGROUND_QUOTE_CHANGED: t('The background price changed. Check the price and submit again.'),
+          BACKGROUND_BUSY: t('Finish your pending background conversion before sending another.'),
+          BACKGROUND_IMAGE_LIMIT: t('Choose fewer page images for this background conversion.'),
+          BACKGROUND_UNAVAILABLE: t('Background conversion is unavailable right now.'),
+        } as Record<string, string>)[payload.code] : undefined;
+        if (useBackground) await fetchBackground();
+        setError(backgroundError || payload.error || t('Upload failed.'));
+        if (!useBackground && mode === 'cloud-pdf') void notifyInBackground(t('Conversion stopped'), payload.error || t('Upload failed.'));
+        return;
+      }
+
+      if (useBackground && payload.backgroundId) {
+        setCloudFiles([]);
+        setSelectedPageFiles([]);
+        setUseAiForPageImages(false);
+        setBackgroundChoice(false);
+        backgroundAttempt.current = null;
+        setStatusMessage(t('Queued. Open Add a comic again to check your background conversion.'));
+        await Promise.all([fetchBackground(), fetchQuota()]);
         return;
       }
 
@@ -793,6 +925,35 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
           )}
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
+          {!!background?.jobs.length && (
+            <section className="space-y-2" aria-label={t('Background conversions')}>
+              <h3 className="text-base font-bold">{t('Background conversions')}</h3>
+              <ul className="space-y-2">
+                {background.jobs.map((job) => <li key={job.id} className="rounded-xl border p-3 space-y-1" style={{ borderColor: 'var(--reader-border)' }}>
+                  <p className="break-words font-bold">{job.title}</p>
+                  {job.phase === 'ready' ? (
+                    <button className="button" type="button" disabled={uploading} onClick={() => void openBackground(job.id, true)}>{t('Save to your comics')}</button>
+                  ) : job.phase === 'failed' ? (
+                    <>
+                      <p>{t('Conversion stopped. Your credit or free conversion was returned.')}</p>
+                      <button className="button" type="button" disabled={uploading} onClick={() => void openBackground(job.id, false)}>{t('Dismiss')}</button>
+                    </>
+                  ) : <p>{t('Conversion pending')}</p>}
+                </li>)}
+              </ul>
+            </section>
+          )}
+          {backgroundOption && (
+            <label className="flex items-start gap-3 rounded-xl border p-3.5 cursor-pointer" style={{ borderColor: 'var(--reader-border)' }}>
+              <input type="checkbox" className="mt-1 w-5 h-5 shrink-0" checked={useBackground}
+                disabled={uploading} onChange={(event) => setBackgroundChoice(event.target.checked)} />
+              <span>
+                <span className="block font-bold">{t('Convert in the background')}</span>
+                <span className="block">{background?.quote === 0 ? t('Free background conversion') : t('Uses one credit. Your next background conversion is free if this one completes.')}</span>
+                <span className="block">{t('Pages wait in a private Gemini batch that can take two days. Open Add a comic again to save the result privately.')}</span>
+              </span>
+            </label>
+          )}
           {/* What an AI conversion costs, and the ways to pay for it */}
           <section
             aria-label={t('AI conversions')}
@@ -1209,7 +1370,8 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
             <input
               id="upload-share-community"
               type="checkbox"
-              checked={shareToCommunity}
+              checked={!useBackground && shareToCommunity}
+              disabled={useBackground}
               onChange={(e) => setShareToCommunity(e.target.checked)}
               className="mt-0.5 h-5 w-5 shrink-0"
             />
@@ -1282,6 +1444,8 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 ? t('Sign in first')
                 : cloudCreditsExhausted
                 ? t('No AI conversions left')
+                : useBackground
+                ? t('Queue background conversion')
                 : mode === 'cloud-pdf'
                 ? ownKey
                   ? t('Convert with my key')
