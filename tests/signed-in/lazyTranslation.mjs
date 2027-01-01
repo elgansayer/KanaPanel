@@ -72,10 +72,18 @@ try {
   const tab = await context.newPage();
   const requests = [];
   const targets = [];
+  let failFirstFrench = true;
+  const pendingFrench = Promise.withResolvers();
   await tab.route('**/api/translate/lines', async (route) => {
     const { lines, target } = route.request().postDataJSON();
     requests.push(lines);
     targets.push(target);
+    if (target === 'fr' && lines.includes('2話の1番。') && failFirstFrench) {
+      failFirstFrench = false;
+      await route.fulfill({ status: 503 });
+      return;
+    }
+    if (target === 'fr' && lines.includes('2話の2番。')) await pendingFrench.promise;
     await route.fulfill({ json: { translations: lines.map((line) => `Translated ${line}`) } });
   });
   await tab.goto(`${site}/app`);
@@ -139,7 +147,13 @@ try {
   assert.equal(await secondTranslation.getAttribute('aria-expanded'), 'false');
   assert.equal(requests.length, 2, 'hidden translations do not start a batch');
   await firstTranslation.press('Enter');
-  await first.getByTestId('dialogue-translation').waitFor();
+  const firstText = first.getByTestId('dialogue-translation');
+  await firstText.waitFor();
+  assert.equal(await firstText.getAttribute('lang'), 'en', 'an unavailable translation falls back to bundled text');
+  await firstTranslation.press('Enter');
+  await firstText.waitFor({ state: 'detached' });
+  await firstTranslation.press('Enter');
+  await firstText.and(first.locator('[lang="fr"]')).waitFor();
   assert.equal(await firstTranslation.getAttribute('aria-expanded'), 'true');
   assert.equal(await first.getByTestId('dialogue-translation').getAttribute('lang'), 'fr');
   assert.equal(await firstTranslation.evaluate((button) => document.activeElement === button), true);
@@ -160,11 +174,27 @@ try {
   await tab.getByTestId('panel-lab-next-btn').click();
   assert.equal(await counter(), '2/2');
   assert.equal(await labTranslation.getAttribute('aria-expanded'), 'false');
-  await labTranslation.click();
-  await tab.getByTestId('panel-lab-dialogue-translation').waitFor();
-  assert.deepEqual(requests.at(-1), ['2話の2番。']);
-  assert.deepEqual(targets, ['en', 'en', 'fr', 'fr']);
-  console.log('ok - Scroll and Panel Lab share per-sentence reveals, with keyboard activation and one on-demand translation per sentence');
+  try {
+    const requested = tab.waitForRequest((request) => request.url().endsWith('/api/translate/lines') &&
+      request.postDataJSON().lines.includes('2話の2番。'));
+    await labTranslation.click();
+    await requested;
+    await tab.getByTestId('panel-lab-edit-btn').click();
+    await tab.getByTestId('dialogue-editor-text').fill('直した文。');
+    await tab.getByTestId('dialogue-editor-save').click();
+    await tab.getByTestId('dialogue-editor').waitFor({ state: 'detached' });
+    pendingFrench.resolve();
+    await labTranslation.and(tab.locator('[aria-busy="false"]')).waitFor();
+    assert.equal(await labTranslation.getAttribute('aria-expanded'), 'false', 'an old reply cannot reveal an edited line');
+    assert.equal(await tab.getByTestId('panel-lab-dialogue-translation').count(), 0);
+    await labTranslation.click();
+    await tab.getByTestId('panel-lab-dialogue-translation').waitFor();
+    assert.deepEqual(requests.at(-1), ['直した文。']);
+  } finally {
+    pendingFrench.resolve();
+  }
+  assert.deepEqual(targets, ['en', 'en', 'fr', 'fr', 'fr', 'fr']);
+  console.log('ok - Scroll and Panel Lab share per-sentence reveals, with keyboard activation, translation fallback and stale-reply protection');
 
   const downloadContext = await browser.newContext({ locale: 'en-GB', serviceWorkers: 'block' });
   const downloadTab = await downloadContext.newPage();
