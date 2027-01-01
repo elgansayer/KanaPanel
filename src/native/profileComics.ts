@@ -1,5 +1,5 @@
 import type { SeriesEntry } from '../types/reader';
-import { importSlugCandidates } from '../utils/importQueue';
+import { importSlugCandidate } from '../utils/importQueue';
 import { buildSeriesEntry, comicFolder, comicSlug, comicTitleKey, safeSegment, type ComicManifest } from './comicImport';
 import { DEVICE_PREFIX } from './devicePaths';
 import { mergeStoredIdentification } from '../utils/libraryIdentification';
@@ -80,14 +80,14 @@ export async function findFreeComicSlug(
   occupied: ReadonlySet<string>,
   signal?: AbortSignal,
 ): Promise<string> {
-  for (const slug of importSlugCandidates(base)) {
+  for (let number = 1; ; number += 1) {
+    const slug = importSlugCandidate(base, number);
     signal?.throwIfAborted();
     if (occupied.has(slug)) continue;
     const exists = await files.exists(comicFolder(profileId, slug));
     signal?.throwIfAborted();
     if (!exists) return slug;
   }
-  throw new Error('No available comic folder.');
 }
 
 /**

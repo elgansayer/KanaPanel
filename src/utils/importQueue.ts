@@ -218,12 +218,10 @@ export function editImportMetadataText<K extends 'title' | 'author' | 'series' |
 export type DuplicateDecision = { kind: 'keep' | 'edition' } | { kind: 'replace' | 'metadata'; slug: string };
 
 /** Editions receive a separate identity even when their titles and chapter numbers are the same. */
-export function* importSlugCandidates(base: string): Generator<string> {
-  yield base;
-  for (let number = 2; ; number += 1) {
-    const suffix = `-${number}`;
-    yield base.slice(0, 60 - suffix.length).replace(/-+$/, '') + suffix;
-  }
+export function importSlugCandidate(base: string, number: number): string {
+  if (number === 1) return base;
+  const suffix = `-${number}`;
+  return base.slice(0, 60 - suffix.length).replace(/-+$/, '') + suffix;
 }
 
 export function importChapterNumber(details: StoredComicIdentification): number {

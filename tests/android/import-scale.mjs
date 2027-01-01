@@ -23,16 +23,24 @@ export async function exercise(page, count) {
   const start = performance.now();
   await page.evaluate(() => {
     let last = performance.now();
-    const phases = Object.fromEntries(['fixture', 'injecting', 'identifying', 'reviewing', 'saving']
+    let phaseChanged = false;
+    const phases = Object.fromEntries(['fixture', 'injecting', 'identifying', 'reviewing', 'saving', 'transition']
       .map(name => [name, { ticks: 0, maxGapMs: 0, maxGapEndedAt: 0 }]));
     const beat = window.beat = { phase: 'fixture', phases, ticks: 0, maxGapMs: 0, maxGapEndedAt: 0, maxGapPhase: '' };
+    window.setScalePhase = phase => {
+      if (phase === beat.phase) return;
+      beat.phase = phase;
+      phaseChanged = true;
+    };
     window.timer = setInterval(() => {
       const now = performance.now();
       const gap = now - last;
-      const phase = phases[beat.phase];
-      if (gap > beat.maxGapMs) Object.assign(beat, { maxGapMs: gap, maxGapEndedAt: Date.now(), maxGapPhase: beat.phase });
+      const phaseName = phaseChanged ? 'transition' : beat.phase;
+      const phase = phases[phaseName];
+      if (gap > beat.maxGapMs) Object.assign(beat, { maxGapMs: gap, maxGapEndedAt: Date.now(), maxGapPhase: phaseName });
       if (gap > phase.maxGapMs) Object.assign(phase, { maxGapMs: gap, maxGapEndedAt: Date.now() });
       last = now;
+      phaseChanged = false;
       beat.ticks++;
       phase.ticks++;
     }, 100);
@@ -53,7 +61,7 @@ export async function exercise(page, count) {
       batch.push(...group);
       if (++rows % 12 && rows !== count + 2) continue;
       await picker.evaluate((input, files) => {
-        window.beat.phase = 'injecting';
+        window.setScalePhase('injecting');
         const transfer = new DataTransfer();
         for (const { name, type, folder, data } of files) {
           const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
@@ -70,20 +78,20 @@ export async function exercise(page, count) {
         await button('Resume').waitFor();
         firstBatch = false;
       }
-      await page.evaluate(() => { window.beat.phase = 'fixture'; });
+      await page.evaluate(() => window.setScalePhase('fixture'));
     }
-    await page.evaluate(() => { window.beat.phase = 'identifying'; });
+    await page.evaluate(() => window.setScalePhase('identifying'));
     await button('Resume').click();
     await button('Pause').waitFor({ state: 'hidden', timeout: 600000 });
     assert.equal(await progress.getAttribute('max'), String(count + 2));
-    await page.evaluate(() => { window.beat.phase = 'reviewing'; });
+    await page.evaluate(() => window.setScalePhase('reviewing'));
     await queue.locator('li').nth(1).locator('button').first().click();
     await page.getByRole('region', { name: 'Comic import preview' }).getByRole('button', { name: 'Skip', exact: true }).click();
     await button('Deselect all').click();
     await button('Select all').click();
     const save = queue.getByTestId('import-save-selected');
     assert.equal(await save.innerText(), `Add ${count} selected comics`);
-    await page.evaluate(() => { window.beat.phase = 'saving'; });
+    await page.evaluate(() => window.setScalePhase('saving'));
     await save.click();
     const summary = queue.getByText(/^Import finished/);
     await summary.waitFor({ timeout: 900000 });
@@ -97,6 +105,7 @@ export async function exercise(page, count) {
     console.log({ elapsedMs: performance.now() - start, heartbeat: await page.evaluate(() => {
       clearInterval(window.timer);
       window.scalePauseObserver.disconnect();
+      delete window.setScalePhase;
       return window.beat;
     }).catch(() => null) });
   }
