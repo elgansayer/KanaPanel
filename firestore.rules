@@ -68,7 +68,7 @@ service cloud.firestore {
           'theme', 'showOriginalJp', 'selectableText', 'showSpeakerLabels', 'showRomaji', 'showTranslation',
           'ttsVoice', 'ttsRate', 'panelSwipeNext', 'panelZoomToBubble', 'panelKeepControls',
           'wordRomaji', 'wordEnglish', 'sentenceRomaji', 'sentenceEnglish',
-          'readerLanguage', 'menusInEnglish', 'letters', 'panelOrder'
+          'readerLanguage', 'menusInEnglish', 'letters', 'panelOrder', 'pageLayout', 'pageFit'
         ])
         && s.fontSize is number && s.fontSize >= 18 && s.fontSize <= 96
         && (!('translationScale' in s) || (s.translationScale is number && s.translationScale >= 0.8 && s.translationScale <= 2.0))
@@ -97,6 +97,8 @@ service cloud.firestore {
         && (!('menusInEnglish' in s) || s.menusInEnglish is bool)
         && (!('letters' in s) || s.letters in ['own', 'latin', 'zhuyin'])
         && (!('panelOrder' in s) || s.panelOrder in ['rtl', 'ltr'])
+        && (!('pageLayout' in s) || s.pageLayout in ['single', 'spread'])
+        && (!('pageFit' in s) || s.pageFit in ['page', 'width'])
         && (!('ttsRate' in s) || (s.ttsRate is number && s.ttsRate >= 0.6 && s.ttsRate <= 1.5));
     }
 

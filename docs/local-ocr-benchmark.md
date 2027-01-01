@@ -2,6 +2,24 @@
 
 Run `node scripts/benchmark-local-ocr.mjs` to exercise the Tesseract.js engine used by browser OCR against KanaPanel's own sample comic and six KanaPanel-rendered known-text examples. It records exact transcription matches, recognizer confidence and elapsed time. Tesseract downloads trained data the first time it runs, so network access is needed for that first run.
 
+The optional Python comparisons use separate environments and do not change the application dependencies. Generate the fixtures first with `node scripts/benchmark-local-ocr.mjs`, then prepare the CPU-only environments.
+
+```sh
+uv venv ~/.cache/kanapanel-ocr-benchmark/manga-venv --python 3.11
+uv pip install --python ~/.cache/kanapanel-ocr-benchmark/manga-venv/bin/python \
+  --index-strategy unsafe-best-match --index-url https://download.pytorch.org/whl/cpu \
+  --extra-index-url https://pypi.org/simple \
+  'torch==2.6.0+cpu' 'torchvision==0.21.0+cpu' 'manga-ocr==0.1.16'
+~/.cache/kanapanel-ocr-benchmark/manga-venv/bin/python scripts/benchmark-manga-ocr.py
+
+uv venv ~/.cache/kanapanel-ocr-benchmark/paddle-venv --python 3.11
+uv pip install --python ~/.cache/kanapanel-ocr-benchmark/paddle-venv/bin/python \
+  'paddlepaddle==3.3.1' 'paddleocr==3.4.1'
+~/.cache/kanapanel-ocr-benchmark/paddle-venv/bin/python scripts/benchmark-paddleocr.py
+```
+
+Both scripts keep model weights and rendered fixtures under `~/.cache/kanapanel-ocr-benchmark`.
+
 ## Result recorded 1 January 2027
 
 Tesseract.js 6 with the `jpn` trained data was run on the five Japanese single-panel images produced by `mobile/store/sample-comic.mjs`. It returned **0 exact transcription matches out of 5**. Its mean confidence was also low. This small test does not measure text-region detection, reading order or other languages. It is enough to show that the current Tesseract path should not silently replace cloud OCR for Japanese comics.

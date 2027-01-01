@@ -368,6 +368,13 @@ test('the account accepts every text size and language that the app can save', (
   for (const code of [...Object.values(readerLanguages('en')).flat(), 'und']) assert.match(code, new RegExp(pattern), code);
 });
 
+test('account settings rules allow only the supported page layout and fit values', () => {
+  const rules = fs.readFileSync('firestore.rules', 'utf8');
+  assert.match(rules, /'pageLayout', 'pageFit'/);
+  assert.match(rules, /\(!\('pageLayout' in s\) \|\| s\.pageLayout in \['single', 'spread'\]\)/);
+  assert.match(rules, /\(!\('pageFit' in s\) \|\| s\.pageFit in \['page', 'width'\]\)/);
+});
+
 test('the same letters in two languages are two saved words', () => {
   assert.equal(makeIslandItemId('word', 'ねこ'), makeIslandItemId('word', 'ねこ', 'ja'));
   assert.notEqual(makeIslandItemId('word', 'pain', 'fr'), makeIslandItemId('word', 'pain', 'en'));
