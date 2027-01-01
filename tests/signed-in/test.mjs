@@ -825,7 +825,8 @@ try {
   await phone.evaluate(() => scrollTo(0, 0));
   await fitsPage('panel-lab');
   assert.ok((await box(phone, 'panel-lab-bottom-dock')).height < 80, 'the controls keep one row with large text');
-  assert.ok((await box(phone, 'panel-focus-lab')).y < 220, 'the panel is on the first screen with large text');
+  const panelTop = (await box(phone, 'panel-focus-lab')).y;
+  assert.ok(panelTop < 220, `the panel starts at ${panelTop}px on the first screen with large text`);
   await phone.getByTestId('panel-lab-menu-btn').click();
   await fitsPage('menu');
   await phone.keyboard.press('Escape');

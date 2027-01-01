@@ -4987,6 +4987,25 @@ export default function App() {
       />
     );
 
+  const transcriptControl = chapterData && !chapterData.requires_purchase && (
+    <div className="pt-1">
+      <button
+        type="button"
+        onClick={() => {
+          const next: ReaderViewMode = comicViewMode === 'transcript' ? 'stream' : 'transcript';
+          usualViewModeRef.current = next;
+          setReaderViewMode(next);
+          setComicViewMode(next);
+        }}
+        aria-pressed={comicViewMode === 'transcript'}
+        className="min-h-11 px-4 rounded-xl border font-bold"
+        style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)', color: 'var(--reader-text)' }}
+      >
+        {comicViewMode === 'transcript' ? t('Return to pages') : t('Chapter transcript')}
+      </button>
+    </div>
+  );
+
   const inspectionIsSaved = inspectionTarget
     ? savedItemIds.has(makeIslandItemId(inspectionTarget.kind, inspectionTarget.kana, inspectionTarget.lang))
     : false;
@@ -5377,25 +5396,11 @@ export default function App() {
                   findingChapters={activeScrapeJob?.status === 'running'}
                 />
 
-                {comicViewMode !== 'panel-lab' && offlineControls}
-
-                {chapterData && !chapterData.requires_purchase && (
-                  <div className="pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next: ReaderViewMode = comicViewMode === 'transcript' ? 'stream' : 'transcript';
-                        usualViewModeRef.current = next;
-                        setReaderViewMode(next);
-                        setComicViewMode(next);
-                      }}
-                      aria-pressed={comicViewMode === 'transcript'}
-                      className="min-h-11 px-4 rounded-xl border font-bold"
-                      style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)', color: 'var(--reader-text)' }}
-                    >
-                      {comicViewMode === 'transcript' ? t('Return to pages') : t('Chapter transcript')}
-                    </button>
-                  </div>
+                {comicViewMode !== 'panel-lab' && (
+                  <>
+                    {offlineControls}
+                    {transcriptControl}
+                  </>
                 )}
 
                 {activeScrapeJob && activeScrapeJob.status === 'running' && !findingFirstChapter && (
@@ -5562,7 +5567,12 @@ export default function App() {
                       }
                     }}
                   />
-                  {offlineControls && <div className="mx-4 py-3 sm:mx-6">{offlineControls}</div>}
+                  {(offlineControls || transcriptControl) && (
+                    <div inert={labCoversScreen} className="mx-4 space-y-3 py-3 sm:mx-6">
+                      {offlineControls}
+                      {transcriptControl}
+                    </div>
+                  )}
                 </Suspense>
               ) : chapterData && comicViewMode === 'transcript' ? (
                 <ChapterTranscript
