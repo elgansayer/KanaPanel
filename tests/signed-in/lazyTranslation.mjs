@@ -121,17 +121,14 @@ try {
   console.log('ok - translation waits for the current chapter and warms the next only near the end, using its cache on open');
 
   // Choose another reading language so the hide-until-tapped mode must fetch just the tapped line.
-  await tab.getByRole('button', { name: 'Options', exact: true }).first().click();
-  const options = tab.getByTestId('options-window');
+  const options = tab.locator('aside').filter({ has: tab.getByRole('heading', { name: 'Options', exact: true }) });
   await options.getByTestId('options-translation').click();
   await options.getByTestId('hide-translation-until-tapped').click();
   await options.getByTestId('reader-language').selectOption('fr');
   await tab.locator('html[lang="fr"]').waitFor({ state: 'attached' });
   await options.getByTestId('menus-in-english').click();
   await tab.locator('html[lang="en"]').waitFor({ state: 'attached' });
-  await tab.keyboard.press('Escape');
-  if (await options.isVisible()) await tab.keyboard.press('Escape');
-  await options.waitFor({ state: 'detached' });
+  await tab.locator('aside').getByTestId('options-back').click();
 
   const first = tab.locator('[data-panel-id="chapter_0002_p1"]');
   const second = tab.locator('[data-panel-id="chapter_0002_p2"]');

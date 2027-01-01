@@ -186,7 +186,7 @@ export function ComicLineTranslation({ text, lang, settings, testId, as: Text = 
 interface ReaderComicLineProps extends ComicLineProps {
   panelId: string;
   lineIndex: number;
-  onRevealTranslation: (line: DialogueEntry) => Promise<void>;
+  onRevealTranslation: (line: DialogueEntry) => Promise<boolean>;
 }
 
 /** One line of a comic with words to tap, with optional reading aids and translation underneath. */
@@ -214,14 +214,15 @@ function ReaderLineTranslation({ line, settings, testId, lineKey, onRevealTransl
   settings: ReaderSettings;
   testId: string;
   lineKey: string;
-  onRevealTranslation: (line: DialogueEntry) => Promise<void>;
+  onRevealTranslation: (line: DialogueEntry) => Promise<boolean>;
 }) {
   const { revealedKeys, setRevealed } = useReaderTranslationVisibility();
   const [translating, setTranslating] = useState(false);
   const [translationError, setTranslationError] = useState(false);
   const canToggle = settings.hideTranslationUntilTapped;
   const visible = !canToggle || revealedKeys.has(lineKey);
-  const translation = visible ? shownTranslation(line, settings.readerLanguage) : null;
+  const available = shownTranslation(line, settings.readerLanguage);
+  const translation = visible ? available : null;
   const attributed = translation && line.google_translated_languages?.some((language) => isReadersLanguage(language, translation.lang));
 
   const toggleTranslation = async () => {
@@ -234,10 +235,12 @@ function ReaderLineTranslation({ line, settings, testId, lineKey, onRevealTransl
     if (needsTranslation(line, settings.readerLanguage)) {
       setTranslating(true);
       try {
-        await onRevealTranslation(line);
+        if (!(await onRevealTranslation(line))) return;
       } catch {
-        setTranslationError(true);
-        return;
+        if (!available) {
+          setTranslationError(true);
+          return;
+        }
       } finally {
         setTranslating(false);
       }
@@ -255,14 +258,14 @@ function ReaderLineTranslation({ line, settings, testId, lineKey, onRevealTransl
           aria-label={visible ? undefined : translating ? t('Loading translation') : t('Reveal translation')}
           onPress={() => void toggleTranslation()}
           data-testid={`${testId}-translation-toggle`}
-          className="min-h-[var(--ui-control-min-size)] max-w-full rounded inline-flex items-center gap-2 text-start hover:underline underline-offset-4"
+          className="min-h-[var(--ui-control-min-size)] max-w-full rounded inline-flex items-center gap-2 text-start underline-offset-4"
           style={{ color: 'var(--reader-text)' }}
         >
           {translation ? (
-            <>
+            <span className="underline decoration-dotted">
               <ComicLineTranslation as="span" text={translation.text} lang={translation.lang} settings={settings} testId={testId} />
-              <span className="sr-only">{t('Hide translation')}</span>
-            </>
+              <span className="sr-only"> {t('Hide translation')}</span>
+            </span>
           ) : (
             <>
               {translating ? <Loader2 className="size-5 shrink-0 animate-spin" aria-hidden="true" /> : <EyeOff className="size-5 shrink-0" aria-hidden="true" />}
