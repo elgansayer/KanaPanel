@@ -28,6 +28,10 @@ Catalogue covers are optional. KanaPanel checks the selected file on Wikimedia C
 
 **Send cover to Gemini** requires sign-in and sends a small sample image through KanaPanel to Google Gemini after you choose that action. KanaPanel does not save that sample, and it uses no credits. Review the suggested title yourself. **Read with AI** is a separate, optional conversion of the pages. Review and approve the conversion cost before sending them. A regular conversion can use one KanaPanel credit, or Google bills your own Gemini key directly if you use one. AI conversions in the store app are also saved to your account.
 
+For loose page images, **Smart** reads pages on the device first. Clear text stays in the comic. Three separate options — to send pages with no recognized text, pages with unclear text, or unclear lines with nearby clear text — are unchecked by default and each selected-page request uses one conversion when it calls AI. **Recognize page images offline** never calls AI and can export a processed ZIP without signing in or uploading it to your account. See [the local OCR notes](local-ocr-benchmark.md) for measured accuracy and limits.
+
+When the operator enables background conversion, a signed-in reader converting page images can choose **Convert in the background**. It accepts up to 24 page images and uses one credit, or a free background conversion earned by a completed paid background conversion. Pages wait in a private Gemini batch that can take up to two days; open **Add a comic** again to save the finished comic privately or dismiss it. A failed conversion returns the credit or free conversion. See [the cost notes](ocr-cost-pilot.md) for the pilot limits.
+
 ## Update the library
 
 Open a comic's details and choose **Find comic information** to review suggested changes. You can also select several comics for batch enrichment. Approve the changes you want to keep, or undo them from the review window. Manual edits are protected. Series entries group suggested volumes and chapters and show the next unread one.
