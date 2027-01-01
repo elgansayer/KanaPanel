@@ -322,7 +322,11 @@ export function UploadPipelineModal({
       try {
         const result = completed ?? await upload(item, [...ownSlugs, ...currentLibrary.map((comic) => comic.series_slug)], signal);
         uploadedAwaitingPublish.current.set(item.id, result);
-        await onUploadComplete({ ...result, shareToCommunity }, open);
+        try {
+          await onUploadComplete({ ...result, shareToCommunity }, open);
+        } catch {
+          throw new Error(t('The pages uploaded, but account sync did not finish. Retry to finish saving.'));
+        }
         uploadedAwaitingPublish.current.delete(item.id);
         recent.current.push(result.series);
         if (item.ai) void notifyInBackground(t('Ready to read'), t('{cleanEnglish} is converted.', { cleanEnglish: result.series.english_title }));
@@ -341,8 +345,17 @@ export function UploadPipelineModal({
     active.details?.metadata.title?.trim() && !pendingDuplicate(active, reviewEntries) &&
     (!active.ai || isSignedIn && online && (!cloudCreditsExhausted || uploadedAwaitingPublish.current.has(active.id)) && aiConsent === active.id));
 
+  const submitButton = active?.state === 'ready' ? (
+    <div className="shrink-0 border-t p-3" style={{ borderColor: 'var(--reader-border)' }}>
+      <button type="button" disabled={!maySubmit} data-testid="upload-submit-btn"
+        className="button button-main w-full min-h-[52px]" onClick={() => save([active.id])}>
+        <BookOpen aria-hidden="true" />{active.ai ? t('Convert and add comic') : t('Add comic (free)')}
+      </button>
+    </div>
+  ) : undefined;
+
   return (
-    <Sheet bar form label={t('Add a comic')} testId="upload-pipeline-modal" busy={uploading} onClose={onClose}>
+    <Sheet bar form label={t('Add a comic')} testId="upload-pipeline-modal" busy={uploading} footer={submitButton} onClose={onClose}>
       <div className="space-y-4">
         <div {...drop.dropProps} className="rounded-xl border-2 border-dashed p-4 space-y-3"
           style={{ borderColor: drop.dragging ? 'var(--reader-accent)' : 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}>
@@ -422,10 +435,6 @@ export function UploadPipelineModal({
         </>}
         {(error || drop.dropError) && <p role="alert" className="font-bold">{t(error || drop.dropError)}</p>}
         {aiBusy !== null && <ConversionProgressBar progress={progress} startingLabel={t('Uploading and preparing pages...')} />}
-        {active?.state === 'ready' && <button type="button" disabled={!maySubmit} data-testid="upload-submit-btn"
-          className="button button-main w-full min-h-[52px]" onClick={() => save([active.id])}>
-          <BookOpen aria-hidden="true" />{active.ai ? t('Convert and add comic') : t('Add comic (free)')}
-        </button>}
         {isSignedIn && online && (
           <details open={Boolean(active?.ai) || (!queue.items.length && initialMode === 'cloud-pdf')}>
             <summary className="cursor-pointer font-bold min-h-[44px]">{t('AI conversions')}</summary>

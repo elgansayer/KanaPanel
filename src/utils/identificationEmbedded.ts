@@ -24,11 +24,21 @@ function elements(xml: string, tag: string): XmlElement[] {
       .map((m) => [m[1].toLowerCase(), decodeXml(m[2] ?? m[3])]));
   const items: XmlElement[] = [];
   const escaped = tag.replace('.', '\\.');
-  // Fixed caller tag names. Accept a namespace prefix and standard self-closing elements.
-  const pattern = '<((?:[\\w.-]+:)?' + escaped + ')(?=\\s|/?>)([^>]*?)(?:\\s*/>|>([\\s\\S]*?)</\\1\\s*>)';
-  for (const match of safe.matchAll(new RegExp(pattern, 'gi'))) {
-    const text = decodeXml((match[3] ?? '').replace(/<[^>]*>/g, ' '));
-    items.push({ attrs: attrs(match[2]), text });
+  // Match opening and closing tokens in one forward pass. Unclosed tags never rescan their contents.
+  const tokens = new RegExp('<(/?)((?:[\\w.-]+:)?' + escaped + ')(?=\\s|/?>)([^<>]{0,8192})>', 'gi');
+  let pending: { name: string; bodyStart: number; attrs: Record<string, string> } | undefined;
+  for (const match of safe.matchAll(tokens)) {
+    const name = match[2].toLowerCase();
+    if (match[1]) {
+      if (pending?.name !== name) continue;
+      const text = decodeXml(safe.slice(pending.bodyStart, match.index).replace(/<[^>]*>/g, ' '));
+      items.push({ attrs: pending.attrs, text });
+      pending = undefined;
+    } else {
+      const fields = attrs(match[3]);
+      if (match[3].endsWith('/') || tag === 'img') items.push({ attrs: fields, text: '' });
+      else pending = { name, bodyStart: match.index + match[0].length, attrs: fields };
+    }
   }
   return items;
 }

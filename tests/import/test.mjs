@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 import { strToU8, unzipSync, zipSync } from 'fflate';
+import sharp from 'sharp';
 import { sampleComicZip } from '../../mobile/store/sample-comic.mjs';
 
 const local = 'http://127.0.0.1:3085';
@@ -19,7 +20,7 @@ for (const stream of [server.stdout, server.stderr]) stream.on('data', (chunk) =
 const step = (message) => console.log(`ok - ${message}`);
 const shots = process.env.SCREENSHOTS;
 if (shots) fs.mkdirSync(shots, { recursive: true });
-const screenshot = (page, name) => shots && page.screenshot({ path: path.join(shots, `${name}.png`), fullPage: true });
+const screenshot = (page, name) => shots && page.screenshot({ path: path.join(shots, `${name}.png`) });
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const archive = await sampleComicZip();
@@ -33,17 +34,35 @@ const cbz = file('سلسلة المطر v02.cbz', 'application/zip', zipSync({
   '002.webp': picture,
   'ComicInfo.xml': strToU8('<ComicInfo><Title>رحلة المطر</Title><Series>سلسلة المطر</Series><Writer>ليلى</Writer><Volume>2</Volume><LanguageISO>ar</LanguageISO><PageCount>2</PageCount><Manga>YesAndRightToLeft</Manga></ComicInfo>'),
 }));
+const alternatePicture = await sharp(picture).modulate({ brightness: 1.08 }).webp().toBuffer();
+const replacement = file('سلسلة المطر v02.cbz', 'application/zip', zipSync({
+  '001.webp': alternatePicture,
+  '002.webp': picture,
+  'ComicInfo.xml': unzipSync(cbz.buffer)['ComicInfo.xml'],
+}));
 const epub = file('ฝน.epub', 'application/epub+zip', zipSync({
   'META-INF/container.xml': strToU8('<container><rootfiles><rootfile full-path="OPS/pack.opf"/></rootfiles></container>'),
   'OPS/pack.opf': strToU8('<package><metadata><dc:title>ฝนที่บ้าน</dc:title><dc:language>th</dc:language></metadata><manifest><item id="cover" href="001.webp" media-type="image/webp"/></manifest><spine><itemref idref="cover"/></spine></package>'),
   'OPS/001.webp': picture,
 }));
+const zipped = file('First rain.zip', 'application/zip', zipSync({ 'page_01.webp': picture }));
+const mokuro = file('October rain.mokuro', 'application/octet-stream', JSON.stringify({
+  title: 'October rain', pages: [{ img_path: 'October rain 001.webp', img_width: 600, img_height: 800, blocks: [] }],
+}));
+const mokuroPage = file('October rain 001.webp', 'image/webp', picture);
 const loose = file('The last cloud 001.webp', 'image/webp', picture);
 const broken = file('damaged.kanapanel.zip', 'application/zip', 'broken archive');
 
 const context = await browser.newContext({ locale: 'en', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 context.setDefaultTimeout(15000);
 const page = await context.newPage();
+// The mobile development build omits the public directory. These bundled assets
+// are otherwise copied in during the mobile build.
+await page.route(`${local}/gallery/**`, (route) => {
+  const relative = new URL(route.request().url()).pathname;
+  const galleryFile = path.join(process.cwd(), 'public', relative);
+  return fs.existsSync(galleryFile) ? route.fulfill({ path: galleryFile }) : route.fulfill({ status: 404 });
+});
 const privateRequests = [];
 page.on('request', (request) => {
   if (/\/api\/(?:upload\/cloud-ocr|identify-cover)|wikidata\.org/.test(request.url())) privateRequests.push(request.url());
@@ -76,7 +95,7 @@ try {
   step('malformed archives expose an accessible error');
 
   await open();
-  await picker.setInputFiles([pdf, cbz, epub, processed, loose]);
+  await picker.setInputFiles([pdf, cbz, epub, processed, loose, zipped]);
   await dialog.getByText('ฝนที่บ้าน', { exact: true }).first().waitFor();
   await dialog.getByText('The last cloud 001', { exact: false }).first().waitFor();
   await dialog.getByRole('button', { name: 'رحلة المطر', exact: true }).click();
@@ -88,8 +107,31 @@ try {
   await preview.getByLabel('Reading direction').selectOption('vertical');
   await preview.locator('dd').filter({ hasText: /^Vertical scrolling$/ }).waitFor();
   await preview.getByText('Edit details', { exact: true }).click();
+  await preview.scrollIntoViewIfNeeded();
   await screenshot(page, 'import-preview');
-  step('a batch shows embedded covers and Arabic/Thai metadata with a direction override');
+  const add = dialog.getByRole('button', { name: 'Add comic', exact: true });
+  async function footerFits() {
+    const bounds = await add.boundingBox();
+    const viewport = page.viewportSize();
+    assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= viewport.width);
+    assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= viewport.height);
+    assert.equal(await add.evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    }), true, 'the button is unobstructed even while the sheet body scrolls');
+  }
+  await footerFits();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '32px';
+    document.documentElement.dir = 'rtl';
+  });
+  await footerFits();
+  await screenshot(page, 'import-rtl-200');
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '';
+    document.documentElement.dir = 'ltr';
+  });
+  step('Arabic and Thai metadata, direction override and a reachable footer at 200% RTL text');
 
   await dialog.getByRole('button', { name: 'The Cat on a Rainy Day', exact: true }).first().click();
   await preview.getByText('Edit details', { exact: true }).click();
@@ -107,8 +149,11 @@ try {
   // Isolate the page from services after the review, but keep developer modules available.
   await context.route((url) => url.origin !== local, (route) => route.abort());
   if (await dialog.getByTestId('import-save-selected').isDisabled()) console.log(await dialog.innerText());
+  await dialog.getByRole('region', { name: 'Import queue' }).getByRole('heading').scrollIntoViewIfNeeded();
+  await screenshot(page, 'import-queue');
   await dialog.getByTestId('import-save-selected').click();
-  await dialog.getByText('Import finished. Added 5, skipped 0, failed 0.').waitFor({ timeout: 60000 });
+  await dialog.getByText('Import finished. Added 6, skipped 0, failed 0.').waitFor({ timeout: 60000 });
+  await dialog.getByText('Import finished. Added 6, skipped 0, failed 0.').scrollIntoViewIfNeeded();
   await screenshot(page, 'import-finished');
   assert.deepEqual(privateRequests, []);
   await page.keyboard.press('Escape');
@@ -119,7 +164,7 @@ try {
   await page.getByText('رحلة المطر', { exact: true }).first().waitFor();
   await page.getByText('ฝนที่บ้าน', { exact: true }).first().waitFor();
   await page.getByText('Rainy Season', { exact: true }).first().waitFor();
-  step('PDF, CBZ, EPUB, processed ZIP and loose pages are saved without external services');
+  step('PDF, CBZ, EPUB, image ZIP, processed ZIP and loose pages are saved without external services');
 
   await open();
   await picker.setInputFiles(cbz);
@@ -131,7 +176,43 @@ try {
   step('exact duplicates are detected and can be skipped');
 
   await open();
+  await picker.setInputFiles(replacement);
+  await preview.getByText('Possible duplicate', { exact: true }).waitFor();
+  await preview.getByRole('checkbox', { name: 'Replace pages on this device' }).check();
+  await dialog.getByRole('button', { name: 'Add comic', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Undo replacement' }).click();
+  await dialog.getByText('Restored previous pages', { exact: true }).waitFor();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached' });
+  await page.getByText('رحلة المطر', { exact: true }).first().click();
+  await page.getByTestId('open-chapters-btn').waitFor();
+  await page.locator('main img').filter({ visible: true }).first().waitFor();
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('main img')).some((img) => img.naturalWidth > 0));
+  await page.getByRole('button', { name: 'My comics', exact: true }).filter({ visible: true }).first().click();
+  await page.getByText('رحلة المطر', { exact: true }).first().waitFor();
+  step('compatible changes replace pages with confirmation and undo restores usable reader images');
+
+  await open();
+  await picker.setInputFiles([mokuro, mokuroPage]);
+  await preview.getByRole('heading', { name: 'October rain' }).waitFor();
+  await dialog.getByRole('button', { name: 'Add comic', exact: true }).click();
+  await dialog.waitFor({ state: 'detached' });
+  await page.getByTestId('open-chapters-btn').waitFor();
+  await page.getByRole('button', { name: 'My comics', exact: true }).filter({ visible: true }).first().click();
+  step('Mokuro and its matching page image remain readable locally');
+
+  await open();
+  await page.evaluate(() => {
+    const digest = crypto.subtle.digest.bind(crypto.subtle);
+    crypto.subtle.digest = async (...args) => {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      return digest(...args);
+    };
+  });
   await picker.setInputFiles([pdf, processed]);
+  const pause = dialog.getByRole('button', { name: 'Pause', exact: true });
+  await pause.click();
+  await dialog.getByRole('button', { name: 'Resume', exact: true }).click();
   await dialog.getByRole('button', { name: 'Cancel remaining imports' }).click();
   await dialog.getByText('Import finished. Added 0, skipped 2, failed 0.').waitFor();
   assert.deepEqual(privateRequests, []);

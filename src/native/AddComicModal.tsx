@@ -252,7 +252,17 @@ export function AddComicModal({
     active.details?.metadata.title?.trim() && !pendingDuplicate(active, reviewEntries) &&
     (!active.ai || !noneLeft && isSignedIn && aiConsent === active.id));
 
-  return <Sheet bar form label={t('Add a comic')} testId="add-comic" busy={committing} onClose={onClose}>
+  const submitButton = relink || active?.state === 'ready' ? (
+    <div className="shrink-0 border-t p-3" style={{ borderColor: 'var(--reader-border)' }}>
+      <button type="button" className="button button-main w-full min-h-[52px]"
+        disabled={relink ? busy || !relinkFiles.length : !maySubmit}
+        onClick={() => relink ? void saveRelink() : active && save([active.id])}>
+        {t('Add comic')}
+      </button>
+    </div>
+  ) : undefined;
+
+  return <Sheet bar form label={t('Add a comic')} testId="add-comic" busy={committing} footer={submitButton} onClose={onClose}>
     <div className="space-y-4">
       {relink && <p role="status">{t('Choose the missing chapter pages again in the same order as before. They will be saved on this device.')}</p>}
       <div {...drop.dropProps} className="rounded-xl border-2 border-dashed p-4 space-y-3"
@@ -291,8 +301,7 @@ export function AddComicModal({
         </>}
       </div>
 
-      {relink ? <button type="button" disabled={busy || !relinkFiles.length} className="button button-main w-full"
-        onClick={() => void saveRelink()}>{t('Add comic')}</button> : <>
+      {!relink && <>
         <ImportQueueList queue={queue} library={libraryEntries} onSave={save}
           canSave={!busy && (!queue.items.some((item) => item.selected && item.ai) || isSignedIn && !noneLeft)} />
         {active && active.chapterCount !== undefined && active.state === 'ready' && <p role="status">
@@ -339,8 +348,6 @@ export function AddComicModal({
           </label>
         )}
         {active?.state === 'ready' && <p className="text-sm">{t('Only add comics you own or have permission to use.')}</p>}
-        {active?.state === 'ready' && <button type="button" className="button button-main w-full" disabled={!maySubmit}
-          onClick={() => save([active.id])}>{t('Add comic')}</button>}
       </>}
       {(error || drop.dropError) && <p ref={showMessage} role="alert" className="font-bold">{t(error || drop.dropError)}</p>}
     </div>

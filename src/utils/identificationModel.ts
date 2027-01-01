@@ -204,11 +204,23 @@ export function parseComicFilename(filename: string): ComicIdentificationMetadat
       details.region ??= evidenceRegion(value);
     } else if (FLAGS.has(lower)) details.region ??= value.toUpperCase();
     else if (/^(?:rtl|ltr|vertical)$/i.test(value)) details.direction = directionFromMetadata(value);
-    else if (/^(?:by|author)\s*[: ]\s*\S/i.test(value)) details.author = metadataText(value.replace(/^(?:by|author)\s*[: ]\s*/i, ''));
-    else return whole;
+    else {
+      const field = /^([\p{L} ]+):\s*(\S.+)$/iu.exec(value);
+      const label = field?.[1].trim().toLowerCase();
+      const content = metadataText(field?.[2]);
+      const byline = /^(?:by|byline)\s+(\S.*)$/i.exec(value);
+      if (byline) details.author = metadataText(byline[1]);
+      else if (content && ['by', 'author', 'writer', '作者'].includes(label ?? '')) details.author = content;
+      else if (content && ['artist', 'illustrator', 'art by', '作画', '作畫'].includes(label ?? '')) {
+        details.artists = [...details.artists ?? [], content];
+      } else if (content && ['alt', 'alternate title', 'aka', 'alternative title'].includes(label ?? '')) {
+        details.alternativeTitles = [...details.alternativeTitles ?? [], content];
+      } else if (content && label === 'edition') details.edition = content;
+      else return whole;
+    }
     return ' ';
   });
-  const byline = stem.match(/\s+(?:by|par|por|von)\s+(.+)$/iu);
+  const byline = stem.match(/\s+(?:by|par|por|von|โดย|بقلم|автор)\s+(.+)$/iu);
   if (byline && /\p{L}/u.test(byline[1])) {
     details.author ??= metadataText(byline[1]);
     stem = stem.slice(0, byline.index);
@@ -229,7 +241,7 @@ export function parseComicFilename(filename: string): ComicIdentificationMetadat
     .replace(/^[\s_[-]+|[\s._:[(\-–—]+$/g, '').trim();
   const aliases = title.split(/\s+(?:=|\|)\s+/u).map((part) => metadataText(part)).filter((part): part is string => Boolean(part));
   details.title = aliases[0] ?? metadataText(stem);
-  if (aliases.length > 1) details.alternativeTitles = aliases.slice(1);
+  if (aliases.length > 1) details.alternativeTitles = [...new Set([...aliases.slice(1), ...details.alternativeTitles ?? []])];
   if (Number.isFinite(volumeStart) && volumeStart > 0) details.series = aliases[0];
   return compactMetadata(details);
 }

@@ -37,7 +37,7 @@ fs.writeFileSync('.env', `GEMINI_API_KEY=server-test-key-000000000000\nGOOGLE_GE
 
 const server = spawn('npx', ['tsx', '--import', './tests/signed-in/publisher.mjs', 'server.ts'], {
   // An administrator, because a reader has only one free conversion
-  env: { ...process.env, ADMIN_EMAILS: 'reader@example.com', PORT: String(SERVER_PORT), NODE_ENV: 'development', DISABLE_HMR: 'true', FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099', VITE_FIREBASE_EMULATORS: 'true' },
+  env: { ...process.env, ADMIN_EMAILS: 'link-reader@example.com', PORT: String(SERVER_PORT), NODE_ENV: 'development', DISABLE_HMR: 'true', FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099', VITE_FIREBASE_EMULATORS: 'true' },
   stdio: ['ignore', 'pipe', 'pipe'],
   detached: true,
 });
@@ -70,6 +70,9 @@ await new Promise((resolve) => proxy.listen(PORT, '127.0.0.1', resolve));
 async function newReader() {
   const context = await browser.newContext({ viewport: { width: 1100, height: 800 }, serviceWorkers: 'block' });
   context.setDefaultTimeout(15_000);
+  context.setDefaultNavigationTimeout(60_000);
+  // Other suites use the default reader in this same Firestore emulator.
+  await context.addInitScript(() => localStorage.setItem('test_reader', 'link-reader'));
   // Not context.route(): that turns the browser's cache off, which the comic must open with
   const tab = await context.newPage();
   await tab.goto(`${site}/app`);

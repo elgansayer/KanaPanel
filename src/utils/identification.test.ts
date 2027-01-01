@@ -31,6 +31,8 @@ test('recognises multilingual numbering and metadata markers without assigning d
   assert.equal(parseComicFilename('Rive v2 c10.5 by Lin.zip').chapter, '10.5');
   assert.equal(parseComicFilename('Rive = River Omnibus 1–3 [Deluxe] [by Lin].zip').volume, '1-3');
   assert.deepEqual(parseComicFilename('Rive = River Omnibus 1–3 [Deluxe] [by Lin].zip').alternativeTitles, ['River']);
+  assert.deepEqual(parseComicFilename('الضحى [alt: Dawn] [artist: A. N.] [edition: Library].cbz'),
+    { title: 'الضحى', alternativeTitles: ['Dawn'], artists: ['A. N.'], edition: 'Library' });
   assert.deepEqual(parseComicFilename('001.jpg'), {});
   assert.equal(languageFromLocalText(['นี่คือการ์ตูนของฉัน']), 'th');
   assert.equal(languageFromLocalText(['هذا هو المكان الذي رأيت فيه القطة']), 'ar');

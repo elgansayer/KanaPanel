@@ -95,14 +95,20 @@ export async function pdfMetadata(blob: Blob, signal?: AbortSignal): Promise<Com
   });
   if (!chunks[0].slice(0, 1024).includes('%PDF-')) return {};
   const tail = chunks.at(-1)!;
-  const trailers = [...tail.matchAll(/\btrailer\s*(<<[\s\S]{1,5000}?>>)/g)];
-  const trailer = trailers.at(-1)?.[1] ?? tail.slice(-65536);
+  const trailerIndex = tail.lastIndexOf('trailer');
+  const trailer = trailerIndex >= 0 ? tail.slice(trailerIndex, trailerIndex + 5000) : tail.slice(-65536);
   if (ref(trailer, 'Encrypt')) return {};
   const info = objectInChunks(chunks, ref(trailer, 'Info')) ?? '';
   const catalog = objectInChunks(chunks, ref(trailer, 'Root')) ?? '';
   const pages = objectInChunks(chunks, ref(catalog, 'Pages')) ?? '';
   const pageCount = /\/Type\s*\/Pages\b/.test(pages) ? Number(/\/Count\s+(\d{1,8})\b/.exec(pages)?.[1]) : 0;
-  const xmp = chunks.map((chunk) => /<(?:x:xmpmeta|rdf:RDF)\b[\s\S]{1,65000}?<\/(?:x:xmpmeta|rdf:RDF)>/.exec(chunk)?.[0]).find(Boolean) ?? '';
+  const metadataChunks = chunks.flatMap((chunk) => ['x:xmpmeta', 'rdf:RDF'].flatMap((name) => {
+    const start = chunk.indexOf('<' + name);
+    if (start < 0) return [];
+    const end = chunk.indexOf('</' + name + '>', start);
+    return end > start && end - start <= 65000 ? [chunk.slice(start, end)] : [];
+  }));
+  const xmp = metadataChunks[0] ?? '';
   const decode = (text: string) => new TextDecoder().decode(Uint8Array.from(text, (character) => character.charCodeAt(0)));
   const value = (key: string) => xmlValues(decode(xmp), key);
   const titles = value('dc:title');

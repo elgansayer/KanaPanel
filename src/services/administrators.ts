@@ -1,5 +1,5 @@
 import type { User } from 'firebase/auth';
-import { collection, deleteDoc, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocFromServer, getDocs, limit, query, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db, getFirebaseAuthHeaders } from '../firebase';
 import type { AdminComic, AdminLinkComic } from '../utils/adminComics';
 import { resolveApiUrl } from '../utils/profileStorage';
@@ -22,7 +22,7 @@ export const isEmail = (email: string): boolean => email.length <= 254 && /^[^@\
 /** Null for everybody who is not an administrator. */
 export async function loadAdminRole(user: User): Promise<AdminRole | null> {
   if (!user.email) return null;
-  const found = await getDoc(doc(db, 'admins', cleanEmail(user.email)));
+  const found = await getDocFromServer(doc(db, 'admins', cleanEmail(user.email)));
   return found.exists() ? roleOf(found.data()) : null;
 }
 

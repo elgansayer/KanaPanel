@@ -268,14 +268,14 @@ export function ImportPreview({ item, onChange, onSkip, library, disabled, onPre
     const base = previous.details ?? details;
     const incoming: Pick<StoredComicIdentification, 'metadata'> & { provenance: NonNullable<StoredComicIdentification['provenance']> } = { metadata: {}, provenance: {} };
     setEvidence(incoming, metadata, source, confidence);
-    // Choosing a catalogue record explicitly approves its fields for this import.
+    const selected: ComicIdentificationMetadata = {};
+    const provenance = { ...base.provenance };
     for (const field of Object.keys(incoming.metadata) as (keyof ComicIdentificationMetadata)[]) {
-      const evidence = incoming.provenance[field];
-      if (evidence && !base.manual?.includes(field) && base.provenance?.[field]?.source !== 'manual') {
-        evidence.confidence = Math.max(confidence, base.provenance?.[field]?.confidence ?? 0);
-      }
+      if (base.manual?.includes(field) || base.provenance?.[field]?.source === 'manual') continue;
+      Object.assign(selected, { [field]: incoming.metadata[field] });
+      provenance[field] = incoming.provenance[field];
     }
-    const next = mergeComicIdentification(base, incoming);
+    const next = { ...base, metadata: { ...base.metadata, ...selected }, provenance };
     return { details: next, duplicate: undefined };
   });
 
@@ -328,8 +328,11 @@ export function ImportPreview({ item, onChange, onSkip, library, disabled, onPre
           {duplicateTarget?.exact ? t('Use these details and keep the existing pages') : t('Replace pages on this device')}
         </label>}
       </div>
-      {!anotherQueuedComic && canReplace && !duplicateTarget?.exact &&
-        <p className="text-sm">{t('Replacing keeps the earlier pages and your reading data. It requires matching page layouts.')}</p>}
+      {!anotherQueuedComic && !duplicateTarget?.exact && <p className="text-sm">
+        {canReplace
+          ? t('Replacing keeps the earlier pages and your reading data. It requires matching page layouts.')
+          : t('To replace pages, first save a copy of the existing comic to this device.')}
+      </p>}
     </div>}
     <div className="flex flex-wrap gap-2">
       {item.suggested && <button type="button" className="button" disabled={disabled} onClick={() => {

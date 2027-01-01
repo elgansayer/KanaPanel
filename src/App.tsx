@@ -162,6 +162,7 @@ import {
   deleteProfileComics,
   findDeviceComics,
   editDeviceIdentification,
+  deviceCoverForAccount,
   moveGuestComics,
   uploadDeviceComic,
   type SavedComic,
@@ -448,9 +449,8 @@ function loadSavedBookmarks(profileId: string): MangaBookmark[] {
 }
 
 // Tonari episode links are available to all readers. Other publisher imports remain admin-only in the app.
-const hidesLinkComic = (profileId: string, comic: Parameters<typeof isPublisherComic>[0]) =>
-  STORE_BUILD && isPublisherComic(comic) && !tonariEpisode(comic.start_url ?? '') &&
-  !readScopedStorage(window.localStorage, ADMIN_STORAGE_KEY, profileId);
+const hidesLinkComic = (comic: Parameters<typeof isPublisherComic>[0], administrator = false) =>
+  STORE_BUILD && !administrator && isPublisherComic(comic) && !tonariEpisode(comic.start_url ?? '');
 
 function loadAccountSeries(profileId: string): SeriesEntry[] {
   // Without the token the comics would open without pictures
@@ -458,21 +458,21 @@ function loadAccountSeries(profileId: string): SeriesEntry[] {
   try {
     const saved = JSON.parse(readScopedStorage(window.localStorage, ACCOUNT_SERIES_STORAGE_KEY, profileId) ?? '[]');
     // Version 1.0.1 also kept the comics from publishers' links here
-    return Array.isArray(saved) ? (saved as SeriesEntry[]).filter((s) => !hidesLinkComic(profileId, s)) : [];
+    return Array.isArray(saved) ? (saved as SeriesEntry[]).filter((s) => !hidesLinkComic(s)) : [];
   } catch {
     return [];
   }
 }
 
 /** Every comic in the account that the phone app may open. */
-async function loadAppSeries(uid: string) {
+async function loadAppSeries(uid: string, administrator: boolean) {
   const items: SeriesEntry[] = [];
   let linkComics = false;
   let cursor: PageCursor = null;
   do {
     const page = await loadUserSeriesPage(uid, { cursor });
     for (const s of page.items) {
-      if (hidesLinkComic(uid, s)) linkComics = true;
+      if (hidesLinkComic(s, administrator)) linkComics = true;
       else items.push(s);
     }
     cursor = page.nextCursor;
@@ -482,16 +482,7 @@ async function loadAppSeries(uid: string) {
 
 function loadStartScreen(profileId: string) {
   const boot = loadBootSnapshot(profileId);
-  return hidesLinkComic(profileId, { start_url: boot?.manifest?.source_url }) ? null : boot;
-}
-
-/** Asks the account whether this reader is an administrator, and remembers it on this device. */
-async function rememberAdmin(user: User): Promise<AdminRole | null> {
-  const role = await loadAdminRole(user);
-  const key = scopedStorageKey(ADMIN_STORAGE_KEY, user.uid);
-  if (role) window.localStorage.setItem(key, role);
-  else window.localStorage.removeItem(key);
-  return role;
+  return hidesLinkComic({ start_url: boot?.manifest?.source_url }) ? null : boot;
 }
 
 /** Keep editorial changes when refreshing a manifest or importing another chapter. */
@@ -1057,8 +1048,8 @@ export default function App() {
         });
       }
     }
-    return Array.from(map.values());
-  }, [published, librarySeries, communitySeries, cloudSeries, customSeries, activeProfileId]);
+    return Array.from(map.values()).filter((comic) => !hidesLinkComic(comic, isAdmin));
+  }, [published, librarySeries, communitySeries, cloudSeries, customSeries, activeProfileId, isAdmin]);
 
   const activeSeries = useMemo(
     () =>
@@ -1478,9 +1469,10 @@ export default function App() {
       // Without permission to load images the comics would open empty
       Promise.resolve(!STORE_BUILD || startImageSession(user)).then(async (ready) => {
         if (!ready) throw new Error('Images in the account cannot be loaded now.');
-        // Without an answer, what this device remembers stays.
-        if (STORE_BUILD) await rememberAdmin(user).catch(() => null);
-        return STORE_BUILD ? loadAppSeries(user.uid) : { ...(await loadUserSeriesPage(user.uid)), linkComics: false };
+        if (!STORE_BUILD) return { ...(await loadUserSeriesPage(user.uid)), linkComics: false };
+        const role = await loadAdminRole(user).catch(() => null);
+        if (!cancelled) setAdminRole(role);
+        return loadAppSeries(user.uid, Boolean(role));
       }).catch(() => null),
       loadUserProgressPage(user.uid).catch(() => ({ items: [] })),
       loadRecentBookmarksPage(user.uid).catch(() => ({ items: [] })),
@@ -1542,7 +1534,7 @@ export default function App() {
   useEffect(() => {
     if (!user || !profileReady) return;
     let cancelled = false;
-    rememberAdmin(user).then(
+    loadAdminRole(user).then(
       (role) => {
         if (!cancelled) setAdminRole(role);
       },
@@ -1948,7 +1940,7 @@ export default function App() {
     // The app combines the account manifest with chapters stored separately in Firestore.
     const fromAccount = STORE_BUILD && !isInApp(activeSeries.manifest_url);
 
-    const allowEpisodes = isPublisherComic(activeSeries) && !hidesLinkComic(activeProfileId, activeSeries);
+    const allowEpisodes = isPublisherComic(activeSeries) && !hidesLinkComic(activeSeries, isAdmin);
     const readable = (chapter: ChapterSummary) =>
       chapter.has_panels_doc || isAccountFile(chapter.data_url) ||
       (allowEpisodes && chapter.data_url?.startsWith('/api/gigaviewer/episode?'));
@@ -3891,8 +3883,10 @@ export default function App() {
       if (user && profileReady && uploadToAccount) {
         try {
           const upload = await uploadDeviceComic(user.uid, comic);
+          const thumbnail = await deviceCoverForAccount(comic.series).catch(() => undefined);
           const accountSeries: SeriesEntry = {
             ...series,
+            ...(thumbnail && { identification: { ...series.identification, metadata: series.identification?.metadata ?? {}, coverDataUrl: thumbnail } }),
             source_site: 'upload',
             manifest_url: upload.manifestUrl,
             cover_image_url: upload.coverImageUrl,
@@ -3976,7 +3970,7 @@ export default function App() {
     if (local && (privateOnly || details.identification)) {
       const deviceEntry = customSeries.find((s) => s.series_slug === slug);
       if (deviceEntry?.manifest_url.startsWith(DEVICE_PREFIX)) {
-        const saved = await editDeviceIdentification(activeProfileId, slug, details.identification);
+        const saved = await editDeviceIdentification(activeProfileId, slug, details.identification, edited.cover_image_url);
         if (saved) {
           localDetails = { ...details, identification: saved.identification, cover_image_url: saved.coverImageUrl };
         }

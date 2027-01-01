@@ -14,6 +14,7 @@ export interface ComicMeta {
   /** Where a processed comic came from. */
   sourceUrl?: string;
   identification?: StoredComicIdentification;
+  coverImageUrl?: string;
 }
 
 /** The list of chapters in a comic's folder. It also keeps what the app's list of comics shows. */
@@ -121,7 +122,7 @@ export function mergeChapterIntoManifest(
     english_title: meta.title,
     series_title: meta.title,
     series_title_kana: meta.title,
-    cover_image_url: previous?.cover_image_url || chapter.panels[0]?.image_url || '',
+    cover_image_url: meta.coverImageUrl || previous?.cover_image_url || chapter.panels[0]?.image_url || '',
     original_author: meta.author || previous?.original_author,
     identification,
     source_url: meta.sourceUrl || previous?.source_url,

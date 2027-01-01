@@ -149,7 +149,7 @@ async function moveComic(files: ComicFiles, from: string, to: string, slug: stri
   const oldCover = there?.cover_image_url;
   const newCover = moving.cover_image_url;
   const coverFile = newCover?.slice(`${DEVICE_PREFIX}${source}/`.length);
-  const movingCover = coverFile && /^cover\.(jpe?g|webp|png)$/.test(coverFile) && !oldCover;
+  const movingCover = coverFile && /^cover(?:-[\da-f]{8})?\.(jpe?g|webp|png)$/.test(coverFile) && !oldCover;
   const cover =
     movingCover && newCover
       ? newUrl(newCover)

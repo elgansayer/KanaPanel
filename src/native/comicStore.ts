@@ -152,13 +152,13 @@ export async function saveChapterWith(
 }
 
 async function saveChapter(profileId: string, meta: ComicMeta, chapter: ChapterData): Promise<SavedComic> {
-  const saved = await saveChapterWith(disk, profileId, meta, chapter);
-  const coverUrl = await storeCover(profileId, meta.slug, meta.identification?.coverDataUrl);
-  if (!coverUrl) return saved;
-  const { coverDataUrl: _thumbnail, ...identification } = saved.series.identification!;
-  const manifest = { ...saved.manifest, cover_image_url: coverUrl, identification };
-  await writeManifest(disk, comicFolder(profileId, meta.slug), manifest);
-  return { ...saved, manifest, series: { ...saved.series, cover_image_url: coverUrl, identification } };
+  const { coverDataUrl, ...details } = meta.identification ?? {};
+  const coverImageUrl = await storeCover(profileId, meta.slug, coverDataUrl).catch(() => undefined);
+  return saveChapterWith(disk, profileId, {
+    ...meta,
+    identification: cleanIdentification(details),
+    coverImageUrl: coverImageUrl ?? meta.coverImageUrl,
+  }, chapter);
 }
 
 async function storeCover(profileId: string, slug: string, dataUrl: string | undefined): Promise<string | undefined> {
@@ -166,11 +166,12 @@ async function storeCover(profileId: string, slug: string, dataUrl: string | und
   const media = /^data:image\/(jpeg|png|webp);base64,/.exec(dataUrl);
   if (!media) return;
   const bytes = Uint8Array.from(atob(dataUrl.slice(media[0].length)), (ch) => ch.charCodeAt(0));
-  return saveImage(comicFolder(profileId, slug), `cover.${media[1]}`, new Blob([bytes], { type: `image/${media[1]}` }));
+  const revision = crypto.randomUUID().slice(0, 8);
+  return saveImage(comicFolder(profileId, slug), `cover-${revision}.${media[1]}`, new Blob([bytes], { type: `image/${media[1]}` }));
 }
 
 /** Writes approved identification independently of page data, progress and conversion results. */
-export function editDeviceIdentification(profileId: string, slug: string, update: StoredComicIdentification | undefined) {
+export function editDeviceIdentification(profileId: string, slug: string, update: StoredComicIdentification | undefined, previousCover?: string) {
   return inTurn(async () => {
     const identification = cleanIdentification(update);
     const folder = comicFolder(profileId, slug);
@@ -178,7 +179,9 @@ export function editDeviceIdentification(profileId: string, slug: string, update
     if (!previous) throw new Error('Missing submission');
     const cover = await storeCover(profileId, slug, identification?.coverDataUrl);
     const { coverDataUrl: _cover, ...details } = identification ?? {};
-    const coverImageUrl = cover || previous.cover_image_url || '';
+    const root = `${DEVICE_PREFIX}${folder}/`;
+    const restore = previousCover?.startsWith(root) && await disk.exists(previousCover.slice(DEVICE_PREFIX.length));
+    const coverImageUrl = cover || (restore ? previousCover : '') || previous.cover_image_url || '';
     const clean = cleanIdentification(details);
     await writeManifest(disk, folder, { ...previous, cover_image_url: coverImageUrl, identification: clean });
     return { identification: clean, coverImageUrl };
@@ -254,6 +257,9 @@ export function saveProcessedComic(
 ): Promise<SavedComic> {
   return inTurn(async () => {
     const results: SavedComic[] = [];
+    const coverImageUrl = await storeCover(profileId, meta.slug, meta.identification?.coverDataUrl).catch(() => undefined);
+    const { coverDataUrl: _cover, ...details } = meta.identification ?? {};
+    const savedMeta = { ...meta, identification: cleanIdentification(details), coverImageUrl };
     for (const chapter of comic.chapters) {
       const folder = `${comicFolder(profileId, meta.slug)}/${safeSegment(chapter.chapter_id)}`;
       const saved = new Map<string, string>();
@@ -263,10 +269,23 @@ export function saveProcessedComic(
         const name = `page_${String(saved.size + 1).padStart(3, '0')}.${extensionOf(path)}`;
         saved.set(path, await saveImage(folder, name, new Blob([bytes])));
       }
-      results.push(await saveChapter(profileId, meta, rewritePanelImages(chapter, saved)));
+      results.push(await saveChapter(profileId, savedMeta, rewritePanelImages(chapter, saved)));
     }
     return { ...results[results.length - 1], chapter: results[0].chapter };
   });
+}
+
+/** A backed-up comic carries a small copy of a locally chosen cover. */
+export async function deviceCoverForAccount(series: SeriesEntry): Promise<string | undefined> {
+  const url = series.cover_image_url;
+  const extension = /\/cover(?:-[\da-f]{8})?\.(jpeg|png|webp)$/.exec(url)?.[1];
+  if (!url.startsWith(DEVICE_PREFIX) || !extension) return;
+  const picture = isBrowserComicFile(url) ? await readBrowserComicFile(url) : await fetch(resolveAppFileUrl(url)!).then((res) => {
+    if (!res.ok) throw new Error('Cover unavailable');
+    return res.blob();
+  });
+  const data = `data:image/${extension};base64,${await toBase64(picture)}`;
+  return validCoverDataUrl(data) ? data : undefined;
 }
 
 function replacementRef(url: string, comicPath: string) {

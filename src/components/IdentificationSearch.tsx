@@ -139,6 +139,9 @@ export function IdentificationSearch({ details, onApply, cover, onApplyCover }: 
           onApply({ title: suggestion }, 'ai', 0.45);
         }}>{t('Use this title')}</button>
       </div>}
+      {onApplyCover && matches.some(({ coverFilename }) => coverFilename) && <p id={id + '-art'} className="text-sm">
+        {t('Wikimedia Commons and its image service receive the catalogue image name and can see your IP address. KanaPanel only offers artwork marked CC0.')}
+      </p>}
       {matches.length > 0 && <ol className="space-y-3">
         {matches.map(({ matchReasons, matchConfidence, coverFilename, ...metadata }, index) => (
           <li key={metadata.identifiers?.wikidata ?? index} className="break-words">
@@ -150,7 +153,7 @@ export function IdentificationSearch({ details, onApply, cover, onApplyCover }: 
             <button type="button" className="button" onClick={() => onApply(metadata, 'catalogue', matchConfidence)}>
               {t('Use match {number}', { number: index + 1 })}
             </button>
-            {coverFilename && onApplyCover && <CatalogueCoverOption filename={coverFilename} onApply={onApplyCover} />}
+            {coverFilename && onApplyCover && <CatalogueCoverOption filename={coverFilename} onApply={onApplyCover} disclosureId={id + '-art'} />}
           </li>
         ))}
       </ol>}
