@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Энэ комикийг сангаасаа устгах уу? Таны хуулсан хуудсууд болон хуваалцсан хувилбарууд серверээс бүрэн устана. Үүнийг буцаах боломжгүй.",
  "Delete": "Устгах",
  "Keep": "Үлдээх",
+ "Similar comics": "Төстэй комикууд",
  "{count} comics found.": {
   "one": "{count} комик олдлоо.",
   "other": "{count} комик олдлоо."

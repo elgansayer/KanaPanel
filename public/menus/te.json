@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "మీ లైబ్రరీ నుండి ఈ కామిక్‌ను తొలగించాలా? మీరు అప్‌లోడ్ చేసిన పేజీలు, వాటి షేర్డ్ కాపీలతో పాటు సర్వర్ నుండి తొలగించబడతాయి. దీన్ని వెనక్కి తీసుకోలేరు.",
  "Delete": "తొలగించు",
  "Keep": "ఉంచు",
+ "Similar comics": "ఇలాంటి కామిక్స్",
  "{count} comics found.": {
   "one": "{count} కామిక్ దొరికింది.",
   "other": "{count} కామిక్స్ దొరికాయి."

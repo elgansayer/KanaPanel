@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Embogue ko ta'angamimi nde voregui? Kuatiarogue ehupi va'ekue oñemboguéta ore mohendahágui, ha opaite mba'e oñemoherakuãva'ekue avei. Ndikatemo'ãi oñemoĩjey.",
  "Delete": "Mbogue",
  "Keep": "Ñongatu",
+ "Similar comics": "Ta'angamimi jojoguáva",
  "{count} comics found.": {
   "other": "Ojejuhu {count} ta'angamimi.",
   "one": "Ojejuhu {count} ta'angamimi."

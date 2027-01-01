@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "एतां चित्रकथां स्वसङ्ग्रहात् लोपयितुम् इच्छति किम्? भवता आरोपितानि पृष्ठानि, सहभाजिताः प्रतयश्च सर्वरतः लोप्यन्ते। इदं पुनः न शक्यते।",
  "Delete": "लोपयतु",
  "Keep": "रक्षतु",
+ "Similar comics": "समानाः चित्रकथाः",
  "{count} comics found.": {
   "other": "{count} चित्रकथाः प्राप्ताः।",
   "one": "{count} चित्रकथा प्राप्ता।"

@@ -320,6 +320,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "¿Quieres eliminar este cómic de tu biblioteca? Las páginas subidas se borrarán de nuestro servidor, junto con las copias compartidas. Esta acción no se puede deshacer.",
  "Delete": "Eliminar",
  "Keep": "Conservar",
+ "Similar comics": "Cómics similares",
  "{count} comics found.": {
   "one": "Se encontró {count} cómic.",
   "many": "Se encontraron {count} cómics.",

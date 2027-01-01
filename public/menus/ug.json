@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "بۇ ھەجۋىي رەسىمنى ئامبىرىڭىزدىن ئۆچۈرەمسىز؟ سىز يۈكلىگەن بەتلەر ۋە ھەمبەھىرلەنگەن نۇسخىلىرى سېرۋېرىمىزدىن پۈتۈنلەي ئۆچۈرۈلىدۇ. بۇ مەشغۇلاتنى ئەسلىگە كەلتۈرگىلى بولمايدۇ.",
  "Delete": "ئۆچۈرۈش",
  "Keep": "ساقلاپ قېلىش",
+ "Similar comics": "ئوخشاش ھەجۋىي رەسىملەر",
  "{count} comics found.": {
   "one": "{count} ھەجۋىي رەسىم تېپىلدى.",
   "other": "{count} ھەجۋىي رەسىم تېپىلدى."

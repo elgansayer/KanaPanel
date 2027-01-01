@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Kolongola bande desine oyo na bibyotɛkɛ na yo? Nkásá oyo otyaki ekolongolama na bamasini na biso, elongo na kopi nyonso oyo ekabolamaki. Okoki kozongisa yango te.",
  "Delete": "Longola",
  "Keep": "Bomba",
+ "Similar comics": "Babande desine ya ndenge moko",
  "{count} comics found.": {
   "one": "Bande desine {count} emonani.",
   "other": "Babande desine {count} emonani."

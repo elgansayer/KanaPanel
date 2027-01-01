@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "He comic hi i khawlkhawm atangin paih i duh em? I thil dah luh phekte chu kan server atangin paih a ni ang a, mi dang nena insemte pawh a tel ang. Hei hi sut leh theih a ni lo.",
  "Delete": "Paih rawh",
  "Keep": "Kawl rawh",
+ "Similar comics": "Comic angpui deuhte",
  "{count} comics found.": {
   "other": "Comic {count} hmuh a ni.",
   "one": "Comic {count} hmuh a ni."

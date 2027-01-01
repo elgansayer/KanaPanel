@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Skrap hierdie strokiesprent uit jou biblioteek? Bladsye wat jy opgelaai het, word saam met enige gedeelde weergawe van ons bediener geskrap. Dit kan nie ongedaan gemaak word nie.",
  "Delete": "Skrap",
  "Keep": "Behou",
+ "Similar comics": "Soortgelyke strokiesprente",
  "{count} comics found.": {
   "one": "{count} strokiesprent gevind.",
   "other": "{count} strokiesprente gevind."

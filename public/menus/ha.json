@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "A share wannan kwamiks din daga dakin karatunku? Shafukan da kuka dora za a share su daga uwar garkenmu, tare da duk wani kofi da aka raba. Ba za a iya soke wannan ba.",
  "Delete": "Share",
  "Keep": "Ajiye",
+ "Similar comics": "Kwamiks masu kama da wannan",
  "{count} comics found.": {
   "one": "An sami kwamiks {count}.",
   "other": "An sami kwamiks {count}."

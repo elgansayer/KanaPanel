@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Hunc librum pictum e bibliotheca tua delere? Paginae a te impositae et exemplaria communicata e servitorio nostro delebuntur. Hoc revocari non potest.",
  "Delete": "Delere",
  "Keep": "Servare",
+ "Similar comics": "Libri picti similes",
  "{count} comics found.": {
   "other": "{count} libri picti inventi.",
   "one": "{count} liber pictus inventus."

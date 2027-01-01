@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "මෙම චිත්‍රකථාව ඔබගේ එකතුවෙන් මකා දමන්නද? ඔබ උඩුගත කළ පිටු සහ බෙදාගත් පිටපත් අපගේ සේවාදායකයෙන් මැකී යනු ඇත. මෙය නැවත වෙනස් කළ නොහැක.",
  "Delete": "මකන්න",
  "Keep": "තබාගන්න",
+ "Similar comics": "සමාන චිත්‍රකථා",
  "{count} comics found.": {
   "one": "චිත්‍රකථා {count}ක් හමු විය.",
   "other": "චිත්‍රකථා {count}ක් හමු විය."

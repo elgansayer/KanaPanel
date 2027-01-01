@@ -336,6 +336,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "هل تريد حذف هذه القصة المصورة من مكتبتك؟ ستُحذف الصفحات التي رفعتها من خادمنا، بالإضافة إلى أي نسخة تمت مشاركتها. لا يمكن التراجع عن هذا الإجراء.",
  "Delete": "حذف",
  "Keep": "احتفاظ",
+ "Similar comics": "قصص مصورة مشابهة",
  "{count} comics found.": {
   "zero": "لم يتم العثور على أي قصة مصورة ({count}).",
   "one": "تم العثور على قصة مصورة واحدة ({count}).",

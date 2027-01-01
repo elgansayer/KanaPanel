@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Kodi mufuna kufufuta buku la zithunzili m'mabuku anu? Masamba omwe munaika adzafufutidwa pa seva yathu, pamodzi ndi zonse zogawidwa. Izi sizingasinthidwe.",
  "Delete": "Fufutani",
  "Keep": "Sungani",
+ "Similar comics": "Mabuku azithunzi ofanana",
  "{count} comics found.": {
   "other": "Mabuku azithunzi {count} apezeka.",
   "one": "Buku lazithunzi {count} lapezeka."

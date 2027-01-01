@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Törlöd ezt a képregényt a könyvtáradból? A feltöltött oldalakat és a megosztott példányokat is töröljük a szerverünkről. Ezt a műveletet nem lehet visszavonni.",
  "Delete": "Törlés",
  "Keep": "Megtartás",
+ "Similar comics": "Hasonló képregények",
  "{count} comics found.": {
   "one": "{count} képregény található.",
   "other": "{count} képregény található."

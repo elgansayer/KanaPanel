@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Tape lenei tusi ata mai lau lisi? O itulau na e lafoina i luga o le a tapeina mai la matou 'au'aunaga faatasi ai ma kopi fefaasoaai. E le mafai ona toe faafoisia.",
  "Delete": "Tape",
  "Keep": "Taofi",
+ "Similar comics": "Tusi ata faapena",
  "{count} comics found.": {
   "other": "E {count} tusi ata ua maua.",
   "one": "E {count} tusi ata ua maua."

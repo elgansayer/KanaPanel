@@ -311,6 +311,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Hapus komik ieu ti perpustakaan anjeun? Kaca nu diunggah bakal dihapus ti sérvér, kaasup nu dibagikeun. Ieu moal bisa dibolaykeun.",
  "Delete": "Hapus",
  "Keep": "Ulah dihapus",
+ "Similar comics": "Komik nu sarupa",
  "{count} comics found.": {
   "other": "{count} komik kapanggih."
  },

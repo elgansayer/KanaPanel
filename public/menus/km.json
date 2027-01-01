@@ -311,6 +311,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "តើអ្នកចង់លុបរឿងកំប្លែងនេះពីបណ្ណាល័យរបស់អ្នកឬ? ទំព័រដែលអ្នកបានបង្ហោះរួមជាមួយច្បាប់ចម្លងដែលបានចែករំលែក នឹងត្រូវលុបចេញពីម៉ាស៊ីនមេរបស់យើង។ សកម្មភាពនេះមិនអាចត្រឡប់វិញបានទេ។",
  "Delete": "លុប",
  "Keep": "រក្សាទុក",
+ "Similar comics": "រឿងកំប្លែងស្រដៀងគ្នា",
  "{count} comics found.": {
   "other": "រកឃើញរឿងកំប្លែងចំនួន {count}។"
  },

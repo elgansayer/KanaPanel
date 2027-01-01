@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Изтриване на този комикс от библиотеката ви? Качените от вас страници ще бъдат изтрити от сървъра ни, заедно с всички споделени копия. Това действие е необратимо.",
  "Delete": "Изтрий",
  "Keep": "Запази",
+ "Similar comics": "Подобни комикси",
  "{count} comics found.": {
   "one": "Намерен е {count} комикс.",
   "other": "Намерени са {count} комикса."

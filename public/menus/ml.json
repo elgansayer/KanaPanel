@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "നിങ്ങളുടെ ലൈബ്രറിയിൽ നിന്ന് ഈ കോമിക് നീക്കം ചെയ്യണമോ? നിങ്ങൾ അപ്‌ലോഡ് ചെയ്ത പേജുകളും പങ്കിട്ട പകർപ്പുകളും ഞങ്ങളുടെ സെർവറിൽ നിന്ന് നീക്കം ചെയ്യപ്പെടും. ഇത് പഴയപടിയാക്കാൻ കഴിയില്ല.",
  "Delete": "നീക്കം ചെയ്യുക",
  "Keep": "സൂക്ഷിക്കുക",
+ "Similar comics": "സമാന കോമിക്സുകൾ",
  "{count} comics found.": {
   "one": "{count} കോമിക് കണ്ടെത്തി.",
   "other": "{count} കോമിക്സുകൾ കണ്ടെത്തി."

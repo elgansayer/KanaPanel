@@ -321,6 +321,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "למחוק את הקומיקס הזה מהספרייה שלך? עמודים שהעלית יימחקו מהשרת שלנו, יחד עם כל עותק משותף. לא ניתן לבטל פעולה זו.",
  "Delete": "מחיקה",
  "Keep": "שמירה",
+ "Similar comics": "קומיקסים דומים",
  "{count} comics found.": {
   "one": "נמצא קומיקס {count}.",
   "two": "נמצאו {count} קומיקסים.",

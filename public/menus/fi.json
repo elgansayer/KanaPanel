@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Poistetaanko tämä sarjakuva kirjastostasi? Lataamasi sivut ja jaetut kopiot poistetaan palvelimeltamme. Tätä ei voi kumota.",
  "Delete": "Poista",
  "Keep": "Säilytä",
+ "Similar comics": "Samankaltaiset sarjakuvat",
  "{count} comics found.": {
   "one": "{count} sarjakuva löytyi.",
   "other": "{count} sarjakuvaa löytyi."

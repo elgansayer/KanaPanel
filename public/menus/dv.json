@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "މި ކޮމިކް ތިބާގެ ލައިބްރަރީން ޑިލީޓްކުރަންވީތަ؟ އަޕްލޯޑްކުރި ސަފްޙާތަކާއި ޝެއަރކޮށްފައިވާ ކޮޕީތައް ސާވަރުން އުނިކުރެވޭނެ. މިއީ އަލުން އަނބުރާ ލިބޭނެ އެއްޗެއް ނޫން.",
  "Delete": "ޑިލީޓްކުރޭ",
  "Keep": "ބަހައްޓާ",
+ "Similar comics": "ގުޅޭ ކޮމިކްތައް",
  "{count} comics found.": {
   "other": "{count} ކޮމިކް ފެނިއްޖެ.",
   "one": "{count} ކޮމިކް ފެނިއްޖެ."

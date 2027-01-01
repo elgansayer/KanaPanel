@@ -311,6 +311,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "ライブラリからこのマンガを削除しますか？アップロードしたページは、共有されたコピーとともにサーバーから削除されます。この操作は取り消せません。",
  "Delete": "削除",
  "Keep": "キャンセル",
+ "Similar comics": "関連マンガ",
  "{count} comics found.": {
   "other": "{count}件のマンガが見つかりました。"
  },

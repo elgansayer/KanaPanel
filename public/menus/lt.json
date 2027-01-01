@@ -325,6 +325,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Ištrinti šį komiksą iš savo bibliotekos? Jūsų įkelti puslapiai bus ištrinti iš serverio kartu su bendrinamomis kopijomis. Šio veiksmo atšaukti negalima.",
  "Delete": "Ištrinti",
  "Keep": "Palikti",
+ "Similar comics": "Panašūs komiksai",
  "{count} comics found.": {
   "one": "Rastas {count} komiksas.",
   "few": "Rasti {count} komiksai.",

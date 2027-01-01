@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Ev xêzeroman ji pirtûkxaneya te were jêbirin? Rûpelên te bar kirine tevî hemû kopiyên parvekirî ji pêşkêşkara me tên jêbirin. Ev nayê vegerandin.",
  "Delete": "Jê bibe",
  "Keep": "Bihêle",
+ "Similar comics": "Xêzeromanên wekhev",
  "{count} comics found.": {
   "one": "{count} xêzeroman hat dîtin.",
   "other": "{count} xêzeroman hatin dîtin."

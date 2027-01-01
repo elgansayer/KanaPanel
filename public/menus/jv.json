@@ -311,6 +311,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Busak komik iki saka perpustakaanmu? Kaca sing diunggah bakal dibusak saka server, uga salinan sing dibagekake. Tumindak iki ora bisa dibatalake.",
  "Delete": "Busak",
  "Keep": "Simpen terus",
+ "Similar comics": "Komik sing padha",
  "{count} comics found.": {
   "other": "Ditemokake {count} komik."
  },

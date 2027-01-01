@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "წაიშალოს ეს კომიქსი თქვენი ბიბლიოთეკიდან? თქვენ მიერ ატვირთული გვერდები და გაზიარებული ასლები წაიშლება ჩვენი სერვერიდან. ამის გაუქმება შეუძლებელია.",
  "Delete": "წაშლა",
  "Keep": "დატოვება",
+ "Similar comics": "მსგავსი კომიქსები",
  "{count} comics found.": {
   "one": "ნაპოვნია {count} კომიქსი.",
   "other": "ნაპოვნია {count} კომიქსი."

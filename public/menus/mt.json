@@ -331,6 +331,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Trid tħassar dan il-komik mil-librerija tiegħek? Il-paġni li tlajt jitħassru mis-server tagħna, flimkien ma' kwalunkwe kopja kondiviża. Dan ma jistax jitbiddel.",
  "Delete": "Ħassar",
  "Keep": "Żomm",
+ "Similar comics": "Komiks simili",
  "{count} comics found.": {
   "one": "Instab komik {count}.",
   "two": "Instabu żewġ komiks ({count}).",

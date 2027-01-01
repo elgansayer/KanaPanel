@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "क्या इस कॉमिक को अपनी लाइब्रेरी से हटाना चाहते हैं? आपके द्वारा अपलोड किए गए पृष्ठ और सभी शेयर की गई प्रतियां सर्वर से हटा दी जाएंगी। इसे पहले जैसा नहीं किया जा सकेगा।",
  "Delete": "हटाएं",
  "Keep": "रखें",
+ "Similar comics": "मिलती-जुलती कॉमिक्स",
  "{count} comics found.": {
   "one": "{count} कॉमिक मिली।",
   "other": "{count} कॉमिक्स मिलीं।"

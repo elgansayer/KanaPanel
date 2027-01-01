@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Deze strip uit je bibliotheek verwijderen? Geüploade pagina's worden van onze server verwijderd, samen met eventuele gedeelde exemplaren. Dit kan niet ongedaan worden gemaakt.",
  "Delete": "Verwijderen",
  "Keep": "Behouden",
+ "Similar comics": "Vergelijkbare strips",
  "{count} comics found.": {
   "one": "{count} strip gevonden.",
   "other": "{count} strips gevonden."

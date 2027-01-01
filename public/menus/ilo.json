@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Ikkaten daytoy a komiks manipud iti bibliotekam? Maikkat dagiti panid nga in-upload-mo iti server-mi, agraman iti aniaman a naiwaras a kopia. Saanen a maisubli daytoy.",
  "Delete": "Ikkaten",
  "Keep": "Ibati",
+ "Similar comics": "Umad-asping a komiks",
  "{count} comics found.": {
   "other": "{count} a komiks ti nasarakan.",
   "one": "{count} a komiks ti nasarakan."

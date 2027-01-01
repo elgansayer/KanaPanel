@@ -311,6 +311,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Nin bato josi i ka batosoronan kɔnɔ wa? Ɲɛ minnu bilala i fɛ, olu bɛ josi an ka sɛbɛnwuguri la, ka fara tila-falenw bɛɛ kan. Nin tɛ se ka yɛlɛma tugu.",
  "Delete": "Josi",
  "Keep": "A to yen",
+ "Similar comics": "Bato ɲɔgɔnnaw",
  "{count} comics found.": {
   "other": "Bato {count} sɔrɔla."
  },

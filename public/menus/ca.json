@@ -318,6 +318,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Vols suprimir aquest còmic de la biblioteca? Les pàgines que hagis penjat s'eliminaran del nostre servidor, juntament amb qualsevol còpia compartida. Aquesta acció no es pot desfer.",
  "Delete": "Suprimeix",
  "Keep": "Conserva",
+ "Similar comics": "Còmics similars",
  "{count} comics found.": {
   "one": "S'ha trobat {count} còmic.",
   "many": "S'han trobat {count} còmics.",

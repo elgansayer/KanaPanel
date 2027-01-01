@@ -320,6 +320,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Excluir esta história da sua biblioteca? As páginas enviadas serão apagadas do servidor junto com as cópias compartilhadas. Esta ação não pode ser desfeita.",
  "Delete": "Excluir",
  "Keep": "Manter",
+ "Similar comics": "Histórias semelhantes",
  "{count} comics found.": {
   "one": "{count} história encontrada.",
   "many": "{count} histórias encontradas.",

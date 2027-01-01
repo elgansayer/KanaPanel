@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Dzima bhuku remifananidzo iri kubva muraisipoti mako? Mapeji awaisa anodzimwa pasevha yedu, pamwe chete nezvakagovaniswa zvese. Izvi hazvigoni kudzoserwa.",
  "Delete": "Dzima",
  "Keep": "Chengeta",
+ "Similar comics": "Mabhuku akafanana",
  "{count} comics found.": {
   "other": "Pawanikwa mabhuku emifananidzo {count}.",
   "one": "Pawanikwa bhuku remifananidzo {count}."

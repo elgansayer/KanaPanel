@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Eyða þessari myndasögu úr safninu þínu? Síðum sem þú hlóðst upp verður eytt af netþjóninum ásamt öllum deildum eintökum. Ekki er hægt að afturkalla þetta.",
  "Delete": "Eyða",
  "Keep": "Geyma",
+ "Similar comics": "Svipaðar myndasögur",
  "{count} comics found.": {
   "one": "{count} myndasaga fannst.",
   "other": "{count} myndasögur fundust."

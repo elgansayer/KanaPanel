@@ -311,6 +311,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Xóa truyện tranh này khỏi thư viện của bạn? Các trang bạn đã tải lên sẽ bị xóa khỏi máy chủ của chúng tôi cùng mọi bản sao được chia sẻ. Thao tác này không thể hoàn tác.",
  "Delete": "Xóa",
  "Keep": "Giữ lại",
+ "Similar comics": "Truyện tương tự",
  "{count} comics found.": {
   "other": "Tìm thấy {count} truyện tranh."
  },

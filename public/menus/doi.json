@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "एह् कामिक अपनी लाइब्रेरी चा मिटानी ऐ? तुहांदे अपलोड कीते गेदे सफे साढ़े सर्वर चा मिटाई दित्ते जाङन, ते कन्नै गै सांझी कीती गेदी कापी बी। एह् परतियाई नेईं होई सकदा।",
  "Delete": "मिटाओ",
  "Keep": "रक्खो",
+ "Similar comics": "इसदे कन्नै दियां कामिक्स",
  "{count} comics found.": {
   "one": "{count} कामिक लब्भी।",
   "other": "{count} कामिक्स लब्भियां।"

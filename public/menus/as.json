@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "আপোনাৰ লাইব্ৰেৰীৰ পৰা এই কমিকখন মচি পেলাবনে? আপুনি আপলোড কৰা পৃষ্ঠাসমূহ আৰু ভাগ-বতৰা কৰা প্ৰতিলিপিসমূহ আমাৰ চাৰ্ভাৰৰ পৰা মচি পেলোৱা হ'ব। ইয়াক পূৰ্বৰ অৱস্থালৈ ঘূৰাই আনিব নোৱাৰি।",
  "Delete": "মচক",
  "Keep": "ৰাখক",
+ "Similar comics": "সদৃশ কমিকছ",
  "{count} comics found.": {
   "one": "{count}খন কমিক পোৱা গ'ল।",
   "other": "{count}খন কমিক পোৱা গ'ল।"

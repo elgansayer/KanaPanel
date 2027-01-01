@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "உங்கள் நூலகத்திலிருந்து இந்தச் சித்திரக்கதையை நீக்கவா? நீங்கள் பதிவேற்றிய பக்கங்களும் பகிரப்பட்ட நகல்களும் எங்கள் சேவையகத்திலிருந்து நீக்கப்படும். இதை மாற்ற முடியாது.",
  "Delete": "நீக்கு",
  "Keep": "வைத்திரு",
+ "Similar comics": "இதே போன்ற சித்திரக்கதைகள்",
  "{count} comics found.": {
   "one": "{count} சித்திரக்கதை கண்டறியப்பட்டது.",
   "other": "{count} சித்திரக்கதைகள் கண்டறியப்பட்டன."

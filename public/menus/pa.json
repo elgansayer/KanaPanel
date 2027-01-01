@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "ਕੀ ਇਹ ਕਾਮਿਕ ਆਪਣੀ ਲਾਇਬ੍ਰੇਰੀ ਵਿੱਚੋਂ ਮਿਟਾਉਣੀ ਹੈ? ਤੁਹਾਡੇ ਦੁਆਰਾ ਅੱਪਲੋਡ ਕੀਤੇ ਸਫ਼ੇ ਸਾਡੇ ਸਰਵਰ ਤੋਂ ਮਿਟਾ ਦਿੱਤੇ ਜਾਣਗੇ, ਅਤੇ ਸਾਂਝੀਆਂ ਕੀਤੀਆਂ ਕਾਪੀਆਂ ਵੀ। ਇਸ ਕਾਰਵਾਈ ਨੂੰ ਵਾਪਸ ਨਹੀਂ ਲਿਆ ਜਾ ਸਕਦਾ।",
  "Delete": "ਮਿਟਾਓ",
  "Keep": "ਰੱਖੋ",
+ "Similar comics": "ਮਿਲਦੀਆਂ-ਜੁਲਦੀਆਂ ਕਾਮਿਕਸ",
  "{count} comics found.": {
   "one": "{count} ਕਾਮਿਕ ਮਿਲੀ।",
   "other": "{count} ਕਾਮਿਕਸ ਮਿਲੀਆਂ।"

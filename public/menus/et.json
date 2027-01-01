@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Kas kustutada see koomiks oma kogust? Sinu üleslaaditud leheküljed ja jagatud koopiad kustutatakse serverist. Seda ei saa tagasi võtta.",
  "Delete": "Kustuta",
  "Keep": "Jäta alles",
+ "Similar comics": "Sarnased koomiksid",
  "{count} comics found.": {
   "one": "Leiti {count} koomiks.",
   "other": "Leiti {count} koomiksit."

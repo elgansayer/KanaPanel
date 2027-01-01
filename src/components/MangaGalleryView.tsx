@@ -172,6 +172,17 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
     </button>
   );
 
+  const openComic = (comic: SeriesEntry) => {
+    if (comic.is_gallery) setGuideSlug(comic.series_slug);
+    else onSelectSeries(comic.series_slug);
+  };
+
+  const availableComics = () => {
+    const { mine, shared } = partitionProfileComics(seriesList, profileId);
+    const visible = new Set([...mine, ...shared]);
+    return seriesList.filter((comic) => comic.is_gallery || visible.has(comic));
+  };
+
   const grid = (list: SeriesEntry[]) => (
     <ul className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(150px,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))]">
       {list.map((s) => (
@@ -181,7 +192,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
           className="rounded-2xl border overflow-hidden flex flex-col"
           style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
         >
-          <button type="button" onClick={() => s.is_gallery ? setGuideSlug(s.series_slug) : onSelectSeries(s.series_slug)} className="flex-1 w-full flex flex-col text-start">
+          <button type="button" onClick={() => openComic(s)} className="flex-1 w-full flex flex-col text-start">
             {cover(s, 'w-full aspect-[4/5]')}
             <span className="block px-3 pt-3 text-base font-bold leading-snug line-clamp-3 break-words">
               {comicName(s.english_title)}
@@ -300,11 +311,12 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       {detailed && (
         <ComicDetails
           series={detailed}
-          seriesList={seriesList}
+          seriesList={availableComics()}
           profileId={profileId}
           onEditSeries={onEditSeries}
           findingChapters={scrapeJobs[detailed.series_slug]?.status === 'running'}
           onClose={() => setDetailsSlug(null)}
+          onSelectSeries={openComic}
           onContinue={progressBySeries[detailed.series_slug]?.lastChapterId ? () => onSelectSeries(detailed.series_slug) : undefined}
           onFindChapters={hasPublisherPage(detailed) ? () => void onAutoScrapeSeries(detailed) : undefined}
           onDelete={

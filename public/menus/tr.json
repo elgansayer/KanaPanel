@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Bu çizgi roman kitaplığınızdan silinsin mi? Yüklediğiniz sayfalar ve paylaşılan kopyalar sunucumuzdan silinir. Bu işlem geri alınamaz.",
  "Delete": "Sil",
  "Keep": "Vazgeç",
+ "Similar comics": "Benzer çizgi romanlar",
  "{count} comics found.": {
   "one": "{count} çizgi roman bulundu.",
   "other": "{count} çizgi roman bulundu."

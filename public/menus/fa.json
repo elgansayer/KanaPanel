@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "این کمیک از کتابخانه شما حذف شود؟ صفحاتی که بارگذاری کرده‌اید به همراه نسخه‌های هم‌رسانی‌شده از سرور ما حذف می‌شوند. این کار قابل بازگشت نیست.",
  "Delete": "حذف",
  "Keep": "نگه‌داشتن",
+ "Similar comics": "کمیک‌های مشابه",
  "{count} comics found.": {
   "one": "{count} کمیک پیدا شد.",
   "other": "{count} کمیک پیدا شد."

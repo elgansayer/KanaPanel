@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "I-delete kini nga komiks gikan sa imong librarya? Ang mga panid nga imong gi-upload papason gikan sa among server, lakip ang bisan unsang gipaambit nga kopya. Dili na kini mabawi.",
  "Delete": "I-delete",
  "Keep": "Ibilin",
+ "Similar comics": "Makatandi nga mga komiks",
  "{count} comics found.": {
   "one": "{count} ka komiks ang nakit-an.",
   "other": "{count} ka mga komiks ang nakit-an."

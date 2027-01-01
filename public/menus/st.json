@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Hlakola khathunu ena bukaneng ya hao? Maqephe ao o a kentseng a tla hlakolwa ho seva ya rona, hammoho le dikopi tsohle tse arolelanweng. Sena se ke ke sa etsollwa.",
  "Delete": "Hlakola",
  "Keep": "Boloka",
+ "Similar comics": "Dikhathunu tse tshwanang",
  "{count} comics found.": {
   "one": "Ho fumanwe khathunu e {count}.",
   "other": "Ho fumanwe dikhathunu tse {count}."

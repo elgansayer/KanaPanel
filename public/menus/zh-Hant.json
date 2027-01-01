@@ -311,6 +311,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "要從您的書庫中刪除這部漫畫嗎？您上傳的頁面及所有分享的複本都將從伺服器刪除。此操作無法還原。",
  "Delete": "刪除",
  "Keep": "保留",
+ "Similar comics": "相似漫畫",
  "{count} comics found.": {
   "other": "找到 {count} 部漫畫。"
  },

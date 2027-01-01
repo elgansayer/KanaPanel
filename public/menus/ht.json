@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Efase komik sa a nan bibliyotèk ou a? Paj ou te telechaje yo ap efase nan sèvè nou an ansanm ak tout kopi pataje. Ou p ap ka refè sa ankò.",
  "Delete": "Efase",
  "Keep": "Kenbe l",
+ "Similar comics": "Komik ki sanble",
  "{count} comics found.": {
   "one": "Nou jwenn {count} komik.",
   "other": "Nou jwenn {count} komik."

@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Bu komiks kitabxananızdan silinsin? Yüklədiyiniz səhifələr və paylaşılan nüsxələr serverimizdən həmişəlik silinəcək. Bu əməliyyatı geri qaytarmaq olmur.",
  "Delete": "Sil",
  "Keep": "Saxla",
+ "Similar comics": "Oxşar komikslər",
  "{count} comics found.": {
   "one": "{count} komiks tapıldı.",
   "other": "{count} komiks tapıldı."

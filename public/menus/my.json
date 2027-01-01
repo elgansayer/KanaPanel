@@ -311,6 +311,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "ဤကာတွန်းကို သင့်ဒစ်ဂျစ်တယ်စင်မှ ဖျက်မလား။ သင်တင်ထားသော စာမျက်နှာများနှင့် မျှဝေထားသော မိတ္တူအားလုံးကို ဆာဗာမှ ဖျက်ပါမည်။ ဤလုပ်ဆောင်ချက်ကို ပြန်ပြင်၍မရပါ။",
  "Delete": "ဖျက်ရန်",
  "Keep": "သိမ်းထားရန်",
+ "Similar comics": "အလားတူ ကာတွန်းများ",
  "{count} comics found.": {
   "other": "ကာတွန်း {count} ခု တွေ့ရှိသည်။"
  },

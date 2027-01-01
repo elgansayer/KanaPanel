@@ -84,6 +84,18 @@ export function galleryTopics(slug: string, language: string) {
 
 export const comicTags = (comic: Pick<SeriesEntry, 'tags' | 'tag_suggestions'>) => cleanTags(comic.tags ?? comic.tag_suggestions);
 
+/** Rank available comics by the number of applied tags they share, keeping library order for ties. */
+export function similarComics(comic: SeriesEntry, available: readonly SeriesEntry[]): SeriesEntry[] {
+  const tags = new Set(cleanTags(comic.tags));
+  if (!tags.size) return [];
+
+  return available.flatMap((candidate) => {
+    if (candidate.series_slug === comic.series_slug) return [];
+    const shared = cleanTags(candidate.tags).filter((tag) => tags.has(tag)).length;
+    return shared ? [{ candidate, shared }] : [];
+  }).sort((a, b) => b.shared - a.shared).map(({ candidate }) => candidate);
+}
+
 export function collectionName(comic: SeriesEntry): string {
   const name = comic.collection?.trim() ?? '';
   return comic.is_gallery ? t(name) : name;

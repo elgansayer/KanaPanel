@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Pepa mfonini nwoma yi firi wo nwomakorabea? Nkrataafa a wode guu so no bɛfiri yɛn afidie so, ne biribiara a wode akyɛ. Worentumi nsan nnya bio.",
  "Delete": "Pepa",
  "Keep": "Kora so",
+ "Similar comics": "Mfonini nwoma a ɛte saa",
  "{count} comics found.": {
   "one": "Wɔanya mfonini nwoma {count}.",
   "other": "Wɔanya mfonini nwoma {count}."

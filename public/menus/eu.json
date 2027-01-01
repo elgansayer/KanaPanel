@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Komiki hau zure liburutegitik ezabatu? Zuk igotako orrialdeak gure zerbitzaritik ezabatuko dira, baita partekatutako kopiak ere. Ezingo da desegin.",
  "Delete": "Ezabatu",
  "Keep": "Gorde",
+ "Similar comics": "Antzeko komikiak",
  "{count} comics found.": {
   "one": "Komiki {count} aurkitu da.",
   "other": "{count} komiki aurkitu dira."

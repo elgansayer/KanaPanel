@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Hofafana ao amin'ny fitehirizam-bokinao ity boky sariitatra ity? Hofafana tanteraka ao amin'ny lohamilina ny pejy nampidirinao sy ireo dika nozaraina. Tsy azo averina intsony izany.",
  "Delete": "Fafao",
  "Keep": "Tazomy",
+ "Similar comics": "Boky sariitatra mitovitovy",
  "{count} comics found.": {
   "one": "Boky sariitatra {count} no hita.",
   "other": "Boky sariitatra {count} no hita."

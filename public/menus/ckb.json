@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "ئەم کۆمیکە لە کتێبخانەکەت بسڕدرێتەوە؟ ئەو لاپەڕانەی بارتکردوون لەگەڵ هەر کۆپییەکی هاوبەشکراودا لە ڕاژەکارەکەمان دەسڕدرێنەوە. ئەم کردارە ناگەڕێتەوە.",
  "Delete": "سڕینەوە",
  "Keep": "هێشتنەوە",
+ "Similar comics": "کۆمیکی هاوشێوە",
  "{count} comics found.": {
   "other": "{count} کۆمیک دۆزرانەوە.",
   "one": "{count} کۆمیک دۆزرایەوە."

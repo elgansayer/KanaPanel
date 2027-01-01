@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "دا کامیک له خپل کتابتون څخه ړنګوئ؟ هغه پاڼې چې پورته کړې مو وې زموږ له سروره ړنګېږي، او شریکې شوې کاپيګانې هم. دا بېرته نه ګرځي.",
  "Delete": "ړنګول",
  "Keep": "ساتل",
+ "Similar comics": "ورته کامیکونه",
  "{count} comics found.": {
   "one": "{count} کامیک وموندل شو.",
   "other": "{count} کامیکونه وموندل شول."

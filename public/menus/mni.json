@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "কমিক অসি নহাক্কী লাইব্রেরীদগী মুথৎকদ্রা? নহাক্না অপলোড তৌরকপা লমাইশিং লোয়ননা শেয়ার তৌরবা কোপিশিংসু ঐখোয়গী সর্ভরদগী মুথৎখিগনি। মসিবু অমুক হন্না ফংবা য়ারোই।",
  "Delete": "মুথৎলু",
  "Keep": "থম্বীয়ু",
+ "Similar comics": "মান্নবা কমিকশিং",
  "{count} comics found.": {
   "other": "কমিক {count} ফংলে।",
   "one": "কমিক {count} ফংলে।"

@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "אויסמעקן דעם קאָמיקס פֿון אײַער ביבליאָטעק? בלעטער וואָס איר האָט אַרויפֿגעלאָדן ווערן אויסגעמעקט פֿון אונדזער סערווער, צוזאַמען מיט יעדער געטיילטער קאָפּיע. מען קען דאָס נישט צוריקדרייען.",
  "Delete": "אויסמעקן",
  "Keep": "האַלטן",
+ "Similar comics": "ענלעכע קאָמיקסן",
  "{count} comics found.": {
   "one": "געפֿונען {count} קאָמיקס.",
   "other": "געפֿונען {count} קאָמיקסן."

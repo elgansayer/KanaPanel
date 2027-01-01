@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "¿Kay qillqasqata kikinpa kapusqaykimanta qulluychu? Churasqayki p'anqakunam chinkapunqa, chaynallataq wakinkunawan rakinakusqapas. Manam kutichiyta atikunqachu.",
  "Delete": "Qulluy",
  "Keep": "Waqaychay",
+ "Similar comics": "Rikch'akuq qillqasqakuna",
  "{count} comics found.": {
   "other": "{count} qillqasqakuna tariyku.",
   "one": "{count} qillqasqa tariyku."

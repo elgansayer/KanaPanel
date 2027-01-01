@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Бұл комикс кітапханаңыздан өшірілсін бе? Сіз жүктеген беттер серверден және ортақ көшірмелерден өшіріледі. Бұл әрекетті қайтару мүмкін емес.",
  "Delete": "Өшіру",
  "Keep": "Қалдыру",
+ "Similar comics": "Ұқсас комикстер",
  "{count} comics found.": {
   "one": "{count} комикс табылды.",
   "other": "{count} комикс табылды."

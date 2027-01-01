@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Bu komiks to‘plamingizdan o‘chirilsinmi? Siz yuklagan sahifalar va ulashilgan nusxalar serverimizdan o‘chiriladi. Bu amalni bekor qilib bo‘lmaydi.",
  "Delete": "O‘chirish",
  "Keep": "Qoldirish",
+ "Similar comics": "O‘xshash komikslar",
  "{count} comics found.": {
   "one": "{count} ta komiks topildi.",
   "other": "{count} ta komiks topildi."

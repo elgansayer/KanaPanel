@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Susa leli hlaya kulabhulali yakho? Amakhasi owalayishile azosuswa kuseva yethu, kanye nanoma iyiphi ikhophi eyabiwe. Lokhu akukwazi ukuhlehliswa.",
  "Delete": "Susa",
  "Keep": "Gcina",
+ "Similar comics": "Amahlaya afanayo",
  "{count} comics found.": {
   "one": "Kutholakele ihlaya elingu-{count}.",
   "other": "Kutholakele amahlaya angu-{count}."

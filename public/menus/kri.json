@@ -316,6 +316,7 @@
  "Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.": "Ires dis kɔmik kɔmɔt na yu laybrari? Pej dɛn we yu bin uplod go kɔmɔt na wi sava, wit ɛni kɔpi we yu bin share. Yu nɔ go ebul fɔ chenj am bak.",
  "Delete": "Ires",
  "Keep": "Kip",
+ "Similar comics": "Kɔmik dɛn we tan lɛk dis",
  "{count} comics found.": {
   "other": "Wi fɛn {count} kɔmik dɛn.",
   "one": "Wi fɛn {count} kɔmik."
