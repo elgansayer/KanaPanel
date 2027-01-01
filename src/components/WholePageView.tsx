@@ -17,7 +17,14 @@ import { isReadersLanguage } from '../utils/languages';
 import { fitPanel, type Size } from '../utils/panelFit';
 import { makeIslandItemId } from '../utils/readerState';
 import type { SyncTokenInput } from '../utils/speechSync';
-import { groupPanelsIntoPages, pageIndexOfPanel, pagePanelsAt, wholePageAt, type WholePageHotspot } from '../utils/wholePage';
+import {
+  groupPanelsIntoPages,
+  pageIndexOfPanel,
+  pagePanelsAt,
+  wholePageAt,
+  wholePageOwnerPanel,
+  type WholePageHotspot,
+} from '../utils/wholePage';
 import { ComicLine } from './ComicLine';
 import { pictureText, t } from '../i18n/messages';
 
@@ -164,17 +171,23 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
   // The reader moved on in another layout, or a bookmark opened a panel: follow to that panel's page.
   // Only a new panel is followed, so a picture that changes (a translation arrives) keeps the page.
   const followedRef = useRef<string | undefined>(initialPanelId);
+  const reportedRef = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (initialPanelId === followedRef.current) return;
     followedRef.current = initialPanelId;
     if (!initialPanelId) return;
     const next = pageIndexOfPanel(panels, initialPanelId, direction);
     setPageIndex((current) => (current === next ? current : next));
+    // A target from outside (a bookmark or the scrolling pages) replaces the open bubble, even
+    // when it is on the same page. Our own report comes back as the same panel and keeps it.
+    if (reportedRef.current !== initialPanelId) setSelected(null);
   }, [panels, initialPanelId, direction]);
 
+  // A wordless page has no hotspots, so the page's own first panel is its place to report.
+  const selectedPanelId = selectedSpot?.panelId;
   const owner = useMemo(
-    () => (selectedSpot ? pagePanels.find((entry) => entry.panel.panel_id === selectedSpot.panelId)?.panel : undefined),
-    [pagePanels, selectedSpot]
+    () => wholePageOwnerPanel(whole, selectedPanelId),
+    [whole, selectedPanelId]
   );
   const ownerNumber = owner ? panels.findIndex((panel) => panel.panel_id === owner.panel_id) + 1 : 0;
   const lineIndex = selectedSpot?.dialogueIndex ?? 0;
@@ -189,7 +202,10 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
   const ownerId = owner?.panel_id;
   useEffect(() => {
     const panel = ownerRef.current;
-    if (panel && ownerNumber > 0) shownRef.current(panel, ownerNumber);
+    if (panel && ownerNumber > 0) {
+      reportedRef.current = panel.panel_id;
+      shownRef.current(panel, ownerNumber);
+    }
     // Only the panel itself starts a report, not a new picture of the same panel.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ownerId, ownerNumber]);
@@ -393,7 +409,10 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
           type="button"
           data-testid="whole-page-prev-btn"
           disabled={pageIndex <= 0}
-          onClick={() => setPageIndex((current) => Math.max(0, current - 1))}
+          onClick={() => {
+            setSelected(null);
+            setPageIndex((current) => Math.max(0, current - 1));
+          }}
           aria-label={t('Previous page')}
           className="min-h-[56px] px-5 py-3 rounded-xl border font-bold text-base inline-flex items-center gap-2 disabled:opacity-35"
           style={plainStyle}
@@ -408,7 +427,10 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
           type="button"
           data-testid="whole-page-next-btn"
           disabled={pageIndex >= pages.length - 1}
-          onClick={() => setPageIndex((current) => Math.min(pages.length - 1, current + 1))}
+          onClick={() => {
+            setSelected(null);
+            setPageIndex((current) => Math.min(pages.length - 1, current + 1));
+          }}
           aria-label={t('Next page')}
           className="min-h-[56px] px-5 py-3 rounded-xl border font-bold text-base inline-flex items-center gap-2 disabled:opacity-35"
           style={plainStyle}

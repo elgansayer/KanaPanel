@@ -266,6 +266,7 @@ import { PanelStream, PanelSpreadRow } from './components/PanelStream';
 import { PanelStreamItem } from './components/PanelStreamItem';
 import { pageSpreads } from './utils/pageSpreads';
 import { pageIndexOfPanel, wholePageAt } from './utils/wholePage';
+import { chapterPanelNumber, streamPanelIdAtReadingLine } from './utils/streamPanelView';
 import { ChapterTranscript } from './components/ChapterTranscript';
 import type { AccountLegalTab } from './components/AccountLegalModal';
 import type { UploadedPipelineResult } from './components/UploadPipelineModal';
@@ -307,6 +308,15 @@ const PanelFocusLab = lazy(() =>
 const WholePageView = lazy(() =>
   import('./components/WholePageView').then((m) => ({ default: m.WholePageView }))
 );
+
+/** The panel ID of the scrolling article at the reading line, read from the article itself. */
+function shownStreamPanelId(): string | undefined {
+  const articles = Array.from(document.querySelectorAll<HTMLElement>('article[data-panel-id]'));
+  return streamPanelIdAtReadingLine(
+    articles.map((el) => ({ panelId: el.getAttribute('data-panel-id'), bottom: el.getBoundingClientRect().bottom })),
+    window.innerHeight / 3
+  );
+}
 
 const inFlightChapterFetches = new Map<string, Promise<ChapterData>>();
 // Only send the account token to KanaPanel, never to an address supplied by a comic.
@@ -2607,10 +2617,8 @@ export default function App() {
       timer = window.setTimeout(() => {
         timer = null;
         const currentRead = progressBySeries[slug]?.readChapters ?? [];
-        const shown = Array.from(document.querySelectorAll<HTMLElement>('article[data-panel-id]')).findIndex(
-          (el) => el.getBoundingClientRect().bottom > window.innerHeight / 3
-        );
-        const current = chapterData.panels[shown];
+        const visibleId = shownStreamPanelId();
+        const current = visibleId ? chapterData.panels.find((panel) => panel.panel_id === visibleId) : undefined;
         if (current) {
           setShownPanel((cur) =>
             cur?.chapterId === chapterData.chapter_id && cur.panelId === current.panel_id
@@ -2626,7 +2634,7 @@ export default function App() {
             scrollY: Math.round(window.scrollY),
             readChapters: currentRead,
             panelId: current?.panel_id,
-            panelNumber: shown + 1,
+            panelNumber: chapterPanelNumber(chapterData.panels, current?.panel_id),
           },
           false
         );
@@ -3038,10 +3046,8 @@ export default function App() {
   /** The panel whose place the scrolling view shows now. */
   const streamPanelIdInView = useCallback((): string | undefined => {
     if (!chapterData) return undefined;
-    const shown = Array.from(document.querySelectorAll<HTMLElement>('article[data-panel-id]')).findIndex(
-      (el) => el.getBoundingClientRect().bottom > window.innerHeight / 3
-    );
-    return chapterData.panels[shown]?.panel_id;
+    const panelId = shownStreamPanelId();
+    return panelId && chapterData.panels.some((panel) => panel.panel_id === panelId) ? panelId : undefined;
   }, [chapterData]);
 
   /** Where the whole page layout opens: the page of the panel being read, when that page has an uncut image. */

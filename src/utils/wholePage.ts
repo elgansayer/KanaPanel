@@ -102,6 +102,16 @@ export function pagePanelsAt(panels: PanelData[], index: number, direction: 'rtl
 }
 
 /**
+ * The panel whose place a whole page view reports: the panel of the chosen bubble, else the page's
+ * first panel in reading order. A wordless page still has a place to report when layouts switch.
+ */
+export function wholePageOwnerPanel(whole: WholePage | null, selectedPanelId?: string): PanelData | undefined {
+  if (!whole) return undefined;
+  const chosen = selectedPanelId ? whole.panels.find((entry) => entry.panel.panel_id === selectedPanelId) : undefined;
+  return (chosen ?? whole.panels[0])?.panel;
+}
+
+/**
  * Builds a whole page view for one page's panels: the page image, the panels in reading order and
  * one page-relative hotspot per dialogue. Returns null when the page has no page image.
  */
