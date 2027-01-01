@@ -1463,6 +1463,32 @@ try {
     { name: 'page_001.webp', mimeType: 'image/webp', buffer: page },
     { name: 'page_002.webp', mimeType: 'image/webp', buffer: page },
   ];
+  const serveAppWithDeviceFiles = async (context) => {
+    const address = await serveApp(context);
+    // Initialize device storage but keep Capacitor's browser implementation of the Filesystem plugin.
+    await context.addInitScript(() => {
+      window.CapacitorCustomPlatform = { name: 'browser-device-test' };
+    });
+    await context.route('https://localhost/DATA/comics/**', async (route) => {
+      const path = decodeURIComponent(new URL(route.request().url()).pathname);
+      // Serve the bytes written by the real importer, just as the native web view serves its files.
+      const content = await route.request().frame().evaluate((key) => new Promise((resolve, reject) => {
+        const open = indexedDB.open('Disc');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const request = db.transaction('FileStorage').objectStore('FileStorage').get(key);
+          request.onerror = () => { db.close(); reject(request.error); };
+          request.onsuccess = () => { db.close(); resolve(request.result?.content); };
+        };
+      }), path);
+      if (typeof content !== 'string') return route.fulfill({ status: 404, body: '' });
+      if (path.endsWith('.json')) return route.fulfill({ contentType: 'application/json', body: content });
+      const contentType = path.endsWith('.webp') ? 'image/webp' : 'image/jpeg';
+      return route.fulfill({ contentType, body: Buffer.from(content, 'base64') });
+    });
+    return address;
+  };
   const importPlainTestComic = async (tab, landing) => {
     await tab.getByRole('button', { name: /^Sign in with Google/ }).first().click();
     await tab.getByTestId('account-btn').waitFor();
@@ -1483,9 +1509,12 @@ try {
     await lab(tab).waitFor();
     await counter(tab, landing);
     if (await tab.getByTestId('panel-lab-hint').count()) await pressStart(tab);
+    const localPanel = tab.locator('img[src^="/DATA/comics/"][src*="/cut_"]').first();
+    await localPanel.waitFor({ state: 'attached' });
+    await tab.waitForFunction((image) => image.naturalWidth > 0, await localPanel.elementHandle());
   };
 
-  const plainA = await openDevice({ width: 390, height: 844 }, { hasTouch: true, isMobile: true }, serveApp);
+  const plainA = await openDevice({ width: 390, height: 844 }, { hasTouch: true, isMobile: true }, serveAppWithDeviceFiles);
   await importPlainTestComic(plainA, '1 / 8');
   await plainA.getByTestId('panel-lab-next-btn').click();
   await counter(plainA, '2 / 8');
@@ -1495,7 +1524,7 @@ try {
   assert.equal(firstPlace.panelNumber, 2, `the plain chapter saved panel ${firstPlace.panelNumber}`);
   assert.match(firstPlace.panelId, /^chapter_0001_/, `the plain chapter saved panel ${firstPlace.panelId}`);
 
-  const plainB = await openDevice({ width: 390, height: 844 }, { hasTouch: true, isMobile: true }, serveApp);
+  const plainB = await openDevice({ width: 390, height: 844 }, { hasTouch: true, isMobile: true }, serveAppWithDeviceFiles);
   await importPlainTestComic(plainB, '2 / 8');
   step('a second device that reimports the plain chapter opens at the panel the account saved');
 
