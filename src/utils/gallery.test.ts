@@ -6,7 +6,7 @@ import { isSoundDialogue } from './chapterShape';
 import { untranslatedLanguages } from './translateClient';
 import { lineWords, mainLanguage } from './comicLine';
 import { cleanTags, collectionKey, filterByTopics } from './comicTags';
-import { comicLanguages, findComics, GALLERY_COMICS, readersLanguageFirst, seriesLanguage } from './gallery';
+import { comicLanguages, findComics, GALLERY_COMICS, partitionProfileComics, readersLanguageFirst, seriesLanguage } from './gallery';
 import { JAPANESE, usesLatinLetters } from './languages';
 
 const file = (url: string) => new URL(`../../public${url}`, import.meta.url);
@@ -55,6 +55,21 @@ test('comics are found by language and words together', () => {
   assert.deepEqual(findComics(all, ['th', 'ja'], 'cat'), [thai]);
   assert.deepEqual(findComics(all, ['th', 'ja'], ' แมว '), [old, thai]);
   assert.deepEqual(readersLanguageFirst(all, 'th'), [thai, old, pictures]);
+});
+
+test('a reader sees their shared upload in their profile, with no duplicate after account sync', () => {
+  const privateCopy = { series_slug: 'my-comic' } as SeriesEntry;
+  const sharedCopy = { series_slug: 'user-my-comic', account_slug: 'my-comic', is_community: true, created_by_uid: 'me' } as SeriesEntry;
+  const otherCopy = { series_slug: 'other-comic', account_slug: 'other-comic', is_community: true, created_by_uid: 'someone-else' } as SeriesEntry;
+
+  assert.deepEqual(partitionProfileComics([privateCopy, sharedCopy, otherCopy], 'me'), {
+    mine: [privateCopy],
+    shared: [otherCopy],
+  });
+  assert.deepEqual(partitionProfileComics([sharedCopy, otherCopy], 'me'), {
+    mine: [sharedCopy],
+    shared: [otherCopy],
+  });
 });
 
 test('the beginner collection has the same lesson order in every language', () => {
