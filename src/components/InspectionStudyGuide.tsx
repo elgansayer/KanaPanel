@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { Flag } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { ArrowRight, Flag, Mic } from 'lucide-react';
 import { t } from '../i18n/messages';
 import { STORE_BUILD } from '../native/storeBuild';
-import { inLatinLetters, JAPANESE, readingDirection, UNKNOWN_LANGUAGE, usesLatinLetters } from '../utils/languages';
+import { JAPANESE, readingDirection, UNKNOWN_LANGUAGE } from '../utils/languages';
 import { MakerError } from '../utils/makerClient';
 import { useMakers } from '../utils/makers';
 import { MAX_STUDY_SENTENCE, MAX_STUDY_WORD, type StudyGuide, type StudyGuideRequest } from '../utils/studyGuide';
@@ -10,13 +10,13 @@ import { fetchStudyGuide, getCachedStudyGuide, SignInNeeded } from '../utils/tra
 import { hasPronunciationGuide } from '../utils/pronunciation';
 import type { InspectionTarget } from './InspectionModal';
 import { IpaTranscription, LinePronunciationGuides } from './ComicLine';
-import { PronunciationGuide } from './PronunciationGuide';
+import { PronunciationGuide, usePronunciationGuide } from './PronunciationGuide';
+import { PronunciationPracticeContent } from './PronunciationPractice';
 import { ReportTranslation } from './ReportTranslation';
 import { Button, IconButton } from '../ui/components';
 
 interface Props {
   target: InspectionTarget;
-  showRomanization: boolean;
   showPronunciationGuide: boolean;
   showIpa: boolean;
   showMeaning: boolean;
@@ -24,9 +24,14 @@ interface Props {
   stroke: number;
   uid: string | null;
   onSignIn?: () => void;
+  renderMain: (practice: { button?: ReactNode; panel?: ReactNode }) => ReactNode;
+  contextAction?: ReactNode;
+  contextSpeech?: ReactNode;
 }
 
-export function InspectionStudyGuide({ target, showRomanization, showPronunciationGuide, showIpa, showMeaning, size, stroke, uid, onSignIn }: Props) {
+export function InspectionStudyGuide({
+  target, showPronunciationGuide, showIpa, showMeaning, size, stroke, uid, onSignIn, renderMain, contextAction, contextSpeech,
+}: Props) {
   const makers = useMakers();
   const word = target.kind === 'word';
   const request: StudyGuideRequest = {
@@ -43,6 +48,8 @@ export function InspectionStudyGuide({ target, showRomanization, showPronunciati
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [reportNote, setReportNote] = useState('');
+  const [practising, setPractising] = useState(false);
+  const practiceId = useId();
   const requestButton = useRef<HTMLButtonElement>(null);
   const results = useRef<HTMLDivElement>(null);
   const focusResults = useRef(false);
@@ -50,9 +57,41 @@ export function InspectionStudyGuide({ target, showRomanization, showPronunciati
     if (requested && focusResults.current) results.current?.focus();
   }, [requested]);
   const pronunciation = target.pronunciation || requested?.pronunciation;
-  const dictionaryForm = target.dictionaryForm || requested?.dictionaryForm;
-  const partOfSpeech = target.partOfSpeech || requested?.partOfSpeech;
-  const tagLanguage = target.partOfSpeech ? target.lang : target.translationLang;
+  const pronunciationProps = {
+    lang: target.lang, text: target.studyText,
+    reading: target.lang === JAPANESE ? target.kana : undefined, romanization: target.romaji,
+    ipa: pronunciation, scope: target.kind, size, stroke,
+  };
+  const showGuide = showPronunciationGuide && hasPronunciationGuide(target.lang);
+  const canPractise = showGuide && /\p{L}/u.test(target.studyText);
+  const guide = usePronunciationGuide(pronunciationProps, canPractise);
+  const practice = canPractise ? {
+    button: (
+      <Button
+        type="button"
+        aria-label={t('Practise pronunciation')}
+        aria-expanded={practising}
+        aria-controls={practiceId}
+        onClick={() => setPractising(!practising)}
+        className="inspection-control"
+      >
+        <Mic aria-hidden="true" />
+        <span className="inspection-practice-label">{t('Practise pronunciation')}</span>
+      </Button>
+    ),
+    panel: (
+      <section id={practiceId} hidden={!practising} aria-label={t('Practise pronunciation')} className="inspection-card">
+        {practising && (
+          <PronunciationPracticeContent
+            lang={target.lang}
+            text={guide?.patterns[0]?.spokenExample ?? target.studyText}
+            word={target.studyText}
+            guide={guide}
+          />
+        )}
+      </section>
+    ),
+  } : {};
   const missingIpa = showIpa && !pronunciation;
   const excerpt = word && (target.contextSentenceJp || target.contextSentenceKana);
   const exampleIsExcerpt = requested?.example?.trim() === excerpt;
@@ -90,39 +129,45 @@ export function InspectionStudyGuide({ target, showRomanization, showPronunciati
   }
 
   return (
-    <div className="space-y-1.5">
-      {showRomanization && target.romaji && !usesLatinLetters(target.lang) && (
-        <p lang={inLatinLetters(target.lang)} dir="ltr" data-testid="inspect-romaji" className="reader-dialogue font-semibold tracking-wide leading-snug" style={textStyle}>
-          {target.romaji}
-        </p>
+    <>
+      {renderMain(practice)}
+      {excerpt && (
+        <section className="inspection-card space-y-1" style={{ fontSize: size }}>
+          <h3 className="inspection-section-title">{t('In this sentence')}</h3>
+          <div className="flex flex-wrap items-center gap-x-2">
+            <p data-testid="inspect-comic-sentence" className="reader-dialogue" lang={target.lang} dir={readingDirection(target.lang, excerpt)}>{excerpt}</p>
+            {contextSpeech}
+          </div>
+          {showMeaning && target.contextSentenceTranslation && (
+            <p className="reader-dialogue text-(--reader-text-muted)" lang={target.translationLang} dir={readingDirection(target.translationLang, target.contextSentenceTranslation)}>{target.contextSentenceTranslation}</p>
+          )}
+        </section>
       )}
-      <div ref={results} tabIndex={-1} className="space-y-2 wrap-break-word" aria-live="polite">
-        {showPronunciationGuide && hasPronunciationGuide(target.lang) && (
-          <>
-            {!word && target.dialogue && <LinePronunciationGuides line={target.dialogue} size={size} stroke={stroke} />}
-            <PronunciationGuide lang={target.lang} text={target.studyText}
-              reading={target.lang === JAPANESE ? target.kana : undefined} romanization={target.romaji}
-              ipa={pronunciation} scope={target.kind} size={size} stroke={stroke} />
-          </>
+      <div className="space-y-2 empty:hidden">
+        {contextAction}
+        {canRequest && (
+          <Button
+            ref={requestButton}
+            type="button"
+            className="inspection-control w-full"
+            data-testid="inspect-study-guide"
+            aria-disabled={loading}
+            onClick={loading ? undefined : needsSignIn && onSignIn ? onSignIn : () => void load()}
+          >
+            {loading ? t('Loading...') : needsSignIn && onSignIn ? t('Sign in with Google') : word ? t('Word details') : t('Show IPA transcription')}
+            <ArrowRight className="rtl:rotate-180" aria-hidden="true" />
+          </Button>
         )}
-        {showIpa && pronunciation && (
-          <IpaTranscription lang={target.lang} ipa={pronunciation} size={size} testId="inspect-pronunciation" />
-        )}
-        {word && (dictionaryForm || partOfSpeech) && (
-          <dl className="space-y-1" style={textStyle}>
-            {dictionaryForm && (
-              <div className="flex flex-wrap items-baseline gap-x-2">
-                <dt>{t('Dictionary form')}</dt>
-                <dd data-testid="inspect-dictionary-form" className="font-semibold" lang={target.lang} dir={readingDirection(target.lang, dictionaryForm)}>{dictionaryForm}</dd>
-              </div>
-            )}
-            {partOfSpeech && (
-              <div className="flex flex-wrap items-baseline gap-x-2">
-                <dt>{t('Part of speech')}</dt>
-                <dd data-testid="inspect-part-of-speech" className="font-semibold" lang={tagLanguage} dir={readingDirection(tagLanguage, partOfSpeech)}>{partOfSpeech}</dd>
-              </div>
-            )}
-          </dl>
+      </div>
+      <div ref={results} tabIndex={-1} className="space-y-2 wrap-anywhere empty:hidden" aria-live="polite">
+        {word && (
+          <InspectionWordForms
+            lang={target.lang}
+            tagLanguage={target.translationLang}
+            dictionaryForm={target.dictionaryForm ? undefined : requested?.dictionaryForm}
+            partOfSpeech={target.partOfSpeech ? undefined : requested?.partOfSpeech}
+            size={size}
+          />
         )}
         {meaning && (
           <div style={textStyle}>
@@ -136,15 +181,6 @@ export function InspectionStudyGuide({ target, showRomanization, showPronunciati
             <p data-testid="inspect-grammar" lang={target.translationLang} dir={readingDirection(target.translationLang, requested.grammar)}>{requested.grammar}</p>
           </div>
         )}
-        {excerpt && (
-          <div style={textStyle}>
-            <h3 className="font-semibold">{t('In this sentence')}</h3>
-            <p data-testid="inspect-comic-sentence" lang={target.lang} dir={readingDirection(target.lang, excerpt)}>{excerpt}</p>
-            {showMeaning && target.contextSentenceTranslation && (
-              <p lang={target.translationLang} dir={readingDirection(target.translationLang, target.contextSentenceTranslation)}>{target.contextSentenceTranslation}</p>
-            )}
-          </div>
-        )}
         {requested?.example && !exampleIsExcerpt && (
           <div style={textStyle}>
             <h3 className="font-semibold">{t('Usage example')}</h3>
@@ -154,23 +190,15 @@ export function InspectionStudyGuide({ target, showRomanization, showPronunciati
             )}
           </div>
         )}
+        {showIpa && pronunciation && (
+          <IpaTranscription lang={target.lang} ipa={pronunciation} size={size} testId="inspect-pronunciation" />
+        )}
+        {showGuide && !word && target.dialogue && <LinePronunciationGuides line={target.dialogue} size={size} stroke={stroke} />}
+        {showGuide && <PronunciationGuide {...pronunciationProps} hidePractice />}
         {requested && !Object.keys(requested).length && <p style={textStyle}>{t('No additional details were found.')}</p>}
         {error && <p style={textStyle}>{error}</p>}
         {reportNote && <p style={textStyle}>{reportNote}</p>}
       </div>
-      {canRequest && (
-        <Button variant="unstyled"
-          ref={requestButton}
-          type="button"
-          className="min-h-[52px] px-4 rounded-xl border text-base font-bold"
-          style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
-          data-testid="inspect-study-guide"
-          aria-disabled={loading}
-          onClick={loading ? undefined : needsSignIn && onSignIn ? onSignIn : () => void load()}
-        >
-          {loading ? t('Loading...') : needsSignIn && onSignIn ? t('Sign in with Google') : word ? t('Word details') : t('Show IPA transcription')}
-        </Button>
-      )}
       {STORE_BUILD && reportableText && (
         <div className="space-y-2">
           <IconButton variant="unstyled"
@@ -197,6 +225,32 @@ export function InspectionStudyGuide({ target, showRomanization, showPronunciati
           )}
         </div>
       )}
-    </div>
+    </>
+  );
+}
+
+export function InspectionWordForms({ lang, tagLanguage, dictionaryForm, partOfSpeech, size }: {
+  lang: string;
+  tagLanguage: string;
+  dictionaryForm?: string;
+  partOfSpeech?: string;
+  size: number;
+}) {
+  if (!dictionaryForm && !partOfSpeech) return null;
+  return (
+    <dl className="flex flex-wrap gap-2" style={{ fontSize: size }}>
+      {partOfSpeech && (
+        <div className="inspection-word-form">
+          <dt className="sr-only">{t('Part of speech')}</dt>
+          <dd data-testid="inspect-part-of-speech" lang={tagLanguage} dir={readingDirection(tagLanguage, partOfSpeech)}>{partOfSpeech}</dd>
+        </div>
+      )}
+      {dictionaryForm && (
+        <div className="inspection-word-form">
+          <dt className="text-(--reader-text-muted)">{t('Dictionary form')}</dt>
+          <dd data-testid="inspect-dictionary-form" lang={lang} dir={readingDirection(lang, dictionaryForm)}>{dictionaryForm}</dd>
+        </div>
+      )}
+    </dl>
   );
 }

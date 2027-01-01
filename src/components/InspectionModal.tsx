@@ -1,6 +1,7 @@
 import { GoogleTranslationAttribution } from './GoogleTranslationAttribution';
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  BookOpenText,
   Bookmark,
   BookmarkCheck,
   Eye,
@@ -8,13 +9,16 @@ import {
   Loader2,
   LogIn,
   RefreshCw,
+  Settings,
+  Sparkles,
   Square,
+  TriangleAlert,
   Turtle,
   Volume2,
 } from 'lucide-react';
 import type { DialogueEntry, ReaderSettings } from '../types/reader';
 import { STORE_BUILD } from '../native/storeBuild';
-import { readingDirection } from '../utils/languages';
+import { inLatinLetters, readingDirection, usesLatinLetters } from '../utils/languages';
 import { menuLanguageName } from '../i18n/languageNames';
 import { usePinch } from '../utils/usePinch';
 import {
@@ -29,11 +33,12 @@ import { makerLabel, usesKanaPanelVoices } from './MakerChoice';
 import { ReportTranslation } from './ReportTranslation';
 import { Sheet } from './Sheet';
 import { DictionaryPackControl, DictionarySource } from './DictionaryDetails';
-import { canUseDictionary, type DictionaryAttribution } from '../utils/dictionary';
-import { InspectionStudyGuide } from './InspectionStudyGuide';
+import { canUseDictionary, DICTIONARY_GLOSS_SEPARATOR, type DictionaryAttribution } from '../utils/dictionary';
+import { InspectionStudyGuide, InspectionWordForms } from './InspectionStudyGuide';
 import { t } from '../i18n/messages';
 import type { StudyGuide } from '../utils/studyGuide';
 import { Button, IconButton } from '../ui/components';
+import './InspectionModal.css';
 
 export interface InspectionTarget extends StudyGuide {
   kind: 'word' | 'sentence';
@@ -84,6 +89,7 @@ interface InspectionModalProps {
   }) => void;
   onRetryTranslation?: (target: InspectionTarget) => void;
   onSignIn?: () => void;
+  onOpenOptions?: () => void;
   onChangeTranslationScale?: (nextScale: number) => void;
   onToggleSave: (target: InspectionTarget) => void;
   onClose: () => void;
@@ -101,6 +107,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
   onSpeakText,
   onRetryTranslation,
   onSignIn,
+  onOpenOptions,
   onChangeTranslationScale,
   onToggleSave,
   onClose,
@@ -157,10 +164,10 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
   if (!target) return null;
 
   const scale = clampTranslationScale(settings.translationScale);
-  const kanaSize = scalePx(target.kind === 'word' ? 28 : 22, scale, 18, 56);
+  const kanaSize = scalePx(target.kind === 'word' ? 34 : 26, scale, 18, 64);
   const kanjiSize = scalePx(18, scale, 14, 38);
   const romajiSize = scalePx(16, scale, 13, 34);
-  const translationSize = scalePx(22, scale, 16, 48);
+  const translationSize = scalePx(target.dictionary ? 17 : 21, scale, 16, 48);
   const statusSize = scalePx(17, scale, 14, 34);
 
   const isWord = target.kind === 'word';
@@ -177,156 +184,82 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
 
   const meaning = showEnglish && !target.translating ? target.translation : '';
 
-  const iconButton = 'min-h-[52px] min-w-[52px] rounded-xl border flex items-center justify-center shrink-0';
-  const plain = {
-    borderColor: 'var(--reader-border)',
-    backgroundColor: 'var(--reader-surface)',
-    color: 'var(--reader-text)',
-  };
-  const accent = {
-    borderColor: 'var(--reader-accent)',
-    backgroundColor: 'var(--reader-accent)',
-    color: 'var(--reader-accent-fg)',
-  };
+  const label = isWord ? t('Word translation') : t('Sentence translation');
+  const excerpt = isWord ? (target.contextSentenceJp || target.contextSentenceKana) : undefined;
+  const dictionaryAvailable = isWord && canUseDictionary(target.lang, target.translationLang);
+
+  function listen({ id, kana, originalJp, kind, slow = false, context = false }: {
+    id: string;
+    kana: string;
+    originalJp?: string;
+    kind: InspectionTarget['kind'];
+    slow?: boolean;
+    context?: boolean;
+  }) {
+    const playing = speakingId === id;
+    const loading = loadingSpeechId === id;
+    const Icon = loading ? Loader2 : playing ? Square : slow ? Turtle : Volume2;
+    const action = loading ? t('Loading the voice') : playing ? t('Stop') : t('Listen');
+    const name = playing || loading || context ? action : slow ? t('Listen slowly') : t('Listen ({voice})', { voice: voiceName });
+    const ButtonType = slow || context ? IconButton : Button;
+    return (
+      <ButtonType
+        key={id}
+        type="button"
+        variant={playing || loading ? 'primary' : 'default'}
+        className="inspection-control"
+        data-testid={context ? 'inspect-context-listen-btn' : slow ? 'inspect-listen-slow-btn' : 'inspect-listen-btn'}
+        aria-label={name}
+        onClick={() =>
+          onSpeakText({
+            id, kana, originalJp, lang: target?.lang, kind,
+            rateOverride: slow ? Math.min(settings.ttsRate, 1) * 0.75 : undefined,
+          })
+        }
+      >
+        <Icon className={loading ? 'animate-spin' : playing ? 'fill-current' : undefined} aria-hidden="true" />
+        {!slow && !context && <span className="inspection-listen-label">{action}</span>}
+      </ButtonType>
+    );
+  }
 
   return (
     <Sheet
-      label={target.kind === 'word' ? t('Word translation') : t('Sentence translation')}
+      label={label}
       closeLabel={t('Close')}
       testId="inspection-window"
       panelRef={sheetRef}
       onClose={onClose}
-      footer={
-        <div className="relative shrink-0 border-t px-4 py-2 space-y-2" style={{ borderColor: 'var(--reader-border)' }}>
-          <div role="status" className="absolute bottom-full inset-x-4 mb-2 flex justify-center pointer-events-none">
-            {savedNote && (
-              <p data-testid="inspect-saved-note" className="px-4 py-2.5 rounded-xl text-base font-bold shadow-lg" style={accent}>
-                {savedNote}
-              </p>
-            )}
-          </div>
-          {speechNotice && (
-            <div
-              role="status"
-              data-testid="inspect-speech-notice"
-              className="rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2.5"
-              style={{
-                borderColor: 'var(--reader-border)',
-                backgroundColor: 'var(--reader-bg)',
-              }}
-            >
-              <p className="text-xs sm:text-sm font-semibold leading-snug">
-                {t(speechNotice.message)}
-              </p>
-              {speechNotice.requiresAuth && onSignIn && (
-                <Button variant="unstyled"
-                  type="button"
-                  data-testid="inspect-speech-signin-btn"
-                  onClick={onSignIn}
-                  className="min-h-[40px] px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shrink-0"
-                  style={{
-                    backgroundColor: 'var(--reader-accent)',
-                    color: 'var(--reader-accent-fg)',
-                  }}
-                >
-                  <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{t('Sign in with Google')}</span>
-                </Button>
-              )}
+      wide
+      header={
+        <>
+          <div className="inspection-header">
+            <BookOpenText aria-hidden="true" className="size-5 shrink-0" />
+            <div className="min-w-0">
+              <h2 className="text-base font-bold leading-tight">{label}</h2>
+              <p className="text-sm leading-snug">{menuLanguageName(target.lang)}</p>
             </div>
-          )}
-          {reporting && canReport && (
-            <ReportTranslation
-              uid={uid}
-              report={{
-                kana: target.kana,
-                original: target.originalJp,
-                translation: target.translation,
-                maker: makers.translation,
-              }}
-              onSignIn={onSignIn}
-              onDone={(note) => {
-                setReporting(false);
-                setSavedNote(note);
-              }}
-            />
-          )}
-          <div data-testid="inspection-actions" className="flex flex-wrap items-center gap-2">
-            {[false, true].map((slow) => {
-              const id = slow ? `${speechId}:slow` : speechId;
-              const playing = speakingId === id;
-              const loading = loadingSpeechId === id;
-              const label = slow ? t('Listen slowly') : t('Listen ({voice})', { voice: voiceName });
-              const Icon = loading ? Loader2 : playing ? Square : slow ? Turtle : Volume2;
-              return (
-                <IconButton variant="unstyled"
-                  key={id}
-                  type="button"
-                  data-testid={slow ? 'inspect-listen-slow-btn' : 'inspect-listen-btn'}
-                  aria-label={loading ? t('Loading the voice') : playing ? t('Stop') : label}
-                  onClick={() =>
-                    onSpeakText({
-                      id,
-                      kana: target.kana,
-                      originalJp: target.studyText,
-                      lang: target.lang,
-                      kind: target.kind,
-                      rateOverride: slow ? Math.min(settings.ttsRate, 1) * 0.75 : undefined,
-                    })
-                  }
-                  className={iconButton}
-                  style={playing || loading ? accent : plain}
-                >
-                  <Icon className={`w-6 h-6 ${loading ? 'animate-spin' : playing ? 'fill-current' : ''}`} aria-hidden="true" />
-                </IconButton>
-              );
-            })}
-            {canTranslateAgain && (
-              <IconButton variant="unstyled"
-                type="button"
-                data-testid="inspect-translate-again"
-                aria-label={t('Translate again ({maker})', { maker: makerLabel('translation', makers) })}
-                onClick={() => {
-                  setEnglishAsked(true);
-                  onRetryTranslation(target);
-                }}
-                className={iconButton}
-                style={plain}
-              >
-                <RefreshCw className="w-6 h-6" aria-hidden="true" />
-              </IconButton>
-            )}
-            {canReport && (
-              <IconButton variant="unstyled"
-                type="button"
-                data-testid="inspect-report"
-                aria-label={t('Report this translation')}
-                aria-expanded={reporting}
-                onClick={() => setReporting(!reporting)}
-                className={iconButton}
-                style={plain}
-              >
-                <Flag className="w-6 h-6" aria-hidden="true" />
-              </IconButton>
-            )}
-            <Button variant="unstyled"
-              type="button"
-              data-testid="inspect-save-btn"
-              onClick={() => {
-                onToggleSave(target);
-                setSavedNote(isSaved ? t('Removed from island') : t('Saved to island'));
-              }}
-              className="ms-auto min-h-[52px] px-4 rounded-xl border text-base font-bold inline-flex items-center gap-2"
-              style={isSaved ? plain : accent}
-            >
-              {isSaved ? (
-                <BookmarkCheck className="w-6 h-6 shrink-0" aria-hidden="true" />
-              ) : (
-                <Bookmark className="w-6 h-6 shrink-0" aria-hidden="true" />
-              )}
-              {isSaved ? t('Saved') : t('Save')}
-            </Button>
           </div>
+          {onOpenOptions && (
+            <IconButton
+              type="button"
+              aria-label={t('Options')}
+              onClick={onOpenOptions}
+              className="inspection-control"
+              data-testid="inspect-options-btn"
+            >
+              <Settings aria-hidden="true" />
+            </IconButton>
+          )}
+        </>
+      }
+      footer={
+        <div role="status" className="relative shrink-0">
+          {savedNote && (
+            <p data-testid="inspect-saved-note" className="inspection-saved-note">
+              {savedNote}
+            </p>
+          )}
         </div>
       }
     >
@@ -337,162 +270,9 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
           </>
         )}
       </p>
-      <div className="space-y-1.5">
-        <p
-          lang={target.lang}
-          dir={readingDirection(target.lang, target.kana)}
-          data-testid="inspect-kana"
-          className="reader-dialogue font-bold leading-snug"
-          style={{
-            fontFamily: getFontCssFamily(settings.fontFamily, target.lang),
-            fontSize: `${kanaSize}px`,
-          }}
-        >
-          {target.kana}
-        </p>
-        {target.originalJp && target.originalJp !== target.kana && (
-          <p
-            lang={target.lang}
-            dir={readingDirection(target.lang, target.originalJp)}
-            data-testid="inspect-kanji"
-            className="reader-dialogue font-semibold leading-snug"
-            style={{
-              color: 'var(--reader-text-muted)',
-              fontFamily: getFontCssFamily(settings.fontFamily, target.lang),
-              fontSize: `${kanjiSize}px`,
-            }}
-          >
-            {target.originalJp}
-          </p>
-        )}
-      </div>
-      <div>
-        {target.translating ? (
-          <div
-            role="status"
-            data-testid="inspect-translation-loading"
-            className="flex items-center gap-2 py-1 font-semibold"
-            style={{
-              color: 'var(--reader-text-muted)',
-              fontSize: `${statusSize}px`,
-            }}
-          >
-            <Loader2 className="w-4 h-4 shrink-0 animate-spin" aria-hidden="true" />
-            <span>{t('Translating...')}</span>
-          </div>
-        ) : target.translation && !showEnglish ? (
-          <Button variant="unstyled"
-            type="button"
-            data-testid="inspect-show-english"
-            onClick={() => setEnglishAsked(true)}
-            className="min-h-[52px] px-4 rounded-xl border text-base font-bold inline-flex items-center gap-2"
-            style={plain}
-          >
-            <Eye className="w-6 h-6 shrink-0" aria-hidden="true" />
-            {menuLanguageName(target.translationLang)}
-          </Button>
-        ) : target.translation ? (
-          <>
-            <p
-              lang={target.translationLang}
-              dir={readingDirection(target.translationLang, target.translation)}
-              data-testid="inspect-translation"
-              className="reader-dialogue font-bold leading-snug"
-              style={{ fontSize: `${translationSize}px` }}
-            >
-              {target.translation}
-            </p>
-            {target.dictionary && (
-              <div className="space-y-2 pt-2">
-                <DictionarySource attribution={target.dictionary} />
-                {onRetryTranslation && (
-                  <Button variant="unstyled"
-                    type="button"
-                    className="min-h-[44px] rounded-xl border px-3 text-sm font-semibold text-start"
-                    style={plain}
-                    onClick={() => onRetryTranslation(target)}
-                  >
-                    {t('Explain in this panel')}
-                  </Button>
-                )}
-              </div>
-            )}
-            {target.googleTranslate && <GoogleTranslationAttribution />}
-          </>
-        ) : target.translationRequiresAuth ? (
-          <div
-            role="status"
-            data-testid="inspect-auth-required"
-            className="rounded-xl border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-            style={{
-              borderColor: 'var(--reader-border)',
-              backgroundColor: 'var(--reader-surface)',
-            }}
-          >
-            <p
-              className="font-semibold leading-snug"
-              style={{ fontSize: `${statusSize}px` }}
-            >
-              {(target.translationError && t(target.translationError)) || t('Sign in with Google to translate uncached words.')}
-            </p>
-            {onSignIn && (
-              <Button variant="unstyled"
-                type="button"
-                data-testid="inspect-signin-btn"
-                onClick={onSignIn}
-                className="min-h-[44px] px-4 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 shrink-0"
-                style={{
-                  backgroundColor: 'var(--reader-accent)',
-                  color: 'var(--reader-accent-fg)',
-                }}
-              >
-                <LogIn className="w-4 h-4" aria-hidden="true" />
-                <span>{t('Sign in with Google')}</span>
-              </Button>
-            )}
-          </div>
-        ) : target.translationError ? (
-          <div className="flex items-center justify-between gap-3 py-1">
-            <p
-              className="font-medium"
-              style={{
-                color: 'var(--reader-text-muted)',
-                fontSize: `${statusSize}px`,
-              }}
-            >
-              {t(target.translationError)}
-            </p>
-            {onRetryTranslation && (
-              <Button variant="unstyled"
-                type="button"
-                onClick={() => onRetryTranslation(target)}
-                className="min-h-[40px] px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 shrink-0"
-                style={{ borderColor: 'var(--reader-border)' }}
-              >
-                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{t('Retry')}</span>
-              </Button>
-            )}
-          </div>
-        ) : null}
-        {target.translation && !target.translating && target.translationError && (
-          <p role="status" className="pt-2 font-medium" style={{ fontSize: `${statusSize}px` }}>
-            {t(target.translationError)}
-          </p>
-        )}
-      </div>
-      {isWord && canUseDictionary(target.lang, target.translationLang) && (
-        <DictionaryPackControl
-          key={JSON.stringify([target.lang, target.translationLang])}
-          source={target.lang}
-          target={target.translationLang}
-          signedIn={Boolean(uid)}
-        />
-      )}
       <InspectionStudyGuide
         key={JSON.stringify([target.kind, target.lang, target.translationLang, target.studyText, target.contextSentenceJp, makers])}
         target={target}
-        showRomanization={showRomaji}
         showPronunciationGuide={showPronunciationGuide}
         showIpa={showIpa}
         showMeaning={showEnglish}
@@ -500,8 +280,269 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
         stroke={settings.pronunciationStroke}
         uid={uid}
         onSignIn={onSignIn}
+        contextSpeech={excerpt && listen({
+          id: `${speechId}:context`,
+          kana: target.contextSentenceKana || excerpt,
+          originalJp: target.contextSentenceJp,
+          kind: 'sentence',
+          context: true,
+        })}
+        contextAction={meaning && target.dictionary && onRetryTranslation && (
+          <Button
+            type="button"
+            className="inspection-control inspection-explain w-full"
+            onClick={() => onRetryTranslation(target)}
+          >
+            <Sparkles aria-hidden="true" />
+            {t('Explain in this panel')}
+          </Button>
+        )}
+        renderMain={({ button, panel }) => (
+          <>
+            <div className="inspection-source">
+              <div className="min-w-0 space-y-1">
+                <h3
+                  lang={target.lang}
+                  dir={readingDirection(target.lang, target.kana)}
+                  data-testid="inspect-kana"
+                  className="reader-dialogue font-bold leading-tight"
+                  style={{
+                    fontFamily: getFontCssFamily(settings.fontFamily, target.lang),
+                    fontSize: kanaSize,
+                  }}
+                >
+                  {target.kana}
+                </h3>
+                {target.originalJp && target.originalJp !== target.kana && (
+                  <p
+                    lang={target.lang}
+                    dir={readingDirection(target.lang, target.originalJp)}
+                    data-testid="inspect-kanji"
+                    className="reader-dialogue leading-snug text-(--reader-text-muted)"
+                    style={{
+                      fontFamily: getFontCssFamily(settings.fontFamily, target.lang),
+                      fontSize: kanjiSize,
+                    }}
+                  >
+                    {target.originalJp}
+                  </p>
+                )}
+                {showRomaji && target.romaji && !usesLatinLetters(target.lang) && (
+                  <p lang={inLatinLetters(target.lang)} dir="ltr" data-testid="inspect-romaji"
+                    className="reader-dialogue leading-snug text-(--reader-text-muted)" style={{ fontSize: romajiSize }}
+                  >
+                    {target.romaji}
+                  </p>
+                )}
+              </div>
+              {isWord && (
+                <InspectionWordForms
+                  lang={target.lang}
+                  tagLanguage={target.lang}
+                  dictionaryForm={target.dictionaryForm}
+                  partOfSpeech={target.partOfSpeech}
+                  size={romajiSize}
+                />
+              )}
+            </div>
+            <div data-testid="inspection-actions" className="inspection-actions">
+              {[false, true].map((slow) => listen({
+                id: slow ? `${speechId}:slow` : speechId,
+                kana: target.kana,
+                originalJp: target.studyText,
+                kind: target.kind,
+                slow,
+              }))}
+              {button}
+              {canTranslateAgain && (
+                <IconButton
+                  type="button"
+                  data-testid="inspect-translate-again"
+                  aria-label={t('Translate again ({maker})', { maker: makerLabel('translation', makers) })}
+                  onClick={() => {
+                    setEnglishAsked(true);
+                    onRetryTranslation(target);
+                  }}
+                  className="inspection-control"
+                >
+                  <RefreshCw aria-hidden="true" />
+                </IconButton>
+              )}
+              {canReport && (
+                <IconButton
+                  type="button"
+                  data-testid="inspect-report"
+                  aria-label={t('Report this translation')}
+                  aria-expanded={reporting}
+                  onClick={() => setReporting(!reporting)}
+                  className="inspection-control"
+                >
+                  <Flag aria-hidden="true" />
+                </IconButton>
+              )}
+              <Button
+                type="button"
+                variant={isSaved ? 'default' : 'primary'}
+                data-testid="inspect-save-btn"
+                onClick={() => {
+                  onToggleSave(target);
+                  setSavedNote(isSaved ? t('Removed from island') : t('Saved to island'));
+                }}
+                className="inspection-control ms-auto"
+              >
+                {isSaved ? <BookmarkCheck aria-hidden="true" /> : <Bookmark aria-hidden="true" />}
+                {isSaved ? t('Saved') : t('Save')}
+              </Button>
+            </div>
+            {panel}
+            {speechNotice && (
+              <div role="status" data-testid="inspect-speech-notice" className="inspection-card inspection-status">
+                <p>{t(speechNotice.message)}</p>
+                {speechNotice.requiresAuth && onSignIn && (
+                  <Button variant="primary" type="button" data-testid="inspect-speech-signin-btn" onClick={onSignIn}>
+                    <LogIn aria-hidden="true" />
+                    {t('Sign in with Google')}
+                  </Button>
+                )}
+              </div>
+            )}
+            {reporting && canReport && (
+              <ReportTranslation
+                uid={uid}
+                report={{
+                  kana: target.kana,
+                  original: target.originalJp,
+                  translation: target.translation,
+                  maker: makers.translation,
+                }}
+                onSignIn={onSignIn}
+                onDone={(note) => {
+                  setReporting(false);
+                  setSavedNote(note);
+                }}
+              />
+            )}
+            <InspectionMeaning
+              target={target}
+              showMeaning={showEnglish}
+              size={translationSize}
+              statusSize={statusSize}
+              onShowMeaning={() => setEnglishAsked(true)}
+              onSignIn={onSignIn}
+              onRetry={onRetryTranslation && (() => onRetryTranslation(target))}
+            />
+          </>
+        )}
       />
-      {wordBoundaryEditor}
+      <div className="inspection-utilities">
+        {wordBoundaryEditor}
+        {dictionaryAvailable && (
+          <DictionaryPackControl
+            key={JSON.stringify([target.lang, target.translationLang])}
+            source={target.lang}
+            target={target.translationLang}
+            signedIn={Boolean(uid)}
+          />
+        )}
+        {target.translation && !target.translating && target.translationError && (
+          <p role="status" className="inspection-warning">
+            <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
+            {t(target.translationError)}
+          </p>
+        )}
+      </div>
     </Sheet>
   );
 };
+
+function InspectionMeaning({ target, showMeaning, size, statusSize, onShowMeaning, onSignIn, onRetry }: {
+  target: InspectionTarget;
+  showMeaning: boolean;
+  size: number;
+  statusSize: number;
+  onShowMeaning: () => void;
+  onSignIn?: () => void;
+  onRetry?: () => void;
+}) {
+  if (target.translating) {
+    return (
+      <div role="status" data-testid="inspect-translation-loading" className="inspection-card inspection-status" style={{ fontSize: statusSize }}>
+        <span className="flex items-center gap-2">
+          <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />
+          {t('Translating...')}
+        </span>
+      </div>
+    );
+  }
+
+  if (target.translation && !showMeaning) {
+    return (
+      <Button type="button" data-testid="inspect-show-english" onClick={onShowMeaning} className="inspection-control">
+        <Eye aria-hidden="true" />
+        {menuLanguageName(target.translationLang)}
+      </Button>
+    );
+  }
+
+  if (target.translation) {
+    const senses = target.dictionary ? target.translation.split(DICTIONARY_GLOSS_SEPARATOR) : [];
+    return (
+      <section className="inspection-card space-y-2">
+        <h3 className="inspection-section-title">{menuLanguageName(target.translationLang)}</h3>
+        {senses.length > 1 ? (
+          <ol data-testid="inspect-translation" className="inspection-senses" lang={target.translationLang}
+            dir={readingDirection(target.translationLang, target.translation)} style={{ fontSize: size }}
+          >
+            {senses.map((sense, index) => (
+              <li key={index}><bdi dir={readingDirection(target.translationLang, sense)}>{sense}</bdi></li>
+            ))}
+          </ol>
+        ) : (
+          <p
+            lang={target.translationLang}
+            dir={readingDirection(target.translationLang, target.translation)}
+            data-testid="inspect-translation"
+            className="reader-dialogue font-semibold leading-snug"
+            style={{ fontSize: size }}
+          >
+            {target.translation}
+          </p>
+        )}
+        {target.dictionary && <DictionarySource attribution={target.dictionary} />}
+        {target.googleTranslate && <GoogleTranslationAttribution />}
+      </section>
+    );
+  }
+
+  if (target.translationRequiresAuth) {
+    return (
+      <div role="status" data-testid="inspect-auth-required" className="inspection-card inspection-status">
+        <p style={{ fontSize: statusSize }}>
+          {(target.translationError && t(target.translationError)) || t('Sign in with Google to translate uncached words.')}
+        </p>
+        {onSignIn && (
+          <Button variant="primary" type="button" data-testid="inspect-signin-btn" onClick={onSignIn}>
+            <LogIn aria-hidden="true" />
+            {t('Sign in with Google')}
+          </Button>
+        )}
+      </div>
+    );
+  }
+
+  if (target.translationError) {
+    return (
+      <div role="status" className="inspection-card inspection-status">
+        <p style={{ fontSize: statusSize }}>{t(target.translationError)}</p>
+        {onRetry && (
+          <Button type="button" onClick={onRetry} className="inspection-control">
+            <RefreshCw aria-hidden="true" />
+            {t('Retry')}
+          </Button>
+        )}
+      </div>
+    );
+  }
+
+  return null;
+}
