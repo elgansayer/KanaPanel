@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Bookmark,
+  Copy,
   Heart,
   ImageOff,
   Languages,
@@ -12,7 +14,7 @@ import {
 } from 'lucide-react';
 import type { DialogueEntry, PanelData, ReaderSettings } from '../types/reader';
 import { resolveMediaUrl } from '../native/devicePaths';
-import { lineLanguage, lineSyncTokens, lineToSave, pageSide, type LineWord } from '../utils/comicLine';
+import { lineLanguage, lineSyncTokens, lineToCopy, lineToSave, pageSide, type LineWord } from '../utils/comicLine';
 import { isReadersLanguage } from '../utils/languages';
 import type { SyncTokenInput } from '../utils/speechSync';
 import { makeIslandItemId } from '../utils/readerState';
@@ -77,6 +79,7 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
   // picture that is on the phone has already loaded, and hide it for good.
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [copyErrorKey, setCopyErrorKey] = useState<string | null>(null);
   const imageLoaded = loadedSrc === effectiveImageSrc;
   const imageError = failedSrc === effectiveImageSrc;
   const highlightedDialogueRef = useRef<HTMLDivElement | null>(null);
@@ -298,6 +301,33 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                     )}
                     <button
                       type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(lineToCopy(line).text);
+                          setCopyErrorKey((current) => (current === speechKey ? null : current));
+                        } catch {
+                          setCopyErrorKey(speechKey);
+                        }
+                      }}
+                      aria-label={t('Copy')}
+                      data-testid={`copy-sentence-btn-${panelNumber}-${index + 1}`}
+                      className={iconButton}
+                      style={plainStyle}
+                    >
+                      <Copy className="w-5 h-5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onInspectSentence(line)}
+                      aria-label={t('Save')}
+                      data-testid={`save-sentence-btn-${panelNumber}-${index + 1}`}
+                      className={iconButton}
+                      style={plainStyle}
+                    >
+                      <Bookmark className="w-5 h-5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => onEditDialogue(panel, index)}
                       aria-label={t('Edit text')}
                       data-testid={`edit-sentence-btn-${panelNumber}-${index + 1}`}
@@ -307,6 +337,17 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                       <Pencil className="w-5 h-5" aria-hidden="true" />
                     </button>
                   </div>
+
+                  {copyErrorKey === speechKey && (
+                    <p
+                      role="alert"
+                      data-testid={`copy-sentence-error-${panelNumber}-${index + 1}`}
+                      className="text-sm font-bold"
+                      style={{ color: 'var(--reader-accent)' }}
+                    >
+                      {t('Something went wrong')}
+                    </p>
+                  )}
 
                   {line.edit_conflict && (
                     <p
