@@ -115,12 +115,12 @@ import { readConvertedChapter, slugForEpisode } from './src/utils/convertedChapt
 import { DiskCache } from './src/utils/diskCache.ts';
 import { FrontPage } from './src/utils/frontPage.ts';
 import {
-  cappedMemoryStorage,
   isPathTooLong,
   MAX_DATA_JSON_BYTES,
   MAX_DATA_JSON_TOTAL_BYTES,
   panelsError,
-  refuseLargeUpload,
+  prepareUploadTempDir,
+  uploadTempDiskStorage,
 } from './src/utils/uploadLimits.ts';
 import { WorkSlots } from './src/utils/workSlots.ts';
 import {
@@ -3008,7 +3008,7 @@ async function startServer() {
 
   // 7. Upload Local Python Pipeline Output Folder (UNLIMITED & FREE for signed-in users; 0 AI credits used)
   const upload = multer({
-    storage: cappedMemoryStorage(),
+    storage: uploadTempDiskStorage(),
     limits: {
       fileSize: 12 * 1024 * 1024,
       files: 250,
@@ -3041,7 +3041,7 @@ async function startServer() {
       (req as express.Request & { verifiedUser?: SignedInUser }).verifiedUser = verifiedUser;
       next();
     },
-    refuseLargeUpload,
+    prepareUploadTempDir,
     inWorkSlot(async (req, res) => {
       const verifiedUser = (req as express.Request & { verifiedUser?: SignedInUser }).verifiedUser;
       if (!verifiedUser) {
@@ -3117,7 +3117,7 @@ async function startServer() {
         if (!isJson(i)) continue;
         let json: unknown = null;
         try {
-          json = JSON.parse(uploadedFiles[i].buffer.toString('utf-8'));
+          json = JSON.parse(fs.readFileSync(uploadedFiles[i].path, 'utf-8'));
         } catch {
           continue; // Files that are not JSON are skipped.
         }
@@ -3172,7 +3172,7 @@ async function startServer() {
           const parsed = chapterFiles.get(i);
           if (parsed) parsedChapters.push({ ...parsed, __relPath: cleanRel });
         } else {
-          fs.writeFileSync(destPath, file.buffer);
+          await fs.promises.copyFile(file.path, destPath);
           const publicUrl = `${seriesUploadUrl}/${cleanRel}`;
           savedImageMap.set(cleanRel, publicUrl);
           savedImageMap.set(path.basename(cleanRel), publicUrl);
@@ -3300,7 +3300,7 @@ async function startServer() {
   // 7b. Cloud PDF & Raw Manga Image Upload -> Ghostscript Rasterization + Gemini Spaced-Kana OCR
   //     Strictly enforces the free Cloud AI comic per user + server-verified paid credit packs (+2/+5/+10/+20).
   const cloudOcrUpload = multer({
-    storage: cappedMemoryStorage(),
+    storage: uploadTempDiskStorage(),
     limits: {
       fileSize: MAX_PDF_BYTES,
       files: MAX_CLOUD_UPLOAD_PAGES,
@@ -3333,7 +3333,7 @@ async function startServer() {
       (req as express.Request & { verifiedUser?: SignedInUser }).verifiedUser = verifiedUser;
       next();
     },
-    refuseLargeUpload,
+    prepareUploadTempDir,
     inWorkSlot(async (req, res) => {
       const verifiedUser = (req as express.Request & { verifiedUser?: SignedInUser }).verifiedUser;
       if (!verifiedUser) {
@@ -3405,7 +3405,7 @@ async function startServer() {
 
       if (classification.mode === 'pdf') {
         const pdfFile = uploadedFiles[classification.pdfIndex];
-        if (!isValidPdfBuffer(pdfFile.buffer)) {
+        if (!isValidPdfBuffer(await fs.promises.readFile(pdfFile.path))) {
           res.status(400).json({
             error: 'The uploaded file does not appear to be a valid PDF document.',
           });
@@ -3448,9 +3448,7 @@ async function startServer() {
         if (classification.mode === 'pdf') {
           const pdfFile = uploadedFiles[classification.pdfIndex];
           tempWorkDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'kanapanel-pdf-'));
-          const pdfPath = path.join(tempWorkDir, 'input.pdf');
           const outPattern = path.join(tempWorkDir, 'page_%03d.jpg');
-          await fs.promises.writeFile(pdfPath, pdfFile.buffer);
 
           try {
             // Execute Ghostscript safely without a shell and with -dSAFER sandbox enabled
@@ -3468,7 +3466,7 @@ async function startServer() {
                 '-dFirstPage=1',
                 `-dLastPage=${MAX_CLOUD_UPLOAD_PAGES}`,
                 `-sOutputFile=${outPattern}`,
-                pdfPath,
+                pdfFile.path,
               ],
               { timeout: 60_000, maxBuffer: 4 * 1024 * 1024 }
             );
@@ -3509,7 +3507,7 @@ async function startServer() {
         } else {
           for (const idx of classification.imageIndices) {
             const imgFile = uploadedFiles[idx];
-            const webpBuf = await openImage(imgFile.buffer)
+            const webpBuf = await openImage(imgFile.path)
               .rotate()
               .resize({ width: 1400, withoutEnlargement: true })
               .webp({ quality: 84 })
