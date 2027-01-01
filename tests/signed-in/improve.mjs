@@ -171,6 +171,8 @@ async function saysYes() {
     assert.equal(await inWindow(tab, id).getAttribute('aria-checked'), 'false');
   }
   await tab.keyboard.press('Escape');
+  await inWindow(tab, 'options-improve').waitFor();
+  await tab.keyboard.press('Escape');
   await tab.getByRole('dialog').waitFor({ state: 'hidden' });
   await quiet();
   const before = state.requests;
