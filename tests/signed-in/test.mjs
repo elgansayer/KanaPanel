@@ -1585,6 +1585,84 @@ try {
   await computer.context().close();
   step('the app opens a new file-backed chapter and the website receives its cut panels');
 
+  // --- A second device resumes a plain chapter, and an older device cannot replace a newer place ---
+  const progressUrl = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${readerId}/progress/${SLUG}`;
+  const readCloudPlace = async () => {
+    const res = await fetch(progressUrl, { headers: { Authorization: 'Bearer owner' } });
+    assert.equal(res.status, 200, `the account place must be readable, got ${res.status}`);
+    const { fields } = await res.json();
+    return {
+      chapterId: fields.lastChapterId?.stringValue ?? '',
+      panelId: fields.panelId?.stringValue ?? '',
+      panelNumber: Number(fields.panelNumber?.integerValue ?? fields.panelNumber?.doubleValue ?? 0),
+      revision: fields.revision?.stringValue ?? '',
+    };
+  };
+  const plainPages = [
+    { name: 'page_001.webp', mimeType: 'image/webp', buffer: page },
+    { name: 'page_002.webp', mimeType: 'image/webp', buffer: page },
+  ];
+  const importPlainTestComic = async (tab, landing) => {
+    await tab.getByRole('button', { name: /^Sign in with Google/ }).first().click();
+    await tab.getByTestId('account-btn').waitFor();
+    await tab.getByRole('button', { name: 'My comics' }).last().click();
+    await tab.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
+    const sheet = tab.getByRole('dialog');
+    await sheet.getByRole('radio', { name: /^Show the pages/ }).click();
+    await sheet.getByLabel('Title').fill('Test Comic');
+    await sheet.getByLabel('Chapter').fill('1');
+    await sheet.locator('input[type=file]').setInputFiles(plainPages);
+    assert.equal(await sheet.getByRole('checkbox').isChecked(), false, 'the plain chapter stays on this device');
+    await sheet.getByRole('button', { name: 'Add comic' }).click();
+    await sheet.waitFor({ state: 'detached' });
+    await tab.getByTestId('reader-mode-switch').waitFor();
+    if (!(await lab(tab).isVisible().catch(() => false))) await tab.getByTestId('reader-mode-switch').click();
+    await lab(tab).waitFor();
+    await counter(tab, landing);
+    if (await tab.getByTestId('panel-lab-hint').count()) await pressStart(tab);
+  };
+
+  const plainA = await openDevice({ width: 390, height: 844 }, { hasTouch: true, isMobile: true }, serveApp);
+  await importPlainTestComic(plainA, '1 / 8');
+  await plainA.getByTestId('panel-lab-next-btn').click();
+  await counter(plainA, '2 / 8');
+  await plainA.waitForTimeout(4500);
+  const firstPlace = await readCloudPlace();
+  assert.equal(firstPlace.chapterId, 'chapter_0001', `the plain chapter saved chapter ${firstPlace.chapterId}`);
+  assert.equal(firstPlace.panelNumber, 2, `the plain chapter saved panel ${firstPlace.panelNumber}`);
+  assert.match(firstPlace.panelId, /^chapter_0001_/, `the plain chapter saved panel ${firstPlace.panelId}`);
+
+  const plainB = await openDevice({ width: 390, height: 844 }, { hasTouch: true, isMobile: true }, serveApp);
+  await importPlainTestComic(plainB, '2 / 8');
+  step('a second device that reimports the plain chapter opens at the panel the account saved');
+
+  // The second device moves on and saves a newer revision and place.
+  for (let n = 3; n <= 5; n += 1) {
+    await plainB.getByTestId('panel-lab-next-btn').click();
+    await counter(plainB, `${n} / 8`);
+  }
+  await plainB.waitForTimeout(4500);
+  const newerPlace = await readCloudPlace();
+  assert.equal(newerPlace.chapterId, 'chapter_0001', `the newer place is in chapter ${newerPlace.chapterId}`);
+  assert.equal(newerPlace.panelNumber, 5, `the newer place saved panel ${newerPlace.panelNumber}`);
+  assert.notEqual(newerPlace.revision, firstPlace.revision, 'the newer place has a new revision');
+
+  // The first device has not looked at the account since, as when it was offline, and writes its older place.
+  await touchPicture(plainA);
+  await plainA.getByTestId('panel-lab-next-btn').click();
+  await counter(plainA, '3 / 8');
+  await plainA.waitForTimeout(4500);
+  const afterStale = await readCloudPlace();
+  assert.deepEqual(
+    afterStale,
+    newerPlace,
+    `the stale device replaced the newer cloud place: ${JSON.stringify({ afterStale, newerPlace, firstPlace })}`
+  );
+  await counter(plainA, '3 / 8');
+  await plainA.context().close();
+  await plainB.context().close();
+  step('an older device cannot silently replace the newer cloud place');
+
   // --- Sign out ---
   await phone.getByTestId('account-btn').click();
   await phone.getByTestId('account-menu').getByRole('button', { name: 'Sign out' }).click();

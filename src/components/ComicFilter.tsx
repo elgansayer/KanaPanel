@@ -57,7 +57,10 @@ export function useComicFilter(
     [series, languages, words, tags, collection, profileId],
   );
   const remaining = new Set(found.flatMap(comicTags));
-  const availableTags = COMIC_TAGS.filter((tag) => remaining.has(tag) && !tags.includes(tag));
+  const availableTags = [
+    ...COMIC_TAGS.filter((tag) => remaining.has(tag) && !tags.includes(tag)),
+    ...[...remaining].filter((tag) => tag.startsWith('language:') && !tags.includes(tag)),
+  ];
   const available = useMemo(
     () => comicLanguages(series, defaultLanguage).filter((code) => !languages.includes(code)),
     [series, defaultLanguage, languages],

@@ -9,7 +9,7 @@ import type {
 import { ALLOWED_GIGAVIEWER_HOSTS } from '../utils/readerState';
 import { sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
 import { canDeleteCommunitySeries } from '../utils/moderationHelper';
-import { comicName, readersLanguageFirst } from '../utils/gallery';
+import { comicName, partitionProfileComics, readersLanguageFirst } from '../utils/gallery';
 import { readingGuide, type GallerySampleChapter } from '../utils/readingGuide';
 import { cleanLanguage } from '../utils/languages';
 import { languageLabel } from '../i18n/languageNames';
@@ -118,10 +118,8 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
     return () => { current = false; };
   }, [guided]);
 
-  const ownCollection = filter.collection && found.some((s) => !s.is_gallery && !s.is_community);
-  const mine = found.filter((s) => !s.is_gallery && (ownCollection || !s.is_community));
+  const { mine, shared } = partitionProfileComics(found, profileId);
   const free = readersLanguageFirst(found.filter((s) => s.is_gallery), readerLanguage);
-  const shared = ownCollection ? [] : found.filter((s) => s.is_community);
   const current = filter.active ? undefined : found.find((s) => s.series_slug === activeSeriesSlug);
   const others = mine.filter((s) => s !== current);
 
