@@ -137,6 +137,7 @@ export function UploadPipelineModal({
   const libraryEntries = useMemo(() => importLibraryEntries(reviewLibrary), [reviewLibrary]);
   const queue = useImportQueue(libraryEntries, profileUid ?? GUEST_PROFILE_ID);
   const [quota, setQuota] = useState<CloudQuotaStatus | null>(null);
+  const quotaRequest = useRef(0);
   const [packs, setPacks] = useState<CreditPackInfo[]>(DEFAULT_CREDIT_PACKS);
   const [stripeEnabled, setStripeEnabled] = useState(false);
   const [monthlyPlan, setMonthlyPlan] = useState<MonthlyPlanInfo | null>(null);
@@ -214,8 +215,10 @@ export function UploadPipelineModal({
   }, []);
 
   const fetchQuota = useCallback(async (signal?: AbortSignal) => {
+    const request = ++quotaRequest.current;
     if (!isSignedIn || !profileUid) {
       setQuota(null);
+      setLoadingQuota(false);
       return;
     }
     setLoadingQuota(true);
@@ -235,6 +238,7 @@ export function UploadPipelineModal({
           tips?: number[];
         };
         assertFirebaseAccount(profileUid, signal);
+        if (request !== quotaRequest.current) return;
         if (data.quota) setQuota(data.quota);
         if (Array.isArray(data.packs) && data.packs.length > 0) setPacks(data.packs);
         setStripeEnabled(Boolean(data.billingProviders?.stripeEnabled));
@@ -244,7 +248,7 @@ export function UploadPipelineModal({
     } catch {
       // Keep defaults on transient offline state
     } finally {
-      if (!signal?.aborted) setLoadingQuota(false);
+      if (request === quotaRequest.current && !signal?.aborted) setLoadingQuota(false);
     }
   }, [isSignedIn, profileUid]);
 
@@ -470,7 +474,11 @@ export function UploadPipelineModal({
       }
       throw new Error(refusal || payload.error || t('Upload failed.'));
     }
-    if (payload.quota) setQuota(payload.quota as CloudQuotaStatus);
+    if (payload.quota) {
+      quotaRequest.current += 1;
+      setQuota(payload.quota as CloudQuotaStatus);
+      setLoadingQuota(false);
+    }
     if (response.status === 409 && payload.code === 'UPLOAD_EXISTS' && item.declaredSlug === slug && !item.ai && !item.appendToExisting) {
       await queue.markAttempt(item.id, kind, false);
       throw new Error(t('Choose how to handle this duplicate.'));

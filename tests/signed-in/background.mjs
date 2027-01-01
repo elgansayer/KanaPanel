@@ -117,7 +117,22 @@ try {
   const reader = await logIn('background-ocr-reader');
   const other = await logIn('background-ocr-other');
   const panel = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#aaa' } }).png().toBuffer();
-  let modal = await uploadModal(reader);
+  const initialQuotaReady = Promise.withResolvers();
+  let delayingInitialQuota = false;
+  await reader.route(`${site}/api/upload/quota`, async (route) => {
+    if (delayingInitialQuota) return route.continue();
+    delayingInitialQuota = true;
+    try {
+      const response = await route.fetch();
+      assert.equal((await response.json()).quota.totalRemaining, 1);
+      initialQuotaReady.resolve(() => route.fulfill({ response, headers: { ...response.headers(), 'x-test-quota': 'initial' } }));
+    } catch (error) {
+      initialQuotaReady.reject(error);
+      await route.abort();
+    }
+  });
+  const [upload, releaseInitialQuota] = await Promise.all([uploadModal(reader), initialQuotaReady.promise]);
+  let modal = upload;
   await modal.getByLabel('Choose comic files').setInputFiles({ name: 'Background Cat.png', mimeType: 'image/png', buffer: panel });
   await modal.getByRole('radio', { name: 'Read with AI', exact: true }).check();
   const approval = modal.getByRole('checkbox', { name: /^Convert in the background/ });
@@ -128,7 +143,14 @@ try {
   assert.equal(submissions, 0, 'reviewing the price does not start the job');
   await modal.getByRole('button', { name: 'Queue background conversion' }).click();
   await modal.getByText(/Queued\. Open Add a comic again/).waitFor();
-  await modal.getByTestId('cloud-quota-summary').getByText('AI conversions left: 0', { exact: true }).waitFor();
+  const balance = modal.getByTestId('cloud-quota-summary');
+  await balance.getByText('AI conversions left: 0', { exact: true }).waitFor();
+  const initialQuota = reader.waitForResponse((response) => response.headers()['x-test-quota'] === 'initial');
+  await releaseInitialQuota();
+  await (await initialQuota).finished();
+  await reader.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.equal(await balance.getByRole('heading').textContent(), 'AI conversions left: 0', 'a late initial response cannot restore a spent credit');
+  await reader.unroute(`${site}/api/upload/quota`);
   await reader.keyboard.press('Escape');
   await modal.waitFor({ state: 'detached' });
   await reader.waitForFunction(() => !history.state?.over);
