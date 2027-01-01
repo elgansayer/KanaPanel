@@ -64,11 +64,17 @@ async function upload(tab, file, share) {
   await tab.waitForFunction(() => document.querySelector('[data-testid="upload-tab-local-ocr"]')?.getAttribute('aria-selected') === 'true');
   assert.equal(await tab.getByTestId('smart-fallback-empty-pages').isChecked(), false, 'paid fallback is opt-in');
   assert.equal(await tab.getByTestId('smart-fallback-uncertain-pages').isChecked(), false, 'uncertain-page fallback is opt-in');
+  await tab.getByTestId('local-account-save-consent').check();
+  await tab.getByTestId('smart-fallback-empty-pages').check();
+  await tab.getByTestId('smart-fallback-uncertain-pages').check();
   await tab.getByTestId('upload-tab-offline').click();
   assert.equal(await tab.getByTestId('local-ocr-notice').getByText('Offline mode never sends page images to AI. Browser language data must be available on this device.').count(), 1);
   assert.equal(await tab.getByTestId('smart-fallback-empty-pages').count(), 0, 'offline mode has no cloud fallback control');
   assert.equal(await tab.getByTestId('local-account-save-consent').count(), 0, 'offline export has no account upload consent');
   await smart.click();
+  assert.equal(await tab.getByTestId('local-account-save-consent').isChecked(), false, 'account consent resets when leaving Smart');
+  assert.equal(await tab.getByTestId('smart-fallback-empty-pages').isChecked(), false, 'blank-page AI consent resets when leaving Smart');
+  assert.equal(await tab.getByTestId('smart-fallback-uncertain-pages').isChecked(), false, 'unclear-page AI consent resets when leaving Smart');
   await tab.getByLabel('Choose comic files').setInputFiles(file);
   assert.equal(await shareBox(tab).isChecked(), false, 'sharing is the choice of the reader each time');
   if (share) await shareBox(tab).check();

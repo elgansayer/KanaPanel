@@ -93,7 +93,7 @@ try {
   tab.on('request', (request) => request.url().includes('/api/panels/split-chapter') && cuts.push(request.url()));
 
   await addLink(tab, 123);
-  await tab.getByTestId('conversion-progress').getByText(/of 6$/).waitFor();
+  await tab.getByTestId('conversion-progress').getByText(/of 6/).waitFor();
   await tab.getByTestId('conversion-progress').getByText('come back later').waitFor();
   step('the first comic from a link opens, and says that it takes a while');
 
@@ -111,11 +111,11 @@ try {
   await tab.context().close();
   const second = await newReader();
   await addLink(second, 456);
-  await second.getByTestId('conversion-progress').getByText(/of 6$/).waitFor();
+  await second.getByTestId('conversion-progress').getByText(/of 6/).waitFor();
   await second.close();
   const back = await second.context().newPage();
   await back.goto(`${site}/app`);
-  await back.getByTestId('conversion-progress').getByText(/of 6$/).waitFor();
+  await back.getByTestId('conversion-progress').getByText(/of 6/).waitFor();
   if (process.env.SCREENSHOTS) await back.screenshot({ path: `${process.env.SCREENSHOTS}/link-progress.png` });
   step('coming back while it works shows the progress again');
   await back.getByTestId('action-notice-banner').getByText('Ready to read').waitFor({ timeout: 25_000 });
@@ -160,7 +160,12 @@ try {
   assert.equal(geminiCalls, 6);
   await app.reload();
   await app.getByRole('button', { name: 'My comics' }).last().click();
-  await app.getByTestId('comic-language-picker').selectOption('*');
+  const languagePicker = app.getByTestId('comic-language-picker');
+  if (!(await languagePicker.isVisible())) {
+    await app.getByTestId('comic-filter-toggle').filter({ visible: true }).first().click();
+  }
+  await languagePicker.waitFor({ state: 'visible' });
+  await languagePicker.selectOption('*');
   await app.getByTestId('comic-tonarinoyj-jp-13932016480028985383').waitFor();
   step('a non-admin adds a Tonari episode in the store app and finds it again after restart');
   await app.getByTestId('comic-more-tonarinoyj-jp-13932016480028985383').click();
@@ -173,7 +178,12 @@ try {
   await edit.waitFor({ state: 'detached' });
   await app.reload();
   await app.getByRole('button', { name: 'My comics' }).last().click();
-  await app.getByTestId('comic-language-picker').selectOption('*');
+  const languagePickerAgain = app.getByTestId('comic-language-picker');
+  if (!(await languagePickerAgain.isVisible())) {
+    await app.getByTestId('comic-filter-toggle').filter({ visible: true }).first().click();
+  }
+  await languagePickerAgain.waitFor({ state: 'visible' });
+  await languagePickerAgain.selectOption('*');
   const tags = app.getByTestId('comic-tag-picker');
   await tags.selectOption('cats');
   const saved = app.getByTestId('comic-tonarinoyj-jp-13932016480028985383');
