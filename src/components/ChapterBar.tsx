@@ -9,11 +9,14 @@ import {
   FileText,
   GalleryVertical,
   Languages,
+  Maximize,
   MoreHorizontal,
+  MoveHorizontal,
   RefreshCw,
   RectangleHorizontal,
   type LucideIcon,
 } from 'lucide-react';
+import type { ReaderSettings } from '../types/reader';
 import { titleLanguage } from '../utils/languages';
 import { letterChoices, type Letters } from '../utils/letters';
 import { Sheet } from './Sheet';
@@ -34,6 +37,11 @@ interface ChapterBarProps {
   onViewMode: (mode: 'stream' | 'panel-lab' | 'whole-page') => void;
   transcriptOpen: boolean;
   onToggleTranscript?: () => void;
+  /** Available while reading the scrolling pages. */
+  pageFit?: {
+    selected: ReaderSettings['pageFit'];
+    choose: (fit: ReaderSettings['pageFit']) => void;
+  };
   /** Remember the layout shown now for this comic. */
   onRememberLayout?: () => void;
   /** Go back to the reader's usual layout for this comic. */
@@ -66,6 +74,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
   onViewMode,
   transcriptOpen,
   onToggleTranscript,
+  pageFit,
   onRememberLayout,
   onResetLayout,
   chapterRead,
@@ -120,21 +129,15 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
         onClick={onOpenChapters}
         className="flex-1 min-w-0 min-h-[52px] flex items-center gap-2 text-start"
       >
-        <span className="min-w-0">
-          <span className="block text-sm truncate" style={{ color: 'var(--reader-text-muted)' }}>
-            {seriesTitle}
-            {author && ` · ${author}`}
-          </span>
-          <span
-            role="heading"
-            aria-level={1}
-            lang={titleLanguage(chapterTitle, language)}
-            data-testid="chapter-title"
-            className="text-lg sm:text-2xl font-bold leading-tight line-clamp-2 break-words"
-            style={chapterTitleStyle}
-          >
-            <bdi>{chapterName(chapterTitle)}</bdi>
-          </span>
+        <span
+          role="heading"
+          aria-level={1}
+          lang={titleLanguage(chapterTitle, language)}
+          data-testid="chapter-title"
+          className="block min-w-0 truncate text-lg sm:text-2xl font-bold leading-tight"
+          style={chapterTitleStyle}
+        >
+          <bdi>{chapterName(chapterTitle)}</bdi>
         </span>
         <ChevronDown className="w-5 h-5 shrink-0" aria-hidden="true" />
         <span className="sr-only">{t('Choose a chapter')}</span>
@@ -171,19 +174,6 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
       >
         <other.Icon className="w-6 h-6" aria-hidden="true" />
       </Button>
-      {onToggleTranscript && (
-        <IconButton variant="unstyled"
-          type="button"
-          data-testid="reader-transcript-btn"
-          aria-label={transcriptOpen ? t('Return to pages') : t('Chapter transcript')}
-          aria-pressed={transcriptOpen}
-          onClick={onToggleTranscript}
-          className={`${viewMode === 'panel-lab' ? '' : 'sm:hidden'} min-h-[52px] min-w-[52px] rounded-xl border flex items-center justify-center shrink-0`}
-          style={transcriptOpen ? accent : plain}
-        >
-          <FileText className="w-6 h-6" aria-hidden="true" />
-        </IconButton>
-      )}
       <IconButton variant="unstyled"
         type="button"
         data-testid="chapter-more-btn"
@@ -213,6 +203,14 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
           }
         >
           <div className="space-y-2">
+            {onToggleTranscript && item(FileText, transcriptOpen ? t('Return to pages') : t('Chapter transcript'), 'reader-transcript-btn', onToggleTranscript)}
+            {pageFit && (
+              <>
+                {item(Maximize, t('Whole picture'), 'page-fit-page', () => pageFit.choose('page'), pageFit.selected === 'page')}
+                {item(MoveHorizontal, t('Wide'), 'page-fit-width', () => pageFit.choose('width'), pageFit.selected === 'width')}
+                {item(RefreshCw, t('Reset'), 'page-fit-reset', () => pageFit.choose('width'))}
+              </>
+            )}
             {item(other.Icon, other.label, 'chapter-more-layout', other.choose)}
             {item(BookOpen, t('Whole page'), 'chapter-more-whole-page', () => onViewMode('whole-page'), viewMode === 'whole-page')}
             {onRememberLayout && item(RectangleHorizontal, t('Remember this layout for this comic'), 'remember-layout-btn', onRememberLayout)}

@@ -290,7 +290,7 @@ import { canAutoTranslatePrivateOcr } from './utils/privateComicTranslation';
 import { clearOwnKeys } from './utils/ownKeys';
 import type { FilterMode } from './components/LanguageIslandView';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
-import { PanelStream, PanelSpreadRow } from './components/PanelStream';
+import { PanelStream, PanelSpreadRow, type PanelStreamHandle } from './components/PanelStream';
 import { PanelStreamItem } from './components/PanelStreamItem';
 import { pageSpreads } from './utils/pageSpreads';
 import { pageIndexOfPanel, wholePageAt } from './utils/wholePage';
@@ -803,6 +803,7 @@ export default function App() {
   );
   /** The comic that `chapterData` belongs to. The last chapter stays on screen while another comic opens. */
   const [chapterDataSlug, setChapterDataSlug] = useState(() => boot?.activeSeriesSlug ?? '');
+  const panelStreamRef = useRef<PanelStreamHandle>(null);
   const [dialogueEditor, setDialogueEditor] = useState<DialogueEditorTarget | null>(null);
   // Chapters converted, uploaded or imported in this session, by series slug and then chapter ID
   const [customChaptersBySeries, setCustomChaptersBySeries] = useState<
@@ -5554,20 +5555,6 @@ export default function App() {
       />
     );
 
-  const transcriptControl = toggleTranscript && (
-    <div className="hidden pt-1 sm:block">
-      <Button variant="unstyled"
-        type="button"
-        onClick={toggleTranscript}
-        aria-pressed={comicViewMode === 'transcript'}
-        className="min-h-11 px-4 rounded-xl border font-bold"
-        style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)', color: 'var(--reader-text)' }}
-      >
-        {comicViewMode === 'transcript' ? t('Return to pages') : t('Chapter transcript')}
-      </Button>
-    </div>
-  );
-
   const inspectionIsSaved = inspectionTarget
     ? savedItemIds.has(makeIslandItemId(inspectionTarget.kind, inspectionTarget.kana, inspectionTarget.lang))
     : false;
@@ -5988,6 +5975,11 @@ export default function App() {
                   }}
                   transcriptOpen={comicViewMode === 'transcript'}
                   onToggleTranscript={toggleTranscript}
+                  pageFit={
+                    !loading && !findingFirstChapter && !error && chapterData && !chapterData.requires_purchase && effectiveViewMode === 'stream'
+                      ? { selected: readerSettings.pageFit, choose: (fit) => panelStreamRef.current?.chooseFit(fit) }
+                      : undefined
+                  }
                   onRememberLayout={
                     activeSeriesSlug
                       ? () => {
@@ -6034,12 +6026,7 @@ export default function App() {
                   findingChapters={activeScrapeJob?.status === 'running'}
                 />
 
-                {comicViewMode !== 'panel-lab' && (
-                  <>
-                    {offlineControls}
-                    {transcriptControl}
-                  </>
-                )}
+                {comicViewMode !== 'panel-lab' && offlineControls}
 
                 {activeScrapeJob && activeScrapeJob.status === 'running' && !findingFirstChapter && (
                   <p role="status" className="text-sm font-bold tabular-nums">
@@ -6274,6 +6261,7 @@ export default function App() {
                 />
               ) : chapterData ? (
                 <PanelStream
+                  ref={panelStreamRef}
                   settings={readerSettings}
                   onChange={changeReaderSettings}
                   onInteraction={() => { usedStreamRef.current = true; }}
@@ -6349,31 +6337,21 @@ export default function App() {
                       ? t('Add page images or a PDF in My comics to start reading.')
                       : t('Look for the free chapters on the publisher’s site, or add your own pages in My comics.')}
                   </p>
-                  <div className="flex flex-wrap gap-2.5">
-                    {!STORE_BUILD && activeSeries && (
-                      <Button variant="primary"
-                        type="button"
-                        onClick={() => void handleAutoScrapeSeries(activeSeries)}
-
-                      >
-                        <RefreshCw aria-hidden="true" />
-                        <span>{t('Look for chapters')}</span>
-                      </Button>
-                    )}
-                    <Button
+                  {!STORE_BUILD && activeSeries && (
+                    <Button variant="primary"
                       type="button"
-                      onClick={() => setActiveView('gallery')}
-
+                      onClick={() => void handleAutoScrapeSeries(activeSeries)}
                     >
-                      {t('My comics')}
+                      <RefreshCw aria-hidden="true" />
+                      <span>{t('Look for chapters')}</span>
                     </Button>
-                  </div>
+                  )}
                 </div>
               )}
 
               {/* Large Touch-Target Chapter Footer Navigation (Stream mode only; Panel Lab has its own bottom bar) */}
               {chapterData && effectiveViewMode === 'stream' && (
-                <nav aria-label={t('Chapter navigation')} className="px-4 sm:px-6 py-10 space-y-3">
+                <nav aria-label={t('Chapter navigation')} className="px-4 sm:px-6 py-10">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <Button variant="unstyled"
                       type="button"
@@ -6420,15 +6398,6 @@ export default function App() {
                       <ChevronRight className="w-5 h-5 shrink-0 rtl:rotate-180" aria-hidden="true" />
                     </Button>
                   </div>
-
-                  <Button
-                    type="button"
-                    onClick={() => setActiveView('gallery')}
-                    className="w-full min-h-[52px]"
-                  >
-                    <BookOpen aria-hidden="true" />
-                    <span>{t('My comics')}</span>
-                  </Button>
                 </nav>
               )}
             </div>
