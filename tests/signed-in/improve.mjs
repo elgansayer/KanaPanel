@@ -69,8 +69,11 @@ const comics = async (tab) => {
 };
 const readFreeComic = async (tab) => {
   await comics(tab);
-  await tab.getByTestId('comic-language-picker').selectOption('*');
-  await tab.getByTestId('comic-language-picker').selectOption('ja');
+  await tab.getByTestId('comic-filter-toggle').click();
+  const picker = tab.getByTestId('comic-language-picker');
+  await picker.waitFor();
+  if (await picker.locator('option[value="*"]').count()) await picker.selectOption('*');
+  await picker.selectOption('ja');
   await tab.getByTestId('gallery-card-free-lost-hat-ja').getByRole('button').first().click();
   await tab.getByTestId('gallery-guide-read').click();
   await tab.getByTestId('dialogue-text').first().waitFor();

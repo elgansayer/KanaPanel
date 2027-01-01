@@ -185,6 +185,7 @@ import { holdBack, pressEscape } from './utils/backButton';
 import { AccountMenu } from './components/AccountMenu';
 import { withFoundComics } from './native/profileComics';
 import { STORE_BUILD } from './native/storeBuild';
+import { fetchComicFile, isAccountFile } from './utils/comicFiles';
 import { forgetAllUnsavedConversions, UNSAVED_CONVERSIONS_KEY } from './native/unsavedConversions';
 import { hasProfileData, mergeGuestProfile, mergePlace, type ProfileData } from './utils/guestProfile';
 import { deleteAllUploadedComicFiles, deleteUploadedComicFiles } from './utils/uploadedFiles';
@@ -312,17 +313,6 @@ const PanelFocusLab = lazy(() =>
 );
 
 const inFlightChapterFetches = new Map<string, Promise<ChapterData>>();
-// Only send the account token to KanaPanel, never to an address supplied by a comic.
-function isAccountFile(path: string): boolean {
-  return /^\/data\/(uploads|processed|scraped|gallery)\/[^?#]+\.json$/.test(path);
-}
-
-async function fetchComicFile(url: string, path: string, cache?: RequestCache) {
-  const internal = isAccountFile(path) || path?.startsWith('/api/gigaviewer/episode?');
-  const headers = STORE_BUILD && internal && url === resolveApiUrl(path) ? await getFirebaseAuthHeaders() : undefined;
-  return fetch(url, { headers, cache });
-}
-
 function chapterFetchUrl(slug: string, summary: ChapterSummary): string {
   return resolveApiUrl(
     summary.data_url ||
@@ -3238,15 +3228,16 @@ export default function App() {
                   const existingChIds = new Set(
                     cloudChapterList.slug === slug ? cloudChapterList.items.map((c) => c.chapter_id) : []
                   );
-                  await publishUserSeriesAndChaptersAtomic(
+                  const saved = await publishUserSeriesAndChaptersAtomic(
                     user.uid,
                     updatedSeries,
                     statusData.chapters,
                     existingChIds
                   );
+                  if (auth.currentUser?.uid !== user.uid) return;
                   setCloudSeries((prev) => [
                     ...prev.filter((s) => s.series_slug !== slug),
-                    updatedSeries,
+                    saved,
                   ]);
                 } catch {
                   // Non-fatal if user lacks verified email or quota hit
@@ -3386,12 +3377,12 @@ export default function App() {
       if (!dataUrl && !canStorePanelsDoc(chapter.panels)) return false;
       const prepared = await backgroundUploadTagging(activeSeries, [chapter]);
       if (hydratedProfileIdRef.current !== user.uid) return false;
-      const updatedSeries: SeriesEntry = {
+      let updatedSeries: SeriesEntry = {
         ...withComicDetails(activeSeries, activeSeries, [chapter], prepared),
         chapter_count: Math.max(activeSeries.chapter_count, allChapterSummaries.length),
       };
       try {
-        await publishUserSeriesAndChaptersAtomic(user.uid, updatedSeries, [
+        updatedSeries = await publishUserSeriesAndChaptersAtomic(user.uid, updatedSeries, [
           {
             chapter_id: chapter.chapter_id,
             chapter_number: chapter.chapter_number,
@@ -3403,7 +3394,8 @@ export default function App() {
             has_spaced_kana: chapter.panels.some((p) => p.dialogues.length > 0),
             fullPanels: chapter.panels,
           },
-        ]);
+        ], new Set(), prepared.inferred);
+        if (auth.currentUser?.uid !== user.uid || hydratedProfileIdRef.current !== user.uid) return false;
       } catch (err) {
         console.warn('Could not save the chapter to the account:', err);
         return false;
@@ -3791,15 +3783,16 @@ export default function App() {
     async (result: UploadedPipelineResult) => {
       const previous = [...cloudSeries, ...customSeries].find((s) => s.series_slug === result.series.series_slug);
       const profileAtStart = activeProfileId;
+      const isCurrentProfile = () => hydratedProfileIdRef.current === profileAtStart && (!user || auth.currentUser?.uid === user.uid);
       const initialSeries = withComicDetails(result.series, previous, [], {
         hints: { language: undefined, tags: [] },
         inferred: { applied: [], suggestions: [] },
       });
-      const tagging = backgroundUploadTagging(result.series, result.chapters)
-        .then((prepared) => withComicDetails(result.series, previous, result.chapters, prepared));
-      let series = initialSeries;
-      if (user && profileReady) series = await tagging;
-      if (user && profileReady && hydratedProfileIdRef.current !== profileAtStart) return;
+      const tagging = backgroundUploadTagging(result.series, result.chapters);
+      const prepared = user && profileReady ? await tagging : undefined;
+      const finalized = (details: PreparedUploadTagging) => withComicDetails(result.series, previous, result.chapters, details);
+      let series = prepared ? finalized(prepared) : initialSeries;
+      if (user && profileReady && !isCurrentProfile()) return;
       const publishInputs = result.chapters.map((ch) => ({
         chapter_id: ch.chapter_id,
         chapter_number: ch.chapter_number,
@@ -3816,7 +3809,8 @@ export default function App() {
 
       if (user && profileReady) {
         // Save to user's private profile library
-        await publishUserSeriesAndChaptersAtomic(user.uid, series, publishInputs);
+        series = await publishUserSeriesAndChaptersAtomic(user.uid, series, publishInputs, new Set(), prepared?.inferred);
+        if (!isCurrentProfile()) return;
         for (const ch of result.chapters) {
           cloudChapterPanelsCacheRef.current.set(
             `${series.series_slug}::${ch.chapter_id}`,
@@ -3836,6 +3830,7 @@ export default function App() {
               series,
               publishInputs
             );
+            if (!isCurrentProfile()) return;
             finalActiveSlug = communityEntry.series_slug;
             for (const ch of result.chapters) {
               cloudChapterPanelsCacheRef.current.set(
@@ -3848,6 +3843,7 @@ export default function App() {
               ...prev.filter((s) => s.series_slug !== communityEntry.series_slug),
             ]);
           } catch (err) {
+            if (!isCurrentProfile()) return;
             setActionNotice({
               message:
                 err instanceof Error
@@ -3863,8 +3859,8 @@ export default function App() {
         ]);
       }
 
-      if (!(user && profileReady)) void tagging.then((taggedSeries) => {
-        if (hydratedProfileIdRef.current !== profileAtStart) return;
+      if (!(user && profileReady)) void tagging.then(finalized).then((taggedSeries) => {
+        if (!isCurrentProfile()) return;
         setCustomSeries((prev) => prev.map((item) => item === initialSeries ? taggedSeries : item));
       }).catch((error) => console.warn('Background comic tagging failed:', error));
 
@@ -3885,20 +3881,22 @@ export default function App() {
       const { manifest: savedManifest, chapter } = comic;
       const previous = [...cloudSeries, ...customSeries].find((s) => s.series_slug === comic.series.series_slug);
       const profileAtStart = activeProfileId;
+      const isCurrentProfile = () => hydratedProfileIdRef.current === profileAtStart && (!user || auth.currentUser?.uid === user.uid);
       const initialSeries = withComicDetails(comic.series, previous, [], {
         hints: { language: undefined, tags: [] },
         inferred: { applied: [], suggestions: [] },
       });
-      const tagging = backgroundUploadTagging(comic.series, [chapter])
-        .then((prepared) => withComicDetails(comic.series, previous, [chapter], prepared));
-      let series = initialSeries;
-      if (user && profileReady && uploadToAccount) series = await tagging;
-      if (user && profileReady && uploadToAccount && hydratedProfileIdRef.current !== profileAtStart) return;
+      const tagging = backgroundUploadTagging(comic.series, [chapter]);
+      const prepared = user && profileReady && uploadToAccount ? await tagging : undefined;
+      const finalized = (details: PreparedUploadTagging) => withComicDetails(comic.series, previous, [chapter], details);
+      let series = prepared ? finalized(prepared) : initialSeries;
+      if (user && profileReady && uploadToAccount && !isCurrentProfile()) return;
       let savedPlace: SeriesProgressRecord | undefined =
         progressBySeries[series.series_slug] ?? localProgressMap[series.series_slug];
       if (user && profileReady) {
         try {
           const cloudPlace = await loadSeriesProgressDoc(user.uid, series.series_slug);
+          if (!isCurrentProfile()) return;
           loadedProgressSlugsRef.current.add(series.series_slug);
           if (cloudPlace) {
             observeCloudProgress(cloudPlace);
@@ -3922,6 +3920,7 @@ export default function App() {
       if (user && profileReady && uploadToAccount) {
         try {
           const upload = await uploadDeviceComic(user.uid, comic);
+          if (!isCurrentProfile()) return;
           const accountSeries: SeriesEntry = {
             ...series,
             source_site: 'upload',
@@ -3929,7 +3928,7 @@ export default function App() {
             cover_image_url: upload.coverImageUrl,
             is_custom: false,
           };
-          await publishUserSeriesAndChaptersAtomic(user.uid, accountSeries, upload.chapters.map((item) => ({
+          const saved = await publishUserSeriesAndChaptersAtomic(user.uid, accountSeries, upload.chapters.map((item) => ({
             chapter_id: item.chapter_id,
             chapter_number: item.chapter_number,
             title: item.title,
@@ -3938,19 +3937,22 @@ export default function App() {
             data_url: item.data_url,
             source_uri: item.source_uri,
             has_spaced_kana: item.panels.some((panel) => panel.dialogues.length > 0),
-          })));
+          })), new Set(), prepared?.inferred);
+          if (!isCurrentProfile()) return;
+          series = { ...series, tags: saved.tags, tag_suggestions: saved.tag_suggestions, removed_tags: saved.removed_tags };
           setCloudSeries((previous) => [
             ...previous.filter((item) => item.series_slug !== series.series_slug),
-            accountSeries,
+            saved,
           ]);
         } catch (error) {
+          if (!isCurrentProfile()) return;
           console.warn('Comic account upload failed:', error);
           setActionNotice({ message: t('Upload failed.') });
         }
       }
       setCustomSeries((prev) => [...prev.filter((s) => s.series_slug !== series.series_slug), series]);
-      if (!(user && profileReady && uploadToAccount)) void tagging.then((taggedSeries) => {
-        if (hydratedProfileIdRef.current !== profileAtStart) return;
+      if (!(user && profileReady && uploadToAccount)) void tagging.then(finalized).then((taggedSeries) => {
+        if (!isCurrentProfile()) return;
         setCustomSeries((prev) => prev.map((item) => item === initialSeries ? taggedSeries : item));
       }).catch((error) => console.warn('Background comic tagging failed:', error));
       // Replaced chapters must not open from their old copies

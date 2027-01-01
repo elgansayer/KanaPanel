@@ -29,14 +29,18 @@ for (const stream of [server.stdout, server.stderr]) stream.on('data', (d) => (s
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' });
 
 /** A comic with one empty panel, as the pipeline makes it. */
-async function comic(slug, title) {
+async function comic(slug, title, chapterNumber = 1) {
   const image = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#ddd' } }).webp().toBuffer();
-  const chapter = { chapter_id: 'chapter_0001', chapter_number: 1, title: 'Chapter 1' };
+  const chapter = {
+    chapter_id: 'chapter_' + String(chapterNumber).padStart(4, '0'),
+    chapter_number: chapterNumber,
+    title: 'Chapter ' + chapterNumber,
+  };
   const json = (value) => Buffer.from(JSON.stringify({ format_version: 1, ...value }));
   const panel = { panel_id: `${slug}_p001`, page_number: 1, panel_index: 1, is_panel_cut: true, image_url: 'panel_001.webp', dialogues: [] };
   const files = {
-    [`${slug}/chapter_0001/panel_001.webp`]: image,
-    [`${slug}/chapter_0001/data.json`]: json({ ...chapter, source_uri: '', panels: [panel] }),
+    [`${slug}/${chapter.chapter_id}/panel_001.webp`]: image,
+    [`${slug}/${chapter.chapter_id}/data.json`]: json({ ...chapter, source_uri: '', panels: [panel] }),
     [`${slug}/manifest.json`]: json({ series_slug: slug, series_title: title, original_author: 'KanaPanel', source_url: '', chapters: [{ ...chapter, panel_count: 1 }] }),
   };
   return { name: `${slug}.kanapanel.zip`, mimeType: 'application/zip', buffer: Buffer.from(zipSync(files)) };
@@ -171,6 +175,13 @@ try {
   step('another reader sees the shared comic and not the private one');
 
   const more = (tab, title) => tab.getByRole('button', { name: 'More about ' + title, exact: true }).first();
+  // Open and prepare an append on a second device before the first device edits this comic.
+  const { tab: stale } = await open('writer');
+  await comics(stale);
+  await more(stale, sharedTitle).waitFor();
+  await stale.getByTestId('open-upload-pipeline-btn').click();
+  await stale.getByLabel('Choose comic files').setInputFiles(await comic('shared-cat', sharedTitle, 2));
+  await stale.getByTestId('upload-submit-btn').waitFor();
   for (const title of ['Private Cat', sharedTitle]) {
     await more(writer, title).click();
     await writer.getByTestId('edit-comic-btn').click();
@@ -222,6 +233,10 @@ try {
   await restored.getByTestId('smart-collection-picker').selectOption({ label: 'School finds' });
   await restored.getByText('No comics found.', { exact: true }).waitFor();
   step('renaming a saved custom tag updates membership in a smart collection');
+  await stale.getByTestId('upload-submit-btn').click();
+  await stale.getByText(/You already have this comic/).waitFor();
+  await stale.getByTestId('upload-submit-btn').click();
+  await stale.getByTestId('upload-submit-btn').waitFor({ state: 'detached' });
 
   await comics(other);
   await more(other, sharedTitle + ' edited').waitFor();
@@ -245,6 +260,9 @@ try {
   const ownComic = await fetch(privateComicUrl, { headers: { authorization: writerAuth.authorization } });
   assert.equal(ownComic.status, 200, 'the owner can read the private document');
   const ownFields = (await ownComic.json()).fields;
+  assert.equal(ownFields.englishTitle.stringValue, sharedTitle + ' edited');
+  assert.equal(ownFields.chapterCount.integerValue, '2', 'the second device appended a chapter');
+  assert.ok(!ownFields.tags.arrayValue.values.some((entry) => entry.stringValue === 'school'));
   assert.deepEqual(ownFields.customTags.arrayValue.values.map((entry) => entry.stringValue), [renamedLabel]);
   assert.ok(ownFields.tagCorrections.arrayValue.values.some((entry) => entry.stringValue === 'school'));
   const forbidden = await fetch(privateComicUrl, { headers: { authorization: otherAuth.authorization } });
