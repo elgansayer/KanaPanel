@@ -2163,7 +2163,9 @@ try {
   step('deleting the account removes its data and says so');
 } catch (err) {
   console.error(serverLog.slice(-3000), problems.slice(-10));
-  for (const context of browser.contexts()) for (const tab of context.pages()) await shot(tab, 'failure');
+  for (const context of browser.contexts()) {
+    for (const tab of context.pages()) await shot(tab, 'failure').catch(() => {});
+  }
   throw err;
 } finally {
   await browser.close();
