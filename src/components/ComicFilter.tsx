@@ -48,6 +48,7 @@ export function useComicFilter(
   const profileSmartCollections = smartCollectionsProfile === profileId ? smartCollections : [];
   const [smartCollectionId, setSmartCollectionId] = useState('');
   const [selectedCollection, setCollection] = useState('');
+  const previousProfile = useRef(profileId);
   const updateTags = (next: string[]) => { setTags(next); setSmartCollectionId(''); };
   const updateLanguages = (next: string[]) => { setLanguages(next); setSmartCollectionId(''); };
   const updateWords = (next: string) => { setWords(next); setSmartCollectionId(''); };
@@ -55,10 +56,24 @@ export function useComicFilter(
   useEffect(() => {
     setSmartCollections(readSmartCollections(window.localStorage, profileId));
     setSmartCollectionsProfile(profileId);
+    if (previousProfile.current === profileId) return;
+    previousProfile.current = profileId;
     setSmartCollectionId('');
     setTags([]);
-    setLanguages([]);
     setCollection('');
+    const stored = readScopedStorage(window.localStorage, COMIC_LANGUAGE_STORAGE_KEY, profileId);
+    let saved: string[] | null = null;
+    if (stored) {
+      if (!stored.startsWith('[')) saved = [stored];
+      else {
+        try {
+          const parsed: unknown = JSON.parse(stored);
+          saved = Array.isArray(parsed) ? parsed.filter((code): code is string => typeof code === 'string' && Boolean(code)) : null;
+        } catch { saved = null; }
+      }
+    }
+    setPreference(saved);
+    setShowAll(!saved?.length);
   }, [profileId]);
   const saveSmartCollection = (name: string) => {
     const item = makeSmartCollection(name, tags, languages);
