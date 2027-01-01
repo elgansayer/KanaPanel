@@ -34,7 +34,7 @@ import { MAX_CLOUD_UPLOAD_PAGES, MAX_PDF_BYTES, sanitizeAttributionUrl } from '.
 import { suggestComicMetadata } from '../utils/uploadSuggestions';
 import { msg, t } from '../i18n/messages';
 import { downloadComic } from '../native/downloadComic';
-import { recognizeBrowserPages, type LocalOcrPage } from '../utils/browserLocalOcr';
+import { createBrowserOcrWorker, recognizeBrowserPages, type LocalOcrPage } from '../utils/browserLocalOcr';
 import { recognizeNativeLocalPage, supportsNativeLocalOcr } from '../native/localOcr';
 import { retryBrowserLocalRegions } from '../utils/localOcrRetry';
 import { buildLocalOcrChapter } from '../utils/localOcrChapter';
@@ -239,6 +239,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     setStatusMessage(null);
     setLocalUploadConsent(false);
     setAllowCloudFallback(false);
+    setOcrPreview([]);
     if (!fileList || fileList.length === 0) return;
     setCloudFiles([]);
     const picked = Array.from(fileList).filter((f) =>
@@ -515,21 +516,30 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         const controller = new AbortController();
         ocrControllerRef.current = controller;
         setOcrPreview([]);
-        for (const [index, file] of pages.entries()) {
+        const useNativeOcr = supportsNativeLocalOcr(ocrLanguage);
+        const browserWorker = useNativeOcr ? undefined : await createBrowserOcrWorker(ocrLanguage);
+        try {
           if (controller.signal.aborted) throw new DOMException('OCR cancelled.', 'AbortError');
-          setStatusMessage(t('Reading page {done} of {total} on this device.', { done: index + 1, total: pages.length }));
-          const page = supportsNativeLocalOcr(ocrLanguage)
-            ? await recognizeNativeLocalPage(file, ocrLanguage)
-            : (await recognizeBrowserPages([file], ocrLanguage, { signal: controller.signal }))[0];
+          for (const [index, file] of pages.entries()) {
+            if (controller.signal.aborted) throw new DOMException('OCR cancelled.', 'AbortError');
+            setStatusMessage(t('Reading page {done} of {total} on this device.', { done: index + 1, total: pages.length }));
+            const page = useNativeOcr
+              ? await recognizeNativeLocalPage(file, ocrLanguage)
+              : (await recognizeBrowserPages([file], ocrLanguage, { signal: controller.signal, worker: browserWorker }))[0];
+            if (controller.signal.aborted) throw new DOMException('OCR cancelled.', 'AbortError');
+            recognized.push(page);
+            setOcrPreview((current) => [...current, page]);
+          }
+          if (!useNativeOcr) {
+            recognized = await retryBrowserLocalRegions(pages, recognized, ocrLanguage, {
+              signal: controller.signal,
+              worker: browserWorker,
+              onProgress: (done, total) => setStatusMessage(t('Checking unclear text {done} of {total}.', { done, total })),
+            });
+          }
           if (controller.signal.aborted) throw new DOMException('OCR cancelled.', 'AbortError');
-          recognized.push(page);
-          setOcrPreview((current) => [...current, page]);
-        }
-        if (!supportsNativeLocalOcr(ocrLanguage)) {
-          recognized = await retryBrowserLocalRegions(pages, recognized, ocrLanguage, {
-            signal: controller.signal,
-            onProgress: (done, total) => setStatusMessage(t('Checking unclear text {done} of {total}.', { done, total })),
-          });
+        } finally {
+          await browserWorker?.terminate();
         }
         const missingIndexes = recognized.flatMap((page, index) => page.boxes.length === 0 ? [index] : []);
         if (allowCloudFallback && missingIndexes.length > 0) {
@@ -539,7 +549,8 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
           fallbackForm.append('language', readerLanguage);
           fallbackForm.append('pageNumbers', JSON.stringify(missingIndexes.map((index) => index + 1)));
           missingIndexes.forEach((index) => fallbackForm.append('files', pages[index], pages[index].name));
-          const fallbackResponse = await runConversion('/api/upload/cloud-ocr/selected-pages', { body: fallbackForm }, setProgress);
+          const fallbackResponse = await runConversion('/api/upload/cloud-ocr/selected-pages', { body: fallbackForm, signal: controller.signal }, setProgress);
+          if (controller.signal.aborted) throw new DOMException('OCR cancelled.', 'AbortError');
           const fallbackPayload = await fallbackResponse.json();
           if (fallbackPayload.quota) setQuota(fallbackPayload.quota as CloudQuotaStatus);
           if (!fallbackResponse.ok) throw new Error(fallbackPayload.error || t('AI could not read the pages with no recognized text.'));
@@ -583,6 +594,8 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       }
 
       const endpoint = useCloudOcr ? '/api/upload/cloud-ocr' : '/api/upload/processed';
+      const localSignal = mode === 'local-ocr' ? ocrControllerRef.current?.signal : undefined;
+      if (localSignal?.aborted) throw new DOMException('OCR cancelled.', 'AbortError');
       const res =
         useCloudOcr
           ? await runConversion(endpoint, { body: formData }, setProgress)
@@ -590,6 +603,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               method: 'POST',
               headers: await getFirebaseAuthHeaders(),
               body: formData,
+              signal: localSignal,
             });
       const payload = await res.json();
       if (payload.quota) {

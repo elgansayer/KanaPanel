@@ -21,7 +21,8 @@ export async function retryBrowserLocalRegions(
   if (!targets.length) return pages;
   if (options.signal?.aborted) throw new DOMException('OCR cancelled.', 'AbortError');
 
-  const worker = await createBrowserOcrWorker(language);
+  const worker = options.worker ?? await createBrowserOcrWorker(language);
+  const ownsWorker = !options.worker;
   try {
     const updated = pages.map((page) => ({ ...page, boxes: [...page.boxes] }));
     let done = 0;
@@ -49,6 +50,7 @@ export async function retryBrowserLocalRegions(
       context.drawImage(bitmap, left, top, cropWidth, cropHeight, 0, 0, canvas.width, canvas.height);
       bitmap.close();
       const result = await worker.recognize(canvas);
+      if (options.signal?.aborted) throw new DOMException('OCR cancelled.', 'AbortError');
       const text = result.data.text.trim();
       const confidence = result.data.confidence;
       if (text && Number.isFinite(confidence) && confidence > (box.confidence ?? 0)) {
@@ -68,6 +70,6 @@ export async function retryBrowserLocalRegions(
     }
     return updated;
   } finally {
-    await worker.terminate();
+    if (ownsWorker) await worker.terminate();
   }
 }

@@ -17,6 +17,7 @@ export interface LocalOcrPage {
 export interface LocalOcrOptions {
   signal?: AbortSignal;
   onProgress?: (done: number, total: number) => void;
+  worker?: Awaited<ReturnType<typeof createBrowserOcrWorker>>;
 }
 
 export const languageCodes: Record<string, string> = {
@@ -45,12 +46,14 @@ export async function recognizeBrowserPages(
   options: LocalOcrOptions = {},
 ): Promise<LocalOcrPage[]> {
   if (options.signal?.aborted) throw new DOMException('OCR cancelled.', 'AbortError');
-  const worker = await createBrowserOcrWorker(language);
+  const worker = options.worker ?? await createBrowserOcrWorker(language);
+  const ownsWorker = !options.worker;
   try {
     const pages: LocalOcrPage[] = [];
     for (const [index, file] of files.entries()) {
       if (options.signal?.aborted) throw new DOMException('OCR cancelled.', 'AbortError');
       const result = await worker.recognize(file, undefined, { blocks: true });
+      if (options.signal?.aborted) throw new DOMException('OCR cancelled.', 'AbortError');
       const bitmap = await createImageBitmap(file);
       const imageWidth = bitmap.width;
       const imageHeight = bitmap.height;
@@ -71,7 +74,7 @@ export async function recognizeBrowserPages(
     }
     return pages;
   } finally {
-    await worker.terminate();
+    if (ownsWorker) await worker.terminate();
   }
 }
 
