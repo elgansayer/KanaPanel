@@ -70,7 +70,7 @@ test('the first Play waits for the browser voice list and speaks with an install
   const error = t.mock.fn();
   const pending = playSpeech({ ...request('First Play'), onError: error });
   speech.dispatchEvent(new Event('voiceschanged'));
-  assert.deepEqual(speech.spoken, []);
+  assert.equal(speech.spoken.length, 0);
   speech.voices = [{ ...localVoice, localService: false, lang: 'en-US' }, localVoice];
   speech.dispatchEvent(new Event('voiceschanged'));
   await pending;
