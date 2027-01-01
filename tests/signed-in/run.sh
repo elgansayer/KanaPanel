@@ -2,7 +2,7 @@
 # Tests the site as a signed-in reader, with a local Firebase and a pretend Gemini. Nothing leaves
 # this computer and no real account is used. Needs Java 21+ and Google Chrome.
 # `npm run test:signed-in link` runs only link.mjs, `... pay` only pay.mjs,
-# `... menus` only menus.mjs, `... improve` only improve.mjs, `... share` only share.mjs, `... admin` only admin.mjs and `... test` only test.mjs.
+# `... menus` only menus.mjs, `... improve` only improve.mjs, `... share` only share.mjs, `... admin` only admin.mjs, `... contrast` only contrast.mjs and `... test` only test.mjs.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 run="$HOME/.cache/kanapanel-signed-in-test"
