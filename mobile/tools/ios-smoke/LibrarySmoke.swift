@@ -39,8 +39,44 @@ final class LibrarySmoke: XCTestCase {
         XCTAssertTrue(element.isHittable)
     }
 
+    private func reveal(_ element: XCUIElement, in web: XCUIElement) {
+        XCTAssertTrue(element.waitForExistence(timeout: 30), web.debugDescription)
+        for _ in 0..<4 where !element.isHittable {
+            web.swipeUp()
+        }
+        reachable(element)
+    }
+
+    private func label(_ text: String, in view: XCUIElement) -> XCUIElement {
+        view.descendants(matching: .any).matching(NSPredicate(format: "label == %@", text)).firstMatch
+    }
+
+    private func selectFixture(in app: XCUIApplication, browser: XCUIElement, browse: XCUIElement) {
+        let fixture = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label BEGINSWITH %@", "KanaPanel Import Smoke")
+        ).firstMatch
+        if !fixture.isHittable {
+            reachable(browse)
+            browse.tap()
+            let documents = browser.descendants(matching: .any).matching(
+                NSPredicate(format: "label == %@ OR label BEGINSWITH %@", "KanaPanel", "KanaPanel,")
+            ).firstMatch
+            if !documents.isHittable {
+                let local = label("On My iPhone", in: app)
+                reachable(local)
+                local.tap()
+            }
+            reachable(documents)
+            documents.tap()
+        }
+        reachable(fixture)
+        fixture.tap()
+    }
+
     func testLibraryAndFilePicker() {
         continueAfterFailure = false
+        let title = "The Lost Hat Smoke Test"
+        let correctedTitle = title + " Saved"
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
@@ -85,5 +121,56 @@ final class LibrarySmoke: XCTestCase {
         let picker = XCTNSPredicateExpectation(predicate: pickerOpened, object: app)
         XCTAssertEqual(XCTWaiter.wait(for: [picker], timeout: 30), .completed, app.debugDescription)
         capture("Files")
+        selectFixture(in: app, browser: documentBrowser, browse: browse)
+
+        let previewTitle = label(title, in: web)
+        reveal(previewTitle, in: web)
+        let add = web.buttons["Add comic"].firstMatch
+        reachable(add)
+        capture("Selected comic preview", app: app)
+
+        // Closing the dialog flushes the draft. It should reopen without selecting the file again.
+        web.buttons["Close"].firstMatch.tap()
+        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: choose)
+        XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 30), .completed, app.debugDescription)
+        app.terminate()
+        app.launch()
+        reachable(library)
+        library.tap()
+        reachable(addComic)
+        addComic.tap()
+        reveal(previewTitle, in: web)
+        capture("Recovered import draft", app: app)
+
+        let editDetails = label("Edit details", in: web)
+        reveal(editDetails, in: web)
+        editDetails.tap()
+        let titleField = web.textFields["Title"].firstMatch
+        reveal(titleField, in: web)
+        XCTAssertEqual(titleField.value as? String, title)
+        titleField.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
+        titleField.typeText(" Saved")
+        XCTAssertEqual(titleField.value as? String, correctedTitle)
+        let done = app.toolbars.buttons["Done"].firstMatch
+        if done.isHittable { done.tap() }
+        reachable(add)
+        add.tap()
+
+        let firstPage = web.images.matching(NSPredicate(format: "label IN %@", [
+            "Page 1", "Comic panel 1", "Panel 1 of 2"
+        ])).firstMatch
+        XCTAssertTrue(firstPage.waitForExistence(timeout: 30), web.debugDescription)
+        capture("Imported comic reader", app: app)
+
+        app.terminate()
+        app.launch()
+        reachable(library)
+        library.tap()
+        let savedComic = web.buttons.matching(NSPredicate(format: "label CONTAINS %@", correctedTitle)).firstMatch
+        reveal(savedComic, in: web)
+        capture("Saved comic in library", app: app)
+        savedComic.tap()
+        XCTAssertTrue(firstPage.waitForExistence(timeout: 30), web.debugDescription)
+        capture("Reopened comic reader", app: app)
     }
 }
