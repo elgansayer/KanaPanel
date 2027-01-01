@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { BookOpen, Download, Eye, EyeOff, Loader2, Search, Square, Trash2, Volume2 } from 'lucide-react';
 import { count } from '../utils/improve';
 import { DictionarySource } from './DictionaryDetails';
@@ -17,6 +18,7 @@ import { Button, IconButton, Status, Tab, TabList, TextField } from '../ui/compo
 
 interface LanguageIslandViewProps {
   items: LanguageIslandItem[];
+  headerActions: HTMLElement | null;
   exportUnavailable?: boolean;
   loadExportItems?: (signal: AbortSignal) => Promise<LanguageIslandItem[]>;
   authorizeExport: (signal: AbortSignal) => void;
@@ -46,6 +48,7 @@ export type FilterMode = 'all' | 'word' | 'sentence';
 
 export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
   items,
+  headerActions,
   exportUnavailable = false,
   loadExportItems,
   authorizeExport,
@@ -231,8 +234,27 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl sm:text-3xl font-bold ltr:tracking-tight">{t('Language Island')}</h1>
+      {headerActions && (items.length > 0 || counts.all > 0) && createPortal(
+        <IconButton
+          type="button"
+          data-testid="island-export-btn"
+          aria-label={t('Export')}
+          title={t('Export')}
+          aria-haspopup="dialog"
+          disabled={exportUnavailable}
+          onPress={() => {
+            setExportLanguage(language);
+            setExporting(true);
+            void prepareExport();
+          }}
+        >
+          <Download aria-hidden="true" />
+        </IconButton>,
+        headerActions,
+      )}
+
+      <div className="flex items-center justify-between gap-2 sm:gap-3">
+        <h1 className="min-w-0 wrap-anywhere text-2xl sm:text-3xl font-bold ltr:tracking-tight">{t('Language Island')}</h1>
         <Button variant="unstyled"
           type="button"
           onClick={() => {
@@ -241,7 +263,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
             setRevealedIds({});
           }}
           aria-pressed={quizMode}
-          className={`button shrink-0 ${quizMode ? 'button-main' : ''}`}
+          className={`button shrink-0 max-sm:px-3 ${quizMode ? 'button-main' : ''}`}
         >
           {quizMode ? (
             <EyeOff className="w-5 h-5 shrink-0" aria-hidden="true" />
@@ -308,23 +330,6 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
             }}
           />
         </label>
-        {(items.length > 0 || counts.all > 0) && (
-          <Button
-            type="button"
-            data-testid="island-export-btn"
-            aria-haspopup="dialog"
-            disabled={exportUnavailable}
-            onPress={() => {
-              setExportLanguage(language);
-              setExporting(true);
-              void prepareExport();
-            }}
-            className="self-start shrink-0"
-          >
-            <Download className="w-5 h-5 shrink-0" aria-hidden="true" />
-            {t('Export')}
-          </Button>
-        )}
       </div>
 
       {languages.length > 1 && (
