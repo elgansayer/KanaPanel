@@ -34,6 +34,7 @@ interface LanguageIslandViewProps {
     kind: 'word' | 'sentence';
   }) => void;
   onRemoveItem: (id: string) => void;
+  onOpenSource?: (item: LanguageIslandItem) => void;
   onBackToReader: () => void;
 }
 
@@ -53,6 +54,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
   onLoadMore,
   onSpeakText,
   onRemoveItem,
+  onOpenSource,
   onBackToReader,
 }) => {
   const [localFilter, setLocalFilter] = useState<FilterMode>('all');
@@ -368,6 +370,17 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
+                    {onOpenSource && item.sourceSeriesSlug && item.sourceChapterId && item.sourcePanelId && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenSource(item)}
+                        data-testid={`island-source-btn-${item.id}`}
+                        className="min-h-[48px] px-3 rounded-xl border text-sm font-semibold hover:opacity-80"
+                        style={rowStyle}
+                      >
+                        {t('Go there')}
+                      </button>
+                    )}
                     {(() => {
                       const speechKey = `island-${item.id}`;
                       const isPlayingHere = speakingId === speechKey;

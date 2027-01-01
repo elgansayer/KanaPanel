@@ -1,4 +1,5 @@
 import type { DialogueEntry, NormalizedBox2D, PanelData } from '../types/reader';
+import { isWordType } from './wordTypes';
 
 /** Checks of comic data that came from a file or from this device, which can be damaged or made by hand. */
 type Raw = Record<string, unknown>;
@@ -15,6 +16,7 @@ function isSoundToken(token: unknown): boolean {
   return (
     isObject(token) &&
     [token.surface, token.kana, token.romaji, token.gloss, token.pronunciation, token.dictionaryForm, token.partOfSpeech].every((v) => absentOr(v, isText)) &&
+    absentOr(token.wordType, isWordType) &&
     Boolean(token.surface || token.kana || (isText(token.surface) && isText(token.kana)))
   );
 }
@@ -30,7 +32,7 @@ export function isSoundDialogue(line: unknown): line is DialogueEntry {
     isObject(line) &&
     isText(line.spaced_kana) &&
     isText(line.original_jp) &&
-    [line.speaker_id, line.romaji, line.pronunciation, line.translation_en, line.lang, line.ocr_original_jp, line.ocr_spaced_kana, line.conflict_original_jp, line.conflict_spaced_kana].every((v) => absentOr(v, isText)) &&
+    [line.speaker_id, line.romaji, line.pronunciation, line.translation_en, line.lang, line.ocr_lang, line.ocr_original_jp, line.ocr_spaced_kana, line.conflict_original_jp, line.conflict_spaced_kana].every((v) => absentOr(v, isText)) &&
     [line.reader_edited, line.reader_added, line.edit_conflict].every((v) => absentOr(v, isBoolean)) &&
     absentOr(line.translations, isTranslations) &&
     absentOr(line.word_boundaries, isWordBoundaries) &&
@@ -58,6 +60,7 @@ function repairDialogue(line: unknown): DialogueEntry | null {
   return {
     speaker_id: text(line.speaker_id) ?? '',
     lang: text(line.lang),
+    ocr_lang: text(line.ocr_lang),
     spaced_kana: text(line.spaced_kana) ?? text(line.original_jp) ?? '',
     original_jp: text(line.original_jp) ?? text(line.spaced_kana) ?? '',
     romaji: text(line.romaji),

@@ -10,6 +10,7 @@ import {
   clampTranslationScale,
   clampZoom,
   canApplyProgressWrite,
+  canObserveProgressRead,
   progressRevision,
   DEFAULT_SETTINGS,
   getAdjacentChapters,
@@ -25,6 +26,7 @@ import {
   removeBookmark,
   removeIslandItem,
   sanitizeBookmarks,
+  sanitizeIslandItems,
   sanitizeProgress,
   sanitizeSettings,
   scalePx,
@@ -66,6 +68,19 @@ test('progress writes require the exact cloud revision observed by this device',
   const nextWrite = { ...newer, scrollY: 700, updatedAt: 21, revision: 'device-c' };
   assert.equal(canApplyProgressWrite(progressRevision(newer), nextWrite), false, 'a concurrent device change blocks an older baseline');
   assert.equal(canApplyProgressWrite(progressRevision(nextWrite), nextWrite), true, 'the writer can make its next save against its own returned token');
+});
+
+test('a library request cannot restore progress replaced by a write during that request', () => {
+  const earlier = { seriesSlug: 'local-pages', lastChapterId: 'chapter_0001', scrollY: 0, readChapters: [], panelNumber: 7, revision: 'earlier' };
+  const committed = { ...earlier, panelNumber: 1, revision: 'committed' };
+  assert.equal(canObserveProgressRead(earlier, committed, earlier), false);
+  assert.equal(canObserveProgressRead(earlier, committed, null), false);
+  assert.equal(canObserveProgressRead(earlier, committed, committed), true);
+  assert.equal(canObserveProgressRead(earlier, earlier, committed), true);
+  assert.equal(canObserveProgressRead(earlier, null, earlier), false);
+  assert.equal(canObserveProgressRead(undefined, null, earlier), false);
+  assert.equal(canObserveProgressRead(null, committed, null), false);
+  assert.equal(canObserveProgressRead(undefined, undefined, earlier), true);
 });
 
 test('clampFontSize respects 18px to 96px bounds', () => {
@@ -186,6 +201,77 @@ test('upsertIslandItem deduplicates and removeIslandItem deletes cleanly', () =>
 
   const list3 = removeIslandItem(list2, list2[0].id);
   assert.equal(list3.length, 0);
+});
+
+test('saved lines keep a valid source place and drop damaged or over-long source fields', () => {
+  const [kept] = sanitizeIslandItems([
+    {
+      id: 'sentence_source_ok',
+      kind: 'sentence',
+      kana: 'まって',
+      sourceSeriesSlug: 's'.repeat(200),
+      sourceChapterId: 'chapter_0001',
+      sourcePanelId: 'panel_0002',
+      sourcePageNumber: 7,
+      sourceBubbleIndex: 2,
+    },
+  ]);
+  assert.equal(kept.sourceSeriesSlug, 's'.repeat(128));
+  assert.equal(kept.sourceChapterId, 'chapter_0001');
+  assert.equal(kept.sourcePanelId, 'panel_0002');
+  assert.equal(kept.sourcePageNumber, 7);
+  assert.equal(kept.sourceBubbleIndex, 2);
+
+  const [dropped] = sanitizeIslandItems([
+    {
+      id: 'sentence_source_bad',
+      kind: 'sentence',
+      kana: 'またね',
+      sourceSeriesSlug: 42,
+      sourceChapterId: '',
+      sourcePanelId: null,
+      sourcePageNumber: 1.5,
+      sourceBubbleIndex: -1,
+    },
+  ]);
+  for (const key of ['sourceSeriesSlug', 'sourceChapterId', 'sourcePanelId', 'sourcePageNumber', 'sourceBubbleIndex']) {
+    assert.equal(key in dropped, false, key);
+  }
+});
+
+test('upsertIslandItem keeps source fields without changing the item id', () => {
+  const next = {
+    kind: 'sentence' as const,
+    kana: 'まって',
+    originalJp: '待って',
+    romaji: 'matte',
+    translation: 'Wait',
+    seriesTitle: 'Sample Manga',
+    chapterTitle: '第1話',
+    sourceSeriesSlug: 'sample-manga',
+    sourceChapterId: 'chapter_0001',
+    sourcePanelId: 'panel_0002',
+    sourcePageNumber: 4,
+    sourceBubbleIndex: 1,
+  };
+  const [saved] = upsertIslandItem([], next);
+  assert.equal(saved.id, makeIslandItemId('sentence', 'まって'));
+  assert.deepEqual(
+    {
+      sourceSeriesSlug: saved.sourceSeriesSlug,
+      sourceChapterId: saved.sourceChapterId,
+      sourcePanelId: saved.sourcePanelId,
+      sourcePageNumber: saved.sourcePageNumber,
+      sourceBubbleIndex: saved.sourceBubbleIndex,
+    },
+    {
+      sourceSeriesSlug: 'sample-manga',
+      sourceChapterId: 'chapter_0001',
+      sourcePanelId: 'panel_0002',
+      sourcePageNumber: 4,
+      sourceBubbleIndex: 1,
+    }
+  );
 });
 
 test('validateMangaSeriesInput accepts English titles, cover photos, and allowlisted GigaViewer sites', () => {
@@ -396,8 +482,21 @@ test('legacy reading size is preserved once, then independent of translation and
 });
 
 test('word boundary settings retain each display option', () => {
-  for (const wordBoundaries of ['off', 'alternate', 'colour', 'underline']) {
+  for (const wordBoundaries of ['off', 'alternate', 'colour', 'underline', 'type']) {
     assert.equal(sanitizeSettings({ wordBoundaries }).wordBoundaries, wordBoundaries);
   }
   assert.equal(sanitizeSettings({ wordBoundaries: 'unknown' }).wordBoundaries, 'off');
+});
+
+test('font weight and custom word colours survive old and damaged settings', () => {
+  assert.equal(sanitizeSettings({}).fontWeight, 400);
+  assert.equal(sanitizeSettings({ fontWeight: 999 }).fontWeight, 400);
+  assert.deepEqual(sanitizeSettings({}).wordTypeColours, {});
+  const settings = sanitizeSettings({
+    fontWeight: 700,
+    wordTypeColours: { noun: 'orange', particle: 'none', adverb: 'transparent', other: 'red' },
+  });
+  assert.equal(settings.fontWeight, 700);
+  assert.deepEqual(settings.wordTypeColours, { noun: 'orange', particle: 'none' });
+  assert.deepEqual(sanitizeSettings(JSON.parse(JSON.stringify(settings))), settings);
 });

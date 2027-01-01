@@ -141,6 +141,16 @@ test('hasSettingsChanged detects identical vs modified settings accurately', () 
   assert.equal(hasSettingsChanged(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, panelSwipeNext: 'right' }), true);
   assert.equal(hasSettingsChanged(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, selectableText: true }), true);
   assert.equal(hasSettingsChanged(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, pageFit: 'page' }), true);
+  assert.equal(hasSettingsChanged(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, fontWeight: 700 }), true);
+  assert.equal(hasSettingsChanged(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, wordTypeColours: { noun: 'green' } }), true);
+  assert.equal(hasSettingsChanged(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, wordTypeColours: {} }), false);
+});
+
+test('recent word colour edits reconcile separately for each type', () => {
+  const before = { ...DEFAULT_SETTINGS, wordTypeColours: { noun: 'green' } } as const;
+  const now = { ...DEFAULT_SETTINGS, wordTypeColours: { verb: 'none' } } as const;
+  const account = { ...DEFAULT_SETTINGS, wordTypeColours: { noun: 'orange', particle: 'blue' } } as const;
+  assert.deepEqual(keepRecentSettings(before, now, account).wordTypeColours, { verb: 'none', particle: 'blue' });
 });
 
 test('shouldSyncProgressToCloud skips tiny scroll jitter and no-op writes', () => {

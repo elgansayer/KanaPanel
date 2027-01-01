@@ -1,6 +1,7 @@
 import type { SeriesEntry } from '../types/reader';
 import { buildSeriesEntry, comicSlug, comicTitleKey, safeSegment, type ComicManifest } from './comicImport';
 import { DEVICE_PREFIX } from './devicePaths';
+import { recoverComicImports } from './importJournal';
 
 /** The file actions that the comics need, with paths inside the app's `comics` folder. */
 export interface ComicFiles {
@@ -20,7 +21,9 @@ const NEW_MANIFEST = 'manifest.new.json';
 /** Returns null when the folder has no finished manifest. Throws when it has one that cannot be read. */
 export async function readManifest(files: ComicFiles, folder: string): Promise<ComicManifest | null> {
   if (!(await files.exists(folder))) return null;
-  const names = new Set((await files.list(folder)).map((f) => f.name));
+  const entries = await files.list(folder);
+  const listing = await recoverComicImports(files, folder, entries) ? await files.list(folder) : entries;
+  const names = new Set(listing.map((f) => f.name));
   let problem: unknown = null;
   for (const name of [MANIFEST, NEW_MANIFEST]) {
     if (!names.has(name)) continue;
@@ -46,6 +49,18 @@ export async function writeManifest(files: ComicFiles, folder: string, manifest:
 async function comicFolders(files: ComicFiles, profile: string): Promise<string[]> {
   if (!(await files.exists(profile))) return [];
   return (await files.list(profile)).filter((f) => f.isFolder).map((f) => f.name);
+}
+
+/** Repairs pending imports before the native reader first opens a cached device URL. */
+export async function recoverProfileImports(files: ComicFiles, profileId: string): Promise<void> {
+  const profile = safeSegment(profileId);
+  for (const slug of await comicFolders(files, profile)) {
+    try {
+      await recoverComicImports(files, profile + '/' + slug);
+    } catch (error) {
+      console.error('An interrupted comic import needs recovery:', error);
+    }
+  }
 }
 
 export interface FoundComics {

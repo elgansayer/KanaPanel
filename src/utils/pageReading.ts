@@ -1,8 +1,9 @@
-import type { DialogueEntry, NormalizedBox2D } from '../types/reader';
-import { cleanTags, COMIC_TAGS } from './comicTags';
+import type { DialogueEntry, NormalizedBox2D, WordToken } from '../types/reader';
+import { cleanTags, COMIC_TAGS, recognizedLanguage } from './comicTags';
 import { normalizeSpacedKana } from './japaneseLanguage';
-import { cleanLanguage, ENGLISH, isReadersLanguage, JAPANESE, languageName, usesLatinLetters, writesWithoutSpaces } from './languages';
+import { ENGLISH, isReadersLanguage, JAPANESE, languageName, UNKNOWN_LANGUAGE, usesLatinLetters, writesWithoutSpaces } from './languages';
 import { normalizeBox2d } from './panelSplitter';
+import { isWordType, WORD_TYPE_IDS } from './wordTypes';
 
 /** What the AI is asked when it reads one page of a comic in any language, and how its answer is checked. */
 
@@ -14,6 +15,8 @@ export interface PageReading {
   /** With boxes on the page. */
   dialogues: DialogueEntry[];
   direction: ReadingDirection;
+  /** An explicit direction in the OCR reply. A rendering fallback supplies no evidence. */
+  directionEvidence?: ReadingDirection;
   tagSuggestions?: string[];
   tagConfidence?: Record<string, number>;
 }
@@ -109,6 +112,19 @@ export function pageReadingSchema(reader: string) {
               description:
                 'Pronunciation in Latin letters, with exactly one part for each word of the text (or of the reading, if there is one), in the same order, with single spaces between the parts and the syllables of a word joined. Japanese: natural Hepburn romaji. Mandarin: pinyin with tone marks. Cantonese: Jyutping with tone numbers. Korean: Revised Romanization. Other languages: the romanization that learners use most. Empty string if the text is in Latin letters.',
             },
+            words: {
+              type: 'array',
+              description: 'Every word and punctuation mark in "text", in order. Keep conjugated words together and mark the grammatical category as used in this dialogue. The exact surfaces joined together must reproduce "text" except for spaces. If unsure of a category, use "unknown".',
+              items: {
+                type: 'object',
+                properties: {
+                  surface: { type: 'string', description: 'The exact printed word or punctuation.' },
+                  kana: { type: 'string', description: 'For Japanese, the kana reading of this word or the punctuation itself. Empty for other languages.' },
+                  word_type: { type: 'string', enum: [...WORD_TYPE_IDS, 'unknown'], description: 'Use noun for proper nouns, verb for auxiliaries, and unknown for punctuation.' },
+                },
+                required: ['surface', 'kana', 'word_type'],
+              },
+            },
             translation: {
               type: 'string',
               description: `Natural, concise ${name} translation of the dialogue. Empty string if the text is ${name} already.`,
@@ -132,11 +148,28 @@ const textOf = (value: unknown): string => (typeof value === 'string' ? value.tr
 const HAS_KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
 const withoutSpaces = (value: string) => value.replace(/\s+/g, '');
 
+/** A guessed segmentation or reading must not replace the transcribed line. */
+function readWordTypes(raw: unknown, text: string, reading: string, japanese: boolean): WordToken[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > text.length) return undefined;
+  const tokens: WordToken[] = [];
+  for (const token of raw) {
+    if (!token || typeof token !== 'object') return undefined;
+    const surface = textOf(token.surface);
+    const kana = japanese ? textOf(token.kana) : surface;
+    if (!surface || !kana || /\s/u.test(surface) || /\s/u.test(kana)) return undefined;
+    const wordType = token.word_type;
+    tokens.push({ surface, kana, ...(isWordType(wordType) && { wordType }) });
+  }
+  if (!tokens.some((token) => token.wordType) || tokens.map(({ surface }) => surface).join('') !== withoutSpaces(text)) return undefined;
+  if (japanese && tokens.map(({ kana }) => kana).join('') !== withoutSpaces(reading)) return undefined;
+  return tokens;
+}
+
 /** The language with the most lines, for lines such as "…!?" that are in no language. */
-function commonest(languages: ReadonlyArray<string | null>): string | null {
+function commonest(languages: ReadonlyArray<string | undefined>): string | undefined {
   const count = new Map<string, number>();
   for (const language of languages) if (language) count.set(language, (count.get(language) ?? 0) + 1);
-  return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  return [...count].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
 function readLine(raw: Record<string, unknown>, index: number, language: string, reader: string): DialogueEntry {
@@ -145,6 +178,7 @@ function readLine(raw: Record<string, unknown>, index: number, language: string,
   const translation = isReadersLanguage(language, reader) ? '' : textOf(raw.translation);
   const bbox = normalizeBox2d(raw.box_2d, 10);
   const japanese = language === JAPANESE;
+  const tokens = readWordTypes(raw.words, text, reading, japanese);
   return {
     speaker_id: textOf(raw.speaker_id).slice(0, 40) || `Speaker ${index + 1}`,
     ...(!japanese && { lang: language }),
@@ -156,6 +190,7 @@ function readLine(raw: Record<string, unknown>, index: number, language: string,
         ? reading.replace(/\s+/g, ' ')
         : text,
     romaji: usesLatinLetters(language) ? '' : textOf(raw.romanization),
+    ...(tokens && { tokens }),
     // Apps before 1.3.0 show this field and expect it to be there
     translation_en: reader === ENGLISH ? translation : '',
     ...(reader !== ENGLISH && translation && { translations: { [reader]: translation } }),
@@ -175,8 +210,11 @@ export function parsePageReading(output: string, reader: string): PageReading {
     throw new Error('Cloud OCR returned an incomplete page.');
   }
   const lines = parsed.dialogues.filter((line) => textOf(line?.text) || textOf(line?.reading));
-  const languages = lines.map((line) => (HAS_KANA.test(textOf(line.text)) ? JAPANESE : cleanLanguage(line.language)));
+  const languages = lines.map((line) =>
+    HAS_KANA.test(textOf(line.text) || textOf(line.reading)) ? JAPANESE : recognizedLanguage(line.language));
   const main = commonest(languages) ?? JAPANESE;
+  const { reading_direction: direction } = parsed;
+  const directionEvidence = direction === 'ltr' || direction === 'rtl' ? direction : undefined;
   const tagConfidence: Record<string, number> = {};
   const tagCodes = Array.isArray(parsed.tags) ? parsed.tags.flatMap((value) => {
     if (typeof value === 'string') {
@@ -197,8 +235,13 @@ export function parsePageReading(output: string, reader: string): PageReading {
     panelBoxes: parsed.panels
       .map((panel) => normalizeBox2d(panel?.box_2d, 50))
       .filter((box): box is NormalizedBox2D => box !== null),
-    dialogues: lines.map((line, i) => readLine(line, i, languages[i] ?? main, reader)),
-    direction: parsed.reading_direction === 'ltr' ? 'ltr' : 'rtl',
+    dialogues: lines.map((line, i) => {
+      const language = languages[i];
+      const displayed = readLine(line, i, language ?? main, reader);
+      return displayed.lang && language ? displayed : { ...displayed, ocr_lang: language ?? UNKNOWN_LANGUAGE };
+    }),
+    direction: directionEvidence ?? 'rtl',
+    ...(directionEvidence && { directionEvidence }),
   };
 }
 
@@ -221,8 +264,8 @@ export function chapterTagConfidence(pages: Iterable<PageReading>): Record<strin
       }
     }
     if (page.panelBoxes.length > 1) {
-      if (page.direction === 'ltr') ltr += 1;
-      else rtl += 1;
+      if (page.directionEvidence === 'ltr') ltr += 1;
+      if (page.directionEvidence === 'rtl') rtl += 1;
     }
   }
   const candidates = progressionTags.flatMap((tag) => {
@@ -258,8 +301,8 @@ export function chapterDirection(pages: Iterable<PageReading>): ReadingDirection
   for (const page of pages) {
     // Pages with several panels are the ones where the AI could see the order
     const weight = page.panelBoxes.length > 1 ? 3 : 1;
-    if (page.direction === 'ltr') ltr += weight;
-    else rtl += weight;
+    if (page.directionEvidence === 'ltr') ltr += weight;
+    if (page.directionEvidence === 'rtl') rtl += weight;
   }
   return ltr > rtl ? 'ltr' : 'rtl';
 }

@@ -5,8 +5,9 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { chromium } from 'playwright-core';
 import { enlargeText, fits } from './largeText.mjs';
+import { ephemeralTestPort, startedTestServer } from './serverPort.mjs';
 
-const PORT = 3062;
+const PORT = await ephemeralTestPort();
 const site = `http://127.0.0.1:${PORT}`;
 const languages = (process.env.MENUS ?? 'th,ar,bn').split(',').filter(Boolean);
 const step = (text) => console.log(`ok - ${text}`);
@@ -237,6 +238,15 @@ async function walk(language) {
   for (const page of ['text', 'colours', 'panels', 'voice', 'improve', 'translation']) {
     await inWindow(`options-${page}`).click();
     await look(`options-${page}`);
+    if (page === 'text') {
+      const textOptions = tab.getByRole('dialog');
+      await textOptions.getByRole('button', { name: messages['Colour by word type'], exact: true }).click();
+      await textOptions.getByText(messages['Word type colours'], { exact: true }).click();
+      await textOptions.getByRole('combobox', { name: messages.Noun, exact: true }).selectOption('green');
+      await look('options-word-types');
+      await textOptions.getByRole('group', { name: messages['Word boundaries'], exact: true })
+        .getByRole('button', { name: messages.Off, exact: true }).click();
+    }
     if (page !== 'translation') await inWindow('options-back').click();
   }
   await inWindow('options-back').click();
@@ -388,11 +398,7 @@ async function changeLanguage(tab, inWindow, language) {
 }
 
 try {
-  for (let i = 0; ; i += 1) {
-    if (await fetch(`${site}/api/health`).then((r) => r.ok, () => false)) break;
-    assert.ok(i < 60, `the server did not start:\n${serverLog}`);
-    await new Promise((r) => setTimeout(r, 500));
-  }
+  await startedTestServer(site, PORT, server, () => serverLog);
   const waiting = [...languages];
   await Promise.all([
     changeLetters(),
@@ -405,9 +411,14 @@ try {
   step('no English is left, and everything fits with 200% text');
 } catch (err) {
   console.error([...new Set(problems)].join('\n'));
+  console.error(serverLog.slice(-2500));
   for (const tab of browser.contexts().flatMap((c) => c.pages())) console.error(tab.url(), (await tab.locator('body').innerText()).slice(0, 400));
   throw err;
 } finally {
   await browser.close();
-  process.kill(-server.pid);
+  try {
+    process.kill(-server.pid);
+  } catch (error) {
+    if (error.code !== 'ESRCH') throw error;
+  }
 }
