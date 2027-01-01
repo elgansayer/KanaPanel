@@ -5972,7 +5972,7 @@ export default function App() {
                   transcriptOpen={comicViewMode === 'transcript'}
                   onToggleTranscript={toggleTranscript}
                   pageFit={
-                    !loading && !error && chapterData && !chapterData.requires_purchase && effectiveViewMode === 'stream'
+                    !loading && !findingFirstChapter && !error && chapterData && !chapterData.requires_purchase && effectiveViewMode === 'stream'
                       ? { selected: readerSettings.pageFit, choose: (fit) => panelStreamRef.current?.chooseFit(fit) }
                       : undefined
                   }
