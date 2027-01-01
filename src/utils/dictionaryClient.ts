@@ -83,9 +83,8 @@ export async function availableDictionaries(signal: AbortSignal): Promise<Dictio
   const headers = await getFirebaseAuthHeaders();
   if (!headers.Authorization) throw new Error('Dictionary download requires signing in.');
   const response = await fetch(resolveApiUrl('/api/dictionaries'), { headers, signal });
-  if (!response.ok) throw new Error('Dictionary list unavailable.');
-  const pairs: unknown = await response.json();
-  if (!Array.isArray(pairs)) throw new Error('Invalid dictionary list.');
+  const pairs: unknown = response.ok ? await response.json() : null;
+  if (!Array.isArray(pairs)) throw new Error('Dictionary download unavailable.');
   return pairs.flatMap((pair) => {
     const source = dictionaryLanguage(pair?.source);
     const target = dictionaryTarget(pair?.target);

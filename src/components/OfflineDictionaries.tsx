@@ -70,7 +70,8 @@ export function OfflineDictionaries({ signedIn, online }: { signedIn: boolean; o
     try {
       const change = remove ? removeDictionary : installDictionary;
       await change(pack.source, pack.target);
-      if (remove && (document.activeElement === control || document.activeElement === document.body)) {
+      const controlWillDisappear = remove || choices.length === 1;
+      if (controlWillDisappear && (document.activeElement === control || document.activeElement === document.body)) {
         heading.current?.focus();
       }
       setNotice(t('Done'));
@@ -84,7 +85,7 @@ export function OfflineDictionaries({ signedIn, online }: { signedIn: boolean; o
 
   return (
     <div className="space-y-[var(--ui-section-space)]">
-      <Status as="p" className={notice ? 'text-sm' : 'sr-only'}>{!failed && notice}</Status>
+      <Status as="p" className={notice && !failed ? 'text-sm' : 'sr-only'}>{!failed && notice}</Status>
       {failed && <Status as="p" className="text-sm" tone="error">{notice}</Status>}
       <section aria-labelledby={downloadedId} className="space-y-3">
         <h3 ref={heading} id={downloadedId} tabIndex={-1} className="font-bold">{t('On this device')}</h3>
