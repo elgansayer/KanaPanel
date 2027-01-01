@@ -113,7 +113,7 @@ async function startServer(settings = '') {
   for (const stream of [server.stdout, server.stderr]) stream.on('data', (d) => (serverLog += d));
   for (let i = 0; ; i += 1) {
     if (await fetch(`${site}/api/health`).then((r) => r.ok, () => false)) break;
-    assert.ok(i < 60, `the server did not start:\n${serverLog}`);
+    assert.ok(i < 120, `the server did not start:\n${serverLog}`);
     await new Promise((r) => setTimeout(r, 500));
   }
 }

@@ -9,11 +9,12 @@ import {
   LogIn,
   RefreshCw,
   Square,
+  Turtle,
   Volume2,
 } from 'lucide-react';
-import type { ReaderSettings } from '../types/reader';
+import type { DialogueEntry, ReaderSettings } from '../types/reader';
 import { STORE_BUILD } from '../native/storeBuild';
-import { inLatinLetters, textDirection } from '../utils/languages';
+import { textDirection } from '../utils/languages';
 import { menuLanguageName } from '../i18n/languageNames';
 import { usePinch } from '../utils/usePinch';
 import {
@@ -29,13 +30,18 @@ import { ReportTranslation } from './ReportTranslation';
 import { Sheet } from './Sheet';
 import { DictionaryPackControl, DictionarySource } from './DictionaryDetails';
 import { canUseDictionary, type DictionaryAttribution } from '../utils/dictionary';
+import { InspectionStudyGuide } from './InspectionStudyGuide';
 import { t } from '../i18n/messages';
+import type { StudyGuide } from '../utils/studyGuide';
 
-export interface InspectionTarget {
+export interface InspectionTarget extends StudyGuide {
   kind: 'word' | 'sentence';
   kana: string;
   originalJp: string;
   romaji: string;
+  /** Exact text to study, even if the translation suggests another way of writing the word. */
+  studyText: string;
+  dialogue?: DialogueEntry;
   translation: string;
   /** Language of the word or sentence. */
   lang: string;
@@ -61,12 +67,14 @@ interface InspectionModalProps {
   speakingId: string | null;
   loadingSpeechId: string | null;
   speechNotice?: { message: string; requiresAuth?: boolean } | null;
+  wordBoundaryEditor?: React.ReactNode;
   onSpeakText: (params: {
     id: string;
     kana: string;
     originalJp?: string;
     lang?: string;
     kind: 'word' | 'sentence';
+    rateOverride?: number;
   }) => void;
   onRetryTranslation?: (target: InspectionTarget) => void;
   onSignIn?: () => void;
@@ -83,6 +91,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
   speakingId,
   loadingSpeechId,
   speechNotice,
+  wordBoundaryEditor,
   onSpeakText,
   onRetryTranslation,
   onSignIn,
@@ -153,9 +162,6 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
   const showEnglish = englishAsked || (isWord ? settings.wordEnglish : settings.sentenceEnglish);
 
   const speechId = `inspect-${target.lang}-${target.kind}-${target.kana}`;
-  const playing = speakingId === speechId;
-  const loading = loadingSpeechId === speechId;
-  const listenLabel = loading ? t('Loading the voice') : playing ? t('Stop') : t('Listen ({voice})', { voice: voiceName });
   // Google Play asks that whatever AI wrote can be reported inside the app, whoever's AI it was
   const canReport = STORE_BUILD && Boolean(target.translation) && showEnglish && !target.translating && !target.dictionary;
   const canTranslateAgain =
@@ -237,31 +243,36 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
               }}
             />
           )}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              data-testid="inspect-listen-btn"
-              aria-label={listenLabel}
-              onClick={() =>
-                onSpeakText({
-                  id: speechId,
-                  kana: target.kana,
-                  originalJp: target.originalJp,
-                  lang: target.lang,
-                  kind: target.kind,
-                })
-              }
-              className={iconButton}
-              style={playing || loading ? accent : plain}
-            >
-              {loading ? (
-                <Loader2 className="w-6 h-6 animate-spin" aria-hidden="true" />
-              ) : playing ? (
-                <Square className="w-6 h-6 fill-current" aria-hidden="true" />
-              ) : (
-                <Volume2 className="w-6 h-6" aria-hidden="true" />
-              )}
-            </button>
+          <div data-testid="inspection-actions" className="flex flex-wrap items-center gap-2">
+            {[false, true].map((slow) => {
+              const id = slow ? `${speechId}:slow` : speechId;
+              const playing = speakingId === id;
+              const loading = loadingSpeechId === id;
+              const label = slow ? t('Listen slowly') : t('Listen ({voice})', { voice: voiceName });
+              const Icon = loading ? Loader2 : playing ? Square : slow ? Turtle : Volume2;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  data-testid={slow ? 'inspect-listen-slow-btn' : 'inspect-listen-btn'}
+                  aria-label={loading ? t('Loading the voice') : playing ? t('Stop') : label}
+                  onClick={() =>
+                    onSpeakText({
+                      id,
+                      kana: target.kana,
+                      originalJp: target.studyText,
+                      lang: target.lang,
+                      kind: target.kind,
+                      rateOverride: slow ? Math.min(settings.ttsRate, 1) * 0.75 : undefined,
+                    })
+                  }
+                  className={iconButton}
+                  style={playing || loading ? accent : plain}
+                >
+                  <Icon className={`w-6 h-6 ${loading ? 'animate-spin' : playing ? 'fill-current' : ''}`} aria-hidden="true" />
+                </button>
+              );
+            })}
             {canTranslateAgain && (
               <button
                 type="button"
@@ -346,22 +357,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
             {target.originalJp}
           </p>
         )}
-        {showRomaji && target.romaji && (
-          <p
-            lang={inLatinLetters(target.lang)}
-            dir="ltr"
-            data-testid="inspect-romaji"
-            className="reader-dialogue font-semibold tracking-wide leading-snug"
-            style={{
-              color: 'var(--reader-text-muted)',
-              fontSize: `${romajiSize}px`,
-            }}
-          >
-            {target.romaji}
-          </p>
-        )}
       </div>
-
       <div>
         {target.translating ? (
           <div
@@ -480,6 +476,16 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
       {isWord && canUseDictionary(target.lang, target.translationLang) && (
         <DictionaryPackControl key={target.lang} source={target.lang} signedIn={Boolean(uid)} />
       )}
+      <InspectionStudyGuide
+        key={JSON.stringify([target.kind, target.lang, target.translationLang, target.studyText, target.contextSentenceJp, makers])}
+        target={target}
+        showPronunciation={showRomaji}
+        showMeaning={showEnglish}
+        size={romajiSize}
+        uid={uid}
+        onSignIn={onSignIn}
+      />
+      {wordBoundaryEditor}
     </Sheet>
   );
 };

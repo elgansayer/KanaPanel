@@ -1,4 +1,4 @@
-export type AiFeature = 'ocr' | 'word' | 'lines' | 'speech';
+export type AiFeature = 'ocr' | 'word' | 'lines' | 'speech' | 'study';
 type KeyOwner = 'server' | 'reader';
 type CacheFeature = AiFeature | 'ocrPage';
 type CacheResult = 'hit' | 'miss' | 'coalesced' | 'dictionary' | 'blank';

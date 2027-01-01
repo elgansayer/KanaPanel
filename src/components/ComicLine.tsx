@@ -13,13 +13,26 @@ import {
   translationPx,
 } from '../utils/readerState';
 
+const WORD_COLOURS = [
+  'var(--reader-word-alt)',
+  'var(--reader-word-pink)',
+  'var(--reader-word-green)',
+  'var(--reader-word-orange)',
+  'var(--reader-word-purple)',
+];
+
 /** Keep visual changes inside the original tap targets, with punctuation still counted by speech. */
 export function dialogueWords(words: ShownWord[], settings: ReaderSettings, lang: string) {
   let count = 0;
+  let colourIndex = 0;
   const gap = settings.wordSpacing === 'wide' ? 0.5 : settings.wordSpacing === 'small' ? 0.2 : 0;
   return words.map(({ text, word, isPunctuation, spaceAfter }, i) => {
     const known = !isPunctuation && word !== null;
     const alternate = known && count % 2 === 1 && settings.wordBoundaries === 'alternate';
+    let color = alternate ? WORD_COLOURS[0] : undefined;
+    if (!isPunctuation && settings.wordBoundaries === 'colour') {
+      color = WORD_COLOURS[colourIndex++ % WORD_COLOURS.length];
+    }
     if (known) count++;
     const next = words[i + 1];
     // Keep a comma against its word. If a space follows it, widen that gap instead.
@@ -31,7 +44,7 @@ export function dialogueWords(words: ShownWord[], settings: ReaderSettings, lang
     return {
       content, word, isPunctuation, spaceAfter,
       style: {
-        color: alternate ? 'var(--reader-word-alt)' : undefined,
+        color,
         textDecorationLine: known && settings.wordBoundaries === 'underline' ? 'underline' : undefined,
         marginInlineEnd: spaced ? `${gap}em` : undefined,
       },
@@ -80,10 +93,13 @@ export const ComicLine: React.FC<ComicLineProps> = ({
   const [translationError, setTranslationError] = useState('');
   const language = lineLanguage(line);
   const { words, lang } = shownLine(line, settings);
+  const romanization = linePronunciation(line);
   const small = !settings.showRomaji
     ? null
     : lang === language
-      ? { text: linePronunciation(line), lang: inLatinLetters(language) }
+      ? line.pronunciation && !romanization
+        ? { text: line.pronunciation, lang: `${language}-fonipa`, dir: 'ltr' as const }
+        : { text: romanization, lang: inLatinLetters(language) }
       : { text: lineText(line, settings), lang: language };
   const kana = belowKana(line, settings, lang);
   const revealedTranslation = lineTranslation(line, settings.readerLanguage);
@@ -203,7 +219,7 @@ export const ComicLine: React.FC<ComicLineProps> = ({
       {small?.text && (
         <p
           lang={small.lang}
-          dir={textDirection(small.lang)}
+          dir={small.dir ?? textDirection(small.lang)}
           data-testid={`${testId}-romaji`}
           className="reader-dialogue font-medium tracking-wide"
           style={{

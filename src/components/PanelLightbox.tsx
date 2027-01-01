@@ -171,8 +171,9 @@ export const PanelLightbox: React.FC<PanelLightboxProps> = ({ panel, panelNumber
                     key={`lb-d-${idx}`}
                     lang={lang}
                     dir={textDirection(lang)}
-                    className="reader-dialogue text-lg sm:text-xl leading-relaxed text-[#FFE600] [--reader-word-alt:#80efff]"
-                    style={{ fontFamily: getFontCssFamily(settings.fontFamily, lang) }}
+                    data-theme="yellow-black"
+                    className="reader-dialogue text-lg sm:text-xl leading-relaxed"
+                    style={{ color: 'var(--reader-text)', fontFamily: getFontCssFamily(settings.fontFamily, lang) }}
                   >
                     {settings.showSpeakerLabels && d.speaker_id ? `${t(d.speaker_id)}: ` : ''}
                     {dialogueWords(words, settings, lang).map(({ content, style, spaceAfter }, i) => (
