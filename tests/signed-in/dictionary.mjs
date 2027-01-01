@@ -4,10 +4,13 @@ import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
+import { showFreeComics } from './freeComics.mjs';
 
 const port = 3078;
 const site = `http://127.0.0.1:${port}`;
 const date = '2026-10-01';
+const panelSentence = '独楽が回る。';
+const contextualMeaning = 'the toy spinning in this panel';
 const { projectId, firestoreDatabaseId } = JSON.parse(fs.readFileSync('firebase-applet-config.json', 'utf8'));
 const row = {
   lang_code: 'ja',
@@ -44,10 +47,18 @@ execFileSync('node_modules/.bin/tsx', [
 ]);
 
 let aiCalls = 0;
-const pretendGemini = http.createServer((_req, res) => {
+let unavailableTranslation;
+const pretendGemini = http.createServer(async (_req, res) => {
   aiCalls += 1;
-  const text = JSON.stringify({ translation: 'the toy spinning in this panel', kanji: '独楽' });
   res.setHeader('Content-Type', 'application/json');
+  if (unavailableTranslation) {
+    await unavailableTranslation.promise;
+    unavailableTranslation = undefined;
+    res.statusCode = 402;
+    res.end(JSON.stringify({ error: { message: 'Prepayment credits depleted.', code: 402 } }));
+    return;
+  }
+  const text = JSON.stringify({ translation: contextualMeaning, kanji: '独楽' });
   res.end(JSON.stringify({ id: 'test', status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'text', text }] }] }));
 });
 await new Promise((resolve) => pretendGemini.listen(0, '127.0.0.1', resolve));
@@ -207,22 +218,71 @@ try {
   assert.notEqual(missing.cache, 'DICTIONARY');
   assert.equal(aiCalls, 1);
 
-  const contextual = await page.evaluate(async () => {
-    const { getFirebaseAuthHeaders } = await import('/src/firebase.ts');
-    const headers = await getFirebaseAuthHeaders();
-    const response = await fetch('/api/translate/word', {
-      method: 'POST',
-      headers: { ...headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        word: 'こま', written: '独楽', source: 'ja', target: 'en',
-        contextual: true, sentenceJp: '独楽が回る。',
-      }),
-    });
-    return response.json();
+  const galleryChapterPath = '/gallery/free-lost-hat-ja/chapter.json';
+  const galleryChapter = JSON.parse(fs.readFileSync(`public${galleryChapterPath}`, 'utf8'));
+  Object.assign(galleryChapter.panels[0].dialogues[0], {
+    original_jp: panelSentence,
+    spaced_kana: 'こま が まわる。',
+    romaji: 'koma ga mawaru',
+    translation_en: 'The spinning top spins.',
+    translations: {},
+    tokens: [
+      { surface: '独楽', kana: 'こま', romaji: 'koma' },
+      { surface: 'が', kana: 'が', romaji: 'ga' },
+      { surface: '回る', kana: 'まわる', romaji: 'mawaru' },
+      { surface: '。', kana: '。', romaji: '' },
+    ],
   });
-  assert.equal(contextual.translation, 'the toy spinning in this panel');
-  assert.equal(contextual.dictionary, undefined);
-  assert.equal(aiCalls, 2);
+  await page.route(`**${galleryChapterPath}`, (route) => route.fulfill({ json: galleryChapter }));
+  await page.goto(`${site}/app/comics`);
+  await showFreeComics(page);
+  const comicLanguage = page.getByTestId('comic-language-picker');
+  await comicLanguage.selectOption('*');
+  await comicLanguage.selectOption('ja');
+  await page.getByTestId('gallery-card-free-lost-hat-ja').getByRole('button').first().click();
+  await page.getByTestId('gallery-guide-read').click();
+  await page.getByTestId('dialogue-text').first().getByRole('button', { name: /^(独楽|こま)$/ }).click();
+  const inspect = page.getByRole('dialog');
+  const definition = inspect.getByTestId('inspect-translation');
+  const dictionaryMeaning = definition.filter({ hasText: /^a spinning top$/ });
+  await dictionaryMeaning.waitFor();
+  assert.equal(await inspect.getByTestId('inspect-comic-sentence').innerText(), panelSentence);
+
+  const explain = inspect.getByTestId('inspect-explain-in-panel');
+  assert.equal(await explain.getAttribute('aria-busy'), 'false');
+  const waitForExplanation = () => page.waitForResponse((reply) => reply.url().endsWith('/api/translate/word') &&
+    reply.request().postDataJSON().contextual === true);
+  unavailableTranslation = Promise.withResolvers();
+  const failure = waitForExplanation();
+  await explain.click();
+  try {
+    await inspect.getByText('Translating...', { exact: true }).waitFor();
+    assert.equal(await explain.getAttribute('aria-busy'), 'true');
+    assert.equal(await explain.isDisabled(), true);
+    assert.ok(await dictionaryMeaning.isVisible(), 'the definition stays visible while the explanation loads');
+  } finally {
+    unavailableTranslation.resolve();
+  }
+  const failed = await failure;
+  assert.equal(failed.status(), 503);
+  assert.equal(failed.request().postDataJSON().sentenceJp, panelSentence);
+  const notice = inspect.getByTestId('inspect-context-error');
+  await notice.filter({ hasText: /^The translation service is not available\.$/ }).waitFor();
+  await dictionaryMeaning.waitFor();
+  assert.equal(await explain.getAttribute('aria-busy'), 'false');
+
+  const retry = waitForExplanation();
+  await explain.click();
+  const explained = await retry;
+  assert.equal(explained.status(), 200);
+  assert.equal(explained.request().postDataJSON().sentenceJp, panelSentence);
+  assert.equal((await explained.json()).dictionary, undefined);
+  await definition.filter({ hasText: contextualMeaning }).waitFor();
+  await notice.waitFor({ state: 'detached' });
+  await page.keyboard.press('Escape');
+  await inspect.waitFor({ state: 'detached' });
+  assert.equal(aiCalls, 3);
+  console.log('ok - Explain in this panel reports an outage, keeps the offline definition, and can retry');
 
   // The account button appears before the app has created the reader profile in Firestore.
   const { headers, uid } = await page.evaluate(async () => {
@@ -286,12 +346,13 @@ try {
   });
   assert.equal(afterRemoval.english, null);
   assert.deepEqual(afterRemoval.french, localized.definition);
-  assert.equal(aiCalls, 2);
+  assert.equal(aiCalls, 3);
   console.log('ok - downloaded packs work across page loads while offline and Options removes only the chosen edition');
 } catch (error) {
   console.error(log);
   throw error;
 } finally {
+  unavailableTranslation?.resolve();
   await browser?.close();
   process.kill(-server.pid);
   pretendGemini.close();
