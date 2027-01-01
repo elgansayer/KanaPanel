@@ -83,14 +83,9 @@ import {
 } from './services/firestoreService';
 import {
   coalesceInFlight,
-  collectMissingChapterWords,
-  harvestChapterWordGlosses,
-  harvestIslandWordGlosses,
-  wordCacheKey,
   type CachedWordTranslation,
 } from './utils/cacheKeys';
 import {
-  bulkSeedWordTranslations,
   clearProfileCaches,
   clearSeriesCaches,
   getCachedChapter,
@@ -99,12 +94,11 @@ import {
   getCachedInspectionTranslation,
   getCachedManifest,
   getCachedManifestSync,
-  hasCachedWordTranslation,
+  getSavedDictionaryTranslation,
   loadBootSnapshot,
   saveBootSnapshot,
   setCachedChapter,
   setCachedManifest,
-  setCachedWordTranslation,
 } from './utils/clientCache';
 import {
   loadComicPreferences,
@@ -290,6 +284,7 @@ import { clearMakers, loadMakers, modelPickId, useMakers, voicePickId } from './
 import { OfflineDownloadControls, OfflineImages, useOfflineImages } from './components/OfflineStudy';
 import { getOfflineChapter, listOfflineDownloads, removeOfflineDownloads, saveOfflineChapter, type OfflineDownload } from './utils/offlineStudy';
 import { SignInNeeded, translateNextLines, translateText, untranslatedLanguages } from './utils/translateClient';
+import { isContextFreeWord, type TranslationRequest } from './utils/wordTranslation';
 import { canAutoTranslatePrivateOcr } from './utils/privateComicTranslation';
 import { clearOwnKeys } from './utils/ownKeys';
 import type { FilterMode } from './components/LanguageIslandView';
@@ -693,6 +688,28 @@ const NO_CHAPTERS: Record<string, ChapterData> = {};
 
 const OFFLINE_NOTICE = msg('Offline. Saved comics still work.');
 
+function inspectionTranslationRequest(target: InspectionTarget, again = false): TranslationRequest {
+  return {
+    kind: target.kind,
+    text: target.kana,
+    source: target.lang,
+    target: target.translationLang,
+    written: target.studyText,
+    contextual: again && Boolean(target.dictionary),
+    sentenceKana: target.contextSentenceKana,
+    sentenceJp: target.kind === 'word' ? target.contextSentenceJp : target.originalJp,
+    sentenceTranslation: target.contextSentenceTranslation,
+  };
+}
+
+function cachedInspectionTranslation(target: InspectionTarget, again = false): CachedWordTranslation | null {
+  if (target.kind !== 'word' || again) return null;
+  // Saved dictionary matches use the printed spelling; the shared word cache only holds context-free answers.
+  return isContextFreeWord(inspectionTranslationRequest(target))
+    ? getCachedInspectionTranslation(target.kana, target.studyText, target.lang, target.translationLang)
+    : getSavedDictionaryTranslation(target.studyText || target.kana, target.lang, target.translationLang);
+}
+
 export default function App() {
   // Determine initial profile ID synchronously so repeat cold starts load ONLY that profile's snapshot
   const menuCode = useMenuLanguage();
@@ -983,7 +1000,6 @@ export default function App() {
   const [libraryVisit, setLibraryVisit] = useState(0);
   const cloudChapterPanelsCacheRef = useRef<Map<string, StoredChapterPanels>>(new Map());
   const bootstrappedSlugRef = useRef<string | null>(null);
-  const warmedWordChaptersRef = useRef<Set<string>>(new Set());
 
   const islandItems = user && profileReady ? cloudIslandItems : localIslandItems;
   const bookmarks = user && profileReady ? cloudBookmarks : localBookmarks;
@@ -1895,13 +1911,6 @@ export default function App() {
     writeScopedStorage(window.localStorage, ACCOUNT_SERIES_STORAGE_KEY, activeProfileId, JSON.stringify(cloudSeries));
   }, [cloudSeries, cloudLibraryChecked, activeProfileId]);
 
-  // Harvest known translations from saved Language Island words into the persistent word cache
-  useEffect(() => {
-    if (islandItems.length > 0) {
-      bulkSeedWordTranslations(harvestIslandWordGlosses(islandItems));
-    }
-  }, [islandItems]);
-
   // Fast single-request cold-start bootstrap (eliminates 3-hop library -> manifest -> chapter waterfall)
   const fetchLibrary = useCallback(async () => {
     const profileId = hydratedProfileIdRef.current;
@@ -1972,7 +1981,6 @@ export default function App() {
           if (payload.chapter) {
             const normalized = normalizeChapterData(payload.chapter);
             setCachedChapter(resolvedSlug, normalized, profileId);
-            bulkSeedWordTranslations(harvestChapterWordGlosses(normalized));
             setChapterData(normalized);
             setChapterDataSlug(resolvedSlug);
             setCurrentChapterId(normalized.chapter_id);
@@ -2467,7 +2475,6 @@ export default function App() {
         const data = imagesBeside(summary.data_url, (await res.json()) as ChapterData);
         const normalized = normalizeChapterData(data);
         setCachedChapter(slug, normalized, profileId);
-        bulkSeedWordTranslations(harvestChapterWordGlosses(normalized));
         return normalized;
       });
     },
@@ -2489,7 +2496,6 @@ export default function App() {
     if (customChapters[currentChapterId]) {
       const normalized = normalizeChapterData(customChapters[currentChapterId]);
       showChapter(normalized);
-      bulkSeedWordTranslations(harvestChapterWordGlosses(normalized));
       setLoading(false);
       setError(null);
       return;
@@ -2512,7 +2518,6 @@ export default function App() {
         panels: summary.panels,
       });
       setCachedChapter(slug, normalized, activeProfileId);
-      bulkSeedWordTranslations(harvestChapterWordGlosses(normalized));
       showChapter(normalized);
       setLoading(false);
       setError(null);
@@ -2543,7 +2548,6 @@ export default function App() {
     const applyLoadedChapter = (normalized: ChapterData) => {
       showChapter(normalized);
       setLoading(false);
-      bulkSeedWordTranslations(harvestChapterWordGlosses(normalized));
       if (librarySeries.length > 0 && activeSeries) {
         saveBootSnapshot(
           {
@@ -2710,51 +2714,16 @@ export default function App() {
     };
   }, [activeSeries, activeProfileId, allChapterSummaries, currentChapterId, loadLatestChapter, openChapterId, profileReady, user]);
 
-  // Background idle prefetching:
-  // (a) Warm local word cache from server's persistent dictionary for any unglossed words in this chapter (0 Gemini calls)
-  // (b) Quietly prefetch the NEXT chapter JSON + first 2 panel images so "Next Chapter" opens instantaneously
+  // Prefetch the next chapter and its first two panel images while the reader is idle.
   useEffect(() => {
     if (!chapterData || !activeSeries) return;
     const slug = activeSeries.series_slug;
-    const chapterKey = `${slug}::${chapterData.chapter_id}`;
 
     let cancelled = false;
 
     const runIdleTasks = () => {
       if (cancelled) return;
 
-      // (a) Single batch server cache lookup for signed-in users only (login-only translations)
-      if (user && loadMakers().translation === 'kanapanel' && !warmedWordChaptersRef.current.has(chapterKey)) {
-        warmedWordChaptersRef.current.add(chapterKey);
-        const missingWords = collectMissingChapterWords(
-          chapterData,
-          settings.readerLanguage,
-          (key, raw) =>
-            hasCachedWordTranslation(key) || (settings.readerLanguage === ENGLISH && Boolean(lookupWordGloss(raw).gloss))
-        );
-        if (missingWords.length > 0) {
-          void getFirebaseAuthHeaders()
-            .then((authHeaders) => {
-              if (!authHeaders.Authorization) return null;
-              return fetch(resolveApiUrl('/api/translate/words/cache-lookup'), {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', ...authHeaders },
-                body: JSON.stringify({ words: missingWords }),
-              });
-            })
-            .then((r) => (r && r.ok ? (r.json() as Promise<{ hits?: Record<string, CachedWordTranslation> }>) : null))
-            .then((payload) => {
-              if (!payload?.hits) return;
-              const entries = Object.entries(payload.hits).map(([key, entry]) => ({ key, entry }));
-              if (entries.length > 0) {
-                bulkSeedWordTranslations(entries);
-              }
-            })
-            .catch(() => {});
-        }
-      }
-
-      // (b) Prefetch the next chapter JSON into memory + IndexedDB and warm its first 2 panel images
       const { next } = getAdjacentChapters(allChapterSummaries, chapterData.chapter_id);
       if (next && !customChapters[next.chapter_id]) {
         const existingSync = getCachedChapterSync(slug, next.chapter_id, activeProfileId);
@@ -4891,17 +4860,19 @@ export default function App() {
     : t('Loading chapter...');
 
   /** Words and sentences that were saved before their translation arrived, by ID. */
-  const savedUntranslatedRef = useRef(new Map<string, LanguageIslandItem>());
-  const completeSavedItemRef = useRef<(id: string, found: CachedWordTranslation) => void>(() => {});
-  completeSavedItemRef.current = (id, found) => {
+  const savedUntranslatedRef = useRef(new Map<string, { item: LanguageIslandItem; target: InspectionTarget }>());
+  const completeSavedItemRef = useRef<(target: InspectionTarget, found: CachedWordTranslation) => void>(() => {});
+  completeSavedItemRef.current = (target, found) => {
+    const id = makeIslandItemId(target.kind, target.kana, target.lang);
     const saved = savedUntranslatedRef.current.get(id);
-    if (!saved || !found.translation) return;
+    if (!saved || !found.translation || saved.target.dialogue !== target.dialogue ||
+      saved.target.studyText !== target.studyText || saved.target.translationLang !== target.translationLang) return;
     savedUntranslatedRef.current.delete(id);
     const item = {
-      ...saved,
+      ...saved.item,
       translation: found.translation,
-      originalJp: found.kanji || saved.originalJp,
-      romaji: found.reading || saved.romaji,
+      originalJp: found.kanji || saved.item.originalJp,
+      romaji: found.reading || saved.item.romaji,
       ...(found.dictionary && { dictionary: found.dictionary }),
     };
     const complete = (prev: LanguageIslandItem[]) => prev.map((it) => (it.id === id ? item : it));
@@ -4917,8 +4888,9 @@ export default function App() {
    */
   const fetchTranslation = useCallback(async (target: InspectionTarget, again = false) => {
     const reqId = ++wordTranslateReqRef.current;
+    const uid = auth.currentUser?.uid;
     const show = (change: Partial<InspectionTarget>) => {
-      if (wordTranslateReqRef.current !== reqId) return;
+      if (auth.currentUser?.uid !== uid || wordTranslateReqRef.current !== reqId) return;
       setInspectionTarget((prev) =>
         prev && prev.kind === target.kind && prev.kana === target.kana && prev.lang === target.lang
           ? { ...prev, translating: false, translationError: undefined, translationRequiresAuth: false, ...change }
@@ -4926,7 +4898,8 @@ export default function App() {
       );
     };
     const showResult = (found: CachedWordTranslation) => {
-      completeSavedItemRef.current(makeIslandItemId(target.kind, target.kana, target.lang), found);
+      if (auth.currentUser?.uid !== uid) return;
+      completeSavedItemRef.current(target, found);
       show({
         translation: found.translation,
         originalJp: found.kanji || target.originalJp,
@@ -4936,10 +4909,8 @@ export default function App() {
       });
     };
 
-    const cachedHit =
-      target.kind === 'word' && !again
-        ? getCachedInspectionTranslation(target.kana, target.studyText, target.lang, target.translationLang)
-        : null;
+    const request = inspectionTranslationRequest(target, again);
+    const cachedHit = cachedInspectionTranslation(target, again);
     if (cachedHit) {
       showResult(cachedHit);
       return;
@@ -4947,19 +4918,7 @@ export default function App() {
 
     show({ translating: true });
     try {
-      showResult(
-        await translateText({
-          kind: target.kind,
-          text: target.kana,
-          source: target.lang,
-          target: target.translationLang,
-          written: target.originalJp,
-          contextual: again && Boolean(target.dictionary),
-          sentenceKana: target.contextSentenceKana,
-          sentenceJp: target.kind === 'word' ? target.contextSentenceJp : target.originalJp,
-          sentenceTranslation: target.contextSentenceTranslation,
-        })
-      );
+      showResult(await translateText(request, { refresh: again }));
     } catch (err) {
       show({
         translationError: err instanceof MakerError ? err.message : t('Translation unavailable right now.'),
@@ -4981,6 +4940,7 @@ export default function App() {
   const revealLineTranslation = async (panelId: string, lineIndex: number, line: DialogueEntry) => {
     if (!chapterData || !needsTranslation(line, settings.readerLanguage)) return;
     const requestedChapterId = chapterData.chapter_id;
+    const uid = auth.currentUser?.uid;
     if (!STORE_BUILD && makers.translation === 'kanapanel' && !(user && profileReady)) throw new SignInNeeded('Sign in with Google to translate.');
     const result = await translateText({
       kind: 'sentence',
@@ -4990,7 +4950,7 @@ export default function App() {
       target: settings.readerLanguage,
     });
     const currentChapter = chapterDataRef.current;
-    if (!currentChapter || currentChapter.chapter_id !== requestedChapterId) return;
+    if (auth.currentUser?.uid !== uid || !currentChapter || currentChapter.chapter_id !== requestedChapterId) return;
     const next = {
       ...currentChapter,
       panels: currentChapter.panels.map((panel) => panel.panel_id !== panelId ? panel : {
@@ -5091,8 +5051,8 @@ export default function App() {
     setActionNotice(null);
     if (inspectionTarget?.translationRequiresAuth) {
       if (inspectionTarget.kind === 'word') {
-        const { kana, studyText, lang, translationLang } = inspectionTarget;
-        const cached = getCachedInspectionTranslation(kana, studyText, lang, translationLang);
+        const { kana, lang, translationLang } = inspectionTarget;
+        const cached = cachedInspectionTranslation(inspectionTarget);
         const dictHit = lang === JAPANESE && translationLang === ENGLISH ? lookupWordGloss(kana) : { gloss: '', kanji: '' };
         const resolved = cached?.translation || dictHit.gloss || '';
         if (resolved) {
@@ -5188,12 +5148,10 @@ export default function App() {
       }
 
       checkIslandSavedOnDemand('word', word.kana, lang);
-      const cacheKey = wordCacheKey(word.kana, lang, translationLang);
-      let known = getCachedInspectionTranslation(word.kana, target.studyText, lang, translationLang);
+      let known = cachedInspectionTranslation(target);
       // The words that comics and the app come with are explained in English
-      if (!known && word.gloss && translationLang === ENGLISH) {
+      if (word.gloss && translationLang === ENGLISH) {
         known = { translation: word.gloss, kanji: word.surface || '' };
-        setCachedWordTranslation(cacheKey, known);
       }
       const nextTarget: InspectionTarget = known
         ? {
@@ -5421,7 +5379,7 @@ export default function App() {
         ...islandSourceFields(target),
       };
       if (alreadySaved || cleanItem.translation) savedUntranslatedRef.current.delete(id);
-      else savedUntranslatedRef.current.set(id, { ...cleanItem, id, savedAt: Date.now() });
+      else savedUntranslatedRef.current.set(id, { item: { ...cleanItem, id, savedAt: Date.now() }, target });
 
       if (user && profileReady) {
         if (alreadySaved) {

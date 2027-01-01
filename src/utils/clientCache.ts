@@ -19,7 +19,8 @@ import {
   writeScopedStorage,
 } from './profileStorage';
 
-const WORD_DICT_STORAGE_KEY = 'kanapanel_word_dict_v1';
+// Earlier entries could include meanings from other sentences and saved words.
+const WORD_DICT_STORAGE_KEY = 'kanapanel_word_dict_v2';
 const BOOT_SNAPSHOT_STORAGE_KEY = 'kanapanel_boot_snapshot_v1';
 const MAX_LOCAL_WORD_DICT = 4000;
 const MAX_BOOT_SNAPSHOT_CHARS = 480_000;

@@ -1863,7 +1863,7 @@ try {
   const underComic = phone.getByTestId('panel-lab-dialogue-translation');
   await underComic.getByText('Thai: 猫です。').waitFor();
   assert.equal(await underComic.locator('xpath=ancestor-or-self::*[@lang][1]').getAttribute('lang'), 'th', 'a screen reader changes its voice');
-  assert.deepEqual(linesAsked, [['猫です。']], 'the same line is translated once for the whole chapter');
+  assert.deepEqual(linesAsked, [['猫です。', '猫です。']], 'one batch preserves both dialogue positions');
   await shot(phone, 'thai-reader');
   await phone.keyboard.press('Escape');
   await phone.keyboard.press('Escape'); // the text first, then the full screen
