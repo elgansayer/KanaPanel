@@ -142,6 +142,59 @@ test('resolveBubbleHotspots converts exact boxes and creates fallback touch anch
   assert.ok(spots[1].widthPct >= 10 && spots[1].heightPct >= 10);
 });
 
+const bubble = (bbox: NormalizedBox2D, extra?: Partial<DialogueEntry>): DialogueEntry => ({
+  speaker_id: 'S',
+  original_jp: 'Text',
+  spaced_kana: 'Text',
+  bbox,
+  ...extra,
+});
+
+test('bubble highlights cover both ends of a clipped vertical text block', () => {
+  // Box and visible ink measurements from the reported image.
+  const image = { width: 680, height: 974 };
+  const bbox: NormalizedBox2D = [267, 341, 888, 617];
+  const [spot] = resolveBubbleHotspots([bubble(bbox)], image);
+  assert.ok(spot.topPct * image.height / 100 < 208);
+  assert.ok((spot.topPct + spot.heightPct) * image.height / 100 > 917);
+  assert.ok(spot.leftPct * image.width / 100 < 230);
+  assert.deepEqual(spot.dialogue.bbox, bbox);
+});
+
+test('box padding follows the physical proportions of horizontal and narrow vertical text', () => {
+  const image = { width: 1200, height: 400 };
+  const [horizontal] = resolveBubbleHotspots([bubble([100, 100, 300, 400], { lang: 'ar' })], image);
+  const [vertical] = resolveBubbleHotspots([bubble([100, 100, 900, 120])], image);
+  const horizontalExtraX = (horizontal.widthPct - 30) * image.width;
+  const horizontalExtraY = (horizontal.heightPct - 20) * image.height;
+  assert.ok(horizontalExtraX > horizontalExtraY);
+  assert.ok(vertical.widthPct < 3);
+  assert.ok((vertical.heightPct - 80) * image.height > (vertical.widthPct - 2) * image.width);
+});
+
+test('padding keeps neighboring highlights apart and within the image', () => {
+  const image = { width: 1000, height: 1000 };
+  const [left, right, above] = resolveBubbleHotspots([
+    bubble([210, 0, 1000, 260]),
+    bubble([200, 270, 1000, 530]),
+    bubble([0, 0, 205, 260]),
+  ], image);
+  assert.ok(left.leftPct + left.widthPct <= right.leftPct);
+  assert.ok(above.topPct + above.heightPct <= left.topPct);
+  assert.equal(left.leftPct, 0);
+  assert.equal(left.topPct + left.heightPct, 100);
+  assert.equal(above.topPct, 0);
+});
+
+test('reader-drawn boxes keep their precise edges regardless of the touch target', () => {
+  const [small, wide] = resolveBubbleHotspots([
+    bubble([0, 980, 10, 1000], { reader_edited: true }),
+    bubble([975, 0, 1000, 1000], { reader_added: true }),
+  ], { width: 240, height: 240 });
+  assert.deepEqual([small.topPct, small.leftPct, small.widthPct, small.heightPct], [0, 98, 2, 1]);
+  assert.deepEqual([wide.topPct, wide.leftPct, wide.widthPct, wide.heightPct], [97.5, 0, 100, 2.5]);
+});
+
 test('detectPanelBoxesFromGrayscale cuts along a slanted frame line that has no gutter', () => {
   const width = 240;
   const height = 320;
