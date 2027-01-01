@@ -545,7 +545,7 @@ try {
   await app.getByTestId('chapter-title').getByText('Chapter 1').waitFor();
   await app.getByRole('button', { name: 'My comics' }).last().click();
   await app.getByText('Test Comic').waitFor();
-  await app.getByText('In your account').waitFor();
+  await app.getByRole('button', { name: /^Test Comic/ }).getByText('In your account').waitFor();
   await app.waitForFunction(() => [...document.querySelectorAll('main img')].some((el) => el.naturalWidth > 0));
   await app.getByTestId('link-comics-note').waitFor();
   assert.ok(
@@ -710,19 +710,19 @@ try {
   await phone.getByTestId('auto-bookmark-btn').click();
   await counter(phone, '7 / 8');
   await phone.getByTestId('reader-mode-switch').click();
-  const page = phone.locator('[data-page-slide] img').first();
-  await page.scrollIntoViewIfNeeded();
+  const pageImage = phone.locator('[data-page-slide] img').first();
+  await pageImage.scrollIntoViewIfNeeded();
   await phone.waitForTimeout(500);
-  const narrow = await page.boundingBox();
+  const narrow = await pageImage.boundingBox();
   await pinch(phone, { x: 195, y: narrow.y + narrow.height / 2 }, 60, 150);
-  const wide = await page.boundingBox();
+  const wide = await pageImage.boundingBox();
   assert.ok(Math.abs(wide.width / narrow.width - 2.5) < 0.15, `pages grow with two fingers, not ${wide.width / narrow.width}`);
   assert.ok(Math.abs(wide.y + wide.height / 2 - (narrow.y + narrow.height / 2)) < 30, 'and stay under them');
   assert.equal(await phone.getByRole('dialog').count(), 0, 'a pinch does not open the page');
   assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth), 390, 'only the page slides sideways');
   await shot(phone, 'scroll-pinched');
   await pinch(phone, { x: 195, y: 400 }, 250, 40);
-  assert.equal(Math.round((await page.boundingBox()).width), Math.round(narrow.width));
+  assert.equal(Math.round((await pageImage.boundingBox()).width), Math.round(narrow.width));
   await phone.getByTestId('reader-mode-switch').click();
   await counter(phone, '1 / 8');
   await phone.getByTestId('panel-bubble-hotspot-1-1').waitFor();
@@ -1177,7 +1177,12 @@ try {
   const arGalleryCount = gallery.filter((comic) => comic.language === 'ar').length;
   await phone.getByRole('status').filter({ hasText: new RegExp(`^${arGalleryCount} comics found[.]$`) }).waitFor();
   await fitsPage('free-comics');
-  await phone.getByTestId('gallery-card-free-lost-hat-ar').getByRole('button').first().click();
+  const arabicHat = phone.getByTestId('gallery-card-free-lost-hat-ar');
+  if (!(await arabicHat.count())) {
+    await phone.getByRole('searchbox', { name: 'Search comics by title, author or publisher' })
+      .fill(gallery.find((comic) => comic.slug === 'free-lost-hat-ar').english);
+  }
+  await arabicHat.getByRole('button').first().click();
   await phone.getByTestId('gallery-guide-read').click();
   await counter(phone, '1 / 5');
   await phone.getByTestId('panel-bubble-hotspot-1-1').tap();
@@ -1263,7 +1268,11 @@ try {
   await guest.getByTestId('comic-filter-toggle').click();
   await banglaPill.waitFor();
   await fits(guest, 'app-free-comics');
-  await guest.getByTestId('comic-free-lost-hat-bn').getByRole('button').first().click();
+  if (!(await banglaComic.count())) {
+    await guest.getByRole('searchbox', { name: 'Search comics by title, author or publisher' })
+      .fill(gallery.find((comic) => comic.slug === 'free-lost-hat-bn').english);
+  }
+  await banglaComic.getByRole('button').first().click();
   await guest.getByTestId('gallery-guide-read').click();
   const bangla = guest.getByTestId('dialogue-text').first();
   await bangla.filter({ hasText: 'আমার' }).waitFor();
