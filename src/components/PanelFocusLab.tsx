@@ -109,7 +109,7 @@ interface PanelFocusLabProps {
   onZoomPanel: (panel: PanelData, panelNumber: number) => void;
   onInspectWord: (token: LineWord, dialogue: DialogueEntry) => void;
   onInspectSentence: (dialogue: DialogueEntry) => void;
-  onRevealTranslation: (panelId: string, lineIndex: number, line: DialogueEntry) => Promise<void>;
+  onRevealTranslation: (panelId: string, lineIndex: number, line: DialogueEntry) => Promise<boolean>;
   onEditDialogue: (panel: PanelData, lineIndex: number) => void;
   onAddDialogue: (panel: PanelData, bbox?: NormalizedBox2D) => void;
   hasPrevChapter: boolean;

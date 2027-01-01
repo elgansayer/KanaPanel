@@ -17,7 +17,7 @@ interface ChapterTranscriptProps {
   onInspectWord: (word: LineWord, line: DialogueEntry) => void;
   onInspectSentence: (line: DialogueEntry) => void;
   onJumpToPanel: (panel: PanelData, lineNumber: number) => void;
-  onRevealTranslation: (panelId: string, lineIndex: number, line: DialogueEntry) => Promise<void>;
+  onRevealTranslation: (panelId: string, lineIndex: number, line: DialogueEntry) => Promise<boolean>;
 }
 
 export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({

@@ -53,7 +53,7 @@ interface WholePageViewProps {
   onInspectWord: (token: LineWord, dialogue: DialogueEntry) => void;
   onInspectSentence: (dialogue: DialogueEntry) => void;
   onEditDialogue: (panel: PanelData, lineIndex: number) => void;
-  onRevealTranslation: (panelId: string, lineIndex: number, dialogue: DialogueEntry) => Promise<void>;
+  onRevealTranslation: (panelId: string, lineIndex: number, dialogue: DialogueEntry) => Promise<boolean>;
   /** The panel whose text is shown, so the reader's place follows this view. */
   onPanelShown: (panel: PanelData, panelNumber: number) => void;
   /** The page the reader moved to has no uncut page image, so the panel view shows its first panel. */

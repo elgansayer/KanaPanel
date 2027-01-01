@@ -72,7 +72,7 @@ export function searchTranscriptLines(
   lines: TranscriptLine[],
   query: string,
   settings: Pick<ReaderSettings, 'showOriginalJp' | 'showTranslation' | 'hideTranslationUntilTapped' | 'readerLanguage'>,
-  revealedKeys: Set<string> = new Set()
+  revealedKeys: ReadonlySet<string> = new Set()
 ): TranscriptLine[] {
   const needle = query.trim().toLocaleLowerCase();
   if (!needle) return lines;

@@ -48,7 +48,7 @@ interface PanelStreamItemProps {
   onInspectWord: (token: LineWord, dialogue: DialogueEntry) => void;
   onInspectSentence: (dialogue: DialogueEntry) => void;
   onEditDialogue: (panel: PanelData, lineIndex: number) => void;
-  onRevealTranslation: (panelId: string, lineIndex: number, dialogue: DialogueEntry) => Promise<void>;
+  onRevealTranslation: (panelId: string, lineIndex: number, dialogue: DialogueEntry) => Promise<boolean>;
 }
 
 export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({

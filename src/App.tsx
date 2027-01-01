@@ -5052,9 +5052,13 @@ export default function App() {
     return () => window.removeEventListener(TRANSLATOR_READY, tryAgain);
   }, [chapterDataSlug, chapterData?.chapter_id, comicShowTranslation, settings.readerLanguage, makers, user, isOnline]);
 
+  const revealChapterScope = JSON.stringify([activeProfileId, activeSeriesSlug, currentChapterId, chapterDataSlug]);
+  const revealChapterScopeRef = useRef(revealChapterScope);
+  revealChapterScopeRef.current = revealChapterScope;
+
   const revealLineTranslation = async (panelId: string, lineIndex: number, line: DialogueEntry) => {
-    if (!chapterData || !needsTranslation(line, settings.readerLanguage)) return;
-    const requestedChapterId = chapterData.chapter_id;
+    if (!chapterData) return false;
+    if (!needsTranslation(line, settings.readerLanguage)) return true;
     const uid = auth.currentUser?.uid;
     if (!STORE_BUILD && makers.translation === 'kanapanel' && !(user && profileReady)) throw new SignInNeeded('Sign in with Google to translate.');
     const result = await translateText({
@@ -5064,20 +5068,24 @@ export default function App() {
       source: lineLanguage(line),
       target: settings.readerLanguage,
     });
+    if (!result.translation.trim()) throw new MakerError('Translation unavailable right now.');
     const currentChapter = chapterDataRef.current;
-    if (auth.currentUser?.uid !== uid || !currentChapter || currentChapter.chapter_id !== requestedChapterId) return;
-    const next = {
-      ...currentChapter,
-      panels: currentChapter.panels.map((panel) => panel.panel_id !== panelId ? panel : {
-        ...panel,
-        dialogues: panel.dialogues.map((current, index) => index === lineIndex
-          ? withTranslation(current, settings.readerLanguage, result.translation, result.googleTranslate)
-          : current),
-      }),
-    };
+    if (auth.currentUser?.uid !== uid || revealChapterScopeRef.current !== revealChapterScope ||
+        !currentChapter || currentChapter.chapter_id !== chapterData.chapter_id) return false;
+    // Keep concurrent updates to other lines and discard replies to a line that was edited or replaced.
+    const panelIndex = currentChapter.panels.findIndex((panel) =>
+      panel.panel_id === panelId && panel.dialogues[lineIndex] === line);
+    if (panelIndex < 0) return false;
+    const panel = currentChapter.panels[panelIndex];
+    const dialogues = [...panel.dialogues];
+    dialogues[lineIndex] = withTranslation(line, settings.readerLanguage, result.translation, result.googleTranslate);
+    const panels = [...currentChapter.panels];
+    panels[panelIndex] = { ...panel, dialogues };
+    const next = { ...currentChapter, panels };
     chapterDataRef.current = next;
     setChapterData(next);
     setEditedChapter(chapterDataSlug, next, activeProfileId);
+    return true;
   };
 
   const translatingOpenChapter = activeView === 'reader' && comicShowTranslation &&
