@@ -76,6 +76,11 @@ try {
   online(true);
   page = await phone.open();
   await page.waitForLoadState();
+  await id('setup-wizard').waitFor({ timeout: 30_000 });
+  assert.equal(await page.locator('html').getAttribute('data-density'), 'standard');
+  assert.equal(await page.locator('html').evaluate(root => root.style.getPropertyValue('--app-text-scale')), '');
+  await phone.tap(page, id('skip-setup'));
+  await id('setup-wizard').waitFor({ state: 'detached' });
   await page.getByRole('heading', { name: /No comics yet|Welcome|KanaPanel/ }).first().waitFor({ timeout: 30_000 });
   step('a new install opens with no comics');
   // Only in a build with a PostHog key
