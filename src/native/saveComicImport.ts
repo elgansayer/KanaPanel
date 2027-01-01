@@ -2,7 +2,7 @@ import { t } from '../i18n/messages';
 import type { ImportItem } from '../components/useImportQueue';
 import { findComicDuplicates, type StoredComicIdentification } from '../utils/identification';
 import { freeImportSlug, importChapterNumber, importLibraryEntries } from '../utils/importQueue';
-import { importPageFiles, isUnprocessedImport, withPreparedComicImport } from '../utils/prepareComicImport';
+import { conversionFiles, importPageFiles, isUnprocessedImport, withPreparedComicImport } from '../utils/prepareComicImport';
 import type { SeriesEntry } from '../types/reader';
 import { DEVICE_PREFIX } from './devicePaths';
 import { forReplacementEdition } from '../utils/comicEditions';
@@ -178,7 +178,7 @@ async function saveUnclaimedDeviceImport(
     const existing = await savedDeviceImport(profileId, slug, item.operationToken);
     if (existing) return existing;
     if (occupied.includes(slug)) throw new Error(t('This comic is no longer available.'));
-    return options.convert({ ...metadataFor(), slug, editionUploadToken: item.operationToken }, loosePages ? importPageFiles(item) : item.files);
+    return options.convert({ ...metadataFor(), slug, editionUploadToken: item.operationToken }, conversionFiles(item));
   }
   if (loosePages && options.recognize) {
     const meta = metadataFor();

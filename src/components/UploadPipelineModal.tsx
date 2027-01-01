@@ -19,7 +19,7 @@ import { downloadComic } from '../native/downloadComic';
 import { FolderImport, ImportPreview, ImportQueueList, ImportRecoveryNotice, useImportDuplicateReview, useImportDrop } from './ImportReview';
 import { useImportQueue, type ImportItem } from './useImportQueue';
 import { COMIC_FILE_ACCEPT, importChapterNumber, importLibraryEntries } from '../utils/importQueue';
-import { importCoverPage, importPageFiles, isUnprocessedImport, withPreparedComicImport } from '../utils/prepareComicImport';
+import { conversionFiles, importCoverPage, importPageFiles, isUnprocessedImport, withPreparedComicImport } from '../utils/prepareComicImport';
 import { applyDuplicateChoice, importBaseSlug, renumberImportedComic, requireImportDetails, saveDeviceImport, validateImportPages } from '../native/saveComicImport';
 import { comicSlug } from '../native/comicImport';
 import { findOwnedComicFingerprints, loadOwnComicDetails } from '../services/firestoreService';
@@ -466,7 +466,7 @@ export function UploadPipelineModal({
           form.append('chapterNumber', String(chapterNumber));
           if (volume) form.append('volume', String(volume));
           form.append('chapterTitle', `Chapter ${chapterNumber}`);
-          for (const file of item.kind === 'pages' ? importPageFiles(item) : item.files) form.append('files', file, file.name);
+          for (const file of conversionFiles(item)) form.append('files', file, file.name);
         } else if (ocr) {
           const pages = importPageFiles(item);
           localOcr.setStatusMessage(t('Reading pages on this device. The page images stay here during recognition. Files: {count}', { count: pages.length }));

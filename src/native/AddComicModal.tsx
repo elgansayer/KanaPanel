@@ -147,13 +147,13 @@ export function AddComicModal({
   }
 
   /** Asks the server to read the pages, unless it did so before and only saving them failed. */
-  const readWithAi = async (meta: ComicMeta, id: string, files: File[], signal: AbortSignal, item: ImportItem) => {
+  const readWithAi = async (meta: ComicMeta, id: string, conversionFiles: File[], signal: AbortSignal, item: ImportItem) => {
     if (!profileUid) throw new Error(t('Upload failed.'));
     assertFirebaseAccount(profileUid, signal);
     const made = loadUnsavedConversions(profileId).find((c) => c.id === id);
     if (made) return made;
-    const total = files.reduce((sum, f) => sum + f.size, 0);
-    if (files.length > MAX_CLOUD_UPLOAD_PAGES) {
+    const total = conversionFiles.reduce((sum, f) => sum + f.size, 0);
+    if (conversionFiles.length > MAX_CLOUD_UPLOAD_PAGES) {
       throw new Error(t('AI reading takes up to {count} pages at a time.', { count: MAX_CLOUD_UPLOAD_PAGES }));
     }
     if (total > MAX_TOTAL_BYTES) {
@@ -172,7 +172,7 @@ export function AddComicModal({
     form.append('chapterTitle', `Chapter ${meta.chapterNumber}`);
     form.append('language', readerLanguage);
     form.append('deferTranslation', 'true');
-    for (const file of files) form.append('files', file, file.name);
+    for (const file of conversionFiles) form.append('files', file, file.name);
     const keyHeaders = ownKeyHeaders();
     const res = await sendImportUpload({ seriesSlug, operationToken: item.operationToken, kind: 'ai' }, profileUid, signal,
       Boolean(item.attempted?.includes('ai')), async () => {
@@ -205,9 +205,9 @@ export function AddComicModal({
     return conversion;
   };
 
-  const convert = async (meta: ComicMeta, files: File[], signal: AbortSignal, item: ImportItem): Promise<SavedComic> => {
+  const convert = async (meta: ComicMeta, conversionFiles: File[], signal: AbortSignal, item: ImportItem): Promise<SavedComic> => {
     const id = item.operationToken;
-    const { chapter: read } = await readWithAi(meta, id, files, signal, item);
+    const { chapter: read } = await readWithAi(meta, id, conversionFiles, signal, item);
     assertFirebaseAccount(profileUid, signal);
     let saved: SavedComic;
     try {
