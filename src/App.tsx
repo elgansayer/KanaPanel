@@ -736,6 +736,7 @@ export default function App() {
   /** As they were when this profile opened, to tell what the reader changed before the account answered. */
   const settingsAtOpenRef = useRef(settings);
   const [activeView, setActiveView] = useAppView();
+  const [islandHeaderActions, setIslandHeaderActions] = useState<HTMLDivElement | null>(null);
 
   // Firebase Auth & Cloud Sync State
   const [user, setUser] = useState<User | null>(null);
@@ -5633,6 +5634,8 @@ export default function App() {
         </nav>
 
         <div className="flex items-center gap-2 shrink-0 sm:justify-self-end">
+          {activeView === 'island' && <div ref={setIslandHeaderActions} className="empty:hidden" />}
+
           <Button variant="unstyled"
             type="button"
             onClick={() => setOptionsOpen('menu')}
@@ -5883,6 +5886,7 @@ export default function App() {
             <LanguageIslandView
               key={activeProfileId}
               items={islandItems}
+              headerActions={islandHeaderActions}
               exportUnavailable={Boolean(user && !profileReady)}
               loadExportItems={user && profileReady ? (signal) => loadUserIslandForExport(user.uid, signal) : undefined}
               authorizeExport={(signal) => assertFirebaseAccount(user?.uid ?? null, signal)}
