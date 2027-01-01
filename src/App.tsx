@@ -100,6 +100,7 @@ import {
   saveBootSnapshot,
   setCachedChapter,
   setCachedManifest,
+  setEditedChapter,
 } from './utils/clientCache';
 import {
   loadComicPreferences,
@@ -3911,7 +3912,7 @@ export default function App() {
           }
           if (merged.chapter !== finished) {
             addCustomChapters(activeSeries.series_slug, [merged.chapter]);
-            setCachedChapter(activeSeries.series_slug, merged.chapter, activeProfileId);
+            setEditedChapter(activeSeries.series_slug, merged.chapter, activeProfileId);
             await saveChapterToAccount(merged.chapter, summary?.data_url ?? '');
           }
         }
@@ -3957,7 +3958,7 @@ export default function App() {
         });
       }
       addCustomChapters(activeSeries.series_slug, [converted]);
-      setCachedChapter(activeSeries.series_slug, converted, activeProfileId);
+      setEditedChapter(activeSeries.series_slug, converted, activeProfileId);
       const saved = await saveChapterToAccount(
         converted,
         `/data/processed/${activeSeries.series_slug}/${converted.chapter_id}/data.json`
@@ -4011,7 +4012,7 @@ export default function App() {
         const mergedCut = mergeChapterReaderEdits(rawCut, chapterData);
         const cut = mergedCut.chapter;
         if (isOpen()) setChapterData(cut);
-        setCachedChapter(slug, cut, activeProfileId);
+        setEditedChapter(slug, cut, activeProfileId);
         if (mergedCut.conflicts > 0) {
           setActionNotice({
             message: plural(
@@ -4117,7 +4118,7 @@ export default function App() {
       if (isOpen()) setChapterData(nextChapter);
       if (!auto) void announce(t('Panels are ready'), plural(nextChapter.panels.length, '{title}: {count} panel.', '{title}: {count} panels.', { title: chapterName(nextChapter.title) }));
       addCustomChapters(slug, [nextChapter]);
-      setCachedChapter(slug, nextChapter, activeProfileId);
+      setEditedChapter(slug, nextChapter, activeProfileId);
       if (!(await saveChapterToAccount(nextChapter, savedDataUrl)) && isOpen()) {
         setSplitError(t('Panels are cut on this device, but could not be saved to your account.'));
       }
@@ -4473,7 +4474,7 @@ export default function App() {
       for (const key of autoCutRef.current) if (key.startsWith(`${series.series_slug}::`)) autoCutRef.current.delete(key);
       setCachedManifest(series.series_slug, savedManifest, null, activeProfileId);
       const restoredChapter = normalizeChapterData(chapter);
-      setCachedChapter(series.series_slug, restoredChapter, activeProfileId);
+      setEditedChapter(series.series_slug, restoredChapter, activeProfileId);
       if (!open) return;
       await beforeOpen?.();
       verify();
@@ -5076,7 +5077,7 @@ export default function App() {
     };
     chapterDataRef.current = next;
     setChapterData(next);
-    setCachedChapter(chapterDataSlug, next, activeProfileId);
+    setEditedChapter(chapterDataSlug, next, activeProfileId);
   };
 
   const translatingOpenChapter = activeView === 'reader' && comicShowTranslation &&
@@ -5103,7 +5104,7 @@ export default function App() {
         const next = apply(current);
         chapterDataRef.current = next;
         setChapterData(next);
-        setCachedChapter(chapterDataSlug, next, activeProfileId);
+        setEditedChapter(chapterDataSlug, next, activeProfileId);
         const savedAt = allChapterSummaries.find((c) => c.chapter_id === chapterId)?.data_url ?? '';
         if (STORE_BUILD && savedAt.startsWith(DEVICE_PREFIX) && waiting(next).length === 0) {
           void import('./native/comicStore').then(({ replaceChapter }) => replaceChapter(next, savedAt)).catch(() => {});
@@ -5152,7 +5153,7 @@ export default function App() {
       const apply = await translateNextLines(chapter, reader, source);
       if (!cancelled) {
         const current = getCachedChapterSync(slug, id, activeProfileId) ?? chapter;
-        setCachedChapter(slug, apply(current), activeProfileId);
+        setEditedChapter(slug, apply(current), activeProfileId);
       }
     };
     void warm().catch(() => {}); // The regular translation path can retry when the next chapter opens.
@@ -5381,7 +5382,7 @@ export default function App() {
         setChapterDataSlug(slug);
       }
       addCustomChapters(slug, [next]);
-      setCachedChapter(slug, next, activeProfileId);
+      setEditedChapter(slug, next, activeProfileId);
       const savedDataUrl = allChapterSummaries.find((c) => c.chapter_id === next.chapter_id)?.data_url ?? '';
       if (STORE_BUILD && savedDataUrl.startsWith(DEVICE_PREFIX)) {
         void import('./native/comicStore')

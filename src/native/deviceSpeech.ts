@@ -1,36 +1,37 @@
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
-import { cleanLanguage, speechLocale } from '../utils/languages';
 import { menuLanguageName } from '../i18n/languageNames';
 import { t } from '../i18n/messages';
+import { findInstalledVoice } from '../utils/speechVoices';
+
+let speechTurn = 0;
 
 /** Chooses the installed voice of the closest locale, if the speech engine exposes one. */
-async function localVoice(language: string): Promise<number> {
+async function localVoice(language: string): Promise<{ voice: number; lang: string } | null> {
   const { voices } = await TextToSpeech.getSupportedVoices();
-  const matches = (voice: SpeechSynthesisVoice) => voice.localService && cleanLanguage(voice.lang) === language;
-  const locale = speechLocale(language).toLowerCase();
-  const exact = voices.findIndex((voice) => matches(voice) && voice.lang.toLowerCase() === locale);
-  return exact >= 0 ? exact : voices.findIndex(matches);
+  const installed = findInstalledVoice(voices, language);
+  return installed ? { voice: voices.indexOf(installed), lang: installed.lang } : null;
 }
 
 export async function hasNativeOfflineVoice(language: string): Promise<boolean> {
-  return (await localVoice(language).catch(() => -1)) >= 0;
+  return (await localVoice(language).catch(() => null)) !== null;
 }
 
 /** Speaks with the phone's own voice for a language. Web views have no `speechSynthesis`. */
 export async function speakOnDevice(text: string, rate: number, language: string): Promise<void> {
-  const lang = speechLocale(language);
-  const voice = await localVoice(language).catch(() => -1);
-  const { supported } = await TextToSpeech.isLanguageSupported({ lang });
-  if (voice < 0 && (!supported || navigator.onLine === false)) {
+  const turn = ++speechTurn;
+  const installed = await localVoice(language).catch(() => null);
+  if (turn !== speechTurn) return;
+  if (!installed) {
     throw new Error(
       t('This phone has no voice for this language: {language}. Add one in the system text-to-speech settings.', {
         language: menuLanguageName(language),
       })
     );
   }
-  await TextToSpeech.speak({ text, lang, rate, ...(voice >= 0 && { voice }) });
+  await TextToSpeech.speak({ text, rate, ...installed });
 }
 
 export function stopDeviceSpeech(): void {
+  speechTurn += 1;
   void TextToSpeech.stop().catch(() => {});
 }

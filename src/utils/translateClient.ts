@@ -6,11 +6,11 @@ import { lineLanguage, needsTranslation, withTranslation } from './comicLine';
 import { cleanDictionaryAttribution } from './dictionary';
 import { lookupDownloadedDictionary } from './dictionaryClient';
 import { MakerError, studyGuideWith, translateWith } from './makerClient';
-import { loadMakers, modelPickId } from './makers';
+import { loadMakers, modelPickId, type MakerSettings } from './makers';
 import { resolveApiUrl } from './profileStorage';
 import { cleanStudyGuide, MAX_STUDY_SENTENCE, MAX_STUDY_WORD, type StudyGuide, type StudyGuideRequest } from './studyGuide';
 import { isContextFreeWord, MAX_LINES_TOGETHER, type TranslationRequest } from './wordTranslation';
-import { getLocalLineTranslation, setLocalLineTranslation } from './localLineCache';
+import { getLocalLineTranslation, setLocalLineTranslation, setLocalLineTranslations } from './localLineCache';
 
 /** Translations from the maker the reader chose. If it fails, the text goes to nobody else. */
 
@@ -41,11 +41,30 @@ async function askServer<T extends { error?: string }>(path: string, body: Recor
 const inFlightLines = new Map<string, Promise<string[]>>();
 const recentLineBatches = new Map<string, string[]>();
 
-function linesFromServer(lines: string[], source: string, target: string, account?: string): Promise<string[]> {
-  // A line can mean something different alongside different lines, or at a different position.
+async function linesFromServer(
+  lines: string[],
+  source: string,
+  target: string,
+  account?: string,
+  refresh = false
+): Promise<string[]> {
+  if (!account) throw new SignInNeeded('Sign in with Google to translate.');
+  // An offline answer must match the complete ordered request, including repeated lines.
   const key = JSON.stringify([account, source, target, lines]);
-  const known = getLruMapEntry(recentLineBatches, key);
-  if (known) return Promise.resolve(known);
+  if (!refresh) {
+    const known = getLruMapEntry(recentLineBatches, key);
+    if (known) return known;
+  }
+  const savedKey = await privateLineKey('batch', key);
+  assertFirebaseAccount(account);
+  if (savedKey && !refresh) {
+    const entries = lines.map((_, index) => getLocalLineTranslation(`${savedKey}:${index}`));
+    const cached = entries.flatMap((entry) => entry ? [entry.translation] : []);
+    if (cached.length === lines.length) {
+      setLruMapEntry(recentLineBatches, key, cached, 24);
+      return cached;
+    }
+  }
   return coalesceInFlight(inFlightLines, key, async () => {
     const { translations } = await askServer<{ translations?: string[]; error?: string }>('/api/translate/lines', { lines, source, target }, account);
     if (!Array.isArray(translations) || translations.length !== lines.length ||
@@ -53,6 +72,9 @@ function linesFromServer(lines: string[], source: string, target: string, accoun
       throw new MakerError('Translation unavailable right now.');
     }
     setLruMapEntry(recentLineBatches, key, translations, 24);
+    if (savedKey) {
+      setLocalLineTranslations(translations.map((translation, index) => [`${savedKey}:${index}`, { translation }]));
+    }
     return translations;
   });
 }
@@ -77,22 +99,42 @@ const inFlight = new Map<string, Promise<CachedWordTranslation>>();
 const recentContextualWords = new Map<string, CachedWordTranslation>();
 
 /** One word or sentence. Contextual AI answers are remembered only for this session. */
-export async function translateText(req: TranslationRequest, { refresh = false } = {}): Promise<CachedWordTranslation> {
-  const makers = loadMakers();
+export function translateText(req: TranslationRequest, { refresh = false } = {}): Promise<CachedWordTranslation> {
+  return translateUsing(req, loadMakers(), auth.currentUser?.uid, refresh);
+}
+
+async function translateUsing(
+  req: TranslationRequest,
+  makers: MakerSettings,
+  account?: string,
+  refresh = false
+): Promise<CachedWordTranslation> {
   const maker = makers.translation;
-  const model = modelPickId(makers);
-  const account = auth.currentUser?.uid;
-  const lineText = req.sentenceJp || req.text;
+  const lineText = (req.sentenceJp || req.text).trim();
   const lineKey = req.kind === 'sentence' ? await singleLineCacheKey(makers, req.source, req.target, lineText, account) : undefined;
-  const cachedLine = lineKey ? getLocalLineTranslation(lineKey) : undefined;
-  if (cachedLine) return { translation: cachedLine, kanji: '' };
+  assertFirebaseAccount(account ?? null);
+  if (lineKey && !refresh) {
+    const cached = getLocalLineTranslation(lineKey);
+    if (cached) return { ...cached, kanji: '' };
+    if (maker === 'device') {
+      // v2 device entries also isolate accounts. Older v1 entries were not safe to reuse.
+      const priorKey = await singleLineCacheKey(makers, req.source, req.target, lineText, account, true);
+      assertFirebaseAccount(account ?? null);
+      const prior = priorKey ? getLocalLineTranslation(priorKey) : undefined;
+      if (prior) {
+        setLocalLineTranslation(lineKey, prior);
+        return { ...prior, kanji: '' };
+      }
+    }
+  }
   if (maker === 'kanapanel' && req.kind === 'sentence') {
-    const [translation] = await linesFromServer([lineText.slice(0, 600)], req.source, req.target, account);
-    if (lineKey) setLocalLineTranslation(lineKey, translation);
-    return { translation, kanji: '' };
+    const [translation] = await linesFromServer([lineText.slice(0, 600)], req.source, req.target, account, refresh);
+    const made = { translation, kanji: '' };
+    if (lineKey) setLocalLineTranslation(lineKey, made);
+    return made;
   }
 
-  const key = JSON.stringify([maker, model, makers.picks[model]?.id, makers.aiUrl, account, req.kind, req.source, req.target,
+  const key = JSON.stringify([translationRoute(makers), account, req.kind, req.source, req.target,
     req.text, req.written ?? '', req.contextual === true, req.sentenceKana ?? '', req.sentenceJp ?? '', req.sentenceTranslation ?? '']);
   const contextFreeWord = isContextFreeWord(req);
   const rememberContext = req.kind === 'word' && !contextFreeWord;
@@ -101,12 +143,17 @@ export async function translateText(req: TranslationRequest, { refresh = false }
   return coalesceInFlight(inFlight, key, async () => {
     if (req.kind === 'word' && !req.contextual) {
       const definition = await lookupDownloadedDictionary(req.text, req.written ?? '', req.source, req.target);
+      assertFirebaseAccount(account ?? null);
       if (definition) return definition;
       const saved = getSavedDictionaryTranslation(req.written || req.text, req.source, req.target);
       if (saved) return saved;
     }
-    const made = maker === 'kanapanel' ? await wordFromServer(req, account) : await translateWith(maker, req);
-    if (!made.dictionary && contextFreeWord) {
+    const made = maker === 'kanapanel' ? await wordFromServer(req, account) : await translateWith(maker, req, makers);
+    assertFirebaseAccount(account ?? null);
+    if (lineKey) {
+      if (!made.translation.trim()) throw new MakerError('Translation unavailable right now.');
+      setLocalLineTranslation(lineKey, made);
+    } else if (!made.dictionary && contextFreeWord) {
       setCachedWordTranslation(wordCacheKey(req.text, req.source, req.target), made);
     } else if (!made.dictionary && rememberContext) {
       setLruMapEntry(recentContextualWords, key, made, 250);
@@ -151,15 +198,26 @@ export function fetchStudyGuide(req: StudyGuideRequest): Promise<StudyGuide> {
 
 const linesOf = (chapter: ChapterData): DialogueEntry[] => chapter.panels.flatMap((panel) => panel.dialogues);
 const textOf = (line: DialogueEntry): string => (line.original_jp || line.spaced_kana).trim();
-async function singleLineCacheKey(makers: ReturnType<typeof loadMakers>, source: string, target: string, line: string, account?: string) {
+function translationRoute(makers: MakerSettings, previousDeviceKey = false) {
+  const model = modelPickId(makers);
+  return makers.translation === 'device' && !previousDeviceKey
+    ? ['device']
+    : [makers.translation, model, makers.picks[model]?.id, makers.aiUrl];
+}
+
+function singleLineCacheKey(makers: MakerSettings, source: string, target: string, line: string, account?: string, previousDeviceKey = false) {
+  const route = translationRoute(makers, previousDeviceKey);
+  return privateLineKey('single', JSON.stringify([...route, account, source, target, line]));
+}
+
+async function privateLineKey(kind: 'single' | 'batch', request: string): Promise<string | undefined> {
   const subtle = globalThis.crypto?.subtle;
   if (!subtle) return undefined;
-  const model = modelPickId(makers);
   // Keep the lookup valid offline without writing the source text or account ID to the cache key.
-  const request = JSON.stringify([makers.translation, model, makers.picks[model]?.id, makers.aiUrl, account, source, target, line]);
   const digest = await subtle.digest('SHA-256', new TextEncoder().encode(request));
-  return `single:${Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
+  return `${kind}:${Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
 }
+
 /** Something to translate: a line of only punctuation says the same in every language. */
 const hasWords = (line: DialogueEntry): boolean => /\p{L}/u.test(textOf(line));
 
@@ -203,15 +261,9 @@ export async function translateNextLines(
   const made: CachedWordTranslation[] = maker === 'kanapanel'
     ? (await linesFromServer(texts.map((text) => text.slice(0, 600)), source, reader, account))
         .map((translation) => ({ translation, kanji: '' }))
-    : await Promise.all(texts.map((text) => translateText({ kind: 'sentence', text, sentenceJp: text, source, target: reader })));
+    : await Promise.all(texts.map((text) => translateUsing({ kind: 'sentence', text, sentenceJp: text, source, target: reader }, makers, account)));
   // An empty answer would be asked for again and again.
   if (!made.every((entry) => entry.translation.trim())) throw new MakerError('Translation unavailable right now.');
-  if (maker !== 'kanapanel') {
-    await Promise.all(texts.map(async (text, index) => {
-      const key = await singleLineCacheKey(makers, source, reader, text, account);
-      if (key) setLocalLineTranslation(key, made[index].translation);
-    }));
-  }
   const found = new Map(lines.map(({ panelIndex, panelId, position, text }, index) => [
     `${panelIndex}:${position}`, { panelId, text, made: made[index] },
   ]));
