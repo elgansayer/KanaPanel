@@ -1,14 +1,13 @@
 import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import type { ChapterData, SeriesEntry, SeriesManifest } from '../types/reader';
-import type { ProcessedComic } from '../utils/processedComic';
+import { readProcessedComicImage, type PreparedComic } from '../utils/processedComic';
 import { cleanIdentification, identifyExistingDuplicate, mergeImportedIdentification, validCoverDataUrl, type StoredComicIdentification } from '../utils/libraryIdentification';
 import { assertFirebaseAccount, getFirebaseAuthHeaders } from '../firebase';
 import { GUEST_PROFILE_ID, resolveApiUrl } from '../utils/profileStorage';
 import {
   buildPlainChapter,
   buildSeriesEntry,
-  chapterIdFor,
   comicFolder,
   imagesBeside,
   mergeChapterIntoManifest,
@@ -30,6 +29,7 @@ import {
 } from './profileComics';
 import { t } from '../i18n/messages';
 import { replacementImages, withReplacementImages } from './comicReplacement';
+import { changeEditionPreference } from '../utils/comicEditions';
 
 const ROOT = 'comics';
 
@@ -188,6 +188,20 @@ export function editDeviceIdentification(profileId: string, slug: string, update
   });
 }
 
+export function setDeviceEditionPreference(profileId: string, slug: string, preferred: boolean) {
+  return inTurn(async () => {
+    const folder = comicFolder(profileId, slug);
+    const manifest = await readManifest(disk, folder);
+    const current = cleanIdentification(manifest?.identification);
+    if (!manifest || !current?.editionPreference) throw new Error(t('This comic is no longer available.'));
+    const identification = changeEditionPreference(current, preferred)!;
+    if (identification.editionPreference?.updatedAt !== current.editionPreference.updatedAt) {
+      await writeManifest(disk, folder, { ...manifest, identification });
+    }
+    return identification;
+  });
+}
+
 /** Saves a changed chapter over its old copy through any ComicFiles disk. */
 export async function replaceChapterWith(files: ComicFiles, chapter: ChapterData, dataUrl: string): Promise<void> {
   const dataRel = dataUrl.slice(DEVICE_PREFIX.length);
@@ -213,16 +227,29 @@ function extensionOf(name: string): string {
   return match ? match[1].toLowerCase() : 'jpg';
 }
 
-/** Saves picked page images as they are. Nothing leaves the device. */
-export function savePlainComic(profileId: string, meta: ComicMeta, files: File[]): Promise<SavedComic> {
-  return inTurn(async () => {
-    const folder = `${comicFolder(profileId, meta.slug)}/${chapterIdFor(meta.chapterNumber)}`;
-    const urls: string[] = [];
-    for (const [i, file] of sortPages(files).entries()) {
-      urls.push(await saveImage(folder, `page_${String(i + 1).padStart(3, '0')}.${extensionOf(file.name)}`, file));
-    }
-    return saveChapter(profileId, meta, buildPlainChapter(meta, urls));
+function extensionForImage(path: string, image: Blob): string {
+  return image.type === 'image/png' ? 'png' : image.type === 'image/webp' ? 'webp'
+    : image.type === 'image/jpeg' ? 'jpg' : extensionOf(path);
+}
+
+/** Saves picked page images as they are under staged paths. Nothing leaves the device. */
+export function savePlainComic(
+  profileId: string,
+  meta: ComicMeta,
+  files: File[],
+  signal?: AbortSignal,
+  progress?: (done: number, total: number) => void,
+): Promise<SavedComic> {
+  const images: PreparedComic['images'] = new Map();
+  const paths = sortPages(files).map((file, index) => {
+    const path = 'page_' + String(index + 1).padStart(4, '0') + '.' + extensionOf(file.name);
+    images.set(path, async () => file);
+    return path;
   });
+  return saveProcessedComic(profileId, meta, {
+    slug: meta.slug, title: meta.title, author: meta.author, sourceUrl: meta.sourceUrl ?? '',
+    chapters: [buildPlainChapter(meta, paths)], images,
+  }, signal, progress);
 }
 
 /** The server no longer has the converted pages. */
@@ -254,18 +281,38 @@ export function saveConvertedComic(
   });
 }
 
+// Native filesystem calls carry Base64 across the bridge. Keep each bridge message under 1 MiB.
+const IMAGE_WRITE_CHUNK = 768 * 1024;
+function localImportImageWriter(signal?: AbortSignal): typeof saveImage {
+  return async (folder, name, image) => {
+    signal?.throwIfAborted();
+    if (!Capacitor.isNativePlatform() || image.size <= IMAGE_WRITE_CHUNK) return saveImage(folder, name, image);
+    const rel = `${folder}/${name}`;
+    const options = { directory: Directory.Data, path: `${ROOT}/${rel}`, recursive: true };
+    for (let start = 0; start < image.size; start += IMAGE_WRITE_CHUNK) {
+      signal?.throwIfAborted();
+      const data = await toBase64(image.slice(start, start + IMAGE_WRITE_CHUNK));
+      signal?.throwIfAborted();
+      if (start === 0) await Filesystem.writeFile({ ...options, data });
+      else await Filesystem.appendFile({ ...options, data });
+    }
+    return DEVICE_PREFIX + rel;
+  };
+}
+
 /** Saves an already processed comic. Nothing leaves the device. Opens at the first added chapter. */
 export function saveProcessedComic(
   profileId: string,
   meta: ComicMeta,
-  comic: ProcessedComic,
+  comic: PreparedComic,
   signal?: AbortSignal,
+  progress?: (done: number, total: number) => void,
 ): Promise<SavedComic> {
   return inTurn(async () => {
     const coverImageUrl = await storeCover(profileId, meta.slug, meta.identification?.coverDataUrl).catch(() => undefined);
     const { coverDataUrl: _cover, ...details } = meta.identification ?? {};
     const savedMeta = { ...meta, identification: cleanIdentification(details), coverImageUrl };
-    return saveProcessedComicWith(disk, saveImage, profileId, savedMeta, comic, signal);
+    return saveProcessedComicWith(disk, localImportImageWriter(signal), profileId, savedMeta, comic, signal, progress);
   });
 }
 
@@ -275,13 +322,16 @@ export async function saveProcessedComicWith(
   writeImage: typeof saveImage,
   profileId: string,
   meta: ComicMeta,
-  comic: Pick<ProcessedComic, 'chapters' | 'images'>,
+  comic: Pick<PreparedComic, 'chapters' | 'images'>,
   signal?: AbortSignal,
+  progress?: (done: number, total: number) => void,
 ): Promise<SavedComic> {
   const root = comicFolder(profileId, meta.slug);
   const staged = `${root}/import-${crypto.randomUUID()}`;
   let manifest = await readManifest(files, root);
   let first: ChapterData | undefined;
+  const total = comic.chapters.reduce((count, chapter) => count + new Set(chapter.panels.map((panel) => panel.image_url)).size, 0);
+  let completed = 0;
   try {
     for (const chapter of comic.chapters) {
       signal?.throwIfAborted();
@@ -289,10 +339,12 @@ export async function saveProcessedComicWith(
       const saved = new Map<string, string>();
       for (const path of new Set(chapter.panels.map((page) => page.image_url))) {
         signal?.throwIfAborted();
-        const bytes = comic.images.get(path);
-        if (!bytes) throw new Error('A page image is missing.');
-        const name = `page_${String(saved.size + 1).padStart(3, '0')}.${extensionOf(path)}`;
-        saved.set(path, await writeImage(folder, name, new Blob([bytes])));
+        const image = await readProcessedComicImage(comic, path, signal);
+        if (!image) throw new Error('A page image is missing.');
+        const name = `page_${String(saved.size + 1).padStart(3, '0')}.${extensionForImage(path, image)}`;
+        saved.set(path, await writeImage(folder, name, image));
+        completed++;
+        if (completed === total || completed % 8 === 0) progress?.(completed, total);
       }
       const updated = rewritePanelImages(chapter, saved);
       const data = `${folder}/data.json`;
@@ -363,17 +415,28 @@ function fromReplacement(profileId: string, slug: string, manifest: ComicManifes
   return { series: buildSeriesEntry(profileId, meta, manifest), manifest, chapter };
 }
 
+export async function savedReplacementEdition(profileId: string, slug: string): Promise<SavedComic | undefined> {
+  const folder = comicFolder(profileId, slug);
+  const manifest = await readManifest(disk, folder);
+  if (!manifest) return;
+  const first = manifest.chapters[0];
+  if (!first) throw new Error(t('No comic chapters were found.'));
+  return fromReplacement(profileId, slug, manifest, await localChapter(first.data_url, folder));
+}
+
 export function replacementIdentification(previous: ComicManifest, details: StoredComicIdentification) {
   const original = buildSeriesEntry('', { slug: '', title: previous.english_title || previous.series_title, author: '', chapterNumber: 0 }, previous);
   const approved = identifyExistingDuplicate(original, details).identification;
   return mergeImportedIdentification(approved, { metadata: {}, fingerprint: details.fingerprint, fingerprints: details.fingerprints });
 }
 
+export class IncompatibleReplacementLayout extends Error {}
+
 /** Stages alternate pages under new file names and swaps the manifest only after every page is safe. */
 export function replaceDeviceComic(
   profileId: string,
   slug: string,
-  incoming: ProcessedComic,
+  incoming: PreparedComic,
   details: StoredComicIdentification,
   signal?: AbortSignal,
 ): Promise<{ saved: SavedComic; undo: () => Promise<SavedComic> }> {
@@ -381,10 +444,10 @@ export function replaceDeviceComic(
     const folder = comicFolder(profileId, slug);
     const previous = await readManifest(disk, folder);
     if (!previous) throw new Error(t('This comic is no longer available.'));
-    const incompatible = () => new Error(t('The page layouts differ. Add this comic as a separate edition to keep your reading data.'));
+    const incompatible = () => new IncompatibleReplacementLayout();
     if (previous.chapters.length !== incoming.chapters.length) throw incompatible();
     const version = crypto.randomUUID();
-    const replacements = new Map<string, { chapter: ChapterData; oldData: string; newData: string }>();
+    const replacements = new Map<string, { chapter: ChapterData; newData: string }>();
     const staged = `${folder}/replacement-${version}`;
     try {
       for (const summary of previous.chapters) {
@@ -397,9 +460,8 @@ export function replaceDeviceComic(
         const rewrites = new Map<string, string>();
         for (const [oldUrl, newPath] of images) {
           signal?.throwIfAborted();
-          const next = incoming.images.get(newPath);
-          if (!next) throw incompatible();
-          const bitmap = new Blob([next]);
+          const bitmap = await readProcessedComicImage(incoming, newPath, signal);
+          if (!bitmap) throw incompatible();
           const originalRatio = await aspectRatio(await localPicture(oldUrl, folder));
           const nextRatio = await aspectRatio(bitmap);
           if (Math.abs(nextRatio / originalRatio - 1) > 0.03) throw incompatible();
@@ -409,7 +471,7 @@ export function replaceDeviceComic(
         const stored = withReplacementImages(old, rewrites);
         const data = `${destination}/data.json`;
         await disk.write(data, JSON.stringify(stored));
-        replacements.set(summary.chapter_id, { chapter: stored, oldData: summary.data_url, newData: DEVICE_PREFIX + data });
+        replacements.set(summary.chapter_id, { chapter: stored, newData: DEVICE_PREFIX + data });
       }
       signal?.throwIfAborted();
       const identification = replacementIdentification(previous, details);
@@ -417,6 +479,7 @@ export function replaceDeviceComic(
         ...previous,
         identification,
         generated_at: new Date().toISOString(),
+        pageReplacementId: version,
         chapters: previous.chapters.map((summary) => ({ ...summary, data_url: replacements.get(summary.chapter_id)!.newData })),
       };
       await disk.write(`${staged}/original-manifest.json`, JSON.stringify(previous));
@@ -424,30 +487,7 @@ export function replaceDeviceComic(
       const saved = fromReplacement(profileId, slug, manifest, replacements.values().next().value!.chapter);
       return {
         saved,
-        undo: () => inTurn(async () => {
-          const current = await readManifest(disk, folder);
-          if (!current || current.chapters.some((summary) => replacements.get(summary.chapter_id)?.newData !== summary.data_url)) {
-            throw new Error(t('This comic changed after replacement. Its earlier pages are still saved.'));
-          }
-          const restored: ChapterData[] = [];
-          for (const summary of current.chapters) {
-            const entry = replacements.get(summary.chapter_id)!;
-            const old = await localChapter(entry.oldData, folder);
-            const latest = await localChapter(entry.newData, folder);
-            const urls = new Map(old.panels.map((panel) => [panel.panel_id, panel.image_url]));
-            if (latest.panels.length !== old.panels.length || latest.panels.some((panel) => !urls.has(panel.panel_id))) {
-              throw new Error(t('This comic changed after replacement. Its earlier pages are still saved.'));
-            }
-            // Preserve annotations entered since replacement while restoring the previous image paths.
-            restored.push(withReplacementImages(latest, new Map(latest.panels.map((panel) => [panel.image_url, urls.get(panel.panel_id)!]))));
-          }
-          for (const [index, chapter] of restored.entries()) {
-            await disk.write(replacementRef(previous.chapters[index].data_url, folder), JSON.stringify(chapter));
-          }
-          const manifest = { ...current, identification: previous.identification, chapters: previous.chapters };
-          await writeManifest(disk, folder, manifest);
-          return fromReplacement(profileId, slug, manifest, restored[0]);
-        }),
+        undo: () => restoreDeviceComicPages(profileId, slug, version),
       };
     } catch (error) {
       // Staged files that are never linked by the manifest are safe to remove.
@@ -463,6 +503,55 @@ export function replaceDeviceComic(
 function removeFolder(rel: string): Promise<void> {
   return inTurn(async () => {
     if (await disk.exists(rel)) await disk.removeFolder(rel);
+  });
+}
+
+/** Restores pages without losing compatible OCR edits made after the replacement, even after closing the app. */
+export function restoreDeviceComicPages(profileId: string, slug: string, expectedVersion?: string): Promise<SavedComic> {
+  return inTurn(async () => {
+    const folder = comicFolder(profileId, slug);
+    const current = await readManifest(disk, folder);
+    const version = current?.pageReplacementId;
+    const changed = () => new Error(t('This comic changed after replacement. Its earlier pages are still saved.'));
+    if (!current || !version || !/^[a-f0-9-]{36}$/.test(version) || (expectedVersion && version !== expectedVersion)) throw changed();
+    const staged = `${folder}/replacement-${version}`;
+    const previous = JSON.parse(await disk.read(`${staged}/original-manifest.json`)) as ComicManifest;
+    const originalSummaries = new Map(previous.chapters.map((summary) => [summary.chapter_id, summary]));
+    const restored = new Map<string, ChapterData>();
+    for (const summary of current.chapters) {
+      const original = originalSummaries.get(summary.chapter_id);
+      if (!original) continue;
+      if (!summary.data_url.startsWith(DEVICE_PREFIX + staged + '/')) throw changed();
+      const old = await localChapter(original.data_url, folder);
+      const latest = await localChapter(summary.data_url, folder);
+      const urls = new Map(old.panels.map((panel) => [panel.panel_id, panel.image_url]));
+      if (latest.panels.length !== old.panels.length || latest.panels.some((panel) => !urls.has(panel.panel_id))) throw changed();
+      const images = new Map(latest.panels.map((panel) => [panel.image_url, urls.get(panel.panel_id)!]));
+      restored.set(summary.chapter_id, withReplacementImages(latest, images));
+    }
+    if (restored.size !== originalSummaries.size || !restored.size) throw changed();
+    for (const [chapterId, chapter] of restored) {
+      await disk.write(replacementRef(originalSummaries.get(chapterId)!.data_url, folder), JSON.stringify(chapter));
+    }
+
+    const identification = cleanIdentification(current.identification);
+    const fingerprints = cleanIdentification(previous.identification);
+    if (identification) {
+      identification.fingerprint = fingerprints?.fingerprint;
+      identification.fingerprints = fingerprints?.fingerprints;
+    }
+    const manifest: ComicManifest = {
+      ...current,
+      identification,
+      pageReplacementId: previous.pageReplacementId,
+      chapters: current.chapters.map((summary) => {
+        const original = originalSummaries.get(summary.chapter_id);
+        return original ? { ...summary, data_url: original.data_url } : summary;
+      }),
+    };
+    await writeManifest(disk, folder, manifest);
+    const first = restored.values().next().value!;
+    return fromReplacement(profileId, slug, manifest, first);
   });
 }
 

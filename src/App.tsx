@@ -50,6 +50,7 @@ import {
   deleteCommunitySeriesAndChapters,
   deleteUserSeriesAndShares,
   editComicDetails,
+  setAccountEditionPreference,
   ensureUserProfile,
   loadCommunityChapterPanels,
   loadCommunitySeriesChaptersPage,
@@ -166,6 +167,7 @@ import {
   deleteProfileComics,
   findDeviceComics,
   editDeviceIdentification,
+  setDeviceEditionPreference,
   deviceCoverForAccount,
   moveGuestComics,
   uploadDeviceComic,
@@ -189,6 +191,7 @@ import { holdBack, pressEscape } from './utils/backButton';
 import { AccountMenu } from './components/AccountMenu';
 import { withFoundComics } from './native/profileComics';
 import { STORE_BUILD } from './native/storeBuild';
+import { clearImportDrafts } from './utils/importDrafts';
 import { forgetAllUnsavedConversions, UNSAVED_CONVERSIONS_KEY } from './native/unsavedConversions';
 import { hasProfileData, mergeGuestProfile, mergePlace, type ProfileData } from './utils/guestProfile';
 import { deleteAllUploadedComicFiles, deleteUploadedComicFiles } from './utils/uploadedFiles';
@@ -4128,6 +4131,30 @@ export default function App() {
     }
   };
 
+  const handleSetPreferredEdition = async (slug: string, preferred: boolean) => {
+    const uid = user?.uid ?? null;
+    const profileId = activeProfileId;
+    const validate = () => {
+      assertFirebaseAccount(uid);
+      if (hydratedProfileIdRef.current !== profileId) throw new Error('Account unavailable');
+    };
+    validate();
+    const local = customSeries.find((series) => series.series_slug === slug)?.manifest_url.startsWith(DEVICE_PREFIX);
+    const synced = cloudSeries.some((series) => series.series_slug === slug);
+    if (!local && !synced) throw new Error('Missing edition');
+    if (synced) {
+      if (!uid || !profileReady || uid !== profileId) throw new Error('Account unavailable');
+      const identification = await setAccountEditionPreference(uid, slug, preferred);
+      validate();
+      setCloudSeries((previous) => previous.map((series) => series.series_slug === slug ? { ...series, identification } : series));
+    }
+    if (local) {
+      const identification = await setDeviceEditionPreference(profileId, slug, preferred);
+      validate();
+      setCustomSeries((previous) => previous.map((series) => series.series_slug === slug ? { ...series, identification } : series));
+    }
+  };
+
   const handleUpdateIdentification = async (slug: string, incoming: StoredComicIdentification) => {
     const current = allSeries.find((s) => s.series_slug === slug && !s.is_community);
     if (!current) throw new Error('Missing submission');
@@ -4234,6 +4261,7 @@ export default function App() {
     const profileToClear = activeProfileId;
     clearProfileStorage(window.localStorage, profileToClear, PROFILE_STORAGE_KEYS);
     forgetAllUnsavedConversions(profileToClear);
+    await clearImportDrafts(user?.uid ?? GUEST_PROFILE_ID).catch(() => {});
     clearOwnKeys();
     clearMakers();
     await clearProfileCaches(profileToClear);
@@ -4269,6 +4297,7 @@ export default function App() {
     }
     // 3. Wipe all device-local profile storage & IndexedDB caches for this UID
     clearProfileStorage(window.localStorage, uid, PROFILE_STORAGE_KEYS);
+    await clearImportDrafts(uid).catch(() => {});
     await clearProfileCaches(uid);
     if (isNativeApp) await deleteProfileComics(uid);
     // 4. Permanently delete the Firebase Auth account
@@ -5181,6 +5210,7 @@ export default function App() {
                 onAddComic={() => openUploadModal()}
                 onSelectSeries={handleSelectSeries}
                 onEditSeries={handleEditSeries}
+                onSetPreferredEdition={handleSetPreferredEdition}
                 onDeleteComic={handleDeleteComic}
               />
             ) : (
@@ -5206,6 +5236,7 @@ export default function App() {
               onSelectSeries={handleSelectSeries}
               onReadFromLink={handleReadFromLink}
               onEditSeries={handleEditSeries}
+              onSetPreferredEdition={handleSetPreferredEdition}
               onDeleteOwnSeries={handleDeleteOwnSeries}
               onAutoScrapeSeries={handleAutoScrapeSeries}
               onOpenUploadModal={() => openUploadModal()}
@@ -5858,6 +5889,7 @@ export default function App() {
             profileId={activeProfileId}
             library={allSeries}
             onUpdateIdentification={handleUpdateIdentification}
+            onSetPreferredEdition={handleSetPreferredEdition}
             isSignedIn={Boolean(user && profileReady)}
             readerLanguage={settings.readerLanguage}
             onSignIn={() => void handleGoogleSignIn()}
@@ -5881,6 +5913,7 @@ export default function App() {
             profileId={activeProfileId}
             library={allSeries}
             onUpdateIdentification={handleUpdateIdentification}
+            onSetPreferredEdition={handleSetPreferredEdition}
             onDeviceSaved={handleComicSaved}
             readerLanguage={settings.readerLanguage}
             onSignIn={() => void handleGoogleSignIn()}

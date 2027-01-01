@@ -50,6 +50,8 @@ no data type either. The free comics are files of the app: opening them sends no
 | App interactions (reading progress, bookmarks, conversion count) | App functionality |
 | Other user-generated content (saved words; text sent for translation or audio; reported translations) | App functionality |
 
+Unfinished import files, metadata and references used to retry an upload stay in private app storage under the initiating profile. They expire after seven days and are removed the next time the importer opens. They are removed by cancelling the import or clearing that profile's local data. Checking for an already completed upload sends its operation reference to KanaPanel under the signed-in account. It does not upload another copy or use credits.
+
 Catalogue search is a separate optional user-initiated transfer. After disclosure and consent, the device sends the search title directly to the selected provider (Wikidata or Open Library), which sees the IP address. Each requires a separate action. Results are cached separately in memory for up to 15 minutes. Checking catalogue artwork separately sends the catalogue image name to Wikimedia Commons and its image service, which also see the IP address. The device only offers artwork marked CC0 and saves a small copy with the comic if chosen. Review the user-initiated sharing exception for this transfer before release. Optional signed-in cover identification sends one reduced image via KanaPanel to Google Gemini for title recognition, processed in memory without saving the sample.
 
 "Shared: No" relies on Google Cloud, Firebase and Gemini acting as service providers for the app.

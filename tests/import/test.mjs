@@ -90,6 +90,7 @@ try {
   assert.equal(await dialog.getByRole('button', { name: 'Choose comic files', exact: true }).count(), 1);
   await picker.setInputFiles(broken);
   await dialog.getByRole('alert').filter({ hasText: /readable .zip file/ }).waitFor();
+  await dialog.getByRole('button', { name: 'Skip', exact: true }).click();
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached' });
   step('malformed archives expose an accessible error');
@@ -217,6 +218,25 @@ try {
   await dialog.getByText('Import finished. Added 0, skipped 2, failed 0.').waitFor();
   assert.deepEqual(privateRequests, []);
   step('cancelling pending imports keeps previously saved comics and makes no AI or catalogue requests');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached' });
+  await open();
+  await picker.setInputFiles(file('Restorable pages 001.webp', 'image/webp', picture));
+  await preview.getByText('Edit details', { exact: true }).click();
+  await preview.getByLabel('Title', { exact: true }).fill('Saved draft title');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached' });
+  await page.reload();
+  await page.getByRole('button', { name: 'My comics', exact: true }).filter({ visible: true }).first().click();
+  await open();
+  await dialog.getByText('Unfinished imports are ready for review.').waitFor();
+  await preview.getByRole('heading', { name: 'Saved draft title' }).waitFor();
+  assert.deepEqual(privateRequests, [], 'reopening the queue kept local pages and sent no provider or AI request');
+  await dialog.getByRole('button', { name: 'Add comic', exact: true }).click();
+  await dialog.waitFor({ state: 'detached' });
+  await page.getByTestId('open-chapters-btn').waitFor();
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('main img')).some((image) => image.naturalWidth > 0));
+  step('reopening the queue preserves the pages and manual edits without restarting the import');
 } catch (error) {
   if (shots) await screenshot(page, 'import-test-failure');
   console.error(log);

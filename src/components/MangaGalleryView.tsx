@@ -17,6 +17,7 @@ import { AddComicBar } from './AddComicBar';
 import { ComicDetails } from './ComicDetails';
 import { ComicImage } from './ComicImage';
 import { LibrarySeries, IdentifyLibraryButton, useLibrarySeries } from './LibrarySeries';
+import { LibraryEditionHistory, useLibraryEditions, type SetPreferredEdition } from './LibraryEditionHistory';
 import { seriesCover } from '../utils/libraryIdentification';
 import type { EditLibraryComic } from './LibraryIdentification';
 import { Sheet } from './Sheet';
@@ -36,6 +37,7 @@ interface MangaGalleryViewProps {
   progressBySeries: Record<string, SeriesProgressRecord>;
   scrapeJobs: Record<string, ScrapeJobStatus>;
   onEditSeries: EditLibraryComic;
+  onSetPreferredEdition: SetPreferredEdition;
   onSelectSeries: (seriesSlug: string) => void;
   onReadFromLink: (url: string, englishTitle: string) => Promise<void>;
   onDeleteOwnSeries: (series: SeriesEntry) => Promise<void>;
@@ -74,6 +76,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   progressBySeries,
   scrapeJobs,
   onEditSeries,
+  onSetPreferredEdition,
   onSelectSeries,
   onReadFromLink,
   onDeleteOwnSeries,
@@ -126,10 +129,12 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
     return () => { current = false; };
   }, [guided]);
 
-  const { mine, shared } = partitionProfileComics(found, profileId);
+  const editions = useLibraryEditions(seriesList);
+  const { mine: owned, shared } = partitionProfileComics(found, profileId);
+  const mine = owned.filter((comic) => !editions.archived.has(comic.series_slug));
   const { groups, grouped } = useLibrarySeries(mine, progressBySeries);
   const free = readersLanguageFirst(found.filter((s) => s.is_gallery), readerLanguage);
-  const current = filter.active ? undefined : found.find((s) => s.series_slug === activeSeriesSlug);
+  const current = filter.active ? undefined : found.find((s) => s.series_slug === activeSeriesSlug && !editions.archived.has(s.series_slug));
   const others = mine.filter((s) => s !== current && !grouped.has(s.series_slug));
 
   const chapterCount = (s: SeriesEntry) =>
@@ -270,6 +275,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       <ComicFilter filter={filter} />
       <IdentifyLibraryButton comics={mine} onSave={onEditSeries} />
       <LibrarySeries groups={groups} onOpen={onSelectSeries} render={grid} />
+      <LibraryEditionHistory groups={editions.groups} onOpen={onSelectSeries} onSetPreferredEdition={onSetPreferredEdition} />
 
       {onRetag && seriesList.length > 0 && <div className="space-y-1">
         <button type="button" className="button" data-testid="retag-library" disabled={retagging} aria-busy={retagging}

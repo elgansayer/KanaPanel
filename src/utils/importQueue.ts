@@ -1,6 +1,5 @@
 import type { SeriesEntry } from '../types/reader';
 import type { ComicIdentificationMetadata, LibraryIdentificationEntry, StoredComicIdentification } from './identification';
-import { DEVICE_PREFIX } from '../native/devicePaths';
 import { naturalCompareFilenames } from './pdfUploadHelper';
 
 const archivePattern = /\.(epub|zip|cbz)$/i;
@@ -154,7 +153,7 @@ export function importLibraryEntries(library: readonly SeriesEntry[]): ImportLib
     },
     fingerprint: series.identification?.fingerprint,
     fingerprints: series.identification?.fingerprints,
-    canReplace: series.manifest_url.startsWith(DEVICE_PREFIX),
+    canReplace: series.source_type === 'uploaded',
   }));
 }
 

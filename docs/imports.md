@@ -7,7 +7,8 @@ Open **My comics → Add a comic**. Use **Choose comic files**, drag files into 
 - Check the suggested title, creator, series, cover, language and reading direction. **Edit details** lets you correct them. **Change cover** offers a page or an image you choose. **Skip identification** keeps the import as simple as possible.
 - The queue shows pending, ready, failed and saved comics. Review individual items, use **Edit selected comics** to make shared changes, or add the selected comics together. You can pause, resume, retry a failed item, or cancel what remains.
 - Duplicate warnings can come from identical files or matching details. Skip, keep both, update the existing details, or keep the new copy as another edition. You can replace pages for a compatible copy on this device after confirming. KanaPanel keeps the previous pages and reading data, and **Undo replacement** is available in the queue.
-- Keep the import window open if the connection drops. **Retry** can recover a completed account upload or AI conversion without sending the comic again or using another conversion. Closing or reloading discards the current queue's retry information.
+- If the connection drops or you close KanaPanel, reopen **Add a comic** under the same profile to see unfinished imports. **Retry** checks for a completed upload before asking you to send any pages again. A paid conversion does not restart automatically. You must review and approve a new conversion if there is nothing to recover.
+- Unfinished imports can be restored for seven days. Expired drafts are removed the next time the importer opens. KanaPanel keeps up to 500 drafts across its profiles and up to 480 MiB of original files. If the device cannot keep a file, finish that import before closing the window. **Cancel remaining imports** removes the pending drafts.
 
 [Import preview](imports/import-preview.png) · [Batch queue](imports/import-queue.png) · [Import summary](imports/import-finished.png) · [RTL layout at 200% text](imports/import-rtl-200.png)
 
@@ -21,7 +22,7 @@ Local PDF reading supports up to 96 MiB, 600 pages and 180 MiB of rendered image
 
 **Show the pages** opens an imported PDF or image comic without AI. KanaPanel reads embedded details and generates the first cover on the device. Choose whether to save a copy to your account. The store app starts with account sync unchecked for free imports. Community sharing is a separate choice on the web.
 
-**Other matches** searches [Wikidata](https://www.wikidata.org/wiki/Wikidata:Main_Page) only when you ask. It receives the title you choose to search for and can see your IP address. Your other comic details are compared on the device. Catalogue records vary by language and edition, so check any suggestion before applying it. You can import even when there is no match or connection.
+Under **Other matches**, choose a catalogue to search. [Wikidata](https://www.wikidata.org/wiki/Wikidata:Main_Page) and [Open Library](https://openlibrary.org/developers/api) each require a separate action. The selected catalogue receives the title you enter and can see your IP address. Other details are compared on your device. Open Library is used for individual lookups and factual details. Catalogue records vary by language and edition. You can review alternatives, edit the details or continue offline.
 
 Catalogue covers are optional. KanaPanel checks the selected file on Wikimedia Commons and offers a download only if its record verifies [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), with no attribution requirement or additional restrictions. It saves a small cover with the comic. Embedded covers, page thumbnails and custom covers remain available.
 

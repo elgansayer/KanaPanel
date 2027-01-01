@@ -65,6 +65,8 @@ import { buildCommunitySeriesId } from '../utils/pdfUploadHelper';
 import { buildCommunityReportId } from '../utils/moderationHelper';
 import { decodeIdentification, encodeIdentification, mergeImportedIdentification, validCoverDataUrl, withIdentification } from '../utils/libraryIdentification';
 
+import { changeEditionPreference } from '../utils/comicEditions';
+
 export type PageCursor = QueryDocumentSnapshot<DocumentData> | null;
 
 export interface PaginatedResult<T> {
@@ -185,6 +187,25 @@ function identificationFields(series: SeriesEntry) {
     ...(encoded && { identification: encoded }),
     ...(validCoverDataUrl(cover) && { identificationCover: cover }),
   };
+}
+
+export async function setAccountEditionPreference(uid: string, slug: string, preferred: boolean) {
+  assertFirebaseAccount(uid);
+  const ref = doc(db, 'users', uid, 'series', slug);
+  return runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    assertFirebaseAccount(uid);
+    const data = snapshot.data();
+    const current = decodeIdentification(data?.identification, data?.identificationCover);
+    if (!current?.editionPreference) throw new Error('Missing edition');
+    const changed = changeEditionPreference(current, preferred)!;
+    if (changed.editionPreference?.updatedAt !== current.editionPreference.updatedAt) {
+      const encoded = encodeIdentification(changed);
+      if (!encoded) throw new Error('Invalid edition details');
+      transaction.update(ref, { identification: encoded, updatedAt: serverTimestamp() });
+    }
+    return changed;
+  });
 }
 
 /** A submission and its public copy must change together, even when only one was loaded in the gallery. */

@@ -2,17 +2,23 @@ import { t } from '../i18n/messages';
 import type { ImportItem } from '../components/useImportQueue';
 import { findComicDuplicates, type StoredComicIdentification } from '../utils/identification';
 import { freeImportSlug, importChapterNumber, importLibraryEntries } from '../utils/importQueue';
-import { importPageFiles, isUnprocessedImport, prepareComicImport } from '../utils/prepareComicImport';
+import { importPageFiles, isUnprocessedImport, withPreparedComicImport } from '../utils/prepareComicImport';
 import type { SeriesEntry } from '../types/reader';
 import { DEVICE_PREFIX } from './devicePaths';
-import type { ProcessedComic } from '../utils/processedComic';
+import { forReplacementEdition } from '../utils/comicEditions';
+import { GUEST_PROFILE_ID } from '../utils/profileStorage';
+import type { PreparedComic } from '../utils/processedComic';
 import { chapterIdFor, comicSlug, type ComicMeta } from './comicImport';
-import { findDeviceComics, savePlainComic, saveProcessedComic, replaceDeviceComic, type SavedComic } from './comicStore';
+import { findDeviceComics, IncompatibleReplacementLayout, savePlainComic, saveProcessedComic, replaceDeviceComic, savedReplacementEdition, type SavedComic } from './comicStore';
 
 export function requireImportDetails(item: ImportItem): StoredComicIdentification {
   if (!item.details?.metadata.title?.trim()) throw new Error(t('Enter a title.'));
   return item.details;
 }
+
+type SavedReplacement =
+  | { kind: 'pages'; saved: SavedComic; undo: () => Promise<SavedComic> }
+  | { kind: 'edition'; saved: SavedComic };
 
 export async function applyDuplicateChoice(
   item: ImportItem,
@@ -23,7 +29,7 @@ export async function applyDuplicateChoice(
     signal?: AbortSignal;
     onProgress?: (done: number, total: number) => void;
   },
-): Promise<{ handled: boolean; replacement?: Awaited<ReturnType<typeof replaceDeviceComic>> }> {
+): Promise<{ handled: boolean; replacement?: SavedReplacement }> {
   const details = requireImportDetails(item);
   const duplicates = findComicDuplicates({ metadata: details.metadata, fingerprint: details.fingerprint ?? '' }, importLibraryEntries(library));
   if (duplicates.length && !item.duplicate) throw new Error(t('Choose how to handle this duplicate.'));
@@ -33,15 +39,44 @@ export async function applyDuplicateChoice(
   if (!candidate) throw new Error(t('This comic is no longer available.'));
   if (decision.kind === 'replace' && !candidate.exact) {
     const existing = library.find((comic) => comic.series_slug === decision.slug);
-    if (!existing?.manifest_url.startsWith(DEVICE_PREFIX)) {
-      throw new Error(t('Open a copy on this device before replacing its pages.'));
-    }
+    if (!existing) throw new Error(t('This comic is no longer available.'));
     const chapterNumber = importChapterNumber(details);
-    const comic = renumberImportedComic(await prepareComicImport(item, details.metadata.title!, options), chapterNumber);
-    return {
-      handled: true,
-      replacement: await replaceDeviceComic(options.profileId, decision.slug, comic, details, options.signal),
-    };
+    return withDeviceImportLock(options.profileId, options.signal, async () => {
+      const prior = await savedReplacementEdition(options.profileId, item.uploadSlug);
+      if (prior) {
+        if (prior.series.identification?.editionPreference?.previousSlug !== existing.series_slug ||
+            prior.series.identification.fingerprint !== details.fingerprint) {
+          throw new Error(t('This comic is no longer available.'));
+        }
+        return { handled: true, replacement: { kind: 'edition', saved: prior } };
+      }
+      if (library.some((entry) => entry.series_slug === item.uploadSlug)) throw new Error(t('This comic is no longer available.'));
+
+      return withPreparedComicImport(item, details.metadata.title!, options, async (prepared) => {
+        const comic = renumberImportedComic(prepared, chapterNumber);
+        if (options.profileId !== GUEST_PROFILE_ID && existing.manifest_url.startsWith(DEVICE_PREFIX) &&
+            isUnprocessedImport(item)) {
+          try {
+            const replacement = await replaceDeviceComic(options.profileId, decision.slug, comic, details, options.signal);
+            return { handled: true, replacement: { kind: 'pages', ...replacement } };
+          } catch (error) {
+            if (!(error instanceof IncompatibleReplacementLayout)) throw error;
+          }
+        }
+
+        const identification = forReplacementEdition(existing, details, Date.now());
+        const meta: ComicMeta = {
+          slug: item.uploadSlug,
+          title: identification.metadata.title || existing.english_title,
+          author: identification.metadata.author || '',
+          chapterNumber,
+          identification,
+          sourceUrl: comic.sourceUrl,
+        };
+        const saved = await saveProcessedComic(options.profileId, meta, comic, options.signal, options.onProgress);
+        return { handled: true, replacement: { kind: 'edition', saved } };
+      });
+    });
   }
   if (!options.update) throw new Error(t('This comic is no longer available.'));
   // An exact copy keeps its existing pages and any subsequent AI, bookmark or note changes.
@@ -58,7 +93,7 @@ export function importBaseSlug(details: StoredComicIdentification, suppliedSlug?
   return comicSlug(suppliedSlug || [title, volume && `v${volume}`, chapter && chapter !== '1' && `ch${chapter}`].filter(Boolean).join(' '));
 }
 
-export function renumberImportedComic(comic: ProcessedComic, chapterNumber: number): ProcessedComic {
+export function renumberImportedComic<C extends PreparedComic>(comic: C, chapterNumber: number): C {
   if (comic.chapters.length !== 1 || comic.slug || chapterNumber === comic.chapters[0].chapter_number) return comic;
   const chapter = comic.chapters[0];
   const chapterId = chapterIdFor(chapterNumber);
@@ -82,14 +117,17 @@ interface DeviceImportOptions {
 let deviceImports: Promise<unknown> = Promise.resolve();
 
 /** The slug lookup and first write must stay together, including in other browser tabs. */
-export function saveDeviceImport(profileId: string, item: ImportItem, options: DeviceImportOptions): Promise<SavedComic> {
-  const write = () => saveUnclaimedDeviceImport(profileId, item, options);
+function withDeviceImportLock<T>(profileId: string, signal: AbortSignal | undefined, write: () => Promise<T>) {
   if (typeof navigator !== 'undefined' && navigator.locks) {
-    return navigator.locks.request(`kanapanel-import-${profileId}`, { signal: options.signal }, write);
+    return navigator.locks.request(`kanapanel-import-${profileId}`, { signal }, write);
   }
   const result = deviceImports.then(write);
   deviceImports = result.catch(() => {});
   return result;
+}
+
+export function saveDeviceImport(profileId: string, item: ImportItem, options: DeviceImportOptions): Promise<SavedComic> {
+  return withDeviceImportLock(profileId, options.signal, () => saveUnclaimedDeviceImport(profileId, item, options));
 }
 
 async function saveUnclaimedDeviceImport(
@@ -106,23 +144,25 @@ async function saveUnclaimedDeviceImport(
   const { manifests } = await findDeviceComics(profileId);
   const occupied = [...manifests.keys(), ...options.library.map((entry) => entry.series_slug)];
   const loosePages = item.kind === 'pages' && isUnprocessedImport(item);
-  const comic = item.ai || loosePages ? undefined : await prepareComicImport(item, title, { signal, onProgress });
   signal?.throwIfAborted();
   const edition = item.duplicate?.kind === 'edition' && !details.metadata.edition ? { edition: t('Another edition') } : {};
-  const meta: ComicMeta = {
-    slug: freeImportSlug(options.accountId ?? importBaseSlug(details, comic?.slug), occupied),
-    title,
-    author,
-    chapterNumber,
-    sourceUrl: comic?.sourceUrl,
-    identification: { ...details, metadata: { ...details.metadata, ...edition } },
-  };
+  function metadataFor(comic?: PreparedComic): ComicMeta {
+    return {
+      slug: freeImportSlug(options.accountId ?? importBaseSlug(details, comic?.slug), occupied),
+      title,
+      author,
+      chapterNumber,
+      sourceUrl: comic?.sourceUrl,
+      identification: { ...details, metadata: { ...details.metadata, ...edition } },
+    };
+  }
   if (item.ai) {
     if (!options.convert) throw new Error(t('Sign in with Google to use AI.'));
-    return options.convert(meta, loosePages ? importPageFiles(item) : item.files);
+    return options.convert(metadataFor(), loosePages ? importPageFiles(item) : item.files);
   }
-  if (loosePages) {
-    return savePlainComic(profileId, meta, importPageFiles(item));
-  }
-  return saveProcessedComic(profileId, meta, renumberImportedComic(comic!, chapterNumber));
+  if (loosePages) return savePlainComic(profileId, metadataFor(), importPageFiles(item), signal, onProgress);
+  return withPreparedComicImport(item, title, options, async (comic) => {
+    signal?.throwIfAborted();
+    return saveProcessedComic(profileId, metadataFor(comic), renumberImportedComic(comic, chapterNumber), signal, onProgress);
+  });
 }

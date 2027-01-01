@@ -11,6 +11,7 @@ import { languageLabel } from '../i18n/languageNames';
 import { DEVICE_PREFIX } from './devicePaths';
 import { ComicImage } from '../components/ComicImage';
 import { LibrarySeries, IdentifyLibraryButton, useLibrarySeries } from '../components/LibrarySeries';
+import { LibraryEditionHistory, useLibraryEditions, type SetPreferredEdition } from '../components/LibraryEditionHistory';
 import type { EditLibraryComic } from '../components/LibraryIdentification';
 import { seriesCover } from '../utils/libraryIdentification';
 import { plural, t } from '../i18n/messages';
@@ -25,6 +26,7 @@ interface StoreLibraryViewProps {
   progressBySeries: Record<string, SeriesProgressRecord>;
   onAddComic: () => void;
   onEditSeries: EditLibraryComic;
+  onSetPreferredEdition: SetPreferredEdition;
   onSelectSeries: (slug: string) => void;
   onDeleteComic: (slug: string) => Promise<void>;
 }
@@ -39,6 +41,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   progressBySeries,
   onAddComic,
   onEditSeries,
+  onSetPreferredEdition,
   onSelectSeries,
   onDeleteComic,
 }) => {
@@ -47,7 +50,8 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   const detailed = seriesList.find((s) => s.series_slug === detailsSlug);
   const filter = useComicFilter(seriesList, readerLanguage, activeSeriesSlug, profileId);
   const pageKey = JSON.stringify([filter.words, filter.languages, filter.tags, filter.collection]);
-  const mine = filter.found.filter((s) => !s.is_gallery);
+  const editions = useLibraryEditions(seriesList);
+  const mine = filter.found.filter((s) => !s.is_gallery && !editions.archived.has(s.series_slug));
   const { groups, grouped } = useLibrarySeries(mine, progressBySeries);
   const ungrouped = mine.filter((comic) => !grouped.has(comic.series_slug));
   const free = readersLanguageFirst(filter.found.filter((s) => s.is_gallery), readerLanguage);
@@ -170,6 +174,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
       <ComicFilter filter={filter} />
       <IdentifyLibraryButton comics={mine} onSave={onEditSeries} />
       <LibrarySeries groups={groups} onOpen={onSelectSeries} render={list} />
+      <LibraryEditionHistory groups={editions.groups} onOpen={onSelectSeries} onSetPreferredEdition={onSetPreferredEdition} />
 
       {!filter.active && mine.length === 0 && (
         <p className="text-lg leading-relaxed">

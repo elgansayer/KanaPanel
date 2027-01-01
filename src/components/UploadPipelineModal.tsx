@@ -3,7 +3,7 @@ import { BookOpen, Globe, LogIn, Terminal, Upload } from 'lucide-react';
 import type {
   ChapterData, CloudQuotaStatus, CreditPackInfo, MonthlyPlanInfo, SeriesEntry, SeriesManifest,
 } from '../types/reader';
-import { resolveApiUrl } from '../utils/profileStorage';
+import { GUEST_PROFILE_ID, resolveApiUrl } from '../utils/profileStorage';
 import { MonthlyPlan } from './MonthlyPlan';
 import { assertFirebaseAccount, getFirebaseAuthHeaders } from '../firebase';
 import { notifyInBackground, runConversion, type ConversionProgress } from '../utils/conversionClient';
@@ -11,15 +11,15 @@ import { useOwnKey } from '../utils/ownKeys';
 import { OwnKey } from './OwnKey';
 import { ConversionProgressBar } from './ConversionProgressBar';
 import { Sheet } from './Sheet';
-import type { ProcessedComic } from '../utils/processedComic';
+import { readProcessedComicImage, type PreparedComic } from '../utils/processedComic';
 import { mainLanguage } from '../utils/comicLine';
 import { UNKNOWN_LANGUAGE } from '../utils/languages';
 import { msg, plural, t } from '../i18n/messages';
 import { downloadComic } from '../native/downloadComic';
-import { FolderImport, ImportPreview, ImportQueueList, useImportDuplicateReview, useImportDrop } from './ImportReview';
+import { FolderImport, ImportPreview, ImportQueueList, ImportRecoveryNotice, useImportDuplicateReview, useImportDrop } from './ImportReview';
 import { useImportQueue, type ImportItem } from './useImportQueue';
 import { COMIC_FILE_ACCEPT, importChapterNumber, importLibraryEntries } from '../utils/importQueue';
-import { importCoverPage, importPageFiles, isUnprocessedImport, prepareComicImport } from '../utils/prepareComicImport';
+import { importCoverPage, importPageFiles, isUnprocessedImport, withPreparedComicImport } from '../utils/prepareComicImport';
 import { applyDuplicateChoice, renumberImportedComic, requireImportDetails, saveDeviceImport } from '../native/saveComicImport';
 import type { StoredComicIdentification } from '../utils/identification';
 import type { SavedComic } from '../native/comicStore';
@@ -56,29 +56,34 @@ interface UploadPipelineModalProps {
   onUploadComplete: (result: UploadedPipelineResult, open?: boolean, signal?: AbortSignal) => Promise<void> | void;
   onDeviceSaved: (comic: SavedComic, uploadToAccount?: boolean, open?: boolean, signal?: AbortSignal) => Promise<void>;
   onUpdateIdentification?: (slug: string, details: StoredComicIdentification) => Promise<void>;
+  onSetPreferredEdition?: (slug: string, preferred: boolean) => Promise<void>;
   onClose: () => void;
 }
 
-function appendProcessed(form: FormData, comic: ProcessedComic) {
+async function appendProcessed(form: FormData, comic: PreparedComic, signal: AbortSignal) {
   const paths: string[] = [];
   // The cloud importer accepts ASCII names. Preserve source page order and map
   // every panel to a unique path inside its own chapter.
   for (const chapter of comic.chapters) {
     const mapped = new Map<string, string>();
     const chapterPath = /^chapter_\d/.test(chapter.chapter_id) ? chapter.chapter_id : `chapter_${String(chapter.chapter_number).padStart(4, '0')}`;
-    const panels = chapter.panels.map((panel) => {
+    const panels: ChapterData['panels'] = [];
+    for (const panel of chapter.panels) {
       const reused = mapped.get(panel.image_url);
-      if (reused) return { ...panel, image_url: reused };
-      const bytes = comic.images.get(panel.image_url);
-      if (!bytes) throw new Error(t('A page image was not saved on this device.'));
-      const ext = /\.(png|jpe?g|webp)$/i.exec(panel.image_url)?.[0].toLowerCase() ?? '.jpg';
+      if (reused) {
+        panels.push({ ...panel, image_url: reused });
+        continue;
+      }
+      const image = await readProcessedComicImage(comic, panel.image_url, signal);
+      if (!image) throw new Error(t('A page image was not saved on this device.'));
+      const ext = image.type === 'image/png' ? '.png' : image.type === 'image/webp' ? '.webp' : '.jpg';
       const name = `page_${String(mapped.size + 1).padStart(4, '0')}${ext}`;
       const path = `${chapterPath}/${name}`;
       mapped.set(panel.image_url, path);
       paths.push(path);
-      form.append('files', new Blob([bytes]), name);
-      return { ...panel, image_url: path };
-    });
+      form.append('files', image, name);
+      panels.push({ ...panel, image_url: path });
+    }
     paths.push(`${chapterPath}/data.json`);
     form.append('files', new Blob([JSON.stringify({ ...chapter, panels })], { type: 'application/json' }), 'data.json');
   }
@@ -87,11 +92,11 @@ function appendProcessed(form: FormData, comic: ProcessedComic) {
 
 export function UploadPipelineModal({
   initialMode = 'cloud-pdf', isSignedIn, library = [], profileId, profileUid, readerLanguage,
-  onSignIn, onOpenPipelineGuide, onUploadComplete, onDeviceSaved, onUpdateIdentification, onClose,
+  onSignIn, onOpenPipelineGuide, onUploadComplete, onDeviceSaved, onUpdateIdentification, onSetPreferredEdition, onClose,
 }: UploadPipelineModalProps) {
   const autoInputRef = useRef<HTMLInputElement>(null);
   const libraryEntries = useMemo(() => importLibraryEntries(library), [library]);
-  const queue = useImportQueue(libraryEntries);
+  const queue = useImportQueue(libraryEntries, profileUid ?? GUEST_PROFILE_ID);
   const [quota, setQuota] = useState<CloudQuotaStatus | null>(null);
   const [packs, setPacks] = useState<CreditPackInfo[]>(DEFAULT_CREDIT_PACKS);
   const [stripeEnabled, setStripeEnabled] = useState(false);
@@ -111,7 +116,6 @@ export function UploadPipelineModal({
   const [aiConsent, setAiConsent] = useState<number | null>(null);
   const [aiBusy, setAiBusy] = useState<number | null>(null);
   const recent = useRef<SeriesEntry[]>([]);
-  const attemptedUploads = useRef(new Set<string>());
   const uploadedAwaitingPublish = useRef<Map<number, UploadedPipelineResult>>(new Map());
   const visibleLibrary = useRef(library);
   visibleLibrary.current = library;
@@ -119,12 +123,13 @@ export function UploadPipelineModal({
   const { index: duplicateIndex, warnings: duplicateWarnings } = useImportDuplicateReview(queue.items, libraryEntries);
   const activeMatches = active ? duplicateIndex.matches(active) : [];
   const uploading = fetchingFile || queue.saving;
-  const identifying = queue.items.some((item) => item.state === 'queued' || item.state === 'identifying');
+  useEffect(() => { if (queue.resumed) setSaveToAccount(false); }, [queue.resumed]);
+  const identifying = queue.loading || queue.items.some((item) => item.state === 'queued' || item.state === 'identifying');
   const cloudCreditsExhausted = !ownKey && quota !== null && !quota.isUnlimitedAdmin && quota.totalRemaining <= 0;
   const drop = useImportDrop((files) => {
     setError(null);
     queue.add(files);
-  }, uploading);
+  }, uploading || queue.loading);
 
   useEffect(() => {
     const change = () => setOnline(navigator.onLine);
@@ -236,43 +241,49 @@ export function UploadPipelineModal({
     assertFirebaseAccount(profileUid, signal);
     const details = requireImportDetails(item);
     const cleanTitle = details.metadata.title!.trim().slice(0, 160);
-    const comic = item.ai ? undefined : await prepareComicImport(item, cleanTitle, { signal });
-    signal.throwIfAborted();
     const slug = item.uploadSlug;
     const alternateTitle = details.metadata.alternativeTitles?.[0]?.slice(0, 160) || cleanTitle;
     const author = details.metadata.author?.trim().slice(0, 160) ?? '';
     const publisher = details.metadata.publisher?.trim().slice(0, 160) ?? '';
     const chapterNumber = importChapterNumber(details);
-    const form = new FormData();
-    form.append('seriesSlug', slug);
-    form.append('createOnly', '1');
-    form.append('operationToken', item.operationToken);
-    form.append('englishTitle', cleanTitle);
-    form.append('japaneseTitle', alternateTitle);
-    form.append('titleKana', alternateTitle);
-    form.append('originalAuthor', author);
-    form.append('sourcePublisher', publisher);
-    form.append('startUrl', comic?.sourceUrl ?? '');
-    form.append('language', readerLanguage);
     const endpoint = item.ai ? '/api/upload/cloud-ocr' : '/api/upload/processed';
-    if (item.ai) {
-      form.append('chapterNumber', String(chapterNumber));
-      form.append('chapterTitle', `Chapter ${chapterNumber}`);
-      for (const file of item.kind === 'pages' ? importPageFiles(item) : item.files) form.append('files', file, file.name);
-    } else {
-      appendProcessed(form, renumberImportedComic(comic!, chapterNumber));
-    }
     const kind = item.ai ? 'ai' : 'processed';
-    const key = `${slug}:${kind}`;
+    const attempted = item.attempted?.includes(kind) ?? false;
+    let sourceUrl = '';
     const response = await sendImportUpload({ seriesSlug: slug, operationToken: item.operationToken, kind }, profileUid, signal,
-      attemptedUploads.current.has(key), async () => {
+      attempted, async () => {
+        if (item.sourceMissing) throw new Error(t('Choose the original files again to add this comic.'));
         if (item.ai && cloudCreditsExhausted) throw new Error(t('No AI conversions left'));
-        attemptedUploads.current.add(key);
+        assertFirebaseAccount(profileUid, signal);
+        const form = new FormData();
+        form.append('seriesSlug', slug);
+        form.append('createOnly', '1');
+        form.append('operationToken', item.operationToken);
+        form.append('englishTitle', cleanTitle);
+        form.append('japaneseTitle', alternateTitle);
+        form.append('titleKana', alternateTitle);
+        form.append('originalAuthor', author);
+        form.append('sourcePublisher', publisher);
+        form.append('startUrl', sourceUrl);
+        form.append('language', readerLanguage);
+        if (item.ai) {
+          form.append('chapterNumber', String(chapterNumber));
+          form.append('chapterTitle', `Chapter ${chapterNumber}`);
+          for (const file of item.kind === 'pages' ? importPageFiles(item) : item.files) form.append('files', file, file.name);
+        } else {
+          await withPreparedComicImport(item, cleanTitle, { signal }, async (comic) => {
+            sourceUrl = comic.sourceUrl;
+            form.set('startUrl', sourceUrl);
+            await appendProcessed(form, renumberImportedComic(comic, chapterNumber), signal);
+          });
+        }
+        await queue.markAttempt(item.id, kind, true);
+        assertFirebaseAccount(profileUid, signal);
         if (item.ai) return runConversion(endpoint, { body: form }, setProgress, true, undefined, { uid: profileUid, signal });
         const headers = await getFirebaseAuthHeaders(profileUid, signal);
         assertFirebaseAccount(profileUid, signal);
         return fetch(resolveApiUrl(endpoint), { method: 'POST', headers, body: form, signal });
-      });
+      }, item.restored && attempted ? async () => queue.markAttempt(item.id, kind, false) : undefined);
     const payload = await response.json();
     assertFirebaseAccount(profileUid, signal);
     if (payload.quota) setQuota(payload.quota as CloudQuotaStatus);
@@ -285,7 +296,7 @@ export function UploadPipelineModal({
       series_title_kana: alternateTitle,
       cover_image_url: payload.coverImageUrl || '',
       source_site: publisher || 'community-upload',
-      start_url: comic?.sourceUrl ?? '',
+      start_url: sourceUrl || payload.manifest?.source_url || '',
       manifest_url: payload.manifestUrl,
       chapter_count: payload.chapterCount,
       source_type: 'uploaded',
@@ -322,12 +333,17 @@ export function UploadPipelineModal({
       assertFirebaseAccount(profileUid, signal);
       if (duplicate.handled) {
         if (duplicate.replacement) {
-          const { saved, undo } = duplicate.replacement;
-          await onDeviceSaved(saved, false, false, signal);
+          const replacement = duplicate.replacement;
+          const { saved } = replacement;
+          await onDeviceSaved(saved, replacement.kind === 'edition' && saveToAccount, false, signal);
           assertFirebaseAccount(profileUid, signal);
           queue.patch(item.id, { undo: async () => {
             assertFirebaseAccount(profileUid);
-            const restored = await undo();
+            if (replacement.kind === 'edition') {
+              await onSetPreferredEdition?.(saved.series.series_slug, false);
+              return;
+            }
+            const restored = await replacement.undo();
             assertFirebaseAccount(profileUid);
             await onDeviceSaved(restored, false, false);
           } });
@@ -337,7 +353,9 @@ export function UploadPipelineModal({
         }
         return;
       }
-      const account = isSignedIn && online && (saveToAccount || shareToCommunity || item.ai);
+      const recovering = item.restored && item.attempted?.includes(item.ai ? 'ai' : 'processed');
+      const account = isSignedIn && online && (saveToAccount || shareToCommunity || item.ai || recovering);
+      if (!account && recovering) throw new Error(t('Upload failed.'));
       if (!account && item.ai) throw new Error(t('Sign in and connect to the internet to use AI.'));
       if (!account) {
         const saved = await saveDeviceImport(profileId, item, { library: currentLibrary, signal, onProgress: itemProgress });
@@ -373,7 +391,7 @@ export function UploadPipelineModal({
     });
   }
 
-  const canRecoverAi = (item: ImportItem) => attemptedUploads.current.has(`${item.uploadSlug}:ai`) || uploadedAwaitingPublish.current.has(item.id);
+  const canRecoverAi = (item: ImportItem) => Boolean(item.attempted?.includes('ai')) || uploadedAwaitingPublish.current.has(item.id);
   const canUseAi = Boolean(active && isUnprocessedImport(active) && active.duplicate?.kind !== 'replace' && active.duplicate?.kind !== 'metadata');
   useEffect(() => setAiConsent(null), [active?.id, active?.ai, profileId, ownKey]);
   const maySubmit = Boolean(active?.state === 'ready' && !queue.paused && !identifying && !uploading &&
@@ -384,13 +402,19 @@ export function UploadPipelineModal({
     <div className="shrink-0 border-t p-3" style={{ borderColor: 'var(--reader-border)' }}>
       <button type="button" disabled={!maySubmit} data-testid="upload-submit-btn"
         className="button button-main w-full min-h-[52px]" onClick={() => save([active.id], aiConsent === active.id ? [active.id] : [])}>
-        <BookOpen aria-hidden="true" />{active.ai ? t('Convert and add comic') : t('Add comic (free)')}
+        <BookOpen aria-hidden="true" />{active.restored && active.attempted?.includes(active.ai ? 'ai' : 'processed') ? t('Recover this upload')
+          : active.ai ? t('Convert and add comic') : t('Add comic (free)')}
       </button>
     </div>
   ) : undefined;
 
   return (
-    <Sheet bar form label={t('Add a comic')} testId="upload-pipeline-modal" busy={uploading} footer={submitButton} onClose={onClose}>
+    <Sheet bar form label={t('Add a comic')} testId="upload-pipeline-modal" busy={uploading} footer={submitButton} onClose={() => {
+          void queue.flush().then(() => {
+            assertFirebaseAccount(profileUid);
+            onClose();
+          }).catch(() => {});
+        }}>
       <div className="space-y-4">
         <div {...drop.dropProps} className="rounded-xl border-2 border-dashed p-4 space-y-3"
           style={{ borderColor: drop.dragging ? 'var(--reader-accent)' : 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}>
@@ -401,11 +425,11 @@ export function UploadPipelineModal({
               if (event.target.files?.length) drop.choose(Array.from(event.target.files));
               event.target.value = '';
             }} />
-          <button type="button" disabled={uploading} onClick={() => autoInputRef.current?.click()}
+          <button type="button" disabled={uploading || queue.loading} onClick={() => autoInputRef.current?.click()}
             className="button button-main w-full" data-testid="upload-auto-file-btn">
             <Upload aria-hidden="true" />{t('Choose comic files')}
           </button>
-          <FolderImport disabled={uploading} onFiles={drop.choose} />
+          <FolderImport disabled={uploading || queue.loading} onFiles={drop.choose} />
           <details>
             <summary className="cursor-pointer font-bold min-h-[44px]">{t('Add from a link')}</summary>
             <form onSubmit={openDirectUrl} className="space-y-2">
@@ -420,6 +444,7 @@ export function UploadPipelineModal({
             </form>
           </details>
         </div>
+        <ImportRecoveryNotice queue={queue} />
         <ImportQueueList queue={queue} duplicateWarnings={duplicateWarnings} onSave={save} consentScope={profileId + String(Boolean(ownKey))}
           canSave={!uploading && (!queue.items.some((item) => item.selected && item.ai && !canRecoverAi(item)) || isSignedIn && online && !cloudCreditsExhausted)} />
         {active && active.chapterCount !== undefined && active.state === 'ready' && <p role="status">
@@ -445,7 +470,8 @@ export function UploadPipelineModal({
             <label className="flex gap-2 min-h-[44px] items-center">
               <input type="checkbox" className="h-5 w-5 shrink-0" checked={aiConsent === active.id}
                 onChange={(event) => setAiConsent(event.target.checked ? active.id : null)} />
-              {ownKey ? t('Convert with my key') : t('Convert (uses 1 conversion)')}
+              {active.restored && active.attempted?.includes('ai') ? t('Check for the finished conversion')
+                : ownKey ? t('Convert with my key') : t('Convert (uses 1 conversion)')}
             </label>
             {!isSignedIn && <button type="button" className="button" onClick={onSignIn}>
               <LogIn aria-hidden="true" />{t('Sign in with Google')}

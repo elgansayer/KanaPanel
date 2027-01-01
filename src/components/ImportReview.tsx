@@ -96,6 +96,14 @@ export function useImportDuplicateReview(items: readonly ImportItem[], library: 
   return { index, warnings };
 }
 
+export function ImportRecoveryNotice({ queue }: { queue: ImportQueue }) {
+  return <>
+    {queue.loading && <p role="status">{t('Checking for unfinished imports…')}</p>}
+    {queue.resumed > 0 && <p role="status" className="font-bold">{t('Unfinished imports are ready for review.')}</p>}
+    {queue.storageLimited && <p role="status">{t('Some files could not be kept for restart. Finish importing them in this window.')}</p>}
+  </>;
+}
+
 export function ImportQueueList({ queue, duplicateWarnings, onSave, canSave, consentScope }: {
   queue: ImportQueue;
   duplicateWarnings: ReadonlySet<number>;
@@ -165,8 +173,10 @@ export function ImportQueueList({ queue, duplicateWarnings, onSave, canSave, con
           )}
           {item.error && <p role="alert" className="text-sm font-semibold">{t(item.error)}</p>}
         </div>
-        {item.state === 'failed' && item.kind !== 'unsupported' && <button type="button" className="button" disabled={queue.saving}
+        {item.state === 'failed' && item.kind !== 'unsupported' && (!item.sourceMissing || Boolean(item.attempted?.length)) && <button type="button" className="button" disabled={queue.saving}
           onClick={() => queue.retry(item.id)}>{t('Retry')}</button>}
+        {item.state === 'failed' && <button type="button" className="button"
+          onClick={() => queue.skip(item.id)}>{t('Skip')}</button>}
         {item.undo && <button type="button" className="button" disabled={queue.saving || undoId !== undefined}
           onClick={() => void undo(item)}>{t('Undo replacement')}</button>}
       </li>)}
@@ -247,7 +257,8 @@ export function ImportPreview({ item, onChange, onSkip, duplicates, disabled, on
   const details = item.details;
   const info = details.metadata;
   const candidate = duplicates[0];
-  const duplicateTarget = duplicates.find(({ entry }) => entry.id === confirming) ?? candidate;
+  const selected = confirming || (item.duplicate && 'slug' in item.duplicate ? item.duplicate.slug : '');
+  const duplicateTarget = duplicates.find(({ entry }) => entry.id === selected) ?? candidate;
   const anotherQueuedComic = duplicateTarget?.entry.id.startsWith('queue:');
   const canReplace = duplicateTarget?.exact || (duplicateTarget?.entry as ImportLibraryEntry | undefined)?.canReplace;
   const method = (choice: DuplicateDecision) => {
@@ -317,7 +328,7 @@ export function ImportPreview({ item, onChange, onSkip, duplicates, disabled, on
       <p className="font-bold">{candidate.exact ? t('This file is already in your library.') : t('Possible duplicate')}</p>
       {duplicates.length > 1
         ? <label className="block">{t('Comic in your library')}<select className={field} style={fieldStyle}
-            value={confirming || candidate.entry.id} onChange={(event) => {
+            value={duplicateTarget?.entry.id} onChange={(event) => {
               setConfirming(event.target.value);
               onChange({ duplicate: undefined });
             }}>
@@ -328,17 +339,15 @@ export function ImportPreview({ item, onChange, onSkip, duplicates, disabled, on
         <button type="button" className="button" disabled={disabled} onClick={onSkip}>{t('Skip')}</button>
         <button type="button" className="button" disabled={disabled} aria-pressed={item.duplicate?.kind === 'keep'} onClick={() => method({ kind: 'keep' })}>{t('Keep both')}</button>
         <button type="button" className="button" disabled={disabled} aria-pressed={item.duplicate?.kind === 'edition'} onClick={() => method({ kind: 'edition' })}>{t('Add as another edition')}</button>
-        {!anotherQueuedComic && <button type="button" className="button" disabled={disabled} aria-pressed={item.duplicate?.kind === 'metadata'} onClick={() => method({ kind: 'metadata', slug: confirming || candidate.entry.id })}>{t('Update metadata only')}</button>}
+        {!anotherQueuedComic && <button type="button" className="button" disabled={disabled} aria-pressed={item.duplicate?.kind === 'metadata'} onClick={() => method({ kind: 'metadata', slug: duplicateTarget?.entry.id ?? candidate.entry.id })}>{t('Update metadata only')}</button>}
         {!anotherQueuedComic && canReplace && <label className="flex items-center gap-2 min-h-[44px] border rounded-xl px-3" style={{ borderColor: 'var(--reader-border)' }}>
           <input type="checkbox" className="w-5 h-5" disabled={disabled} checked={item.duplicate?.kind === 'replace'}
-            onChange={(event) => event.target.checked ? method({ kind: 'replace', slug: confirming || candidate.entry.id }) : onChange({ duplicate: undefined })} />
-          {duplicateTarget?.exact ? t('Use these details and keep the existing pages') : t('Replace pages on this device')}
+            onChange={(event) => event.target.checked ? method({ kind: 'replace', slug: duplicateTarget?.entry.id ?? candidate.entry.id }) : onChange({ duplicate: undefined })} />
+          {duplicateTarget?.exact ? t('Use these details and keep the existing pages') : t('Replace comic and keep the earlier version')}
         </label>}
       </div>
-      {!anotherQueuedComic && !duplicateTarget?.exact && <p className="text-sm">
-        {canReplace
-          ? t('Replacing keeps the earlier pages and your reading data. It requires matching page layouts.')
-          : t('To replace pages, first save a copy of the existing comic to this device.')}
+      {!anotherQueuedComic && !duplicateTarget?.exact && canReplace && <p className="text-sm">
+        {t('With a different page layout or a comic stored only in your account, your progress, bookmarks, notes, vocabulary, translations and AI work stay with the earlier version. You can still read or restore it.')}
       </p>}
     </div>}
     <div className="flex flex-wrap gap-2">

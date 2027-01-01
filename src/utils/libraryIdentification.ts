@@ -5,6 +5,12 @@ import { savedLanguage } from './languages';
 type Field = keyof ComicIdentificationMetadata;
 type Provenance = LocalComicIdentification['provenance'];
 
+export interface ComicEditionPreference {
+  previousSlug: string;
+  preferred: boolean;
+  updatedAt: number;
+}
+
 export interface StoredComicIdentification {
   metadata: ComicIdentificationMetadata;
   provenance?: Provenance;
@@ -12,6 +18,7 @@ export interface StoredComicIdentification {
   fingerprints?: string[];
   manual?: Field[];
   coverDataUrl?: string;
+  editionPreference?: ComicEditionPreference;
 }
 
 const MAX_DETAILS = 16_000;
@@ -33,7 +40,7 @@ const validFingerprint = (value: unknown): value is string =>
 /** Validate persisted data, including old or independently edited manifests. */
 export function cleanIdentification(value: unknown): StoredComicIdentification | undefined {
   if (!value || typeof value !== 'object' || !('metadata' in value) || !value.metadata || typeof value.metadata !== 'object') return;
-  const { metadata, provenance, fingerprint, fingerprints, manual, coverDataUrl } = value as StoredComicIdentification;
+  const { metadata, provenance, fingerprint, fingerprints, manual, coverDataUrl, editionPreference } = value as StoredComicIdentification;
   const clean: Record<string, unknown> = {};
   const sources: Provenance = {};
   for (const field of identificationFields) {
@@ -69,6 +76,16 @@ export function cleanIdentification(value: unknown): StoredComicIdentification |
   if (Array.isArray(fingerprints)) result.fingerprints = [...new Set(fingerprints.filter(validFingerprint))].slice(0, 48);
   if (Array.isArray(manual)) result.manual = identificationFields.filter((field) => manual.includes(field));
   if (validCoverDataUrl(coverDataUrl)) result.coverDataUrl = coverDataUrl;
+  if (editionPreference && typeof editionPreference.previousSlug === 'string' &&
+      /^[a-z0-9-]{2,80}$/.test(editionPreference.previousSlug) &&
+      typeof editionPreference.preferred === 'boolean' &&
+      Number.isSafeInteger(editionPreference.updatedAt) && editionPreference.updatedAt >= 0) {
+    result.editionPreference = {
+      previousSlug: editionPreference.previousSlug,
+      preferred: editionPreference.preferred,
+      updatedAt: editionPreference.updatedAt,
+    };
+  }
   return result;
 }
 
@@ -89,6 +106,15 @@ export function decodeIdentification(value: unknown, coverDataUrl?: unknown): St
   } catch {
     return undefined;
   }
+}
+
+function newerEditionPreference(
+  previous: ComicEditionPreference | undefined,
+  next: ComicEditionPreference | undefined,
+) {
+  if (!previous) return next;
+  if (!next || next.previousSlug !== previous.previousSlug || next.updatedAt <= previous.updatedAt) return previous;
+  return next;
 }
 
 /** Keep metadata when chapters are relinked or a later scan reports weaker evidence. */
@@ -120,6 +146,7 @@ export function mergeStoredIdentification(
   return cleanIdentification({
     metadata, provenance, manual: [...manual], fingerprint: fingerprints[0], fingerprints,
     coverDataUrl: update.coverDataUrl ?? base.coverDataUrl,
+    editionPreference: newerEditionPreference(base.editionPreference, update.editionPreference),
   });
 }
 

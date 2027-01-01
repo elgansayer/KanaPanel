@@ -161,14 +161,26 @@ try {
   assert.equal(paidResult.quota.totalRemaining, 0, 'the original paid operation finished and used one credit');
   assert.equal(geminiCalls, 1, 'the paid operation read one page');
   lost = false;
-  await paid.dialog.getByRole('button', { name: 'Retry', exact: true }).click();
-  await approve.check();
-  await paid.dialog.getByRole('button', { name: 'Add comic', exact: true }).click();
+  await native.keyboard.press('Escape');
   await paid.dialog.waitFor({ state: 'detached' });
+  await native.reload();
+  await native.getByTestId('account-btn').waitFor();
+  await native.getByRole('button', { name: 'My comics', exact: true }).filter({ visible: true }).last().click();
+  await native.getByRole('button', { name: /^Add (a )?comic/ }).filter({ visible: true }).first().click();
+  const recoveredQueue = native.getByTestId('add-comic');
+  await recoveredQueue.getByText('Unfinished imports are ready for review.').waitFor();
+  assert.equal(resultLookups, 1, 'restoring the queue does not contact the server');
+  await recoveredQueue.getByRole('button', { name: 'Retry', exact: true }).click();
+  const recoverConsent = recoveredQueue.getByRole('checkbox', { name: 'Check for the finished conversion' });
+  await recoverConsent.waitFor();
+  assert.equal(await recoverConsent.isChecked(), false, 'restart does not restore AI consent');
+  await recoverConsent.check();
+  await recoveredQueue.getByRole('button', { name: 'Add comic', exact: true }).click();
+  await recoveredQueue.waitFor({ state: 'detached' });
   assert.equal(requests.filter((url) => url.endsWith('/api/upload/cloud-ocr')).length, 1, 'retry downloads the receipt without resending pages');
   assert.equal(resultLookups, 2, 'the transport failure and the later retry each look up the saved result');
   assert.equal(geminiCalls, 1, 'retry does not read or charge for the paid operation again');
-  console.log('ok - native AI retry recovers a committed result after response loss without another upload or charge');
+  console.log('ok - native AI retry after restart recovers a committed result after response loss without another upload or charge');
 
   const web = await contextFor('import-consent-web');
   const page = await web.newPage();
@@ -306,6 +318,11 @@ try {
     }, name + '-new');
     assert.ok(switched.current && switched.current !== switched.previous);
     await dialog.waitFor({ state: 'detached' });
+    await tab.goto(`${site}/app/comics`);
+    await tab.getByTestId('open-upload-pipeline-btn').click();
+    await tab.getByTestId('upload-auto-file-btn').waitFor();
+    assert.equal(await tab.getByText('Unfinished imports are ready for review.').count(), 0,
+      'the new account cannot see the original account’s drafts');
     assert.deepEqual(sent, [], 'the old queue dispatches no comic or receipt request after the account changes');
     await context.close();
   }

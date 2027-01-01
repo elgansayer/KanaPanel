@@ -35,10 +35,15 @@ export async function sendImportUpload(
   signal: AbortSignal,
   hadAttempt: boolean,
   send: () => Promise<Response>,
+  replayOnly?: () => Promise<void>,
 ): Promise<Response> {
-  if (hadAttempt) {
+  if (hadAttempt || replayOnly) {
     const saved = await recover(operation, uid, signal);
     if (saved) return saved;
+    if (replayOnly) {
+      await replayOnly();
+      throw new Error(t('No finished upload was found. Review your choices before retrying.'));
+    }
   }
   assertFirebaseAccount(uid, signal);
   let response: Response;
