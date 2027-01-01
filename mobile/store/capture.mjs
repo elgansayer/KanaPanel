@@ -144,7 +144,7 @@ async function pictures(size) {
   const filters = id(page, 'comic-filter-toggle');
   const picker = id(page, 'comic-language-picker');
   await picker.or(filters).filter({ visible: true }).first().waitFor();
-  if (!await picker.isVisible()) await filters.click();
+  if (!(await picker.isVisible())) await phone.tap(page, filters);
   if (await picker.locator('option[value="*"]').count()) await picker.selectOption('*');
   await picker.selectOption('th');
   // On tablets the bottom navigation can cover the centre of a partially visible card.
