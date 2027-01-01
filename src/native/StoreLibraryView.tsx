@@ -122,7 +122,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
           <li
             key={series.series_slug}
             data-testid={`comic-${series.series_slug}`}
-            className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-1 rounded-xl border-2 p-2"
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-[4px] rounded-xl border-2 p-[8px]"
             style={{
               borderColor:
                 series.series_slug === activeSeriesSlug ? 'var(--reader-accent)' : 'var(--reader-border)',
@@ -133,7 +133,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
               type="button"
               aria-haspopup={series.is_gallery ? 'dialog' : undefined}
               onClick={() => openComic(series)}
-              className="flex min-h-12 w-full min-w-0 items-center gap-3 rounded-lg text-start"
+              className="flex min-h-[48px] w-full min-w-0 items-center gap-[12px] rounded-lg text-start"
             >
               {cover && (
                 <ComicImage
@@ -141,7 +141,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
                   alt=""
                   loading="lazy"
                   referrerPolicy="no-referrer"
-                  className="h-22 w-16 shrink-0 rounded-md object-contain"
+                  className="h-[88px] w-[64px] shrink-0 rounded-md object-contain"
                 />
               )}
               <span className="min-w-0 py-1 wrap-anywhere">
@@ -173,13 +173,13 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
             <IconButton
               type="button"
               variant="unstyled"
-              className="flex items-center justify-center rounded-lg hover:bg-[var(--reader-bg)]"
+              className="flex size-[48px] min-h-[48px]! min-w-[48px]! items-center justify-center rounded-lg hover:bg-[var(--reader-bg)]"
               aria-label={t('More about {englishTitle}', { englishTitle: comicName(series.english_title) })}
               data-testid={`comic-more-${series.series_slug}`}
               aria-haspopup="dialog"
               onClick={() => setDetailsSlug(series.series_slug)}
             >
-              <MoreHorizontal className="size-6" aria-hidden="true" />
+              <MoreHorizontal className="size-[24px]" aria-hidden="true" />
             </IconButton>
             {onDevice && (
               <div className="col-span-2 pt-2">

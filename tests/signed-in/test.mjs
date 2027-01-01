@@ -1243,7 +1243,7 @@ try {
   await app.keyboard.press('Escape');
   await app.keyboard.press('Escape');
   await app.getByTestId('action-notice-go-btn').waitFor({ timeout: 25_000 });
-  await app.getByText('You last read panel 6 on another device.').waitFor();
+  await app.getByTestId('action-notice-banner').getByText('You last read panel 6 on another device.').waitFor();
   await counter(app, '8 / 8');
   await shot(app, 'app-offer');
   await app.getByTestId('action-notice-go-btn').click();
@@ -2002,11 +2002,15 @@ try {
   await guest.getByRole('heading', { name: 'Free comics' }).waitFor();
   const freeComic = guest.getByTestId('comic-free-lost-hat-en');
   await freeComic.waitFor();
-  const [readBox, moreBox] = await Promise.all([
+  await guest.setViewportSize({ width: 320, height: 851 });
+  const [readBox, moreBox, titleBox] = await Promise.all([
     freeComic.getByRole('button').first().boundingBox(),
     freeComic.getByTestId('comic-more-free-lost-hat-en').boundingBox(),
+    freeComic.getByText('Where Is My Hat?', { exact: true }).boundingBox(),
   ]);
   assert.ok(moreBox.x >= readBox.x + readBox.width && moreBox.y === readBox.y, 'More sits at the top end of the comic row');
+  assert.ok(titleBox.width >= 90, 'the comic title can wrap at double text size on a narrow phone');
+  await guest.setViewportSize({ width: 393, height: 851 });
   assert.equal(await banglaPill.count(), 0);
   assert.equal(await banglaComic.count(), 0);
   await filterToggle.click();
