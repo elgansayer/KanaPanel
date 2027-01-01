@@ -30,6 +30,13 @@ const words = () => id('panel-lab-dialogue-text');
 const counter = (text) => id('panel-lab-counter').filter({ hasText: text }).waitFor();
 const back = () => phone.shell('input keyevent KEYCODE_BACK');
 const online = (yes) => phone.shell(`cmd connectivity airplane-mode ${yes ? 'disable' : 'enable'}`);
+async function openComicFilters() {
+  const toggle = id('comic-filter-toggle');
+  if (await toggle.isVisible() && await toggle.getAttribute('aria-expanded') === 'false') {
+    await phone.tap(page, toggle);
+  }
+}
+
 async function readGalleryComic(card) {
   await phone.tap(page, card.getByRole('button').first());
   await id('gallery-guide-read').waitFor();
@@ -140,6 +147,7 @@ try {
   step('without internet, after a restart, the comic opens at the same panel and the word is still saved');
 
   await nav('My comics').click();
+  await openComicFilters();
   await id('comic-language-picker').selectOption('*');
   await id('comic-language-picker').selectOption('th');
   const galleryCount = gallery.filter((comic) => comic.language === 'th').length;
@@ -165,6 +173,7 @@ try {
   await nav('My comics').click({ timeout: 5000 });
   // Thai is still selected. Show both comics and check their places independently.
   await id('comic-free-lost-hat-th').getByText('Continue reading · Panel 3').waitFor();
+  await openComicFilters();
   await id('comic-language-picker').selectOption('*');
   await id('comic-rainy-day-cat').getByText('Continue reading · Panel 2').click();
   await counter('2/5');
