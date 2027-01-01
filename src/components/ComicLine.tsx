@@ -1,7 +1,7 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Bookmark, Languages, Loader2 } from 'lucide-react';
 import type { DialogueEntry, ReaderSettings } from '../types/reader';
-import { lineLanguage, linePronunciation, lineText, lineTranslation, rubyReading, shownLine, shownTranslation, type ShownWord, type LineWord } from '../utils/comicLine';
+import { lineLanguage, linePronunciation, lineText, lineTranslation, rubyReading, selectableLine, shownLine, shownTranslation, type ShownWord, type LineWord } from '../utils/comicLine';
 import { JAPANESE, inLatinLetters, isReadersLanguage, textDirection } from '../utils/languages';
 import { t } from '../i18n/messages';
 import {
@@ -55,6 +55,7 @@ interface ComicLineProps {
   onInspectWord: (word: LineWord, line: DialogueEntry) => void;
   onInspectSentence: (line: DialogueEntry) => void;
   onRevealTranslation?: (line: DialogueEntry) => Promise<void>;
+  onTranslationVisibilityChange?: (visible: boolean) => void;
 }
 
 /**
@@ -70,6 +71,7 @@ export const ComicLine: React.FC<ComicLineProps> = ({
   onInspectWord,
   onInspectSentence,
   onRevealTranslation,
+  onTranslationVisibilityChange,
 }) => {
   const translationId = useId();
   const [visibilityOverride, setVisibilityOverride] = useState<boolean | null>(null);
@@ -90,7 +92,13 @@ export const ComicLine: React.FC<ComicLineProps> = ({
       ? (revealedTranslation ? { text: revealedTranslation, lang: settings.readerLanguage } : null)
       : settings.showTranslation ? shownTranslation(line, settings.readerLanguage) : null;
   const translationVisible = Boolean(translation);
+  const visibilityChangeRef = useRef(onTranslationVisibilityChange);
+  visibilityChangeRef.current = onTranslationVisibilityChange;
+  useEffect(() => {
+    visibilityChangeRef.current?.(translationVisible);
+  }, [translationVisible]);
   const canReveal = Boolean(onRevealTranslation) && !isReadersLanguage(language, settings.readerLanguage);
+  const selectable = settings.selectableText ? selectableLine(line) : null;
 
   const toggleTranslation = async () => {
     if (translating) return;
@@ -115,6 +123,25 @@ export const ComicLine: React.FC<ComicLineProps> = ({
 
   return (
     <>
+      {selectable && (
+        <p
+          lang={selectable.lang}
+          dir={selectable.dir}
+          data-testid={`${testId}-selectable`}
+          className="reader-dialogue font-normal w-full min-w-0 max-w-full"
+          style={{
+            fontSize: `${settings.fontSize}px`,
+            lineHeight: LINE_HEIGHT_VALUES[settings.lineHeight],
+            letterSpacing: letterSpacingFor(settings, selectable.lang),
+            fontFamily: getFontCssFamily(settings.fontFamily, selectable.lang),
+            color: 'var(--reader-text)',
+            userSelect: 'text',
+          }}
+        >
+          {selectable.text}
+        </p>
+      )}
+
       <p
         lang={lang}
         dir={textDirection(lang)}
