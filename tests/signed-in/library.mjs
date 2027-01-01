@@ -114,6 +114,7 @@ async function checkSeriesChanges(page, shelf) {
   await page.keyboard.press('Enter');
   const review = page.getByTestId('identify-library-selection');
   const button = (name) => review.getByRole('button', { name, exact: true });
+  await button('Close').and(focused).waitFor();
   await button('Send titles to Wikidata and search').click();
   const save = button('Save selected changes');
   await save.waitFor();

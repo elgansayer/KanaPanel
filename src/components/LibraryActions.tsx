@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { MoreHorizontal } from 'lucide-react';
-import { Menu, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
-import { t } from '../i18n/messages';
+import { I18nProvider, Menu, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
+import { menuLanguage, t } from '../i18n/messages';
 import type { SeriesEntry } from '../types/reader';
 import { Button } from '../ui/components';
 import { IdentifyLibrarySelection, type EditLibraryComic } from './LibraryIdentification';
@@ -16,6 +16,7 @@ export function LibraryActions({ comics, onSave, onRetag }: {
   const [selection, setSelection] = useState<SeriesEntry[]>();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
+  const more = useRef<HTMLButtonElement>(null);
   const editable = comics.filter((comic) => !comic.is_gallery && !comic.is_community && comic.source_type !== 'bundled');
   const canIdentify = editable.length >= 2;
   const updating = t('Updating tags...');
@@ -36,23 +37,29 @@ export function LibraryActions({ comics, onSave, onRetag }: {
 
   if (!canIdentify && !onRetag && !selection && !busy && !status) return null;
   return <div>
-    {(canIdentify || onRetag) && <MenuTrigger>
-      <Button type="button" data-testid="library-more-btn">
-        <MoreHorizontal aria-hidden="true" />
-        {t('More')}
-      </Button>
-      <Popover placement="bottom start" className="z-40 max-w-[min(24rem,calc(100vw-2rem))] overflow-auto rounded-xl border border-[var(--reader-border)] bg-[var(--reader-bg)] text-[var(--reader-text)] shadow-lg">
-        <Menu className="space-y-1 p-2">
-          {canIdentify && <MenuItem className={menuRow} data-testid="identify-selection-btn" onAction={() => setSelection(editable)}>
-            {t('Find information for several comics')}
-          </MenuItem>}
-          {onRetag && <MenuItem className={menuRow} data-testid="retag-library" isDisabled={busy} onAction={() => void retag()}>
-            {busy ? updating : t('Update tags in my library')}
-          </MenuItem>}
-        </Menu>
-      </Popover>
-    </MenuTrigger>}
+    {(canIdentify || onRetag) && <I18nProvider locale={menuLanguage()}>
+      <MenuTrigger>
+        <Button ref={more} type="button" data-testid="library-more-btn">
+          <MoreHorizontal aria-hidden="true" />
+          {t('More')}
+        </Button>
+        <Popover placement="bottom start" className="z-40 max-w-[min(24rem,calc(100vw-2rem))] overflow-auto rounded-xl border border-[var(--reader-border)] bg-[var(--reader-bg)] text-[var(--reader-text)] shadow-lg">
+          <Menu className="space-y-1 p-2">
+            {canIdentify && <MenuItem className={menuRow} data-testid="identify-selection-btn" onAction={() => setSelection(editable)}>
+              {t('Find information for several comics')}
+            </MenuItem>}
+            {onRetag && <MenuItem className={menuRow} data-testid="retag-library" isDisabled={busy} onAction={() => void retag()}>
+              {busy ? updating : t('Update tags in my library')}
+            </MenuItem>}
+          </Menu>
+        </Popover>
+      </MenuTrigger>
+    </I18nProvider>}
     <p role="status" className={busy || status ? 'mt-1 text-sm' : 'sr-only'}>{busy ? updating : status}</p>
-    {selection && <IdentifyLibrarySelection comics={selection} onSave={onSave} onClose={() => setSelection(undefined)} />}
+    {selection && <IdentifyLibrarySelection comics={selection} onSave={onSave} onClose={() => {
+      setSelection(undefined);
+      // The menu item that opened the sheet was removed when the menu closed.
+      requestAnimationFrame(() => more.current?.focus({ preventScroll: true }));
+    }} />}
   </div>;
 }
