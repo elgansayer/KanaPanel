@@ -233,7 +233,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="min-w-0 text-2xl sm:text-3xl font-bold wrap-anywhere">{filter.freeOnly ? t('Free comics') : t('My comics')}</h1>
+        <h1 className="min-w-0 text-2xl sm:text-3xl font-bold wrap-anywhere">{filter.freeOnly ? t('KanaPanel comics') : t('My comics')}</h1>
         <Button variant="primary" type="button" onPress={onAddComic} className="max-w-full min-h-12 wrap-anywhere">
           <Plus aria-hidden="true" />
           <span className="min-w-0">{t('Add a comic')}</span>

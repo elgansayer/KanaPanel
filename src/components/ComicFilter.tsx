@@ -214,7 +214,7 @@ export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters, 
       <div id={id} className={`min-w-0 max-w-full flex-wrap items-center gap-2 ${expanded ? 'flex' : collapseOnDesktop ? 'hidden' : 'hidden sm:flex'}`}>
         <Button type="button" variant={filter.freeOnly ? 'primary' : 'default'} aria-pressed={filter.freeOnly}
           data-testid="comic-free-filter" onPress={toggleFreeComics}>
-          {t('Free comics')}
+          {t('KanaPanel comics')}
         </Button>
         {count > 0 && <Button type="button" className="wrap-anywhere" onPress={() => {
           filter.setLanguages([]);
@@ -431,8 +431,8 @@ export const ComicsPage: React.FC<ComicsPageProps> = ({ comics, children, size =
 
 export const FreeComics: React.FC<Pick<ComicsPageProps, 'comics' | 'children' | 'compact'>> = ({ comics, children, compact }) =>
   comics.length ? (
-    <section aria-label={t('Free comics')} data-testid="free-comics" className={compact ? undefined : 'space-y-3'}>
-      {!compact && <h2 className="text-xl font-bold">{t('Free comics')}</h2>}
+    <section aria-label={t('KanaPanel comics')} data-testid="free-comics" className={compact ? undefined : 'space-y-3'}>
+      {!compact && <h2 className="text-xl font-bold">{t('KanaPanel comics')}</h2>}
       <ComicsPage comics={comics} size={6} free compact={compact}>{children}</ComicsPage>
     </section>
   ) : null;
