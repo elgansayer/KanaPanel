@@ -915,6 +915,9 @@ export default function App() {
   const highlightTimerRef = useRef<number | null>(null);
   const pollTimersRef = useRef<Record<string, number>>({});
   const settingsSyncTimerRef = useRef<number | null>(null);
+  const settingsWritesRef = useRef(new Set<string>());
+  const latestSettingsRef = useRef(settings);
+  latestSettingsRef.current = settings;
   const progressQueue = useRef(new ProgressQueue());
   const [initialPendingProgress] = useState(() => parsePendingProgress(readScopedStorage(window.localStorage, PENDING_PROGRESS_STORAGE_KEY, initialProfileIdRef.current)));
   const pendingProgressRef = useRef(initialPendingProgress);
@@ -1634,19 +1637,28 @@ export default function App() {
         window.clearTimeout(settingsSyncTimerRef.current);
         settingsSyncTimerRef.current = null;
       }
-      if (!hasSettingsChanged(lastCloudSettingsRef.current, settings)) {
-        return;
-      }
-      const nextSnapshot = { ...settings };
-      settingsSyncTimerRef.current = window.setTimeout(() => {
-        settingsSyncTimerRef.current = null;
-        if (!hasSettingsChanged(lastCloudSettingsRef.current, nextSnapshot)) return;
-        void saveUserSettingsCloud(user, nextSnapshot)
-          .then(() => {
-            lastCloudSettingsRef.current = nextSnapshot;
-          })
-          .catch(() => {});
-      }, 1500);
+      const current = () => auth.currentUser?.uid === user.uid && hydratedProfileIdRef.current === activeProfileId;
+      const schedule = () => {
+        if (!current() || settingsWritesRef.current.has(user.uid) || settingsSyncTimerRef.current !== null ||
+            !hasSettingsChanged(lastCloudSettingsRef.current, latestSettingsRef.current)) return;
+        settingsSyncTimerRef.current = window.setTimeout(() => {
+          settingsSyncTimerRef.current = null;
+          if (!current() || settingsWritesRef.current.has(user.uid)) return;
+          const snapshot = { ...latestSettingsRef.current };
+          if (!hasSettingsChanged(lastCloudSettingsRef.current, snapshot)) return;
+          settingsWritesRef.current.add(user.uid);
+          let saved = false;
+          void saveUserSettingsCloud(user, snapshot).then(() => {
+            if (current()) lastCloudSettingsRef.current = snapshot;
+            saved = true;
+          }).catch(() => {}).finally(() => {
+            settingsWritesRef.current.delete(user.uid);
+            // A newer choice may arrive while the write is pending, including changing back to the old setting.
+            if (saved || hasSettingsChanged(snapshot, latestSettingsRef.current)) schedule();
+          });
+        }, 1500);
+      };
+      schedule();
     }
   }, [settings, user, profileReady, activeProfileId]);
 

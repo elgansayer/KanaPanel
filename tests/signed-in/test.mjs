@@ -24,7 +24,7 @@ const frames = [
   [430, 620, 330, 540],
   [40, 620, 350, 540],
 ];
-const page = await sharp(
+const pageImage = await sharp(
   Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect width="100%" height="100%" fill="#fff"/>${frames
       .map(([x, y, w, h], i) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#${'bcd9'[i].repeat(3)}" stroke="#000" stroke-width="6"/>`)
@@ -38,7 +38,7 @@ const chapters = [1, 2].map((n) => {
   const id = `chapter_000${n}`;
   fs.mkdirSync(`${base}/${id}`, { recursive: true });
   const panels = [1, 2].map((p) => {
-    fs.writeFileSync(`${base}/${id}/page_00${p}.webp`, page);
+    fs.writeFileSync(`${base}/${id}/page_00${p}.webp`, pageImage);
     return {
       panel_id: `${id}_page_00${p}`,
       page_number: p,
@@ -1459,8 +1459,8 @@ try {
     };
   };
   const plainPages = [
-    { name: 'page_001.webp', mimeType: 'image/webp', buffer: page },
-    { name: 'page_002.webp', mimeType: 'image/webp', buffer: page },
+    { name: 'page_001.webp', mimeType: 'image/webp', buffer: pageImage },
+    { name: 'page_002.webp', mimeType: 'image/webp', buffer: pageImage },
   ];
   const importPlainTestComic = async (tab, landing) => {
     await tab.getByRole('button', { name: /^Sign in with Google/ }).first().click();

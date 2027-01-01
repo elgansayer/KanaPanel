@@ -8,6 +8,8 @@ import { enlargeText, fits } from './largeText.mjs';
 
 const PORT = 3062;
 const site = `http://127.0.0.1:${PORT}`;
+const { projectId, firestoreDatabaseId } = JSON.parse(fs.readFileSync('firebase-applet-config.json', 'utf8'));
+const users = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users`;
 const languages = (process.env.MENUS ?? 'th,ar,bn').split(',').filter(Boolean);
 const step = (text) => console.log(`ok - ${text}`);
 
@@ -254,6 +256,19 @@ async function changeLetters() {
     await tab.locator(`[data-testid="dialogue-text"][lang="${lang}"][dir="${dir}"]`).first().waitFor();
     assert.equal((await line.innerText()).trim(), text);
   };
+  const saved = (letters, showRomaji) => tab.waitForFunction(async ({ base, letters, showRomaji }) => {
+    try {
+      const { auth } = await import('/src/firebase.ts');
+      const reader = auth.currentUser;
+      if (!reader) return false;
+      const response = await fetch(`${base}/${reader.uid}`, { headers: { Authorization: `Bearer ${await reader.getIdToken()}` } });
+      if (!response.ok) return false;
+      const fields = (await response.json()).fields?.settings?.mapValue?.fields;
+      return fields?.letters?.stringValue === letters && (showRomaji === undefined || fields.showRomaji?.booleanValue === showRomaji);
+    } catch {
+      return false;
+    }
+  }, { base: users, letters, showRomaji }, { polling: 250, timeout: 30000 });
   await tab.goto(`${site}/app`);
   await tab.getByTestId('gate-sign-in').click();
   await tab.getByTestId('account-btn').waitFor();
@@ -279,6 +294,7 @@ async function changeLetters() {
       if (await choice.count()) await choice.click();
       else await tab.keyboard.press('Escape'); // The menu omits the current choice.
       await shows(text, lang, 'ltr');
+      await saved(letters === 'latin' || letters === 'zhuyin' ? letters : 'own');
       if (comic === 'ja' && letters === 'printed') {
         await tab.getByRole('button', { name: 'Options', exact: true }).first().click();
         const options = tab.getByRole('dialog');
@@ -308,10 +324,8 @@ async function changeLetters() {
       if (await printed.count()) await printed.click();
       else await tab.keyboard.press('Escape');
       await shows(own[0], comic, own[1]);
+      await saved('own');
     }
-    // Each script change restarts the account save timer, and the next comic starts with a full page
-    // load. Let the final choice reach the account so a stale cloud value cannot win on reload.
-    await tab.waitForTimeout(3000);
   }
 
   // The last comic is Arabic in Latin letters. A tap still asks about the Arabic word, and the line below is Arabic
@@ -330,7 +344,7 @@ async function changeLetters() {
   const below = tab.getByTestId('dialogue-romaji').first();
   assert.deepEqual([await below.innerText(), await below.getAttribute('lang'), await below.getAttribute('dir')], ['أوه، إنها تمطر.', 'ar', 'rtl']);
   // The account keeps the choice
-  await tab.waitForTimeout(2500);
+  await saved('latin', true);
   await tab.evaluate(() => { for (const key of Object.keys(localStorage)) if (key !== 'test_reader') localStorage.removeItem(key); });
   await tab.goto(`${site}/app/comics`);
   await tab.getByTestId('comic-filter-toggle').click();

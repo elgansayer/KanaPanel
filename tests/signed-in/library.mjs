@@ -62,9 +62,9 @@ async function open(name) {
   });
   const page = await context.newPage();
   page.on('request', (request) => { if (request.method() === 'POST' && request.url().includes('/api/upload/')) uploads.push(request.url()); });
-  await page.goto(`${site}/app`);
+  await page.goto(`${site}/app`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
   const signIn = page.getByTestId('gate-sign-in');
-  await signIn.click();
+  await signIn.click({ timeout: 60_000 });
   await page.getByTestId('account-btn').waitFor();
   await page.goto(`${site}/app/comics`);
   await page.getByTestId('open-upload-pipeline-btn').waitFor();
