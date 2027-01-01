@@ -470,6 +470,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
   };
 
   const add = async (choice: { replace?: boolean; chapterNumber?: number } = {}) => {
+    if (method === 'ai' && !isSignedIn) return;
     setError(null);
     setConflict(null);
     const cleanTitle = title.trim().slice(0, 160);
@@ -642,16 +643,6 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
           )}
         </fieldset>}
 
-        {needsSignIn ? (
-          <button
-            type="button"
-            onClick={onSignIn}
-            className="button button-main w-full min-h-[52px]"
-          >
-            <LogIn aria-hidden="true" />
-            {t('Sign in with Google')}
-          </button>
-        ) : (
           <>
             <input
               ref={inputRef}
@@ -788,15 +779,21 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
             <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
               {t('Only add comics you own or have permission to use.')}
             </p>
-            <button
-              type="submit"
-              disabled={busy || noneLeft || (method === 'mokuro' && !mokuro?.preview.importable)}
-              className="button button-main w-full min-h-[52px]"
-            >
-              {downloading ? t('Downloading…') : busy ? (method === 'ai' ? t('Reading the pages. This can take a minute...') : t('Saving...')) : t('Add comic')}
-            </button>
+            {needsSignIn ? (
+              <button type="button" onClick={onSignIn} className="button button-main w-full min-h-[52px]">
+                <LogIn aria-hidden="true" />
+                {t('Sign in with Google')}
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={busy || noneLeft || (method === 'mokuro' && !mokuro?.preview.importable)}
+                className="button button-main w-full min-h-[52px]"
+              >
+                {downloading ? t('Downloading…') : busy ? (method === 'ai' ? t('Reading the pages. This can take a minute...') : t('Saving...')) : t('Add comic')}
+              </button>
+            )}
           </>
-        )}
 
         {noneLeft && (
           <div role="status" data-testid="none-left" className="space-y-3 text-base font-bold">

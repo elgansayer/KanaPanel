@@ -1245,9 +1245,13 @@ try {
   await guest.getByTestId('add-comic').locator('input[type=file]').setInputFiles(pdf);
   await guest.getByText('A PDF needs AI, so “Read with AI” is now chosen.').waitFor();
   assert.equal(await guest.getByRole('alert').count(), 0, 'a PDF is not an error');
+  await guest.getByTestId('add-comic').getByRole('button', { name: 'Sign in with Google' }).waitFor();
+  assert.equal(await guest.getByTestId('add-comic').locator('button[type=submit]').count(), 0, 'a guest cannot start AI conversion');
   await fits(guest, 'app-add-pdf');
   await guest.getByTestId('add-comic').locator('input[type=file]').setInputFiles(imageFile);
   const pagesOnly = guest.getByRole('button', { name: /^Show the pages/ });
+  await pagesOnly.waitFor();
+  assert.equal(await pagesOnly.getAttribute('aria-pressed'), 'true', 'switching to an image restores offline import');
   await pagesOnly.click();
   assert.equal(await pagesOnly.getAttribute('aria-pressed'), 'true');
   await guest.getByRole('textbox', { name: 'Title' }).scrollIntoViewIfNeeded();
@@ -1461,10 +1465,12 @@ try {
     await tab.getByRole('button', { name: 'My comics' }).last().click();
     await tab.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
     const sheet = tab.getByRole('dialog');
-    await sheet.getByRole('radio', { name: /^Show the pages/ }).click();
+    await sheet.locator('input[type=file]').setInputFiles(plainPages);
+    const plainReading = sheet.getByRole('button', { name: /^Show the pages/ });
+    await plainReading.click();
+    assert.equal(await plainReading.getAttribute('aria-pressed'), 'true');
     await sheet.getByLabel('Title').fill('Test Comic');
     await sheet.getByLabel('Chapter').fill('1');
-    await sheet.locator('input[type=file]').setInputFiles(plainPages);
     assert.equal(await sheet.getByRole('checkbox').isChecked(), false, 'the plain chapter stays on this device');
     await sheet.getByRole('button', { name: 'Add comic' }).click();
     await sheet.waitFor({ state: 'detached' });
