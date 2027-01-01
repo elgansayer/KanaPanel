@@ -168,6 +168,7 @@ import {
 } from './native/comicStore';
 import { ProgressQueue } from './utils/progressQueue';
 import { cleanTags, inferTags, mergeAutoTags, uploadHints } from './utils/comicTags';
+import { VOCABULARY_STORAGE_KEY } from './utils/libraryDiscovery';
 import { backgroundUploadTagging, type PreparedUploadTagging } from './utils/uploadTagging';
 import { comicName, GALLERY_COMICS, onlineGallery, seriesLanguage } from './utils/gallery';
 import { DEVICE_PREFIX, isInApp, resolveMediaUrl } from './native/devicePaths';
@@ -358,6 +359,7 @@ const PLACES_TO_UPLOAD_STORAGE_KEY = 'kanapanel.places_to_upload.v1';
 
 const PROFILE_STORAGE_KEYS = [
   COMIC_LANGUAGE_STORAGE_KEY,
+  VOCABULARY_STORAGE_KEY,
   SETTINGS_STORAGE_KEY,
   PROGRESS_STORAGE_KEY,
   READ_CHAPTERS_STORAGE_KEY,
@@ -5027,6 +5029,7 @@ export default function App() {
                 readerLanguage={settings.readerLanguage}
                 activeSeriesSlug={activeSeries?.series_slug ?? ''}
                 progressBySeries={progressBySeries}
+                savedItems={islandItems}
                 onAddComic={() => openUploadModal()}
                 onSelectSeries={handleSelectSeries}
                 onEditSeries={handleEditSeries}
@@ -5051,6 +5054,7 @@ export default function App() {
                   .join(' · ')
               }
               progressBySeries={progressBySeries}
+              savedItems={islandItems}
               scrapeJobs={scrapeJobs}
               onSelectSeries={handleSelectSeries}
               onReadFromLink={handleReadFromLink}

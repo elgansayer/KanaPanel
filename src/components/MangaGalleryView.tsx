@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { BookOpen, MoreHorizontal } from 'lucide-react';
 import type {
+  LanguageIslandItem,
   ScrapeJobStatus,
   SeriesEntry,
   SeriesProgressRecord,
@@ -15,6 +16,7 @@ import { cleanLanguage } from '../utils/languages';
 import { languageLabel } from '../i18n/languageNames';
 import { AddComicBar } from './AddComicBar';
 import { ComicDetails } from './ComicDetails';
+import { LibraryDiscovery } from './LibraryDiscovery';
 import { Sheet } from './Sheet';
 import { ComicFilter, ComicsPage, FreeComics, useComicFilter } from './ComicFilter';
 import { pictureText, plural, t } from '../i18n/messages';
@@ -30,6 +32,7 @@ interface MangaGalleryViewProps {
   /** Where reading stopped in the active comic, such as "Chapter 1 · Panel 7". */
   activePlace: string | null;
   progressBySeries: Record<string, SeriesProgressRecord>;
+  savedItems: readonly LanguageIslandItem[];
   scrapeJobs: Record<string, ScrapeJobStatus>;
   onEditSeries: (series: SeriesEntry) => Promise<void>;
   onSelectSeries: (seriesSlug: string) => void;
@@ -68,6 +71,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   activeSeriesSlug,
   activePlace,
   progressBySeries,
+  savedItems,
   scrapeJobs,
   onEditSeries,
   onSelectSeries,
@@ -181,11 +185,11 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
     else onSelectSeries(comic.series_slug);
   };
 
-  const availableComics = () => {
+  const availableComics = useMemo(() => {
     const { mine, shared } = partitionProfileComics(seriesList, profileId);
     const visible = new Set([...mine, ...shared]);
     return seriesList.filter((comic) => comic.is_gallery || visible.has(comic));
-  };
+  }, [profileId, seriesList]);
 
   const grid = (list: SeriesEntry[]) => (
     <ul className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(150px,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))]">
@@ -274,6 +278,15 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       </div>
 
       <ComicFilter filter={filter} />
+      {!filter.active && <LibraryDiscovery
+        library={availableComics}
+        profileId={profileId}
+        progress={progressBySeries}
+        savedItems={savedItems}
+        preferredLanguages={filter.languages}
+        readerLanguage={readerLanguage}
+        onSelect={openComic}
+      />}
 
       {onRetag && seriesList.length > 0 && <div className="space-y-1">
         <button type="button" className="button" data-testid="retag-library" disabled={retagging} aria-busy={retagging}
@@ -330,7 +343,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       {detailed && (
         <ComicDetails
           series={detailed}
-          seriesList={availableComics()}
+          seriesList={availableComics}
           profileId={profileId}
           onEditSeries={onEditSeries}
           findingChapters={scrapeJobs[detailed.series_slug]?.status === 'running'}

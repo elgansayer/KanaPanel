@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { MoreHorizontal, Plus, Trash2 } from 'lucide-react';
 import { ComicDetails } from '../components/ComicDetails';
+import { LibraryDiscovery } from '../components/LibraryDiscovery';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { ComicFilter, ComicsPage, FreeComics, useComicFilter } from '../components/ComicFilter';
 import { LinkComicsNote } from '../components/EmptyLibrary';
-import type { SeriesEntry, SeriesProgressRecord } from '../types/reader';
+import type { LanguageIslandItem, SeriesEntry, SeriesProgressRecord } from '../types/reader';
 import { comicName, readersLanguageFirst } from '../utils/gallery';
 import { cleanLanguage, JAPANESE, titleLanguage } from '../utils/languages';
 import { languageLabel } from '../i18n/languageNames';
@@ -19,6 +20,7 @@ interface StoreLibraryViewProps {
   profileId: string;
   activeSeriesSlug: string;
   progressBySeries: Record<string, SeriesProgressRecord>;
+  savedItems: readonly LanguageIslandItem[];
   onAddComic: () => void;
   onEditSeries: (series: SeriesEntry) => Promise<void>;
   onSelectSeries: (slug: string) => void;
@@ -33,6 +35,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   profileId,
   activeSeriesSlug,
   progressBySeries,
+  savedItems,
   onAddComic,
   onEditSeries,
   onSelectSeries,
@@ -160,6 +163,15 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
       )}
 
       <ComicFilter filter={filter} />
+      {!filter.active && <LibraryDiscovery
+        library={seriesList}
+        profileId={profileId}
+        progress={progressBySeries}
+        savedItems={savedItems}
+        preferredLanguages={filter.languages}
+        readerLanguage={readerLanguage}
+        onSelect={(comic) => onSelectSeries(comic.series_slug)}
+      />}
 
       {!filter.active && mine.length === 0 && (
         <p className="text-lg leading-relaxed">
