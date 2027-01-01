@@ -8,6 +8,7 @@ import { chromium } from 'playwright-core';
 const port = 3078;
 const site = `http://127.0.0.1:${port}`;
 const date = '2026-10-01';
+const { projectId, firestoreDatabaseId } = JSON.parse(fs.readFileSync('firebase-applet-config.json', 'utf8'));
 const row = {
   lang_code: 'ja',
   word: '独楽',
@@ -101,24 +102,32 @@ try {
   assert.equal(contextual.dictionary, undefined);
   assert.equal(aiCalls, 1);
 
-  await page.goto(`${site}/app/comics`);
-  await page.getByTestId('open-upload-pipeline-btn').waitFor();
-  const saved = await page.evaluate(async (definition) => {
-    const { auth } = await import('/src/firebase.ts');
-    const { DEFAULT_SETTINGS } = await import('/src/utils/readerState.ts');
-    const { ensureUserProfile, loadUserIslandPage, upsertCloudIslandItem } = await import('/src/services/firestoreService.ts');
-    const user = auth.currentUser;
-    await ensureUserProfile(user, DEFAULT_SETTINGS);
-    const uid = user.uid;
+  // The account button appears before the app has created the reader profile in Firestore.
+  const { headers, uid } = await page.evaluate(async () => {
+    const { auth, getFirebaseAuthHeaders } = await import('/src/firebase.ts');
+    return { headers: await getFirebaseAuthHeaders(), uid: auth.currentUser.uid };
+  });
+  const profile = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${uid}`;
+  for (let attempts = 0; ; attempts += 1) {
+    assert.ok(attempts < 100, 'the signed-in reader profile exists');
+    const response = await fetch(profile, { headers });
+    if (response.ok) break;
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+
+  const saved = await page.evaluate(async ({ definition, uid }) => {
+    const { loadUserIslandPage, upsertCloudIslandItem } = await import('/src/services/firestoreService.ts');
     await upsertCloudIslandItem(uid, {
       id: 'dictionary-example', kind: 'word', kana: 'こま', originalJp: '独楽', romaji: 'koma',
       translation: definition.translation, dictionary: definition.dictionary, seriesTitle: '', chapterTitle: '',
     });
     return (await loadUserIslandPage(uid)).items.find((item) => item.id === 'dictionary-example');
-  }, online.definition);
+  }, { definition: online.definition, uid });
   assert.deepEqual(saved.dictionary, { snapshot: date, words: ['独楽'] });
   console.log('ok - contextual explanation uses Gemini and saved gloss keeps the Wiktionary credit');
 
+  await page.goto(`${site}/app/comics`);
+  await page.getByTestId('open-upload-pipeline-btn').waitFor();
   await page.evaluate(async () => { window.dictionaryTest = await import('/src/utils/dictionaryClient.ts'); });
   await context.setOffline(true);
   const offline = await page.evaluate(async () => {
