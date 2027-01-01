@@ -81,7 +81,16 @@ try {
     return { name: download.suggestedFilename(), contents };
   }
 
-  await tab.getByTestId('island-load-more-btn').waitFor();
+  const more = tab.getByTestId('island-load-more-btn');
+  await more.waitFor();
+  const search = tab.getByRole('searchbox', { name: 'Search Language Island' });
+  await search.fill('Synthetic example 0');
+  await tab.getByText('Nothing matches.', { exact: true }).waitFor();
+  await more.click();
+  await tab.getByText('Synthetic example 0', { exact: true }).waitFor();
+  await search.clear();
+  console.log('ok - an empty loaded search can keep paging to reach an older saved item');
+
   await tab.getByRole('tab', { name: /^Words/ }).click();
   await tab.locator('#island-language').selectOption('ja');
   await open();

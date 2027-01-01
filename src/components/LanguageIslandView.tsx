@@ -558,20 +558,19 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                 </article>
               );
             })}
-
-            {hasMore && onLoadMore && (
-              <div className="pt-2 flex justify-center lg:col-span-2">
-                <Button
-                  type="button"
-                  disabled={loadingMore}
-                  onClick={onLoadMore}
-                  data-testid="island-load-more-btn"
-                >
-                  {loadingMore && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
-                  <span>{loadingMore ? t('Loading more...') : t('Show more')}</span>
-                </Button>
-              </div>
-            )}
+          </div>
+        )}
+        {!loadingItems && hasMore && onLoadMore && (
+          <div className="pt-2 flex justify-center">
+            <Button
+              type="button"
+              disabled={loadingMore}
+              onClick={onLoadMore}
+              data-testid="island-load-more-btn"
+            >
+              {loadingMore && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+              <span>{loadingMore ? t('Loading more...') : t('Show more')}</span>
+            </Button>
           </div>
         )}
       </div>
