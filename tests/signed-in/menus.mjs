@@ -421,8 +421,16 @@ async function changeLetters() {
     await synced.getByTestId('comic-filter-toggle').click();
     await synced.getByTestId('comic-language-picker').selectOption('*');
     await synced.getByTestId('comic-language-picker').selectOption('ko');
-    await openGalleryComic(synced, 'free-rainy-day-cat-ko');
-    await synced.locator('[data-testid="dialogue-text"][lang="ko-Latn"][dir="ltr"]').first().waitFor();
+    const koreaCard = synced.getByTestId('gallery-card-free-rainy-day-cat-ko').getByRole('button').first();
+    // Sync may already have moved this comic from the gallery into Continue reading.
+    const resumeKorean = synced.getByTestId('continue-reading').filter({ hasText: '비 오는 날의 고양이' })
+      .getByTestId('continue-reading-btn');
+    const koreanLine = synced.locator('[data-testid="dialogue-text"][lang="ko-Latn"][dir="ltr"]').first();
+    await koreaCard.or(resumeKorean).filter({ visible: true }).first().click();
+    const guide = synced.getByTestId('gallery-guide-read');
+    await guide.or(koreanLine).filter({ visible: true }).first().waitFor();
+    if (await guide.isVisible()) await guide.click();
+    await koreanLine.waitFor();
     const syncedLine = synced.getByTestId('dialogue-text').first();
     assert.deepEqual([(await syncedLine.innerText()).trim(), await syncedLine.getAttribute('lang'), await syncedLine.getAttribute('dir')],
       ['eo, biga one.', 'ko-Latn', 'ltr']);
