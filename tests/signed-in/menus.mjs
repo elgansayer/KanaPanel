@@ -374,8 +374,21 @@ async function walk(language) {
       const textOptions = tab.getByRole('dialog');
       await textOptions.getByRole('button', { name: messages['Colour by word type'], exact: true }).click();
       await textOptions.getByText(messages['Word type colours'], { exact: true }).click();
-      await textOptions.getByRole('combobox', { name: messages.Noun, exact: true }).selectOption('green');
+      const preview = textOptions.getByTestId('word-type-preview');
+      const noun = preview.locator('[data-word-type="noun"]').first();
+      const choice = textOptions.getByRole('combobox', { name: messages.Noun, exact: true });
+      const colour = (locator) => locator.evaluate((el) => getComputedStyle(el).color);
+      await choice.selectOption('');
+      const defaultColour = await colour(noun);
+      const normalColour = await colour(preview);
+      assert.notEqual(defaultColour, normalColour, 'the sample shows the default noun colour');
+      await choice.selectOption('green');
+      assert.notEqual(await colour(noun), defaultColour, 'changing a colour updates the sample');
       await look('options-word-types');
+      await choice.selectOption('none');
+      assert.equal(await colour(noun), normalColour, 'No colour restores the normal text colour');
+      await choice.selectOption('');
+      assert.equal(await colour(noun), defaultColour, 'Default restores the default noun colour');
       await textOptions.getByRole('group', { name: messages['Word boundaries'], exact: true })
         .getByRole('button', { name: messages.Off, exact: true }).click();
     }
