@@ -393,12 +393,12 @@ export function PronunciationPractice(props: Props) {
   return (
     <details className="space-y-2" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary className="cursor-pointer font-semibold">{t('Practise pronunciation')}</summary>
-      {open && <PracticeContent {...props} />}
+      {open && <PronunciationPracticeContent {...props} />}
     </details>
   );
 }
 
-function PracticeContent({ lang, text, word, guide }: Props) {
+export function PronunciationPracticeContent({ lang, text, word, guide }: Props) {
   const audio = useRef<AudioContext | null>(null);
   function stopPitch() {
     const current = audio.current;

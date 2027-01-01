@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Scissors } from 'lucide-react';
 import type { DialogueEntry } from '../types/reader';
 import { t } from '../i18n/messages';
 import { automaticWordBoundaries, lineLanguage, lineWordBoundaryParts, splitWordAt } from '../utils/comicLine';
@@ -38,9 +39,10 @@ export function WordBoundaryEditor({ line, onSave }: WordBoundaryEditorProps) {
   return (
     <details className="space-y-3">
       <summary
-        className="min-h-[44px] cursor-pointer rounded-lg px-2 py-2 font-bold focus-visible:outline focus-visible:outline-2"
+        className="flex min-h-[var(--ui-control-min-size)] cursor-pointer items-center gap-2 rounded-lg py-2 text-sm font-semibold underline underline-offset-4"
         data-testid="word-boundary-editor"
       >
+        <Scissors className="size-4 shrink-0" aria-hidden="true" />
         {t('Fix word boundaries')}
       </summary>
       <div className="space-y-3" role="group" aria-label={t('Fix word boundaries')}>

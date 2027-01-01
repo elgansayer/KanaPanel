@@ -376,7 +376,9 @@ try {
     await comics(writer);
     await more(writer, title + ' edited').waitFor();
   }
-  await writer.getByTestId('retag-library').click();
+  await writer.getByTestId('library-more-btn').click();
+  await writer.getByRole('menuitem', { name: 'Update tags in my library' }).click();
+  await writer.getByRole('menuitem', { name: 'Update tags in my library' }).waitFor({ state: 'detached' });
   await writer.getByText('Tags updated', { exact: true }).waitFor();
   const { tab: restored } = await open('writer');
   await comics(restored);

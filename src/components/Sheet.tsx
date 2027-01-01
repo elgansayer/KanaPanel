@@ -110,6 +110,8 @@ interface SheetProps {
   label: string;
   /** Shows the name in a bar that stays at the top while the rest scrolls. */
   bar?: boolean;
+  /** Custom header content alongside the close button. */
+  header?: React.ReactNode;
   closeLabel?: string;
   testId: string;
   /** Scrolls with the rest, beside the close button. Without it, the first lines of `children` flow around the button. */
@@ -117,6 +119,8 @@ interface SheetProps {
   /** Buttons that stay at the bottom while the rest scrolls. */
   footer?: React.ReactNode;
   panelRef?: React.Ref<HTMLDivElement>;
+  /** Gives wide reading content more space on desktop. */
+  wide?: boolean;
   /** On larger screens: at the right side, so that the comic stays in view. */
   side?: boolean;
   /** On larger screens: a menu under the last button of the top bar. */
@@ -136,11 +140,13 @@ interface SheetProps {
 export const Sheet: React.FC<SheetProps> = ({
   label,
   bar,
+  header,
   closeLabel = t('Close'),
   testId,
   heading,
   footer,
   panelRef,
+  wide,
   side,
   menu,
   busy,
@@ -149,6 +155,21 @@ export const Sheet: React.FC<SheetProps> = ({
   children,
 }) => {
   const { windowRef, closeRef } = useWindow({ onClose, busy });
+  const closeButton = (
+    <IconButton variant="unstyled"
+      ref={closeRef}
+      type="button"
+      aria-label={closeLabel}
+      disabled={busy}
+      onClick={onClose}
+      className={`min-h-[52px] min-w-[52px] rounded-xl border flex items-center justify-center disabled:opacity-40 ${
+        header ? '' : `absolute end-4 z-10 ${bar ? 'top-2' : 'top-4'}`
+      }`}
+      style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
+    >
+      <X className="w-6 h-6" aria-hidden="true" />
+    </IconButton>
+  );
 
   return createPortal(
     <div
@@ -171,7 +192,7 @@ export const Sheet: React.FC<SheetProps> = ({
             ? 'sm:w-[22rem] sm:mt-[calc(3.75rem+env(safe-area-inset-top,0px))] sm:me-6 sm:max-h-[calc(100dvh-4.75rem-env(safe-area-inset-top,0px))] sm:rounded-2xl'
             : side
               ? 'sm:w-[25rem] sm:h-full sm:max-h-full sm:rounded-none sm:rounded-s-2xl'
-              : 'sm:max-w-xl sm:rounded-2xl'
+              : wide ? 'sm:max-w-[min(52rem,calc(100%_-_2rem))] sm:rounded-2xl' : 'sm:max-w-xl sm:rounded-2xl'
         }`}
         style={{
           backgroundColor: 'var(--reader-bg)',
@@ -180,18 +201,16 @@ export const Sheet: React.FC<SheetProps> = ({
           paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         }}
       >
-        <IconButton variant="unstyled"
-          ref={closeRef}
-          type="button"
-          aria-label={closeLabel}
-          disabled={busy}
-          onClick={onClose}
-          className={`absolute end-4 z-10 min-h-[52px] min-w-[52px] rounded-xl border flex items-center justify-center disabled:opacity-40 ${bar ? 'top-2' : 'top-4'}`}
-          style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
-        >
-          <X className="w-6 h-6" aria-hidden="true" />
-        </IconButton>
-        {bar && (
+        {header ? (
+          <header
+            className="flex shrink-0 items-center gap-2 border-b px-4 py-2"
+            style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
+          >
+            {header}
+            {closeButton}
+          </header>
+        ) : closeButton}
+        {bar && !header && (
           <div
             className="shrink-0 min-h-[68px] ps-4 pe-20 py-2 border-b flex items-center"
             style={{ borderColor: 'var(--reader-border)' }}
@@ -203,7 +222,7 @@ export const Sheet: React.FC<SheetProps> = ({
           {heading ? (
             <div className="min-h-[52px] pe-16">{heading}</div>
           ) : (
-            !bar && <div aria-hidden="true" className="float-end w-16 h-12" />
+            !bar && !header && <div aria-hidden="true" className="float-end w-16 h-12" />
           )}
           {children}
         </div>

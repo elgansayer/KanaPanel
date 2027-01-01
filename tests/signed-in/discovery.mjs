@@ -48,9 +48,17 @@ async function verify(language, dir) {
   assert.equal(await root.evaluate(el => el.style.getPropertyValue('--app-text-scale')), '', 'device text size has no app override');
   const defaultFontSize = await root.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
   await setup.getByTestId('study-language').selectOption(language);
+  await setup.getByTestId('setup-study-plan').locator('summary').click();
+  await setup.getByTestId('study-level').selectOption('beginner');
+  await setup.getByTestId('study-goal').selectOption('habit');
+  await setup.getByTestId('study-minutes').fill('15');
   await setup.getByRole('button', { name: messages.Next, exact: true }).click();
   const density = setup.getByTestId('app-density');
   assert.equal(await density.inputValue(), 'standard');
+  await setup.getByTestId('appearance-preset-easy-reading').click();
+  assert.equal(await root.evaluate(el => el.style.getPropertyValue('--app-study-scale')), '1.5');
+  await setup.getByTestId('appearance-preset-comfortable').click();
+  assert.equal(await root.evaluate(el => el.style.getPropertyValue('--app-study-scale')), '');
   await density.selectOption('compact');
   const compactHeight = (await density.boundingBox()).height;
   assert.ok(compactHeight >= 48, 'compact controls keep a 48px touch target');
@@ -74,6 +82,10 @@ async function verify(language, dir) {
   await tab.getByRole('button', { name: messages.Options, exact: true }).click();
   await tab.getByTestId('options-display').click();
   await tab.getByTestId('app-density').selectOption('compact');
+  const options = tab.getByTestId('options-window');
+  const layout = options.getByTestId('appearance-details-layout');
+  await layout.locator('summary').click();
+  await layout.getByTestId('appearance-library-layout').selectOption('list');
   await tab.keyboard.press('Escape');
   await tab.keyboard.press('Escape');
   await tab.getByTestId('options-window').waitFor({ state: 'detached' });
@@ -96,6 +108,11 @@ async function verify(language, dir) {
   await tab.getByTestId('advanced-comic-difficulty').selectOption('beginner');
   const card = tab.getByTestId('gallery-card-free-hello-cat-' + language);
   await card.waitFor();
+  assert.equal(await card.locator('..').getAttribute('data-layout'), 'list');
+  assert.deepEqual(await tab.evaluate(() => {
+    const id = localStorage.getItem('kanapanel.active_profile.v1');
+    return JSON.parse(localStorage.getItem('kanapanel.study_plan.v1::' + id));
+  }), { level: 'beginner', goal: 'habit', minutes: 15 });
   await tab.getByTestId('advanced-comic-format').selectOption('webtoon');
   await tab.getByText(messages['No comics found.'], { exact: true }).waitFor();
   await tab.getByRole('button', { name: messages['Remove tag {tag}'].replace('{tag}', messages.Webtoon) }).click();
@@ -110,6 +127,36 @@ async function verify(language, dir) {
   const printed = JSON.parse(fs.readFileSync('public/gallery/free-hello-cat-' + language + '/chapter.json', 'utf8'))
     .panels.flatMap((panel) => panel.dialogues).find((line) => line.original_jp)?.original_jp;
   await tab.getByTestId('dialogue-text').filter({ hasText: printed }).first().waitFor();
+  await tab.getByTestId('reader-quick-text').click();
+  const quick = tab.getByTestId('options-window');
+  await quick.getByTestId('appearance-studyScale').fill('175');
+  assert.equal(await root.evaluate(el => el.style.getPropertyValue('--app-study-scale')), '1.75');
+  assert.equal(await root.evaluate(el => el.style.getPropertyValue('--app-translation-scale')), '');
+  await quick.getByTestId('reset-appearance-text').click();
+  assert.equal(await root.evaluate(el => el.style.getPropertyValue('--app-study-scale')), '');
+  await tab.keyboard.press('Escape');
+  await quick.waitFor({ state: 'detached' });
+  await tab.waitForFunction(() => !history.state?.over);
+  await tab.setViewportSize({ width: 820, height: 460 });
+  await tab.getByRole('navigation', { name: messages['Mobile navigation'], exact: true }).waitFor();
+  assert.ok(await tab.getByTestId('account-btn').evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return rect.left >= 0 && rect.right <= innerWidth;
+  }), 'the account menu stays reachable at 200% text in landscape');
+  await tab.getByRole('button', { name: messages.Options, exact: true }).click();
+  await options.getByTestId('options-display').click();
+  assert.equal(await options.getByTestId('appearance-details-layout').getAttribute('open'), '');
+  await options.getByTestId('appearance-desktop-sidebar').click();
+  await options.getByTestId('appearance-tablet-split').click();
+  await tab.keyboard.press('Escape');
+  await tab.keyboard.press('Escape');
+  await options.waitFor({ state: 'detached' });
+  await tab.waitForFunction(() => !history.state?.over);
+  const sidebar = tab.getByRole('complementary', { name: messages['Options beside the comic'] });
+  await sidebar.waitFor();
+  await tab.setViewportSize({ width: 1200, height: 800 });
+  await sidebar.waitFor({ state: 'hidden' });
+  await tab.setViewportSize({ width: 390, height: 844 });
   await tab.waitForFunction((code) => new Promise((resolve) => {
     const open = indexedDB.open('kanapanel-cache-v1');
     open.onerror = () => resolve(false);

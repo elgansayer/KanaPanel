@@ -95,9 +95,42 @@ async function checkSeriesChanges(page, shelf) {
   await cover.scrollIntoViewIfNeeded();
   await page.waitForFunction((image) => image.naturalWidth === 300 && image.naturalHeight === 400, await cover.elementHandle());
 
-  await page.getByTestId('identify-selection-btn').click();
+  const more = page.getByRole('button', { name: 'More', exact: true });
+  const menu = page.getByRole('menu');
+  const identify = menu.getByRole('menuitem', { name: 'Find information for several comics' });
+  const retag = menu.getByRole('menuitem', { name: 'Update tags in my library' });
+  const focused = page.locator(':focus');
+  assert.equal(await page.getByTestId('identify-selection-btn').count(), 0);
+  assert.equal(await page.getByTestId('retag-library').count(), 0);
+  await more.press('ArrowDown');
+  await identify.and(focused).waitFor();
+  await page.keyboard.press('ArrowDown');
+  await retag.and(focused).waitFor();
+  await page.keyboard.press('Escape');
+  await menu.waitFor({ state: 'detached' });
+  await more.and(focused).waitFor();
+  await page.waitForFunction(() => !history.state?.over);
+  await more.press('ArrowDown');
+  await identify.and(focused).waitFor();
+  await page.goBack();
+  await menu.waitFor({ state: 'detached' });
+  await more.and(focused).waitFor();
+  assert.equal(new URL(page.url()).pathname, '/app/comics');
+  await more.press('ArrowDown');
+  await identify.and(focused).waitFor();
+  assert.equal(await menu.evaluate((element) => Boolean(element.closest('[role="dialog"]'))), true,
+    'the popover is detected by the app’s Android Back handler');
+  await page.evaluate(async () => (await import('/src/utils/backButton.ts')).pressEscape());
+  await menu.waitFor({ state: 'detached' });
+  await more.and(focused).waitFor();
+  await page.waitForFunction(() => !history.state?.over);
+  await more.press('ArrowDown');
+  await identify.and(focused).waitFor();
+  await page.keyboard.press('Enter');
   const review = page.getByTestId('identify-library-selection');
   const button = (name) => review.getByRole('button', { name, exact: true });
+  await button('Close').and(focused).waitFor();
+  assert.equal(await page.locator('#root').evaluate((root) => root.inert), true);
   await button('Send titles to Wikidata and search').click();
   const save = button('Save selected changes');
   await save.waitFor();
@@ -129,6 +162,8 @@ async function checkSeriesChanges(page, shelf) {
   assert.equal(catalogues.length, searches);
   await page.keyboard.press('Escape');
   await review.waitFor({ state: 'detached' });
+  await more.and(focused).waitFor();
+  assert.equal(await page.locator('#root').evaluate((root) => root.inert), false);
   await page.reload();
   await shelf.getByText('River Cats', { exact: true }).click();
   await shelf.getByRole('button', { name: /Read next.*River Cats 2/ }).waitFor();
@@ -166,6 +201,7 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   const { page } = await open('library-owner');
+  assert.equal(await page.getByTestId('library-more-btn').count(), 0, 'no More menu when neither action is available');
   await upload(page, archive(10), true);
   await upload(page, archive(2), true);
   assert.equal(catalogues.length, 0, 'identification is local until the reader requests a search');

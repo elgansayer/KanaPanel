@@ -165,6 +165,66 @@ try {
   assert.deepEqual(requests.at(-1), ['2話の2番。']);
   assert.deepEqual(targets, ['en', 'en', 'fr', 'fr']);
   console.log('ok - Scroll and Panel Lab share per-sentence reveals, with keyboard activation and one on-demand translation per sentence');
+
+  const downloadContext = await browser.newContext({ locale: 'en-GB', serviceWorkers: 'block' });
+  const downloadTab = await downloadContext.newPage();
+  await downloadContext.addInitScript(() => localStorage.setItem('test_reader', 'download-translation'));
+  const allowTranslation = Promise.withResolvers();
+  const allowImage = Promise.withResolvers();
+  await downloadTab.route('**/api/translate/lines', async (route) => {
+    const { lines } = route.request().postDataJSON();
+    if (lines.includes('1話の1番。')) await allowTranslation.promise;
+    await route.fulfill({ json: { translations: lines.map((line) => `Downloaded ${line}`) } });
+  });
+  await downloadTab.route('**/chapter_0001/page_002.webp', async (route) => {
+    if (route.request().resourceType() === 'fetch') await allowImage.promise;
+    await route.continue();
+  });
+  const refreshChapterCache = () => downloadTab.evaluate(async () => {
+    const { auth, getFirebaseAuthHeaders } = await import('/src/firebase.ts');
+    const { setCachedChapter } = await import('/src/utils/clientCache.ts');
+    const response = await fetch('/data/processed/test-comic/chapter_0001/data.json', {
+      headers: await getFirebaseAuthHeaders(),
+    });
+    if (!response.ok) throw new Error(`Chapter refresh failed: ${response.status}`);
+    setCachedChapter('test-comic', await response.json(), auth.currentUser.uid);
+  });
+  try {
+    await downloadTab.goto(`${site}/app`);
+    await downloadTab.evaluate(async () => {
+      const { auth, signInWithGoogle } = await import('/src/firebase.ts');
+      const { setComicPreference } = await import('/src/utils/comicPreferences.ts');
+      await signInWithGoogle();
+      setComicPreference(localStorage, auth.currentUser.uid, 'test-comic', { showTranslation: true });
+    });
+    await downloadTab.getByTestId('account-btn').waitFor();
+    const translationRequest = downloadTab.waitForRequest((request) => request.url().endsWith('/api/translate/lines') &&
+      request.postDataJSON().lines.includes('1話の1番。'));
+    await downloadTab.reload();
+    await translationRequest;
+    const imageRequest = downloadTab.waitForRequest((request) => request.url().endsWith('/chapter_0001/page_002.webp') &&
+      request.resourceType() === 'fetch');
+    await downloadTab.getByTestId('offline-save-chapter').click();
+    await imageRequest;
+    allowTranslation.resolve();
+    await downloadTab.getByText('Downloaded 1話の1番。', { exact: true }).waitFor();
+    await refreshChapterCache();
+    allowImage.resolve();
+    await downloadTab.getByRole('status').filter({ hasText: 'Chapter available offline.' }).waitFor();
+    await refreshChapterCache();
+    const savedTranslation = await downloadTab.evaluate(async () => {
+      const { auth } = await import('/src/firebase.ts');
+      const { getOfflineChapter } = await import('/src/utils/offlineStudy.ts');
+      const chapter = await getOfflineChapter(auth.currentUser.uid, 'test-comic', 'chapter_0001');
+      return chapter?.panels[0].dialogues[0].translation_en;
+    });
+    assert.equal(savedTranslation, 'Downloaded 1話の1番。');
+    console.log('ok - an offline chapter keeps the translation completed during download across online cache refreshes');
+  } finally {
+    allowTranslation.resolve();
+    allowImage.resolve();
+    await downloadContext.close();
+  }
 } catch (error) {
   console.error(serverLog.slice(-4500));
   throw error;

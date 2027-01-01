@@ -419,8 +419,7 @@ interface TextQuestion {
   schema: Record<string, unknown>;
 }
 
-async function askWithOwnKey({ instruction, input, schema }: TextQuestion): Promise<string> {
-  const makers = loadMakers();
+async function askWithOwnKey({ instruction, input, schema }: TextQuestion, makers = loadMakers()): Promise<string> {
   const service = makers.translationService;
   if (service === 'gemini') {
     const parts = await askGemini({
@@ -468,8 +467,7 @@ async function askWithOwnKey({ instruction, input, schema }: TextQuestion): Prom
   );
 }
 
-async function askWithLocalServer({ instruction, input, schema }: TextQuestion): Promise<string> {
-  const { aiUrl, picks } = loadMakers();
+async function askWithLocalServer({ instruction, input, schema }: TextQuestion, { aiUrl, picks } = loadMakers()): Promise<string> {
   const address = aiUrl || DEFAULT_AI_URL;
   const model = picks['translation:local']?.id || (await listLocalModels(address))[0]?.id;
   if (!model) throw new MakerError('Your AI server has no models yet. Download one there first.');
@@ -498,11 +496,11 @@ async function askWithLocalServer({ instruction, input, schema }: TextQuestion):
 }
 
 /** For every maker except KanaPanel, whose translations come from its server. */
-export async function translateWith(maker: Exclude<Maker, 'kanapanel'>, req: TranslationRequest): Promise<CachedWordTranslation> {
+export async function translateWith(maker: Exclude<Maker, 'kanapanel'>, req: TranslationRequest, makers = loadMakers()): Promise<CachedWordTranslation> {
   if (maker === 'device') return translateOnDevice(req);
   const { instruction, input } = buildTranslationPrompt(req);
   const question = { instruction: `${instruction} ${jsonInstruction(req.source)}`, input, schema: translationSchema(req.source, req.target) };
-  const raw = maker === 'own' ? await askWithOwnKey(question) : await askWithLocalServer(question);
+  const raw = maker === 'own' ? await askWithOwnKey(question, makers) : await askWithLocalServer(question, makers);
   try {
     return parseTranslationReply(raw, req.kind);
   } catch {

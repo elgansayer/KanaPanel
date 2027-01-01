@@ -90,8 +90,14 @@ try {
   await more.waitFor();
   const title = tab.getByRole('heading', { name: 'Language Island', exact: true });
   const quiz = tab.getByRole('button', { name: 'Quiz', exact: true });
+  await tab.evaluate(() => document.fonts.ready);
   const [titleBox, quizBox] = await Promise.all([title.boundingBox(), quiz.boundingBox()]);
   assert.ok(titleBox && quizBox, 'the title and Quiz are visible');
+  assert.ok(await title.evaluate((heading) => {
+    const text = document.createRange();
+    text.selectNodeContents(heading);
+    return text.getClientRects().length === 1;
+  }), 'the English title fits on one line');
   assert.ok(Math.abs(titleBox.y + titleBox.height / 2 - quizBox.y - quizBox.height / 2) <= 1, 'Quiz is centered beside the title');
   assert.ok(titleBox.x + titleBox.width <= quizBox.x && quizBox.x + quizBox.width <= 320, 'the title and Quiz fit side by side');
   assert.equal(await tab.getByTestId('island-export-btn').count(), 1, 'there is one Export action');
@@ -124,7 +130,7 @@ try {
   await languageFilter.locator('option[value="th"]').waitFor({ state: 'attached' });
   await languageFilter.selectOption('ja');
   assert.match(await dialog.getByTestId('island-export-csv').innerText(), /All languages/);
-  assert.match(await dialog.getByTestId('island-export-pack').innerText(), /Japanese.*\(30\)/);
+  assert.match(await dialog.getByTestId('island-export-pack').innerText(), /Japanese \(日本語\) \(30\)/);
   assert.doesNotMatch(await dialog.getByTestId('island-export-pack').innerText(), /All languages/);
   const japanese = await file('pack', { alreadyOpen: true });
   assert.equal(japanese.name, 'kanapanel.island-pack.json');
@@ -175,7 +181,12 @@ try {
   // Use app navigation to remount the Island without clearing the previous reader's in-memory controls.
   await tab.getByRole('button', { name: /^My comics$/ }).first().click();
   await tab.getByRole('button', { name: /^Island/ }).first().click();
-  await tab.getByText('Second reader example 29', { exact: true }).waitFor({ state: 'attached' });
+  const secondReaderAnswer = tab.getByText('Second reader example 29', { exact: true });
+  await secondReaderAnswer.waitFor({ state: 'attached' });
+  assert.equal(await secondReaderAnswer.isVisible(), false, 'the second reader’s translation starts hidden');
+  await tab.getByRole('article').filter({ has: secondReaderAnswer })
+    .getByRole('button', { name: 'Reveal translation', exact: true }).click();
+  await secondReaderAnswer.waitFor();
   assert.equal(await tab.getByText('Synthetic example 29', { exact: true }).count(), 0);
   await open();
   await languageFilter.locator('option[value="th"]').waitFor({ state: 'attached' });

@@ -62,8 +62,9 @@ export function nextReads(
   progress: Progress,
   language: string,
   coverage: ReadonlyMap<string, number>,
+  initialLevel?: ReadingLevel,
 ) {
-  const current = currentReadingLevel(library, progress, language);
+  const current = currentReadingLevel(library, progress, language) ?? initialLevel;
   const target = current ? LEVELS.indexOf(current) : 0;
   return library.flatMap((comic) => {
     const place = read(comic, progress);
