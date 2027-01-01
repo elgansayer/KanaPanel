@@ -1999,13 +1999,13 @@ try {
   const savedTextSearch = guest.getByTestId('local-comic-text-search');
   assert.equal(await savedTextSearch.isVisible(), false, 'saved text search stays in the advanced menu');
   const advancedSearch = guest.getByText('Advanced search', { exact: true });
-  await advancedSearch.click();
+  await advancedSearch.press('Enter');
   await savedTextSearch.waitFor();
   assert.equal(await guest.getByTestId('library-recommendations').count(), 0);
   assert.equal(await savedTextSearch.getByRole('searchbox').isVisible(), false);
-  await savedTextSearch.getByText('Search text in saved comics', { exact: true }).click();
+  await savedTextSearch.getByText('Search text in saved comics', { exact: true }).press('Enter');
   await savedTextSearch.getByRole('searchbox').waitFor();
-  await advancedSearch.click();
+  await advancedSearch.press('Enter');
   assert.equal(await guest.getByTestId('free-comics').count(), 0, 'free comics stay out of My comics until selected');
   await showFreeComics(guest);
   assert.equal(await picker.isVisible(), false, 'choosing free comics collapses the narrow filter panel');
