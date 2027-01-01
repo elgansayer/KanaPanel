@@ -17,6 +17,7 @@ export const ConversionProgressBar: React.FC<{ progress: ConversionProgress; sta
     <div className="space-y-2" data-testid="conversion-progress">
       <p role="status" className="text-sm font-bold tabular-nums">
         {label}
+        {total > 0 && <bdi className="ms-2 tabular-nums">{Math.floor(100 * done / total)}%</bdi>}
       </p>
       <div
         role="progressbar"
@@ -28,8 +29,8 @@ export const ConversionProgressBar: React.FC<{ progress: ConversionProgress; sta
         style={{ borderColor: 'var(--reader-text-muted)', backgroundColor: 'var(--reader-bg)' }}
       >
         <div
-          className="h-full transition-[width] duration-300 motion-reduce:transition-none"
-          style={{ width: `${total ? (done / total) * 100 : 0}%`, backgroundColor: 'var(--reader-accent)' }}
+          className={total ? 'h-full transition-[width] duration-300 motion-reduce:transition-none' : 'h-full motion-safe:animate-pulse'}
+          style={{ width: `${total ? (done / total) * 100 : 100}%`, backgroundColor: 'var(--reader-accent)' }}
         />
       </div>
       <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>

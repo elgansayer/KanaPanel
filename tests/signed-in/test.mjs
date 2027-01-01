@@ -1168,6 +1168,7 @@ try {
   await phone.keyboard.press('Escape');
   await phone.keyboard.press('Escape'); // the text first, then the full screen
   await phone.getByRole('button', { name: 'My comics' }).last().click();
+  await phone.getByTestId('comic-filter-toggle').click();
   await phone.getByTestId('comic-language-picker').selectOption('*');
   await phone.getByTestId('comic-language-picker').selectOption('ar');
   const arGalleryCount = gallery.filter((comic) => comic.language === 'ar').length;
@@ -1229,6 +1230,7 @@ try {
   const banglaPill = guest.getByTestId('comic-language-bn');
   const picker = guest.getByTestId('comic-language-picker');
   const banglaComic = guest.getByTestId('comic-free-lost-hat-bn');
+  await guest.getByTestId('comic-filter-toggle').click();
   await englishPill.waitFor();
   await guest.getByTestId('comic-free-lost-hat-en').waitFor();
   assert.equal(await banglaPill.count(), 0);
@@ -1242,7 +1244,8 @@ try {
   await banglaPill.click();
   await guest.getByText('All languages', { exact: true }).filter({ visible: true }).first().waitFor();
   await guest.getByTestId('more-free-comics').click();
-  await banglaComic.waitFor();
+  await guest.getByTestId('free-comics').getByRole('status').filter({ hasText: '7–12' }).waitFor();
+  assert.equal(await guest.getByTestId('free-comics').getByRole('listitem').count(), 6);
 
   // The free comics need no account, and no answer from the server.
   await picker.selectOption('bn');
@@ -1251,6 +1254,7 @@ try {
   assert.equal(await guest.getByTestId('comic-free-lost-hat-en').count(), 0);
   await guest.reload();
   await guest.getByRole('button', { name: 'My comics' }).click();
+  await guest.getByTestId('comic-filter-toggle').click();
   await banglaPill.waitFor();
   await fits(guest, 'app-free-comics');
   await guest.getByTestId('comic-free-lost-hat-bn').getByRole('button').first().click();

@@ -1,6 +1,6 @@
 import type { ChapterData, DialogueEntry, PanelData, ReaderSettings } from '../types/reader';
 import { JAPANESE } from './languages';
-import { lineLanguage, lineText, lineTranslation, shownTranslation } from './comicLine';
+import { lineLanguage, lineText, lineTranslation, lineWords, shownTranslation } from './comicLine';
 
 export interface TranscriptLine {
   panel: PanelData;
@@ -16,6 +16,39 @@ export function transcriptLines(chapter: ChapterData): TranscriptLine[] {
     line,
     lineNumber,
   })));
+}
+
+export interface TranscriptWordCount {
+  word: string;
+  language: string;
+  count: number;
+  lines: TranscriptLine[];
+}
+
+/** Counts the words of a chapter, most frequent first, skipping punctuation. */
+export function chapterWordCounts(lines: TranscriptLine[]): TranscriptWordCount[] {
+  const counts = new Map<string, TranscriptWordCount>();
+  for (const entry of lines) {
+    const language = lineLanguage(entry.line);
+    for (const word of lineWords(entry.line)) {
+      if (word.isPunctuation) continue;
+      const text = word.kana || word.surface;
+      const key = `${language}\u0000${text}`;
+      const found = counts.get(key);
+      if (found) {
+        found.count += 1;
+        if (!found.lines.includes(entry)) found.lines.push(entry);
+      } else {
+        counts.set(key, { word: text, language, count: 1, lines: [entry] });
+      }
+    }
+  }
+  return [...counts.values()].sort((a, b) => b.count - a.count || a.word.localeCompare(b.word));
+}
+
+/** Whether `lineWords()` splits this language reliably enough to count its words; see docs/segmentation-quality.md. */
+export function wordCountsAreReliable(language: string): boolean {
+  return language !== 'ar';
 }
 
 /** Line key shared with the transcript view: panel id and line number, as the view reveals a line's translation. */
