@@ -83,9 +83,10 @@ try {
     }
     for (const [name, background] of Object.entries(themes)) {
       await theme.selectOption(name);
-      const html = page.locator(`html[data-theme="${name}"]`);
-      await html.waitFor({ state: 'attached' });
-      assert.equal(await html.evaluate((node) => getComputedStyle(node).backgroundColor), background);
+      await page.waitForFunction(({ name, background }) => (
+        document.documentElement.dataset.theme === name
+        && getComputedStyle(document.documentElement).backgroundColor === background
+      ), { name, background });
       const wide = await page.evaluate(() => {
         const selectors = 'html, .showcase, .showcase-panel, .showcase-actions, .showcase-settings';
         const overflowing = [...document.querySelectorAll(selectors)].filter((node) => node.scrollWidth > node.clientWidth + 1);
