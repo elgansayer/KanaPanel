@@ -1543,7 +1543,7 @@ try {
   await fits(guest, 'app-add-comic');
   const pdf = { name: 'comic.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') };
   const guestFileInput = guest.getByTestId('add-comic').locator('input[type=file]');
-  const pdfNotice = guest.getByText('A PDF needs AI, so “Read with AI” is now chosen.');
+  const pdfNotice = guest.getByRole('group', { name: 'How do you want to read it?' }).getByRole('status').filter({ hasText: 'A PDF needs AI, so “Read with AI” is now chosen.' });
   await guestFileInput.setInputFiles(pdf);
   await pdfNotice.waitFor();
   await guestFileInput.setInputFiles({ ...pdf, name: 'another-comic.pdf' });
@@ -1555,11 +1555,11 @@ try {
   await guestFileInput.setInputFiles({
     name: 'page.webp', mimeType: 'image/webp', buffer: fs.readFileSync('public/gallery/free-cat-clock-en/panel_1.webp'),
   });
-  const pagesOnly = guest.getByRole('button', { name: /^Show the pages/ });
+  const pagesOnly = guest.getByRole('radio', { name: /^Show the pages/ });
   await pagesOnly.waitFor();
-  assert.equal(await pagesOnly.getAttribute('aria-pressed'), 'true', 'switching to an image restores offline import');
+  assert.equal(await pagesOnly.isChecked(), true, 'switching to an image restores offline import');
   await pagesOnly.click();
-  assert.equal(await pagesOnly.getAttribute('aria-pressed'), 'true');
+  assert.equal(await pagesOnly.isChecked(), true);
   await guest.getByRole('textbox', { name: 'Title' }).scrollIntoViewIfNeeded();
   await fits(guest, 'app-add-fields');
   await guest.keyboard.press('Escape');
