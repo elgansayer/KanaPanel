@@ -38,7 +38,7 @@
 .inspection-actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: stretch;
   gap: min(0.5rem, 8px);
   container-type: inline-size;
 }
