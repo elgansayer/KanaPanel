@@ -1,7 +1,7 @@
 import { t } from '../i18n/messages';
 
-export const MAX_CLOUD_UPLOAD_PAGES = 40;
-export const MAX_PDF_BYTES = 35 * 1024 * 1024; // 35 MB
+export const MAX_CLOUD_UPLOAD_PAGES = 240;
+export const MAX_PDF_BYTES = 96 * 1024 * 1024; // 96 MB
 export const MAX_RAW_IMAGE_BYTES = 12 * 1024 * 1024; // 12 MB per image
 export const ALLOWED_RAW_IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
 
@@ -117,7 +117,7 @@ export function classifyCloudUploadFiles(files: UploadFileDescriptor[]): CloudUp
   if (pdfIndices.length > 1) {
     return {
       ok: false,
-      error: 'Please upload one PDF chapter at a time (max 40 pages per upload).',
+      error: 'Choose one PDF or page images, not both.',
     };
   }
 

@@ -102,6 +102,7 @@ async function walk(language) {
   await enlargeText(tab);
   await look('my-comics');
   if (language === 'th' || language === 'ar') {
+    await tab.getByTestId('comic-filter-toggle').click();
     await tab.getByTestId('comic-language-picker').selectOption('*');
     await tab.getByTestId('comic-language-picker').selectOption(language);
     await tab.getByTestId(`gallery-card-free-hungry-cat-${language}`).getByRole('button').first().click();
@@ -130,6 +131,7 @@ async function walk(language) {
   await close();
 
   // --- A comic, as whole pages and panel by panel ---
+  await tab.getByTestId('comic-filter-toggle').click();
   await tab.getByTestId('comic-language-picker').selectOption('*');
   await tab.getByTestId('comic-language-picker').selectOption('ja');
   await openGalleryComic(tab, 'free-lost-hat-ja');
@@ -261,6 +263,7 @@ async function changeLetters() {
     ['ar', ['أوه، إنها تمطر.', 'rtl'], { latin: ['uh, innaha tumtir.', 'ar-Latn'] }],
   ]) {
     await tab.goto(`${site}/app/comics`);
+    await tab.getByTestId('comic-filter-toggle').click();
     await tab.getByTestId('comic-language-picker').selectOption('*');
     await tab.getByTestId('comic-language-picker').selectOption(comic);
     await openGalleryComic(tab, `free-rainy-day-cat-${comic.toLowerCase()}`);
@@ -328,6 +331,7 @@ async function changeLetters() {
   await tab.waitForTimeout(2500);
   await tab.evaluate(() => { for (const key of Object.keys(localStorage)) if (key !== 'test_reader') localStorage.removeItem(key); });
   await tab.goto(`${site}/app/comics`);
+  await tab.getByTestId('comic-filter-toggle').click();
   await tab.getByTestId('comic-language-picker').selectOption('*');
   await tab.getByTestId('comic-language-picker').selectOption('ko');
   await openGalleryComic(tab, 'free-rainy-day-cat-ko');

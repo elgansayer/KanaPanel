@@ -5,6 +5,7 @@ import {
   Heart,
   HeartOff,
   BookOpen,
+  Bookmark,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -16,6 +17,7 @@ import {
   Maximize,
   Menu,
   MessageSquareText,
+  Copy,
   Pencil,
   Plus,
   MoveHorizontal,
@@ -30,7 +32,7 @@ import {
 import type { ChapterData, DialogueEntry, NormalizedBox2D, PanelData, ReaderSettings } from '../types/reader';
 import { resolveMediaUrl } from '../native/devicePaths';
 import { STORE_BUILD } from '../native/storeBuild';
-import { lineLanguage, lineSyncTokens, lineText, lineToSave, pageSide, type LineWord } from '../utils/comicLine';
+import { lineLanguage, lineSyncTokens, lineText, lineToCopy, lineToSave, pageSide, type LineWord } from '../utils/comicLine';
 import type { ConversionProgress } from '../utils/conversionClient';
 import { bubbleZoom, fitPanel, MAX_PINCH_ZOOM, type Size } from '../utils/panelFit';
 import type { ComicFit } from '../utils/comicPreferences';
@@ -80,6 +82,7 @@ interface PanelFocusLabProps {
   onOpenDisplay: () => void;
   onOpenStream: () => void;
   onRequestSplitPanels: () => void;
+  onRetryOcr?: (scope: 'page' | 'chapter', index: number) => void;
   onSpeakText: (params: {
     id: string;
     kana: string;
@@ -444,6 +447,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   onOpenDisplay,
   onOpenStream,
   onRequestSplitPanels,
+  onRetryOcr,
   onSpeakText,
   onToggleBookmark,
   onZoomPanel,
@@ -464,6 +468,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   const [navMode, setNavMode] = useState<PanelLabNavigationMode>('swipe');
   const [activeIndex, setActiveIndex] = useState(0);
   const [selectedDialogueIndex, setSelectedDialogueIndex] = useState<number | null>(null);
+  const [copyErrorKey, setCopyErrorKey] = useState<string | null>(null);
   const [showBubbleHints, setShowBubbleHints] = useState(true);
   const [drawingBubble, setDrawingBubble] = useState(false);
   const [dragOffsetX, setDragOffsetX] = useState(0);
@@ -938,7 +943,22 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   const cutLabel = panelWork === 'read-text' ? t('Read missing text') : t('Cut into panels');
   const nextEnds = !nextIsBubble && isLastPanel;
 
+  const hasSource = (panel: PanelData) => Boolean(panel.source_page_url || panel.uncut_image_url || !panel.is_panel_cut);
   const menuItems: PanelLabMenuItem[] = [
+    ...(!STORE_BUILD && isSignedIn && onRetryOcr && panels.some(hasSource) ? [
+      {
+        icon: Scissors, testId: 'retry-page-ocr',
+        label: `${t('Retry')} · ${t('Read with AI')} · ${t('Page {pageNumber}', { pageNumber: activePanel.page_number ?? safeIndex + 1 })}`,
+        disabled: splittingPanels || !hasSource(activePanel),
+        onSelect: () => onRetryOcr('page', safeIndex),
+      },
+      {
+        icon: BookOpen, testId: 'retry-chapter-ocr',
+        label: `${t('Retry')} · ${t('Read with AI')} · ${t('Chapter')}`,
+        disabled: splittingPanels,
+        onSelect: () => onRetryOcr('chapter', safeIndex),
+      },
+    ] : []),
     { icon: MoveHorizontal, label: t('Sideways'), testId: 'panel-lab-mode-swipe', on: navMode === 'swipe', onSelect: () => setNavMode('swipe') },
     { icon: MoveVertical, label: t('Up and down'), testId: 'panel-lab-mode-scroll', on: navMode === 'scroll', onSelect: () => setNavMode('scroll') },
     { icon: Maximize, label: t('Full screen'), testId: 'panel-lab-full-screen', on: fullScreen, onSelect: () => setFullScreen(!fullScreen) },
@@ -964,6 +984,11 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   return (
     <section
       ref={labSectionRef}
+      onContextMenu={(event) => {
+        if ((event.target as HTMLElement).closest('button, input, textarea, a') || window.getSelection()?.toString()) return;
+        event.preventDefault();
+        setMenuOpen(true);
+      }}
       aria-label={t('Panel Lab')}
       data-testid="panel-focus-lab"
       data-full-screen={fullScreen}
@@ -1236,6 +1261,16 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
               onInspectWord={onInspectWord}
               onInspectSentence={onInspectSentence}
             />
+            {copyErrorKey === activeSpeechKey && (
+              <p
+                role="alert"
+                data-testid="panel-lab-copy-error"
+                className="text-sm font-bold"
+                style={{ color: 'var(--reader-accent)' }}
+              >
+                {t('Something went wrong')}
+              </p>
+            )}
           </div>
         )}
         </div>
@@ -1301,6 +1336,33 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                   <Languages className="w-5 h-5" aria-hidden="true" />
                 </button>
               )}
+              <button
+                type="button"
+                data-testid="panel-lab-copy-btn"
+                aria-label={t('Copy')}
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(lineToCopy(activeDialogue).text);
+                    setCopyErrorKey((current) => (current === activeSpeechKey ? null : current));
+                  } catch {
+                    setCopyErrorKey(activeSpeechKey);
+                  }
+                }}
+                className={iconButton}
+                style={plainStyle}
+              >
+                <Copy className="w-5 h-5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                data-testid="panel-lab-save-sentence-btn"
+                aria-label={t('Save')}
+                onClick={() => onInspectSentence(activeDialogue)}
+                className={iconButton}
+                style={plainStyle}
+              >
+                <Bookmark className="w-5 h-5" aria-hidden="true" />
+              </button>
               <button
                 type="button"
                 data-testid="panel-lab-edit-btn"

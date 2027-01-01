@@ -2,10 +2,14 @@
 
 KanaPanel is an open-source, accessibility-first comic reader and study tool built for low-vision readers and language learners. It reads comics in almost any language and translates them into more than 250. It displays panels with large, high-contrast dialogue, tappable word by word, in the letters that the reader chooses (such as kana, kanji or rōmaji, Chinese characters, pinyin or zhuyin, Hangul or Latin letters), tap-to-inspect word translations, pronunciation audio, per-manga bookmarks, a personal **Language Island** vocabulary deck (with Anki/Renshuu Island Pack export), and a shared **Community Manga Gallery**.
 
+## Processing a volume
+
+The web reader accepts PDFs of up to 96 MiB and 240 pages per chapter. Split longer PDFs before uploading. The progress bar shows preparation, the percentage of pages attempted by OCR, and then panel cutting. In Panel Lab, right-click or open the reader menu and choose **Retry · Read with AI** for the current page or chapter. Normal AI billing applies. Previously cropped pages need a retained original for a retry. Failed retries keep the previous panels.
+
 ## Key Features
 
 - **Read From a Link:** Paste a link to a free episode on a supported publisher site (such as `https://tonarinoyj.jp/episode/...`). KanaPanel fetches the pages, reads the text, names the author and publisher, and links to the original page.
-- **Cloud PDF & Raw Image Conversion (No Python Required):** Upload a `.pdf` chapter (up to 35 MB / 40 pages) or raw page images (`.png`, `.jpg`, `.webp`) and the Node.js + Google Cloud backend rasterizes pages via Ghostscript (`-dSAFER`) and runs Gemini Vision batch OCR to generate the dialogue, its pronunciation, and translations into the reader's language automatically.
+- **Cloud PDF & Raw Image Conversion (No Python Required):** Upload a `.pdf` chapter (up to 96 MiB / 240 pages) or raw page images (`.png`, `.jpg`, `.webp`) and the Node.js + Google Cloud backend rasterizes pages via Ghostscript (`-dSAFER`) and runs Gemini Vision batch OCR to generate the dialogue, its pronunciation, and translations into the reader's language automatically.
 - **Optional Local Python OCR Pipeline:** Prefer offline GPU panel cropping with Magi v2 + MangaOCR? Run `pipeline/scrape.py` and `pipeline/process.py` on Linux or Google Colab and upload the processed folder directly.
 - **Menus in Your Language:** The website and the app start in the language of the phone or browser, in more than 130 languages. `npm run menus` translates new texts.
 - **Free Comics:** Short comics of our own in ten languages come with the website and the app. `npm run gallery` draws them.

@@ -28,6 +28,8 @@ export interface DialogueEntry {
   tokens?: WordToken[];
   /** Panel-relative normalized `[ymin, xmin, ymax, xmax]` (0..1000) for tappable speech-bubble overlays. */
   bbox?: NormalizedBox2D;
+  /** Page-relative normalized `[ymin, xmin, ymax, xmax]` (0..1000) for tappable speech-bubble overlays on the uncut page. */
+  page_bbox?: NormalizedBox2D;
   /** True when the text is set vertically, as in a Mokuro block. */
   vertical?: boolean;
   /** Source OCR box in page pixels `[x1, y1, x2, y2]`, from a Mokuro file. */
@@ -57,10 +59,14 @@ export interface PanelData {
   dialogues: DialogueEntry[];
   /** Original full-page normalized `[ymin, xmin, ymax, xmax]` (0..1000) if cropped from a page. */
   panel_bbox?: NormalizedBox2D;
+  /** Address of the uncut page image this panel was cut from. */
+  page_image_url?: string;
   /** True when image_url is already an individual cropped manga panel. */
   is_panel_cut?: boolean;
   /** The whole page this came from, set while its text could not be read yet so it can be tried again. */
   uncut_image_url?: string;
+  /** Original page retained for an explicit OCR retry after a successful cut. */
+  source_page_url?: string;
   /** Pixel size of the source page image, from a Mokuro file. */
   img_width?: number;
   img_height?: number;
@@ -195,6 +201,10 @@ export interface ReaderSettings {
   letters: 'own' | 'latin' | 'zhuyin';
   /** The side pages are read from when they are cut into panels without AI, which finds it out by itself. */
   panelOrder: 'rtl' | 'ltr';
+  /** One page at a time, or two pages side by side paired in the reading direction. */
+  pageLayout: 'single' | 'spread';
+  /** The whole page fits the window, or the page is as wide as the column. */
+  pageFit: 'page' | 'width';
 }
 
 export interface ReadingProgress {

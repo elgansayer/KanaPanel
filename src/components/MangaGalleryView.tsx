@@ -16,7 +16,7 @@ import { languageLabel } from '../i18n/languageNames';
 import { AddComicBar } from './AddComicBar';
 import { ComicDetails } from './ComicDetails';
 import { Sheet } from './Sheet';
-import { ComicFilter, FreeComics, useComicFilter } from './ComicFilter';
+import { ComicFilter, ComicsPage, FreeComics, useComicFilter } from './ComicFilter';
 import { pictureText, plural, t } from '../i18n/messages';
 import { rich } from '../i18n/rich';
 
@@ -85,6 +85,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
 }) => {
   const filter = useComicFilter(seriesList, readerLanguage, activeSeriesSlug, profileId);
   const { found } = filter;
+  const pageKey = JSON.stringify([filter.words, filter.languages, filter.tags, filter.collection]);
   const [detailsSlug, setDetailsSlug] = useState<string | null>(null);
   const [guideSlug, setGuideSlug] = useState<string | null>(null);
   const [sampleChapter, setSampleChapter] = useState<GallerySampleChapter | null>(null);
@@ -266,13 +267,13 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
           <h2 id="my-comics-heading" className="text-lg font-bold">
             {filter.active ? t('Found in my comics') : current ? t('My other comics') : t('All my comics')}
           </h2>
-          {grid(others)}
+          <ComicsPage key={pageKey} comics={others}>{grid}</ComicsPage>
           {hasMoreCloudSeries &&
             loadMore(t('Show more of my comics'), loadingMoreCloudSeries, onLoadMoreCloudSeries, 'gallery-load-more-btn')}
         </section>
       )}
 
-      <FreeComics key={filter.languages.join(',')} comics={free.filter((s) => s !== current)} all={filter.active}>
+      <FreeComics key={pageKey} comics={free.filter((s) => s !== current)} all={filter.active}>
         {grid}
       </FreeComics>
 
@@ -281,7 +282,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
           <h2 id="shared-comics-heading" className="text-lg font-bold">
             {t('Shared by other readers')}
           </h2>
-          {grid(shared.filter((s) => s !== current))}
+          <ComicsPage key={pageKey} comics={shared.filter((s) => s !== current)}>{grid}</ComicsPage>
           {hasMoreCommunitySeries &&
             loadMore(
               t('Show more shared comics'),
