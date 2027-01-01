@@ -29,6 +29,7 @@ import {
   type FoundComics,
 } from './profileComics';
 import { t } from '../i18n/messages';
+import { matchingLocalLineText } from '../utils/localComicSearch';
 import { replacementImages, withReplacementImages } from './comicReplacement';
 import { changeEditionPreference } from '../utils/comicEditions';
 import { sendImportUpload } from '../utils/importUploadClient';
@@ -42,6 +43,17 @@ export interface SavedComic {
   chapter: ChapterData;
   addedChapterIds?: string[];
   replaceAccountChapters?: boolean;
+}
+
+export interface DeviceTextSearchMatch {
+  seriesSlug: string;
+  seriesTitle: string;
+  chapterId: string;
+  chapterTitle: string;
+  panelId: string;
+  panelNumber: number;
+  language: string;
+  text: string;
 }
 
 export async function initComicStore(): Promise<void> {
@@ -134,6 +146,45 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
 /** The comics that are saved on this device for a profile. */
 export function findDeviceComics(profileId: string): Promise<FoundComics> {
   return inTurn(() => findProfileComics(disk, profileId));
+}
+
+/** Searches only chapter files in this profile's app-private storage. No query or comic text leaves the device. */
+export async function searchDeviceComicText(profileId: string, query: string): Promise<DeviceTextSearchMatch[]> {
+  const needle = query.normalize('NFKC').trim().toLocaleLowerCase();
+  if (!needle) return [];
+  const found = await findDeviceComics(profileId);
+  const matches: DeviceTextSearchMatch[] = [];
+  for (const series of found.series) {
+    const manifest = found.manifests.get(series.series_slug);
+    if (!manifest) continue;
+    for (const summary of manifest.chapters) {
+      if (!summary.data_url.startsWith(DEVICE_PREFIX)) continue;
+      let chapter: ChapterData;
+      try {
+        chapter = JSON.parse(await disk.read(summary.data_url.slice(DEVICE_PREFIX.length))) as ChapterData;
+      } catch {
+        continue;
+      }
+      for (const [index, panel] of chapter.panels.entries()) {
+        for (const line of panel.dialogues) {
+          const text = matchingLocalLineText(line, needle);
+          if (!text) continue;
+          matches.push({
+            seriesSlug: series.series_slug,
+            seriesTitle: series.english_title || series.series_title,
+            chapterId: chapter.chapter_id,
+            chapterTitle: chapter.title,
+            panelId: panel.panel_id,
+            panelNumber: panel.page_number ?? panel.panel_index ?? index + 1,
+            language: line.lang || 'ja',
+            text,
+          });
+          if (matches.length >= 100) return matches;
+        }
+      }
+    }
+  }
+  return matches;
 }
 
 /** Moves the comics added without an account into the account's folder. Returns the slugs that changed. */

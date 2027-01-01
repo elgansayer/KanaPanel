@@ -21,6 +21,9 @@ test('a chapter gets the translations it does not have, and keeps what changed m
   assert.deepEqual(untranslatedLanguages(start, 'th'), ['bn', 'en']);
   const [change] = await Promise.all([translateNextLines(start, 'th', 'bn'), translateNextLines({ ...start }, 'th', 'bn')]);
   assert.deepEqual(asked, [{ lines: ['ক'], source: 'bn', target: 'th' }], 'the same lines are asked for once, one language at a time');
+  const cached = (await translateNextLines(start, 'th', 'bn'))(start);
+  assert.equal(cached.panels[0].dialogues[0].translations?.th, 'th ক');
+  assert.equal(asked.length, 1, 'a line translated earlier is reused from the local cache');
 
   const cutMeanwhile = { ...start, panels: [...start.panels, { ...start.panels[0], panel_id: 'new' }] };
   const next = change(cutMeanwhile);

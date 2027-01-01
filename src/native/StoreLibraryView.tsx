@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { MoreHorizontal, Plus, Trash2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { MoreHorizontal, Plus, Search, Trash2 } from 'lucide-react';
 import { ComicDetails } from '../components/ComicDetails';
 import { GalleryReadingGuide } from '../components/GalleryReadingGuide';
 import { LibraryDiscovery } from '../components/LibraryDiscovery';
@@ -18,6 +18,8 @@ import { LibraryEditionHistory, useLibraryEditions, type SetPreferredEdition } f
 import type { EditLibraryComic } from '../components/LibraryIdentification';
 import { seriesCover } from '../utils/libraryIdentification';
 import { plural, t } from '../i18n/messages';
+import { searchDeviceComicText, type DeviceTextSearchMatch } from './comicStore';
+import { textDirection } from '../utils/languages';
 
 interface StoreLibraryViewProps {
   signedOut: boolean;
@@ -33,6 +35,7 @@ interface StoreLibraryViewProps {
   onSetPreferredEdition: SetPreferredEdition;
   onRestoreEarlierPages: (slug: string) => Promise<void>;
   onSelectSeries: (slug: string) => void;
+  onSelectTextMatch: (seriesSlug: string, chapterId: string, panelId: string) => void;
   onDeleteComic: (slug: string) => Promise<void>;
   onRetag?: () => Promise<void>;
 }
@@ -51,10 +54,14 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   onSetPreferredEdition,
   onRestoreEarlierPages,
   onSelectSeries,
+  onSelectTextMatch,
   onDeleteComic,
   onRetag,
 }) => {
   const [error, setError] = useState<string | null>(null);
+  const [textQuery, setTextQuery] = useState('');
+  const [textMatches, setTextMatches] = useState<DeviceTextSearchMatch[]>([]);
+  const [searchingText, setSearchingText] = useState(false);
   const [detailsSlug, setDetailsSlug] = useState<string | null>(null);
   const [guideSlug, setGuideSlug] = useState<string | null>(null);
   const detailed = seriesList.find((s) => s.series_slug === detailsSlug);
@@ -67,6 +74,14 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   const ungrouped = mine.filter((comic) => !grouped.has(comic.series_slug));
   const free = readersLanguageFirst(filter.found.filter((s) => s.is_gallery), readerLanguage);
 
+  useEffect(() => {
+    const available = new Set(seriesList.map((series) => series.series_slug));
+    setTextMatches((matches) => {
+      const next = matches.filter((match) => available.has(match.seriesSlug));
+      return next.length === matches.length ? matches : next;
+    });
+  }, [seriesList]);
+
   const remove = async (slug: string) => {
     setError(null);
     try {
@@ -76,11 +91,28 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
     }
   };
 
+  const searchText = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const query = textQuery.trim();
+    if (!query) {
+      setTextMatches([]);
+      return;
+    }
+    setSearchingText(true);
+    try {
+      setTextMatches(await searchDeviceComicText(profileId, query));
+    } catch {
+      setError(t('Saved comic text could not be searched.'));
+      setTextMatches([]);
+    } finally {
+      setSearchingText(false);
+    }
+  };
+
   const openComic = (comic: SeriesEntry) => {
     if (comic.is_gallery) setGuideSlug(comic.series_slug);
     else onSelectSeries(comic.series_slug);
   };
-
   const list = (comics: SeriesEntry[]) => (
     <ul className="space-y-3">
       {comics.map((series) => {
@@ -203,6 +235,30 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
       <LibrarySeries groups={groups} onOpen={onSelectSeries} render={list} />
       <LibraryEditionHistory groups={editions.groups} compatible={mine.filter((comic) => comic.can_restore_pages)}
         onOpen={onSelectSeries} onSetPreferredEdition={onSetPreferredEdition} onRestoreEarlierPages={onRestoreEarlierPages} />
+
+      <section className="rounded-2xl border p-4 space-y-3" aria-labelledby="local-comic-text-search" data-testid="local-comic-text-search" style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}>
+        <h2 id="local-comic-text-search" className="font-semibold">{t('Search text in saved comics')}</h2>
+        <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>{t('Search stays on this device and includes original text, translations and reader corrections.')}</p>
+        <form onSubmit={(event) => void searchText(event)} className="flex flex-wrap gap-2">
+          <label className="sr-only" htmlFor="saved-comic-text-query">{t('Search saved comic text')}</label>
+          <input id="saved-comic-text-query" type="search" value={textQuery} onChange={(event) => setTextQuery(event.target.value)} className="min-w-0 flex-1 min-h-12 rounded-xl border px-3" style={{ backgroundColor: 'var(--reader-bg)', borderColor: 'var(--reader-border)', color: 'var(--reader-text)' }} />
+          <button type="submit" disabled={searchingText || !textQuery.trim()} className="button min-h-12" aria-label={searchingText ? t('Searching saved comics') : t('Search saved comic text')}>
+            <Search aria-hidden="true" />{searchingText ? t('Searching…') : t('Search')}
+          </button>
+        </form>
+        {textMatches.length > 0 ? (
+          <ol className="space-y-2" aria-label={t('Matching comic lines')}>
+            {textMatches.map((match, index) => (
+              <li key={`${match.seriesSlug}-${match.chapterId}-${match.panelId}-${index}`}>
+                <button type="button" onClick={() => onSelectTextMatch(match.seriesSlug, match.chapterId, match.panelId)} className="w-full rounded-xl border p-3 text-start space-y-1" style={{ borderColor: 'var(--reader-border)', color: 'var(--reader-text)' }}>
+                  <span className="block text-sm font-semibold">{match.seriesTitle} · {match.chapterTitle} · {t('Page {pageNumber}', { pageNumber: match.panelNumber })}</span>
+                  <span lang={match.language} dir={textDirection(match.language)} className="block break-words">{match.text}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        ) : textQuery && !searchingText ? <p role="status">{t('No matching text in saved comics.')}</p> : null}
+      </section>
 
       {!filter.active && mine.length === 0 && (
         <p className="text-lg leading-relaxed">

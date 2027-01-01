@@ -42,6 +42,7 @@ const pagePrompt = (includeTranslation: boolean) =>
   'Panels may run off the page edge. A page with one picture is one panel. ' +
   'Then detect every speech bubble and caption, and return the box_2d around its text with its language, transcription, reading, romanization' +
   (includeTranslation ? ' and translation. ' : '. ') +
+  'Before answering, visually recheck each transcription against its lettering, especially small or ambiguous glyphs. If a word remains unreadable, omit that word instead of guessing. ' +
   'The box must enclose the complete printed text, from the first to the last character of every line or column, including any small reading guides and punctuation.';
 
 export const PAGE_READING_PROMPT = pagePrompt(true);

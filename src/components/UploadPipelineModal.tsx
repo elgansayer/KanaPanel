@@ -30,6 +30,9 @@ import type { SavedComic } from '../native/comicStore';
 import { sendImportUpload } from '../utils/importUploadClient';
 import { menuLanguageName } from '../i18n/languageNames';
 import { Button, Status, TextField } from '../ui/components';
+import { LocalOcrFields, LocalOcrPreview, useLocalOcrImport } from './LocalOcrImport';
+import { canRecognizeImport, recognizeImportPages, type LocalOcrOptions } from '../utils/localOcrImport';
+import { buildLocalOcrExport } from '../utils/localOcrExport';
 
 export interface UploadedPipelineResult {
   series: SeriesEntry;
@@ -42,6 +45,8 @@ export interface UploadedPipelineResult {
 }
 
 export type UploadMode = 'cloud-pdf' | 'python-folder';
+type LocalMode = 'smart' | 'offline' | 'plain';
+type ReviewedOcr = { id: number; mode: Exclude<LocalMode, 'plain'>; options: LocalOcrOptions };
 
 interface AppendReview {
   target: SeriesEntry;
@@ -166,6 +171,26 @@ export function UploadPipelineModal({
   const setPreferredEdition = useRef(onSetPreferredEdition);
   setPreferredEdition.current = onSetPreferredEdition;
   const active = queue.items.find((item) => item.id === queue.activeId);
+  const localOcr = useLocalOcrImport(active?.operationToken);
+  const [localModes, setLocalModes] = useState<Record<number, LocalMode>>({});
+  const [localSaveConsent, setLocalSaveConsent] = useState<string>();
+  const availableOcr = (item: ImportItem) => canRecognizeImport(item) && !item.attempted?.length &&
+    item.duplicate?.kind !== 'replace' && item.duplicate?.kind !== 'metadata';
+  const localModeFor = (item: ImportItem) => item.ai || !availableOcr(item) ? 'plain' :
+    localModes[item.id] ?? (isSignedIn && online ? 'smart' : 'plain');
+  const localMode = active ? localModeFor(active) : 'plain';
+  const localSmart = localMode === 'smart';
+  const localOffline = localMode === 'offline';
+  function changeReading(item: ImportItem, mode: LocalMode | 'ai') {
+    queue.patch(item.id, { ai: mode === 'ai' });
+    setLocalModes((current) => ({ ...current, [item.id]: mode === 'ai' ? 'plain' : mode }));
+    setLocalSaveConsent(undefined);
+    if (mode === 'smart' || mode === 'offline') setShareToCommunity(false);
+    setAiConsent(null);
+    setBackgroundChoice(undefined);
+    localOcr.setOptions((current) => ({ ...current, allowCloudFallback: false, allowUncertainAiFallback: false, allowTextCorrection: false }));
+  }
+
   const { index: duplicateIndex, warnings } = useImportDuplicateReview(queue.items, libraryEntries);
   const appendCandidate = active?.declaredSlug && !active.ai && !active.duplicate && isSignedIn && online && (saveToAccount || shareToCommunity);
   const activeMatches = active ? duplicateIndex.matches(active).filter(({ entry, exact }) =>
@@ -380,7 +405,7 @@ export function UploadPipelineModal({
     }
   }
 
-  async function upload(item: ImportItem, signal: AbortSignal, target?: SeriesEntry): Promise<UploadedPipelineResult | undefined> {
+  async function upload(item: ImportItem, signal: AbortSignal, target?: SeriesEntry, ocr?: LocalOcrOptions): Promise<UploadedPipelineResult | undefined> {
     if (!profileUid) throw new Error(t('Upload failed.'));
     assertFirebaseAccount(profileUid, signal);
     const details = requireImportDetails(item);
@@ -430,6 +455,18 @@ export function UploadPipelineModal({
           if (volume) form.append('volume', String(volume));
           form.append('chapterTitle', `Chapter ${chapterNumber}`);
           for (const file of item.kind === 'pages' ? importPageFiles(item) : item.files) form.append('files', file, file.name);
+        } else if (ocr) {
+          const pages = importPageFiles(item);
+          localOcr.setStatusMessage(t('Reading pages on this device. The page images stay here during recognition. Files: {count}', { count: pages.length }));
+          const { chapter, imagePaths } = await recognizeImportPages(pages, {
+            ...ocr, readerLanguage, chapterNumber, volume, signal, uid: profileUid,
+            setStatusMessage: localOcr.setStatusMessage, preview: localOcr.setPreview, setProgress, setQuota,
+          });
+          const comic: PreparedComic = {
+            slug, title: cleanTitle, author, sourceUrl, chapters: [chapter],
+            images: new Map(imagePaths.map((path, index) => [path, async () => pages[index]])),
+          };
+          await appendProcessed(form, comic, signal);
         } else {
           await withPreparedComicImport(item, cleanTitle, { signal }, async (comic) => {
             sourceUrl = target?.start_url ?? comic.sourceUrl;
@@ -509,7 +546,7 @@ export function UploadPipelineModal({
     };
   }
 
-  function save(ids: number[], approvedAi: readonly number[] = [], approvedAppend?: string, approvedBackground?: 0 | 1) {
+  function save(ids: number[], approvedAi: readonly number[] = [], approvedAppend?: string, approvedBackground?: 0 | 1, reviewedOcr?: ReviewedOcr) {
     const approved = new Set(approvedAi);
     setAiConsent(null);
     setBackgroundChoice(undefined);
@@ -527,8 +564,42 @@ export function UploadPipelineModal({
         throw new Error(t('The background price changed. Check the price and submit again.'));
       }
       validateImportPages(item, confirmedPages.current);
-      const recovering = item.restored && item.attempted?.includes(item.ai ? 'ai' : 'processed');
-      const account = isSignedIn && online && (saveToAccount || shareToCommunity || item.ai || recovering);
+      const local = reviewedOcr?.id === item.id && localModeFor(item) === reviewedOcr.mode ? reviewedOcr : undefined;
+      if (localModeFor(item) !== 'plain' && !local) throw new Error(t('Choose the language printed on the pages.'));
+      if (local?.mode === 'smart' && (!isSignedIn || !online || localSaveConsent !== item.operationToken)) {
+        throw new Error(t('Confirm that you want to upload these pages and recognized text to your account.'));
+      }
+      if (local?.mode === 'offline') {
+        const details = requireImportDetails(item);
+        const title = details.metadata.title!.trim();
+        const pages = importPageFiles(item);
+        localOcr.setRunning(true);
+        try {
+          const { chapter, imagePaths } = await recognizeImportPages(pages, {
+            ...local.options, chapterNumber: importChapterNumber(details), volume: validVolume(details.metadata.volume), signal,
+            setStatusMessage: localOcr.setStatusMessage, preview: localOcr.setPreview,
+          });
+          const archive = await buildLocalOcrExport({
+            slug: item.uploadSlug, title, seriesTitle: details.metadata.alternativeTitles?.[0] || title,
+            author: details.metadata.author || '', sourceUrl: '',
+          }, chapter, imagePaths, pages);
+          assertFirebaseAccount(profileUid, signal);
+          const url = URL.createObjectURL(new Blob([archive], { type: 'application/zip' }));
+          const download = document.createElement('a');
+          download.href = url;
+          download.download = `${item.uploadSlug}.kanapanel.zip`;
+          download.click();
+          window.setTimeout(() => URL.revokeObjectURL(url), 0);
+          localOcr.setStatusMessage(t('Offline comic exported as a processed ZIP. Nothing was uploaded.'));
+        } finally {
+          localOcr.setRunning(false);
+        }
+        return;
+      }
+
+      const recovering = uploadedAwaitingPublish.current.has(item.id) ||
+        Boolean(item.attempted?.includes(item.ai ? 'ai' : 'processed'));
+      const account = isSignedIn && online && (saveToAccount || shareToCommunity || item.ai || recovering || local?.mode === 'smart');
       const declared = account && !item.ai && !item.duplicate && !item.attempted?.length ? item.declaredSlug : undefined;
       if (approvedAppend && !declared) throw new Error(t('This comic is no longer available.'));
       let target: SeriesEntry | undefined;
@@ -621,10 +692,11 @@ export function UploadPipelineModal({
       }
       const completed = uploadedAwaitingPublish.current.get(item.id);
       if (item.ai) setAiBusy(item.id);
+      if (local) localOcr.setRunning(true);
       try {
         const request = declared && !item.attempted?.length
           ? { ...item, uploadSlug: declared, appendToExisting: Boolean(target) } : item;
-        const result = completed ?? await upload({ ...request, backgroundQuote }, signal, target);
+        const result = completed ?? await upload({ ...request, backgroundQuote }, signal, target, local?.options);
         assertFirebaseAccount(profileUid, signal);
         if (!result) {
           await complete({ remove: true });
@@ -637,7 +709,8 @@ export function UploadPipelineModal({
         }
         uploadedAwaitingPublish.current.set(item.id, result);
         try {
-          const saved = await onUploadComplete({ ...result, shareToCommunity: !result.appendToExisting && shareToCommunity }, open, signal, complete);
+          const isPrivateOcr = Boolean(local) || result.chapters.some((chapter) => chapter.local_ocr);
+          const saved = await onUploadComplete({ ...result, shareToCommunity: !isPrivateOcr && !result.appendToExisting && shareToCommunity }, open, signal, complete);
           if (!saved) throw new Error(t('Upload failed.'));
         } catch {
           assertFirebaseAccount(profileUid, signal);
@@ -654,6 +727,7 @@ export function UploadPipelineModal({
         throw error;
       } finally {
         setAiBusy(null);
+        if (local) localOcr.setRunning(false);
       }
     });
   }
@@ -666,9 +740,10 @@ export function UploadPipelineModal({
     background.quote !== null && selectedPages && selectedPages <= background.maxPages);
   const approvedBackground = canUseBackground && backgroundChoice && backgroundChoice.id === active?.id && backgroundChoice.quote === background?.quote
     ? backgroundChoice.quote : undefined;
-  useEffect(() => { setAiConsent(null); setBackgroundChoice(undefined); }, [active?.id, active?.ai, profileId, ownKey]);
+  useEffect(() => { setAiConsent(null); setBackgroundChoice(undefined); setLocalSaveConsent(undefined); }, [active?.id, active?.ai, profileId, ownKey]);
   const maySubmit = Boolean(active?.state === 'ready' && !queue.paused && !identifying && !uploading &&
     active.details?.metadata.title?.trim() && !duplicateWarnings.has(active.id) &&
+    (localMode === 'plain' || localOcr.options.ocrLanguage && (!localSmart || isSignedIn && online && localSaveConsent === active.operationToken)) &&
     (!active.ai || isSignedIn && online && (!cloudCreditsExhausted || canRecoverAi(active) || approvedBackground === 0) &&
       (approvedBackground !== undefined || aiConsent === active.id && (active.backgroundQuote === undefined || activeRecoveringAi))));
 
@@ -677,12 +752,13 @@ export function UploadPipelineModal({
       <Button type="button" disabled={!maySubmit} data-testid="upload-submit-btn" variant="primary"
         className="w-full min-h-[52px]"
         onPress={() => save([active.id], aiConsent === active.id || approvedBackground !== undefined ? [active.id] : [],
-          appendReview?.target.manifest_url, approvedBackground)}>
+          appendReview?.target.manifest_url, approvedBackground,
+          localMode !== 'plain' ? { id: active.id, mode: localMode, options: localOcr.options } : undefined)}>
         <BookOpen aria-hidden="true" />{activeRecoveringAi || active.restored && active.attempted?.includes('processed') ? t('Recover this upload')
           : appendReview ? appendReview.chapters.length !== 1 ? t('Save')
             : t('Add as chapter {chapterNumber}', { chapterNumber: appendReview.chapters[0].chapter_number })
           : approvedBackground !== undefined ? t('Queue background conversion')
-          : active.ai ? t('Convert and add comic') : t('Add comic (free)')}
+          : active.ai ? t('Convert and add comic') : localOffline ? t('Export processed ZIP') : t('Add comic (free)')}
       </Button>
     </div>
   ) : undefined;
@@ -750,7 +826,8 @@ export function UploadPipelineModal({
           </ul>
         </section>}
         <ImportQueueList queue={queue} duplicateWarnings={duplicateWarnings} onSave={save} consentScope={profileId + String(Boolean(ownKey))}
-          canSave={!uploading && (!queue.items.some((item) => item.selected && item.ai && !canRecoverAi(item)) || isSignedIn && online && !cloudCreditsExhausted)} />
+          canSave={!uploading && !queue.items.some((item) => item.selected && item.state === 'ready' && localModeFor(item) !== 'plain') &&
+            (!queue.items.some((item) => item.selected && item.ai && !canRecoverAi(item)) || isSignedIn && online && !cloudCreditsExhausted)} />
         {active && active.chapterCount !== undefined && active.state === 'ready' && <p role="status">
           {plural(active.chapterCount, '{count} chapter found', '{count} chapters found')}
         </p>}
@@ -760,17 +837,36 @@ export function UploadPipelineModal({
         {active?.state === 'ready' && canUseAi && <fieldset disabled={uploading} className="space-y-2">
           <legend className="font-bold">{t('How do you want to read it?')}</legend>
           <label className="flex gap-2 min-h-[44px] items-center">
-            <input type="radio" name="upload-reading-method" className="h-5 w-5 shrink-0" checked={!active.ai}
+            <input type="radio" name="upload-reading-method" className="h-5 w-5 shrink-0" checked={!active.ai && localMode === 'plain'}
               disabled={activeRecoveringAi || active.backgroundQuote !== undefined}
-              onChange={() => { queue.patch(active.id, { ai: false }); setAiConsent(null); }} />
+              onChange={() => changeReading(active, 'plain')} />
             {t('Show the pages')} · {t('Free and offline.')}
           </label>
+          {availableOcr(active) && <>
+            {isSignedIn && online && <label className="flex gap-2 min-h-[44px] items-center">
+              <input type="radio" name="upload-reading-method" data-testid="upload-tab-local-ocr" className="h-5 w-5 shrink-0"
+                checked={localSmart} onChange={() => changeReading(active, 'smart')} />
+              {t('Smart')}
+            </label>}
+            <label className="flex gap-2 min-h-[44px] items-center">
+              <input type="radio" name="upload-reading-method" data-testid="upload-tab-offline" className="h-5 w-5 shrink-0"
+                checked={localOffline} onChange={() => changeReading(active, 'offline')} />
+              {t('Recognize page images offline')}
+            </label>
+          </>}
           <label className="flex gap-2 min-h-[44px] items-center">
             <input type="radio" name="upload-reading-method" className="h-5 w-5 shrink-0" checked={active.ai}
               disabled={activeRecoveringAi || active.backgroundQuote !== undefined}
-              onChange={() => { queue.patch(active.id, { ai: true }); setAiConsent(null); }} />
+              onChange={() => changeReading(active, 'ai')} />
             {t('Read with AI')}
           </label>
+          {(localSmart || localOffline) && <LocalOcrFields value={localOcr.options} onChange={localOcr.setOptions} allowFallback={localSmart} />}
+          {localSmart && <label className="flex gap-3 items-start">
+            <input type="checkbox" data-testid="local-account-save-consent" className="h-5 w-5 mt-1 shrink-0"
+              checked={localSaveConsent === active.operationToken}
+              onChange={(event) => setLocalSaveConsent(event.target.checked ? active.operationToken : undefined)} />
+            {t('I want to save this comic to my KanaPanel account. Its page images and recognized text will be uploaded.')}
+          </label>}
           {active.ai && <>
             {!activeRecoveringAi && <p>{t('Finds the words and translates them into this language: {language}. The pages go to KanaPanel and Google Gemini.', { language: menuLanguageName(readerLanguage) })}</p>}
             {canUseBackground && background?.quote !== null && background?.quote !== undefined && <label className="flex items-start gap-3 rounded-xl border p-3.5 cursor-pointer" style={{ borderColor: 'var(--reader-border)' }}>
@@ -797,7 +893,10 @@ export function UploadPipelineModal({
             </button>}
           </>}
         </fieldset>}
-        {isSignedIn && online && <>
+        {localOcr.status && <Status as="p">{localOcr.status}</Status>}
+        {localOcr.preview && <LocalOcrPreview {...localOcr.preview} />}
+        {localOcr.running && <Button type="button" onPress={queue.cancel}>{t('Cancel local OCR')}</Button>}
+        {isSignedIn && online && localMode === 'plain' && <>
           <label className="flex gap-3 items-start">
             <input type="checkbox" className="h-5 w-5 mt-1 shrink-0" checked={saveToAccount}
               onChange={(event) => setSaveToAccount(event.target.checked)} disabled={uploading || shareToCommunity} />
