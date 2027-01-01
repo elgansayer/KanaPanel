@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import type { ChapterData, DialogueEntry, PanelData } from '../types/reader';
-import { diffOcrVersions } from './ocrVersions';
+import type { ChapterData, DialogueEntry, MangaBookmark, PanelData, ReadingProgress } from '../types/reader';
+import { diffOcrVersions, rollbackOcrVersion } from './ocrVersions';
+import { addDialogueLine, editDialogueLine } from './readerEdits';
+import { lineLanguage, lineToSave } from './comicLine';
+import { makeIslandItemId } from './readerState';
 
 /**
  * Every fixture in this file is synthetic. No real two-pass capture exists in this checkout
@@ -278,4 +281,108 @@ test('damaged lines are left out instead of breaking the comparison', () => {
     linesAdded: 0,
     linesRemoved: 0,
   });
+});
+
+const olderJapanese: DialogueEntry = {
+  ...japanese,
+  original_jp: '犬です。',
+  spaced_kana: 'いぬ です。',
+};
+
+const newerJapanese: DialogueEntry = {
+  ...japanese,
+  original_jp: '猫です。',
+  spaced_kana: 'ねこ です。',
+};
+
+test('rollback keeps a reader edit and flags edit_conflict when the older OCR reads differently', () => {
+  const newer = chapter([panel('p1', [newerJapanese])]);
+  const edited = editDialogueLine(newer, 0, 0, '雨です。', { spacedKana: 'あめ です。', now: 2000 }).chapter;
+  const previous = chapter([panel('p1', [olderJapanese])]);
+  const result = rollbackOcrVersion(edited, previous, 3000);
+  const line = result.chapter.panels[0].dialogues[0];
+  assert.equal(line.original_jp, '雨です。');
+  assert.equal(line.spaced_kana, 'あめ です。');
+  assert.equal(line.reader_edited, true);
+  assert.equal(line.edit_conflict, true);
+  assert.equal(line.conflict_original_jp, '犬です。');
+  assert.equal(result.conflicts, 1);
+});
+
+test('rollback keeps a reader-added bubble at its index', () => {
+  const newer = chapter([panel('p1', [japanese])]);
+  const added = addDialogueLine(newer, 0, {
+    originalJp: 'やあ！',
+    spacedKana: 'やあ！',
+    lang: 'ja',
+    index: 0,
+    now: 2000,
+  }).chapter;
+  const previous = chapter([panel('p1', [japanese])]);
+  const result = rollbackOcrVersion(added, previous, 3000);
+  const dialogues = result.chapter.panels[0].dialogues;
+  assert.equal(dialogues.length, 2);
+  assert.equal(dialogues[0].reader_added, true);
+  assert.equal(dialogues[0].original_jp, 'やあ！');
+  assert.equal(dialogues[1].original_jp, japanese.original_jp);
+});
+
+test('rollback reports orphaned saved-item ids for lines whose text changed, not for kept edits', () => {
+  const newer = chapter([panel('p1', [newerJapanese, secondJapanese])]);
+  const edited = editDialogueLine(newer, 0, 1, '元気かい？', { spacedKana: 'げんき かい？', now: 2000 }).chapter;
+  const previous = chapter([panel('p1', [olderJapanese, secondJapanese])]);
+  const result = rollbackOcrVersion(edited, previous, 3000);
+  const oldId = makeIslandItemId('sentence', lineToSave(newerJapanese), lineLanguage(newerJapanese));
+  const editedLine = edited.panels[0].dialogues[1];
+  const editedId = makeIslandItemId('sentence', lineToSave(editedLine), lineLanguage(editedLine));
+  assert.deepEqual(result.orphanedItemIds, [oldId]);
+  assert.equal(result.orphanedItemIds.includes(editedId), false);
+});
+
+test('rollback keeps panel_id values that saved progress and bookmarks point at', () => {
+  const newer = chapter([panel('p1', [newerJapanese])]);
+  const edited = editDialogueLine(newer, 0, 0, '雨です。', { spacedKana: 'あめ です。', now: 2000 }).chapter;
+  const previous = chapter([panel('p1', [olderJapanese])]);
+  const result = rollbackOcrVersion(edited, previous, 3000);
+  const progress: ReadingProgress = {
+    seriesSlug: 'series',
+    chapterId: 'chapter_0001',
+    scrollY: 0,
+    panelId: 'p1',
+    readChapters: [],
+    updatedAt: 1000,
+  };
+  const bookmark: MangaBookmark = {
+    id: 'bm1',
+    seriesSlug: 'series',
+    seriesTitle: 'Series',
+    chapterId: 'chapter_0001',
+    chapterNumber: 1,
+    chapterTitle: 'Chapter 1',
+    panelId: 'p1',
+    panelNumber: 1,
+    pageNumber: 1,
+    snippet: '',
+    savedAt: 1000,
+  };
+  const panelIds = result.chapter.panels.map((p) => p.panel_id);
+  assert.equal(panelIds.includes(progress.panelId!), true);
+  assert.equal(panelIds.includes(bookmark.panelId), true);
+  const placed = result.chapter.panels.find((p) => p.panel_id === progress.panelId);
+  assert.ok(placed);
+  assert.equal(placed.dialogues[0].original_jp, '雨です。');
+  assert.equal(placed.dialogues[0].reader_edited, true);
+});
+
+test('negative control: a hand-written rollback without mergeChapterReaderEdits loses the reader edit', () => {
+  const newer = chapter([panel('p1', [newerJapanese])]);
+  const edited = editDialogueLine(newer, 0, 0, '雨です。', { spacedKana: 'あめ です。', now: 2000 }).chapter;
+  const previous = chapter([panel('p1', [olderJapanese])]);
+  const naive: ChapterData = { ...previous };
+  const naiveLine = naive.panels[0].dialogues[0];
+  assert.notEqual(naiveLine.original_jp, '雨です。');
+  assert.equal(naiveLine.reader_edited, undefined);
+  const merged = rollbackOcrVersion(edited, previous, 3000).chapter.panels[0].dialogues[0];
+  assert.equal(merged.original_jp, '雨です。');
+  assert.equal(merged.reader_edited, true);
 });

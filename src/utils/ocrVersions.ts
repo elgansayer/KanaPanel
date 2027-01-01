@@ -1,6 +1,9 @@
 import type { ChapterData, DialogueEntry, NormalizedBox2D, PanelData } from '../types/reader';
 import { repairPanels } from './chapterShape';
-import { matchesOcrBaseline } from './readerEdits';
+import { lineLanguage, lineToSave } from './comicLine';
+import { normalizeChapterData } from './ordering';
+import { matchesOcrBaseline, mergeChapterReaderEdits } from './readerEdits';
+import { makeIslandItemId } from './readerState';
 
 /**
  * Pure comparison of two OCR versions of the same chapter. It classifies what changed in the printed
@@ -278,4 +281,46 @@ export function diffOcrVersions(previous: ChapterData, next: ChapterData): OcrVe
   }
 
   return { panels, summary };
+}
+
+export interface OcrRollbackResult {
+  chapter: ChapterData;
+  /** How many kept reader edits later OCR (the rolled-back pass) reads differently. */
+  conflicts: number;
+  /** Saved sentence-item ids of the version left behind that the rolled-back chapter no longer has. */
+  orphanedItemIds: string[];
+}
+
+const savedItemId = (line: DialogueEntry): string | null => {
+  if (!line || typeof line !== 'object') return null;
+  const text = lineToSave(line);
+  if (!text || !text.trim()) return null;
+  return makeIslandItemId('sentence', text, lineLanguage(line));
+};
+
+const savedItemIds = (source: ChapterData): string[] =>
+  (Array.isArray(source.panels) ? source.panels : []).flatMap((panel) =>
+    (Array.isArray(panel?.dialogues) ? panel.dialogues : [])
+      .map(savedItemId)
+      .filter((id): id is string => id !== null)
+  );
+
+/**
+ * Rolls a chapter back to an older stored OCR version while keeping reader edits, reader-added bubbles
+ * and panel ids. The older version is passed as the fresh OCR chapter to `mergeChapterReaderEdits`, so
+ * there is only one merge implementation. Saved study items are linked to a line only by their
+ * text-derived id, so ids that no longer occur in the rolled-back chapter are reported as orphaned.
+ */
+export function rollbackOcrVersion(current: ChapterData, previous: ChapterData, now?: number): OcrRollbackResult {
+  const merged = mergeChapterReaderEdits(previous, current, now);
+  const chapter = normalizeChapterData(merged.chapter);
+  const after = new Set(savedItemIds(chapter));
+  const seen = new Set<string>();
+  const orphanedItemIds: string[] = [];
+  for (const id of savedItemIds(current)) {
+    if (after.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    orphanedItemIds.push(id);
+  }
+  return { chapter, conflicts: merged.conflicts, orphanedItemIds };
 }
