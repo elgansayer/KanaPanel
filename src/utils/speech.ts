@@ -171,21 +171,39 @@ export function stopSpeech(): void {
   }
 }
 
-function pickBrowserVoice(voiceId: VoiceId, language: string): SpeechSynthesisVoice | undefined {
+function pickBrowserVoice(voices: SpeechSynthesisVoice[], voiceId: VoiceId, language: string): SpeechSynthesisVoice | undefined {
   const preferMale = voiceId === 'Puck' || voiceId === 'Charon' || voiceId === 'Fenrir';
   const maleRe = /ichiro|keita|otoya|hattori|kenji|\b(?:male|man)\b/i;
   const femaleRe = /kyoko|haruka|nanami|ayumi|o-ren|\b(?:female|woman)\b/i;
-  return findInstalledVoice(window.speechSynthesis.getVoices(), language,
+  return findInstalledVoice(voices, language,
     (voice) => (preferMale ? maleRe : femaleRe).test(voice.name));
 }
 
-function playWithBrowserSpeech(req: SpeechPlaybackRequest): boolean {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-    return false;
-  }
+function waitForVoiceCatalog(speech: SpeechSynthesis, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timeout);
+      speech.removeEventListener('voiceschanged', refresh);
+      signal.removeEventListener('abort', finish);
+      resolve();
+    };
+    const refresh = () => {
+      try {
+        if (speech.getVoices().length) finish();
+      } catch {
+        finish();
+      }
+    };
+    const timeout = setTimeout(finish, 500);
+    speech.addEventListener('voiceschanged', refresh);
+    signal.addEventListener('abort', finish, { once: true });
+    // The browser may have finished enumerating voices before the listener was installed.
+    refresh();
+  });
+}
+
+function playWithBrowserSpeech(req: SpeechPlaybackRequest, speech: SpeechSynthesis, voice: SpeechSynthesisVoice): boolean {
   try {
-    const voice = pickBrowserVoice(req.voice, req.language);
-    if (!voice) return false;
     const rate = sanitizeSpeechRate(req.rate);
     const utterance = new SpeechSynthesisUtterance(req.text);
     utterance.lang = voice.lang;
@@ -250,8 +268,8 @@ function playWithBrowserSpeech(req: SpeechPlaybackRequest): boolean {
       }
       req.onEnd?.();
     };
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utterance);
+    speech.cancel();
+    speech.speak(utterance);
     // Notify immediately in case headless/mobile browsers delay onstart
     req.onStart?.('browser');
     return true;
@@ -397,10 +415,31 @@ async function playWithChosenMaker(req: SpeechPlaybackRequest, maker: 'own' | 'l
 async function playWithInstalledVoice(req: SpeechPlaybackRequest): Promise<void> {
   if (isNativeApp) {
     await playWithDeviceVoice(req);
-  } else if (!playWithBrowserSpeech(req)) {
-    req.onError?.(t('This browser has no voice for this language: {language}. Choose another voice in the options.', { language: menuLanguageName(req.language) }));
-    req.onEnd?.();
+    return;
   }
+  const speech = typeof window === 'undefined' ? undefined : window.speechSynthesis;
+  if (speech) {
+    try {
+      let voices = speech.getVoices();
+      if (!voices.length) {
+        const controller = new AbortController();
+        activeAbortController = controller;
+        try {
+          await waitForVoiceCatalog(speech, controller.signal);
+          if (controller.signal.aborted) return;
+          voices = speech.getVoices();
+        } finally {
+          if (activeAbortController === controller) activeAbortController = null;
+        }
+      }
+      const voice = pickBrowserVoice(voices, req.voice, req.language);
+      if (voice && playWithBrowserSpeech(req, speech, voice)) return;
+    } catch {
+      // The browser may throw while accessing or starting its speech service.
+    }
+  }
+  req.onError?.(t('This browser has no voice for this language: {language}. Choose another voice in the options.', { language: menuLanguageName(req.language) }));
+  req.onEnd?.();
 }
 
 export async function playSpeech(req: SpeechPlaybackRequest): Promise<void> {
