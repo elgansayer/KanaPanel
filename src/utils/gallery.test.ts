@@ -58,8 +58,14 @@ test('comics are found by language and words together', () => {
 });
 
 test('a reader sees their shared upload in their profile, with no duplicate after account sync', () => {
-  const privateCopy = { series_slug: 'my-comic' } as SeriesEntry;
-  const sharedCopy = { series_slug: 'user-my-comic', account_slug: 'my-comic', is_community: true, created_by_uid: 'me' } as SeriesEntry;
+  const privateCopy = { series_slug: 'my-comic', manifest_url: '/data/uploads/me/my-comic/manifest.json' } as SeriesEntry;
+  const sharedCopy = {
+    series_slug: 'user-my-comic',
+    account_slug: 'my-comic',
+    manifest_url: privateCopy.manifest_url,
+    is_community: true,
+    created_by_uid: 'me',
+  } as SeriesEntry;
   const otherCopy = { series_slug: 'other-comic', account_slug: 'other-comic', is_community: true, created_by_uid: 'someone-else' } as SeriesEntry;
 
   assert.deepEqual(partitionProfileComics([privateCopy, sharedCopy, otherCopy], 'me'), {
