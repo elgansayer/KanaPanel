@@ -160,6 +160,8 @@ try {
   await approve.check();
   await paid.dialog.getByRole('button', { name: 'Add comic', exact: true }).click();
   await paid.dialog.getByRole('button', { name: 'Retry', exact: true }).waitFor();
+  assert.equal(await paid.dialog.getByRole('button', { name: 'Skip', exact: true }).count(), 0,
+    'a failed item cannot discard an outstanding paid receipt');
   assert.equal(paidResult.quota.totalRemaining, 0, 'the original paid operation finished and used one credit');
   assert.equal(geminiCalls, 1, 'the paid operation read one page');
   lost = false;

@@ -391,7 +391,7 @@ export function AddComicModal({
             {t('Read with AI')}
           </label>
           {active.ai && <>
-            <p>{t('Finds the words and translates them into this language: {language}. The pages go to KanaPanel and Google Gemini.', { language: menuLanguageName(readerLanguage) })}</p>
+            {!activeCanRecover && <p>{t('Finds the words and translates them into this language: {language}. The pages go to KanaPanel and Google Gemini.', { language: menuLanguageName(readerLanguage) })}</p>}
             {isSignedIn && (!noneLeft || activeCanRecover) && <label className="flex gap-2 min-h-[44px] items-center">
               <input type="checkbox" className="h-5 w-5 shrink-0" checked={aiConsent === active.id}
                 onChange={(event) => setAiConsent(event.target.checked ? active.id : null)} />

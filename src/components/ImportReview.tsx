@@ -124,6 +124,7 @@ export function ImportQueueList({ queue, duplicateWarnings, onSave, canSave, con
   const failed = queue.items.filter((item) => item.state === 'failed').length;
   const skipped = queue.items.filter((item) => item.state === 'skipped').length;
   const total = queue.items.length;
+  const selectable = pending.length > 0 || queue.items.some((item) => item.state === 'ready');
   const aiItems = ready.filter((item) => item.ai);
   const newConversions = aiItems.filter((item) => !item.attempted?.includes('ai')).length;
   const aiSelection = aiItems.map((item) => `${item.id}:${Boolean(item.attempted?.includes('ai'))}`).join(',');
@@ -151,7 +152,7 @@ export function ImportQueueList({ queue, duplicateWarnings, onSave, canSave, con
     <h3 className="text-lg font-bold">{t('Import queue')}</h3>
     <p role="status">{t('{finished} of {total} comics processed', { finished, total })}</p>
     <progress className="w-full" max={total} value={finished} aria-label={t('Overall import progress')} />
-    {total > 1 && <div className="flex flex-wrap gap-2">
+    {total > 1 && selectable && <div className="flex flex-wrap gap-2">
       <button type="button" className="button" disabled={queue.saving} onClick={() => queue.selectAll(true)}>{t('Select all')}</button>
       <button type="button" className="button" disabled={queue.saving} onClick={() => queue.selectAll(false)}>{t('Deselect all')}</button>
     </div>}
@@ -176,7 +177,7 @@ export function ImportQueueList({ queue, duplicateWarnings, onSave, canSave, con
         </div>
         {item.state === 'failed' && item.kind !== 'unsupported' && (!item.sourceMissing || Boolean(item.attempted?.length)) && <button type="button" className="button" disabled={queue.saving}
           onClick={() => queue.retry(item.id)}>{t('Retry')}</button>}
-        {item.state === 'failed' && <button type="button" className="button"
+        {item.state === 'failed' && !item.attempted?.includes('ai') && <button type="button" className="button"
           onClick={() => queue.skip(item.id)}>{t('Skip')}</button>}
         {item.undo && <button type="button" className="button" disabled={queue.saving || undoId !== undefined}
           onClick={() => void undo(item)}>{t('Undo replacement')}</button>}
@@ -339,7 +340,7 @@ export function ImportPreview({ item, onChange, onSkip, duplicates, disabled, on
           </select></label>
         : <bdi>{candidate.entry.metadata.title}</bdi>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="button" disabled={disabled} onClick={onSkip}>{t('Skip')}</button>
+        {!item.attempted?.includes('ai') && <button type="button" className="button" disabled={disabled} onClick={onSkip}>{t('Skip')}</button>}
         <button type="button" className="button" disabled={disabled} aria-pressed={item.duplicate?.kind === 'keep'} onClick={() => method({ kind: 'keep' })}>{t('Keep both')}</button>
         <button type="button" className="button" disabled={disabled} aria-pressed={item.duplicate?.kind === 'edition'} onClick={() => method({ kind: 'edition' })}>{t('Add as another edition')}</button>
         {!anotherQueuedComic && <button type="button" className="button" disabled={disabled} aria-pressed={item.duplicate?.kind === 'metadata'} onClick={() => method({ kind: 'metadata', slug: duplicateTarget?.entry.id ?? candidate.entry.id })}>{t('Update metadata only')}</button>}

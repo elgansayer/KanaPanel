@@ -343,7 +343,8 @@ export function useImportQueue(library: readonly LibraryIdentificationEntry[] = 
     flush: () => durableWrites.current,
     selectAll: (selected: boolean) => update((prev) => prev.map((item) =>
       item.state === 'ready' || item.state === 'queued' || item.state === 'identifying' ? { ...item, selected } : item)),
-    skip: (id: number) => patch(id, { selected: false, state: 'skipped', files: [] }),
+    skip: (id: number) => patch(id, (item) => item.attempted?.includes('ai')
+      ? {} : { selected: false, state: 'skipped', files: [] }),
     retry: (id: number) => {
       patch(id, (item) => item.sourceMissing && !item.attempted?.length ? {} :
         { state: item.details ? 'ready' : 'queued', error: undefined, selected: true });

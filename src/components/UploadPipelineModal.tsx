@@ -410,7 +410,7 @@ export function UploadPipelineModal({
     <div className="shrink-0 border-t p-3" style={{ borderColor: 'var(--reader-border)' }}>
       <button type="button" disabled={!maySubmit} data-testid="upload-submit-btn"
         className="button button-main w-full min-h-[52px]" onClick={() => save([active.id], aiConsent === active.id ? [active.id] : [])}>
-        <BookOpen aria-hidden="true" />{active.restored && active.attempted?.includes(active.ai ? 'ai' : 'processed') ? t('Recover this upload')
+        <BookOpen aria-hidden="true" />{activeRecoveringAi || active.restored && active.attempted?.includes('processed') ? t('Recover this upload')
           : active.ai ? t('Convert and add comic') : t('Add comic (free)')}
       </button>
     </div>
@@ -474,7 +474,7 @@ export function UploadPipelineModal({
             {t('Read with AI')}
           </label>
           {active.ai && <>
-            <p>{t('Finds the words and translates them into this language: {language}. The pages go to KanaPanel and Google Gemini.', { language: menuLanguageName(readerLanguage) })}</p>
+            {!activeRecoveringAi && <p>{t('Finds the words and translates them into this language: {language}. The pages go to KanaPanel and Google Gemini.', { language: menuLanguageName(readerLanguage) })}</p>}
             <label className="flex gap-2 min-h-[44px] items-center">
               <input type="checkbox" className="h-5 w-5 shrink-0" checked={aiConsent === active.id}
                 onChange={(event) => setAiConsent(event.target.checked ? active.id : null)} />
