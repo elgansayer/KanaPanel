@@ -1,7 +1,7 @@
 import { getFirebaseAuthHeaders } from '../firebase';
 import type { ChapterData, DialogueEntry } from '../types/reader';
-import { coalesceInFlight, getLruMapEntry, savedDictionaryWordKey, setLruMapEntry, wordCacheKey, type CachedWordTranslation } from './cacheKeys';
-import { getCachedWordTranslation, setCachedWordTranslation } from './clientCache';
+import { coalesceInFlight, getLruMapEntry, setLruMapEntry, wordCacheKey, type CachedWordTranslation } from './cacheKeys';
+import { getSavedDictionaryTranslation, setCachedWordTranslation } from './clientCache';
 import { lineLanguage, needsTranslation, withTranslation } from './comicLine';
 import { cleanDictionaryAttribution } from './dictionary';
 import { lookupDownloadedDictionary } from './dictionaryClient';
@@ -79,8 +79,8 @@ export function translateText(req: TranslationRequest): Promise<CachedWordTransl
     if (req.kind === 'word' && !req.contextual) {
       const definition = await lookupDownloadedDictionary(req.text, req.written ?? '', req.source, req.target);
       if (definition) return definition;
-      const saved = getCachedWordTranslation(savedDictionaryWordKey(req.written || req.text, req.source, req.target));
-      if (saved?.dictionary) return saved;
+      const saved = getSavedDictionaryTranslation(req.written || req.text, req.source, req.target);
+      if (saved) return saved;
     }
     const made = maker === 'kanapanel' ? await wordFromServer(req) : await translateWith(maker, req);
     if (req.kind === 'word' && !made.dictionary && !req.contextual) {

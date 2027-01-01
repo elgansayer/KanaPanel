@@ -3,7 +3,7 @@ import test from 'node:test';
 import { auth } from '../firebase.ts';
 import type { ChapterData, DialogueEntry } from '../types/reader';
 import { harvestIslandWordGlosses, serializeBoundedWordCache, wordCacheKey } from './cacheKeys';
-import { bulkSeedWordTranslations, getCachedWordTranslation } from './clientCache';
+import { bulkSeedWordTranslations, getCachedInspectionTranslation, getCachedWordTranslation, setCachedWordTranslation } from './clientCache';
 import { SignInNeeded, translateNextLines, translateText, untranslatedLanguages } from './translateClient';
 
 const line = (text: string, over: Partial<DialogueEntry> = {}): DialogueEntry => ({ speaker_id: 'A', original_jp: text, spaced_kana: text, romaji: '', translation_en: '', lang: 'bn', ...over });
@@ -63,6 +63,10 @@ test('a saved dictionary gloss keeps its credit and matches only the printed wor
   assert.deepEqual(serializeBoundedWordCache([[key, entry]], 1)[key].dictionary, dictionary);
 
   const request = { kind: 'word', text: 'こま', written: '独楽', source: 'ja', target: 'en' } as const;
+  const general = { translation: 'playing piece', kanji: '駒' };
+  setCachedWordTranslation(wordCacheKey('こま', 'ja', 'en'), general);
+  assert.deepEqual(getCachedInspectionTranslation('こま', '独楽', 'ja', 'en'), entry);
+  assert.deepEqual(getCachedInspectionTranslation('こま', '駒', 'ja', 'en'), general);
   const offline = await translateText(request);
   assert.deepEqual(offline, { translation: 'spinning top', kanji: '独楽', dictionary });
   await assert.rejects(translateText({ ...request, written: '駒' }), SignInNeeded);

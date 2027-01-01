@@ -2,8 +2,10 @@ import type { ChapterData, LibraryCatalog, ScrapeJobStatus, SeriesManifest } fro
 import {
   buildChapterCacheKey,
   getLruMapEntry,
+  savedDictionaryWordKey,
   serializeBoundedWordCache,
   setLruMapEntry,
+  wordCacheKey,
   type CachedWordTranslation,
 } from './cacheKeys';
 import { cleanDictionaryAttribution } from './dictionary';
@@ -107,11 +109,21 @@ function scheduleWordDictFlush(): void {
   }, 250);
 }
 
-/** `key` is a `wordCacheKey`. */
 export function getCachedWordTranslation(key: string): CachedWordTranslation | null {
   hydrateWordDictSync();
   if (!key) return null;
   return getLruMapEntry(wordDictMemory, key) ?? null;
+}
+
+export function getSavedDictionaryTranslation(written: string, source: string, target: string): CachedWordTranslation | null {
+  const found = getCachedWordTranslation(savedDictionaryWordKey(written, source, target));
+  return found?.dictionary ? found : null;
+}
+
+/** The printed spelling takes priority over translations keyed by the reading alone. */
+export function getCachedInspectionTranslation(text: string, written: string, source: string, target: string): CachedWordTranslation | null {
+  return getSavedDictionaryTranslation(written || text, source, target) ??
+    getCachedWordTranslation(wordCacheKey(text, source, target));
 }
 
 export function hasCachedWordTranslation(key: string): boolean {
