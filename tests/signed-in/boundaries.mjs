@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { chromium } from 'playwright-core';
+import gallery from '../../src/gallery.json' with { type: 'json' };
 
 const PORT = 3067;
 const site = `http://127.0.0.1:${PORT}`;
@@ -44,20 +45,13 @@ async function openChapter(storageState) {
   if (await improve.isVisible()) await improve.click();
   await tab.goto(`${site}/app/comics`);
   await tab.getByTestId('comic-filter-toggle').click();
-  await tab.getByTestId('comic-language-picker').selectOption('*');
-  await tab.getByTestId('comic-language-picker').selectOption('ja');
-  const card = tab.getByTestId(`gallery-card-${slug}`).getByRole('button').first();
-  const resume = tab.getByTestId('continue-reading')
-    .filter({ has: tab.getByTestId(`comic-more-${slug}`) })
-    .getByTestId('continue-reading-btn');
-  // Restored reading progress can put this comic in Continue reading.
-  await resume.or(card).first().waitFor();
-  if (await resume.isVisible()) {
-    await resume.click();
-  } else {
-    await card.click();
-    await tab.getByTestId('gallery-guide-read').click();
-  }
+  const languages = tab.getByTestId('comic-language-picker');
+  if (await languages.locator('option[value="*"]').count()) await languages.selectOption('*');
+  await languages.selectOption('ja');
+  await tab.getByRole('searchbox', { name: 'Search comics by title, author or publisher' })
+    .fill(gallery.find((comic) => comic.slug === slug).english);
+  await tab.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
+  await tab.getByTestId('gallery-guide-read').click();
   await line(tab).waitFor();
   return tab;
 }

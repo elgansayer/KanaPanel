@@ -1,7 +1,7 @@
 import test from 'node:test';
 import type { SeriesEntry } from '../types/reader.ts';
 import assert from 'node:assert/strict';
-import { uploadHints, comicTags, cleanTags, languageTag, tagLabel, uploadLanguageTags, autoUploadTags, customTag, inferTags, mergeAutoTags } from './comicTags.ts';
+import { uploadHints, comicTags, cleanTags, languageTag, tagLabel, uploadLanguageTags, autoUploadTags, customTag, inferTags, mergeAutoTags, mergeInferredTagFields } from './comicTags.ts';
 import { backgroundUploadTagging, type UploadTagRequest } from './uploadTagging.ts';
 
 test('derive topics from titles or repeated lines, and prefer explicit fixes', () => {
@@ -21,7 +21,7 @@ test('language votes use OCR codes and abstain on ties or empty pages', () => {
 
 test('language tags accept canonical languages, display their names, and ignore unknown languages', () => {
   assert.equal(languageTag('zh_TW'), 'language:zh-Hant');
-  assert.deepEqual(cleanTags(['language:zh-Hant', 'language:und', 'language:bad value', 'cats']), ['language:zh-Hant', 'cats']);
+  assert.deepEqual(cleanTags(['language:zh-Hant', 'language:und', 'language:zz', 'language:bad value', 'cats']), ['language:zh-Hant', 'cats']);
   assert.match(tagLabel('language:th'), /Thai/);
   assert.deepEqual(uploadLanguageTags('fr'), ['language:fr']);
   assert.deepEqual(uploadLanguageTags('und'), []);
@@ -39,6 +39,17 @@ test('custom tags normalize reader labels and reject empty or unsafe values', ()
 test('automatic tags respect dismissals without removing saved reader choices', () => {
   assert.deepEqual(mergeAutoTags(['cats'], ['school', 'food'], ['school']), ['cats', 'food']);
   assert.deepEqual(mergeAutoTags(['school'], ['school'], ['school']), ['school']);
+});
+
+test('retagging preserves the current private choice and filters newly dismissed suggestions', () => {
+  const latest = { tags: ['custom:mine'], removed_tags: ['cats', 'school'], tag_suggestions: ['travel'] };
+  assert.deepEqual(mergeInferredTagFields(latest, {
+    applied: ['cats', 'food'], suggestions: ['school', 'travel', 'food', 'manga'],
+  }), {
+    tags: ['custom:mine', 'food'],
+    removed_tags: ['cats', 'school'],
+    tag_suggestions: ['travel', 'manga'],
+  });
 });
 
 test('inference applies repeated or direct signals and keeps weaker signals as suggestions', () => {
@@ -83,6 +94,47 @@ test('high AI confidence is applied while weaker model guesses remain suggestion
   assert.ok(inferred.applied.includes('romance'));
   assert.ok(!inferred.suggestions.includes('romance'));
   assert.ok(inferred.suggestions.includes('horror'));
+});
+
+test('translation text does not make a comic multilingual, and contradictory progression stays unclassified', () => {
+  const chapter = {
+    chapter_id: '1',
+    tag_suggestions: ['reading-down', 'reading-rtl', 'custom:private', 'language:fr'],
+    tag_confidence: { 'reading-down': 0.9, 'reading-rtl': 0.9, colour: Infinity, romance: 1.2 },
+    panels: [{ dialogues: [
+      { lang: 'ar', original_jp: 'مرحبا', translations: { th: 'สวัสดี' }, romaji: 'marhaba' },
+      { lang: 'th', original_jp: '' },
+    ] }],
+  };
+  assert.deepEqual(inferTags({ english_title: 'Comic' }, [chapter]), {
+    applied: ['translations', 'romanisation', 'language:ar'],
+    suggestions: ['reading-down', 'reading-rtl'],
+  });
+});
+
+
+test('explicit local page progression outranks inferred layout and mixed directions remain suggestions', () => {
+  const series = { english_title: 'Read across the page' };
+  const chapter = {
+    chapter_id: 'a', panel_order: 'ltr' as const, panels: [],
+    tag_confidence: { 'reading-down': 0.9 },
+  };
+  assert.deepEqual(inferTags(series, [chapter]), { applied: ['reading-ltr'], suggestions: ['reading-down'] });
+  const mixed = inferTags(series, [chapter, { ...chapter, chapter_id: 'b', panel_order: 'rtl' }]);
+  assert.deepEqual(mixed.applied, []);
+  assert.deepEqual(new Set(mixed.suggestions), new Set(['reading-down', 'reading-ltr', 'reading-rtl']));
+});
+
+test('actual Japanese readings supply furigana while lookalikes and missing readings do not', () => {
+  const comic = { english_title: 'A word' };
+  const line = { original_jp: '漢字です。', tokens: [{ surface: '漢字', kana: 'かんじ' }] };
+  const tags = (dialogues: Array<typeof line & { lang?: string }>) => inferTags(comic, [{
+    chapter_id: 'a', panels: [{ dialogues }],
+  }]).applied;
+  assert.ok(tags([line]).includes('furigana'));
+  assert.ok(!tags([{ ...line, lang: 'zh-Hans' }]).includes('furigana'));
+  assert.ok(!tags([{ ...line, original_jp: 'かんじです。' }]).includes('furigana'));
+  assert.ok(!tags([{ ...line, tokens: [{ surface: '漢字', kana: 'kanji' }] }]).includes('furigana'));
 });
 
 test('short Thai conversation lines can receive cautious learning suggestions', () => {
@@ -138,15 +190,22 @@ test('background upload tagging runs in a worker and sends only comic text metad
     spaced_kana: '', lang: 'th', tokens: [{ surface: 'secret', kana: 'secret' }],
   }));
   const chapters = [{
-    chapter_id: '1', chapter_number: 1, title: 'One', panels: [{
-      panel_id: 'p', image_url: 'large-page-image', dialogues: dialogueLines,
-    }],
+    chapter_id: '1', chapter_number: 1, title: 'One', panel_order: 'rtl' as const,
+    panels: [{ panel_id: 'p', image_url: 'large-page-image', dialogues: [
+      ...dialogueLines.slice(0, 1),
+      { speaker_id: '', original_jp: '図書館'.padEnd(100), spaced_kana: '', lang: 'ja',
+        tokens: [{ surface: '図書館', kana: 'としょかん' }] },
+      ...dialogueLines.slice(2),
+    ] }],
   }];
   const pending = backgroundUploadTagging(series, chapters);
   assert.ok(request);
   const result = await pending;
   assert.deepEqual(result.inferred.applied, ['language:th']);
+  assert.equal(request?.chapters[0].panel_order, 'rtl');
   assert.equal(request?.chapters[0].panels[0].image_url, '');
+  assert.equal(request?.chapters[0].panels[0].dialogues[1].hasFurigana, true);
+  assert.equal(JSON.stringify(request).includes('としょかん'), false);
   assert.equal(request?.chapters[0].panels[0].dialogues[0].original_jp?.startsWith('อาหาร'), true);
   assert.equal(request?.chapters[0].panels[0].dialogues.length, 6_000);
   assert.equal(request?.chapters[0].panels.reduce((total, panel) => total + panel.dialogues.reduce((sum, line) => sum + (line.original_jp?.length ?? 0), 0), 0), 500_000);

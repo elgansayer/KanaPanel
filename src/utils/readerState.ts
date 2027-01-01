@@ -371,6 +371,18 @@ export function canApplyProgressWrite(
   return expectedRevision === progressRevision(current);
 }
 
+/** An account response must agree with any position acknowledged while its request was in flight. */
+export function canObserveProgressRead(
+  atRequest: SeriesProgressRecord | null | undefined,
+  acknowledged: SeriesProgressRecord | null | undefined,
+  received: SeriesProgressRecord | null,
+): boolean {
+  // Undefined means the device has never observed the document. Null records a confirmed absence.
+  const before = atRequest === undefined ? undefined : progressRevision(atRequest);
+  const revision = acknowledged === undefined ? undefined : progressRevision(acknowledged);
+  return revision === before || revision === progressRevision(received);
+}
+
 /** The panel part of a saved place; empty when it is missing or damaged. */
 export function sanitizePanelPlace(obj: Record<string, unknown>): { panelId?: string; panelNumber?: number } {
   if (typeof obj.panelId !== 'string' || !obj.panelId || obj.panelId.length > 128) return {};
@@ -383,6 +395,33 @@ export function islandLanguages(lang: unknown, translationLang: unknown): Pick<L
   const of = cleanLanguage(lang) ?? JAPANESE;
   const to = cleanLanguage(translationLang) ?? ENGLISH;
   return { ...(of !== JAPANESE && { lang: of }), ...(to !== ENGLISH && { translationLang: to }) };
+}
+
+export interface IslandSourceInput {
+  sourceSeriesSlug?: unknown;
+  sourceChapterId?: unknown;
+  sourcePanelId?: unknown;
+  sourcePageNumber?: unknown;
+  sourceBubbleIndex?: unknown;
+}
+
+export type IslandSourceFields = Pick<
+  LanguageIslandItem,
+  'sourceSeriesSlug' | 'sourceChapterId' | 'sourcePanelId' | 'sourcePageNumber' | 'sourceBubbleIndex'
+>;
+
+/** The place a saved line came from, keeping only values that fit the account rules. */
+export function islandSourceFields(raw: IslandSourceInput): IslandSourceFields {
+  const out: IslandSourceFields = {};
+  for (const key of ['sourceSeriesSlug', 'sourceChapterId', 'sourcePanelId'] as const) {
+    const value = raw[key];
+    if (typeof value === 'string' && value) out[key] = value.slice(0, 128);
+  }
+  const page = raw.sourcePageNumber;
+  if (typeof page === 'number' && Number.isInteger(page) && page >= 0 && page <= 100000) out.sourcePageNumber = page;
+  const bubble = raw.sourceBubbleIndex;
+  if (typeof bubble === 'number' && Number.isInteger(bubble) && bubble >= 0 && bubble <= 999) out.sourceBubbleIndex = bubble;
+  return out;
 }
 
 export function sanitizeIslandItems(raw: unknown): LanguageIslandItem[] {
@@ -409,6 +448,7 @@ export function sanitizeIslandItems(raw: unknown): LanguageIslandItem[] {
         ...(dictionary && { dictionary }),
         seriesTitle: typeof obj.seriesTitle === 'string' ? obj.seriesTitle.slice(0, 200) : '',
         chapterTitle: typeof obj.chapterTitle === 'string' ? obj.chapterTitle.slice(0, 200) : '',
+        ...islandSourceFields(obj),
         savedAt: typeof obj.savedAt === 'number' ? obj.savedAt : Date.now(),
       });
     }
