@@ -98,7 +98,7 @@ service cloud.firestore {
         && (!('letters' in s) || s.letters in ['own', 'latin', 'zhuyin'])
         && (!('panelOrder' in s) || s.panelOrder in ['rtl', 'ltr'])
         && (!('pageLayout' in s) || s.pageLayout in ['single', 'spread'])
-        && (!('pageFit' in s) || s.pageFit in ['width', 'page'])
+        && (!('pageFit' in s) || s.pageFit in ['page', 'width'])
         && (!('ttsRate' in s) || (s.ttsRate is number && s.ttsRate >= 0.6 && s.ttsRate <= 1.5));
     }
 
