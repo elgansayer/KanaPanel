@@ -1,10 +1,10 @@
 import React from 'react';
 import type { DialogueEntry, ReaderSettings, VoiceId } from '../types/reader';
-import { AccessibilityControls, type OptionsPage } from './AccessibilityControls';
+import { AccessibilityControls, type AppOptionsProps, type OptionsPage } from './AccessibilityControls';
 import { Sheet } from './Sheet';
 import { t } from '../i18n/messages';
 
-interface DisplayDrawerProps {
+interface DisplayDrawerProps extends AppOptionsProps {
   isOpen: boolean;
   startPage?: OptionsPage;
   settings: ReaderSettings;

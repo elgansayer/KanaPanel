@@ -1504,5 +1504,12 @@
  "Momo’s Day": "День Момо",
  "Camping on the Mountain": "Кемпінг у горах",
  "Momo at the Café": "Момо в кав'ярні",
- "Reduce motion": "Зменшити рух"
+ "Reduce motion": "Зменшити рух",
+ "Display size": "Розмір елементів інтерфейсу",
+ "What language do you want to learn?": "Яку мову ви хочете вивчити?",
+ "Accent colour": "Колір акценту",
+ "Menu text size": "Розмір тексту в меню",
+ "Set up KanaPanel": "Налаштувати KanaPanel",
+ "Standard": "Стандартний",
+ "Large": "Великий"
 }

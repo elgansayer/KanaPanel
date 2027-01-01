@@ -26,6 +26,7 @@ interface StoreLibraryViewProps {
   linkComics: boolean;
   seriesList: SeriesEntry[];
   readerLanguage: string;
+  studyLanguage: string;
   profileId: string;
   activeSeriesSlug: string;
   progressBySeries: Record<string, SeriesProgressRecord>;
@@ -44,6 +45,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   linkComics,
   seriesList,
   readerLanguage,
+  studyLanguage,
   profileId,
   activeSeriesSlug,
   progressBySeries,
@@ -64,7 +66,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   const [guideSlug, setGuideSlug] = useState<string | null>(null);
   const detailed = seriesList.find((s) => s.series_slug === detailsSlug);
   const guided = seriesList.find((s) => s.series_slug === guideSlug && s.is_gallery);
-  const filter = useComicFilter(seriesList, readerLanguage, activeSeriesSlug, profileId);
+  const filter = useComicFilter(seriesList, readerLanguage, activeSeriesSlug, profileId, studyLanguage);
   const pageKey = JSON.stringify([filter.words, filter.languages, filter.tags, filter.collection]);
   const editions = useLibraryEditions(seriesList);
   const mine = filter.found.filter((s) => !s.is_gallery && !editions.archived.has(s.series_slug));
@@ -131,7 +133,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
               aria-haspopup={series.is_gallery ? 'dialog' : undefined}
               aria-current={current || undefined}
               onClick={() => openComic(series)}
-              className="menu-row flex min-h-[48px] min-w-0 items-center gap-[12px] self-stretch rounded-lg p-[4px] text-start"
+              className="menu-row flex min-h-[var(--ui-control-min-size)] min-w-0 items-center gap-[12px] self-stretch rounded-lg p-[4px] text-start"
             >
               {cover && (
                 <ComicImage
@@ -139,7 +141,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
                   alt=""
                   loading="lazy"
                   referrerPolicy="no-referrer"
-                  className="h-[88px] w-[64px] shrink-0 rounded-md object-contain"
+                  className="h-[var(--ui-cover-height)] w-[var(--ui-cover-width)] shrink-0 rounded-md object-contain"
                 />
               )}
               <span className="min-w-0 py-1 wrap-anywhere">
@@ -174,7 +176,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
               aria-label={t('More about {englishTitle}', { englishTitle: comicName(series.english_title) })}
               data-testid={`comic-more-${series.series_slug}`}
               aria-haspopup="dialog"
-              className="menu-row grid size-[48px] min-h-[48px]! min-w-[48px]! place-items-center rounded-lg"
+              className="menu-row grid size-[var(--ui-control-min-size)] min-h-[var(--ui-control-min-size)]! min-w-[var(--ui-control-min-size)]! place-items-center rounded-lg"
               onClick={() => setDetailsSlug(series.series_slug)}
             >
               <MoreHorizontal className="size-[24px]" aria-hidden="true" />
