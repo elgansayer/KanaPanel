@@ -129,6 +129,15 @@ try {
     if (route.request().resourceType() === 'fetch') await allowImage.promise;
     await route.continue();
   });
+  const refreshChapterCache = () => downloadTab.evaluate(async () => {
+    const { auth, getFirebaseAuthHeaders } = await import('/src/firebase.ts');
+    const { setCachedChapter } = await import('/src/utils/clientCache.ts');
+    const response = await fetch('/data/processed/test-comic/chapter_0001/data.json', {
+      headers: await getFirebaseAuthHeaders(),
+    });
+    if (!response.ok) throw new Error(`Chapter refresh failed: ${response.status}`);
+    setCachedChapter('test-comic', await response.json(), auth.currentUser.uid);
+  });
   try {
     await downloadTab.goto(`${site}/app`);
     await downloadTab.evaluate(async () => {
@@ -148,8 +157,10 @@ try {
     await imageRequest;
     allowTranslation.resolve();
     await downloadTab.getByText('Downloaded 1話の1番。', { exact: true }).waitFor();
+    await refreshChapterCache();
     allowImage.resolve();
     await downloadTab.getByRole('status').filter({ hasText: 'Chapter available offline.' }).waitFor();
+    await refreshChapterCache();
     const savedTranslation = await downloadTab.evaluate(async () => {
       const { auth } = await import('/src/firebase.ts');
       const { getOfflineChapter } = await import('/src/utils/offlineStudy.ts');
@@ -157,7 +168,7 @@ try {
       return chapter?.panels[0].dialogues[0].translation_en;
     });
     assert.equal(savedTranslation, 'Downloaded 1話の1番。');
-    console.log('ok - a translation completed during download is saved in the offline chapter');
+    console.log('ok - an offline chapter keeps the translation completed during download across online cache refreshes');
   } finally {
     allowTranslation.resolve();
     allowImage.resolve();
