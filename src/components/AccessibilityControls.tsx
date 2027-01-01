@@ -39,6 +39,7 @@ import {
 } from '../utils/readerState';
 import { ENGLISH, inLatinLetters, JAPANESE, lettersJoin, MENU_LANGUAGES, readerLanguages } from '../utils/languages';
 import { letterChoices, lettersShown, withLetters } from '../utils/letters';
+import { isWordColour, WORD_COLOURS, WORD_TYPES, WORD_TYPE_IDS, wordTypeColour } from '../utils/wordTypes';
 import { languageLabel, menuLanguageName } from '../i18n/languageNames';
 import { STORE_BUILD } from '../native/storeBuild';
 import { ConfirmButton } from './ConfirmButton';
@@ -303,10 +304,12 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
           />
 
           {([
+            ['fontWeight', t('Font weight'), [[400, t('Regular')], [700, t('Bold')]]],
             ['kanaReading', t('Kana reading'), [['above', t('Above kanji')], ['below', t('Below the line')], ['off', t('Off')]]],
             ['wordSpacing', t('Word spacing'), [['original', t('Original')], ['small', t('Small')], ['wide', t('Wide')]]],
             ['wordBoundaries', t('Word boundaries'), [
-              ['off', t('Off')], ['alternate', t('Alternating colours')], ['colour', t('Colour each word')], ['underline', t('Underline')],
+              ['off', t('Off')], ['alternate', t('Alternating colours')], ['colour', t('Colour each word')],
+              ['type', t('Colour by word type')], ['underline', t('Underline')],
             ]],
           ] as const).map(([key, label, choices]) => {
             if (key === 'kanaReading' && !japanese && !chapterLanguages?.includes(JAPANESE)) return null;
@@ -320,10 +323,13 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                       type="button"
                       aria-pressed={settings[key] === value}
                       className="button flex-1 min-h-[48px] px-3 py-2 rounded-xl border"
-                      style={settings[key] === value ? {
-                        backgroundColor: 'var(--reader-accent)',
-                        color: 'var(--reader-accent-fg)',
-                      } : { borderColor: 'var(--reader-border)' }}
+                      style={{
+                        ...(settings[key] === value ? {
+                          backgroundColor: 'var(--reader-accent)',
+                          color: 'var(--reader-accent-fg)',
+                        } : { borderColor: 'var(--reader-border)' }),
+                        fontWeight: key === 'fontWeight' && typeof value === 'number' ? value : undefined,
+                      }}
                       onClick={() => update(key, value)}
                     >
                       {name}
@@ -333,6 +339,39 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               </fieldset>
             );
           })}
+
+          {settings.wordBoundaries === 'type' && (
+            <details className="min-w-0">
+              <summary className="min-h-12 py-3 cursor-pointer text-sm font-bold">{t('Word type colours')}</summary>
+              <p className="mb-3 text-sm" style={{ color: 'var(--reader-text-muted)' }}>{t('Only words with a known type are coloured.')}</p>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20ch),1fr))] gap-3">
+                {WORD_TYPE_IDS.map((type) => (
+                  <label key={type} className="flex min-w-0 flex-col gap-1 text-sm">
+                    <span className="font-bold" style={{ color: wordTypeColour(type, settings.wordTypeColours) }}>
+                      {t(WORD_TYPES[type].label)}
+                    </span>
+                    <select
+                      className="button min-h-12 w-full rounded-xl border px-3 py-2"
+                      style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface-elevated)' }}
+                      value={settings.wordTypeColours[type] ?? ''}
+                      onChange={(event) => {
+                        const colour = event.currentTarget.value;
+                        const choices = { ...settings.wordTypeColours };
+                        if (isWordColour(colour)) choices[type] = colour;
+                        else delete choices[type];
+                        update('wordTypeColours', choices);
+                      }}
+                    >
+                      <option value="">{t('Default')}</option>
+                      {Object.entries(WORD_COLOURS).map(([colour, label]) => (
+                        <option key={colour} value={colour}>{t(label)}</option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+            </details>
+          )}
 
           <button
             type="button"

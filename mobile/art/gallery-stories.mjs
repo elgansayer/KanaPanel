@@ -1,7 +1,8 @@
 // The words of KanaPanel's free comics. `gallery.mjs` draws them.
 //
 // `|` is where a line in the bubble ends; it is not part of the text. Languages without spaces between words have
-// their words in `words`. Japanese has them as [as printed, in kana, in Latin letters, in English].
+// their words in `words`. Japanese has them as [as printed, in kana, in Latin letters, in English, word type].
+// Other languages can supply `types` as [as printed, word type] pairs, including punctuation without a type.
 
 import { CAT_STORIES } from './cat-stories.mjs';
 
@@ -18,12 +19,12 @@ export const STORIES = [
     panels: [
       {
         speaker: 'Girl', alt: 'A girl with an umbrella looks up at the rain in a town street.',
-        ja: { text: 'あ、|雨だ。', words: [['あ', 'あ', 'a', 'oh'], ['、'], ['雨', 'あめ', 'ame', 'rain'], ['だ', 'だ', 'da', 'it is'], ['。']] },
-        en: { text: 'Oh, it’s |raining.' },
-        th: { text: 'อ๊ะ |ฝนตก', words: 'อ๊ะ ฝน ตก', reading: 'a, fon tok' },
+        ja: { text: 'あ、|雨だ。', words: [['あ', 'あ', 'a', 'oh', 'interjection'], ['、'], ['雨', 'あめ', 'ame', 'rain', 'noun'], ['だ', 'だ', 'da', 'it is', 'verb'], ['。']] },
+        en: { text: 'Oh, it’s |raining.', types: [['Oh', 'interjection'], [','], ['it’s'], ['raining', 'verb'], ['.']] },
+        th: { text: 'อ๊ะ |ฝนตก', words: 'อ๊ะ ฝน ตก', reading: 'a, fon tok', types: [['อ๊ะ', 'interjection'], ['ฝน', 'noun'], ['ตก', 'verb']] },
         bn: { text: 'ওহ, |বৃষ্টি |হচ্ছে।', reading: 'oh, brishti hochchhe' },
         hi: { text: 'अरे, |बारिश हो |रही है।', reading: 'are, barish ho rahi hai' },
-        ar: { text: 'أوه، |إنها تمطر.', reading: 'uh, innaha tumtir' },
+        ar: { text: 'أوه، |إنها تمطر.', reading: 'uh, innaha tumtir', types: [['أوه', 'interjection'], ['،'], ['إنها'], ['تمطر', 'verb'], ['.']] },
         es: { text: '¡Oh! Está |lloviendo.' },
         ko: { text: '어, |비가 오네.', reading: 'eo, biga one' },
         'zh-Hans': { text: '啊，|下雨了。', words: '啊， 下雨 了。', reading: 'ā, xiàyǔ le' },
@@ -31,12 +32,12 @@ export const STORIES = [
       },
       {
         speaker: 'Cat', alt: 'A white cat with a black patch sits in a cardboard box in the rain.',
-        ja: { text: 'にゃあ……', words: [['にゃあ', 'にゃあ', 'nyaa', 'meow'], ['……']] },
-        en: { text: 'Meow…' },
-        th: { text: 'เหมียว…', words: 'เหมียว…', reading: 'miao' },
+        ja: { text: 'にゃあ……', words: [['にゃあ', 'にゃあ', 'nyaa', 'meow', 'interjection'], ['……']] },
+        en: { text: 'Meow…', types: [['Meow', 'interjection'], ['…']] },
+        th: { text: 'เหมียว…', words: 'เหมียว…', reading: 'miao', types: [['เหมียว', 'interjection'], ['…']] },
         bn: { text: 'মিঁউ…', reading: 'miu' },
         hi: { text: 'म्याऊँ…', reading: 'myaun' },
-        ar: { text: 'مياو…', reading: 'miyaw' },
+        ar: { text: 'مياو…', reading: 'miyaw', types: [['مياو', 'interjection'], ['…']] },
         es: { text: 'Miau…' },
         ko: { text: '야옹…', reading: 'yaong' },
         'zh-Hans': { text: '喵……', words: '喵……', reading: 'miāo' },
@@ -44,8 +45,8 @@ export const STORIES = [
       },
       {
         speaker: 'Girl', alt: 'The girl kneels and holds her umbrella over the cat.',
-        ja: { text: '寒い|でしょう？', words: [['寒い', 'さむい', 'samui', 'cold'], ['でしょう', 'でしょう', 'deshou', 'probably, right?'], ['？']] },
-        en: { text: 'You must |be cold.' },
+        ja: { text: '寒い|でしょう？', words: [['寒い', 'さむい', 'samui', 'cold', 'adjective'], ['でしょう', 'でしょう', 'deshou', 'probably, right?', 'verb'], ['？']] },
+        en: { text: 'You must |be cold.', types: [['You', 'pronoun'], ['must', 'verb'], ['be', 'verb'], ['cold', 'adjective'], ['.']] },
         th: { text: 'หนาว|ใช่ไหม', words: 'หนาว ใช่ไหม', reading: 'nao chaimai' },
         bn: { text: 'তোমার |নিশ্চয়ই |ঠান্ডা |লাগছে।', reading: 'tomar nishchoi thanda lagchhe' },
         hi: { text: 'तुम्हें |ठंड लग |रही होगी।', reading: 'tumhen thand lag rahi hogi' },
@@ -57,12 +58,12 @@ export const STORIES = [
       },
       {
         speaker: 'Girl', alt: 'The girl smiles and carries the cat home under her umbrella.',
-        ja: { text: 'いっしょに|帰ろう！', words: [['いっしょに', 'いっしょに', 'issho ni', 'together'], ['帰ろう', 'かえろう', 'kaerou', 'let’s go home'], ['！']] },
-        en: { text: 'Let’s go |home |together!' },
-        th: { text: 'กลับบ้าน|ด้วยกันนะ!', words: 'กลับ บ้าน ด้วยกัน นะ!', reading: 'klap ban duaikan na' },
+        ja: { text: 'いっしょに|帰ろう！', words: [['いっしょに', 'いっしょに', 'issho ni', 'together', 'adverb'], ['帰ろう', 'かえろう', 'kaerou', 'let’s go home', 'verb'], ['！']] },
+        en: { text: 'Let’s go |home |together!', types: [['Let’s'], ['go', 'verb'], ['home', 'adverb'], ['together', 'adverb'], ['!']] },
+        th: { text: 'กลับบ้าน|ด้วยกันนะ!', words: 'กลับ บ้าน ด้วยกัน นะ!', reading: 'klap ban duaikan na', types: [['กลับ', 'verb'], ['บ้าน', 'noun'], ['ด้วยกัน', 'adverb'], ['นะ', 'particle'], ['!']] },
         bn: { text: 'চলো, |একসঙ্গে |বাড়ি যাই!', reading: 'cholo, ekshonge bari jai' },
         hi: { text: 'चलो, |साथ में |घर चलें!', reading: 'chalo, saath mein ghar chalen' },
-        ar: { text: 'لنذهب إلى |البيت معًا!', reading: 'linadhhab ila al-bayt maan' },
+        ar: { text: 'لنذهب إلى |البيت معًا!', reading: 'linadhhab ila al-bayt maan', types: [['لنذهب', 'verb'], ['إلى', 'adposition'], ['البيت', 'noun'], ['معًا', 'adverb'], ['!']] },
         es: { text: '¡Vamos a |casa juntos!' },
         ko: { text: '같이 |집에 가자!', reading: 'gachi jibe gaja' },
         'zh-Hans': { text: '我们一起|回家吧！', words: '我们 一起 回家 吧！', reading: 'wǒmen yīqǐ huíjiā ba' },
@@ -70,9 +71,9 @@ export const STORIES = [
       },
       {
         speaker: 'Girl', alt: 'The cat sleeps on a cushion by the window while it rains outside.',
-        ja: { text: 'おやすみ、|ねこちゃん。', words: [['おやすみ', 'おやすみ', 'oyasumi', 'good night'], ['、'], ['ねこちゃん', 'ねこちゃん', 'neko-chan', 'little cat'], ['。']] },
-        en: { text: 'Good night, |little cat.' },
-        th: { text: 'ราตรีสวัสดิ์ |เจ้าแมวน้อย', words: 'ราตรีสวัสดิ์ เจ้า แมว น้อย', reading: 'ratrisawat chao maeo noi' },
+        ja: { text: 'おやすみ、|ねこちゃん。', words: [['おやすみ', 'おやすみ', 'oyasumi', 'good night', 'interjection'], ['、'], ['ねこちゃん', 'ねこちゃん', 'neko-chan', 'little cat', 'noun'], ['。']] },
+        en: { text: 'Good night, |little cat.', types: [['Good', 'adjective'], ['night', 'noun'], [','], ['little', 'adjective'], ['cat', 'noun'], ['.']] },
+        th: { text: 'ราตรีสวัสดิ์ |เจ้าแมวน้อย', words: 'ราตรีสวัสดิ์ เจ้า แมว น้อย', reading: 'ratrisawat chao maeo noi', types: [['ราตรีสวัสดิ์', 'interjection'], ['เจ้า'], ['แมว', 'noun'], ['น้อย', 'adjective']] },
         bn: { text: 'শুভরাত্রি, |ছোট্ট |বিড়াল।', reading: 'shubhoratri, chhotto biral' },
         hi: { text: 'शुभ रात्रि, |नन्ही |बिल्ली।', reading: 'shubh ratri, nanhi billi' },
         ar: { text: 'تصبح على |خير يا قطي |الصغير.', reading: 'tusbih ala khayr ya qitti as-saghir' },
