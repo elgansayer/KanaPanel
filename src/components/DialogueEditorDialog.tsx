@@ -6,6 +6,7 @@ import { useMenuLanguage } from '../i18n/menus';
 import { normalizeBox2d } from '../utils/panelSplitter';
 import { Sheet } from './Sheet';
 import { t } from '../i18n/messages';
+import { Select, TextField } from '../ui/components';
 
 export interface DialogueEditorTarget {
   mode: 'edit' | 'add';
@@ -70,7 +71,7 @@ export const DialogueEditorDialog: React.FC<DialogueEditorDialogProps> = ({ targ
   ) => (
     <label className="block text-sm font-bold">
       <span className="block mb-1">{label}</span>
-      <input
+      <TextField
         type="number"
         min={0}
         max={1000}
@@ -190,7 +191,7 @@ export const DialogueEditorDialog: React.FC<DialogueEditorDialogProps> = ({ targ
         {lang === JAPANESE && (
           <label className="block text-sm font-bold">
             <span className="block mb-1">{t('Reading in kana')}</span>
-            <input
+            <TextField
               value={reading}
               onChange={(e) => setReading(e.target.value)}
               data-testid="dialogue-editor-reading"
@@ -208,7 +209,7 @@ export const DialogueEditorDialog: React.FC<DialogueEditorDialogProps> = ({ targ
         {target.mode === 'add' && (
           <label className="block text-sm font-bold">
             <span className="block mb-1">{t('Language')}</span>
-            <select
+            <Select
               value={lang}
               onChange={(e) => setLang(e.target.value)}
               data-testid="dialogue-editor-language"
@@ -224,13 +225,13 @@ export const DialogueEditorDialog: React.FC<DialogueEditorDialogProps> = ({ targ
                   {option.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
 
         <label className="block text-sm font-bold">
           <span className="block mb-1">{t('Speaker')}</span>
-          <input
+          <TextField
             value={speaker}
             onChange={(e) => setSpeaker(e.target.value)}
             data-testid="dialogue-editor-speaker"
@@ -245,7 +246,7 @@ export const DialogueEditorDialog: React.FC<DialogueEditorDialogProps> = ({ targ
 
         <label className="block text-sm font-bold">
           <span className="block mb-1">{t('Position in reading order')}</span>
-          <input
+          <TextField
             type="number"
             min={1}
             max={maxPosition}

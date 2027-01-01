@@ -22,11 +22,14 @@ let server: ReturnType<typeof spawn>;
 
 // Pretend Gemini: finds one panel with one bubble, unless the page has the `unreadable` shade of grey, and
 // "translates" lines by putting the reader's language before them.
+let geminiCalls = 0;
 let pagesRead = 0;
 let textCorrections = 0;
 let unreadable = -1;
 let linesAsked: string[][] = [];
+let ocrTranslationFields: boolean[] = [];
 const gemini = http.createServer(async (req, res) => {
+  geminiCalls += 1;
   let body = '';
   for await (const chunk of req) body += chunk;
   res.setHeader('Content-Type', 'application/json');
@@ -55,6 +58,8 @@ const gemini = http.createServer(async (req, res) => {
     return;
   }
   pagesRead += 1;
+  const { response_format } = JSON.parse(body);
+  ocrTranslationFields.push(Object.hasOwn(response_format.schema.properties.dialogues.items.properties, 'translation'));
   answer({
     reading_direction: 'rtl',
     panels: [{ box_2d: [0, 0, 1000, 1000] }],
@@ -81,6 +86,7 @@ before(async () => {
       PORT: String(port),
       NODE_ENV: 'test',
       DISABLE_HMR: 'true',
+      KANAPANEL_BACKGROUND_OCR: '0',
       GEMINI_API_KEY: 'server-test-key-000000000000',
       GOOGLE_GEMINI_BASE_URL: `http://127.0.0.1:${(gemini.address() as AddressInfo).port}`,
       FIREBASE_AUTH_EMULATOR_HOST: 'unused',
@@ -376,6 +382,53 @@ test('Smart contextual correction sends text only and charges once without chang
   malformed.append('pageNumbers', '[]');
   assert.equal((await post('/api/upload/cloud-ocr/selected-pages', malformed, 'selected-text-correction-invalid')).status, 400);
   assert.equal(textCorrections - beforeCorrections, 1, 'invalid input never reached Gemini');
+});
+
+test('a disabled background conversion cannot call the provider or spend a credit', async () => {
+  const reader = 'background-disabled';
+  const headers = signedIn(reader);
+  const read = async (route: string) => {
+    const response = await fetch(site + route, { headers });
+    assert.equal(response.status, 200);
+    return (await response.json()) as Record<string, unknown>;
+  };
+  const before = await read('/api/upload/quota');
+  const background = await read('/api/upload/background');
+  assert.deepEqual([background.enabled, background.quote, background.jobs], [false, null, []]);
+  const requests = geminiCalls;
+  const page = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#376598' } }).png().toBuffer();
+  const form = new FormData();
+  for (const [name, value] of Object.entries({
+    seriesSlug: 'background-disabled', englishTitle: 'Cat', chapterNumber: '1', background: 'true',
+    backgroundQuote: '1', backgroundId: '00000000-0000-4000-8000-000000000040',
+  })) form.append(name, value);
+  form.append('files', new Blob([new Uint8Array(page)], { type: 'image/png' }), 'page.png');
+  const { status, body } = await post('/api/upload/cloud-ocr', form, reader);
+  assert.equal(status, 409);
+  assert.equal(body.code, 'BACKGROUND_UNAVAILABLE');
+  assert.equal(geminiCalls, requests);
+  assert.deepEqual((await read('/api/upload/quota')).quota, before.quota);
+});
+
+test('a deferred upload keeps transcriptions and only calls the translator on demand', async () => {
+  ocrTranslationFields = [];
+  linesAsked = [];
+  const page = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#376598' } }).png().toBuffer();
+  const form = new FormData();
+  for (const [name, value] of Object.entries({
+    seriesSlug: 'deferred-reader', englishTitle: 'Cat', chapterNumber: '1', language: 'th', deferTranslation: 'true',
+  })) form.append(name, value);
+  form.append('files', new Blob([new Uint8Array(page)], { type: 'image/png' }), 'page.png');
+  const { status, body } = await post('/api/upload/cloud-ocr', form, 'deferred');
+  assert.equal(status, 200, JSON.stringify(body));
+  const [line] = body.chapters[0].panels[0].dialogues;
+  assert.deepEqual([line.original_jp, line.translation_en, line.translations], ['猫', '', undefined]);
+  assert.deepEqual(ocrTranslationFields, [false]);
+  assert.deepEqual(linesAsked, []);
+  const translate = () => post('/api/translate/lines', { lines: [line.original_jp], source: 'ja', target: 'th' }, 'deferred');
+  assert.deepEqual((await translate()).body.translations, ['Thai: 猫']);
+  assert.deepEqual((await translate()).body.translations, ['Thai: 猫']);
+  assert.deepEqual(linesAsked, [['猫']]);
 });
 
 test('lines are translated together, each one only once, and never under another line', async () => {

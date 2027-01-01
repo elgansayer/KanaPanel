@@ -30,6 +30,7 @@ import {
 import { OwnKey } from './OwnKey';
 import { msg, t } from '../i18n/messages';
 import { rich } from '../i18n/rich';
+import { Button, Select, TextField } from '../ui/components';
 
 type Kind = 'voice' | 'translation';
 
@@ -160,7 +161,7 @@ const ServiceChoice: React.FC<{ kind: Kind; language: string }> = ({ kind, langu
       <label htmlFor={`${id}-service`} className="block text-sm font-bold">
         {t('Company')}
       </label>
-      <select
+      <Select
         id={`${id}-service`}
         data-testid={`${kind}-service`}
         value={service}
@@ -173,13 +174,13 @@ const ServiceChoice: React.FC<{ kind: Kind; language: string }> = ({ kind, langu
             {SERVICES[s].label}
           </option>
         ))}
-      </select>
+      </Select>
       {service === 'azure' && (
         <>
           <label htmlFor={`${id}-region`} className="block text-sm font-bold">
             {t('Azure region')}
           </label>
-          <input
+          <TextField
             id={`${id}-region`}
             autoComplete="off"
             autoCapitalize="none"
@@ -261,7 +262,7 @@ const PickFrom: React.FC<{
           <label htmlFor={`${id}-pick`} className="block text-sm font-bold">
             {name}
           </label>
-          <select
+          <Select
             id={`${id}-pick`}
             data-testid={`${kind}-pick`}
             value={pick?.id ?? ''}
@@ -275,7 +276,7 @@ const PickFrom: React.FC<{
                 {item.label}
               </option>
             ))}
-          </select>
+          </Select>
         </>
       )}
       {(button || found.length === 0) && (
@@ -323,7 +324,7 @@ const LocalServer: React.FC<{ kind: Kind }> = ({ kind }) => {
       <label htmlFor={`${id}-address`} className="block text-sm font-bold">
         {kind === 'voice' ? t('Voice server address') : t('AI server address')}
       </label>
-      <input
+      <TextField
         id={`${id}-address`}
         type="url"
         inputMode="url"
@@ -341,7 +342,7 @@ const LocalServer: React.FC<{ kind: Kind }> = ({ kind }) => {
           <label htmlFor={`${id}-key`} className="block text-sm font-bold">
             {t('Key, if the server needs one')}
           </label>
-          <input
+          <TextField
             id={`${id}-key`}
             type="password"
             autoComplete="off"
@@ -507,9 +508,9 @@ const BrowserTranslation: React.FC<LanguagePair> = ({ source, target }) => {
             : t('Download a translator once. After that, this works offline: {pair}', { pair }))}
       </p>
       {(status === 'downloadable' || status === 'downloading') && (
-        <button type="button" className="button button-main" disabled={Boolean(busy)} onClick={() => void install()}>
+        <Button type="button" variant="primary" disabled={Boolean(busy)} onPress={() => void install()}>
           {t('Download the offline translator')}
-        </button>
+        </Button>
       )}
       {error && <p role="alert">{t('The download stopped. Check your connection and free space, and try again.')}</p>}
     </div>

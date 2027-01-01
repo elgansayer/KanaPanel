@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { resolveMediaUrl } from '../native/devicePaths';
 import { t } from '../i18n/messages';
 import { getOfflineImages, type OfflineDownload } from '../utils/offlineStudy';
+import { Button, Status } from '../ui/components';
 
 export const OfflineImages = createContext<ReadonlyMap<string, string> | undefined>(undefined);
 
@@ -52,31 +53,31 @@ export function OfflineDownloadControls({
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         {progress ? (
-          <button type="button" className="button" onClick={onCancel}>{t('Cancel')}</button>
+          <Button type="button" onClick={onCancel}>{t('Cancel')}</Button>
         ) : (
           <>
-            <button
-              type="button" className="button" data-testid="offline-save-chapter"
+            <Button
+              type="button" data-testid="offline-save-chapter"
               disabled={!chapterSaved && !online}
-              onClick={() => chapterSaved ? onRemove(false) : onSave(false)}
+              onPress={() => chapterSaved ? onRemove(false) : onSave(false)}
             >
               {chapterSaved ? t('Remove offline chapter') : t('Save chapter for offline reading')}
-            </button>
+            </Button>
             {chapterCount > 1 && (
-              <button
-                type="button" className="button" data-testid="offline-save-comic"
+              <Button
+                type="button" data-testid="offline-save-comic"
                 disabled={!comicSaved && !online}
-                onClick={() => comicSaved ? onRemove(true) : onSave(true)}
+                onPress={() => comicSaved ? onRemove(true) : onSave(true)}
               >
                 {comicSaved ? t('Remove offline comic') : t('Save comic for offline reading')}
-              </button>
+              </Button>
             )}
           </>
         )}
       </div>
-      <p className="text-sm" role="status">
+      <Status className="text-sm" as="p">
         {progress || (comicSaved ? t('Comic available offline.') : chapterSaved ? t('Chapter available offline.') : '')}
-      </p>
+      </Status>
       {error && <p className="text-sm font-bold" role="alert">{t('Could not save or remove the offline copy. Check your connection and available storage, then try again.')}</p>}
     </div>
   );

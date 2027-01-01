@@ -111,6 +111,8 @@ try {
   await other.keyboard.press('Escape');
   assert.equal((await fetch(`${site}/api/admin/comics`)).status, 401);
   assert.equal((await fetch(`${site}/api/admin/users`)).status, 401);
+  assert.equal((await fetch(`${site}/api/admin/ai-costs`)).status, 401);
+  await refused(other, 'GET', '/api/admin/ai-costs', 'readers cannot see AI costs');
   await refused(other, 'GET', '/api/admin/users', 'readers cannot list accounts');
 
   // --- The owner ---
@@ -118,6 +120,12 @@ try {
   await owner.getByTestId('account-btn').click();
   await owner.getByTestId('open-admin').click();
   await owner.waitForURL(`${site}/admin`);
+  await owner.getByRole('heading', { name: 'Daily totals' }).waitFor();
+  const costs = await ask(owner, 'GET', '/api/admin/ai-costs');
+  assert.equal(costs.status, 200);
+  assert.equal(Array.isArray(JSON.parse(costs.text).days), true);
+  await owner.getByRole('button', { name: 'Refresh AI costs' }).click();
+  await owner.getByRole('heading', { name: 'Daily totals' }).waitFor();
   assert.equal(await owner.getByRole('link', { name: 'Open PostHog EU' }).getAttribute('href'), 'https://eu.posthog.com/');
   await owner.getByRole('button', { name: 'Load accounts' }).click();
   await owner.getByText('admin-writer@example.com', { exact: true }).waitFor();

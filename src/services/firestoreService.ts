@@ -53,6 +53,7 @@ import {
 import {
   makeBookmarkId,
   islandLanguages,
+  islandSourceFields,
   makeIslandItemId,
   canApplyProgressWrite,
   progressRevision,
@@ -122,6 +123,7 @@ function mapIslandDoc(d: QueryDocumentSnapshot<DocumentData>): LanguageIslandIte
     ...(dictionary && { dictionary }),
     seriesTitle: String(data.seriesTitle ?? ''),
     chapterTitle: String(data.chapterTitle ?? ''),
+    ...islandSourceFields(data),
     savedAt: typeof data.savedAt === 'number' ? data.savedAt : Date.now(),
   };
 }
@@ -574,6 +576,7 @@ export async function upsertCloudIslandItem(
   const path = `users/${uid}/island/${id}`;
   const ref = doc(db, 'users', uid, 'island', id);
   const savedAt = item.savedAt ?? Date.now();
+  const source = islandSourceFields(item);
   const dictionary = item.kind === 'word' && cleanDictionaryAttribution(item.dictionary);
   const normalized: LanguageIslandItem = {
     id,
@@ -586,6 +589,7 @@ export async function upsertCloudIslandItem(
     ...(dictionary && { dictionary }),
     seriesTitle: item.seriesTitle.slice(0, 200),
     chapterTitle: item.chapterTitle.slice(0, 200),
+    ...source,
     savedAt,
   };
 
@@ -604,6 +608,7 @@ export async function upsertCloudIslandItem(
       ...languages,
       seriesTitle: normalized.seriesTitle,
       chapterTitle: normalized.chapterTitle,
+      ...source,
       savedAt: normalized.savedAt,
       updatedAt: serverTimestamp(),
     },
@@ -619,6 +624,7 @@ export async function upsertCloudIslandItem(
       ...languages,
       seriesTitle: normalized.seriesTitle,
       chapterTitle: normalized.chapterTitle,
+      ...source,
       savedAt: normalized.savedAt,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),

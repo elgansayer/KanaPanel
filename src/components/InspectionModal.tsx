@@ -49,6 +49,11 @@ export interface InspectionTarget extends StudyGuide {
   translationLang: string;
   seriesTitle: string;
   chapterTitle: string;
+  sourceSeriesSlug?: string;
+  sourceChapterId?: string;
+  sourcePanelId?: string;
+  sourcePageNumber?: number;
+  sourceBubbleIndex?: number;
   googleTranslate?: boolean;
   dictionary?: DictionaryAttribution;
   translating?: boolean;
@@ -474,7 +479,12 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
         )}
       </div>
       {isWord && canUseDictionary(target.lang, target.translationLang) && (
-        <DictionaryPackControl key={target.lang} source={target.lang} signedIn={Boolean(uid)} />
+        <DictionaryPackControl
+          key={JSON.stringify([target.lang, target.translationLang])}
+          source={target.lang}
+          target={target.translationLang}
+          signedIn={Boolean(uid)}
+        />
       )}
       <InspectionStudyGuide
         key={JSON.stringify([target.kind, target.lang, target.translationLang, target.studyText, target.contextSentenceJp, makers])}
