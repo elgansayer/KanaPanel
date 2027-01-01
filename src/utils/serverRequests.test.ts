@@ -133,6 +133,30 @@ test('requests that used to end the server are refused', async () => {
   assert.equal((await fetch(`${site}/api/health`)).status, 200, `the server ended:\n${log}`);
 });
 
+test('the panel cutter accepts large chapters after checking sign-in', async () => {
+  const route = '/api/panels/split-chapter';
+  const panels = Array.from({ length: 2001 }, (_, i) => ({
+    page_number: i + 1,
+    is_panel_cut: true,
+    dialogues: [{ original_jp: '猫'.repeat(100) }],
+  }));
+  const chapter = { panels, useAi: false };
+  const requestBody = JSON.stringify(chapter);
+  assert.ok(Buffer.byteLength(requestBody) > 512 * 1024);
+
+  const anonymous = await fetch(site + route, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: requestBody,
+  });
+  assert.equal(anonymous.status, 401);
+  await anonymous.json();
+
+  const cut = await post(route, chapter);
+  assert.equal(cut.status, 200);
+  assert.deepEqual(cut.body.panels, panels);
+});
+
 test('an account of anything but Google is refused', async () => {
   const headers = { Authorization: signedIn().Authorization.replace(/\.[^.]+\./, `.${Buffer.from(JSON.stringify({ aud: projectId, sub: 'x', firebase: { sign_in_provider: 'password' } })).toString('base64url')}.`) };
   assert.equal((await fetch(`${site}/api/upload/quota`, { headers })).status, 401);
