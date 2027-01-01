@@ -23,12 +23,18 @@ export async function exercise(page, count) {
   const start = performance.now();
   await page.evaluate(() => {
     let last = performance.now();
-    const beat = window.beat = { ticks: 0, maxGapMs: 0 };
+    const phases = Object.fromEntries(['fixture', 'injecting', 'identifying', 'reviewing', 'saving']
+      .map(name => [name, { ticks: 0, maxGapMs: 0, maxGapEndedAt: 0 }]));
+    const beat = window.beat = { phase: 'fixture', phases, ticks: 0, maxGapMs: 0, maxGapEndedAt: 0, maxGapPhase: '' };
     window.timer = setInterval(() => {
       const now = performance.now();
-      beat.maxGapMs = Math.max(beat.maxGapMs, now - last);
+      const gap = now - last;
+      const phase = phases[beat.phase];
+      if (gap > beat.maxGapMs) Object.assign(beat, { maxGapMs: gap, maxGapEndedAt: Date.now(), maxGapPhase: beat.phase });
+      if (gap > phase.maxGapMs) Object.assign(phase, { maxGapMs: gap, maxGapEndedAt: Date.now() });
       last = now;
       beat.ticks++;
+      phase.ticks++;
     }, 100);
     // Pause as soon as the first queue controls render, before a fast batch can finish.
     window.scalePauseObserver = new MutationObserver(() => {
@@ -47,6 +53,7 @@ export async function exercise(page, count) {
       batch.push(...group);
       if (++rows % 12 && rows !== count + 2) continue;
       await picker.evaluate((input, files) => {
+        window.beat.phase = 'injecting';
         const transfer = new DataTransfer();
         for (const { name, type, folder, data } of files) {
           const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
@@ -63,16 +70,20 @@ export async function exercise(page, count) {
         await button('Resume').waitFor();
         firstBatch = false;
       }
+      await page.evaluate(() => { window.beat.phase = 'fixture'; });
     }
+    await page.evaluate(() => { window.beat.phase = 'identifying'; });
     await button('Resume').click();
     await button('Pause').waitFor({ state: 'hidden', timeout: 600000 });
     assert.equal(await progress.getAttribute('max'), String(count + 2));
+    await page.evaluate(() => { window.beat.phase = 'reviewing'; });
     await queue.locator('li').nth(1).locator('button').first().click();
     await page.getByRole('region', { name: 'Comic import preview' }).getByRole('button', { name: 'Skip', exact: true }).click();
     await button('Deselect all').click();
     await button('Select all').click();
     const save = queue.getByTestId('import-save-selected');
     assert.equal(await save.innerText(), `Add ${count} selected comics`);
+    await page.evaluate(() => { window.beat.phase = 'saving'; });
     await save.click();
     const summary = queue.getByText(/^Import finished/);
     await summary.waitFor({ timeout: 900000 });
@@ -136,7 +147,7 @@ async function android(apk, count = 200) {
   fs.mkdirSync(evidence, { recursive: true });
   const home = fs.mkdtempSync(path.join(cache, 'run-'));
   const peak = { appKiB: 0, webviewKiB: 0, combinedKiB: 0, swapKiB: 0, samples: 0 };
-  const report = { count, peak };
+  const report = { count, peak, measurements: [] };
   let server, phone, device, timer;
   const cleanup = () => {
     phone?.stop();
@@ -158,7 +169,7 @@ async function android(apk, count = 200) {
 export ANDROID_HOME="$SCALE_SDK" ANDROID_SDK_ROOT="$SCALE_SDK"
 exec "$SCALE_SDK/emulator/emulator" "$@" -memory 2048 -cores 2 -qemu -m 2048
 `, { mode: 0o700 });
-  const { APP, startEmulator } = await import('../../mobile/store/emulator.mjs');
+  const { APP, chooseComicLanguage, startEmulator } = await import('../../mobile/store/emulator.mjs');
   // Bind explicitly, excluding physical USB devices and the default server.
   const adb = path.join(sdk, 'platform-tools/adb');
   server = spawn(adb, [
@@ -189,27 +200,34 @@ exec "$SCALE_SDK/emulator/emulator" "$@" -memory 2048 -cores 2 -qemu -m 2048
     };
     const page = await open();
     await page.getByRole('button', { name: 'My comics', exact: true }).first().waitFor();
-    report.baseline = sampleMemory(phone, APP, peak);
+    function measure() {
+      const startedAt = Date.now();
+      const sample = sampleMemory(phone, APP, peak);
+      report.measurements.push({ startedAt, endedAt: Date.now(), ...sample });
+      return sample;
+    }
+    report.baseline = measure();
     timer = setInterval(() => {
       checkSpace(home);
-      sampleMemory(phone, APP, peak);
+      measure();
     }, 3000);
     await exercise(page, count);
     clearInterval(timer);
-    sampleMemory(phone, APP, peak);
+    measure();
     phone.picture(path.join(evidence, 'summary.png'));
     phone.shell(`am force-stop ${APP}`);
     while (device.webViews().some(view => view.pkg() === APP)) await sleep(100);
     const reopened = await open();
     await reopened.getByRole('button', { name: 'My comics', exact: true }).filter({ visible: true }).first().click();
-    await reopened.getByLabel('Search comics by title, author or publisher').fill(fixtureTitle(0));
-    await reopened.getByText(fixtureTitle(0), { exact: true }).first().waitFor();
-    phone.picture(path.join(evidence, 'reopened-library.png'));
     const persisted = phone.shell(`run-as ${APP} find files/comics -name manifest.json`)
       .split('\n').filter(file => /^files\/comics\/[^/]+\/[^/]+\/manifest\.json$/.test(file)).length;
     report.persisted = persisted;
     console.log({ persisted });
     assert.equal(persisted, count);
+    await chooseComicLanguage(reopened);
+    await reopened.getByLabel('Search comics by title, author or publisher').fill(fixtureTitle(0));
+    await reopened.getByText(fixtureTitle(0), { exact: true }).first().waitFor();
+    phone.picture(path.join(evidence, 'reopened-library.png'));
     assert.ok(peak.appKiB && peak.webviewKiB, 'Missing PSS measurements');
     assert.deepEqual(phone.crashes(), []);
   } catch (error) {
@@ -226,7 +244,7 @@ exec "$SCALE_SDK/emulator/emulator" "$@" -memory 2048 -cores 2 -qemu -m 2048
       process.removeListener('exit', cleanup);
       cleanup();
       // The emulator may recreate its network lock while its child processes exit.
-      await sleep(500);
+      await sleep(5000);
       fs.rmSync(home, { recursive: true, force: true });
     }
   }
