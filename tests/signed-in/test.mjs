@@ -750,12 +750,43 @@ try {
       revision: fields.revision?.stringValue ?? '',
     };
   };
-  await phone.getByRole('button', { name: 'My comics' }).last().click();
-  const savedPlace = await readCloudPlace();
-  const resumePanel = savedPlace.panelNumber;
+  const continueCard = phone.getByTestId('continue-reading');
+  const onCard = (place) => continueCard.getByText(`Chapter 1 · Panel ${place.panelNumber}`, { exact: true });
+  // The stream layout can still have a saving operation in flight. Start with the account's
+  // current place, then make and verify a deliberate move before testing passive reopens.
+  await phone.goto(`${site}/app/comics`);
+  let beforeMove;
+  for (let attempts = 0; ; attempts++) {
+    assert.ok(attempts < 100, 'My comics shows the current account place');
+    beforeMove = await readCloudPlace();
+    if (await onCard(beforeMove).isVisible()) break;
+    await phone.waitForTimeout(100);
+  }
+  await phone.getByTestId('continue-reading-btn').click();
+  await counter(phone, `${beforeMove.panelNumber} / 8`);
+  const moveBack = beforeMove.panelNumber === 8;
+  const resumePanel = beforeMove.panelNumber + (moveBack ? -1 : 1);
+  await phone.getByTestId(`panel-lab-${moveBack ? 'prev' : 'next'}-btn`).click();
+  await counter(phone, `${resumePanel} / 8`);
+  let savedPlace;
+  for (let attempts = 0; ; attempts++) {
+    assert.ok(attempts < 100, 'the deliberately chosen panel is saved to the account');
+    savedPlace = await readCloudPlace();
+    if (savedPlace.panelNumber === resumePanel && savedPlace.revision !== beforeMove.revision) break;
+    await phone.waitForTimeout(100);
+  }
   assert.equal(savedPlace.chapterId, 'chapter_0001');
-  assert.ok(resumePanel >= 1 && resumePanel <= 8, 'the account holds a saved panel');
-  await phone.getByTestId('continue-reading').getByText(`Chapter 1 · Panel ${resumePanel}`, { exact: true }).waitFor();
+  const sameSavedPlace = async () => {
+    const { chapterId, panelId, panelNumber } = await readCloudPlace();
+    assert.deepEqual([chapterId, panelId, panelNumber], [savedPlace.chapterId, savedPlace.panelId, savedPlace.panelNumber]);
+  };
+  // Advancing a panel enters full screen, where the navigation tabs are inert.
+  if (await lab(phone).getAttribute('data-full-screen') === 'true') {
+    await phone.keyboard.press('Escape');
+    await lab(phone).and(phone.locator('[data-full-screen="false"]')).waitFor();
+  }
+  await phone.getByRole('button', { name: 'My comics' }).last().click();
+  await onCard(savedPlace).waitFor();
   await shot(phone, 'my-comics');
   if (shots) await phone.screenshot({ path: `${shots}/my-comics-full.png`, fullPage: true });
   assert.ok((await box(phone, 'continue-reading')).y < 160, 'the comic comes first');
@@ -763,11 +794,14 @@ try {
   assert.equal(await phone.getByText('Sign out').count(), 0, 'the account is only behind the account button');
   await phone.getByTestId('continue-reading-btn').click();
   await counter(phone, `${resumePanel} / 8`);
+  await sameSavedPlace();
   await phone.getByRole('button', { name: 'My comics' }).last().click();
+  await onCard(savedPlace).waitFor();
   await phone.getByTestId(`comic-more-${SLUG}`).click();
   await shot(phone, 'comic-details');
   await phone.getByTestId('comic-details').getByRole('button', { name: 'Continue reading' }).click();
   await counter(phone, `${resumePanel} / 8`);
+  await sameSavedPlace();
   await phone.getByRole('button', { name: 'My comics' }).last().click();
   await phone.getByTestId(`comic-more-${SLUG}`).click();
   await phone.keyboard.press('Escape');
@@ -785,6 +819,7 @@ try {
     assert.ok((await phone.locator('header').first().boundingBox()).height <= 60, `the top bar keeps one row on ${name}`);
   };
   await fitsPage('my-comics');
+  await onCard(savedPlace).waitFor();
   await phone.getByTestId('continue-reading-btn').click();
   await counter(phone, `${resumePanel} / 8`);
   await phone.evaluate(() => scrollTo(0, 0));
