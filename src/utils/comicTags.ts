@@ -48,6 +48,11 @@ export function cleanTags(value: unknown): string[] {
   ))];
 }
 
+/** The account stores language separately. Language facets can be rebuilt when loading a comic. */
+export function accountComicTags(value: unknown): string[] {
+  return cleanTags(value).filter((tag) => COMIC_TAGS.includes(tag));
+}
+
 // The same reading order applies to each translation. Start with greetings and counting.
 const lessons = [
   'hello-cat', 'three-fish', 'red-blue', 'water-please', 'cat-in-box',

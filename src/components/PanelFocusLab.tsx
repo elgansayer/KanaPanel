@@ -59,6 +59,7 @@ export type PanelLabNavigationMode = 'swipe' | 'scroll';
 
 interface PanelFocusLabProps {
   chapter: ChapterData;
+  verticalReading?: boolean;
   settings: ReaderSettings;
   savedItemIds: Set<string>;
   bookmarkedPanelKeys: Set<string>;
@@ -431,6 +432,7 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
 
 export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   chapter,
+  verticalReading,
   settings,
   savedItemIds,
   bookmarkedPanelKeys,
@@ -470,7 +472,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   const panels = chapter.panels;
   const totalPanels = panels.length;
 
-  const [navMode, setNavMode] = useState<PanelLabNavigationMode>('swipe');
+  const [navMode, setNavMode] = useState<PanelLabNavigationMode>(verticalReading ? 'scroll' : 'swipe');
   const [activeIndex, setActiveIndex] = useState(0);
   const [selectedDialogueIndex, setSelectedDialogueIndex] = useState<number | null>(null);
   const [copyErrorKey, setCopyErrorKey] = useState<string | null>(null);
@@ -1240,7 +1242,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
           style={{ backgroundColor: 'var(--reader-bg)' }}
         >
         {activeDialogue && selectedDialogueIndex !== null && (
-          <div data-testid="panel-lab-text-sheet" className="px-4 sm:px-6 py-3 space-y-2">
+          <div data-testid="panel-lab-text-sheet" className="px-4 sm:px-6 py-1 sm:py-3 space-y-1 sm:space-y-2">
             {(activeDialogues.length > 1 || (settings.showSpeakerLabels && activeDialogue.speaker_id) || activeDialogue.reader_edited) && (
               <p className="text-sm font-bold tabular-nums" style={{ color: 'var(--reader-text-muted)' }}>
                 {[
@@ -1289,7 +1291,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
           />
         </div>
 
-        <div className={`px-2 py-1.5 flex flex-wrap items-center gap-1 ${sideways ? '' : 'sm:px-6'}`}>
+        <div className={`px-2 py-0.5 sm:py-1.5 flex flex-wrap items-center gap-1 ${sideways ? '' : 'sm:px-6'}`}>
           <button
             type="button"
             data-testid="panel-lab-menu-btn"

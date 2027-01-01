@@ -59,7 +59,7 @@ import {
   sanitizeSettings,
 } from '../utils/readerState';
 import { savedLanguage, UNKNOWN_LANGUAGE } from '../utils/languages';
-import { cleanTags } from '../utils/comicTags';
+import { accountComicTags, autoUploadTags, cleanTags } from '../utils/comicTags';
 import { buildCommunitySeriesId } from '../utils/pdfUploadHelper';
 import { buildCommunityReportId } from '../utils/moderationHelper';
 import { decodeIdentification, encodeIdentification, mergeStoredIdentification, validCoverDataUrl } from '../utils/libraryIdentification';
@@ -159,7 +159,7 @@ function mapProgressDoc(d: QueryDocumentSnapshot<DocumentData> | { id: string; d
 
 function comicDetails(data: DocumentData) {
   return {
-    tags: data.tags && cleanTags(data.tags),
+    tags: data.tags && (data.sourceType === 'uploaded' ? autoUploadTags(data.tags, [], data.language) : cleanTags(data.tags)),
     description: typeof data.description === 'string' ? data.description : undefined,
     collection: typeof data.collection === 'string' ? data.collection : undefined,
     collection_order: typeof data.collectionOrder === 'number' ? data.collectionOrder : undefined,
@@ -168,7 +168,7 @@ function comicDetails(data: DocumentData) {
 
 function listingFields(series: SeriesEntry) {
   return {
-    tags: cleanTags(series.tags),
+    tags: accountComicTags(series.tags),
     description: series.description?.trim() ?? '',
     collection: series.collection?.trim() ?? '',
     collectionOrder: series.collection_order ?? null,
@@ -207,7 +207,7 @@ export async function editComicDetails(uid: string, series: SeriesEntry, private
       const stored = identificationFields(series);
       const language = savedLanguage(series.language);
       transaction.update(privateRef, {
-        ...fields, tagSuggestions: cleanTags(series.tag_suggestions),
+        ...fields, tagSuggestions: accountComicTags(series.tag_suggestions),
         ...(language && { language }),
         ...stored,
         ...(privateOnly && !stored.identification && { identification: deleteField() }),
@@ -1153,7 +1153,7 @@ export async function publishUserSeriesAndChaptersAtomic(
                 originalAuthor: cleanAuthor,
                 sourcePublisher: cleanPublisher,
                 sourceAttribution: cleanAttribution,
-                ...(series.tag_suggestions?.length && { tagSuggestions: cleanTags(series.tag_suggestions) }),
+                ...(series.tag_suggestions?.length && { tagSuggestions: accountComicTags(series.tag_suggestions) }),
                 // Pages that were not read say nothing about the comic's language
                 ...(series.language && series.language !== UNKNOWN_LANGUAGE && { language: series.language }),
                 updatedAt: serverTimestamp(),
@@ -1177,7 +1177,7 @@ export async function publishUserSeriesAndChaptersAtomic(
                 originalAuthor: cleanAuthor,
                 sourcePublisher: cleanPublisher,
                 sourceAttribution: cleanAttribution,
-                ...(series.tag_suggestions?.length && { tagSuggestions: cleanTags(series.tag_suggestions) }),
+                ...(series.tag_suggestions?.length && { tagSuggestions: accountComicTags(series.tag_suggestions) }),
                 ...(series.language && { language: series.language }),
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp(),
@@ -1614,6 +1614,7 @@ export async function publishCommunitySeriesAndChaptersAtomic(
 
   return {
     ...series,
+    identification: undefined,
     series_slug: communityId,
     account_slug: series.series_slug,
     chapter_count: nextCount,

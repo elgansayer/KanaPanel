@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { uploadHints, comicTags, cleanTags, languageTag, tagLabel, uploadLanguageTags, autoUploadTags } from './comicTags.ts';
+import { uploadHints, comicTags, cleanTags, languageTag, tagLabel, uploadLanguageTags, autoUploadTags, accountComicTags } from './comicTags.ts';
 
 test('derive topics from titles or repeated lines, and prefer explicit fixes', () => {
   const hints = uploadHints('School', [{ dialogues: [{ original_jp: '猫です' }, { original_jp: 'ねこ' }] }]);
@@ -25,4 +25,8 @@ test('language tags accept canonical languages, display their names, and ignore 
   assert.deepEqual(uploadLanguageTags('und'), []);
   assert.deepEqual(autoUploadTags(['school'], ['cats', 'language:fr'], 'fr'), ['school', 'cats', 'language:fr']);
   assert.deepEqual(autoUploadTags([], ['food'], 'und'), ['food']);
+});
+
+test('account writes include only the approved topic tags', () => {
+  assert.deepEqual(accountComicTags(['cats', 'language:ja', 'surprise', 'cats', 'language:zh-Hant', 'travel']), ['cats', 'travel']);
 });
