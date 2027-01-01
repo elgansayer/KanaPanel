@@ -3875,7 +3875,7 @@ async function startServer() {
         ? body.chapterTitle.trim().slice(0, 200)
         : chapterId;
 
-    const problem = rawPanels.length === 0 ? 'Provide the panels to split.' : panelsError(rawPanels, 600);
+    const problem = rawPanels.length === 0 ? 'Provide the panels to split.' : panelsError(rawPanels, Infinity);
     if (problem) {
       res.status(400).json({ error: problem });
       return;
