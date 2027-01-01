@@ -137,6 +137,26 @@ async function verify(language, dir) {
   await tab.keyboard.press('Escape');
   await quick.waitFor({ state: 'detached' });
   await tab.waitForFunction(() => !history.state?.over);
+  await tab.setViewportSize({ width: 820, height: 460 });
+  await tab.getByRole('navigation', { name: messages['Mobile navigation'], exact: true }).waitFor();
+  assert.ok(await tab.getByTestId('account-btn').evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return rect.left >= 0 && rect.right <= innerWidth;
+  }), 'the account menu stays reachable at 200% text in landscape');
+  await tab.getByRole('button', { name: messages.Options, exact: true }).click();
+  await options.getByTestId('options-display').click();
+  assert.equal(await options.getByTestId('appearance-details-layout').getAttribute('open'), '');
+  await options.getByTestId('appearance-desktop-sidebar').click();
+  await options.getByTestId('appearance-tablet-split').click();
+  await tab.keyboard.press('Escape');
+  await tab.keyboard.press('Escape');
+  await options.waitFor({ state: 'detached' });
+  await tab.waitForFunction(() => !history.state?.over);
+  const sidebar = tab.getByRole('complementary', { name: messages['Options beside the comic'] });
+  await sidebar.waitFor();
+  await tab.setViewportSize({ width: 1200, height: 800 });
+  await sidebar.waitFor({ state: 'hidden' });
+  await tab.setViewportSize({ width: 390, height: 844 });
   await tab.waitForFunction((code) => new Promise((resolve) => {
     const open = indexedDB.open('kanapanel-cache-v1');
     open.onerror = () => resolve(false);

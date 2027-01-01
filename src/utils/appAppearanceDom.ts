@@ -1,5 +1,5 @@
 import type { ThemeId } from '../types/reader';
-import { accentForeground, type AppAppearance } from './appearanceModel';
+import { accessibleAccent, accentForeground, type AppAppearance } from './appearanceModel';
 
 const spacingRatio = { tight: 0.85, normal: 1, relaxed: 1.2 };
 const iconRatio = { small: 0.85, medium: 1, large: 1.2 };
@@ -32,8 +32,17 @@ export function applyAppearanceToDocument(appearance: AppAppearance, legacyTheme
   setScale('--app-icon-scale', iconRatio[appearance.icons]);
   root.style.setProperty('--app-reader-width', `${72 * appearance.readerWidth / 100}rem`);
   root.style.setProperty('--app-sidebar-width', `${appearance.sidebarWidth}px`);
-  root.style.setProperty('--app-accent', appearance.customAccent);
-  root.style.setProperty('--app-accent-foreground', accentForeground(appearance.customAccent));
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(root).getPropertyValue('--reader-bg').trim());
+  const computed = getComputedStyle(root);
+  const bg = computed.getPropertyValue('--reader-bg').trim();
+  if (appearance.accent === 'custom') {
+    const surfaces = [bg, computed.getPropertyValue('--reader-surface').trim(), computed.getPropertyValue('--reader-surface-elevated').trim()];
+    const accent = accessibleAccent(appearance.customAccent, surfaces);
+    root.style.setProperty('--app-accent', accent);
+    root.style.setProperty('--app-accent-foreground', accentForeground(accent));
+  } else {
+    root.style.removeProperty('--app-accent');
+    root.style.removeProperty('--app-accent-foreground');
+  }
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg);
   return isLight;
 }

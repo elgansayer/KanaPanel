@@ -198,10 +198,10 @@ export function LayoutControls({ appearance, onChange }: AppearanceControlProps)
         <option value="grid">{t('Grid')}</option>
         <option value="list">{t('List')}</option>
       </Select>
-      <Switch checked={appearance.tabletSplit} onChange={checked => onChange({ ...appearance, tabletSplit: checked })}>
+      <Switch data-testid="appearance-tablet-split" checked={appearance.tabletSplit} onChange={checked => onChange({ ...appearance, tabletSplit: checked })}>
         {t('Tablet split view')}
       </Switch>
-      <Switch checked={appearance.desktopSidebar} onChange={checked => onChange({ ...appearance, desktopSidebar: checked })}>
+      <Switch data-testid="appearance-desktop-sidebar" checked={appearance.desktopSidebar} onChange={checked => onChange({ ...appearance, desktopSidebar: checked })}>
         {t('Options beside the comic')}
       </Switch>
       <label htmlFor={`${id}-width`}>{t('Reader width')} · {appearance.readerWidth}%</label>

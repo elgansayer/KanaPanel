@@ -122,7 +122,8 @@ try {
   await words().filter({ hasText: 'あめ' }).waitFor();
   await id('panel-lab-display').click();
   const displayOptions = page.getByRole('dialog');
-  await displayOptions.getByTestId('options-back').waitFor();
+  await displayOptions.getByTestId('appearance-studyScale').waitFor();
+  await displayOptions.getByTestId('quick-text-more').click();
   const wordRomanization = displayOptions.getByTestId('show-wordRomaji');
   assert.equal(await wordRomanization.getAttribute('aria-checked'), 'true');
   await wordRomanization.click();

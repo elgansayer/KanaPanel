@@ -3,7 +3,7 @@ import test from 'node:test';
 import { APPEARANCE_KEY, DEFAULT_APPEARANCE, SETUP_KEY, STUDY_LANGUAGE_KEY, loadAppearance, loadStudyLanguage, needsSetup } from './appAppearance';
 import { scopedStorageKey } from './profileStorage';
 import { SETTINGS_STORAGE_KEY } from './readerState';
-import { accentForeground, appearancePreset, applyPreset } from './appearanceModel';
+import { accessibleAccent, accentForeground, contrastRatio, appearancePreset, applyPreset } from './appearanceModel';
 import { exportAppearance, importAppearance } from './portableAppearance';
 import { STUDY_PLAN_KEY, loadStudyPlan, sanitizeStudyPlan } from './studyPlan';
 
@@ -89,4 +89,16 @@ test('optional study plans validate and stay within the current profile', () => 
   assert.deepEqual(loadStudyPlan(device, 'guest'), plan);
   assert.deepEqual(loadStudyPlan(device, 'alice'), { level: '', goal: '', minutes: 0 });
   assert.deepEqual(sanitizeStudyPlan({ ...plan, minutes: -1 }), { ...plan, minutes: 0 });
+});
+
+test('custom accents keep visible text and indicators on light and dark surfaces', () => {
+  for (const [selected, surfaces] of [
+    ['#ffffff', ['#fff', '#f4f4f5', '#e4e4e7']],
+    ['#000000', ['#000', '#080808', '#171717']],
+  ] as const) {
+    const accent = accessibleAccent(selected, surfaces);
+    assert.notEqual(accent, selected);
+    for (const surface of surfaces) assert.ok(contrastRatio(accent, surface) >= 4.5);
+    assert.ok(contrastRatio(accent, accentForeground(accent)) >= 4.5);
+  }
 });

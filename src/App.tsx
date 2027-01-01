@@ -1880,6 +1880,22 @@ export default function App() {
     return () => preference.removeEventListener('change', apply);
   }, [visibleAppearance, visibleTheme]);
 
+  const [inlineNavigation, setInlineNavigation] = useState(false);
+  useLayoutEffect(() => {
+    const layoutNavigation = () => {
+      const textSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      setInlineNavigation(window.innerWidth >= Math.max(640, 40 * textSize));
+    };
+    layoutNavigation();
+    window.addEventListener('resize', layoutNavigation);
+    const observer = new ResizeObserver(layoutNavigation);
+    observer.observe(document.body);
+    return () => {
+      window.removeEventListener('resize', layoutNavigation);
+      observer.disconnect();
+    };
+  }, [visibleAppearance]);
+
   // Persist settings scoped to activeProfileId & debounce sync to Firestore when signed in
   useEffect(() => {
     if (hydratedProfileIdRef.current === activeProfileId) {
@@ -2155,11 +2171,17 @@ export default function App() {
     : undefined;
 
   /** Wide screens show the display settings beside the comic, so the button for them would be a second copy. */
-  const displaySettingsOnPage = appearance.desktopSidebar && activeView === 'reader' && Boolean(activeSeries || chapterData);
-  const readerGrid = appearance.desktopSidebar ? appearance.tabletSplit
-    ? 'md:grid md:grid-cols-[minmax(0,1fr)_min(var(--app-sidebar-width),42%)] md:gap-4 lg:gap-8'
-    : 'lg:grid lg:grid-cols-[minmax(0,1fr)_min(var(--app-sidebar-width),42%)] lg:gap-8'
-    : '';
+  const displaySettingsOnPage = activeView === 'reader' && Boolean(activeSeries || chapterData);
+  const readerGrid = [
+    appearance.tabletSplit && 'md:max-lg:grid md:max-lg:grid-cols-[minmax(0,1fr)_min(var(--app-sidebar-width),42%)] md:max-lg:gap-4',
+    appearance.desktopSidebar && 'lg:grid lg:grid-cols-[minmax(0,1fr)_min(var(--app-sidebar-width),42%)] lg:gap-8',
+  ].filter(Boolean).join(' ');
+  const sidebarVisibility = [
+    appearance.tabletSplit && 'md:max-lg:block', appearance.desktopSidebar && 'lg:block',
+  ].filter(Boolean).join(' ');
+  const hideDrawerButton = displaySettingsOnPage ? [
+    appearance.tabletSplit && 'md:max-lg:hidden', appearance.desktopSidebar && 'lg:hidden',
+  ].filter(Boolean).join(' ') : '';
 
   /** Nothing else can be seen or used while Panel Lab covers the screen. */
   const labCoversScreen =
@@ -5706,7 +5728,7 @@ export default function App() {
       {/* Top bar. The pages stay in the middle whatever stands at the right. On a phone they are at the bottom. */}
       <header
         inert={labCoversScreen}
-        className="sticky top-0 z-30 min-h-[var(--ui-nav-height)] border-b px-3 sm:px-6 flex sm:grid sm:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center justify-between gap-x-3 sm:gap-x-6 max-w-full"
+        className={`sticky top-0 z-30 min-h-[var(--ui-nav-height)] border-b px-3 sm:px-6 items-center justify-between gap-x-3 max-w-full ${inlineNavigation ? 'grid grid-cols-[minmax(0,1fr)_minmax(0,max-content)_minmax(0,1fr)]' : 'flex'}`}
         style={{
           backgroundColor: 'var(--reader-bg)',
           borderColor: 'var(--reader-border)',
@@ -5725,7 +5747,7 @@ export default function App() {
           <span className="block truncate">KanaPanel</span>
         </Button>
 
-        <nav aria-label={t('Primary navigation')} className="hidden sm:flex items-center gap-[var(--ui-section-space)] text-base font-semibold">
+        <nav aria-label={t('Primary navigation')} className={`${inlineNavigation ? 'flex' : 'hidden'} min-w-0 items-center justify-center gap-[var(--ui-space-small)] text-base font-semibold`}>
           {(
             [
               ['reader', t('Reader')],
@@ -5759,12 +5781,12 @@ export default function App() {
             onClick={() => setOptionsOpen('menu')}
             aria-label={t('Options')}
             className={`min-h-[48px] min-w-[48px] px-3 rounded-xl border-2 text-base font-bold flex items-center justify-center gap-2 en:whitespace-nowrap shrink-0 ${
-              displaySettingsOnPage ? appearance.tabletSplit ? 'md:hidden' : 'lg:hidden' : ''
+              hideDrawerButton
             }`}
             style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
           >
             <SlidersHorizontal className="w-5 h-5 shrink-0" aria-hidden="true" />
-            <span className="hidden sm:inline">{t('Options')}</span>
+            <span className={inlineNavigation ? 'hidden xl:inline' : 'hidden'}>{t('Options')}</span>
           </Button>
 
           {user ? (
@@ -6327,7 +6349,7 @@ export default function App() {
                       setChapterDrawerTab('chapters');
                       setIsChapterDrawerOpen(true);
                     }}
-                    onOpenDisplay={() => setOptionsOpen('text')}
+                    onOpenDisplay={() => setOptionsOpen('quick-text')}
                     onOpenStream={() => {
                       setLabFullScreen(false);
                       usualViewModeRef.current = 'stream';
@@ -6560,10 +6582,10 @@ export default function App() {
             </div>
 
             {/* Desktop Sticky Accessibility Controls Sidebar */}
-            {appearance.desktopSidebar && <aside
+            {sidebarVisibility && <aside
               aria-label={t('Options beside the comic')}
               inert={labCoversScreen}
-              className={`hidden ${appearance.tabletSplit ? 'md:block' : 'lg:block'} sticky top-20 rounded-2xl border p-[var(--ui-card-padding)] max-h-[calc(100dvh-6rem)] overflow-y-auto`}
+              className={`hidden ${sidebarVisibility} sticky top-20 rounded-2xl border p-[var(--ui-card-padding)] max-h-[calc(100dvh-6rem)] overflow-y-auto`}
               style={{
                 borderColor: 'var(--reader-border)',
                 backgroundColor: 'var(--reader-surface)',
@@ -6585,12 +6607,12 @@ export default function App() {
         )}
       </main>
 
-      {/* Fixed Thumb-Zone Mobile Bottom Tab Bar (< 640px) */}
+      {/* Bottom navigation when the same links do not fit the header. */}
       <nav
         ref={trackTabBarHeight}
         inert={labCoversScreen}
         aria-label={t('Mobile navigation')}
-        className="sm:hidden fixed bottom-0 inset-x-0 z-30 border-t grid grid-flow-col auto-cols-fr"
+        className={`${inlineNavigation ? 'hidden' : 'grid'} fixed bottom-0 inset-x-0 z-30 border-t grid-flow-col auto-cols-fr`}
         style={{
           backgroundColor: 'var(--reader-bg)',
           borderColor: 'var(--reader-border)',
