@@ -60,7 +60,7 @@ import {
   sanitizeSettings,
 } from '../utils/readerState';
 import { savedLanguage, UNKNOWN_LANGUAGE } from '../utils/languages';
-import { accountComicTags, autoUploadTags, cleanTags } from '../utils/comicTags';
+import { accountComicTags, cleanTags, restoreUserTagFields, serializeUserTagFields } from '../utils/comicTags';
 import { buildCommunitySeriesId } from '../utils/pdfUploadHelper';
 import { buildCommunityReportId } from '../utils/moderationHelper';
 import { decodeIdentification, encodeIdentification, mergeImportedIdentification, validCoverDataUrl, withIdentification } from '../utils/libraryIdentification';
@@ -158,18 +158,20 @@ function mapProgressDoc(d: QueryDocumentSnapshot<DocumentData> | { id: string; d
   };
 }
 
-function comicDetails(data: DocumentData) {
+function comicDetails(data: DocumentData, includeCustomTags = true) {
+  const privateTags = restoreUserTagFields(data);
   return {
-    tags: data.tags && (data.sourceType === 'uploaded' ? autoUploadTags(data.tags, [], data.language) : cleanTags(data.tags)),
+    tags: data.tags && (includeCustomTags ? privateTags.tags : cleanTags(data.tags)),
     description: typeof data.description === 'string' ? data.description : undefined,
     collection: typeof data.collection === 'string' ? data.collection : undefined,
     collection_order: typeof data.collectionOrder === 'number' ? data.collectionOrder : undefined,
+    removed_tags: includeCustomTags ? privateTags.removed_tags : cleanTags(data.tagCorrections),
   };
 }
 
-function listingFields(series: SeriesEntry) {
+function listingFields(series: SeriesEntry, includeCustomTags = true) {
   return {
-    tags: accountComicTags(series.tags),
+    ...(includeCustomTags ? serializeUserTagFields(series.tags, series.removed_tags) : { tags: accountComicTags(series.tags) }),
     description: series.description?.trim() ?? '',
     collection: series.collection?.trim() ?? '',
     collectionOrder: series.collection_order ?? null,
@@ -215,7 +217,15 @@ export async function editComicDetails(uid: string, series: SeriesEntry, private
         ...(privateOnly && !stored.identificationCover && { identificationCover: deleteField() }),
       });
     }
-    if (!privateOnly && hasShare) transaction.update(publicRef, fields);
+    if (!privateOnly && hasShare) transaction.update(publicRef, {
+      ...listingFields(series, false),
+      englishTitle: series.english_title,
+      japaneseTitle: series.series_title,
+      titleKana: series.series_title_kana,
+      originalAuthor: series.original_author ?? '',
+      sourcePublisher: series.source_publisher ?? '',
+      updatedAt: serverTimestamp(),
+    });
   });
 }
 
@@ -250,7 +260,7 @@ function mapUserSeriesDoc(d: QueryDocumentSnapshot<DocumentData>): SeriesEntry {
 function mapCommunitySeriesDoc(d: QueryDocumentSnapshot<DocumentData>): SeriesEntry {
   const data = d.data();
   return {
-    ...comicDetails(data),
+    ...comicDetails(data, false),
     account_slug: data.seriesSlug,
     series_slug: String(data.seriesId ?? d.id),
     english_title: String(data.englishTitle ?? data.japaneseTitle ?? d.id),
@@ -1164,7 +1174,8 @@ export async function publishUserSeriesAndChaptersAtomic(
                 originalAuthor: cleanAuthor,
                 sourcePublisher: cleanPublisher,
                 sourceAttribution: cleanAttribution,
-                ...(series.tag_suggestions?.length && { tagSuggestions: accountComicTags(series.tag_suggestions) }),
+                ...listingFields(series),
+                tagSuggestions: accountComicTags(series.tag_suggestions),
                 // Pages that were not read say nothing about the comic's language
                 ...(series.language && series.language !== UNKNOWN_LANGUAGE && { language: series.language }),
                 updatedAt: serverTimestamp(),
@@ -1188,7 +1199,7 @@ export async function publishUserSeriesAndChaptersAtomic(
                 originalAuthor: cleanAuthor,
                 sourcePublisher: cleanPublisher,
                 sourceAttribution: cleanAttribution,
-                ...(series.tag_suggestions?.length && { tagSuggestions: accountComicTags(series.tag_suggestions) }),
+                tagSuggestions: accountComicTags(series.tag_suggestions),
                 ...(series.language && { language: series.language }),
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp(),
@@ -1512,6 +1523,7 @@ export async function publishCommunitySeriesAndChaptersAtomic(
             originalAuthor: cleanAuthor,
             sourcePublisher: cleanPublisher,
             sourceAttribution: cleanAttribution,
+            ...listingFields(series, false),
             // Pages that were not read say nothing about the comic's language
             ...(series.language && series.language !== UNKNOWN_LANGUAGE && { language: series.language }),
             manifestUrl: safeUrl(series.manifest_url, 500),
@@ -1522,7 +1534,7 @@ export async function publishCommunitySeriesAndChaptersAtomic(
         } else {
           batch.set(seriesRef, {
             seriesId: communityId,
-            ...(series.tags && listingFields(series)),
+            ...(series.tags && listingFields(series, false)),
             seriesSlug: series.series_slug,
             ownerId: uid,
             uploaderName,

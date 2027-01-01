@@ -74,6 +74,7 @@ export interface PanelData {
 
 export interface ChapterData {
   tag_suggestions?: string[];
+  tag_confidence?: Record<string, number>;
   chapter_id: string;
   chapter_number: number;
   title: string;
@@ -122,6 +123,8 @@ export interface SeriesEntry {
   identification?: import('../utils/libraryIdentification').StoredComicIdentification;
   tags?: string[];
   tag_suggestions?: string[];
+  /** Automatically suggested tags the reader explicitly removed. */
+  removed_tags?: string[];
   description?: string;
   collection?: string;
   collection_order?: number;
