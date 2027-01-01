@@ -112,28 +112,26 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
     else onSelectSeries(comic.series_slug);
   };
   const list = (comics: SeriesEntry[]) => (
-    <ul role="list" className="space-y-2">
+    <ul role="list" className="divide-y divide-[var(--reader-border)] rounded-xl border border-[var(--reader-border)] bg-[var(--reader-surface)]">
       {comics.map((series) => {
         const onDevice = series.manifest_url.startsWith(DEVICE_PREFIX);
         const place = progressBySeries[series.series_slug];
         const language = cleanLanguage(series.language);
+        const current = series.series_slug === activeSeriesSlug;
         const cover = seriesCover(series);
         return (
           <li
             key={series.series_slug}
             data-testid={`comic-${series.series_slug}`}
-            className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-[4px] rounded-xl border-2 p-[8px]"
-            style={{
-              borderColor:
-                series.series_slug === activeSeriesSlug ? 'var(--reader-accent)' : 'var(--reader-border)',
-              backgroundColor: 'var(--reader-surface)',
-            }}
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-[4px] p-[8px] first:rounded-t-xl last:rounded-b-xl"
+            style={current ? { boxShadow: 'inset 0 0 0 2px var(--reader-accent)' } : undefined}
           >
             <Button variant="unstyled"
               type="button"
               aria-haspopup={series.is_gallery ? 'dialog' : undefined}
+              aria-current={current || undefined}
               onClick={() => openComic(series)}
-              className="flex min-h-[48px] w-full min-w-0 items-center gap-[12px] rounded-lg text-start"
+              className="menu-row flex min-h-[48px] min-w-0 items-center gap-[12px] self-stretch rounded-lg p-[4px] text-start"
             >
               {cover && (
                 <ComicImage
@@ -151,7 +149,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
                     <bdi>{series.series_title}</bdi>
                   </span>
                 )}
-                <span className="block text-sm mt-1" style={{ color: 'var(--reader-text-muted)' }}>
+                <span className="mt-1 block text-sm wrap-anywhere" style={{ color: 'var(--reader-text-muted)' }}>
                   {[
                     language && languageLabel(language),
                     series.original_author,
@@ -173,16 +171,16 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
             <IconButton
               type="button"
               variant="unstyled"
-              className="flex size-[48px] min-h-[48px]! min-w-[48px]! items-center justify-center rounded-lg hover:bg-[var(--reader-bg)]"
               aria-label={t('More about {englishTitle}', { englishTitle: comicName(series.english_title) })}
               data-testid={`comic-more-${series.series_slug}`}
               aria-haspopup="dialog"
+              className="menu-row grid size-[48px] min-h-[48px]! min-w-[48px]! place-items-center rounded-lg"
               onClick={() => setDetailsSlug(series.series_slug)}
             >
               <MoreHorizontal className="size-[24px]" aria-hidden="true" />
             </IconButton>
             {onDevice && (
-              <div className="col-span-2 pt-2">
+              <div className="col-span-2 mt-2 flex justify-end">
                 <ConfirmButton
                   icon={Trash2}
                   label={t('Delete')}
@@ -246,7 +244,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
         </p>
       )}
 
-      <ComicFilter filter={filter} collapseOnFreeSelection extraFilters={filter.freeOnly ? undefined : savedTextSearch} />
+      <ComicFilter filter={filter} collapseOnDesktop collapseOnFreeSelection extraFilters={filter.freeOnly ? undefined : savedTextSearch} />
       {!filter.freeOnly && <>
         {onRetag && <RetagLibraryButton update={onRetag} />}
         <IdentifyLibraryButton comics={mine} onSave={onEditSeries} />
@@ -261,13 +259,11 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
         </p>
       )}
 
-      {ungrouped.length > 0 && <ComicsPage key={`mine:${pageKey}`} comics={ungrouped}>{list}</ComicsPage>}
-
       {linkComics && <LinkComicsNote />}
 
-      {filter.freeOnly && <FreeComics key={`free:${pageKey}`} comics={free} compact>
-        {list}
-      </FreeComics>}
+      {filter.freeOnly
+        ? <FreeComics key={`free:${pageKey}`} comics={free} compact>{list}</FreeComics>
+        : ungrouped.length > 0 && <ComicsPage key={`mine:${pageKey}`} comics={ungrouped} compact>{list}</ComicsPage>}
       {guided && (
         <GalleryReadingGuide key={guided.series_slug} comic={guided} readerLanguage={readerLanguage}
           onClose={() => setGuideSlug(null)}

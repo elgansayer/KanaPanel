@@ -167,7 +167,10 @@ try {
   await counter('2/5');
   await page.waitForFunction(() => [...document.querySelectorAll('img')].some((i) => i.naturalWidth > 300));
   await nav(/Island/).click();
-  await id('island-list').getByText('meow').waitFor();
+  await id('island-list').getByRole('button', { name: 'にゃあ', exact: true }).click();
+  await id('inspect-translation').filter({ hasText: 'meow' }).waitFor();
+  await back();
+  await id('inspection-window').waitFor({ state: 'detached' });
   await id('island-export-btn').click();
   const exportSheet = id('island-export');
   await exportSheet.getByText('All (1)', { exact: true }).waitFor();
@@ -341,6 +344,7 @@ try {
     await fits(`adding a link in ${language} at 200% text`);
     await page.keyboard.press('Escape');
     await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await chooseComicLanguage(page, language);
     await setFreeComicFilter(page, true);
     assert.equal(await id('comic-filter-toggle').getAttribute('aria-expanded'), 'false');
     await readGalleryComic(`free-lost-hat-${language}`);

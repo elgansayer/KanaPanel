@@ -109,7 +109,11 @@ try {
   await search.fill('Synthetic example 0');
   await tab.getByText('Nothing matches.', { exact: true }).waitFor();
   await more.click();
-  await tab.getByText('Synthetic example 0', { exact: true }).waitFor();
+  const answer = tab.getByText('Synthetic example 0', { exact: true });
+  await answer.waitFor({ state: 'attached' });
+  assert.equal(await answer.isVisible(), false, 'the saved result follows the reader translation setting');
+  await tab.getByTestId('island-list').getByRole('button', { name: 'Reveal translation', exact: true }).click();
+  await answer.waitFor();
   await search.clear();
   console.log('ok - an empty loaded search can keep paging to reach an older saved item');
 

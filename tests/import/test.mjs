@@ -21,7 +21,7 @@ for (const stream of [server.stdout, server.stderr]) stream.on('data', (chunk) =
 const step = (message) => console.log(`ok - ${message}`);
 const shots = process.env.SCREENSHOTS;
 if (shots) fs.mkdirSync(shots, { recursive: true });
-const screenshot = (page, name) => shots && page.screenshot({ path: path.join(shots, `${name}.png`) });
+const screenshot = async (page, name) => shots && page.screenshot({ path: path.join(shots, `${name}.png`) });
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const archive = await sampleComicZip();
@@ -206,6 +206,22 @@ try {
   await page.getByText('ฝนที่บ้าน', { exact: true }).first().waitFor();
   await page.getByText('Rainy Season', { exact: true }).first().waitFor();
   step('PDF, CBZ, EPUB, image ZIP, processed ZIP and loose pages are saved without external services');
+
+  const titleSearch = page.getByRole('searchbox', { name: 'Search comics by title, author or publisher' });
+  const clearSearch = page.getByTestId('clear-comic-search');
+  const filterToggle = page.getByTestId('comic-filter-toggle');
+  if (await filterToggle.getAttribute('aria-expanded') === 'true') await filterToggle.click();
+  assert.equal(await filter.isVisible(), false, 'filters collapse on narrow screens');
+  assert.equal(await clearSearch.count(), 0, 'an empty search does not show Clear');
+  await titleSearch.fill('Rainy Season');
+  await page.getByText('Rainy Season', { exact: true }).first().waitFor();
+  await page.getByText('ฝนที่บ้าน', { exact: true }).first().waitFor({ state: 'detached' });
+  assert.equal(await clearSearch.evaluate((button) => button.parentElement.querySelector('input[type=search]') !== null), true);
+  await clearSearch.press('Enter');
+  assert.equal(await titleSearch.inputValue(), '');
+  assert.equal(await titleSearch.evaluate((element) => element === document.activeElement), true);
+  await page.getByText('ฝนที่บ้าน', { exact: true }).first().waitFor();
+  step('the compact library search clears inside the field and restores keyboard focus');
 
   await open();
   await picker.setInputFiles(cbz);
