@@ -6,7 +6,7 @@ signed-in browser check and from `google-chrome --version` on this machine.
 
 ## What was run
 
-- Command: `npm run test:signed-in selectable` (five runs; see "Known issue in the check").
+- Command: `npm run test:signed-in selectable` (exit 0 on 2027-01-01; all `ok -` steps printed).
 - Browser: Google Chrome 159.0.8154.112, driven by `playwright-core` at a 390x844 mobile
   viewport with `locale: 'en-GB'`.
 - Node v24.15.0; OpenJDK 25.0.5.1 (the Firebase emulator).
@@ -26,13 +26,15 @@ Both are KanaPanel's own free gallery comics, read from `public/gallery/*/chapte
 ## Observed results
 
 - Before the setting is turned on, no `dialogue-selectable` paragraph is in the reader.
-- Turning on the real `show-selectableText` switch in the Options window (`options-text`
-  page) adds a selectable paragraph to each reader line.
+- The real `show-selectableText` switch in the Options window (`options-text` page) takes
+  keyboard focus and Space turns it on, keeping the focus; it adds a selectable paragraph
+  to each reader line.
 - The Japanese line is one text node with no element children, `lang="ja"`, `dir="ltr"`,
   `user-select: text`, visible, and the page's copy of the selection is `ここにはない。`
   exactly.
-- KanaPanel's own word buttons still open `inspection-window`, Escape closes it, and the
-  Listen and Translate buttons are still shown.
+- Tab moves between adjacent KanaPanel word buttons, Enter opens `inspection-window`,
+  Escape closes it, the Save button still adds the word to the island, and the Listen and
+  Translate buttons are still shown.
 - KanaPanel's tokens for the Japanese line are `は` and `ない` separately; the selectable
   paragraph contains `はない` as one joined substring. No dictionary extension performed a
   lookup.
@@ -42,25 +44,18 @@ Both are KanaPanel's own free gallery comics, read from `public/gallery/*/chapte
 - With the 200% text CSS applied by `tests/signed-in/largeText.mjs`, nothing is cut off or
   outside the screen with selectable lines on.
 - Escape closed the Options window and word inspection when the check pressed it.
-- The Arabic and 200% results were observed in a rerun that added a 2.5 s pause after the
-  switch (see below); the unmodified command stopped before them here.
-
-## Known issue in the check
-
-On this machine `npm run test:signed-in selectable` stopped in all five runs at the Arabic
-step with `AssertionError: the line has one selectable paragraph` (`0 !== 1`). The check
-reloads the page after turning the setting on; the signed-in settings sync is debounced by
-1.5 s, and on reload the profile's saved settings (still `selectableText: false`) replace
-the local setting, so the Arabic line has no selectable paragraph. Adding a 2.5 s pause
-after turning the setting on in a temporary copy of the check let the sync finish, and all
-seven `ok -` steps passed. The repository's check was not changed by this note.
+- The Arabic and 200% results are observed in the same unmodified command: it waits 3 s
+  after changing the setting before the full page load to the Arabic comic, because the
+  account settings sync is debounced by 1.5 s (the same wait `tests/signed-in/menus.mjs`
+  uses). Without that wait, the reload replaced the unsaved choice with the account's old
+  `selectableText: false`.
 
 ## Not verified
 
 - Any real browser extension lookup, including Yomitan.
 - Screen readers: NVDA, JAWS, VoiceOver, TalkBack.
-- Tab keyboard navigation into or through the selectable paragraph (only Escape was
-  exercised).
+- Tab navigation into the selectable paragraph itself (it is not focusable; the check only
+  tabs between the word buttons and operates the setting switch with Space).
 - Browsers other than Chrome 159.0.8154.112 on this Linux machine; Firefox, Safari, iOS and
   Android.
 - Thai text (only Japanese and Arabic were exercised).
