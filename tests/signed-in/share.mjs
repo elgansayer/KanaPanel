@@ -431,9 +431,9 @@ try {
   const { fields: savedSeriesFields } = await savedSeries.json();
   const indexedHash = savedSeriesFields.comicFingerprints.arrayValue.values[0].stringValue;
   assert.match(indexedHash, /^sha256-v1:[0-9a-f]{64}$/);
-  const foreignLookup = await fetch(`${documents}/users/${groupedAuth.uid}:runQuery`, {
+  const lookupFingerprint = (authorization) => fetch(`${documents}/users/${groupedAuth.uid}:runQuery`, {
     method: 'POST',
-    headers: { authorization: otherAuth.authorization, 'Content-Type': 'application/json' },
+    headers: { authorization, 'Content-Type': 'application/json' },
     body: JSON.stringify({ structuredQuery: {
       from: [{ collectionId: 'series' }],
       where: { compositeFilter: { op: 'AND', filters: [
@@ -442,6 +442,11 @@ try {
       ] } },
     } }),
   });
+  const ownLookup = await lookupFingerprint(groupedAuth.authorization);
+  assert.equal(ownLookup.status, 200, 'the owner can search a saved fingerprint');
+  const matches = (await ownLookup.json()).filter((row) => row.document);
+  assert.deepEqual(matches.map((row) => row.document.fields.seriesSlug.stringValue), [imported.seriesSlug]);
+  const foreignLookup = await lookupFingerprint(otherAuth.authorization);
   assert.equal(foreignLookup.status, 403, 'another account cannot search private comic fingerprints');
   delete savedSeriesFields.identification;
   delete savedSeriesFields.identificationCover;

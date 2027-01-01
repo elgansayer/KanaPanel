@@ -315,10 +315,9 @@ try {
     // Either device can publish before the other finishes its exact fingerprint lookup.
     const needsDuplicateChoice = await Promise.race([
       uploaded.then(() => false),
-      dialog.getByText('Choose how to handle this duplicate.', { exact: true }).waitFor().then(() => true, () => false),
+      dialog.getByRole('button', { name: 'Keep both', exact: true }).waitFor().then(() => true, () => false),
     ]);
     if (needsDuplicateChoice) {
-      await dialog.getByRole('button', { name: 'Retry', exact: true }).click();
       await dialog.getByRole('button', { name: 'Keep both', exact: true }).click();
       await dialog.getByTestId('upload-submit-btn').click();
     }
@@ -365,9 +364,8 @@ try {
   assert.equal(await page.getByText(outsidePageTitle, { exact: true }).count(), 0, 'the older comic is outside the initial library page');
   await offPage.dialog.getByLabel('Choose comic files').setInputFiles(processed(outsidePageTitle));
   await offPage.dialog.getByTestId('upload-submit-btn').click();
-  await offPage.dialog.getByText('Choose how to handle this duplicate.', { exact: true }).waitFor();
-  await offPage.dialog.getByRole('button', { name: 'Retry', exact: true }).click();
   await offPage.dialog.getByText('Possible duplicate', { exact: true }).first().waitFor();
+  assert.deepEqual(attemptedUploads, [], 'a discovered duplicate is reviewed before dispatching an upload');
   await offPage.dialog.getByRole('button', { name: 'Skip', exact: true }).click();
   await page.keyboard.press('Escape');
   await offPage.dialog.waitFor({ state: 'detached' });
