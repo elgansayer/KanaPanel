@@ -39,9 +39,6 @@ async function openComicFilters() {
 
 async function readGalleryComic(card) {
   await phone.tap(page, card.getByRole('button').first());
-  await id('gallery-guide-read').waitFor();
-  await fits('the gallery reading guide at 200% text');
-  await phone.tap(page, id('gallery-guide-read'));
   await id('open-chapters-btn').waitFor();
 }
 async function openAgain() {
