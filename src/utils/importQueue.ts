@@ -8,7 +8,7 @@ const dataPattern = /(?:^|\/)(manifest|data)\.json$/i;
 const sidecarPattern = /(?:^|\/)ComicInfo\.xml$/i;
 const mokuroPattern = /\.mokuro$/i;
 
-export const COMIC_FILE_ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp,.epub,.zip,.cbz,.mokuro,.json,.xml,application/pdf,image/png,image/jpeg,image/webp,application/epub+zip,application/zip,application/x-zip-compressed,application/octet-stream';
+export const COMIC_FILE_ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp,.epub,.zip,.cbz,.mokuro,.opf,.json,.xml,application/pdf,image/png,image/jpeg,image/webp,application/epub+zip,application/zip,application/x-zip-compressed,application/octet-stream';
 
 export type ImportKind = 'pdf' | 'archive' | 'pages' | 'processed' | 'unsupported';
 export interface ImportSource {
@@ -40,9 +40,44 @@ function processedRoot(file: File) {
   return /(?:^|\/)chapter_[^/]+$/i.test(folder) ? folder.substring(0, folder.lastIndexOf('/')) : folder;
 }
 
+/** Pair by local name first. Never break ties by selection order. */
+function pairOpfs(sidecars: File[], sources: ImportSource[]) {
+  const siblings = new Map<string, ImportSource[]>();
+  const named = new Map<string, ImportSource[]>();
+  const add = (index: Map<string, ImportSource[]>, key: string, source: ImportSource) => {
+    if (!index.has(key)) index.set(key, []);
+    index.get(key)!.push(source);
+  };
+  const key = (folder: string, name: string) => folder + '/' + name.normalize('NFKC').toLowerCase();
+  for (const source of sources) {
+    const folder = source.folder || '';
+    add(siblings, folder, source);
+    if (source.kind === 'pages' || source.kind === 'processed') {
+      if (folder) {
+        add(named, key(folder.substring(0, folder.lastIndexOf('/')), source.name), source);
+        add(named, key(folder, source.name), source);
+      }
+    } else {
+      add(named, key(folder, source.name.replace(/\.[^.]+$/, '')), source);
+    }
+  }
+  const claims = new Map<ImportSource, File | null>();
+  for (const file of sidecars) {
+    const folder = folderPath(file);
+    const name = file.name.slice(0, -4);
+    const candidates = named.get(key(folder, name)) ??
+      (/^(metadata|content|package)$/i.test(name) ? siblings.get(folder) : undefined);
+    if (candidates?.length !== 1) continue;
+    const [target] = candidates;
+    claims.set(target, claims.has(target) ? null : file);
+  }
+  for (const [target, file] of claims) if (file) target.files.push(file);
+}
+
 /** Each document/archive is one comic. Loose pages belong to their nearest selected folder. */
 export function splitComicSelection(list: ArrayLike<File>): ImportSource[] {
-  const files = Array.from(list).filter((file) => !ignored(file));
+  const selection = Array.from(list).filter((file) => !ignored(file));
+  const files = selection.filter((file) => !/\.opf$/i.test(file.name));
   const results: ImportSource[] = [];
   const used = new Set<File>();
   const order = new Map(files.map((file, index) => [file, index]));
@@ -103,11 +138,12 @@ export function splitComicSelection(list: ArrayLike<File>): ImportSource[] {
     for (const file of comicFiles) used.add(file);
     results.push({ kind: 'pages', name: folder.split('/').pop() || pages[0].name, folder, files: comicFiles });
   }
+  pairOpfs(selection.filter((file) => /\.opf$/i.test(file.name)), results);
   for (const file of files) {
     if (!used.has(file)) results.push({ kind: 'unsupported', name: file.name, folder: folderPath(file), files: [file] });
   }
 
-  return results.sort((a, b) => Math.min(...a.files.map((file) => order.get(file)!)) - Math.min(...b.files.map((file) => order.get(file)!)));
+  return results.sort((a, b) => Math.min(...a.files.map((file) => order.get(file) ?? Infinity)) - Math.min(...b.files.map((file) => order.get(file) ?? Infinity)));
 }
 
 const MAX_DROP_FILES = 25_000;

@@ -125,6 +125,40 @@ function epubLocalReference(packagePath: string, href: string): string | undefin
   } catch { return; }
 }
 
+/** Accept a balanced package with one metadata block. Never open a manifest or resolve a DTD. */
+export function externalOpfMetadata(xml: string): ComicIdentificationMetadata {
+  if (/<!\s*(?:DOCTYPE|ENTITY)\b/i.test(xml)) return {};
+  const body = xml.trim().replace(/^<\?xml\s[^<>]*\?>/, '').replace(/<!--[\s\S]*?-->/g, '').trim();
+  const stack: string[] = [];
+  let start = -1;
+  let metadata = '';
+  const token = /<!\[CDATA\[[\s\S]*?\]\]>|<([/]?)([\w.:-]+)((?:\s+[\w.:-]+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*(\/?)>|[^<]+/gy;
+  while (token.lastIndex < body.length) {
+    const match = token.exec(body);
+    if (!match) return {};
+    const [raw, closing, name, attrs, empty] = match;
+    if (!raw.startsWith('<![CDATA[') && /&(?!(?:amp|lt|gt|apos|quot|#\d+|#x[\da-fA-F]+);)/.test(raw)) return {};
+    if (!name) {
+      if (!stack.length) return {};
+      continue;
+    }
+    const local = name.split(':').pop();
+    if (closing) {
+      if (attrs || empty || stack.pop() !== name) return {};
+      if (stack.length === 1 && local === 'metadata') metadata = body.slice(start, token.lastIndex);
+      if (!stack.length && token.lastIndex !== body.length) return {};
+    } else {
+      if (!stack.length && (local !== 'package' || empty)) return {};
+      if (stack.length === 1 && local === 'metadata') {
+        if (start !== -1 || empty) return {};
+        start = match.index;
+      }
+      if (!empty) stack.push(name);
+    }
+  }
+  return stack.length || !metadata ? {} : epubMetadata(metadata, '').metadata;
+}
+
 export function epubMetadata(opf: string, packagePath: string): {
   metadata: ComicIdentificationMetadata;
   coverPath?: string;
