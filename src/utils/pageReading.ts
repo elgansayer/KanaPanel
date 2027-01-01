@@ -36,7 +36,8 @@ export const PAGE_READING_PROMPT =
   'This is one page of a comic. Detect every panel (frame) and return its box_2d around the panel border. ' +
   'Two pictures separated by a border line or a gutter are two panels, even when the line is thin, slanted, or the gutter is black. ' +
   'Panels may run off the page edge. A page with one picture is one panel. ' +
-  'Then detect every speech bubble and caption, and return the box_2d around its text with its language, transcription, reading, romanization and translation.';
+  'Then detect every speech bubble and caption, and return the box_2d around its text with its language, transcription, reading, romanization and translation. ' +
+  'Before answering, visually recheck each transcription against its lettering, especially small or ambiguous glyphs. If a word remains unreadable, omit that word instead of guessing.';
 
 /** `reader` is the language to translate into. */
 export function pageReadingSchema(reader: string) {

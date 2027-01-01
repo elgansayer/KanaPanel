@@ -80,6 +80,7 @@ import {
 } from './src/utils/pageReading.ts';
 import { SavedTranslations } from './src/utils/serverTranslationCache.ts';
 import { isNearlyBlankPage, OcrPageCache } from './src/utils/ocrPageCache.ts';
+import { estimateOcrCostUsd, parseOcrModelRates, type OcrModelUsage } from './src/utils/ocrCost.ts';
 import {
   buildLinesPrompt,
   buildTranslationPrompt,
@@ -920,7 +921,13 @@ async function slicePageIntoCroppedPanels(params: {
 }
 
 /** Reads one page. Several pages in one request made the model misplace panels and bubbles. */
-async function ocrMangaPageWithGemini(pageBuffer: Buffer, readerKey: string | null, language: string, onModelCall?: (model: string) => void): Promise<PageReading> {
+async function ocrMangaPageWithGemini(
+  pageBuffer: Buffer,
+  readerKey: string | null,
+  language: string,
+  onModelCall?: (model: string) => void,
+  onModelUsage?: (model: string, inputTokens: number, outputTokens: number) => void
+): Promise<PageReading> {
   const geminiClient = getGeminiClient(readerKey);
   if (!geminiClient) {
     throw new Error('Server GEMINI_API_KEY is not configured for cloud OCR conversion.');
@@ -944,7 +951,10 @@ async function ocrMangaPageWithGemini(pageBuffer: Buffer, readerKey: string | nu
     { model: 'gemini-4-hydrogen', thinking: 'low' },
   ];
 
-  let interaction: { output_text?: string } | null = null;
+  let interaction: {
+    output_text?: string;
+    usage?: { total_input_tokens?: number; total_output_tokens?: number };
+  } | null = null;
   let lastErr: unknown = null;
 
   for (let attempt = 0; attempt < modelsToTry.length; attempt += 1) {
@@ -965,6 +975,11 @@ async function ocrMangaPageWithGemini(pageBuffer: Buffer, readerKey: string | nu
         },
         store: false,
       });
+      const inputTokens = interaction.usage?.total_input_tokens;
+      const outputTokens = interaction.usage?.total_output_tokens;
+      if (Number.isFinite(inputTokens) && Number.isFinite(outputTokens)) {
+        onModelUsage?.(cfg.model, inputTokens!, outputTokens!);
+      }
       break;
     } catch (err) {
       lastErr = err;
@@ -1018,7 +1033,7 @@ async function askTranslator<T>(
 
 const OCR_PAGE_CONCURRENCY = 4;
 const OCR_PAGE_CACHE = new OcrPageCache<PageReading>(1_000, 24 * HOUR_MS);
-const OCR_CACHE_PROMPT_REVISION = 'page-reading-v1';
+const OCR_CACHE_PROMPT_REVISION = 'page-reading-v2';
 
 interface OcrRun {
   readerKey?: string | null;
@@ -1046,7 +1061,8 @@ async function ocrMangaPages<K>(
   let blankPages = 0;
   let modelCalls = 0;
   let successfulPages = 0;
-  const callsByModel: Record<string, number> = {};
+  const modelAttemptedPages = new Set<K>();
+  const usageByModel: Record<string, OcrModelUsage> = {};
   onProgress?.(0, pages.length);
   const worker = async () => {
     for (let page = queue.shift(); page; page = queue.shift()) {
@@ -1079,7 +1095,15 @@ async function ocrMangaPages<K>(
           }
           const pageReading = await ocrMangaPageWithGemini(pageBuffer, readerKey, language, (model) => {
             modelCalls += 1;
-            callsByModel[model] = (callsByModel[model] ?? 0) + 1;
+            modelAttemptedPages.add(page.key);
+            const usage = usageByModel[model] ??= { calls: 0, inputTokens: 0, outputTokens: 0, knownUsageCalls: 0 };
+            usage.calls += 1;
+          }, (model, inputTokens, outputTokens) => {
+            const usage = usageByModel[model];
+            if (!usage) return;
+            usage.inputTokens += inputTokens;
+            usage.outputTokens += outputTokens;
+            usage.knownUsageCalls += 1;
           });
           results.set(page.key, pageReading);
           successfulPages += 1;
@@ -1104,6 +1128,8 @@ async function ocrMangaPages<K>(
   };
   await Promise.all(Array.from({ length: OCR_PAGE_CONCURRENCY }, worker));
   // Aggregate only counts. Never log page text, hashes, account IDs, URLs, or titles.
+  const rates = parseOcrModelRates(process.env.OCR_USD_PER_MILLION_TOKENS_JSON);
+  const estimatedCostUsd = estimateOcrCostUsd(usageByModel, rates);
   console.info(
     'OCR usage',
     JSON.stringify({
@@ -1112,7 +1138,12 @@ async function ocrMangaPages<K>(
       cacheHits,
       blankPages,
       modelCalls,
-      callsByModel,
+      modelAttemptedPages: modelAttemptedPages.size,
+      usageByModel,
+      estimatedCostUsd,
+      estimatedCostUsdPerAttemptedPage: estimatedCostUsd !== null && modelAttemptedPages.size > 0
+        ? estimatedCostUsd / modelAttemptedPages.size
+        : null,
       successfulPages,
       failedPages: pages.length - cacheHits - blankPages - successfulPages,
     })
