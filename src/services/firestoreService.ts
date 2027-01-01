@@ -1010,7 +1010,8 @@ export async function publishUserSeriesAndChaptersAtomic(
   uid: string,
   series: SeriesEntry,
   chapters: PublishChapterInput[] = [],
-  existingChapterIds: ReadonlySet<string> = new Set()
+  existingChapterIds: ReadonlySet<string> = new Set(),
+  preparedTags?: Promise<Pick<SeriesEntry, 'tags' | 'tag_suggestions' | 'language'>>,
 ): Promise<void> {
   const slug = series.series_slug;
   if (!/^[a-z0-9-]{2,80}$/.test(slug)) {
@@ -1077,6 +1078,11 @@ export async function publishUserSeriesAndChaptersAtomic(
     }
   }
 
+  // Keep tagging out of the import's synchronous work and include it in the existing write.
+  if (preparedTags) {
+    const { tags, tag_suggestions, language } = await preparedTags;
+    series = { ...series, tags, tag_suggestions, language };
+  }
   const batches = planSeriesPublishBatches({ seriesSlug: slug, chapters });
 
   for (const plannedOps of batches) {

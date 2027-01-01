@@ -109,8 +109,12 @@ export function filterByTopics(comics: SeriesEntry[], tags: string[], collection
   return matches;
 }
 
+export interface UploadHintPanel {
+  dialogues: readonly { original_jp?: string; lang?: string }[];
+}
+
 /** Prefer OCR language codes. Only infer an unlabelled line from distinctive script or several words. */
-export function uploadHints(title: string, panels: readonly { dialogues: readonly { original_jp?: string; lang?: string }[] }[]) {
+export function uploadHints(title: string, panels: readonly UploadHintPanel[]) {
   const votes = new Map<string, number>();
   const tags = new Set<string>();
   const topics: Array<[string, RegExp]> = [
