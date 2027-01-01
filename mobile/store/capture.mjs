@@ -154,7 +154,7 @@ async function pictures(size) {
   const guide = id(page, 'gallery-guide-read');
   const entry = await Promise.any([
     guide.waitFor({ state: 'visible' }).then(() => 'guide'),
-    id(page, 'panel-lab-counter').filter({ hasText: '1/5' }).waitFor().then(() => 'reader'),
+    id(page, 'reader-mode-switch').waitFor({ state: 'visible' }).then(() => 'reader'),
   ]);
   if (entry === 'guide') {
     await guide.click();

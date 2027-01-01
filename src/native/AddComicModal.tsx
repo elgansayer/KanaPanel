@@ -38,7 +38,7 @@ import {
   loadUnsavedConversions,
 } from './unsavedConversions';
 import { plural, t } from '../i18n/messages';
-import { suggestComicMetadata } from '../utils/uploadSuggestions';
+import { chapterVolume, groupUploadPages, hasPossibleDuplicateFiles, placeUploadedChapter, suggestComicGrouping, suggestComicMetadata, validVolume } from '../utils/uploadSuggestions';
 import { recognizeNativeLocalPage, supportsNativeLocalOcr } from './localOcr';
 import { buildLocalOcrChapter } from '../utils/localOcrChapter';
 
@@ -55,7 +55,7 @@ interface MokuroDraft {
 
 interface AddComicModalProps {
   initialMethod: Method;
-  relink?: { title: string; chapterNumber: number };
+  relink?: { title: string; chapterNumber: number; volume?: number };
   profileId: string;
   isSignedIn: boolean;
   /** What the lines are translated into. */
@@ -113,6 +113,11 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
   const [author, setAuthor] = useState('');
   /** Null until the reader types a number: then the next free one is used. */
   const [typedChapter, setChapter] = useState<string | null>(relink ? String(relink.chapterNumber) : null);
+  const [suggestedChapter, setSuggestedChapter] = useState<number>();
+  const [suggestedVolume, setSuggestedVolume] = useState<number>();
+  const [typedVolume, setVolume] = useState<string | null>(relink?.volume ? String(relink.volume) : null);
+  const [groupableArchive, setGroupableArchive] = useState(false);
+  const confirmedFiles = useRef<readonly File[] | null>(null);
   const [comics, setComics] = useState<DeviceComics>(() => new Map());
   /** Chapters that would be replaced, for the title and number that were in the form. */
   const [conflict, setConflict] = useState<{ form: string; chapters: number[] } | null>(null);
@@ -141,11 +146,14 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     };
   }, [profileId]);
 
-  const freeChapter = nextChapterNumber(
-    comics.get(folderFor(comics, title, method === 'processed' ? processed?.slug : ''))?.chapters ?? []
-  );
-  const chapter = typedChapter ?? String(freeChapter);
-  const form = `${method}|${title}|${chapter}|${processed?.slug ?? ''}|${mokuro?.fileName ?? ''}`;
+  const volume = typedVolume ?? (suggestedVolume ? String(suggestedVolume) : '');
+  const markedGroups = method === 'plain' && !relink ? groupUploadPages(files, (file) => file.webkitRelativePath || file.name).groups : [];
+  const hasChapterBatch = markedGroups.length > 1 || (method === 'processed' && Boolean(processed && processed.chapters.length > 1));
+  const canPlaceChapter = !hasChapterBatch && (method !== 'processed' || groupableArchive);
+  const existingChapters = comics.get(folderFor(comics, title, method === 'processed' ? processed?.slug : ''))?.chapters ?? [];
+  const freeChapter = nextChapterNumber(existingChapters.filter((item) => chapterVolume(item.chapter_id) === validVolume(volume)));
+  const chapter = typedChapter ?? String(suggestedChapter ?? freeChapter);
+  const form = `${method}|${title}|${chapter}|${volume}|${processed?.slug ?? ''}|${mokuro?.fileName ?? ''}`;
 
   const showQuota = (quota: CloudQuotaStatus) =>
     setRemaining(quota.isUnlimitedAdmin ? Infinity : quota.totalRemaining);
@@ -196,16 +204,22 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
         );
         return;
       }
+      const grouping = suggestComicGrouping([file.name]);
+      const titleFromFilename = grouping.title || file.name.replace(/\.(?:epub|cbz|zip)$/i, '').replace(/[-_]+/g, ' ');
       const comic = /\.epub$/i.test(file.name) || entries.some(({ path }) => /^META-INF\/container\.xml$/i.test(path))
-        ? readEpubComic(entries, file.name.replace(/\.epub$/i, '').replace(/[-_]+/g, ' '))
+        ? readEpubComic(entries, titleFromFilename)
         : /\.cbz$/i.test(file.name)
-          ? readCbzComic(entries, file.name.replace(/\.cbz$/i, '').replace(/[-_]+/g, ' '))
+          ? readCbzComic(entries, titleFromFilename)
           : hasProcessedData
             ? readProcessedComic(entries)
-            : readImageZipComic(entries, file.name.replace(/\.zip$/i, '').replace(/[-_]+/g, ' '));
+            : readImageZipComic(entries, titleFromFilename);
+      const placeSingle = !hasProcessedData && comic.chapters.length === 1;
+      setGroupableArchive(placeSingle);
+      setSuggestedChapter(placeSingle ? grouping.chapter : undefined);
+      setSuggestedVolume(placeSingle ? grouping.volume : undefined);
       setProcessed(comic);
       if (autoTitleRef.current) setTitle(comic.title);
-      if (autoAuthorRef.current) setAuthor(comic.author);
+      if (autoAuthorRef.current) setAuthor(comic.author || grouping.author);
     } catch (err) {
       setProcessed(null);
       setTitle('');
@@ -313,7 +327,6 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
       void pickProcessed(archive, mokuro);
       return;
     }
-    const readingMethod = reading === 'processed' ? 'plain' : reading;
     const pdfs = picked.filter((f) => /\.pdf$/i.test(f.name));
     const images = picked.filter((f) => isPageImage(f.name));
     if (pdfs.length > 0 ? pdfs.length > 1 || images.length > 0 : images.length === 0) {
@@ -321,7 +334,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
       return;
     }
     // Only AI reading can open a PDF. Nothing is sent before the reader presses Add comic.
-    setPdfNote(readingMethod === 'plain' && pdfs.length > 0);
+    setPdfNote(pdfs.length > 0);
     if (pdfs.length > 0) setMethod('ai');
     else if (reading === 'processed') setMethod('plain');
     else if (method === 'plain' && !methodChosenRef.current) setMethod('local-ocr');
@@ -330,9 +343,11 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     if (pdfs.length === 0 && replacingPdf) setMethod('plain');
     setFiles(selected);
     if (selected.length > 0) {
-      const suggestion = suggestComicMetadata(selected[0].name);
-      if (autoTitleRef.current) setTitle(suggestion.title);
+      const suggestion = suggestComicGrouping(selected.map((file) => file.webkitRelativePath || file.name));
+      if (autoTitleRef.current && suggestion.title) setTitle(suggestion.title);
       if (autoAuthorRef.current && suggestion.author) setAuthor(suggestion.author);
+      setSuggestedChapter(suggestion.chapter);
+      setSuggestedVolume(suggestion.volume);
     }
   };
 
@@ -405,6 +420,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
     form.append('englishTitle', meta.title);
     form.append('originalAuthor', meta.author);
     form.append('chapterNumber', String(meta.chapterNumber));
+    if (meta.volume) form.append('volume', String(meta.volume));
     form.append('chapterTitle', `Chapter ${meta.chapterNumber}`);
     form.append('language', readerLanguage);
     for (const file of files) form.append('files', file, file.name);
@@ -439,7 +455,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
       saved = await saveConvertedComic(profileId, meta, {
         ...read,
         // The reader may have changed the number since the pages were read
-        chapter_id: chapterIdFor(meta.chapterNumber),
+        chapter_id: chapterIdFor(meta.chapterNumber, meta.volume),
         chapter_number: meta.chapterNumber,
         title: name,
         title_kana: name,
@@ -505,6 +521,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
   };
 
   const add = async (choice: { replace?: boolean; chapterNumber?: number } = {}) => {
+    if (method === 'ai' && !isSignedIn) return;
     setError(null);
     setConflict(null);
     const cleanTitle = title.trim().slice(0, 160);
@@ -517,8 +534,17 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
       return setError(method === 'processed' ? t('Choose the comic file first.') : t('Choose the pages first.'));
     }
     if (!cleanTitle) return setError(t('Enter a title.'));
-    if (method !== 'processed' && (!Number.isInteger(chapterNumber) || chapterNumber < 1 || chapterNumber > 9999)) {
+    if (method === 'ai' && groupUploadPages(files, (file) => file.webkitRelativePath || file.name).hasMixedChapters) {
+      return setError(t('The selected pages may belong to different chapters. Choose pages for one chapter at a time when using AI.'));
+    }
+    if (canPlaceChapter && (!Number.isInteger(chapterNumber) || chapterNumber < 1 || chapterNumber > 9999)) {
       return setError(t('Enter a chapter number from 1 to 9999.'));
+    }
+    const volumeNumber = canPlaceChapter ? validVolume(volume) : undefined;
+    if (canPlaceChapter && volume.trim() && !volumeNumber) return setError(t('Enter a volume number from 1 to 9999.'));
+    if ((method === 'plain' || method === 'ai') && hasPossibleDuplicateFiles(files) && confirmedFiles.current !== files) {
+      confirmedFiles.current = files;
+      return setError(t('Some selected files may be duplicates. Submit again to keep them all.'));
     }
     setBusy(true);
     try {
@@ -529,24 +555,33 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
         title: cleanTitle,
         author: author.trim().slice(0, 160),
         chapterNumber,
+        volume: volumeNumber,
         sourceUrl: method === 'processed' ? processed?.sourceUrl : undefined,
       };
-      const adding = method === 'processed' ? processed!.chapters.map((c) => c.chapter_id) : [chapterIdFor(chapterNumber)];
+      const groupedPages = markedGroups.length > 1
+        ? readCbzComic(await Promise.all(files.map(async (file) => ({
+            path: file.webkitRelativePath || file.name,
+            bytes: new Uint8Array(await file.arrayBuffer()),
+          }))), cleanTitle)
+        : null;
+      const chosenComic = method === 'processed' && processed && groupableArchive
+        ? { ...processed, chapters: [placeUploadedChapter(processed.chapters[0], chapterNumber, volumeNumber)] }
+        : method === 'processed' ? processed : groupedPages;
+      const adding = chosenComic ? chosenComic.chapters.map((c) => c.chapter_id) : [chapterIdFor(chapterNumber, volumeNumber)];
       const taken = (manifests.get(meta.slug)?.chapters ?? []).filter((c) => adding.includes(c.chapter_id));
       if (taken.length > 0 && !choice.replace) {
         setConflict({ form, chapters: taken.map((c) => c.chapter_number) });
         return;
       }
-      await onSaved(
-        method === 'processed' && processed
-          ? await saveProcessedComic(profileId, meta, processed)
+      const saved = chosenComic
+          ? await saveProcessedComic(profileId, meta, chosenComic)
           : method === 'mokuro' && mokuro
           ? await saveProcessedComic(
               profileId,
               meta,
               mokuroToProcessedComic(mokuro.data, mokuro.entries, {
                 chapterNumber,
-                chapterId: chapterIdFor(chapterNumber),
+                chapterId: chapterIdFor(chapterNumber, volumeNumber),
                 chapterTitle: mokuro.volume || `Chapter ${chapterNumber}`,
                 title: cleanTitle,
                 slug: meta.slug,
@@ -557,7 +592,9 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
           ? await convert(meta)
           : method === 'local-ocr'
           ? await convertLocally(meta)
-          : await savePlainComic(profileId, meta, files),
+          : await savePlainComic(profileId, meta, files);
+      await onSaved(
+        { ...saved, replaceAccountChapters: choice.replace },
         !relink && method !== 'local-ocr' && (method !== 'plain' || uploadPlainToAccount)
       );
     } catch (err) {
@@ -727,16 +764,6 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
           )}
         </fieldset>}
 
-        {needsSignIn ? (
-          <button
-            type="button"
-            onClick={onSignIn}
-            className="button button-main w-full min-h-[52px]"
-          >
-            <LogIn aria-hidden="true" />
-            {t('Sign in with Google')}
-          </button>
-        ) : (
           <>
             <input
               ref={inputRef}
@@ -828,7 +855,12 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
                 style={fieldStyle}
               />
             </label>
-            <div className={method === 'processed' ? '' : 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,14ch),1fr))] gap-3'}>
+            {hasChapterBatch && (
+              <p role="status" className="text-sm">
+                {t('To change chapter or volume numbers, choose the pages for one chapter at a time.')}
+              </p>
+            )}
+            <div className={canPlaceChapter ? 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,14ch),1fr))] gap-3' : ''}>
               <label className="block space-y-1.5">
                 <span className="text-base font-bold">{t('Author (optional)')}</span>
                 <input
@@ -842,7 +874,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
                   style={fieldStyle}
                 />
               </label>
-              {method !== 'processed' && (
+              {canPlaceChapter && (
                 <label className="block space-y-1.5">
                   <span className="text-base font-bold">{t('Chapter')}</span>
                   <input
@@ -856,20 +888,34 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
                   />
                 </label>
               )}
+              {canPlaceChapter && (
+                <label className="block space-y-1.5">
+                  <span className="text-base font-bold">{t('Volume (optional)')}</span>
+                  <input value={volume} readOnly={Boolean(relink)} onChange={(e) => setVolume(e.target.value)}
+                    inputMode="numeric" disabled={busy} className="w-full min-h-[52px] px-4 rounded-xl border text-base"
+                    style={fieldStyle} />
+                </label>
+              )}
             </div>
             <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
               {t('Only add comics you own or have permission to use.')}
             </p>
-            <button
-              type="submit"
-              disabled={busy || noneLeft || (method === 'mokuro' && !mokuro?.preview.importable)}
-              className="button button-main w-full min-h-[52px]"
-            >
-              {downloading ? t('Downloading…') : busy ? (method === 'local-ocr' ? ocrProgress || t('Reading pages on this device...') : method === 'ai' ? t('Reading the pages. This can take a minute...') : t('Saving...')) : t('Add comic')}
-            </button>
+            {needsSignIn ? (
+              <button type="button" onClick={onSignIn} className="button button-main w-full min-h-[52px]">
+                <LogIn aria-hidden="true" />
+                {t('Sign in with Google')}
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={busy || noneLeft || (method === 'mokuro' && !mokuro?.preview.importable)}
+                className="button button-main w-full min-h-[52px]"
+              >
+                {downloading ? t('Downloading…') : busy ? (method === 'local-ocr' ? ocrProgress || t('Reading pages on this device...') : method === 'ai' ? t('Reading the pages. This can take a minute...') : t('Saving...')) : t('Add comic')}
+              </button>
+            )}
             {busy && method === 'local-ocr' && <button type="button" className="button w-full min-h-[48px]" onClick={() => ocrControllerRef.current?.abort()}>{t('Cancel local OCR')}</button>}
           </>
-        )}
 
         {noneLeft && (
           <div role="status" data-testid="none-left" className="space-y-3 text-base font-bold">
@@ -888,7 +934,7 @@ export const AddComicModal: React.FC<AddComicModalProps> = ({
                 ? t('This comic already has chapter {chapterNumber}.', { chapterNumber: conflict.chapters[0] })
                 : t('This comic already has some of these chapters: {count}', { count: conflict.chapters.length })}
             </p>
-            {method !== 'processed' && !relink && (
+            {canPlaceChapter && !relink && (
               <button
                 type="button"
                 onClick={() => void add({ chapterNumber: freeChapter })}
