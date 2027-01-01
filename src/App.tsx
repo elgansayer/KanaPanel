@@ -290,6 +290,7 @@ import { clearMakers, loadMakers, modelPickId, useMakers, voicePickId } from './
 import { OfflineDownloadControls, OfflineImages, useOfflineImages } from './components/OfflineStudy';
 import { getOfflineChapter, listOfflineDownloads, removeOfflineDownloads, saveOfflineChapter, type OfflineDownload } from './utils/offlineStudy';
 import { SignInNeeded, translateNextLines, translateText, untranslatedLanguages } from './utils/translateClient';
+import { isContextFreeWord, type TranslationRequest } from './utils/wordTranslation';
 import { canAutoTranslatePrivateOcr } from './utils/privateComicTranslation';
 import { clearOwnKeys } from './utils/ownKeys';
 import type { FilterMode } from './components/LanguageIslandView';
@@ -692,6 +693,20 @@ function trackTabBarHeight(bar: HTMLElement | null) {
 const NO_CHAPTERS: Record<string, ChapterData> = {};
 
 const OFFLINE_NOTICE = msg('Offline. Saved comics still work.');
+
+function inspectionTranslationRequest(target: InspectionTarget, again = false): TranslationRequest {
+  return {
+    kind: target.kind,
+    text: target.kana,
+    source: target.lang,
+    target: target.translationLang,
+    written: target.studyText,
+    contextual: again && Boolean(target.dictionary),
+    sentenceKana: target.contextSentenceKana,
+    sentenceJp: target.kind === 'word' ? target.contextSentenceJp : target.originalJp,
+    sentenceTranslation: target.contextSentenceTranslation,
+  };
+}
 
 export default function App() {
   // Determine initial profile ID synchronously so repeat cold starts load ONLY that profile's snapshot
@@ -4891,17 +4906,19 @@ export default function App() {
     : t('Loading chapter...');
 
   /** Words and sentences that were saved before their translation arrived, by ID. */
-  const savedUntranslatedRef = useRef(new Map<string, LanguageIslandItem>());
-  const completeSavedItemRef = useRef<(id: string, found: CachedWordTranslation) => void>(() => {});
-  completeSavedItemRef.current = (id, found) => {
+  const savedUntranslatedRef = useRef(new Map<string, { item: LanguageIslandItem; target: InspectionTarget }>());
+  const completeSavedItemRef = useRef<(target: InspectionTarget, found: CachedWordTranslation) => void>(() => {});
+  completeSavedItemRef.current = (target, found) => {
+    const id = makeIslandItemId(target.kind, target.kana, target.lang);
     const saved = savedUntranslatedRef.current.get(id);
-    if (!saved || !found.translation) return;
+    if (!saved || !found.translation || saved.target.dialogue !== target.dialogue ||
+      saved.target.studyText !== target.studyText || saved.target.translationLang !== target.translationLang) return;
     savedUntranslatedRef.current.delete(id);
     const item = {
-      ...saved,
+      ...saved.item,
       translation: found.translation,
-      originalJp: found.kanji || saved.originalJp,
-      romaji: found.reading || saved.romaji,
+      originalJp: found.kanji || saved.item.originalJp,
+      romaji: found.reading || saved.item.romaji,
       ...(found.dictionary && { dictionary: found.dictionary }),
     };
     const complete = (prev: LanguageIslandItem[]) => prev.map((it) => (it.id === id ? item : it));
@@ -4917,8 +4934,9 @@ export default function App() {
    */
   const fetchTranslation = useCallback(async (target: InspectionTarget, again = false) => {
     const reqId = ++wordTranslateReqRef.current;
+    const uid = auth.currentUser?.uid;
     const show = (change: Partial<InspectionTarget>) => {
-      if (wordTranslateReqRef.current !== reqId) return;
+      if (auth.currentUser?.uid !== uid || wordTranslateReqRef.current !== reqId) return;
       setInspectionTarget((prev) =>
         prev && prev.kind === target.kind && prev.kana === target.kana && prev.lang === target.lang
           ? { ...prev, translating: false, translationError: undefined, translationRequiresAuth: false, ...change }
@@ -4926,7 +4944,8 @@ export default function App() {
       );
     };
     const showResult = (found: CachedWordTranslation) => {
-      completeSavedItemRef.current(makeIslandItemId(target.kind, target.kana, target.lang), found);
+      if (auth.currentUser?.uid !== uid) return;
+      completeSavedItemRef.current(target, found);
       show({
         translation: found.translation,
         originalJp: found.kanji || target.originalJp,
@@ -4936,11 +4955,11 @@ export default function App() {
       });
     };
 
-    // Identical words never translate twice, whatever sentence they are in
-    const cachedHit =
-      target.kind === 'word' && !again
-        ? getCachedWordTranslation(wordCacheKey(target.kana, target.lang, target.translationLang))
-        : null;
+    const request = inspectionTranslationRequest(target, again);
+    // The generic cache has no sentence or alternate written form in its key.
+    const cachedHit = !again && isContextFreeWord(request)
+      ? getCachedWordTranslation(wordCacheKey(target.kana, target.lang, target.translationLang))
+      : null;
     if (cachedHit) {
       showResult(cachedHit);
       return;
@@ -4948,19 +4967,7 @@ export default function App() {
 
     show({ translating: true });
     try {
-      showResult(
-        await translateText({
-          kind: target.kind,
-          text: target.kana,
-          source: target.lang,
-          target: target.translationLang,
-          written: target.originalJp,
-          contextual: again && Boolean(target.dictionary),
-          sentenceKana: target.contextSentenceKana,
-          sentenceJp: target.kind === 'word' ? target.contextSentenceJp : target.originalJp,
-          sentenceTranslation: target.contextSentenceTranslation,
-        })
-      );
+      showResult(await translateText(request));
     } catch (err) {
       show({
         translationError: err instanceof MakerError ? err.message : t('Translation unavailable right now.'),
@@ -4982,6 +4989,7 @@ export default function App() {
   const revealLineTranslation = async (panelId: string, lineIndex: number, line: DialogueEntry) => {
     if (!chapterData || !needsTranslation(line, settings.readerLanguage)) return;
     const requestedChapterId = chapterData.chapter_id;
+    const uid = auth.currentUser?.uid;
     if (!STORE_BUILD && makers.translation === 'kanapanel' && !(user && profileReady)) throw new SignInNeeded('Sign in with Google to translate.');
     const result = await translateText({
       kind: 'sentence',
@@ -4991,7 +4999,7 @@ export default function App() {
       target: settings.readerLanguage,
     });
     const currentChapter = chapterDataRef.current;
-    if (!currentChapter || currentChapter.chapter_id !== requestedChapterId) return;
+    if (auth.currentUser?.uid !== uid || !currentChapter || currentChapter.chapter_id !== requestedChapterId) return;
     const next = {
       ...currentChapter,
       panels: currentChapter.panels.map((panel) => panel.panel_id !== panelId ? panel : {
@@ -5093,7 +5101,9 @@ export default function App() {
     if (inspectionTarget?.translationRequiresAuth) {
       if (inspectionTarget.kind === 'word') {
         const { kana, lang, translationLang } = inspectionTarget;
-        const cached = getCachedWordTranslation(wordCacheKey(kana, lang, translationLang));
+        const cached = isContextFreeWord(inspectionTranslationRequest(inspectionTarget))
+          ? getCachedWordTranslation(wordCacheKey(kana, lang, translationLang))
+          : null;
         const dictHit = lang === JAPANESE && translationLang === ENGLISH ? lookupWordGloss(kana) : { gloss: '', kanji: '' };
         const resolved = cached?.translation || dictHit.gloss || '';
         if (resolved) {
@@ -5185,11 +5195,10 @@ export default function App() {
       }
 
       checkIslandSavedOnDemand('word', word.kana, lang);
-      // Look up by normalized word ONLY (independent of sentence) so identical words never translate twice
       const cacheKey = wordCacheKey(word.kana, lang, translationLang);
-      let known = getCachedWordTranslation(cacheKey);
+      let known = isContextFreeWord(inspectionTranslationRequest(target)) ? getCachedWordTranslation(cacheKey) : null;
       // The words that comics and the app come with are explained in English
-      if (!known && word.gloss && translationLang === ENGLISH) {
+      if (word.gloss && translationLang === ENGLISH) {
         known = { translation: word.gloss, kanji: word.surface || '' };
         setCachedWordTranslation(cacheKey, known);
       }
@@ -5417,7 +5426,7 @@ export default function App() {
         ...islandSourceFields(target),
       };
       if (alreadySaved || cleanItem.translation) savedUntranslatedRef.current.delete(id);
-      else savedUntranslatedRef.current.set(id, { ...cleanItem, id, savedAt: Date.now() });
+      else savedUntranslatedRef.current.set(id, { item: { ...cleanItem, id, savedAt: Date.now() }, target });
 
       if (user && profileReady) {
         if (alreadySaved) {

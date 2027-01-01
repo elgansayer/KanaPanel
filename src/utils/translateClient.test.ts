@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { auth } from '../firebase.ts';
 import type { ChapterData, DialogueEntry } from '../types/reader';
+import { wordCacheKey } from './cacheKeys';
+import { getCachedWordTranslation } from './clientCache';
 import { SignInNeeded, translateNextLines, translateText, untranslatedLanguages } from './translateClient';
+import type { TranslationRequest } from './wordTranslation';
 
 const line = (text: string, over: Partial<DialogueEntry> = {}): DialogueEntry => ({ speaker_id: 'A', original_jp: text, spaced_kana: text, romaji: '', translation_en: '', lang: 'bn', ...over });
 const chapterOf = (...dialogues: DialogueEntry[]) =>
@@ -15,25 +18,68 @@ test('a chapter gets the translations it does not have, and keeps what changed m
   t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
     const body = JSON.parse(String(init.body)) as (typeof asked)[number];
     asked.push(body);
-    return Response.json({ translations: body.lines.map((l) => `th ${l}`) });
+    return Response.json({ translations: body.lines.map((l, index) => `th ${l} ${index + 1}`) });
   });
   const start = chapterOf(line('ক'), line('ক'), line('…!'), line('แมว', { lang: 'th' }), line('খ', { translations: { th: 'มี' } }), line('hi', { lang: 'en' }));
   assert.deepEqual(untranslatedLanguages(start, 'th'), ['bn', 'en']);
   const [change] = await Promise.all([translateNextLines(start, 'th', 'bn'), translateNextLines({ ...start }, 'th', 'bn')]);
-  assert.deepEqual(asked, [{ lines: ['ক'], source: 'bn', target: 'th' }], 'the same lines are asked for once, one language at a time');
+  assert.deepEqual(asked, [{ lines: ['ক', 'ক'], source: 'bn', target: 'th' }], 'identical batches are asked for once, with both occurrences kept');
   const cached = (await translateNextLines(start, 'th', 'bn'))(start);
-  assert.equal(cached.panels[0].dialogues[0].translations?.th, 'th ক');
-  assert.equal(asked.length, 1, 'a line translated earlier is reused from the local cache');
+  assert.equal(cached.panels[0].dialogues[0].translations?.th, 'th ক 1');
+  assert.equal(asked.length, 1, 'an identical batch translated earlier is reused');
 
   const cutMeanwhile = { ...start, panels: [...start.panels, { ...start.panels[0], panel_id: 'new' }] };
   const next = change(cutMeanwhile);
   assert.equal(next.panels.length, 2);
-  assert.deepEqual(next.panels[1].dialogues.map((d) => d.translations?.th), ['th ক', 'th ক', undefined, undefined, 'มี', undefined]);
-
-  const done = (await translateNextLines(next, 'th', 'en'))(next);
-  assert.equal(done.panels[0].dialogues[5].translations?.th, 'th hi');
+  assert.deepEqual(next.panels[0].dialogues.map((d) => d.translations?.th), ['th ক 1', 'th ক 2', undefined, undefined, 'มี', undefined]);
+  assert.equal(next.panels[1].dialogues[0].translations?.th, undefined, 'new lines were not in the request');
+  const done = (await translateNextLines(cached, 'th', 'en'))(cached);
+  assert.equal(done.panels[0].dialogues[5].translations?.th, 'th hi 1');
   assert.deepEqual(untranslatedLanguages(done, 'th'), []);
   assert.deepEqual(untranslatedLanguages(chapterOf(line('ক')), 'bn'), [], 'a comic in the reader’s own language needs nothing');
+});
+
+test('a single line cache cannot remove its occurrence from another conversation', async (t) => {
+  user({ uid: 'lines-reader', getIdToken: async () => 'x' });
+  const asked: string[][] = [];
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    const { lines } = JSON.parse(String(init.body));
+    asked.push(lines);
+    return Response.json({ translations: lines.map(() => lines.join(' ')) });
+  });
+  await translateText({ kind: 'sentence', text: 'বই', source: 'bn', target: 'th' });
+  const start = chapterOf(line('বই'), line('খবর'));
+  const changed = chapterOf(line('বই'), line('সংবাদ'));
+  const [first, second] = await Promise.all([
+    translateNextLines(start, 'th', 'bn'),
+    translateNextLines(changed, 'th', 'bn'),
+  ]);
+  assert.deepEqual(asked, [['বই'], ['বই', 'খবর'], ['বই', 'সংবাদ']]);
+  assert.equal(first(start).panels[0].dialogues[0].translations?.th, 'বই খবর');
+  assert.equal(second(changed).panels[0].dialogues[0].translations?.th, 'বই সংবাদ');
+});
+
+test('ordinary word lookups coalesce within the same context and account', async (t) => {
+  user({ uid: 'first-reader', getIdToken: async () => 'x' });
+  const fetched = t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    const { sentenceJp } = JSON.parse(String(init.body));
+    return Response.json({ translation: sentenceJp });
+  });
+  const bridge: TranslationRequest = { kind: 'word', text: 'はし', source: 'ja', target: 'en', sentenceJp: '橋を渡る' };
+  const chopsticks = { ...bridge, sentenceJp: '箸を持つ' };
+  const [first, identical, second] = await Promise.all([
+    translateText(bridge), translateText({ ...bridge, contextual: false }), translateText(chopsticks),
+  ]);
+  assert.equal(first.translation, bridge.sentenceJp);
+  assert.equal(identical.translation, first.translation);
+  assert.equal(second.translation, chopsticks.sentenceJp);
+  assert.equal(fetched.mock.callCount(), 2);
+  assert.equal(getCachedWordTranslation(wordCacheKey(bridge.text, bridge.source, bridge.target)), null);
+  await translateText(bridge);
+  assert.equal(fetched.mock.callCount(), 2);
+  user({ uid: 'second-reader', getIdToken: async () => 'x' });
+  await translateText(bridge);
+  assert.equal(fetched.mock.callCount(), 3);
 });
 
 test('a visitor is told to sign in, and a short or empty answer is an error', async (t) => {
