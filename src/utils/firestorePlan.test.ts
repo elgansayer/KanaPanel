@@ -10,6 +10,7 @@ import {
   isFirestorePermissionDeniedError,
   mergePaginatedById,
   planSeriesPublishBatches,
+  retryTransientFirestoreWrite,
   shouldSyncProgressToCloud,
   UpsertQueue,
   type PublishChapterInput,
@@ -67,6 +68,36 @@ test('planSeriesPublishBatches deduplicates duplicate chapter IDs', () => {
   });
   assert.equal(batches.length, 1);
   assert.equal(batches[0].length, 2); // series + single chapter_0001
+});
+
+test('retryTransientFirestoreWrite retries transient failures with a fresh operation', async () => {
+  let attempts = 0;
+  const delays: number[] = [];
+  const result = await retryTransientFirestoreWrite(
+    async () => {
+      attempts += 1;
+      if (attempts < 3) throw Object.assign(new Error('temporary'), { code: 'firestore/unavailable' });
+      return 'saved';
+    },
+    { wait: async (milliseconds) => { delays.push(milliseconds); } }
+  );
+
+  assert.equal(result, 'saved');
+  assert.equal(attempts, 3);
+  assert.deepEqual(delays, [200, 400]);
+});
+
+test('retryTransientFirestoreWrite leaves permanent failures alone', async () => {
+  let attempts = 0;
+  const error = Object.assign(new Error('denied'), { code: 'permission-denied' });
+  await assert.rejects(
+    retryTransientFirestoreWrite(async () => {
+      attempts += 1;
+      throw error;
+    }, { wait: async () => {} }),
+    (received) => received === error
+  );
+  assert.equal(attempts, 1);
 });
 
 test('canStorePanelsDoc enforces 150-panel and 250KB JSON limits', () => {
