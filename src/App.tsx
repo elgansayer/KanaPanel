@@ -3774,7 +3774,7 @@ export default function App() {
   const handleUploadComplete = useCallback(
     async (result: UploadedPipelineResult) => {
       const previous = [...cloudSeries, ...customSeries].find((s) => s.series_slug === result.series.series_slug);
-      const initialSeries = withComicDetails(result.series, previous, [], { tags: [] });
+      const initialSeries = withComicDetails(result.series, previous, [], { tags: [], language: undefined });
       const tagged = backgroundUploadHints(result.series.english_title, result.chapters)
         .then((hints) => withComicDetails(result.series, previous, result.chapters, hints));
       const publishInputs = result.chapters.map((ch) => ({
@@ -3864,7 +3864,7 @@ export default function App() {
     async (comic: SavedComic, uploadToAccount = true) => {
       const { manifest: savedManifest, chapter } = comic;
       const previous = [...cloudSeries, ...customSeries].find((s) => s.series_slug === comic.series.series_slug);
-      const initialSeries = withComicDetails(comic.series, previous, [], { tags: [] });
+      const initialSeries = withComicDetails(comic.series, previous, [], { tags: [], language: undefined });
       const tagged = backgroundUploadHints(comic.series.english_title, [chapter])
         .then((hints) => withComicDetails(comic.series, previous, [chapter], hints));
       let series = initialSeries;
