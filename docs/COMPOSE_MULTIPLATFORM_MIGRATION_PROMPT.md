@@ -1,6 +1,6 @@
 # Implementation prompt for migrating KanaPanel to Compose Multiplatform
 
-Use this document as the task brief for a future implementation session. Run each phase against the checked-out revisions and keep an evidence-backed migration ledger. The current React design system is the reference for the migration. This brief does not authorize publishing a release, retiring existing clients, or changing the sibling repository on its own.
+Use this document as the task brief for a future implementation session. Run each phase against the checked-out revisions and keep an evidence-backed migration ledger. Use the current React design system as the visual and interaction reference. Follow the owners' authorization and repository procedures for releases, client retirement and sibling-repo changes.
 
 ## Mission
 
@@ -32,7 +32,7 @@ Official references to recheck:
 
 ## Start the audit here
 
-Paths describe the baseline when this brief was written. Update the ledger if they move.
+Paths describe the baseline when this brief was written. Update the ledger if they move. Use the revision at the start of this task if you need to trace what was inspected. [KanaPanel baseline](https://github.com/elgansayer/KanaPanel/tree/270694e5479a759c7f05da47df365f2b2e7e979a) · [Shima Sanpo baseline](https://github.com/elgansayer/shima-sanpo/tree/b76a6112ae21f7929a5f4708b3b61d8abf542521)
 
 | Area | KanaPanel | Shima Sanpo / Renshuu-Islands |
 |---|---|---|
@@ -45,6 +45,16 @@ Paths describe the baseline when this brief was written. Update the ledger if th
 | Delivery and privacy | `site/`, `server.ts`, `vite.config.ts`, `deploy/README.md`, `docs/privacy/index.html`, `src/utils/legalPages.ts`, `mobile/docs/PLAY-CONSOLE-ANSWERS.md`, `.github/workflows/` | `docs/` public and privacy pages, `Makefile`, `.factory/verify.sh`, `SHA256SUMS`, `android/docs/{PLAY-STORE,KNOWN-GAPS,TEST-RESULTS}.md` |
 
 KanaPanel's browser and Capacitor store editions use the same React app with different entry points and feature availability. Its server remains in Node and Express. Shima Sanpo's Android application uses Jetpack Compose Material 3 and Media3, and its reference web app uses DOM JavaScript and CSS. The inspected sibling revision has no tracked iOS application. Treat its Android core as JVM code until you prove that a subset compiles on every destination target. Inspect each feature's actual behavior and edition policy in code and tests when documents disagree.
+
+| Edition | Baseline capability to reverify |
+|---|---|
+| KanaPanel public website | Localized HTML landing and legal pages, install and reader entry links, crawlable metadata |
+| KanaPanel browser reader | Account access, own library and study, web checkout, eligible community gallery and guide screens, server-enforced admin |
+| KanaPanel store build | Guest offline samples and device library, signed-in account use and eligible links, no card checkout or community gallery in the store bundle |
+| Shima Sanpo native Android | Installed course, offline and background playback, personal islands, native import, separate app identity |
+| Shima Sanpo browser | Reference listening app and independent web build, portable study packs and backups |
+
+Check feature exclusion in compiled store artifacts as well as visibility in the UI. Test that entitlement, auth and admin boundaries hold if a store client calls an endpoint directly. Keep project-owned comics and author/publisher attribution in the test plan. Record the current statuses of optional cloud and payment services independently for each product.
 
 ## Shared code and design
 

@@ -32,6 +32,7 @@ import { MAX_CLOUD_UPLOAD_PAGES, MAX_PDF_BYTES, sanitizeAttributionUrl } from '.
 import { suggestComicMetadata } from '../utils/uploadSuggestions';
 import { msg, t } from '../i18n/messages';
 import { downloadComic } from '../native/downloadComic';
+import { Button, Status, TextField } from '../ui/components';
 
 export interface UploadedPipelineResult {
   series: SeriesEntry;
@@ -643,22 +644,22 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
             aria-label={t('Choose comic files')}
             data-testid="upload-auto-file-input"
           />
-          <button
+          <Button
             type="button"
             disabled={uploading}
-            onClick={() => autoInputRef.current?.click()}
-            className="button button-main w-full"
+            onPress={() => autoInputRef.current?.click()}
+            variant="primary" className="w-full"
             data-testid="upload-auto-file-btn"
           >
             <Upload aria-hidden="true" />
             <span>{t('Choose comic files')}</span>
-          </button>
+          </Button>
           <details className="text-sm">
             <summary className="cursor-pointer font-bold">{t('Add from a link')}</summary>
             <div className="pt-3 space-y-2">
               <label htmlFor="upload-direct-url" className="block text-sm">{t('Direct HTTPS file URL')}</label>
               <div className="flex flex-wrap gap-2">
-                <input
+                <TextField
                   id="upload-direct-url"
                   type="url"
                   dir="ltr"
@@ -670,9 +671,9 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                   className="flex-1 min-w-0 min-h-[48px] px-3 rounded-xl border text-sm"
                   style={{ backgroundColor: 'var(--reader-bg)', borderColor: 'var(--reader-text-muted)', color: 'var(--reader-text)' }}
                 />
-                <button type="button" className="button" disabled={uploading || !directUrl.trim()} onClick={() => void openDirectUrl()}>
+                <Button type="button" disabled={uploading || !directUrl.trim()} onPress={() => void openDirectUrl()}>
                   {t('Open file')}
-                </button>
+                </Button>
               </div>
             </div>
           </details>
@@ -815,9 +816,9 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                     </details>
                   )}
                   {billingNotice && (
-                    <p role="status" data-testid="billing-notice" className="text-sm font-bold">
+                    <Status as="p" data-testid="billing-notice" className="text-sm font-bold">
                       {t(billingNotice)}
-                    </p>
+                    </Status>
                   )}
                 </div>
               )}
@@ -854,15 +855,15 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 </div>
               </div>
               {onOpenPipelineGuide && (
-                <button
+                <Button
                   type="button"
                   data-testid="upload-open-pipeline-guide-btn"
-                  onClick={() => onOpenPipelineGuide()}
-                  className="button en:whitespace-nowrap shrink-0"
+                  onPress={() => onOpenPipelineGuide()}
+                  className="en:whitespace-nowrap shrink-0"
                 >
                   <Terminal aria-hidden="true" />
                   <span>{t('How to make one')}</span>
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -872,7 +873,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               <label htmlFor="upload-en-title" className="block text-sm font-bold">
                 {t('Title *')}
               </label>
-              <input
+              <TextField
                 id="upload-en-title"
                 type="text"
                 required
@@ -895,7 +896,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               <label htmlFor="upload-jp-title" className="block text-sm font-bold">
                 {t('Title in its own language')}
               </label>
-              <input
+              <TextField
                 id="upload-jp-title"
                 type="text"
                 value={japaneseTitle}
@@ -916,7 +917,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               <label htmlFor="upload-author" className="block text-sm font-bold">
                 {t('Original Author / Creator')}
               </label>
-              <input
+              <TextField
                 id="upload-author"
                 type="text"
                 value={originalAuthor}
@@ -938,7 +939,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               <label htmlFor="upload-publisher" className="block text-sm font-bold">
                 {t('Publisher / Source Name')}
               </label>
-              <input
+              <TextField
                 id="upload-publisher"
                 type="text"
                 value={sourcePublisher}
@@ -959,7 +960,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               <label htmlFor="upload-start-url" className="block text-sm font-bold">
                 {t('Official Source URL (optional, https://)')}
               </label>
-              <input
+              <TextField
                 id="upload-start-url"
                 type="url"
                 value={startUrl}
@@ -981,7 +982,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
               <label htmlFor="upload-slug" className="block text-sm font-bold">
                 {t('Short name for the address')}
               </label>
-              <input
+              <TextField
                 id="upload-slug"
                 type="text"
                 value={seriesSlug}
@@ -1006,7 +1007,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 <label htmlFor="upload-chapter-number" className="block text-sm font-bold">
                   {t('Chapter #')}
                 </label>
-                <input
+                <TextField
                   id="upload-chapter-number"
                   type="number"
                   min={1}
@@ -1026,7 +1027,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 <label htmlFor="upload-chapter-title" className="block text-sm font-bold">
                   {t('Chapter Title (optional)')}
                 </label>
-                <input
+                <TextField
                   id="upload-chapter-title"
                   type="text"
                   value={chapterTitle}
@@ -1044,11 +1045,11 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
           )}
 
           {mode === 'cloud-pdf' && cloudFiles.length > 0 && (
-            <p className="text-sm font-bold tabular-nums" role="status">
+            <Status className="text-sm font-bold tabular-nums" as="p">
               {hasPdfSelected
                 ? t('PDF ready: {name} ({size} MB)', { name: cloudFiles[0].name, size: (cloudFiles[0].size / (1024 * 1024)).toFixed(1) })
                 : t('Page images ready, in the order of their names: {count}', { count: cloudFiles.length })}
-            </p>
+            </Status>
           )}
           <details className="rounded-xl border p-4 space-y-3" style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}>
             <summary className="cursor-pointer font-bold">{t('Advanced: choose a folder or chapter files')}</summary>
@@ -1087,14 +1088,14 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 aria-label={t('Select a comic archive or processed files')}
               />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button type="button" onClick={() => folderInputRef.current?.click()} className="button">
+                <Button type="button" onPress={() => folderInputRef.current?.click()}>
                   <FolderUp aria-hidden="true" />
                   <span>{t('Choose a folder')}</span>
-                </button>
-                <button type="button" onClick={() => filesInputRef.current?.click()} className="button">
+                </Button>
+                <Button type="button" onPress={() => filesInputRef.current?.click()}>
                   <Upload aria-hidden="true" />
                   <span>{t('Choose an archive or chapter files')}</span>
-                </button>
+                </Button>
               </div>
             </div>
           </details>
@@ -1127,8 +1128,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
           </label>
 
           {!isSignedIn && (
-            <div
-              role="status"
+            <Status
               data-testid="upload-auth-required"
               className="rounded-xl border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               style={{
@@ -1140,17 +1140,17 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 {t('Sign in with Google to add comics.')}
               </p>
               {onSignIn && (
-                <button
+                <Button
                   type="button"
                   data-testid="upload-signin-btn"
                   onClick={onSignIn}
-                  className="button button-main shrink-0"
+                  variant="primary" className="shrink-0"
                 >
                   <LogIn aria-hidden="true" />
                   <span>{t('Sign in with Google')}</span>
-                </button>
+                </Button>
               )}
-            </div>
+            </Status>
           )}
 
           {error && (
@@ -1164,16 +1164,16 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
           )}
 
           {statusMessage && (
-            <p role="status" className="text-sm font-bold">
+            <Status as="p" className="text-sm font-bold">
               {t(statusMessage)}
-            </p>
+            </Status>
           )}
 
-          <button
+          <Button
             type="submit"
             disabled={!isSignedIn || uploading || activeFiles.length === 0 || cloudCreditsExhausted}
             data-testid="upload-submit-btn"
-            className="button button-main w-full min-h-[52px]"
+            variant="primary" className="w-full min-h-[52px]"
           >
             <BookOpen aria-hidden="true" />
             <span>
@@ -1191,7 +1191,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                   : t('Convert (uses 1 conversion)')
                 : t('Add comic (free)')}
             </span>
-          </button>
+          </Button>
         </form>
     </Sheet>
   );

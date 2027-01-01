@@ -19,6 +19,7 @@ import { Sheet } from './Sheet';
 import { ComicFilter, ComicsPage, FreeComics, useComicFilter } from './ComicFilter';
 import { pictureText, plural, t } from '../i18n/messages';
 import { rich } from '../i18n/rich';
+import { Button, Status } from '../ui/components';
 
 interface MangaGalleryViewProps {
   user: User | null;
@@ -202,9 +203,9 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
             )}
           </button>
           <div className="ps-3 pe-1 pb-1 flex items-center justify-between gap-1">
-            <span role="status" className="min-w-0 text-sm tabular-nums break-words" style={{ color: 'var(--reader-text-muted)' }}>
+            <Status as="span" className="min-w-0 text-sm tabular-nums break-words" style={{ color: 'var(--reader-text-muted)' }}>
               {status(s)}
-            </span>
+            </Status>
             {moreButton(s)}
           </div>
         </li>
@@ -213,15 +214,15 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   );
 
   const loadMore = (label: string, loading: boolean, onClick: () => void, testId: string) => (
-    <button
+    <Button
       type="button"
       disabled={loading}
       onClick={onClick}
       data-testid={testId}
-      className="button w-full sm:w-auto"
+      className="w-full sm:w-auto"
     >
       {loading ? t('Loading...') : label}
-    </button>
+    </Button>
   );
 
   return (
@@ -247,14 +248,14 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
               </div>
               {moreButton(current)}
             </div>
-            <button
+            <Button
               type="button"
               data-testid="continue-reading-btn"
-              onClick={() => onSelectSeries(current.series_slug)}
-              className="button button-main w-full sm:w-auto sm:self-start min-h-[52px] px-8 text-lg"
+              onPress={() => onSelectSeries(current.series_slug)}
+              variant="primary" className="w-full sm:w-auto sm:self-start min-h-[52px] px-8 text-lg"
             >
               {activePlace ? t('Continue') : t('Read')}
-            </button>
+            </Button>
           </div>
         </section>
       )}
@@ -276,7 +277,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
           }}>
           {retagging ? t('Updating tags...') : t('Update tags in my library')}
         </button>
-        <p role="status" className="text-sm" aria-live="polite">{retagStatus}</p>
+        <Status as="p" className="text-sm" aria-live="polite">{retagStatus}</Status>
       </div>}
 
       {(others.length > 0 || hasMoreCloudSeries) && (
@@ -386,18 +387,18 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
                 {sampleFailed ? t('This sample is unavailable right now.') : t('Loading the first panel...')}
               </p>
             )}
-            <button
+            <Button
               type="button"
               data-testid="gallery-guide-read"
-              onClick={() => {
+              onPress={() => {
                 const slug = guided.series_slug;
                 setGuideSlug(null);
                 onSelectSeries(slug);
               }}
-              className="button button-main min-h-[52px] w-full text-lg"
+              variant="primary" className="min-h-[52px] w-full text-lg"
             >
               {t('Read this comic')}
-            </button>
+            </Button>
           </div>
         </Sheet>
       )}

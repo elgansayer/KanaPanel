@@ -15,6 +15,7 @@ import { AdminAccounts } from './AdminAccounts';
 import { AdminComics } from './AdminComics';
 import { AdminQueue, type AdminQueueProps } from './AdminQueue';
 import { ConfirmButton } from './ConfirmButton';
+import { Button } from '../ui/components';
 
 const Administrators: React.FC<{ user: User }> = ({ user }) => {
   const [people, setPeople] = useState<Administrator[] | null>(null);
@@ -95,7 +96,7 @@ const Administrators: React.FC<{ user: User }> = ({ user }) => {
             style={{ backgroundColor: 'var(--reader-surface)', borderColor: 'var(--reader-text-muted)', color: 'var(--reader-text)' }}
           />
         </label>
-        <button type="submit" disabled={busy || !people} className="button button-main">Make administrator</button>
+        <Button type="submit" disabled={busy || !people} variant="primary">Make administrator</Button>
       </form>
       <p role="status" className="text-base font-bold">{message}</p>
       {error && <p role="alert" className="text-base font-bold">{error}</p>}

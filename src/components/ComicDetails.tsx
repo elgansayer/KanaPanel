@@ -8,6 +8,7 @@ import { collectionName, comicTags, tagLabel } from '../utils/comicTags';
 import { EditComic } from './EditComic';
 import { Sheet } from './Sheet';
 import { t } from '../i18n/messages';
+import { Button } from '../ui/components';
 
 interface ComicDetailsProps {
   series: SeriesEntry;
@@ -167,15 +168,15 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
               : t('Delete this comic from your library? Pages you uploaded are deleted from our server, along with any shared copy. This cannot be undone.')}
           </p>
           <div className="grid grid-cols-2 gap-2">
-            <button
+            <Button
               type="button"
               disabled={deleting}
               data-testid={`confirm-delete-comic-btn-${slug}`}
-              onClick={() => void remove()}
-              className="button button-main min-h-[52px]"
+              onPress={() => void remove()}
+              variant="primary" className="min-h-[52px]"
             >
               {deleting ? t('Deleting...') : t('Delete')}
-            </button>
+            </Button>
             <button
               type="button"
               autoFocus

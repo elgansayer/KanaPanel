@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { t } from '../i18n/messages';
+import { Button } from '../ui/components';
 
 interface ConfirmButtonProps {
   icon: LucideIcon;
@@ -32,43 +33,42 @@ export const ConfirmButton: React.FC<ConfirmButtonProps> = ({ icon: Icon, label,
 
   if (!asking) {
     return (
-      <button
+      <Button
         ref={startRef}
         type="button"
         data-testid={testId}
         aria-label={name}
         disabled={disabled}
-        onClick={() => setAsking(true)}
-        className="button text-start"
+        onPress={() => setAsking(true)}
+        className="text-start"
       >
         <Icon aria-hidden="true" />
         {label}
-      </button>
+      </Button>
     );
   }
   return (
     <div role="group" aria-label={question} className="space-y-2.5">
       <p className="text-base font-bold">{question}</p>
       <div className="flex flex-wrap gap-2.5">
-        <button
+        <Button
           type="button"
           data-testid={`${testId}-yes`}
-          onClick={() => {
+          onPress={() => {
             setAsking(false);
             onConfirm();
           }}
-          className="button button-main"
+          variant="primary"
         >
           {yes}
-        </button>
-        <button
+        </Button>
+        <Button
           ref={keepRef}
           type="button"
-          onClick={() => setAsking(false)}
-          className="button"
+          onPress={() => setAsking(false)}
         >
           {t('Keep')}
-        </button>
+        </Button>
       </div>
     </div>
   );
