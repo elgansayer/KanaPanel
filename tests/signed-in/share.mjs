@@ -54,6 +54,7 @@ const comics = async (tab) => {
   await tab.getByTestId('comic-language-picker').selectOption('*');
 };
 const shareBox = (tab) => tab.getByRole('checkbox', { name: /^Share with other readers/ });
+const more = (tab, title) => tab.getByRole('button', { name: 'More about ' + title, exact: true }).first();
 async function upload(tab, file, share) {
   await tab.getByTestId('open-upload-pipeline-btn').click();
   await tab.getByLabel('Choose comic files').setInputFiles(file);
@@ -116,7 +117,16 @@ try {
   await comics(writer);
   await upload(writer, await comic('private-cat', 'Private Cat'), false);
   await comics(writer);
-  await writer.getByText('Private Cat').first().waitFor();
+  // The wordless fixture supplies no evidence for tags.
+  await more(writer, 'Private Cat').click();
+  await writer.getByTestId('edit-comic-btn').click();
+  const privateForm = writer.getByTestId('edit-comic');
+  await privateForm.getByLabel('Cats', { exact: true }).check();
+  await privateForm.getByRole('button', { name: 'Save', exact: true }).click();
+  await privateForm.waitFor({ state: 'detached' });
+  await writer.keyboard.press('Escape');
+  await writer.waitForFunction(() => !history.state?.over && !document.querySelector('[role="dialog"]'));
+  await comics(writer);
   await writer.getByTestId('comic-tag-picker').selectOption('cats');
   await writer.getByText('Private Cat', { exact: true }).first().waitFor();
   await writer.getByRole('button', { name: 'Remove tag Cats' }).click();
@@ -128,7 +138,6 @@ try {
   assert.equal(await other.getByText('Private Cat').count(), 0, 'nobody else sees a comic that is not shared');
   step('another reader sees the shared comic and not the private one');
 
-  const more = (tab, title) => tab.getByRole('button', { name: 'More about ' + title, exact: true }).first();
   for (const title of ['Private Cat', 'Shared Cat']) {
     await more(writer, title).click();
     await writer.getByTestId('edit-comic-btn').click();

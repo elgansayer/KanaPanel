@@ -397,12 +397,11 @@ test('legacy reading size is preserved once, then independent of translation and
 });
 
 test('word boundary settings retain each display option', () => {
-  for (const wordBoundaries of ['off', 'alternate', 'colour', 'underline']) {
+  for (const wordBoundaries of ['off', 'alternate', 'colour', 'underline', 'type']) {
     assert.equal(sanitizeSettings({ wordBoundaries }).wordBoundaries, wordBoundaries);
   }
   assert.equal(sanitizeSettings({ wordBoundaries: 'unknown' }).wordBoundaries, 'off');
 });
-
 
 test('only the final part of a chapter qualifies for warming the next chapter', () => {
   assert.equal(isNearChapterEnd(1, 1), false);
@@ -412,4 +411,17 @@ test('only the final part of a chapter qualifies for warming the next chapter', 
   assert.equal(isNearChapterEnd(9, 10), true);
   assert.equal(isNearChapterEnd(10, 10), true);
   assert.equal(isNearChapterEnd(11, 10), false);
+});
+
+test('font weight and custom word colours survive old and damaged settings', () => {
+  assert.equal(sanitizeSettings({}).fontWeight, 400);
+  assert.equal(sanitizeSettings({ fontWeight: 999 }).fontWeight, 400);
+  assert.deepEqual(sanitizeSettings({}).wordTypeColours, {});
+  const settings = sanitizeSettings({
+    fontWeight: 700,
+    wordTypeColours: { noun: 'orange', particle: 'none', adverb: 'transparent', other: 'red' },
+  });
+  assert.equal(settings.fontWeight, 700);
+  assert.deepEqual(settings.wordTypeColours, { noun: 'orange', particle: 'none' });
+  assert.deepEqual(sanitizeSettings(JSON.parse(JSON.stringify(settings))), settings);
 });

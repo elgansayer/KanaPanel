@@ -374,6 +374,8 @@ export async function ensureUserProfile(
       const data = snap.data();
       // Accounts saved by an older version miss newer settings, so this device's choice stays.
       return sanitizeSettings({
+        fontWeight: localSettings.fontWeight,
+        wordTypeColours: localSettings.wordTypeColours,
         selectableText: localSettings.selectableText,
         wordRomaji: localSettings.wordRomaji,
         wordEnglish: localSettings.wordEnglish,
