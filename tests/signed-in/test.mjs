@@ -391,7 +391,7 @@ try {
   await phone.getByTestId('inspect-grammar').getByText('猫 is a noun used with the copula です.', { exact: true }).waitFor();
   await phone.getByTestId('inspect-usage-example').getByText('猫が窓のそばにいる。', { exact: true }).waitFor();
   await phone.getByTestId('inspect-usage-translation').getByText('The cat is by the window.', { exact: true }).waitFor();
-  assert.deepEqual(studyAsked, [{ text: 'ねこ', context: '猫です。', reading: 'neko' }]);
+  assert.deepEqual(studyAsked, [{ text: '猫', context: '猫です。', reading: 'ねこ' }]);
 
   const studyAudio = [];
   await phone.route('**/api/tts/speak', async (route) => {
