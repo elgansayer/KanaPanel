@@ -313,7 +313,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
         </>
       )}
 
-      {filter.freeOnly && <FreeComics key={`free:${pageKey}`} comics={free} all>{grid}</FreeComics>}
+      {filter.freeOnly && <FreeComics key={`free:${pageKey}`} comics={free}>{grid}</FreeComics>}
 
       <p data-testid="gallery-legal-notice" className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
         {rich('Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.', {

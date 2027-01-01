@@ -67,6 +67,8 @@ export interface DialogueEntry {
   conflict_spaced_kana?: string;
 }
 
+export const PAGE_IMAGE_FIELDS = ['page_image_url', 'source_page_url', 'uncut_image_url'] as const;
+
 export interface PanelData {
   panel_id: string;
   page_number?: number;

@@ -131,7 +131,7 @@ export function LibraryDiscovery({
   };
 
   return (
-    <div className="rounded-xl border px-3 text-base" style={{ borderColor: 'var(--reader-border)' }}>
+    <>
       <details data-testid="library-recommendations">
         <summary className={summary}>{t('Recommended for you')}</summary>
         <p className="mb-2">{t('Suggestions use your reading progress, preferred languages and comic tags.')}</p>
@@ -223,6 +223,6 @@ export function LibraryDiscovery({
           )}
         </div>
       </details>
-    </div>
+    </>
   );
 }

@@ -11,8 +11,8 @@
   --ui-section-space: 1.75rem;
   --ui-card-padding: 0.875rem;
   --ui-card-gap: 0.75rem;
-  --ui-cover-width: 5rem;
-  --ui-cover-height: 7rem;
+  --ui-cover-width: 64px;
+  --ui-cover-height: 88px;
   --ui-gallery-column: 9.375rem;
   --ui-gallery-wide-column: 11.875rem;
   --ui-control-radius: 0.75rem;
@@ -144,8 +144,8 @@
   --ui-section-space: 1rem;
   --ui-card-padding: 0.625rem;
   --ui-card-gap: 0.5rem;
-  --ui-cover-width: 3.5rem;
-  --ui-cover-height: 4.75rem;
+  --ui-cover-width: 56px;
+  --ui-cover-height: 76px;
   --ui-gallery-column: 8rem;
   --ui-gallery-wide-column: 10.5rem;
 }
@@ -159,8 +159,8 @@
   --ui-section-space: 2rem;
   --ui-card-padding: 1.25rem;
   --ui-card-gap: 1rem;
-  --ui-cover-width: 5.5rem;
-  --ui-cover-height: 7.5rem;
+  --ui-cover-width: 88px;
+  --ui-cover-height: 120px;
   --ui-gallery-column: 12rem;
   --ui-gallery-wide-column: 14rem;
 }

@@ -13,7 +13,7 @@ queue. KanaPanel can recover the completed work without sending the comic again 
 
 ## Key Features
 
-- **First-run setup.** Choose a study language, theme, accent colour, menu text size and control size. Standard uses the device's default text size. Compact and Large are available in Options, along with a separate menu text size adjustment.
+- **First-run setup.** Choose a study language, theme, accent colour, menu text size and control size. The defaults are Standard controls and the device's text size. You can choose Compact or Large controls in Options and adjust menu text size separately.
 
 - **Read From a Link:** Paste a link to a free episode on a supported publisher site (such as `https://tonarinoyj.jp/episode/...`). KanaPanel fetches the pages, reads the text, names the author and publisher, and links to the original page.
 - **Cloud PDF & Raw Image Conversion (No Python Required):** Upload a `.pdf` chapter (up to 96 MiB / 240 pages) or raw page images (`.png`, `.jpg`, `.webp`) and the Node.js + Google Cloud backend rasterizes pages via Ghostscript (`-dSAFER`) and runs Gemini Vision batch OCR to generate the dialogue, its pronunciation, and translations into the reader's language automatically.
