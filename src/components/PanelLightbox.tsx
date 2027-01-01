@@ -3,7 +3,7 @@ import { createPortal, flushSync } from 'react-dom';
 import { RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { PanelData, ReaderSettings } from '../types/reader';
 import { useStudyImageUrl } from './OfflineStudy';
-import { belowKana, dialogueWords } from './ComicLine';
+import { ComicLineAids, dialogueWords } from './ComicLine';
 import { shownLine } from '../utils/comicLine';
 import { textDirection } from '../utils/languages';
 import { fitPanel, type Size } from '../utils/panelFit';
@@ -165,25 +165,20 @@ export const PanelLightbox: React.FC<PanelLightboxProps> = ({ panel, panelNumber
             <div className="pt-2 space-y-2">
               {panel.dialogues.map((d, idx) => {
                 const { words, lang } = shownLine(d, settings);
-                const kana = belowKana(d, { ...settings, showRomaji: false }, lang);
                 return (
-                  <p
-                    key={`lb-d-${idx}`}
-                    lang={lang}
-                    dir={textDirection(lang)}
-                    data-theme="yellow-black"
-                    className="reader-dialogue text-lg sm:text-xl leading-relaxed"
-                    style={{ color: 'var(--reader-text)', fontFamily: getFontCssFamily(settings.fontFamily, lang), fontWeight: settings.fontWeight }}
-                  >
-                    {settings.showSpeakerLabels && d.speaker_id ? `${t(d.speaker_id)}: ` : ''}
-                    {dialogueWords(words, settings, lang).map(({ content, style, spaceAfter }, i) => (
-                      <React.Fragment key={i}>
-                        <span style={style}>{content}</span>
-                        {spaceAfter ? ' ' : ''}
-                      </React.Fragment>
-                    ))}
-                    {kana && <span className="block" lang="ja" style={{ fontSize: settings.pronunciationSize }}>{kana}</span>}
-                  </p>
+                  <div key={idx} data-theme="yellow-black">
+                    <p lang={lang} dir={textDirection(lang)} className="reader-dialogue text-lg sm:text-xl leading-relaxed"
+                      style={{ color: 'var(--reader-text)', fontFamily: getFontCssFamily(settings.fontFamily, lang), fontWeight: settings.fontWeight }}>
+                      {settings.showSpeakerLabels && d.speaker_id ? `${t(d.speaker_id)}: ` : ''}
+                      {dialogueWords(words, settings, lang).map(({ content, style, spaceAfter }, i) => (
+                        <React.Fragment key={i}>
+                          <span style={style}>{content}</span>
+                          {spaceAfter ? ' ' : ''}
+                        </React.Fragment>
+                      ))}
+                    </p>
+                    <ComicLineAids line={d} lang={lang} settings={settings} testId={`lightbox-dialogue-${idx}`} />
+                  </div>
                 );
               })}
             </div>
