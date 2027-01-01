@@ -3875,7 +3875,7 @@ async function startServer() {
         ? body.chapterTitle.trim().slice(0, 200)
         : chapterId;
 
-    const problem = rawPanels.length === 0 ? 'Provide the panels to split.' : panelsError(rawPanels, 600);
+    const problem = rawPanels.length === 0 ? 'Provide the panels to split.' : panelsError(rawPanels, Infinity);
     if (problem) {
       res.status(400).json({ error: problem });
       return;
@@ -3980,11 +3980,6 @@ async function startServer() {
     let cuts = cutsFor(useAi);
     let cachedSplit = await readCachedSplit(cuts.dir);
     let pageInputs = pagesToCut(useAi);
-    if (!cachedSplit && pageInputs.length > 80) {
-      res.status(400).json({ error: 'Provide at most 80 pages to split.' });
-      return;
-    }
-
     // AI reading costs one credit per chapter. Without one, the pages are still cut, but without AI.
     const { accountId } = verifiedUser;
     const pageUrls = pageInputs.map((item) => item.imageUrl);
