@@ -549,16 +549,11 @@ async function changeLetters() {
     await synced.getByTestId('comic-filter-toggle').click();
     await synced.getByTestId('comic-language-picker').selectOption('*');
     await synced.getByTestId('comic-language-picker').selectOption('ko');
-    const koreaCard = synced.getByTestId('gallery-card-free-rainy-day-cat-ko').getByRole('button').first();
-    // Sync may already have moved this comic from the gallery into Continue reading.
-    const resumeKorean = synced.getByTestId('continue-reading').filter({ hasText: '비 오는 날의 고양이' })
-      .getByTestId('continue-reading-btn');
+    await showFreeComics(synced);
     const koreanLine = synced.locator('[data-testid="dialogue-text"][lang="ko-Latn"][dir="ltr"]').first();
     const started = performance.now();
-    await koreaCard.or(resumeKorean).filter({ visible: true }).first().click();
-    const guide = synced.getByTestId('gallery-guide-read');
-    await guide.or(koreanLine).filter({ visible: true }).first().waitFor();
-    if (await guide.isVisible()) await guide.click();
+    await synced.getByTestId('gallery-card-free-rainy-day-cat-ko').getByRole('button').first().click();
+    await synced.getByTestId('gallery-guide-read').click();
     await koreanLine.waitFor();
     await noteReadiness(synced, 'free-rainy-day-cat-ko', visit === 0 ? 'new browser after sign-in' : 'same browser reopened', started);
     const syncedLine = synced.getByTestId('dialogue-text').first();
