@@ -71,7 +71,7 @@ export const marksOf = (text: string): string => [...new Set(text.match(/\{\w+\}
 
 /** Names and signs that stay as they are in every language. */
 const KEPT =
-  /KanaPanel|Mokuro|CBZ|Wikidata|Wikimedia Commons|CC0|Google(?: Play| Translate| Sheets| Colab)?|Gemini|OpenAI|ElevenLabs|Azure|Anthropic|Claude|Ollama|LM Studio|VOICEVOX|AivisSpeech|Anki|Tailscale|GitHub|PostHog|Android|iPhone|iPad|Python|Linux|Chrome|Safari|Firefox|Brave|Firebase|Excel|Shima Sanpo|Renshuu(?: Islands)?|(?:Shonen )?Jump\+?|Kiyohiko Azuma|yotsuba|"missing initial state"|Authentication|Console|Authorized domains|Text to Speech|Voices|Speech|webhook|https?:?|\S*\.(?:zip|webp|png|jpe?g|pdf|cbz|mokuro|json|py|txt|md)\b|<code>.*?<\/code>|\{\w+\}|<[^>]+>/gi;
+  /KanaPanel|Mokuro|CBZ|Wikidata|Wikimedia Commons|Open Library|CC0|Google(?: Play| Translate| Sheets| Colab)?|Gemini|OpenAI|ElevenLabs|Azure|Anthropic|Claude|Ollama|LM Studio|VOICEVOX|AivisSpeech|Anki|Tailscale|GitHub|PostHog|Android|iPhone|iPad|Python|Linux|Chrome|Safari|Firefox|Brave|Firebase|Excel|Shima Sanpo|Renshuu(?: Islands)?|(?:Shonen )?Jump\+?|Kiyohiko Azuma|yotsuba|"missing initial state"|Authentication|Console|Authorized domains|Text to Speech|Voices|Speech|webhook|https?:?|\S*\.(?:zip|webp|png|jpe?g|pdf|cbz|mokuro|json|py|txt|md)\b|<code>.*?<\/code>|\{\w+\}|<[^>]+>/gi;
 
 /** The plural forms that a language has for the numbers here. Italian has one more, for a million. */
 export function pluralForms(code: string): Intl.LDMLPluralRule[] {
