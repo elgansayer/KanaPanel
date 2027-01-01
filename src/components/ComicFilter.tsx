@@ -367,10 +367,11 @@ interface ComicsPageProps {
   children: (comics: SeriesEntry[]) => React.ReactNode;
   size?: number;
   free?: boolean;
+  compact?: boolean;
 }
 
 /** Keep the number of mounted covers bounded, even in search results. */
-export const ComicsPage: React.FC<ComicsPageProps> = ({ comics, children, size = 12, free }) => {
+export const ComicsPage: React.FC<ComicsPageProps> = ({ comics, children, size = 12, free, compact }) => {
   const [index, setIndex] = useState(0);
   const start = useRef<HTMLDivElement>(null);
   const pages = Math.ceil(comics.length / size);
@@ -401,17 +402,18 @@ export const ComicsPage: React.FC<ComicsPageProps> = ({ comics, children, size =
   );
   return (
     <div className="min-w-0 space-y-3 scroll-mt-24" ref={start} tabIndex={-1}>
-      {!free && <>{navigation(false)}{range}</>}
+      {!compact && <>{navigation(false)}{range}</>}
       {children(comics.slice(page * size, (page + 1) * size))}
-      {free && range}
+      {compact && range}
       {navigation(true)}
     </div>
   );
 };
 
-export const FreeComics: React.FC<Pick<ComicsPageProps, 'comics' | 'children'>> = ({ comics, children }) =>
+export const FreeComics: React.FC<Pick<ComicsPageProps, 'comics' | 'children' | 'compact'>> = ({ comics, children, compact }) =>
   comics.length ? (
-    <section aria-label={t('Free comics')} data-testid="free-comics">
-      <ComicsPage comics={comics} size={6} free>{children}</ComicsPage>
+    <section aria-label={t('Free comics')} data-testid="free-comics" className={compact ? undefined : 'space-y-3'}>
+      {!compact && <h2 className="text-xl font-bold">{t('Free comics')}</h2>}
+      <ComicsPage comics={comics} size={6} free compact={compact}>{children}</ComicsPage>
     </section>
   ) : null;

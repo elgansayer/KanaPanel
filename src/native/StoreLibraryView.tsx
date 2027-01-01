@@ -265,7 +265,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
 
       {linkComics && <LinkComicsNote />}
 
-      {filter.freeOnly && <FreeComics key={`free:${pageKey}`} comics={free}>
+      {filter.freeOnly && <FreeComics key={`free:${pageKey}`} comics={free} compact>
         {list}
       </FreeComics>}
       {guided && (
