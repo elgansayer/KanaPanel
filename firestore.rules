@@ -74,7 +74,7 @@ service cloud.firestore {
         && (!('translationScale' in s) || (s.translationScale is number && s.translationScale >= 0.8 && s.translationScale <= 2.0))
         && (!('kanaReading' in s) || s.kanaReading in ['off', 'above', 'below'])
         && (!('wordSpacing' in s) || s.wordSpacing in ['original', 'small', 'wide'])
-        && (!('wordBoundaries' in s) || s.wordBoundaries in ['off', 'alternate', 'underline'])
+        && (!('wordBoundaries' in s) || s.wordBoundaries in ['off', 'alternate', 'colour', 'underline'])
         && (!('pronunciationSize' in s) || (s.pronunciationSize is int && s.pronunciationSize >= 13 && s.pronunciationSize <= 64))
         && s.lineHeight is string && s.lineHeight in ['normal', 'relaxed', 'loose']
         && s.letterSpacing is string && s.letterSpacing in ['normal', 'wide', 'wider']
@@ -194,8 +194,15 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function validComicLanguageTags(tags) {
+      let joined = tags.join(',');
+      return tags.size() == 0
+        || (joined.matches('^language:[a-z]{2,3}(-[A-Za-z]{4})?(,language:[a-z]{2,3}(-[A-Za-z]{4})?)*$')
+          && joined.split(',') == tags);
+    }
+
     function validComicTags(tags) {
-      return tags is list && tags.size() <= 50 && tags.hasOnly([
+      let topics = [
         'cats', 'animals', 'cute', 'funny', 'adventure', 'fantasy', 'friendship',
         'family', 'food', 'school', 'travel', 'everyday', 'short', 'beginner',
         'comedy', 'romance', 'horror', 'multilingual', 'intermediate', 'advanced',
@@ -203,7 +210,8 @@ service cloud.firestore {
         'reading-rtl', 'reading-ltr', 'reading-vertical', 'reading-down', 'colour', 'monochrome',
         'light-text', 'dialogue-heavy', 'moderate-text', 'short-conversation', 'large-text',
         'furigana', 'translations', 'romanisation'
-      ]);
+      ];
+      return tags is list && tags.size() <= 50 && validComicLanguageTags(tags.removeAll(topics));
     }
 
     function validComicDetails(data) {
@@ -235,7 +243,6 @@ service cloud.firestore {
         ])
         && validComicDetails(data)
         && (!('tagSuggestions' in data) || validComicTags(data.tagSuggestions))
-        && (!('tagCorrections' in data) || validComicTags(data.tagCorrections))
         && (!('language' in data) || isLanguage(data.language))
         && data.seriesSlug is string && data.seriesSlug == seriesSlug && isValidSlug(data.seriesSlug)
         && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)

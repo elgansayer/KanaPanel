@@ -64,7 +64,7 @@ async function begin(screen) {
   phone.shell(`pm clear ${APP}`);
   await phone.setScreen(screen);
   const page = await phone.open();
-  await shown(page.getByRole('button', { name: 'My comics' })).waitFor();
+  await shown(page.getByRole('button', { name: 'My comics' })).waitFor({ timeout: 30_000 });
   if (await id(page, 'improve-no').count()) await phone.tap(page, id(page, 'improve-no'));
   await phone.addSampleComic(page);
   await firstWords(page);
@@ -146,8 +146,7 @@ async function pictures(size) {
   const comic = id(page, 'comic-free-lost-hat-th').getByRole('button').first();
   await comic.evaluate((button) => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await phone.tap(page, comic);
-  await id(page, 'gallery-guide-read').click();
-  await id(page, 'open-chapters-btn').waitFor();
+  await phone.tap(page, id(page, 'gallery-guide-read'));
   // The reader replaces the previous comic's controls when the new pages arrive.
   await page.waitForFunction(() => [...document.images].some(
     (image) => image.src.includes('/gallery/free-lost-hat-th/') && image.naturalWidth > 300

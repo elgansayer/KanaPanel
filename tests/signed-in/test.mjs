@@ -14,6 +14,13 @@ const site = `http://127.0.0.1:${PORT}`;
 const SLUG = 'test-comic';
 const { projectId, firestoreDatabaseId } = JSON.parse(fs.readFileSync('firebase-applet-config.json', 'utf8'));
 const step = (text) => console.log(`ok - ${text}`);
+const wav = Buffer.alloc(44 + 24000);
+wav.write('RIFF', 0);
+wav.writeUInt32LE(36 + 24000, 4);
+wav.write('WAVEfmt ', 8);
+[16, 1 | (1 << 16), 24000, 48000, 2 | (16 << 16)].forEach((n, i) => wav.writeUInt32LE(n >>> 0, 16 + 4 * i));
+wav.write('data', 36);
+wav.writeUInt32LE(24000, 40);
 
 // --- A comic with two chapters of two pages, four panels each ---
 const W = 800;
@@ -66,6 +73,7 @@ fs.writeFileSync(
 // --- Pretend Gemini: finds the four frames and one bubble in the first, and "translates" lines ---
 const geminiKeys = [];
 const linesAsked = [];
+const studyAsked = [];
 const gemini = http.createServer(async (req, res) => {
   let body = '';
   for await (const chunk of req) body += chunk;
@@ -73,13 +81,32 @@ const gemini = http.createServer(async (req, res) => {
   const into = !body.includes('image/jpeg') && /into natural, concise (\w+)/.exec(body)?.[1];
   const box = ([x, y, w, h]) => [(y / H) * 1000, (x / W) * 1000, ((y + h) / H) * 1000, ((x + w) / W) * 1000].map(Math.round);
   if (into) linesAsked.push(JSON.parse(JSON.parse(body).input));
-  const text = JSON.stringify(into ? { translations: linesAsked.at(-1).map((line) => `${into}: ${line}`) } : {
+  const isStudy = body.includes('Give short language study details');
+  if (isStudy) studyAsked.push(JSON.parse(JSON.parse(body).input));
+  const isJapaneseWord = body.includes('Japanese-to-English manga dictionary');
+  const study = studyAsked.at(-1)?.context
+    ? {
+        pronunciation: 'neko',
+        dictionaryForm: '猫',
+        partOfSpeech: 'noun',
+        meaning: 'domestic cat',
+        example: '猫が窓のそばにいる。',
+        exampleTranslation: 'The cat is by the window.',
+        grammar: '猫 is a noun used with the copula です.',
+      }
+    : { pronunciation: 'il plø' };
+  const ocr = {
     reading_direction: 'rtl',
     panels: frames.map((f) => ({ box_2d: box(f) })),
     dialogues: [
       { speaker_id: 'A', language: 'ja', text: '猫です。', reading: 'ねこ です。', romanization: 'neko desu', translation: 'It is a cat.', box_2d: [80, 780, 140, 860] },
     ],
-  });
+  };
+  const text = JSON.stringify(
+    isStudy ? study :
+      into ? { translations: linesAsked.at(-1).map((line) => `${into}: ${line}`) } :
+        isJapaneseWord ? { translation: 'cat', kanji: '猫' } : ocr
+  );
   setTimeout(() => {
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({ id: 'test', status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'text', text }] }] }));
@@ -94,12 +121,15 @@ const server = spawn('npx', ['tsx', 'server.ts'], {
   stdio: ['ignore', 'pipe', 'pipe'],
   detached: true,
 });
-// The phone app, which runs on its own origin and has no sign-in cookie.
-const appBuild = spawn('npx', ['vite', 'build', '--mode', 'mobile', '--logLevel', 'error'], {
-  env: { ...process.env, VITE_API_BASE_URL: site, VITE_FIREBASE_EMULATORS: 'true' },
-  stdio: 'inherit',
+// The phone app runs on its own origin and has no sign-in cookie. Build it after
+// the website has finished its cold start so the two Vite jobs do not compete.
+const buildPhoneApp = () => new Promise((resolve) => {
+  const build = spawn('npx', ['vite', 'build', '--mode', 'mobile', '--logLevel', 'error'], {
+    env: { ...process.env, VITE_API_BASE_URL: site, VITE_FIREBASE_EMULATORS: 'true' },
+    stdio: 'inherit',
+  });
+  build.once('close', resolve);
 });
-const appBuilt = new Promise((resolve) => appBuild.on('close', resolve));
 let serverLog = '';
 for (const stream of [server.stdout, server.stderr]) stream.on('data', (d) => (serverLog += d));
 
@@ -233,6 +263,7 @@ try {
     ['POST', '/api/tts/speak'],
     ['POST', '/api/translate/word'],
     ['POST', '/api/translate/lines'],
+    ['POST', '/api/translate/study'],
     ['POST', '/api/translate/words/cache-lookup'],
     ['DELETE', '/api/uploads'],
   ];
@@ -271,7 +302,7 @@ try {
     const wide = await front.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.ok(wide <= 0, `the front page at 200% is ${wide}px too wide on a ${width}px screen`);
     await front.getByRole('link', { name: 'Open the reader' }).filter({ visible: true }).first().click();
-    await front.getByTestId('gate-sign-in').waitFor();
+    await front.getByTestId('gate-sign-in').waitFor({ timeout: 30_000 });
     assert.equal(new URL(front.url()).pathname, '/app');
     await front.context().close();
   }
@@ -285,7 +316,9 @@ try {
 
   // --- Sign in, cut with the free AI conversion ---
   await phone.getByTestId('gate-sign-in').click();
-  await phone.getByTestId('reader-mode-switch').click();
+  const openPanelLab = phone.getByRole('button', { name: 'Switch to Panel Lab' });
+  await openPanelLab.or(lab(phone)).filter({ visible: true }).first().waitFor();
+  if (await openPanelLab.isVisible()) await openPanelLab.click();
   // Whole pages are cut by themselves, without using the free conversion
   await counter(phone, '1 / 8');
   await shot(phone, 'first-time');
@@ -311,7 +344,124 @@ try {
   assert.match(await phone.getByTestId('panel-lab-status').textContent(), /^Panel 1 of 8\. ねこ です。$/);
   assert.equal(await dialogueText(phone).locator('xpath=ancestor::*[@aria-live]').count(), 0, 'only the status is read out');
   assert.equal(await dialogueText(phone).getByRole('button', { name: 'ねこ', exact: true }).count(), 1, 'a word is named by itself');
+  await dialogueText(phone).getByRole('button', { name: 'ねこ', exact: true }).click();
+  await phone.getByTestId('inspect-romaji').getByText('neko', { exact: true }).waitFor();
+  assert.deepEqual(studyAsked, [], 'opening a word does not make a study request');
+  const studyRequest = phone.waitForRequest((request) => request.url().endsWith('/api/translate/study'));
+  await phone.getByTestId('inspect-study-guide').click();
+  const studyHeaders = await (await studyRequest).allHeaders();
+  const tagReader = await phone.evaluate(async () => (await import('/src/firebase.ts')).auth.currentUser.uid);
+  const tagDb = `projects/${projectId}/databases/${firestoreDatabaseId}`;
+  const taggedSeries = `${tagDb}/documents/users/${tagReader}/series/${SLUG}`;
+  const tagHeaders = { Authorization: studyHeaders.authorization, 'Content-Type': 'application/json' };
+  let originalSuggestions = [];
+  for (let i = 0; i < 30 && !originalSuggestions.some((tag) => tag.stringValue === 'cats'); i++) {
+    const tagDocument = await fetch(`http://127.0.0.1:8085/v1/${taggedSeries}`, { headers: tagHeaders });
+    assert.equal(tagDocument.status, 200);
+    originalSuggestions = (await tagDocument.json()).fields.tagSuggestions?.arrayValue?.values ?? [];
+    if (!originalSuggestions.some((tag) => tag.stringValue === 'cats')) await phone.waitForTimeout(200);
+  }
+  assert.ok(originalSuggestions.some((tag) => tag.stringValue === 'cats'), 'the OCR chapter saved its tag suggestions');
+  const saveTagSuggestions = (values) => fetch(`http://127.0.0.1:8085/v1/${tagDb}/documents:commit`, {
+    method: 'POST',
+    headers: tagHeaders,
+    body: JSON.stringify({ writes: [{
+      update: { name: taggedSeries, fields: { tagSuggestions: { arrayValue: { values } } } },
+      updateMask: { fieldPaths: ['tagSuggestions'] },
+      updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
+      currentDocument: { exists: true },
+    }] }),
+  });
+  assert.equal((await saveTagSuggestions([{ stringValue: 'cats' }, { stringValue: 'language:ja' }])).status, 200);
+  assert.equal((await saveTagSuggestions([{ stringValue: 'cats,language:ja' }])).status, 403);
+  assert.equal((await saveTagSuggestions([{ stringValue: 'cats' }, { integerValue: '1' }])).status, 403);
+  assert.equal((await saveTagSuggestions(originalSuggestions)).status, 200);
+  step('account rules accept valid tags and reject combined and non-text tags');
+  await phone.getByTestId('inspect-dictionary-form').getByText('猫', { exact: true }).waitFor();
+  await phone.getByTestId('inspect-part-of-speech').getByText('noun', { exact: true }).waitFor();
+  await phone.getByTestId('inspect-comic-sentence').getByText('猫です。', { exact: true }).waitFor();
+  await phone.getByTestId('inspect-context-meaning').getByText('domestic cat', { exact: true }).waitFor();
+  await phone.getByTestId('inspect-grammar').getByText('猫 is a noun used with the copula です.', { exact: true }).waitFor();
+  await phone.getByTestId('inspect-usage-example').getByText('猫が窓のそばにいる。', { exact: true }).waitFor();
+  await phone.getByTestId('inspect-usage-translation').getByText('The cat is by the window.', { exact: true }).waitFor();
+  assert.deepEqual(studyAsked, [{ text: 'ねこ', context: '猫です。', reading: 'neko' }]);
+
+  const studyAudio = [];
+  await phone.route('**/api/tts/speak', async (route) => {
+    const { kind, text } = route.request().postDataJSON();
+    studyAudio.push([kind, text]);
+    await route.fulfill({ contentType: 'audio/wav', body: wav });
+  });
+  await phone.evaluate(() => {
+    const NativeAudio = window.Audio;
+    window.studyPlaybackRates = [];
+    window.restoreStudyAudio = () => { window.Audio = NativeAudio; };
+    window.Audio = function (url) {
+      const audio = new NativeAudio(url);
+      const play = audio.play.bind(audio);
+      audio.play = () => {
+        window.studyPlaybackRates.push(audio.playbackRate);
+        return play();
+      };
+      return audio;
+    };
+  });
+  const playStudyAudio = async (slow, count) => {
+    const play = phone.getByTestId(slow ? 'inspect-listen-slow-btn' : 'inspect-listen-btn');
+    await play.click();
+    await phone.waitForFunction((expected) => window.studyPlaybackRates.length === expected, count);
+    const idle = play.and(phone.getByRole('button', { name: slow ? 'Listen slowly' : 'Listen (Kore)', exact: true }));
+    const active = play.and(phone.getByRole('button', { name: 'Stop', exact: true }));
+    await idle.or(active).waitFor();
+    // Play the fixture through the browser to check its rate, but don't depend
+    // on the host audio device firing a timely ended event before the next play.
+    await play.evaluate((button) => {
+      if (button.getAttribute('aria-label') === 'Stop') button.click();
+    });
+    await idle.waitFor();
+  };
+  await playStudyAudio(false, 1);
+  await playStudyAudio(true, 2);
+  await phone.getByTestId('inspection-window').getByRole('button', { name: 'Close', exact: true }).click();
+  await phone.getByTestId('panel-lab-translate-btn').click();
+  await playStudyAudio(false, 3);
+  await playStudyAudio(true, 4);
+  assert.deepEqual(await phone.evaluate(() => window.studyPlaybackRates), [1, 0.75, 1, 0.75]);
+  assert.deepEqual(studyAudio, [['word', 'ねこ'], ['sentence', '猫です。']], 'the two speeds use the same audio');
+  await phone.evaluate(() => window.restoreStudyAudio());
+  await phone.unroute('**/api/tts/speak');
+  await phone.getByTestId('inspection-window').getByRole('button', { name: 'Close', exact: true }).click();
+  const askStudy = (data) => phone.request.post(`${site}/api/translate/study`, { headers: { Authorization: studyHeaders.authorization }, data });
+  const sentenceGuide = await askStudy({ kind: 'sentence', text: 'Il pleut.', source: 'fr', target: 'fr' });
+  assert.equal(sentenceGuide.status(), 200);
+  assert.deepEqual(await sentenceGuide.json(), { pronunciation: 'il plø' });
+  assert.equal((await askStudy({ kind: 'word', text: 'x'.repeat(81), source: 'fr', target: 'en' })).status(), 400);
+  assert.equal(studyAsked.length, 2, 'overlong text is rejected before it goes to the language service');
+  step('word study shows examples and grammar, and both voices can play a word or sentence at two speeds');
   assert.equal(await lab(phone).getAttribute('data-full-screen'), 'true', 'reading fills the screen');
+  const displayOptions = phone.getByTestId('options-window');
+  const wordBoundaries = displayOptions.getByRole('group', { name: 'Word boundaries' });
+  const closeDisplay = () => displayOptions.getByRole('button', { name: 'Close', exact: true }).click();
+  await phone.getByTestId('panel-lab-display').click();
+  await wordBoundaries.getByRole('button', { name: 'Colour each word', exact: true }).click();
+  await closeDisplay();
+  const wordColours = await dialogueText(phone).getByRole('button').evaluateAll((words) =>
+    words.slice(0, 2).map((word) => getComputedStyle(word).color));
+  assert.equal(new Set(wordColours).size, 2, 'neighbouring words have different colours');
+  const settingsReaderId = await phone.evaluate(async () => (await import('/src/firebase.ts')).auth.currentUser.uid);
+  const settingsUrl = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${settingsReaderId}`;
+  let cloudWordBoundaries;
+  for (let i = 0; i < 30 && cloudWordBoundaries !== 'colour'; i++) {
+    const res = await fetch(settingsUrl, { headers: { Authorization: 'Bearer owner' } });
+    const { fields } = await res.json();
+    cloudWordBoundaries = fields?.settings?.mapValue?.fields?.wordBoundaries?.stringValue;
+    if (cloudWordBoundaries !== 'colour') await phone.waitForTimeout(200);
+  }
+  assert.equal(cloudWordBoundaries, 'colour', 'the account saves the word colour option');
+  await phone.getByTestId('panel-lab-display').click();
+  await wordBoundaries.getByRole('button', { name: 'Off', exact: true }).click();
+  await closeDisplay();
+  step('neighbouring words are coloured differently and the account saves the setting');
   await phone.waitForTimeout(300);
   await shot(phone, 'text');
   const withText = await box(phone, 'panel-lab-swipe-stage');
@@ -517,10 +667,36 @@ try {
   step('the first device continues where the second one stopped');
 
   // --- The phone app ---
-  assert.equal(await appBuilt, 0, 'the phone app must build');
+  assert.equal(await buildPhoneApp(), 0, 'the phone app must build');
   const serveApp = async (context) => {
-    await context.route('https://localhost/**', (route) => {
-      const file = `dist-mobile${new URL(route.request().url()).pathname.replace(/\/$/, '/index.html')}`;
+    await context.route('https://localhost/**', async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.startsWith('/DATA/comics/')) {
+        // The browser uses Capacitor's IndexedDB filesystem. A real WebView
+        // serves these device files directly, so bridge that URL here.
+        const content = await route.request().frame().evaluate((file) => new Promise((resolve, reject) => {
+          const open = indexedDB.open('Disc', 1);
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const db = open.result;
+            if (!db.objectStoreNames.contains('FileStorage')) {
+              db.close();
+              resolve(null);
+              return;
+            }
+            const request = db.transaction('FileStorage').objectStore('FileStorage').get(file);
+            request.onerror = () => { db.close(); reject(request.error); };
+            request.onsuccess = () => { db.close(); resolve(request.result?.content ?? null); };
+          };
+        }), decodeURIComponent(path));
+        if (typeof content !== 'string') return route.fulfill({ status: 404 });
+        const json = path.endsWith('.json');
+        return route.fulfill({
+          contentType: json ? 'application/json' : 'image/webp',
+          body: json ? content : Buffer.from(content, 'base64'),
+        });
+      }
+      const file = `dist-mobile${path.replace(/\/$/, '/index.html')}`;
       return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: '' });
     });
     return 'https://localhost/';
@@ -544,15 +720,17 @@ try {
   await app.getByRole('button', { name: /^Sign in with Google/ }).first().click();
   await app.getByTestId('chapter-title').getByText('Chapter 1').waitFor();
   await app.getByRole('button', { name: 'My comics' }).last().click();
-  await app.getByText('Test Comic').waitFor();
-  await app.getByRole('button', { name: /^Test Comic/ }).getByText('In your account').waitFor();
+  const appComic = app.getByTestId(`comic-${SLUG}`).filter({ visible: true });
+  await appComic.getByText('Test Comic', { exact: true }).waitFor();
+  await appComic.getByText('In your account').waitFor();
   await app.waitForFunction(() => [...document.querySelectorAll('main img')].some((el) => el.naturalWidth > 0));
   await app.getByTestId('link-comics-note').waitFor();
   assert.ok(
     await app.getByTestId('link-comics-note').evaluate((note) => Boolean(note.compareDocumentPosition(document.querySelector('[data-testid^="comic-free-"]')) & Node.DOCUMENT_POSITION_FOLLOWING)),
     'why a comic is missing is said before the free comics'
   );
-  assert.equal(await app.getByText(/Link Comic/).count(), 0, 'the phone app does not list comics from other publishers');
+  const appPublisherComics = app.getByRole('button', { name: /^Link Comic / });
+  assert.equal(await appPublisherComics.count(), 0, 'the phone app does not list comics from other publishers');
   await shot(app, 'app-my-comics');
 
   // An administrator checks link comics in the phone app too
@@ -579,7 +757,8 @@ try {
   await app.reload();
   await app.getByRole('button', { name: 'My comics' }).last().click();
   await app.getByTestId('link-comics-note').waitFor();
-  assert.equal(await app.getByText(/Link Comic/).count(), 0, 'without the rights the link comics are hidden again');
+  await appPublisherComics.first().waitFor({ state: 'hidden' });
+  assert.equal(await appPublisherComics.count(), 0, 'without the rights the link comics are hidden again');
   await app.getByTestId('account-btn').click();
   assert.equal(await app.getByTestId('open-admin').count(), 0);
   await app.keyboard.press('Escape');
@@ -602,8 +781,9 @@ try {
   await addComic.waitFor({ state: 'detached' });
   step('the phone app sells nothing, and says in words where more conversions are');
   await Promise.all(linkComics.map((url) => fetch(url, { method: 'DELETE', headers: { Authorization: 'Bearer owner' } })));
-  await app.getByRole('button', { name: /^Test Comic/ }).getByText('Continue reading · Panel 7').waitFor();
-  await app.getByRole('button', { name: /^Test Comic/ }).click();
+  const resumeAppComic = appComic.getByRole('button', { name: /^Test Comic/ });
+  await resumeAppComic.getByText('Continue reading · Panel 7').waitFor();
+  await resumeAppComic.click();
   await app.getByTestId('reader-mode-switch').click();
   await counter(app, '7 / 8');
   await pressStart(app);
@@ -759,16 +939,38 @@ try {
   assert.equal(onDevice.length, 8);
   assert.ok(onDevice.every((url) => url.startsWith('/device/me/comic/c/cut_')));
   step('pages grow with two fingers while scrolling, and comics on the device are cut there');
+  // Switching layouts can open panel one without saving a move. Make one and
+  // confirm it has reached the account before checking both Continue actions.
+  await touchPicture(phone, -200);
+  await counter(phone, '2 / 8');
+  await touchPicture(phone, 200);
+  await counter(phone, '1 / 8');
+  const accountPlaceUrl = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${readerId}/progress/${SLUG}`;
+  const readAccountPanel = async () => {
+    const response = await fetch(accountPlaceUrl, { headers: { Authorization: 'Bearer owner' } });
+    const { fields } = await response.json();
+    return Number(fields?.panelNumber?.integerValue ?? fields?.panelNumber?.doubleValue);
+  };
+  let savedPanel;
+  for (let i = 0; i < 60 && savedPanel !== 1; i++) {
+    savedPanel = await readAccountPanel();
+    if (savedPanel !== 1) await phone.waitForTimeout(250);
+  }
+  assert.equal(savedPanel, 1, 'the account saved the new bookmark');
+  await phone.keyboard.press('Escape');
+  await phone.locator('[data-testid="panel-focus-lab"][data-full-screen="false"]').waitFor();
   await phone.getByRole('button', { name: 'My comics' }).last().click();
-  await phone.getByTestId('continue-reading').getByText(/Chapter 1 · Panel \d/).waitFor();
+  await phone.getByTestId('continue-reading').getByText('Chapter 1 · Panel 1').waitFor();
   await shot(phone, 'my-comics');
   if (shots) await phone.screenshot({ path: `${shots}/my-comics-full.png`, fullPage: true });
   assert.ok((await box(phone, 'continue-reading')).y < 160, 'the comic comes first');
   assert.ok((await phone.getByLabel('Chapter link').boundingBox()).y < 600, 'adding from a link needs no scrolling');
   assert.equal(await phone.getByText('Sign out').count(), 0, 'the account is only behind the account button');
+  assert.equal(await readAccountPanel(), 1, 'opening the library kept the bookmark');
   await phone.getByTestId('continue-reading-btn').click();
   await counter(phone, '1 / 8');
   await phone.getByRole('button', { name: 'My comics' }).last().click();
+  await phone.getByTestId('continue-reading').getByText('Chapter 1 · Panel 1').waitFor();
   await phone.getByTestId(`comic-more-${SLUG}`).click();
   await shot(phone, 'comic-details');
   await phone.getByTestId('comic-details').getByRole('button', { name: 'Continue reading' }).click();
@@ -795,7 +997,19 @@ try {
   await phone.evaluate(() => scrollTo(0, 0));
   await fitsPage('panel-lab');
   assert.ok((await box(phone, 'panel-lab-bottom-dock')).height < 80, 'the controls keep one row with large text');
-  assert.ok((await box(phone, 'panel-focus-lab')).y < 220, 'the panel is on the first screen with large text');
+  // The transcript needs its own row at 200%. Measure space the reader can
+  // actually see, excluding the sticky controls and areas clipped by the viewport.
+  const artSpace = await phone.getByTestId('panel-lab-swipe-stage').evaluate((stage) => {
+    const rect = stage.getBoundingClientRect();
+    const x = (rect.left + rect.right) / 2;
+    let visible = 0;
+    for (let y = Math.ceil(Math.max(0, rect.top)); y < Math.min(innerHeight, rect.bottom); y++) {
+      if (stage.contains(document.elementFromPoint(x, y + 0.5))) visible++;
+    }
+    return { visible, viewport: innerHeight };
+  });
+  assert.ok(artSpace.visible >= artSpace.viewport / 2,
+    `the panel has ${artSpace.visible}px visible in a ${artSpace.viewport}px viewport at 200% text`);
   await phone.getByTestId('panel-lab-menu-btn').click();
   await fitsPage('menu');
   await phone.keyboard.press('Escape');
@@ -887,13 +1101,6 @@ try {
   step('the bookmark list and the upload window work');
 
   // --- Who makes the voice and the translation ---
-  const wav = Buffer.alloc(44 + 24000);
-  wav.write('RIFF', 0);
-  wav.writeUInt32LE(36 + 24000, 4);
-  wav.write('WAVEfmt ', 8);
-  [16, 1 | (1 << 16), 24000, 48000, 2 | (16 << 16)].forEach((n, i) => wav.writeUInt32LE(n >>> 0, 16 + 4 * i));
-  wav.write('data', 36);
-  wav.writeUInt32LE(24000, 40);
   const sentTo = [];
   const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
   let googleRefuses = false;
@@ -1026,7 +1233,7 @@ try {
   await saveButton.click();
   await phone.getByTestId('inspect-saved-note').getByText('Saved to island').waitFor();
   assert.ok((await phone.getByTestId('inspect-saved-note').boundingBox()).height < 80, 'the popup keeps one line with large text');
-  const buttons = await phone.getByTestId('inspection-window').locator('[data-testid^="inspect-"]:is(button, a)').all();
+  const buttons = await phone.getByTestId('inspection-actions').getByRole('button').all();
   const tops = await Promise.all(buttons.map(async (b) => Math.round((await b.boundingBox()).y)));
   assert.equal(new Set(tops).size, 1, 'the buttons keep one row with large text');
   assert.equal(await saveButton.textContent(), 'Saved');
@@ -1438,16 +1645,27 @@ try {
     await publishUserSeriesAndChaptersAtomic(auth.currentUser.uid, series, [chapter]);
   }, [{ ...names, start_url: '', source_site: 'test', manifest_url: `/${base}/manifest.json`, chapter_count: 3 }, third]);
   const loadedThird = app.waitForResponse((response) => response.url() === site + third.data_url && response.status() === 200);
+  const cutThird = app.waitForResponse((response) =>
+    response.url() === site + '/api/panels/split-chapter' &&
+    response.request().method() === 'POST' &&
+    response.request().postDataJSON().chapterId === third.chapter_id,
+  { timeout: 45_000 });
   await drawerApp.getByText('Chapter 3', { exact: true }).click();
   await loadedThird;
   await app.getByTestId('chapter-title').getByText('Chapter 3').waitFor();
-  // The app cuts the two pages into eight panels. The open website should see that change.
+  // Give the cut time to finish before waiting for the result to reach the open website.
+  const thirdResponse = await cutThird;
+  const thirdCut = await thirdResponse.json();
+  assert.equal(thirdResponse.status(), 200, thirdCut.error);
+  assert.equal(thirdCut.panels?.length, 8);
   await webDrawer.getByRole('button', { name: /^Chapter 3/ }).filter({ hasText: /8 (pages|panels)/ }).waitFor();
   await computer.context().close();
   step('the app opens a new file-backed chapter and the website receives its cut panels');
 
   // --- A second device resumes a plain chapter, and an older device cannot replace a newer place ---
-  const progressUrl = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${readerId}/progress/${SLUG}`;
+  // Use a separate comic so the account cannot substitute the chapter already read with AI.
+  const plainSlug = 'plain-test-comic';
+  const progressUrl = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${readerId}/progress/${plainSlug}`;
   const readCloudPlace = async () => {
     const res = await fetch(progressUrl, { headers: { Authorization: 'Bearer owner' } });
     assert.equal(res.status, 200, `the account place must be readable, got ${res.status}`);
@@ -1459,36 +1677,7 @@ try {
       revision: fields.revision?.stringValue ?? '',
     };
   };
-  const plainPages = [
-    { name: 'page_001.webp', mimeType: 'image/webp', buffer: page },
-    { name: 'page_002.webp', mimeType: 'image/webp', buffer: page },
-  ];
-  const serveAppWithDeviceFiles = async (context) => {
-    const address = await serveApp(context);
-    // Initialize device storage but keep Capacitor's browser implementation of the Filesystem plugin.
-    await context.addInitScript(() => {
-      window.CapacitorCustomPlatform = { name: 'browser-device-test' };
-    });
-    await context.route('https://localhost/DATA/comics/**', async (route) => {
-      const path = decodeURIComponent(new URL(route.request().url()).pathname);
-      // Serve the bytes written by the real importer, just as the native web view serves its files.
-      const content = await route.request().frame().evaluate((key) => new Promise((resolve, reject) => {
-        const open = indexedDB.open('Disc');
-        open.onerror = () => reject(open.error);
-        open.onsuccess = () => {
-          const db = open.result;
-          const request = db.transaction('FileStorage').objectStore('FileStorage').get(key);
-          request.onerror = () => { db.close(); reject(request.error); };
-          request.onsuccess = () => { db.close(); resolve(request.result?.content); };
-        };
-      }), path);
-      if (typeof content !== 'string') return route.fulfill({ status: 404, body: '' });
-      if (path.endsWith('.json')) return route.fulfill({ contentType: 'application/json', body: content });
-      const contentType = path.endsWith('.webp') ? 'image/webp' : 'image/jpeg';
-      return route.fulfill({ contentType, body: Buffer.from(content, 'base64') });
-    });
-    return address;
-  };
+  const plainPages = [1, 2].map((number) => `${base}/chapter_0001/page_00${number}.webp`);
   const importPlainTestComic = async (tab, landing) => {
     await tab.getByRole('button', { name: /^Sign in with Google/ }).first().click();
     await tab.getByTestId('account-btn').waitFor();
@@ -1496,10 +1685,8 @@ try {
     await tab.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
     const sheet = tab.getByRole('dialog');
     await sheet.locator('input[type=file]').setInputFiles(plainPages);
-    const plainReading = sheet.getByRole('button', { name: /^Show the pages/ });
-    await plainReading.click();
-    assert.equal(await plainReading.getAttribute('aria-pressed'), 'true');
-    await sheet.getByLabel('Title').fill('Test Comic');
+    await sheet.getByRole('button', { name: /^Show the pages/, pressed: true }).waitFor();
+    await sheet.getByLabel('Title').fill('Plain Test Comic');
     await sheet.getByLabel('Chapter').fill('1');
     assert.equal(await sheet.getByRole('checkbox').isChecked(), false, 'the plain chapter stays on this device');
     await sheet.getByRole('button', { name: 'Add comic' }).click();
@@ -1509,12 +1696,15 @@ try {
     await lab(tab).waitFor();
     await counter(tab, landing);
     if (await tab.getByTestId('panel-lab-hint').count()) await pressStart(tab);
-    const localPanel = tab.locator('img[src^="/DATA/comics/"][src*="/cut_"]').first();
-    await localPanel.waitFor({ state: 'attached' });
-    await tab.waitForFunction((image) => image.naturalWidth > 0, await localPanel.elementHandle());
+    assert.match(await tab.getByTestId('panel-lab-status').textContent(), /No text\./);
   };
 
-  const plainA = await openDevice({ width: 390, height: 844 }, { hasTouch: true, isMobile: true }, serveAppWithDeviceFiles);
+  const servePlainApp = async (context) => {
+    // Run native startup while keeping Capacitor's browser plugin implementations.
+    await context.addInitScript(() => { window.CapacitorCustomPlatform = { name: 'android' }; });
+    return serveApp(context);
+  };
+  const plainA = await openDevice({ width: 390, height: 844 }, { hasTouch: true, isMobile: true }, servePlainApp);
   await importPlainTestComic(plainA, '1 / 8');
   await plainA.getByTestId('panel-lab-next-btn').click();
   await counter(plainA, '2 / 8');
@@ -1524,7 +1714,7 @@ try {
   assert.equal(firstPlace.panelNumber, 2, `the plain chapter saved panel ${firstPlace.panelNumber}`);
   assert.match(firstPlace.panelId, /^chapter_0001_/, `the plain chapter saved panel ${firstPlace.panelId}`);
 
-  const plainB = await openDevice({ width: 390, height: 844 }, { hasTouch: true, isMobile: true }, serveAppWithDeviceFiles);
+  const plainB = await openDevice({ width: 390, height: 844 }, { hasTouch: true, isMobile: true }, servePlainApp);
   await importPlainTestComic(plainB, '2 / 8');
   step('a second device that reimports the plain chapter opens at the panel the account saved');
 

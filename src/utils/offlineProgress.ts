@@ -1,8 +1,9 @@
-import type { SeriesProgressRecord } from '../types/reader';
-import { normalizeProfileId, scopedStorageKey, type StorageLike } from './profileStorage';
+import type { ReadingProgress, SeriesProgressRecord } from '../types/reader';
+import { normalizeProfileId, readScopedStorage, scopedStorageKey, writeScopedStorage, type StorageLike } from './profileStorage';
 import { progressRevision, sanitizePanelPlace, sanitizeReadChapters } from './readerState';
 
 export const OFFLINE_PROGRESS_STORAGE_KEY = 'kanapanel.offline_progress.v1';
+export const PROGRESS_REVISIONS_STORAGE_KEY = 'kanapanel.progress_revisions.v1';
 
 type PendingPlace = {
   id: string;
@@ -34,6 +35,7 @@ export function clearPendingReadingPlaces(profileId: string, storage = progressS
   try {
     if (storage) {
       storage.removeItem(scopedStorageKey(OFFLINE_PROGRESS_STORAGE_KEY, id));
+      storage.removeItem(scopedStorageKey(PROGRESS_REVISIONS_STORAGE_KEY, id));
       memoryFallback.delete(id);
       return;
     }
@@ -50,6 +52,11 @@ function load(storage: StorageLike | null, profileId: string): ProgressState {
   const revisions = new Map<string, string | null>();
   const pending = new Map<string, PendingPlace>();
   try {
+    if (storage) {
+      for (const [slug, value] of Object.entries(readRevisions(storage, id))) {
+        if (slugPattern.test(slug) && knownLegacyRevision(value)) revisions.set(slug, value);
+      }
+    }
     const data = JSON.parse(storage?.getItem(scopedStorageKey(OFFLINE_PROGRESS_STORAGE_KEY, id)) ?? '{}');
     for (const [slug, value] of Object.entries(data?.revisions ?? {})) {
       if (slugPattern.test(slug) && isRevision(value)) revisions.set(slug, value);
@@ -74,7 +81,7 @@ function load(storage: StorageLike | null, profileId: string): ProgressState {
       });
     }
   } catch {
-    // An older or damaged local record never supplies an account revision.
+    // Damaged local data cannot supply an account revision.
   }
   return { revisions, pending };
 }
@@ -151,4 +158,48 @@ export function settleReadingPlace(
   }
   state.revisions.set(slug, revision);
   store(storage, profileId, state);
+}
+
+function readRevisions(storage: StorageLike, profileId: string): Record<string, unknown> {
+  try {
+    const value: unknown = JSON.parse(readScopedStorage(storage, PROGRESS_REVISIONS_STORAGE_KEY, profileId) ?? '{}');
+    return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  } catch {
+    return {};
+  }
+}
+
+function knownLegacyRevision(value: unknown): value is string {
+  return typeof value === 'string' && value !== 'legacy:unknown' && value.length > 0 && value.length <= 128;
+}
+
+export function savedProgressRevision(storage: StorageLike, profileId: string, slug: string): string | undefined {
+  const value = readRevisions(storage, profileId)[slug];
+  return knownLegacyRevision(value) ? value : undefined;
+}
+
+export function rememberProgressRevision(storage: StorageLike, profileId: string, cloud: SeriesProgressRecord): void {
+  const revision = progressRevision(cloud);
+  if (!revision || revision === 'legacy:unknown') return;
+  const revisions = readRevisions(storage, profileId);
+  if (revisions[cloud.seriesSlug] === revision) return;
+  writeScopedStorage(storage, PROGRESS_REVISIONS_STORAGE_KEY, profileId, JSON.stringify({ ...revisions, [cloud.seriesSlug]: revision }));
+}
+
+/** Resume a genuine offline move if the account still has the revision it was made from. */
+export function resumeLocalPlace(
+  here: ReadingProgress | null,
+  cloud: SeriesProgressRecord,
+  movedThisSession: boolean,
+): SeriesProgressRecord {
+  if (here?.seriesSlug !== cloud.seriesSlug) return cloud;
+  const knownRevision = here.baseRevision && here.baseRevision !== 'legacy:unknown' ? here.baseRevision : undefined;
+  if (knownRevision ? knownRevision !== progressRevision(cloud) : !movedThisSession || here.updatedAt <= (cloud.updatedAt ?? 0)) return cloud;
+  return {
+    ...cloud,
+    lastChapterId: here.chapterId,
+    scrollY: here.scrollY,
+    panelId: here.panelId,
+    panelNumber: here.panelNumber,
+  };
 }

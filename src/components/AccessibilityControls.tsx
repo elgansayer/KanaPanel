@@ -305,7 +305,9 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
           {([
             ['kanaReading', t('Kana reading'), [['above', t('Above kanji')], ['below', t('Below the line')], ['off', t('Off')]]],
             ['wordSpacing', t('Word spacing'), [['original', t('Original')], ['small', t('Small')], ['wide', t('Wide')]]],
-            ['wordBoundaries', t('Word boundaries'), [['off', t('Off')], ['alternate', t('Alternating colours')], ['underline', t('Underline')]]],
+            ['wordBoundaries', t('Word boundaries'), [
+              ['off', t('Off')], ['alternate', t('Alternating colours')], ['colour', t('Colour each word')], ['underline', t('Underline')],
+            ]],
           ] as const).map(([key, label, choices]) => {
             if (key === 'kanaReading' && !japanese && !chapterLanguages?.includes(JAPANESE)) return null;
             return (

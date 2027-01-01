@@ -9,6 +9,9 @@ import {
   lineToCopy,
   lineTranslation,
   lineWords,
+  automaticWordBoundaries,
+  lineWordBoundaryParts,
+  splitWordAt,
   mainLanguage,
   needsTranslation,
   selectableLine,
@@ -57,7 +60,7 @@ test('until a line is translated for the reader, its English translation is show
 
 test('Thai has tappable words but no spaces that the comic does not have', () => {
   const thai = line('th', 'หนาวใช่ไหม กลับบ้านกันเถอะ!', 'หนาว ใช่ไหม กลับบ้าน กันเถอะ!');
-  assert.deepEqual(tappable(thai), ['หนาว', 'ใช่ไหม', 'กลับบ้าน', 'กันเถอะ']);
+  assert.deepEqual(tappable(thai), ['หนาว', 'ใช่', 'ไหม', 'กลับ', 'บ้าน', 'กัน', 'เถอะ']);
   assert.equal(shown(thai), 'หนาวใช่ไหม กลับบ้านกันเถอะ!');
 });
 
@@ -219,6 +222,97 @@ test('printed Japanese keeps taps and speech aligned across compounds, kana and 
   assert.equal(rubyReading('かな', 'かな'), null);
   entry.tokens![0].surface = '大学';
   const partial = shownLine(entry, settings).words;
-  assert.equal(partial[0].word, null);
+  assert.equal(partial[0].word?.surface, '学校');
+  assert.equal(partial[0].word?.romaji, '');
   assert.equal(partial.at(-2)?.word?.kana, 'たべる');
+});
+
+test('words are separated at internal punctuation, keeping contractions, joiners and decimals', () => {
+  const text = 'Go…now — re-read 1.5, l’arbre!';
+  assert.deepEqual(tappable(line('en', text)), ['Go', 'now', 're-read', '1.5', 'l’arbre']);
+  assert.equal(shown(line('en', text)), text);
+  const persian = 'می‌روم؛چرا؟';
+  assert.deepEqual(tappable(line('fa', persian)), ['می‌روم', 'چرا']);
+  assert.equal(shown(line('fa', persian)), persian);
+});
+
+test('OCR boundaries cannot create a word that crosses a printed space', () => {
+  const entry = line('zh-Hans', '你好 下雨了。', '你好下 雨 了。');
+  assert.deepEqual(tappable(entry), ['你好', '下雨', '了']);
+  assert.equal(shown(entry), '你好 下雨了。');
+});
+
+test('Thai words with pronunciation guides keep their validated boundaries', () => {
+  const thai = line('th', 'หนาวใช่ไหม!', 'หนาว ใช่ไหม!', { romaji: 'nao chaimai' });
+  assert.deepEqual(lineWords(thai).map(({ surface, romaji }) => [surface, romaji]), [
+    ['หนาว', 'nao'], ['ใช่ไหม', 'chaimai'], ['!', ''],
+  ]);
+  const incomplete = { ...thai, romaji: 'nao' };
+  assert.deepEqual(tappable(incomplete), ['หนาว', 'ใช่', 'ไหม']);
+  assert.ok(lineWords(incomplete).every(({ romaji }) => !romaji));
+});
+
+test('printed Japanese finds legacy readings between kana particles', () => {
+  const settings = { letters: 'own', showOriginalJp: true } as const;
+  const entry = line('ja', '昨日は映画を見ました。', 'きのう は えいが を みました。');
+  const words = shownLine(entry, settings).words.filter(({ isPunctuation }) => !isPunctuation);
+  assert.deepEqual(words.map(({ text, word }) => [text, word?.kana]), [
+    ['昨日', 'きのう'], ['は', 'は'], ['映画', 'えいが'], ['を', 'を'], ['見ました', 'みました'],
+  ]);
+  assert.equal(mapCharIndexToTokenIndex(lineSyncTokens(entry, { ...settings, showOriginalJp: false }), 6, entry.original_jp), 4);
+});
+
+test('unread Japanese kanji have tap targets without mislabelled pronunciation', () => {
+  const entry = line('ja', '図書館に行った。');
+  assert.deepEqual(tappable(entry), ['図書館', 'に', '行った']);
+  assert.equal(large(entry, 'own', true).tappable, true);
+  assert.equal(linePronunciation(entry), '');
+  assert.equal(lineWords(entry)[0].romaji, '');
+  assert.deepEqual(tappable(line('ja', '本を読みました。')), ['本', 'を', '読みました']);
+});
+
+test('reader joins preserve spaces, hard punctuation and every source offset', () => {
+  const source = line('en', 'New York… again!');
+  assert.deepEqual(automaticWordBoundaries(source), [4]);
+  const corrected = { ...source, word_boundaries: [] };
+  assert.deepEqual(tappable(corrected), ['New York', 'again']);
+  assert.equal(shown(corrected), source.original_jp);
+  assert.deepEqual(lineSyncTokens(corrected, { letters: 'own', showOriginalJp: true }).map(({ text }) => text), ['New York', '…', 'again', '!']);
+  assert.deepEqual(lineWordBoundaryParts(corrected).map(({ text, start, end }) => [text, start, end]), [
+    ['New York', 0, 8], ['…', 8, 9], ['again', 10, 15], ['!', 15, 16],
+  ]);
+});
+
+test('reader splits follow grapheme boundaries and invalid stored cuts are ignored', () => {
+  assert.deepEqual(splitWordAt('مَعًا'), [2, 4]);
+  assert.deepEqual(splitWordAt('𠮷野'), [2]);
+  assert.deepEqual(splitWordAt('கி'), []);
+  const source = line('ar', 'مَعًا؟');
+  assert.deepEqual(tappable({ ...source, word_boundaries: [2] }), ['مَ', 'عًا']);
+  assert.deepEqual(tappable({ ...source, word_boundaries: [1] }), ['مَعًا']);
+  assert.equal(shown({ ...source, word_boundaries: [2] }), source.original_jp);
+});
+
+test('reader joins keep aligned Japanese readings and splits leave uncertain readings empty', () => {
+  const source = line('ja', '学校で帰る。', 'がっこう で かえる。', {
+    tokens: [{ surface: '学校', kana: 'がっこう' }, { surface: 'で', kana: 'で' }, { surface: '帰る', kana: 'かえる' }, { surface: '。', kana: '。' }],
+  });
+  assert.deepEqual(automaticWordBoundaries(source), [2, 3]);
+  const joined = { ...source, word_boundaries: [3] };
+  const split = { ...source, word_boundaries: [1, 2, 3] };
+  const settings = { letters: 'own', showOriginalJp: true } as const;
+  assert.deepEqual(shownLine(joined, settings).words.map(({ text }) => text), ['学校で', '帰る', '。']);
+  assert.deepEqual(lineWords(joined).slice(0, 1).map(({ surface, kana, romaji }) => [surface, kana, romaji]), [['学校で', 'がっこうで', 'gakkou de']]);
+  assert.deepEqual(lineWords(split).slice(0, 2).map(({ surface, romaji }) => [surface, romaji]), [['学', ''], ['校', '']]);
+  assert.equal(linePronunciation(split), 'gakkou de kaeru.');
+});
+
+test('a corrected split without aligned readings keeps taps in Latin and zhuyin modes', () => {
+  const source = line('zh-Hans', '我们一起走。', '我们 一起 走。', { romaji: 'wǒmen yìqǐ zǒu.' });
+  const corrected = { ...source, word_boundaries: [1, 2, 4] };
+  for (const letters of ['latin', 'zhuyin'] as const) {
+    const display = shownLine(corrected, { letters, showOriginalJp: true });
+    assert.equal(display.lang, 'zh-Hans');
+    assert.deepEqual(display.words.filter(({ isPunctuation }) => !isPunctuation).map(({ word }) => word?.surface), ['我', '们', '一起', '走']);
+  }
 });

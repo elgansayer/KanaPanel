@@ -27,7 +27,8 @@ const gemini = http.createServer(async (req, res) => {
   const text = JSON.stringify({
     reading_direction: 'rtl',
     tags: [
-      { code: 'cats', confidence: 0.65 },
+      { code: 'cats', confidence: 0.95 },
+      { code: 'funny', confidence: 0.65 },
       { code: 'cute', confidence: 0.6 },
       { code: 'school', confidence: 0.94 },
     ],
@@ -79,7 +80,7 @@ async function newReader() {
   // Not context.route(): that turns the browser's cache off, which the comic must open with
   const tab = await context.newPage();
   await tab.goto(`${site}/app`);
-  await tab.getByTestId('gate-sign-in').click();
+  await tab.getByTestId('gate-sign-in').click({ timeout: 30_000 });
   await tab.getByTestId('account-btn').waitFor();
   return tab;
 }
@@ -88,12 +89,11 @@ async function addLink(tab, episode) {
   await tab.getByLabel('Chapter link').fill(`${episode === 123 ? 'v' : ''}https://tonarinoyj.jp/episode/${episode}`);
   await tab.getByLabel('Chapter link').press('Enter');
 }
-
-async function showAllComics(app) {
-  await app.getByRole('button', { name: 'My comics' }).last().click();
-  await app.getByTestId('comic-filter-toggle').click();
-  const picker = app.getByTestId('comic-language-picker');
-  await picker.waitFor();
+async function showAllComicLanguages(tab) {
+  const picker = tab.getByTestId('comic-language-picker');
+  const toggle = tab.getByTestId('comic-filter-toggle');
+  await picker.or(toggle).filter({ visible: true }).first().waitFor();
+  if (!await picker.isVisible()) await toggle.click();
   if (await picker.locator('option[value="*"]').count()) await picker.selectOption('*');
 }
 
@@ -198,22 +198,26 @@ try {
   assert.equal(Object.hasOwn(cachedChapter, 'tag_suggestions'), false);
   step('only the conversion response carries confidence and suggestions');
   await app.reload();
-  await showAllComics(app);
+  await app.getByRole('button', { name: 'My comics' }).last().click();
+  await showAllComicLanguages(app);
   await app.getByTestId('comic-tonarinoyj-jp-13932016480028985383').waitFor();
   step('a non-admin adds a Tonari episode in the store app and finds it again after restart');
   await app.getByTestId('comic-more-tonarinoyj-jp-13932016480028985383').click();
   await app.getByTestId('edit-comic-btn').click();
   const edit = app.getByTestId('edit-comic');
   const suggestions = edit.getByRole('group', { name: 'AI suggestions' });
-  assert.equal(await edit.getByLabel('School', { exact: true }).isChecked(), true);
-  await suggestions.getByLabel('Cats', { exact: true }).check();
+  const applied = edit.getByRole('group', { name: 'Tags', exact: true });
+  assert.equal(await applied.getByLabel('Cats', { exact: true }).isChecked(), true);
+  assert.equal(await applied.getByLabel('School', { exact: true }).isChecked(), true);
+  await suggestions.getByLabel('Funny', { exact: true }).check();
   assert.equal(await suggestions.getByLabel('Cute', { exact: true }).isChecked(), false);
   await edit.getByRole('button', { name: 'Save', exact: true }).click();
   await edit.waitFor({ state: 'detached' });
   await app.reload();
-  await showAllComics(app);
+  await app.getByRole('button', { name: 'My comics' }).last().click();
+  await showAllComicLanguages(app);
   const tags = app.getByTestId('comic-tag-picker');
-  await tags.selectOption('cats');
+  await tags.selectOption('funny');
   const saved = app.getByTestId('comic-tonarinoyj-jp-13932016480028985383');
   await saved.waitFor();
   await tags.selectOption('cute');

@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Tests the site as a signed-in reader, with a local Firebase and a pretend Gemini. Nothing leaves
 # this computer and no real account is used. Needs Java 21+ and Google Chrome.
-# `npm run test:signed-in link` runs only link.mjs, `... pay` only pay.mjs,
-# `... menus` only menus.mjs, `... improve` only improve.mjs, `... share` only share.mjs, `... admin` only admin.mjs and `... test` only test.mjs.
+# Pass suite names to run a subset, such as `npm run test:signed-in share discovery`.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 run="$HOME/.cache/kanapanel-signed-in-test"
@@ -33,7 +32,7 @@ node -e '
   fs.writeFileSync(path, JSON.stringify({ ...config, projectId: process.argv[1] }));
 ' "$project"
 if [ "$#" -eq 0 ]; then
-  set -- link pay menus improve share discovery admin test
+  set -- link pay menus improve share discovery admin boundaries selectable test
 fi
 
 status=0

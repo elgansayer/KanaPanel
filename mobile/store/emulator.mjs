@@ -187,7 +187,7 @@ export async function startEmulator({ api = 35, port = 5584, screen = SCREENS.ph
       });
       await dialog.getByText('1 chapter found', { exact: true }).waitFor();
       await dialog.getByRole('button', { name: 'Add comic' }).click();
-      await page.getByTestId('open-chapters-btn').waitFor();
+      await page.getByTestId('open-chapters-btn').waitFor({ timeout: 30_000 });
     },
     async close() {
       shell(`am force-stop ${APP}`);

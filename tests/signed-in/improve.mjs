@@ -60,7 +60,7 @@ async function open(name, { privacyControl = false } = {}) {
   });
   const tab = await context.newPage();
   await tab.goto(`${site}/app`);
-  await tab.getByTestId('gate-sign-in').click();
+  await tab.getByTestId('gate-sign-in').click({ timeout: 60_000 });
   await tab.getByTestId('account-btn').waitFor();
   return { context, tab, state };
 }

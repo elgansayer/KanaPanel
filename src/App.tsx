@@ -156,9 +156,11 @@ import { findWholePageIndexes, orderPanels } from './utils/panelSplitter';
 import {
   addDialogueLine,
   editDialogueLine,
+  editDialogueWordBoundaries,
   mergeChapterReaderEdits,
   moveDialogueLine,
 } from './utils/readerEdits';
+import { restoreLocalWordBoundaryCorrections, saveLocalWordBoundaryCorrection, WORD_BOUNDARY_STORAGE_KEY } from './utils/wordBoundaryStorage';
 import { imagesBeside, relinkTitle } from './native/comicImport';
 import {
   deleteComic,
@@ -173,7 +175,7 @@ import { cleanTags, inferTags, mergeInferredTagFields, publicTagCodes, uploadHin
 import { VOCABULARY_STORAGE_KEY } from './utils/libraryDiscovery';
 import {
   acknowledgeConcurrentReadingWrite, clearPendingReadingPlaces, OFFLINE_PROGRESS_STORAGE_KEY, pendingReadingPlaces, progressStorage,
-  queueReadingPlace, rememberReadingRevision, settleReadingPlace,
+  PROGRESS_REVISIONS_STORAGE_KEY, queueReadingPlace, rememberReadingRevision, resumeLocalPlace, settleReadingPlace,
 } from './utils/offlineProgress';
 import { SMART_COLLECTIONS_KEY } from './utils/smartCollections';
 import { backgroundUploadTagging, type PreparedUploadTagging } from './utils/uploadTagging';
@@ -263,6 +265,7 @@ import { NOTICE_ID } from './components/Sheet';
 import { ACCOUNT_DELETED_KEY } from './components/SignInGate';
 import { Tooltips } from './components/Tooltips';
 import { InspectionModal, type InspectionTarget } from './components/InspectionModal';
+import { WordBoundaryEditor } from './components/WordBoundaryEditor';
 import {
   DialogueEditorDialog,
   type DialogueEditorTarget,
@@ -363,11 +366,13 @@ const ADMIN_STORAGE_KEY = 'kanapanel.admin.v1';
 const PLACES_TO_UPLOAD_STORAGE_KEY = 'kanapanel.places_to_upload.v1';
 
 const PROFILE_STORAGE_KEYS = [
+  WORD_BOUNDARY_STORAGE_KEY,
   COMIC_LANGUAGE_STORAGE_KEY,
   VOCABULARY_STORAGE_KEY,
   SMART_COLLECTIONS_KEY,
   SETTINGS_STORAGE_KEY,
   PROGRESS_STORAGE_KEY,
+  PROGRESS_REVISIONS_STORAGE_KEY,
   READ_CHAPTERS_STORAGE_KEY,
   ISLAND_STORAGE_KEY,
   BOOKMARKS_STORAGE_KEY,
@@ -387,19 +392,6 @@ function loadSavedProgress(profileId: string) {
   } catch {
     return null;
   }
-}
-
-/** The place saved in the account, or the one on this device if the reader went on without a connection. */
-function newestPlace(profileId: string, cloud: SeriesProgressRecord): SeriesProgressRecord {
-  const here = loadSavedProgress(profileId);
-  if (here?.seriesSlug !== cloud.seriesSlug || here.updatedAt <= (cloud.updatedAt ?? 0)) return cloud;
-  return {
-    ...cloud,
-    lastChapterId: here.chapterId,
-    scrollY: here.scrollY,
-    panelId: here.panelId,
-    panelNumber: here.panelNumber,
-  };
 }
 
 function loadLocalReadMap(profileId: string, key = READ_CHAPTERS_STORAGE_KEY): Record<string, SeriesProgressRecord> {
@@ -964,10 +956,9 @@ export default function App() {
     const pending = pendingReadingPlaces(progressStorage(), profileId).get(cloud.seriesSlug);
     const place = pending?.expectedRevision === progressRevision(cloud)
       ? { ...cloud, ...pending.record }
-      : locallyEditedProgressSlugsRef.current.has(cloud.seriesSlug) &&
-        !conflictedProgressSlugsRef.current.has(cloud.seriesSlug)
-        ? newestPlace(profileId, cloud)
-        : cloud;
+      : conflictedProgressSlugsRef.current.has(cloud.seriesSlug)
+        ? cloud
+        : resumeLocalPlace(loadSavedProgress(profileId), cloud, locallyEditedProgressSlugsRef.current.has(cloud.seriesSlug));
     const here = localProgressRef.current[cloud.seriesSlug];
     if (place !== cloud || touchedComicRef.current !== cloud.seriesSlug || !here?.lastChapterId) return place;
     if (here.lastChapterId === cloud.lastChapterId && here.panelId === cloud.panelId) return place;
@@ -1319,7 +1310,22 @@ export default function App() {
         const cloudSettings = await ensureUserProfile(user, loadInitialSettings(profileId));
         const places = await uploadGuestPlaces(uid, isCurrent);
         if (!isCurrent()) return;
-        const waiting = [...pendingReadingPlaces(progressStorage(), profileId).keys()];
+        const storage = progressStorage();
+        const legacy = loadSavedProgress(profileId);
+        if (legacy?.baseRevision && !pendingReadingPlaces(storage, profileId).has(legacy.seriesSlug)) {
+          // A previous version kept one local place with its account revision.
+          const cloud = await loadSeriesProgressDoc(uid, legacy.seriesSlug).catch(() => null);
+          if (!isCurrent()) return;
+          const local = loadSavedProgress(profileId);
+          if (cloud && local?.baseRevision && !pendingReadingPlaces(storage, profileId).has(cloud.seriesSlug)) {
+            const resumed = resumeLocalPlace(local, cloud, false);
+            if (resumed !== cloud && shouldSyncProgressToCloud(cloud, resumed, true)) {
+              rememberReadingRevision(storage, profileId, cloud.seriesSlug, cloud);
+              queueReadingPlace(storage, profileId, { ...resumed, updatedAt: local.updatedAt });
+            }
+          }
+        }
+        const waiting = [...pendingReadingPlaces(storage, profileId).keys()];
         for (const slug of waiting) delete places[slug];
         await Promise.all(waiting.map((slug) => syncPendingReadingPlace(uid, profileId, slug, isCurrent)));
         if (!isCurrent()) return;
@@ -2314,7 +2320,8 @@ export default function App() {
 
     const slug = activeSeries?.series_slug || 'default';
     const showChapter = (chapter: ChapterData) => {
-      setChapterData(chapter);
+      const published = Boolean(activeSeries?.is_gallery || activeSeries?.is_community);
+      setChapterData(restoreLocalWordBoundaryCorrections(window.localStorage, activeProfileId, slug, chapter, published));
       setChapterDataSlug(slug);
     };
 
@@ -2495,7 +2502,9 @@ export default function App() {
       const last = chapterSyncedAtRef.current.get(key) ?? 0;
       if (document.hidden || !navigator.onLine || Date.now() - last < CHAPTER_SYNC_INTERVAL_MS) return;
       chapterSyncedAtRef.current.set(key, Date.now());
-      const latest = await loadLatestChapter(activeSeries, summary);
+      const remote = await loadLatestChapter(activeSeries, summary);
+      const published = Boolean(activeSeries.is_gallery || activeSeries.is_community);
+      const latest = remote && restoreLocalWordBoundaryCorrections(window.localStorage, activeProfileId, slug, remote, published);
       const open = chapterDataRef.current;
       if (cancelled) {
         // The answer was not used, so the next run must ask again.
@@ -4665,6 +4674,11 @@ export default function App() {
         kana: word.kana,
         originalJp: word.surface || word.kana,
         romaji: word.romaji,
+        studyText: word.surface || word.kana,
+        dialogue,
+        pronunciation: word.pronunciation,
+        dictionaryForm: word.dictionaryForm,
+        partOfSpeech: word.partOfSpeech,
         translation: '',
         lang,
         translationLang,
@@ -4716,6 +4730,9 @@ export default function App() {
         kana: lineToSave(dialogue),
         originalJp: dialogue.original_jp,
         romaji: linePronunciation(dialogue),
+        studyText: dialogue.original_jp || dialogue.spaced_kana,
+        dialogue,
+        pronunciation: dialogue.pronunciation,
         translation,
         lang,
         translationLang,
@@ -4742,7 +4759,7 @@ export default function App() {
 
   /** Keeps a corrected chapter on this device, in the account and in the open reader. */
   const saveEditedChapter = useCallback(
-    async (next: ChapterData) => {
+    async (next: ChapterData, sync = true) => {
       const slug = activeSeries?.series_slug || chapterDataSlug || 'chapter';
       if (chapterDataRef.current?.chapter_id === next.chapter_id) {
         setChapterData(next);
@@ -4756,10 +4773,47 @@ export default function App() {
           .then(({ replaceChapter }) => replaceChapter(next, savedDataUrl))
           .catch(() => {});
       }
-      const saved = await saveChapterToAccount(next, savedDataUrl);
+      const saved = !sync || await saveChapterToAccount(next, savedDataUrl);
       if (!saved) setActionNotice({ message: t('The correction could not be saved to your account.') });
     },
     [activeSeries, activeProfileId, addCustomChapters, allChapterSummaries, chapterDataSlug, saveChapterToAccount]
+  );
+
+  const inspectedDialogue = inspectionTarget?.dialogue;
+  const wordBoundaryLocation = useMemo(() => {
+    const chapter = chapterDataRef.current;
+    if (!chapter || !inspectedDialogue) return null;
+    for (const panel of chapter.panels) {
+      const lineIndex = panel.dialogues.indexOf(inspectedDialogue);
+      if (lineIndex >= 0) return { chapterId: chapter.chapter_id, panelId: panel.panel_id, lineIndex };
+    }
+    return null;
+  }, [inspectedDialogue]);
+
+  const handleSaveWordBoundaries = useCallback(
+    (boundaries: readonly number[] | undefined) => {
+      const chapter = chapterDataRef.current;
+      if (!chapter || !wordBoundaryLocation || !inspectedDialogue) return;
+      const { chapterId, panelId, lineIndex } = wordBoundaryLocation;
+      const panelIndex = chapter.panels.findIndex((panel) => panel.panel_id === panelId);
+      const panel = chapter.panels[panelIndex];
+      const line = panel?.dialogues[lineIndex];
+      if (chapter.chapter_id !== chapterId || !line || line.original_jp !== inspectedDialogue.original_jp ||
+          line.spaced_kana !== inspectedDialogue.spaced_kana || lineLanguage(line) !== lineLanguage(inspectedDialogue)) {
+        setActionNotice({ message: t('The line changed. Open it again to fix its words.') });
+        return;
+      }
+      const next = editDialogueWordBoundaries(chapter, panelIndex, lineIndex, boundaries);
+      if (next !== chapter) {
+        chapterDataRef.current = next;
+        const slug = activeSeries?.series_slug || chapterDataSlug || 'chapter';
+        saveLocalWordBoundaryCorrection(window.localStorage, activeProfileId, slug, next, panelId, lineIndex);
+        setLightboxState((open) => open?.panel.panel_id === panelId ? { ...open, panel: next.panels[panelIndex] } : open);
+        void saveEditedChapter(next, !activeSeries?.is_gallery);
+      }
+      setInspectionTarget(null);
+    },
+    [activeProfileId, activeSeries, chapterDataSlug, inspectedDialogue, saveEditedChapter, wordBoundaryLocation]
   );
 
   const handleOpenEditDialogue = useCallback(
@@ -5888,6 +5942,9 @@ export default function App() {
         speakingId={speakingId}
         loadingSpeechId={loadingSpeechId}
         speechNotice={actionNotice}
+        wordBoundaryEditor={inspectedDialogue && wordBoundaryLocation ? (
+          <WordBoundaryEditor line={inspectedDialogue} onSave={handleSaveWordBoundaries} />
+        ) : null}
         onSpeakText={handleSpeak}
         onRetryTranslation={(t) => void fetchTranslation(t, true)}
         onSignIn={() => void handleGoogleSignIn()}
