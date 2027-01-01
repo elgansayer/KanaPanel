@@ -223,8 +223,14 @@ try {
   }
   assert.ok(fields.tags.arrayValue.values.some((entry) => entry.stringValue === 'cats'));
   assert.ok(!fields.tags.arrayValue.values.some((entry) => ['school', `custom:${customLabel}`].includes(entry.stringValue)));
-  const privateComic = await fetch(`${documents}/users/${writerAuth.uid}/series/shared-cat`, { headers: { authorization: otherAuth.authorization } });
-  assert.equal(privateComic.status, 403, 'another reader cannot download the private metadata');
+  const privateComicUrl = `${documents}/users/${writerAuth.uid}/series/shared-cat`;
+  const ownComic = await fetch(privateComicUrl, { headers: { authorization: writerAuth.authorization } });
+  assert.equal(ownComic.status, 200, 'the owner can read the private document');
+  const ownFields = (await ownComic.json()).fields;
+  assert.ok(ownFields.customTags.arrayValue.values.some((entry) => entry.stringValue === customLabel));
+  assert.ok(ownFields.tagCorrections.arrayValue.values.some((entry) => entry.stringValue === 'school'));
+  const forbidden = await fetch(privateComicUrl, { headers: { authorization: otherAuth.authorization } });
+  assert.equal(forbidden.status, 403, 'another reader cannot download the private metadata');
   step('the owner edits private and shared comics, and other readers can filter only the shared submission');
 } catch (err) {
   console.error(err);

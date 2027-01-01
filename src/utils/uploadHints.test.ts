@@ -96,6 +96,31 @@ test('translation text does not make a comic multilingual, and contradictory pro
   });
 });
 
+
+test('explicit local page progression outranks inferred layout and mixed directions remain suggestions', () => {
+  const series = { english_title: 'Read across the page' };
+  const chapter = {
+    chapter_id: 'a', panel_order: 'ltr' as const, panels: [],
+    tag_confidence: { 'reading-down': 0.9 },
+  };
+  assert.deepEqual(inferTags(series, [chapter]), { applied: ['reading-ltr'], suggestions: ['reading-down'] });
+  const mixed = inferTags(series, [chapter, { ...chapter, chapter_id: 'b', panel_order: 'rtl' }]);
+  assert.deepEqual(mixed.applied, []);
+  assert.deepEqual(new Set(mixed.suggestions), new Set(['reading-down', 'reading-ltr', 'reading-rtl']));
+});
+
+test('actual Japanese readings supply furigana while lookalikes and missing readings do not', () => {
+  const comic = { english_title: 'A word' };
+  const line = { original_jp: '漢字です。', tokens: [{ surface: '漢字', kana: 'かんじ' }] };
+  const tags = (dialogues: Array<typeof line & { lang?: string }>) => inferTags(comic, [{
+    chapter_id: 'a', panels: [{ dialogues }],
+  }]).applied;
+  assert.ok(tags([line]).includes('furigana'));
+  assert.ok(!tags([{ ...line, lang: 'zh-Hans' }]).includes('furigana'));
+  assert.ok(!tags([{ ...line, original_jp: 'かんじです。' }]).includes('furigana'));
+  assert.ok(!tags([{ ...line, tokens: [{ surface: '漢字', kana: 'kanji' }] }]).includes('furigana'));
+});
+
 test('short Thai conversation lines can receive cautious learning suggestions', () => {
   const series = { english_title: 'Conversation', series_slug: 'conversation', language: 'th' } as SeriesEntry;
   const chapter = {
@@ -149,15 +174,22 @@ test('background upload tagging runs in a worker and sends only comic text metad
     spaced_kana: '', lang: 'th', tokens: [{ surface: 'secret', kana: 'secret' }],
   }));
   const chapters = [{
-    chapter_id: '1', chapter_number: 1, title: 'One', panels: [{
-      panel_id: 'p', image_url: 'large-page-image', dialogues: dialogueLines,
-    }],
+    chapter_id: '1', chapter_number: 1, title: 'One', panel_order: 'rtl' as const,
+    panels: [{ panel_id: 'p', image_url: 'large-page-image', dialogues: [
+      ...dialogueLines.slice(0, 1),
+      { speaker_id: '', original_jp: '図書館'.padEnd(100), spaced_kana: '', lang: 'ja',
+        tokens: [{ surface: '図書館', kana: 'としょかん' }] },
+      ...dialogueLines.slice(2),
+    ] }],
   }];
   const pending = backgroundUploadTagging(series, chapters);
   assert.ok(request);
   const result = await pending;
   assert.deepEqual(result.inferred.applied, ['language:th']);
+  assert.equal(request?.chapters[0].panel_order, 'rtl');
   assert.equal(request?.chapters[0].panels[0].image_url, '');
+  assert.equal(request?.chapters[0].panels[0].dialogues[1].hasFurigana, true);
+  assert.equal(JSON.stringify(request).includes('としょかん'), false);
   assert.equal(request?.chapters[0].panels[0].dialogues[0].original_jp?.startsWith('อาหาร'), true);
   assert.equal(request?.chapters[0].panels[0].dialogues.length, 6_000);
   assert.equal(request?.chapters[0].panels.reduce((total, panel) => total + panel.dialogues.reduce((sum, line) => sum + (line.original_jp?.length ?? 0), 0), 0), 500_000);

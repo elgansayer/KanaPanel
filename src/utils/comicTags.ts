@@ -1,6 +1,7 @@
 import type { ChapterData, SeriesEntry } from '../types/reader';
 import { msg, t } from '../i18n/messages';
-import { cleanLanguage } from './languages';
+import { cleanLanguage, JAPANESE } from './languages';
+import { rubyReading } from './comicLine';
 import { languageLabel } from '../i18n/languageNames';
 
 const names: Record<string, string> = {
@@ -306,6 +307,7 @@ export function inferTags(
   if (languages.size > 1) suggestions.add('multilingual');
   if ([...languages.values()].filter((count) => count >= 2).length > 1) applied.add('multilingual');
   if (lines.some((line) => line.vertical)) applied.add('reading-vertical');
+  if (lines.some(hasFuriganaForTagging)) applied.add('furigana');
   if (lines.some((line) => line.hasTranslation || ('translation_en' in line && line.translation_en) ||
     ('translations' in line && line.translations && Object.values(line.translations).some(Boolean)))) applied.add('translations');
   if (lines.some((line) => line.hasRomanisation || ('romaji' in line && line.romaji))) applied.add('romanisation');
@@ -341,9 +343,20 @@ export function inferTags(
     const tag = languageTag(language);
     if (tag) applied.add(tag);
   }
+  const pageProgressions = ['reading-rtl', 'reading-ltr', 'reading-down'];
+  const pageOrders = new Set(chapters.flatMap(({ panel_order }) =>
+    panel_order === 'ltr' ? ['reading-ltr'] : panel_order === 'rtl' ? ['reading-rtl'] : []
+  ));
+  if (pageOrders.size) {
+    for (const tag of pageProgressions) if (applied.delete(tag)) suggestions.add(tag);
+    for (const tag of pageOrders) {
+      if (pageOrders.size === 1) applied.add(tag);
+      else suggestions.add(tag);
+    }
+  }
   for (const exclusive of [
     ['beginner', 'intermediate', 'advanced'],
-    ['reading-rtl', 'reading-ltr', 'reading-down'],
+    pageProgressions,
     ['manga', 'webtoon', 'comic-strip'],
     ['colour', 'monochrome'],
     ['light-text', 'moderate-text', 'dialogue-heavy'],

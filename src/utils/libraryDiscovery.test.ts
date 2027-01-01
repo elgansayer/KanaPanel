@@ -43,7 +43,7 @@ test('recommendations use preferred languages and distinct applied tags from pri
 
 test('reading level uses completed chapters in the selected language and abstains on conflicts', () => {
   const beginner = comic('Read', 'th', ['beginner']);
-  const next = comic('Next', 'th', ['intermediate']);
+  const next = comic('Next', 'th', ['language:th'], { tag_suggestions: ['intermediate'] });
   const tooHard = comic('Hard', 'th', ['advanced']);
   const conflicting = comic('Conflict', 'th', ['advanced', 'beginner']);
   const other = comic('Other', 'ar', ['advanced']);
@@ -52,6 +52,7 @@ test('reading level uses completed chapters in the selected language and abstain
   const privateProgress = { Read: progress('Read'), Other: progress('Other') };
   assert.equal(comicReadingLevel(conflicting), undefined);
   assert.equal(comicReadingLevel(withoutText), undefined);
+  assert.equal(comicReadingLevel({ ...next, removed_tags: ['intermediate'] }), undefined);
   assert.equal(currentReadingLevel(library, privateProgress, 'th'), 'beginner');
   assert.equal(currentReadingLevel(library, {}, 'th'), undefined);
   assert.deepEqual(nextReads(library, privateProgress, 'th', new Map([['Next', 80]])).map(({ comic, coverage }) => [comic, coverage]), [[next, 80]]);

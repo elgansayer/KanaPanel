@@ -1,12 +1,12 @@
 import type { ChapterData, SeriesEntry } from '../types/reader';
-import { computeUploadTagging, inferTags, uploadHints } from './comicTags';
+import { computeUploadTagging, hasFuriganaForTagging, inferTags, uploadHints } from './comicTags';
 
 export interface PreparedUploadTagging {
   hints: ReturnType<typeof uploadHints>;
   inferred: ReturnType<typeof inferTags>;
 }
 
-export type UploadTagChapter = Pick<ChapterData, 'chapter_id' | 'chapter_number' | 'title' | 'tag_suggestions' | 'tag_confidence'> & {
+export type UploadTagChapter = Pick<ChapterData, 'chapter_id' | 'chapter_number' | 'title' | 'tag_suggestions' | 'tag_confidence' | 'panel_order'> & {
   panels: Array<{
     panel_id: string;
     image_url: string;
@@ -16,6 +16,7 @@ export type UploadTagChapter = Pick<ChapterData, 'chapter_id' | 'chapter_number'
       vertical?: boolean;
       hasRomanisation?: boolean;
       hasTranslation?: boolean;
+      hasFurigana?: boolean;
     }>;
   }>;
 };
@@ -45,6 +46,7 @@ function minimalInput(series: SeriesEntry, chapters: readonly ChapterData[]): Up
       title: chapter.title,
       tag_suggestions: chapter.tag_suggestions,
       tag_confidence: chapter.tag_confidence,
+      panel_order: chapter.panel_order,
       panels: chapter.panels.slice(0, panelsLeft).map((panel, panelIndex) => {
         panelsLeft -= 1;
         const dialogues = panel.dialogues.slice(0, linesLeft).map((line) => {
@@ -55,6 +57,7 @@ function minimalInput(series: SeriesEntry, chapters: readonly ChapterData[]): Up
             original_jp,
             lang: line.lang,
             ...(line.vertical && { vertical: true }),
+            ...(hasFuriganaForTagging(line) && { hasFurigana: true }),
             ...((line.romaji?.trim() || line.tokens?.some((token) => token.romaji?.trim())) && { hasRomanisation: true }),
             ...((line.translation_en?.trim() || Object.values(line.translations ?? {}).some((text) => text.trim())) && { hasTranslation: true }),
           };
