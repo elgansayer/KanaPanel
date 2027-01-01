@@ -135,7 +135,6 @@
  "Language and translation": "Puo le moranole",
  "{language}, by {maker}": "{language}, ka {maker}",
  "Panel Lab": "Karolo ka karolo",
- "Whole page": "Tsebe yotlhe",
  "Swipe left for next": "Gogela molemeng go ya go e e latelang",
  "Swipe right for next": "Gogela mojeng go ya go e e latelang",
  "Help improve KanaPanel": "Thusa go tokafatsa KanaPanel",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Bapisa kgatiso ya gago le sekai. Reetsa fa segalo se yang kwa tlase teng.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Bapisa kgatiso ya gago le sekai. Reetsa kafa segalo se fetogang ka teng mo nngweng le nngwe ya dinoko.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Bapisa kgatiso ya gago le sekai. Reetsa gore ke dinoko dife tse di tlhagang thata.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Bapisa kgatiso ya gago le sekai. Reetsa pharologano ya medumo le morethetho."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Bapisa kgatiso ya gago le sekai. Reetsa pharologano ya medumo le morethetho.",
+ "Whole page": "Tsebe yotlhe"
 }

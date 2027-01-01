@@ -135,7 +135,6 @@
  "Language and translation": "ቋንቋን ትርጉምን",
  "{language}, by {maker}": "{language}፣ ብ{maker}",
  "Panel Lab": "ስእሊ ብስእሊ",
- "Whole page": "ምሉእ ገጽ",
  "Swipe left for next": "ንዝቕጽል ብጸጋም ኣንሸራትት",
  "Swipe right for next": "ንዝቕጽል ብየማን ኣንሸራትት",
  "Help improve KanaPanel": "ንKanaPanel ንምምሕያሽ ሓግዙ",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "ቅዳሕካ ምስቲ ኣብነት ኣረኣእዮ። ቃና ድምጺ ኣበይ ከም ዝወርድ ኣድምጽ።",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "ቅዳሕካ ምስቲ ኣብነት ኣረኣእዮ። ኣብ ነፍሲ ወከፍ ድምጺ ቃና ብኸመይ ከም ዝቀያየር ኣድምጽ።",
  "Compare your recording with the example. Listen for which syllables stand out.": "ቅዳሕካ ምስቲ ኣብነት ኣረኣእዮ። ኣየኖት ድምጽታት ጎሊሖም ከም ዝወጹ ኣድምጽ።",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "ቅዳሕካ ምስቲ ኣብነት ኣረኣእዮ። ፍልልያት ድምጽን ቅዲ ምድማጽን ኣድምጽ።"
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "ቅዳሕካ ምስቲ ኣብነት ኣረኣእዮ። ፍልልያት ድምጽን ቅዲ ምድማጽን ኣድምጽ።",
+ "Whole page": "ምሉእ ገጽ"
 }

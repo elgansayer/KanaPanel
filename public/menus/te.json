@@ -135,7 +135,6 @@
  "Language and translation": "భాష మరియు అనువాదం",
  "{language}, by {maker}": "{language}, తయారీ {maker}",
  "Panel Lab": "ప్యానెల్ వారీగా",
- "Whole page": "పూర్తి పేజీ",
  "Swipe left for next": "తర్వాతి దానికి ఎడమవైపుకు స్వైప్ చేయండి",
  "Swipe right for next": "తర్వాతి దానికి కుడివైపుకు స్వైప్ చేయండి",
  "Help improve KanaPanel": "KanaPanel మెరుగుపరచడంలో సహాయపడండి",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "మీ రికార్డింగ్‌ను ఉదాహరణతో పోల్చండి. శృతి (పిచ్) ఎక్కడ తగ్గుతుందో శ్రద్ధగా వినండి.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "మీ రికార్డింగ్‌ను ఉదాహరణతో పోల్చండి. ప్రతి అక్షరంపై శృతి (పిచ్) ఎలా మారుతుందో వినండి.",
  "Compare your recording with the example. Listen for which syllables stand out.": "మీ రికార్డింగ్‌ను ఉదాహరణతో పోల్చండి. ఏ అక్షరాలు ప్రముఖంగా వినిపిస్తున్నాయో గమనించండి.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "మీ రికార్డింగ్‌ను ఉదాహరణతో పోల్చండి. శబ్దాలు మరియు లయలో తేడాలను వినండి."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "మీ రికార్డింగ్‌ను ఉదాహరణతో పోల్చండి. శబ్దాలు మరియు లయలో తేడాలను వినండి.",
+ "Whole page": "పూర్తి పేజీ"
 }

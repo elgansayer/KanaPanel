@@ -135,7 +135,6 @@
  "Language and translation": "Тил жана котормо",
  "{language}, by {maker}": "{language}, түзүүчү: {maker}",
  "Panel Lab": "Кадр боюнча",
- "Whole page": "Толук бет",
  "Swipe left for next": "Кийинкиси үчүн солго сүрүңүз",
  "Swipe right for next": "Кийинкиси үчүн оңго сүрүңүз",
  "Help improve KanaPanel": "KanaPanel'ди жакшыртууга жардам берүү",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Жаздырууңузду үлгү менен салыштырыңыз. Үн басымы кайсы жерде түшөрүн угуңуз.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Жаздырууңузду үлгү менен салыштырыңыз. Ар бир муундагы үндүн өзгөрүшүн угуңуз.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Жаздырууңузду үлгү менен салыштырыңыз. Кайсы муундар басымдуу экенин угуңуз.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Жаздырууңузду үлгү менен салыштырыңыз. Тыбыштардагы жана ыргактагы айырмачылыктарды угуңуз."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Жаздырууңузду үлгү менен салыштырыңыз. Тыбыштардагы жана ыргактагы айырмачылыктарды угуңуз.",
+ "Whole page": "Толук бет"
 }

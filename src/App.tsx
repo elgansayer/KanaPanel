@@ -340,15 +340,6 @@ const WholePageView = lazy(() =>
   import('./components/WholePageView').then((m) => ({ default: m.WholePageView }))
 );
 
-/** The panel ID of the scrolling article at the reading line, read from the article itself. */
-function shownStreamPanelId(): string | undefined {
-  const articles = Array.from(document.querySelectorAll<HTMLElement>('article[data-panel-id]'));
-  return streamPanelIdAtReadingLine(
-    articles.map((el) => ({ panelId: el.getAttribute('data-panel-id'), bottom: el.getBoundingClientRect().bottom })),
-    window.innerHeight / 3
-  );
-}
-
 const inFlightChapterFetches = new Map<string, Promise<ChapterData>>();
 async function fetchComicFile(url: string, path: string, cache?: RequestCache, signal?: AbortSignal) {
   if (!isBrowserComicFile(path)) return fetchAccountComicFile(url, path, cache, signal);
@@ -371,10 +362,13 @@ const CHAPTER_SYNC_INTERVAL_MS = 60_000;
 
 const prefetchedImageUrls = new Set<string>();
 
+/** The panel ID of the scrolling article at the reading line, read from the article itself. */
 function visibleStreamPanelId(): string | undefined {
-  return Array.from(document.querySelectorAll<HTMLElement>('article[data-panel-id]')).find(
-    (panel) => panel.getBoundingClientRect().bottom > window.innerHeight / 3
-  )?.dataset.panelId;
+  const articles = Array.from(document.querySelectorAll<HTMLElement>('article[data-panel-id]'));
+  return streamPanelIdAtReadingLine(
+    articles.map((el) => ({ panelId: el.getAttribute('data-panel-id'), bottom: el.getBoundingClientRect().bottom })),
+    window.innerHeight / 3
+  );
 }
 
 function prefetchChapterImages(chapter: ChapterData, limit = 2): void {
@@ -3326,7 +3320,7 @@ export default function App() {
   /** The panel whose place the scrolling view shows now. */
   const streamPanelIdInView = useCallback((): string | undefined => {
     if (!chapterData) return undefined;
-    const panelId = shownStreamPanelId();
+    const panelId = visibleStreamPanelId();
     return panelId && chapterData.panels.some((panel) => panel.panel_id === panelId) ? panelId : undefined;
   }, [chapterData]);
 

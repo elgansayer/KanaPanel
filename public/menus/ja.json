@@ -132,7 +132,6 @@
  "Language and translation": "言語と翻訳",
  "{language}, by {maker}": "{language}（{maker}）",
  "Panel Lab": "コマ送り",
- "Whole page": "ページ全体",
  "Swipe left for next": "左スワイプで次へ",
  "Swipe right for next": "右スワイプで次へ",
  "Help improve KanaPanel": "KanaPanelの改善に協力",
@@ -1501,5 +1500,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "録音をお手本と聴き比べてみましょう。ピッチ（音の高さ）の下がる位置に注意してください。",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "録音をお手本と聴き比べてみましょう。各音節のピッチ（音の高さ）の移り変わりに注意してください。",
  "Compare your recording with the example. Listen for which syllables stand out.": "録音をお手本と聴き比べてみましょう。どの音節が強調されているかに注意してください。",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "録音をお手本と聴き比べてみましょう。音の違いやリズムに注意してください。"
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "録音をお手本と聴き比べてみましょう。音の違いやリズムに注意してください。",
+ "Whole page": "ページ全体"
 }

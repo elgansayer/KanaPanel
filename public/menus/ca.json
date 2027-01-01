@@ -137,7 +137,6 @@
  "Language and translation": "Llengua i traducció",
  "{language}, by {maker}": "{language}, de {maker}",
  "Panel Lab": "Vinyeta a vinyeta",
- "Whole page": "Pàgina sencera",
  "Swipe left for next": "Llisca a l'esquerra per anar al següent",
  "Swipe right for next": "Llisca a la dreta per anar al següent",
  "Help improve KanaPanel": "Ajuda a millorar KanaPanel",
@@ -1521,5 +1520,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Compara el teu enregistrament amb l'exemple. Fixa't on baixa el to.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Compara el teu enregistrament amb l'exemple. Fixa't com canvia el to a cada síl·laba.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Compara el teu enregistrament amb l'exemple. Fixa't en quines síl·labes destaquen.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Compara el teu enregistrament amb l'exemple. Fixa't en les diferències de so i de ritme."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Compara el teu enregistrament amb l'exemple. Fixa't en les diferències de so i de ritme.",
+ "Whole page": "Pàgina sencera"
 }

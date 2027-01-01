@@ -132,7 +132,6 @@
  "Language and translation": "ဘာသာစကားနှင့် ဘာသာပြန်ဆိုချက်",
  "{language}, by {maker}": "{language}၊ ပြုလုပ်သူ {maker}",
  "Panel Lab": "ပုံကွက်တစ်ခုချင်းစီ",
- "Whole page": "စာမျက်နှာအပြည့်",
  "Swipe left for next": "နောက်တစ်ခုသို့ ဘယ်ဘက်သို့ ပွတ်ဆွဲပါ",
  "Swipe right for next": "နောက်တစ်ခုသို့ ညာဘက်သို့ ပွတ်ဆွဲပါ",
  "Help improve KanaPanel": "KanaPanel ကို ပိုမိုကောင်းမွန်အောင် ကူညီပါ",
@@ -1501,5 +1500,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "သင့်အသံဖမ်းယူမှုကို နမူနာနှင့် နှိုင်းယှဉ်ကြည့်ပါ။ အသံအနိမ့်အမြင့် ကျဆင်းသွားသည့် နေရာကို သေချာနားထောင်ပါ။",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "သင့်အသံဖမ်းယူမှုကို နမူနာနှင့် နှိုင်းယှဉ်ကြည့်ပါ။ စကားလုံးတစ်လုံးချင်းစီ၏ အသံအနိမ့်အမြင့် ပြောင်းလဲပုံကို သေချာနားထောင်ပါ။",
  "Compare your recording with the example. Listen for which syllables stand out.": "သင့်အသံဖမ်းယူမှုကို နမူနာနှင့် နှိုင်းယှဉ်ကြည့်ပါ။ မည်သည့် စကားလုံးသံ ပိုမိုထင်ရှားသည်ကို သေချာနားထောင်ပါ။",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "သင့်အသံဖမ်းယူမှုကို နမူနာနှင့် နှိုင်းယှဉ်ကြည့်ပါ။ အသံထွက်နှင့် အသံစီးဆင်းမှု ကွဲပြားချက်များကို သေချာနားထောင်ပါ။"
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "သင့်အသံဖမ်းယူမှုကို နမူနာနှင့် နှိုင်းယှဉ်ကြည့်ပါ။ အသံထွက်နှင့် အသံစီးဆင်းမှု ကွဲပြားချက်များကို သေချာနားထောင်ပါ။",
+ "Whole page": "စာမျက်နှာအပြည့်"
 }

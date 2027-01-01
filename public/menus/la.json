@@ -135,7 +135,6 @@
  "Language and translation": "Lingua et interpretatio",
  "{language}, by {maker}": "{language}, ab {maker}",
  "Panel Lab": "Quadratim",
- "Whole page": "Tota pagina",
  "Swipe left for next": "Duc sinistrorsum ad proximum",
  "Swipe right for next": "Duc dextrorsum ad proximum",
  "Help improve KanaPanel": "Adiuva ad KanaPanel meliorem faciendum",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Compara vocem tuam cum exemplo. Ausculta ubi sonus cadat.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Compara vocem tuam cum exemplo. Ausculta quomodo tonus in quaque syllaba flectatur.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Compara vocem tuam cum exemplo. Ausculta quae syllabae emineant.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Compara vocem tuam cum exemplo. Ausculta differentias sonorum et numeri."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Compara vocem tuam cum exemplo. Ausculta differentias sonorum et numeri.",
+ "Whole page": "Tota pagina"
 }

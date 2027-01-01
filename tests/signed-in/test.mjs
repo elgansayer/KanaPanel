@@ -157,8 +157,7 @@ const streamSeries = [
 fs.writeFileSync(
   'data/processed/library.json',
   JSON.stringify({ default_series: SLUG, series: [{ ...names, source_site: 'test', start_url: '', manifest_url: `/${base}/manifest.json`, chapter_count: 2 },
-    wholeSeries,
-    ...streamSeries,
+    wholeSeries, ...streamSeries,
     ...['A second comic with quite a long name that needs several lines', 'Third'].map((title, i) => ({
       ...names, series_slug: `other-${i}`, english_title: title, original_author: 'Author Name', source_site: 'test', start_url: '', manifest_url: '', chapter_count: 105 * i,
     })),

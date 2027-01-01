@@ -315,10 +315,9 @@ try {
     // Either device can publish before the other finishes its exact fingerprint lookup.
     const needsDuplicateChoice = await Promise.race([
       uploaded.then(() => false),
-      dialog.getByText('Choose how to handle this duplicate.', { exact: true }).waitFor().then(() => true, () => false),
+      dialog.getByRole('button', { name: 'Keep both', exact: true }).waitFor().then(() => true, () => false),
     ]);
     if (needsDuplicateChoice) {
-      await dialog.getByRole('button', { name: 'Retry', exact: true }).click();
       await dialog.getByRole('button', { name: 'Keep both', exact: true }).click();
       await dialog.getByTestId('upload-submit-btn').click();
     }
@@ -365,9 +364,8 @@ try {
   assert.equal(await page.getByText(outsidePageTitle, { exact: true }).count(), 0, 'the older comic is outside the initial library page');
   await offPage.dialog.getByLabel('Choose comic files').setInputFiles(processed(outsidePageTitle));
   await offPage.dialog.getByTestId('upload-submit-btn').click();
-  await offPage.dialog.getByText('Choose how to handle this duplicate.', { exact: true }).waitFor();
-  await offPage.dialog.getByRole('button', { name: 'Retry', exact: true }).click();
   await offPage.dialog.getByText('Possible duplicate', { exact: true }).first().waitFor();
+  assert.deepEqual(attemptedUploads, [], 'a discovered duplicate is reviewed before dispatching an upload');
   await offPage.dialog.getByRole('button', { name: 'Skip', exact: true }).click();
   await page.keyboard.press('Escape');
   await offPage.dialog.waitFor({ state: 'detached' });
@@ -404,7 +402,10 @@ try {
     await route.abort('connectionreset');
   });
   const backgroundReview = await openWebUpload(page);
-  await backgroundReview.dialog.getByLabel('Choose comic files').setInputFiles(makeFile('Background review.webp', 'image/webp', picture));
+  await backgroundReview.dialog.getByLabel('Choose comic files').setInputFiles([
+    makeFile('Background review.webp', 'image/webp', picture), processed('Queued alongside background'),
+  ]);
+  await backgroundReview.dialog.getByRole('button', { name: 'Background review', exact: true }).click();
   await backgroundReview.dialog.getByRole('radio', { name: 'Read with AI', exact: true }).check();
   const backgroundOptIn = backgroundReview.dialog.getByRole('checkbox', { name: /Convert in the background/ });
   await backgroundOptIn.waitFor();
@@ -418,11 +419,18 @@ try {
   await backgroundReview.dialog.waitFor({ state: 'detached' });
   const resumedBackground = await openWebUpload(page);
   await resumedBackground.dialog.getByText('Conversion pending', { exact: true }).waitFor();
+  await resumedBackground.dialog.getByRole('button', { name: 'Background review', exact: true }).click();
   await resumedBackground.dialog.getByRole('button', { name: 'Retry', exact: true }).click();
   const reviewRecovery = resumedBackground.dialog.getByRole('checkbox', { name: 'Check for the finished conversion' });
   assert.equal(await reviewRecovery.isChecked(), false, 'a reloaded background receipt needs explicit recovery');
   await reviewRecovery.check();
   await resumedBackground.dialog.getByTestId('upload-submit-btn').click();
+  await resumedBackground.dialog.getByText('Queued. Open Add a comic again to check your background conversion.', { exact: true }).waitFor();
+  const remainingPreview = resumedBackground.dialog.getByRole('region', { name: 'Comic import preview' });
+  await remainingPreview.getByRole('heading', { name: 'Queued alongside background', exact: true }).waitFor();
+  assert.equal(await resumedBackground.dialog.getByRole('button', { name: 'Background review', exact: true }).count(), 0,
+    'the background item leaves the import batch while the other comic remains ready');
+  await page.keyboard.press('Escape');
   await resumedBackground.dialog.waitFor({ state: 'detached' });
   assert.equal(backgroundRequests, 1, 'recovering a queued paid or free background job never uploads a second copy');
   savedBackgroundJob.phase = 'ready';

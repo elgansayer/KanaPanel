@@ -135,7 +135,6 @@
  "Language and translation": "Pagsasao ken patarus",
  "{language}, by {maker}": "{language}, inaramid ni {maker}",
  "Panel Lab": "Tunggal Panel",
- "Whole page": "Mano-mano a panid",
  "Swipe left for next": "I-swipe pakannigid para iti sumaruno",
  "Swipe right for next": "I-swipe pakannawan para iti sumaruno",
  "Help improve KanaPanel": "Tulong a mangpasayaat iti KanaPanel",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Idilig ti recordingmo iti pagarigan. Dumngeg no sadino ti bumabaan ti tono.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Idilig ti recordingmo iti pagarigan. Dumngeg no kasano ti panagbaliw ti tono iti tunggal silaba.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Idilig ti recordingmo iti pagarigan. Dumngeg no ania dagiti silaba a nalawag ti pannakaibalikasna.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Idilig ti recordingmo iti pagarigan. Dumngeg kadagiti nagdudumaan ti uni ken ritmo."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Idilig ti recordingmo iti pagarigan. Dumngeg kadagiti nagdudumaan ti uni ken ritmo.",
+ "Whole page": "Mano-mano a panid"
 }

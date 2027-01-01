@@ -132,7 +132,6 @@
  "Language and translation": "Basa sareng tarjamahan",
  "{language}, by {maker}": "{language}, ku {maker}",
  "Panel Lab": "Sagalapanel",
- "Whole page": "Sakaca pinuh",
  "Swipe left for next": "Gésér ka kénca pikeun salajengna",
  "Swipe right for next": "Gésér ka katuhu pikeun salajengna",
  "Help improve KanaPanel": "Bantos ngaronjatkeun KanaPanel",
@@ -1501,5 +1500,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Bandingkeun rekaman anjeun jeung conto. Dangukeun palebah mana nada sora turun.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Bandingkeun rekaman anjeun jeung conto. Dangukeun parobahan nada dina unggal suku kecap.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Bandingkeun rekaman anjeun jeung conto. Dangukeun suku kecap mana anu ditekenkeun.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Bandingkeun rekaman anjeun jeung conto. Dangukeun bedana sora jeung wirahmana."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Bandingkeun rekaman anjeun jeung conto. Dangukeun bedana sora jeung wirahmana.",
+ "Whole page": "Sakaca pinuh"
 }

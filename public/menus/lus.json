@@ -135,7 +135,6 @@
  "Language and translation": "Tawng leh lehlin",
  "{language}, by {maker}": "{language}, siamtu {maker}",
  "Panel Lab": "Panel-tin enna",
- "Whole page": "Phek pumpui",
  "Swipe left for next": "A dawt en nan vei lamah nawt rawh",
  "Swipe right for next": "A dawt en nan ding lamah nawt rawh",
  "Help improve KanaPanel": "KanaPanel tihhmasawn pui rawh",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "I record leh entirna kha khaikhin rawh. Khawi laiah nge aw a hniam tih ngaithla rawh.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "I record leh entirna kha khaikhin rawh. Thu mal tinah aw a chhoh leh hniam dan ngaithla rawh.",
  "Compare your recording with the example. Listen for which syllables stand out.": "I record leh entirna kha khaikhin rawh. Khawi lai thumal nge ri ring deuh tih ngaithla rawh.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "I record leh entirna kha khaikhin rawh. A rik dan leh a kalphung danglamna ngaithla rawh."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "I record leh entirna kha khaikhin rawh. A rik dan leh a kalphung danglamna ngaithla rawh.",
+ "Whole page": "Phek pumpui"
 }

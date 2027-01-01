@@ -135,7 +135,6 @@
  "Language and translation": "ভাষা ও অনুবাদ",
  "{language}, by {maker}": "{language}, প্রস্তুতকারক {maker}",
  "Panel Lab": "প্যানেল অনুযায়ী",
- "Whole page": "পুরো পৃষ্ঠা",
  "Swipe left for next": "পরবর্তীতে যেতে বাঁয়ে সোয়াইপ করুন",
  "Swipe right for next": "পরবর্তীতে যেতে ডানে সোয়াইপ করুন",
  "Help improve KanaPanel": "KanaPanel উন্নত করতে সাহায্য করুন",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "নমুনার সাথে আপনার রেকর্ডিং মিলিয়ে দেখুন। সুরের ওঠানামা কোথায় কমছে তা খেয়াল করুন।",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "নমুনার সাথে আপনার রেকর্ডিং মিলিয়ে দেখুন। প্রতিটি শব্দাংশে সুর কীভাবে পরিবর্তিত হচ্ছে তা খেয়াল করুন।",
  "Compare your recording with the example. Listen for which syllables stand out.": "নমুনার সাথে আপনার রেকর্ডিং মিলিয়ে দেখুন। কোন কোন শব্দাংশ জোর দিয়ে বলা হচ্ছে তা শুনুন।",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "নমুনার সাথে আপনার রেকর্ডিং মিলিয়ে দেখুন। ধ্বনি এবং ছন্দের পার্থক্যগুলো খেয়াল করুন।"
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "নমুনার সাথে আপনার রেকর্ডিং মিলিয়ে দেখুন। ধ্বনি এবং ছন্দের পার্থক্যগুলো খেয়াল করুন।",
+ "Whole page": "পুরো পৃষ্ঠা"
 }

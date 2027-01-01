@@ -132,7 +132,6 @@
  "Language and translation": "語言與翻譯",
  "{language}, by {maker}": "{language}，提供者：{maker}",
  "Panel Lab": "逐格瀏覽",
- "Whole page": "整頁",
  "Swipe left for next": "向左滑動前往下一頁",
  "Swipe right for next": "向右滑動前往下一頁",
  "Help improve KanaPanel": "協助改善 KanaPanel",
@@ -1501,5 +1500,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "將你的錄音與示範比較，仔細聽聽聲調在哪裡下降。",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "將你的錄音與示範比較，仔細聽聽每個音節的聲調起伏。",
  "Compare your recording with the example. Listen for which syllables stand out.": "將你的錄音與示範比較，仔細聽聽哪些音節有重音。",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "將你的錄音與示範比較，仔細聽聽發音與節奏的差異。"
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "將你的錄音與示範比較，仔細聽聽發音與節奏的差異。",
+ "Whole page": "整頁"
 }

@@ -138,7 +138,6 @@
  "Language and translation": "שפה ותרגום",
  "{language}, by {maker}": "{language}, מאת {maker}",
  "Panel Lab": "פאנל אחר פאנל",
- "Whole page": "עמוד מלא",
  "Swipe left for next": "החלקה שמאלה למעבר לבא",
  "Swipe right for next": "החלקה ימינה למעבר לבא",
  "Help improve KanaPanel": "עזרה בשיפור KanaPanel",
@@ -1531,5 +1530,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "השוואת ההקלטה שלך לדוגמה. כדאי להקשיב לנקודה שבה גובה הצליל יורד.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "השוואת ההקלטה שלך לדוגמה. כדאי להקשיב לאופן שבו גובה הצליל משתנה בכל הברה.",
  "Compare your recording with the example. Listen for which syllables stand out.": "השוואת ההקלטה שלך לדוגמה. כדאי להקשיב לאילו הברות מודגשות יותר.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "השוואת ההקלטה שלך לדוגמה. כדאי להקשיב להבדלים בצלילים ובקצב."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "השוואת ההקלטה שלך לדוגמה. כדאי להקשיב להבדלים בצלילים ובקצב.",
+ "Whole page": "עמוד מלא"
 }

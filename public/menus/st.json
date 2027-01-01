@@ -135,7 +135,6 @@
  "Language and translation": "Puo le phetolelo",
  "{language}, by {maker}": "{language}, ka {maker}",
  "Panel Lab": "Setshwantsho ka seng",
- "Whole page": "Leqephe lohle",
  "Swipe left for next": "Sulela ho le letshehlo ho ya pele",
  "Swipe right for next": "Sulela ho le letona ho ya pele",
  "Help improve KanaPanel": "Thusa ho ntlafatsa KanaPanel",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Bapisa rekoto ya hao le mohlala. Mamela moo lentswe le theohang teng.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Bapisa rekoto ya hao le mohlala. Mamela hore na lentswe le fetoha jwang silabeleng ka nngwe.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Bapisa rekoto ya hao le mohlala. Mamela hore na ke disilabele dife tse hlahelletseng ka matla.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Bapisa rekoto ya hao le mohlala. Mamela diphapang medumong le morethethong."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Bapisa rekoto ya hao le mohlala. Mamela diphapang medumong le morethethong.",
+ "Whole page": "Leqephe lohle"
 }

@@ -132,7 +132,6 @@
  "Language and translation": "Èdè àti ìtumọ̀",
  "{language}, by {maker}": "{language}, láti ọwọ́ {maker}",
  "Panel Lab": "Àwòrán kọ̀ọ̀kan",
- "Whole page": "Ojú ewé lẹ́kùn-únrẹ́rẹ́",
  "Swipe left for next": "Gbá sí apá òsì fún èyí tó kàn",
  "Swipe right for next": "Gbá sí apá ọ̀tún fún èyí tó kàn",
  "Help improve KanaPanel": "Ṣe ìrànwọ́ láti mú KanaPanel sunwọ̀n sí i",
@@ -1501,5 +1500,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Fi ohùn rẹ wé àpẹẹrẹ náà. Gbọ́ ibi tí ohùn ti sọ̀kalẹ̀.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Fi ohùn rẹ wé àpẹẹrẹ náà. Gbọ́ bí ohùn ṣe ń yí padà lórí sílébù kọ̀ọ̀kan.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Fi ohùn rẹ wé àpẹẹrẹ náà. Gbọ́ àwọn sílébù tí ohùn wọn jáde kedere.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Fi ohùn rẹ wé àpẹẹrẹ náà. Gbọ́ ìyàtọ̀ nínú ìró àti bí ohùn ṣe ń lọ."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Fi ohùn rẹ wé àpẹẹrẹ náà. Gbọ́ ìyàtọ̀ nínú ìró àti bí ohùn ṣe ń lọ.",
+ "Whole page": "Ojú ewé lẹ́kùn-únrẹ́rẹ́"
 }

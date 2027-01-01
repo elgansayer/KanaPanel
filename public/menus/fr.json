@@ -137,7 +137,6 @@
  "Language and translation": "Langue et traduction",
  "{language}, by {maker}": "{language}, par {maker}",
  "Panel Lab": "Case par case",
- "Whole page": "Page entière",
  "Swipe left for next": "Balayer vers la gauche pour suivant",
  "Swipe right for next": "Balayer vers la droite pour suivant",
  "Help improve KanaPanel": "Aider à améliorer KanaPanel",
@@ -1524,5 +1523,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Comparez votre enregistrement avec l'exemple. Écoutez où le ton descend.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Comparez votre enregistrement avec l'exemple. Écoutez la variation du ton sur chaque syllabe.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Comparez votre enregistrement avec l'exemple. Écoutez quelles syllabes sont accentuées.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Comparez votre enregistrement avec l'exemple. Écoutez les différences de sons et de rythme."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Comparez votre enregistrement avec l'exemple. Écoutez les différences de sons et de rythme.",
+ "Whole page": "Page entière"
 }

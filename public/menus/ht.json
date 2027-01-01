@@ -135,7 +135,6 @@
  "Language and translation": "Lang ak tradiksyon",
  "{language}, by {maker}": "{language}, pa {maker}",
  "Panel Lab": "Kare pa kare",
- "Whole page": "Paj konplè",
  "Swipe left for next": "Glise agoch pou swivan",
  "Swipe right for next": "Glise adwat pou swivan",
  "Help improve KanaPanel": "Ede amelyore KanaPanel",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Konpare anrejistreman w lan ak egzanp lan. Koute kote ton vwa a desann.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Konpare anrejistreman w lan ak egzanp lan. Koute fason ton vwa a monte oswa desann sou chak silab.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Konpare anrejistreman w lan ak egzanp lan. Koute silab ki pi fò yo.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Konpare anrejistreman w lan ak egzanp lan. Koute diferans ki genyen nan son yo ak rit la."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Konpare anrejistreman w lan ak egzanp lan. Koute diferans ki genyen nan son yo ak rit la.",
+ "Whole page": "Paj konplè"
 }

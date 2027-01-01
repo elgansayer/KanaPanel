@@ -135,7 +135,6 @@
  "Language and translation": "Dil ve çeviri",
  "{language}, by {maker}": "{language}, hazırlayan: {maker}",
  "Panel Lab": "Panel panel",
- "Whole page": "Tam sayfa",
  "Swipe left for next": "Sonraki için sola kaydırın",
  "Swipe right for next": "Sonraki için sağa kaydırın",
  "Help improve KanaPanel": "KanaPanel'i geliştirmeye yardım et",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Kaydınızı örnekle karşılaştırın. Ses perdesinin nerede düştüğüne dikkat edin.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Kaydınızı örnekle karşılaştırın. Her hecede ses perdesinin nasıl değiştiğini dinleyin.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Kaydınızı örnekle karşılaştırın. Hangi hecelerin öne çıktığını dinleyin.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Kaydınızı örnekle karşılaştırın. Seslerdeki ve ritimdeki farklılıklara dikkat edin."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Kaydınızı örnekle karşılaştırın. Seslerdeki ve ritimdeki farklılıklara dikkat edin.",
+ "Whole page": "Tam sayfa"
 }

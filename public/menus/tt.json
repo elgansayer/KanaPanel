@@ -135,7 +135,6 @@
  "Language and translation": "Тел һәм тәрҗемә",
  "{language}, by {maker}": "{language}, ясаучы: {maker}",
  "Panel Lab": "Кадрлап уку",
- "Whole page": "Тулы бит",
  "Swipe left for next": "Киләсе өчен сулга сыпырыгыз",
  "Swipe right for next": "Киләсе өчен уңга сыпырыгыз",
  "Help improve KanaPanel": "KanaPanel кушымтасын яхшыртырга булышу",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Язмагызны үрнәк белән чагыштырыгыз. Тавыш тоны кайда төшкәнен тыңлагыз.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Язмагызны үрнәк белән чагыштырыгыз. Һәр иҗектә тон ничек үзгәргәнен тыңлагыз.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Язмагызны үрнәк белән чагыштырыгыз. Кайсы иҗекләр басым белән әйтелгәнен тыңлагыз.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Язмагызны үрнәк белән чагыштырыгыз. Тавышлар һәм ритм аермасын тыңлагыз."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Язмагызны үрнәк белән чагыштырыгыз. Тавышлар һәм ритм аермасын тыңлагыз.",
+ "Whole page": "Тулы бит"
 }

@@ -135,7 +135,6 @@
  "Language and translation": "Lingvo kaj traduko",
  "{language}, by {maker}": "{language}, de {maker}",
  "Panel Lab": "Bilderoplena vido",
- "Whole page": "Tuta paĝo",
  "Swipe left for next": "Gliti maldekstren por la sekva",
  "Swipe right for next": "Gliti dekstren por la sekva",
  "Help improve KanaPanel": "Helpu plibonigi KanaPanel-on",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Komparu vian registraĵon kun la ekzemplo. Aŭskultu, kie la tonalto falas.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Komparu vian registraĵon kun la ekzemplo. Aŭskultu, kiel la tonalto ŝanĝiĝas en ĉiu silabo.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Komparu vian registraĵon kun la ekzemplo. Aŭskultu, kiuj silaboj elstaras.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Komparu vian registraĵon kun la ekzemplo. Aŭskultu diferencojn en la sonoj kaj ritmo."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Komparu vian registraĵon kun la ekzemplo. Aŭskultu diferencojn en la sonoj kaj ritmo.",
+ "Whole page": "Tuta paĝo"
 }

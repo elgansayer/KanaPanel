@@ -135,7 +135,6 @@
  "Language and translation": "Chilankhulo ndi kumasulira",
  "{language}, by {maker}": "{language}, ndi {maker}",
  "Panel Lab": "Chithunzi ndi chithunzi",
- "Whole page": "Tsamba lonse",
  "Swipe left for next": "Kokerani kumanzere kupita patsogolo",
  "Swipe right for next": "Kokerani kumanja kupita patsogolo",
  "Help improve KanaPanel": "Thandizani kukonza KanaPanel",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Yerekezerani zojambulidwa zanu ndi chitsanzo. Mverani pamene mawu akutsika.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Yerekezerani zojambulidwa zanu ndi chitsanzo. Mverani momwe mawu akusinthira pa phokoso lililonse.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Yerekezerani zojambulidwa zanu ndi chitsanzo. Mverani maphokoso omwe akumveka kwambiri.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Yerekezerani zojambulidwa zanu ndi chitsanzo. Mverani kusiyana kwa kamvekedwe ndi kayendedwe kake."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Yerekezerani zojambulidwa zanu ndi chitsanzo. Mverani kusiyana kwa kamvekedwe ndi kayendedwe kake.",
+ "Whole page": "Tsamba lonse"
 }

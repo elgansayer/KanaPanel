@@ -135,7 +135,6 @@
  "Language and translation": "ቋንቋ እና ትርጉም",
  "{language}, by {maker}": "{language}፣ በ{maker}",
  "Panel Lab": "በየምስሉ እይታ",
- "Whole page": "ሙሉ ገጽ",
  "Swipe left for next": "ለቀጣዩ ወደ ግራ ያንሸራትቱ",
  "Swipe right for next": "ለቀጣዩ ወደ ቀኝ ያንሸራትቱ",
  "Help improve KanaPanel": "KanaPanelን ለማሻሻል ያግዙ",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "የተቀረጸውን ከምሳሌው ጋር ያነጻጽሩ። የድምፁ ቃና የት እንደሚወርድ ያዳምጡ።",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "የተቀረጸውን ከምሳሌው ጋር ያነጻጽሩ። በእያንዳንዱ ፊደል ላይ የድምፅ ቃናው እንዴት እንደሚለዋወጥ ያዳምጡ።",
  "Compare your recording with the example. Listen for which syllables stand out.": "የተቀረጸውን ከምሳሌው ጋር ያነጻጽሩ። የትኞቹ ቃላቶች ጎልተው እንደሚወጡ ያዳምጡ።",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "የተቀረጸውን ከምሳሌው ጋር ያነጻጽሩ። በድምጾቹ እና በምትሃቱ መካከል ያሉ ልዩነቶችን ያዳምጡ።"
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "የተቀረጸውን ከምሳሌው ጋር ያነጻጽሩ። በድምጾቹ እና በምትሃቱ መካከል ያሉ ልዩነቶችን ያዳምጡ።",
+ "Whole page": "ሙሉ ገጽ"
 }

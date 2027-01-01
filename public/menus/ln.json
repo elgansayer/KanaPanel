@@ -135,7 +135,6 @@
  "Language and translation": "Monɔkɔ mpe bobongoli",
  "{language}, by {maker}": "{language}, epai ya {maker}",
  "Panel Lab": "Etánda na etánda",
- "Whole page": "Nkásá mobimba",
  "Swipe left for next": "Pusa na lobɔkɔ ya mwasi mpo na oyo elandi",
  "Swipe right for next": "Pusa na lobɔkɔ ya mobali mpo na oyo elandi",
  "Help improve KanaPanel": "Salisa mpo na kobongisa KanaPanel",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Kokanisa lokito na yo na ndakisa. Yoká epai wapi mongóngó ekitaka.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Kokanisa lokito na yo na ndakisa. Yoká ndenge mongóngó emataka mpe ekitaka na eténi ya liloba mokomoko.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Kokanisa lokito na yo na ndakisa. Yoká biténi ya liloba oyo ebimi makasi.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Kokanisa lokito na yo na ndakisa. Yoká kokesana ya makɛlɛ́lɛ mpe molɔngɔ ya lokito."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Kokanisa lokito na yo na ndakisa. Yoká kokesana ya makɛlɛ́lɛ mpe molɔngɔ ya lokito.",
+ "Whole page": "Nkásá mobimba"
 }

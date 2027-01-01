@@ -24,7 +24,7 @@ import { applyDuplicateChoice, importBaseSlug, renumberImportedComic, requireImp
 import { comicSlug } from '../native/comicImport';
 import { findOwnedComicFingerprints, loadOwnComicDetails } from '../services/firestoreService';
 import { chapterVolume, validVolume } from '../utils/uploadSuggestions';
-import type { StoredComicIdentification } from '../utils/identification';
+import { findComicDuplicates, type StoredComicIdentification } from '../utils/identification';
 import { cleanIdentification } from '../utils/libraryIdentification';
 import type { SavedComic } from '../native/comicStore';
 import { sendImportUpload } from '../utils/importUploadClient';
@@ -157,6 +157,7 @@ export function UploadPipelineModal({
   const [backgroundState, setBackground] = useState<{ uid: string; data: BackgroundUploads } | null>(null);
   const background = backgroundState?.uid === profileUid ? backgroundState.data : undefined;
   const [backgroundChoice, setBackgroundChoice] = useState<{ id: number; quote: 0 | 1 }>();
+  const [backgroundQueued, setBackgroundQueued] = useState(false);
   const recent = useRef<SeriesEntry[]>([]);
   const confirmedPages = useRef(new WeakSet<File[]>());
   const uploadedAwaitingPublish = useRef<Map<number, UploadedPipelineResult>>(new Map());
@@ -198,6 +199,7 @@ export function UploadPipelineModal({
   }, [isSignedIn, online, fetchBackground]);
   const drop = useImportDrop((files) => {
     setError(null);
+    setBackgroundQueued(false);
     queue.add(files);
   }, uploading || queue.loading);
 
@@ -211,16 +213,18 @@ export function UploadPipelineModal({
     };
   }, []);
 
-  const fetchQuota = useCallback(async () => {
-    if (!isSignedIn) {
+  const fetchQuota = useCallback(async (signal?: AbortSignal) => {
+    if (!isSignedIn || !profileUid) {
       setQuota(null);
       return;
     }
     setLoadingQuota(true);
     try {
-      const authHeaders = await getFirebaseAuthHeaders(profileUid ?? undefined);
+      const authHeaders = await getFirebaseAuthHeaders(profileUid, signal);
+      assertFirebaseAccount(profileUid, signal);
       const res = await fetch(resolveApiUrl('/api/upload/quota'), {
         headers: authHeaders,
+        signal,
       });
       if (res.ok) {
         const data = (await res.json()) as {
@@ -230,6 +234,7 @@ export function UploadPipelineModal({
           monthlyPlan?: MonthlyPlanInfo;
           tips?: number[];
         };
+        assertFirebaseAccount(profileUid, signal);
         if (data.quota) setQuota(data.quota);
         if (Array.isArray(data.packs) && data.packs.length > 0) setPacks(data.packs);
         setStripeEnabled(Boolean(data.billingProviders?.stripeEnabled));
@@ -239,15 +244,17 @@ export function UploadPipelineModal({
     } catch {
       // Keep defaults on transient offline state
     } finally {
-      setLoadingQuota(false);
+      if (!signal?.aborted) setLoadingQuota(false);
     }
   }, [isSignedIn, profileUid]);
 
+  const returnedBackgroundCredits = background?.jobs.filter(({ phase }) => phase === 'failed').map(({ id }) => id).join(',') || '';
   useEffect(() => {
-    if (isSignedIn) {
-      void fetchQuota();
-    }
-  }, [isSignedIn, fetchQuota]);
+    if (!isSignedIn) return;
+    const controller = new AbortController();
+    void fetchQuota(controller.signal);
+    return () => controller.abort();
+  }, [isSignedIn, fetchQuota, returnedBackgroundCredits]);
 
   const pay = async (what: { packId: string } | { tip: number }) => {
     setError(null);
@@ -498,6 +505,7 @@ export function UploadPipelineModal({
       uploadedImageCount: payload.uploadedImageCount,
       shareToCommunity: false,
       appendToExisting: item.appendToExisting,
+      accountUid: profileUid,
     };
   }
 
@@ -564,6 +572,9 @@ export function UploadPipelineModal({
             return 'review';
           }
         }
+        if (!decision && !target && found.length && findComicDuplicates({
+          metadata: details.metadata, fingerprint: details.fingerprint ?? '',
+        }, importLibraryEntries(found)).length) return 'review';
       }
       if (item.appendToExisting && !item.attempted?.length && !target) {
         throw new Error(t('This comic is no longer available.'));
@@ -616,10 +627,12 @@ export function UploadPipelineModal({
         const result = completed ?? await upload({ ...request, backgroundQuote }, signal, target);
         assertFirebaseAccount(profileUid, signal);
         if (!result) {
-          await complete();
+          await complete({ remove: true });
           assertFirebaseAccount(profileUid, signal);
+          await Promise.all([fetchQuota(signal), fetchBackground(signal).catch(() => {})]);
+          assertFirebaseAccount(profileUid, signal);
+          setBackgroundQueued(true);
           void notifyInBackground(t('Background conversions'), t('Queued. Open Add a comic again to check your background conversion.'));
-          onClose();
           return;
         }
         uploadedAwaitingPublish.current.set(item.id, result);
@@ -668,7 +681,7 @@ export function UploadPipelineModal({
         <BookOpen aria-hidden="true" />{activeRecoveringAi || active.restored && active.attempted?.includes('processed') ? t('Recover this upload')
           : appendReview ? appendReview.chapters.length !== 1 ? t('Save')
             : t('Add as chapter {chapterNumber}', { chapterNumber: appendReview.chapters[0].chapter_number })
-          : approvedBackground !== undefined ? t('Convert in the background')
+          : approvedBackground !== undefined ? t('Queue background conversion')
           : active.ai ? t('Convert and add comic') : t('Add comic (free)')}
       </Button>
     </div>
@@ -711,6 +724,7 @@ export function UploadPipelineModal({
           </details>
         </div>
         <ImportRecoveryNotice queue={queue} />
+        {backgroundQueued && !queue.saving && <Status as="p">{t('Queued. Open Add a comic again to check your background conversion.')}</Status>}
         {!!background?.jobs.length && <section className="space-y-2" aria-label={t('Background conversions')}>
           <h3 className="text-base font-bold">{t('Background conversions')}</h3>
           <ul className="space-y-2">

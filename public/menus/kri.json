@@ -135,7 +135,6 @@
  "Language and translation": "Langwej ɛn transleshɔn",
  "{language}, by {maker}": "{language}, bay {maker}",
  "Panel Lab": "Panel bay panel",
- "Whole page": "Ful pej",
  "Swipe left for next": "Swip go na lɛft fɔ di nɛks wan",
  "Swipe right for next": "Swip go na rayt fɔ di nɛks wan",
  "Help improve KanaPanel": "Ɛp mek KanaPanel bɛtɛ",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Kɔmpɛr wetin yu rɛkɔd wit di ɛgzampul. Yɛri usay di vɔys gɔdɔŋ.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Kɔmpɛr wetin yu rɛkɔd wit di ɛgzampul. Yɛri aw di vɔys de go ɔp ɛn dɔŋ pan evri pat pan di wɔd.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Kɔmpɛr wetin yu rɛkɔd wit di ɛgzampul. Yɛri us pat pan di wɔd dɛn kɔl lawd pas ɔl.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Kɔmpɛr wetin yu rɛkɔd wit di ɛgzampul. Yɛri di difrɛns dɛn pan di sawnd ɛn di ritim."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Kɔmpɛr wetin yu rɛkɔd wit di ɛgzampul. Yɛri di difrɛns dɛn pan di sawnd ɛn di ritim.",
+ "Whole page": "Ful pej"
 }

@@ -132,7 +132,6 @@
  "Language and translation": "Asụsụ na nsụgharị",
  "{language}, by {maker}": "{language}, sitere na {maker}",
  "Panel Lab": "Foto n'otu n'otu",
- "Whole page": "Ihu akwụkwọ dum",
  "Swipe left for next": "Fụpụ aka ekpe maka nke na-esonụ",
  "Swipe right for next": "Fụpụ aka nri maka nke na-esonụ",
  "Help improve KanaPanel": "Nyere aka melite KanaPanel",
@@ -1501,5 +1500,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Tụlee ihe i dekọrọ na ihe atụ ahụ. Gee ntị ebe uda na-agbada.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Tụlee ihe i dekọrọ na ihe atụ ahụ. Gee ntị n'otu uda si agbanwe na mkpụrụ okwu ọ bụla.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Tụlee ihe i dekọrọ na ihe atụ ahụ. Gee ntị na mkpụrụ okwu ndị pụtara nke ọma.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Tụlee ihe i dekọrọ na ihe atụ ahụ. Gee ntị n'ọdịiche dị na ụda na usoro okwu."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Tụlee ihe i dekọrọ na ihe atụ ahụ. Gee ntị n'ọdịiche dị na ụda na usoro okwu.",
+ "Whole page": "Ihu akwụkwọ dum"
 }

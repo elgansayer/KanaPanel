@@ -140,7 +140,6 @@
  "Language and translation": "Kalba ir vertimas",
  "{language}, by {maker}": "{language}, kūrėjas: {maker}",
  "Panel Lab": "Kadras po kadro",
- "Whole page": "Visas puslapis",
  "Swipe left for next": "Braukite kairėn norėdami eiti tolyn",
  "Swipe right for next": "Braukite dešinėn norėdami eiti tolyn",
  "Help improve KanaPanel": "Padėkite tobulinti „KanaPanel“",
@@ -1539,5 +1538,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Palyginkite savo įrašą su pavyzdžiu. Klausykitės, kur nukrenta balso tonas.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Palyginkite savo įrašą su pavyzdžiu. Klausykitės, kaip tonas kinta kiekviename skiemenyje.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Palyginkite savo įrašą su pavyzdžiu. Klausykitės, kurie skiemenys yra pabrėžti.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Palyginkite savo įrašą su pavyzdžiu. Klausykitės garsų ir ritmo skirtumų."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Palyginkite savo įrašą su pavyzdžiu. Klausykitės garsų ir ritmo skirtumų.",
+ "Whole page": "Visas puslapis"
 }

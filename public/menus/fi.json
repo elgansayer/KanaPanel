@@ -135,7 +135,6 @@
  "Language and translation": "Kieli ja käännös",
  "{language}, by {maker}": "{language}, tekijä: {maker}",
  "Panel Lab": "Ruutu ruudulta",
- "Whole page": "Koko sivu",
  "Swipe left for next": "Pyyhkäise vasemmalle seuraavaan",
  "Swipe right for next": "Pyyhkäise oikealle seuraavaan",
  "Help improve KanaPanel": "Auta parantamaan KanaPanelia",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Vertaa äänitettäsi esimerkkiin. Kuuntele, missä sävelkorkeus laskee.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Vertaa äänitettäsi esimerkkiin. Kuuntele, miten sävelkorkeus vaihtelee eri tavuilla.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Vertaa äänitettäsi esimerkkiin. Kuuntele, mitkä tavut painottuvat.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Vertaa äänitettäsi esimerkkiin. Kuuntele eroja äänteissä ja rytmissä."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Vertaa äänitettäsi esimerkkiin. Kuuntele eroja äänteissä ja rytmissä.",
+ "Whole page": "Koko sivu"
 }

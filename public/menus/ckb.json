@@ -135,7 +135,6 @@
  "Language and translation": "زمان و وەرگێڕان",
  "{language}, by {maker}": "{language}، لە لایەن {maker}",
  "Panel Lab": "پانێڵ بە پانێڵ",
- "Whole page": "تەواوی لاپەڕە",
  "Swipe left for next": "بۆ دواتر، پەنجە بەرەو چەپ ڕابکێشە",
  "Swipe right for next": "بۆ دواتر، پەنجە بەرەو ڕاست ڕابکێشە",
  "Help improve KanaPanel": "یارمەتیی باشترکردنی KanaPanel بدە",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "دەنگە تۆمارکراوەکەت بەراورد بکە لەگەڵ نموونەکە. گوێ بگرە بۆ ئەو شوێنەی ئاستی دەنگەکە نزم دەبێتەوە.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "دەنگە تۆمارکراوەکەت بەراورد بکە لەگەڵ نموونەکە. گوێ بگرە کە چۆن تۆنی دەنگ لەسەر هەموو بڕگەیەک دەگۆڕێت.",
  "Compare your recording with the example. Listen for which syllables stand out.": "دەنگە تۆمارکراوەکەت بەراورد بکە لەگەڵ نموونەکە. گوێ بگرە بۆ ئەوەی ببیستیت چ بڕگەیەک دیارتر و بەهێزترە.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "دەنگە تۆمارکراوەکەت بەراورد بکە لەگەڵ نموونەکە. گوێ لە جیاوازیی دەنگەکان و ڕیتمەکە بگرە."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "دەنگە تۆمارکراوەکەت بەراورد بکە لەگەڵ نموونەکە. گوێ لە جیاوازیی دەنگەکان و ڕیتمەکە بگرە.",
+ "Whole page": "تەواوی لاپەڕە"
 }

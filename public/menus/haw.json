@@ -135,7 +135,6 @@
  "Language and translation": "Kālele a me ka unuhi",
  "{language}, by {maker}": "{language}, na {maker}",
  "Panel Lab": "Kiʻi pākahi",
- "Whole page": "ʻAoʻao holoʻokoʻa",
  "Swipe left for next": "Kahihi hema no ka mea aʻe",
  "Swipe right for next": "Kahihi ʻākau no ka mea aʻe",
  "Help improve KanaPanel": "Kōkua i ka hoʻomaikaʻi ʻana iā KanaPanel",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Hoʻohālikelike i kāu hoʻopaʻa kani me ke kumu hoʻohālike. E hoʻolohe i kahi e emi ai ke kiʻekiʻena leo.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Hoʻohālikelike i kāu hoʻopaʻa kani me ke kumu hoʻohālike. E hoʻolohe i ka piʻi a emi ʻana o ke kiʻekiʻena leo ma kēlā me kēia hua kani.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Hoʻohālikelike i kāu hoʻopaʻa kani me ke kumu hoʻohālike. E hoʻolohe i nā hua kani e koʻikoʻi ana.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Hoʻohālikelike i kāu hoʻopaʻa kani me ke kumu hoʻohālike. E hoʻolohe i nā ʻokoʻa ma nā kani a me ke kaniapila."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Hoʻohālikelike i kāu hoʻopaʻa kani me ke kumu hoʻohālike. E hoʻolohe i nā ʻokoʻa ma nā kani a me ke kaniapila.",
+ "Whole page": "ʻAoʻao holoʻokoʻa"
 }

@@ -135,7 +135,6 @@
  "Language and translation": "Polelo le bofetoledi",
  "{language}, by {maker}": "{language}, ka {maker}",
  "Panel Lab": "Karolwana ka karolwana",
- "Whole page": "Letlakala ka moka",
  "Swipe left for next": "Sutheletša go la nngele go ya go e latelago",
  "Swipe right for next": "Sutheletša go la go ja go ya go e latelago",
  "Help improve KanaPanel": "Thuša go kaonafatša KanaPanel",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Bapetša kgatišo ya gago le mohlala. Theeletša moo modumo o theogago gona.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Bapetša kgatišo ya gago le mohlala. Theeletša ka moo modumo o sepelago ka gona selaeboleng ye nngwe le ye nngwe.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Bapetša kgatišo ya gago le mohlala. Theeletša gore ke diselaebole dife tše di tšwelelago kudu.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Bapetša kgatišo ya gago le mohlala. Theeletša diphapano medirong le sepetšong sa medumo."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Bapetša kgatišo ya gago le mohlala. Theeletša diphapano medirong le sepetšong sa medumo.",
+ "Whole page": "Letlakala ka moka"
 }

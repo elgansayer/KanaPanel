@@ -135,7 +135,6 @@
  "Language and translation": "লোল অমসুং হন্দোকপা",
  "{language}, by {maker}": "{language}, {maker} গী",
  "Panel Lab": "পেনেল অমমম ওইনা",
- "Whole page": "লমাই পুম্বা",
  "Swipe left for next": "মথংগীদা চৎনবা লেংথোইরো",
  "Swipe right for next": "মথংগীদা চৎনবা য়েত্তোইরো",
  "Help improve KanaPanel": "KanaPanel ফগৎহনবদা মতেং পাংবীয়ু",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "নহাক্কী রেকোর্দিং অসিবু খুদম অদুকা য়েংনৌ। খোন্থোক কদায়দা তাথরবগে হায়বা তারগা য়েংউ।",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "নহাক্কী রেকোর্দিং অসিবু খুদম অদুকা য়েংনৌ। ৱাহৈগী মশক খুদিংদা খোন্থোক করম্না হোংলিবগে হায়বা তারগা য়েংউ।",
  "Compare your recording with the example. Listen for which syllables stand out.": "নহাক্কী রেকোর্দিং অসিবু খুদম অদুকা য়েংনৌ। করম্বা ৱাহৈগী মশকনা তোপ-তোপ্না তাথরিবগে হায়বা তারগা য়েংউ।",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "নহাক্কী রেকোর্দিং অসিবু খুদম অদুকা য়েংনৌ। খোন্থোক অমসুং রিদমগী খেৎনবা তারগা য়েংউ।"
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "নহাক্কী রেকোর্দিং অসিবু খুদম অদুকা য়েংনৌ। খোন্থোক অমসুং রিদমগী খেৎনবা তারগা য়েংউ।",
+ "Whole page": "লমাই পুম্বা"
 }

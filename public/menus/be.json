@@ -141,7 +141,6 @@
  "Language and translation": "Мова і пераклад",
  "{language}, by {maker}": "{language}, стваральнік: {maker}",
  "Panel Lab": "Па кадрах",
- "Whole page": "Уся старонка",
  "Swipe left for next": "Гартаць налева да наступнага",
  "Swipe right for next": "Гартаць направа да наступнага",
  "Help improve KanaPanel": "Дапамагчы палепшыць KanaPanel",
@@ -1546,5 +1545,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Параўнайце свой запіс з прыкладам. Звярніце ўвагу, дзе зніжаецца тон.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Параўнайце свой запіс з прыкладам. Паслухайце, як змяняецца тон на кожным складзе.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Параўнайце свой запіс з прыкладам. Звярніце ўвагу, якія склады вылучаюцца.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Параўнайце свой запіс з прыкладам. Паслухайце розніцу ў гуках і рытме."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Параўнайце свой запіс з прыкладам. Паслухайце розніцу ў гуках і рытме.",
+ "Whole page": "Уся старонка"
 }

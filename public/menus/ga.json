@@ -144,7 +144,6 @@
  "Language and translation": "Teanga agus aistriúchán",
  "{language}, by {maker}": "{language}, le {maker}",
  "Panel Lab": "Painéal i ndiaidh painéil",
- "Whole page": "Leathanach iomlán",
  "Swipe left for next": "Svaipeáil ar chlé don chéad cheann eile",
  "Swipe right for next": "Svaipeáil ar dheis don chéad cheann eile",
  "Help improve KanaPanel": "Cabhraigh le KanaPanel a fheabhsú",
@@ -1561,5 +1560,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Déan comparáid idir do thaifeadadh agus an sampla. Éist le cén áit a dtiteann an tuin.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Déan comparáid idir do thaifeadadh agus an sampla. Éist leis an gcaoi a n-athraíonn an tuin ar gach siolla.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Déan comparáid idir do thaifeadadh agus an sampla. Éist le cé na siollaí a sheasann amach.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Déan comparáid idir do thaifeadadh agus an sampla. Éist le difríochtaí sna fuaimeanna agus sa rithim."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Déan comparáid idir do thaifeadadh agus an sampla. Éist le difríochtaí sna fuaimeanna agus sa rithim.",
+ "Whole page": "Leathanach iomlán"
 }

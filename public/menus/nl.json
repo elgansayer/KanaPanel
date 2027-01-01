@@ -135,7 +135,6 @@
  "Language and translation": "Taal en vertaling",
  "{language}, by {maker}": "{language}, door {maker}",
  "Panel Lab": "Plaatje voor plaatje",
- "Whole page": "Hele pagina",
  "Swipe left for next": "Veeg naar links voor volgende",
  "Swipe right for next": "Veeg naar rechts voor volgende",
  "Help improve KanaPanel": "KanaPanel helpen verbeteren",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Vergelijk je opname met het voorbeeld. Luister goed naar waar de toonhoogte daalt.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Vergelijk je opname met het voorbeeld. Luister naar het toonverloop op elke lettergreep.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Vergelijk je opname met het voorbeeld. Luister naar welke lettergrepen worden benadrukt.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Vergelijk je opname met het voorbeeld. Luister naar verschillen in de klanken en het ritme."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Vergelijk je opname met het voorbeeld. Luister naar verschillen in de klanken en het ritme.",
+ "Whole page": "Hele pagina"
 }

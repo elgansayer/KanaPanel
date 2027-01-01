@@ -135,7 +135,6 @@
  "Language and translation": "Ñe'ẽ ha ñembohasa",
  "{language}, by {maker}": "{language}, {maker} ojapo",
  "Panel Lab": "Peteĩteĩ ta'anga",
- "Whole page": "Kuatiarogue tuichakue",
  "Swipe left for next": "Eity asu gotyo reheka hag̃ua upeigua",
  "Swipe right for next": "Eity akatúa gotyo reheka hag̃ua upeigua",
  "Help improve KanaPanel": "Eipytyvõ emboporve hag̃ua KanaPanel",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Embojoja ne ñe'ẽpyhy techapyrã rehe. Ehendu moõpa oguejy pe ñe'ẽpu.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Embojoja ne ñe'ẽpyhy techapyrã rehe. Ehendu mba'éichapa oñemomýi pe ñe'ẽpu peteĩteĩ pu'ae rehe.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Embojoja ne ñe'ẽpyhy techapyrã rehe. Ehendu máva pu'aépa hyapu hatãve.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Embojoja ne ñe'ẽpyhy techapyrã rehe. Ehendu umi joavy iñe'ẽpu ha hyapúpe."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Embojoja ne ñe'ẽpyhy techapyrã rehe. Ehendu umi joavy iñe'ẽpu ha hyapúpe.",
+ "Whole page": "Kuatiarogue tuichakue"
 }

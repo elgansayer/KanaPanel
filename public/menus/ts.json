@@ -135,7 +135,6 @@
  "Language and translation": "Ririmi na vuhundzuluxi",
  "{language}, by {maker}": "{language}, hi {maker}",
  "Panel Lab": "Phaneli hi phaneli",
- "Whole page": "Tluka hinkwaro",
  "Swipe left for next": "Khwikhwitzela eximatsini ku ya eka leyilandzelaka",
  "Swipe right for next": "Khwikhwitzela exineneni ku ya eka leyilandzelaka",
  "Help improve KanaPanel": "Pfuneta ku antswisa KanaPanel",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Pimanisa xikopelo xa wena na xikombiso. Yingisela laha mpfumawulo wu xikaka kona.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Pimanisa xikopelo xa wena na xikombiso. Yingisela ndlela leyi mpfumawulo wu cincaka ha kona eka xiphemu xin'wana na xin'wana xa rito.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Pimanisa xikopelo xa wena na xikombiso. Yingisela swiphemu swa rito leswi twalaka swinene.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Pimanisa xikopelo xa wena na xikombiso. Yingisela ku hambana ka mimpfumawulo na nchayelo wa yona."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Pimanisa xikopelo xa wena na xikombiso. Yingisela ku hambana ka mimpfumawulo na nchayelo wa yona.",
+ "Whole page": "Tluka hinkwaro"
 }

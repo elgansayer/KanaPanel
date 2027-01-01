@@ -135,7 +135,6 @@
  "Language and translation": "Wika at pagsasalin",
  "{language}, by {maker}": "{language}, gawa ni {maker}",
  "Panel Lab": "Bawat panel",
- "Whole page": "Buong pahina",
  "Swipe left for next": "Mag-swipe pakaliwa para sa susunod",
  "Swipe right for next": "Mag-swipe pakanan para sa susunod",
  "Help improve KanaPanel": "Tumulong na mapahusay ang KanaPanel",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Ikumpara ang iyong recording sa halimbawa. Pakinggan kung saan bumababa ang tono.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Ikumpara ang iyong recording sa halimbawa. Pakinggan kung paano nagbabago ang tono sa bawat pantig.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Ikumpara ang iyong recording sa halimbawa. Pakinggan kung aling mga pantig ang mas binibigyang-diin.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Ikumpara ang iyong recording sa halimbawa. Pakinggan ang mga pagkakaiba sa tunog at ritmo."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Ikumpara ang iyong recording sa halimbawa. Pakinggan ang mga pagkakaiba sa tunog at ritmo.",
+ "Whole page": "Buong pahina"
 }

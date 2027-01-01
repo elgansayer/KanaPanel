@@ -135,7 +135,6 @@
  "Language and translation": "Kasa ne nkyerɛase",
  "{language}, by {maker}": "{language}, a {maker} yɛe",
  "Panel Lab": "Mfonini mfonini",
- "Whole page": "Krataafa no nyinaa",
  "Swipe left for next": "Twi kɔ benkum de kɔ nea edi so",
  "Swipe right for next": "Twi kɔ nifa de kɔ nea edi so",
  "Help improve KanaPanel": "Boa ma KanaPanel ntu mpɔn",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Fa wo nne toto nhwɛsode no ho. Tie baabi a nne no sian.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Fa wo nne toto nhwɛsode no ho. Tie sɛnea nne no kɔ soro anaa fam wɔ nkyekyɛm biara mu.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Fa wo nne toto nhwɛsode no ho. Tie nkyekyɛm a ɛda nsow kɛse.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Fa wo nne toto nhwɛsode no ho. Tie nsononei a ɛwɔ nnyigyei ne nne no bɔ mu."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Fa wo nne toto nhwɛsode no ho. Tie nsononei a ɛwɔ nnyigyei ne nne no bɔ mu.",
+ "Whole page": "Krataafa no nyinaa"
 }

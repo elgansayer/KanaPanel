@@ -138,7 +138,6 @@
  "Language and translation": "Језик и превод",
  "{language}, by {maker}": "{language}, аутор: {maker}",
  "Panel Lab": "Кадар по кадар",
- "Whole page": "Цела страница",
  "Swipe left for next": "Превуците улево за следеће",
  "Swipe right for next": "Превуците удесно за следеће",
  "Help improve KanaPanel": "Помозите да побољшамо KanaPanel",
@@ -1531,5 +1530,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Упореди свој снимак са примером. Слушај где тон опада.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Упореди свој снимак са примером. Слушај како се тон мења на сваком слогу.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Упореди свој снимак са примером. Слушај који се слогови истичу.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Упореди свој снимак са примером. Слушај разлике у гласовима и ритму."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Упореди свој снимак са примером. Слушај разлике у гласовима и ритму.",
+ "Whole page": "Цела страница"
 }

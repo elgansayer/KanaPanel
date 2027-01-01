@@ -138,7 +138,6 @@
  "Language and translation": "Valoda un tulkojums",
  "{language}, by {maker}": "{language}, veidojis {maker}",
  "Panel Lab": "Pa kadram",
- "Whole page": "Visa lappuse",
  "Swipe left for next": "Velciet pa kreisi nākamajam",
  "Swipe right for next": "Velciet pa labi nākamajam",
  "Help improve KanaPanel": "Palīdzēt uzlabot KanaPanel",
@@ -1531,5 +1530,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Salīdziniet savu ierakstu ar paraugu. Ieklausieties, kur balss tonis pazeminās.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Salīdziniet savu ierakstu ar paraugu. Ieklausieties toņa maiņā katrā zilbē.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Salīdziniet savu ierakstu ar paraugu. Ieklausieties, kuras zilbes tiek uzsvērtas.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Salīdziniet savu ierakstu ar paraugu. Ieklausieties skaņu un ritma atšķirībās."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Salīdziniet savu ierakstu ar paraugu. Ieklausieties skaņu un ritma atšķirībās.",
+ "Whole page": "Visa lappuse"
 }

@@ -135,7 +135,6 @@
  "Language and translation": "Dil və tərcümə",
  "{language}, by {maker}": "{language}, müəllif: {maker}",
  "Panel Lab": "Kadrbəkadr",
- "Whole page": "Bütöv səhifə",
  "Swipe left for next": "Növbəti üçün sola sürüşdürün",
  "Swipe right for next": "Növbəti üçün sağa sürüşdürün",
  "Help improve KanaPanel": "KanaPanel tətbiqini təkmilləşdirməyə kömək edin",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Yazınızı nümunə ilə müqayisə edin. Tonun harada aşağı düşdüyünü dinləyin.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Yazınızı nümunə ilə müqayisə edin. Hər hecada tonun necə dəyişdiyini dinləyin.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Yazınızı nümunə ilə müqayisə edin. Hansı hecaların fərqləndiyini dinləyin.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Yazınızı nümunə ilə müqayisə edin. Səslər və ritmdəki fərqləri dinləyin."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Yazınızı nümunə ilə müqayisə edin. Səslər və ritmdəki fərqləri dinləyin.",
+ "Whole page": "Bütöv səhifə"
 }

@@ -135,7 +135,6 @@
  "Language and translation": "Sprooch an Iwwersetzung",
  "{language}, by {maker}": "{language}, vu(n) {maker}",
  "Panel Lab": "Panel fir Panel",
- "Whole page": "Ganz Säit",
  "Swipe left for next": "No lénks wëschen fir weider",
  "Swipe right for next": "No riets wëschen fir weider",
  "Help improve KanaPanel": "Hëllef KanaPanel ze verbesseren",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Vergläich deng Opnam mam Beispill. Lauschter drop, wou den Toun erofgeet.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Vergläich deng Opnam mam Beispill. Lauschter drop, wéi d'Tounhéicht sech op all Silb beweegt.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Vergläich deng Opnam mam Beispill. Lauschter drop, wéi eng Silbe betount sinn.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Vergläich deng Opnam mam Beispill. Lauschter no Ënnerscheeder an de Lauter an am Rhythmus."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Vergläich deng Opnam mam Beispill. Lauschter no Ënnerscheeder an de Lauter an am Rhythmus.",
+ "Whole page": "Ganz Säit"
 }

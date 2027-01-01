@@ -135,7 +135,6 @@
  "Language and translation": "تىل ۋە تەرجىمە",
  "{language}, by {maker}": "{language}، تەمىنلىگۈچى: {maker}",
  "Panel Lab": "رەسىم تەرتىپى بويىچە",
- "Whole page": "پۈتۈن بەت",
  "Swipe left for next": "كېيىنكىسى ئۈچۈن سولغا سۈرۈڭ",
  "Swipe right for next": "كېيىنكىسى ئۈچۈن ئوڭغا سۈرۈڭ",
  "Help improve KanaPanel": "KanaPanel نى ياخشىلاشقا ياردەم بېرىڭ",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "ئۈنئالغۇڭىزنى ئۈلگە بىلەن سېلىشتۇرۇڭ. ئاۋاز ئاھاڭىنىڭ قەيەردە پەسلەيدىغانلىقىغا دىققەت قىلىڭ.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "ئۈنئالغۇڭىزنى ئۈلگە بىلەن سېلىشتۇرۇڭ. ھەر بىر بوغۇمدىكى ئاۋاز ئاھاڭىنىڭ ئۆزگىرىشىگە دىققەت قىلىڭ.",
  "Compare your recording with the example. Listen for which syllables stand out.": "ئۈنئالغۇڭىزنى ئۈلگە بىلەن سېلىشتۇرۇڭ. قايسى بوغۇملارنىڭ گەۋدىلىك ئىكەنلىكىگە دىققەت قىلىڭ.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "ئۈنئالغۇڭىزنى ئۈلگە بىلەن سېلىشتۇرۇڭ. تاۋۇش ۋە رىتىمدىكى پەرقكە دىققەت قىلىڭ."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "ئۈنئالغۇڭىزنى ئۈلگە بىلەن سېلىشتۇرۇڭ. تاۋۇش ۋە رىتىمدىكى پەرقكە دىققەت قىلىڭ.",
+ "Whole page": "پۈتۈن بەت"
 }

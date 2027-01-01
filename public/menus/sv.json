@@ -135,7 +135,6 @@
  "Language and translation": "Språk och översättning",
  "{language}, by {maker}": "{language}, av {maker}",
  "Panel Lab": "Ruta för ruta",
- "Whole page": "Hela sidan",
  "Swipe left for next": "Svep åt vänster för nästa",
  "Swipe right for next": "Svep åt höger för nästa",
  "Help improve KanaPanel": "Hjälp till att förbättra KanaPanel",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Jämför din inspelning med exemplet. Lyssna efter var tonhöjden sjunker.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Jämför din inspelning med exemplet. Lyssna på hur tonhöjden rör sig på varje stavelse.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Jämför din inspelning med exemplet. Lyssna efter vilka stavelser som betonas.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Jämför din inspelning med exemplet. Lyssna efter skillnader i ljud och rytm."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Jämför din inspelning med exemplet. Lyssna efter skillnader i ljud och rytm.",
+ "Whole page": "Hela sidan"
 }

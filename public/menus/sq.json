@@ -135,7 +135,6 @@
  "Language and translation": "Gjuha dhe përkthimi",
  "{language}, by {maker}": "{language}, nga {maker}",
  "Panel Lab": "Panel pas paneli",
- "Whole page": "Faqe e plotë",
  "Swipe left for next": "Rrëshqit majtas për tjetrën",
  "Swipe right for next": "Rrëshqit djathtas për tjetrën",
  "Help improve KanaPanel": "Ndihmoni në përmirësimin e KanaPanel",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Krahaso regjistrimin tënd me shembullin. Dëgjo ku bie intonacioni.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Krahaso regjistrimin tënd me shembullin. Dëgjo si lëviz intonacioni në secilën rrokje.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Krahaso regjistrimin tënd me shembullin. Dëgjo cilat rrokje theksohen më shumë.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Krahaso regjistrimin tënd me shembullin. Dëgjo ndryshimet në tinguj dhe ritëm."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Krahaso regjistrimin tënd me shembullin. Dëgjo ndryshimet në tinguj dhe ritëm.",
+ "Whole page": "Faqe e plotë"
 }

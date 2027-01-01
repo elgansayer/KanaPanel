@@ -135,7 +135,6 @@
  "Language and translation": "Aru ukat jaqukipawi",
  "{language}, by {maker}": "{language}, {maker} luratayita",
  "Panel Lab": "Panelat panela",
- "Whole page": "Taqpacha uñstawi",
  "Swipe left for next": "Ch'iqa tuqir llink'im jutiripataki",
  "Swipe right for next": "Kupi tuqir llink'im jutiripataki",
  "Help improve KanaPanel": "KanaPanel askichañataki yanapam",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Grawatamxa uñacht'awimp chikt'ayaña. Kawkinsa arupa jisk'apti uk ist'aña.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Grawatamxa uñacht'awimp chikt'ayaña. Kunjamsa arux sapa silabana mayjt'i uk ist'aña.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Grawatamxa uñacht'awimp chikt'ayaña. Kawkïri silabanakas wali qhana uk ist'aña.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Grawatamxa uñacht'awimp chikt'ayaña. Ist'asitanakana ukat ritmo-na mayjt'awinakap ist'aña."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Grawatamxa uñacht'awimp chikt'ayaña. Ist'asitanakana ukat ritmo-na mayjt'awinakap ist'aña.",
+ "Whole page": "Taqpacha uñstawi"
 }

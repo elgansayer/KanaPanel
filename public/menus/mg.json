@@ -135,7 +135,6 @@
  "Language and translation": "Teny sy dikan-teny",
  "{language}, by {maker}": "{language}, nataon'i {maker}",
  "Panel Lab": "Sary tsirairay",
- "Whole page": "Pejy manontolo",
  "Swipe left for next": "Hamafiso miankavia raha hiroso",
  "Swipe right for next": "Hamafiso miankavanana raha hiroso",
  "Help improve KanaPanel": "Ampio hanatsara an'i KanaPanel",
@@ -1516,5 +1515,6 @@
  "Compare your recording with the example. Listen for where the pitch drops.": "Ampitahao amin'ny ohatra ny feonao voaray. Henoy ny fidinan'ny feo.",
  "Compare your recording with the example. Listen to how the pitch moves on each syllable.": "Ampitahao amin'ny ohatra ny feonao voaray. Henoy ny fiovaovan'ny feo isaky ny vaninteny.",
  "Compare your recording with the example. Listen for which syllables stand out.": "Ampitahao amin'ny ohatra ny feonao voaray. Henoy ireo vaninteny mivoaka mazava kokoa.",
- "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Ampitahao amin'ny ohatra ny feonao voaray. Henoy ny fahasamihafan'ny feo sy ny gadona."
+ "Compare your recording with the example. Listen for differences in the sounds and rhythm.": "Ampitahao amin'ny ohatra ny feonao voaray. Henoy ny fahasamihafan'ny feo sy ny gadona.",
+ "Whole page": "Pejy manontolo"
 }
