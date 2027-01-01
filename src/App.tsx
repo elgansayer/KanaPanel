@@ -799,6 +799,26 @@ export default function App() {
         : { ...settings, showTranslation: comicShowTranslation },
     [settings, comicShowTranslation]
   );
+  /** Applies option changes, keeping a comic's translation override on that comic instead of the usual setting. */
+  const changeReaderSettings = useCallback(
+    (next: ReaderSettings) => {
+      const override = activeSeriesSlug ? comicPrefs[activeSeriesSlug]?.showTranslation : undefined;
+      if (override === undefined) {
+        setSettings(next);
+        return;
+      }
+      // The options show the comic's effective value, so never copy it back into the usual setting.
+      setSettings((prev) => ({ ...next, showTranslation: prev.showTranslation }));
+      if (next.showTranslation !== comicShowTranslation) {
+        setComicPreference(window.localStorage, activeProfileId, activeSeriesSlug, {
+          ...comicPrefs[activeSeriesSlug],
+          showTranslation: next.showTranslation,
+        });
+        setComicPrefs(loadComicPreferences(window.localStorage, activeProfileId));
+      }
+    },
+    [activeSeriesSlug, activeProfileId, comicPrefs, comicShowTranslation]
+  );
   const usualViewModeRef = useRef<ReaderViewMode>(readerViewMode);
   usualViewModeRef.current = readerViewMode;
   // Load the open comic's own layout when the comic or profile changes. It never writes the usual layout.
@@ -5464,10 +5484,10 @@ export default function App() {
             >
               <h2 className="text-base font-bold mb-5">{t('Options')}</h2>
               <AccessibilityControls
-                settings={settings}
+                settings={readerSettings}
                 comicLanguage={comicLanguage}
                 chapterLanguages={chapterLanguages.length > 0 ? chapterLanguages : undefined}
-                onChange={setSettings}
+                onChange={changeReaderSettings}
                 onPreviewVoice={handlePreviewVoice}
                 onOpenAccountLegal={handleOpenAccountLegal}
               />
@@ -5526,10 +5546,10 @@ export default function App() {
       <DisplayDrawer
         isOpen={optionsOpen !== null}
         startPage={optionsOpen && optionsOpen !== 'menu' ? optionsOpen : undefined}
-        settings={settings}
+        settings={readerSettings}
         comicLanguage={comicLanguage}
         chapterLanguages={chapterLanguages.length > 0 ? chapterLanguages : undefined}
-        onChange={setSettings}
+        onChange={changeReaderSettings}
         onPreviewVoice={handlePreviewVoice}
         onOpenAccountLegal={handleOpenAccountLegal}
         onClose={() => setOptionsOpen(null)}
