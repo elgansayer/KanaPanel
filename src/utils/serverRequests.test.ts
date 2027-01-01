@@ -23,6 +23,7 @@ let server: ReturnType<typeof spawn>;
 // Pretend Gemini: finds one panel with one bubble, unless the page has the `unreadable` shade of grey, and
 // "translates" lines by putting the reader's language before them.
 let pagesRead = 0;
+let textCorrections = 0;
 let unreadable = -1;
 let linesAsked: string[][] = [];
 const gemini = http.createServer(async (req, res) => {
@@ -34,6 +35,12 @@ const gemini = http.createServer(async (req, res) => {
   const into = /natural, concise (\w+)/i.exec(body)?.[1];
   if (!body.includes('image/jpeg')) {
     const { input } = JSON.parse(body) as { input: string };
+    if (body.includes('OCR correction from text-only context')) {
+      const entries = JSON.parse(/Input: (\[.*\])\s*$/s.exec(input)?.[1] ?? '[]') as Array<{ id: string; originalText: string }>;
+      textCorrections += 1;
+      answer({ corrections: entries.map(({ id, originalText }) => ({ id, text: originalText === '猫か' ? '猫も' : originalText })) });
+      return;
+    }
     const lines = JSON.parse(input) as string[];
     linesAsked.push(lines);
     // One line is lost, as an AI sometimes does
@@ -254,6 +261,31 @@ test('local OCR fallback reads only the selected blank pages and preserves their
   assert.deepEqual(blankResult.body.pages[0].dialogues, []);
   assert.equal(blankResult.body.quota.totalRemaining, 1, 'a blank page does not consume a conversion');
   assert.equal(pagesRead - before, 2, 'blank pages never reach AI');
+});
+
+test('Smart contextual correction sends text only and charges once without changing clear lines', async () => {
+  const beforePages = pagesRead;
+  const beforeCorrections = textCorrections;
+  const form = new FormData();
+  form.append('sourceLanguage', 'ja');
+  form.append('corrections', JSON.stringify([
+    { pageNumber: 4, boxIndex: 1, originalText: '猫か', before: ['今日は'], after: ['です'] },
+  ]));
+  form.append('pageNumbers', '[]');
+  const { status, body } = await post('/api/upload/cloud-ocr/selected-pages', form, 'selected-text-correction');
+  assert.equal(status, 200, JSON.stringify(body));
+  assert.deepEqual(body.corrections, [{ pageNumber: 4, boxIndex: 1, text: '猫も' }]);
+  assert.deepEqual(body.pages, []);
+  assert.equal(pagesRead, beforePages, 'the page image never reached Gemini');
+  assert.equal(textCorrections - beforeCorrections, 1);
+  assert.equal(body.quota.totalRemaining, 0, 'the successful correction uses one conversion');
+
+  const malformed = new FormData();
+  malformed.append('sourceLanguage', 'ja');
+  malformed.append('corrections', JSON.stringify([{ pageNumber: 4, boxIndex: 1, originalText: '', before: [], after: [] }]));
+  malformed.append('pageNumbers', '[]');
+  assert.equal((await post('/api/upload/cloud-ocr/selected-pages', malformed, 'selected-text-correction-invalid')).status, 400);
+  assert.equal(textCorrections - beforeCorrections, 1, 'invalid input never reached Gemini');
 });
 
 test('lines are translated together, each one only once, and never under another line', async () => {

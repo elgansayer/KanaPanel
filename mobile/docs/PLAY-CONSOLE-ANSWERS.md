@@ -85,6 +85,10 @@ text. Google lists them at <https://developers.google.com/ml-kit/android-data-di
 and recognized words are not sent to Google. Confirm the SDK's current diagnostics disclosure before
 publishing an Android build. Apple Vision performs the same task on-device on iOS.
 
+Smart mode has a separate unchecked option to send unclear OCR lines and up to two nearby clear lines
+from the same page as text to Google Gemini for correction. It does not send page images; image fallback
+has its own separate unchecked choice. This transfer happens only after the reader selects the option.
+
 | Data type | Purpose |
 |---|---|
 | Diagnostics, and other app performance data | Analytics |

@@ -36,7 +36,7 @@ import { msg, t } from '../i18n/messages';
 import { downloadComic } from '../native/downloadComic';
 import { createBrowserOcrWorker, recognizeBrowserPages, type LocalOcrPage } from '../utils/browserLocalOcr';
 import { recognizeNativeLocalPage, supportsNativeLocalOcr } from '../native/localOcr';
-import { mergeAiFallbackPage, retryBrowserLocalRegions, uncertainLocalBoxes } from '../utils/localOcrRetry';
+import { applyContextualCorrections, contextualLocalCorrections, mergeAiFallbackPage, retryBrowserLocalRegions, uncertainLocalBoxes } from '../utils/localOcrRetry';
 import { buildLocalOcrChapter } from '../utils/localOcrChapter';
 import { buildLocalOcrExport } from '../utils/localOcrExport';
 
@@ -120,6 +120,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
   const [localUploadConsent, setLocalUploadConsent] = useState(false);
   const [allowCloudFallback, setAllowCloudFallback] = useState(false);
   const [allowUncertainAiFallback, setAllowUncertainAiFallback] = useState(false);
+  const [allowTextCorrection, setAllowTextCorrection] = useState(false);
   const [englishTitle, setEnglishTitle] = useState('');
   const [japaneseTitle, setJapaneseTitle] = useState('');
   const [seriesSlug, setSeriesSlug] = useState('');
@@ -204,6 +205,10 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     }
   }, [isSignedIn, fetchQuota]);
 
+  useEffect(() => {
+    if (mode !== 'local-ocr') setAllowTextCorrection(false);
+  }, [mode]);
+
   const activeFiles = mode === 'cloud-pdf' || isLocalOcrMode(mode) ? cloudFiles : pythonFiles;
   const cloudCreditsExhausted =
     (mode === 'cloud-pdf' || (mode === 'local-ocr' && allowCloudFallback)) &&
@@ -257,6 +262,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     setLocalUploadConsent(false);
     setAllowCloudFallback(false);
     setAllowUncertainAiFallback(false);
+    setAllowTextCorrection(false);
     setOcrPreview([]);
     setOcrPreviewFiles([]);
     setOcrPreviewIndex(0);
@@ -285,6 +291,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
     setLocalUploadConsent(false);
     setAllowCloudFallback(false);
     setAllowUncertainAiFallback(false);
+    setAllowTextCorrection(false);
     setOcrPreview([]);
     setOcrPreviewFiles([]);
     const picked = Array.from(fileList);
@@ -568,23 +575,34 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         } finally {
           await browserWorker?.terminate();
         }
+        const contextualCorrections = allowTextCorrection ? contextualLocalCorrections(recognized) : [];
         const fallbackIndexes = recognized.flatMap((page, index) => {
           const noText = page.boxes.length === 0 && allowCloudFallback;
           const uncertain = allowUncertainAiFallback && uncertainLocalBoxes(page).length > 0;
           return noText || uncertain ? [index] : [];
         });
-        if (mode === 'local-ocr' && fallbackIndexes.length > 0) {
+        if (mode === 'local-ocr' && (fallbackIndexes.length > 0 || contextualCorrections.length > 0)) {
           usedSelectedAiFallback = true;
-          setStatusMessage(t('Sending only pages with missing or unclear text to AI, as you allowed. Clear local text stays in the comic. This uses one conversion.'));
+          setStatusMessage(contextualCorrections.length > 0
+            ? t('Sending unclear OCR lines and nearby clear lines as text to Google Gemini, as you allowed. Page images are sent only if you also allowed image fallback. This uses one conversion.')
+            : t('Sending only pages with missing or unclear text to AI, as you allowed. Clear local text stays in the comic. This uses one conversion.'));
           const fallbackForm = new FormData();
           fallbackForm.append('language', readerLanguage);
+          fallbackForm.append('sourceLanguage', ocrLanguage);
+          fallbackForm.append('corrections', JSON.stringify(contextualCorrections));
           fallbackForm.append('pageNumbers', JSON.stringify(fallbackIndexes.map((index) => index + 1)));
+          fallbackForm.append('uncertainBoxIndices', JSON.stringify(Object.fromEntries(fallbackIndexes.map((index) => [
+            String(index + 1), uncertainLocalBoxes(recognized[index]).map((box) => recognized[index].boxes.indexOf(box)),
+          ]))));
           fallbackIndexes.forEach((index) => fallbackForm.append('files', pages[index], pages[index].name));
           const fallbackResponse = await runConversion('/api/upload/cloud-ocr/selected-pages', { body: fallbackForm, signal: controller.signal }, setProgress);
           if (controller.signal.aborted) throw new DOMException('OCR cancelled.', 'AbortError');
           const fallbackPayload = await fallbackResponse.json();
           if (fallbackPayload.quota) setQuota(fallbackPayload.quota as CloudQuotaStatus);
           if (!fallbackResponse.ok) throw new Error(fallbackPayload.error || t('AI could not read the pages with no recognized text.'));
+          if (Array.isArray(fallbackPayload.corrections)) {
+            recognized = applyContextualCorrections(recognized, fallbackPayload.corrections as Array<{ pageNumber: number; boxIndex: number; text: string }>);
+          }
           const fallbackPages = Array.isArray(fallbackPayload.pages) ? fallbackPayload.pages as Array<{ pageNumber: number; dialogues?: Array<{ original_jp?: string; bbox?: [number, number, number, number] }> }> : [];
           for (const fallbackPage of fallbackPages) {
             const index = Number(fallbackPage.pageNumber) - 1;
@@ -741,6 +759,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
       setLocalUploadConsent(false);
       setAllowCloudFallback(false);
       setAllowUncertainAiFallback(false);
+      setAllowTextCorrection(false);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : t('Upload failed.'));
@@ -989,6 +1008,10 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
                 <label className="flex items-start gap-3 text-sm leading-relaxed">
                   <input type="checkbox" data-testid="smart-fallback-uncertain-pages" checked={allowUncertainAiFallback} onChange={(event) => setAllowUncertainAiFallback(event.target.checked)} disabled={uploading} className="mt-1 size-5 shrink-0" />
                   <span>{t('For pages with unclear text, you may also send those page images to Google Gemini. Clear local text stays in the comic. This uses one conversion.')}</span>
+                </label>
+                <label className="flex items-start gap-3 text-sm leading-relaxed">
+                  <input type="checkbox" data-testid="smart-fallback-text-correction" checked={allowTextCorrection} onChange={(event) => setAllowTextCorrection(event.target.checked)} disabled={uploading} className="mt-1 size-5 shrink-0" />
+                  <span>{t('For unclear lines with at least two nearby clear lines, send only those lines and their text context to Google Gemini for a cautious OCR correction. No page images are sent by this option. This uses one conversion.')}</span>
                 </label>
               </>}
               {mode === 'offline' && <p className="text-sm leading-relaxed">{t('Offline mode never sends page images to AI. Browser language data must be available on this device.')}</p>}

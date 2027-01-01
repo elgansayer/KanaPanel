@@ -4,6 +4,56 @@ const LOW_CONFIDENCE = 65;
 const MAX_REGIONS_PER_PAGE = 8;
 const CROP_PADDING = 0.025;
 
+export interface LocalOcrContextCorrection {
+  pageNumber: number;
+  boxIndex: number;
+  originalText: string;
+  before: string[];
+  after: string[];
+}
+
+export interface AppliedLocalOcrCorrection {
+  pageNumber: number;
+  boxIndex: number;
+  text: string;
+}
+
+/** Selects unclear lines only when two nearby reliable lines can constrain a correction. */
+export function contextualLocalCorrections(pages: LocalOcrPage[]): LocalOcrContextCorrection[] {
+  const output: LocalOcrContextCorrection[] = [];
+  pages.forEach((page, pageIndex) => {
+    page.boxes.forEach((box, boxIndex) => {
+      if (box.confidence === undefined || box.confidence >= LOW_CONFIDENCE || !box.text.trim()) return;
+      const before = page.boxes.slice(0, boxIndex)
+        .filter((candidate) => (candidate.confidence ?? 0) >= LOW_CONFIDENCE && candidate.text.trim())
+        .slice(-2).map((candidate) => candidate.text.trim());
+      const after = page.boxes.slice(boxIndex + 1)
+        .filter((candidate) => (candidate.confidence ?? 0) >= LOW_CONFIDENCE && candidate.text.trim())
+        .slice(0, 2).map((candidate) => candidate.text.trim());
+      if (before.length + after.length < 2) return;
+      output.push({ pageNumber: pageIndex + 1, boxIndex, originalText: box.text.trim(), before, after });
+    });
+  });
+  return output;
+}
+
+/** Applies only server-approved replacements to the exact low-confidence local line. */
+export function applyContextualCorrections(
+  pages: LocalOcrPage[],
+  corrections: AppliedLocalOcrCorrection[],
+): LocalOcrPage[] {
+  const updated = pages.map((page) => ({ ...page, boxes: page.boxes.map((box) => ({ ...box })) }));
+  for (const correction of corrections) {
+    const page = updated[correction.pageNumber - 1];
+    const box = page?.boxes[correction.boxIndex];
+    if (!box || box.confidence === undefined || box.confidence >= LOW_CONFIDENCE || !correction.text.trim()) continue;
+    box.text = correction.text.trim();
+    box.confidence = LOW_CONFIDENCE;
+    page.text = page.boxes.map((item) => item.text).join('\n');
+  }
+  return updated;
+}
+
 export function uncertainLocalBoxes(page: LocalOcrPage): LocalOcrBox[] {
   return page.boxes.filter((box) =>
     box.confidence !== undefined && Number.isFinite(box.confidence) && box.confidence < LOW_CONFIDENCE && box.width > 0 && box.height > 0
