@@ -4,21 +4,25 @@ import path from 'node:path';
 import test from 'node:test';
 import type { ChapterData } from '../types/reader';
 import { resolveApiUrl } from '../utils/profileStorage';
+import { mokuroToProcessedComic } from '../utils/mokuro';
 import { validateChapterJson } from '../utils/readerState';
 import {
   buildPlainChapter,
   buildSeriesEntry,
   comicFolder,
   comicSlug,
+  folderFor,
   imagesBeside,
   mergeChapterIntoManifest,
   nextChapterNumber,
+  relinkTitle,
   rewritePanelImages,
   sortPages,
 } from './comicImport';
 import { resolveMediaUrl, setDeviceBase, setImageServer } from './devicePaths';
 import capacitorConfig from '../../capacitor.config';
-import { findProfileComics, moveProfileComics, withFoundComics, writeManifest, type ComicFiles } from './profileComics';
+import { findProfileComics, moveProfileComics, readManifest, withFoundComics, writeManifest, type ComicFiles } from './profileComics';
+import { replacementIdentification, replaceChapterWith, saveChapterWith, saveImportedChaptersWith, saveProcessedComicWith } from './comicStore';
 import { buildAiReportMailto } from './storeBuild';
 
 const meta = { slug: 'my-comic', title: 'My Comic', author: '', chapterNumber: 2 };
@@ -69,6 +73,51 @@ test('pages sort naturally and make a readable chapter', () => {
   const chapter = buildPlainChapter(meta, ['/device/a', '/device/b']);
   assert.equal(chapter.chapter_id, 'chapter_0002');
   assert.deepEqual(chapter.panels.map((p) => p.page_number), [1, 2]);
+  assert.deepEqual(
+    buildPlainChapter(meta, ['/device/reimport-a', '/device/reimport-b']).panels.map((p) => p.panel_id),
+    chapter.panels.map((p) => p.panel_id),
+    'the same chapter number and sorted page order keep page identities across reimports and devices'
+  );
+  assert.equal(chapter.panels[0].panel_id, 'chapter_0002_p001');
+  assert.equal(chapter.panels[1].panel_id, 'chapter_0002_p002');
+
+  // Another device and profile folder: same chapter, same pages, different image addresses.
+  const otherDevice = buildPlainChapter(
+    { ...meta, slug: 'other-comic', title: 'Other Comic', author: 'Someone' },
+    ['/data/other-device/reimport-a', '/data/other-device/reimport-b']
+  );
+  assert.equal(otherDevice.chapter_id, chapter.chapter_id);
+  assert.deepEqual(
+    otherDevice.panels.map((p) => p.panel_id),
+    chapter.panels.map((p) => p.panel_id),
+    'device and profile do not change page identities'
+  );
+  assert.notDeepEqual(otherDevice.panels.map((p) => p.image_url), chapter.panels.map((p) => p.image_url));
+
+  // Unsorted page names take the same order as sorted names.
+  const sortedUrls = sortPages([{ name: 'p2.png', url: '/device/p2' }, { name: 'p10.png', url: '/device/p10' }]).map((f) => f.url);
+  const unsortedUrls = sortPages([{ name: 'p10.png', url: '/device/p10' }, { name: 'p2.png', url: '/device/p2' }]).map((f) => f.url);
+  assert.deepEqual(sortedUrls, ['/device/p2', '/device/p10']);
+  assert.deepEqual(unsortedUrls, sortedUrls);
+  assert.deepEqual(
+    buildPlainChapter(meta, unsortedUrls).panels.map((p) => p.panel_id),
+    buildPlainChapter(meta, sortedUrls).panels.map((p) => p.panel_id),
+    'page names sort to the same identity order before building'
+  );
+  assert.deepEqual(
+    buildPlainChapter(meta, unsortedUrls).panels.map((p) => p.image_url),
+    buildPlainChapter(meta, sortedUrls).panels.map((p) => p.image_url)
+  );
+
+  // A different chapter number has different chapter and panel identities.
+  const nextChapter = buildPlainChapter({ ...meta, chapterNumber: 3 }, ['/device/a', '/device/b']);
+  assert.notEqual(nextChapter.chapter_id, chapter.chapter_id);
+  assert.notDeepEqual(
+    nextChapter.panels.map((p) => p.panel_id),
+    chapter.panels.map((p) => p.panel_id)
+  );
+  assert.equal(nextChapter.chapter_id, 'chapter_0003');
+  assert.equal(nextChapter.panels[0].panel_id, 'chapter_0003_p001');
 });
 
 test('adding chapters keeps earlier ones, in order, and replaces a repeat', () => {
@@ -116,6 +165,24 @@ test('phones with an old web view get a page that says what to update', () => {
 test('the next free chapter number is offered', () => {
   assert.equal(nextChapterNumber([]), 1);
   assert.equal(nextChapterNumber([{ chapter_number: 3 }, { chapter_number: 1.5 }]), 4);
+});
+
+test('relinking keeps the imported title after a details rename', () => {
+  const oldMeta = { slug: 'old-name', title: 'Old name', author: '', chapterNumber: 1 };
+  const manifest = mergeChapterIntoManifest(null, oldMeta, buildPlainChapter(oldMeta, ['/device/p.png']), '/device/p.json');
+  const renamedSeries = { ...buildSeriesEntry('guest', oldMeta, manifest), english_title: 'New name' };
+  assert.equal(relinkTitle(manifest, renamedSeries), 'Old name');
+  assert.equal(relinkTitle(null, renamedSeries), 'New name');
+  assert.equal(relinkTitle(undefined, renamedSeries), 'New name');
+});
+
+test('relinking a renamed comic lands in its existing folder', () => {
+  const oldMeta = { slug: 'old-name', title: 'Old name', author: '', chapterNumber: 1 };
+  const manifest = mergeChapterIntoManifest(null, oldMeta, buildPlainChapter(oldMeta, ['/device/p.png']), '/device/p.json');
+  const renamedSeries = { ...buildSeriesEntry('guest', oldMeta, manifest), english_title: 'New name' };
+  const manifests = new Map([[oldMeta.slug, manifest]]);
+  assert.equal(folderFor(manifests, relinkTitle(manifest, renamedSeries)), oldMeta.slug);
+  assert.notEqual(folderFor(manifests, renamedSeries.english_title), oldMeta.slug);
 });
 
 /** Files in memory. After `stopAfter` changes every action fails, as if the app was closed. */
@@ -170,6 +237,50 @@ class MemoryFiles implements ComicFiles {
     await writeManifest(this, folder, manifest);
   }
 }
+
+test('a failed processed import leaves the existing manifest and chapters intact', async () => {
+  const disk = new MemoryFiles();
+  await disk.addChapter('guest', 'kite', 'Kite', 1, 'old picture');
+  const existing = await readManifest(disk, 'guest/kite');
+  const meta = { slug: 'kite', title: 'Kite', author: 'Ann', chapterNumber: 2 };
+  const chapters = [buildPlainChapter(meta, ['new.png']), buildPlainChapter({ ...meta, chapterNumber: 3 }, ['later.png'])];
+  const comic = { chapters, images: new Map([['new.png', Uint8Array.of(1)], ['later.png', Uint8Array.of(2)]]) };
+  let writes = 0;
+  const save = async (folder: string, name: string, blob: Blob) => {
+    if (++writes === 2) throw new Error('Injected image write failure');
+    const path = `${folder}/${name}`;
+    await disk.write(path, await blob.text());
+    return '/device/' + path;
+  };
+  await assert.rejects(saveProcessedComicWith(disk, save, 'guest', meta, comic), /Injected image write failure/);
+  assert.deepEqual(await readManifest(disk, 'guest/kite'), existing);
+  assert.equal(await disk.read('guest/kite/chapter_0001/page_001.png'), 'old picture');
+  assert.equal([...disk.files.keys()].some((name) => name.includes('/import-')), false);
+  const successful = await saveProcessedComicWith(disk, save, 'guest', meta, comic);
+  assert.equal(successful.manifest.chapters.length, 3);
+  await moveProfileComics(disk, 'guest', 'owner');
+  const moved = (await readManifest(disk, 'owner/kite'))!;
+  assert.deepEqual(moved.chapters.map(({ chapter_number }) => chapter_number), [1, 2, 3]);
+  for (const { data_url } of moved.chapters) assert.equal(await disk.exists(data_url.slice('/device/'.length)), true, data_url);
+});
+
+test('replacement preserves existing manual title, author, series and explicitly cleared values', async () => {
+  const disk = new MemoryFiles();
+  await disk.addChapter('guest', 'kite', 'Kite', 1, 'old picture');
+  const previous = (await readManifest(disk, 'guest/kite'))!;
+  previous.identification = { metadata: { title: 'Editor title', author: 'Editor author', series: 'Editor series' }, manual: ['title', 'author', 'series', 'publisher'] };
+  const incoming = {
+    metadata: { title: 'File title', author: 'File author', series: 'File series', publisher: 'File publisher', chapter: '1' },
+    manual: ['title', 'author', 'series', 'publisher'] as const,
+    fingerprint: 'sha256:' + 'a'.repeat(64),
+  };
+  const result = replacementIdentification(previous, { ...incoming, manual: [...incoming.manual] });
+  assert.deepEqual(result?.metadata, { title: 'Editor title', author: 'Editor author', series: 'Editor series', chapter: '1' });
+  assert.equal(result?.fingerprint, incoming.fingerprint);
+  const legacy = replacementIdentification({ ...previous, identification: undefined }, { ...incoming, manual: [...incoming.manual] });
+  assert.equal(legacy?.metadata.title, undefined);
+  assert.equal(legacy?.metadata.author, undefined);
+});
 
 test('signing in moves the comics into the account, even if the app is closed at any moment', async () => {
   let steps = 0;
@@ -235,4 +346,252 @@ test('the list of comics is made from the folders, and unfinished imports are re
   assert.equal(list[2].chapter_count, 1);
   assert.equal(await disk.exists('uid/half'), false);
   assert.equal(await disk.exists('uid/broken'), true);
+});
+
+
+const mokuroFixture = {
+  version: '0.2.0',
+  title: 'テスト漫画',
+  title_uuid: '34254370-89cd-4881-bce2-083f09837583',
+  volume: '第1巻',
+  volume_uuid: 'e210bcec-f499-4782-856a-aa6c25052e28',
+  pages: [
+    {
+      img_path: 'z_last.jpg',
+      img_width: 600,
+      img_height: 849,
+      blocks: [
+        { box: [100, 100, 300, 200], vertical: true, lines: ['こんにちは', '世界'] },
+        { box: [50, 400, 250, 500], vertical: false, lines: ['カタカナ'] },
+      ],
+    },
+    {
+      img_path: 'a_first.jpg',
+      img_width: 1600,
+      img_height: 1000,
+      blocks: [{ box: [1000, 200, 1500, 800], vertical: true, lines: ['右のページ'] }],
+    },
+  ],
+};
+
+const mokuroEntries = [
+  { path: 'a_first.jpg', bytes: new Uint8Array([1]) },
+  { path: 'z_last.jpg', bytes: new Uint8Array([2]) },
+];
+
+test('a saved Mokuro chapter has one panel per page, positioned boxes and no conversion request', async (t) => {
+  const calls: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: unknown) => {
+    calls.push(String(url));
+    throw new Error('No network call is expected during a local Mokuro import.');
+  });
+  const disk = new MemoryFiles();
+  const { comic } = mokuroToProcessedComic(mokuroFixture, mokuroEntries, { chapterNumber: 1, title: 'テスト漫画' });
+  const local = new Map<string, string>();
+  for (const path of new Set(comic.chapters[0].panels.map((p) => p.image_url))) {
+    local.set(path, `/device/guest/mokuro/chapter_0001/page_${String(local.size + 1).padStart(3, '0')}.${path.split('.').pop()}`);
+  }
+  const chapter = rewritePanelImages(comic.chapters[0], local);
+  await saveChapterWith(disk, 'guest', { slug: 'mokuro', title: 'テスト漫画', author: '', chapterNumber: 1 }, chapter);
+
+  const stored = JSON.parse(await disk.read('guest/mokuro/chapter_0001/data.json')) as ChapterData;
+  assert.equal(stored.panels.length, 2);
+  assert.deepEqual(stored.panels.map((p) => p.page_number), [1, 2]);
+  assert.deepEqual(stored.panels[0].dialogues.map((d) => d.bbox), [[118, 167, 236, 500], [471, 83, 589, 417]]);
+  assert.equal(stored.panels[0].dialogues[0].vertical, true);
+  assert.deepEqual(stored.panels[1].dialogues[0].bbox, [200, 625, 800, 938]);
+  assert.equal(calls.filter((url) => /\/api\/upload\/cloud-ocr/.test(url)).length, 0);
+  const found = await findProfileComics(disk, 'guest');
+  assert.deepEqual(found.series.map((s) => s.series_slug), ['mokuro']);
+
+  // Saving a changed chapter over the old copy leaves the library readable.
+  const edited = { ...stored, panels: stored.panels.map((p, i) => (i === 0 ? { ...p, dialogues: p.dialogues.slice(0, 1) } : p)) };
+  await replaceChapterWith(disk, edited, '/device/guest/mokuro/chapter_0001/data.json');
+  assert.deepEqual((JSON.parse(await disk.read('guest/mokuro/chapter_0001/data.json')) as ChapterData).panels[0].dialogues.length, 1);
+  assert.deepEqual((await findProfileComics(disk, 'guest')).series.map((s) => s.series_slug), ['mokuro']);
+});
+
+test('a Mokuro volume with a missing page fails before writing anything', async () => {
+  const disk = new MemoryFiles();
+  await disk.addChapter('guest', 'kept', 'Kept', 1, 'existing');
+  const before = JSON.stringify([...disk.files.entries()]);
+  const beforeList = JSON.stringify((await findProfileComics(disk, 'guest')).series.map((s) => s.series_slug));
+  assert.throws(
+    () => mokuroToProcessedComic(mokuroFixture, [mokuroEntries[0]]),
+    /cannot be imported/
+  );
+  assert.equal(JSON.stringify([...disk.files.entries()]), before);
+  assert.equal(JSON.stringify((await findProfileComics(disk, 'guest')).series.map((s) => s.series_slug)), beforeList);
+  assert.deepEqual(beforeList, '["kept"]');
+});
+
+const importFixture = (chapterNumber: number, name: string, problem?: Error) => ({
+  chapterId: `chapter_${String(chapterNumber).padStart(4, '0')}`,
+  async prepare(writePage: (filename: string, image: Blob) => Promise<string>) {
+    const image = await writePage('page_001.jpg', new Blob([name]));
+    if (problem) throw problem;
+    return buildPlainChapter({ ...meta, chapterNumber }, [image]);
+  },
+});
+
+test('local replacements leave the previous comic intact when preparing any chapter fails', async () => {
+  const disk = new MemoryFiles();
+  await disk.addChapter('guest', meta.slug, meta.title, 1, 'original');
+  const original = [...disk.files].map(([file, value]) => [file, value.text]).sort();
+  await assert.rejects(saveImportedChaptersWith(
+    disk,
+    async (folder, name, image) => disk.write(`${folder}/${name}`, await image.text()),
+    'guest',
+    meta,
+    [importFixture(1, 'replacement'), importFixture(2, 'incomplete', new Error('Missing next page'))],
+  ), /Missing next page/);
+  assert.deepEqual([...disk.files].map(([file, value]) => [file, value.text]).sort(), original);
+});
+
+test('local replacements restore old files if publishing the manifest fails and can retry', async (t) => {
+  const disk = new MemoryFiles();
+  await disk.addChapter('guest', meta.slug, meta.title, 1, 'original');
+  const oldManifest = await disk.read(`guest/${meta.slug}/manifest.json`);
+  const oldChapter = await disk.read(`guest/${meta.slug}/chapter_0001/data.json`);
+  const move = disk.move.bind(disk);
+  let failOnce = true;
+  t.mock.method(disk, 'move', async (from: string, to: string) => {
+    if (failOnce && to.endsWith('/manifest.json')) {
+      failOnce = false;
+      await disk.write(to, 'interrupted write');
+      throw new Error('Could not publish the manifest');
+    }
+    await move(from, to);
+  });
+  const save = () => saveImportedChaptersWith(
+    disk,
+    async (folder, name, image) => disk.write(`${folder}/${name}`, await image.text()),
+    'guest',
+    meta,
+    [importFixture(1, 'replacement'), importFixture(2, 'added')],
+  );
+  await assert.rejects(save(), /Could not publish the manifest/);
+  assert.equal(await disk.read(`guest/${meta.slug}/manifest.json`), oldManifest);
+  assert.equal(await disk.read(`guest/${meta.slug}/chapter_0001/data.json`), oldChapter);
+  assert.equal(await disk.read(`guest/${meta.slug}/chapter_0001/page_001.png`), 'original');
+  assert.equal(await disk.exists(`guest/${meta.slug}/chapter_0002`), false);
+  const saved = await save();
+  assert.deepEqual(saved.addedChapterIds, ['chapter_0001', 'chapter_0002']);
+  assert.equal(saved.manifest.cover_image_url, `/device/guest/${meta.slug}/chapter_0001/page_001.jpg`);
+  assert.equal(await disk.read(`guest/${meta.slug}/chapter_0001/page_001.jpg`), 'replacement');
+  assert.equal(await disk.read(`guest/${meta.slug}/chapter_0002/page_001.jpg`), 'added');
+  assert.equal([...disk.files.keys()].some((file) => file.includes('/.import-')), false);
+});
+
+test('local replacement stops before staging if the previous manifest cannot be read', async (t) => {
+  const disk = new MemoryFiles();
+  await disk.addChapter('guest', meta.slug, meta.title, 1, 'original');
+  const original = [...disk.files];
+  const read = disk.read.bind(disk);
+  t.mock.method(disk, 'read', async (file: string) => {
+    if (file.endsWith('/manifest.json')) throw new Error('Storage is unreadable');
+    return read(file);
+  });
+  await assert.rejects(saveImportedChaptersWith(
+    disk,
+    async () => assert.fail('No pages should be staged'),
+    'guest',
+    meta,
+    [importFixture(1, 'replacement')],
+  ), /Storage is unreadable/);
+  assert.deepEqual([...disk.files], original);
+});
+
+test('closing the app during an import recovers a complete native comic on restart', async () => {
+  let interruptedLive = 0;
+  let committed = 0;
+  const folder = 'guest/' + meta.slug;
+  const inspect = async (disk: MemoryFiles, profile: string) => {
+    const found = await findProfileComics(disk, profile);
+    assert.deepEqual(found.unreadable, []);
+    const manifest = found.manifests.get(meta.slug);
+    assert.ok(manifest);
+    const pages = [];
+    for (const chapter of manifest.chapters) {
+      const data = JSON.parse(await disk.read(chapter.data_url.slice('/device/'.length)));
+      const { image_url } = imagesBeside(chapter.data_url, data).panels[0];
+      assert.ok(await disk.exists(image_url.slice('/device/'.length)));
+      pages.push(await disk.read(image_url.slice('/device/'.length)));
+    }
+    assert.ok(await disk.exists(manifest.cover_image_url!.slice('/device/'.length)));
+    assert.ok(![...disk.files.keys()].some((file) => file.includes('/.import-')));
+    return pages;
+  };
+
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    for (let stopAfter = 0; stopAfter < 24; stopAfter += 1) {
+      const disk = new MemoryFiles();
+      await disk.addChapter('guest', meta.slug, meta.title, 1, 'old');
+      disk.stopAfter = stopAfter;
+      await saveImportedChaptersWith(
+        disk, async (dir, name, image) => disk.write(dir + '/' + name, await image.text()),
+        'guest', meta, [importFixture(1, 'new'), importFixture(2, 'extra')],
+      ).catch(() => {});
+
+      const hadMissingChapter = !(await disk.exists(folder + '/chapter_0001'));
+      const restarted = new MemoryFiles();
+      restarted.files = new Map(disk.files);
+      if (hadMissingChapter) {
+        interruptedLive++;
+        const migrated = new MemoryFiles();
+        migrated.files = new Map(disk.files);
+        await moveProfileComics(migrated, 'guest', 'uid');
+        assert.deepEqual(await inspect(migrated, 'uid'), ['old']);
+        assert.equal(await migrated.exists('guest'), false);
+        restarted.stopAfter = 1;
+        await findProfileComics(restarted, 'guest');
+        restarted.stopAfter = Infinity;
+      }
+      const pages = await inspect(restarted, 'guest');
+      if (pages[0] === 'new') {
+        committed++;
+        assert.deepEqual(pages, ['new', 'extra'], 'stopped after ' + stopAfter);
+      } else {
+        assert.deepEqual(pages, ['old'], 'stopped after ' + stopAfter);
+      }
+    }
+  } finally {
+    console.error = quiet;
+  }
+  assert.ok(interruptedLive > 0, 'the test interrupted a swap while its original chapter was in backup');
+  assert.ok(committed > 0, 'the test also reached committed imports');
+});
+
+test('a simultaneous device library read leaves a live import transaction alone', async (runner) => {
+  const disk = new MemoryFiles();
+  const folder = 'guest/' + meta.slug;
+  await disk.addChapter('guest', meta.slug, meta.title, 1, 'original');
+  const move = disk.move.bind(disk);
+  let movedOriginal!: () => void;
+  let finishImport!: () => void;
+  const paused = new Promise<void>((resolve) => { movedOriginal = resolve; });
+  const finish = new Promise<void>((resolve) => { finishImport = resolve; });
+  runner.mock.method(disk, 'move', async (from: string, to: string) => {
+    await move(from, to);
+    if (from === folder + '/chapter_0001') {
+      movedOriginal();
+      await finish;
+    }
+  });
+  const importing = saveImportedChaptersWith(
+    disk, async (dir, name, image) => disk.write(dir + '/' + name, await image.text()),
+    'guest', meta, [importFixture(1, 'replacement')],
+  );
+  try {
+    await paused;
+    assert.deepEqual((await findProfileComics(disk, 'guest')).unreadable, [meta.slug]);
+    assert.equal(await disk.exists(folder + '/chapter_0001'), false);
+  } finally {
+    finishImport();
+  }
+  await importing;
+  assert.equal(await disk.read(folder + '/chapter_0001/page_001.jpg'), 'replacement');
+  assert.deepEqual((await findProfileComics(disk, 'guest')).unreadable, []);
 });

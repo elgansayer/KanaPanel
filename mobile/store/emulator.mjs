@@ -13,12 +13,32 @@ const HOME = path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.c
 const ADB = path.join(SDK, 'platform-tools/adb');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// The same controls are always visible on tablets and collapsed on phones.
+export async function openComicFilters(page) {
+  const toggle = page.getByTestId('comic-filter-toggle');
+  await toggle.waitFor({ state: 'attached' });
+  if (await toggle.isVisible() && await toggle.getAttribute('aria-expanded') === 'false') {
+    await toggle.click();
+  }
+  await page.getByTestId('comic-language-picker').waitFor();
+}
+
 /** Google Play takes 9:16 pictures. */
 export const SCREENS = {
   phone: { width: 1080, height: 1920, density: 420 },
   'tablet-7': { width: 1080, height: 1920, density: 288 },
   'tablet-10': { width: 1440, height: 2560, density: 288 },
 };
+
+export async function chooseComicLanguage(page, language) {
+  const toggle = page.getByTestId('comic-filter-toggle');
+  const picker = page.getByTestId('comic-language-picker');
+  await toggle.or(picker).filter({ visible: true }).first().waitFor();
+  if (await toggle.isVisible() && await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+  await picker.waitFor();
+  if (await picker.locator('option[value="*"]').count()) await picker.selectOption('*');
+  if (language) await picker.selectOption(language);
+}
 
 /** The newest installed image of an Android version, best first: one that lets a release build be tested. */
 function systemImage(api) {
@@ -156,6 +176,7 @@ export async function startEmulator({ api = 35, port = 5584, screen = SCREENS.ph
       }
       const [x, y] = await onScreen(page, box.x + box.width / 2, box.y + box.height / 2);
       shell(`input tap ${x} ${y}`);
+      return { x, y };
     },
     async swipe(page, target, dx, dy = 0) {
       const box = await target.boundingBox();
@@ -169,12 +190,14 @@ export async function startEmulator({ api = 35, port = 5584, screen = SCREENS.ph
     async addSampleComic(page) {
       await page.getByRole('button', { name: 'My comics' }).filter({ visible: true }).first().click();
       await page.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
-      await page.getByRole('dialog').getByText('Processed comic', { exact: true }).click();
-      await page.getByLabel('Choose comic files').setInputFiles({
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('button', { name: 'Choose comic files' }).waitFor();
+      await dialog.getByLabel('Choose comic files').setInputFiles({
         name: 'rainy-day-cat.kanapanel.zip', mimeType: 'application/zip', buffer: Buffer.from(await sampleComicZip()),
       });
-      await page.getByRole('dialog').getByRole('button', { name: 'Add comic' }).click();
-      await page.getByTestId('open-chapters-btn').waitFor();
+      await dialog.getByText('1 chapter found', { exact: true }).waitFor();
+      await dialog.getByRole('button', { name: 'Add comic' }).click();
+      await page.getByTestId('open-chapters-btn').waitFor({ timeout: 30_000 });
     },
     async close() {
       shell(`am force-stop ${APP}`);

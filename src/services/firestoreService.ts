@@ -2,10 +2,12 @@ import type { User } from 'firebase/auth';
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   documentId,
   getCountFromServer,
   getDoc,
+  getDocFromServer,
   getDocs,
   limit,
   onSnapshot,
@@ -20,11 +22,13 @@ import {
   where,
   writeBatch,
   type DocumentData,
+  type DocumentReference,
   type QueryConstraint,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { assertFirebaseAccount, db, handleFirestoreError, OperationType } from '../firebase';
 import { deleteAiReportsOf } from './aiReports';
+import { cleanDictionaryAttribution } from '../utils/dictionary';
 import type {
   ChapterData,
   ChapterSummary,
@@ -42,6 +46,7 @@ import {
   isFirestoreIndexError,
   isFirestoreNotFoundError,
   planSeriesPublishBatches,
+  retryTransientFirestoreWrite,
   sanitizeDocId,
   UpsertQueue,
   type PublishChapterInput,
@@ -49,15 +54,21 @@ import {
 import {
   makeBookmarkId,
   islandLanguages,
+  islandSourceFields,
   makeIslandItemId,
+  canApplyProgressWrite,
+  progressRevision,
   sanitizePanelPlace,
   sanitizeReadChapters,
   sanitizeSettings,
 } from '../utils/readerState';
 import { savedLanguage, UNKNOWN_LANGUAGE } from '../utils/languages';
-import { cleanTags } from '../utils/comicTags';
+import { cleanTags, mergeInferredTagFields, publicTagCodes, restoreUserTagFields, serializeUserTagFields } from '../utils/comicTags';
 import { buildCommunitySeriesId } from '../utils/pdfUploadHelper';
 import { buildCommunityReportId } from '../utils/moderationHelper';
+import { decodeIdentification, encodeIdentification, mergeImportedIdentification, validCoverDataUrl, withIdentification } from '../utils/libraryIdentification';
+
+import { changeEditionPreference } from '../utils/comicEditions';
 
 export type PageCursor = QueryDocumentSnapshot<DocumentData> | null;
 
@@ -104,6 +115,7 @@ function safeUrl(val: string | undefined, maxLen: number): string {
 
 function mapIslandDoc(d: QueryDocumentSnapshot<DocumentData>): LanguageIslandItem {
   const data = d.data();
+  const dictionary = data.kind === 'word' && cleanDictionaryAttribution(data.dictionary);
   return {
     id: String(data.id ?? d.id),
     kind: data.kind === 'sentence' ? 'sentence' : 'word',
@@ -112,8 +124,10 @@ function mapIslandDoc(d: QueryDocumentSnapshot<DocumentData>): LanguageIslandIte
     romaji: String(data.romaji ?? ''),
     translation: String(data.translation ?? ''),
     ...islandLanguages(data.lang, data.translationLang),
+    ...(dictionary && { dictionary }),
     seriesTitle: String(data.seriesTitle ?? ''),
     chapterTitle: String(data.chapterTitle ?? ''),
+    ...islandSourceFields(data),
     savedAt: typeof data.savedAt === 'number' ? data.savedAt : Date.now(),
   };
 }
@@ -148,29 +162,71 @@ function mapProgressDoc(d: QueryDocumentSnapshot<DocumentData> | { id: string; d
     readChapters: sanitizeReadChapters(data.readChapters),
     ...sanitizePanelPlace(data),
     updatedAt: typeof data.updatedAt?.toMillis === 'function' ? data.updatedAt.toMillis() : undefined,
+    revision: typeof data.revision === 'string' ? data.revision : undefined,
   };
 }
 
-function comicDetails(data: DocumentData) {
+function comicDetails(data: DocumentData, includeCustomTags = true) {
+  const privateTags = restoreUserTagFields(data);
   return {
-    tags: data.tags && cleanTags(data.tags),
+    tags: data.tags && (includeCustomTags ? privateTags.tags : publicTagCodes(data.tags)),
     description: typeof data.description === 'string' ? data.description : undefined,
     collection: typeof data.collection === 'string' ? data.collection : undefined,
     collection_order: typeof data.collectionOrder === 'number' ? data.collectionOrder : undefined,
+    ...(includeCustomTags && { removed_tags: privateTags.removed_tags }),
   };
 }
 
-function listingFields(series: SeriesEntry) {
+function listingFields(series: SeriesEntry, includeCustomTags = true) {
   return {
-    tags: cleanTags(series.tags),
+    ...(includeCustomTags ? serializeUserTagFields(series.tags, series.removed_tags) : { tags: publicTagCodes(series.tags) }),
     description: series.description?.trim() ?? '',
     collection: series.collection?.trim() ?? '',
     collectionOrder: series.collection_order ?? null,
   };
 }
 
+function identificationFields(series: SeriesEntry) {
+  const encoded = encodeIdentification(series.identification);
+  const cover = series.identification?.coverDataUrl;
+  return {
+    ...(encoded && {
+      identification: encoded,
+      comicFingerprints: indexedComicFingerprints(series.identification),
+    }),
+    ...(validCoverDataUrl(cover) && { identificationCover: cover }),
+  };
+}
+
+function indexedComicFingerprints(details: SeriesEntry['identification']): string[] {
+  const hashes = [details?.fingerprint, ...details?.fingerprints ?? []];
+  return [...new Set(hashes.filter((value): value is string =>
+    typeof value === 'string' && /^sha256-v1:[a-f0-9]{64}$/.test(value)
+  ))].slice(0, 49);
+}
+
+export async function setAccountEditionPreference(uid: string, slug: string, preferred: boolean) {
+  assertFirebaseAccount(uid);
+  const ref = doc(db, 'users', uid, 'series', slug);
+  return runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    assertFirebaseAccount(uid);
+    const data = snapshot.data();
+    const current = decodeIdentification(data?.identification, data?.identificationCover);
+    if (!current?.editionPreference) throw new Error('Missing edition');
+    const changed = changeEditionPreference(current, preferred)!;
+    if (changed.editionPreference?.updatedAt !== current.editionPreference.updatedAt) {
+      const encoded = encodeIdentification(changed);
+      if (!encoded) throw new Error('Invalid edition details');
+      transaction.update(ref, { identification: encoded, updatedAt: serverTimestamp() });
+    }
+    return changed;
+  });
+}
+
 /** A submission and its public copy must change together, even when only one was loaded in the gallery. */
-export async function editComicDetails(uid: string, series: SeriesEntry) {
+export async function editComicDetails(uid: string, series: SeriesEntry, privateOnly = false) {
+  if (privateOnly && series.is_community) throw new Error('Missing submission');
   const slug = series.account_slug ?? series.series_slug;
   const publicId = series.is_community ? series.series_slug : buildCommunitySeriesId(uid, slug);
   const privateRef = doc(db, 'users', uid, 'series', slug);
@@ -185,18 +241,68 @@ export async function editComicDetails(uid: string, series: SeriesEntry) {
     updatedAt: serverTimestamp(),
   };
   await runTransaction(db, async (transaction) => {
-    const [personal, shared] = await Promise.all([transaction.get(privateRef), transaction.get(publicRef)]);
-    const hasShare = shared.exists() && shared.data().ownerId === uid && shared.data().seriesSlug === slug;
-    if (series.is_community ? !hasShare : !personal.exists()) throw new Error('Missing submission');
-    if (personal.exists()) transaction.update(privateRef, { ...fields, tagSuggestions: cleanTags(series.tag_suggestions) });
-    if (hasShare) transaction.update(publicRef, fields);
+    const [personal, shared] = await Promise.all([transaction.get(privateRef), privateOnly ? undefined : transaction.get(publicRef)]);
+    assertFirebaseAccount(uid);
+    const hasShare = shared?.exists() && shared.data().ownerId === uid && shared.data().seriesSlug === slug;
+    if (privateOnly || !series.is_community ? !personal.exists() : !hasShare) throw new Error('Missing submission');
+    if (!personal.exists() && 'customTags' in fields && fields.customTags.length) throw new Error('Missing submission');
+    if (personal.exists()) {
+      const stored = series.is_community ? {} : identificationFields(series);
+      const language = series.is_community ? undefined : savedLanguage(series.language);
+      transaction.update(privateRef, {
+        ...fields, tagSuggestions: publicTagCodes(series.tag_suggestions),
+        ...(language && { language }),
+        ...stored,
+        ...(privateOnly && !stored.identification && { identification: deleteField(), comicFingerprints: deleteField() }),
+        ...(privateOnly && !stored.identificationCover && { identificationCover: deleteField() }),
+      });
+    }
+    if (!privateOnly && hasShare) transaction.update(publicRef, {
+      ...listingFields(series, false),
+      englishTitle: series.english_title,
+      japaneseTitle: series.series_title,
+      titleKana: series.series_title_kana,
+      originalAuthor: series.original_author ?? '',
+      sourcePublisher: series.source_publisher ?? '',
+      updatedAt: serverTimestamp(),
+    });
   });
 }
 
-function mapUserSeriesDoc(d: QueryDocumentSnapshot<DocumentData>): SeriesEntry {
+/** Retag the private account copy without overwriting concurrent edits or publishing personal data. */
+export async function retagAccountComic(
+  uid: string,
+  slug: string,
+  titleAtStart: string,
+  inferred: Parameters<typeof mergeInferredTagFields>[1],
+) {
+  assertFirebaseAccount(uid);
+  const ref = doc(db, 'users', uid, 'series', slug);
+  return runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    assertFirebaseAccount(uid);
+    if (!snapshot.exists()) return undefined;
+    const previous = snapshot.data();
+    if (previous.englishTitle !== titleAtStart) return undefined;
+    const saved = { ...restoreUserTagFields(previous), tag_suggestions: cleanTags(previous.tagSuggestions) };
+    const tags = mergeInferredTagFields(saved, inferred);
+    if (JSON.stringify(tags.tags) !== JSON.stringify(saved.tags) ||
+        JSON.stringify(tags.tag_suggestions) !== JSON.stringify(saved.tag_suggestions)) {
+      transaction.update(ref, {
+        ...serializeUserTagFields(tags.tags, tags.removed_tags),
+        tagSuggestions: publicTagCodes(tags.tag_suggestions),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return tags;
+  });
+}
+
+function mapUserSeriesDoc(d: { id: string; data: () => DocumentData }): SeriesEntry {
   const data = d.data();
   return {
     ...comicDetails(data),
+    identification: decodeIdentification(data.identification, data.identificationCover),
     tag_suggestions: cleanTags(data.tagSuggestions),
     series_slug: String(data.seriesSlug ?? d.id),
     english_title: String(data.englishTitle ?? data.japaneseTitle ?? d.id),
@@ -223,7 +329,7 @@ function mapUserSeriesDoc(d: QueryDocumentSnapshot<DocumentData>): SeriesEntry {
 function mapCommunitySeriesDoc(d: QueryDocumentSnapshot<DocumentData>): SeriesEntry {
   const data = d.data();
   return {
-    ...comicDetails(data),
+    ...comicDetails(data, false),
     account_slug: data.seriesSlug,
     series_slug: String(data.seriesId ?? d.id),
     english_title: String(data.englishTitle ?? data.japaneseTitle ?? d.id),
@@ -356,9 +462,19 @@ export async function ensureUserProfile(
       const data = snap.data();
       // Accounts saved by an older version miss newer settings, so this device's choice stays.
       return sanitizeSettings({
+        fontWeight: localSettings.fontWeight,
+        wordTypeColours: localSettings.wordTypeColours,
+        selectableText: localSettings.selectableText,
+        pronunciationStroke: localSettings.pronunciationStroke,
+        showPronunciationGuide: localSettings.showPronunciationGuide,
+        showIpa: localSettings.showIpa,
         wordRomaji: localSettings.wordRomaji,
+        wordPronunciationGuide: localSettings.wordPronunciationGuide,
+        wordIpa: localSettings.wordIpa,
         wordEnglish: localSettings.wordEnglish,
         sentenceRomaji: localSettings.sentenceRomaji,
+        sentencePronunciationGuide: localSettings.sentencePronunciationGuide,
+        sentenceIpa: localSettings.sentenceIpa,
         sentenceEnglish: localSettings.sentenceEnglish,
         panelSwipeNext: localSettings.panelSwipeNext,
         panelZoomToBubble: localSettings.panelZoomToBubble,
@@ -367,6 +483,8 @@ export async function ensureUserProfile(
         menusInEnglish: localSettings.menusInEnglish,
         letters: localSettings.letters,
         panelOrder: localSettings.panelOrder,
+        pageLayout: localSettings.pageLayout,
+        pageFit: localSettings.pageFit,
         ...data.settings,
       });
     }
@@ -522,6 +640,8 @@ export async function upsertCloudIslandItem(
   const path = `users/${uid}/island/${id}`;
   const ref = doc(db, 'users', uid, 'island', id);
   const savedAt = item.savedAt ?? Date.now();
+  const source = islandSourceFields(item);
+  const dictionary = item.kind === 'word' && cleanDictionaryAttribution(item.dictionary);
   const normalized: LanguageIslandItem = {
     id,
     kind: item.kind,
@@ -530,8 +650,10 @@ export async function upsertCloudIslandItem(
     romaji: item.romaji.slice(0, 800),
     translation: item.translation.slice(0, 800),
     ...islandLanguages(item.lang, item.translationLang),
+    ...(dictionary && { dictionary }),
     seriesTitle: item.seriesTitle.slice(0, 200),
     chapterTitle: item.chapterTitle.slice(0, 200),
+    ...source,
     savedAt,
   };
 
@@ -546,9 +668,11 @@ export async function upsertCloudIslandItem(
       originalJp: normalized.originalJp,
       romaji: normalized.romaji,
       translation: normalized.translation,
+      dictionary: normalized.dictionary ?? deleteField(),
       ...languages,
       seriesTitle: normalized.seriesTitle,
       chapterTitle: normalized.chapterTitle,
+      ...source,
       savedAt: normalized.savedAt,
       updatedAt: serverTimestamp(),
     },
@@ -560,9 +684,11 @@ export async function upsertCloudIslandItem(
       originalJp: normalized.originalJp,
       romaji: normalized.romaji,
       translation: normalized.translation,
+      ...(normalized.dictionary && { dictionary: normalized.dictionary }),
       ...languages,
       seriesTitle: normalized.seriesTitle,
       chapterTitle: normalized.chapterTitle,
+      ...source,
       savedAt: normalized.savedAt,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -658,39 +784,44 @@ export async function loadUserProgressPage(
 
 export async function saveSeriesProgressCloud(
   uid: string,
-  record: SeriesProgressRecord
-): Promise<void> {
-  if (!/^[a-z0-9-]{2,80}$/.test(record.seriesSlug)) return;
-  const path = `users/${uid}/progress/${record.seriesSlug}`;
+  record: SeriesProgressRecord,
+  expectedRevision: string | null
+): Promise<{ applied: boolean; record: SeriesProgressRecord | null; conflict?: boolean }> {
+  if (!/^[a-z0-9-]{2,80}$/.test(record.seriesSlug)) return { applied: false, record: null };
   const ref = doc(db, 'users', uid, 'progress', record.seriesSlug);
   const cleanRead = sanitizeReadChapters(record.readChapters);
   const cleanScroll = Math.max(0, Math.min(1000000, Math.round(record.scrollY || 0)));
   const cleanChapterId = (record.lastChapterId || '').slice(0, 128);
   const place = { panelId: '', panelNumber: 1, ...sanitizePanelPlace({ ...record }) };
 
-  await smartUpsertDoc({
-    path,
-    ref,
-    // The rules refuse an update of a missing document, so a new comic must be created first.
-    preferCreate: true,
-    updatePayload: {
-      lastChapterId: cleanChapterId,
-      scrollY: cleanScroll,
-      readChapters: cleanRead,
-      ...place,
-      updatedAt: serverTimestamp(),
-    },
-    createPayload: {
-      seriesSlug: record.seriesSlug,
-      ownerId: uid,
-      lastChapterId: cleanChapterId,
-      scrollY: cleanScroll,
-      readChapters: cleanRead,
-      ...place,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    },
-  });
+  const revision = crypto.randomUUID();
+  try {
+    const result = await runTransaction(db, async (transaction) => {
+      const snap = await transaction.get(ref);
+      const current = snap.exists() ? mapProgressDoc(snap) : null;
+      if (!canApplyProgressWrite(expectedRevision, current)) return { applied: false, record: current, conflict: true };
+      const common = {
+        lastChapterId: cleanChapterId,
+        scrollY: cleanScroll,
+        readChapters: cleanRead,
+        ...place,
+        revision,
+        updatedAt: serverTimestamp(),
+      };
+      if (snap.exists()) transaction.update(ref, common);
+      else transaction.set(ref, {
+        seriesSlug: record.seriesSlug,
+        ownerId: uid,
+        ...common,
+        createdAt: serverTimestamp(),
+      });
+      return { applied: true, record: { ...record, ...place, revision, updatedAt: Date.now() } };
+    });
+    return result;
+  } catch {
+    // Offline transactions fail without queuing a stale position for a later overwrite.
+    return { applied: false, record: null };
+  }
 }
 
 // --- 4. Per-Manga Bookmarks (Scoped by Active Series + Paginated Gallery View) ---
@@ -878,6 +1009,22 @@ export async function deleteCloudBookmark(uid: string, id: string): Promise<void
 
 // --- 5. Private User Series, Lightweight Paginated Chapters & On-Demand Chapter Panels ---
 
+/** Load the owner's private fields even if this comic is past the first page of their library. */
+export async function loadOwnComicDetails(uid: string, slug: string): Promise<SeriesEntry | undefined> {
+  const record = await getDoc(doc(db, 'users', uid, 'series', slug));
+  return record.exists() ? mapUserSeriesDoc(record) : undefined;
+}
+
+/** Find an exact match anywhere in the reader's account without scanning the library. */
+export async function findOwnedComicFingerprints(uid: string, fingerprint: string): Promise<SeriesEntry[]> {
+  if (!/^sha256-v1:[a-f0-9]{64}$/.test(fingerprint)) return [];
+  assertFirebaseAccount(uid);
+  const matches = await getDocs(query(collection(db, 'users', uid, 'series'),
+    where('ownerId', '==', uid), where('comicFingerprints', 'array-contains', fingerprint), limit(20)));
+  assertFirebaseAccount(uid);
+  return matches.docs.map(mapUserSeriesDoc).filter((entry) => indexedComicFingerprints(entry.identification).includes(fingerprint));
+}
+
 export async function loadUserSeriesPage(
   uid: string,
   options: { pageSize?: number; cursor?: PageCursor } = {}
@@ -999,8 +1146,13 @@ export async function publishUserSeriesAndChaptersAtomic(
   uid: string,
   series: SeriesEntry,
   chapters: PublishChapterInput[] = [],
-  existingChapterIds: ReadonlySet<string> = new Set()
-): Promise<void> {
+  existingChapterIds: ReadonlySet<string> = new Set(),
+  requireNewUpload = false,
+  signal?: AbortSignal,
+  inferred?: Parameters<typeof mergeInferredTagFields>[1],
+  appendToExisting = false,
+): Promise<SeriesEntry> {
+  assertFirebaseAccount(uid, signal);
   const slug = series.series_slug;
   if (!/^[a-z0-9-]{2,80}$/.test(slug)) {
     throw new Error('Invalid series slug format.');
@@ -1012,20 +1164,26 @@ export async function publishUserSeriesAndChaptersAtomic(
   // Check series doc once if we don't yet know whether it exists (preserves createdAt & chapterCount max)
   let seriesExists = knownExistingPaths.has(seriesPath);
   let prevChapterCount = 0;
-  if (!seriesExists) {
+  const verifyUpload = requireNewUpload || appendToExisting;
+  if (verifyUpload || !seriesExists || series.identification) {
     try {
-      const snap = await getDoc(seriesRef);
+      const snap = await (verifyUpload ? getDocFromServer(seriesRef) : getDoc(seriesRef));
+      if (appendToExisting && !snap.exists()) throw new Error('Missing submission');
+      if (verifyUpload && !snap.exists()) {
+        seriesExists = false;
+        knownExistingPaths.delete(seriesPath);
+      }
       if (snap.exists()) {
         seriesExists = true;
         knownExistingPaths.add(seriesPath);
         const prev = snap.data();
+        if (verifyUpload && prev.manifestUrl !== series.manifest_url) throw new Error('Upload identifier already in use.');
         prevChapterCount = typeof prev.chapterCount === 'number' ? prev.chapterCount : 0;
       }
     } catch (err) {
       handleFirestoreError(err, OperationType.GET, seriesPath);
     }
   }
-
   const startUrl = series.start_url.startsWith('https://')
     ? series.start_url.slice(0, 500)
     : NO_SOURCE_URL;
@@ -1039,7 +1197,7 @@ export async function publishUserSeriesAndChaptersAtomic(
   // and existing series use batched `in` queries (30 IDs/query) instead of N+1 getDoc calls.
   const confirmedExistingChapters = new Set<string>(existingChapterIds);
   const confirmedExistingPanels = new Set<string>();
-  if (seriesExists && chapters.length > 0) {
+  if (!appendToExisting && seriesExists && chapters.length > 0) {
     const idsToCheck: string[] = [];
     for (const ch of chapters) {
       const chId = sanitizeDocId(ch.chapter_id, `chapter_${ch.chapter_number}`);
@@ -1068,132 +1226,248 @@ export async function publishUserSeriesAndChaptersAtomic(
 
   const batches = planSeriesPublishBatches({ seriesSlug: slug, chapters });
 
+  let published = series;
   for (const plannedOps of batches) {
-    const batch = writeBatch(db);
-    const createdPathsInBatch: string[] = [];
-
-    for (const op of plannedOps) {
-      if (op.kind === 'series') {
-        const cleanAuthor = (series.original_author ?? '').trim().slice(0, 160);
-        const cleanPublisher = (series.source_publisher ?? '').trim().slice(0, 160);
-        const cleanAttribution = (series.source_attribution ?? '').trim().slice(0, 500);
-        if (seriesExists) {
-          batch.update(seriesRef, {
-            englishTitle: (series.english_title || series.series_title).slice(0, 160),
-            japaneseTitle: (series.series_title || series.english_title).slice(0, 160),
-            titleKana: (series.series_title_kana || series.series_title || series.english_title).slice(0, 200),
-            coverImageUrl: safeUrl(series.cover_image_url, 1000),
-            lastEpisodeUrl: safeUrl(series.last_episode_url, 500),
-            manifestUrl: safeUrl(series.manifest_url, 500),
-            chapterCount: nextCount,
-            sourceType: series.source_type ?? 'scraped',
-            originalAuthor: cleanAuthor,
-            sourcePublisher: cleanPublisher,
-            sourceAttribution: cleanAttribution,
-            ...(series.tag_suggestions?.length && { tagSuggestions: cleanTags(series.tag_suggestions) }),
-            // Pages that were not read say nothing about the comic's language
-            ...(series.language && series.language !== UNKNOWN_LANGUAGE && { language: series.language }),
-            updatedAt: serverTimestamp(),
-          });
-        } else {
-          batch.set(seriesRef, {
-            seriesSlug: slug,
-            ownerId: uid,
-            ...(series.tags && listingFields(series)),
-            englishTitle: (series.english_title || series.series_title).slice(0, 160),
-            japaneseTitle: (series.series_title || series.english_title).slice(0, 160),
-            titleKana: (series.series_title_kana || series.series_title || series.english_title).slice(0, 200),
-            coverImageUrl: safeUrl(series.cover_image_url, 1000),
-            sourceSite: (series.source_site || 'Personal upload').slice(0, 120),
-            startUrl,
-            lastEpisodeUrl: safeUrl(series.last_episode_url, 500),
-            manifestUrl: safeUrl(series.manifest_url, 500),
-            chapterCount: nextCount,
-            sourceType: series.source_type ?? 'scraped',
-            originalAuthor: cleanAuthor,
-            sourcePublisher: cleanPublisher,
-            sourceAttribution: cleanAttribution,
-            ...(series.tag_suggestions?.length && { tagSuggestions: cleanTags(series.tag_suggestions) }),
-            ...(series.language && { language: series.language }),
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-          createdPathsInBatch.push(seriesPath);
-        }
-      } else if (op.kind === 'chapterSummary') {
-        const ch = op.chapter;
-        const chPath = `users/${uid}/series/${slug}/chapters/${op.chapterId}`;
-        const chRef = doc(db, 'users', uid, 'series', slug, 'chapters', op.chapterId);
-        const isExisting =
-          confirmedExistingChapters.has(op.chapterId) || knownExistingPaths.has(chPath);
-
-        if (isExisting) {
-          batch.update(chRef, {
-            chapterNumber: Math.max(0, Math.min(10000, Number(ch.chapter_number) || 0)),
-            title: (ch.title || `Chapter ${ch.chapter_number}`).slice(0, 200),
-            titleKana: (ch.title_kana || ch.title || '').slice(0, 250),
-            sourceUri: safeUrl(ch.source_uri, 500),
-            dataUrl: safeUrl(ch.data_url, 500),
-            panelCount: Math.max(0, Math.min(500, Number(ch.panel_count) || 0)),
-            hasSpacedKana: Boolean(ch.has_spaced_kana),
-            hasPanelsDoc: op.hasPanelsDoc,
-            updatedAt: serverTimestamp(),
-          });
-        } else {
-          batch.set(chRef, {
-            chapterId: op.chapterId,
-            ownerId: uid,
-            seriesSlug: slug,
-            chapterNumber: Math.max(0, Math.min(10000, Number(ch.chapter_number) || 0)),
-            title: (ch.title || `Chapter ${ch.chapter_number}`).slice(0, 200),
-            titleKana: (ch.title_kana || ch.title || '').slice(0, 250),
-            sourceUri: safeUrl(ch.source_uri, 500),
-            dataUrl: safeUrl(ch.data_url, 500),
-            panelCount: Math.max(0, Math.min(500, Number(ch.panel_count) || 0)),
-            hasSpacedKana: Boolean(ch.has_spaced_kana),
-            hasPanelsDoc: op.hasPanelsDoc,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-          createdPathsInBatch.push(chPath);
-        }
-      } else if (op.kind === 'chapterPanels') {
-        const panelsPath = `users/${uid}/series/${slug}/chapterPanels/${op.chapterId}`;
-        const panelsRef = doc(db, 'users', uid, 'series', slug, 'chapterPanels', op.chapterId);
-        const isExisting =
-          confirmedExistingPanels.has(op.chapterId) || knownExistingPaths.has(panelsPath);
-
-        if (isExisting) {
-          batch.update(panelsRef, {
-            panelCount: op.panels.length,
-            panels: op.panels,
-            updatedAt: serverTimestamp(),
-          });
-        } else {
-          batch.set(panelsRef, {
-            chapterId: op.chapterId,
-            ownerId: uid,
-            seriesSlug: slug,
-            panelCount: op.panels.length,
-            panels: op.panels,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-          createdPathsInBatch.push(panelsPath);
-        }
-      }
-    }
-
+    let committed: { paths: string[]; series: SeriesEntry };
     try {
-      await batch.commit();
-      for (const p of createdPathsInBatch) {
-        knownExistingPaths.add(p);
-      }
-      seriesExists = true;
+      committed = await retryTransientFirestoreWrite(async (attempt) => {
+        assertFirebaseAccount(uid, signal);
+        if (attempt > 1 && !appendToExisting) {
+          const parent = await (verifyUpload ? getDocFromServer(seriesRef) : getDoc(seriesRef));
+          if (verifyUpload && parent.exists() && parent.data().manifestUrl !== series.manifest_url) {
+            throw new Error('Upload identifier already in use.');
+          }
+          seriesExists = parent.exists();
+          if (seriesExists) knownExistingPaths.add(seriesPath);
+          else knownExistingPaths.delete(seriesPath);
+          const chapterIds = plannedOps.filter((op) => op.kind === 'chapterSummary').map((op) => op.chapterId);
+          const state = await fetchExistingChapterStates({
+            chaptersCol: collection(db, 'users', uid, 'series', slug, 'chapters'),
+            scopeConstraint: where('ownerId', '==', uid),
+            basePath: `users/${uid}/series/${slug}`,
+            chapterIds,
+          });
+          for (const id of chapterIds) {
+            const chapterPath = `users/${uid}/series/${slug}/chapters/${id}`;
+            const panelsPath = `users/${uid}/series/${slug}/chapterPanels/${id}`;
+            if (state.existingChapters.has(id)) confirmedExistingChapters.add(id);
+            else { confirmedExistingChapters.delete(id); knownExistingPaths.delete(chapterPath); }
+            if (state.existingPanels.has(id)) confirmedExistingPanels.add(id);
+            else { confirmedExistingPanels.delete(id); knownExistingPaths.delete(panelsPath); }
+          }
+        }
+        const write = (batch: {
+          set(ref: DocumentReference, data: DocumentData): void;
+          update(ref: DocumentReference, data: DocumentData): void;
+        }, current?: SeriesEntry, existingAppendChapters?: ReadonlySet<string>) => {
+          const createdPathsInBatch: string[] = [];
+          let stored = published;
+
+          for (const op of plannedOps) {
+            if (op.kind === 'series') {
+              if (current && existingAppendChapters && !plannedOps.some(
+                (candidate) => candidate.kind === 'chapterSummary' && !existingAppendChapters.has(candidate.chapterId)
+              )) {
+                stored = current;
+                continue;
+              }
+              const cleanAuthor = (series.original_author ?? '').trim().slice(0, 160);
+              const cleanPublisher = (series.source_publisher ?? '').trim().slice(0, 160);
+              const cleanAttribution = (series.source_attribution ?? '').trim().slice(0, 500);
+              const incomingDetails = appendToExisting && series.identification ? {
+                metadata: {},
+                fingerprint: series.identification.fingerprint,
+                fingerprints: series.identification.fingerprints,
+              } : series.identification;
+              const identification = mergeImportedIdentification(current?.identification, incomingDetails);
+              const incoming = withIdentification(series, identification);
+              const privateIdentification = identificationFields(incoming);
+              if (current) {
+                const editorial = inferred || appendToExisting ? current : incoming;
+                const merged = inferred ? mergeInferredTagFields(current, inferred) : current;
+                stored = {
+                  ...incoming,
+                  ...(appendToExisting && {
+                    cover_image_url: current.cover_image_url,
+                    start_url: current.start_url,
+                    last_episode_url: current.last_episode_url,
+                    source_attribution: current.source_attribution,
+                  }),
+                  english_title: editorial.english_title,
+                  series_title: editorial.series_title,
+                  series_title_kana: editorial.series_title_kana,
+                  original_author: editorial.original_author,
+                  source_publisher: editorial.source_publisher,
+                  description: current.description,
+                  collection: current.collection,
+                  collection_order: current.collection_order,
+                  tags: merged.tags,
+                  tag_suggestions: merged.tag_suggestions,
+                  removed_tags: merged.removed_tags,
+                  chapter_count: Math.max(nextCount, current.chapter_count),
+                  language: appendToExisting ? current.language :
+                    incoming.language && incoming.language !== UNKNOWN_LANGUAGE ? incoming.language : current.language,
+                };
+                batch.update(seriesRef, {
+                  ...privateIdentification,
+                  englishTitle: (stored.english_title || stored.series_title).slice(0, 160),
+                  japaneseTitle: (stored.series_title || stored.english_title).slice(0, 160),
+                  titleKana: (stored.series_title_kana || stored.series_title || stored.english_title).slice(0, 200),
+                  coverImageUrl: safeUrl(stored.cover_image_url, 1000),
+                  lastEpisodeUrl: safeUrl(stored.last_episode_url, 500),
+                  manifestUrl: safeUrl(series.manifest_url, 500),
+                  chapterCount: stored.chapter_count,
+                  sourceType: series.source_type ?? 'scraped',
+                  originalAuthor: (stored.original_author ?? '').trim().slice(0, 160),
+                  sourcePublisher: (stored.source_publisher ?? '').trim().slice(0, 160),
+                  sourceAttribution: (stored.source_attribution ?? '').trim().slice(0, 500),
+                  ...(inferred && {
+                    ...serializeUserTagFields(stored.tags, stored.removed_tags),
+                    tagSuggestions: publicTagCodes(stored.tag_suggestions),
+                  }),
+                  // Pages that were not read say nothing about the comic's language
+                  ...(stored.language && stored.language !== UNKNOWN_LANGUAGE && { language: stored.language }),
+                  updatedAt: serverTimestamp(),
+                });
+              } else {
+                stored = incoming;
+                batch.set(seriesRef, {
+                  ...privateIdentification,
+                  seriesSlug: slug,
+                  ownerId: uid,
+                  ...(incoming.tags && listingFields(incoming)),
+                  englishTitle: (incoming.english_title || incoming.series_title).slice(0, 160),
+                  japaneseTitle: (incoming.series_title || incoming.english_title).slice(0, 160),
+                  titleKana: (incoming.series_title_kana || incoming.series_title || incoming.english_title).slice(0, 200),
+                  coverImageUrl: safeUrl(incoming.cover_image_url, 1000),
+                  sourceSite: (incoming.source_site || 'Personal upload').slice(0, 120),
+                  startUrl,
+                  lastEpisodeUrl: safeUrl(incoming.last_episode_url, 500),
+                  manifestUrl: safeUrl(incoming.manifest_url, 500),
+                  chapterCount: nextCount,
+                  sourceType: incoming.source_type ?? 'scraped',
+                  originalAuthor: cleanAuthor,
+                  sourcePublisher: cleanPublisher,
+                  sourceAttribution: cleanAttribution,
+                  tagSuggestions: publicTagCodes(incoming.tag_suggestions),
+                  ...(incoming.language && { language: incoming.language }),
+                  createdAt: serverTimestamp(),
+                  updatedAt: serverTimestamp(),
+                });
+                createdPathsInBatch.push(seriesPath);
+              }
+            } else if (op.kind === 'chapterSummary') {
+              if (existingAppendChapters?.has(op.chapterId)) continue;
+              const ch = op.chapter;
+              const chPath = `users/${uid}/series/${slug}/chapters/${op.chapterId}`;
+              const chRef = doc(db, 'users', uid, 'series', slug, 'chapters', op.chapterId);
+              const isExisting =
+                confirmedExistingChapters.has(op.chapterId) || knownExistingPaths.has(chPath);
+
+              if (isExisting) {
+                batch.update(chRef, {
+                  chapterNumber: Math.max(0, Math.min(10000, Number(ch.chapter_number) || 0)),
+                  title: (ch.title || `Chapter ${ch.chapter_number}`).slice(0, 200),
+                  titleKana: (ch.title_kana || ch.title || '').slice(0, 250),
+                  sourceUri: safeUrl(ch.source_uri, 500),
+                  dataUrl: safeUrl(ch.data_url, 500),
+                  panelCount: Math.max(0, Math.min(500, Number(ch.panel_count) || 0)),
+                  hasSpacedKana: Boolean(ch.has_spaced_kana),
+                  hasPanelsDoc: op.hasPanelsDoc,
+                  updatedAt: serverTimestamp(),
+                });
+              } else {
+                batch.set(chRef, {
+                  chapterId: op.chapterId,
+                  ownerId: uid,
+                  seriesSlug: slug,
+                  chapterNumber: Math.max(0, Math.min(10000, Number(ch.chapter_number) || 0)),
+                  title: (ch.title || `Chapter ${ch.chapter_number}`).slice(0, 200),
+                  titleKana: (ch.title_kana || ch.title || '').slice(0, 250),
+                  sourceUri: safeUrl(ch.source_uri, 500),
+                  dataUrl: safeUrl(ch.data_url, 500),
+                  panelCount: Math.max(0, Math.min(500, Number(ch.panel_count) || 0)),
+                  hasSpacedKana: Boolean(ch.has_spaced_kana),
+                  hasPanelsDoc: op.hasPanelsDoc,
+                  createdAt: serverTimestamp(),
+                  updatedAt: serverTimestamp(),
+                });
+                createdPathsInBatch.push(chPath);
+              }
+            } else if (op.kind === 'chapterPanels') {
+              if (existingAppendChapters?.has(op.chapterId)) continue;
+              const panelsPath = `users/${uid}/series/${slug}/chapterPanels/${op.chapterId}`;
+              const panelsRef = doc(db, 'users', uid, 'series', slug, 'chapterPanels', op.chapterId);
+              const isExisting =
+                confirmedExistingPanels.has(op.chapterId) || knownExistingPaths.has(panelsPath);
+
+              if (isExisting) {
+                batch.update(panelsRef, {
+                  panelCount: op.panels.length,
+                  panels: op.panels,
+                  updatedAt: serverTimestamp(),
+                });
+              } else {
+                batch.set(panelsRef, {
+                  chapterId: op.chapterId,
+                  ownerId: uid,
+                  seriesSlug: slug,
+                  panelCount: op.panels.length,
+                  panels: op.panels,
+                  createdAt: serverTimestamp(),
+                  updatedAt: serverTimestamp(),
+                });
+                createdPathsInBatch.push(panelsPath);
+              }
+            }
+          }
+
+          return { paths: createdPathsInBatch, series: stored };
+        };
+        assertFirebaseAccount(uid, signal);
+        if (appendToExisting || plannedOps.some((op) => op.kind === 'series')) {
+          // Firestore retries when another device edits the parent while this chapter is being saved.
+          const written = await runTransaction(db, async (transaction) => {
+            const current = await transaction.get(seriesRef);
+            assertFirebaseAccount(uid, signal);
+            if (appendToExisting && (!current.exists() || current.data().sourceType !== 'uploaded')) throw new Error('Missing submission');
+            if (verifyUpload && current.exists() && current.data().manifestUrl !== series.manifest_url) {
+              throw new Error('Upload identifier already in use.');
+            }
+            const currentSeries = current.exists() ? mapUserSeriesDoc(current) : undefined;
+            if (!appendToExisting) return write(transaction, currentSeries);
+            // Replaying an append must retain changes made since its first publication.
+            const existing = new Set<string>();
+            await Promise.all(plannedOps.flatMap((op) => {
+              if (op.kind !== 'chapterSummary') return [];
+              const chapter = doc(db, 'users', uid, 'series', slug, 'chapters', op.chapterId);
+              const panels = doc(db, 'users', uid, 'series', slug, 'chapterPanels', op.chapterId);
+              return [Promise.all([transaction.get(chapter), transaction.get(panels)]).then((snapshots) => {
+                if (snapshots.some((snapshot) => snapshot.exists())) existing.add(op.chapterId);
+              })];
+            }));
+            assertFirebaseAccount(uid, signal);
+            return write(transaction, currentSeries, existing);
+          });
+          assertFirebaseAccount(uid, signal);
+          return written;
+        }
+        const batch = writeBatch(db);
+        const written = write(batch);
+        await batch.commit();
+        assertFirebaseAccount(uid, signal);
+        return written;
+      });
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, `users/${uid}/series/${slug}`);
     }
+    for (const p of committed.paths) {
+      knownExistingPaths.add(p);
+    }
+    published = committed.series;
+    seriesExists = true;
   }
+  return published;
 }
 
 // --- 5b. Public Community Gallery (Everyone's Shared Uploads) ---
@@ -1329,9 +1603,11 @@ export async function loadCommunityChapterPanels(
 export async function publishCommunitySeriesAndChaptersAtomic(
   user: User,
   series: SeriesEntry,
-  chapters: PublishChapterInput[] = []
+  chapters: PublishChapterInput[] = [],
+  signal?: AbortSignal,
 ): Promise<SeriesEntry> {
   const uid = user.uid;
+  assertFirebaseAccount(uid, signal);
   const uploaderName = (user.displayName || 'Community Member').trim().slice(0, 80) || 'Community Member';
   const communityId = buildCommunitySeriesId(uid, series.series_slug);
   const seriesPath = `communitySeries/${communityId}`;
@@ -1395,10 +1671,34 @@ export async function publishCommunitySeriesAndChaptersAtomic(
 
   const batches = planSeriesPublishBatches({ seriesSlug: communityId, chapters });
   for (const plannedOps of batches) {
-    const batch = writeBatch(db);
-    const createdPathsInBatch: string[] = [];
+    let createdPathsInBatch: string[];
+    try {
+      createdPathsInBatch = await retryTransientFirestoreWrite(async (attempt) => {
+        if (attempt > 1) {
+          const parent = await getDoc(seriesRef);
+          seriesExists = parent.exists();
+          if (seriesExists) knownExistingPaths.add(seriesPath);
+          else knownExistingPaths.delete(seriesPath);
+          const chapterIds = plannedOps.filter((op) => op.kind === 'chapterSummary').map((op) => op.chapterId);
+          const state = await fetchExistingChapterStates({
+            chaptersCol: collection(db, 'communitySeries', communityId, 'chapters'),
+            scopeConstraint: where('visibility', '==', 'public'),
+            basePath: `communitySeries/${communityId}`,
+            chapterIds,
+          });
+          for (const id of chapterIds) {
+            const chapterPath = `communitySeries/${communityId}/chapters/${id}`;
+            const panelsPath = `communitySeries/${communityId}/chapterPanels/${id}`;
+            if (state.existingChapters.has(id)) confirmedExistingChapters.add(id);
+            else { confirmedExistingChapters.delete(id); knownExistingPaths.delete(chapterPath); }
+            if (state.existingPanels.has(id)) confirmedExistingPanels.add(id);
+            else { confirmedExistingPanels.delete(id); knownExistingPaths.delete(panelsPath); }
+          }
+        }
+        const batch = writeBatch(db);
+        const createdPathsInBatch: string[] = [];
 
-    for (const op of plannedOps) {
+        for (const op of plannedOps) {
       if (op.kind === 'series') {
         if (seriesExists) {
           batch.update(seriesRef, {
@@ -1412,6 +1712,7 @@ export async function publishCommunitySeriesAndChaptersAtomic(
             originalAuthor: cleanAuthor,
             sourcePublisher: cleanPublisher,
             sourceAttribution: cleanAttribution,
+            ...(series.tags && listingFields(series, false)),
             // Pages that were not read say nothing about the comic's language
             ...(series.language && series.language !== UNKNOWN_LANGUAGE && { language: series.language }),
             manifestUrl: safeUrl(series.manifest_url, 500),
@@ -1422,7 +1723,7 @@ export async function publishCommunitySeriesAndChaptersAtomic(
         } else {
           batch.set(seriesRef, {
             seriesId: communityId,
-            ...(series.tags && listingFields(series)),
+            ...(series.tags && listingFields(series, false)),
             seriesSlug: series.series_slug,
             ownerId: uid,
             uploaderName,
@@ -1511,19 +1812,26 @@ export async function publishCommunitySeriesAndChaptersAtomic(
       }
     }
 
-    try {
-      await batch.commit();
-      for (const p of createdPathsInBatch) {
-        knownExistingPaths.add(p);
-      }
-      seriesExists = true;
+        assertFirebaseAccount(uid, signal);
+        await batch.commit();
+        assertFirebaseAccount(uid, signal);
+        return createdPathsInBatch;
+      });
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, seriesPath);
     }
+    for (const p of createdPathsInBatch) {
+      knownExistingPaths.add(p);
+    }
+    seriesExists = true;
   }
 
   return {
     ...series,
+    identification: undefined,
+    tags: publicTagCodes(series.tags),
+    removed_tags: undefined,
+    tag_suggestions: undefined,
     series_slug: communityId,
     account_slug: series.series_slug,
     chapter_count: nextCount,

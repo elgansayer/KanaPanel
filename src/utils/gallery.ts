@@ -1,4 +1,4 @@
-import { galleryTopics } from './comicTags';
+import { cleanTags, galleryTopics } from './comicTags';
 /**
  * KanaPanel's own free comics, which come with the website and with the phone app. `npm run gallery` draws
  * them, and writes `public/gallery/` and the list in `src/gallery.json`.
@@ -56,23 +56,47 @@ export function comicName(title: string): string {
 export const seriesLanguage = (series: Pick<SeriesEntry, 'language'>): string | null =>
   series.language === UNKNOWN_LANGUAGE ? null : series.language || JAPANESE;
 
+export function comicLanguageCodes(series: Pick<SeriesEntry, 'language' | 'tags'>): string[] {
+  const primary = seriesLanguage(series);
+  const additional = cleanTags(series.tags).flatMap((tag) => tag.startsWith('language:') ? [tag.slice(9)] : []);
+  return [...new Set(primary ? [primary, ...additional] : additional)];
+}
+
 /** The languages of these comics, by name, with the reader's own one first. */
-export function comicLanguages(series: ReadonlyArray<Pick<SeriesEntry, 'language'>>, reader: string): string[] {
-  const languages = new Set(series.map(seriesLanguage).filter((code) => code !== null));
+export function comicLanguages(series: ReadonlyArray<Pick<SeriesEntry, 'language' | 'tags'>>, reader: string): string[] {
+  const languages = new Set(series.flatMap(comicLanguageCodes));
   const first = (code: string) => (isReadersLanguage(code, reader) ? 0 : 1);
   return [...languages].sort((a, b) => first(a) - first(b) || languageName(a).localeCompare(languageName(b), 'en'));
 }
 
 /** The comics in any selected language (empty for all) that have the words in their title, author or publisher. */
 export function findComics(series: readonly SeriesEntry[], languages: readonly string[], words: string): SeriesEntry[] {
-  const query = words.trim().toLowerCase();
+  const query = words.trim().normalize('NFKC').toLowerCase();
   return series.filter(
     (s) =>
-      (!languages.length || languages.includes(seriesLanguage(s) ?? '')) &&
-      [s.english_title, comicName(s.english_title), s.series_title, s.series_title_kana, s.source_site, s.original_author, s.source_publisher, s.created_by_name].some(
-        (text) => (text ?? '').toLowerCase().includes(query)
+      (!languages.length || comicLanguageCodes(s).some((language) => languages.includes(language))) &&
+      [s.english_title, comicName(s.english_title), s.series_title, s.series_title_kana, s.source_site, s.original_author,
+        s.source_publisher, s.created_by_name, s.identification?.metadata.series, s.identification?.metadata.isbn,
+        ...(s.identification?.metadata.alternativeTitles ?? []), ...(s.identification?.metadata.artists ?? [])].some(
+        (text) => (text ?? '').normalize('NFKC').toLowerCase().includes(query)
       )
   );
+}
+
+/** Put a reader's own shared uploads with their profile comics, showing only one copy when synced. */
+export function partitionProfileComics(series: readonly SeriesEntry[], profileId: string): {
+  mine: SeriesEntry[];
+  shared: SeriesEntry[];
+} {
+  const privateSlugs = new Set(series.filter((item) => !item.is_gallery && !item.is_community).map((item) => item.series_slug));
+  return {
+    mine: series.filter((item) =>
+      !item.is_gallery && (!item.is_community || (
+        item.created_by_uid === profileId && !privateSlugs.has(item.account_slug ?? '')
+      ))
+    ),
+    shared: series.filter((item) => item.is_community && item.created_by_uid !== profileId),
+  };
 }
 
 /** Comics that the reader can read without a translation come first. */

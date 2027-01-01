@@ -7,6 +7,7 @@ import { getLastActiveProfileId } from '../utils/profileStorage';
 import { loadInitialSettings } from '../utils/startSettings';
 import { takeFocus } from './ImproveKanaPanel';
 import { Sheet } from './Sheet';
+import { Button } from '../ui/components';
 
 /** What we would ask anyway. Each line is shown to the reader and sent exactly as it is shown. */
 function collectDetails(): string[] {
@@ -99,12 +100,12 @@ export const ReportProblemForm: React.FC<{ autoFocus?: boolean }> = ({ autoFocus
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" data-testid="problem-send" disabled={!canSend} className="button button-main">
+        <Button type="submit" data-testid="problem-send" disabled={!canSend} variant="primary">
           {state === 'sending' ? t('Sending...') : t('Send')}
-        </button>
-        <button type="button" data-testid="problem-send-plain" disabled={!canSend} onClick={() => void send(false)} className="button">
+        </Button>
+        <Button type="button" data-testid="problem-send-plain" disabled={!canSend} onPress={() => void send(false)}>
           {t('Send without the details')}
-        </button>
+        </Button>
       </div>
     </form>
   );

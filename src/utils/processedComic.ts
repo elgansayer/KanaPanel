@@ -4,6 +4,8 @@ import { hasSoundPanelFields, isSoundDialogue } from './chapterShape';
 import { sanitizeAttributionUrl } from './pdfUploadHelper';
 import { t } from '../i18n/messages';
 import { naturalCompareFilenames } from './pdfUploadHelper';
+import { mokuroToProcessedComic } from './mokuro';
+import { groupUploadPages, uploadChapterId } from './uploadSuggestions';
 
 /**
  * Version of the processed comic format written by `pipeline/process.py`, stored as `format_version`
@@ -16,78 +18,112 @@ const MAX_UNPACKED_BYTES = 300 * 1024 * 1024;
 const MAX_ENTRIES = 5000;
 const COMIC_FILE = /\.(json|webp|jpe?g|png|gif|avif|svg|xhtml?|opf|xml|mokuro)$/i;
 
-export interface ComicFileEntry {
+export type ComicImageSource = Uint8Array<ArrayBuffer> | ((signal?: AbortSignal) => Promise<Blob | undefined>);
+
+export interface ComicFileEntry<Image extends ComicImageSource = Uint8Array<ArrayBuffer>> {
   path: string;
-  bytes: Uint8Array<ArrayBuffer>;
+  bytes: Image;
 }
 
-export interface ProcessedComic {
+export interface ProcessedComic<Image extends ComicImageSource = Uint8Array<ArrayBuffer>> {
   slug: string;
   title: string;
   author: string;
   sourceUrl: string;
   /** Panels' `image_url` values are paths into `images`. */
   chapters: ChapterData[];
-  images: Map<string, Uint8Array<ArrayBuffer>>;
+  images: Map<string, Image>;
+}
+
+export type PreparedComic = ProcessedComic<ComicImageSource>;
+
+export function comicImageType(path: string): string {
+  return /\.png$/i.test(path) ? 'image/png' : /\.webp$/i.test(path) ? 'image/webp'
+    : /\.gif$/i.test(path) ? 'image/gif' : /\.avif$/i.test(path) ? 'image/avif' : 'image/jpeg';
+}
+
+export async function readProcessedComicImage(
+  comic: Pick<PreparedComic, 'images'>, path: string, signal?: AbortSignal,
+): Promise<Blob | undefined> {
+  signal?.throwIfAborted();
+  const source = comic.images.get(path);
+  const blob = typeof source === 'function' ? await source(signal)
+    : source ? new Blob([source], { type: comicImageType(path) }) : undefined;
+  signal?.throwIfAborted();
+  return blob;
+}
+
+function documentBytes(source: ComicImageSource): Uint8Array<ArrayBuffer> {
+  if (typeof source === 'function') throw new Error('Missing comic document');
+  return source;
 }
 
 /** Converts a Mokuro annotation file and the matching CBZ pages to the reader's local format. */
-export function readMokuroComic(mokuro: unknown, entries: ComicFileEntry[]): ProcessedComic {
-  const root = mokuro as { title?: unknown; pages?: unknown } | null;
-  if (!root || typeof root !== 'object' || !Array.isArray(root.pages) || !root.pages.length) {
-    throw new Error('This Mokuro file has no pages.');
-  }
-  const files = new Map(entries.map((entry) => [entry.path.replaceAll('\\', '/').toLowerCase(), entry]));
-  const images = new Map<string, Uint8Array<ArrayBuffer>>();
-  const panels = root.pages.map((raw: any, index: number) => {
-    const imgPath = typeof raw?.img_path === 'string' ? raw.img_path.replaceAll('\\', '/') : '';
-    const name = imgPath.split('/').pop() ?? '';
-    const exact = files.get(imgPath.toLowerCase());
-    const matches = exact ? [exact] : entries.filter((item) => item.path.replaceAll('\\', '/').toLowerCase().endsWith(`/${imgPath.toLowerCase()}`));
-    const entry = matches.length === 1 ? matches[0] : undefined;
-    if (!entry || !/\.(webp|jpe?g|png)$/i.test(name)) throw new Error(`A Mokuro page image is missing: ${name || index + 1}`);
+export function readMokuroComic<Image extends ComicImageSource>(mokuro: unknown, entries: ComicFileEntry<Image>[]): ProcessedComic<Image> {
+  const imageEntries = entries.filter((entry) => /\.(webp|jpe?g|png)$/i.test(entry.path));
+  const title = typeof (mokuro as { title?: unknown } | null)?.title === 'string'
+    ? ((mokuro as { title: string }).title)
+    : '';
+  // One parser and one set of dialogue fields for every Mokuro import path.
+  const built = mokuroToProcessedComic(mokuro, imageEntries, {
+    chapterNumber: 1,
+    chapterId: 'chapter_0001',
+    chapterTitle: 'Chapter 1',
+    title,
+  });
+  const byPath = new Map(imageEntries.map((entry) => [entry.path.replaceAll('\\', '/').toLowerCase(), entry]));
+  const images = new Map<string, Image>();
+  const panels = built.comic.chapters[0].panels.map((panel, index) => {
+    const matchedPath = panel.image_url;
+    const name = matchedPath.replaceAll('\\', '/').split('/').pop() || `page_${index + 1}`;
+    const entry = byPath.get(matchedPath.replaceAll('\\', '/').toLowerCase());
+    if (!entry) throw new Error('A page image is missing from this Mokuro file.');
     const imagePath = `chapter_0001/${name}`;
     images.set(imagePath, entry.bytes);
-    const width = Number(raw.img_width) || 1;
-    const height = Number(raw.img_height) || 1;
-    const dialogues = (Array.isArray(raw.blocks) ? raw.blocks : []).flatMap((block: any) => {
-      if (!Array.isArray(block?.lines)) return [];
-      const text = block.lines.filter((line: unknown) => typeof line === 'string').join('\n').trim();
-      if (!text) return [];
-      const box = Array.isArray(block.box) && block.box.length === 4 ? block.box : null;
-      const lang = typeof block.lang === 'string' ? block.lang : typeof raw.lang === 'string' ? raw.lang : undefined;
-      return [{ speaker_id: '', ...(lang ? { lang } : {}), spaced_kana: text, original_jp: text,
-        ...(box ? { bbox: [Math.round(box[1] / height * 1000), Math.round(box[0] / width * 1000), Math.round(box[3] / height * 1000), Math.round(box[2] / width * 1000)] } : {}) }];
-    });
-    return { panel_id: `chapter_0001_p${String(index + 1).padStart(3, '0')}`, page_number: index + 1, image_url: imagePath, dialogues };
+    return { ...panel, image_url: imagePath };
   });
-  return { slug: '', title: typeof root.title === 'string' ? root.title : '', author: '', sourceUrl: '',
-    chapters: [{ chapter_id: 'chapter_0001', chapter_number: 1, title: 'Chapter 1', panels }], images };
+  return {
+    slug: '',
+    title: built.comic.title,
+    author: '',
+    sourceUrl: '',
+    chapters: [{ ...built.comic.chapters[0], chapter_id: 'chapter_0001', chapter_number: 1, title: 'Chapter 1', panels }],
+    images,
+  };
 }
 
 /** Opens a CBZ by itself as a chapter of whole-page images. */
-export function readCbzComic(entries: ComicFileEntry[], title = ''): ProcessedComic {
+export function readCbzComic<Image extends ComicImageSource>(entries: ComicFileEntry<Image>[], title = ''): ProcessedComic<Image> {
   const pages = entries.filter((entry) => /\.(webp|jpe?g|png)$/i.test(entry.path) && !entry.path.replaceAll('\\', '/').startsWith('__MACOSX/'))
     .sort((a, b) => naturalCompareFilenames(a.path, b.path));
   if (!pages.length) throw new Error('This CBZ has no page images.');
-  const images = new Map<string, Uint8Array<ArrayBuffer>>();
-  const panels = pages.map((entry, index) => {
-    const name = entry.path.split('/').pop() ?? `page_${index + 1}.jpg`;
-    const imagePath = `chapter_0001/${String(index + 1).padStart(4, '0')}_${name}`;
-    images.set(imagePath, entry.bytes);
-    return { panel_id: `chapter_0001_p${String(index + 1).padStart(3, '0')}`, page_number: index + 1,
-      image_url: imagePath, dialogues: [] };
+  const images = new Map<string, Image>();
+  const grouping = groupUploadPages(pages, (entry) => entry.path);
+  const groups = grouping.groups.length > 1 ? grouping.groups : [{ chapter: 1, volume: undefined, items: pages }];
+  const chapters = groups.map((group) => {
+    const chapterId = uploadChapterId(group.chapter, group.volume);
+    const panels = group.items.map((entry, index) => {
+      const name = entry.path.split('/').pop() ?? `page_${index + 1}.jpg`;
+      const imagePath = `${chapterId}/${String(index + 1).padStart(4, '0')}_${name}`;
+      images.set(imagePath, entry.bytes);
+      return {
+        panel_id: `${chapterId}_p${String(index + 1).padStart(3, '0')}`,
+        page_number: index + 1,
+        image_url: imagePath,
+        dialogues: [],
+      };
+    });
+    return { chapter_id: chapterId, chapter_number: group.chapter, title: `Chapter ${group.chapter}`, panels };
   });
-  return { slug: '', title, author: '', sourceUrl: '',
-    chapters: [{ chapter_id: 'chapter_0001', chapter_number: 1, title: 'Chapter 1', panels }], images };
+  return { slug: '', title, author: '', sourceUrl: '', chapters, images };
 }
 
 /** Opens a ZIP of images or images plus a .mokuro annotation file. */
-export function readImageZipComic(entries: ComicFileEntry[], title = ''): ProcessedComic {
+export function readImageZipComic<Image extends ComicImageSource>(entries: ComicFileEntry<Image>[], title = ''): ProcessedComic<Image> {
   const annotation = entries.find((entry) => /\.mokuro$/i.test(entry.path));
   if (annotation) {
     let json: unknown;
-    try { json = JSON.parse(new TextDecoder().decode(annotation.bytes)); }
+    try { json = JSON.parse(new TextDecoder().decode(documentBytes(annotation.bytes))); }
     catch { throw new Error('The Mokuro file is damaged.'); }
     return readMokuroComic(json, entries.filter((entry) => entry !== annotation));
   }
@@ -107,10 +143,10 @@ function zipPath(base: string, href: string): string {
   for (const part of parts) { if (!part || part === '.') continue; if (part === '..') clean.pop(); else clean.push(part); }
   return clean.join('/');
 }
-function xmlText(bytes: Uint8Array<ArrayBuffer>): string { return new TextDecoder('utf-8', { fatal: false }).decode(bytes); }
+function xmlText(bytes: ComicImageSource): string { return new TextDecoder('utf-8', { fatal: false }).decode(documentBytes(bytes)); }
 
 /** Reads EPUB image order from the OPF spine and resolves only image references inside the archive. */
-export function readEpubComic(entries: ComicFileEntry[], title = ''): ProcessedComic {
+export function readEpubComic<Image extends ComicImageSource>(entries: ComicFileEntry<Image>[], title = ''): ProcessedComic<Image> {
   const byPath = new Map(entries.map((entry) => [entry.path.replace(/^\.\//, ''), entry]));
   const container = byPath.get('META-INF/container.xml');
   if (!container) throw new Error(t('This EPUB is missing its book structure file.'));
@@ -141,12 +177,12 @@ export function readEpubComic(entries: ComicFileEntry[], title = ''): ProcessedC
       if (src && !/^(?:[a-z]+:|\/\/|data:)/i.test(src)) ordered.push(zipPath(item.path.includes('/') ? item.path.slice(0, item.path.lastIndexOf('/')) : '', src));
     }
   }
-  const pages = ordered.map((path) => byPath.get(path)).filter((entry): entry is ComicFileEntry => !!entry && /\.(?:webp|jpe?g|png)$/i.test(entry.path));
+  const pages = ordered.map((path) => byPath.get(path)).filter((entry): entry is ComicFileEntry<Image> => !!entry && /\.(?:webp|jpe?g|png)$/i.test(entry.path));
   if (!pages.length) {
     const hasText = refs.some((id) => /xhtml|html/i.test(manifest.get(id)?.type ?? ''));
     throw new Error(hasText ? 'This EPUB contains text pages but no supported page images.' : 'This EPUB has no supported comic page images.');
   }
-  const images = new Map<string, Uint8Array<ArrayBuffer>>();
+  const images = new Map<string, Image>();
   const panels = pages.map((entry, index) => {
     const ext = entry.path.match(/\.[^.]+$/)?.[0] ?? '.png';
     const imagePath = `chapter_0001/${String(index + 1).padStart(4, '0')}${ext}`;
@@ -196,9 +232,9 @@ function text(value: unknown, max: number): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
 
-function parseJson(entry: ComicFileEntry): Record<string, unknown> {
+function parseJson(entry: ComicFileEntry<ComicImageSource>): Record<string, unknown> {
   try {
-    const value: unknown = JSON.parse(new TextDecoder().decode(entry.bytes));
+    const value: unknown = JSON.parse(new TextDecoder().decode(documentBytes(entry.bytes)));
     if (value && typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>;
   } catch {
     // Reported below.
@@ -207,9 +243,9 @@ function parseJson(entry: ComicFileEntry): Record<string, unknown> {
 }
 
 /** Checks a whole processed comic before anything is saved. */
-export function readProcessedComic(entries: ComicFileEntry[]): ProcessedComic {
+export function readProcessedComic<Image extends ComicImageSource>(entries: ComicFileEntry<Image>[]): ProcessedComic<Image> {
   const byPath = new Map(entries.map((e) => [e.path, e.bytes]));
-  const images = new Map<string, Uint8Array<ArrayBuffer>>();
+  const images = new Map<string, Image>();
   const chapters = new Map<string, ChapterData>();
   let manifest: Record<string, unknown> = {};
 

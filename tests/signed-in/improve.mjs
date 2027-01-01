@@ -5,8 +5,10 @@ import fs from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
 import { enlargeText, fits } from './largeText.mjs';
+import gallery from '../../src/gallery.json' with { type: 'json' };
+import { ephemeralTestPort, startedTestServer } from './serverPort.mjs';
 
-const PORT = 3063;
+const PORT = await ephemeralTestPort();
 const site = `http://127.0.0.1:${PORT}`;
 const step = (text) => console.log(`ok - ${text}`);
 
@@ -58,20 +60,30 @@ async function open(name, { privacyControl = false } = {}) {
   });
   const tab = await context.newPage();
   await tab.goto(`${site}/app`);
-  await tab.getByTestId('gate-sign-in').click();
+  await tab.getByTestId('gate-sign-in').click({ timeout: 60_000 });
   await tab.getByTestId('account-btn').waitFor();
   return { context, tab, state };
 }
 
-const comics = async (tab) => {
-  await tab.goto(`${site}/app/comics`);
+const comics = async (tab, restart = false) => {
+  if (restart) await tab.goto(`${site}/app/comics`);
+  else if (new URL(tab.url()).pathname !== '/app/comics') await tab.getByRole('button', { name: 'My comics', exact: true }).last().click();
   await tab.getByTestId('open-upload-pipeline-btn').waitFor();
+  const filter = tab.getByTestId('comic-filter-toggle');
+  if (await filter.getAttribute('aria-expanded') === 'false') await filter.click();
 };
 const readFreeComic = async (tab) => {
   await comics(tab);
-  await tab.getByTestId('comic-language-picker').selectOption('*');
-  await tab.getByTestId('comic-language-picker').selectOption('ja');
-  await tab.getByTestId('gallery-card-free-lost-hat-ja').getByRole('button').first().click();
+  const picker = tab.getByTestId('comic-language-picker');
+  await picker.waitFor({ state: 'attached' });
+  if (!(await picker.isVisible())) await tab.getByTestId('comic-filter-toggle').click();
+  if (await picker.locator('option[value="*"]').count()) await picker.selectOption('*');
+  await picker.selectOption('ja');
+  const slug = 'free-lost-hat-ja';
+  // Search includes the current comic even if it moved to Continue reading.
+  await tab.getByRole('searchbox', { name: 'Search comics by title, author or publisher' })
+    .fill(gallery.find((comic) => comic.slug === slug).english);
+  await tab.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
   await tab.getByTestId('gallery-guide-read').click();
   await tab.getByTestId('dialogue-text').first().waitFor();
 };
@@ -123,8 +135,9 @@ async function saysNo() {
   await quiet();
   assert.equal(state.requests, 0, 'nothing is sent after No');
   assert.ok(!scripts.some((url) => /improveClient|posthog/.test(url)), 'the code that sends is not even loaded');
-  await comics(tab);
-  await tab.getByTestId('comic-language').waitFor();
+  await comics(tab, true);
+  await tab.getByTestId('comic-filter-toggle').waitFor();
+  await tab.getByTestId('comic-language').waitFor({ state: 'attached' });
   assert.equal(await question.count(), 0, 'KanaPanel does not ask again');
   await context.close();
   step('without a yes nothing is sent, and No is as easy as Yes');
@@ -165,6 +178,10 @@ async function saysYes() {
     await inWindow(tab, id).click();
     assert.equal(await inWindow(tab, id).getAttribute('aria-checked'), 'false');
   }
+  await tab.keyboard.press('Escape');
+  await inWindow(tab, 'options-improve').waitFor();
+  await tab.keyboard.press('Escape');
+  await tab.getByRole('dialog').waitFor({ state: 'hidden' });
   await quiet();
   const before = state.requests;
   await readFreeComic(tab);
@@ -235,19 +252,34 @@ async function reports() {
 
 let failed = false;
 try {
-  for (let i = 0; ; i += 1) {
-    if (await fetch(`${site}/api/health`).then((r) => r.ok, () => false)) break;
-    assert.ok(i < 120, `the server did not start:\n${serverLog}`);
-    await new Promise((r) => setTimeout(r, 500));
+  await startedTestServer(site, PORT, server, () => serverLog);
+  // Background tabs can delay the telemetry timer or flush another scenario's queue.
+  for (const scenario of [saysNo, saysYes, changesMind, reports]) {
+    try {
+      await scenario();
+    } catch (err) {
+      console.error(err);
+      failed = true;
+    } finally {
+      await Promise.all(browser.contexts().map((context) => context.close()));
+    }
   }
-  const results = await Promise.allSettled([saysNo(), saysYes(), changesMind(), reports()]);
-  for (const { reason } of results) if (reason) console.error(reason);
-  failed = results.some((r) => r.status === 'rejected');
 } catch (err) {
   console.error(err);
   failed = true;
 } finally {
+  if (failed) {
+    console.error(serverLog.slice(-2500));
+    for (const tab of browser.contexts().flatMap((context) => context.pages())) {
+      const screen = await tab.locator('body').innerText({ timeout: 5_000 }).catch(() => '');
+      console.error(tab.url(), screen.slice(0, 400));
+    }
+  }
   await browser.close();
-  process.kill(-server.pid);
+  try {
+    process.kill(-server.pid);
+  } catch (error) {
+    if (error.code !== 'ESRCH') throw error;
+  }
 }
 if (failed) process.exit(1);

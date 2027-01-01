@@ -5,9 +5,13 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { chromium } from 'playwright-core';
 import { enlargeText, fits } from './largeText.mjs';
+import { waitForSavedAccountSettings } from './accountSettings.mjs';
+import { ephemeralTestPort, startedTestServer } from './serverPort.mjs';
 
-const PORT = 3062;
+const PORT = await ephemeralTestPort();
 const site = `http://127.0.0.1:${PORT}`;
+const { projectId, firestoreDatabaseId } = JSON.parse(fs.readFileSync('firebase-applet-config.json', 'utf8'));
+const users = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users`;
 const languages = (process.env.MENUS ?? 'th,ar,bn').split(',').filter(Boolean);
 const step = (text) => console.log(`ok - ${text}`);
 
@@ -25,7 +29,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/
 
 /** Words that stay as they are in every language. */
 const NAMES =
-  /kanapanel\.com|KanaPanel|Google( Play| Sheets| Colab)?|Colab|Linux|Gemini|OpenAI|ElevenLabs|Azure|Claude|Ollama|LM Studio|VOICEVOX|AivisSpeech|Anki(Droid)?|Tailscale|GitHub|PostHog|Android|Python|Chrome|Safari|Shima Sanpo|Renshuu( Islands)?|Test Reader|Excel|(Shonen )?Jump\+|Kiyohiko Azuma|yotsuba|BIZ UDPGothic|Noto Sans( JP)?|Kore|Zephyr|Puck|Charon|Fenrir|DELETE|\d+px|\S+\.(?:py|txt|md|json|webp|kanapanel\.zip)|chapter_XXXX|https?:\S+|\S+@\S+|(?<![a-z])(PDF|ZIP|CBZ|EPUB|CSV|TSV|JSON|WebP|PNG|JPE?G|OCR|TTS|AI|API|URL|USD|MB|PC|UD|EU|Aa)(?![a-z])/gi;
+  /kanapanel\.com|KanaPanel|Google( Play| Sheets| Colab)?|Colab|Linux|Gemini|OpenAI|ElevenLabs|Azure|Claude|Ollama|LM Studio|VOICEVOX|AivisSpeech|Anki(Droid)?|Tailscale|GitHub|PostHog|Android|Python|Chrome|Safari|Shima Sanpo|Renshuu( Islands)?|Test Reader|Excel|(Shonen )?Jump\+|Kiyohiko Azuma|yotsuba|BIZ UDPGothic|Noto Sans( JP)?|Kore|Zephyr|Puck|Charon|Fenrir|DELETE|Mokuro|HTTPS(?!:)|\d+px|\S+\.(?:py|txt|md|json|webp|kanapanel\.zip)|chapter_XXXX|https?:\S+|\S+@\S+|(?<![a-z])(PDF|ZIP|CBZ|EPUB|CSV|TSV|JSON|WebP|PNG|JPE?G|OCR|TTS|IPA|AI|API|URL|USD|MB|PC|UD|EU|Aa)(?![a-z])/gi;
 
 const problems = [];
 
@@ -65,8 +69,13 @@ async function check(tab, language, screen, messages) {
 /** Opens every screen as a new reader whose phone has this language. */
 async function walk(language) {
   const messages = JSON.parse(fs.readFileSync(`public/menus/${language}.json`, 'utf8'));
+  const chapter = JSON.parse(fs.readFileSync('public/gallery/free-lost-hat-ja/chapter.json', 'utf8'));
+  const translatedLine = chapter.panels.flatMap((panel) => panel.dialogues).find((line) => line.original_jp === 'ここにはない。');
+  const translation = translatedLine?.translations?.[language] ?? translatedLine?.translation_en;
+  assert.ok(translation, `the test line has a translation for ${language}`);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block', locale: language });
   context.setDefaultTimeout(20_000);
+  context.setDefaultNavigationTimeout(60_000);
   await context.addInitScript((name) => localStorage.setItem('test_reader', name), language);
   const tab = await context.newPage();
   tab.on('pageerror', (err) => problems.push(`${language}: ${err.message}`));
@@ -82,7 +91,7 @@ async function walk(language) {
   };
 
   // Without a choice the menus have the language of the phone, also before the sign-in
-  await tab.goto(`${site}/app`);
+  await tab.goto(`${site}/app`, { waitUntil: 'domcontentloaded' });
   await tab.locator(`html[lang="${language}"]`).waitFor({ state: 'attached' });
   await enlargeText(tab);
   await look('sign-in');
@@ -93,11 +102,12 @@ async function walk(language) {
   await tab.getByTestId('improve-no').click();
 
   // --- My comics, with the free comics and the window that adds one ---
-  await tab.goto(`${site}/app/comics`);
+  await tab.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
   await tab.getByTestId('open-upload-pipeline-btn').waitFor();
   await enlargeText(tab);
   await look('my-comics');
   if (language === 'th' || language === 'ar') {
+    await tab.getByTestId('comic-filter-toggle').click();
     await tab.getByTestId('comic-language-picker').selectOption('*');
     await tab.getByTestId('comic-language-picker').selectOption(language);
     await tab.getByTestId(`gallery-card-free-hungry-cat-${language}`).getByRole('button').first().click();
@@ -111,27 +121,62 @@ async function walk(language) {
     await look('gallery-guide');
     await tab.getByTestId('gallery-guide-read').click();
     await tab.getByTestId('dialogue-text').first().waitFor();
-    await tab.goto(`${site}/app/comics`);
+    await tab.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
     await tab.getByTestId('open-upload-pipeline-btn').waitFor();
   }
   await tab.getByTestId('open-upload-pipeline-btn').click();
   await tab.getByTestId('cloud-quota-summary').waitFor();
-  for (const part of ['upload-tab-cloud-pdf', 'upload-tab-python-folder']) {
-    await tab.getByTestId(part).click();
-    await look(part);
-  }
+  const uploadDialog = tab.getByRole('dialog');
+  await uploadDialog.getByRole('button', { name: messages['Choose comic files'], exact: true }).waitFor();
+  await look('add-comic');
+  const addFromLink = uploadDialog.getByText(messages['Add from a link'], { exact: true });
+  await addFromLink.click();
+  await look('add-comic-link');
   await close();
   await tab.locator('[data-testid^="comic-more-"]').first().click();
   await look('comic-details');
   await close();
 
   // --- A comic, as whole pages and panel by panel ---
+  await tab.getByTestId('comic-filter-toggle').click();
   await tab.getByTestId('comic-language-picker').selectOption('*');
   await tab.getByTestId('comic-language-picker').selectOption('ja');
   await openGalleryComic(tab, 'free-lost-hat-ja');
   await tab.getByTestId('dialogue-text').first().waitFor();
   await tab.evaluate(() => scrollTo(0, 0));
   await look('pages');
+  await tab.getByRole('button', { name: messages['Chapter transcript'], exact: true }).click();
+  const transcriptSearch = tab.getByRole('searchbox', { name: messages['Search this chapter'] });
+  await transcriptSearch.fill('ここにはない');
+  await tab.getByText('ここにはない。', { exact: true }).waitFor();
+  await transcriptSearch.fill(translation);
+  await tab.getByText(messages['No matching lines'], { exact: true }).waitFor();
+  await transcriptSearch.fill('ここにはない');
+  await tab.getByText('ここにはない。', { exact: true }).waitFor();
+  await tab.getByTestId('transcript-free-lost-hat-ja_p2-0-reveal-translation').click();
+  await tab.getByTestId('transcript-free-lost-hat-ja_p2-0-translation').waitFor();
+  await transcriptSearch.fill(translation);
+  await tab.getByText('ここにはない。', { exact: true }).waitFor();
+  await tab.getByTestId('transcript-free-lost-hat-ja_p2-0-reveal-translation').click();
+  await tab.getByTestId('transcript-free-lost-hat-ja_p2-0-translation').waitFor({ state: 'detached' });
+  await transcriptSearch.fill(translation);
+  await tab.getByText(messages['No matching lines'], { exact: true }).waitFor();
+  await openOptions();
+  await inWindow('options-translation').click();
+  await inWindow('translate-under-comic').click();
+  await close();
+  await transcriptSearch.fill(translation);
+  await tab.getByText('ここにはない。', { exact: true }).waitFor();
+  await tab.getByTestId('transcript-jump-free-lost-hat-ja_p2').click();
+  await tab.waitForFunction(() => document.activeElement?.getAttribute('role') === 'group');
+  assert.equal(await tab.evaluate(() => document.activeElement?.closest('[data-panel-id]')?.getAttribute('data-panel-id')), 'free-lost-hat-ja_p2');
+  await tab.getByRole('button', { name: messages['Chapter transcript'], exact: true }).click();
+  await tab.getByRole('searchbox', { name: messages['Search this chapter'] }).fill('見なかった');
+  await tab.locator('.reader-word-btn').first().click();
+  await tab.getByTestId('inspect-save-btn').click();
+  await tab.getByTestId('inspect-saved-note').waitFor();
+  await close();
+  step(`${language}: transcript search respects translation visibility, saves a word and returns focus to its panel line`);
   await tab.getByTestId('chapter-more-btn').click();
   await look('chapter-more');
   await close();
@@ -153,6 +198,26 @@ async function walk(language) {
   await tab.locator('.reader-word-btn').first().click();
   await tab.getByTestId('inspect-kana').waitFor();
   await look('word');
+  const sample = {
+    ar: {
+      exampleTranslation: 'بقي القط قرب النافذة.',
+      grammar: 'يوضح المثال كيف يتصل الاسم بالفعل في الجملة.',
+    },
+    th: {
+      exampleTranslation: 'แมวอยู่ที่ริมหน้าต่าง',
+      grammar: 'ตัวอย่างนี้แสดงหน้าที่ของคำเมื่อใช้ร่วมกับกริยาในประโยค',
+    },
+  }[language];
+  if (sample) {
+    await tab.route('**/api/translate/study', (route) => route.fulfill({
+      json: { example: '猫は窓辺にいた。', ...sample },
+    }));
+    await tab.getByRole('button', { name: messages['Word details'], exact: true }).click();
+    await tab.getByTestId('inspect-grammar').getByText(sample.grammar, { exact: true }).waitFor();
+    assert.equal(await tab.getByTestId('inspect-usage-translation').getAttribute('lang'), language);
+    await look('word-study-details');
+    await tab.unroute('**/api/translate/study');
+  }
   await tab.getByTestId('inspect-save-btn').click();
   await tab.getByTestId('inspect-saved-note').waitFor();
   await look('word-saved');
@@ -165,7 +230,7 @@ async function walk(language) {
   await close();
 
   // --- Saved words, options and account ---
-  await tab.goto(`${site}/app/island`);
+  await tab.goto(`${site}/app/island`, { waitUntil: 'domcontentloaded' });
   await tab.getByTestId('island-list').waitFor();
   await enlargeText(tab);
   await look('island');
@@ -177,6 +242,15 @@ async function walk(language) {
   for (const page of ['text', 'colours', 'panels', 'voice', 'improve', 'translation']) {
     await inWindow(`options-${page}`).click();
     await look(`options-${page}`);
+    if (page === 'text') {
+      const textOptions = tab.getByRole('dialog');
+      await textOptions.getByRole('button', { name: messages['Colour by word type'], exact: true }).click();
+      await textOptions.getByText(messages['Word type colours'], { exact: true }).click();
+      await textOptions.getByRole('combobox', { name: messages.Noun, exact: true }).selectOption('green');
+      await look('options-word-types');
+      await textOptions.getByRole('group', { name: messages['Word boundaries'], exact: true })
+        .getByRole('button', { name: messages.Off, exact: true }).click();
+    }
     if (page !== 'translation') await inWindow('options-back').click();
   }
   await inWindow('options-back').click();
@@ -194,7 +268,7 @@ async function walk(language) {
   await tab.getByTestId('start-delete-account-btn').click();
   await look('account');
   await close();
-  await tab.goto(`${site}/app/guide`);
+  await tab.goto(`${site}/app/guide`, { waitUntil: 'domcontentloaded' });
   await tab.getByRole('tablist').waitFor();
   await enlargeText(tab);
   await look('guide');
@@ -206,6 +280,7 @@ async function walk(language) {
 async function changeLetters() {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block', locale: 'en-GB' });
   context.setDefaultTimeout(20_000);
+  context.setDefaultNavigationTimeout(60_000);
   await context.addInitScript(() => localStorage.setItem('test_reader', 'letters'));
   const tab = await context.newPage();
   tab.on('pageerror', (err) => problems.push(`letters: ${err.message}`));
@@ -214,7 +289,9 @@ async function changeLetters() {
     await tab.locator(`[data-testid="dialogue-text"][lang="${lang}"][dir="${dir}"]`).first().waitFor();
     assert.equal((await line.innerText()).trim(), text);
   };
-  await tab.goto(`${site}/app`);
+  const saved = (letters, showRomaji) => waitForSavedAccountSettings(tab, users,
+    { letters, ...(showRomaji !== undefined && { showRomaji }) });
+  await tab.goto(`${site}/app`, { waitUntil: 'domcontentloaded' });
   await tab.getByTestId('gate-sign-in').click();
   await tab.getByTestId('account-btn').waitFor();
   for (const [comic, own, others] of [
@@ -224,7 +301,8 @@ async function changeLetters() {
     ['th', ['อ๊ะ ฝนตก', 'ltr'], { latin: ['a fon tok', 'th-Latn'], printed: ['อ๊ะ ฝนตก', 'th'] }],
     ['ar', ['أوه، إنها تمطر.', 'rtl'], { latin: ['uh, innaha tumtir.', 'ar-Latn'] }],
   ]) {
-    await tab.goto(`${site}/app/comics`);
+    await tab.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
+    await tab.getByTestId('comic-filter-toggle').click();
     await tab.getByTestId('comic-language-picker').selectOption('*');
     await tab.getByTestId('comic-language-picker').selectOption(comic);
     await openGalleryComic(tab, `free-rainy-day-cat-${comic.toLowerCase()}`);
@@ -238,6 +316,7 @@ async function changeLetters() {
       if (await choice.count()) await choice.click();
       else await tab.keyboard.press('Escape'); // The menu omits the current choice.
       await shows(text, lang, 'ltr');
+      await saved(letters === 'latin' || letters === 'zhuyin' ? letters : 'own');
       if (comic === 'ja' && letters === 'printed') {
         await tab.getByRole('button', { name: 'Options', exact: true }).first().click();
         const options = tab.getByRole('dialog');
@@ -245,16 +324,40 @@ async function changeLetters() {
         for (const [group, name] of [['Kana reading', 'Above kanji'], ['Word spacing', 'Wide'], ['Word boundaries', 'Underline']]) {
           await options.getByRole('group', { name: group }).getByRole('button', { name, exact: true }).press('Enter');
         }
-        await options.getByRole('slider', { name: 'Pronunciation size' }).fill('31');
+        await options.getByRole('slider', { name: 'Reading aid text size' }).fill('31');
+        await options.getByRole('slider', { name: 'Pitch line thickness' }).fill('5');
+        const romanization = options.getByTestId('show-showRomaji');
+        assert.equal(await romanization.innerText(), 'Rōmaji');
+        assert.equal(await romanization.getAttribute('aria-checked'), 'false');
+        await options.getByTestId('show-showPronunciationGuide').click();
+        await options.getByTestId('show-wordRomaji').click();
         await tab.keyboard.press('Escape');
         await tab.keyboard.press('Escape');
         const rain = line.locator('button').filter({ has: tab.locator('ruby') });
         assert.equal(await rain.locator('rt').innerText(), 'あめ');
         assert.equal(await rain.locator('rt').evaluate(el => getComputedStyle(el).fontSize), '31px');
         assert.equal(await rain.evaluate(el => getComputedStyle(el).textDecorationLine), 'underline');
+        const pitch = tab.getByTestId('pronunciation-guide-inline').locator('polyline').first();
+        assert.equal(await pitch.getAttribute('stroke-width'), '5');
+        assert.equal(await tab.getByTestId('dialogue-romaji').count(), 0);
         await rain.tap();
         await tab.getByTestId('inspect-kana').waitFor();
+        await tab.getByTestId('pronunciation-guide').getByText('Tokyo pitch accent', { exact: true }).waitFor();
+        assert.equal(await tab.getByTestId('inspect-romaji').count(), 0);
         await tab.keyboard.press('Escape');
+      }
+      if (comic === 'zh-Hans' && letters === 'zhuyin') {
+        await tab.getByRole('button', { name: 'Options', exact: true }).first().click();
+        const options = tab.getByRole('dialog');
+        await options.getByTestId('options-text').click();
+        const pinyin = options.getByTestId('show-showRomaji');
+        assert.equal(await pinyin.innerText(), 'Pinyin');
+        await pinyin.click();
+        await tab.keyboard.press('Escape');
+        await tab.keyboard.press('Escape');
+        const aid = tab.getByTestId('dialogue-romaji').first();
+        assert.equal(await aid.getAttribute('lang'), 'zh-Latn');
+        assert.equal(await aid.innerText(), 'ā, xiàyǔ le');
       }
       await line.scrollIntoViewIfNeeded();
       await fits(tab, `letters-${lang}`);
@@ -267,10 +370,8 @@ async function changeLetters() {
       if (await printed.count()) await printed.click();
       else await tab.keyboard.press('Escape');
       await shows(own[0], comic, own[1]);
+      await saved('own');
     }
-    // Each script change restarts the account save timer, and the next comic starts with a full page
-    // load. Let the final choice reach the account so a stale cloud value cannot win on reload.
-    await tab.waitForTimeout(3000);
   }
 
   // The last comic is Arabic in Latin letters. A tap still asks about the Arabic word, and the line below is Arabic
@@ -289,20 +390,35 @@ async function changeLetters() {
   const below = tab.getByTestId('dialogue-romaji').first();
   assert.deepEqual([await below.innerText(), await below.getAttribute('lang'), await below.getAttribute('dir')], ['أوه، إنها تمطر.', 'ar', 'rtl']);
   // The account keeps the choice
-  await tab.waitForTimeout(2500);
-  await tab.evaluate(() => { for (const key of Object.keys(localStorage)) if (key !== 'test_reader') localStorage.removeItem(key); });
-  await tab.goto(`${site}/app/comics`);
-  await tab.getByTestId('comic-language-picker').selectOption('*');
-  await tab.getByTestId('comic-language-picker').selectOption('ko');
-  await openGalleryComic(tab, 'free-rainy-day-cat-ko');
-  await shows('eo, biga one.', 'ko-Latn', 'ltr');
-  const savedStyle = await line.getByRole('button').nth(1).evaluate(el => {
-    const style = getComputedStyle(el);
-    return [style.textDecorationLine, parseFloat(style.marginInlineEnd) / parseFloat(style.fontSize)];
-  });
-  assert.deepEqual(savedStyle, ['underline', 0.5]);
-  assert.equal(await below.evaluate(el => getComputedStyle(el).fontSize), '31px');
+  await saved('latin', true);
   await context.close();
+  // Start a second browser session with no saved Firebase or KanaPanel data on this device.
+  const another = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block', locale: 'en-GB' });
+  another.setDefaultTimeout(20_000);
+  another.setDefaultNavigationTimeout(60_000);
+  await another.addInitScript(() => localStorage.setItem('test_reader', 'letters'));
+  const synced = await another.newPage();
+  synced.on('pageerror', (err) => problems.push(`letters after sign in: ${err.message}`));
+  await synced.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
+  await synced.getByTestId('gate-sign-in').click({ timeout: 60_000 });
+  for (let visit = 0; visit < 2; visit++) {
+    if (visit > 0) await synced.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
+    await synced.getByTestId('comic-filter-toggle').click();
+    await synced.getByTestId('comic-language-picker').selectOption('*');
+    await synced.getByTestId('comic-language-picker').selectOption('ko');
+    await openGalleryComic(synced, 'free-rainy-day-cat-ko');
+    await synced.locator('[data-testid="dialogue-text"][lang="ko-Latn"][dir="ltr"]').first().waitFor();
+    const syncedLine = synced.getByTestId('dialogue-text').first();
+    assert.deepEqual([(await syncedLine.innerText()).trim(), await syncedLine.getAttribute('lang'), await syncedLine.getAttribute('dir')],
+      ['eo, biga one.', 'ko-Latn', 'ltr']);
+    const savedStyle = await syncedLine.getByRole('button').nth(1).evaluate(el => {
+      const style = getComputedStyle(el);
+      return [style.textDecorationLine, parseFloat(style.marginInlineEnd) / parseFloat(style.fontSize)];
+    });
+    assert.deepEqual(savedStyle, ['underline', 0.5]);
+    assert.equal(await synced.getByTestId('dialogue-romaji').first().evaluate(el => getComputedStyle(el).fontSize), '31px');
+  }
+  await another.close();
   step('comics can be shown in kana, kanji, Latin letters and zhuyin, with every word to tap, and the account keeps the choice');
 }
 
@@ -326,11 +442,7 @@ async function changeLanguage(tab, inWindow, language) {
 }
 
 try {
-  for (let i = 0; ; i += 1) {
-    if (await fetch(`${site}/api/health`).then((r) => r.ok, () => false)) break;
-    assert.ok(i < 60, `the server did not start:\n${serverLog}`);
-    await new Promise((r) => setTimeout(r, 500));
-  }
+  await startedTestServer(site, PORT, server, () => serverLog);
   const waiting = [...languages];
   await Promise.all([
     changeLetters(),
@@ -343,9 +455,14 @@ try {
   step('no English is left, and everything fits with 200% text');
 } catch (err) {
   console.error([...new Set(problems)].join('\n'));
+  console.error(serverLog.slice(-2500));
   for (const tab of browser.contexts().flatMap((c) => c.pages())) console.error(tab.url(), (await tab.locator('body').innerText()).slice(0, 400));
   throw err;
 } finally {
   await browser.close();
-  process.kill(-server.pid);
+  try {
+    process.kill(-server.pid);
+  } catch (error) {
+    if (error.code !== 'ESRCH') throw error;
+  }
 }

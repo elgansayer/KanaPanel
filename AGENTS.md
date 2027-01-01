@@ -2,6 +2,24 @@
 
 KanaPanel is an open-source, accessibility-first reader and study tool for comics in any language, for low-vision readers and language learners.
 
+## Complete the task and pull request
+
+- Work autonomously through every requirement, including implementation, testing, publication and independent
+  review. Push the task branch and open a normal pull request as soon as the first commit exists. Open it even
+  when checks are pending or failing and continue in the same pull request through verification.
+- Plans, partial results, and passing intermediate checks are milestones. Diagnose failures, retry or resolve
+  them, monitor GitHub checks, address review findings and merge conflicts, and keep working on independent
+  requirements when one area is blocked. Preserve worktree, authentication, privacy, consent, test integrity,
+  approval and release safeguards.
+- Keep a checklist that distinguishes implemented, tested, reviewed and outstanding work. Push fixes and rerun
+  the affected checks on the final revision. Verify that the remote branch and pull request head match the
+  final local commit and record exact verification results in the pull request. Merge only when authorized and
+  all applicable gates pass.
+- Stop when the work is complete, the operator asks you to stop, or a genuine blocker prevents further progress
+  after independent work and recovery options are exhausted. Record the blocker, evidence, tested revision and
+  exact remaining action in the pull request and report them to the operator. Claim completion only for work
+  supported by evidence.
+
 ## Checks
 
 The project defines three checks in `package.json`:

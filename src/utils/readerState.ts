@@ -9,11 +9,15 @@ import type {
   ReaderSettings,
   ReadingProgress,
   SeriesEntry,
+  SeriesProgressRecord,
   ThemeId,
 } from '../types/reader';
 import { cleanLanguage, deviceLanguage, ENGLISH, JAPANESE, lettersJoin, menusFor } from './languages';
+import { isBox } from './chapterShape';
+import { cleanDictionaryAttribution } from './dictionary';
 import { ALLOWED_GIGAVIEWER_HOSTS, makeFirestoreSafeId, seriesSlugForEpisodeUrl } from './gigaviewer';
 import { sanitizeSpeechRate, sanitizeVoiceId } from './speech';
+import { sanitizeWordTypeColours } from './wordTypes';
 import { msg } from '../i18n/messages';
 
 export { ALLOWED_GIGAVIEWER_HOSTS };
@@ -35,22 +39,32 @@ export const MAX_READ_CHAPTERS = 500;
 
 export const DEFAULT_SETTINGS: ReaderSettings = {
   fontSize: 28,
+  fontWeight: 400,
   kanaReading: 'off',
   wordSpacing: 'original',
   wordBoundaries: 'off',
+  wordTypeColours: {},
   pronunciationSize: 19,
+  pronunciationStroke: 3,
   translationScale: 1.2,
   lineHeight: 'relaxed',
   letterSpacing: 'wide',
   fontFamily: 'biz-udpgothic',
   theme: 'dark-hc',
   showOriginalJp: false,
+  selectableText: false,
   showSpeakerLabels: true,
   showRomaji: false,
+  showPronunciationGuide: false,
+  showIpa: false,
   showTranslation: false,
   wordRomaji: true,
+  wordPronunciationGuide: true,
+  wordIpa: true,
   wordEnglish: true,
   sentenceRomaji: true,
+  sentencePronunciationGuide: true,
+  sentenceIpa: true,
   sentenceEnglish: true,
   panelSwipeNext: 'left',
   panelZoomToBubble: false,
@@ -61,6 +75,8 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   menusInEnglish: false,
   letters: 'own',
   panelOrder: 'rtl',
+  pageLayout: 'single',
+  pageFit: 'width',
 };
 
 export interface ThemeDefinition {
@@ -215,14 +231,20 @@ export function sanitizeSettings(raw: unknown): ReaderSettings {
   );
   return {
     fontSize,
+    fontWeight: obj.fontWeight === 700 ? 700 : DEFAULT_SETTINGS.fontWeight,
     translationScale,
     kanaReading: obj.kanaReading === 'above' || obj.kanaReading === 'below' ? obj.kanaReading : 'off',
     wordSpacing: obj.wordSpacing === 'small' || obj.wordSpacing === 'wide' ? obj.wordSpacing : 'original',
-    wordBoundaries: obj.wordBoundaries === 'alternate' || obj.wordBoundaries === 'underline' ? obj.wordBoundaries : 'off',
-    // Older versions sized the pronunciation from both other sliders.
+    wordBoundaries: obj.wordBoundaries === 'alternate' || obj.wordBoundaries === 'colour' || obj.wordBoundaries === 'underline' || obj.wordBoundaries === 'type'
+      ? obj.wordBoundaries : 'off',
+    wordTypeColours: sanitizeWordTypeColours(obj.wordTypeColours),
+    // Older versions sized reading aids from both other sliders.
     pronunciationSize: typeof obj.pronunciationSize === 'number' && Number.isFinite(obj.pronunciationSize)
       ? Math.max(13, Math.min(64, Math.round(obj.pronunciationSize)))
       : scalePx(Math.max(15, Math.round(fontSize * 0.56)), translationScale, 13, 44),
+    pronunciationStroke: typeof obj.pronunciationStroke === 'number' && Number.isFinite(obj.pronunciationStroke)
+      ? Math.max(1, Math.min(5, Math.round(obj.pronunciationStroke)))
+      : DEFAULT_SETTINGS.pronunciationStroke,
     lineHeight: VALID_LINE_HEIGHTS.has(obj.lineHeight as LineHeightId)
       ? (obj.lineHeight as LineHeightId)
       : DEFAULT_SETTINGS.lineHeight,
@@ -234,14 +256,23 @@ export function sanitizeSettings(raw: unknown): ReaderSettings {
       : DEFAULT_SETTINGS.fontFamily,
     theme: VALID_THEMES.has(obj.theme as ThemeId) ? (obj.theme as ThemeId) : DEFAULT_SETTINGS.theme,
     showOriginalJp: typeof obj.showOriginalJp === 'boolean' ? obj.showOriginalJp : DEFAULT_SETTINGS.showOriginalJp,
+    selectableText:
+      typeof obj.selectableText === 'boolean' ? obj.selectableText : DEFAULT_SETTINGS.selectableText,
     showSpeakerLabels:
       typeof obj.showSpeakerLabels === 'boolean' ? obj.showSpeakerLabels : DEFAULT_SETTINGS.showSpeakerLabels,
     showRomaji: typeof obj.showRomaji === 'boolean' ? obj.showRomaji : DEFAULT_SETTINGS.showRomaji,
+    showPronunciationGuide: obj.showPronunciationGuide === true,
+    // These older switches also controlled the IPA display.
+    showIpa: typeof obj.showIpa === 'boolean' ? obj.showIpa : obj.showRomaji === true,
     showTranslation:
       typeof obj.showTranslation === 'boolean' ? obj.showTranslation : DEFAULT_SETTINGS.showTranslation,
     wordRomaji: obj.wordRomaji !== false,
+    wordPronunciationGuide: obj.wordPronunciationGuide !== false,
+    wordIpa: typeof obj.wordIpa === 'boolean' ? obj.wordIpa : obj.wordRomaji !== false,
     wordEnglish: obj.wordEnglish !== false,
     sentenceRomaji: obj.sentenceRomaji !== false,
+    sentencePronunciationGuide: obj.sentencePronunciationGuide !== false,
+    sentenceIpa: typeof obj.sentenceIpa === 'boolean' ? obj.sentenceIpa : obj.sentenceRomaji !== false,
     sentenceEnglish: obj.sentenceEnglish !== false,
     panelSwipeNext: obj.panelSwipeNext === 'right' ? 'right' : 'left',
     panelZoomToBubble: obj.panelZoomToBubble === true,
@@ -256,6 +287,8 @@ export function sanitizeSettings(raw: unknown): ReaderSettings {
     menusInEnglish: obj.menusInEnglish === true,
     letters: obj.letters === 'latin' || obj.letters === 'zhuyin' ? obj.letters : 'own',
     panelOrder: obj.panelOrder === 'ltr' ? 'ltr' : 'rtl',
+    pageLayout: obj.pageLayout === 'spread' ? 'spread' : 'single',
+    pageFit: obj.pageFit === 'page' ? 'page' : 'width',
   };
 }
 
@@ -320,7 +353,34 @@ export function sanitizeProgress(raw: unknown): ReadingProgress | null {
     ...sanitizePanelPlace(obj),
     readChapters,
     updatedAt,
+    ...(typeof obj.baseRevision === 'string' && obj.baseRevision.length > 0 && obj.baseRevision.length <= 128 && { baseRevision: obj.baseRevision }),
   };
+}
+
+/** Revision held by one device when it read a progress document. */
+export function progressRevision(record: SeriesProgressRecord | null | undefined): string | null {
+  if (!record) return null;
+  return record.revision ?? (record.updatedAt === undefined ? 'legacy:unknown' : `legacy:${record.updatedAt}`);
+}
+
+/** A write is safe only against the exact cloud state its device observed. */
+export function canApplyProgressWrite(
+  expectedRevision: string | null,
+  current: SeriesProgressRecord | null | undefined,
+): boolean {
+  return expectedRevision === progressRevision(current);
+}
+
+/** An account response must agree with any position acknowledged while its request was in flight. */
+export function canObserveProgressRead(
+  atRequest: SeriesProgressRecord | null | undefined,
+  acknowledged: SeriesProgressRecord | null | undefined,
+  received: SeriesProgressRecord | null,
+): boolean {
+  // Undefined means the device has never observed the document. Null records a confirmed absence.
+  const before = atRequest === undefined ? undefined : progressRevision(atRequest);
+  const revision = acknowledged === undefined ? undefined : progressRevision(acknowledged);
+  return revision === before || revision === progressRevision(received);
 }
 
 /** The panel part of a saved place; empty when it is missing or damaged. */
@@ -337,6 +397,33 @@ export function islandLanguages(lang: unknown, translationLang: unknown): Pick<L
   return { ...(of !== JAPANESE && { lang: of }), ...(to !== ENGLISH && { translationLang: to }) };
 }
 
+export interface IslandSourceInput {
+  sourceSeriesSlug?: unknown;
+  sourceChapterId?: unknown;
+  sourcePanelId?: unknown;
+  sourcePageNumber?: unknown;
+  sourceBubbleIndex?: unknown;
+}
+
+export type IslandSourceFields = Pick<
+  LanguageIslandItem,
+  'sourceSeriesSlug' | 'sourceChapterId' | 'sourcePanelId' | 'sourcePageNumber' | 'sourceBubbleIndex'
+>;
+
+/** The place a saved line came from, keeping only values that fit the account rules. */
+export function islandSourceFields(raw: IslandSourceInput): IslandSourceFields {
+  const out: IslandSourceFields = {};
+  for (const key of ['sourceSeriesSlug', 'sourceChapterId', 'sourcePanelId'] as const) {
+    const value = raw[key];
+    if (typeof value === 'string' && value) out[key] = value.slice(0, 128);
+  }
+  const page = raw.sourcePageNumber;
+  if (typeof page === 'number' && Number.isInteger(page) && page >= 0 && page <= 100000) out.sourcePageNumber = page;
+  const bubble = raw.sourceBubbleIndex;
+  if (typeof bubble === 'number' && Number.isInteger(bubble) && bubble >= 0 && bubble <= 999) out.sourceBubbleIndex = bubble;
+  return out;
+}
+
 export function sanitizeIslandItems(raw: unknown): LanguageIslandItem[] {
   if (!Array.isArray(raw)) return [];
   const valid: LanguageIslandItem[] = [];
@@ -349,6 +436,7 @@ export function sanitizeIslandItems(raw: unknown): LanguageIslandItem[] {
       typeof obj.kana === 'string' &&
       obj.kana.trim()
     ) {
+      const dictionary = obj.kind === 'word' && cleanDictionaryAttribution(obj.dictionary);
       valid.push({
         id: obj.id,
         kind: obj.kind,
@@ -357,8 +445,10 @@ export function sanitizeIslandItems(raw: unknown): LanguageIslandItem[] {
         romaji: typeof obj.romaji === 'string' ? obj.romaji.slice(0, 800) : '',
         translation: typeof obj.translation === 'string' ? obj.translation.slice(0, 800) : '',
         ...islandLanguages(obj.lang, obj.translationLang),
+        ...(dictionary && { dictionary }),
         seriesTitle: typeof obj.seriesTitle === 'string' ? obj.seriesTitle.slice(0, 200) : '',
         chapterTitle: typeof obj.chapterTitle === 'string' ? obj.chapterTitle.slice(0, 200) : '',
+        ...islandSourceFields(obj),
         savedAt: typeof obj.savedAt === 'number' ? obj.savedAt : Date.now(),
       });
     }
@@ -488,6 +578,12 @@ export function getAdjacentChapters(
   };
 }
 
+/** The final two panels, once the reader has reached most of the chapter. */
+export function isNearChapterEnd(panelNumber: number, panelCount: number): boolean {
+  return panelCount > 1 && panelNumber <= panelCount &&
+    panelNumber >= Math.max(2, panelCount - 1, Math.ceil(panelCount * 0.8));
+}
+
 export function isSafeImageUrl(url: string): boolean {
   const trimmed = url.trim();
   if (!trimmed) return false;
@@ -523,7 +619,30 @@ export function validateChapterJson(raw: unknown): { ok: true; data: ChapterData
       return { ok: false, error: `Panel at index ${i} is missing valid panel_id, safe image_url, or dialogues array.` };
     }
   }
-  return { ok: true, data: obj as unknown as ChapterData };
+  let changed = false;
+  const panels = (obj.panels as Record<string, unknown>[]).map((panel) => {
+    let nextPanel = panel;
+    if ('page_image_url' in panel && typeof panel.page_image_url !== 'string') {
+      const { page_image_url: _drop, ...rest } = panel;
+      nextPanel = rest;
+    }
+    const lines = nextPanel.dialogues as unknown[];
+    let nextLines = lines;
+    for (let j = 0; j < lines.length; j++) {
+      const line = lines[j];
+      if (!line || typeof line !== 'object' || Array.isArray(line)) continue;
+      const entry = line as Record<string, unknown>;
+      if ('page_bbox' in entry && !isBox(entry.page_bbox)) {
+        if (nextLines === lines) nextLines = lines.slice();
+        const { page_bbox: _drop, ...rest } = entry;
+        nextLines[j] = rest;
+      }
+    }
+    if (nextPanel === panel && nextLines === lines) return panel;
+    changed = true;
+    return nextLines === lines ? nextPanel : { ...nextPanel, dialogues: nextLines };
+  });
+  return { ok: true, data: (changed ? { ...obj, panels } : obj) as unknown as ChapterData };
 }
 
 export function validateMangaSeriesInput(input: {

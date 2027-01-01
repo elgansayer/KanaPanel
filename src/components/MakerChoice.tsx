@@ -1,7 +1,11 @@
 import React, { useCallback, useEffect, useId, useState } from 'react';
 import { hasPhoneAi, PhoneAi, TRANSLATOR_READY, type LanguagePair, type PhoneAiStatus } from '../native/phoneAi';
 import { isNativeApp } from '../native/platform';
+import { hasNativeOfflineVoice } from '../native/deviceSpeech';
 import {
+  browserTranslationStatus,
+  downloadBrowserTranslation,
+  type BrowserTranslationStatus,
   DEFAULT_AI_URL,
   DEFAULT_VOICE_URL,
   deviceCanTranslate,
@@ -11,7 +15,7 @@ import {
   listServiceVoices,
   MakerError,
 } from '../utils/makerClient';
-import { ENGLISH, isReadersLanguage, JAPANESE } from '../utils/languages';
+import { cleanLanguage, ENGLISH, isReadersLanguage, JAPANESE } from '../utils/languages';
 import { menuLanguageName } from '../i18n/languageNames';
 import { modelPickId, saveMakers, savePick, useMakers, voicePickId, type Maker, type MakerSettings } from '../utils/makers';
 import { saveOwnKey, useOwnKey } from '../utils/ownKeys';
@@ -26,6 +30,7 @@ import {
 import { OwnKey } from './OwnKey';
 import { msg, t } from '../i18n/messages';
 import { rich } from '../i18n/rich';
+import { Button, Select, TextField } from '../ui/components';
 
 type Kind = 'voice' | 'translation';
 
@@ -123,10 +128,14 @@ export const MakerChoice: React.FC<MakerChoiceProps> = ({ kind, language, langua
         })}
       </div>
       {chosen === 'own' && <ServiceChoice kind={kind} language={language} />}
-      {chosen === 'device' && kind === 'translation' && hasPhoneAi &&
+      {chosen === 'device' && kind === 'voice' &&
+        <OfflineVoiceStatus languages={[...new Set(languages)]} />}
+      {chosen === 'device' && kind === 'translation' &&
         languages
           .filter((source) => !isReadersLanguage(source, reader))
-          .map((source) => <PhoneTranslation key={`${source}>${reader}`} source={source} target={reader} />)}
+          .map((source) => hasPhoneAi
+            ? <PhoneTranslation key={`${source}>${reader}`} source={source} target={reader} />
+            : <BrowserTranslation key={`${source}>${reader}`} source={source} target={reader} />)}
       {chosen === 'local' && <LocalServer key={kind} kind={kind} />}
     </div>
   );
@@ -152,7 +161,7 @@ const ServiceChoice: React.FC<{ kind: Kind; language: string }> = ({ kind, langu
       <label htmlFor={`${id}-service`} className="block text-sm font-bold">
         {t('Company')}
       </label>
-      <select
+      <Select
         id={`${id}-service`}
         data-testid={`${kind}-service`}
         value={service}
@@ -165,13 +174,13 @@ const ServiceChoice: React.FC<{ kind: Kind; language: string }> = ({ kind, langu
             {SERVICES[s].label}
           </option>
         ))}
-      </select>
+      </Select>
       {service === 'azure' && (
         <>
           <label htmlFor={`${id}-region`} className="block text-sm font-bold">
             {t('Azure region')}
           </label>
-          <input
+          <TextField
             id={`${id}-region`}
             autoComplete="off"
             autoCapitalize="none"
@@ -253,7 +262,7 @@ const PickFrom: React.FC<{
           <label htmlFor={`${id}-pick`} className="block text-sm font-bold">
             {name}
           </label>
-          <select
+          <Select
             id={`${id}-pick`}
             data-testid={`${kind}-pick`}
             value={pick?.id ?? ''}
@@ -267,7 +276,7 @@ const PickFrom: React.FC<{
                 {item.label}
               </option>
             ))}
-          </select>
+          </Select>
         </>
       )}
       {(button || found.length === 0) && (
@@ -315,7 +324,7 @@ const LocalServer: React.FC<{ kind: Kind }> = ({ kind }) => {
       <label htmlFor={`${id}-address`} className="block text-sm font-bold">
         {kind === 'voice' ? t('Voice server address') : t('AI server address')}
       </label>
-      <input
+      <TextField
         id={`${id}-address`}
         type="url"
         inputMode="url"
@@ -333,7 +342,7 @@ const LocalServer: React.FC<{ kind: Kind }> = ({ kind }) => {
           <label htmlFor={`${id}-key`} className="block text-sm font-bold">
             {t('Key, if the server needs one')}
           </label>
-          <input
+          <TextField
             id={`${id}-key`}
             type="password"
             autoComplete="off"
@@ -417,6 +426,93 @@ const PhoneTranslation: React.FC<LanguagePair> = ({ source, target }) => {
       {aiTranslates && status?.ai === 'download' && button('ai', t("Download your phone's AI (large, best with Wi-Fi)"))}
       {status?.translator === 'download' &&
         button('translator', aiTranslates && status.ai === 'ready' ? t('Add the offline translator for when the AI is busy (about 30 MB)') : t('Download the offline translator (about {size} MB)', { size: target === ENGLISH ? 30 : 60 }))}
+    </div>
+  );
+};
+
+/** Show which languages can be read aloud without a connection. */
+const OfflineVoiceStatus: React.FC<{ languages: string[] }> = ({ languages }) => {
+  const key = languages.join(',');
+  const [availability, setAvailability] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    const speech = window.speechSynthesis;
+    let active = true;
+    const refresh = () => {
+      void Promise.all(key.split(',').map(async (language) => [
+        language,
+        isNativeApp
+          ? await hasNativeOfflineVoice(language)
+          : speech?.getVoices().some((voice) => voice.localService && cleanLanguage(voice.lang) === language) ?? false,
+      ] as const)).then((found) => {
+        if (active) setAvailability(Object.fromEntries(found));
+      });
+    };
+    refresh();
+    speech?.addEventListener('voiceschanged', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      active = false;
+      speech?.removeEventListener('voiceschanged', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [key]);
+
+  return (
+    <div className="space-y-2 text-sm">
+      {languages.filter((language) => language in availability).map((language) => (
+        <p key={language} role="status">
+          {availability[language]
+            ? t('Offline voice available for {language}.', { language: menuLanguageName(language) })
+            : t('To listen offline in {language}, add a voice in your device settings.', { language: menuLanguageName(language) })}
+        </p>
+      ))}
+    </div>
+  );
+};
+
+const BrowserTranslation: React.FC<LanguagePair> = ({ source, target }) => {
+  const [status, setStatus] = useState<BrowserTranslationStatus>();
+  const [busy, setBusy] = useState<string>();
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void browserTranslationStatus(source, target).then((value) => {
+      if (active) setStatus(value);
+    });
+    return () => { active = false; };
+  }, [source, target]);
+
+  const install = async () => {
+    setBusy(t('Downloading…'));
+    setError(false);
+    try {
+      await downloadBrowserTranslation(source, target, (percent) => setBusy(t('Downloading… {percent}%', { percent })));
+      setStatus('available');
+      window.dispatchEvent(new Event(TRANSLATOR_READY));
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(undefined);
+    }
+  };
+  const pair = t('{from} to {to}', { from: menuLanguageName(source), to: menuLanguageName(target) });
+  if (!status) return null;
+  return (
+    <div className="space-y-2">
+      <p role="status" className="text-sm font-bold">
+        {busy ?? (status === 'available'
+          ? t('Ready. The offline translator translates: {pair}', { pair })
+          : status === 'unavailable'
+            ? t('Choose another translator. This browser cannot translate: {pair}', { pair })
+            : t('Download a translator once. After that, this works offline: {pair}', { pair }))}
+      </p>
+      {(status === 'downloadable' || status === 'downloading') && (
+        <Button type="button" variant="primary" disabled={Boolean(busy)} onPress={() => void install()}>
+          {t('Download the offline translator')}
+        </Button>
+      )}
+      {error && <p role="alert">{t('The download stopped. Check your connection and free space, and try again.')}</p>}
     </div>
   );
 };

@@ -1,0 +1,1941 @@
+[
+  {
+    "comic": "free-rainy-day-cat-ja",
+    "art": "colour gallery comic public/gallery/free-rainy-day-cat-ja",
+    "variant": "control",
+    "css": "none",
+    "computedFilter": "none",
+    "otherFilteredElements": 0,
+    "zoom": "200%",
+    "pictureOnScreen": 0.382,
+    "bubbleOnScreen": 0.986,
+    "bubble": {
+      "pixels": 55224,
+      "size": "234x236",
+      "darkest": 0.007,
+      "lightest": 1,
+      "contrastRatio": 18.42,
+      "meanChroma": 0.0339,
+      "maxChroma": 0.3804,
+      "colourfulShare": 0.162,
+      "distinctColours": 386,
+      "meanEdgeStep": 0.04371,
+      "topColours": [
+        {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "share": 0.687,
+          "luminance": 1
+        },
+        {
+          "rgb": [
+            170,
+            198,
+            219
+          ],
+          "share": 0.143,
+          "luminance": 0.5418
+        },
+        {
+          "rgb": [
+            20,
+            20,
+            20
+          ],
+          "share": 0.086,
+          "luminance": 0.0071
+        },
+        {
+          "rgb": [
+            77,
+            134,
+            174
+          ],
+          "share": 0.004,
+          "luminance": 0.2156
+        },
+        {
+          "rgb": [
+            24,
+            24,
+            24
+          ],
+          "share": 0.004,
+          "luminance": 0.0093
+        }
+      ]
+    },
+    "picture": {
+      "pixels": 255558,
+      "size": "382x669",
+      "darkest": 0.007,
+      "lightest": 1,
+      "contrastRatio": 18.42,
+      "meanChroma": 0.1046,
+      "maxChroma": 0.7098,
+      "colourfulShare": 0.3648,
+      "distinctColours": 1177,
+      "meanEdgeStep": 0.0423,
+      "topColours": [
+        {
+          "rgb": [
+            170,
+            198,
+            219
+          ],
+          "share": 0.264,
+          "luminance": 0.5418
+        },
+        {
+          "rgb": [
+            239,
+            243,
+            243
+          ],
+          "share": 0.174,
+          "luminance": 0.888
+        },
+        {
+          "rgb": [
+            215,
+            223,
+            227
+          ],
+          "share": 0.156,
+          "luminance": 0.7247
+        },
+        {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "share": 0.155,
+          "luminance": 1
+        },
+        {
+          "rgb": [
+            20,
+            20,
+            20
+          ],
+          "share": 0.103,
+          "luminance": 0.0071
+        }
+      ]
+    },
+    "text": {
+      "stream": {
+        "colours": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(0, 0, 0)",
+          "contrastRatio": 21,
+          "fontSize": "28px"
+        },
+        "layout": {
+          "width": 358,
+          "left": 16,
+          "right": 374,
+          "cut": false
+        }
+      },
+      "lightbox": {
+        "colours": {
+          "color": "rgb(255, 230, 0)",
+          "background": "rgb(0, 0, 0)",
+          "contrastRatio": 16.57,
+          "fontSize": "18px"
+        },
+        "layout": {
+          "width": 358,
+          "left": 16,
+          "right": 374,
+          "cut": false
+        }
+      },
+      "lightboxTextScrolls": false
+    }
+  },
+  {
+    "comic": "free-rainy-day-cat-ja",
+    "art": "colour gallery comic public/gallery/free-rainy-day-cat-ja",
+    "variant": "grayscale",
+    "css": "grayscale(1)",
+    "computedFilter": "grayscale(1)",
+    "otherFilteredElements": 0,
+    "zoom": "200%",
+    "pictureOnScreen": 0.382,
+    "bubbleOnScreen": 0.986,
+    "bubble": {
+      "pixels": 55224,
+      "size": "234x236",
+      "darkest": 0.007,
+      "lightest": 1,
+      "contrastRatio": 18.42,
+      "meanChroma": 0,
+      "maxChroma": 0,
+      "colourfulShare": 0,
+      "distinctColours": 59,
+      "meanEdgeStep": 0.04367,
+      "topColours": [
+        {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "share": 0.687,
+          "luminance": 1
+        },
+        {
+          "rgb": [
+            194,
+            194,
+            194
+          ],
+          "share": 0.142,
+          "luminance": 0.5413
+        },
+        {
+          "rgb": [
+            20,
+            20,
+            20
+          ],
+          "share": 0.087,
+          "luminance": 0.0071
+        },
+        {
+          "rgb": [
+            125,
+            125,
+            125
+          ],
+          "share": 0.006,
+          "luminance": 0.2068
+        },
+        {
+          "rgb": [
+            190,
+            190,
+            190
+          ],
+          "share": 0.004,
+          "luminance": 0.5164
+        }
+      ]
+    },
+    "picture": {
+      "pixels": 255558,
+      "size": "382x669",
+      "darkest": 0.007,
+      "lightest": 1,
+      "contrastRatio": 18.42,
+      "meanChroma": 0,
+      "maxChroma": 0,
+      "colourfulShare": 0,
+      "distinctColours": 59,
+      "meanEdgeStep": 0.04227,
+      "topColours": [
+        {
+          "rgb": [
+            194,
+            194,
+            194
+          ],
+          "share": 0.264,
+          "luminance": 0.5413
+        },
+        {
+          "rgb": [
+            243,
+            243,
+            243
+          ],
+          "share": 0.173,
+          "luminance": 0.8951
+        },
+        {
+          "rgb": [
+            223,
+            223,
+            223
+          ],
+          "share": 0.157,
+          "luminance": 0.7351
+        },
+        {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "share": 0.155,
+          "luminance": 1
+        },
+        {
+          "rgb": [
+            20,
+            20,
+            20
+          ],
+          "share": 0.103,
+          "luminance": 0.0071
+        }
+      ]
+    },
+    "text": {
+      "stream": {
+        "colours": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(0, 0, 0)",
+          "contrastRatio": 21,
+          "fontSize": "28px"
+        },
+        "layout": {
+          "width": 358,
+          "left": 16,
+          "right": 374,
+          "cut": false
+        }
+      },
+      "lightbox": {
+        "colours": {
+          "color": "rgb(255, 230, 0)",
+          "background": "rgb(0, 0, 0)",
+          "contrastRatio": 16.57,
+          "fontSize": "18px"
+        },
+        "layout": {
+          "width": 358,
+          "left": 16,
+          "right": 374,
+          "cut": false
+        }
+      },
+      "lightboxTextScrolls": false
+    },
+    "grayscaleCollapse": {
+      "coloursCounted": 67,
+      "pairs": 49,
+      "shareOfPixelsInPairs": 0.22381,
+      "largestColours": [
+        {
+          "rgb": [
+            169,
+            198,
+            220
+          ],
+          "share": 0.2636,
+          "chroma": 0.2,
+          "grey": 0.5333
+        },
+        {
+          "rgb": [
+            238,
+            242,
+            244
+          ],
+          "share": 0.17331,
+          "chroma": 0.024,
+          "grey": 0.8796
+        },
+        {
+          "rgb": [
+            213,
+            222,
+            228
+          ],
+          "share": 0.1561,
+          "chroma": 0.059,
+          "grey": 0.7231
+        },
+        {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "share": 0.15523,
+          "chroma": 0,
+          "grey": 0.9999
+        },
+        {
+          "rgb": [
+            20,
+            20,
+            20
+          ],
+          "share": 0.10358,
+          "chroma": 0,
+          "grey": 0.007
+        },
+        {
+          "rgb": [
+            228,
+            69,
+            58
+          ],
+          "share": 0.01654,
+          "chroma": 0.667,
+          "grey": 0.1329
+        },
+        {
+          "rgb": [
+            111,
+            139,
+            163
+          ],
+          "share": 0.01391,
+          "chroma": 0.204,
+          "grey": 0.2422
+        },
+        {
+          "rgb": [
+            77,
+            133,
+            174
+          ],
+          "share": 0.00964,
+          "chroma": 0.38,
+          "grey": 0.2018
+        }
+      ],
+      "pairsLargestFirst": [
+        {
+          "a": [
+            213,
+            222,
+            228
+          ],
+          "b": [
+            255,
+            226,
+            122
+          ],
+          "apart": 114,
+          "greyApart": 0.0298,
+          "share": 0.16406
+        },
+        {
+          "a": [
+            228,
+            69,
+            58
+          ],
+          "b": [
+            101,
+            103,
+            104
+          ],
+          "apart": 139,
+          "greyApart": 0.0027,
+          "share": 0.01799
+        },
+        {
+          "a": [
+            228,
+            69,
+            58
+          ],
+          "b": [
+            81,
+            82,
+            83
+          ],
+          "apart": 150,
+          "greyApart": 0.0486,
+          "share": 0.01728
+        },
+        {
+          "a": [
+            228,
+            69,
+            58
+          ],
+          "b": [
+            63,
+            118,
+            160
+          ],
+          "apart": 200,
+          "greyApart": 0.02,
+          "share": 0.01713
+        },
+        {
+          "a": [
+            228,
+            69,
+            58
+          ],
+          "b": [
+            88,
+            89,
+            90
+          ],
+          "apart": 145,
+          "greyApart": 0.0325,
+          "share": 0.01706
+        },
+        {
+          "a": [
+            228,
+            69,
+            58
+          ],
+          "b": [
+            103,
+            120,
+            132
+          ],
+          "apart": 154,
+          "greyApart": 0.0451,
+          "share": 0.01703
+        }
+      ]
+    }
+  },
+  {
+    "comic": "free-rainy-day-cat-ja",
+    "art": "colour gallery comic public/gallery/free-rainy-day-cat-ja",
+    "variant": "invert",
+    "css": "invert(1)",
+    "computedFilter": "invert(1)",
+    "otherFilteredElements": 0,
+    "zoom": "200%",
+    "pictureOnScreen": 0.382,
+    "bubbleOnScreen": 0.986,
+    "bubble": {
+      "pixels": 55224,
+      "size": "234x236",
+      "darkest": 0,
+      "lightest": 0.8308,
+      "contrastRatio": 17.62,
+      "meanChroma": 0.0339,
+      "maxChroma": 0.3804,
+      "colourfulShare": 0.162,
+      "distinctColours": 388,
+      "meanEdgeStep": 0.03983,
+      "topColours": [
+        {
+          "rgb": [
+            0,
+            0,
+            0
+          ],
+          "share": 0.687,
+          "luminance": 0
+        },
+        {
+          "rgb": [
+            85,
+            57,
+            36
+          ],
+          "share": 0.143,
+          "luminance": 0.0495
+        },
+        {
+          "rgb": [
+            235,
+            235,
+            235
+          ],
+          "share": 0.086,
+          "luminance": 0.8289
+        },
+        {
+          "rgb": [
+            178,
+            121,
+            81
+          ],
+          "share": 0.004,
+          "luminance": 0.2385
+        },
+        {
+          "rgb": [
+            231,
+            231,
+            231
+          ],
+          "share": 0.004,
+          "luminance": 0.7969
+        }
+      ]
+    },
+    "picture": {
+      "pixels": 255558,
+      "size": "382x669",
+      "darkest": 0,
+      "lightest": 0.8308,
+      "contrastRatio": 17.62,
+      "meanChroma": 0.1046,
+      "maxChroma": 0.7098,
+      "colourfulShare": 0.3648,
+      "distinctColours": 1176,
+      "meanEdgeStep": 0.03995,
+      "topColours": [
+        {
+          "rgb": [
+            85,
+            57,
+            36
+          ],
+          "share": 0.264,
+          "luminance": 0.0495
+        },
+        {
+          "rgb": [
+            16,
+            12,
+            12
+          ],
+          "share": 0.174,
+          "luminance": 0.0041
+        },
+        {
+          "rgb": [
+            40,
+            32,
+            28
+          ],
+          "share": 0.156,
+          "luminance": 0.016
+        },
+        {
+          "rgb": [
+            0,
+            0,
+            0
+          ],
+          "share": 0.155,
+          "luminance": 0
+        },
+        {
+          "rgb": [
+            235,
+            235,
+            235
+          ],
+          "share": 0.103,
+          "luminance": 0.8289
+        }
+      ]
+    },
+    "text": {
+      "stream": {
+        "colours": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(0, 0, 0)",
+          "contrastRatio": 21,
+          "fontSize": "28px"
+        },
+        "layout": {
+          "width": 358,
+          "left": 16,
+          "right": 374,
+          "cut": false
+        }
+      },
+      "lightbox": {
+        "colours": {
+          "color": "rgb(255, 230, 0)",
+          "background": "rgb(0, 0, 0)",
+          "contrastRatio": 16.57,
+          "fontSize": "18px"
+        },
+        "layout": {
+          "width": 358,
+          "left": 16,
+          "right": 374,
+          "cut": false
+        }
+      },
+      "lightboxTextScrolls": false
+    }
+  },
+  {
+    "comic": "free-rainy-day-cat-ja",
+    "art": "colour gallery comic public/gallery/free-rainy-day-cat-ja",
+    "variant": "contrast",
+    "css": "contrast(1.5)",
+    "computedFilter": "contrast(1.5)",
+    "otherFilteredElements": 0,
+    "zoom": "200%",
+    "pictureOnScreen": 0.382,
+    "bubbleOnScreen": 0.986,
+    "bubble": {
+      "pixels": 55224,
+      "size": "234x236",
+      "darkest": 0,
+      "lightest": 1,
+      "contrastRatio": 21,
+      "meanChroma": 0.0442,
+      "maxChroma": 0.5725,
+      "colourfulShare": 0.1639,
+      "distinctColours": 487,
+      "meanEdgeStep": 0.04841,
+      "topColours": [
+        {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "share": 0.703,
+          "luminance": 1
+        },
+        {
+          "rgb": [
+            190,
+            235,
+            255
+          ],
+          "share": 0.142,
+          "luminance": 0.7748
+        },
+        {
+          "rgb": [
+            0,
+            0,
+            0
+          ],
+          "share": 0.101,
+          "luminance": 0
+        },
+        {
+          "rgb": [
+            53,
+            138,
+            198
+          ],
+          "share": 0.004,
+          "luminance": 0.2291
+        },
+        {
+          "rgb": [
+            186,
+            231,
+            255
+          ],
+          "share": 0.003,
+          "luminance": 0.7467
+        }
+      ]
+    },
+    "picture": {
+      "pixels": 255558,
+      "size": "382x669",
+      "darkest": 0,
+      "lightest": 1,
+      "contrastRatio": 21,
+      "meanChroma": 0.1198,
+      "maxChroma": 0.9294,
+      "colourfulShare": 0.3665,
+      "distinctColours": 1490,
+      "meanEdgeStep": 0.05285,
+      "topColours": [
+        {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "share": 0.493,
+          "luminance": 1
+        },
+        {
+          "rgb": [
+            190,
+            235,
+            255
+          ],
+          "share": 0.263,
+          "luminance": 0.7748
+        },
+        {
+          "rgb": [
+            0,
+            0,
+            0
+          ],
+          "share": 0.111,
+          "luminance": 0
+        },
+        {
+          "rgb": [
+            255,
+            40,
+            24
+          ],
+          "share": 0.017,
+          "luminance": 0.2288
+        },
+        {
+          "rgb": [
+            101,
+            146,
+            182
+          ],
+          "share": 0.014,
+          "luminance": 0.2663
+        }
+      ]
+    },
+    "text": {
+      "stream": {
+        "colours": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(0, 0, 0)",
+          "contrastRatio": 21,
+          "fontSize": "28px"
+        },
+        "layout": {
+          "width": 358,
+          "left": 16,
+          "right": 374,
+          "cut": false
+        }
+      },
+      "lightbox": {
+        "colours": {
+          "color": "rgb(255, 230, 0)",
+          "background": "rgb(0, 0, 0)",
+          "contrastRatio": 16.57,
+          "fontSize": "18px"
+        },
+        "layout": {
+          "width": 358,
+          "left": 16,
+          "right": 374,
+          "cut": false
+        }
+      },
+      "lightboxTextScrolls": false
+    }
+  },
+  {
+    "comic": "free-rainy-day-cat-ja",
+    "art": "colour gallery comic public/gallery/free-rainy-day-cat-ja",
+    "variant": "combined",
+    "css": "grayscale(1) invert(1) contrast(1.5)",
+    "computedFilter": "grayscale(1) invert(1) contrast(1.5)",
+    "otherFilteredElements": 0,
+    "zoom": "200%",
+    "pictureOnScreen": 0.382,
+    "bubbleOnScreen": 0.986,
+    "bubble": {
+      "pixels": 55224,
+      "size": "234x236",
+      "darkest": 0,
+      "lightest": 1,
+      "contrastRatio": 21,
+      "meanChroma": 0,
+      "maxChroma": 0,
+      "colourfulShare": 0,
+      "distinctColours": 64,
+      "meanEdgeStep": 0.04949,
+      "topColours": [
+        {
+          "rgb": [
+            0,
+            0,
+            0
+          ],
+          "share": 0.703,
+          "luminance": 0
+        },
+        {
+          "rgb": [
+            28,
+            28,
+            28
+          ],
+          "share": 0.144,
+          "luminance": 0.0118
+        },
+        {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "share": 0.101,
+          "luminance": 1
+        },
+        {
+          "rgb": [
+            134,
+            134,
+            134
+          ],
+          "share": 0.004,
+          "luminance": 0.2367
+        },
+        {
+          "rgb": [
+            32,
+            32,
+            32
+          ],
+          "share": 0.002,
+          "luminance": 0.0147
+        }
+      ]
+    },
+    "picture": {
+      "pixels": 255558,
+      "size": "382x669",
+      "darkest": 0,
+      "lightest": 1,
+      "contrastRatio": 21,
+      "meanChroma": 0,
+      "maxChroma": 0,
+      "colourfulShare": 0,
+      "distinctColours": 64,
+      "meanEdgeStep": 0.04929,
+      "topColours": [
+        {
+          "rgb": [
+            0,
+            0,
+            0
+          ],
+          "share": 0.507,
+          "luminance": 0
+        },
+        {
+          "rgb": [
+            28,
+            28,
+            28
+          ],
+          "share": 0.265,
+          "luminance": 0.0118
+        },
+        {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "share": 0.112,
+          "luminance": 1
+        },
+        {
+          "rgb": [
+            166,
+            166,
+            166
+          ],
+          "share": 0.019,
+          "luminance": 0.3811
+        },
+        {
+          "rgb": [
+            117,
+            117,
+            117
+          ],
+          "share": 0.015,
+          "luminance": 0.1791
+        }
+      ]
+    },
+    "text": {
+      "stream": {
+        "colours": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(0, 0, 0)",
+          "contrastRatio": 21,
+          "fontSize": "28px"
+        },
+        "layout": {
+          "width": 358,
+          "left": 16,
+          "right": 374,
+          "cut": false
+        }
+      },
+      "lightbox": {
+        "colours": {
+          "color": "rgb(255, 230, 0)",
+          "background": "rgb(0, 0, 0)",
+          "contrastRatio": 16.57,
+          "fontSize": "18px"
+        },
+        "layout": {
+          "width": 358,
+          "left": 16,
+          "right": 374,
+          "cut": false
+        }
+      },
+      "lightboxTextScrolls": false
+    }
+  },
+  {
+    "comic": "free-rainy-day-cat-ja",
+    "variant": "control-bigtext",
+    "css": "none",
+    "text": {
+      "stream": {
+        "colours": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(0, 0, 0)",
+          "contrastRatio": 21,
+          "fontSize": "28px"
+        },
+        "layout": {
+          "width": 358,
+          "left": 16,
+          "right": 374,
+          "cut": false
+        }
+      },
+      "lightbox": {
+        "colours": {
+          "color": "rgb(255, 230, 0)",
+          "background": "rgb(0, 0, 0)",
+          "contrastRatio": 16.57,
+          "fontSize": "36px"
+        },
+        "layout": {
+          "width": 358,
+          "left": 16,
+          "right": 374,
+          "cut": false
+        }
+      },
+      "lightboxTextScrolls": false
+    }
+  },
+  {
+    "comic": "free-contrast-ink-ja",
+    "art": "ink art drawn by mobile/store/sample-comic.mjs",
+    "variant": "control",
+    "css": "none",
+    "computedFilter": "none",
+    "otherFilteredElements": 0,
+    "zoom": "200%",
+    "pictureOnScreen": 0.382,
+    "bubbleOnScreen": 0.995,
+    "bubble": {
+      "pixels": 62822,
+      "size": "202x311",
+      "darkest": 0.0056,
+      "lightest": 1,
+      "contrastRatio": 18.88,
+      "meanChroma": 0,
+      "maxChroma": 0,
+      "colourfulShare": 0,
+      "distinctColours": 64,
+      "meanEdgeStep": 0.07273,
+      "topColours": [
+        {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "share": 0.796,
+          "luminance": 1
+        },
+        {
+          "rgb": [
+            16,
+            16,
+            16
+          ],
+          "share": 0.084,
+          "luminance": 0.0053
+        },
+        {
+          "rgb": [
+            251,
+            251,
+            251
+          ],
+          "share": 0.007,
+          "luminance": 0.9643
+        },
+        {
+          "rgb": [
+            247,
+            247,
+            247
+          ],
+          "share": 0.005,
+          "luminance": 0.9293
+        },
+        {
+          "rgb": [
+            85,
+            85,
+            85
+          ],
+          "share": 0.005,
+          "luminance": 0.0908
+        }
+      ]
+    },
+    "picture": {
+      "pixels": 255558,
+      "size": "382x669",
+      "darkest": 0.0056,
+      "lightest": 1,
+      "contrastRatio": 18.88,
+      "meanChroma": 0,
+      "maxChroma": 0,
+      "colourfulShare": 0,
+      "distinctColours": 64,
+      "meanEdgeStep": 0.11623,
+      "topColours": [
+        {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "share": 0.693,
+          "luminance": 1
+        },
+        {
+          "rgb": [
+            16,
+            16,
+            16
+          ],
+          "share": 0.114,
+          "luminance": 0.0053
+        },
+        {
+          "rgb": [
+            85,
+            85,
+            85
+          ],
+          "share": 0.017,
+          "luminance": 0.0908
+        },
+        {
+          "rgb": [
+            251,
+            251,
+            251
+          ],
+          "share": 0.012,
+          "luminance": 0.9643
+        },
+        {
+          "rgb": [
+            247,
+            247,
+            247
+          ],
+          "share": 0.01,
+          "luminance": 0.9293
+        }
+      ]
+    },
+    "text": {
+      "stream": {
+        "colours": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(0, 0, 0)",
+          "contrastRatio": 21,
+          "fontSize": "28px"
+        },
+        "layout": {
+          "width": 358,
+          "left": 16,
+          "right": 374,
+          "cut": false
+        }
+      },
+      "lightbox": {
+        "colours": {
+          "color": "rgb(255, 230, 0)",
+          "background": "rgb(0, 0, 0)",
+          "contrastRatio": 16.57,
+          "fontSize": "18px"
+        },
+        "layout": {
+          "width": 358,
+          "left": 16,
+          "right": 374,
+          "cut": false
+        }
+      },
+      "lightboxTextScrolls": false
+    }
+  },
+  {
+    "comic": "free-contrast-ink-ja",
+    "art": "ink art drawn by mobile/store/sample-comic.mjs",
+    "variant": "grayscale",
+    "css": "grayscale(1)",
+    "computedFilter": "grayscale(1)",
+    "otherFilteredElements": 0,
+    "zoom": "200%",
+    "pictureOnScreen": 0.382,
+    "bubbleOnScreen": 0.995,
+    "bubble": {
+      "pixels": 62822,
+      "size": "202x311",
+      "darkest": 0.0056,
+      "lightest": 1,
+      "contrastRatio": 18.88,
+      "meanChroma": 0,
+      "maxChroma": 0,
+      "colourfulShare": 0,
+      "distinctColours": 64,
+      "meanEdgeStep": 0.07274,
+      "topColours": [
+        {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "share": 0.796,
+          "luminance": 1
+        },
+        {
+          "rgb": [
+            16,
+            16,
+            16
+          ],
+          "share": 0.084,
+          "luminance": 0.0053
+        },
+        {
+          "rgb": [
+            251,
+            251,
+            251
+          ],
+          "share": 0.007,
+          "luminance": 0.9643
+        },
+        {
+          "rgb": [
+            247,
+            247,
+            247
+          ],
+          "share": 0.005,
+          "luminance": 0.9293
+        },
+        {
+          "rgb": [
+            85,
+            85,
+            85
+          ],
+          "share": 0.005,
+          "luminance": 0.0908
+        }
+      ]
+    },
+    "picture": {
+      "pixels": 255558,
+      "size": "382x669",
+      "darkest": 0.0056,
+      "lightest": 1,
+      "contrastRatio": 18.88,
+      "meanChroma": 0,
+      "maxChroma": 0,
+      "colourfulShare": 0,
+      "distinctColours": 64,
+      "meanEdgeStep": 0.11623,
+      "topColours": [
+        {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "share": 0.693,
+          "luminance": 1
+        },
+        {
+          "rgb": [
+            16,
+            16,
+            16
+          ],
+          "share": 0.114,
+          "luminance": 0.0053
+        },
+        {
+          "rgb": [
+            85,
+            85,
+            85
+          ],
+          "share": 0.017,
+          "luminance": 0.0908
+        },
+        {
+          "rgb": [
+            251,
+            251,
+            251
+          ],
+          "share": 0.012,
+          "luminance": 0.9643
+        },
+        {
+          "rgb": [
+            247,
+            247,
+            247
+          ],
+          "share": 0.01,
+          "luminance": 0.9293
+        }
+      ]
+    },
+    "text": {
+      "stream": {
+        "colours": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(0, 0, 0)",
+          "contrastRatio": 21,
+          "fontSize": "28px"
+        },
+        "layout": {
+          "width": 358,
+          "left": 16,
+          "right": 374,
+          "cut": false
+        }
+      },
+      "lightbox": {
+        "colours": {
+          "color": "rgb(255, 230, 0)",
+          "background": "rgb(0, 0, 0)",
+          "contrastRatio": 16.57,
+          "fontSize": "18px"
+        },
+        "layout": {
+          "width": 358,
+          "left": 16,
+          "right": 374,
+          "cut": false
+        }
+      },
+      "lightboxTextScrolls": false
+    },
+    "grayscaleCollapse": {
+      "coloursCounted": 64,
+      "pairs": 0,
+      "shareOfPixelsInPairs": 0,
+      "largestColours": [
+        {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "share": 0.69649,
+          "chroma": 0,
+          "grey": 0.9997
+        },
+        {
+          "rgb": [
+            17,
+            17,
+            17
+          ],
+          "share": 0.11426,
+          "chroma": 0,
+          "grey": 0.0056
+        },
+        {
+          "rgb": [
+            85,
+            85,
+            85
+          ],
+          "share": 0.01584,
+          "chroma": 0,
+          "grey": 0.0911
+        },
+        {
+          "rgb": [
+            250,
+            250,
+            250
+          ],
+          "share": 0.01107,
+          "chroma": 0,
+          "grey": 0.9526
+        },
+        {
+          "rgb": [
+            246,
+            246,
+            246
+          ],
+          "share": 0.00913,
+          "chroma": 0,
+          "grey": 0.9187
+        },
+        {
+          "rgb": [
+            241,
+            241,
+            241
+          ],
+          "share": 0.0085,
+          "chroma": 0,
+          "grey": 0.8812
+        },
+        {
+          "rgb": [
+            238,
+            238,
+            238
+          ],
+          "share": 0.00499,
+          "chroma": 0,
+          "grey": 0.8523
+        },
+        {
+          "rgb": [
+            233,
+            233,
+            233
+          ],
+          "share": 0.00488,
+          "chroma": 0,
+          "grey": 0.8188
+        }
+      ],
+      "pairsLargestFirst": []
+    }
+  },
+  {
+    "comic": "free-contrast-ink-ja",
+    "art": "ink art drawn by mobile/store/sample-comic.mjs",
+    "variant": "invert",
+    "css": "invert(1)",
+    "computedFilter": "invert(1)",
+    "otherFilteredElements": 0,
+    "zoom": "200%",
+    "pictureOnScreen": 0.382,
+    "bubbleOnScreen": 0.995,
+    "bubble": {
+      "pixels": 62822,
+      "size": "202x311",
+      "darkest": 0,
+      "lightest": 0.855,
+      "contrastRatio": 18.1,
+      "meanChroma": 0,
+      "maxChroma": 0,
+      "colourfulShare": 0,
+      "distinctColours": 64,
+      "meanEdgeStep": 0.0559,
+      "topColours": [
+        {
+          "rgb": [
+            0,
+            0,
+            0
+          ],
+          "share": 0.796,
+          "luminance": 0
+        },
+        {
+          "rgb": [
+            239,
+            239,
+            239
+          ],
+          "share": 0.084,
+          "luminance": 0.8616
+        },
+        {
+          "rgb": [
+            4,
+            4,
+            4
+          ],
+          "share": 0.007,
+          "luminance": 0.0012
+        },
+        {
+          "rgb": [
+            8,
+            8,
+            8
+          ],
+          "share": 0.005,
+          "luminance": 0.0025
+        },
+        {
+          "rgb": [
+            170,
+            170,
+            170
+          ],
+          "share": 0.005,
+          "luminance": 0.402
+        }
+      ]
+    },
+    "picture": {
+      "pixels": 255558,
+      "size": "382x669",
+      "darkest": 0,
+      "lightest": 0.855,
+      "contrastRatio": 18.1,
+      "meanChroma": 0,
+      "maxChroma": 0,
+      "colourfulShare": 0,
+      "distinctColours": 64,
+      "meanEdgeStep": 0.08168,
+      "topColours": [
+        {
+          "rgb": [
+            0,
+            0,
+            0
+          ],
+          "share": 0.693,
+          "luminance": 0
+        },
+        {
+          "rgb": [
+            239,
+            239,
+            239
+          ],
+          "share": 0.114,
+          "luminance": 0.8616
+        },
+        {
+          "rgb": [
+            170,
+            170,
+            170
+          ],
+          "share": 0.017,
+          "luminance": 0.402
+        },
+        {
+          "rgb": [
+            4,
+            4,
+            4
+          ],
+          "share": 0.012,
+          "luminance": 0.0012
+        },
+        {
+          "rgb": [
+            8,
+            8,
+            8
+          ],
+          "share": 0.01,
+          "luminance": 0.0025
+        }
+      ]
+    },
+    "text": {
+      "stream": {
+        "colours": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(0, 0, 0)",
+          "contrastRatio": 21,
+          "fontSize": "28px"
+        },
+        "layout": {
+          "width": 358,
+          "left": 16,
+          "right": 374,
+          "cut": false
+        }
+      },
+      "lightbox": {
+        "colours": {
+          "color": "rgb(255, 230, 0)",
+          "background": "rgb(0, 0, 0)",
+          "contrastRatio": 16.57,
+          "fontSize": "18px"
+        },
+        "layout": {
+          "width": 358,
+          "left": 16,
+          "right": 374,
+          "cut": false
+        }
+      },
+      "lightboxTextScrolls": false
+    }
+  },
+  {
+    "comic": "free-contrast-ink-ja",
+    "art": "ink art drawn by mobile/store/sample-comic.mjs",
+    "variant": "contrast",
+    "css": "contrast(1.5)",
+    "computedFilter": "contrast(1.5)",
+    "otherFilteredElements": 0,
+    "zoom": "200%",
+    "pictureOnScreen": 0.382,
+    "bubbleOnScreen": 0.995,
+    "bubble": {
+      "pixels": 62822,
+      "size": "202x311",
+      "darkest": 0,
+      "lightest": 1,
+      "contrastRatio": 21,
+      "meanChroma": 0,
+      "maxChroma": 0,
+      "colourfulShare": 0,
+      "distinctColours": 64,
+      "meanEdgeStep": 0.07493,
+      "topColours": [
+        {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "share": 0.831,
+          "luminance": 1
+        },
+        {
+          "rgb": [
+            0,
+            0,
+            0
+          ],
+          "share": 0.102,
+          "luminance": 0
+        },
+        {
+          "rgb": [
+            65,
+            65,
+            65
+          ],
+          "share": 0.004,
+          "luminance": 0.0525
+        },
+        {
+          "rgb": [
+            117,
+            117,
+            117
+          ],
+          "share": 0.002,
+          "luminance": 0.1791
+        },
+        {
+          "rgb": [
+            166,
+            166,
+            166
+          ],
+          "share": 0.002,
+          "luminance": 0.3811
+        }
+      ]
+    },
+    "picture": {
+      "pixels": 255558,
+      "size": "382x669",
+      "darkest": 0,
+      "lightest": 1,
+      "contrastRatio": 21,
+      "meanChroma": 0,
+      "maxChroma": 0,
+      "colourfulShare": 0,
+      "distinctColours": 64,
+      "meanEdgeStep": 0.11694,
+      "topColours": [
+        {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "share": 0.753,
+          "luminance": 1
+        },
+        {
+          "rgb": [
+            0,
+            0,
+            0
+          ],
+          "share": 0.136,
+          "luminance": 0
+        },
+        {
+          "rgb": [
+            65,
+            65,
+            65
+          ],
+          "share": 0.015,
+          "luminance": 0.0525
+        },
+        {
+          "rgb": [
+            93,
+            93,
+            93
+          ],
+          "share": 0.003,
+          "luminance": 0.1097
+        },
+        {
+          "rgb": [
+            231,
+            231,
+            231
+          ],
+          "share": 0.003,
+          "luminance": 0.7969
+        }
+      ]
+    },
+    "text": {
+      "stream": {
+        "colours": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(0, 0, 0)",
+          "contrastRatio": 21,
+          "fontSize": "28px"
+        },
+        "layout": {
+          "width": 358,
+          "left": 16,
+          "right": 374,
+          "cut": false
+        }
+      },
+      "lightbox": {
+        "colours": {
+          "color": "rgb(255, 230, 0)",
+          "background": "rgb(0, 0, 0)",
+          "contrastRatio": 16.57,
+          "fontSize": "18px"
+        },
+        "layout": {
+          "width": 358,
+          "left": 16,
+          "right": 374,
+          "cut": false
+        }
+      },
+      "lightboxTextScrolls": false
+    }
+  },
+  {
+    "comic": "free-contrast-ink-ja",
+    "art": "ink art drawn by mobile/store/sample-comic.mjs",
+    "variant": "combined",
+    "css": "grayscale(1) invert(1) contrast(1.5)",
+    "computedFilter": "grayscale(1) invert(1) contrast(1.5)",
+    "otherFilteredElements": 0,
+    "zoom": "200%",
+    "pictureOnScreen": 0.382,
+    "bubbleOnScreen": 0.995,
+    "bubble": {
+      "pixels": 62822,
+      "size": "202x311",
+      "darkest": 0,
+      "lightest": 1,
+      "contrastRatio": 21,
+      "meanChroma": 0,
+      "maxChroma": 0,
+      "colourfulShare": 0,
+      "distinctColours": 64,
+      "meanEdgeStep": 0.06805,
+      "topColours": [
+        {
+          "rgb": [
+            0,
+            0,
+            0
+          ],
+          "share": 0.831,
+          "luminance": 0
+        },
+        {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "share": 0.102,
+          "luminance": 1
+        },
+        {
+          "rgb": [
+            190,
+            190,
+            190
+          ],
+          "share": 0.004,
+          "luminance": 0.5164
+        },
+        {
+          "rgb": [
+            138,
+            138,
+            138
+          ],
+          "share": 0.002,
+          "luminance": 0.2526
+        },
+        {
+          "rgb": [
+            89,
+            89,
+            89
+          ],
+          "share": 0.002,
+          "luminance": 0.1
+        }
+      ]
+    },
+    "picture": {
+      "pixels": 255558,
+      "size": "382x669",
+      "darkest": 0,
+      "lightest": 1,
+      "contrastRatio": 21,
+      "meanChroma": 0,
+      "maxChroma": 0,
+      "colourfulShare": 0,
+      "distinctColours": 64,
+      "meanEdgeStep": 0.09943,
+      "topColours": [
+        {
+          "rgb": [
+            0,
+            0,
+            0
+          ],
+          "share": 0.753,
+          "luminance": 0
+        },
+        {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "share": 0.136,
+          "luminance": 1
+        },
+        {
+          "rgb": [
+            190,
+            190,
+            190
+          ],
+          "share": 0.015,
+          "luminance": 0.5164
+        },
+        {
+          "rgb": [
+            162,
+            162,
+            162
+          ],
+          "share": 0.003,
+          "luminance": 0.3608
+        },
+        {
+          "rgb": [
+            24,
+            24,
+            24
+          ],
+          "share": 0.003,
+          "luminance": 0.0093
+        }
+      ]
+    },
+    "text": {
+      "stream": {
+        "colours": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(0, 0, 0)",
+          "contrastRatio": 21,
+          "fontSize": "28px"
+        },
+        "layout": {
+          "width": 358,
+          "left": 16,
+          "right": 374,
+          "cut": false
+        }
+      },
+      "lightbox": {
+        "colours": {
+          "color": "rgb(255, 230, 0)",
+          "background": "rgb(0, 0, 0)",
+          "contrastRatio": 16.57,
+          "fontSize": "18px"
+        },
+        "layout": {
+          "width": 358,
+          "left": 16,
+          "right": 374,
+          "cut": false
+        }
+      },
+      "lightboxTextScrolls": false
+    }
+  },
+  {
+    "comic": "free-contrast-ink-ja",
+    "variant": "control-bigtext",
+    "css": "none",
+    "text": {
+      "stream": {
+        "colours": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(0, 0, 0)",
+          "contrastRatio": 21,
+          "fontSize": "28px"
+        },
+        "layout": {
+          "width": 358,
+          "left": 16,
+          "right": 374,
+          "cut": false
+        }
+      },
+      "lightbox": {
+        "colours": {
+          "color": "rgb(255, 230, 0)",
+          "background": "rgb(0, 0, 0)",
+          "contrastRatio": 16.57,
+          "fontSize": "36px"
+        },
+        "layout": {
+          "width": 358,
+          "left": 16,
+          "right": 374,
+          "cut": false
+        }
+      },
+      "lightboxTextScrolls": false
+    }
+  }
+]

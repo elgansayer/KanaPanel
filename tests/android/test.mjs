@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { sampleComicZip } from '../../mobile/store/sample-comic.mjs';
-import { APP, SCREENS, startEmulator } from '../../mobile/store/emulator.mjs';
+import { APP, SCREENS, chooseComicLanguage, startEmulator } from '../../mobile/store/emulator.mjs';
 import gallery from '../../src/gallery.json' with { type: 'json' };
 
 const [api, apk = path.resolve(import.meta.dirname, '../../android/app/build/outputs/apk/debug/app-debug.apk')] = process.argv.slice(2);
@@ -30,12 +30,25 @@ const words = () => id('panel-lab-dialogue-text');
 const counter = (text) => id('panel-lab-counter').filter({ hasText: text }).waitFor();
 const back = () => phone.shell('input keyevent KEYCODE_BACK');
 const online = (yes) => phone.shell(`cmd connectivity airplane-mode ${yes ? 'disable' : 'enable'}`);
-async function readGalleryComic(card) {
-  await phone.tap(page, card.getByRole('button').first());
-  await id('gallery-guide-read').waitFor();
-  await fits('the gallery reading guide at 200% text');
-  await phone.tap(page, id('gallery-guide-read'));
-  await id('open-chapters-btn').waitFor();
+async function readGalleryComic(slug) {
+  const button = id('comic-' + slug).getByRole('button').first();
+  await button.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await phone.tap(page, button);
+  const guide = id('gallery-guide-read');
+  const entry = await Promise.any([
+    guide.waitFor({ state: 'visible' }).then(() => 'guide'),
+    id('reader-mode-switch').waitFor({ state: 'visible' }).then(() => 'reader'),
+  ]);
+  if (entry === 'guide') {
+    await fits('the gallery reading guide at 200% text');
+    await phone.tap(page, guide);
+    await id('open-chapters-btn').waitFor();
+  } else if (entry !== 'reader') {
+    throw new Error('The gallery comic opened neither its reading guide nor its first page.');
+  }
+  await page.waitForFunction(slug => [...document.images].some(image =>
+    image.src.includes('/gallery/' + slug + '/panel_1.webp') && image.naturalWidth > 300), slug);
+  await fits('the gallery reader at 200% text');
 }
 async function openAgain() {
   await phone.close();
@@ -62,7 +75,8 @@ try {
   phone.shell('logcat -b crash -c');
   online(true);
   page = await phone.open();
-  await page.getByRole('heading', { name: /No comics yet|Welcome|KanaPanel/ }).first().waitFor();
+  await page.waitForLoadState();
+  await page.getByRole('heading', { name: /No comics yet|Welcome|KanaPanel/ }).first().waitFor({ timeout: 30_000 });
   step('a new install opens with no comics');
   // Only in a build with a PostHog key
   if (await id('improve-question').count()) {
@@ -73,8 +87,9 @@ try {
 
   await nav('My comics').click();
   await page.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
-  await page.getByRole('dialog').getByText('Processed comic', { exact: true }).click();
-  await page.getByLabel('Choose comic files').setInputFiles({
+  const upload = page.getByRole('dialog');
+  await upload.getByRole('button', { name: 'Choose comic files' }).waitFor();
+  await upload.getByLabel('Choose comic files').setInputFiles({
     name: 'broken.kanapanel.zip', mimeType: 'application/zip', buffer: Buffer.from('this is not a zip file'),
   });
   await page.getByRole('dialog').getByRole('alert').waitFor();
@@ -96,7 +111,7 @@ try {
     await dialog.getByRole('button', { name: 'Read this link' }).click();
     await dialog.getByText('1 chapter found').waitFor();
     await dialog.getByRole('button', { name: 'Add comic' }).click();
-    await id('open-chapters-btn').waitFor();
+    await id('open-chapters-btn').waitFor({ timeout: 30_000 });
     step('a direct comic link opens the downloaded comic without signing in');
   } else {
     await phone.addSampleComic(page);
@@ -105,6 +120,24 @@ try {
   await counter('1/5');
   await phone.tap(page, id('panel-bubble-hotspot-1-1'));
   await words().filter({ hasText: 'あめ' }).waitFor();
+  await id('panel-lab-display').click();
+  const displayOptions = page.getByRole('dialog');
+  await displayOptions.getByTestId('options-back').waitFor();
+  const wordRomanization = displayOptions.getByTestId('show-wordRomaji');
+  assert.equal(await wordRomanization.getAttribute('aria-checked'), 'true');
+  await wordRomanization.click();
+  assert.equal(await displayOptions.getByTestId('show-wordPronunciationGuide').getAttribute('aria-checked'), 'true');
+  await displayOptions.getByRole('button', { name: 'Close', exact: true }).click();
+  await displayOptions.waitFor({ state: 'detached' });
+  await phone.tap(page, words().getByRole('button', { name: 'あめ', exact: true }));
+  const rainGuide = id('pronunciation-guide');
+  await rainGuide.getByText('Tokyo pitch accent', { exact: true }).waitFor();
+  await rainGuide.getByText('The pitch drops after the first mora.', { exact: false }).waitFor();
+  assert.equal(await id('inspect-romaji').count(), 0);
+  await fits('the pitch accent for rain');
+  back();
+  await rainGuide.waitFor({ state: 'detached' });
+  step('a Japanese word shows its Tokyo pitch accent with romanization turned off');
   await phone.swipe(page, id('panel-lab-swipe-stage'), -220);
   await words().filter({ hasText: 'にゃあ' }).waitFor();
   await phone.tap(page, words().getByRole('button', { name: 'にゃあ' }));
@@ -140,11 +173,10 @@ try {
   step('without internet, after a restart, the comic opens at the same panel and the word is still saved');
 
   await nav('My comics').click();
-  await id('comic-language-picker').selectOption('*');
-  await id('comic-language-picker').selectOption('th');
+  await chooseComicLanguage(page, 'th');
   const galleryCount = gallery.filter((comic) => comic.language === 'th').length;
   await page.getByRole('status').filter({ hasText: new RegExp(`^${galleryCount} comics found[.]$`) }).waitFor();
-  await readGalleryComic(id('comic-free-lost-hat-th'));
+  await readGalleryComic('free-lost-hat-th');
   await counter('1/5');
   await phone.tap(page, id('panel-bubble-hotspot-1-1'));
   await words().getByRole('button', { name: 'หมวก' }).waitFor();
@@ -161,11 +193,12 @@ try {
   await words().waitFor();
   back();
   await words().waitFor({ state: 'detached' });
-  back();
-  await nav('My comics').click({ timeout: 5000 });
+  await page.keyboard.press('Escape');
+  await page.locator('[data-testid="panel-focus-lab"][data-full-screen="false"]').waitFor();
+  await nav('My comics').click();
   // Thai is still selected. Show both comics and check their places independently.
   await id('comic-free-lost-hat-th').getByText('Continue reading · Panel 3').waitFor();
-  await id('comic-language-picker').selectOption('*');
+  await chooseComicLanguage(page);
   await id('comic-rainy-day-cat').getByText('Continue reading · Panel 2').click();
   await counter('2/5');
   // The app opens the comic that was read last, and reading is going to another panel
@@ -215,18 +248,46 @@ try {
     phone.shell(`pm clear ${APP}`);
     phone.shell(`cmd locale set-app-locales ${APP} --user 0 --locales ${language}`);
     page = await phone.open();
-    await page.locator(`html[lang="${language}"][dir="${direction}"]`).waitFor({ state: 'attached' });
+    await page.locator(`html[lang="${language}"][dir="${direction}"]`).waitFor({ state: 'attached', timeout: 30_000 });
     const messages = await page.evaluate((code) => fetch(`/menus/${code}.json`).then((res) => res.json()), language);
     await fits(`the first screen in ${language} at 200% text`);
     await nav(messages['My comics']).click();
     await fits(`My comics in ${language} at 200% text`);
-    await nav(messages['Add a comic']).click();
-    await page.getByText(messages['Add from a link'], { exact: true }).click();
+    const addComic = nav(messages['Add a comic']);
+    await addComic.evaluate((button) => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const button = await addComic.elementHandle();
+    await page.waitForFunction((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    }, button);
+    await button.evaluate((el) => {
+      window.__addComicTouch = null;
+      el.addEventListener('pointerdown', ({ clientX, clientY }) => {
+        window.__addComicTouch = { clientX, clientY };
+      }, { once: true });
+    });
+    const tap = await phone.tap(page, addComic);
+    const uploadDialog = page.getByRole('dialog');
+    try {
+      await uploadDialog.waitFor();
+    } catch (error) {
+      const geometry = await button.evaluate((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return {
+          button: { x, y, width, height },
+          viewport: { width: innerWidth, height: innerHeight, ratio: devicePixelRatio },
+          pointer: window.__addComicTouch,
+        };
+      });
+      console.error('Localized Add comic touch:', { language, tap, ...geometry });
+      throw error;
+    }
+    await uploadDialog.getByText(messages['Add from a link'], { exact: true }).click();
     await page.locator('input[type=url]').waitFor();
     await fits(`adding a link in ${language} at 200% text`);
     await page.keyboard.press('Escape');
     await page.getByRole('dialog').waitFor({ state: 'detached' });
-    await readGalleryComic(page.locator(`[data-testid="comic-free-lost-hat-${language}"]`));
+    await readGalleryComic(`free-lost-hat-${language}`);
     // A picture that is on the phone is there at once, and must not stay behind "Loading"
     await page.waitForFunction(() => [...document.querySelectorAll('article img')].some((i) => i.src.includes('/gallery/') && getComputedStyle(i).opacity === '1'));
     await id('reader-mode-switch').click();

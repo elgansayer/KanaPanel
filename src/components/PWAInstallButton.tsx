@@ -3,6 +3,7 @@ import { Download, Share } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { Sheet } from './Sheet';
 import { t } from '../i18n/messages';
+import { Button } from '../ui/components';
 
 export const PWAInstallButton: React.FC = () => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
@@ -14,30 +15,30 @@ export const PWAInstallButton: React.FC = () => {
 
   if (isInstallable) {
     return (
-      <button
+      <Button
         type="button"
-        onClick={() => {
+        onPress={() => {
           void install();
         }}
-        className="button button-main w-full en:whitespace-nowrap"
+        variant="primary" className="w-full en:whitespace-nowrap"
       >
         <Download aria-hidden="true" />
         <span>{t('Install the reader')}</span>
-      </button>
+      </Button>
     );
   }
 
   if (isIOS) {
     return (
       <>
-        <button
+        <Button
           type="button"
-          onClick={() => setShowIOSGuide(true)}
-          className="button w-full en:whitespace-nowrap"
+          onPress={() => setShowIOSGuide(true)}
+          className="w-full en:whitespace-nowrap"
         >
           <Share aria-hidden="true" />
           <span>{t('Install on iOS')}</span>
-        </button>
+        </Button>
 
         {showIOSGuide && (
           <Sheet bar label={t('Install on iPhone or iPad')} testId="ios-install" onClose={() => setShowIOSGuide(false)}>

@@ -3,6 +3,7 @@ import { getFirebaseAuthHeaders } from '../firebase';
 import { menuLanguage, t } from '../i18n/messages';
 import { resolveApiUrl } from '../utils/profileStorage';
 import type { MonthlyPlanTerm } from '../types/reader';
+import { Button } from '../ui/components';
 
 interface MonthlyPlanProps {
   plan: MonthlyPlanTerm;
@@ -46,9 +47,9 @@ export const MonthlyPlan: React.FC<MonthlyPlanProps> = ({ plan, credits, onChang
           ? t('Your plan ends on {date}. You pay nothing more, and you keep the conversions you have.', { date })
           : t('You get {count} more AI conversions on {date}. Those you have not used stay yours.', { count: credits, date })}
       </p>
-      <button type="button" disabled={busy} onClick={() => void change()} data-testid="change-monthly-plan" className="button">
+      <Button type="button" disabled={busy} onPress={() => void change()} data-testid="change-monthly-plan">
         {plan.stopping ? t('Keep the monthly plan') : t('Stop the monthly plan')}
-      </button>
+      </Button>
       {error && (
         <p role="alert" className="text-base font-bold">
           {t(error)}

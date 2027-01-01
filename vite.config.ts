@@ -5,6 +5,38 @@ import path from 'path';
 import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+/** Serves OCR runtime code from KanaPanel's own origin in web and mobile builds. */
+function localOcrRuntime(): Plugin {
+  const runtimeFiles = [
+    ['tesseract.js/dist/worker.min.js', 'worker.min.js'],
+    ['tesseract.js-core/tesseract-core-lstm.wasm.js', 'tesseract-core-lstm.wasm.js'],
+    ['tesseract.js-core/tesseract-core-lstm.wasm', 'tesseract-core-lstm.wasm'],
+    ['tesseract.js-core/tesseract-core-simd-lstm.wasm.js', 'tesseract-core-simd-lstm.wasm.js'],
+    ['tesseract.js-core/tesseract-core-simd-lstm.wasm', 'tesseract-core-simd-lstm.wasm'],
+    ['tesseract.js/LICENSE.md', 'tesseract.js.LICENSE'],
+    ['tesseract.js-core/LICENSE', 'tesseract-core.LICENSE'],
+  ];
+  const resolveFile = (name: string) => path.resolve(__dirname, 'node_modules', name);
+  return {
+    name: 'local-ocr-runtime',
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        const asset = request.url?.split('?')[0]?.replace(/^\/+/, '');
+        if (!asset?.startsWith('tesseract/')) return next();
+        const file = runtimeFiles.find(([, outputName]) => `tesseract/${outputName}` === asset);
+        if (!file) return next();
+        response.setHeader('Content-Type', file[1].endsWith('.wasm') ? 'application/wasm' : 'text/javascript; charset=utf-8');
+        response.end(fs.readFileSync(resolveFile(file[0])));
+      });
+    },
+    generateBundle() {
+      for (const [from, to] of runtimeFiles) {
+        this.emitFile({ type: 'asset', fileName: `tesseract/${to}`, source: fs.readFileSync(resolveFile(from)) });
+      }
+    },
+  };
+}
+
 function getContentType(filePath: string): string {
   const ext = path.extname(filePath).toLowerCase();
   if (ext === '.json') return 'application/json; charset=utf-8';
@@ -65,10 +97,10 @@ function mobilePlugins(): Plugin[] {
       },
     },
     {
-      // KanaPanel's own free comics and the texts of its menus, the only files of `public/` that the app has
+      // The app includes KanaPanel's free comics, translated menus and third-party data notices.
       name: 'mobile-public-files',
       generateBundle() {
-        for (const dir of ['gallery', 'menus']) {
+        for (const dir of ['gallery', 'menus', 'licenses']) {
           for (const file of fs.readdirSync(`public/${dir}`, { recursive: true, encoding: 'utf8' })) {
             const from = path.join('public', dir, file);
             if (fs.statSync(from).isFile()) this.emitFile({ type: 'asset', fileName: `${dir}/${file}`, source: fs.readFileSync(from) });
@@ -82,7 +114,7 @@ function mobilePlugins(): Plugin[] {
 export default defineConfig(({ mode }) => {
   if (mode === 'mobile') {
     return {
-      plugins: [react(), tailwindcss(), woff2Only, ...mobilePlugins()],
+      plugins: [react(), tailwindcss(), woff2Only, localOcrRuntime(), ...mobilePlugins()],
       publicDir: false,
       build: { outDir: 'dist-mobile', emptyOutDir: true },
       resolve: { alias: { '@': path.resolve(__dirname, '.') } },
@@ -95,6 +127,7 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
       woff2Only,
+      localOcrRuntime(),
       VitePWA({
         registerType: 'autoUpdate',
         // Registered in src/utils/appUpdate.ts, which also tells the reader about a new version
@@ -159,7 +192,7 @@ export default defineConfig(({ mode }) => {
           // One file that cannot be loaded stops the whole service worker, and /data needs a sign-in
           // Free comics, menus in other languages and parts of the fonts are saved when they are used, not all of them for every visitor
           globIgnores: ['**/node_modules/**/*', 'data/**', 'gallery/**', 'menus/**', 'assets/{biz-udpgothic,noto-sans-jp,jetbrains-mono}-*', 'play-store-feature-graphic.png'],
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webp,json,woff,woff2}'],
+          globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,jpg,webp,json,woff,woff2,bcmap,pfb,ttf,wasm}', 'licenses/*.txt'],
           runtimeCaching: [
             {
               urlPattern: /\/menus\/.*/i,

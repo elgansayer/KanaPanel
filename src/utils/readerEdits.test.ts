@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import type { ChapterData, DialogueEntry, PanelData } from '../types/reader';
 import { repairPanels } from './chapterShape';
 import { lineLanguage, lineToSave, lineWords, lineText, shownLine } from './comicLine';
-import { normalizeChapterData } from './ordering';
+import { isNewerChapter, normalizeChapterData } from './ordering';
 import { makeIslandItemId } from './readerState';
 import { textDirection } from './languages';
 import {
   addDialogueLine,
   editDialogueLine,
+  editDialogueWordBoundaries,
   mergeChapterReaderEdits,
   moveDialogueLine,
 } from './readerEdits';
@@ -18,6 +19,7 @@ const japanese: DialogueEntry = {
   original_jp: '猫です。',
   spaced_kana: 'ねこ です。',
   romaji: 'neko desu',
+  pronunciation: 'neko desɯ',
   translation_en: 'It is a cat.',
   translations: { th: 'แมว' },
   tokens: [
@@ -78,6 +80,7 @@ test('editing a line sets the new text, drops stale derived fields and keeps its
   assert.equal(line.ocr_original_jp, '猫です。');
   assert.equal(line.ocr_spaced_kana, 'ねこ です。');
   assert.equal(line.romaji, undefined);
+  assert.equal(line.pronunciation, undefined);
   assert.equal(line.tokens, undefined);
   assert.equal(line.translation_en, undefined);
   assert.equal(line.translations, undefined);
@@ -309,4 +312,34 @@ test('a re-split that moves a page into panels carries edited lines to the panel
   assert.equal(merged.panels[0].dialogues[0].original_jp, '犬です。');
   assert.deepEqual(merged.panels[0].dialogues[0].bbox, [100, 400, 600, 900]);
   assert.equal(merged.panels[1].dialogues[0].original_jp, 'ฝนตก');
+});
+
+test('word corrections survive serialized chapter loading and can be reset without changing translations', () => {
+  const before = chapter();
+  const joined = editDialogueWordBoundaries(before, 0, 0, [], 2000);
+  const reopened = normalizeChapterData(JSON.parse(JSON.stringify(joined)));
+  const line = reopened.panels[0].dialogues[0];
+  assert.deepEqual(line.word_boundaries, []);
+  assert.equal(line.translation_en, japanese.translation_en);
+  assert.equal(line.pronunciation, japanese.pronunciation);
+  assert.equal(shown(line), 'ねこです。');
+  assert.equal(isNewerChapter(reopened, before), true);
+  const reset = editDialogueWordBoundaries(reopened, 0, 0, undefined, 3000);
+  assert.equal(reset.panels[0].dialogues[0].word_boundaries, undefined);
+  assert.equal(isNewerChapter(reset, reopened), true);
+  assert.equal(shown(reset.panels[0].dialogues[0]), 'ねこ です。');
+});
+
+test('a fresh OCR reading keeps user cuts only if the printed text still matches', () => {
+  const before = chapter();
+  const joined = editDialogueWordBoundaries(before, 0, 0, [], 2000);
+  const fresh = chapter([{ panel_id: 'p1', image_url: '/p1.webp', dialogues: [{ ...japanese, romaji: 'neko desu.', translation_en: 'A cat.' }] }]);
+  const sameText = mergeChapterReaderEdits(fresh, joined, 3000);
+  assert.deepEqual(sameText.chapter.panels[0].dialogues[0].word_boundaries, []);
+  assert.equal(sameText.chapter.panels[0].dialogues[0].translation_en, 'A cat.');
+  const changed = chapter([{ panel_id: 'p1', image_url: '/p1.webp', dialogues: [{ ...japanese, original_jp: '犬です。' }] }]);
+  const differentText = mergeChapterReaderEdits(changed, joined, 3000);
+  assert.equal(differentText.chapter.panels[0].dialogues[0].word_boundaries, undefined);
+  assert.equal(differentText.chapter.panels[0].dialogues[0].original_jp, '犬です。');
+  assert.equal(differentText.conflicts, 0);
 });

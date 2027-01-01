@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import {
+  BookOpen,
   Heart,
   CheckCircle2,
   ChevronDown,
   Circle,
   ExternalLink,
+  FileText,
   GalleryVertical,
   Languages,
   MoreHorizontal,
@@ -26,9 +28,15 @@ interface ChapterBarProps {
   author?: string;
   /** The publisher's page for this chapter, when it was read from a link. */
   original?: { url: string; publisher: string };
-  /** One panel at a time instead of the whole page. */
-  panelLab: boolean;
-  onPanelLab: (on: boolean) => void;
+  /** The layout shown now: the scrolling pages, one panel at a time, or one uncut page. */
+  viewMode: 'stream' | 'panel-lab' | 'whole-page';
+  onViewMode: (mode: 'stream' | 'panel-lab' | 'whole-page') => void;
+  transcriptOpen: boolean;
+  onToggleTranscript?: () => void;
+  /** Remember the layout shown now for this comic. */
+  onRememberLayout?: () => void;
+  /** Go back to the reader's usual layout for this comic. */
+  onResetLayout?: () => void;
   chapterRead: boolean;
   onToggleRead?: () => void;
   /** The letters that the comic is shown in. */
@@ -53,8 +61,12 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
   chapterTitleStyle,
   author,
   original,
-  panelLab,
-  onPanelLab,
+  viewMode,
+  onViewMode,
+  transcriptOpen,
+  onToggleTranscript,
+  onRememberLayout,
+  onResetLayout,
   chapterRead,
   onToggleRead,
   letters,
@@ -91,10 +103,12 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
     </button>
   );
   const layouts = [
-    { on: !panelLab, Icon: GalleryVertical, label: t('Scroll'), testId: 'reader-mode-stream', choose: () => onPanelLab(false) },
-    { on: panelLab, Icon: RectangleHorizontal, label: t('Panel Lab'), testId: 'reader-mode-panel-lab', choose: () => onPanelLab(true) },
+    { on: viewMode === 'stream', Icon: GalleryVertical, label: t('Scroll'), testId: 'reader-mode-stream', choose: () => onViewMode('stream') },
+    { on: viewMode === 'panel-lab', Icon: RectangleHorizontal, label: t('Panel Lab'), testId: 'reader-mode-panel-lab', choose: () => onViewMode('panel-lab') },
+    { on: viewMode === 'whole-page', Icon: BookOpen, label: t('Whole page'), testId: 'reader-mode-whole-page', choose: () => onViewMode('whole-page') },
   ];
-  const other = panelLab ? layouts[0] : layouts[1];
+  // On a small screen the one button still swaps the scrolling pages and Panel Lab.
+  const other = viewMode === 'panel-lab' ? layouts[0] : layouts[1];
 
   return (
     <div className="flex items-center gap-2">
@@ -156,6 +170,19 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
       >
         <other.Icon className="w-6 h-6" aria-hidden="true" />
       </button>
+      {onToggleTranscript && (
+        <button
+          type="button"
+          data-testid="reader-transcript-btn"
+          aria-label={transcriptOpen ? t('Return to pages') : t('Chapter transcript')}
+          aria-pressed={transcriptOpen}
+          onClick={onToggleTranscript}
+          className={`${viewMode === 'panel-lab' ? '' : 'sm:hidden'} min-h-[52px] min-w-[52px] rounded-xl border flex items-center justify-center shrink-0`}
+          style={transcriptOpen ? accent : plain}
+        >
+          <FileText className="w-6 h-6" aria-hidden="true" />
+        </button>
+      )}
       <button
         type="button"
         data-testid="chapter-more-btn"
@@ -186,6 +213,9 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
         >
           <div className="space-y-2">
             {item(other.Icon, other.label, 'chapter-more-layout', other.choose)}
+            {item(BookOpen, t('Whole page'), 'chapter-more-whole-page', () => onViewMode('whole-page'), viewMode === 'whole-page')}
+            {onRememberLayout && item(RectangleHorizontal, t('Remember this layout for this comic'), 'remember-layout-btn', onRememberLayout)}
+            {onResetLayout && item(RefreshCw, t('Use my usual layout'), 'reset-layout-btn', onResetLayout)}
             {letterChoices(language)
               .filter(({ id }) => id !== letters)
               .map(({ id, label }) => (

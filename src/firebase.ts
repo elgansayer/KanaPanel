@@ -217,15 +217,30 @@ export async function signOutUser(): Promise<void> {
   if (isNativeApp) await clearNativeGoogleSession();
 }
 
-export async function getFirebaseAuthHeaders(): Promise<Record<string, string>> {
+/** Stops work started by a different account, including work started as a guest. */
+export function assertFirebaseAccount(expectedUid: string | null, signal?: AbortSignal): void {
+  signal?.throwIfAborted();
+  if ((auth.currentUser?.uid ?? null) !== expectedUid) {
+    throw new DOMException('The account changed.', 'AbortError');
+  }
+}
+
+export async function getFirebaseAuthHeaders(expectedUid?: string, signal?: AbortSignal): Promise<Record<string, string>> {
+  if (expectedUid !== undefined) assertFirebaseAccount(expectedUid, signal);
   const current = auth.currentUser;
   if (!current) return {};
+  let token: string;
   try {
-    const token = await current.getIdToken();
-    return token ? { Authorization: `Bearer ${token}` } : {};
-  } catch {
+    token = await current.getIdToken();
+  } catch (error) {
+    if (expectedUid !== undefined) throw error;
     return {};
   }
+  if (expectedUid !== undefined) {
+    assertFirebaseAccount(expectedUid, signal);
+    if (current !== auth.currentUser || !token) throw new DOMException('The account changed.', 'AbortError');
+  }
+  return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
 /** Asks the reader to sign in with Google again. Google refuses to delete an account without a recent sign-in. */

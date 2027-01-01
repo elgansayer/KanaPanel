@@ -5,17 +5,20 @@ import {
   Heart,
   HeartOff,
   BookOpen,
+  Bookmark,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   GalleryVertical,
   Hash,
+  Image as ImageIcon,
   ImageOff,
   Languages,
   Loader2,
   Maximize,
   Menu,
   MessageSquareText,
+  Copy,
   Pencil,
   Plus,
   MoveHorizontal,
@@ -28,11 +31,15 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import type { ChapterData, DialogueEntry, NormalizedBox2D, PanelData, ReaderSettings } from '../types/reader';
-import { resolveMediaUrl } from '../native/devicePaths';
+import { isBrowserComicFile } from '../native/browserComicFiles';
+import { ComicImage } from './ComicImage';
+import { useStudyImageUrl } from './OfflineStudy';
 import { STORE_BUILD } from '../native/storeBuild';
-import { lineLanguage, lineSyncTokens, lineText, lineToSave, pageSide, type LineWord } from '../utils/comicLine';
+import { lineLanguage, lineSyncTokens, lineText, lineToCopy, lineToSave, pageSide, type LineWord } from '../utils/comicLine';
 import type { ConversionProgress } from '../utils/conversionClient';
+import { pagePreloadConfig } from '../utils/pagePreload';
 import { bubbleZoom, fitPanel, MAX_PINCH_ZOOM, type Size } from '../utils/panelFit';
+import type { ComicFit } from '../utils/comicPreferences';
 import { usePinch } from '../utils/usePinch';
 import { isReadersLanguage, JAPANESE, textDirection } from '../utils/languages';
 import { ComicLine } from './ComicLine';
@@ -49,12 +56,21 @@ import {
   type TextSize,
 } from '../utils/readerState';
 import { menuLanguage, pictureText, t } from '../i18n/messages';
+import { Switch } from '../ui/components';
+import { bubbleCrop } from '../utils/bubbleCrop';
+import { BubbleCropPreview, type SavedBubbleCrop } from './BubbleCropPreview';
 
 export type PanelLabNavigationMode = 'swipe' | 'scroll';
 
 interface PanelFocusLabProps {
   chapter: ChapterData;
+  verticalReading?: boolean;
+  seriesSlug: string;
   settings: ReaderSettings;
+  bubbleCropEnabled: boolean;
+  savedBubbleCrop?: SavedBubbleCrop;
+  onBubbleCropEnabledChange: (enabled: boolean) => void;
+  onSaveBubbleCrop: (crop: SavedBubbleCrop) => void;
   savedItemIds: Set<string>;
   bookmarkedPanelKeys: Set<string>;
   speakingId: string | null;
@@ -67,7 +83,7 @@ interface PanelFocusLabProps {
   /** Where reading stopped in this chapter. Followed until the reader moves. */
   savedPanelId?: string;
   /** A bookmark to open now. `onJumped` clears it, so opening Panel Lab again does not repeat it. */
-  jumpTo: { panelId: string } | null;
+  jumpTo: { panelId: string; bubbleIndex?: number } | null;
   onJumped: () => void;
   onPanelShown: (panel: PanelData, panelNumber: number) => void;
   onSettingsChange: (change: Partial<ReaderSettings>) => void;
@@ -79,6 +95,7 @@ interface PanelFocusLabProps {
   onOpenDisplay: () => void;
   onOpenStream: () => void;
   onRequestSplitPanels: () => void;
+  onRetryOcr?: (scope: 'page' | 'chapter', index: number) => void;
   onSpeakText: (params: {
     id: string;
     kana: string;
@@ -97,6 +114,10 @@ interface PanelFocusLabProps {
   hasNextChapter: boolean;
   onPrevChapter: () => void;
   onNextChapter: () => void;
+  /** The comic's remembered fit, used as the starting zoom for panels without their own zoom. */
+  rememberedFit?: ComicFit;
+  /** Reports the active panel's effective fit, so Remember saves what is shown. */
+  onFitChange?: (fit: ComicFit) => void;
 }
 
 /** Phones, upright or sideways: there is no room to spare for bars. */
@@ -160,6 +181,8 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
 }) => {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<{ url: string; image: Size } | null>(null);
+  const studyImageUrl = useStudyImageUrl();
+  const imageSrc = studyImageUrl(panel.image_url);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const slideRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
@@ -223,8 +246,8 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
   const image = loaded?.url === panel.image_url ? loaded.image : null;
   // Marks at guessed positions would cover the art and take taps meant for it.
   const hotspots = useMemo(
-    () => resolveBubbleHotspots(panel.dialogues).filter((spot) => spot.hasExactBox),
-    [panel.dialogues]
+    () => resolveBubbleHotspots(panel.dialogues, image ?? undefined).filter((spot) => spot.hasExactBox),
+    [panel.dialogues, image]
   );
 
   // Bring the open bubble to the middle, as large as fits. A size chosen with the fingers is kept.
@@ -296,7 +319,7 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
       className={`flex select-none ${sliding ? 'overflow-auto overscroll-contain [touch-action:pan-x_pan-y]' : 'overflow-clip'}`}
       style={{ width: room.width, height: room.height }}
     >
-      {failedUrl === panel.image_url && (
+      {failedUrl === imageSrc && (
         <div
           className="m-auto flex flex-col items-center gap-3 p-6 text-center"
           style={{ color: 'var(--reader-text-muted)' }}
@@ -346,14 +369,14 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
             )}
           </div>
         )}
-        <img
+        <ComicImage
           ref={imgRef}
-          src={resolveMediaUrl(panel.image_url)}
+          src={imageSrc}
           alt={(panel.alt && pictureText(panel.alt)) || t('Panel {panelNumber} of {totalPanels}', { panelNumber, totalPanels })}
           draggable={false}
           referrerPolicy="no-referrer"
           onLoad={noteLoaded}
-          onError={() => setFailedUrl(panel.image_url)}
+          onError={() => setFailedUrl(imageSrc)}
           className="block w-full h-full"
         />
 
@@ -364,51 +387,54 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
           // Enlarged, the marks would grow too and cover the text being read.
           const plain = Boolean(zoomTransform);
           return (
-            <button
-              key={`${panel.panel_id}-bubble-${spot.dialogueIndex}`}
-              type="button"
-              data-testid={`panel-bubble-hotspot-${panelNumber}-${bubbleNum}`}
-              aria-label={t('Show text for speech bubble {bubbleNum} in panel {panelNumber}', { bubbleNum, panelNumber })}
-              aria-pressed={isSelected}
-              onClick={(e) => {
-                e.stopPropagation();
-                onSelectBubble(spot.dialogueIndex, e);
-              }}
-              className="absolute min-h-[44px] min-w-[44px] rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
-              style={{
-                top: `${spot.topPct}%`,
-                left: `${spot.leftPct}%`,
-                width: `${spot.widthPct}%`,
-                height: `${spot.heightPct}%`,
-                border: isSelected
-                  ? `${3 / zoomScale}px solid var(--reader-accent)`
-                  : showBubbleHints && !plain
-                    ? '2px dashed var(--reader-accent)'
-                    : '2px solid transparent',
-                backgroundColor: plain
-                  ? 'transparent'
-                  : isSelected
-                    ? 'rgba(255, 214, 10, 0.24)'
-                    : showBubbleHints
-                      ? 'rgba(15, 23, 42, 0.16)'
-                      : 'transparent',
-                boxShadow: isSelected ? `0 0 0 ${3 / zoomScale}px rgba(0, 0, 0, 0.45)` : undefined,
-              }}
-            >
-              {(showBubbleHints || isSelected) && !plain && (
+            <React.Fragment key={`${panel.panel_id}-bubble-${spot.dialogueIndex}`}>
+              <button
+                type="button"
+                data-testid={`panel-bubble-hotspot-${panelNumber}-${bubbleNum}`}
+                aria-label={t('Show text for speech bubble {bubbleNum} in panel {panelNumber}', { bubbleNum, panelNumber })}
+                aria-pressed={isSelected}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectBubble(spot.dialogueIndex, e);
+                }}
+                className="absolute rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
+                style={{
+                  // Center the minimum touch target on the highlight and keep it inside the image.
+                  top: `max(0px, min(${spot.topPct}%, ${spot.centerYPct}% - 22px, 100% - 44px))`,
+                  left: `max(0px, min(${spot.leftPct}%, ${spot.centerXPct}% - 22px, 100% - 44px))`,
+                  width: `min(100%, max(44px, ${spot.widthPct}%))`,
+                  height: `min(100%, max(44px, ${spot.heightPct}%))`,
+                }}
+              />
+              {(isSelected || (showBubbleHints && !plain)) && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/2 w-[2.8ch] h-[2.8ch] rounded-full text-[11px] font-extrabold tabular-nums flex items-center justify-center shadow-md"
+                  className="absolute pointer-events-none rounded-xl"
                   style={{
-                    backgroundColor: isSelected ? 'var(--reader-accent)' : 'var(--reader-surface)',
-                    color: isSelected ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
-                    border: '1.5px solid var(--reader-accent)',
+                    top: `${spot.topPct}%`,
+                    left: `${spot.leftPct}%`,
+                    width: `${spot.widthPct}%`,
+                    height: `${spot.heightPct}%`,
+                    border: isSelected ? `${3 / zoomScale}px solid var(--reader-accent)` : '2px dashed var(--reader-accent)',
+                    backgroundColor: plain ? 'transparent' : isSelected ? 'rgba(255, 214, 10, 0.24)' : 'rgba(15, 23, 42, 0.16)',
+                    boxShadow: isSelected ? `0 0 0 ${3 / zoomScale}px rgba(0, 0, 0, 0.45)` : undefined,
                   }}
                 >
-                  {bubbleNum}
+                  {!plain && (
+                    <span
+                      className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/2 w-[2.8ch] h-[2.8ch] rounded-full text-[11px] font-extrabold tabular-nums flex items-center justify-center shadow-md"
+                      style={{
+                        backgroundColor: isSelected ? 'var(--reader-accent)' : 'var(--reader-surface)',
+                        color: isSelected ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
+                        border: '1.5px solid var(--reader-accent)',
+                      }}
+                    >
+                      {bubbleNum}
+                    </span>
+                  )}
                 </span>
               )}
-            </button>
+            </React.Fragment>
           );
         })}
       </div>
@@ -418,7 +444,13 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
 
 export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   chapter,
+  verticalReading,
+  seriesSlug,
   settings,
+  bubbleCropEnabled,
+  savedBubbleCrop,
+  onBubbleCropEnabledChange,
+  onSaveBubbleCrop,
   savedItemIds,
   bookmarkedPanelKeys,
   speakingId,
@@ -439,6 +471,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   onOpenDisplay,
   onOpenStream,
   onRequestSplitPanels,
+  onRetryOcr,
   onSpeakText,
   onToggleBookmark,
   onZoomPanel,
@@ -450,13 +483,16 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   hasNextChapter,
   onPrevChapter,
   onNextChapter,
+  rememberedFit = 'whole',
+  onFitChange,
 }) => {
   const panels = chapter.panels;
   const totalPanels = panels.length;
 
-  const [navMode, setNavMode] = useState<PanelLabNavigationMode>('swipe');
+  const [navMode, setNavMode] = useState<PanelLabNavigationMode>(verticalReading ? 'scroll' : 'swipe');
   const [activeIndex, setActiveIndex] = useState(0);
   const [selectedDialogueIndex, setSelectedDialogueIndex] = useState<number | null>(null);
+  const [copyErrorKey, setCopyErrorKey] = useState<string | null>(null);
   const [showBubbleHints, setShowBubbleHints] = useState(true);
   const [drawingBubble, setDrawingBubble] = useState(false);
   const [dragOffsetX, setDragOffsetX] = useState(0);
@@ -547,7 +583,11 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     const index = findPanelIndex(panels, jumpTo.panelId);
     if (index < 0) return;
     moveTo(index);
-    setSelectedDialogueIndex(null);
+    const bubbleIndex = jumpTo.bubbleIndex;
+    const lines = panels[index]?.dialogues.length ?? 0;
+    setSelectedDialogueIndex(
+      typeof bubbleIndex === 'number' && bubbleIndex >= 0 && bubbleIndex < lines ? bubbleIndex : null
+    );
     showScrollCard(index);
   }, [jumpTo, moveTo, onJumped, panels, showScrollCard]);
 
@@ -557,14 +597,41 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navMode]);
 
+  const studyImageUrl = useStudyImageUrl();
   // Have the next panels ready before the reader gets to them.
+  const preloadConfig = useMemo(() => pagePreloadConfig(), []);
   useEffect(() => {
+    if (preloadConfig) {
+      const urls: string[] = [];
+      for (let step = 1; step <= preloadConfig.depth; step += 1) {
+        const before = panels[activeIndex - step];
+        const after = panels[activeIndex + step];
+        if (before) urls.push(studyImageUrl(before.image_url));
+        if (after) urls.push(studyImageUrl(after.image_url));
+      }
+      const preloaded = urls.map((url) => {
+        const img = new Image();
+        img.referrerPolicy = 'no-referrer';
+        img.decoding = 'async';
+        img.src = url;
+        return img;
+      });
+      return () => {
+        if (!preloadConfig.cancel) return;
+        for (const img of preloaded) {
+          img.onload = null;
+          img.onerror = null;
+          img.src = '';
+        }
+      };
+    }
     for (const panel of panels.slice(activeIndex + 1, activeIndex + 3)) {
+      if (isBrowserComicFile(panel.image_url)) continue;
       const img = new Image();
       img.referrerPolicy = 'no-referrer';
-      img.src = resolveMediaUrl(panel.image_url);
+      img.src = studyImageUrl(panel.image_url);
     }
-  }, [activeIndex, panels]);
+  }, [activeIndex, panels, preloadConfig, studyImageUrl]);
 
   const safeIndex = Math.max(0, Math.min(Math.max(0, totalPanels - 1), activeIndex));
   const activePanel: PanelData | undefined = panels[safeIndex];
@@ -574,8 +641,14 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
       ? activeDialogues[selectedDialogueIndex]
       : null;
 
-  const zoomOf = (panel: PanelData): PanelZoom => (zoomed?.panelId === panel.panel_id ? zoomed.zoom : null);
+  const zoomOf = (panel: PanelData): PanelZoom =>
+    zoomed?.panelId === panel.panel_id ? zoomed.zoom : rememberedFit === 'fill' ? 'fill' : null;
   const isZoomed = activePanel ? zoomOf(activePanel) !== null : false;
+  useEffect(() => {
+    if (!activePanel) return;
+    onFitChange?.(zoomOf(activePanel) === null ? 'whole' : 'fill');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePanel?.panel_id, zoomed, rememberedFit, onFitChange]);
 
   const panelWork = useMemo(() => pendingPanelWork(panels, isSignedIn), [panels, isSignedIn]);
   // +1 when swiping left opens the next panel, -1 when swiping right does (Japanese page order).
@@ -839,7 +912,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
     tapTimerRef.current = null;
     if (isSecondTap) {
-      setZoomed(zoomOf(panel) === null ? { panelId: panel.panel_id, zoom: 'fill' } : null);
+      setZoomed({ panelId: panel.panel_id, zoom: zoomOf(panel) === null ? 'fill' : null });
       return;
     }
     tapTimerRef.current = window.setTimeout(() => {
@@ -909,6 +982,14 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   const activeSentenceSaved = activeDialogue
     ? savedItemIds.has(makeIslandItemId('sentence', lineToSave(activeDialogue), activeLanguage))
     : false;
+  const bubbleBox = activeDialogue?.bbox;
+  const cropKey = bubbleCropEnabled && bubbleCrop(1000, 1000, bubbleBox)
+    ? JSON.stringify([
+        seriesSlug, chapter.chapter_id, chapter.updated_at, activePanel.panel_id,
+        /^(data|blob):/i.test(activePanel.image_url) ? null : activePanel.image_url.split(/[?#]/, 1)[0],
+        bubbleBox,
+      ])
+    : null;
 
   const iconButton =
     'min-h-[48px] min-w-[48px] rounded-xl border inline-flex items-center justify-center shrink-0 disabled:opacity-35';
@@ -923,9 +1004,25 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     color: 'var(--reader-accent-fg)',
   };
   const cutLabel = panelWork === 'read-text' ? t('Read missing text') : t('Cut into panels');
+  const cropLabel = t('Show bubble image (this device only)');
   const nextEnds = !nextIsBubble && isLastPanel;
 
+  const hasSource = (panel: PanelData) => Boolean(panel.source_page_url || panel.uncut_image_url || !panel.is_panel_cut);
   const menuItems: PanelLabMenuItem[] = [
+    ...(!STORE_BUILD && isSignedIn && onRetryOcr && panels.some(hasSource) ? [
+      {
+        icon: Scissors, testId: 'retry-page-ocr',
+        label: `${t('Retry')} · ${t('Read with AI')} · ${t('Page {pageNumber}', { pageNumber: activePanel.page_number ?? safeIndex + 1 })}`,
+        disabled: splittingPanels || !hasSource(activePanel),
+        onSelect: () => onRetryOcr('page', safeIndex),
+      },
+      {
+        icon: BookOpen, testId: 'retry-chapter-ocr',
+        label: `${t('Retry')} · ${t('Read with AI')} · ${t('Chapter')}`,
+        disabled: splittingPanels,
+        onSelect: () => onRetryOcr('chapter', safeIndex),
+      },
+    ] : []),
     { icon: MoveHorizontal, label: t('Sideways'), testId: 'panel-lab-mode-swipe', on: navMode === 'swipe', onSelect: () => setNavMode('swipe') },
     { icon: MoveVertical, label: t('Up and down'), testId: 'panel-lab-mode-scroll', on: navMode === 'scroll', onSelect: () => setNavMode('scroll') },
     { icon: Maximize, label: t('Full screen'), testId: 'panel-lab-full-screen', on: fullScreen, onSelect: () => setFullScreen(!fullScreen) },
@@ -951,6 +1048,11 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   return (
     <section
       ref={labSectionRef}
+      onContextMenu={(event) => {
+        if ((event.target as HTMLElement).closest('button, input, textarea, a') || window.getSelection()?.toString()) return;
+        event.preventDefault();
+        setMenuOpen(true);
+      }}
       aria-label={t('Panel Lab')}
       data-testid="panel-focus-lab"
       data-full-screen={fullScreen}
@@ -1026,7 +1128,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                   zoomToBubble={settings.panelZoomToBubble}
                   room={room}
                   zoom={zoomOf(activePanel)}
-                  onZoom={(zoom) => setZoomed(zoom === null ? null : { panelId: activePanel.panel_id, zoom })}
+                  onZoom={(zoom) => setZoomed({ panelId: activePanel.panel_id, zoom })}
                   onPinchEnd={startReading}
                   onSelectBubble={(dIdx, e) => handleArtTap(e, activePanel, () => openText(dIdx))}
                   drawingBubble={drawingBubble}
@@ -1063,7 +1165,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                     zoomToBubble={settings.panelZoomToBubble}
                     room={room}
                     zoom={zoomOf(panel)}
-                    onZoom={(zoom) => setZoomed(zoom === null ? null : { panelId: panel.panel_id, zoom })}
+                    onZoom={(zoom) => setZoomed({ panelId: panel.panel_id, zoom })}
                     onPinchEnd={startReading}
                     onSelectBubble={(dIdx, e) =>
                       handleArtTap(e, panel, () => {
@@ -1196,7 +1298,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
           style={{ backgroundColor: 'var(--reader-bg)' }}
         >
         {activeDialogue && selectedDialogueIndex !== null && (
-          <div data-testid="panel-lab-text-sheet" className="px-4 sm:px-6 py-3 space-y-2">
+          <div data-testid="panel-lab-text-sheet" className="px-4 sm:px-6 py-1 sm:py-3 space-y-1 sm:space-y-2">
             {(activeDialogues.length > 1 || (settings.showSpeakerLabels && activeDialogue.speaker_id) || activeDialogue.reader_edited) && (
               <p className="text-sm font-bold tabular-nums" style={{ color: 'var(--reader-text-muted)' }}>
                 {[
@@ -1223,6 +1325,26 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
               onInspectWord={onInspectWord}
               onInspectSentence={onInspectSentence}
             />
+            {cropKey && bubbleBox && (
+              <BubbleCropPreview
+                key={cropKey}
+                cropKey={cropKey}
+                imageSrc={studyImageUrl(activePanel.image_url)}
+                box={bubbleBox}
+                savedSrc={savedBubbleCrop?.key === cropKey ? savedBubbleCrop.src : undefined}
+                onSave={onSaveBubbleCrop}
+              />
+            )}
+            {copyErrorKey === activeSpeechKey && (
+              <p
+                role="alert"
+                data-testid="panel-lab-copy-error"
+                className="text-sm font-bold"
+                style={{ color: 'var(--reader-accent)' }}
+              >
+                {t('Something went wrong')}
+              </p>
+            )}
           </div>
         )}
         </div>
@@ -1235,7 +1357,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
           />
         </div>
 
-        <div className={`px-2 py-1.5 flex flex-wrap items-center gap-1 ${sideways ? '' : 'sm:px-6'}`}>
+        <div className={`px-2 py-0.5 sm:py-1.5 flex flex-wrap items-center gap-1 ${sideways ? '' : 'sm:px-6'}`}>
           <button
             type="button"
             data-testid="panel-lab-menu-btn"
@@ -1288,6 +1410,45 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                   <Languages className="w-5 h-5" aria-hidden="true" />
                 </button>
               )}
+              <Switch
+                data-testid="panel-lab-bubble-crop-toggle"
+                aria-label={cropLabel}
+                title={cropLabel}
+                checked={bubbleCropEnabled}
+                indicator={false}
+                onChange={onBubbleCropEnabledChange}
+                className={iconButton}
+                style={bubbleCropEnabled ? accentStyle : plainStyle}
+              >
+                <ImageIcon className="w-5 h-5" aria-hidden="true" />
+              </Switch>
+              <button
+                type="button"
+                data-testid="panel-lab-copy-btn"
+                aria-label={t('Copy')}
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(lineToCopy(activeDialogue).text);
+                    setCopyErrorKey((current) => (current === activeSpeechKey ? null : current));
+                  } catch {
+                    setCopyErrorKey(activeSpeechKey);
+                  }
+                }}
+                className={iconButton}
+                style={plainStyle}
+              >
+                <Copy className="w-5 h-5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                data-testid="panel-lab-save-sentence-btn"
+                aria-label={t('Save')}
+                onClick={() => onInspectSentence(activeDialogue)}
+                className={iconButton}
+                style={plainStyle}
+              >
+                <Bookmark className="w-5 h-5" aria-hidden="true" />
+              </button>
               <button
                 type="button"
                 data-testid="panel-lab-edit-btn"

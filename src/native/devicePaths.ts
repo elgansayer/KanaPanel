@@ -22,8 +22,8 @@ export function resolveAppFileUrl(url: string): string | null {
   if (url.startsWith(GALLERY_PREFIX)) return url;
   if (!url.startsWith(DEVICE_PREFIX)) return null;
   const rest = url.slice(DEVICE_PREFIX.length);
-  if (!deviceBase || rest.split('/').includes('..')) return '';
-  return `${deviceBase}/${rest}`;
+  if (rest.split('/').includes('..')) return '';
+  return deviceBase ? `${deviceBase}/${rest}` : url;
 }
 
 let imageServer: { base: string; token: string } | null = null;

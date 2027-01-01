@@ -71,6 +71,8 @@ export interface UserCloudCreditRecord {
   pageRetries?: Record<string, number>;
   /** By Stripe's subscription ID. More than one only if somebody paid on two pages at the same time. */
   plans?: Record<string, PlanTerm>;
+  /** A completed background conversion earned the next background conversion. */
+  backgroundReward?: boolean;
 }
 
 export interface PlanTerm {
@@ -99,7 +101,7 @@ interface CreditGrant {
   paymentIntent?: string;
   /** Credits this payment no longer pays for. */
   revoked?: number;
-  /** How many of those were still in the account. The others had been used. */
+  /** How many were recovered from available or held credits. The others had been used. */
   taken?: number;
 }
 
@@ -111,12 +113,25 @@ interface PaymentReversal {
   dispute?: 'open' | 'won';
 }
 
+type BackgroundCreditSource = Exclude<CreditSource, 'retry'> | 'reward';
+
+interface BackgroundCredit {
+  owner: string;
+  source: BackgroundCreditSource;
+  status: 'reserved' | 'settled' | 'refunded';
+  /** The payment grant that took this hold back while the job was outstanding. */
+  revokedBy?: string;
+  updatedAt: string;
+  inlineUpload?: true;
+}
+
 interface PersistedLedgerFile {
   version: 1;
   users: Record<string, UserCloudCreditRecord>;
   processedPaymentRefs: Record<string, CreditGrant>;
   /** By `paymentIntent`. Kept without a grant too, because Stripe may report a refund before the purchase. */
   reversals: Record<string, PaymentReversal>;
+  background: Record<string, BackgroundCredit>;
 }
 
 /** `retry`: a paid conversion could not read these pages, so they are read again for free. */
@@ -160,6 +175,7 @@ export class CloudCreditLedger {
     users: {},
     processedPaymentRefs: {},
     reversals: {},
+    background: {},
   };
 
   constructor(filePath: string) {
@@ -180,11 +196,12 @@ export class CloudCreditLedger {
               ? { ...raw.processedPaymentRefs }
               : {},
           reversals: raw.reversals && typeof raw.reversals === 'object' ? { ...raw.reversals } : {},
+          background: raw.background && typeof raw.background === 'object' ? { ...raw.background } : {},
         };
       }
     } catch {
       // Preserve clean empty state on corrupted/unreadable file
-      this.state = { version: 1, users: {}, processedPaymentRefs: {}, reversals: {} };
+      this.state = { version: 1, users: {}, processedPaymentRefs: {}, reversals: {}, background: {} };
     }
   }
 
@@ -195,6 +212,7 @@ export class CloudCreditLedger {
     fs.writeFileSync(tmpPath, JSON.stringify(this.state, null, 2), {
       encoding: 'utf-8',
       mode: 0o600,
+      flush: true,
     });
     fs.renameSync(tmpPath, this.filePath);
   }
@@ -209,6 +227,7 @@ export class CloudCreditLedger {
         updatedAt: existing.updatedAt || new Date().toISOString(),
         pageRetries: { ...existing.pageRetries },
         ...(existing.plans ? { plans: { ...existing.plans } } : {}),
+        ...(existing.backgroundReward === true && { backgroundReward: true }),
       };
     }
     return {
@@ -253,12 +272,121 @@ export class CloudCreditLedger {
       updatedAt: new Date().toISOString(),
       pageRetries: { ...from.pageRetries, ...to.pageRetries },
       ...(from.plans || to.plans ? { plans: { ...from.plans, ...to.plans } } : {}),
+      ...((from.backgroundReward || to.backgroundReward) && { backgroundReward: true }),
     };
     delete this.state.users[uid];
+    for (const reservation of Object.values(this.state.background)) {
+      if (reservation.owner === uid) reservation.owner = accountId;
+    }
     for (const grant of Object.values(this.state.processedPaymentRefs)) {
       if (grant.uid === uid) grant.uid = accountId;
     }
     this.persistToDisk();
+  }
+
+  backgroundQuote(uid: string, isAdmin: boolean): 0 | 1 | null {
+    const rec = this.ensureRecord(uid);
+    if (isAdmin || rec.backgroundReward) return 0;
+    return rec.freeUsed < FREE_CLOUD_OCR_LIMIT || rec.paidCredits > 0 ? 1 : null;
+  }
+
+  /** Debits the quoted credit or consumes a reward in the same write as the receipt. */
+  reserveBackground(uid: string, id: string, quote: 0 | 1, isAdmin: boolean): boolean {
+    const previous = this.state.background[id];
+    if (previous) return previous.owner === uid && previous.status === 'reserved';
+    if (this.backgroundQuote(uid, isAdmin) !== quote) return false;
+    const rec = this.ensureRecord(uid);
+    const source: BackgroundCreditSource = isAdmin ? 'admin' : rec.backgroundReward ? 'reward'
+      : rec.freeUsed < FREE_CLOUD_OCR_LIMIT ? 'free' : 'paid';
+    if (source === 'free') rec.freeUsed++;
+    if (source === 'paid') rec.paidCredits--;
+    if (source === 'reward') delete rec.backgroundReward;
+    rec.totalProcessed++;
+    this.saveBackground(id, rec, { owner: uid, source, status: 'reserved', updatedAt: '' });
+    return true;
+  }
+
+  /** Holds a credit for a recoverable synchronous upload without consuming a background reward. */
+  reserveUploadCredit(uid: string, id: string, isAdmin: boolean): CreditReserveOutcome {
+    const rec = this.ensureRecord(uid);
+    const prior = this.state.background[id];
+    if (prior && (!prior.inlineUpload || prior.owner !== uid || prior.status !== 'refunded')) {
+      return { ok: false, quota: this.toSnapshot(rec, isAdmin) };
+    }
+    const source = isAdmin ? 'admin' : rec.freeUsed < FREE_CLOUD_OCR_LIMIT ? 'free' : rec.paidCredits > 0 ? 'paid' : null;
+    if (!source) return { ok: false, quota: this.toSnapshot(rec, isAdmin) };
+    if (source === 'free') rec.freeUsed++;
+    if (source === 'paid') rec.paidCredits--;
+    rec.totalProcessed++;
+    this.saveBackground(id, rec, { owner: uid, source, status: 'reserved', updatedAt: '', inlineUpload: true });
+    return { ok: true, source, quota: this.toSnapshot(rec, isAdmin) };
+  }
+
+  interruptedUploadCredits(): Array<{ id: string; accountId: string }> {
+    return Object.entries(this.state.background).flatMap(([id, hold]) =>
+      hold.inlineUpload && hold.status === 'reserved' ? [{ id, accountId: hold.owner }] : []);
+  }
+
+  settleBackground(uid: string, id: string, failedPages: string[]): void {
+    const receipt = this.state.background[id];
+    if (!receipt || receipt.owner !== uid || receipt.status !== 'reserved') return;
+    const rec = this.ensureRecord(uid);
+    if (!receipt.inlineUpload && !receipt.revokedBy && (receipt.source === 'paid' || receipt.source === 'free')) rec.backgroundReward = true;
+    if (!receipt.revokedBy && receipt.source !== 'admin') {
+      const retries = rec.pageRetries ?? {};
+      for (const hash of pageHashes(failedPages)) retries[hash] = FREE_RETRIES_PER_PAGE;
+      rec.pageRetries = Object.fromEntries(Object.entries(retries).slice(-MAX_REMEMBERED_PAGES));
+    }
+    this.saveBackground(id, rec, { ...receipt, status: 'settled' });
+  }
+
+  refundBackground(uid: string, id: string): void {
+    const receipt = this.state.background[id];
+    if (!receipt || receipt.owner !== uid || receipt.status !== 'reserved') return;
+    const rec = this.ensureRecord(uid);
+    if (receipt.source === 'free') rec.freeUsed = Math.max(0, rec.freeUsed - 1);
+    if (receipt.source === 'paid' && !receipt.revokedBy) rec.paidCredits++;
+    if (receipt.source === 'reward') rec.backgroundReward = true;
+    rec.totalProcessed = Math.max(0, rec.totalProcessed - 1);
+    this.saveBackground(id, rec, { ...receipt, status: 'refunded' });
+  }
+
+  pruneBackgroundReceipts(now = Date.now()): void {
+    const cutoff = now - 14 * 24 * 60 * 60 * 1000;
+    const previous = this.state;
+    const entries = Object.entries(previous.background);
+    const keep = entries.filter(([, receipt]) => receipt.status === 'reserved' || Date.parse(receipt.updatedAt) >= cutoff);
+    if (keep.length === entries.length) return;
+    this.state = { ...previous, background: Object.fromEntries(keep) };
+    try {
+      this.persistToDisk();
+    } catch (error) {
+      this.state = previous;
+      throw error;
+    }
+  }
+
+  private saveBackground(id: string, record: UserCloudCreditRecord, receipt: BackgroundCredit): void {
+    const previous = this.state;
+    const updatedAt = new Date().toISOString();
+    const { revokedBy, ...finishedReceipt } = receipt;
+    const grant = revokedBy && previous.processedPaymentRefs[revokedBy];
+    // A revoked hold that finished was used. A revoked hold that failed remains reclaimed by the payment.
+    const processedPaymentRefs = revokedBy && grant && receipt.status === 'settled'
+      ? { ...previous.processedPaymentRefs, [revokedBy]: { ...grant, taken: Math.max(0, (grant.taken ?? 0) - 1) } }
+      : previous.processedPaymentRefs;
+    this.state = {
+      ...previous,
+      users: { ...previous.users, [receipt.owner]: { ...record, updatedAt } },
+      background: { ...previous.background, [id]: { ...finishedReceipt, updatedAt } },
+      processedPaymentRefs,
+    };
+    try {
+      this.persistToDisk();
+    } catch (error) {
+      this.state = previous;
+      throw error;
+    }
   }
 
   /** Remembers how long a monthly plan runs. Null when it has ended. */
@@ -439,27 +567,51 @@ export class CloudCreditLedger {
     const refunded = Math.min(1, Math.max(known.refunded, change.refunded ?? 0));
     const dispute = known.dispute === 'won' ? 'won' : (change.dispute ?? known.dispute);
     if (refunded === known.refunded && dispute === known.dispute) return;
-    this.state.reversals[paymentIntent] = { refunded, dispute };
-    this.applyReversal(paymentIntent);
-    this.persistToDisk();
+    const previous = this.state;
+    this.state = {
+      ...previous,
+      reversals: { ...previous.reversals, [paymentIntent]: { refunded, dispute } },
+      users: { ...previous.users },
+      processedPaymentRefs: { ...previous.processedPaymentRefs },
+      background: { ...previous.background },
+    };
+    try {
+      this.applyReversal(paymentIntent);
+      this.persistToDisk();
+    } catch (error) {
+      this.state = previous;
+      throw error;
+    }
   }
 
   private applyReversal(paymentIntent: string): void {
     const reversal = Object.hasOwn(this.state.reversals, paymentIntent) && this.state.reversals[paymentIntent];
-    const grant = Object.values(this.state.processedPaymentRefs).find((g) => g.paymentIntent === paymentIntent);
-    if (!reversal || !grant) return;
+    const found = Object.entries(this.state.processedPaymentRefs).find(([, grant]) => grant.paymentIntent === paymentIntent);
+    if (!reversal || !found) return;
+    const [ref, grant] = found;
     const target = reversal.dispute === 'open' ? grant.credits : Math.floor(grant.credits * reversal.refunded);
     const revoked = grant.revoked ?? 0;
-    const taken = grant.taken ?? 0;
+    let taken = grant.taken ?? 0;
     const rec = this.ensureRecord(grant.uid);
-    // Credits that were already used are not taken from a later purchase.
-    const change =
-      target > revoked ? Math.min(rec.paidCredits, target - revoked) : -Math.max(0, taken - target);
-    rec.paidCredits -= change;
+    const holds = Object.entries(this.state.background).filter(([, hold]) =>
+      hold.owner === grant.uid && hold.source === 'paid' && hold.status === 'reserved'
+    );
+    if (target > revoked) {
+      const available = Math.min(rec.paidCredits, target - revoked);
+      const reclaimed = holds.filter(([, hold]) => !hold.revokedBy).slice(0, target - revoked - available);
+      for (const [id, hold] of reclaimed) this.state.background[id] = { ...hold, revokedBy: ref };
+      rec.paidCredits -= available;
+      taken += available + reclaimed.length;
+    } else if (target < revoked) {
+      const restored = Math.max(0, taken - target);
+      const unblocked = holds.filter(([, hold]) => hold.revokedBy === ref).slice(0, restored);
+      for (const [id, { revokedBy: _revocation, ...hold }] of unblocked) this.state.background[id] = hold;
+      rec.paidCredits += restored - unblocked.length;
+      taken -= restored;
+    }
     rec.updatedAt = new Date().toISOString();
     this.state.users[grant.uid] = rec;
-    grant.revoked = target;
-    grant.taken = taken + change;
+    this.state.processedPaymentRefs[ref] = { ...grant, revoked: target, taken };
   }
 }
 
