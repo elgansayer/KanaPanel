@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowUpRight, Search } from 'lucide-react';
 import type { ChapterData, DialogueEntry, PanelData, ReaderSettings } from '../types/reader';
 import { lineLanguage, type LineWord } from '../utils/comicLine';
-import { searchTranscriptLines, transcriptKey, transcriptLines, transcriptMarks, transcriptText, type TranscriptLine } from '../utils/chapterTranscript';
+import { chapterWordCounts, searchTranscriptLines, transcriptKey, transcriptLines, transcriptMarks, transcriptText, wordCountsAreReliable, type TranscriptLine } from '../utils/chapterTranscript';
 import { textDirection } from '../utils/languages';
 import { ComicLine } from './ComicLine';
 import { t } from '../i18n/messages';
@@ -27,6 +27,7 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
   onRevealTranslation,
 }) => {
   const [query, setQuery] = useState('');
+  const [openWord, setOpenWord] = useState<string | null>(null);
   const [shownKeys, setShownKeys] = useState<Set<string>>(() => new Set());
   const setTranslationShown = (key: string, visible: boolean) => {
     setShownKeys((current) => {
@@ -41,6 +42,15 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
   const visibleLines = useMemo(
     () => searchTranscriptLines(lines, query, settings, shownKeys),
     [lines, query, settings.readerLanguage, settings.showTranslation, settings.showOriginalJp, shownKeys]
+  );
+  const wordCounts = useMemo(() => chapterWordCounts(lines), [lines]);
+  const reliableWordCounts = useMemo(
+    () => wordCounts.filter(({ language }) => wordCountsAreReliable(language)),
+    [wordCounts]
+  );
+  const unreliableLanguages = useMemo(
+    () => [...new Set(lines.map(({ line }) => lineLanguage(line)).filter((language) => !wordCountsAreReliable(language)))],
+    [lines]
   );
 
   return (
@@ -57,6 +67,60 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
           style={{ borderColor: 'var(--reader-border)', color: 'var(--reader-text)' }}
         />
       </label>
+      {lines.length > 0 && (
+        <section className="space-y-3" aria-label={t('Most frequent words')}>
+          <h2 className="font-semibold">{t('Most frequent words')}</h2>
+          {unreliableLanguages.map((language) => (
+            <p key={language} role="note" data-testid={`transcript-words-unreliable-${language}`} style={{ color: 'var(--reader-text-muted)' }}>
+              {t('Word counts are not reliable for this language')}
+            </p>
+          ))}
+          {reliableWordCounts.length > 0 && (
+            <ol className="flex flex-wrap gap-2">
+              {reliableWordCounts.map(({ word, language, count, lines: wordLines }, index) => {
+                const key = `${language}\u0000${word}`;
+                const open = openWord === key;
+                return (
+                  <li key={key} className="max-w-full">
+                    <button
+                      type="button"
+                      data-testid={`transcript-word-${index}`}
+                      lang={language}
+                      dir={textDirection(language)}
+                      aria-expanded={open}
+                      onClick={() => setOpenWord(open ? null : key)}
+                      className="min-h-11 px-3 rounded-lg border inline-flex flex-wrap items-center gap-2 font-semibold max-w-full text-start break-words whitespace-normal"
+                      style={{ borderColor: 'var(--reader-border)', color: 'var(--reader-text)' }}
+                    >
+                      <span>{word}</span>
+                      <span>{count}</span>
+                    </button>
+                    {open && (
+                      <ul className="mt-2 space-y-2">
+                        {wordLines.map(({ panel, lineNumber, line }) => (
+                          <li key={`${panel.panel_id}-${lineNumber}`}>
+                            <button
+                              type="button"
+                              data-testid={`transcript-word-line-${panel.panel_id}-${lineNumber}`}
+                              lang={language}
+                              dir={textDirection(language)}
+                              onClick={() => onJumpToPanel(panel, lineNumber)}
+                              className="w-full min-h-11 px-3 py-2 rounded-lg border text-start break-words whitespace-normal"
+                              style={{ borderColor: 'var(--reader-border)', color: 'var(--reader-text)' }}
+                            >
+                              {transcriptText(line, settings)}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </section>
+      )}
       {visibleLines.length === 0 ? (
         <p role="status" className="py-8 text-center" style={{ color: 'var(--reader-text-muted)' }}>
           {t('No matching lines')}
