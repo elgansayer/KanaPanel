@@ -162,9 +162,14 @@ export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters }
   return (
     <div role="search" aria-label={t('Find comics')} className="min-w-0 space-y-2">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:block">
-        <div className="relative">
+        <div className="flex min-h-[52px] min-w-0 items-center gap-2 rounded-xl border-2 ps-3 pe-0.5"
+          style={{
+            backgroundColor: 'var(--reader-surface)',
+            borderColor: 'var(--reader-text-muted)',
+            color: 'var(--reader-text)',
+          }}>
           <Search
-            className="size-5 absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            className="size-5 shrink-0 pointer-events-none"
             style={{ color: 'var(--reader-text-muted)' }}
             aria-hidden="true"
           />
@@ -175,16 +180,11 @@ export const ComicFilter: React.FC<ComicFilterProps> = ({ filter, extraFilters }
             onChange={(e) => filter.setWords(e.target.value)}
             placeholder={t('Search')}
             aria-label={t('Search comics by title, author or publisher')}
-            className="w-full min-w-0 min-h-[52px] ps-11 pe-[52px] rounded-xl border-2 text-base [&::-webkit-search-cancel-button]:appearance-none"
-            style={{
-              backgroundColor: 'var(--reader-surface)',
-              borderColor: 'var(--reader-text-muted)',
-              color: 'var(--reader-text)',
-            }}
+            className="min-h-12 min-w-0 flex-1 rounded-sm bg-transparent py-1 text-base [&::-webkit-search-cancel-button]:appearance-none"
           />
           {filter.words && (
             <Button type="button" variant="unstyled" aria-label={t('Clear')} data-testid="clear-comic-search"
-              className="absolute end-0.5 top-1/2 flex size-[48px] -translate-y-1/2 items-center justify-center rounded-lg"
+              className="flex size-[48px] shrink-0 items-center justify-center rounded-lg"
               onPress={() => {
                 filter.setWords('');
                 search.current?.focus();
