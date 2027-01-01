@@ -130,6 +130,7 @@ export function hasSettingsChanged(prev: ReaderSettings | null, next: ReaderSett
     prev.wordBoundaries !== next.wordBoundaries ||
     WORD_TYPE_IDS.some((type) => prev.wordTypeColours[type] !== next.wordTypeColours[type]) ||
     prev.pronunciationSize !== next.pronunciationSize ||
+    prev.pronunciationStroke !== next.pronunciationStroke ||
     prev.lineHeight !== next.lineHeight ||
     prev.letterSpacing !== next.letterSpacing ||
     prev.fontFamily !== next.fontFamily ||
@@ -138,10 +139,16 @@ export function hasSettingsChanged(prev: ReaderSettings | null, next: ReaderSett
     prev.selectableText !== next.selectableText ||
     prev.showSpeakerLabels !== next.showSpeakerLabels ||
     prev.showRomaji !== next.showRomaji ||
+    prev.showPronunciationGuide !== next.showPronunciationGuide ||
+    prev.showIpa !== next.showIpa ||
     prev.showTranslation !== next.showTranslation ||
     prev.wordRomaji !== next.wordRomaji ||
+    prev.wordPronunciationGuide !== next.wordPronunciationGuide ||
+    prev.wordIpa !== next.wordIpa ||
     prev.wordEnglish !== next.wordEnglish ||
     prev.sentenceRomaji !== next.sentenceRomaji ||
+    prev.sentencePronunciationGuide !== next.sentencePronunciationGuide ||
+    prev.sentenceIpa !== next.sentenceIpa ||
     prev.sentenceEnglish !== next.sentenceEnglish ||
     prev.panelSwipeNext !== next.panelSwipeNext ||
     prev.panelZoomToBubble !== next.panelZoomToBubble ||

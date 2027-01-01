@@ -7,7 +7,10 @@ import { chromium } from 'playwright-core';
 const PORT = 3065;
 const site = `http://localhost:${PORT}`;
 const step = (text) => console.log(`ok - ${text}`);
-const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' });
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME ?? '/usr/bin/google-chrome',
+  args: ['--use-fake-device-for-media-stream'],
+});
 const server = spawn('npx', ['tsx', 'server.ts'], {
   env: { ...process.env, PORT: String(PORT), NODE_ENV: 'production' },
   stdio: ['ignore', 'pipe', 'pipe'],
@@ -29,14 +32,27 @@ try {
     await new Promise((r) => setTimeout(r, 500));
   }
   assert.equal((await fetch(`${site}/sw.js`)).headers.get('cache-control'), 'no-store');
+  for (const path of ['/app', '/app/comics', '/app/island', '/app/guide', '/admin']) {
+    assert.equal((await fetch(site + path)).headers.get('permissions-policy'), 'camera=(), microphone=(self), geolocation=()');
+  }
+  for (const path of ['/', '/th', '/app/privacy/', '/app/account-deletion/', '/api/health']) {
+    assert.equal((await fetch(site + path)).headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=()');
+  }
 
-  const context = await browser.newContext();
+  const context = await browser.newContext({ permissions: ['microphone'] });
   context.setDefaultTimeout(10_000);
   const tab = await context.newPage();
   await tab.goto(site);
   await isFrontPage(tab);
+  assert.equal(await tab.evaluate(() => document.featurePolicy.allowsFeature('microphone')), false);
   await tab.getByRole('link', { name: 'Open the reader' }).first().click();
   await isReader(tab);
+  assert.equal(await tab.evaluate(async () => {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const hasAudio = stream.getAudioTracks().length > 0;
+    stream.getTracks().forEach((track) => track.stop());
+    return hasAudio;
+  }), true);
   step('the front page leads to the reader');
 
   // The service worker answers from here on
@@ -48,6 +64,7 @@ try {
     assert.ok(answer.fromServiceWorker(), `the service worker answers ${path}`);
     assert.match(await answer.text(), /id="root"/, `${path} is the reader`);
     await isReader(tab);
+    assert.equal(await tab.evaluate(() => document.featurePolicy.allowsFeature('microphone')), true);
   }
   await tab.goto(site);
   await isFrontPage(tab);

@@ -12,7 +12,8 @@ ANY COMIC, IN YOUR LANGUAGE
 • Comic in your own language? Read it large and hear it, without a translation
 • Comics that mix languages work too
 • Learning new letters? Show the words in kana, kanji or romaji, in Chinese characters, pinyin or zhuyin, in Hangul, Thai or Arabic, or in Latin letters
-• Show the pronunciation or the translation only when you want them
+• Choose your own combination of romanization, pronunciation guides, phonetic transcription and translation
+• See Japanese pitch accent and word tones in supported languages
 • Tap a word to see its meaning, or translate a whole speech bubble
 • Choose who translates and speaks: KanaPanel, your phone's own AI, or a company with your own key
 • Hear the words read aloud, from 0.60 to 1.50 times normal speed
@@ -43,6 +44,10 @@ KanaPanel does not include or download published manga. Only add comics you own 
 For people aged 18 and over, because the AI services need that.
 
 Offline translation is powered by Google Translate.
+
+Japanese pitch accent data by Uros O. (Kanjium), CC BY-SA 4.0.
+https://github.com/mifunetoshiro/kanjium
+https://creativecommons.org/licenses/by-sa/4.0/
 
 Website: https://kanapanel.com
 KanaPanel is open source: https://github.com/elgansayer/KanaPanel

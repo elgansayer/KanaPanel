@@ -164,6 +164,8 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
 
   const isWord = target.kind === 'word';
   const showRomaji = isWord ? settings.wordRomaji : settings.sentenceRomaji;
+  const showPronunciationGuide = isWord ? settings.wordPronunciationGuide : settings.sentencePronunciationGuide;
+  const showIpa = isWord ? settings.wordIpa : settings.sentenceIpa;
   const showEnglish = englishAsked || (isWord ? settings.wordEnglish : settings.sentenceEnglish);
 
   const speechId = `inspect-${target.lang}-${target.kind}-${target.kana}`;
@@ -489,9 +491,12 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
       <InspectionStudyGuide
         key={JSON.stringify([target.kind, target.lang, target.translationLang, target.studyText, target.contextSentenceJp, makers])}
         target={target}
-        showPronunciation={showRomaji}
+        showRomanization={showRomaji}
+        showPronunciationGuide={showPronunciationGuide}
+        showIpa={showIpa}
         showMeaning={showEnglish}
         size={romajiSize}
+        stroke={settings.pronunciationStroke}
         uid={uid}
         onSignIn={onSignIn}
       />

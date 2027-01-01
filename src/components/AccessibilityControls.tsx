@@ -37,8 +37,9 @@ import {
   MIN_TRANSLATION_SCALE,
   THEME_OPTIONS,
 } from '../utils/readerState';
-import { ENGLISH, inLatinLetters, JAPANESE, lettersJoin, MENU_LANGUAGES, readerLanguages } from '../utils/languages';
+import { ENGLISH, inLatinLetters, JAPANESE, lettersJoin, MENU_LANGUAGES, readerLanguages, UNKNOWN_LANGUAGE } from '../utils/languages';
 import { letterChoices, lettersShown, withLetters } from '../utils/letters';
+import { hasPitchOrToneGuide, hasPronunciationGuide } from '../utils/pronunciation';
 import { isWordColour, WORD_COLOURS, WORD_TYPES, WORD_TYPE_IDS, wordTypeColour } from '../utils/wordTypes';
 import { languageLabel, menuLanguageName } from '../i18n/languageNames';
 import { STORE_BUILD } from '../native/storeBuild';
@@ -195,10 +196,17 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
   const japanese = comicLanguage === JAPANESE;
   const letters = letterChoices(comicLanguage);
   const lettersNow = lettersShown(comicLanguage, settings);
-  const lettersName = (id: string) => t(letters.find((choice) => choice.id === id)?.label ?? '');
   const otherLetters = lettersNow === 'latin' || lettersNow === 'zhuyin';
-  // The small line under the comic has what the large text does not have
-  const underLabel = otherLetters ? lettersName(lettersShown(comicLanguage, { ...settings, letters: 'own' })) : t('Pronunciation');
+  const lettersName = (id: string) => t(letters.find((choice) => choice.id === id)?.label ?? '');
+  const languagesInComic = [comicLanguage, ...(chapterLanguages ?? [])];
+  const canShowGuide = languagesInComic.some(hasPronunciationGuide);
+  const canAdjustPitchLine = languagesInComic.some((language) => language === UNKNOWN_LANGUAGE || hasPitchOrToneGuide(language));
+  const canShowAlternateLetters = languagesInComic.some((language) => letterChoices(language).length > 0);
+  const mixedLanguages = new Set(languagesInComic).size > 1;
+  const romanizationLabel = mixedLanguages ? t('Romanization') : lettersName('latin');
+  const underLabel = mixedLanguages
+    ? t('Alternate letters')
+    : lettersNow === 'latin' ? lettersName(lettersShown(comicLanguage, { ...settings, letters: 'own' })) : romanizationLabel;
   const reader = settings.readerLanguage;
   const languages = readerLanguages(reader, menuLanguageName, menuLanguage());
   const languageOption = (code: string) => (
@@ -292,10 +300,10 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
 
           <SliderControl
             valueTestId="pronunciation-size-value"
-            label={t('Pronunciation size')}
+            label={t('Reading aid text size')}
             valueText={`${settings.pronunciationSize}px`}
-            decreaseLabel={t('Decrease pronunciation size')}
-            increaseLabel={t('Increase pronunciation size')}
+            decreaseLabel={t('Decrease reading aid text size')}
+            increaseLabel={t('Increase reading aid text size')}
             min={13}
             max={64}
             step={1}
@@ -303,6 +311,22 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
             value={settings.pronunciationSize}
             onChange={(size) => update('pronunciationSize', Math.max(13, Math.min(64, size)))}
           />
+
+          {canAdjustPitchLine && (
+            <SliderControl
+              valueTestId="pronunciation-stroke-value"
+              label={t('Pitch line thickness')}
+              valueText={String(settings.pronunciationStroke)}
+              decreaseLabel={t('Thin the pitch line')}
+              increaseLabel={t('Thicken the pitch line')}
+              min={1}
+              max={5}
+              step={1}
+              buttonStep={1}
+              value={settings.pronunciationStroke}
+              onChange={(stroke) => update('pronunciationStroke', stroke)}
+            />
+          )}
 
           {([
             ['fontWeight', t('Font weight'), [[400, t('Regular')], [700, t('Bold')]]],
@@ -447,17 +471,22 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
           {/* What each place shows besides the text of the comic */}
           {(
             [
-              [t('Under the comic'), 'showRomaji', 'showTranslation'],
-              [t('When you tap a word'), 'wordRomaji', 'wordEnglish'],
-              [t('When you tap a sentence'), 'sentenceRomaji', 'sentenceEnglish'],
+              [t('Under the comic'), 'showRomaji', 'showPronunciationGuide', 'showIpa', 'showTranslation'],
+              [t('When you tap a word'), 'wordRomaji', 'wordPronunciationGuide', 'wordIpa', 'wordEnglish'],
+              [t('When you tap a sentence'), 'sentenceRomaji', 'sentencePronunciationGuide', 'sentenceIpa', 'sentenceEnglish'],
             ] as const
-          ).map(([place, romaji, english]) => (
+          ).map(([place, romaji, guide, ipa, translation]) => (
             <section key={place} role="group" aria-label={place}>
               <h3 className="text-sm font-bold mb-3" style={{ color: 'var(--reader-text-muted)' }}>
                 {place}
               </h3>
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12ch),1fr))] gap-2.5">
-                {([[romaji, romaji === 'showRomaji' ? underLabel : t('Pronunciation')], [english, menuLanguageName(reader)]] as const).map(([key, label]) => (
+                {([
+                  ...(canShowAlternateLetters ? [[romaji, romaji === 'showRomaji' ? underLabel : romanizationLabel] as const] : []),
+                  ...(canShowGuide ? [[guide, t('Pronunciation guide')] as const] : []),
+                  [ipa, t('International Phonetic Alphabet (IPA)')],
+                  [translation, menuLanguageName(reader)],
+                ] as const).map(([key, label]) => (
                   <Switch
                     indicator={false}
                     key={key}

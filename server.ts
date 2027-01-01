@@ -131,6 +131,7 @@ import { readConvertedChapter, slugForEpisode } from './src/utils/convertedChapt
 import { readIdenticalOcrPage } from './src/utils/ocrPageReuse.ts';
 import { DiskCache } from './src/utils/diskCache.ts';
 import { FrontPage } from './src/utils/frontPage.ts';
+import { VIEW_PATHS } from './src/utils/appView.ts';
 import {
   isPathTooLong,
   MAX_DATA_JSON_BYTES,
@@ -1766,10 +1767,13 @@ async function startServer() {
   app.disable('x-powered-by');
 
   // Security headers + strict allowlisted CORS (no wildcard on authenticated APIs)
+  const appPagePaths = new Set(Object.values(VIEW_PATHS));
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    // Only the reader's app shell can request microphone permission for local pronunciation practice.
+    const microphone = appPagePaths.has(req.path.replace(/\/+$/, '')) ? '(self)' : '()';
+    res.setHeader('Permissions-Policy', `camera=(), microphone=${microphone}, geolocation=()`);
     if (!req.path.startsWith('/api/')) {
       // Allow Firebase signInWithPopup to retain window.opener across mobile & desktop browsers
       res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
