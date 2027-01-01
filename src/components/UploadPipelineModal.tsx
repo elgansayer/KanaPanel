@@ -18,6 +18,7 @@ import { msg, plural, t } from '../i18n/messages';
 import { downloadComic } from '../native/downloadComic';
 import { FolderImport, ImportPreview, ImportQueueList, ImportRecoveryNotice, useImportDuplicateReview, useImportDrop } from './ImportReview';
 import { useImportQueue, type ImportItem } from './useImportQueue';
+import { hasInvalidPublication } from '../utils/identificationEdits';
 import { COMIC_FILE_ACCEPT, importChapterNumber, importLibraryEntries } from '../utils/importQueue';
 import { conversionFiles, importCoverPage, importPageFiles, isUnprocessedImport, withPreparedComicImport } from '../utils/prepareComicImport';
 import { applyDuplicateChoice, importBaseSlug, renumberImportedComic, requireImportDetails, saveDeviceImport, validateImportPages } from '../native/saveComicImport';
@@ -757,7 +758,7 @@ export function UploadPipelineModal({
   const approvedBackground = canUseBackground && backgroundChoice && backgroundChoice.id === active?.id && backgroundChoice.quote === background?.quote
     ? backgroundChoice.quote : undefined;
   useEffect(() => { setAiConsent(null); setBackgroundChoice(undefined); setLocalSaveConsent(undefined); }, [active?.id, active?.ai, profileId, ownKey]);
-  const maySubmit = Boolean(active?.state === 'ready' && !queue.paused && !identifying && !uploading &&
+  const maySubmit = Boolean(active?.state === 'ready' && !queue.paused && !identifying && !uploading && !hasInvalidPublication(active.publicationDraft) &&
     active.details?.metadata.title?.trim() && !duplicateWarnings.has(active.id) &&
     (localMode === 'plain' || localOcr.options.ocrLanguage && (!localSmart || isSignedIn && online && localSaveConsent === active.operationToken)) &&
     (!active.ai || isSignedIn && online && (!cloudCreditsExhausted || canRecoverAi(active) || approvedBackground === 0) &&

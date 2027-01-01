@@ -15,6 +15,7 @@ import {
 import { editImportMetadata, editImportMetadataText, readDroppedComics, type DuplicateDecision, type ImportLibraryEntry } from '../utils/importQueue';
 import { ImportDuplicateTracker } from '../utils/identificationDuplicates';
 import type { ComicDuplicate } from '../utils/identificationLibrary';
+import { hasInvalidPublication } from '../utils/identificationEdits';
 import { cleanLanguage } from '../utils/languages';
 import { ComicLanguageSelect, ComicMetadataFields } from './ComicMetadataFields';
 import { IdentificationSearch } from './IdentificationSearch';
@@ -117,6 +118,7 @@ export function ImportQueueList({ queue, duplicateWarnings, onSave, canSave, con
   const [undoId, setUndoId] = useState<number>();
   const [queuePage, setQueuePage] = useState(0);
   const pageSize = 20;
+  const queueId = useId();
   const [consented, setConsented] = useState('');
   const pending = queue.items.filter((item) => item.state === 'queued' || item.state === 'identifying');
   const ready = queue.items.filter((item) => item.selected && item.state === 'ready' && item.backgroundQuote === undefined);
@@ -132,6 +134,7 @@ export function ImportQueueList({ queue, duplicateWarnings, onSave, canSave, con
   useEffect(() => setConsented(''), [reviewedSelection]);
   const finished = saved + skipped + failed;
   const needsReview = ready.some((item) => duplicateWarnings.has(item.id) || !item.details?.metadata.title?.trim());
+  const hasInvalidDates = ready.some((item) => hasInvalidPublication(item.publicationDraft));
   if (!total || (total === 1 && ready.length === 1 && !queue.saving)) return null;
 
   const livePage = Math.min(queuePage, Math.max(0, Math.ceil(total / pageSize) - 1));
@@ -152,26 +155,32 @@ export function ImportQueueList({ queue, duplicateWarnings, onSave, canSave, con
     <h3 className="text-lg font-bold">{t('Import queue')}</h3>
     <p role="status">{t('{finished} of {total} comics processed', { finished, total })}</p>
     <progress className="w-full" max={total} value={finished} aria-label={t('Overall import progress')} />
+    <span id={`${queueId}-progress`} hidden>{t('Comic import progress')}</span>
     {total > 1 && selectable && <div className="flex flex-wrap gap-2">
       <button type="button" className="button" disabled={queue.saving} onClick={() => queue.selectAll(true)}>{t('Select all')}</button>
       <button type="button" className="button" disabled={queue.saving} onClick={() => queue.selectAll(false)}>{t('Deselect all')}</button>
     </div>}
     <ul className="max-h-60 overflow-auto space-y-2">
-      {pageItems.map((item) => <li key={item.id} className="flex flex-wrap items-start gap-2 border-b py-2" style={{ borderColor: 'var(--reader-border)' }}>
+      {pageItems.map((item, index) => <li key={item.id} className="flex flex-wrap items-start gap-2 border-b py-2" style={{ borderColor: 'var(--reader-border)' }}>
         <input type="checkbox" checked={item.selected && item.backgroundQuote === undefined} className="mt-3 h-5 w-5 shrink-0"
           disabled={queue.saving || item.backgroundQuote !== undefined || !['ready', 'queued', 'identifying'].includes(item.state)}
           aria-label={t('Select {title}', { title: item.details?.metadata.title || item.name })}
           onChange={(event) => queue.patch(item.id, { selected: event.target.checked })} />
         <div className="min-w-0 flex-1 break-words">
-          <button type="button" className="min-h-[44px] block text-start font-bold underline decoration-dotted"
+          <button id={`${queueId}-title-${item.id}`} type="button" className="min-h-[44px] block text-start font-bold underline decoration-dotted"
             onClick={() => queue.setActiveId(item.id)} aria-current={queue.activeId === item.id}>
             <bdi>{item.details?.metadata.title || item.name}</bdi>
           </button>
           <p className="text-sm">
             {item.resultNote || status(item)}{duplicateWarnings.has(item.id) && <> · {t('Possible duplicate')}</>}
+            {hasInvalidPublication(item.publicationDraft) && <> · {t('Invalid edition details')}</>}
           </p>
           {item.progress && item.progress.total > 0 && (
-            <progress className="w-full" max={item.progress.total} value={item.progress.done} aria-label={t('Comic import progress')} />
+            <>
+              <span id={`${queueId}-position-${item.id}`} hidden>{livePage * pageSize + index + 1}</span>
+              <progress className="w-full" max={item.progress.total} value={item.progress.done}
+                aria-labelledby={`${queueId}-progress ${queueId}-title-${item.id} ${queueId}-position-${item.id}`} />
+            </>
           )}
           {item.error && <p role="alert" className="text-sm font-semibold">{t(item.error)}</p>}
         </div>
@@ -223,7 +232,7 @@ export function ImportQueueList({ queue, duplicateWarnings, onSave, canSave, con
       </label>}
       {needsReview && <p>{t('Review missing titles and possible duplicates before adding the selected comics.')}</p>}
       <button type="button" className="button button-main w-full" data-testid="import-save-selected"
-        disabled={!canSave || queue.saving || queue.paused || Boolean(pending.length) || needsReview || Boolean(aiSelection && consented !== reviewedSelection)}
+        disabled={!canSave || queue.saving || queue.paused || Boolean(pending.length) || needsReview || hasInvalidDates || Boolean(aiSelection && consented !== reviewedSelection)}
         onClick={() => {
           const approved = consented === reviewedSelection ? aiItems.map((item) => item.id) : [];
           setConsented('');
@@ -371,8 +380,11 @@ export function ImportPreview({ item, onChange, onSkip, duplicates, disabled, on
         }, duplicate: undefined });
       }}>{t('Skip identification')}</button>
     </div>
-    <details>
-      <summary className="min-h-[44px] cursor-pointer font-bold">{t('Edit details')}</summary>
+    <details className="group/edit-details">
+      <summary className="min-h-[44px] cursor-pointer font-bold">
+        <span>{t('Edit details')}</span>
+        {hasInvalidPublication(item.publicationDraft) && <span className="ms-2 text-sm group-open/edit-details:hidden">{t('Invalid edition details')}</span>}
+      </summary>
       <fieldset disabled={disabled} className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14ch),1fr))] gap-3">
         <label>{t('Title')}<input dir="auto" maxLength={160} className={field} style={fieldStyle} value={info.title ?? ''} onChange={(event) => updateText('title', event.target.value)} /></label>
         <label>{t('Author (optional)')}<input dir="auto" maxLength={160} className={field} style={fieldStyle} value={info.author ?? ''} onChange={(event) => updateText('author', event.target.value)} /></label>
@@ -392,8 +404,13 @@ export function ImportPreview({ item, onChange, onSkip, duplicates, disabled, on
         <label>{t('ISBN')}<input dir="ltr" maxLength={32} className={field} style={fieldStyle} value={info.isbn ?? ''} onChange={(event) => updateText('isbn', event.target.value)} /></label>
         <label className="col-span-full">{t('Description')}<textarea dir="auto" maxLength={2500} className={field} style={fieldStyle} rows={3}
           value={info.description ?? ''} onChange={(event) => updateText('description', event.target.value)} /></label>
-        <ComicMetadataFields metadata={info} onEdit={(field, value) =>
-          onChange((previous) => ({ details: editImportMetadata(previous.details ?? details, field, value), duplicate: undefined }))} />
+        <ComicMetadataFields metadata={info} publicationDraft={item.publicationDraft}
+          onPublicationDraft={(field, text) => onChange((previous) => ({
+            publicationDraft: { ...previous.publicationDraft, [field]: text },
+          }))}
+          onEdit={(field, value) => onChange((previous) => ({
+            details: editImportMetadata(previous.details ?? details, field, value), duplicate: undefined,
+          }))} />
       </fieldset>
     </details>
     <details>

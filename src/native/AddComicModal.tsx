@@ -19,6 +19,7 @@ import { forgetUnsavedConversion, keepUnsavedConversion, loadUnsavedConversions 
 import { plural, t } from '../i18n/messages';
 import { FolderImport, ImportPreview, ImportQueueList, ImportRecoveryNotice, useImportDuplicateReview, useImportDrop } from '../components/ImportReview';
 import { type ImportItem, useImportQueue } from '../components/useImportQueue';
+import { hasInvalidPublication } from '../utils/identificationEdits';
 import { COMIC_FILE_ACCEPT, importLibraryEntries } from '../utils/importQueue';
 import type { StoredComicIdentification } from '../utils/identification';
 import { importCoverPage, isUnprocessedImport } from '../utils/prepareComicImport';
@@ -336,7 +337,7 @@ export function AddComicModal({
   const mayUseAi = Boolean(active && isUnprocessedImport(active) && active.duplicate?.kind !== 'replace' && active.duplicate?.kind !== 'metadata');
   useEffect(() => setAiConsent(null), [active?.id, active?.ai, profileId, hasOwnKey]);
   useEffect(() => setLocalOcrItem(undefined), [active?.operationToken, profileId]);
-  const maySubmit = Boolean(active?.state === 'ready' && !queue.paused && !identifying && !committing &&
+  const maySubmit = Boolean(active?.state === 'ready' && !queue.paused && !identifying && !committing && !hasInvalidPublication(active.publicationDraft) &&
     active.details?.metadata.title?.trim() && !duplicateWarnings.has(active.id) &&
     (!localOcrSelected || localOcr.options.ocrLanguage) &&
     (!active.ai || (!noneLeft || activeCanRecover) && isSignedIn && aiConsent === active.id));
