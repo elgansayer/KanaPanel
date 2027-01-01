@@ -37,6 +37,7 @@ interface MangaGalleryViewProps {
   onDeleteOwnSeries: (series: SeriesEntry) => Promise<void>;
   onAutoScrapeSeries: (series: SeriesEntry) => Promise<void> | void;
   onOpenUploadModal: () => void;
+  onRetag?: () => Promise<void>;
   onReportCommunitySeries: (series: SeriesEntry) => void;
   onDeleteCommunitySeries: (seriesId: string) => Promise<void>;
   hasMoreCloudSeries: boolean;
@@ -74,6 +75,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   onDeleteOwnSeries,
   onAutoScrapeSeries,
   onOpenUploadModal,
+  onRetag,
   onReportCommunitySeries,
   onDeleteCommunitySeries,
   hasMoreCloudSeries,
@@ -259,6 +261,10 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       </div>
 
       <ComicFilter filter={filter} />
+
+      {onRetag && <button type="button" className="button" data-testid="retag-library" onClick={() => void onRetag()}>
+        {t('Update tags in my library')}
+      </button>}
 
       {(others.length > 0 || hasMoreCloudSeries) && (
         <section aria-labelledby="my-comics-heading" className="space-y-3">
