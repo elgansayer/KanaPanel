@@ -122,6 +122,7 @@ interface BackgroundCredit {
   /** The payment grant that took this hold back while the job was outstanding. */
   revokedBy?: string;
   updatedAt: string;
+  inlineUpload?: true;
 }
 
 interface PersistedLedgerFile {
@@ -305,11 +306,32 @@ export class CloudCreditLedger {
     return true;
   }
 
+  /** Holds a credit for a recoverable synchronous upload without consuming a background reward. */
+  reserveUploadCredit(uid: string, id: string, isAdmin: boolean): CreditReserveOutcome {
+    const rec = this.ensureRecord(uid);
+    const prior = this.state.background[id];
+    if (prior && (!prior.inlineUpload || prior.owner !== uid || prior.status !== 'refunded')) {
+      return { ok: false, quota: this.toSnapshot(rec, isAdmin) };
+    }
+    const source = isAdmin ? 'admin' : rec.freeUsed < FREE_CLOUD_OCR_LIMIT ? 'free' : rec.paidCredits > 0 ? 'paid' : null;
+    if (!source) return { ok: false, quota: this.toSnapshot(rec, isAdmin) };
+    if (source === 'free') rec.freeUsed++;
+    if (source === 'paid') rec.paidCredits--;
+    rec.totalProcessed++;
+    this.saveBackground(id, rec, { owner: uid, source, status: 'reserved', updatedAt: '', inlineUpload: true });
+    return { ok: true, source, quota: this.toSnapshot(rec, isAdmin) };
+  }
+
+  interruptedUploadCredits(): Array<{ id: string; accountId: string }> {
+    return Object.entries(this.state.background).flatMap(([id, hold]) =>
+      hold.inlineUpload && hold.status === 'reserved' ? [{ id, accountId: hold.owner }] : []);
+  }
+
   settleBackground(uid: string, id: string, failedPages: string[]): void {
     const receipt = this.state.background[id];
     if (!receipt || receipt.owner !== uid || receipt.status !== 'reserved') return;
     const rec = this.ensureRecord(uid);
-    if (!receipt.revokedBy && (receipt.source === 'paid' || receipt.source === 'free')) rec.backgroundReward = true;
+    if (!receipt.inlineUpload && !receipt.revokedBy && (receipt.source === 'paid' || receipt.source === 'free')) rec.backgroundReward = true;
     if (!receipt.revokedBy && receipt.source !== 'admin') {
       const retries = rec.pageRetries ?? {};
       for (const hash of pageHashes(failedPages)) retries[hash] = FREE_RETRIES_PER_PAGE;

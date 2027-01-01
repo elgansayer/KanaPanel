@@ -266,7 +266,7 @@ try {
   await appendReview.getByText('Chapter 2', { exact: true }).waitFor();
   assert.equal(await shareBox(stale).isChecked(), false, 'appending never shares a chapter with the community');
   await stale.getByRole('button', { name: 'Add as chapter 2', exact: true }).click();
-  await stale.getByTestId('upload-submit-btn').waitFor({ state: 'detached' });
+  await stale.getByTestId('upload-pipeline-modal').waitFor({ state: 'detached' });
 
   await comics(other);
   await more(other, sharedTitle + ' edited').waitFor();
@@ -418,7 +418,7 @@ try {
   assert.equal(raw.status(), 200);
   const imported = await raw.json();
   assert.equal(imported.chapters[0].chapter_id, 'chapter_0004_v0007');
-  await grouped.getByTestId('upload-submit-btn').waitFor({ state: 'detached' });
+  await grouped.getByTestId('upload-pipeline-modal').waitFor({ state: 'detached' });
   const chapterUrl = `${documents}/users/${groupedAuth.uid}/series/${imported.seriesSlug}/chapters/chapter_0004_v0007`;
   const savedChapter = await fetch(chapterUrl, { headers: { authorization: groupedAuth.authorization } });
   assert.equal(savedChapter.status, 200);

@@ -296,6 +296,7 @@ try {
 
   const otherTab = await web.newPage();
   async function openWebUpload(tab) {
+    await tab.waitForFunction(() => !history.state?.over);
     await tab.goto(`${site}/app/comics`);
     await tab.getByTestId('open-upload-pipeline-btn').click();
     const dialog = tab.getByTestId('upload-pipeline-modal');
@@ -311,6 +312,16 @@ try {
   const ids = await Promise.all(prepared.map(async ({ tab, dialog }) => {
     const uploaded = tab.waitForResponse((response) => response.request().method() === 'POST' && response.url() === `${site}/api/upload/processed`);
     await dialog.getByTestId('upload-submit-btn').click();
+    // Either device can publish before the other finishes its exact fingerprint lookup.
+    const needsDuplicateChoice = await Promise.race([
+      uploaded.then(() => false),
+      dialog.getByText('Choose how to handle this duplicate.', { exact: true }).waitFor().then(() => true, () => false),
+    ]);
+    if (needsDuplicateChoice) {
+      await dialog.getByRole('button', { name: 'Retry', exact: true }).click();
+      await dialog.getByRole('button', { name: 'Keep both', exact: true }).click();
+      await dialog.getByTestId('upload-submit-btn').click();
+    }
     const response = await uploaded;
     assert.equal(response.status(), 200, await response.text());
     const { seriesSlug: slug } = await response.json();
@@ -372,6 +383,7 @@ try {
   console.log('ok - account duplicate review finds older entries and blocks uploads when the lookup fails');
 
   let savedBackgroundJob;
+  let backgroundIdentification;
   let backgroundRequests = 0;
   await page.route(`${site}/api/upload/background`, (route) => route.fulfill({
     json: { enabled: true, quote: 0, maxPages: 10, jobs: savedBackgroundJob ? [savedBackgroundJob] : [] },
@@ -384,6 +396,10 @@ try {
     assert.match(bytes, /name="backgroundQuote"\r\n\r\n0\r\n/);
     const match = /name="backgroundId"\r\n\r\n([a-f0-9-]{36})\r\n/.exec(bytes);
     assert.ok(match, 'the background job has a durable operation ID');
+    const details = /name="identification"\r\n\r\n([^\r\n]+)\r\n/.exec(bytes);
+    assert.ok(details, 'the background job carries its private identification');
+    backgroundIdentification = JSON.parse(details[1]);
+    assert.ok(backgroundIdentification.fingerprint, 'background uploads keep their stable file fingerprint');
     savedBackgroundJob = { id: match[1], title: 'Background review', phase: 'queued' };
     await route.abort('connectionreset');
   });
@@ -409,9 +425,32 @@ try {
   await resumedBackground.dialog.getByTestId('upload-submit-btn').click();
   await resumedBackground.dialog.waitFor({ state: 'detached' });
   assert.equal(backgroundRequests, 1, 'recovering a queued paid or free background job never uploads a second copy');
+  savedBackgroundJob.phase = 'ready';
+  const backgroundSlug = 'private-background-result';
+  let acknowledged = false;
+  await page.route(`${site}/api/upload/background/${savedBackgroundJob.id}`, (route) => {
+    if (route.request().method() === 'DELETE') {
+      acknowledged = true;
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: {
+      ...processedResult,
+      seriesSlug: backgroundSlug,
+      manifest: { ...processedResult.manifest, english_title: savedBackgroundJob.title, series_title: savedBackgroundJob.title },
+      identification: backgroundIdentification,
+    } });
+  });
+  const readyBackground = await openWebUpload(page);
+  await readyBackground.dialog.getByRole('button', { name: 'Save to your comics', exact: true }).click();
+  await readyBackground.dialog.waitFor({ state: 'detached' });
+  const savedBackground = await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/v1/${database}/documents/users/${uid}/series/${backgroundSlug}`, { headers: auth });
+  assert.equal(savedBackground.status, 200, await savedBackground.clone().text());
+  const { fields: backgroundFields } = await savedBackground.json();
+  assert.deepEqual(backgroundFields.comicFingerprints.arrayValue.values.map((value) => value.stringValue), [backgroundIdentification.fingerprint]);
+  assert.equal(acknowledged, true, 'the private background result is acknowledged after the account saves its metadata');
   await page.unroute(`${site}/api/upload/cloud-ocr`);
   await page.unroute(`${site}/api/upload/background`);
-  console.log('ok - background conversion needs quote approval and recovers the same job after response loss');
+  console.log('ok - background conversion needs quote approval, recovers without reupload and saves its private fingerprint');
 
   async function abortOnAccountChange(ai) {
     const name = ai ? 'cross-account-ai' : 'cross-account-processed';

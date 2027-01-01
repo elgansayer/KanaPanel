@@ -10,7 +10,10 @@ import express from 'express';
 import multer from 'multer';
 import sharp from 'sharp';
 import { forwardAsyncErrors, sendError } from './asyncRoutes.ts';
+import { CloudCreditLedger, creditAccountId } from './cloudCredits.ts';
 import { prepareUploadTempDir, uploadTempDiskStorage } from './uploadLimits.ts';
+import { beginUploadReceipt, finishUploadReceipt, uploadOperationKey } from './uploadReceipt.ts';
+import { createUploadStore, loadOrCreateSecret } from './uploadStore.ts';
 
 const { projectId } = JSON.parse(fs.readFileSync('firebase-applet-config.json', 'utf8')) as { projectId: string };
 
@@ -19,6 +22,10 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kanapanel-server-'));
 let site = '';
 let log = '';
 let server: ReturnType<typeof spawn>;
+const interruptedUpload = { reader: 'interrupted-upload', slug: 'interrupted-comic', token: 'f'.repeat(32) };
+const completedUpload = { reader: 'completed-upload', slug: 'completed-comic', token: 'e'.repeat(32) };
+const completedResult = { chapterCount: 1 };
+const previouslyFailedPage = '/sample/page_001.webp';
 
 // Pretend Gemini: finds one panel with one bubble, unless the page has the `unreadable` shade of grey, and
 // "translates" lines by putting the reader's language before them.
@@ -65,6 +72,27 @@ before(async () => {
     fs.cpSync(name, path.join(dir, name), { recursive: true });
   }
   fs.symlinkSync(path.resolve('node_modules'), path.join(dir, 'node_modules'));
+  const billing = path.join(dir, 'data/billing');
+  const secret = loadOrCreateSecret(path.join(billing, 'account-secret'));
+  const uploadSecret = loadOrCreateSecret(path.join(dir, 'data/private/upload-secret'));
+  const ledger = new CloudCreditLedger(path.join(billing, 'cloud_credits.json'));
+  const store = createUploadStore(path.join(dir, 'data/uploads'), uploadSecret, path.join(dir, 'data/cache/panels'), path.join(dir, 'data/private/uploaders'));
+  for (const fixture of [interruptedUpload, completedUpload]) {
+    const location = store.locate(`uid-${fixture.reader}`, fixture.slug);
+    const directory = store.dirOf(location);
+    fs.mkdirSync(directory, { recursive: true });
+    const key = uploadOperationKey(fixture.token, 'ai');
+    await beginUploadReceipt(directory, key);
+    const id = `upload:${location.userKey}:${location.seriesKey}:${key}`;
+    const accountId = creditAccountId(fixture.reader, secret);
+    if (fixture === interruptedUpload) {
+      ledger.reserveCredit(accountId);
+      ledger.grantPurchasedCredits({ uid: accountId, packId: 'pack_2', paymentRef: 'test-interrupted', provider: 'stripe' });
+    }
+    assert.equal(ledger.reserveUploadCredit(accountId, id, false).ok, true);
+    fs.writeFileSync(path.join(directory, 'manifest.json'), '{}');
+    if (fixture === completedUpload) await finishUploadReceipt(directory, key, completedResult, [previouslyFailedPage]);
+  }
   await new Promise<void>((resolve) => gemini.listen(0, '127.0.0.1', resolve));
   const probe = net.createServer();
   await new Promise<void>((resolve) => probe.listen(0, '127.0.0.1', resolve));
@@ -451,4 +479,46 @@ test('the front page asks for files by an address that changes with their conten
     assert.match(file, /\?v=/);
     assert.equal((await fetch(site + file)).status, 200, file);
   }
+});
+
+test('restart refunds interrupted paid uploads and makes a recorded success recoverable without spending again', async () => {
+  const { reader, slug, token } = interruptedUpload;
+  const quota = async (account: string) =>
+    (await (await fetch(site + '/api/upload/quota', { headers: signedIn(account) })).json()).quota;
+  const recover = (account: string, seriesSlug: string, operationToken: string) =>
+    post('/api/upload/result', { seriesSlug, operationToken, kind: 'ai' }, account);
+  assert.equal((await quota(reader)).totalRemaining, 2);
+  assert.equal((await quota(reader)).totalProcessed, 1);
+  assert.equal((await recover(reader, slug, token)).status, 404);
+  assert.deepEqual(await recover(completedUpload.reader, completedUpload.slug, completedUpload.token), {
+    status: 200, body: completedResult,
+  });
+  assert.equal((await quota(completedUpload.reader)).totalRemaining, 0);
+  assert.equal((await quota(completedUpload.reader)).totalProcessed, 1);
+
+  const image = await sharp({ create: { width: 100, height: 150, channels: 3, background: '#ddd' } }).webp().toBuffer();
+  const send = () => {
+    const form = new FormData();
+    form.set('seriesSlug', slug);
+    form.set('englishTitle', 'Recover this comic');
+    form.set('chapterNumber', '1');
+    form.set('createOnly', '1');
+    form.set('operationToken', token);
+    form.append('files', new Blob([new Uint8Array(image)]), 'page.webp');
+    return post('/api/upload/cloud-ocr', form, reader);
+  };
+  const finished = await send();
+  assert.equal(finished.status, 200, JSON.stringify(finished.body));
+  assert.deepEqual(await recover(reader, slug, token), finished);
+  assert.deepEqual(await send(), finished);
+  assert.equal((await quota(reader)).totalRemaining, 1);
+  assert.equal((await quota(reader)).totalProcessed, 2);
+  const copy = path.join(dir, 'recovered-credits.json');
+  fs.copyFileSync(path.join(dir, 'data/billing/cloud_credits.json'), copy);
+  const ledger = new CloudCreditLedger(copy);
+  assert.deepEqual(ledger.interruptedUploadCredits(), []);
+  const secret = loadOrCreateSecret(path.join(dir, 'data/billing/account-secret'));
+  assert.equal(ledger.backgroundQuote(creditAccountId(completedUpload.reader, secret), false), null, 'synchronous uploads do not earn a background reward');
+  assert.equal(ledger.reservePages(creditAccountId(completedUpload.reader, secret), [previouslyFailedPage]).ok, true,
+    'the recovered completed receipt restores only the unread page allowance');
 });

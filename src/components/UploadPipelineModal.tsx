@@ -25,6 +25,7 @@ import { comicSlug } from '../native/comicImport';
 import { findOwnedComicFingerprints, loadOwnComicDetails } from '../services/firestoreService';
 import { chapterVolume, validVolume } from '../utils/uploadSuggestions';
 import type { StoredComicIdentification } from '../utils/identification';
+import { cleanIdentification } from '../utils/libraryIdentification';
 import type { SavedComic } from '../native/comicStore';
 import { sendImportUpload } from '../utils/importUploadClient';
 import { menuLanguageName } from '../i18n/languageNames';
@@ -62,6 +63,7 @@ interface BackgroundUploadResult {
   uploadedImageCount: number;
   manifest: SeriesManifest & { original_author?: string; source_publisher?: string };
   chapters: UploadedPipelineResult['chapters'];
+  identification?: StoredComicIdentification;
 }
 
 function backgroundId(item: ImportItem) {
@@ -352,6 +354,7 @@ export function UploadPipelineModal({
           language: mainLanguage(result.chapters.flatMap((chapter) => chapter.panels)) ?? UNKNOWN_LANGUAGE,
           original_author: manifest.original_author,
           source_publisher: manifest.source_publisher,
+          identification: cleanIdentification(result.identification),
         },
         manifest,
         chapters: result.chapters,
@@ -431,6 +434,7 @@ export function UploadPipelineModal({
           form.append('background', 'true');
           form.append('backgroundId', jobId);
           form.append('backgroundQuote', String(backgroundQuote));
+          form.append('identification', JSON.stringify(details));
         }
         queue.patch(item.id, { uploadSlug: slug, appendToExisting: item.appendToExisting, backgroundQuote });
         await queue.markAttempt(item.id, kind, true);

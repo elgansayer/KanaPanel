@@ -90,7 +90,7 @@ import { canUseDictionary } from './src/utils/dictionary.ts';
 import { createDictionaryStore } from './src/server/dictionaries.ts';
 import { MAX_STUDY_SENTENCE, MAX_STUDY_WORD, parseStudyGuide, studyGuidePrompt } from './src/utils/studyGuide.ts';
 import {
-  BackgroundOcrQueue, MAX_BACKGROUND_PAGES, isBackgroundJobId,
+  BackgroundOcrQueue, MAX_BACKGROUND_PAGES, isBackgroundJobId, readBackgroundIdentification,
   type BackgroundComic, type BackgroundJob, type BatchCost,
 } from './src/server/backgroundOcr.ts';
 import { createReaderBatchProvider } from './src/server/readerOcrBatch.ts';
@@ -122,7 +122,7 @@ import {
   loadOrCreateSecret,
   parseUploadUrl,
 } from './src/utils/uploadStore.ts';
-import { beginUploadReceipt, finishUploadReceipt, readUploadReceipt, uploadOperationKey } from './src/utils/uploadReceipt';
+import { beginUploadReceipt, canResetUploadClaim, finishUploadReceipt, readUploadReceipt, uploadOperationKey } from './src/utils/uploadReceipt';
 import { pruneReplacedPanels, pruneUnownedCuts } from './src/utils/panelCleanup.ts';
 import { forwardAsyncErrors, sendError } from './src/utils/asyncRoutes.ts';
 import { publishedGallery } from './src/utils/publishedGallery.ts';
@@ -2068,20 +2068,32 @@ async function startServer() {
     return { readerKey, language, cacheScope: String(res.locals.uid ?? '') || undefined, onProgress: (done, total) => Object.assign(job, { done, total }) };
   };
 
+  const activeComicUploads = new Set<string>();
+  type UploadHold = { accountId: string; creditId: string };
+
   /** Reserve the final directory before the first write or credit charge. */
-  const claimNewUpload = async (directory: string, key: string, res: express.Response): Promise<boolean> => {
+  const claimNewUpload = async (directory: string, key: string, res: express.Response, hold?: UploadHold): Promise<boolean> => {
     fs.mkdirSync(path.dirname(directory), { recursive: true });
     try {
       fs.mkdirSync(directory);
     } catch (err) {
       if ((err as NodeJS.ErrnoException)?.code !== 'EEXIST') throw err;
       const saved = await readUploadReceipt(directory, key);
-      if (saved.status === 'done') res.json(saved.result);
-      else if (saved.status === 'pending') res.status(202).json({ code: 'UPLOAD_PENDING' });
-      else res.status(409).json({ code: 'UPLOAD_EXISTS', error: 'This upload identifier is already in use.' });
-      return false;
+      if (saved.status === 'done') {
+        if (hold) cloudCreditLedger.settleBackground(hold.accountId, hold.creditId, saved.failedPages ?? []);
+        res.json(saved.result);
+        return false;
+      }
+      if (saved.status !== 'pending' && !await canResetUploadClaim(directory)) {
+        res.status(409).json({ code: 'UPLOAD_EXISTS', error: 'This upload identifier is already in use.' });
+        return false;
+      }
+      // Only the current request holds the per-comic lock. A pending receipt here was left by an interrupted request.
+      await fs.promises.rm(directory, { recursive: true, force: true });
+      fs.mkdirSync(directory);
     }
     res.locals.newUploadDirectory = directory;
+    if (hold) cloudCreditLedger.refundBackground(hold.accountId, hold.creditId);
     await beginUploadReceipt(directory, key);
     return true;
   };
@@ -2419,12 +2431,37 @@ async function startServer() {
   const convertedBases = [localProcessedBase, publicProcessedBase];
   const pendingAppends = new Set<string>();
   const appendReceiptPath = (key: string) => path.join('chapter-imports', key);
+  const inlineCreditId = ({ userKey, seriesKey }: { userKey: string; seriesKey: string }, key: string) =>
+    `upload:${userKey}:${seriesKey}:${key}`;
   const canReadUploadFile = (relative: string, uid: unknown) => {
     if (!isPrivateChapterAsset(relative)) return true;
     const location = parseUploadUrl(`/data/uploads/${relative}`);
     return typeof uid === 'string' && location !== null && uploadStore.ownsLocation(uid, location);
   };
 
+
+  // This server owns the ledger. Nothing from an inline request can still be running at startup.
+  const reconcileUpload = async (directory: string, key: string, hold?: UploadHold) => {
+    const receipt = await readUploadReceipt(directory, key);
+    if (receipt.status === 'done') {
+      if (hold) cloudCreditLedger.settleBackground(hold.accountId, hold.creditId, receipt.failedPages ?? []);
+      return receipt;
+    }
+    if (receipt.status === 'missing' && !await canResetUploadClaim(directory)) return receipt;
+    await fs.promises.rm(directory, { recursive: true, force: true });
+    if (hold) cloudCreditLedger.refundBackground(hold.accountId, hold.creditId);
+    return { status: 'missing' as const };
+  };
+  for (const { id: creditId, accountId } of cloudCreditLedger.interruptedUploadCredits()) {
+    const [kind, userKey, seriesKey, key] = creditId.split(':');
+    const location = kind === 'upload' && parseUploadUrl(`/data/uploads/${userKey}/${seriesKey}`);
+    if (!location || !/^[a-f0-9]{64}$/.test(key)) continue;
+    try {
+      await reconcileUpload(uploadStore.dirOf(location), key, { accountId, creditId });
+    } catch {
+      console.warn('An interrupted comic upload could not be reconciled.');
+    }
+  }
 
   // Upload receipts are private control files. Only the account and operation
   // that created one can read it, including when an upload response was lost.
@@ -2439,8 +2476,18 @@ async function startServer() {
       res.status(400).json({ code: 'UPLOAD_OPERATION_INVALID' });
       return;
     }
-    const directory = uploadStore.dirOf(uploadStore.locate(user.uid, slug));
-    const original = await readUploadReceipt(directory, key);
+    const location = uploadStore.locate(user.uid, slug);
+    const directory = uploadStore.dirOf(location);
+    let original = await readUploadReceipt(directory, key);
+    if (!activeComicUploads.has(directory) && (original.status !== 'missing' || kind === 'ai')) {
+      activeComicUploads.add(directory);
+      try {
+        const hold = kind === 'ai' ? { accountId: user.accountId, creditId: inlineCreditId(location, key) } : undefined;
+        original = await reconcileUpload(directory, key, hold);
+      } finally {
+        activeComicUploads.delete(directory);
+      }
+    }
     const appendDirectory = path.join(directory, appendReceiptPath(key));
     const result = original.status === 'missing' ? await readUploadReceipt(appendDirectory, key) : original;
     if (result.status === 'done') res.json(result.result);
@@ -2516,7 +2563,7 @@ async function startServer() {
       res.sendStatus(404);
       return;
     }
-    res.json((await readBackgroundResult(job)).result);
+    res.json({ ...(await readBackgroundResult(job)).result, identification: job.comic.identification });
   });
 
   app.delete('/api/upload/background/:id', async (req, res) => {
@@ -3425,7 +3472,6 @@ async function startServer() {
   });
 
   // 7. Upload Local Python Pipeline Output Folder (UNLIMITED & FREE for signed-in users; 0 AI credits used)
-  const activeComicUploads = new Set<string>();
   const replacementError = 'You already have this comic. This adds the chapters to it, and replaces chapters that have the same number. Press the button again to go on.';
   const normalizedUploadChapterId = (value: string) => value.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
   const upload = multer({
@@ -3986,7 +4032,11 @@ async function startServer() {
         const job = backgroundOcr.begin({
           id, quote, uid: verifiedUser.uid, accountId: verifiedUser.accountId, admin: isAdmin,
           pages: classification.imageIndices.length,
-          comic: { ...comic, seriesSlug: `${seriesSlug.slice(0, 23).replace(/-+$/, '')}-${id}` },
+          comic: {
+            ...comic,
+            seriesSlug: `${seriesSlug.slice(0, 23).replace(/-+$/, '')}-${id}`,
+            identification: readBackgroundIdentification(body.identification),
+          },
         });
         if (!job) {
           res.status(409).json({ code: 'BACKGROUND_BUSY' });
@@ -4032,30 +4082,35 @@ async function startServer() {
         res.status(409).json({ code: 'UPLOAD_BUSY', error: 'Uploading...' });
         return;
       }
+      activeComicUploads.add(seriesUploadDir);
+      try {
+      const operationKey = uploadOperationKey(body.operationToken, 'ai');
+      const { accountId } = verifiedUser;
+      const createOnly = body.createOnly === '1';
+      const hold = createOnly && operationKey ? { accountId, creditId: inlineCreditId(uploadLocation, operationKey) } : undefined;
+      if (createOnly && !await claimNewUpload(seriesUploadDir, operationKey, res, hold)) return;
       if (fs.existsSync(path.join(seriesUploadDir, PRIVATE_UPLOAD_CHAPTERS, chapterId, 'data.json')) ||
         (body.replaceChapters !== 'true' && fs.existsSync(path.join(chapterDir, 'data.json')))) {
         res.status(409).json({ code: 'CHAPTER_EXISTS', error: replacementError });
         return;
       }
-      activeComicUploads.add(seriesUploadDir);
-      try {
-      const operationKey = uploadOperationKey(body.operationToken, 'ai');
-      if (body.createOnly === '1' && !await claimNewUpload(seriesUploadDir, operationKey, res)) return;
 
       // One credit per comic, taken before any AI work and returned if it fails. Own keys need none.
       const userIsAdmin = isAdminUser(verifiedUser, ADMIN_EMAILS);
-      const { accountId } = verifiedUser;
-      const reservation = run.readerKey ? null : cloudCreditLedger.reserveCredit(accountId, userIsAdmin);
+      const reservation = run.readerKey ? null : hold ? cloudCreditLedger.reserveUploadCredit(accountId, hold.creditId, userIsAdmin)
+        : cloudCreditLedger.reserveCredit(accountId, userIsAdmin);
       if (reservation?.ok === false) {
         res.status(402).json({ code: 'CLOUD_CREDITS_EXHAUSTED', error: CREDITS_USED_UP, quota: reservation.quota });
         return;
       }
 
       let creditRefunded = false;
+      let receiptSaved = false;
       const refundReservedCreditOnce = () => {
-        if (creditRefunded || !reservation?.ok) return;
+        if (creditRefunded || receiptSaved || !reservation?.ok) return;
         creditRefunded = true;
-        cloudCreditLedger.refundPages(accountId, reservation.source, [], userIsAdmin);
+        if (hold) cloudCreditLedger.refundBackground(accountId, hold.creditId);
+        else cloudCreditLedger.refundPages(accountId, reservation.source, [], userIsAdmin);
       };
 
       const comicCost = run.readerKey ? undefined : new AiRequestCost();
@@ -4207,15 +4262,24 @@ async function startServer() {
           throw error;
         }
         const quota = () => cloudCreditLedger.getQuota(verifiedUser.accountId, userIsAdmin);
-        if (body.createOnly === '1') await finishUploadReceipt(seriesUploadDir, operationKey, { ...result, quota: quota() });
+        const failedPages = pageRecords.filter((p) => !ocrByPage.has(p.pageNumber)).map((p) => p.imageUrl);
+        if (createOnly && operationKey) {
+          await finishUploadReceipt(seriesUploadDir, operationKey, { ...result, quota: quota() }, failedPages);
+          receiptSaved = true;
+          delete res.locals.newUploadDirectory;
+        }
         if (reservation?.ok) {
-          const failedPages = pageRecords.filter((p) => !ocrByPage.has(p.pageNumber)).map((p) => p.imageUrl);
-          cloudCreditLedger.settlePages(accountId, reservation.source, [], failedPages);
+          if (hold) cloudCreditLedger.settleBackground(accountId, hold.creditId, failedPages);
+          else cloudCreditLedger.settlePages(accountId, reservation.source, [], failedPages);
         }
         if (comicCost) aiCosts.comicUploaded(ocrByPage.size, comicCost);
         delete res.locals.newUploadDirectory;
         res.json({ ...result, quota: quota() });
       } catch (err) {
+        if (receiptSaved) {
+          res.status(503).json({ code: 'UPLOAD_PENDING' });
+          return;
+        }
         refundReservedCreditOnce();
         const message = err instanceof Error ? err.message : 'Cloud PDF/image processing failed.';
         res.status(500).json({
