@@ -121,10 +121,12 @@ async function walk(language) {
   }
   await tab.getByTestId('open-upload-pipeline-btn').click();
   await tab.getByTestId('cloud-quota-summary').waitFor();
-  for (const part of ['upload-tab-cloud-pdf', 'upload-tab-python-folder']) {
-    await tab.getByTestId(part).click();
-    await look(part);
-  }
+  const uploadDialog = tab.getByRole('dialog');
+  await uploadDialog.getByRole('button', { name: messages['Choose comic files'], exact: true }).waitFor();
+  await look('add-comic');
+  const addFromLink = uploadDialog.getByText(messages['Add from a link'], { exact: true });
+  await addFromLink.click();
+  await look('add-comic-link');
   await close();
   await tab.locator('[data-testid^="comic-more-"]').first().click();
   await look('comic-details');
