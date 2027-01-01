@@ -55,6 +55,8 @@ test('progress writes require the exact cloud revision observed by this device',
   const legacy = { ...older, revision: undefined };
   const legacyUpdated = { ...legacy, updatedAt: 11 };
   assert.equal(canApplyProgressWrite(progressRevision(legacy), legacyUpdated), false, 'old clients invalidate the full baseline timestamp');
+  const legacyNoToken = { ...older, revision: undefined, updatedAt: undefined };
+  assert.equal(canApplyProgressWrite(null, legacyNoToken), false, 'a device that observed no document cannot overwrite an existing legacy document');
   const nextWrite = { ...newer, scrollY: 700, updatedAt: 21, revision: 'device-c' };
   assert.equal(canApplyProgressWrite(progressRevision(newer), nextWrite), false, 'a concurrent device change blocks an older baseline');
   assert.equal(canApplyProgressWrite(progressRevision(nextWrite), nextWrite), true, 'the writer can make its next save against its own returned token');
