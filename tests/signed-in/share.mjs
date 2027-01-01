@@ -143,7 +143,8 @@ try {
   await comics(writer);
   await upload(writer, await comic('private-cat', 'Private Cat'), false);
   await comics(writer);
-  // The wordless fixture supplies no evidence for tags.
+  await writer.getByText('Private Cat').first().waitFor();
+  // The wordless fixture supplies no evidence for tags, so assign the tag before filtering.
   await more(writer, 'Private Cat').click();
   await writer.getByTestId('edit-comic-btn').click();
   const privateForm = writer.getByTestId('edit-comic');
