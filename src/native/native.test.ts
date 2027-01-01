@@ -11,9 +11,11 @@ import {
   buildSeriesEntry,
   comicFolder,
   comicSlug,
+  folderFor,
   imagesBeside,
   mergeChapterIntoManifest,
   nextChapterNumber,
+  relinkTitle,
   rewritePanelImages,
   sortPages,
 } from './comicImport';
@@ -163,6 +165,24 @@ test('phones with an old web view get a page that says what to update', () => {
 test('the next free chapter number is offered', () => {
   assert.equal(nextChapterNumber([]), 1);
   assert.equal(nextChapterNumber([{ chapter_number: 3 }, { chapter_number: 1.5 }]), 4);
+});
+
+test('relinking keeps the imported title after a details rename', () => {
+  const oldMeta = { slug: 'old-name', title: 'Old name', author: '', chapterNumber: 1 };
+  const manifest = mergeChapterIntoManifest(null, oldMeta, buildPlainChapter(oldMeta, ['/device/p.png']), '/device/p.json');
+  const renamedSeries = { ...buildSeriesEntry('guest', oldMeta, manifest), english_title: 'New name' };
+  assert.equal(relinkTitle(manifest, renamedSeries), 'Old name');
+  assert.equal(relinkTitle(null, renamedSeries), 'New name');
+  assert.equal(relinkTitle(undefined, renamedSeries), 'New name');
+});
+
+test('relinking a renamed comic lands in its existing folder', () => {
+  const oldMeta = { slug: 'old-name', title: 'Old name', author: '', chapterNumber: 1 };
+  const manifest = mergeChapterIntoManifest(null, oldMeta, buildPlainChapter(oldMeta, ['/device/p.png']), '/device/p.json');
+  const renamedSeries = { ...buildSeriesEntry('guest', oldMeta, manifest), english_title: 'New name' };
+  const manifests = new Map([[oldMeta.slug, manifest]]);
+  assert.equal(folderFor(manifests, relinkTitle(manifest, renamedSeries)), oldMeta.slug);
+  assert.notEqual(folderFor(manifests, renamedSeries.english_title), oldMeta.slug);
 });
 
 /** Files in memory. After `stopAfter` changes every action fails, as if the app was closed. */
