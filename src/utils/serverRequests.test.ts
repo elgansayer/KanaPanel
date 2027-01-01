@@ -31,6 +31,7 @@ const previouslyFailedPage = '/sample/page_001.webp';
 // "translates" lines by putting the reader's language before them.
 let geminiCalls = 0;
 let pagesRead = 0;
+let textCorrections = 0;
 let unreadable = -1;
 let linesAsked: string[][] = [];
 let ocrTranslationFields: boolean[] = [];
@@ -44,6 +45,12 @@ const gemini = http.createServer(async (req, res) => {
   const into = /natural, concise (\w+)/i.exec(body)?.[1];
   if (!body.includes('image/jpeg')) {
     const { input } = JSON.parse(body) as { input: string };
+    if (body.includes('OCR correction from text-only context')) {
+      const entries = JSON.parse(/Input: (\[.*\])\s*$/s.exec(input)?.[1] ?? '[]') as Array<{ id: string; originalText: string }>;
+      textCorrections += 1;
+      answer({ corrections: entries.map(({ id, originalText }) => ({ id, text: originalText === '猫か' ? '猫も' : originalText })) });
+      return;
+    }
     const lines = JSON.parse(input) as string[];
     linesAsked.push(lines);
     // One line is lost, as an AI sometimes does
@@ -175,8 +182,11 @@ test('volume uploads remain separate and an existing chapter cannot be replaced 
     panels: [{ image_url: 'https://example.com/a.webp' }],
   });
   const save = (value: ReturnType<typeof chapter>, replace?: boolean) => upload([[value.chapter_id + '/data.json', value]], 'volume', replace);
-  const first = await save(chapter(1, 'Original'));
+  const recognized = { ...chapter(1, 'Original'), local_ocr: true, panel_split_mode: 'none' };
+  const first = await save(recognized);
   assert.equal(first.status, 200);
+  assert.equal(first.body.chapters[0].local_ocr, true);
+  assert.equal(first.body.chapters[0].panel_split_mode, 'none');
   const twoVolumes = await save(chapter(2, 'Second volume'));
   assert.equal(twoVolumes.status, 200);
   assert.deepEqual(twoVolumes.body.manifest.chapters.map((item: { title: string }) => item.title), ['Original', 'Second volume']);
@@ -373,6 +383,101 @@ test('failed confirmed AI replacement preserves the original pages and chapter m
   } finally {
     unreadable = -1;
   }
+});
+
+test('local OCR fallback reads only the selected blank pages and preserves their page numbers', async () => {
+  const page2 = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#446688' } }).png().toBuffer();
+  const page5 = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#884422' } }).png().toBuffer();
+  const before = pagesRead;
+  const form = new FormData();
+  form.append('language', 'th');
+  form.append('pageNumbers', JSON.stringify([2, 5]));
+  form.append('files', new Blob([new Uint8Array(page2)], { type: 'image/png' }), 'page-2.png');
+  form.append('files', new Blob([new Uint8Array(page5)], { type: 'image/png' }), 'page-5.png');
+  const { status, body } = await post('/api/upload/cloud-ocr/selected-pages', form, 'selected-fallback');
+  assert.equal(status, 200, JSON.stringify(body));
+  assert.deepEqual(body.pages.map((item: { pageNumber: number }) => item.pageNumber), [2, 5]);
+  assert.equal(pagesRead - before, 2, 'AI received only the two selected pages');
+
+  const chapter = {
+    chapter_id: 'chapter_0001',
+    panels: body.pages.map((item: { pageNumber: number; dialogues: unknown[] }) => ({
+      page_number: item.pageNumber,
+      image_url: `fallback-${item.pageNumber}.png`,
+      dialogues: item.dialogues,
+    })),
+  };
+  const saved = await upload([
+    ['data.json', chapter],
+    ['fallback-2.png', page2],
+    ['fallback-5.png', page5],
+  ], 'selected-fallback');
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  assert.deepEqual(saved.body.chapters[0].panels.map((panel: { page_number: number }) => panel.page_number), [2, 5]);
+  assert.equal(saved.body.chapters[0].panels[0].dialogues[0].original_jp, '猫');
+
+  const cached = new FormData();
+  cached.append('language', 'th');
+  cached.append('pageNumbers', JSON.stringify([2, 5]));
+  cached.append('files', new Blob([new Uint8Array(page2)], { type: 'image/png' }), 'page-2.png');
+  cached.append('files', new Blob([new Uint8Array(page5)], { type: 'image/png' }), 'page-5.png');
+  const repeated = await post('/api/upload/cloud-ocr/selected-pages', cached, 'selected-fallback');
+  assert.equal(repeated.status, 200, JSON.stringify(repeated.body));
+  assert.deepEqual(repeated.body.quota, body.quota, 'a cache-only fallback does not consume a conversion');
+
+  const uncached = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#123456' } }).png().toBuffer();
+  const noCredits = new FormData();
+  noCredits.append('language', 'th');
+  noCredits.append('pageNumbers', JSON.stringify([7]));
+  noCredits.append('files', new Blob([new Uint8Array(uncached)], { type: 'image/png' }), 'uncached.png');
+  const denied = await post('/api/upload/cloud-ocr/selected-pages', noCredits, 'selected-fallback');
+  assert.equal(denied.status, 402);
+  assert.equal(pagesRead - before, 2, 'insufficient credit prevents any model call');
+
+  const invalid = new FormData();
+  invalid.append('language', 'th');
+  invalid.append('pageNumbers', JSON.stringify([2, 2]));
+  invalid.append('files', new Blob([new Uint8Array(page2)], { type: 'image/png' }), 'duplicate.png');
+  invalid.append('files', new Blob([new Uint8Array(page2)], { type: 'image/png' }), 'duplicate-again.png');
+  const rejected = await post('/api/upload/cloud-ocr/selected-pages', invalid, 'selected-fallback-invalid');
+  assert.equal(rejected.status, 400);
+  assert.equal(pagesRead - before, 2, 'invalid page selections do not reach AI');
+
+  const blank = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#ffffff' } }).png().toBuffer();
+  const blankForm = new FormData();
+  blankForm.append('language', 'th');
+  blankForm.append('pageNumbers', JSON.stringify([3]));
+  blankForm.append('files', new Blob([new Uint8Array(blank)], { type: 'image/png' }), 'blank.png');
+  const blankResult = await post('/api/upload/cloud-ocr/selected-pages', blankForm, 'selected-fallback-blank');
+  assert.equal(blankResult.status, 200, JSON.stringify(blankResult.body));
+  assert.deepEqual(blankResult.body.pages[0].dialogues, []);
+  assert.equal(blankResult.body.quota.totalRemaining, 1, 'a blank page does not consume a conversion');
+  assert.equal(pagesRead - before, 2, 'blank pages never reach AI');
+});
+
+test('Smart contextual correction sends text only and charges once without changing clear lines', async () => {
+  const beforePages = pagesRead;
+  const beforeCorrections = textCorrections;
+  const form = new FormData();
+  form.append('sourceLanguage', 'ja');
+  form.append('corrections', JSON.stringify([
+    { pageNumber: 4, boxIndex: 1, originalText: '猫か', before: ['今日は'], after: ['です'] },
+  ]));
+  form.append('pageNumbers', '[]');
+  const { status, body } = await post('/api/upload/cloud-ocr/selected-pages', form, 'selected-text-correction');
+  assert.equal(status, 200, JSON.stringify(body));
+  assert.deepEqual(body.corrections, [{ pageNumber: 4, boxIndex: 1, text: '猫も' }]);
+  assert.deepEqual(body.pages, []);
+  assert.equal(pagesRead, beforePages, 'the page image never reached Gemini');
+  assert.equal(textCorrections - beforeCorrections, 1);
+  assert.equal(body.quota.totalRemaining, 0, 'the successful correction uses one conversion');
+
+  const malformed = new FormData();
+  malformed.append('sourceLanguage', 'ja');
+  malformed.append('corrections', JSON.stringify([{ pageNumber: 4, boxIndex: 1, originalText: '', before: [], after: [] }]));
+  malformed.append('pageNumbers', '[]');
+  assert.equal((await post('/api/upload/cloud-ocr/selected-pages', malformed, 'selected-text-correction-invalid')).status, 400);
+  assert.equal(textCorrections - beforeCorrections, 1, 'invalid input never reached Gemini');
 });
 
 test('a disabled background conversion cannot call the provider or spend a credit', async () => {

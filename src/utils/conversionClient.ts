@@ -91,6 +91,7 @@ export function askToNotify(): void {
 
 const KINDS: Record<string, ConversionKind> = {
   '/api/upload/cloud-ocr': 'upload',
+  '/api/upload/cloud-ocr/selected-pages': 'upload',
   '/api/series/convert-chapter': 'link',
   '/api/panels/split-chapter': 'panels',
 };
@@ -101,7 +102,7 @@ const KINDS: Record<string, ConversionKind> = {
  */
 export async function runConversion(
   path: string,
-  init: { headers?: Record<string, string>; body: BodyInit },
+  init: { headers?: Record<string, string>; body: BodyInit; signal?: AbortSignal },
   onProgress: (progress: ConversionProgress) => void,
   /** False for the cut that starts by itself. It uses no AI, so it gets no key, and it asks for nothing. */
   startedByReader = true,
@@ -119,7 +120,7 @@ export async function runConversion(
 
 async function sendConversion(
   path: string,
-  init: { headers?: Record<string, string>; body: BodyInit },
+  init: { headers?: Record<string, string>; body: BodyInit; signal?: AbortSignal },
   onProgress: (progress: ConversionProgress) => void,
   keyHeaders: Record<string, string>,
   jobId: string,
@@ -151,7 +152,7 @@ async function sendConversion(
       method: 'POST',
       headers: { ...init.headers, ...auth, ...keyHeaders, 'X-Job-Id': jobId },
       body: init.body,
-      signal: account?.signal,
+      signal: account?.signal ?? init.signal,
     });
     assertConversionAccount(account);
     // The server always answers with JSON. Anything else comes from what is in between, such as Cloudflare.

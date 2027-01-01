@@ -290,6 +290,7 @@ import { clearMakers, loadMakers, modelPickId, useMakers, voicePickId } from './
 import { OfflineDownloadControls, OfflineImages, useOfflineImages } from './components/OfflineStudy';
 import { getOfflineChapter, listOfflineDownloads, removeOfflineDownloads, saveOfflineChapter, type OfflineDownload } from './utils/offlineStudy';
 import { SignInNeeded, translateNextLines, translateText, untranslatedLanguages } from './utils/translateClient';
+import { canAutoTranslatePrivateOcr } from './utils/privateComicTranslation';
 import { clearOwnKeys } from './utils/ownKeys';
 import type { FilterMode } from './components/LanguageIslandView';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
@@ -5013,6 +5014,7 @@ export default function App() {
   useEffect(() => {
     if (!translatingOpenChapter || !chapterData) return;
     if (!isOnline && makers.translation !== 'device') return;
+    if (STORE_BUILD && chapterData.local_ocr && !canAutoTranslatePrivateOcr(makers.translation)) return;
     if (!STORE_BUILD && makers.translation === 'kanapanel' && !(user && profileReady)) return;
     const reader = settings.readerLanguage;
     const chapterId = chapterData.chapter_id;
@@ -5803,6 +5805,17 @@ export default function App() {
                 savedItems={islandItems}
                 onAddComic={() => openUploadModal()}
                 onSelectSeries={handleSelectSeries}
+                onSelectTextMatch={(seriesSlug, chapterId, panelId) => {
+                  stopSpeech();
+                  pendingScrollRestoreRef.current = null;
+                  pendingChapterRestoreRef.current = null;
+                  pendingBookmarkTargetRef.current = { seriesSlug, chapterId, panelId };
+                  setComicViewMode('stream');
+                  setActiveView('reader');
+                  setActiveSeriesSlug(seriesSlug);
+                  setCurrentChapterId(chapterId);
+                  window.scrollTo({ top: 0, behavior: 'auto' });
+                }}
                 onEditSeries={handleEditSeries}
                 onSetPreferredEdition={handleSetPreferredEdition}
                 onRestoreEarlierPages={handleRestoreEarlierPages}
