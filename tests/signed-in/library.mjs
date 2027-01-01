@@ -1,6 +1,8 @@
 // Run with npm run test:signed-in library. Catalogue responses and comic artwork are fixtures.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import { zipSync } from 'fflate';
 import { chromium } from 'playwright-core';
 import sharp from 'sharp';
@@ -21,6 +23,12 @@ for (const stream of [server.stdout, server.stderr]) stream.on('data', (chunk) =
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' });
 const catalogues = [];
 const uploads = [];
+const screenshots = process.env.SCREENSHOTS;
+async function capture(page, name) {
+  if (!screenshots) return;
+  await mkdir(screenshots, { recursive: true });
+  await page.screenshot({ path: join(screenshots, `library-${name}.png`), animations: 'disabled' });
+}
 const pageImage = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#f2dca8' } }).webp().toBuffer();
 const titleOf = (number) => `River Cats ${number}`;
 const archive = (number) => ({
@@ -92,6 +100,7 @@ try {
   assert.equal(cards.length, 2);
   assert.match(cards[0], /River Cats 2/);
   assert.match(cards[1], /River Cats 10/);
+  await capture(page, 'series');
 
   const two = shelf.locator('[data-testid^="gallery-card-"]').filter({ hasText: titleOf(2) });
   await two.getByRole('button', { name: /^More about/ }).click();
@@ -104,6 +113,7 @@ try {
   const identification = page.getByTestId('identify-library-comic');
   await identification.getByRole('button', { name: 'Send title to Wikidata and search' }).click();
   await identification.getByRole('button', { name: 'Use match 1' }).click();
+  await capture(page, 'review');
   await identification.getByRole('button', { name: 'Save details' }).click();
   await identification.getByText('Details saved.', { exact: true }).waitFor();
   assert.ok(catalogues.some((request) => request.includes('search=River+Cats+2')));
@@ -137,6 +147,7 @@ try {
   await changed.page.waitForFunction(() => [...document.querySelectorAll('img[src^="blob:"]')]
     .some((image) => image.complete && image.naturalWidth > 0));
   assert.equal(await changed.page.locator('img[src^="blob:"]').first().evaluate((image) => image.complete && image.naturalWidth > 0), true);
+  await capture(changed.page, 'offline');
   console.log('ok - a comic saved in this browser opens from disk after reload');
 } catch (error) {
   console.error(log);

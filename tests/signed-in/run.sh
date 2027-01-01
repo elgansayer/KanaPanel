@@ -16,7 +16,11 @@ trap 'rm -rf "$run"' EXIT
 # A copy, because the server keeps its data next to its code.
 git ls-files -co --exclude-standard | while IFS= read -r f; do [ -f "$f" ] && printf '%s\n' "$f"; done \
   | grep -Ev '^(android|ios|mobile|fastlane)/' | tar -cf - -T - | tar -xf - -C "$run"
-ln -s "$PWD/node_modules" "$run/node_modules"
+# Each fixture server keeps its own Vite optimizer cache even when the packages are shared.
+mkdir -p "$run/node_modules"
+for package in "$PWD"/node_modules/* "$PWD"/node_modules/.bin; do
+  if [ -e "$package" ]; then ln -s "$package" "$run/node_modules/"; fi
+done
 command cp "$run/tests/signed-in/firebase.json" "$run/firebase.json"
 cd "$run"
 project="$(node -p 'require("./firebase-applet-config.json").projectId')"
