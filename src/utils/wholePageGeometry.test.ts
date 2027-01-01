@@ -56,6 +56,12 @@ test('only archived originals become available for local and offline reading', a
   assert.deepEqual(studyImageUrls(chapter), ['my-manga/chapter_0001/panel_001.webp', original]);
 });
 
+test('offline image collection ignores malformed optional original addresses', () => {
+  const bad = { panel_id: 'p1', image_url: '/crop.webp', source_page_url: 8, uncut_image_url: ' ', dialogues: [] };
+  const opened = normalizeChapterData(chapter([bad]) as never);
+  assert.deepEqual(studyImageUrls(opened), ['/crop.webp']);
+});
+
 test('a stored chapter drops only the malformed page geometry fields', () => {
   const stored = chapter([
     {

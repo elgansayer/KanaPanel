@@ -76,7 +76,7 @@ export function studyImageUrls(chapter: ChapterData): string[] {
   return [...new Set(chapter.panels.flatMap((panel) => [
     panel.image_url,
     ...PAGE_IMAGE_FIELDS.map((field) => panel[field]),
-  ]).filter((url): url is string => Boolean(url)))];
+  ]).filter((url): url is string => typeof url === 'string' && Boolean(url.trim())))];
 }
 
 async function fetchImage(url: string, maxBytes: number, signal: AbortSignal): Promise<Blob> {
