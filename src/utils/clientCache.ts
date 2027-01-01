@@ -6,6 +6,7 @@ import {
   setLruMapEntry,
   type CachedWordTranslation,
 } from './cacheKeys';
+import { cleanDictionaryAttribution } from './dictionary';
 import { normalizeChapterData } from './ordering';
 import { removeOfflineDownloads, updateOfflineChapter } from './offlineStudy';
 import {
@@ -68,11 +69,13 @@ function hydrateWordDictSync(): void {
     if (!parsed || typeof parsed !== 'object') return;
     for (const [k, v] of Object.entries(parsed)) {
       if (k && v && typeof v.translation === 'string' && v.translation.trim()) {
+        const dictionary = cleanDictionaryAttribution(v.dictionary);
         wordDictMemory.set(k, {
           translation: v.translation.trim(),
           kanji: typeof v.kanji === 'string' ? v.kanji.trim() : '',
           ...(typeof v.reading === 'string' && v.reading && { reading: v.reading }),
           ...(v.googleTranslate === true && { googleTranslate: true }),
+          ...(dictionary && { dictionary }),
         });
       }
     }
@@ -148,6 +151,7 @@ export function bulkSeedWordTranslations(
         translation: entry.translation.trim().slice(0, 200),
         kanji: (entry.kanji || '').trim().slice(0, 80),
         ...(entry.reading && { reading: entry.reading.trim().slice(0, 80) }),
+        ...(entry.dictionary && { dictionary: entry.dictionary }),
       },
       MAX_LOCAL_WORD_DICT
     );
