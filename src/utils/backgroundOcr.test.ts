@@ -123,6 +123,56 @@ test('failed reward conversion restores the reward and account deletion removes 
   assert.equal(existsSync(queue.jobDir(input.id)), false);
 });
 
+test('a ready comic remains available after the expiry for failed jobs', async (t) => {
+  const h = harness(t, {});
+  let { queue } = h.open();
+  enqueue(queue);
+  await queue.tick();
+  await queue.tick();
+  assert.equal(queue.find(input.uid, input.id)?.phase, 'ready');
+  h.time(30 * 24 * 3_600_000);
+  ({ queue } = h.open());
+  await queue.tick();
+  assert.equal(queue.find(input.uid, input.id)?.phase, 'ready');
+  assert.equal(queue.acknowledge(input.uid, input.id), true);
+});
+
+test('account deletion waits for staging and fences a late upload across restart', async (t) => {
+  const h = harness(t, {});
+  let { queue } = h.open();
+  const staged = queue.begin(input);
+  assert.ok(staged);
+  let releaseUpload!: () => void;
+  const stagedWork = queue.stage(staged, () => new Promise((resolve) => { releaseUpload = resolve; }));
+  await Promise.resolve();
+  const deleting = queue.deleteUser(input.uid);
+  const duplicateDeletion = queue.deleteUser(input.uid);
+  const late = { ...input, id: '44444444-4444-4444-8444-444444444444' };
+  assert.equal(queue.begin(late), null);
+  releaseUpload();
+  assert.equal(await stagedWork, false);
+  await Promise.all([deleting, duplicateDeletion]);
+  assert.equal(queue.find(input.uid, input.id), undefined);
+  ({ queue } = h.open());
+  assert.equal(queue.begin(late), null);
+  assert.equal(queue.begin({ ...late, uid: 'other-reader', accountId: 'other-account' })?.phase, 'staging');
+});
+
+test('restart resumes an interrupted deletion before submitting its queued job', async (t) => {
+  let submits = 0;
+  const h = harness(t, { async submit() { submits++; return 'batches/job'; } });
+  let { queue, ledger } = h.open();
+  enqueue(queue);
+  ledger.refundBackground = () => { throw new Error('interrupted before the credit could be saved'); };
+  await assert.rejects(queue.deleteUser(input.uid));
+  h.time(3 * 3_600_000);
+  ({ queue, ledger } = h.open());
+  await queue.tick();
+  assert.equal(submits, 0);
+  assert.equal(queue.find(input.uid, input.id), undefined);
+  assert.equal(ledger.getQuota(input.accountId).totalRemaining, 1);
+});
+
 test('the Gemini batch SDK accepts the inline request and reports the discounted token cost', async (t) => {
   const { createServer } = await import('node:http');
   const { GoogleGenAI } = await import('@google/genai');

@@ -3778,14 +3778,16 @@ async function startServer() {
           return;
         }
         try {
-          await fs.promises.mkdir(backgroundOcr.workDir(id), { mode: 0o700 });
-          for (const [pageIndex, fileIndex] of classification.imageIndices.entries()) {
-            const input = uploadedFiles[fileIndex];
-            await openImageFile(input.path).rotate().resize({ width: 1400, withoutEnlargement: true })
-              .webp({ quality: 84 }).toFile(backgroundOcr.pageFile(id, pageIndex + 1));
-          }
-          await uploadStore.noteUploader(verifiedUser.uid, verifiedUser.email);
-          if (!backgroundOcr.queue(job)) {
+          const staged = await backgroundOcr.stage(job, async () => {
+            await fs.promises.mkdir(backgroundOcr.workDir(id), { mode: 0o700 });
+            for (const [pageIndex, fileIndex] of classification.imageIndices.entries()) {
+              const input = uploadedFiles[fileIndex];
+              await openImageFile(input.path).rotate().resize({ width: 1400, withoutEnlargement: true })
+                .webp({ quality: 84 }).toFile(backgroundOcr.pageFile(id, pageIndex + 1));
+            }
+            await uploadStore.noteUploader(verifiedUser.uid, verifiedUser.email);
+          });
+          if (!staged) {
             res.status(409).json({ code: 'BACKGROUND_QUOTE_CHANGED' });
             return;
           }

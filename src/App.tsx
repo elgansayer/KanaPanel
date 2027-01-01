@@ -3849,6 +3849,7 @@ export default function App() {
 
   const handleUploadComplete = useCallback(
     async (result: UploadedPipelineResult) => {
+      if (result.accountUid && (user?.uid !== result.accountUid || !profileReady)) return false;
       const previous = [...cloudSeries, ...customSeries].find((s) => s.series_slug === result.series.series_slug);
       const profileAtStart = activeProfileId;
       const initialSeries = withComicDetails(result.series, previous, [], {
@@ -3859,7 +3860,7 @@ export default function App() {
         .then((prepared) => withComicDetails(result.series, previous, result.chapters, prepared));
       let series = initialSeries;
       if (user && profileReady) series = await tagging;
-      if (user && profileReady && hydratedProfileIdRef.current !== profileAtStart) return;
+      if (user && profileReady && hydratedProfileIdRef.current !== profileAtStart) return false;
       const publishInputs = result.chapters.map((ch) => ({
         chapter_id: ch.chapter_id,
         chapter_number: ch.chapter_number,
@@ -3936,6 +3937,7 @@ export default function App() {
       }
       setActiveView('reader');
       window.scrollTo({ top: 0, behavior: 'auto' });
+      return true;
     },
     [activeProfileId, user, profileReady, cloudSeries, customSeries]
   );

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { CloudCreditLedger } from '../utils/cloudCredits';
@@ -9,6 +10,8 @@ const HOUR = 3_600_000;
 const STAGING_TIMEOUT = HOUR;
 const PROCESSING_TIMEOUT = 48 * HOUR;
 const RECEIPT_TIMEOUT = 7 * 24 * HOUR;
+// Firebase ID tokens last one hour. Keep the fence through cleanup and any in-flight upload.
+const DELETION_FENCE_TIMEOUT = 2 * HOUR;
 const MAX_ACTIVE_JOBS = 20;
 export const MAX_BACKGROUND_PAGES = 24;
 
@@ -61,6 +64,11 @@ export interface ReaderBatchProvider {
 }
 
 /** A cancelled or expired job can still turn up after an uncertain provider response. */
+interface DeletionReceipt {
+  pending: boolean;
+  until: number;
+}
+
 interface CleanupReceipt {
   id: string;
   until: number;
@@ -78,9 +86,10 @@ function writePrivateJson(name: string, data: unknown): void {
 
 export class BackgroundOcrQueue {
   private readonly jobs = new Map<string, BackgroundJob>();
-  private readonly inProgress = new Map<string, Promise<void>>();
-  private readonly deleting = new Set<string>();
+  private readonly inProgress = new Map<string, Promise<unknown>>();
+  private readonly deleting = new Map<string, Promise<void>>();
   private running = false;
+  private nextFenceCleanup = 0;
 
   constructor(
     private readonly root: string,
@@ -124,7 +133,7 @@ export class BackgroundOcrQueue {
   }
 
   begin(input: Omit<BackgroundJob, 'phase' | 'createdAt'>): BackgroundJob | null {
-    if (this.jobs.has(input.id) || this.deleting.has(input.uid)) return null;
+    if (this.jobs.has(input.id) || this.deleting.has(input.uid) || this.deletionFenced(input.uid)) return null;
     const active = [...this.jobs.values()].filter((job) => !terminal(job));
     if (active.length >= MAX_ACTIVE_JOBS || active.some((job) => job.accountId === input.accountId)) return null;
     const job: BackgroundJob = { ...input, createdAt: this.now(), phase: 'staging' };
@@ -133,10 +142,21 @@ export class BackgroundOcrQueue {
   }
 
   queue(job: BackgroundJob): boolean {
-    if (this.jobs.get(job.id)?.phase !== 'staging' || this.deleting.has(job.uid)) return false;
+    if (this.jobs.get(job.id)?.phase !== 'staging' || this.deleting.has(job.uid) || this.deletionFenced(job.uid)) return false;
     if (!this.ledger.reserveBackground(job.accountId, job.id, job.quote, job.admin)) return false;
     this.save({ ...job, phase: 'queued' });
     return true;
+  }
+
+  async stage(job: BackgroundJob, prepare: () => Promise<void>): Promise<boolean> {
+    if (this.jobs.get(job.id)?.phase !== 'staging' || this.deleting.has(job.uid) || this.deletionFenced(job.uid)) return false;
+    const staging = Promise.resolve().then(prepare).then(() => this.queue(job));
+    this.inProgress.set(job.id, staging);
+    try {
+      return await staging;
+    } finally {
+      this.inProgress.delete(job.id);
+    }
   }
 
   discardStaging(job: BackgroundJob): void {
@@ -154,19 +174,69 @@ export class BackgroundOcrQueue {
   }
 
   async deleteUser(uid: string): Promise<void> {
-    this.deleting.add(uid);
+    writePrivateJson(this.deletionFile(uid), { pending: true, until: this.now() + DELETION_FENCE_TIMEOUT } satisfies DeletionReceipt);
+    await this.purgeUser(uid);
+  }
+
+  private deletionFile(uid: string): string {
+    const digest = createHash('sha256').update(uid).digest('hex');
+    return path.join(this.root, 'deletions', `${digest}.json`);
+  }
+
+  private deletionFenced(uid: string): boolean {
     try {
-      for (const job of this.list(uid)) {
-        await this.inProgress.get(job.id);
-        const current = this.find(uid, job.id);
-        if (!current) continue;
-        this.ledger.refundBackground(current.accountId, current.id);
-        this.rememberCleanup(current);
-        this.remove(current.id);
-      }
-    } finally {
-      this.deleting.delete(uid);
+      const receipt = this.readDeletion(this.deletionFile(uid));
+      return receipt.pending || receipt.until > this.now();
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+      throw error;
     }
+  }
+
+  private readDeletion(file: string): DeletionReceipt {
+    const receipt = JSON.parse(fs.readFileSync(file, 'utf8')) as DeletionReceipt;
+    if (!Number.isSafeInteger(receipt?.until) || receipt.until <= 0 || typeof receipt.pending !== 'boolean') {
+      throw new Error('Invalid background deletion receipt JSON.');
+    }
+    return receipt;
+  }
+
+  private pruneDeletions(): void {
+    const now = this.now();
+    if (now < this.nextFenceCleanup) return;
+    this.nextFenceCleanup = now + HOUR;
+    const dir = path.join(this.root, 'deletions');
+    if (!fs.existsSync(dir)) return;
+    const stagedOwners = new Set([...this.jobs.values()].map((job) => this.deletionFile(job.uid)));
+    for (const file of fs.readdirSync(dir).filter((name) => /^[a-f0-9]{64}\.json$/.test(name))) {
+      const receipt = path.join(dir, file);
+      try {
+        const { pending, until } = this.readDeletion(receipt);
+        if (until <= now && !(pending && stagedOwners.has(receipt))) fs.rmSync(receipt, { force: true });
+      } catch {
+        console.warn('A background deletion receipt could not be cleaned up.');
+      }
+    }
+  }
+
+  private purgeUser(uid: string): Promise<void> {
+    const inProgress = this.deleting.get(uid);
+    if (inProgress) return inProgress;
+    const deletion = this.finishDeletion(uid).finally(() => this.deleting.delete(uid));
+    this.deleting.set(uid, deletion);
+    return deletion;
+  }
+
+  private async finishDeletion(uid: string): Promise<void> {
+    for (const job of this.list(uid)) {
+      await this.inProgress.get(job.id)?.catch(() => {});
+      const current = this.find(uid, job.id);
+      if (!current) continue;
+      this.ledger.refundBackground(current.accountId, current.id);
+      this.rememberCleanup(current);
+      this.remove(current.id);
+    }
+    writePrivateJson(this.deletionFile(uid), { pending: false, until: this.now() + DELETION_FENCE_TIMEOUT } satisfies DeletionReceipt);
   }
 
   private save(job: BackgroundJob): BackgroundJob {
@@ -233,7 +303,7 @@ export class BackgroundOcrQueue {
     const age = this.now() - job.createdAt;
     if (terminal(job)) {
       this.discardWork(job.id);
-      if (age > RECEIPT_TIMEOUT) this.acknowledge(job.uid, job.id);
+      if (job.phase === 'failed' && age > RECEIPT_TIMEOUT) this.acknowledge(job.uid, job.id);
       return;
     }
     if (job.phase === 'staging') {
@@ -276,13 +346,18 @@ export class BackgroundOcrQueue {
     this.running = true;
     try {
       for (const job of this.jobs.values()) {
-        if (this.deleting.has(job.uid)) continue;
+        if (this.deleting.has(job.uid) || this.inProgress.has(job.id)) continue;
+        if (this.deletionFenced(job.uid)) {
+          await this.purgeUser(job.uid);
+          continue;
+        }
         const running = this.advance(job).catch(() => console.warn('Background OCR needs to resume from its receipt.'));
         this.inProgress.set(job.id, running);
         await running;
         this.inProgress.delete(job.id);
       }
       await this.cleanProvider();
+      this.pruneDeletions();
     } finally {
       this.running = false;
     }

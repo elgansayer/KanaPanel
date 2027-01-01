@@ -39,6 +39,8 @@ export interface UploadedPipelineResult {
   chapters: Array<ChapterData & { data_url: string; has_spaced_kana: boolean }>;
   uploadedImageCount: number;
   shareToCommunity: boolean;
+  /** A pending background result must be saved to this account before its receipt is cleared. */
+  accountUid?: string;
 }
 
 interface BackgroundUploads {
@@ -76,7 +78,7 @@ interface UploadPipelineModalProps {
   readerLanguage: string;
   onSignIn?: () => void;
   onOpenPipelineGuide?: () => void;
-  onUploadComplete: (result: UploadedPipelineResult) => Promise<void> | void;
+  onUploadComplete: (result: UploadedPipelineResult) => Promise<boolean>;
   onClose: () => void;
 }
 
@@ -491,7 +493,7 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
         const result = await res.json() as BackgroundUploadResult;
         if (auth.currentUser?.uid !== backgroundOwner) return;
         const { manifest } = result;
-        await onUploadComplete({
+        const saved = await onUploadComplete({
           series: {
             series_slug: result.seriesSlug,
             english_title: manifest.english_title || manifest.series_title,
@@ -511,7 +513,9 @@ export const UploadPipelineModal: React.FC<UploadPipelineModalProps> = ({
           chapters: result.chapters,
           uploadedImageCount: result.uploadedImageCount,
           shareToCommunity: false,
+          accountUid: backgroundOwner,
         });
+        if (!saved) throw new Error(t('Upload failed.'));
       }
       if (auth.currentUser?.uid !== backgroundOwner) return;
       const acknowledged = await fetch(endpoint, { method: 'DELETE', headers });
