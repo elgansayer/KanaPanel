@@ -1,6 +1,7 @@
 // Run with `node dev/components/test.mjs`. Starts Vite and opens the showcase in Chrome.
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
+import path from 'node:path';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
@@ -8,6 +9,28 @@ const server = await createServer({
   logLevel: 'error',
   server: { host: '127.0.0.1', port: 0, hmr: false },
 });
+const captureDir = process.env.KANAPANEL_SHOWCASE_CAPTURES;
+if (captureDir) {
+  assert.ok(path.isAbsolute(captureDir));
+  await mkdir(captureDir, { recursive: true });
+}
+
+function luminance(color) {
+  const values = color.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
+  assert.ok(values, `Expected an opaque rendered colour, got ${color}`);
+  const linear = values.slice(1).map((channel) => {
+    const v = Number(channel) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+}
+
+function contrast(a, b) {
+  const light = luminance(a);
+  const dark = luminance(b);
+  return (Math.max(light, dark) + 0.05) / (Math.min(light, dark) + 0.05);
+}
+
 let browser;
 try {
   await server.listen();
@@ -148,6 +171,12 @@ try {
   const initialSize = await page.locator('html').evaluate((node) => parseFloat(getComputedStyle(node).fontSize));
   await scale.press('Space');
   await page.waitForFunction((size) => parseFloat(getComputedStyle(document.documentElement).fontSize) === size * 2, initialSize);
+  const scaleLabelLines = await scale.evaluate((button) => {
+    const range = document.createRange();
+    range.selectNodeContents([...button.childNodes].find((node) => node.nodeType === Node.TEXT_NODE));
+    return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+  });
+  assert.ok(scaleLabelLines <= 2, 'the switch indicator leaves room for the label at 320px and 200% text');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   assert.equal(await page.locator('html').evaluate((node) => getComputedStyle(node).scrollBehavior), 'auto');
 
@@ -157,6 +186,7 @@ try {
     'light-hc': 'rgb(255, 255, 255)',
     sepia: 'rgb(245, 236, 215)',
   };
+  const bodyText = { 'dark-hc': '#ffffff', 'yellow-black': '#ffe600', 'light-hc': '#000000', sepia: '#231a10' };
   for (const [code, direction] of [['en', 'ltr'], ['th', 'ltr'], ['ar', 'rtl']]) {
     await menu.selectOption(code);
     await page.locator(`html[lang="${code}"][dir="${direction}"]`).waitFor({ state: 'attached' });
@@ -167,18 +197,64 @@ try {
     }
     for (const [name, background] of Object.entries(themes)) {
       await theme.selectOption(name);
-      await page.waitForFunction(({ name, background }) => (
-        document.documentElement.dataset.theme === name
-        && getComputedStyle(document.documentElement).backgroundColor === background
-      ), { name, background });
+      await page.waitForFunction(({ name, background, text }) => {
+        const html = document.documentElement;
+        const style = getComputedStyle(html);
+        return html.dataset.theme === name && style.backgroundColor === background
+          && style.getPropertyValue('--reader-text').trim() === text;
+      }, { name, background, text: bodyText[name] });
       const wide = await page.evaluate(() => {
         const selectors = 'html, .showcase, .showcase-panel, .showcase-actions, .showcase-settings, [data-testid="reading-preview"]';
         const overflowing = [...document.querySelectorAll(selectors)].filter((node) => node.scrollWidth > node.clientWidth + 1);
         return overflowing.map((node) => node.className || node.tagName);
       });
       assert.deepEqual(wide, [], `${name} in ${code} overflows at 320px and 200% text`);
+      if (code === 'en') {
+        const pair = await page.evaluate(async () => {
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          const actions = document.querySelector('.showcase-panel[aria-labelledby="actions-heading"]');
+          const surface = getComputedStyle(actions).backgroundColor;
+          const primary = getComputedStyle(actions.querySelector('.button-main'));
+          const ordinary = getComputedStyle(actions.querySelector('.button:not(.button-main)'));
+          const sample = document.querySelector('[data-testid="reading-preview"]');
+          const probe = document.createElement('span');
+          probe.style.color = 'var(--reader-focus)';
+          actions.append(probe);
+          const focus = getComputedStyle(probe).color;
+          probe.remove();
+          return {
+            reading: [getComputedStyle(sample).color, getComputedStyle(sample.closest('.showcase-panel')).backgroundColor],
+            primary: [primary.color, primary.backgroundColor],
+            ordinary: [ordinary.color, ordinary.backgroundColor],
+            boundary: [ordinary.borderTopColor, surface],
+            focus: [focus, surface],
+          };
+        });
+        const measured = Object.fromEntries(Object.entries(pair).map(([label, colors]) => [label, contrast(...colors)]));
+        for (const [label, ratio] of Object.entries(measured)) {
+          assert.ok(ratio >= (label === 'boundary' || label === 'focus' ? 3 : 4.5), `${name} ${label}: ${ratio}`);
+        }
+        console.log(`ok - ${name} contrast ${Object.entries(measured).map(([label, ratio]) => `${label} ${ratio.toFixed(2)}`).join(', ')}`);
+      }
+      if (captureDir) {
+        await page.screenshot({ path: path.join(captureDir, `${code}-${name}-320-200.png`), animations: 'disabled' });
+      }
     }
   }
+  await scale.press('Space');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  if (captureDir) await page.screenshot({ path: path.join(captureDir, 'ar-sepia-1280-100.png'), animations: 'disabled' });
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+  await menu.focus();
+  assert.equal(await reading.getAttribute('aria-selected'), 'true');
+  const outline = await reading.evaluate((node) => {
+    const style = getComputedStyle(node);
+    return [style.outlineStyle, style.outlineWidth];
+  });
+  assert.equal(await reading.evaluate((node) => node !== document.activeElement), true);
+  assert.equal(outline[0], 'solid');
+  assert.ok(parseFloat(outline[1]) >= 2, 'selected tabs keep a visible boundary in forced colours');
+  if (captureDir) await page.screenshot({ path: path.join(captureDir, 'ar-forced-colours-1280-100.png'), animations: 'disabled' });
   assert.deepEqual(errors, []);
   console.log('ok - four themes, English, Thai and Arabic RTL, reduced motion and 200% text without horizontal overflow');
 } finally {

@@ -301,6 +301,21 @@ async function walk(language) {
   await tab.getByTestId('island-export-btn').click();
   await look('island-export');
   await close();
+
+  const optionsButton = tab.getByRole('button', { name: messages.Options, exact: true }).first();
+  await optionsButton.press('Enter');
+  const optionsDialog = tab.getByTestId('options-window');
+  await optionsDialog.waitFor();
+  assert.equal(await optionsDialog.getByRole('button', { name: messages.Close, exact: true })
+    .evaluate((control) => control === document.activeElement), true);
+  await tab.keyboard.press('Shift+Tab');
+  assert.equal(await tab.evaluate(() => Boolean(document.activeElement.closest('[aria-modal="true"], #app-notice'))), true);
+  await tab.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true })));
+  assert.equal(await optionsDialog.isVisible(), true);
+  await tab.keyboard.press('Escape');
+  await optionsDialog.waitFor({ state: 'detached' });
+  assert.equal(await optionsButton.evaluate((control) => control === document.activeElement), true);
+
   await openOptions();
   await look('options');
   for (const page of ['text', 'colours', 'panels', 'voice', 'improve', 'translation']) {

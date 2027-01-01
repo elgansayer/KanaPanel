@@ -7,7 +7,7 @@ interface SwitchProps extends Omit<ButtonProps, 'onClick' | 'onPress' | 'type' |
   onChange: (checked: boolean) => void;
 }
 
-const switchClasses = 'w-full min-h-12 px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-start text-sm font-semibold';
+const switchClasses = 'w-full min-h-12 px-3 py-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-start text-sm font-semibold';
 
 /** A button with switch semantics also exposes its whole visible row to keyboard and touch users. */
 export function Switch({ checked, indicator = true, onChange, className, style, children, title, ...props }: SwitchProps) {
@@ -26,8 +26,8 @@ export function Switch({ checked, indicator = true, onChange, className, style, 
     >
       {children}
       {indicator && (
-        <span aria-hidden="true" className={`flex w-12 shrink-0 items-center rounded-full border border-current p-0.5 ${checked ? 'justify-end' : 'justify-start'}`}>
-          {checked ? <Check className="size-5 rounded-full bg-[var(--reader-accent)] text-[var(--reader-accent-fg)]" /> : <Minus className="size-5" />}
+        <span aria-hidden="true" className={`ms-auto flex w-[44px] shrink-0 items-center rounded-full border border-current p-[2px] ${checked ? 'justify-end' : 'justify-start'}`}>
+          {checked ? <Check className="size-[20px] rounded-full bg-[var(--reader-accent)] text-[var(--reader-accent-fg)]" /> : <Minus className="size-[20px]" />}
         </span>
       )}
     </Button>
