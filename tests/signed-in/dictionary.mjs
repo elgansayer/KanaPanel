@@ -85,7 +85,6 @@ try {
   await page.goto(`${site}/app`);
   await page.getByTestId('gate-sign-in').click();
   await page.getByTestId('account-btn').waitFor();
-  await page.getByTestId('improve-no').click();
 
   const catalog = await page.evaluate(async () => {
     const { getFirebaseAuthHeaders } = await import('/src/firebase.ts');
