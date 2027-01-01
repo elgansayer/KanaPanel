@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { t } from '../i18n/messages';
 import { hasNativeOfflineVoice, speakOnDevice, stopDeviceSpeech } from '../native/deviceSpeech';
-import { isNativeApp } from '../native/platform';
 import { cleanLanguage, speechLocale } from '../utils/languages';
 import type { PronunciationGuideData, PronunciationPattern } from '../utils/pronunciation';
 
 const RECORDING_LIMIT_MS = 30_000;
+const isNativeApp = Capacitor.isNativePlatform();
 
 type RecordingStatus = 'idle' | 'waiting' | 'recording' | 'stopping';
 
@@ -348,13 +349,26 @@ function PracticeContent({ lang, text, word, guide }: Props) {
   const canRecord = recording.status === 'idle';
   const recordingNow = recording.status === 'recording';
   const [assessment, setAssessment] = useState(false);
+  const recordButton = useRef<HTMLButtonElement>(null);
+  const player = useRef<HTMLAudioElement | null>(null);
+  const attachPlayer = useCallback((element: HTMLAudioElement | null) => {
+    if (!element) player.current?.pause();
+    player.current = element;
+  }, []);
+
+  function stopPlayback() {
+    stopPitch();
+    voice.stop();
+    player.current?.pause();
+  }
+
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="button" disabled={!canRecord} onClick={() => { stopPitch(); void voice.speak(text, 1); }}>
+        <button type="button" className="button" disabled={!canRecord} onClick={() => { stopPlayback(); void voice.speak(text, 1); }}>
           {t('Play the example')}
         </button>
-        <button type="button" className="button" disabled={!canRecord} onClick={() => { stopPitch(); void voice.speak(text, 0.65); }}>
+        <button type="button" className="button" disabled={!canRecord} onClick={() => { stopPlayback(); void voice.speak(text, 0.65); }}>
           {t('Play the example slowly')}
         </button>
         {voice.playing && <button type="button" className="button" onClick={voice.stop}>{t('Stop example')}</button>}
@@ -366,7 +380,7 @@ function PracticeContent({ lang, text, word, guide }: Props) {
             <summary className="cursor-pointer font-semibold">{t('Pronunciation flashcard')}</summary>
             <Flashcard guide={guide} lang={lang} word={word} />
           </details>
-          {!!guide.comparisons?.length && <PitchQuiz guide={guide} lang={lang} word={word} stopVoice={voice.stop} audio={audio} disabled={!canRecord} />}
+          {!!guide.comparisons?.length && <PitchQuiz guide={guide} lang={lang} word={word} stopVoice={stopPlayback} audio={audio} disabled={!canRecord} />}
         </>
       )}
       {recording.supported && (
@@ -374,12 +388,11 @@ function PracticeContent({ lang, text, word, guide }: Props) {
           <p>{t('Record up to 30 seconds. Your recording stays in this tab and is cleared when you close the guide.')}</p>
           <div className="flex flex-wrap gap-2">
             <button
-              type="button" className="button" disabled={!canRecord && !recordingNow}
+              ref={recordButton} type="button" className="button" disabled={!canRecord && !recordingNow}
               onClick={() => {
                 if (recordingNow) recording.stop();
                 else {
-                  voice.stop();
-                  stopPitch();
+                  stopPlayback();
                   setAssessment(false);
                   void recording.start();
                 }
@@ -388,7 +401,7 @@ function PracticeContent({ lang, text, word, guide }: Props) {
               {recordingNow ? t('Stop recording') : t('Record my pronunciation')}
             </button>
             {recording.url && canRecord && (
-              <button type="button" className="button" onClick={() => { recording.clear(); setAssessment(false); }}>
+              <button type="button" className="button" onClick={() => { recording.clear(); setAssessment(false); recordButton.current?.focus(); }}>
                 {t('Delete recording')}
               </button>
             )}
@@ -398,7 +411,10 @@ function PracticeContent({ lang, text, word, guide }: Props) {
           </p>
           {recording.url && canRecord && (
             <>
-              <audio controls src={recording.url} className="max-w-full" aria-label={t('Your recorded pronunciation')} />
+              <audio
+                ref={attachPlayer} controls src={recording.url} className="max-w-full"
+                aria-label={t('Your recorded pronunciation')} onPlay={() => { stopPitch(); voice.stop(); }}
+              />
               <button type="button" className="button" aria-expanded={assessment} onClick={() => setAssessment(!assessment)}>
                 {t('Check my pronunciation')}
               </button>

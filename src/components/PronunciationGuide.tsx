@@ -38,17 +38,39 @@ const GUIDE_LABELS = {
 
 type GuideKind = PronunciationGuideData['kind'];
 
+const THAI_TONES = new Map<string, string>([
+  ['mid', msg('Mid tone')],
+  ['low', msg('Low tone')],
+  ['falling', msg('Falling tone')],
+  ['high', msg('High tone')],
+  ['rising', msg('Rising tone')],
+]);
+
 function soundLabel(unit: PronunciationUnit, kind: GuideKind): string {
-  if (unit.voice === 'glottalized') return t('Tone {number}, with a tight or creaky voice', { number: String(unit.tone) });
-  if (unit.tone !== undefined) return t('Tone {number}', { number: String(unit.tone) });
+  if (typeof unit.tone === 'number') return t('Tone {number}', { number: unit.tone });
+  if (typeof unit.tone === 'string') {
+    const thai = THAI_TONES.get(unit.tone);
+    if (thai) return t(thai);
+    if (unit.voice === 'glottalized') return t('Tight or creaky voice');
+  }
   if (unit.vowelLength === 'long') return t('Long vowel');
   if (unit.vowelLength === 'short') return t('Short vowel');
   if (unit.stress === 'primary') return t('Primary stress');
   if (unit.stress === 'secondary') return t('Secondary stress');
   if (kind === 'stress') return t('Unstressed');
   const pitches = unit.contour ?? [];
-  if (kind !== 'pitch' || !pitches.length) return '';
-  return pitches[0] >= 2 ? t('High pitch') : t('Low pitch');
+  if (kind === 'pitch' && pitches.length) return pitches[0] >= 2 ? t('High pitch') : t('Low pitch');
+  return '';
+}
+
+function contourLabel(contour?: number[]): string {
+  if (!contour?.length) return t('Neutral tone');
+  const rising = contour.some((pitch, i) => i > 0 && pitch > contour[i - 1]);
+  const falling = contour.some((pitch, i) => i > 0 && pitch < contour[i - 1]);
+  if (rising && falling) return contour[1] > contour[0] ? t('Rises then falls') : t('Falls then rises');
+  if (rising) return t('Rises');
+  if (falling) return t('Falls');
+  return contour[0] >= 3 ? t('High and level') : contour[0] <= 1 ? t('Low and level') : t('Mid and level');
 }
 
 function chartY(pitch: number): number {
@@ -72,16 +94,18 @@ function Contour({ unit, next, joined, stroke }: {
   if (joined && nextPitch !== undefined) points.push([end, chartY(nextPitch)]);
 
   return (
-    <svg viewBox="0 0 100 28" preserveAspectRatio="none" className="block h-[1.5em] w-full overflow-visible" aria-hidden="true">
-      <polyline
-        points={points.map((point) => point.join(',')).join(' ')}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={stroke}
-        strokeLinejoin="round"
-        vectorEffect="non-scaling-stroke"
-      />
-    </svg>
+    <span className="relative block h-[1.5em]" aria-hidden="true">
+      <svg viewBox="0 0 100 28" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible">
+        <polyline
+          points={points.map((point) => point.join(',')).join(' ')}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={stroke}
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+    </span>
   );
 }
 
@@ -99,17 +123,18 @@ function Diagram({ lang, kind, pattern, stroke, compact }: {
     <figure className="m-0 min-w-0 max-w-full">
       <div
         className={compact ? 'max-w-full overflow-x-auto' : 'max-w-full overflow-x-auto py-1 focus-visible:outline focus-visible:outline-2'}
-        tabIndex={!compact && units.length > 6 ? 0 : undefined}
+        tabIndex={units.length > 3 ? 0 : undefined}
         aria-label={t(GUIDE_LABELS[kind])}
       >
         <ul
           role="list"
-          className={`m-0 flex w-max list-none p-0 font-semibold ${kind === 'pitch' ? '' : 'gap-1.5'}`}
+          className={`relative m-0 flex w-max list-none p-0 font-semibold ${kind === 'pitch' ? '' : 'gap-1.5'}`}
           dir={plotted ? 'ltr' : textDirection(lang)}
         >
           {units.map((unit, i) => {
             const particle = Boolean(pattern.particle && i === units.length - 1);
             const label = soundLabel(unit, kind);
+            const thaiTone = typeof unit.tone === 'string' ? THAI_TONES.get(unit.tone) : undefined;
             const mark = unit.stress === 'primary' ? 'ˈ' : unit.stress === 'secondary' ? 'ˌ' : unit.voice ? 'ˀ' : '';
             return (
               <li key={i} className="min-w-[1.45em] text-center">
@@ -118,8 +143,15 @@ function Diagram({ lang, kind, pattern, stroke, compact }: {
                   {mark && <span aria-hidden="true">{mark}</span>}
                   {unit.text}
                 </span>
-                {unit.tone !== undefined && <span className="ms-1 text-[0.8em]" aria-hidden="true">{unit.tone}</span>}
+                {unit.sound && <span dir="ltr" className="ms-1 text-[0.8em]" aria-hidden="true">[{unit.sound}]</span>}
+                {typeof unit.tone === 'number' && <span className="ms-1 text-[0.8em]" aria-hidden="true">{unit.tone}</span>}
+                {typeof unit.tone === 'string' && (
+                  <span lang={thaiTone ? undefined : lang} className="ms-1 text-[0.8em]" aria-hidden={Boolean(thaiTone)}>
+                    {thaiTone ? t(thaiTone) : unit.tone}
+                  </span>
+                )}
                 {label && <span className="sr-only"> {label}</span>}
+                {kind === 'tone' && <span className="sr-only"> {contourLabel(unit.contour)}</span>}
                 {particle && <span className="sr-only"> {t('Example particle')}</span>}
               </li>
             );
