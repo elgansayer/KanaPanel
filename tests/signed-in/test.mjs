@@ -953,23 +953,30 @@ try {
     resumePanel += delta;
     await stepPanel(resumePanel);
   }
-  let savedPlace;
-  for (let attempts = 0; ; attempts++) {
-    assert.ok(attempts < 100, 'the deliberately chosen panel is saved to the account');
-    savedPlace = await readCloudPlace();
-    if (savedPlace.panelNumber === resumePanel && savedPlace.revision !== beforeMove.revision) break;
-    await phone.waitForTimeout(100);
-  }
-  assert.equal(savedPlace.chapterId, 'chapter_0001');
+  const waitForAccountPanel = async (panelNumber, priorRevision) => {
+    for (let attempts = 0; ; attempts++) {
+      assert.ok(attempts < 100, 'the deliberately chosen panel is saved to the account');
+      const place = await readCloudPlace();
+      if (place.panelNumber === panelNumber && place.revision !== priorRevision) {
+        assert.equal(place.chapterId, 'chapter_0001');
+        return place;
+      }
+      await phone.waitForTimeout(100);
+    }
+  };
+  let savedPlace = await waitForAccountPanel(resumePanel, beforeMove.revision);
   const sameSavedPlace = async () => {
     const { chapterId, panelId, panelNumber } = await readCloudPlace();
     assert.deepEqual([chapterId, panelId, panelNumber], [savedPlace.chapterId, savedPlace.panelId, savedPlace.panelNumber]);
   };
-  // Advancing a panel enters full screen, where the navigation tabs are inert.
-  if (await lab(phone).getAttribute('data-full-screen') === 'true') {
-    await phone.keyboard.press('Escape');
-    await lab(phone).and(phone.locator('[data-full-screen="false"]')).waitFor();
-  }
+  const showReaderTabs = async () => {
+    // Advancing a panel enters full screen, where the navigation tabs are inert.
+    if (await lab(phone).getAttribute('data-full-screen') === 'true') {
+      await phone.keyboard.press('Escape');
+      await lab(phone).and(phone.locator('[data-full-screen="false"]')).waitFor();
+    }
+  };
+  await showReaderTabs();
   await phone.getByRole('button', { name: 'My comics' }).last().click();
   await onCard(savedPlace).waitFor();
   await shot(phone, 'my-comics');
@@ -988,6 +995,16 @@ try {
   await phone.getByTestId('comic-details').getByRole('button', { name: 'Continue reading' }).click();
   await counter(phone, `${resumePanel} / 8`);
   await sameSavedPlace();
+  // The remaining reading scenarios use the first panel's text.
+  if (resumePanel !== 1) {
+    for (let panel = resumePanel - 1; panel >= 1; panel--) {
+      await touchPicture(phone, 200);
+      await counter(phone, `${panel} / 8`);
+    }
+    resumePanel = 1;
+    savedPlace = await waitForAccountPanel(resumePanel, savedPlace.revision);
+    await showReaderTabs();
+  }
   await phone.getByRole('button', { name: 'My comics' }).last().click();
   await phone.getByTestId(`comic-more-${SLUG}`).click();
   await phone.keyboard.press('Escape');
