@@ -249,6 +249,61 @@ try {
   }));
   assert.notEqual(ids[0], ids[1], 'same titles in different tabs never share a storage destination');
   console.log('ok - concurrent ordinary web imports use different IDs and both finish');
+  async function abortOnAccountChange(ai) {
+    const name = ai ? 'cross-account-ai' : 'cross-account-processed';
+    const context = await contextFor(name + '-original');
+    const tab = await context.newPage();
+    await tab.goto(`${site}/app`);
+    await tab.getByTestId('gate-sign-in').click();
+    await tab.getByTestId('account-btn').waitFor();
+    await tab.goto(`${site}/app/comics`);
+    await tab.getByTestId('open-upload-pipeline-btn').click();
+    const dialog = tab.getByTestId('upload-pipeline-modal');
+    // Let the modal's quota check finish before delaying the upload's token lookup.
+    await dialog.getByTestId('cloud-quota-summary').getByText('AI conversions left: 1').waitFor();
+    const fixture = ai ? makeFile('Account switch.webp', 'image/webp', picture) : processed('Account switch');
+    await dialog.getByLabel('Choose comic files').setInputFiles(fixture);
+    if (ai) {
+      await dialog.getByRole('radio', { name: 'Read with AI', exact: true }).check();
+      await dialog.getByRole('checkbox', { name: 'Convert (uses 1 conversion)', exact: true }).check();
+    }
+    const sent = [];
+    tab.on('request', (request) => {
+      if (request.method() === 'POST' && /\/api\/(upload\/(processed|cloud-ocr|result)|conversion-progress)/.test(request.url())) {
+        sent.push(request.url());
+      }
+    });
+    await tab.evaluate(async () => {
+      const { auth } = await import('/src/firebase.ts');
+      const original = auth.currentUser;
+      const token = await original.getIdToken();
+      original.getIdToken = () => {
+        window.importTokenWaiting = true;
+        return new Promise((resolve) => { window.releaseImportToken = () => resolve(token); });
+      };
+    });
+    const post = dialog.getByTestId('upload-submit-btn');
+    await post.click();
+    await tab.waitForFunction(() => window.importTokenWaiting === true);
+    const switched = await tab.evaluate(async (reader) => {
+      const { auth, signInWithGoogle, signOutUser } = await import('/src/firebase.ts');
+      const oldUid = auth.currentUser.uid;
+      await signOutUser();
+      localStorage.setItem('test_reader', reader);
+      await signInWithGoogle();
+      window.releaseImportToken();
+      // Wait until the blocked token continuation can attempt the network call.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return { previous: oldUid, current: auth.currentUser?.uid };
+    }, name + '-new');
+    assert.ok(switched.current && switched.current !== switched.previous);
+    await dialog.waitFor({ state: 'detached' });
+    assert.deepEqual(sent, [], 'the old queue dispatches no comic or receipt request after the account changes');
+    await context.close();
+  }
+  await abortOnAccountChange(false);
+  await abortOnAccountChange(true);
+  console.log('ok - account changes during token retrieval cancel queued processed and AI uploads');
 } catch (error) {
   console.error(log);
   throw error;

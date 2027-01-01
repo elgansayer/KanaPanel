@@ -3,7 +3,7 @@ import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import type { ChapterData, SeriesEntry, SeriesManifest } from '../types/reader';
 import type { ProcessedComic } from '../utils/processedComic';
 import { cleanIdentification, identifyExistingDuplicate, mergeImportedIdentification, validCoverDataUrl, type StoredComicIdentification } from '../utils/libraryIdentification';
-import { auth, getFirebaseAuthHeaders } from '../firebase';
+import { assertFirebaseAccount, getFirebaseAuthHeaders } from '../firebase';
 import { GUEST_PROFILE_ID, resolveApiUrl } from '../utils/profileStorage';
 import {
   buildPlainChapter,
@@ -232,19 +232,24 @@ export class PagesGoneError extends Error {}
 export function saveConvertedComic(
   profileId: string,
   meta: ComicMeta,
-  converted: ChapterData
+  converted: ChapterData,
+  account?: { uid: string; signal?: AbortSignal },
 ): Promise<SavedComic> {
   return inTurn(async () => {
     const folder = `${comicFolder(profileId, meta.slug)}/${safeSegment(converted.chapter_id)}`;
     const saved = new Map<string, string>();
     const remote = [...new Set(converted.panels.map((p) => p.image_url))];
     for (const [i, url] of remote.entries()) {
-      const res = await fetch(resolveApiUrl(url), { headers: await getFirebaseAuthHeaders() });
+      const headers = await getFirebaseAuthHeaders(account?.uid, account?.signal);
+      if (account) assertFirebaseAccount(account.uid, account.signal);
+      const res = await fetch(resolveApiUrl(url), { headers, signal: account?.signal });
+      if (account) assertFirebaseAccount(account.uid, account.signal);
       if (res.status === 404) throw new PagesGoneError();
       if (!res.ok) throw new Error(t('Could not download page {pageNumber} ({status}).', { pageNumber: i + 1, status: res.status }));
       const name = `page_${String(i + 1).padStart(3, '0')}.${extensionOf(url)}`;
       saved.set(url, await saveImage(folder, name, await res.blob()));
     }
+    if (account) assertFirebaseAccount(account.uid, account.signal);
     return saveChapter(profileId, meta, rewritePanelImages(converted, saved));
   });
 }
@@ -470,7 +475,8 @@ export function deleteProfileComics(profileId: string): Promise<void> {
 }
 
 /** Uploads the device copy through the same private upload endpoint as the website. */
-export async function uploadDeviceComic(uid: string, comic: SavedComic) {
+export async function uploadDeviceComic(uid: string, comic: SavedComic, signal?: AbortSignal) {
+  assertFirebaseAccount(uid, signal);
   const { series, manifest } = comic;
   const form = new FormData();
   const paths: string[] = [];
@@ -484,6 +490,7 @@ export async function uploadDeviceComic(uid: string, comic: SavedComic) {
     form.append('files', blob, path.slice(path.lastIndexOf('/') + 1));
   };
   for (const summary of manifest.chapters) {
+    assertFirebaseAccount(uid, signal);
     const url = summary.data_url;
     if (!url?.startsWith(DEVICE_PREFIX)) throw new Error(t('Upload failed.'));
     const chapter = imagesBeside(url, JSON.parse(await disk.read(url.slice(DEVICE_PREFIX.length))) as ChapterData);
@@ -505,14 +512,15 @@ export async function uploadDeviceComic(uid: string, comic: SavedComic) {
   }
   form.set('relativePaths', JSON.stringify(paths));
 
-  const current = auth.currentUser;
-  if (current?.uid !== uid) throw new Error(t('Upload failed.'));
-  const token = await current.getIdToken();
+  const headers = await getFirebaseAuthHeaders(uid, signal);
+  assertFirebaseAccount(uid, signal);
   const response = await fetch(resolveApiUrl('/api/upload/processed'), {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
+    headers,
     body: form,
+    signal,
   });
+  assertFirebaseAccount(uid, signal);
   if (!response.ok) throw new Error(`Comic upload failed (${response.status}).`);
   return response.json() as Promise<{
     manifestUrl: string;

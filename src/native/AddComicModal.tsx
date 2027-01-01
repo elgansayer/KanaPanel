@@ -4,7 +4,7 @@ import { ImagePlus, Link, LogIn } from 'lucide-react';
 import { tonariEpisode } from '../utils/gigaviewer';
 import { downloadComic } from './downloadComic';
 import { Sheet } from '../components/Sheet';
-import { getFirebaseAuthHeaders } from '../firebase';
+import { assertFirebaseAccount, getFirebaseAuthHeaders } from '../firebase';
 import type { ChapterData, CloudQuotaStatus, SeriesEntry } from '../types/reader';
 import { MAX_CLOUD_UPLOAD_PAGES } from '../utils/pdfUploadHelper';
 import { deleteUploadedComicFiles } from '../utils/uploadedFiles';
@@ -28,12 +28,13 @@ interface AddComicModalProps {
   initialMethod: 'ai' | 'plain' | 'processed' | 'mokuro';
   relink?: { title: string; chapterNumber: number };
   profileId: string;
+  profileUid: string | null;
   isSignedIn: boolean;
   library?: readonly SeriesEntry[];
   readerLanguage: string;
   onSignIn: () => void;
   onReadFromLink: (url: string, englishTitle: string) => Promise<void>;
-  onSaved: (comic: SavedComic, uploadToAccount?: boolean, open?: boolean) => Promise<void>;
+  onSaved: (comic: SavedComic, uploadToAccount?: boolean, open?: boolean, signal?: AbortSignal) => Promise<void>;
   onUpdateIdentification?: (slug: string, details: StoredComicIdentification) => Promise<void>;
   onClose: () => void;
 }
@@ -48,7 +49,7 @@ const fieldStyle = {
 const showMessage = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'center' });
 
 export function AddComicModal({
-  relink, profileId, isSignedIn, library = [], readerLanguage, onSignIn, onReadFromLink,
+  relink, profileId, profileUid, isSignedIn, library = [], readerLanguage, onSignIn, onReadFromLink,
   onSaved, onUpdateIdentification, onClose,
 }: AddComicModalProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -74,11 +75,11 @@ export function AddComicModal({
   const noneLeft = remaining === 0 && !hasOwnKey && loadUnsavedConversions(profileId).length === 0;
 
   useEffect(() => {
-    if (!isSignedIn) return;
+    if (!isSignedIn || !profileUid) return;
     const controller = new AbortController();
     void (async () => {
       const response = await fetch(resolveApiUrl('/api/upload/quota'), {
-        headers: await getFirebaseAuthHeaders(),
+        headers: await getFirebaseAuthHeaders(profileUid, controller.signal),
         signal: controller.signal,
       });
       if (!response.ok) return;
@@ -86,7 +87,7 @@ export function AddComicModal({
       if (quota && !controller.signal.aborted) setRemaining(quota.isUnlimitedAdmin ? Infinity : quota.totalRemaining);
     })().catch(() => {});
     return () => controller.abort();
-  }, [isSignedIn]);
+  }, [isSignedIn, profileUid]);
 
   function addPicked(files: File[]) {
     setError(null);
@@ -114,10 +115,12 @@ export function AddComicModal({
     setError(null);
     const details = event.currentTarget.closest('details');
     try {
+      assertFirebaseAccount(profileUid);
       if (episode) {
         await onReadFromLink(episode, '');
       } else {
         const file = await downloadComic(link);
+        assertFirebaseAccount(profileUid);
         setLink('');
         if (details) details.open = false;
         drop.choose([file]);
@@ -134,6 +137,8 @@ export function AddComicModal({
 
   /** Asks the server to read the pages, unless it did so before and only saving them failed. */
   const readWithAi = async (meta: ComicMeta, id: string, files: File[], signal: AbortSignal, item: ImportItem) => {
+    if (!profileUid) throw new Error(t('Upload failed.'));
+    assertFirebaseAccount(profileUid, signal);
     const made = loadUnsavedConversions(profileId).find((c) => c.id === id);
     if (made) return made;
     const total = files.reduce((sum, f) => sum + f.size, 0);
@@ -155,13 +160,15 @@ export function AddComicModal({
     form.append('chapterTitle', `Chapter ${meta.chapterNumber}`);
     form.append('language', readerLanguage);
     for (const file of files) form.append('files', file, file.name);
-    const headers = { ...(await getFirebaseAuthHeaders()), ...ownKeyHeaders() };
-    const res = await sendImportUpload({ seriesSlug, operationToken: item.operationToken, kind: 'ai' }, signal,
+    const keyHeaders = ownKeyHeaders();
+    const res = await sendImportUpload({ seriesSlug, operationToken: item.operationToken, kind: 'ai' }, profileUid, signal,
       attemptedAiUploads.current.has(item.uploadSlug), async () => {
         if (noneLeft) throw new Error(t('You have no AI conversions left. You can still add page images without AI.'));
         attemptedAiUploads.current.add(item.uploadSlug);
-        return watchConversion('upload', { ownKey: Object.keys(ownKeyHeaders()).length > 0 }, () =>
-          fetch(resolveApiUrl('/api/upload/cloud-ocr'), { method: 'POST', headers, body: form }));
+        const headers = { ...(await getFirebaseAuthHeaders(profileUid, signal)), ...keyHeaders };
+        assertFirebaseAccount(profileUid, signal);
+        return watchConversion('upload', { ownKey: Object.keys(keyHeaders).length > 0 }, () =>
+          fetch(resolveApiUrl('/api/upload/cloud-ocr'), { method: 'POST', headers, body: form, signal }));
       });
     const payload = (await res.json()) as {
       chapters?: ChapterData[];
@@ -170,6 +177,7 @@ export function AddComicModal({
       code?: string;
       quota?: CloudQuotaStatus;
     };
+    assertFirebaseAccount(profileUid, signal);
     if (payload.quota) setRemaining(payload.quota.isUnlimitedAdmin ? Infinity : payload.quota.totalRemaining);
     if (!res.ok || !payload.chapters?.[0]) {
       throw new Error(
@@ -186,6 +194,7 @@ export function AddComicModal({
   const convert = async (meta: ComicMeta, files: File[], signal: AbortSignal, item: ImportItem): Promise<SavedComic> => {
     const id = meta.identification?.fingerprint || conversionId(files);
     const { chapter: read, manifestUrl } = await readWithAi(meta, id, files, signal, item);
+    assertFirebaseAccount(profileUid, signal);
     let saved: SavedComic;
     try {
       const name = `Chapter ${meta.chapterNumber}`;
@@ -196,8 +205,9 @@ export function AddComicModal({
         chapter_number: meta.chapterNumber,
         title: name,
         title_kana: name,
-      });
+      }, { uid: profileUid!, signal });
     } catch (err) {
+      assertFirebaseAccount(profileUid, signal);
       console.error('The converted comic was not saved:', err);
       if (err instanceof PagesGoneError) {
         forgetUnsavedConversion(profileId, id);
@@ -207,10 +217,11 @@ export function AddComicModal({
         t('AI has read the pages, but they could not be saved on this phone. Check your connection and free space, then try again with the same files. It will not use another conversion.')
       );
     }
+    assertFirebaseAccount(profileUid, signal);
     forgetUnsavedConversion(profileId, id);
     // The comic lives on this device now. If this fails, deleting the account still removes the server copy.
     if (!loadUnsavedConversions(profileId).some((c) => c.manifestUrl === manifestUrl)) {
-      await deleteUploadedComicFiles(manifestUrl).catch(() => {});
+      await deleteUploadedComicFiles(manifestUrl, { uid: profileUid!, signal }).catch(() => {});
     }
     return saved;
   };
@@ -222,16 +233,23 @@ export function AddComicModal({
     queue.save(ids, async (item, { signal, progress }) => {
       const currentLibrary = [...occupied.current, ...justSaved.current.filter((comic) =>
         !occupied.current.some((entry) => entry.series_slug === comic.series_slug))];
-      signal.throwIfAborted();
+      assertFirebaseAccount(profileUid, signal);
       if (item.ai && !approved.has(item.id)) throw new Error(t('Review the AI conversion cost before adding this comic.'));
       const duplicate = await applyDuplicateChoice(item, currentLibrary, {
         profileId, update: onUpdateIdentification, signal, onProgress: progress,
       });
+      assertFirebaseAccount(profileUid, signal);
       if (duplicate.handled) {
         if (duplicate.replacement) {
           const { saved, undo } = duplicate.replacement;
-          await onSaved(saved, false, false);
-          queue.patch(item.id, { undo: async () => onSaved(await undo(), false, false) });
+          await onSaved(saved, false, false, signal);
+          assertFirebaseAccount(profileUid, signal);
+          queue.patch(item.id, { undo: async () => {
+            assertFirebaseAccount(profileUid);
+            const restored = await undo();
+            assertFirebaseAccount(profileUid);
+            await onSaved(restored, false, false);
+          } });
         } else {
           queue.patch(item.id, { resultNote: t('Updated metadata') });
           if (open) onClose();
@@ -244,8 +262,9 @@ export function AddComicModal({
         accountId: uploadToAccount || item.ai ? item.uploadSlug : undefined,
         convert: item.ai ? (meta, files) => convert(meta, files, signal, item) : undefined,
       });
+      assertFirebaseAccount(profileUid, signal);
       justSaved.current.push(comic.series);
-      await onSaved(comic, uploadToAccount || item.ai, open);
+      await onSaved(comic, uploadToAccount || item.ai, open, signal);
     });
   }
 
@@ -254,9 +273,13 @@ export function AddComicModal({
     setBusy(true);
     setError(null);
     try {
+      assertFirebaseAccount(profileUid);
       const { manifests } = await findDeviceComics(profileId);
+      assertFirebaseAccount(profileUid);
       const meta: ComicMeta = { slug: folderFor(manifests, relink.title), ...relink, author: '' };
-      await onSaved(await savePlainComic(profileId, meta, relinkFiles), false);
+      const comic = await savePlainComic(profileId, meta, relinkFiles);
+      assertFirebaseAccount(profileUid);
+      await onSaved(comic, false);
     } catch (error) {
       setError(error instanceof Error ? error.message : t('The comic could not be added.'));
     } finally {

@@ -5,7 +5,7 @@ import type {
 } from '../types/reader';
 import { resolveApiUrl } from '../utils/profileStorage';
 import { MonthlyPlan } from './MonthlyPlan';
-import { getFirebaseAuthHeaders } from '../firebase';
+import { assertFirebaseAccount, getFirebaseAuthHeaders } from '../firebase';
 import { notifyInBackground, runConversion, type ConversionProgress } from '../utils/conversionClient';
 import { useOwnKey } from '../utils/ownKeys';
 import { OwnKey } from './OwnKey';
@@ -48,12 +48,13 @@ interface UploadPipelineModalProps {
   isSignedIn: boolean;
 
   profileId: string;
+  profileUid: string | null;
   library?: readonly SeriesEntry[];
   readerLanguage: string;
   onSignIn?: () => void;
   onOpenPipelineGuide?: () => void;
-  onUploadComplete: (result: UploadedPipelineResult, open?: boolean) => Promise<void> | void;
-  onDeviceSaved: (comic: SavedComic, uploadToAccount?: boolean, open?: boolean) => Promise<void>;
+  onUploadComplete: (result: UploadedPipelineResult, open?: boolean, signal?: AbortSignal) => Promise<void> | void;
+  onDeviceSaved: (comic: SavedComic, uploadToAccount?: boolean, open?: boolean, signal?: AbortSignal) => Promise<void>;
   onUpdateIdentification?: (slug: string, details: StoredComicIdentification) => Promise<void>;
   onClose: () => void;
 }
@@ -85,7 +86,7 @@ function appendProcessed(form: FormData, comic: ProcessedComic) {
 }
 
 export function UploadPipelineModal({
-  initialMode = 'cloud-pdf', isSignedIn, library = [], profileId, readerLanguage,
+  initialMode = 'cloud-pdf', isSignedIn, library = [], profileId, profileUid, readerLanguage,
   onSignIn, onOpenPipelineGuide, onUploadComplete, onDeviceSaved, onUpdateIdentification, onClose,
 }: UploadPipelineModalProps) {
   const autoInputRef = useRef<HTMLInputElement>(null);
@@ -142,7 +143,7 @@ export function UploadPipelineModal({
     }
     setLoadingQuota(true);
     try {
-      const authHeaders = await getFirebaseAuthHeaders();
+      const authHeaders = await getFirebaseAuthHeaders(profileUid ?? undefined);
       const res = await fetch(resolveApiUrl('/api/upload/quota'), {
         headers: authHeaders,
       });
@@ -165,7 +166,7 @@ export function UploadPipelineModal({
     } finally {
       setLoadingQuota(false);
     }
-  }, [isSignedIn]);
+  }, [isSignedIn, profileUid]);
 
   useEffect(() => {
     if (isSignedIn) {
@@ -184,7 +185,7 @@ export function UploadPipelineModal({
 
     setOpening('tip' in what ? `tip-${what.tip}` : what.packId);
     try {
-      const authHeaders = await getFirebaseAuthHeaders();
+      const authHeaders = await getFirebaseAuthHeaders(profileUid ?? undefined);
 
       const res = await fetch(resolveApiUrl('/api/billing/create-checkout-session'), {
         method: 'POST',
@@ -216,7 +217,9 @@ export function UploadPipelineModal({
     setError(null);
     setFetchingFile(true);
     try {
+      assertFirebaseAccount(profileUid);
       const file = await downloadComic(directUrl);
+      assertFirebaseAccount(profileUid);
       setDirectUrl('');
       drop.choose([file]);
     } catch (err) {
@@ -229,6 +232,8 @@ export function UploadPipelineModal({
   }
 
   async function upload(item: ImportItem, signal: AbortSignal): Promise<UploadedPipelineResult> {
+    if (!profileUid) throw new Error(t('Upload failed.'));
+    assertFirebaseAccount(profileUid, signal);
     const details = requireImportDetails(item);
     const cleanTitle = details.metadata.title!.trim().slice(0, 160);
     const comic = item.ai ? undefined : await prepareComicImport(item, cleanTitle, { signal });
@@ -259,16 +264,17 @@ export function UploadPipelineModal({
     }
     const kind = item.ai ? 'ai' : 'processed';
     const key = `${slug}:${kind}`;
-    const response = await sendImportUpload({ seriesSlug: slug, operationToken: item.operationToken, kind }, signal,
+    const response = await sendImportUpload({ seriesSlug: slug, operationToken: item.operationToken, kind }, profileUid, signal,
       attemptedUploads.current.has(key), async () => {
         if (item.ai && cloudCreditsExhausted) throw new Error(t('No AI conversions left'));
         attemptedUploads.current.add(key);
-        if (item.ai) return runConversion(endpoint, { body: form }, setProgress);
-        const headers = await getFirebaseAuthHeaders();
-        signal.throwIfAborted();
-        return fetch(resolveApiUrl(endpoint), { method: 'POST', headers, body: form });
+        if (item.ai) return runConversion(endpoint, { body: form }, setProgress, true, undefined, { uid: profileUid, signal });
+        const headers = await getFirebaseAuthHeaders(profileUid, signal);
+        assertFirebaseAccount(profileUid, signal);
+        return fetch(resolveApiUrl(endpoint), { method: 'POST', headers, body: form, signal });
       });
     const payload = await response.json();
+    assertFirebaseAccount(profileUid, signal);
     if (payload.quota) setQuota(payload.quota as CloudQuotaStatus);
     if (!response.ok) throw new Error(payload.error || t('Upload failed.'));
     const chapters = payload.chapters as UploadedPipelineResult['chapters'];
@@ -308,16 +314,23 @@ export function UploadPipelineModal({
     queue.save(ids, async (item, { signal, progress: itemProgress }) => {
       const currentLibrary = [...visibleLibrary.current, ...recent.current.filter((comic) =>
         !visibleLibrary.current.some((entry) => entry.series_slug === comic.series_slug))];
-      signal.throwIfAborted();
+      assertFirebaseAccount(profileUid, signal);
       if (item.ai && !approved.has(item.id)) throw new Error(t('Review the AI conversion cost before adding this comic.'));
       const duplicate = await applyDuplicateChoice(item, currentLibrary, {
         profileId, update: onUpdateIdentification, signal, onProgress: itemProgress,
       });
+      assertFirebaseAccount(profileUid, signal);
       if (duplicate.handled) {
         if (duplicate.replacement) {
           const { saved, undo } = duplicate.replacement;
-          await onDeviceSaved(saved, false, false);
-          queue.patch(item.id, { undo: async () => onDeviceSaved(await undo(), false, false) });
+          await onDeviceSaved(saved, false, false, signal);
+          assertFirebaseAccount(profileUid, signal);
+          queue.patch(item.id, { undo: async () => {
+            assertFirebaseAccount(profileUid);
+            const restored = await undo();
+            assertFirebaseAccount(profileUid);
+            await onDeviceSaved(restored, false, false);
+          } });
         } else {
           queue.patch(item.id, { resultNote: t('Updated metadata') });
           if (open) onClose();
@@ -328,25 +341,30 @@ export function UploadPipelineModal({
       if (!account && item.ai) throw new Error(t('Sign in and connect to the internet to use AI.'));
       if (!account) {
         const saved = await saveDeviceImport(profileId, item, { library: currentLibrary, signal, onProgress: itemProgress });
+        assertFirebaseAccount(profileUid, signal);
         recent.current.push(saved.series);
-        await onDeviceSaved(saved, false, open);
+        await onDeviceSaved(saved, false, open, signal);
         return;
       }
       const completed = uploadedAwaitingPublish.current.get(item.id);
       if (item.ai) setAiBusy(item.id);
       try {
         const result = completed ?? await upload(item, signal);
+        assertFirebaseAccount(profileUid, signal);
         uploadedAwaitingPublish.current.set(item.id, result);
         try {
-          await onUploadComplete({ ...result, shareToCommunity }, open);
+          await onUploadComplete({ ...result, shareToCommunity }, open, signal);
         } catch {
+          assertFirebaseAccount(profileUid, signal);
           throw new Error(t('The pages uploaded, but account sync did not finish. Retry to finish saving.'));
         }
+        assertFirebaseAccount(profileUid, signal);
         uploadedAwaitingPublish.current.delete(item.id);
         recent.current.push(result.series);
         if (item.ai) void notifyInBackground(t('Ready to read'), t('{cleanEnglish} is converted.', { cleanEnglish: result.series.english_title }));
         if (open) onClose();
       } catch (error) {
+        assertFirebaseAccount(profileUid, signal);
         if (item.ai) void notifyInBackground(t('Conversion stopped'), t('Upload failed.'));
         throw error;
       } finally {

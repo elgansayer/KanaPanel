@@ -32,6 +32,7 @@ import {
 import { EmptyLibrary } from './components/EmptyLibrary';
 import type { UploadMode } from './components/UploadPipelineModal';
 import {
+  assertFirebaseAccount,
   auth,
   confirmWithGoogle,
   deleteCurrentAuthUser,
@@ -1235,6 +1236,11 @@ export default function App() {
     let events = 0;
     const unsub = onAuthStateChanged(auth, (firebaseUser) => {
       const event = ++events;
+      if (normalizeProfileId(firebaseUser?.uid) !== hydratedProfileIdRef.current) {
+        setIsUploadModalOpen(false);
+        setRelinkTarget(null);
+        linkToConvertRef.current = null;
+      }
       if (!isNativeApp || !firebaseUser) {
         openProfile(firebaseUser);
         return;
@@ -3750,11 +3756,15 @@ export default function App() {
 
   const handleReadFromLink = useCallback(
     async (link: string, englishTitle: string) => {
+      const uid = user?.uid ?? null;
+      assertFirebaseAccount(uid);
       const url = tonariEpisode(link) ?? link;
       if (!STORE_BUILD) askToNotify();
+      const headers = uid ? await getFirebaseAuthHeaders(uid) : {};
+      assertFirebaseAccount(uid);
       const res = await fetch(resolveApiUrl('/api/series/lookup'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(await getFirebaseAuthHeaders()) },
+        headers: { 'Content-Type': 'application/json', ...headers },
         body: JSON.stringify({ url }),
       });
       const found = (await res.json()) as {
@@ -3764,6 +3774,7 @@ export default function App() {
         coverImageUrl?: string;
         error?: string;
       };
+      assertFirebaseAccount(uid);
       if (!res.ok) throw new Error(found.error || 'This link could not be opened.');
       const validated = validateMangaSeriesInput({
         englishTitle: englishTitle || found.title,
@@ -3781,6 +3792,7 @@ export default function App() {
       if (user && profileReady) {
         try {
           await publishUserSeriesAndChaptersAtomic(user.uid, series, []);
+          assertFirebaseAccount(uid);
           setCloudSeries((prev) => [
             ...prev.filter((s) => s.series_slug !== series.series_slug),
             { ...series, created_by_uid: user.uid },
@@ -3789,6 +3801,7 @@ export default function App() {
           // Saved again when the episode list is ready
         }
       }
+      assertFirebaseAccount(uid);
       setIsUploadModalOpen(false);
       await openLinkedSeries(series);
     },
@@ -3819,7 +3832,10 @@ export default function App() {
   }, [activeSeries, activeScrapeJob, allChapterSummaries, currentChapterId, chapterData, chapterConverting, handleConvertCurrentChapterCloud]);
 
   const handleUploadComplete = useCallback(
-    async (result: UploadedPipelineResult, open = true) => {
+    async (result: UploadedPipelineResult, open = true, signal?: AbortSignal) => {
+      const uid = user?.uid ?? null;
+      const verify = () => assertFirebaseAccount(uid, signal);
+      verify();
       const previous = [...cloudSeries, ...customSeries].find((s) => s.series_slug === result.series.series_slug);
       if (previous && previous.manifest_url !== result.series.manifest_url) {
         throw new Error('Upload identifier already in use.');
@@ -3833,7 +3849,8 @@ export default function App() {
         .then((prepared) => withComicDetails(result.series, previous, result.chapters, prepared));
       let series = initialSeries;
       if (user && profileReady) series = await tagging;
-      if (user && profileReady && hydratedProfileIdRef.current !== profileAtStart) return;
+      verify();
+      if (hydratedProfileIdRef.current !== profileAtStart) return;
       const publishInputs = result.chapters.map((ch) => ({
         chapter_id: ch.chapter_id,
         chapter_number: ch.chapter_number,
@@ -3851,6 +3868,7 @@ export default function App() {
       if (user && profileReady) {
         // Save to user's private profile library
         await publishUserSeriesAndChaptersAtomic(user.uid, series, publishInputs, undefined, true);
+        verify();
         for (const ch of result.chapters) {
           cloudChapterPanelsCacheRef.current.set(
             `${series.series_slug}::${ch.chapter_id}`,
@@ -3870,6 +3888,7 @@ export default function App() {
               series,
               publishInputs
             );
+            verify();
             finalActiveSlug = communityEntry.series_slug;
             for (const ch of result.chapters) {
               cloudChapterPanelsCacheRef.current.set(
@@ -3882,6 +3901,7 @@ export default function App() {
               ...prev.filter((s) => s.series_slug !== communityEntry.series_slug),
             ]);
           } catch (err) {
+            verify();
             setActionNotice({
               message:
                 err instanceof Error
@@ -3898,7 +3918,7 @@ export default function App() {
       }
 
       if (!(user && profileReady)) void tagging.then((taggedSeries) => {
-        if (hydratedProfileIdRef.current !== profileAtStart) return;
+        if (hydratedProfileIdRef.current !== profileAtStart || (auth.currentUser?.uid ?? null) !== uid) return;
         setCustomSeries((prev) => prev.map((item) => item === initialSeries ? taggedSeries : item));
       }).catch((error) => console.warn('Background comic tagging failed:', error));
 
@@ -3916,7 +3936,10 @@ export default function App() {
   );
 
   const handleComicSaved = useCallback(
-    async (comic: SavedComic, uploadToAccount = true, open = true) => {
+    async (comic: SavedComic, uploadToAccount = true, open = true, signal?: AbortSignal) => {
+      const uid = user?.uid ?? null;
+      const verify = () => assertFirebaseAccount(uid, signal);
+      verify();
       const { manifest: savedManifest, chapter } = comic;
       const previous = [...cloudSeries, ...customSeries].find((s) => s.series_slug === comic.series.series_slug);
       const profileAtStart = activeProfileId;
@@ -3928,12 +3951,14 @@ export default function App() {
         .then((prepared) => withComicDetails(comic.series, previous, [chapter], prepared));
       let series = initialSeries;
       if (user && profileReady && uploadToAccount) series = await tagging;
-      if (user && profileReady && uploadToAccount && hydratedProfileIdRef.current !== profileAtStart) return;
+      verify();
+      if (hydratedProfileIdRef.current !== profileAtStart) return;
       let savedPlace: SeriesProgressRecord | undefined =
         progressBySeries[series.series_slug] ?? localProgressMap[series.series_slug];
       if (user && profileReady && (uploadToAccount || open) && navigator.onLine) {
         try {
           const cloudPlace = await loadSeriesProgressDoc(user.uid, series.series_slug);
+          verify();
           loadedProgressSlugsRef.current.add(series.series_slug);
           if (cloudPlace) {
             observeCloudProgress(cloudPlace);
@@ -3954,10 +3979,12 @@ export default function App() {
           // Keep the already-loaded place on this device; a later chapter open retries the cloud read.
         }
       }
+      verify();
       if (user && profileReady && uploadToAccount) {
         try {
-          const upload = await uploadDeviceComic(user.uid, comic);
+          const upload = await uploadDeviceComic(user.uid, comic, signal);
           const thumbnail = await deviceCoverForAccount(comic.series).catch(() => undefined);
+          verify();
           const accountSeries: SeriesEntry = {
             ...series,
             ...(thumbnail && { identification: { ...series.identification, metadata: series.identification?.metadata ?? {}, coverDataUrl: thumbnail } }),
@@ -3976,22 +4003,25 @@ export default function App() {
             source_uri: item.source_uri,
             has_spaced_kana: item.panels.some((panel) => panel.dialogues.length > 0),
           })));
+          verify();
           setCloudSeries((previous) => [
             ...previous.filter((item) => item.series_slug !== series.series_slug),
             accountSeries,
           ]);
         } catch (error) {
+          verify();
           console.warn('Comic account upload failed:', error);
           setActionNotice({ message: t('Upload failed.') });
         }
       }
       setCustomSeries((prev) => [...prev.filter((s) => s.series_slug !== series.series_slug), series]);
       if (!(user && profileReady && uploadToAccount)) void tagging.then((taggedSeries) => {
-        if (hydratedProfileIdRef.current !== profileAtStart) return;
+        if (hydratedProfileIdRef.current !== profileAtStart || (auth.currentUser?.uid ?? null) !== uid) return;
         setCustomSeries((prev) => prev.map((item) => item === initialSeries ? taggedSeries : item));
       }).catch((error) => console.warn('Background comic tagging failed:', error));
       // Replaced chapters must not open from their old copies
       if (previous) await clearSeriesCaches(series.series_slug, activeProfileId);
+      verify();
       for (const key of autoCutRef.current) if (key.startsWith(`${series.series_slug}::`)) autoCutRef.current.delete(key);
       setCachedManifest(series.series_slug, savedManifest, null, activeProfileId);
       const restoredChapter = normalizeChapterData(chapter);
@@ -4023,6 +4053,8 @@ export default function App() {
   );
 
   const handleEditSeries = async (edited: SeriesEntry, privateOnly = false) => {
+    const uid = user?.uid ?? null;
+    assertFirebaseAccount(uid);
     const current = allSeries.find((s) => s.series_slug === edited.series_slug);
     if (!current || current.is_gallery || current.source_type === 'bundled' ||
         (current.is_community && (!user || current.created_by_uid !== user.uid))) {
@@ -4041,6 +4073,7 @@ export default function App() {
     if (account) {
       if (!user || !profileReady || user.uid !== activeProfileId) throw new Error('Account unavailable');
       await editComicDetails(user.uid, details, privateOnly);
+      assertFirebaseAccount(uid);
       if (hydratedProfileIdRef.current !== activeProfileId) return;
     } else if (!local) {
       throw new Error('Missing submission');
@@ -4055,6 +4088,7 @@ export default function App() {
         }
       }
     }
+    assertFirebaseAccount(uid);
     const update = (items: SeriesEntry[], device = false) => items.map((s) =>
       (s.is_community ? s.created_by_uid === activeProfileId && s.account_slug === slug : s.series_slug === slug)
         ? {
@@ -5756,6 +5790,8 @@ export default function App() {
       {isUploadModalOpen && STORE_BUILD && (
         <Suspense fallback={null}>
           <AddComicModal
+            key={activeProfileId}
+            profileUid={user?.uid ?? null}
             initialMethod={relinkTarget ? 'plain' : uploadMode === 'python-folder' ? 'processed' : 'plain'}
             relink={relinkTarget ?? undefined}
             profileId={activeProfileId}
@@ -5777,6 +5813,8 @@ export default function App() {
       {isUploadModalOpen && !STORE_BUILD && (
         <Suspense fallback={null}>
           <UploadPipelineModal
+            key={activeProfileId}
+            profileUid={user?.uid ?? null}
             initialMode={uploadMode}
             isSignedIn={Boolean(user && profileReady)}
             profileId={activeProfileId}
