@@ -24,6 +24,14 @@ export function fitPanel(image: Size, room: Size, fill: boolean): Size {
   return { width: Math.round(image.width * scale), height: Math.round(image.height * scale) };
 }
 
+/** The zoom that shows a whole page in the room, or keeps it as wide as the column. Never clamped: a tall page needs less than 1. */
+export function pageFitZoom(image: Size, room: Size, fit: 'page' | 'width'): number {
+  if (fit === 'width') return 1;
+  const whole = fitPanel(image, room, false);
+  if (whole.width <= 0 || room.width <= 0) return 0;
+  return whole.width / room.width;
+}
+
 /** How much to enlarge a panel so that one bubble fills the room. Never makes it smaller. */
 export function bubbleZoom(bubble: { widthPct: number; heightPct: number }, panel: Size, room: Size): number {
   const width = (panel.width * bubble.widthPct) / 100;

@@ -372,6 +372,7 @@ export async function ensureUserProfile(
         letters: localSettings.letters,
         panelOrder: localSettings.panelOrder,
         pageLayout: localSettings.pageLayout,
+        pageFit: localSettings.pageFit,
         ...data.settings,
       });
     }

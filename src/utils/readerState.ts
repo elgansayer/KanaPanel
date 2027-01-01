@@ -65,6 +65,7 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   letters: 'own',
   panelOrder: 'rtl',
   pageLayout: 'single',
+  pageFit: 'width',
 };
 
 export interface ThemeDefinition {
@@ -263,6 +264,7 @@ export function sanitizeSettings(raw: unknown): ReaderSettings {
     letters: obj.letters === 'latin' || obj.letters === 'zhuyin' ? obj.letters : 'own',
     panelOrder: obj.panelOrder === 'ltr' ? 'ltr' : 'rtl',
     pageLayout: obj.pageLayout === 'spread' ? 'spread' : 'single',
+    pageFit: obj.pageFit === 'page' ? 'page' : 'width',
   };
 }
 
