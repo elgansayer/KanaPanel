@@ -20,6 +20,7 @@ import { plural, t } from '../i18n/messages';
 import { searchDeviceComicText, type DeviceTextSearchMatch } from './comicStore';
 import { textDirection } from '../utils/languages';
 import { Button, IconButton, TextField } from '../ui/components';
+import type { AppAppearance } from '../utils/appearanceModel';
 
 interface StoreLibraryViewProps {
   signedOut: boolean;
@@ -27,6 +28,7 @@ interface StoreLibraryViewProps {
   seriesList: SeriesEntry[];
   readerLanguage: string;
   studyLanguage: string;
+  libraryLayout: AppAppearance['libraryLayout'];
   profileId: string;
   activeSeriesSlug: string;
   progressBySeries: Record<string, SeriesProgressRecord>;
@@ -46,6 +48,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
   seriesList,
   readerLanguage,
   studyLanguage,
+  libraryLayout,
   profileId,
   activeSeriesSlug,
   progressBySeries,
@@ -113,8 +116,9 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
     if (comic.is_gallery) setGuideSlug(comic.series_slug);
     else onSelectSeries(comic.series_slug);
   };
+  const showGrid = libraryLayout === 'grid';
   const list = (comics: SeriesEntry[]) => (
-    <ul role="list" className="divide-y divide-[var(--reader-border)] rounded-xl border border-[var(--reader-border)] bg-[var(--reader-surface)]">
+    <ul role="list" data-layout={showGrid ? 'grid' : 'list'} className={showGrid ? 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-[var(--ui-card-gap)]' : 'divide-y divide-[var(--reader-border)] rounded-xl border border-[var(--reader-border)] bg-[var(--reader-surface)]'}>
       {comics.map((series) => {
         const onDevice = series.manifest_url.startsWith(DEVICE_PREFIX);
         const place = progressBySeries[series.series_slug];
@@ -125,7 +129,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
           <li
             key={series.series_slug}
             data-testid={`comic-${series.series_slug}`}
-            className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-[4px] p-[8px] first:rounded-t-xl last:rounded-b-xl"
+            className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-1 p-[var(--ui-card-gap)] ${showGrid ? 'rounded-xl border border-[var(--reader-border)] bg-[var(--reader-surface)]' : 'first:rounded-t-xl last:rounded-b-xl'}`}
             style={current ? { boxShadow: 'inset 0 0 0 2px var(--reader-accent)' } : undefined}
           >
             <Button variant="unstyled"
@@ -133,7 +137,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
               aria-haspopup={series.is_gallery ? 'dialog' : undefined}
               aria-current={current || undefined}
               onClick={() => openComic(series)}
-              className="menu-row flex min-h-[var(--ui-control-min-size)] min-w-0 items-center gap-[12px] self-stretch rounded-lg p-[4px] text-start"
+              className={`menu-row flex min-h-[var(--ui-control-min-size)] min-w-0 gap-[var(--ui-card-gap)] self-stretch rounded-lg p-1 text-start ${showGrid ? 'flex-col items-start' : 'items-center'}`}
             >
               {cover && (
                 <ComicImage

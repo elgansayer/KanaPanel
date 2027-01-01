@@ -12,6 +12,7 @@ import {
   type ComicVocabulary, type LibraryVocabulary, type VocabularyStatus,
 } from '../utils/libraryDiscovery';
 import { Button, Select, TextField } from '../ui/components';
+import type { StudyPlan } from '../utils/studyPlan';
 
 interface LibraryDiscoveryProps {
   library: readonly SeriesEntry[];
@@ -19,6 +20,7 @@ interface LibraryDiscoveryProps {
   progress: Readonly<Record<string, SeriesProgressRecord>>;
   savedItems: readonly LanguageIslandItem[];
   preferredLanguages: readonly string[];
+  studyLevel?: StudyPlan['level'];
   readerLanguage: string;
   onSelect: (comic: SeriesEntry) => void;
 }
@@ -28,7 +30,7 @@ const pageSize = 20;
 const displayName = (comic: SeriesEntry) => comicName(comic.english_title) || comic.series_title;
 
 export function LibraryDiscovery({
-  library, profileId, progress, savedItems, preferredLanguages, readerLanguage, onSelect,
+  library, profileId, progress, savedItems, preferredLanguages, readerLanguage, studyLevel, onSelect,
 }: LibraryDiscoveryProps) {
   const [marks, setMarks] = useState(() => loadVocabularyMarks(window.localStorage, profileId));
   const [readCache, setReadCache] = useState(false);
@@ -78,7 +80,7 @@ export function LibraryDiscovery({
     }
     return result;
   }, [index, language, marks]);
-  const next = nextReads(library, progress, language, comicScores);
+  const next = nextReads(library, progress, language, comicScores, studyLevel || undefined);
   const cachedWords = useMemo(() => {
     const available: ComicVocabulary = new Map();
     for (const [slug, words] of index ?? []) {

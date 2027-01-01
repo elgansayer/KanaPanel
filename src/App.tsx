@@ -643,6 +643,10 @@ function moveGuestProfile(profileId: string): boolean {
     if (studyLanguage && readScopedStorage(storage, STUDY_LANGUAGE_KEY, profileId) === null) {
       writeScopedStorage(storage, STUDY_LANGUAGE_KEY, profileId, studyLanguage);
     }
+    const studyPlan = loadStudyPlan(storage, GUEST_PROFILE_ID);
+    if ((studyPlan.level || studyPlan.goal || studyPlan.minutes) && readScopedStorage(storage, STUDY_PLAN_KEY, profileId) === null) {
+      save(STUDY_PLAN_KEY, studyPlan);
+    }
     if (!hasProfileData(guest)) return false;
     const inAccountFolder = (url: string) => url.replace(`${DEVICE_PREFIX}${GUEST_PROFILE_ID}/`, `${DEVICE_PREFIX}${profileId}/`);
     guest.comics = guest.comics.map((s) => ({
@@ -2151,7 +2155,11 @@ export default function App() {
     : undefined;
 
   /** Wide screens show the display settings beside the comic, so the button for them would be a second copy. */
-  const displaySettingsOnPage = activeView === 'reader' && Boolean(activeSeries || chapterData);
+  const displaySettingsOnPage = appearance.desktopSidebar && activeView === 'reader' && Boolean(activeSeries || chapterData);
+  const readerGrid = appearance.desktopSidebar ? appearance.tabletSplit
+    ? 'md:grid md:grid-cols-[minmax(0,1fr)_min(var(--app-sidebar-width),42%)] md:gap-4 lg:gap-8'
+    : 'lg:grid lg:grid-cols-[minmax(0,1fr)_min(var(--app-sidebar-width),42%)] lg:gap-8'
+    : '';
 
   /** Nothing else can be seen or used while Panel Lab covers the screen. */
   const labCoversScreen =
@@ -5717,7 +5725,7 @@ export default function App() {
           <span className="block truncate">KanaPanel</span>
         </Button>
 
-        <nav aria-label={t('Primary navigation')} className="hidden sm:flex items-center gap-6 text-base font-semibold">
+        <nav aria-label={t('Primary navigation')} className="hidden sm:flex items-center gap-[var(--ui-section-space)] text-base font-semibold">
           {(
             [
               ['reader', t('Reader')],
@@ -5751,7 +5759,7 @@ export default function App() {
             onClick={() => setOptionsOpen('menu')}
             aria-label={t('Options')}
             className={`min-h-[48px] min-w-[48px] px-3 rounded-xl border-2 text-base font-bold flex items-center justify-center gap-2 en:whitespace-nowrap shrink-0 ${
-              displaySettingsOnPage ? 'lg:hidden' : ''
+              displaySettingsOnPage ? appearance.tabletSplit ? 'md:hidden' : 'lg:hidden' : ''
             }`}
             style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
           >
@@ -5907,6 +5915,7 @@ export default function App() {
                 seriesList={allSeries}
                 readerLanguage={settings.readerLanguage}
                 studyLanguage={studyLanguage}
+                libraryLayout={appearance.libraryLayout}
                 activeSeriesSlug={activeSeries?.series_slug ?? ''}
                 progressBySeries={progressBySeries}
                 onAddComic={() => openUploadModal()}
@@ -5937,6 +5946,8 @@ export default function App() {
               seriesList={allSeries}
               readerLanguage={settings.readerLanguage}
               studyLanguage={studyLanguage}
+              studyLevel={studyPlan.level}
+              libraryLayout={appearance.libraryLayout}
               activeSeriesSlug={activeSeries?.series_slug ?? ''}
               activePlace={
                 autoBookmark &&
@@ -6060,7 +6071,7 @@ export default function App() {
             }}
           />
         ) : (
-          <div className="w-full lg:max-w-6xl lg:mx-auto lg:px-6 lg:py-8 lg:grid lg:grid-cols-[minmax(0,1fr)_21.25rem] lg:gap-10 items-start">
+          <div className={`w-full mx-auto md:px-4 md:py-4 lg:px-6 lg:py-8 lg:max-w-[var(--app-reader-width)] items-start ${readerGrid}`}>
             {/* Primary Vertical Graphic-Novel Stream */}
             <div className="w-full min-w-0">
               {/* Chapter Title & Quick Controls Bar */}
@@ -6072,6 +6083,7 @@ export default function App() {
                 <ChapterBar
                   seriesTitle={activeSeries ? comicName(activeSeries.english_title) : t('My comics')}
                   chapterTitle={activeChapterTitle}
+                  onOpenText={() => setOptionsOpen('quick-text')}
                   language={comicLanguage}
                   chapterTitleStyle={{
                     fontFamily: getFontCssFamily(settings.fontFamily, comicLanguage),
@@ -6548,10 +6560,10 @@ export default function App() {
             </div>
 
             {/* Desktop Sticky Accessibility Controls Sidebar */}
-            <aside
+            {appearance.desktopSidebar && <aside
               aria-label={t('Options beside the comic')}
               inert={labCoversScreen}
-              className="hidden lg:block sticky top-20 rounded-2xl border p-5 max-h-[calc(100vh-6rem)] overflow-y-auto"
+              className={`hidden ${appearance.tabletSplit ? 'md:block' : 'lg:block'} sticky top-20 rounded-2xl border p-[var(--ui-card-padding)] max-h-[calc(100dvh-6rem)] overflow-y-auto`}
               style={{
                 borderColor: 'var(--reader-border)',
                 backgroundColor: 'var(--reader-surface)',
@@ -6568,7 +6580,7 @@ export default function App() {
                 onPreviewVoice={handlePreviewVoice}
                 onOpenAccountLegal={handleOpenAccountLegal}
               />
-            </aside>
+            </aside>}
           </div>
         )}
       </main>
@@ -6610,7 +6622,7 @@ export default function App() {
                 color: 'var(--reader-text)',
               }}
             >
-              <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <Icon className="size-[var(--ui-control-icon-size)] shrink-0" aria-hidden="true" />
               <span className="max-w-full text-center text-sm font-bold leading-tight">
                 {tab.label}
               </span>

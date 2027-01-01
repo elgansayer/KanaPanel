@@ -26,6 +26,7 @@ import { Button, IconButton } from '../ui/components';
 interface ChapterBarProps {
   seriesTitle: string;
   chapterTitle: string;
+  onOpenText?: () => void;
   /** Language of the comic. */
   language: string;
   chapterTitleStyle: React.CSSProperties;
@@ -66,6 +67,7 @@ interface ChapterBarProps {
 export const ChapterBar: React.FC<ChapterBarProps> = ({
   seriesTitle,
   chapterTitle,
+  onOpenText,
   language,
   chapterTitleStyle,
   author,
@@ -127,7 +129,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
         data-testid="open-chapters-btn"
         aria-haspopup="dialog"
         onClick={onOpenChapters}
-        className="flex-1 min-w-0 min-h-[52px] flex items-center gap-2 text-start"
+        className="flex-1 min-w-0 min-h-[var(--ui-control-min-size)] flex items-center gap-2 text-start"
       >
         <span
           role="heading"
@@ -146,7 +148,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
       <div
         role="group"
         aria-label={t('Layout')}
-        className="hidden sm:flex items-center p-1 rounded-xl border shrink-0"
+        className="hidden lg:flex items-center p-1 rounded-xl border shrink-0"
         style={plain}
       >
         {layouts.map(({ on, Icon, label, testId, choose }) => (
@@ -156,7 +158,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
             data-testid={testId}
             aria-pressed={on}
             onClick={choose}
-            className="min-h-[48px] px-3.5 rounded-lg text-sm font-bold inline-flex items-center gap-2 en:whitespace-nowrap"
+            className="min-h-[var(--ui-control-min-size)] px-[var(--ui-control-inline-padding)] rounded-lg text-sm font-bold inline-flex items-center gap-2 en:whitespace-nowrap"
             style={on ? accent : undefined}
           >
             <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -169,11 +171,18 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
         data-testid="reader-mode-switch"
         aria-label={t('Switch to {label}', { label: other.label })}
         onClick={other.choose}
-        className="sm:hidden min-h-[52px] min-w-[52px] rounded-xl border flex items-center justify-center shrink-0"
+        className="lg:hidden min-h-[var(--ui-control-min-size)] min-w-[var(--ui-control-min-size)] rounded-xl border flex items-center justify-center shrink-0"
         style={plain}
       >
         <other.Icon className="w-6 h-6" aria-hidden="true" />
       </Button>
+      {onOpenText && (
+        <IconButton variant="unstyled" type="button" data-testid="reader-quick-text" aria-label={t('Text size')}
+          aria-haspopup="dialog" onClick={onOpenText}
+          className="rounded-xl border flex items-center justify-center font-bold" style={plain}>
+          <span aria-hidden="true" style={{ fontSize: 'var(--ui-control-icon-size)' }}>Aa</span>
+        </IconButton>
+      )}
       <IconButton variant="unstyled"
         type="button"
         data-testid="chapter-more-btn"

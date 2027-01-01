@@ -25,6 +25,8 @@ import { LibraryDiscovery } from './LibraryDiscovery';
 import { GalleryReadingGuide } from './GalleryReadingGuide';
 import { RetagLibraryButton } from './RetagLibraryButton';
 import { ComicFilter, ComicsPage, FreeComics, useComicFilter } from './ComicFilter';
+import type { AppAppearance } from '../utils/appearanceModel';
+import type { StudyPlan } from '../utils/studyPlan';
 import { plural, t } from '../i18n/messages';
 import { rich } from '../i18n/rich';
 import { Button, Status, IconButton } from '../ui/components';
@@ -35,6 +37,8 @@ interface MangaGalleryViewProps {
   seriesList: SeriesEntry[];
   readerLanguage: string;
   studyLanguage: string;
+  studyLevel: StudyPlan['level'];
+  libraryLayout: AppAppearance['libraryLayout'];
   profileId: string;
   activeSeriesSlug: string;
   /** Where reading stopped in the active comic, such as "Chapter 1 · Panel 7". */
@@ -79,6 +83,8 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   seriesList,
   readerLanguage,
   studyLanguage,
+  studyLevel,
+  libraryLayout,
   profileId,
   activeSeriesSlug,
   activePlace,
@@ -180,17 +186,19 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
     return seriesList.filter((comic) => !editions.archived.has(comic.series_slug) && (comic.is_gallery || visible.has(comic)));
   }, [editions.archived, profileId, seriesList]);
 
+  const showList = libraryLayout === 'list';
   const grid = (list: SeriesEntry[]) => (
-    <ul className="grid gap-[var(--ui-card-gap)] grid-cols-[repeat(auto-fill,minmax(min(100%,var(--ui-gallery-column)),1fr))] sm:grid-cols-[repeat(auto-fill,minmax(min(100%,var(--ui-gallery-wide-column)),1fr))]">
+    <ul data-layout={showList ? 'list' : 'grid'} className={`grid gap-[var(--ui-card-gap)] ${showList ? 'grid-cols-1' : 'grid-cols-[repeat(auto-fill,minmax(min(100%,var(--ui-gallery-column)),1fr))] sm:grid-cols-[repeat(auto-fill,minmax(min(100%,var(--ui-gallery-wide-column)),1fr))]'}`}>
       {list.map((s) => (
         <li
           key={s.series_slug}
           data-testid={`gallery-card-${s.series_slug}`}
-          className="rounded-2xl border overflow-hidden flex flex-col"
+          className={`rounded-2xl border overflow-hidden flex ${showList ? 'flex-wrap items-center' : 'flex-col'}`}
           style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
         >
-          <Button variant="unstyled" type="button" aria-haspopup={s.is_gallery ? 'dialog' : undefined} onClick={() => openComic(s)} className="flex-1 w-full flex flex-col text-start">
-            {cover(s, 'w-full aspect-[4/5]')}
+          <Button variant="unstyled" type="button" aria-haspopup={s.is_gallery ? 'dialog' : undefined} onClick={() => openComic(s)} className={`flex-1 min-w-0 flex text-start ${showList ? 'items-center p-[var(--ui-card-padding)]' : 'flex-col'}`}>
+            {cover(s, showList ? 'w-[var(--ui-cover-width)] h-[var(--ui-cover-height)] shrink-0' : 'w-full aspect-[4/5]')}
+            <span className="block w-full min-w-0">
             <span className="block px-[var(--ui-card-padding)] pt-[var(--ui-card-padding)] text-base font-bold leading-snug line-clamp-3 break-words">
               {comicName(s.english_title)}
             </span>
@@ -204,8 +212,9 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
                 {languageLabel(s.language!)}
               </span>
             )}
+            </span>
           </Button>
-          <div className="ps-3 pe-1 pb-1 flex items-center justify-between gap-1">
+          <div className={`ps-3 pe-1 pb-1 flex items-center gap-1 ${showList ? 'shrink-0' : 'justify-between'}`}>
             <Status as="span" className="min-w-0 text-sm tabular-nums break-words" style={{ color: 'var(--reader-text-muted)' }}>
               {status(s)}
             </Status>
@@ -272,6 +281,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
         progress={progressBySeries}
         savedItems={savedItems}
         preferredLanguages={filter.discoveryLanguages}
+        studyLevel={studyLevel}
         readerLanguage={readerLanguage}
         onSelect={openComic}
       />} />
