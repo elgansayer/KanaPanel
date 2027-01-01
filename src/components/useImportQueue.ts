@@ -218,11 +218,13 @@ export function useImportQueue(library: readonly LibraryIdentificationEntry[] = 
       await complete();
     } catch (error) {
       if (writes.current !== run || completion) return;
-      patch(id, run.controller.signal.aborted
+      patch(id, (entry) => run.controller.signal.aborted
         ? { state: 'skipped', selected: false, files: [] }
         : {
             state: 'failed',
-            error: error instanceof Error ? error.message : t('The comic could not be added.'),
+            error: entry.sourceMissing && !entry.attempted?.length
+              ? t('Choose the original files again to add this comic.')
+              : error instanceof Error ? error.message : t('The comic could not be added.'),
           });
     } finally {
       if (writes.current === run) void writeNext();
@@ -254,18 +256,23 @@ export function useImportQueue(library: readonly LibraryIdentificationEntry[] = 
   }
 
   function cancel() {
-    const inProgress = current.current.some((item) => item.state === 'saving');
+    const inProgress = current.current.find((item) => item.state === 'saving');
     identifying.current?.abort();
-    writes.current?.controller.abort();
+    if (writes.current) {
+      writes.current.pending = [];
+      if (!inProgress?.ai) writes.current.controller.abort();
+    }
     if (!inProgress) {
       writes.current = null;
       setSaving(false);
     }
     pausedRef.current = false;
     setPaused(false);
-    update((prev) => prev.map((item) =>
-      item.state === 'saved' || item.state === 'saving' || item.state === 'skipped'
-        ? item : { ...item, state: 'skipped', selected: false, files: [] }));
+    update((prev) => prev.map((item) => {
+      if (item.state === 'saved' || item.state === 'saving' || item.state === 'skipped') return item;
+      if (item.ai && item.attempted?.includes('ai')) return { ...item, state: 'failed', selected: false };
+      return { ...item, state: 'skipped', selected: false, files: [] };
+    }));
   }
 
   useEffect(() => {

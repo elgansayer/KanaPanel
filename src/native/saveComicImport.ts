@@ -9,7 +9,7 @@ import { forReplacementEdition } from '../utils/comicEditions';
 import { GUEST_PROFILE_ID } from '../utils/profileStorage';
 import type { PreparedComic } from '../utils/processedComic';
 import { chapterIdFor, comicSlug, type ComicMeta } from './comicImport';
-import { findDeviceComics, IncompatibleReplacementLayout, savePlainComic, saveProcessedComic, replaceDeviceComic, savedReplacementEdition, type SavedComic } from './comicStore';
+import { findDeviceComics, IncompatibleReplacementLayout, savePlainComic, saveProcessedComic, replaceDeviceComic, savedDeviceImport, type SavedComic } from './comicStore';
 
 export function requireImportDetails(item: ImportItem): StoredComicIdentification {
   if (!item.details?.metadata.title?.trim()) throw new Error(t('Enter a title.'));
@@ -42,7 +42,7 @@ export async function applyDuplicateChoice(
     if (!existing) throw new Error(t('This comic is no longer available.'));
     const chapterNumber = importChapterNumber(details);
     return withDeviceImportLock(options.profileId, options.signal, async () => {
-      const prior = await savedReplacementEdition(options.profileId, item.uploadSlug);
+      const prior = await savedDeviceImport(options.profileId, item.uploadSlug);
       if (prior) {
         if (prior.series.identification?.editionPreference?.previousSlug !== existing.series_slug ||
             prior.series.identification.fingerprint !== details.fingerprint) {
@@ -159,7 +159,11 @@ async function saveUnclaimedDeviceImport(
   }
   if (item.ai) {
     if (!options.convert) throw new Error(t('Sign in with Google to use AI.'));
-    return options.convert(metadataFor(), loosePages ? importPageFiles(item) : item.files);
+    const slug = options.accountId ?? item.uploadSlug;
+    const existing = await savedDeviceImport(profileId, slug, item.operationToken);
+    if (existing) return existing;
+    if (occupied.includes(slug)) throw new Error(t('This comic is no longer available.'));
+    return options.convert({ ...metadataFor(), slug, editionUploadToken: item.operationToken }, loosePages ? importPageFiles(item) : item.files);
   }
   if (loosePages) return savePlainComic(profileId, metadataFor(), importPageFiles(item), signal, onProgress);
   return withPreparedComicImport(item, title, options, async (comic) => {

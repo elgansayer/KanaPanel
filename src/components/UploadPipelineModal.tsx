@@ -285,7 +285,7 @@ export function UploadPipelineModal({
         const headers = await getFirebaseAuthHeaders(profileUid, signal);
         assertFirebaseAccount(profileUid, signal);
         return fetch(resolveApiUrl(endpoint), { method: 'POST', headers, body: form, signal });
-      }, item.restored && attempted ? async () => queue.markAttempt(item.id, kind, false) : undefined);
+      }, attempted && (item.restored || item.ai) ? async () => queue.markAttempt(item.id, kind, false) : undefined);
     const payload = await response.json();
     assertFirebaseAccount(profileUid, signal);
     if (payload.quota) setQuota(payload.quota as CloudQuotaStatus);
@@ -329,9 +329,10 @@ export function UploadPipelineModal({
         !visibleLibrary.current.some((entry) => entry.series_slug === comic.series_slug))];
       assertFirebaseAccount(profileUid, signal);
       if (item.ai && !approved.has(item.id)) throw new Error(t('Review the AI conversion cost before adding this comic.'));
-      const duplicate = await applyDuplicateChoice(item, currentLibrary, {
-        profileId, update: onUpdateIdentification, signal, onProgress: itemProgress,
-      });
+      const duplicate = item.ai && item.attempted?.includes('ai') ? { handled: false }
+        : await applyDuplicateChoice(item, currentLibrary, {
+            profileId, update: onUpdateIdentification, signal, onProgress: itemProgress,
+          });
       assertFirebaseAccount(profileUid, signal);
       if (duplicate.handled) {
         if (duplicate.replacement) {

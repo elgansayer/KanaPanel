@@ -447,10 +447,11 @@ function fromReplacement(profileId: string, slug: string, manifest: ComicManifes
   return { series: buildSeriesEntry(profileId, meta, manifest), manifest, chapter };
 }
 
-export async function savedReplacementEdition(profileId: string, slug: string): Promise<SavedComic | undefined> {
+export async function savedDeviceImport(profileId: string, slug: string, operationToken?: string): Promise<SavedComic | undefined> {
   const folder = comicFolder(profileId, slug);
   const manifest = await readManifest(disk, folder);
   if (!manifest) return;
+  if (operationToken && manifest.editionUploadToken !== operationToken) throw new Error(t('This comic is no longer available.'));
   const first = manifest.chapters[0];
   if (!first) throw new Error(t('No comic chapters were found.'));
   return fromReplacement(profileId, slug, manifest, await localChapter(first.data_url, folder));

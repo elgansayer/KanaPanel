@@ -221,7 +221,8 @@ try {
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached' });
   await open();
-  await picker.setInputFiles(file('Restorable pages 001.webp', 'image/webp', picture));
+  const draftPage = await sharp(picture).rotate(180).webp().toBuffer();
+  await picker.setInputFiles(file('Restorable pages 001.webp', 'image/webp', draftPage));
   await preview.getByText('Edit details', { exact: true }).click();
   await preview.getByLabel('Title', { exact: true }).fill('Saved draft title');
   await page.keyboard.press('Escape');
@@ -236,6 +237,11 @@ try {
   await dialog.waitFor({ state: 'detached' });
   await page.getByTestId('open-chapters-btn').waitFor();
   await page.waitForFunction(() => Array.from(document.querySelectorAll('main img')).some((image) => image.naturalWidth > 0));
+  await page.getByRole('button', { name: 'My comics', exact: true }).filter({ visible: true }).first().click();
+  await open();
+  const chooser = dialog.getByRole('button', { name: 'Choose comic files', exact: true });
+  await chooser.and(dialog.locator(':enabled')).waitFor();
+  assert.equal(await dialog.getByText('Unfinished imports are ready for review.').count(), 0, 'successfully opened comics leave no interrupted draft');
   step('reopening the queue preserves the pages and manual edits without restarting the import');
 
   const storage = await page.evaluate(async () => {

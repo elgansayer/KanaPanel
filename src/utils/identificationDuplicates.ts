@@ -104,10 +104,13 @@ interface QueueEntry {
   state: string;
   selected: boolean;
   duplicate?: unknown;
+  ai?: boolean;
+  attempted?: readonly string[];
 }
 
 const queueKey = (id: number) => 'queue:' + id;
 const canBeDuplicate = (item: QueueEntry) => item.selected && item.state !== 'failed' && item.state !== 'skipped';
+const hasConversionAttempt = (item: QueueEntry) => item.ai && item.attempted?.includes('ai');
 
 export class ImportDuplicateTracker {
   private readonly library: ComicDuplicateIndex;
@@ -127,7 +130,7 @@ export class ImportDuplicateTracker {
     let indexChanged = false;
     let selectionChanged = false;
     for (const item of items) {
-      if (item.state === 'ready' && item.details && !item.duplicate) {
+      if (item.state === 'ready' && item.details && !item.duplicate && !hasConversionAttempt(item)) {
         active.set(item.id, item);
         if (this.active.get(item.id)?.details !== item.details) selectionChanged = true;
       }
@@ -153,7 +156,7 @@ export class ImportDuplicateTracker {
   }
 
   matches(item: QueueEntry): ComicDuplicate[] {
-    if (!item.details) return [];
+    if (!item.details || hasConversionAttempt(item)) return [];
     const candidate = { ...item.details, fingerprint: item.details.fingerprint ?? '' };
     const revision = this.queue.revision(candidate);
     if (this.lastMatch?.id === item.id && this.lastMatch.details === item.details && this.lastMatch.revision === revision) {

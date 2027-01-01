@@ -144,10 +144,12 @@ try {
     const decoded = base64Encoded ? Buffer.from(body, 'base64').toString() : body;
     assert.equal(responseStatusCode, 200, decoded);
     paidResult = JSON.parse(decoded);
+    await native.getByRole('button', { name: 'Cancel remaining imports' }).click();
     await cdp.send('Fetch.failRequest', { requestId, errorReason: 'ConnectionReset' });
   });
   await native.route(`${site}/api/upload/result`, async (route) => {
     if (route.request().method() !== 'POST') return route.continue();
+    if (route.request().postDataJSON().kind !== 'ai') return route.continue();
     resultLookups += 1;
     if (lost) await route.abort('connectionreset');
     else await route.continue();
@@ -174,13 +176,34 @@ try {
   const recoverConsent = recoveredQueue.getByRole('checkbox', { name: 'Check for the finished conversion' });
   await recoverConsent.waitFor();
   assert.equal(await recoverConsent.isChecked(), false, 'restart does not restore AI consent');
+  let backupAttempts = 0;
+  await phone.route(`${site}/api/upload/processed`, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    backupAttempts += 1;
+    if (backupAttempts === 1) return route.fulfill({ status: 503, body: 'simulate interrupted account backup' });
+    return route.continue();
+  });
+  await recoverConsent.check();
+  await recoveredQueue.getByRole('button', { name: 'Add comic', exact: true }).click();
+  await recoveredQueue.getByText('The pages uploaded, but account sync did not finish. Retry to finish saving.').waitFor();
+  assert.equal(backupAttempts, 1);
+  await native.keyboard.press('Escape');
+  await recoveredQueue.waitFor({ state: 'detached' });
+  await native.reload();
+  await native.getByTestId('account-btn').waitFor();
+  await native.getByRole('button', { name: 'My comics', exact: true }).filter({ visible: true }).last().click();
+  await native.getByRole('button', { name: /^Add (a )?comic/ }).filter({ visible: true }).first().click();
+  await recoveredQueue.getByText('Unfinished imports are ready for review.').waitFor();
+  await recoveredQueue.getByRole('button', { name: 'Retry', exact: true }).click();
+  assert.equal(await recoverConsent.isChecked(), false, 'backup retry does not restore AI consent');
   await recoverConsent.check();
   await recoveredQueue.getByRole('button', { name: 'Add comic', exact: true }).click();
   await recoveredQueue.waitFor({ state: 'detached' });
+  assert.equal(backupAttempts, 2, 'backup retries use the same locally saved conversion');
   assert.equal(requests.filter((url) => url.endsWith('/api/upload/cloud-ocr')).length, 1, 'retry downloads the receipt without resending pages');
   assert.equal(resultLookups, 2, 'the transport failure and the later retry each look up the saved result');
   assert.equal(geminiCalls, 1, 'retry does not read or charge for the paid operation again');
-  console.log('ok - native AI retry after restart recovers a committed result after response loss without another upload or charge');
+  console.log('ok - cancelling pending imports preserves the paid result and two restarts recover receipt and account backup without more OCR');
 
   const web = await contextFor('import-consent-web');
   const page = await web.newPage();
