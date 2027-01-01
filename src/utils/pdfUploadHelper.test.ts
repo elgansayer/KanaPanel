@@ -4,6 +4,8 @@ import {
   buildCommunitySeriesId,
   classifyCloudUploadFiles,
   isValidPdfBuffer,
+  MAX_CLOUD_UPLOAD_PAGES,
+  MAX_PDF_BYTES,
   naturalCompareFilenames,
   sanitizeAttributionUrl,
 } from './pdfUploadHelper.ts';
@@ -40,18 +42,18 @@ test('classifyCloudUploadFiles handles single PDF, sorted image batch, and rejec
   ]);
   assert.equal(mixed.ok, false);
 
-  const largePdf = classifyCloudUploadFiles([
-    { originalname: 'huge.pdf', size: 200 * 1024 * 1024 },
+  const tooBigPdf = classifyCloudUploadFiles([
+    { originalname: 'huge.pdf', size: MAX_PDF_BYTES + 1 },
   ]);
-  assert.equal(largePdf.ok, true);
+  assert.equal(tooBigPdf.ok, false);
 
-  const manyImages = classifyCloudUploadFiles(
-    Array.from({ length: 500 }, (_, i) => ({
+  const tooManyImgs = classifyCloudUploadFiles(
+    Array.from({ length: MAX_CLOUD_UPLOAD_PAGES + 1 }, (_, i) => ({
       originalname: `page_${i + 1}.png`,
       size: 1000,
     }))
   );
-  assert.equal(manyImages.ok, true);
+  assert.equal(tooManyImgs.ok, false);
 
   const badExt = classifyCloudUploadFiles([{ originalname: 'script.exe', size: 500 }]);
   assert.equal(badExt.ok, false);
@@ -72,4 +74,11 @@ test('buildCommunitySeriesId produces valid deterministic Firestore slug', () =>
   assert.match(id, /^[a-z0-9-]{2,80}$/);
   assert.equal(id, 'sample-manga-userui');
   assert.equal(buildCommunitySeriesId('UserUid_987654321', 'Sample Manga!!'), id);
+});
+
+test('accept large volumes and keep resource guards', () => {
+  assert.ok(classifyCloudUploadFiles([{ originalname: 'volume.pdf', size: 80 * 1024 * 1024 }]).ok);
+  assert.ok(classifyCloudUploadFiles(Array.from({ length: 200 }, (_, i) => ({
+    originalname: `page_${i}.jpg`, size: 1000,
+  }))).ok);
 });
