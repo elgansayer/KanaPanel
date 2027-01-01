@@ -264,6 +264,8 @@ import {
 import { TRANSLATOR_READY } from './native/phoneAi';
 import { MakerError } from './utils/makerClient';
 import { clearMakers, loadMakers, modelPickId, useMakers, voicePickId } from './utils/makers';
+import { OfflineDownloadControls, OfflineImages, useOfflineImages } from './components/OfflineStudy';
+import { getOfflineChapter, listOfflineDownloads, removeOfflineDownloads, saveOfflineChapter, type OfflineDownload } from './utils/offlineStudy';
 import { SignInNeeded, translateNextLines, translateText, untranslatedLanguages } from './utils/translateClient';
 import { clearOwnKeys } from './utils/ownKeys';
 import type { FilterMode } from './components/LanguageIslandView';
@@ -365,13 +367,13 @@ const PROFILE_STORAGE_KEYS = [
   COMIC_LANGUAGE_STORAGE_KEY,
   SETTINGS_STORAGE_KEY,
   PROGRESS_STORAGE_KEY,
-  PROGRESS_REVISIONS_STORAGE_KEY,
   READ_CHAPTERS_STORAGE_KEY,
   ISLAND_STORAGE_KEY,
   BOOKMARKS_STORAGE_KEY,
   CUSTOM_SERIES_STORAGE_KEY,
   ACCOUNT_SERIES_STORAGE_KEY,
   PLACES_TO_UPLOAD_STORAGE_KEY,
+  PROGRESS_REVISIONS_STORAGE_KEY,
   UNSAVED_CONVERSIONS_KEY,
   ADMIN_STORAGE_KEY,
 ] as const;
@@ -663,6 +665,7 @@ export default function App() {
   const hydratedProfileIdRef = useRef<string>(initialProfileIdRef.current);
 
   const makers = useMakers();
+  const isOnline = useOnlineStatus();
   const [settings, setSettings] = useState<ReaderSettings>(() =>
     loadInitialSettings(initialProfileIdRef.current)
   );
@@ -1004,6 +1007,26 @@ export default function App() {
     return () => controller.abort();
   }, [user, profileReady, menuCode, libraryVisit]);
 
+  const [offlineCatalog, setOfflineCatalog] = useState<{ profile: string; items: OfflineDownload[] }>();
+  const [offlineProgress, setOfflineProgress] = useState('');
+  const [offlineError, setOfflineError] = useState(false);
+  const offlineOperation = useRef<AbortController | null>(null);
+  const offlineDownloads = useMemo(
+    () => authReady && offlineCatalog?.profile === activeProfileId ? offlineCatalog.items : [],
+    [authReady, offlineCatalog, activeProfileId]
+  );
+  useEffect(() => {
+    if (!authReady) return;
+    let active = true;
+    void listOfflineDownloads(activeProfileId).then((items) => {
+      if (active) setOfflineCatalog({ profile: activeProfileId, items });
+    }).catch(() => {});
+    return () => {
+      active = false;
+      offlineOperation.current?.abort();
+    };
+  }, [activeProfileId, authReady]);
+
   // Merge our own free comics, the bundled library, everyone's community uploads, private user-synced cloud
   // series, and local custom series
   const allSeries = useMemo(() => {
@@ -1058,8 +1081,11 @@ export default function App() {
         });
       }
     }
+    for (const { series } of offlineDownloads) {
+      if (!map.has(series.series_slug)) map.set(series.series_slug, series);
+    }
     return Array.from(map.values());
-  }, [published, librarySeries, communitySeries, cloudSeries, customSeries, activeProfileId]);
+  }, [published, librarySeries, communitySeries, cloudSeries, customSeries, activeProfileId, offlineDownloads]);
 
   const activeSeries = useMemo(
     () =>
@@ -1854,7 +1880,6 @@ export default function App() {
         : newVersions > dismissedVersions && !working && !labCoversScreen
           ? { message: t('A new version of KanaPanel is ready.'), newVersion: true }
           : null));
-  const isOnline = useOnlineStatus();
   useEffect(() => {
     if (!isOnline) setActionNotice({ message: OFFLINE_NOTICE });
     else setActionNotice((now) => (now?.message === OFFLINE_NOTICE ? null : now));
@@ -1945,6 +1970,21 @@ export default function App() {
 
     let stopWatching: (() => void) | undefined;
     const loadAllSources = async () => {
+      if (!isOnline) {
+        const saved = await listOfflineDownloads(activeProfileId).catch(() => []);
+        if (cancelled) return;
+        const chapters = saved.filter(({ series }) => series.series_slug === slug).map(({ summary }) => summary);
+        if (chapters.length) {
+          const wanted = pendingChapterRestoreRef.current || progressBySeries[slug]?.lastChapterId;
+          pendingChapterRestoreRef.current = null;
+          setCurrentChapterId((current) =>
+            chapters.some((chapter) => chapter.chapter_id === current)
+              ? current
+              : chapters.find((chapter) => chapter.chapter_id === wanted)?.chapter_id ?? chapters[0].chapter_id
+          );
+          return;
+        }
+      }
       let savedChapters = syncCachedManifest?.manifest?.chapters ?? [];
       // Hydrate from IndexedDB immediately if available while network revalidates
       if (!syncCachedManifest) {
@@ -2137,7 +2177,7 @@ export default function App() {
       stopWatching?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeSeries?.series_slug, user?.uid, profileReady]);
+  }, [activeSeries?.series_slug, user?.uid, profileReady, activeProfileId]);
 
   const activeScrapeJob = activeSeries ? scrapeJobs[activeSeries.series_slug] : undefined;
 
@@ -2159,8 +2199,9 @@ export default function App() {
       cloudChapterList.slug === slug ? cloudChapterList.items : [],
       activeScrapeJob?.chapters ?? [],
       customList,
+      offlineDownloads.filter(({ series }) => series.series_slug === slug).map(({ summary }) => summary),
     ]);
-  }, [activeSeries?.series_slug, manifest, cloudChapterList, activeScrapeJob, customChapters]);
+  }, [activeSeries?.series_slug, manifest, cloudChapterList, activeScrapeJob, customChapters, offlineDownloads]);
 
   /** Newest copy of a chapter held by the account, the community or the server; null when none is dated. */
   const loadLatestChapter = useCallback(
@@ -2243,8 +2284,11 @@ export default function App() {
     const summary = allChapterSummaries.find((c) => c.chapter_id === currentChapterId);
     if (!summary) return;
 
+    const useSavedCopy = !isOnline && offlineDownloads.some(({ series, summary: saved }) =>
+      series.series_slug === slug && saved.chapter_id === summary.chapter_id);
+
     // 1. If chapter already has inline panels in memory, render immediately
-    if (summary.panels && summary.panels.length > 0) {
+    if (!useSavedCopy && summary.panels && summary.panels.length > 0) {
       const normalized = normalizeChapterData({
         chapter_id: summary.chapter_id,
         chapter_number: summary.chapter_number,
@@ -2263,7 +2307,7 @@ export default function App() {
 
     // 2. Synchronous in-memory chapter LRU cache hit (0ms — zero spinner!)
     const syncCached = getCachedChapterSync(slug, summary.chapter_id, activeProfileId);
-    if (syncCached && (!summary.has_spaced_kana || !syncCached.is_live_scraped)) {
+    if (!useSavedCopy && syncCached && (!summary.has_spaced_kana || !syncCached.is_live_scraped)) {
       showChapter(syncCached);
       setLoading(false);
       setError(null);
@@ -2313,6 +2357,15 @@ export default function App() {
     };
 
     const loadChapterContent = async () => {
+      if (useSavedCopy) {
+        const offline = await getOfflineChapter(activeProfileId, slug, summary.chapter_id).catch(() => null);
+        if (cancelled) return;
+        if (offline) {
+          applyLoadedChapter(normalizeChapterData(offline));
+          return;
+        }
+      }
+
       // 3. Persistent IndexedDB chapter cache hit (survives reloads & restarts, 0 network calls!)
       const idbCached = await getCachedChapter(slug, summary.chapter_id, activeProfileId);
       if (cancelled) return;
@@ -2365,7 +2418,12 @@ export default function App() {
         if (cancelled) return;
         applyLoadedChapter(normalized);
       } catch (err) {
+        const offline = await getOfflineChapter(activeProfileId, slug, summary.chapter_id).catch(() => null);
         if (cancelled) return;
+        if (offline) {
+          applyLoadedChapter(normalizeChapterData(offline));
+          return;
+        }
         reportError('comic', err, { action: 'open a chapter' });
         setError(err instanceof Error ? err.message : t('Unable to load chapter panels.'));
         setLoading(false);
@@ -2386,6 +2444,8 @@ export default function App() {
     activeProfileId,
     activeSeries,
     fetchChapterAndCache,
+    isOnline,
+    offlineDownloads,
     librarySeries,
     manifest,
     activeScrapeJob,
@@ -3671,14 +3731,14 @@ export default function App() {
     if (!chapterData || chapterData.chapter_id !== currentChapterId || splittingPanels || chapterConverting) return;
     if (chapterDataSlug !== (activeSeries?.series_slug || 'default')) return; // Still the comic that was open before
     const onDevice = chapterData.panels[0]?.image_url.startsWith(DEVICE_PREFIX);
-    if (!onDevice && !(user && profileReady)) return;
+    if (!onDevice && (!isOnline || !(user && profileReady))) return;
     // Being read with AI, or about to be
     if (rememberedConversion(`${activeProfileId}::${chapterDataSlug}::${chapterData.chapter_id}`)) return;
     if (linkToConvertRef.current === chapterDataSlug && chapterData.is_live_scraped && !chapterData.requires_purchase) return;
     if (autoCutRef.current.has(openChapterRef.current) || findWholePageIndexes(chapterData.panels).size === 0) return;
     autoCutRef.current.add(openChapterRef.current);
     void handleSplitCurrentChapterPanels(true);
-  }, [chapterData, chapterDataSlug, activeSeries, currentChapterId, splittingPanels, chapterConverting, user, profileReady, activeProfileId, handleSplitCurrentChapterPanels]);
+  }, [chapterData, chapterDataSlug, activeSeries, currentChapterId, splittingPanels, chapterConverting, user, profileReady, activeProfileId, isOnline, handleSplitCurrentChapterPanels]);
 
   // Panels that were cut without AI follow the reader's choice at once
   useEffect(() => {
@@ -4043,6 +4103,11 @@ export default function App() {
     async (slug: string) => {
       await deleteComic(activeProfileId, slug);
       await clearSeriesCaches(slug, activeProfileId);
+      offlineOperation.current?.abort();
+      await removeOfflineDownloads(activeProfileId, slug).catch(() => {});
+      setOfflineCatalog((catalog) => catalog?.profile === activeProfileId
+        ? { ...catalog, items: catalog.items.filter(({ series: saved }) => saved.series_slug !== slug) }
+        : catalog);
       setCustomSeries((prev) => prev.filter((s) => s.series_slug !== slug));
       setActiveSeriesSlug((cur) => (cur === slug ? librarySeries[0]?.series_slug ?? '' : cur));
     },
@@ -4109,12 +4174,15 @@ export default function App() {
 
   const handleSignOut = useCallback(async () => {
     setAuthError(null);
+    offlineOperation.current?.abort();
     try {
       await signOutUser();
+      await removeOfflineDownloads(activeProfileId).catch(() => {});
+      setOfflineCatalog((catalog) => catalog?.profile === activeProfileId ? undefined : catalog);
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : t('Unable to sign out.'));
     }
-  }, []);
+  }, [activeProfileId]);
 
   const handleOpenAccountLegal = useCallback((tab: AccountLegalTab = 'account') => {
     setAccountLegalModalState({ open: true, tab });
@@ -4126,7 +4194,9 @@ export default function App() {
     forgetAllUnsavedConversions(profileToClear);
     clearOwnKeys();
     clearMakers();
+    offlineOperation.current?.abort();
     await clearProfileCaches(profileToClear);
+    setOfflineCatalog({ profile: profileToClear, items: [] });
     if (isNativeApp) await deleteProfileComics(profileToClear);
     setCustomSeries([]);
     setCustomChaptersBySeries({});
@@ -4147,6 +4217,7 @@ export default function App() {
     } catch {
       throw new Error('Google could not confirm that it is you. Nothing was deleted. Please try again.');
     }
+    offlineOperation.current?.abort();
     // A reading place that still waits to be saved would come back after the deletion
     progressQueue.current.reset();
     // 2. Delete uploaded comics and all user-owned Firestore documents while still authenticated
@@ -4191,7 +4262,12 @@ export default function App() {
         for (const key of cloudChapterPanelsCacheRef.current.keys()) {
           if (key.startsWith(`${slug}::`)) cloudChapterPanelsCacheRef.current.delete(key);
         }
+        offlineOperation.current?.abort();
         await clearSeriesCaches(slug, activeProfileId);
+        await removeOfflineDownloads(activeProfileId, slug).catch(() => {});
+        setOfflineCatalog((catalog) => catalog?.profile === activeProfileId
+          ? { ...catalog, items: catalog.items.filter(({ series: saved }) => saved.series_slug !== slug) }
+          : catalog);
         setActiveSeriesSlug((cur) => (cur === slug ? librarySeries[0]?.series_slug ?? '' : cur));
         setActionNotice({ message: t('Deleted {englishTitle}.', { englishTitle: series.english_title }) });
       } catch (err) {
@@ -4308,7 +4384,13 @@ export default function App() {
     const saved = savedUntranslatedRef.current.get(id);
     if (!saved || !found.translation) return;
     savedUntranslatedRef.current.delete(id);
-    const item = { ...saved, translation: found.translation, originalJp: found.kanji || saved.originalJp, romaji: found.reading || saved.romaji };
+    const item = {
+      ...saved,
+      translation: found.translation,
+      originalJp: found.kanji || saved.originalJp,
+      romaji: found.reading || saved.romaji,
+      ...(found.dictionary && { dictionary: found.dictionary }),
+    };
     const complete = (prev: LanguageIslandItem[]) => prev.map((it) => (it.id === id ? item : it));
     setLocalIslandItems(complete);
     if (!user || !profileReady) return;
@@ -4337,6 +4419,7 @@ export default function App() {
         originalJp: found.kanji || target.originalJp,
         romaji: found.reading || target.romaji,
         googleTranslate: found.googleTranslate,
+        dictionary: found.dictionary,
       });
     };
 
@@ -4359,6 +4442,7 @@ export default function App() {
           source: target.lang,
           target: target.translationLang,
           written: target.originalJp,
+          contextual: again && Boolean(target.dictionary),
           sentenceKana: target.contextSentenceKana,
           sentenceJp: target.kind === 'word' ? target.contextSentenceJp : target.originalJp,
           sentenceTranslation: target.contextSentenceTranslation,
@@ -4385,7 +4469,7 @@ export default function App() {
   const revealLineTranslation = async (panelId: string, lineIndex: number, line: DialogueEntry) => {
     if (!chapterData || !needsTranslation(line, settings.readerLanguage)) return;
     const requestedChapterId = chapterData.chapter_id;
-    if (!STORE_BUILD && !(user && profileReady)) throw new SignInNeeded('Sign in with Google to translate.');
+    if (!STORE_BUILD && makers.translation === 'kanapanel' && !(user && profileReady)) throw new SignInNeeded('Sign in with Google to translate.');
     const result = await translateText({
       kind: 'sentence',
       text: line.original_jp || line.spaced_kana,
@@ -4400,7 +4484,7 @@ export default function App() {
       panels: currentChapter.panels.map((panel) => panel.panel_id !== panelId ? panel : {
         ...panel,
         dialogues: panel.dialogues.map((current, index) => index === lineIndex
-          ? withTranslation(current, settings.readerLanguage, result.translation)
+          ? withTranslation(current, settings.readerLanguage, result.translation, result.googleTranslate)
           : current),
       }),
     };
@@ -4413,7 +4497,8 @@ export default function App() {
   // chapter, which starts this again until nothing is missing.
   useEffect(() => {
     if (!comicShowTranslation || !chapterData || chapterConverting || splittingPanels) return;
-    if (!STORE_BUILD && !(user && profileReady)) return;
+    if (!isOnline && makers.translation !== 'device') return;
+    if (!STORE_BUILD && makers.translation === 'kanapanel' && !(user && profileReady)) return;
     const reader = settings.readerLanguage;
     const chapterId = chapterData.chapter_id;
     const waiting = (chapter: ChapterData) => untranslatedLanguages(chapter, reader).filter((l) => !failedLanguages.includes(l));
@@ -4444,7 +4529,7 @@ export default function App() {
     return () => {
       over = true;
     };
-  }, [comicShowTranslation, settings.readerLanguage, chapterData, chapterDataSlug, chapterConverting, splittingPanels, failedLanguages, activeSeries, user, profileReady, activeProfileId, allChapterSummaries]);
+  }, [comicShowTranslation, settings.readerLanguage, chapterData, chapterDataSlug, chapterConverting, splittingPanels, failedLanguages, activeSeries, user, profileReady, activeProfileId, allChapterSummaries, isOnline, makers.translation]);
 
   // Automatically clear sign-in notices and retry/reveal pending translations once the user signs in
   useEffect(() => {
@@ -4760,6 +4845,7 @@ export default function App() {
         originalJp: target.originalJp,
         romaji: target.romaji,
         translation: target.translation || '',
+        ...(target.dictionary && { dictionary: target.dictionary }),
         ...islandLanguages(target.lang, target.translationLang),
         seriesTitle: target.seriesTitle,
         chapterTitle: target.chapterTitle,
@@ -4861,6 +4947,90 @@ export default function App() {
     [user, profileReady, cloudIslandItems]
   );
 
+  const savedChapters = useMemo(() => new Set(offlineDownloads
+    .filter(({ series }) => series.series_slug === activeSeries?.series_slug)
+    .map(({ summary }) => summary.chapter_id)), [offlineDownloads, activeSeries?.series_slug]);
+  const offlineImages = useOfflineImages(activeProfileId, chapterDataSlug, chapterData?.chapter_id ?? '', offlineDownloads);
+  const canSaveWholeComic = !cloudChaptersHasMore &&
+    allChapterSummaries.length > 1 &&
+    allChapterSummaries.length >= (activeSeries?.chapter_count ?? 0);
+  const comicSaved = canSaveWholeComic &&
+    allChapterSummaries.every(({ chapter_id }) => savedChapters.has(chapter_id));
+
+  const toggleDownload = async (wholeComic: boolean, remove: boolean) => {
+    if (!activeSeries || !chapterData || offlineOperation.current) return;
+    const slug = activeSeries.series_slug;
+    if (chapterDataSlug !== slug || chapterData.chapter_id !== currentChapterId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    offlineOperation.current = controller;
+    setOfflineError(false);
+    setOfflineProgress(t('Working…'));
+    try {
+      if (remove) {
+        await removeOfflineDownloads(activeProfileId, slug, wholeComic ? undefined : chapterData.chapter_id);
+      } else {
+        const chapters = allChapterSummaries.filter((summary) => !savedChapters.has(summary.chapter_id) &&
+          (wholeComic || summary.chapter_id === chapterData.chapter_id));
+        for (const [index, summary] of chapters.entries()) {
+          signal.throwIfAborted();
+          setOfflineProgress(t('Saving chapter {chapterNumber} of {total}…', { chapterNumber: index + 1, total: chapters.length }));
+          const chapter = summary.chapter_id === chapterData.chapter_id
+            ? chapterData
+            : customChapters[summary.chapter_id] ?? await loadLatestChapter(activeSeries, summary) ??
+              await fetchChapterAndCache(slug, summary, activeProfileId);
+          await saveOfflineChapter(activeProfileId, activeSeries, summary, chapter, resolveMediaUrl, signal);
+        }
+      }
+    } catch {
+      if (!signal.aborted && hydratedProfileIdRef.current === activeProfileId) setOfflineError(true);
+    } finally {
+      try {
+        const items = await listOfflineDownloads(activeProfileId);
+        if (hydratedProfileIdRef.current === activeProfileId) setOfflineCatalog({ profile: activeProfileId, items });
+      } catch {
+        if (!signal.aborted && hydratedProfileIdRef.current === activeProfileId) setOfflineError(true);
+      }
+      offlineOperation.current = null;
+      setOfflineProgress('');
+    }
+  };
+
+  const offlineControls = activeSeries && chapterData?.chapter_id === currentChapterId && chapterDataSlug === activeSeries.series_slug &&
+    !chapterData.requires_purchase && !isPublisherComic(activeSeries) && !activeSeries.is_community &&
+    !(STORE_BUILD && isInApp(activeSeries.manifest_url)) && (
+      <OfflineDownloadControls
+        chapterSaved={savedChapters.has(chapterData.chapter_id)}
+        comicSaved={comicSaved}
+        chapterCount={canSaveWholeComic ? allChapterSummaries.length : 1}
+        online={isOnline}
+        progress={offlineProgress}
+        error={offlineError}
+        onSave={(wholeComic) => void toggleDownload(wholeComic, false)}
+        onRemove={(wholeComic) => void toggleDownload(wholeComic, true)}
+        onCancel={() => offlineOperation.current?.abort()}
+      />
+    );
+
+  const transcriptControl = chapterData && !chapterData.requires_purchase && (
+    <div className="pt-1">
+      <button
+        type="button"
+        onClick={() => {
+          const next: ReaderViewMode = comicViewMode === 'transcript' ? 'stream' : 'transcript';
+          usualViewModeRef.current = next;
+          setReaderViewMode(next);
+          setComicViewMode(next);
+        }}
+        aria-pressed={comicViewMode === 'transcript'}
+        className="min-h-11 px-4 rounded-xl border font-bold"
+        style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)', color: 'var(--reader-text)' }}
+      >
+        {comicViewMode === 'transcript' ? t('Return to pages') : t('Chapter transcript')}
+      </button>
+    </div>
+  );
+
   const inspectionIsSaved = inspectionTarget
     ? savedItemIds.has(makeIslandItemId(inspectionTarget.kind, inspectionTarget.kana, inspectionTarget.lang))
     : false;
@@ -4870,6 +5040,7 @@ export default function App() {
     : false;
 
   return (
+    <OfflineImages.Provider value={offlineImages}>
     <div
       className="min-h-dvh flex flex-col"
       style={{
@@ -5250,23 +5421,11 @@ export default function App() {
                   findingChapters={activeScrapeJob?.status === 'running'}
                 />
 
-                {chapterData && !chapterData.requires_purchase && (
-                  <div className="pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next: ReaderViewMode = comicViewMode === 'transcript' ? 'stream' : 'transcript';
-                        usualViewModeRef.current = next;
-                        setReaderViewMode(next);
-                        setComicViewMode(next);
-                      }}
-                      aria-pressed={comicViewMode === 'transcript'}
-                      className="min-h-11 px-4 rounded-xl border font-bold"
-                      style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)', color: 'var(--reader-text)' }}
-                    >
-                      {comicViewMode === 'transcript' ? t('Return to pages') : t('Chapter transcript')}
-                    </button>
-                  </div>
+                {comicViewMode !== 'panel-lab' && (
+                  <>
+                    {offlineControls}
+                    {transcriptControl}
+                  </>
                 )}
 
                 {activeScrapeJob && activeScrapeJob.status === 'running' && !findingFirstChapter && (
@@ -5433,6 +5592,12 @@ export default function App() {
                       }
                     }}
                   />
+                  {(offlineControls || transcriptControl) && (
+                    <div inert={labCoversScreen} className="mx-4 space-y-3 py-3 sm:mx-6">
+                      {offlineControls}
+                      {transcriptControl}
+                    </div>
+                  )}
                 </Suspense>
               ) : chapterData && comicViewMode === 'transcript' ? (
                 <ChapterTranscript
@@ -5845,5 +6010,6 @@ export default function App() {
 
       <Tooltips />
     </div>
+    </OfflineImages.Provider>
   );
 }

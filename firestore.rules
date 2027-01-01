@@ -123,6 +123,15 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidDictionaryAttribution(value) {
+      return value is map && value.keys().hasOnly(['snapshot', 'words'])
+        && value.snapshot is string && value.snapshot.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && value.words is list && value.words.size() >= 1 && value.words.size() <= 3
+        && value.words[0] is string && value.words[0].size() <= 80
+        && (value.words.size() < 2 || (value.words[1] is string && value.words[1].size() <= 80))
+        && (value.words.size() < 3 || (value.words[2] is string && value.words[2].size() <= 80));
+    }
+
     function isValidLanguageIslandEntry(data, userId, itemId) {
       return data.keys().hasAll([
           'id', 'ownerId', 'kind', 'kana', 'originalJp', 'romaji',
@@ -131,13 +140,14 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'ownerId', 'kind', 'kana', 'originalJp', 'romaji',
           'translation', 'seriesTitle', 'chapterTitle', 'savedAt', 'createdAt', 'updatedAt',
-          'lang', 'translationLang'
+          'lang', 'translationLang', 'dictionary'
         ])
         && (!('lang' in data) || isLanguage(data.lang))
         && (!('translationLang' in data) || isLanguage(data.translationLang))
         && data.id is string && data.id == itemId && isValidId(data.id)
         && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
         && data.kind is string && data.kind in ['word', 'sentence']
+        && (!('dictionary' in data) || (data.kind == 'word' && isValidDictionaryAttribution(data.dictionary)))
         && data.kana is string && data.kana.size() >= 1 && data.kana.size() <= 500
         && data.originalJp is string && data.originalJp.size() <= 500
         && data.romaji is string && data.romaji.size() <= 800
@@ -204,14 +214,15 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function validComicLanguageTags(tags) {
-      let joined = tags.join(',');
-      return tags.size() == 0
-        || (joined.matches('^language:[a-z]{2,3}(-[A-Za-z]{4})?(,language:[a-z]{2,3}(-[A-Za-z]{4})?)*$')
-          && joined.split(',') == tags);
+    function validLanguageTags(tags) {
+      let joined = tags.join('|');
+      // Checking the segment count prevents a separator embedded in a single tag.
+      return joined.split('[|]').size() == tags.size()
+        && joined.matches('^language:([a-z]{2,3}|zh-(Hans|Hant))([|]language:([a-z]{2,3}|zh-(Hans|Hant)))*$')
+        && !tags.hasAny(['language:und', 'language:mul', 'language:zxx', 'language:mis', 'language:zh']);
     }
 
-    function validComicTags(tags) {
+    function validComicTagValues(tags) {
       let topics = [
         'cats', 'animals', 'cute', 'funny', 'adventure', 'fantasy', 'friendship',
         'family', 'food', 'school', 'travel', 'everyday', 'short', 'beginner',
@@ -221,17 +232,26 @@ service cloud.firestore {
         'light-text', 'dialogue-heavy', 'moderate-text', 'short-conversation', 'large-text',
         'furigana', 'translations', 'romanisation'
       ];
-      return tags is list && tags.size() <= 50 && validComicLanguageTags(tags.removeAll(topics));
+      return tags.hasOnly(topics) || validLanguageTags(tags.removeAll(topics));
+    }
+
+    function validComicTagList(tags) {
+      return tags is list && tags.size() <= 50;
     }
 
     function validComicDetails(data) {
-      return (!('tags' in data) || validComicTags(data.tags))
+      let tags = data.get('tags', []);
+      let suggestions = data.get('tagSuggestions', []);
+      let corrections = data.get('tagCorrections', []);
+      return validComicTagList(tags)
+        && validComicTagList(suggestions)
+        && validComicTagList(corrections)
+        && validComicTagValues(tags.concat(suggestions).concat(corrections))
         && (!('description' in data) || (data.description is string && data.description.size() <= 1000))
         && (!('collection' in data) || (data.collection is string && data.collection.size() <= 100))
         && (!('customTags' in data) || (data.customTags is list && data.customTags.size() <= 20))
         && (!('languageTags' in data) || (data.languageTags is list && data.languageTags.size() <= 20))
         && (!('removedLanguageTags' in data) || (data.removedLanguageTags is list && data.removedLanguageTags.size() <= 20))
-        && (!('tagCorrections' in data) || validComicTags(data.tagCorrections))
         && (!('collectionOrder' in data) || data.collectionOrder == null
           || (data.collectionOrder is int && data.collectionOrder >= 0 && data.collectionOrder <= 9999));
     }
@@ -252,7 +272,6 @@ service cloud.firestore {
           'createdAt', 'updatedAt'
         ])
         && validComicDetails(data)
-        && (!('tagSuggestions' in data) || validComicTags(data.tagSuggestions))
         && (!('language' in data) || isLanguage(data.language))
         && data.seriesSlug is string && data.seriesSlug == seriesSlug && isValidSlug(data.seriesSlug)
         && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
@@ -672,7 +691,7 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'kana', 'originalJp', 'romaji', 'translation', 'seriesTitle', 'chapterTitle', 'savedAt', 'updatedAt',
-            'lang', 'translationLang'
+            'lang', 'translationLang', 'dictionary'
           ]);
 
         allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId)

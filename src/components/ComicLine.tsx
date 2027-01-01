@@ -5,6 +5,7 @@ import { lineLanguage, linePronunciation, lineText, lineTranslation, rubyReading
 import { JAPANESE, inLatinLetters, isReadersLanguage, textDirection } from '../utils/languages';
 import { t } from '../i18n/messages';
 import { WORD_TYPES, wordTypeColour, wordTypeOf } from '../utils/wordTypes';
+import { GoogleTranslationAttribution } from './GoogleTranslationAttribution';
 import {
   getFontCssFamily,
   letterSpacingFor,
@@ -248,6 +249,9 @@ export const ComicLine: React.FC<ComicLineProps> = ({
           >
             {translation.text}
           </p>
+        )}
+        {translation && line.google_translated_languages?.some((language) => isReadersLanguage(language, translation.lang)) && (
+          <GoogleTranslationAttribution />
         )}
       </div>
 
