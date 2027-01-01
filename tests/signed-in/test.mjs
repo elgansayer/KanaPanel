@@ -349,6 +349,33 @@ try {
   const studyRequest = phone.waitForRequest((request) => request.url().endsWith('/api/translate/study'));
   await phone.getByTestId('inspect-study-guide').click();
   const studyHeaders = await (await studyRequest).allHeaders();
+  const tagReader = await phone.evaluate(async () => (await import('/src/firebase.ts')).auth.currentUser.uid);
+  const tagDb = `projects/${projectId}/databases/${firestoreDatabaseId}`;
+  const taggedSeries = `${tagDb}/documents/users/${tagReader}/series/${SLUG}`;
+  const tagHeaders = { Authorization: studyHeaders.authorization, 'Content-Type': 'application/json' };
+  let originalSuggestions = [];
+  for (let i = 0; i < 30 && !originalSuggestions.some((tag) => tag.stringValue === 'cats'); i++) {
+    const tagDocument = await fetch(`http://127.0.0.1:8085/v1/${taggedSeries}`, { headers: tagHeaders });
+    assert.equal(tagDocument.status, 200);
+    originalSuggestions = (await tagDocument.json()).fields.tagSuggestions?.arrayValue?.values ?? [];
+    if (!originalSuggestions.some((tag) => tag.stringValue === 'cats')) await phone.waitForTimeout(200);
+  }
+  assert.ok(originalSuggestions.some((tag) => tag.stringValue === 'cats'), 'the OCR chapter saved its tag suggestions');
+  const saveTagSuggestions = (values) => fetch(`http://127.0.0.1:8085/v1/${tagDb}/documents:commit`, {
+    method: 'POST',
+    headers: tagHeaders,
+    body: JSON.stringify({ writes: [{
+      update: { name: taggedSeries, fields: { tagSuggestions: { arrayValue: { values } } } },
+      updateMask: { fieldPaths: ['tagSuggestions'] },
+      updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
+      currentDocument: { exists: true },
+    }] }),
+  });
+  assert.equal((await saveTagSuggestions([{ stringValue: 'cats' }, { stringValue: 'language:ja' }])).status, 200);
+  assert.equal((await saveTagSuggestions([{ stringValue: 'cats,language:ja' }])).status, 403);
+  assert.equal((await saveTagSuggestions([{ stringValue: 'cats' }, { integerValue: '1' }])).status, 403);
+  assert.equal((await saveTagSuggestions(originalSuggestions)).status, 200);
+  step('account rules accept valid tags and reject combined and non-text tags');
   await phone.getByTestId('inspect-dictionary-form').getByText('猫', { exact: true }).waitFor();
   await phone.getByTestId('inspect-part-of-speech').getByText('noun', { exact: true }).waitFor();
   await phone.getByTestId('inspect-comic-sentence').getByText('猫です。', { exact: true }).waitFor();

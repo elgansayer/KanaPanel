@@ -243,7 +243,6 @@ service cloud.firestore {
         ])
         && validComicDetails(data)
         && (!('tagSuggestions' in data) || validComicTags(data.tagSuggestions))
-        && (!('tagCorrections' in data) || validComicTags(data.tagCorrections))
         && (!('language' in data) || isLanguage(data.language))
         && data.seriesSlug is string && data.seriesSlug == seriesSlug && isValidSlug(data.seriesSlug)
         && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
