@@ -928,6 +928,8 @@ export default function App() {
   // The place from another device may arrive seconds after the comic opened. If the reader is already
   // touching the comic, it must not move away under their fingers, so the place is only offered.
   const touchedComicRef = useRef('');
+  const openProgressSlugRef = useRef(activeSeriesSlug);
+  openProgressSlugRef.current = activeView === 'reader' ? activeSeriesSlug : '';
   const localProgressRef = useRef(localProgressMap);
   localProgressRef.current = localProgressMap;
   const offeredPlaceRef = useRef('');
@@ -945,15 +947,17 @@ export default function App() {
     };
   }, [activeView, activeSeriesSlug]);
   const placeFromAccount = useCallback((profileId: string, cloud: SeriesProgressRecord): SeriesProgressRecord => {
-    const pending = pendingPlace(cloud, pendingProgressRef.current[cloud.seriesSlug]);
+    const waiting = pendingProgressRef.current[cloud.seriesSlug];
+    const pending = pendingPlace(cloud, waiting);
     if (pending) return pending;
     // A timestamp alone must not let an old cached local place replace another device's position.
     const place = locallyEditedProgressSlugsRef.current.has(cloud.seriesSlug) &&
       !conflictedProgressSlugsRef.current.has(cloud.seriesSlug)
       ? newestPlace(profileId, cloud)
       : cloud;
-    const here = localProgressRef.current[cloud.seriesSlug];
-    if (place !== cloud || touchedComicRef.current !== cloud.seriesSlug || !here?.lastChapterId) return place;
+    const showingWaitingPlace = Boolean(waiting && openProgressSlugRef.current === cloud.seriesSlug);
+    const here = showingWaitingPlace ? waiting?.record : localProgressRef.current[cloud.seriesSlug];
+    if (place !== cloud || (!showingWaitingPlace && touchedComicRef.current !== cloud.seriesSlug) || !here?.lastChapterId) return place;
     if (here.lastChapterId === cloud.lastChapterId && here.panelId === cloud.panelId) return place;
     const offer = `${cloud.seriesSlug}::${cloud.lastChapterId}::${cloud.panelId}`;
     if (cloud.panelId && offeredPlaceRef.current !== offer) {
@@ -980,7 +984,9 @@ export default function App() {
     ) {
       conflictedProgressSlugsRef.current.add(slug);
     }
-    if (!conflictedProgressSlugsRef.current.has(slug)) lastCloudProgressRef.current[slug] = record;
+    // Each queued write already carries the revision it observed. Tracking a fresher record here
+    // lets a deliberate move after a conflict start from that record without rebasing older writes.
+    lastCloudProgressRef.current[slug] = record;
   }, []);
   const islandBadgeCount =
     user && profileReady && cloudIslandCounts ? cloudIslandCounts.all : islandItems.length;
@@ -2557,11 +2563,12 @@ export default function App() {
       if (!current() || hydratedProfileIdRef.current !== profileId) return 'conflict';
       if (!result.applied && !result.record) return 'retry';
       const latest = pendingProgressRef.current[slug];
-      if (latest === entry) delete pendingProgressRef.current[slug];
+      if (latest === entry && result.applied) delete pendingProgressRef.current[slug];
       else if (latest && result.applied && result.record) latest.expectedRevision = progressRevision(result.record);
       writeScopedStorage(window.localStorage, PENDING_PROGRESS_STORAGE_KEY, profileId, JSON.stringify(pendingProgressRef.current));
       if (!result.applied && result.record) {
         conflictedProgressSlugsRef.current.add(slug);
+        lastCloudProgressRef.current[slug] = result.record;
         const place = placeFromAccount(profileId, result.record);
         setCloudProgressMap((prev) => ({ ...prev, [slug]: place }));
         return 'conflict';
@@ -2586,7 +2593,9 @@ export default function App() {
       const observed = lastCloudProgressRef.current[seriesSlug];
       const stored = localProgressRef.current[seriesSlug];
       const queued = pendingProgressRef.current[seriesSlug];
-      const baseline = queued ? queued.expectedRevision : observed ? progressRevision(observed) : stored?.revision ?? null;
+      const observedRevision = observed ? progressRevision(observed) : stored?.revision ?? null;
+      const confirmedMove = touchedComicRef.current === seriesSlug;
+      const baseline = queued && !confirmedMove ? queued.expectedRevision : observedRevision;
       const changed = shouldSyncProgressToCloud(queued?.record ?? observed ?? stored, nextRecord, syncCloudImmediately);
       if (changed) locallyEditedProgressSlugsRef.current.add(seriesSlug);
       const local = { ...nextRecord, updatedAt: now, revision: baseline ?? undefined };
@@ -4957,6 +4966,11 @@ export default function App() {
                   data-testid="action-notice-go-btn"
                   onClick={() => {
                     const place = notice.goTo!;
+                    delete pendingProgressRef.current[place.seriesSlug];
+                    writeScopedStorage(window.localStorage, PENDING_PROGRESS_STORAGE_KEY, activeProfileId, JSON.stringify(pendingProgressRef.current));
+                    locallyEditedProgressSlugsRef.current.delete(place.seriesSlug);
+                    conflictedProgressSlugsRef.current.delete(place.seriesSlug);
+                    lastCloudProgressRef.current[place.seriesSlug] = place;
                     dismissNotice();
                     handleJumpToBookmark({
                       seriesSlug: place.seriesSlug,

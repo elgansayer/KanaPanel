@@ -639,10 +639,29 @@ try {
   await app.getByTestId('account-btn').waitFor();
   await app.waitForTimeout(1500);
   await counter(app, '8 / 8');
+  // Wait for the offline move to sync. The other device must read that revision before
+  // moving back, otherwise its stale write is correctly rejected.
+  const waitForAccountPanel = async (number) => {
+    const url = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users/${readerId}/progress/${SLUG}`;
+    for (let i = 0; ; i++) {
+      const response = await fetch(url, { headers: { Authorization: 'Bearer owner' } });
+      assert.equal(response.status, 200);
+      const { fields } = await response.json();
+      const panel = Number(fields.panelNumber?.integerValue ?? fields.panelNumber?.doubleValue);
+      if (panel === number) return;
+      assert.ok(i < 60, `expected account panel ${number}, got ${panel}`);
+      await phone.waitForTimeout(250);
+    }
+  };
+  await waitForAccountPanel(8);
+  await phone.reload();
+  await counter(phone, '8 / 8');
+  for (const number of [7, 6]) {
+    await phone.getByTestId('panel-lab-prev-btn').click();
+    await counter(phone, `${number} / 8`);
+  }
+  await waitForAccountPanel(6);
   // The place from another device arrives while the reader is touching the comic: it is only offered
-  await phone.getByTestId('panel-lab-prev-btn').click();
-  await counter(phone, '6 / 8');
-  await phone.waitForTimeout(4500);
   for (const port of [9099, 8085]) {
     await app.route(`http://127.0.0.1:${port}/**`, (route) => setTimeout(() => route.continue().catch(() => {}), 1200));
   }
