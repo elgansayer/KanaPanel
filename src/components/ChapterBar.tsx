@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  BookOpen,
   Heart,
   CheckCircle2,
   ChevronDown,
@@ -26,9 +27,9 @@ interface ChapterBarProps {
   author?: string;
   /** The publisher's page for this chapter, when it was read from a link. */
   original?: { url: string; publisher: string };
-  /** One panel at a time instead of the whole page. */
-  panelLab: boolean;
-  onPanelLab: (on: boolean) => void;
+  /** The layout shown now: the scrolling pages, one panel at a time, or one uncut page. */
+  viewMode: 'stream' | 'panel-lab' | 'whole-page';
+  onViewMode: (mode: 'stream' | 'panel-lab' | 'whole-page') => void;
   /** Remember the layout shown now for this comic. */
   onRememberLayout?: () => void;
   /** Go back to the reader's usual layout for this comic. */
@@ -57,8 +58,8 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
   chapterTitleStyle,
   author,
   original,
-  panelLab,
-  onPanelLab,
+  viewMode,
+  onViewMode,
   onRememberLayout,
   onResetLayout,
   chapterRead,
@@ -97,10 +98,12 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
     </button>
   );
   const layouts = [
-    { on: !panelLab, Icon: GalleryVertical, label: t('Scroll'), testId: 'reader-mode-stream', choose: () => onPanelLab(false) },
-    { on: panelLab, Icon: RectangleHorizontal, label: t('Panel Lab'), testId: 'reader-mode-panel-lab', choose: () => onPanelLab(true) },
+    { on: viewMode === 'stream', Icon: GalleryVertical, label: t('Scroll'), testId: 'reader-mode-stream', choose: () => onViewMode('stream') },
+    { on: viewMode === 'panel-lab', Icon: RectangleHorizontal, label: t('Panel Lab'), testId: 'reader-mode-panel-lab', choose: () => onViewMode('panel-lab') },
+    { on: viewMode === 'whole-page', Icon: BookOpen, label: t('Whole page'), testId: 'reader-mode-whole-page', choose: () => onViewMode('whole-page') },
   ];
-  const other = panelLab ? layouts[0] : layouts[1];
+  // On a small screen the one button still swaps the scrolling pages and Panel Lab.
+  const other = viewMode === 'panel-lab' ? layouts[0] : layouts[1];
 
   return (
     <div className="flex items-center gap-2">

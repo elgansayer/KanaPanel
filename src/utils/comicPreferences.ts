@@ -4,7 +4,7 @@ import { readScopedStorage, writeScopedStorage, type StorageLike } from './profi
 export const COMIC_PREFERENCES_STORAGE_KEY = 'kanapanel.comic_preferences.v1';
 export const MAX_COMIC_PREFERENCES = 500;
 
-export type ComicViewMode = 'stream' | 'panel-lab';
+export type ComicViewMode = 'stream' | 'panel-lab' | 'whole-page';
 export type ComicFit = 'whole' | 'fill';
 
 export interface ComicPreferences {
@@ -25,7 +25,7 @@ export function sanitizeComicPreferences(raw: unknown): ComicPreferences {
   if (!isPlainObject(raw)) return {};
   const result: ComicPreferences = {};
   try {
-    if (raw.viewMode === 'stream' || raw.viewMode === 'panel-lab') {
+    if (raw.viewMode === 'stream' || raw.viewMode === 'panel-lab' || raw.viewMode === 'whole-page') {
       result.viewMode = raw.viewMode;
     }
     if (raw.fit === 'whole' || raw.fit === 'fill') {

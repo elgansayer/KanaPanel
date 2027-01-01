@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import test from 'node:test';
+import type { DialogueEntry, PanelData } from '../types/reader';
+import { pageIndexOfPanel, wholePageAt } from './wholePage';
+
+const line = (text: string): DialogueEntry => ({ speaker_id: 'S', spaced_kana: text, original_jp: text });
+
+const panel = (id: string, extra: Partial<PanelData> = {}): PanelData => ({
+  panel_id: id,
+  image_url: `/panels/${id}.webp`,
+  page_image_url: `/pages/${id}.webp`,
+  dialogues: [line(id)],
+  ...extra,
+});
+
+const pages = (): PanelData[] => [
+  panel('p1', { page_number: 1 }),
+  panel('p2', { page_number: 1 }),
+  panel('p3', { page_number: 2 }),
+  panel('p4', { page_number: 3, page_image_url: undefined }),
+];
+
+test('pageIndexOfPanel finds the page that holds a panel', () => {
+  assert.equal(pageIndexOfPanel(pages(), 'p1', 'rtl'), 0);
+  assert.equal(pageIndexOfPanel(pages(), 'p2', 'ltr'), 0);
+  assert.equal(pageIndexOfPanel(pages(), 'p3', 'rtl'), 1);
+  assert.equal(pageIndexOfPanel(pages(), 'p4', 'rtl'), 2);
+});
+
+test('pageIndexOfPanel stays on the first page for an unknown panel', () => {
+  assert.equal(pageIndexOfPanel(pages(), 'missing', 'rtl'), 0);
+  assert.equal(pageIndexOfPanel(pages(), undefined, 'rtl'), 0);
+  assert.equal(pageIndexOfPanel([], 'p1', 'rtl'), 0);
+});
+
+test('wholePageAt builds the page at an index', () => {
+  const page = wholePageAt(pages(), 1, 'rtl');
+  assert.ok(page);
+  assert.equal(page.imageUrl, '/pages/p3.webp');
+  assert.deepEqual(page.panels.map((entry) => entry.panel.panel_id), ['p3']);
+  assert.equal(page.hotspots.length, 1);
+  assert.equal(page.hotspots[0].panelId, 'p3');
+});
+
+test('wholePageAt is null for a page without a page image or outside the chapter', () => {
+  assert.equal(wholePageAt(pages(), 2, 'rtl'), null);
+  assert.equal(wholePageAt(pages(), 9, 'rtl'), null);
+  assert.equal(wholePageAt(pages(), -1, 'rtl'), null);
+});
+
+test('the chapter bar offers the whole page layout', () => {
+  const source = fs.readFileSync('src/components/ChapterBar.tsx', 'utf8');
+  assert.match(source, /['"]reader-mode-whole-page['"]/, 'the whole page layout has its own button');
+  assert.match(source, /['"]reader-mode-stream['"]/, 'the scroll layout is still there');
+  assert.match(source, /['"]reader-mode-panel-lab['"]/, 'Panel Lab is still there');
+  assert.match(source, /['"]reader-mode-switch['"]/, 'the small screen switch is unchanged');
+});
+
+test('the app and the preferences keep the whole page layout', () => {
+  const app = fs.readFileSync('src/App.tsx', 'utf8');
+  assert.match(app, /type ReaderViewMode = [^\n]*'whole-page'/, 'the reader knows the whole page layout');
+  assert.match(app, /stored === 'whole-page'/, 'the usual layout is read back from storage');
+  assert.match(app, /<WholePageView/, 'the whole page view is mounted');
+  assert.match(app, /initialPanelId=/, 'the whole page view starts on the page being read');
+
+  const prefs = fs.readFileSync('src/utils/comicPreferences.ts', 'utf8');
+  assert.match(prefs, /export type ComicViewMode = [^\n]*'whole-page'/, 'a comic can remember the whole page layout');
+  assert.match(prefs, /raw\.viewMode === 'whole-page'/, 'Remember keeps the whole page layout');
+});
+
+test('the whole page view shows the page image, its bubbles and the text under it', () => {
+  const source = fs.readFileSync('src/components/WholePageView.tsx', 'utf8');
+  assert.match(source, /data-testid="whole-page-image"/, 'the uncut page image is shown');
+  assert.match(source, /whole-page-bubble-/, 'every bubble is a button on the page');
+  assert.match(source, /fitPanel\(image, room, false\)/, 'the page is fitted to the room');
+  assert.match(source, /<ComicLine/, 'the text of the chosen bubble is shown with the reader line');
+  for (const handler of ['onSpeakText', 'onInspectWord', 'onInspectSentence', 'onRevealTranslation', 'onEditDialogue', 'onToggleBookmark']) {
+    assert.match(source, new RegExp(`\\b${handler}\\b`), `${handler} is passed through, not re-implemented`);
+  }
+  assert.doesNotMatch(source, /speechSynthesis|navigator\.clipboard/, 'the view adds no speech or clipboard logic of its own');
+});

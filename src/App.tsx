@@ -265,6 +265,7 @@ import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { PanelStream, PanelSpreadRow } from './components/PanelStream';
 import { PanelStreamItem } from './components/PanelStreamItem';
 import { pageSpreads } from './utils/pageSpreads';
+import { pageIndexOfPanel, wholePageAt } from './utils/wholePage';
 import { ChapterTranscript } from './components/ChapterTranscript';
 import type { AccountLegalTab } from './components/AccountLegalModal';
 import type { UploadedPipelineResult } from './components/UploadPipelineModal';
@@ -302,6 +303,9 @@ const AddComicModal = lazy(() =>
 );
 const PanelFocusLab = lazy(() =>
   import('./components/PanelFocusLab').then((m) => ({ default: m.PanelFocusLab }))
+);
+const WholePageView = lazy(() =>
+  import('./components/WholePageView').then((m) => ({ default: m.WholePageView }))
 );
 
 const inFlightChapterFetches = new Map<string, Promise<ChapterData>>();
@@ -342,7 +346,7 @@ function prefetchChapterImages(chapter: ChapterData, limit = 2): void {
   }
 }
 
-type ReaderViewMode = 'stream' | 'panel-lab' | 'transcript';
+type ReaderViewMode = 'stream' | 'panel-lab' | 'whole-page' | 'transcript';
 
 const NO_PROGRESS: ConversionProgress = { done: 0, total: 0 };
 const READER_VIEW_STORAGE_KEY = 'kanapanel.reader_view.v1';
@@ -781,7 +785,7 @@ export default function App() {
   const [readerViewMode, setReaderViewMode] = useState<ReaderViewMode>(() => {
     try {
       const stored = window.localStorage.getItem(READER_VIEW_STORAGE_KEY);
-      return stored === 'panel-lab' || stored === 'transcript' ? stored : 'stream';
+      return stored === 'panel-lab' || stored === 'whole-page' || stored === 'transcript' ? stored : 'stream';
     } catch {
       return 'stream';
     }
@@ -848,6 +852,8 @@ export default function App() {
   const [labFullScreen, setLabFullScreen] = useState(false);
   /** Panel that Panel Lab should open next. Only a bookmark sets this. */
   const [labJump, setLabJump] = useState<{ panelId: string } | null>(null);
+  /** The panel a layout showed last, so another layout opens on the same page. */
+  const [shownPanel, setShownPanel] = useState<{ chapterId: string; panelId: string } | null>(null);
   const [splitError, setSplitError] = useState<string | null>(null);
   const [inspectionTarget, setInspectionTarget] = useState<InspectionTarget | null>(null);
   const wordTranslateReqRef = useRef(0);
@@ -2625,6 +2631,7 @@ export default function App() {
   /** Automatic bookmark while reading in Panel Lab. */
   const handlePanelShown = useCallback(
     (panel: PanelData, panelNumber: number) => {
+      if (chapterData) setShownPanel({ chapterId: chapterData.chapter_id, panelId: panel.panel_id });
       if (!activeSeries || !chapterData || chapterDataSlug !== activeSeries.series_slug) return;
       const slug = activeSeries.series_slug;
       const saved = progressBySeries[slug];
@@ -2939,6 +2946,7 @@ export default function App() {
   );
 
   const scrollToPanelId = useCallback((panelId: string, behavior: ScrollBehavior = 'smooth') => {
+    if (chapterData) setShownPanel({ chapterId: chapterData.chapter_id, panelId });
     if (comicViewMode === 'panel-lab') {
       setLabJump({ panelId });
       return;
@@ -2960,7 +2968,20 @@ export default function App() {
       setHighlightedDialogue((cur) => (cur?.panelId === panelId ? null : cur));
       highlightTimerRef.current = null;
     }, 2400);
-  }, [comicViewMode]);
+  }, [comicViewMode, chapterData]);
+
+  /** Where the whole page layout opens: the page of the panel being read, when that page has an uncut image. */
+  const wholePageStart = useMemo(() => {
+    if (!chapterData) return null;
+    const direction = chapterData.panel_order ?? settings.panelOrder;
+    const panelId =
+      (shownPanel?.chapterId === chapterData.chapter_id ? shownPanel.panelId : undefined) ??
+      labJump?.panelId ??
+      (autoBookmark?.chapterId === chapterData.chapter_id ? autoBookmark.panelId : undefined);
+    const index = pageIndexOfPanel(chapterData.panels, panelId, direction);
+    return { direction, panelId, available: wholePageAt(chapterData.panels, index, direction) !== null };
+  }, [chapterData, shownPanel, labJump, autoBookmark, settings.panelOrder]);
+  const leaveWholePage = useCallback(() => setComicViewMode('stream'), []);
 
   // Automatically jump to a pending bookmark panel once the target series + chapter finishes rendering
   useEffect(() => {
@@ -5083,10 +5104,11 @@ export default function App() {
                   }}
                   author={activeSeries?.original_author}
                   original={chapterOriginal}
-                  panelLab={comicViewMode === 'panel-lab'}
-                  onPanelLab={(on) => {
-                    if (on) count('feature used', { feature: 'panel-lab' });
-                    const next: ReaderViewMode = on ? 'panel-lab' : 'stream';
+                  viewMode={
+                    comicViewMode === 'panel-lab' || comicViewMode === 'whole-page' ? comicViewMode : 'stream'
+                  }
+                  onViewMode={(next) => {
+                    if (next === 'panel-lab') count('feature used', { feature: 'panel-lab' });
                     usualViewModeRef.current = next;
                     setReaderViewMode(next);
                     setComicViewMode(next);
@@ -5319,6 +5341,40 @@ export default function App() {
                         handleMarkChapterRead(currentChapterId);
                       }
                     }}
+                  />
+                </Suspense>
+              ) : chapterData && comicViewMode === 'whole-page' && wholePageStart?.available ? (
+                <Suspense
+                  fallback={
+                    <div
+                      role="status"
+                      className="px-6 py-16 text-center text-sm font-semibold"
+                      style={{ color: 'var(--reader-text-muted)' }}
+                    >
+                      {t('Loading page {pageNumber}...', { pageNumber: 1 })}
+                    </div>
+                  }
+                >
+                  <WholePageView
+                    // Chapters of different comics can have the same ID and as many panels
+                    key={chapterDataSlug}
+                    chapter={chapterData}
+                    settings={readerSettings}
+                    savedItemIds={savedItemIds}
+                    bookmarkedPanelKeys={bookmarkedPanelKeys}
+                    speakingId={speakingId}
+                    speakingWordIndex={speakingWordIndex}
+                    loadingSpeechId={loadingSpeechId}
+                    initialPanelId={wholePageStart.panelId}
+                    direction={wholePageStart.direction}
+                    onSpeakText={handleSpeak}
+                    onToggleBookmark={handleTogglePanelBookmark}
+                    onInspectWord={handleInspectWord}
+                    onInspectSentence={handleInspectSentence}
+                    onEditDialogue={handleOpenEditDialogue}
+                    onRevealTranslation={revealLineTranslation}
+                    onPanelShown={handlePanelShown}
+                    onPageUnavailable={leaveWholePage}
                   />
                 </Suspense>
               ) : chapterData && comicViewMode === 'transcript' ? (

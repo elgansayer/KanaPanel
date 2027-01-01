@@ -80,6 +80,22 @@ function pageSpaceDialogue(line: DialogueEntry, panel: PanelData): DialogueEntry
 }
 
 /**
+ * Index of the page that holds a panel, or 0 when the panel is not in this chapter.
+ * A reader who switches layouts stays on the page they were reading.
+ */
+export function pageIndexOfPanel(panels: PanelData[], panelId: string | undefined, direction: 'rtl' | 'ltr'): number {
+  if (!panelId) return 0;
+  const index = groupPanelsIntoPages(panels).findIndex((page) => page.some((panel) => panel.panel_id === panelId));
+  return index < 0 ? 0 : index;
+}
+
+/** The whole page at an index of `groupPanelsIntoPages`, or null when that page has no page image. */
+export function wholePageAt(panels: PanelData[], index: number, direction: 'rtl' | 'ltr'): WholePage | null {
+  const page = groupPanelsIntoPages(panels)[index];
+  return page ? buildWholePage(page, direction) : null;
+}
+
+/**
  * Builds a whole page view for one page's panels: the page image, the panels in reading order and
  * one page-relative hotspot per dialogue. Returns null when the page has no page image.
  */
