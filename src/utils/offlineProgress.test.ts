@@ -19,7 +19,7 @@ const place = (number: number, revision?: string): SeriesProgressRecord => ({
 
 test('a reloaded profile can save its offline position against the last observed cloud revision', () => {
   const disk = store();
-  rememberReadingRevision(disk, 'reader-a', place(7, 'observed'));
+  rememberReadingRevision(disk, 'reader-a', 'comic', place(7, 'observed'));
   queueReadingPlace(disk, 'reader-a', place(8));
   assert.equal(pendingReadingPlaces(disk, 'reader-b').size, 0);
   const offline = pendingReadingPlaces(disk, 'reader-a').get('comic')!;
@@ -32,9 +32,9 @@ test('a reloaded profile can save its offline position against the last observed
 
 test('offline edits never advance their anchor to an edit another device made', () => {
   const disk = store();
-  rememberReadingRevision(disk, 'reader-a', place(7, 'observed'));
+  rememberReadingRevision(disk, 'reader-a', 'comic', place(7, 'observed'));
   const first = queueReadingPlace(disk, 'reader-a', place(8));
-  rememberReadingRevision(disk, 'reader-a', place(12, 'remote'));
+  rememberReadingRevision(disk, 'reader-a', 'comic', place(12, 'remote'));
   const second = queueReadingPlace(disk, 'reader-a', place(9));
   assert.equal(second.expectedRevision, 'observed');
   assert.equal(canApplyProgressWrite(second.expectedRevision, place(12, 'remote')), false);
@@ -44,7 +44,7 @@ test('offline edits never advance their anchor to an edit another device made', 
 
 test('an acknowledgement from this device advances the anchor of a queued newer position', () => {
   const disk = store();
-  rememberReadingRevision(disk, 'reader-a', place(7, 'observed'));
+  rememberReadingRevision(disk, 'reader-a', 'comic', place(7, 'observed'));
   const first = queueReadingPlace(disk, 'reader-a', place(8));
   queueReadingPlace(disk, 'reader-a', place(9));
   settleReadingPlace(disk, 'reader-a', first, true, place(8, 'committed'));
@@ -59,7 +59,7 @@ test('blocked storage has a profile-scoped fallback which clear-device drops', (
     setItem: () => { throw new Error('Quota exceeded'); },
     removeItem: () => {},
   };
-  rememberReadingRevision(unavailable, 'blocked-reader', place(2, 'known'));
+  rememberReadingRevision(unavailable, 'blocked-reader', 'comic', place(2, 'known'));
   queueReadingPlace(unavailable, 'blocked-reader', place(3));
   assert.equal(pendingReadingPlaces(null, 'blocked-reader').get('comic')?.expectedRevision, 'known');
   assert.equal(pendingReadingPlaces(null, 'a-different-reader').size, 0);
@@ -69,16 +69,26 @@ test('blocked storage has a profile-scoped fallback which clear-device drops', (
 
 test('deleting a remote position rejects a pending update to the deleted revision', () => {
   const disk = store();
-  rememberReadingRevision(disk, 'reader-a', place(7, 'deleted'));
+  rememberReadingRevision(disk, 'reader-a', 'comic', place(7, 'deleted'));
   const pending = queueReadingPlace(disk, 'reader-a', place(8));
   assert.equal(canApplyProgressWrite(pending.expectedRevision, null), false);
   settleReadingPlace(disk, 'reader-a', pending, false, null);
   assert.equal(pendingReadingPlaces(disk, 'reader-a').size, 0);
 });
 
+test('an observed deletion changes the baseline for new progress without rebasing pending positions', () => {
+  const disk = store();
+  rememberReadingRevision(disk, 'reader-a', 'comic', place(7, 'deleted'));
+  const pending = queueReadingPlace(disk, 'reader-a', place(8));
+  rememberReadingRevision(disk, 'reader-a', 'comic', null);
+  assert.equal(pendingReadingPlaces(disk, 'reader-a').get('comic')?.expectedRevision, 'deleted');
+  settleReadingPlace(disk, 'reader-a', pending, false, null);
+  assert.equal(queueReadingPlace(disk, 'reader-a', place(9)).expectedRevision, null);
+});
+
 test('a guest transaction already in flight can advance the exact anchor of a newer account edit', () => {
   const disk = store();
-  rememberReadingRevision(disk, 'reader-a', place(6, 'original'));
+  rememberReadingRevision(disk, 'reader-a', 'comic', place(6, 'original'));
   queueReadingPlace(disk, 'reader-a', place(8));
   acknowledgeConcurrentReadingWrite(disk, 'reader-a', 'another-revision', place(3, 'unrelated'));
   assert.equal(pendingReadingPlaces(disk, 'reader-a').get('comic')?.expectedRevision, 'original');

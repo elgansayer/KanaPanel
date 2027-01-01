@@ -96,11 +96,13 @@ function store(storage: StorageLike | null, profileId: string, state: ProgressSt
   memoryFallback.set(id, state);
 }
 
-export function rememberReadingRevision(storage: StorageLike | null, profileId: string, record: SeriesProgressRecord): void {
+export function rememberReadingRevision(
+  storage: StorageLike | null, profileId: string, slug: string, record: SeriesProgressRecord | null,
+): void {
   const state = load(storage, profileId);
   const revision = progressRevision(record);
-  if (state.revisions.get(record.seriesSlug) === revision) return;
-  state.revisions.set(record.seriesSlug, revision);
+  if (state.revisions.get(slug) === revision) return;
+  state.revisions.set(slug, revision);
   store(storage, profileId, state);
 }
 
