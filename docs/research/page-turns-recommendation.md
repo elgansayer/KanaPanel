@@ -1,10 +1,11 @@
 # Page-turn preload depth and cancellation: desktop measurements and recommendation
 
-Research for #98, 2027-01-01. Chrome 159.0.8154.112, 40-panel `perf-long-cat` fixture built at
-runtime from KanaPanel's own `drawPanels()` art (no generated art committed), production client
-build served at 1280x900, service workers blocked. **Whole page mode (#48) is absent from this
-checkout**, so these numbers describe Panel Lab discrete panel turns, not whole pages. Android
-is unmeasured because this session has no `/dev/kvm`
+Research for #98, 2027-01-01. Merged tree (#114/#117/#118 included), Chrome 159.0.8154.112,
+40-panel `perf-long-cat` fixture built at runtime from KanaPanel's own `drawPanels()` art (no
+generated art committed), production client build served at 1280x900, service workers blocked.
+**Whole page mode (#48) has no reader view in this checkout** (only the optional schema from
+#118 exists), so these numbers describe Panel Lab discrete panel turns, not whole pages.
+Android is unmeasured because this session has no `/dev/kvm`
 (`docs/research/page-turns-android.md`).
 
 ## Prototype and flag
@@ -49,23 +50,24 @@ Each command exited 0 and wrote its raw turns to
 
 ## Unthrottled baseline and depths
 
-All phases had 0 blank frames; the sample WebP art is small enough that browser memory caches
-every visited panel. Heap differences are within run-to-run noise.
+All phases had 0 blank frames except depth 1 forward (1 frame); the sample WebP art is small
+enough that browser memory caches every visited panel. Heap differences are within run-to-run
+noise.
 
-| Run / phase | Turns | Median ms | p95 ms | Max ms | Blank frames | Peak heap MB |
+| Phase | Turns | Median ms | p95 ms | Max ms | Blank frames | Peak heap MB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| baseline / forward | 30 | 16 | 23.3 | 25.8 | 0 | 14.1 |
-| baseline / backtrack | 30 | 16.1 | 25.1 | 29.2 | 0 | 14.5 |
-| baseline / burst | 12 | 462.7 | 462.7 | 462.7 | 0 | 14.5 |
-| depth 1 + cancel / forward | 30 | 15.8 | 16 | 16.3 | 0 | 13.2 |
-| depth 1 + cancel / backtrack | 30 | 15.7 | 16.2 | 18.1 | 0 | 13.6 |
-| depth 1 + cancel / burst | 12 | 452.1 | 452.1 | 452.1 | 0 | 13.7 |
-| depth 2 + cancel / forward | 30 | 15.9 | 16.2 | 16.3 | 0 | 13 |
-| depth 2 + cancel / backtrack | 30 | 16.1 | 16.3 | 16.5 | 0 | 13.5 |
-| depth 2 + cancel / burst | 12 | 452.8 | 452.8 | 452.8 | 0 | 13.3 |
-| depth 4 + cancel / forward | 30 | 16 | 16.2 | 16.3 | 0 | 12.7 |
-| depth 4 + cancel / backtrack | 30 | 15.8 | 16 | 16.4 | 0 | 13.7 |
-| depth 4 + cancel / burst | 12 | 452.5 | 452.5 | 452.5 | 0 | 12.6 |
+| baseline / forward | 30 | 15.9 | 16 | 16.2 | 0 | 13.3 |
+| baseline / backtrack | 30 | 15.7 | 16 | 16.4 | 0 | 13.8 |
+| baseline / burst | 12 | 455.6 | 455.6 | 455.6 | 0 | 12.7 |
+| depth 1 + cancel / forward | 30 | 15.8 | 16.4 | 29.2 | 1 | 13.3 |
+| depth 1 + cancel / backtrack | 30 | 15.5 | 15.9 | 16.9 | 0 | 13.7 |
+| depth 1 + cancel / burst | 12 | 454 | 454 | 454 | 0 | 12.7 |
+| depth 2 + cancel / forward | 30 | 15.7 | 16 | 16.1 | 0 | 13.3 |
+| depth 2 + cancel / backtrack | 30 | 15.6 | 16 | 16.5 | 0 | 13.6 |
+| depth 2 + cancel / burst | 12 | 454.5 | 454.5 | 454.5 | 0 | 13.7 |
+| depth 4 + cancel / forward | 30 | 15.8 | 16.1 | 20.9 | 0 | 13.1 |
+| depth 4 + cancel / backtrack | 30 | 15.5 | 16 | 16.1 | 0 | 13.7 |
+| depth 4 + cancel / burst | 12 | 454.7 | 454.7 | 454.7 | 0 | 13.2 |
 
 ## Throttled cold-cache forward turns
 
@@ -73,40 +75,43 @@ Baseline uses the existing next-2 preload without cancellation. Backtracking sta
 frames in every run and the burst at 0 because visited images stayed in browser memory; forward
 turns show the real difference.
 
-| Run | Turns | Median ms | p95 ms | Max ms | Blank frames | Peak heap MB |
+| Phase | Turns | Median ms | p95 ms | Max ms | Blank frames | Peak heap MB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| baseline / forward | 30 | 16.3 | 298.8 | 299.2 | 154 | 13.5 |
-| depth 1 + cancel / forward | 30 | 16.7 | 298.9 | 313.5 | 239 | 13.7 |
-| depth 2 + cancel / forward | 30 | 16.1 | 299 | 299.3 | 147 | 14.3 |
-| depth 4 + cancel / forward | 30 | 16 | 249 | 265.5 | 85 | 14.2 |
+| baseline / forward | 30 | 16.2 | 298.4 | 298.8 | 151 | 13.5 |
+| depth 1 + cancel / forward | 30 | 33 | 315.1 | 315.6 | 245 | 13.6 |
+| depth 2 + cancel / forward | 30 | 96.4 | 216 | 332.1 | 157 | 13.1 |
+| depth 4 + cancel / forward | 30 | 16.1 | 248.9 | 265.5 | 88 | 14.3 |
 
 ### Cancellation comparison (throttled cold-cache forward)
 
-| Run | Turns | Median ms | p95 ms | Max ms | Blank frames | Peak heap MB |
+| Phase | Turns | Median ms | p95 ms | Max ms | Blank frames | Peak heap MB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| depth 1 no cancel / forward | 30 | 49.3 | 282.3 | 298.4 | 238 | 13.6 |
-| depth 2 no cancel / forward | 30 | 16.3 | 282.5 | 299 | 145 | 13.5 |
-| depth 4 no cancel / forward | 30 | 16.6 | 232.1 | 232.5 | 85 | 13.4 |
+| depth 1 no cancel / forward | 30 | 65.6 | 298.2 | 315.5 | 247 | 13.6 |
+| depth 2 no cancel / forward | 30 | 33 | 264.9 | 291.1 | 155 | 13.4 |
+| depth 4 no cancel / forward | 30 | 32.7 | 181.8 | 182.1 | 89 | 13.7 |
 
 ## Recommendation
 
-- **Preload depth:** For the current Panel Lab with slow cold fetches, depth 4 on each side is
-  the only tested depth that materially improved the baseline: 85 blank frames vs 154 (-45%),
-  p95 249 ms vs 299 ms, at a peak JS heap of 14.2 MB vs 13.5 MB (within noise on this small
-  fixture). Depth 1 was worse than baseline (239 blank frames), and depth 2 matched baseline
-  (147) because the existing code already preloads two panels ahead. If bounded adjacent
-  preloading is implemented, start at depth 4 with a hard cap on in-flight image count, and do
-  not assume it fits memory-limited devices until real page images are measured (the fixture
-  images are tiny 1000x1100 sample panels; real page bitmaps can be much larger). Depth 2 is the
-  conservative fallback that matches today's baseline.
+- **Preload depth:** For the current Panel Lab with slow cold fetches, depth 4 on each side was
+  the only tested depth that materially improved the baseline: 88 blank frames vs
+  151 (-42%), p95 248.9 ms vs 298.4 ms, at a peak JS heap of
+  14.3 MB vs 13.5 MB (within noise on this small fixture). Depth 1 was worse
+  than baseline (245 blank frames), and depth 2 did not improve blank frames
+  (157) because the existing code already preloads two panels ahead. If bounded
+  adjacent preloading is implemented, start at depth 4 with a hard cap on in-flight image count,
+  and do not assume it fits memory-limited devices until real page images are measured (the
+  fixture images are tiny 1000x1100 sample panels; real page bitmaps can be much larger). Depth 2
+  is the conservative fallback that matches today's baseline.
 - **Cancellation:** Clearing pending preloads on every adjacent turn gave no blank-frame benefit
-  (depth 4: 85 with or without cancellation; depth 1: 239 vs 238) and slightly worse throttled
-  p95 at depth 4 (249 ms with cancellation vs 232 ms without). Do not cancel on every panel
-  move. Cancel when leaving the chapter, the reader jumps/backtracks outside the window, or the
-  queued image set exceeds the cap; keep pending preloads within the bounded window alive so
-  their work is not thrown away.
-- **Scope caveat:** These are Panel Lab measurements; Whole page mode (#48) does not exist in
-  this checkout, so no Whole page depth recommendation is possible. Rapid burst and backtracking
+  (depth 4: 88 with vs 89 without; depth 1: 245 vs 247; depth 2: 157 vs 155). Latency
+  was mixed rather than clearly better: depth 4 throttled p95 was 248.9 ms with cancellation
+  vs 181.8 ms without (median 16.1 ms vs 32.7 ms). Do not cancel on every panel
+  move. Cancel when leaving the chapter, the reader jumps outside the window, or the queued image
+  set exceeds the cap; keep pending preloads within the bounded window alive so their work is not
+  thrown away.
+- **Scope caveat:** These are Panel Lab measurements; Whole page mode (#48) has no reader view
+  in this checkout (only the optional schema from #118), so no Whole page depth recommendation
+  is possible. Rapid burst and backtracking
   ran after a forward pass and stayed in browser memory (0 blank frames in all runs), so their
   numbers do not test eviction pressure. Android/offline PSS measurements are blocked by missing
   `/dev/kvm` and must be re-run on a KVM-capable host with a real long comic before setting a
