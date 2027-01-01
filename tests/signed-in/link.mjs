@@ -107,7 +107,7 @@ try {
 
   // Another conversion, with the page closed in the middle
   geminiCalls = 0;
-  geminiMs = 3000;
+  geminiMs = 8000;
   await tab.context().close();
   const second = await newReader();
   await addLink(second, 456);

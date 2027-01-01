@@ -46,12 +46,13 @@ async function open(name) {
   await tab.getByTestId('account-btn').waitFor();
   return tab;
 }
-const comics = async (tab) => {
+const comics = async (tab, titleFilter = '') => {
   await tab.goto(`${site}/app/comics`);
   await tab.getByTestId('open-upload-pipeline-btn').waitFor();
   // The fixtures have no dialogue, so a single-language filter hides them.
   await tab.getByTestId('comic-filter-toggle').click();
   await tab.getByTestId('comic-language-picker').selectOption('*');
+  if (titleFilter) await tab.getByRole('searchbox', { name: 'Search comics by title, author or publisher' }).fill(titleFilter);
 };
 const shareBox = (tab) => tab.getByRole('checkbox', { name: /^Share with other readers/ });
 let checkedSmartConsent = false;
@@ -153,10 +154,10 @@ try {
   await upload(writer, await comic('shared-cat', 'Shared Cat'), 'Shared Cat', true);
   await comics(writer);
   await upload(writer, await comic('private-cat', 'Private Cat'), 'Private Cat', false);
-  await comics(writer);
-  await writer.getByText('Private Cat').first().waitFor();
+  await comics(writer, 'Private Cat');
+  await writer.getByTestId('gallery-card-private-cat').waitFor();
   await writer.getByTestId('comic-tag-picker').selectOption('cats');
-  await writer.getByText('Private Cat', { exact: true }).first().waitFor();
+  await writer.getByTestId('gallery-card-private-cat').waitFor();
   await writer.getByRole('button', { name: 'Remove tag Cats' }).click();
   step('the share box is empty for each upload, also after a shared one');
 
