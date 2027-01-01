@@ -1000,6 +1000,7 @@
  "Recover this upload": "Възстановяване на това качване",
  "Add as chapter {chapterNumber}": "Добавяне като глава {chapterNumber}",
  "Convert in the background": "Преобразуване във фонов режим",
+ "Queue background conversion": "Добавяне за фоново преобразуване",
  "Convert and add comic": "Преобразуване и добавяне на комикс",
  "Export processed ZIP": "Експортиране на обработен ZIP",
  "Add comic (free)": "Добавяне на комикс (безплатно)",

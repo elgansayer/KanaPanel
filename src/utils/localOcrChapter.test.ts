@@ -8,16 +8,17 @@ test('local OCR serialization round trips as a processed comic with safe page na
   const built = buildLocalOcrChapter(files, [
     { text: 'hello', boxes: [{ text: 'left', x: 0.1, y: 0.2, width: 0.2, height: 0.1 }] },
     { text: 'world', boxes: [{ text: 'right', x: 0.8, y: 0.1, width: 0.15, height: 0.08 }] },
-  ], { language: 'en', direction: 'horizontal', number: 3, title: 'Chapter 3' });
+  ], { language: 'en', direction: 'horizontal', number: 3, volume: 2, title: 'Chapter 3' });
   assert.equal(built.chapter.local_ocr, true);
-  assert.deepEqual(built.imagePaths, ['chapter_0003/page_0001.png', 'chapter_0003/page_0002.jpg']);
+  assert.deepEqual(built.imagePaths, ['chapter_0003_v0002/page_0001.png', 'chapter_0003_v0002/page_0002.jpg']);
 
   const entries = [
-    { path: 'chapter_0003/data.json', bytes: new TextEncoder().encode(JSON.stringify(built.chapter)) as Uint8Array<ArrayBuffer> },
+    { path: 'chapter_0003_v0002/data.json', bytes: new TextEncoder().encode(JSON.stringify(built.chapter)) as Uint8Array<ArrayBuffer> },
     ...built.imagePaths.map((path) => ({ path, bytes: new Uint8Array([1, 2, 3]) as Uint8Array<ArrayBuffer> })),
   ];
   const imported = readProcessedComic(entries);
   assert.equal(imported.chapters[0].chapter_number, 3);
+  assert.equal(imported.chapters[0].chapter_id, 'chapter_0003_v0002');
   assert.equal(imported.chapters[0].local_ocr, true);
   assert.deepEqual(imported.chapters[0].panels.map((panel) => panel.image_url), built.imagePaths);
   assert.equal(imported.chapters[0].panels[1].dialogues[0].original_jp, 'right');

@@ -1012,6 +1012,7 @@
  "Recover this upload": "Atgūt šo augšupielādi",
  "Add as chapter {chapterNumber}": "Pievienot kā nodaļu {chapterNumber}",
  "Convert in the background": "Apstrādāt fonā",
+ "Queue background conversion": "Ievietot fona apstrādes rindā",
  "Convert and add comic": "Apstrādāt un pievienot komiksu",
  "Export processed ZIP": "Eksportēt apstrādāto ZIP",
  "Add comic (free)": "Pievienot komiksu (bez maksas)",

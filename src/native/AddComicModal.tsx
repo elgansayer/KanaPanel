@@ -282,11 +282,11 @@ export function AddComicModal({
       const comic = await saveDeviceImport(profileId, item, {
         library: currentLibrary, signal, onProgress: progress,
         accountId: !useLocalOcr && (uploadToAccount || item.ai) ? item.uploadSlug : undefined,
-        recognize: useLocalOcr ? async (pages, chapterNumber) => {
+        recognize: useLocalOcr ? async (pages, chapterNumber, volume) => {
           localOcr.setRunning(true);
           try {
             const { chapter, imagePaths } = await recognizeImportPages(pages, {
-              ...localOcr.options, nativeOnly: true, chapterNumber, signal,
+              ...localOcr.options, nativeOnly: true, chapterNumber, volume, signal,
               setStatusMessage: localOcr.setStatusMessage, preview: localOcr.setPreview,
             });
             return { chapters: [chapter], images: new Map(imagePaths.map((path, index) => [path, async () => pages[index]])) };

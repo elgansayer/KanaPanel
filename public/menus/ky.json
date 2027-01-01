@@ -1000,6 +1000,7 @@
  "Recover this upload": "Бул жүктөөнү калыбына келтирүү",
  "Add as chapter {chapterNumber}": "{chapterNumber}-бөлүм катары кошуу",
  "Convert in the background": "Фондо иштетүү",
+ "Queue background conversion": "Фондо иштетүү кезегине кошуу",
  "Convert and add comic": "Комиксти иштетип, кошуу",
  "Export processed ZIP": "Иштелген ZIPти экспорттоо",
  "Add comic (free)": "Комикс кошуу (акысыз)",

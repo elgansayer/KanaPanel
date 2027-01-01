@@ -1000,6 +1000,7 @@
  "Recover this upload": "Buyisa lokhu okulayishiwe",
  "Add as chapter {chapterNumber}": "Engeza njengesahluko {chapterNumber}",
  "Convert in the background": "Guqula ngemuva",
+ "Queue background conversion": "Faka ohlwini lokuguqulwa kwangemuva",
  "Convert and add comic": "Guqula bese wengeza ihlaya",
  "Export processed ZIP": "Khipha i-ZIP elungisiwe",
  "Add comic (free)": "Engeza ihlaya (mahhala)",

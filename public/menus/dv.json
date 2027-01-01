@@ -1000,6 +1000,7 @@
  "Recover this upload": "މި އަޕްލޯޑް އަލުން ހޯދާ",
  "Add as chapter {chapterNumber}": "ބާބު {chapterNumber} ގެ ގޮތުގައި އިތުރުކުރޭ",
  "Convert in the background": "ބެކްގްރައުންޑްގައި ބަދަލުކުރޭ",
+ "Queue background conversion": "ބެކްގްރައުންޑް ބަދަލުކުރުން ކިއުއަށް ލާ",
  "Convert and add comic": "ކޮމިކް ބަދަލުކޮށް އަޅަން",
  "Export processed ZIP": "ޕްރޮސެސްކޮށްފައިވާ ZIP އެކްސްޕޯޓްކުރޭ",
  "Add comic (free)": "ކޮމިކް އިތުރުކުރޭ (ހިލޭ)",

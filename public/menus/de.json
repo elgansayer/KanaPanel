@@ -1000,6 +1000,7 @@
  "Recover this upload": "Diesen Upload wiederherstellen",
  "Add as chapter {chapterNumber}": "Als Kapitel {chapterNumber} hinzufügen",
  "Convert in the background": "Im Hintergrund umwandeln",
+ "Queue background conversion": "Hintergrund-Umwandlung einreihen",
  "Convert and add comic": "Comic umwandeln und hinzufügen",
  "Export processed ZIP": "Verarbeitete ZIP exportieren",
  "Add comic (free)": "Comic hinzufügen (kostenlos)",

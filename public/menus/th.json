@@ -988,6 +988,7 @@
  "Recover this upload": "กู้คืนการอัปโหลดนี้",
  "Add as chapter {chapterNumber}": "เพิ่มเป็นตอนที่ {chapterNumber}",
  "Convert in the background": "แปลงในเบื้องหลัง",
+ "Queue background conversion": "เพิ่มการแปลงในเบื้องหลังลงคิว",
  "Convert and add comic": "แปลงและเพิ่มการ์ตูน",
  "Export processed ZIP": "ส่งออกไฟล์ ZIP ที่ประมวลผลแล้ว",
  "Add comic (free)": "เพิ่มการ์ตูน (ฟรี)",

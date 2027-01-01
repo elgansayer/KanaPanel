@@ -1000,6 +1000,7 @@
  "Recover this upload": "මෙම උඩුගත කිරීම නැවත ලබා ගන්න",
  "Add as chapter {chapterNumber}": "පරිච්ඡේදය {chapterNumber} ලෙස එක් කරන්න",
  "Convert in the background": "පසුබිමෙන් පරිවර්තනය කරන්න",
+ "Queue background conversion": "පසුබිම් පරිවර්තනය පෝලිමට එක් කරන්න",
  "Convert and add comic": "පරිවර්තනය කර චිත්‍රකථාව එක් කරන්න",
  "Export processed ZIP": "සකසන ලද ZIP අපනයනය කරන්න",
  "Add comic (free)": "චිත්‍රකථාව එක් කරන්න (නොමිලේ)",

@@ -124,7 +124,7 @@ interface DeviceImportOptions {
   signal?: AbortSignal;
   onProgress?: (done: number, total: number) => void;
   convert?: (meta: ComicMeta, files: File[]) => Promise<SavedComic>;
-  recognize?: (files: File[], chapterNumber: number) => Promise<Pick<PreparedComic, 'chapters' | 'images'>>;
+  recognize?: (files: File[], chapterNumber: number, volume?: number) => Promise<Pick<PreparedComic, 'chapters' | 'images'>>;
   accountId?: string;
 }
 
@@ -182,10 +182,10 @@ async function saveUnclaimedDeviceImport(
   }
   if (loosePages && options.recognize) {
     const meta = metadataFor();
-    const recognized = await options.recognize(importPageFiles(item), chapterNumber);
+    const recognized = await options.recognize(importPageFiles(item), chapterNumber, volume);
     signal?.throwIfAborted();
     const comic: PreparedComic = { ...recognized, slug: meta.slug, title, author, sourceUrl: '' };
-    return saveProcessedComic(profileId, meta, renumberImportedComic(comic, chapterNumber, volume), signal, onProgress);
+    return saveProcessedComic(profileId, meta, comic, signal, onProgress);
   }
   if (loosePages && groupUploadPages(item.files, (file) => file.webkitRelativePath || file.name).groups.length <= 1) {
     return savePlainComic(profileId, metadataFor(), importPageFiles(item), signal, onProgress);

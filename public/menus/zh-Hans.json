@@ -988,6 +988,7 @@
  "Recover this upload": "恢复此次上传",
  "Add as chapter {chapterNumber}": "添加为章节 {chapterNumber}",
  "Convert in the background": "在后台转换",
+ "Queue background conversion": "加入后台转换队列",
  "Convert and add comic": "转换并添加漫画",
  "Export processed ZIP": "导出处理后的 ZIP",
  "Add comic (free)": "添加漫画（免费）",

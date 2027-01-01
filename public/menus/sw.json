@@ -1000,6 +1000,7 @@
  "Recover this upload": "Rejesha upakiaji huu",
  "Add as chapter {chapterNumber}": "Ongeza kama sura ya {chapterNumber}",
  "Convert in the background": "Badilisha chinichini",
+ "Queue background conversion": "Weka ubadilishaji wa nyuma kwenye foleni",
  "Convert and add comic": "Badilisha na uongeze kichekesho",
  "Export processed ZIP": "Hamisha faili ya ZIP iliyochakatwa",
  "Add comic (free)": "Ongeza kichekesho (bure)",

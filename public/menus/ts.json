@@ -1000,6 +1000,7 @@
  "Recover this upload": "Vuyisa ku nghenisa loku",
  "Add as chapter {chapterNumber}": "Engetela tanihi ndzima {chapterNumber}",
  "Convert in the background": "Hundzuluxela le ndzhaku",
+ "Queue background conversion": "Veka eka nxaxamo wa ku hundzuluxela le ndzhaku",
  "Convert and add comic": "Hundzuluxa u tlhela u nghenisa khomiki",
  "Export processed ZIP": "Rhumela ZIP leyi tirhisiweke",
  "Add comic (free)": "Engetela khomiki (mahala)",

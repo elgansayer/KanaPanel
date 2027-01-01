@@ -33,6 +33,7 @@ export function canRecognizeImport(source: ImportSource) {
 export async function recognizeImportPages(pages: File[], options: LocalOcrOptions & {
   readerLanguage?: string;
   chapterNumber: number;
+  volume?: number;
   signal: AbortSignal;
   uid?: string;
   nativeOnly?: boolean;
@@ -42,7 +43,7 @@ export async function recognizeImportPages(pages: File[], options: LocalOcrOptio
   setQuota?: (quota: CloudQuotaStatus) => void;
 }) {
   const { ocrLanguage, ocrDirection, allowCloudFallback, allowUncertainAiFallback, allowTextCorrection,
-    signal, uid, nativeOnly, readerLanguage = '', chapterNumber, setStatusMessage, preview,
+    signal, uid, nativeOnly, readerLanguage = '', chapterNumber, volume, setStatusMessage, preview,
     setProgress = () => {}, setQuota } = options;
   if (!ocrLanguage) throw new Error(t('Choose the language printed on the pages.'));
   signal.throwIfAborted();
@@ -119,6 +120,6 @@ export async function recognizeImportPages(pages: File[], options: LocalOcrOptio
   }
   signal.throwIfAborted();
   return buildLocalOcrChapter(pages, recognized, {
-    language: ocrLanguage, direction: ocrDirection, number: chapterNumber, title: `Chapter ${chapterNumber}`,
+    language: ocrLanguage, direction: ocrDirection, number: chapterNumber, volume, title: `Chapter ${chapterNumber}`,
   });
 }

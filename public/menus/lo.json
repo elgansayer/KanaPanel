@@ -988,6 +988,7 @@
  "Recover this upload": "ກູ້ຄືນການອັບໂຫຼດນີ້",
  "Add as chapter {chapterNumber}": "ເພີ່ມເປັນຕອນ {chapterNumber}",
  "Convert in the background": "ແປງໃນພື້ນຫຼັງ",
+ "Queue background conversion": "ເຂົ້າຄິວການແປງພື້ນຫຼັງ",
  "Convert and add comic": "ແປງ ແລະ ເພີ່ມກາຕູນ",
  "Export processed ZIP": "ສົ່ງອອກໄຟລ໌ ZIP ທີ່ປະມວນຜົນແລ້ວ",
  "Add comic (free)": "ເພີ່ມກາຕູນ (ຟຣີ)",

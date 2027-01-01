@@ -1000,6 +1000,7 @@
  "Recover this upload": "Muab qhov kev xa no rov qab los",
  "Add as chapter {chapterNumber}": "Ntxiv ua tshooj {chapterNumber}",
  "Convert in the background": "Hloov tom qab",
+ "Queue background conversion": "Tso rau kab tos hloov tom qab",
  "Convert and add comic": "Hloov thiab ntxiv ntawv tas luav",
  "Export processed ZIP": "Rho tawm cov ntaub ntawv ZIP uas ua tiav lawm",
  "Add comic (free)": "Ntxiv ntawv tas luav (dawb)",

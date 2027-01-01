@@ -3907,6 +3907,8 @@ async function startServer() {
           source_uri: typeof ch.source_uri === 'string' ? ch.source_uri.slice(0, 500) : '',
           masked_bubbles: Boolean(ch.masked_bubbles),
           ...(ch.panel_order === 'rtl' || ch.panel_order === 'ltr' ? { panel_order: ch.panel_order } : {}),
+          ...(ch.local_ocr === true ? { local_ocr: true } : {}),
+          ...(ch.local_ocr === true && ch.panel_split_mode === 'none' ? { panel_split_mode: 'none' } : {}),
           panels: rewrittenPanels,
         };
 

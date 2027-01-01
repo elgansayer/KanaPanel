@@ -1000,6 +1000,7 @@
  "Recover this upload": "Whakaorangia tēnei tukunga",
  "Add as chapter {chapterNumber}": "Tāpiri hei Wāhanga {chapterNumber}",
  "Convert in the background": "Hurihia ki muri",
+ "Queue background conversion": "Tāpirihia te huringa muri ki te rārangi",
  "Convert and add comic": "Hurihia ka tāpiri ai i te pukapuka kōmeke",
  "Export processed ZIP": "Kaweake i te ZIP kua tukatukatia",
  "Add comic (free)": "Tāpiri pukapuka kōmeke (koreutu)",

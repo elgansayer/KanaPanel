@@ -162,6 +162,7 @@ export function UploadPipelineModal({
   const [backgroundState, setBackground] = useState<{ uid: string; data: BackgroundUploads } | null>(null);
   const background = backgroundState?.uid === profileUid ? backgroundState.data : undefined;
   const [backgroundChoice, setBackgroundChoice] = useState<{ id: number; quote: 0 | 1 }>();
+  const [backgroundQueued, setBackgroundQueued] = useState(false);
   const recent = useRef<SeriesEntry[]>([]);
   const confirmedPages = useRef(new WeakSet<File[]>());
   const uploadedAwaitingPublish = useRef<Map<number, UploadedPipelineResult>>(new Map());
@@ -184,6 +185,7 @@ export function UploadPipelineModal({
     queue.patch(item.id, { ai: mode === 'ai' });
     setLocalModes((current) => ({ ...current, [item.id]: mode === 'ai' ? 'plain' : mode }));
     setLocalSaveConsent(undefined);
+    if (mode === 'smart' || mode === 'offline') setShareToCommunity(false);
     setAiConsent(null);
     setBackgroundChoice(undefined);
     localOcr.setOptions((current) => ({ ...current, allowCloudFallback: false, allowUncertainAiFallback: false, allowTextCorrection: false }));
@@ -222,6 +224,7 @@ export function UploadPipelineModal({
   }, [isSignedIn, online, fetchBackground]);
   const drop = useImportDrop((files) => {
     setError(null);
+    setBackgroundQueued(false);
     queue.add(files);
   }, uploading || queue.loading);
 
@@ -235,16 +238,18 @@ export function UploadPipelineModal({
     };
   }, []);
 
-  const fetchQuota = useCallback(async () => {
-    if (!isSignedIn) {
+  const fetchQuota = useCallback(async (signal?: AbortSignal) => {
+    if (!isSignedIn || !profileUid) {
       setQuota(null);
       return;
     }
     setLoadingQuota(true);
     try {
-      const authHeaders = await getFirebaseAuthHeaders(profileUid ?? undefined);
+      const authHeaders = await getFirebaseAuthHeaders(profileUid, signal);
+      assertFirebaseAccount(profileUid, signal);
       const res = await fetch(resolveApiUrl('/api/upload/quota'), {
         headers: authHeaders,
+        signal,
       });
       if (res.ok) {
         const data = (await res.json()) as {
@@ -254,6 +259,7 @@ export function UploadPipelineModal({
           monthlyPlan?: MonthlyPlanInfo;
           tips?: number[];
         };
+        assertFirebaseAccount(profileUid, signal);
         if (data.quota) setQuota(data.quota);
         if (Array.isArray(data.packs) && data.packs.length > 0) setPacks(data.packs);
         setStripeEnabled(Boolean(data.billingProviders?.stripeEnabled));
@@ -263,15 +269,17 @@ export function UploadPipelineModal({
     } catch {
       // Keep defaults on transient offline state
     } finally {
-      setLoadingQuota(false);
+      if (!signal?.aborted) setLoadingQuota(false);
     }
   }, [isSignedIn, profileUid]);
 
+  const returnedBackgroundCredits = background?.jobs.filter(({ phase }) => phase === 'failed').map(({ id }) => id).join(',') || '';
   useEffect(() => {
-    if (isSignedIn) {
-      void fetchQuota();
-    }
-  }, [isSignedIn, fetchQuota]);
+    if (!isSignedIn) return;
+    const controller = new AbortController();
+    void fetchQuota(controller.signal);
+    return () => controller.abort();
+  }, [isSignedIn, fetchQuota, returnedBackgroundCredits]);
 
   const pay = async (what: { packId: string } | { tip: number }) => {
     setError(null);
@@ -451,14 +459,14 @@ export function UploadPipelineModal({
           const pages = importPageFiles(item);
           localOcr.setStatusMessage(t('Reading pages on this device. The page images stay here during recognition. Files: {count}', { count: pages.length }));
           const { chapter, imagePaths } = await recognizeImportPages(pages, {
-            ...ocr, readerLanguage, chapterNumber, signal, uid: profileUid,
+            ...ocr, readerLanguage, chapterNumber, volume, signal, uid: profileUid,
             setStatusMessage: localOcr.setStatusMessage, preview: localOcr.setPreview, setProgress, setQuota,
           });
           const comic: PreparedComic = {
             slug, title: cleanTitle, author, sourceUrl, chapters: [chapter],
             images: new Map(imagePaths.map((path, index) => [path, async () => pages[index]])),
           };
-          await appendProcessed(form, renumberImportedComic(comic, chapterNumber, volume), signal);
+          await appendProcessed(form, comic, signal);
         } else {
           await withPreparedComicImport(item, cleanTitle, { signal }, async (comic) => {
             sourceUrl = target?.start_url ?? comic.sourceUrl;
@@ -534,6 +542,7 @@ export function UploadPipelineModal({
       uploadedImageCount: payload.uploadedImageCount,
       shareToCommunity: false,
       appendToExisting: item.appendToExisting,
+      accountUid: profileUid,
     };
   }
 
@@ -567,7 +576,7 @@ export function UploadPipelineModal({
         localOcr.setRunning(true);
         try {
           const { chapter, imagePaths } = await recognizeImportPages(pages, {
-            ...local.options, chapterNumber: importChapterNumber(details), signal,
+            ...local.options, chapterNumber: importChapterNumber(details), volume: validVolume(details.metadata.volume), signal,
             setStatusMessage: localOcr.setStatusMessage, preview: localOcr.setPreview,
           });
           const archive = await buildLocalOcrExport({
@@ -588,7 +597,8 @@ export function UploadPipelineModal({
         return;
       }
 
-      const recovering = item.restored && item.attempted?.includes(item.ai ? 'ai' : 'processed');
+      const recovering = uploadedAwaitingPublish.current.has(item.id) ||
+        Boolean(item.attempted?.includes(item.ai ? 'ai' : 'processed'));
       const account = isSignedIn && online && (saveToAccount || shareToCommunity || item.ai || recovering || local?.mode === 'smart');
       const declared = account && !item.ai && !item.duplicate && !item.attempted?.length ? item.declaredSlug : undefined;
       if (approvedAppend && !declared) throw new Error(t('This comic is no longer available.'));
@@ -689,15 +699,18 @@ export function UploadPipelineModal({
         const result = completed ?? await upload({ ...request, backgroundQuote }, signal, target, local?.options);
         assertFirebaseAccount(profileUid, signal);
         if (!result) {
-          await complete();
+          await complete({ remove: true });
           assertFirebaseAccount(profileUid, signal);
+          await Promise.all([fetchQuota(signal), fetchBackground(signal).catch(() => {})]);
+          assertFirebaseAccount(profileUid, signal);
+          setBackgroundQueued(true);
           void notifyInBackground(t('Background conversions'), t('Queued. Open Add a comic again to check your background conversion.'));
-          onClose();
           return;
         }
         uploadedAwaitingPublish.current.set(item.id, result);
         try {
-          const saved = await onUploadComplete({ ...result, shareToCommunity: !local && !result.appendToExisting && shareToCommunity }, open, signal, complete);
+          const isPrivateOcr = Boolean(local) || result.chapters.some((chapter) => chapter.local_ocr);
+          const saved = await onUploadComplete({ ...result, shareToCommunity: !isPrivateOcr && !result.appendToExisting && shareToCommunity }, open, signal, complete);
           if (!saved) throw new Error(t('Upload failed.'));
         } catch {
           assertFirebaseAccount(profileUid, signal);
@@ -744,7 +757,7 @@ export function UploadPipelineModal({
         <BookOpen aria-hidden="true" />{activeRecoveringAi || active.restored && active.attempted?.includes('processed') ? t('Recover this upload')
           : appendReview ? appendReview.chapters.length !== 1 ? t('Save')
             : t('Add as chapter {chapterNumber}', { chapterNumber: appendReview.chapters[0].chapter_number })
-          : approvedBackground !== undefined ? t('Convert in the background')
+          : approvedBackground !== undefined ? t('Queue background conversion')
           : active.ai ? t('Convert and add comic') : localOffline ? t('Export processed ZIP') : t('Add comic (free)')}
       </Button>
     </div>
@@ -787,6 +800,7 @@ export function UploadPipelineModal({
           </details>
         </div>
         <ImportRecoveryNotice queue={queue} />
+        {backgroundQueued && !queue.saving && <Status as="p">{t('Queued. Open Add a comic again to check your background conversion.')}</Status>}
         {!!background?.jobs.length && <section className="space-y-2" aria-label={t('Background conversions')}>
           <h3 className="text-base font-bold">{t('Background conversions')}</h3>
           <ul className="space-y-2">

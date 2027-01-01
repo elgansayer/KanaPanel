@@ -1000,6 +1000,7 @@
  "Recover this upload": "ამ ატვირთვის აღდგენა",
  "Add as chapter {chapterNumber}": "დამატება, როგორც თავი {chapterNumber}",
  "Convert in the background": "ფონურ რეჟიმში კონვერტაცია",
+ "Queue background conversion": "ფონური კონვერტაციის რიგში დაყენება",
  "Convert and add comic": "კომიქსის კონვერტაცია და დამატება",
  "Export processed ZIP": "დამუშავებული ZIP-ის ექსპორტი",
  "Add comic (free)": "კომიქსის დამატება (უფასო)",

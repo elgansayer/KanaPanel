@@ -1000,6 +1000,7 @@
  "Recover this upload": "Bu yükləməni bərpa et",
  "Add as chapter {chapterNumber}": "Fəsil {chapterNumber} kimi əlavə et",
  "Convert in the background": "Arxa planda çevirin",
+ "Queue background conversion": "Arxa plan çevirməsini növbəyə al",
  "Convert and add comic": "Çevir və komiksi əlavə et",
  "Export processed ZIP": "Emal edilmiş ZIP faylını ixrac et",
  "Add comic (free)": "Komiks əlavə et (pulsuz)",

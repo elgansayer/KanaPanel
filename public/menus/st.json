@@ -1000,6 +1000,7 @@
  "Recover this upload": "Kgutlisa ho kenya hona",
  "Add as chapter {chapterNumber}": "Kenya e le kgaolo ya {chapterNumber}",
  "Convert in the background": "Fetolela ka morao",
+ "Queue background conversion": "Kenya phetolelo ya ka morao kemelong",
  "Convert and add comic": "Fetolela mme o kenye khathunu",
  "Export processed ZIP": "Romela faele e lokisitsweng ya ZIP",
  "Add comic (free)": "Kenya khathunu (mahala)",

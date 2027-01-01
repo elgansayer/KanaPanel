@@ -1000,6 +1000,7 @@
  "Recover this upload": "Herwin hierdie oplaai",
  "Add as chapter {chapterNumber}": "Voeg by as hoofstuk {chapterNumber}",
  "Convert in the background": "Skakel om in die agtergrond",
+ "Queue background conversion": "Plaas agtergrondomskakeling in wagry",
  "Convert and add comic": "Skakel om en voeg strokiesprent by",
  "Export processed ZIP": "Voer verwerkte ZIP uit",
  "Add comic (free)": "Voeg strokiesprent by (gratis)",

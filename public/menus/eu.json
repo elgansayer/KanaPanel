@@ -1000,6 +1000,7 @@
  "Recover this upload": "Berreskuratu karga hau",
  "Add as chapter {chapterNumber}": "Gehitu {chapterNumber}. kapitulu gisa",
  "Convert in the background": "Bihurtu atzeko planoan",
+ "Queue background conversion": "Jarri ilaran atzeko planoko bihurketa",
  "Convert and add comic": "Bihurtu eta gehitu komikia",
  "Export processed ZIP": "Esportatu prozesatutako ZIPa",
  "Add comic (free)": "Gehitu komikia (doan)",

@@ -1000,6 +1000,7 @@
  "Recover this upload": "Yuklashni qayta tiklash",
  "Add as chapter {chapterNumber}": "{chapterNumber}-bob sifatida qo‘shish",
  "Convert in the background": "Fonda tahlil qilish",
+ "Queue background conversion": "Fonda tahlil qilishni navbatga qo‘yish",
  "Convert and add comic": "Komiksni tahlil qilish va qo‘shish",
  "Export processed ZIP": "Qayta ishlangan ZIP faylini eksport qilish",
  "Add comic (free)": "Komiks qo‘shish (bepul)",

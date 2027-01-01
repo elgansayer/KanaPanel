@@ -1000,6 +1000,7 @@
  "Recover this upload": "Endurheimta þetta upphleðsluferli",
  "Add as chapter {chapterNumber}": "Bæta við sem kafla {chapterNumber}",
  "Convert in the background": "Vinna í bakgrunni",
+ "Queue background conversion": "Setja bakgrunnsvinnslu í biðröð",
  "Convert and add comic": "Umbreyta og bæta við myndasögu",
  "Export processed ZIP": "Flytja út unna ZIP-skrá",
  "Add comic (free)": "Bæta við myndasögu (ókeypis)",

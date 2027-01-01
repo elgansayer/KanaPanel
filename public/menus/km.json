@@ -988,6 +988,7 @@
  "Recover this upload": "សង្គ្រោះការបង្ហោះនេះឡើងវិញ",
  "Add as chapter {chapterNumber}": "បន្ថែមជាជំពូក {chapterNumber}",
  "Convert in the background": "បម្លែងនៅផ្ទៃខាងក្រោយ",
+ "Queue background conversion": "ដាក់ការបម្លែងនៅផ្ទៃខាងក្រោយចូលជួរ",
  "Convert and add comic": "បម្លែង និងបន្ថែមរឿងកំប្លែង",
  "Export processed ZIP": "នាំចេញឯកសារ ZIP ដែលបានដំណើរការ",
  "Add comic (free)": "បន្ថែមរឿងកំប្លែង (ឥតគិតថ្លៃ)",

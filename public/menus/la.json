@@ -1000,6 +1000,7 @@
  "Recover this upload": "Recupera hoc impositum",
  "Add as chapter {chapterNumber}": "Addere ut capitulum {chapterNumber}",
  "Convert in the background": "Converte postice",
+ "Queue background conversion": "In ordinem adde conversionem posticam",
  "Convert and add comic": "Converte et adde librum pictum",
  "Export processed ZIP": "Fasciculum ZIP paratum exportare",
  "Add comic (free)": "Addere librum pictum (gratis)",

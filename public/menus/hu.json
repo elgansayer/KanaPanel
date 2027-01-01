@@ -1000,6 +1000,7 @@
  "Recover this upload": "Feltöltés helyreállítása",
  "Add as chapter {chapterNumber}": "Hozzáadás {chapterNumber}. fejezetként",
  "Convert in the background": "Átalakítás a háttérben",
+ "Queue background conversion": "Háttérbeli átalakítás indítása",
  "Convert and add comic": "Képregény átalakítása és hozzáadása",
  "Export processed ZIP": "Feldolgozott ZIP exportálása",
  "Add comic (free)": "Képregény hozzáadása (ingyenes)",

@@ -1000,6 +1000,7 @@
  "Recover this upload": "ይህንን ጭነት መልሰው ያግኙ",
  "Add as chapter {chapterNumber}": "እንደ ምዕራፍ {chapterNumber} አክል",
  "Convert in the background": "ከበስተጀርባ ይለውጡ",
+ "Queue background conversion": "የበስተጀርባ ልወጣን ተራ አስይዝ",
  "Convert and add comic": "ለውጠህ ኮሚክስ ጨምር",
  "Export processed ZIP": "የተሰራውን ZIP ላክ",
  "Add comic (free)": "ኮሚክስ አክል (ነጻ)",

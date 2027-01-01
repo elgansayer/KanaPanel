@@ -182,8 +182,11 @@ test('volume uploads remain separate and an existing chapter cannot be replaced 
     panels: [{ image_url: 'https://example.com/a.webp' }],
   });
   const save = (value: ReturnType<typeof chapter>, replace?: boolean) => upload([[value.chapter_id + '/data.json', value]], 'volume', replace);
-  const first = await save(chapter(1, 'Original'));
+  const recognized = { ...chapter(1, 'Original'), local_ocr: true, panel_split_mode: 'none' };
+  const first = await save(recognized);
   assert.equal(first.status, 200);
+  assert.equal(first.body.chapters[0].local_ocr, true);
+  assert.equal(first.body.chapters[0].panel_split_mode, 'none');
   const twoVolumes = await save(chapter(2, 'Second volume'));
   assert.equal(twoVolumes.status, 200);
   assert.deepEqual(twoVolumes.body.manifest.chapters.map((item: { title: string }) => item.title), ['Original', 'Second volume']);

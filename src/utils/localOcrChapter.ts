@@ -1,4 +1,5 @@
 import type { ChapterData } from '../types/reader';
+import { uploadChapterId } from './uploadSuggestions';
 
 export interface LocalOcrRegion {
   text: string;
@@ -16,10 +17,10 @@ export interface LocalOcrPageResult {
 export function buildLocalOcrChapter(
   files: File[],
   pages: LocalOcrPageResult[],
-  options: { language: string; direction: 'horizontal' | 'vertical' | 'rtl'; number: number; title: string },
+  options: { language: string; direction: 'horizontal' | 'vertical' | 'rtl'; number: number; volume?: number; title: string },
 ): { chapter: ChapterData; imagePaths: string[] } {
   if (files.length !== pages.length || files.length === 0) throw new Error('Each comic page needs one OCR result.');
-  const chapterId = `chapter_${String(options.number).padStart(4, '0')}`;
+  const chapterId = uploadChapterId(options.number, options.volume);
   const vertical = options.direction === 'vertical';
   const imagePaths = files.map((file, index) => {
     const extension = file.name.split('.').pop()?.toLowerCase() ?? '';

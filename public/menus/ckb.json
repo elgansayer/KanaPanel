@@ -1000,6 +1000,7 @@
  "Recover this upload": "ئەم بارکردنە بهێنەرەوە",
  "Add as chapter {chapterNumber}": "وەک بەشی {chapterNumber} زیادی بکە",
  "Convert in the background": "گۆڕین لە پاشبنەمادا",
+ "Queue background conversion": "خستنە ڕیزی گۆڕینی پاشبنەما",
  "Convert and add comic": "کۆمیکەکە بگۆڕە و زیادی بکە",
  "Export processed ZIP": "دەرکردنی فایلی ZIPـی پڕۆسێسکراو",
  "Add comic (free)": "زیادکردنی کۆمیک (بێبەرامبەر)",

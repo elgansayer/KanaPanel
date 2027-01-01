@@ -1048,6 +1048,7 @@
  "Recover this upload": "استرداد هذا الرفع",
  "Add as chapter {chapterNumber}": "إضافة كفصل {chapterNumber}",
  "Convert in the background": "تحويل في الخلفية",
+ "Queue background conversion": "إدراج التحويل في الخلفية",
  "Convert and add comic": "تحويل القصة المصورة وإضافتها",
  "Export processed ZIP": "تصدير ملف ZIP مُعالج",
  "Add comic (free)": "إضافة قصة مصورة (مجاناً)",

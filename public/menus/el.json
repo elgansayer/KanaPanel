@@ -1000,6 +1000,7 @@
  "Recover this upload": "Ανάκτηση αυτής της μεταφόρτωσης",
  "Add as chapter {chapterNumber}": "Προσθήκη ως κεφάλαιο {chapterNumber}",
  "Convert in the background": "Μετατροπή στο παρασκήνιο",
+ "Queue background conversion": "Προσθήκη μετατροπής στο παρασκήνιο στην ουρά",
  "Convert and add comic": "Μετατροπή και προσθήκη κόμικ",
  "Export processed ZIP": "Εξαγωγή επεξεργασμένου ZIP",
  "Add comic (free)": "Προσθήκη κόμικ (δωρεάν)",

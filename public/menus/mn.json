@@ -1000,6 +1000,7 @@
  "Recover this upload": "Энэ байршуулалтыг сэргээх",
  "Add as chapter {chapterNumber}": "{chapterNumber}-р бүлэг болгож нэмэх",
  "Convert in the background": "Далд горимд хөрвүүлэх",
+ "Queue background conversion": "Далд хөрвүүлэлтийг дараалалд оруулах",
  "Convert and add comic": "Хөрвүүлээд комик нэмэх",
  "Export processed ZIP": "Боловсруулсан ZIP-ийг экспортлох",
  "Add comic (free)": "Комик нэмэх (үнэгүй)",
