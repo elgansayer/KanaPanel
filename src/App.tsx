@@ -1889,6 +1889,14 @@ export default function App() {
     activeSeries && originalUrl.startsWith('https://')
       ? { url: originalUrl, publisher: activeSeries.source_publisher || activeSeries.source_site }
       : undefined;
+  const toggleTranscript = chapterData && !chapterData.requires_purchase
+    ? () => {
+        const next: ReaderViewMode = comicViewMode === 'transcript' ? 'stream' : 'transcript';
+        usualViewModeRef.current = next;
+        setReaderViewMode(next);
+        setComicViewMode(next);
+      }
+    : undefined;
 
   /** Wide screens show the display settings beside the comic, so the button for them would be a second copy. */
   const displaySettingsOnPage = activeView === 'reader' && Boolean(activeSeries || chapterData);
@@ -5280,6 +5288,8 @@ export default function App() {
                     setReaderViewMode(next);
                     setComicViewMode(next);
                   }}
+                  transcriptOpen={comicViewMode === 'transcript'}
+                  onToggleTranscript={toggleTranscript}
                   onRememberLayout={
                     activeSeriesSlug
                       ? () => {
@@ -5326,16 +5336,11 @@ export default function App() {
                   findingChapters={activeScrapeJob?.status === 'running'}
                 />
 
-                {chapterData && !chapterData.requires_purchase && (
-                  <div className="pt-1">
+                {toggleTranscript && (
+                  <div className="hidden pt-1 sm:block">
                     <button
                       type="button"
-                      onClick={() => {
-                        const next: ReaderViewMode = comicViewMode === 'transcript' ? 'stream' : 'transcript';
-                        usualViewModeRef.current = next;
-                        setReaderViewMode(next);
-                        setComicViewMode(next);
-                      }}
+                      onClick={toggleTranscript}
                       aria-pressed={comicViewMode === 'transcript'}
                       className="min-h-11 px-4 rounded-xl border font-bold"
                       style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)', color: 'var(--reader-text)' }}

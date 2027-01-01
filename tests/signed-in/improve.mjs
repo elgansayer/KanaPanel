@@ -254,7 +254,18 @@ try {
   console.error(err);
   failed = true;
 } finally {
+  if (failed) {
+    console.error(serverLog.slice(-2500));
+    for (const tab of browser.contexts().flatMap((context) => context.pages())) {
+      const screen = await tab.locator('body').innerText({ timeout: 5_000 }).catch(() => '');
+      console.error(tab.url(), screen.slice(0, 400));
+    }
+  }
   await browser.close();
-  process.kill(-server.pid);
+  try {
+    process.kill(-server.pid);
+  } catch (error) {
+    if (error.code !== 'ESRCH') throw error;
+  }
 }
 if (failed) process.exit(1);

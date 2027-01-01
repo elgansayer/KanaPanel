@@ -385,9 +385,14 @@ try {
   step('no English is left, and everything fits with 200% text');
 } catch (err) {
   console.error([...new Set(problems)].join('\n'));
+  console.error(serverLog.slice(-2500));
   for (const tab of browser.contexts().flatMap((c) => c.pages())) console.error(tab.url(), (await tab.locator('body').innerText()).slice(0, 400));
   throw err;
 } finally {
   await browser.close();
-  process.kill(-server.pid);
+  try {
+    process.kill(-server.pid);
+  } catch (error) {
+    if (error.code !== 'ESRCH') throw error;
+  }
 }
