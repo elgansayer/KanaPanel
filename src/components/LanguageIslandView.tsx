@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import { BookOpen, Download, Eye, EyeOff, Loader2, Search, Square, Trash2, Volume2 } from 'lucide-react';
 import { count } from '../utils/improve';
 import { DictionarySource } from './DictionaryDetails';
@@ -13,7 +13,7 @@ import { languageLabel } from '../i18n/languageNames';
 import { getFontCssFamily, scalePx } from '../utils/readerState';
 import { LanguageFilter } from './LanguageFilter';
 import { chapterName, t } from '../i18n/messages';
-import { Button } from '../ui/components';
+import { Button, IconButton, Tab, TabList, TextField } from '../ui/components';
 
 interface LanguageIslandViewProps {
   items: LanguageIslandItem[];
@@ -58,6 +58,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
   onOpenSource,
   onBackToReader,
 }) => {
+  const tabsId = useId();
   const [localFilter, setLocalFilter] = useState<FilterMode>('all');
   const filter = activeFilter ?? localFilter;
   const setFilter = (next: FilterMode) => {
@@ -158,7 +159,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl sm:text-3xl font-bold ltr:tracking-tight">{t('Language Island')}</h1>
-        <button
+        <Button variant="unstyled"
           type="button"
           onClick={() => {
             if (!quizMode) count('feature used', { feature: 'quiz' });
@@ -174,7 +175,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
             <Eye className="w-5 h-5 shrink-0" aria-hidden="true" />
           )}
           {t('Quiz')}
-        </button>
+        </Button>
       </div>
 
       {exportError && (
@@ -185,8 +186,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
 
       {/* Filter Tabs + Search */}
       <div className="flex flex-col sm:flex-row gap-3">
-        <div
-          role="tablist"
+        <TabList
           aria-label={t('Filter Language Island items')}
           className="flex flex-wrap gap-2 sm:shrink-0"
         >
@@ -199,11 +199,12 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
           ).map((tab) => {
             const active = filter === tab.id;
             return (
-              <button
+              <Tab
                 key={tab.id}
                 type="button"
-                role="tab"
-                aria-selected={active}
+                selected={active}
+                id={`${tabsId}-${tab.id}`}
+                aria-controls={active ? `${tabsId}-content` : undefined}
                 onClick={() => setFilter(tab.id)}
                 className="flex-1 min-h-[48px] px-4 rounded-xl border text-base font-bold en:whitespace-nowrap tabular-nums"
                 style={{
@@ -213,10 +214,10 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
                 }}
               >
                 {tab.label}
-              </button>
+              </Tab>
             );
           })}
-        </div>
+        </TabList>
 
         <label className="relative flex-1 block">
           <span className="sr-only">{t('Search Language Island')}</span>
@@ -225,7 +226,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
             style={{ color: 'var(--reader-text-muted)' }}
             aria-hidden="true"
           />
-          <input
+          <TextField
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -265,7 +266,7 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
               [t('Island pack'), t('For Shima Sanpo and Renshuu Islands'), () => handleExportPack('pack')],
             ] as const
           ).map(([name, detail, run]) => (
-            <button
+            <Button variant="unstyled"
               key={name}
               type="button"
               onClick={() => {
@@ -279,245 +280,247 @@ export const LanguageIslandView: React.FC<LanguageIslandViewProps> = ({
               <span className="block text-sm" style={{ color: 'var(--reader-text-muted)' }}>
                 {detail}
               </span>
-            </button>
+            </Button>
           ))}
         </Sheet>
       )}
 
-      {/* Empty State or Saved Cards */}
-      {loadingItems && items.length === 0 ? (
-        <div
-          role="status"
-          className="rounded-2xl border p-8 sm:p-10 text-center space-y-2"
-          style={{
-            backgroundColor: 'var(--reader-surface)',
-            borderColor: 'var(--reader-border)',
-            color: 'var(--reader-text-muted)',
-          }}
-        >
-          <p className="text-base font-semibold">{t('Loading your Language Island...')}</p>
-        </div>
-      ) : items.length === 0 && (serverCounts ? serverCounts.all === 0 : true) ? (
-        <div
-          className="rounded-2xl border p-8 sm:p-10 text-center space-y-4"
-          style={{
-            backgroundColor: 'var(--reader-surface)',
-            borderColor: 'var(--reader-border)',
-          }}
-        >
-          <p className="text-xl font-bold">{t('Your Language Island is empty')}</p>
-          <p className="text-base max-w-md mx-auto" style={{ color: 'var(--reader-text-muted)' }}>
-            {t('Tap a word or a sentence in a comic, then choose Save.')}
-          </p>
-          <Button
-            type="button"
-            onClick={onBackToReader}
-            variant="primary"
+      <div role="tabpanel" tabIndex={0} id={`${tabsId}-content`} aria-labelledby={`${tabsId}-${filter}`}>
+        {/* Empty State or Saved Cards */}
+        {loadingItems && items.length === 0 ? (
+          <div
+            role="status"
+            className="rounded-2xl border p-8 sm:p-10 text-center space-y-2"
+            style={{
+              backgroundColor: 'var(--reader-surface)',
+              borderColor: 'var(--reader-border)',
+              color: 'var(--reader-text-muted)',
+            }}
           >
-            <BookOpen className="w-5 h-5" aria-hidden="true" />
-            <span>{t('Read')}</span>
-          </Button>
-        </div>
-      ) : filteredItems.length === 0 ? (
-        <div
-          className="rounded-2xl border p-8 text-center"
-          style={{
-            backgroundColor: 'var(--reader-surface)',
-            borderColor: 'var(--reader-border)',
-            color: 'var(--reader-text-muted)',
-          }}
-        >
-          {t('Nothing matches.')}
-        </div>
-      ) : (
-        <div data-testid="island-list" className="grid gap-4 lg:grid-cols-2 items-start">
-          {filteredItems.map((item) => {
-            const hideAnswer = quizMode && !revealedIds[item.id];
-            const lang = item.lang ?? JAPANESE;
-            const answerLang = item.translationLang ?? ENGLISH;
-            return (
-              <article
-                key={item.id}
-                className="rounded-2xl border p-5 space-y-3"
-                style={{
-                  backgroundColor: 'var(--reader-surface)',
-                  borderColor: 'var(--reader-border)',
-                }}
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div
-                    className="text-sm font-bold flex flex-wrap items-center gap-2"
-                    style={{ color: 'var(--reader-text-muted)' }}
-                  >
-                    <span>{item.kind === 'word' ? t('Word') : t('Sentence')}</span>
-                    {languages.length > 1 && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span>{languageLabel(lang)}</span>
-                      </>
-                    )}
-                    {item.seriesTitle && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span>{comicName(item.seriesTitle)}</span>
-                      </>
-                    )}
-                    {item.chapterTitle && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <bdi lang={titleLanguage(item.chapterTitle, lang)}>{chapterName(item.chapterTitle)}</bdi>
-                      </>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    {onOpenSource && item.sourceSeriesSlug && item.sourceChapterId && item.sourcePanelId && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenSource(item)}
-                        data-testid={`island-source-btn-${item.id}`}
-                        className="min-h-[48px] px-3 rounded-xl border text-sm font-semibold hover:opacity-80"
-                        style={rowStyle}
-                      >
-                        {t('Go there')}
-                      </button>
-                    )}
-                    {(() => {
-                      const speechKey = `island-${item.id}`;
-                      const isPlayingHere = speakingId === speechKey;
-                      const isLoadingHere = loadingSpeechId === speechKey;
-                      return (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onSpeakText({
-                              id: speechKey,
-                              kana: item.kana,
-                              originalJp: item.originalJp,
-                              lang: item.lang,
-                              kind: item.kind,
-                            })
-                          }
-                          aria-label={isPlayingHere ? t('Stop') : t('Listen')}
-                          data-testid={`island-listen-btn-${item.id}`}
-                          className="min-h-[48px] min-w-[48px] rounded-xl border inline-flex items-center justify-center shrink-0"
-                          style={
-                            isPlayingHere || isLoadingHere
-                              ? {
-                                  borderColor: 'var(--reader-accent)',
-                                  backgroundColor: 'var(--reader-accent)',
-                                  color: 'var(--reader-accent-fg)',
-                                }
-                              : rowStyle
-                          }
-                        >
-                          {isLoadingHere ? (
-                            <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
-                          ) : isPlayingHere ? (
-                            <Square className="w-5 h-5 fill-current" aria-hidden="true" />
-                          ) : (
-                            <Volume2 className="w-5 h-5" aria-hidden="true" />
-                          )}
-                        </button>
-                      );
-                    })()}
-
-                    <button
-                      type="button"
-                      onClick={() => onRemoveItem(item.id)}
-                      aria-label={t('Remove {kana}', { kana: item.kana })}
-                      className="min-h-[48px] min-w-[48px] rounded-xl border flex items-center justify-center shrink-0 hover:opacity-80"
-                      style={{
-                        borderColor: 'var(--reader-border)',
-                        color: 'var(--reader-text)',
-                      }}
-                    >
-                      <Trash2 className="w-5 h-5" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-
-                <p
-                  lang={lang}
-                  dir={textDirection(lang)}
-                  className="reader-dialogue font-bold leading-relaxed"
+            <p className="text-base font-semibold">{t('Loading your Language Island...')}</p>
+          </div>
+        ) : items.length === 0 && (serverCounts ? serverCounts.all === 0 : true) ? (
+          <div
+            className="rounded-2xl border p-8 sm:p-10 text-center space-y-4"
+            style={{
+              backgroundColor: 'var(--reader-surface)',
+              borderColor: 'var(--reader-border)',
+            }}
+          >
+            <p className="text-xl font-bold">{t('Your Language Island is empty')}</p>
+            <p className="text-base max-w-md mx-auto" style={{ color: 'var(--reader-text-muted)' }}>
+              {t('Tap a word or a sentence in a comic, then choose Save.')}
+            </p>
+            <Button
+              type="button"
+              onClick={onBackToReader}
+              variant="primary"
+            >
+              <BookOpen className="w-5 h-5" aria-hidden="true" />
+              <span>{t('Read')}</span>
+            </Button>
+          </div>
+        ) : filteredItems.length === 0 ? (
+          <div
+            className="rounded-2xl border p-8 text-center"
+            style={{
+              backgroundColor: 'var(--reader-surface)',
+              borderColor: 'var(--reader-border)',
+              color: 'var(--reader-text-muted)',
+            }}
+          >
+            {t('Nothing matches.')}
+          </div>
+        ) : (
+          <div data-testid="island-list" className="grid gap-4 lg:grid-cols-2 items-start">
+            {filteredItems.map((item) => {
+              const hideAnswer = quizMode && !revealedIds[item.id];
+              const lang = item.lang ?? JAPANESE;
+              const answerLang = item.translationLang ?? ENGLISH;
+              return (
+                <article
+                  key={item.id}
+                  className="rounded-2xl border p-5 space-y-3"
                   style={{
-                    fontFamily: getFontCssFamily(settings.fontFamily, lang),
-                    fontSize: `${scalePx(item.kind === 'word' ? 26 : 21, settings.translationScale, 18, 52)}px`,
+                    backgroundColor: 'var(--reader-surface)',
+                    borderColor: 'var(--reader-border)',
                   }}
                 >
-                  {item.kana}
-                </p>
+                  <div className="flex items-start justify-between gap-4">
+                    <div
+                      className="text-sm font-bold flex flex-wrap items-center gap-2"
+                      style={{ color: 'var(--reader-text-muted)' }}
+                    >
+                      <span>{item.kind === 'word' ? t('Word') : t('Sentence')}</span>
+                      {languages.length > 1 && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>{languageLabel(lang)}</span>
+                        </>
+                      )}
+                      {item.seriesTitle && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>{comicName(item.seriesTitle)}</span>
+                        </>
+                      )}
+                      {item.chapterTitle && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <bdi lang={titleLanguage(item.chapterTitle, lang)}>{chapterName(item.chapterTitle)}</bdi>
+                        </>
+                      )}
+                    </div>
 
-                {item.originalJp && item.originalJp !== item.kana && (
+                    <div className="flex items-center gap-2 shrink-0">
+                      {onOpenSource && item.sourceSeriesSlug && item.sourceChapterId && item.sourcePanelId && (
+                        <Button variant="unstyled"
+                          type="button"
+                          onClick={() => onOpenSource(item)}
+                          data-testid={`island-source-btn-${item.id}`}
+                          className="min-h-[48px] px-3 rounded-xl border text-sm font-semibold hover:opacity-80"
+                          style={rowStyle}
+                        >
+                          {t('Go there')}
+                        </Button>
+                      )}
+                      {(() => {
+                        const speechKey = `island-${item.id}`;
+                        const isPlayingHere = speakingId === speechKey;
+                        const isLoadingHere = loadingSpeechId === speechKey;
+                        return (
+                          <Button variant="unstyled"
+                            type="button"
+                            onClick={() =>
+                              onSpeakText({
+                                id: speechKey,
+                                kana: item.kana,
+                                originalJp: item.originalJp,
+                                lang: item.lang,
+                                kind: item.kind,
+                              })
+                            }
+                            aria-label={isPlayingHere ? t('Stop') : t('Listen')}
+                            data-testid={`island-listen-btn-${item.id}`}
+                            className="min-h-[48px] min-w-[48px] rounded-xl border inline-flex items-center justify-center shrink-0"
+                            style={
+                              isPlayingHere || isLoadingHere
+                                ? {
+                                    borderColor: 'var(--reader-accent)',
+                                    backgroundColor: 'var(--reader-accent)',
+                                    color: 'var(--reader-accent-fg)',
+                                  }
+                                : rowStyle
+                            }
+                          >
+                            {isLoadingHere ? (
+                              <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
+                            ) : isPlayingHere ? (
+                              <Square className="w-5 h-5 fill-current" aria-hidden="true" />
+                            ) : (
+                              <Volume2 className="w-5 h-5" aria-hidden="true" />
+                            )}
+                          </Button>
+                        );
+                      })()}
+
+                      <IconButton variant="unstyled"
+                        type="button"
+                        onClick={() => onRemoveItem(item.id)}
+                        aria-label={t('Remove {kana}', { kana: item.kana })}
+                        className="min-h-[48px] min-w-[48px] rounded-xl border flex items-center justify-center shrink-0 hover:opacity-80"
+                        style={{
+                          borderColor: 'var(--reader-border)',
+                          color: 'var(--reader-text)',
+                        }}
+                      >
+                        <Trash2 className="w-5 h-5" aria-hidden="true" />
+                      </IconButton>
+                    </div>
+                  </div>
+
                   <p
                     lang={lang}
                     dir={textDirection(lang)}
-                    className="reader-dialogue"
+                    className="reader-dialogue font-bold leading-relaxed"
                     style={{
-                      color: 'var(--reader-text-muted)',
                       fontFamily: getFontCssFamily(settings.fontFamily, lang),
-                      fontSize: `${scalePx(16, settings.translationScale, 13, 34)}px`,
+                      fontSize: `${scalePx(item.kind === 'word' ? 26 : 21, settings.translationScale, 18, 52)}px`,
                     }}
                   >
-                    {item.originalJp}
+                    {item.kana}
                   </p>
-                )}
 
-                {hideAnswer ? (
-                  <Button
-                    type="button"
-                    onPress={() => toggleReveal(item.id)}
-                  >
-                    {t('Show answer')}
-                  </Button>
-                ) : (
-                  <div className="space-y-1.5 pt-2 border-t" style={{ borderColor: 'var(--reader-border)' }}>
-                    {item.romaji && (
-                      <p
-                        lang={inLatinLetters(lang)}
-                        dir="ltr"
-                        className="reader-dialogue font-semibold"
-                        style={{
-                          color: 'var(--reader-text-muted)',
-                          fontSize: `${scalePx(15, settings.translationScale, 13, 32)}px`,
-                        }}
-                      >
-                        {item.romaji}
-                      </p>
-                    )}
+                  {item.originalJp && item.originalJp !== item.kana && (
                     <p
-                      lang={answerLang}
-                      dir={textDirection(answerLang)}
-                      className="reader-dialogue font-semibold leading-snug"
+                      lang={lang}
+                      dir={textDirection(lang)}
+                      className="reader-dialogue"
                       style={{
-                        fontSize: `${scalePx(19, settings.translationScale, 15, 42)}px`,
+                        color: 'var(--reader-text-muted)',
+                        fontFamily: getFontCssFamily(settings.fontFamily, lang),
+                        fontSize: `${scalePx(16, settings.translationScale, 13, 34)}px`,
                       }}
                     >
-                      {item.translation}
+                      {item.originalJp}
                     </p>
-                    {item.dictionary && <DictionarySource attribution={item.dictionary} />}
-                  </div>
-                )}
-              </article>
-            );
-          })}
+                  )}
 
-          {hasMore && onLoadMore && (
-            <div className="pt-2 flex justify-center lg:col-span-2">
-              <Button
-                type="button"
-                disabled={loadingMore}
-                onClick={onLoadMore}
-                data-testid="island-load-more-btn"
-              >
-                {loadingMore && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
-                <span>{loadingMore ? t('Loading more...') : t('Show more')}</span>
-              </Button>
-            </div>
-          )}
-        </div>
-      )}
+                  {hideAnswer ? (
+                    <Button
+                      type="button"
+                      onPress={() => toggleReveal(item.id)}
+                    >
+                      {t('Show answer')}
+                    </Button>
+                  ) : (
+                    <div className="space-y-1.5 pt-2 border-t" style={{ borderColor: 'var(--reader-border)' }}>
+                      {item.romaji && (
+                        <p
+                          lang={inLatinLetters(lang)}
+                          dir="ltr"
+                          className="reader-dialogue font-semibold"
+                          style={{
+                            color: 'var(--reader-text-muted)',
+                            fontSize: `${scalePx(15, settings.translationScale, 13, 32)}px`,
+                          }}
+                        >
+                          {item.romaji}
+                        </p>
+                      )}
+                      <p
+                        lang={answerLang}
+                        dir={textDirection(answerLang)}
+                        className="reader-dialogue font-semibold leading-snug"
+                        style={{
+                          fontSize: `${scalePx(19, settings.translationScale, 15, 42)}px`,
+                        }}
+                      >
+                        {item.translation}
+                      </p>
+                      {item.dictionary && <DictionarySource attribution={item.dictionary} />}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+
+            {hasMore && onLoadMore && (
+              <div className="pt-2 flex justify-center lg:col-span-2">
+                <Button
+                  type="button"
+                  disabled={loadingMore}
+                  onClick={onLoadMore}
+                  data-testid="island-load-more-btn"
+                >
+                  {loadingMore && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+                  <span>{loadingMore ? t('Loading more...') : t('Show more')}</span>
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 };

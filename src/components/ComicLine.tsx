@@ -1,59 +1,20 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Bookmark, Languages, Loader2 } from 'lucide-react';
 import type { DialogueEntry, ReaderSettings } from '../types/reader';
-import { alternateLineText, lineLanguage, lineText, lineTranslation, lineWordBoundaryParts, rubyReading, selectableLine, shownLine, shownTranslation, type ShownWord, type LineWord } from '../utils/comicLine';
+import { alternateLineText, lineLanguage, lineText, lineTranslation, lineWordBoundaryParts, selectableLine, shownLine, shownTranslation, type LineWord } from '../utils/comicLine';
 import { hasPronunciationGuide } from '../utils/pronunciation';
 import { JAPANESE, isReadersLanguage, textDirection } from '../utils/languages';
 import { t } from '../i18n/messages';
-import { WORD_TYPES, wordTypeColour, wordTypeOf } from '../utils/wordTypes';
+import { WORD_TYPES } from '../utils/wordTypes';
 import { GoogleTranslationAttribution } from './GoogleTranslationAttribution';
 import { PronunciationGuide } from './PronunciationGuide';
 import { ReadingText } from './ReadingText';
+import { dialogueWords } from './dialogueWords';
 import {
   makeIslandItemId,
   translationPx,
 } from '../utils/readerState';
-
-const WORD_COLOURS = [
-  'var(--reader-word-alt)',
-  'var(--reader-word-pink)',
-  'var(--reader-word-green)',
-  'var(--reader-word-orange)',
-  'var(--reader-word-purple)',
-];
-
-/** Keep visual changes inside the original tap targets, with punctuation still counted by speech. */
-export function dialogueWords(words: ShownWord[], settings: ReaderSettings, lang: string) {
-  let count = 0;
-  let colourIndex = 0;
-  const gap = settings.wordSpacing === 'wide' ? 0.5 : settings.wordSpacing === 'small' ? 0.2 : 0;
-  return words.map(({ text, word, isPunctuation, spaceAfter }, i) => {
-    const known = !isPunctuation && word !== null;
-    const type = known && settings.wordBoundaries === 'type' ? wordTypeOf(word) : undefined;
-    const alternate = known && count % 2 === 1 && settings.wordBoundaries === 'alternate';
-    let color = alternate ? WORD_COLOURS[0] : undefined;
-    if (!isPunctuation && settings.wordBoundaries === 'colour') {
-      color = WORD_COLOURS[colourIndex++ % WORD_COLOURS.length];
-    }
-    if (type) color = wordTypeColour(type, settings.wordTypeColours);
-    if (known) count++;
-    const next = words[i + 1];
-    // Keep a comma against its word. If a space follows it, widen that gap instead.
-    const spaced = gap && next?.word && !next.isPunctuation && (known || (isPunctuation && spaceAfter && count > 0));
-    const ruby = known && lang === JAPANESE && settings.kanaReading === 'above' && rubyReading(text, word.kana);
-    const content = ruby ? (
-      <>{ruby.before}<ruby>{ruby.base}<rt style={{ fontSize: settings.pronunciationSize, letterSpacing: 'normal' }}>{ruby.sound}</rt></ruby>{ruby.after}</>
-    ) : text;
-    return {
-      content, word, isPunctuation, spaceAfter, type,
-      style: {
-        color,
-        textDecorationLine: known && settings.wordBoundaries === 'underline' ? 'underline' : undefined,
-        marginInlineEnd: spaced ? `${gap}em` : undefined,
-      },
-    };
-  });
-}
+import { Button } from '../ui/components';
 
 export function belowKana(line: DialogueEntry, settings: ReaderSettings, lang: string) {
   if (settings.kanaReading !== 'below' || lineLanguage(line) !== JAPANESE) return null;
@@ -265,7 +226,7 @@ export const ComicLine: React.FC<ComicLineProps> = ({
 
       {canReveal && (
         <div className="flex flex-wrap items-center gap-2">
-          <button
+          <Button variant="unstyled"
             type="button"
             aria-expanded={translationVisible}
             aria-controls={translationId}
@@ -279,7 +240,7 @@ export const ComicLine: React.FC<ComicLineProps> = ({
           >
             {translating ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Languages className="w-4 h-4" aria-hidden="true" />}
             {translationVisible ? t('Hide translation') : translating ? t('Loading translation') : t('Reveal translation')}
-          </button>
+          </Button>
           {translationError && (
             <span role="alert" className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
               {translationError}

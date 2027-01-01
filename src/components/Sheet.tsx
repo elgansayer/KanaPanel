@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { holdBack } from '../utils/backButton';
 import { t } from '../i18n/messages';
+import { IconButton } from '../ui/components';
 
 /** The app's messages lie above every window, so Tab must reach them from inside a window too. */
 export const NOTICE_ID = 'app-notice';
@@ -179,7 +180,7 @@ export const Sheet: React.FC<SheetProps> = ({
           paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         }}
       >
-        <button
+        <IconButton variant="unstyled"
           ref={closeRef}
           type="button"
           aria-label={closeLabel}
@@ -189,7 +190,7 @@ export const Sheet: React.FC<SheetProps> = ({
           style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
         >
           <X className="w-6 h-6" aria-hidden="true" />
-        </button>
+        </IconButton>
         {bar && (
           <div
             className="shrink-0 min-h-[68px] ps-4 pe-20 py-2 border-b flex items-center"

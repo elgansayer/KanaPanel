@@ -56,7 +56,7 @@ import {
   type TextSize,
 } from '../utils/readerState';
 import { menuLanguage, pictureText, t } from '../i18n/messages';
-import { Switch } from '../ui/components';
+import { Switch, Button, IconButton } from '../ui/components';
 import { bubbleCrop } from '../utils/bubbleCrop';
 import { BubbleCropPreview, type SavedBubbleCrop } from './BubbleCropPreview';
 
@@ -1073,7 +1073,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
       <div className="flex-1 min-w-0 min-h-0 flex flex-col">
         {!STORE_BUILD && panelWork && !fullScreen && !splittingPanels && (
           <div className="shrink-0 px-3 py-2 border-b" style={{ borderColor: 'var(--reader-border)' }}>
-            <button
+            <Button variant="unstyled"
               type="button"
               onClick={onRequestSplitPanels}
               data-testid="split-chapter-panels-btn"
@@ -1082,7 +1082,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
             >
               <Scissors className="w-5 h-5 shrink-0" aria-hidden="true" />
               <span>{cutLabel}</span>
-            </button>
+            </Button>
           </div>
         )}
         {splittingPanels && (
@@ -1196,14 +1196,14 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
               }}
             >
               <span className="flex-1 min-w-0">{t('Drag on the panel to draw the missing speech bubble.')}</span>
-              <button
+              <Button variant="unstyled"
                 type="button"
                 onClick={() => setDrawingBubble(false)}
                 className="min-h-[44px] px-3 rounded-xl border text-sm font-bold"
                 style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
               >
                 {t('Cancel')}
-              </button>
+              </Button>
             </div>
           )}
           {showHint && (
@@ -1221,14 +1221,14 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
               >
                 <p>{t('One panel at a time. Next shows each bubble, then the next panel.')}</p>
                 <p>{t('Pinch to zoom.')}</p>
-                <button
+                <Button variant="unstyled"
                   type="button"
                   onClick={closeHint}
                   className="w-full min-h-[52px] rounded-xl text-base font-bold"
                   style={accentStyle}
                 >
                   {t('Start')}
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -1267,7 +1267,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
       >
         {/* Outside full screen the same options are in the top bar */}
         {fullScreen && (
-          <button
+          <IconButton variant="unstyled"
             type="button"
             data-testid="panel-lab-display"
             aria-label={t('Options')}
@@ -1279,7 +1279,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
             style={plainStyle}
           >
             <ALargeSmall className="w-6 h-6" aria-hidden="true" />
-          </button>
+          </IconButton>
         )}
         <div
           ref={textRef}
@@ -1358,7 +1358,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
         </div>
 
         <div className={`px-2 py-0.5 sm:py-1.5 flex flex-wrap items-center gap-1 ${sideways ? '' : 'sm:px-6'}`}>
-          <button
+          <IconButton variant="unstyled"
             type="button"
             data-testid="panel-lab-menu-btn"
             aria-label={t('Reader menu')}
@@ -1368,11 +1368,11 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
             style={plainStyle}
           >
             <Menu className="w-5 h-5" aria-hidden="true" />
-          </button>
+          </IconButton>
 
           {textOpen && activeDialogue && (
             <>
-              <button
+              <Button variant="unstyled"
                 type="button"
                 data-testid="panel-lab-listen-btn"
                 aria-label={isPlayingHere ? t('Stop') : t('Listen')}
@@ -1397,9 +1397,9 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                 ) : (
                   <Volume2 className="w-5 h-5" aria-hidden="true" />
                 )}
-              </button>
+              </Button>
               {!isReadersLanguage(activeLanguage, settings.readerLanguage) && (
-                <button
+                <IconButton variant="unstyled"
                   type="button"
                   data-testid="panel-lab-translate-btn"
                   aria-label={activeSentenceSaved ? t('Translate (saved)') : t('Translate')}
@@ -1408,7 +1408,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                   style={activeSentenceSaved ? accentStyle : plainStyle}
                 >
                   <Languages className="w-5 h-5" aria-hidden="true" />
-                </button>
+                </IconButton>
               )}
               <Switch
                 data-testid="panel-lab-bubble-crop-toggle"
@@ -1422,7 +1422,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
               >
                 <ImageIcon className="w-5 h-5" aria-hidden="true" />
               </Switch>
-              <button
+              <IconButton variant="unstyled"
                 type="button"
                 data-testid="panel-lab-copy-btn"
                 aria-label={t('Copy')}
@@ -1438,8 +1438,8 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                 style={plainStyle}
               >
                 <Copy className="w-5 h-5" aria-hidden="true" />
-              </button>
-              <button
+              </IconButton>
+              <IconButton variant="unstyled"
                 type="button"
                 data-testid="panel-lab-save-sentence-btn"
                 aria-label={t('Save')}
@@ -1448,8 +1448,8 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                 style={plainStyle}
               >
                 <Bookmark className="w-5 h-5" aria-hidden="true" />
-              </button>
-              <button
+              </IconButton>
+              <IconButton variant="unstyled"
                 type="button"
                 data-testid="panel-lab-edit-btn"
                 aria-label={t('Edit text')}
@@ -1458,8 +1458,8 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                 style={plainStyle}
               >
                 <Pencil className="w-5 h-5" aria-hidden="true" />
-              </button>
-              <button
+              </IconButton>
+              <IconButton variant="unstyled"
                 type="button"
                 data-testid="panel-lab-hide-text-btn"
                 aria-label={t('Hide text')}
@@ -1468,7 +1468,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                 style={plainStyle}
               >
                 <ChevronDown className="w-5 h-5" aria-hidden="true" />
-              </button>
+              </IconButton>
             </>
           )}
 
@@ -1482,7 +1482,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
           </div>
 
           {!textOpen && activeDialogues.length > 0 && (
-            <button
+            <IconButton variant="unstyled"
               type="button"
               data-testid="panel-lab-text-toggle-btn"
               aria-label={t('Show text ({count})', { count: activeDialogues.length })}
@@ -1491,14 +1491,14 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
               style={plainStyle}
             >
               <MessageSquareText className="w-5 h-5" aria-hidden="true" />
-            </button>
+            </IconButton>
           )}
 
           {/* The pair follows the swipe direction */}
           <div
             className={`flex items-center justify-end gap-1 ${textOpen ? 'flex-1 min-w-fit' : activeDialogues.length > 0 ? '' : 'ms-auto'} ${nextFirst ? 'flex-row-reverse' : ''}`}
           >
-            <button
+            <Button variant="unstyled"
               type="button"
               data-testid="panel-lab-prev-btn"
               disabled={!previousIsBubble && safeIndex === 0 && !hasPrevChapter}
@@ -1512,8 +1512,8 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
               ) : (
                 <ChevronRight className="w-5 h-5" aria-hidden="true" />
               )}
-            </button>
-            <button
+            </Button>
+            <Button variant="unstyled"
               type="button"
               data-testid="panel-lab-next-btn"
               disabled={nextEnds && !hasNextChapter}
@@ -1530,7 +1530,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
               ) : (
                 <ChevronLeft className={nextArrow} aria-hidden="true" />
               )}
-            </button>
+            </Button>
           </div>
         </div>
       </div>

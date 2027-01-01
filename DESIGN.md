@@ -30,6 +30,8 @@ The base UI uses Plus Jakarta Sans with script-specific fallbacks. The website u
 | `Button` | A named action. Use the primary variant for the main action in a group. Use a link for navigation to another address. |
 | `IconButton` | A compact symbol with a translated accessible name and a full-size hit target. |
 | `Switch` | A setting that takes effect immediately and exposes its current on or off state. Give it the same label in both states. |
+| `TabList`, `Tab` | Linked content views with one Tab stop, directional arrow keys and Home and End. |
+| `TextArea` | A multiline input that follows the direction of what the reader types. |
 | `TextField` | A single-line input with a persistent label and an optional description. |
 | `Select` | A labelled choice from a list. Keep the native picker for simple choices. |
 | `Status` | Readable feedback for a change, error or result. Include a message that makes sense without colour. |
@@ -56,3 +58,11 @@ When a component gains a second implementation, specify its public behaviour fir
 Run `npx vite` from the KanaPanel root and open `/dev/components/` on the local address. The showcase uses the shared foundation and production components with local examples. It has its own development HTML entry, outside the web and mobile bundles. Use the controls at the top to try the four themes, English, Thai, Arabic RTL and 200% text.
 
 Run `node dev/components/test.mjs` to exercise the showcase in Chrome. Set `CHROME` to its executable path when it differs from `/usr/bin/google-chrome`. The test checks keyboard order, focus, labelled and disabled controls, app translations, reduced motion and layout at 320 CSS pixels with 200% text. Browser automation supplements checks in the installed apps. Use TalkBack and VoiceOver to confirm spoken names and state, reading order, and gestures. For a new or modified overlay, check keyboard and native Back, focus restoration and behaviour while typing with an IME. Use KanaPanel's own sample comic for screenshots and recordings.
+
+## Reader interface coverage
+
+The same component implementations serve the browser and Capacitor packages. The library, gallery, import and edit forms, account and legal sheets, study and Islands, chapter and bookmark navigation, reader layouts and administrative views use the shared controls for regular actions and fields. Their action labels, surfaces and layouts remain owned by each flow.
+
+Sheet dismissal and reader gestures stay in their existing owners. Image-positioned bubble targets and inline dictionary words retain native buttons with their own geometry. The emergency screen uses native buttons to minimize dependencies after a rendering failure. Inputs for files, labelled consent and batch selection, radio choices and ranges keep their native semantics.
+
+Font weight is the existing reading preference with regular as its default. The preview follows the open comic's selected script when a suitable line is available, with synthetic examples as a local fallback. The main panel text, its selectable copy, the transcript and picture-zoom text share the reading style. Reading aids, translations and saved-card hierarchy keep their distinct sizing and emphasis. Changes affect text rendering only and require no data migration or coordinated Shima Sanpo release.

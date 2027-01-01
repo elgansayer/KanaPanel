@@ -108,7 +108,7 @@ export const MakerChoice: React.FC<MakerChoiceProps> = ({ kind, language, langua
         {options.map((option) => {
           const active = chosen === option.id;
           return (
-            <button
+            <Button variant="unstyled"
               key={option.id}
               type="button"
               aria-pressed={active}
@@ -123,7 +123,7 @@ export const MakerChoice: React.FC<MakerChoiceProps> = ({ kind, language, langua
             >
               <span className="text-sm font-bold leading-tight">{t(option.label)}</span>
               <span className="text-xs leading-tight mt-0.5">{t(option.description)}</span>
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -227,7 +227,7 @@ const PickFrom: React.FC<{
       const items = await list();
       onListed?.();
       setFound(items);
-      if (items.length === 0) 
+      if (items.length === 0)
         setStatus(
           kind === 'voice'
             ? t('Connected, but there is no voice for this language yet: {language}. Add one there first.', { language: menuLanguageName(language) })
@@ -280,7 +280,7 @@ const PickFrom: React.FC<{
         </>
       )}
       {(button || found.length === 0) && (
-        <button
+        <Button variant="unstyled"
           type="button"
           data-testid={`${kind}-connect`}
           disabled={busy}
@@ -289,7 +289,7 @@ const PickFrom: React.FC<{
           style={accent}
         >
           {busy ? t('Connecting…') : (button ?? (kind === 'voice' ? t('Show all voices') : t('Show all models')))}
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -388,7 +388,7 @@ const PhoneTranslation: React.FC<LanguagePair> = ({ source, target }) => {
   };
 
   const button = (what: 'ai' | 'translator', label: string) => (
-    <button
+    <Button variant="unstyled"
       type="button"
       data-testid={`phone-download-${what}`}
       disabled={busy !== null}
@@ -397,7 +397,7 @@ const PhoneTranslation: React.FC<LanguagePair> = ({ source, target }) => {
       style={accent}
     >
       {label}
-    </button>
+    </Button>
   );
 
   // As in `translateOnDevice`

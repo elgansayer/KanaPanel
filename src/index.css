@@ -104,6 +104,15 @@
     height: var(--ui-control-icon-size);
     flex-shrink: 0;
   }
+  .ui-selected {
+    box-shadow: inset 0 0 0 2px currentColor;
+  }
+  @media (forced-colors: active) {
+    .ui-selected:not(:focus-visible) {
+      outline: 2px solid CanvasText;
+      outline-offset: -4px;
+    }
+  }
   .button:disabled {
     opacity: 0.5;
   }

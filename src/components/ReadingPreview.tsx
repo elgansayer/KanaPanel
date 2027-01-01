@@ -2,12 +2,13 @@ import type { DialogueEntry, ReaderSettings } from '../types/reader';
 import { shownLine } from '../utils/comicLine';
 import { ENGLISH } from '../utils/languages';
 import samples from '../ui/foundations/display-samples.v1.json';
-import { dialogueWords } from './ComicLine';
+import { dialogueWords } from './dialogueWords';
 import { ReadingText } from './ReadingText';
 
 interface ReadingPreviewProps {
   language: string;
-  settings: ReaderSettings;
+  settings: Pick<ReaderSettings, 'fontSize' | 'fontFamily' | 'fontWeight' | 'letterSpacing' | 'lineHeight' |
+    'showOriginalJp' | 'letters' | 'wordSpacing' | 'wordBoundaries' | 'wordTypeColours' | 'kanaReading' | 'pronunciationSize'>;
   line?: DialogueEntry;
   long?: boolean;
 }

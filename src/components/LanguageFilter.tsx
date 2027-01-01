@@ -1,6 +1,7 @@
 import React from 'react';
 import { languageLabel } from '../i18n/languageNames';
 import { t } from '../i18n/messages';
+import { Select } from '../ui/components';
 
 interface LanguageFilterProps {
   id: string;
@@ -16,7 +17,7 @@ export const LanguageFilter: React.FC<LanguageFilterProps> = ({ id, languages, v
     <label htmlFor={id} className="text-base font-bold">
       {t('Language')}
     </label>
-    <select
+    <Select
       id={id}
       data-testid={id}
       value={value}
@@ -30,6 +31,6 @@ export const LanguageFilter: React.FC<LanguageFilterProps> = ({ id, languages, v
           {languageLabel(code)}
         </option>
       ))}
-    </select>
+    </Select>
   </div>
 );

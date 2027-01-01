@@ -7,7 +7,7 @@ import { textDirection } from '../utils/languages';
 import { ComicLine } from './ComicLine';
 import { ReadingText } from './ReadingText';
 import { t } from '../i18n/messages';
-import { TextField } from '../ui/components';
+import { TextField, Button } from '../ui/components';
 
 interface ChapterTranscriptProps {
   chapter: ChapterData;
@@ -84,7 +84,7 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
                 const open = openWord === key;
                 return (
                   <li key={key} className="max-w-full">
-                    <button
+                    <Button variant="unstyled"
                       type="button"
                       data-testid={`transcript-word-${index}`}
                       lang={language}
@@ -96,12 +96,12 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
                     >
                       <span>{word}</span>
                       <span>{count}</span>
-                    </button>
+                    </Button>
                     {open && (
                       <ul className="mt-2 space-y-2">
                         {wordLines.map(({ panel, lineNumber, line }) => (
                           <li key={`${panel.panel_id}-${lineNumber}`}>
-                            <button
+                            <Button variant="unstyled"
                               type="button"
                               data-testid={`transcript-word-line-${panel.panel_id}-${lineNumber}`}
                               lang={language}
@@ -111,7 +111,7 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
                               style={{ borderColor: 'var(--reader-border)', color: 'var(--reader-text)' }}
                             >
                               {transcriptText(line, settings)}
-                            </button>
+                            </Button>
                           </li>
                         ))}
                       </ul>
@@ -160,7 +160,7 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
                   onRevealTranslation={(dialogue) => onRevealTranslation(panel.panel_id, lineNumber, dialogue)}
                   onTranslationVisibilityChange={(visible) => setTranslationShown(key, visible)}
                 />
-                <button
+                <Button variant="unstyled"
                   type="button"
                   data-testid={`transcript-jump-${panel.panel_id}`}
                   onClick={() => onJumpToPanel(panel, lineNumber)}
@@ -169,7 +169,7 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
                 >
                   <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
                   {t('Page {pageNumber}, panel {panelNumber}', { pageNumber: panel.page_number ?? panelNumber, panelNumber })}
-                </button>
+                </Button>
               </li>
             );
           })}

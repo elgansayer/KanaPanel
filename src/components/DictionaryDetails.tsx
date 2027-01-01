@@ -3,7 +3,7 @@ import { t } from '../i18n/messages';
 import { menuLanguageName } from '../i18n/languageNames';
 import { WIKTIONARY_LICENSE, wiktionaryEntryUrl, type DictionaryAttribution } from '../utils/dictionary';
 import { installDictionary, installedDictionary, removeDictionary } from '../utils/dictionaryClient';
-import { Status } from '../ui/components';
+import { Status, Button } from '../ui/components';
 
 export function DictionarySource({ attribution }: { attribution: DictionaryAttribution }) {
   return (
@@ -61,7 +61,7 @@ export function DictionaryPackControl({ source, target, signedIn }: {
 
   return (
     <div className="space-y-1">
-      <button
+      <Button variant="unstyled"
         type="button"
         className="min-h-[44px] rounded-xl border px-3 text-sm font-semibold text-start"
         style={{ borderColor: 'var(--reader-border)' }}
@@ -72,7 +72,7 @@ export function DictionaryPackControl({ source, target, signedIn }: {
         {busy ? t('Please wait...') : installed
           ? t('Remove downloaded dictionary ({language})', { language })
           : t('Download dictionary for offline use ({language})', { language })}
-      </button>
+      </Button>
       {failed && <Status as="p" className="text-sm">{t('Could not change the downloaded dictionary.')}</Status>}
     </div>
   );

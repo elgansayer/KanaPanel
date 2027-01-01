@@ -33,6 +33,7 @@ import { canUseDictionary, type DictionaryAttribution } from '../utils/dictionar
 import { InspectionStudyGuide } from './InspectionStudyGuide';
 import { t } from '../i18n/messages';
 import type { StudyGuide } from '../utils/studyGuide';
+import { Button, IconButton } from '../ui/components';
 
 export interface InspectionTarget extends StudyGuide {
   kind: 'word' | 'sentence';
@@ -218,7 +219,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
                 {t(speechNotice.message)}
               </p>
               {speechNotice.requiresAuth && onSignIn && (
-                <button
+                <Button variant="unstyled"
                   type="button"
                   data-testid="inspect-speech-signin-btn"
                   onClick={onSignIn}
@@ -230,7 +231,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
                 >
                   <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{t('Sign in with Google')}</span>
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -258,7 +259,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
               const label = slow ? t('Listen slowly') : t('Listen ({voice})', { voice: voiceName });
               const Icon = loading ? Loader2 : playing ? Square : slow ? Turtle : Volume2;
               return (
-                <button
+                <IconButton variant="unstyled"
                   key={id}
                   type="button"
                   data-testid={slow ? 'inspect-listen-slow-btn' : 'inspect-listen-btn'}
@@ -277,11 +278,11 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
                   style={playing || loading ? accent : plain}
                 >
                   <Icon className={`w-6 h-6 ${loading ? 'animate-spin' : playing ? 'fill-current' : ''}`} aria-hidden="true" />
-                </button>
+                </IconButton>
               );
             })}
             {canTranslateAgain && (
-              <button
+              <IconButton variant="unstyled"
                 type="button"
                 data-testid="inspect-translate-again"
                 aria-label={t('Translate again ({maker})', { maker: makerLabel('translation', makers) })}
@@ -293,10 +294,10 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
                 style={plain}
               >
                 <RefreshCw className="w-6 h-6" aria-hidden="true" />
-              </button>
+              </IconButton>
             )}
             {canReport && (
-              <button
+              <IconButton variant="unstyled"
                 type="button"
                 data-testid="inspect-report"
                 aria-label={t('Report this translation')}
@@ -306,9 +307,9 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
                 style={plain}
               >
                 <Flag className="w-6 h-6" aria-hidden="true" />
-              </button>
+              </IconButton>
             )}
-            <button
+            <Button variant="unstyled"
               type="button"
               data-testid="inspect-save-btn"
               onClick={() => {
@@ -324,7 +325,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
                 <Bookmark className="w-6 h-6 shrink-0" aria-hidden="true" />
               )}
               {isSaved ? t('Saved') : t('Save')}
-            </button>
+            </Button>
           </div>
         </div>
       }
@@ -380,7 +381,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
             <span>{t('Translating...')}</span>
           </div>
         ) : target.translation && !showEnglish ? (
-          <button
+          <Button variant="unstyled"
             type="button"
             data-testid="inspect-show-english"
             onClick={() => setEnglishAsked(true)}
@@ -389,7 +390,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
           >
             <Eye className="w-6 h-6 shrink-0" aria-hidden="true" />
             {menuLanguageName(target.translationLang)}
-          </button>
+          </Button>
         ) : target.translation ? (
           <>
             <p
@@ -405,14 +406,14 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
               <div className="space-y-2 pt-2">
                 <DictionarySource attribution={target.dictionary} />
                 {onRetryTranslation && (
-                  <button
+                  <Button variant="unstyled"
                     type="button"
                     className="min-h-[44px] rounded-xl border px-3 text-sm font-semibold text-start"
                     style={plain}
                     onClick={() => onRetryTranslation(target)}
                   >
                     {t('Explain in this panel')}
-                  </button>
+                  </Button>
                 )}
               </div>
             )}
@@ -435,7 +436,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
               {(target.translationError && t(target.translationError)) || t('Sign in with Google to translate uncached words.')}
             </p>
             {onSignIn && (
-              <button
+              <Button variant="unstyled"
                 type="button"
                 data-testid="inspect-signin-btn"
                 onClick={onSignIn}
@@ -447,7 +448,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
               >
                 <LogIn className="w-4 h-4" aria-hidden="true" />
                 <span>{t('Sign in with Google')}</span>
-              </button>
+              </Button>
             )}
           </div>
         ) : target.translationError ? (
@@ -462,7 +463,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
               {t(target.translationError)}
             </p>
             {onRetryTranslation && (
-              <button
+              <Button variant="unstyled"
                 type="button"
                 onClick={() => onRetryTranslation(target)}
                 className="min-h-[40px] px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 shrink-0"
@@ -470,7 +471,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
               >
                 <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{t('Retry')}</span>
-              </button>
+              </Button>
             )}
           </div>
         ) : null}

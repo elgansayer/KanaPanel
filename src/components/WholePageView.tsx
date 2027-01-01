@@ -27,6 +27,7 @@ import {
 } from '../utils/wholePage';
 import { ComicLine } from './ComicLine';
 import { pictureText, t } from '../i18n/messages';
+import { Button, IconButton } from '../ui/components';
 
 interface WholePageViewProps {
   chapter: ChapterData;
@@ -317,7 +318,7 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
             )}
           </div>
           {owner && (
-            <button
+            <IconButton variant="unstyled"
               type="button"
               onClick={() => onToggleBookmark(owner, ownerNumber)}
               aria-pressed={isBookmarked}
@@ -327,7 +328,7 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
               style={isBookmarked ? accentStyle : plainStyle}
             >
               <Heart className="w-5 h-5" fill={isBookmarked ? 'currentColor' : 'none'} aria-hidden="true" />
-            </button>
+            </IconButton>
           )}
         </div>
 
@@ -341,7 +342,7 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
               <span className="flex-1 min-w-0 truncate text-sm font-bold" style={{ color: 'var(--reader-text-muted)' }}>
                 {settings.showSpeakerLabels && line.speaker_id && t(line.speaker_id)}
               </span>
-              <button
+              <Button variant="unstyled"
                 type="button"
                 onClick={() =>
                   onSpeakText({
@@ -365,9 +366,9 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
                 ) : (
                   <Volume2 className="w-5 h-5" aria-hidden="true" />
                 )}
-              </button>
+              </Button>
               {!isReadersLanguage(language, settings.readerLanguage) && (
-                <button
+                <IconButton variant="unstyled"
                   type="button"
                   onClick={() => onInspectSentence(line)}
                   aria-label={sentenceSaved ? t('Translate (saved)') : t('Translate')}
@@ -376,9 +377,9 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
                   style={sentenceSaved ? accentStyle : plainStyle}
                 >
                   <Languages className="w-5 h-5" aria-hidden="true" />
-                </button>
+                </IconButton>
               )}
-              <button
+              <IconButton variant="unstyled"
                 type="button"
                 onClick={() => onEditDialogue(owner, lineIndex)}
                 aria-label={t('Edit text')}
@@ -387,7 +388,7 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
                 style={plainStyle}
               >
                 <Pencil className="w-5 h-5" aria-hidden="true" />
-              </button>
+              </IconButton>
             </div>
 
             <ComicLine
@@ -405,7 +406,7 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
       </section>
 
       <nav aria-label={t('Page {pageNumber}', { pageNumber })} className="flex items-center justify-between gap-3">
-        <button
+        <Button variant="unstyled"
           type="button"
           data-testid="whole-page-prev-btn"
           disabled={pageIndex <= 0}
@@ -419,11 +420,11 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
         >
           <ChevronLeft className="w-5 h-5 shrink-0" aria-hidden="true" />
           <span>{t('Previous page')}</span>
-        </button>
+        </Button>
         <span className="text-sm font-bold tabular-nums" style={{ color: 'var(--reader-text-muted)' }}>
           {t('Page {pageNumber}', { pageNumber })}
         </span>
-        <button
+        <Button variant="unstyled"
           type="button"
           data-testid="whole-page-next-btn"
           disabled={pageIndex >= pages.length - 1}
@@ -437,7 +438,7 @@ export const WholePageView: React.FC<WholePageViewProps> = ({
         >
           <span>{t('Next page')}</span>
           <ChevronRight className="w-5 h-5 shrink-0" aria-hidden="true" />
-        </button>
+        </Button>
       </nav>
     </div>
   );

@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import type { ReaderSettings } from '../types/reader';
 import { textDirection, UNKNOWN_LANGUAGE } from '../utils/languages';
-import { getFontCssFamily, letterSpacingFor, LINE_HEIGHT_VALUES } from '../utils/readerState';
+import { getFontCssFamily, letterSpacingFor, LINE_HEIGHT_VALUES } from '../utils/readerTypography';
 
 interface ReadingTextProps extends Omit<ComponentProps<'p'>, 'lang' | 'dir'> {
   lang: string;

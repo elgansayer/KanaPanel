@@ -84,6 +84,28 @@ try {
   assert.equal(await fontWeight(sampleText('th')), '400');
   console.log('ok - live font weight, native script tags, RTL identifier isolation, ruby and fallback');
 
+  const reading = page.getByRole('tab', { name: 'Reading' });
+  const writing = page.getByRole('tab', { name: 'Writing' });
+  await reading.press('ArrowRight');
+  assert.equal(await writing.getAttribute('aria-selected'), 'true');
+  assert.equal(await reading.getAttribute('tabindex'), '-1');
+  assert.equal(await writing.evaluate((el) => document.activeElement === el), true);
+  await page.getByRole('tabpanel', { name: 'Writing' }).waitFor();
+  const sampleInput = page.getByRole('textbox', { name: 'Sample text' });
+  await sampleInput.fill('لُغَةٌ');
+  assert.equal(await sampleInput.evaluate((el) => getComputedStyle(el).direction), 'rtl');
+  await writing.press('Home');
+  assert.equal(await reading.getAttribute('aria-selected'), 'true');
+  assert.equal(await reading.evaluate((el) => document.activeElement === el), true);
+  await menu.selectOption('ar');
+  await page.locator('html[lang="ar"][dir="rtl"]').waitFor({ state: 'attached' });
+  await reading.press('ArrowLeft');
+  assert.equal(await writing.getAttribute('aria-selected'), 'true');
+  await writing.press('Home');
+  await menu.selectOption('en');
+  await page.locator('html[lang="en"][dir="ltr"]').waitFor({ state: 'attached' });
+  console.log('ok - shared tabs support focus, arrow keys and RTL, and text fields follow typed script');
+
   const initialSize = await page.locator('html').evaluate((node) => parseFloat(getComputedStyle(node).fontSize));
   await scale.press('Space');
   await page.waitForFunction((size) => parseFloat(getComputedStyle(document.documentElement).fontSize) === size * 2, initialSize);

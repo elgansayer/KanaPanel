@@ -9,6 +9,7 @@ import { resolveApiUrl } from '../utils/profileStorage';
 import { useMenuLanguage } from '../i18n/menus';
 import { t } from '../i18n/messages';
 import { ReportProblem } from './ReportProblem';
+import { Button } from '../ui/components';
 
 /** `uid:time` of the last session cookie, so a returning reader does not wait for a new one. */
 const SESSION_STORAGE_KEY = 'kanapanel.session.v1';
@@ -146,25 +147,25 @@ export const SignInGate: React.FC<{ children: React.ReactNode }> = ({ children }
                   {t('Your account and its data have been deleted.')}
                 </p>
               )}
-              <button
+              <Button variant="primary"
                 type="button"
                 data-testid="gate-sign-in"
                 disabled={busy}
                 onClick={() => void signIn()}
-                className="button button-main w-full min-h-[64px] text-lg"
+                className="w-full min-h-[64px] text-lg"
               >
                 <LogIn aria-hidden="true" />
                 {busy ? t('Waiting for Google...') : t('Sign in with Google')}
-              </button>
+              </Button>
               {error && (
                 <p role="alert" className="text-base font-bold leading-relaxed">
                   {t(error)}
                 </p>
               )}
               {error && CAN_REPORT && (
-                <button type="button" data-testid="report-problem-btn" onClick={() => setReporting(true)} className="button">
+                <Button type="button" data-testid="report-problem-btn" onClick={() => setReporting(true)} >
                   {t('Report a problem')}
-                </button>
+                </Button>
               )}
               {reporting && <ReportProblem onClose={() => setReporting(false)} />}
               <p className="text-base leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>

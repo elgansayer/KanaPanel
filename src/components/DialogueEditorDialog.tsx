@@ -6,7 +6,7 @@ import { useMenuLanguage } from '../i18n/menus';
 import { normalizeBox2d } from '../utils/panelSplitter';
 import { Sheet } from './Sheet';
 import { t } from '../i18n/messages';
-import { Select, TextField } from '../ui/components';
+import { Select, TextField, Button, TextArea } from '../ui/components';
 
 export interface DialogueEditorTarget {
   mode: 'edit' | 'add';
@@ -123,7 +123,7 @@ export const DialogueEditorDialog: React.FC<DialogueEditorDialogProps> = ({ targ
           className="shrink-0 p-4 border-t flex flex-wrap justify-end gap-2"
           style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
         >
-          <button
+          <Button variant="unstyled"
             type="button"
             onClick={onClose}
             data-testid="dialogue-editor-cancel"
@@ -135,8 +135,8 @@ export const DialogueEditorDialog: React.FC<DialogueEditorDialogProps> = ({ targ
             }}
           >
             {t('Cancel')}
-          </button>
-          <button
+          </Button>
+          <Button variant="unstyled"
             type="submit"
             form="dialogue-editor-form"
             data-testid="dialogue-editor-save"
@@ -148,7 +148,7 @@ export const DialogueEditorDialog: React.FC<DialogueEditorDialogProps> = ({ targ
             }}
           >
             {t('Save')}
-          </button>
+          </Button>
         </div>
       }
     >
@@ -171,7 +171,7 @@ export const DialogueEditorDialog: React.FC<DialogueEditorDialogProps> = ({ targ
 
         <label className="block text-sm font-bold">
           <span className="block mb-1">{t('Text')}</span>
-          <textarea
+          <TextArea
             value={text}
             onChange={(e) => setText(e.target.value)}
             data-testid="dialogue-editor-text"

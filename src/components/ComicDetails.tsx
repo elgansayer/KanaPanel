@@ -76,10 +76,10 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
   const row = 'w-full min-h-[56px] px-4 rounded-xl border text-base font-bold flex items-center gap-3 text-start disabled:opacity-50';
   const rowStyle = { borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' };
   const action = (Icon: LucideIcon, label: string, testId: string, onClick: () => void, disabled = false) => (
-    <button type="button" data-testid={testId} disabled={disabled} onClick={onClick} className={row} style={rowStyle}>
+    <Button variant="unstyled" type="button" data-testid={testId} disabled={disabled} onClick={onClick} className={row} style={rowStyle}>
       <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
       <span className="min-w-0">{label}</span>
-    </button>
+    </Button>
   );
 
   const edit = async () => {
@@ -219,7 +219,7 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
             >
               {deleting ? t('Deleting...') : t('Delete')}
             </Button>
-            <button
+            <Button variant="unstyled"
               type="button"
               autoFocus
               disabled={deleting}
@@ -228,7 +228,7 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
               style={rowStyle}
             >
               {t('Keep')}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -248,7 +248,7 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
               const title = comicName(comic.english_title);
               return (
                 <li key={comic.series_slug}>
-                  <button type="button" aria-haspopup={comic.is_gallery ? 'dialog' : undefined} className={row} style={rowStyle} onClick={() => {
+                  <Button variant="unstyled" type="button" aria-haspopup={comic.is_gallery ? 'dialog' : undefined} className={row} style={rowStyle} onClick={() => {
                     onClose();
                     onSelectSeries(comic);
                   }}>
@@ -259,7 +259,7 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
                       </bdi>
                       {language && <span className="block font-normal">{languageLabel(language)}</span>}
                     </span>
-                  </button>
+                  </Button>
                 </li>
               );
             })}

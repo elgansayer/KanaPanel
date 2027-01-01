@@ -305,6 +305,7 @@ import type { UploadedPipelineResult } from './components/UploadPipelineModal';
 import { loadInitialSettings } from './utils/startSettings';
 import { showMenusIn, useMenuLanguage } from './i18n/menus';
 import { chapterName, msg, plural, t } from './i18n/messages';
+import { Button, IconButton } from './ui/components';
 
 const AccountLegalModal = lazy(() =>
   import('./components/AccountLegalModal').then((m) => ({ default: m.AccountLegalModal }))
@@ -1031,7 +1032,7 @@ export default function App() {
     const offer = `${cloud.seriesSlug}::${cloud.lastChapterId}::${cloud.panelId}`;
     if (cloud.panelId && offeredPlaceRef.current !== offer) {
       offeredPlaceRef.current = offer;
-      const where = here.lastChapterId === cloud.lastChapterId 
+      const where = here.lastChapterId === cloud.lastChapterId
         ? t('You last read panel {panelNumber} on another device.', { panelNumber: cloud.panelNumber ?? 1 })
         : t('You last read another chapter on another device.');
       setActionNotice({ message: where, goTo: cloud });
@@ -5587,7 +5588,7 @@ export default function App() {
 
   const transcriptControl = toggleTranscript && (
     <div className="hidden pt-1 sm:block">
-      <button
+      <Button variant="unstyled"
         type="button"
         onClick={toggleTranscript}
         aria-pressed={comicViewMode === 'transcript'}
@@ -5595,7 +5596,7 @@ export default function App() {
         style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)', color: 'var(--reader-text)' }}
       >
         {comicViewMode === 'transcript' ? t('Return to pages') : t('Chapter transcript')}
-      </button>
+      </Button>
     </div>
   );
 
@@ -5626,7 +5627,7 @@ export default function App() {
           paddingTop: 'env(safe-area-inset-top, 0px)',
         }}
       >
-        <button
+        <Button variant="unstyled"
           type="button"
           onClick={() => {
             setActiveView('reader');
@@ -5636,7 +5637,7 @@ export default function App() {
         >
           {!STORE_BUILD && <img src="/icon.png" alt="" className="w-8 h-8 shrink-0 rounded-md" />}
           <span className="block truncate">KanaPanel</span>
-        </button>
+        </Button>
 
         <nav aria-label={t('Primary navigation')} className="hidden sm:flex items-center gap-6 text-base font-semibold">
           {(
@@ -5648,7 +5649,7 @@ export default function App() {
           ).map(([view, label]) => {
             const active = activeView === view;
             return (
-              <button
+              <Button variant="unstyled"
                 key={view}
                 type="button"
                 onClick={() => setActiveView(view)}
@@ -5659,13 +5660,13 @@ export default function App() {
                 style={{ borderBottomColor: active ? 'var(--reader-accent)' : 'transparent' }}
               >
                 {label}
-              </button>
+              </Button>
             );
           })}
         </nav>
 
         <div className="flex items-center gap-2 shrink-0 sm:justify-self-end">
-          <button
+          <Button variant="unstyled"
             type="button"
             onClick={() => setOptionsOpen('menu')}
             aria-label={t('Options')}
@@ -5676,10 +5677,10 @@ export default function App() {
           >
             <SlidersHorizontal className="w-5 h-5 shrink-0" aria-hidden="true" />
             <span className="hidden sm:inline">{t('Options')}</span>
-          </button>
+          </Button>
 
           {user ? (
-            <button
+            <Button variant="unstyled"
               key="account"
               type="button"
               data-testid="account-btn"
@@ -5695,18 +5696,18 @@ export default function App() {
               ) : (
                 <UserRound className="w-6 h-6" aria-hidden="true" />
               )}
-            </button>
+            </Button>
           ) : !authReady ? null : (
-            <button
+            <Button
               key="sign-in"
               type="button"
               onClick={() => void handleGoogleSignIn()}
               aria-label={t('Sign in with Google')}
-              className="button en:whitespace-nowrap shrink-0"
+              className="en:whitespace-nowrap shrink-0"
             >
               <LogIn aria-hidden="true" />
               <span>{t('Sign in')}</span>
-            </button>
+            </Button>
           )}
         </div>
       </header>
@@ -5729,7 +5730,7 @@ export default function App() {
             >
               <div className="flex items-start gap-2">
                 <p className="flex-1 min-w-0 self-center text-base font-bold leading-snug break-words">{t(notice.message)}</p>
-                <button
+                <IconButton variant="unstyled"
                   type="button"
                   onClick={dismissNotice}
                   aria-label={t('Close message')}
@@ -5737,10 +5738,10 @@ export default function App() {
                   style={{ borderColor: 'var(--reader-border)' }}
                 >
                   <X className="w-5 h-5" aria-hidden="true" />
-                </button>
+                </IconButton>
               </div>
               {notice.goTo && (
-                <button
+                <Button variant="primary"
                   type="button"
                   data-testid="action-notice-go-btn"
                   onClick={() => {
@@ -5759,26 +5760,26 @@ export default function App() {
                       panelId: place.panelId ?? '',
                     });
                   }}
-                  className="button button-main mt-2"
+                  className="mt-2"
                 >
                   {t('Go there')}
-                </button>
+                </Button>
               )}
               {notice.newVersion && (
-                <button type="button" data-testid="new-version-btn" onClick={() => window.location.reload()} className="button button-main mt-2">
+                <Button variant="primary" type="button" data-testid="new-version-btn" onClick={() => window.location.reload()} className="mt-2">
                   {t('Reload')}
-                </button>
+                </Button>
               )}
               {notice.requiresAuth && !user && (
-                <button
+                <Button variant="primary"
                   type="button"
                   data-testid="action-notice-signin-btn"
                   onClick={() => void handleGoogleSignIn()}
-                  className="button button-main mt-2"
+                  className="mt-2"
                 >
                   <LogIn aria-hidden="true" />
                   {t('Sign in')}
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -6075,12 +6076,11 @@ export default function App() {
 
                 {chapterData?.is_live_scraped && !chapterData.requires_purchase && chapterData.source_uri && (
                   <div className="pt-1 space-y-2">
-                    <button
+                    <Button variant="primary"
                       type="button"
                       disabled={chapterConverting}
                       onClick={() => void handleConvertCurrentChapterCloud()}
                       data-testid="convert-chapter-cloud-btn"
-                      className="button button-main"
                     >
                       <RefreshCw
                         className={chapterConverting ? 'animate-spin' : undefined}
@@ -6091,7 +6091,7 @@ export default function App() {
                           ? t('Converting...')
                           : t('Read with AI')}
                       </span>
-                    </button>
+                    </Button>
                     {chapterConverting && <ConversionProgressBar progress={conversionProgress} canLeave />}
                     {chapterConvertError && (
                       <p role="alert" className="text-sm font-bold">
@@ -6121,9 +6121,9 @@ export default function App() {
                   {STORE_BUILD && activeSeries?.manifest_url.startsWith(DEVICE_PREFIX) &&
                     /404|not found|missing|does not exist/i.test(error) && currentChapterId &&
                     !allChapterSummaries.find((item) => item.chapter_id === currentChapterId)?.has_spaced_kana && (
-                    <button
+                    <Button variant="primary"
                       type="button"
-                      className="button button-main"
+
                       onClick={() => {
                         const summary = allChapterSummaries.find((item) => item.chapter_id === currentChapterId);
                         if (!summary) return;
@@ -6136,19 +6136,18 @@ export default function App() {
                       }}
                     >
                       {t('Choose pages again')}
-                    </button>
+                    </Button>
                   )}
-                  <button
+                  <Button variant="primary"
                     type="button"
                     onClick={() =>
                       void (activeSeries && linkFoundNothing
                         ? openLinkedSeries(activeSeries)
                         : fetchLibrary())
                     }
-                    className="button button-main"
                   >
                     {t('Retry')}
-                  </button>
+                  </Button>
                 </div>
               ) : chapterData?.requires_purchase ? (
                 <div
@@ -6375,22 +6374,22 @@ export default function App() {
                   </p>
                   <div className="flex flex-wrap gap-2.5">
                     {!STORE_BUILD && activeSeries && (
-                      <button
+                      <Button variant="primary"
                         type="button"
                         onClick={() => void handleAutoScrapeSeries(activeSeries)}
-                        className="button button-main"
+
                       >
                         <RefreshCw aria-hidden="true" />
                         <span>{t('Look for chapters')}</span>
-                      </button>
+                      </Button>
                     )}
-                    <button
+                    <Button
                       type="button"
                       onClick={() => setActiveView('gallery')}
-                      className="button"
+
                     >
                       {t('My comics')}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
@@ -6399,7 +6398,7 @@ export default function App() {
               {chapterData && effectiveViewMode === 'stream' && (
                 <nav aria-label={t('Chapter navigation')} className="px-4 sm:px-6 py-10 space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <button
+                    <Button variant="unstyled"
                       type="button"
                       disabled={!prevChapter}
                       onClick={() => prevChapter && handleSelectChapter(prevChapter.chapter_id)}
@@ -6416,9 +6415,9 @@ export default function App() {
                           ? t('Previous: {prevChapter}', { prevChapter: formatChapterOrderLabel(prevChapter) })
                           : t('Previous chapter')}
                       </span>
-                    </button>
+                    </Button>
 
-                    <button
+                    <Button variant="unstyled"
                       type="button"
                       disabled={!nextChapter}
                       onClick={() => {
@@ -6442,17 +6441,17 @@ export default function App() {
                           : t('Last chapter')}
                       </span>
                       <ChevronRight className="w-5 h-5 shrink-0 rtl:rotate-180" aria-hidden="true" />
-                    </button>
+                    </Button>
                   </div>
 
-                  <button
+                  <Button
                     type="button"
                     onClick={() => setActiveView('gallery')}
-                    className="button w-full min-h-[52px]"
+                    className="w-full min-h-[52px]"
                   >
                     <BookOpen aria-hidden="true" />
                     <span>{t('My comics')}</span>
-                  </button>
+                  </Button>
                 </nav>
               )}
             </div>
@@ -6505,7 +6504,7 @@ export default function App() {
           const Icon = tab.icon;
           const active = activeView === tab.id;
           return (
-            <button
+            <Button variant="unstyled"
               key={tab.id}
               type="button"
               onClick={() => setActiveView(tab.id)}
@@ -6523,7 +6522,7 @@ export default function App() {
               <span className="max-w-full text-center text-sm font-bold leading-tight">
                 {tab.label}
               </span>
-            </button>
+            </Button>
           );
         })}
       </nav>

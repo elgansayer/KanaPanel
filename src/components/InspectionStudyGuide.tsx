@@ -12,6 +12,7 @@ import type { InspectionTarget } from './InspectionModal';
 import { IpaTranscription, LinePronunciationGuides } from './ComicLine';
 import { PronunciationGuide } from './PronunciationGuide';
 import { ReportTranslation } from './ReportTranslation';
+import { Button, IconButton } from '../ui/components';
 
 interface Props {
   target: InspectionTarget;
@@ -158,7 +159,7 @@ export function InspectionStudyGuide({ target, showRomanization, showPronunciati
         {reportNote && <p style={textStyle}>{reportNote}</p>}
       </div>
       {canRequest && (
-        <button
+        <Button variant="unstyled"
           ref={requestButton}
           type="button"
           className="min-h-[52px] px-4 rounded-xl border text-base font-bold"
@@ -168,11 +169,11 @@ export function InspectionStudyGuide({ target, showRomanization, showPronunciati
           onClick={loading ? undefined : needsSignIn && onSignIn ? onSignIn : () => void load()}
         >
           {loading ? t('Loading...') : needsSignIn && onSignIn ? t('Sign in with Google') : word ? t('Word details') : t('Show IPA transcription')}
-        </button>
+        </Button>
       )}
       {STORE_BUILD && reportableText && (
         <div className="space-y-2">
-          <button
+          <IconButton variant="unstyled"
             type="button"
             aria-expanded={reporting}
             aria-label={t('Report a problem')}
@@ -181,7 +182,7 @@ export function InspectionStudyGuide({ target, showRomanization, showPronunciati
             onClick={() => setReporting(!reporting)}
           >
             <Flag className="w-6 h-6" aria-hidden="true" />
-          </button>
+          </IconButton>
           {reporting && (
             <ReportTranslation
               uid={uid}

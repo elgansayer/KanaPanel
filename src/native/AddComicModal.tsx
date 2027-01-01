@@ -25,6 +25,7 @@ import { importCoverPage, isUnprocessedImport } from '../utils/prepareComicImpor
 import { LocalOcrFields, LocalOcrPreview, useLocalOcrImport } from '../components/LocalOcrImport';
 import { canRecognizeImport, recognizeImportPages } from '../utils/localOcrImport';
 import { applyDuplicateChoice, saveDeviceImport, validateImportPages } from './saveComicImport';
+import { Button, TextField } from '../ui/components';
 
 interface AddComicModalProps {
   initialMethod: 'ai' | 'plain' | 'processed' | 'mokuro';
@@ -343,11 +344,11 @@ export function AddComicModal({
 
   const submitButton = relink || active?.state === 'ready' ? (
     <div className="shrink-0 border-t p-3" style={{ borderColor: 'var(--reader-border)' }}>
-      <button type="button" className="button button-main w-full min-h-[52px]"
+      <Button variant="primary" type="button" className="w-full min-h-[52px]"
         disabled={relink ? busy || !relinkFiles.length : !maySubmit}
         onClick={() => relink ? void saveRelink() : active && save([active.id], aiConsent === active.id ? [active.id] : [])}>
         {t('Add comic')}
-      </button>
+      </Button>
     </div>
   ) : undefined;
 
@@ -368,11 +369,11 @@ export function AddComicModal({
             event.target.value = '';
           }}
           className="hidden" aria-label={t('Choose comic files')} />
-        <button type="button" disabled={committing || queue.loading} className="button button-main w-full min-h-[52px]"
+        <Button variant="primary" type="button" disabled={committing || queue.loading} className="w-full min-h-[52px]"
           onClick={() => inputRef.current?.click()}>
           <ImagePlus aria-hidden="true" />
           {t('Choose comic files')}
-        </button>
+        </Button>
         {!relink && <>
           <FolderImport disabled={committing || queue.loading} onFiles={drop.choose} />
           <details>
@@ -383,13 +384,13 @@ export function AddComicModal({
               <p className="text-sm">{t('Paste a free episode link from {publisher}. Sign in to read it with AI. This uses a conversion.', { publisher: 'Tonari no Young Jump' })}</p>
               <label className="block space-y-2">
                 <span className="block">{t('Paste a direct HTTPS link to a PDF, page image, EPUB, ZIP, or CBZ file (up to 30 MB).')}</span>
-                <input type="url" dir="ltr" autoComplete="off" placeholder="https://…" value={link}
+                <TextField type="url" dir="ltr" autoComplete="off" placeholder="https://…" value={link}
                   onChange={(event) => setLink(event.target.value)} disabled={committing}
                   className="w-full min-h-[52px] px-4 rounded-xl border text-base" style={fieldStyle} />
               </label>
-              <button disabled={committing || !link.trim()} className="button button-main w-full min-h-[52px]">
+              <Button variant="primary" disabled={committing || !link.trim()} className="w-full min-h-[52px]">
                 {episode && !isSignedIn ? t('Sign in with Google') : busy ? t('Opening link...') : t('Read this link')}
-              </button>
+              </Button>
             </form>
           </details>
         </>}
@@ -431,9 +432,9 @@ export function AddComicModal({
               {activeCanRecover ? t('Check for the finished conversion')
                 : hasOwnKey ? t('Convert with my key') : t('Convert (uses 1 conversion)')}
             </label>}
-            {!isSignedIn && <button type="button" className="button" onClick={onSignIn}>
+            {!isSignedIn && <Button type="button" onClick={onSignIn}>
               <LogIn aria-hidden="true" />{t('Sign in with Google')}
-            </button>}
+            </Button>}
             {!hasOwnKey && remaining !== null && Number.isFinite(remaining) &&
               <p role="status" className="font-bold">{t('AI conversions left: {remaining}', { remaining })}</p>}
             {noneLeft && !activeCanRecover && <p role="status" data-testid="none-left" className="space-y-2 font-bold">
@@ -456,7 +457,7 @@ export function AddComicModal({
       </>}
       {localOcr.status && <p role="status">{localOcr.status}</p>}
       {localOcr.preview && <LocalOcrPreview {...localOcr.preview} />}
-      {localOcr.running && <button type="button" className="button" onClick={queue.cancel}>{t('Cancel local OCR')}</button>}
+      {localOcr.running && <Button type="button" onClick={queue.cancel}>{t('Cancel local OCR')}</Button>}
       {(error || drop.dropError) && <p ref={showMessage} role="alert" className="font-bold">{t(error || drop.dropError)}</p>}
     </div>
   </Sheet>;

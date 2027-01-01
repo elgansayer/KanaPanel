@@ -6,13 +6,24 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { showMenusIn, useMenuLanguage } from '../../src/i18n/menus';
 import { t } from '../../src/i18n/messages';
-import { Button, EmptyState, IconButton, Select, Status, Switch, TextField } from '../../src/ui/components';
+import { Button, EmptyState, IconButton, Select, Status, Switch, Tab, TabList, TextArea, TextField } from '../../src/ui/components';
 import type { ThemeId } from '../../src/types/reader';
 import { ReadingPreview } from '../../src/components/ReadingPreview';
 import samples from '../../src/ui/foundations/display-samples.v1.json';
-import { DEFAULT_SETTINGS } from '../../src/utils/readerState';
+import { READING_TYPOGRAPHY_DEFAULTS } from '../../src/utils/readerTypography';
 import '../../src/index.css';
 import './showcase.css';
+
+const previewSettings = {
+  ...READING_TYPOGRAPHY_DEFAULTS,
+  showOriginalJp: false,
+  letters: 'own',
+  wordSpacing: 'original',
+  wordBoundaries: 'off',
+  wordTypeColours: {},
+  kanaReading: 'above',
+  pronunciationSize: 19,
+} as const;
 
 const themes = {
   'dark-hc': 'Dark High-Contrast',
@@ -28,6 +39,7 @@ function Showcase() {
   const [showTranslation, setShowTranslation] = useState(false);
   const [title, setTitle] = useState('');
   const [comicLanguage, setComicLanguage] = useState('en');
+  const [displayTab, setDisplayTab] = useState<'reading' | 'writing'>('reading');
   const [bold, setBold] = useState(false);
   const [message, setMessage] = useState<'ready' | 'saved' | 'added'>('ready');
 
@@ -90,13 +102,25 @@ function Showcase() {
 
         <section className="showcase-panel" aria-labelledby="typography-heading">
           <h2 id="typography-heading" lang="en">Reading text</h2>
-          <Switch checked={bold} onChange={setBold}>{t('Bold')}</Switch>
-          {samples.samples.map(({ lang }) => (
-            <div key={lang} data-testid={`display-sample-${lang}`}>
-              <ReadingPreview language={lang} settings={{ ...DEFAULT_SETTINGS, fontWeight: bold ? 700 : 400, kanaReading: 'above' }} />
-              <ReadingPreview language={lang} settings={{ ...DEFAULT_SETTINGS, fontWeight: bold ? 700 : 400 }} long />
-            </div>
-          ))}
+          <TabList aria-label="Display examples" className="showcase-actions">
+            <Tab className="button" id="reading-tab" selected={displayTab === 'reading'} aria-controls={displayTab === 'reading' ? 'display-panel' : undefined} onPress={() => setDisplayTab('reading')}>Reading</Tab>
+            <Tab className="button" id="writing-tab" selected={displayTab === 'writing'} aria-controls={displayTab === 'writing' ? 'display-panel' : undefined} onPress={() => setDisplayTab('writing')}>Writing</Tab>
+          </TabList>
+          <div role="tabpanel" tabIndex={0} id="display-panel" aria-labelledby={`${displayTab}-tab`} className="space-y-2">
+            {displayTab === 'reading' ? (
+              <>
+                <Switch checked={bold} onChange={setBold}>{t('Bold')}</Switch>
+                {samples.samples.map(({ lang }) => (
+                  <div key={lang} data-testid={`display-sample-${lang}`}>
+                    <ReadingPreview language={lang} settings={{ ...previewSettings, fontWeight: bold ? 700 : 400 }} />
+                    <ReadingPreview language={lang} settings={{ ...previewSettings, fontWeight: bold ? 700 : 400 }} long />
+                  </div>
+                ))}
+              </>
+            ) : (
+              <TextArea label="Sample text" rows={3} />
+            )}
+          </div>
         </section>
 
         <section className="showcase-panel" aria-labelledby="empty-heading">

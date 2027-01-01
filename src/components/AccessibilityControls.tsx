@@ -198,12 +198,12 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
   const [reporting, setReporting] = useState(false);
   const languageId = useId();
   const headingId = useId();
-  const japanese = comicLanguage === JAPANESE;
   const letters = letterChoices(comicLanguage);
   const lettersNow = lettersShown(comicLanguage, settings);
   const otherLetters = lettersNow === 'latin' || lettersNow === 'zhuyin';
   const lettersName = (id: string) => t(letters.find((choice) => choice.id === id)?.label ?? '');
   const languagesInComic = [comicLanguage, ...(chapterLanguages ?? [])];
+  const hasJapanese = languagesInComic.includes(JAPANESE);
   const canShowGuide = languagesInComic.some(hasPronunciationGuide);
   const canAdjustPitchLine = languagesInComic.some((language) => language === UNKNOWN_LANGUAGE || hasPitchOrToneGuide(language));
   const canShowAlternateLetters = languagesInComic.some((language) => letterChoices(language).length > 0);
@@ -350,7 +350,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               ['type', t('Colour by word type')], ['underline', t('Underline')],
             ]],
           ] as const).map(([key, label, choices]) => {
-            if (key === 'kanaReading' && !japanese && !chapterLanguages?.includes(JAPANESE)) return null;
+            if (key === 'kanaReading' && !hasJapanese) return null;
             return (
               <fieldset key={key} className="min-w-0">
                 <legend className="text-sm font-bold mb-3">{label}</legend>
@@ -531,7 +531,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
           ))}
 
           {/* 6. Font Family (Japanese UD Fonts) */}
-          {japanese && <section aria-labelledby={`${headingId}-font`}>
+          {hasJapanese && <section aria-labelledby={`${headingId}-font`}>
             <h3
               id={`${headingId}-font`}
               className="text-sm font-bold mb-3"
@@ -674,8 +674,8 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     }}
                   >
                     <span className="text-sm font-bold leading-tight">{t(theme.label)}</span>
-                    <span className="text-sm opacity-90 mt-1" lang="ja">
-                      あいう / Aa
+                    <span className="text-sm opacity-90 mt-1" aria-hidden="true">
+                      <bdi lang="ja">あいう</bdi> / <bdi lang="en">Aa</bdi>
                     </span>
                   </Button>
                 );

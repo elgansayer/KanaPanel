@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { loadAiReports, removeAiReport, type AiReport } from '../services/aiReports';
 import { JAPANESE, titleLanguage } from '../utils/languages';
+import { Button } from '../ui/components';
 
 /** Translations that readers reported. Only administrators see this. */
 export const AiReportList: React.FC = () => {
@@ -37,14 +38,14 @@ export const AiReportList: React.FC = () => {
             <p lang={titleLanguage(r.original || r.kana, JAPANESE)}>{r.original || r.kana}</p>
             <p>{r.translation}</p>
           </div>
-          <button
+          <Button variant="unstyled"
             type="button"
             onClick={() => void remove(r.id)}
             className="min-h-[44px] px-4 rounded-xl border font-bold"
             style={{ borderColor: 'var(--reader-border)' }}
           >
             Done
-          </button>
+          </Button>
         </div>
       ))}
     </section>

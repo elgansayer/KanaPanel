@@ -4,6 +4,7 @@ import { t } from '../i18n/messages';
 import { supportsNativeLocalOcr } from '../native/localOcr';
 import { languageCodes, type LocalOcrPage } from '../utils/browserLocalOcr';
 import { defaultLocalOcrOptions, type LocalOcrOptions } from '../utils/localOcrImport';
+import { Button, Select } from '../ui/components';
 
 export function useLocalOcrImport(itemToken?: string) {
   const [options, setOptions] = useState(defaultLocalOcrOptions);
@@ -37,20 +38,20 @@ export function LocalOcrFields({ value, onChange, nativeOnly, allowFallback }: {
           : t('Offline mode never sends page images to AI. Browser language data must be available on this device.')}</p>
       <label className="block space-y-1.5">
         <span className="block font-bold">{t('Text language')}</span>
-        <select value={value.ocrLanguage} onChange={(event) => onChange({ ...value, ocrLanguage: event.target.value })}
+        <Select value={value.ocrLanguage} onChange={(event) => onChange({ ...value, ocrLanguage: event.target.value })}
           className="w-full min-h-[48px] px-3 rounded-xl border" style={{ backgroundColor: 'var(--reader-bg)' }}>
           <option value="">{t('Choose a language')}</option>
           {choices.map((language) => <option key={language} value={language}>{menuLanguageName(language)}</option>)}
-        </select>
+        </Select>
       </label>
       <label className="block space-y-1.5">
         <span className="block font-bold">{t('Reading direction')}</span>
-        <select value={value.ocrDirection} onChange={(event) => onChange({ ...value, ocrDirection: event.target.value as LocalOcrOptions['ocrDirection'] })}
+        <Select value={value.ocrDirection} onChange={(event) => onChange({ ...value, ocrDirection: event.target.value as LocalOcrOptions['ocrDirection'] })}
           className="w-full min-h-[48px] px-3 rounded-xl border" style={{ backgroundColor: 'var(--reader-bg)' }}>
           <option value="horizontal">{t('Horizontal')}</option>
           <option value="vertical">{t('Vertical, right to left')}</option>
           <option value="rtl">{t('Horizontal, right to left')}</option>
-        </select>
+        </Select>
       </label>
       {allowFallback && <>
         <label className="flex items-start gap-3">
@@ -87,11 +88,11 @@ export function LocalOcrPreview({ files, recognized }: { files: File[]; recogniz
   if (!file) return null;
   return <section aria-label={t('Local page preview')} className="space-y-3 rounded-xl border p-3" style={{ borderColor: 'var(--reader-border)' }}>
     <div className="flex items-center justify-between gap-2">
-      <button type="button" className="button min-h-[44px]" disabled={page === 0}
-        onClick={() => setIndex(page - 1)}>{t('Previous page')}</button>
+      <Button type="button" className="min-h-[44px]" disabled={page === 0}
+        onClick={() => setIndex(page - 1)}>{t('Previous page')}</Button>
       <p className="text-sm font-bold tabular-nums" aria-live="polite">{t('Page {pageNumber} of {total}', { pageNumber: page + 1, total: files.length })}</p>
-      <button type="button" className="button min-h-[44px]" disabled={page === files.length - 1}
-        onClick={() => setIndex(page + 1)}>{t('Next page')}</button>
+      <Button type="button" className="min-h-[44px]" disabled={page === files.length - 1}
+        onClick={() => setIndex(page + 1)}>{t('Next page')}</Button>
     </div>
     {src && <img src={src} alt={t('Page image {pageNumber}', { pageNumber: page + 1 })} className="max-h-80 w-full object-contain rounded-lg" />}
     <div aria-live="polite" aria-label={t('Recognized text')} className="min-h-16 rounded-lg border p-3">

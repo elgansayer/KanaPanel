@@ -4,6 +4,7 @@ import { pageFitZoom, type Size } from '../utils/panelFit';
 import { clampZoom, MAX_ZOOM, MIN_ZOOM } from '../utils/readerState';
 import { usePinch } from '../utils/usePinch';
 import { t } from '../i18n/messages';
+import { Button } from '../ui/components';
 
 const PAGE_ZOOM_STORAGE_KEY = 'kanapanel.page_zoom.v1';
 
@@ -195,7 +196,7 @@ export const PanelStream: React.FC<{
         {(['page', 'width'] as const).map((fit) => {
           const selected = settings.pageFit === fit;
           return (
-            <button
+            <Button variant="unstyled"
               key={fit}
               type="button"
               aria-pressed={selected}
@@ -209,12 +210,12 @@ export const PanelStream: React.FC<{
               }}
             >
               {fit === 'page' ? t('Whole picture') : t('Wide')}
-            </button>
+            </Button>
           );
         })}
-        <button type="button" className="button" aria-label={t('Reset')} onClick={resetZoom}>
+        <Button type="button" aria-label={t('Reset')} onClick={resetZoom}>
           <span>{t('Reset')}</span>
-        </button>
+        </Button>
       </div>
       {children}
     </div>

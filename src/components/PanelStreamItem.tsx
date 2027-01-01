@@ -21,6 +21,7 @@ import type { SyncTokenInput } from '../utils/speechSync';
 import { makeIslandItemId } from '../utils/readerState';
 import { ComicLine } from './ComicLine';
 import { pictureText, t } from '../i18n/messages';
+import { Button, IconButton } from '../ui/components';
 
 interface PanelStreamItemProps {
   panel: PanelData;
@@ -126,7 +127,7 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
           >
             <ImageOff className="w-8 h-8" aria-hidden="true" />
             <p className="text-sm sm:text-base font-medium max-w-sm">{t('Page {pageNumber} could not load right now.', { pageNumber: panel.page_number ?? panelNumber })}</p>
-            <button
+            <Button variant="unstyled"
               type="button"
               onClick={() => setRetry({ url: panel.image_url, count: retryToken + 1 })}
               className="min-h-[48px] px-4 rounded-xl border text-sm font-bold inline-flex items-center gap-2"
@@ -138,12 +139,12 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
             >
               <RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{t('Try again')}</span>
-            </button>
+            </Button>
           </div>
         ) : (
           // An enlarged page starts at the side where reading starts
           <div data-page-slide dir={pageSide(panel)} className="overflow-x-auto [touch-action:pan-x_pan-y]">
-            <button
+            <Button variant="unstyled"
               type="button"
               dir="ltr"
               onClick={() => onZoomPanel(panel, panelNumber)}
@@ -195,7 +196,7 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                   <span>{t('Zoom')}</span>
                 </span>
               )}
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -217,7 +218,7 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
             )}
           </div>
 
-          <button
+          <IconButton variant="unstyled"
             type="button"
             onClick={() => onToggleBookmark(panel, panelNumber)}
             aria-pressed={isBookmarked}
@@ -227,7 +228,7 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
             style={isBookmarked ? accentStyle : plainStyle}
           >
             <Heart className="w-5 h-5" fill={isBookmarked ? 'currentColor' : 'none'} aria-hidden="true" />
-          </button>
+          </IconButton>
         </div>
 
         {panel.dialogues.length === 0 ? (
@@ -265,7 +266,7 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                         </>
                       )}
                     </span>
-                    <button
+                    <Button variant="unstyled"
                       type="button"
                       onClick={() =>
                         onSpeakText({
@@ -289,9 +290,9 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                       ) : (
                         <Volume2 className="w-5 h-5" aria-hidden="true" />
                       )}
-                    </button>
+                    </Button>
                     {!isReadersLanguage(language, settings.readerLanguage) && (
-                      <button
+                      <IconButton variant="unstyled"
                         type="button"
                         onClick={() => onInspectSentence(line)}
                         aria-label={sentenceSaved ? t('Translate (saved)') : t('Translate')}
@@ -300,9 +301,9 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                         style={sentenceSaved ? accentStyle : plainStyle}
                       >
                         <Languages className="w-5 h-5" aria-hidden="true" />
-                      </button>
+                      </IconButton>
                     )}
-                    <button
+                    <IconButton variant="unstyled"
                       type="button"
                       onClick={async () => {
                         try {
@@ -318,8 +319,8 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                       style={plainStyle}
                     >
                       <Copy className="w-5 h-5" aria-hidden="true" />
-                    </button>
-                    <button
+                    </IconButton>
+                    <IconButton variant="unstyled"
                       type="button"
                       onClick={() => onInspectSentence(line)}
                       aria-label={t('Save')}
@@ -328,8 +329,8 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                       style={plainStyle}
                     >
                       <Bookmark className="w-5 h-5" aria-hidden="true" />
-                    </button>
-                    <button
+                    </IconButton>
+                    <IconButton variant="unstyled"
                       type="button"
                       onClick={() => onEditDialogue(panel, index)}
                       aria-label={t('Edit text')}
@@ -338,7 +339,7 @@ export const PanelStreamItem: React.FC<PanelStreamItemProps> = ({
                       style={plainStyle}
                     >
                       <Pencil className="w-5 h-5" aria-hidden="true" />
-                    </button>
+                    </IconButton>
                   </div>
 
                   {copyErrorKey === speechKey && (
