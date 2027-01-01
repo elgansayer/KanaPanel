@@ -243,9 +243,17 @@ try {
     assert.ok(i < 120, `the server did not start:\n${serverLog}`);
     await new Promise((r) => setTimeout(r, 500));
   }
-  const results = await Promise.allSettled([saysNo(), saysYes(), changesMind(), reports()]);
-  for (const { reason } of results) if (reason) console.error(reason);
-  failed = results.some((r) => r.status === 'rejected');
+  // A background tab can delay the telemetry timer or flush its queue when another case opens a page.
+  for (const scenario of [saysNo, saysYes, changesMind, reports]) {
+    try {
+      await scenario();
+    } catch (err) {
+      console.error(err);
+      failed = true;
+    } finally {
+      await Promise.all(browser.contexts().map((context) => context.close()));
+    }
+  }
 } catch (err) {
   console.error(err);
   failed = true;
