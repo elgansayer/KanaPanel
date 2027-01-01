@@ -93,7 +93,7 @@ async function verify(language, dir) {
   await summary.press('Enter');
   await languagePicker.selectOption(language);
   await vocabulary.getByRole('searchbox').fill(term);
-  await vocabulary.getByRole('listitem').filter({ has: vocabulary.getByText(term, { exact: true }) }).getByRole('combobox').locator('option:checked[value=learned]').waitFor({ state: 'attached' });
+  await vocabulary.getByRole('listitem').filter({ has: tab.getByText(term, { exact: true }) }).getByRole('combobox').locator('option:checked[value=learned]').waitFor({ state: 'attached' });
   await context.close();
   console.log('ok - ' + language + ' discovery, advanced filters, similar comics, private study marks and 200% layout');
 }
