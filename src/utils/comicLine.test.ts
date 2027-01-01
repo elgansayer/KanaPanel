@@ -6,6 +6,7 @@ import {
   linePronunciation,
   lineSyncTokens,
   lineText,
+  lineToCopy,
   lineTranslation,
   lineWords,
   mainLanguage,
@@ -71,6 +72,36 @@ test('a selectable Japanese line keeps its printed kanji text', () => {
 test('a selectable Arabic line is right to left and keeps its printed text', () => {
   const arabic = line('ar', 'مرحبا بالعالم');
   assert.deepEqual(selectableLine(arabic), {
+    text: 'مرحبا بالعالم',
+    lang: 'ar',
+    dir: 'rtl',
+  });
+});
+
+test('a copied Japanese line keeps its printed kanji, not the spaced kana', () => {
+  assert.deepEqual(lineToCopy(line('ja', '猫です。', 'ねこ です。')), {
+    text: '猫です。',
+    lang: 'ja',
+    dir: 'ltr',
+  });
+});
+
+test('a copied multiline line keeps its inner line break and drops outer spaces', () => {
+  assert.deepEqual(lineToCopy(line('fr', '  Bonjour\nle monde  ')), {
+    text: 'Bonjour\nle monde',
+    lang: 'fr',
+    dir: 'ltr',
+  });
+});
+
+test('a copied vertical line is the same as the horizontal one', () => {
+  const horizontal = line('ja', '猫です。', 'ねこ です。');
+  const vertical = line('ja', '猫です。', 'ねこ です。', { vertical: true });
+  assert.deepEqual(lineToCopy(vertical), lineToCopy(horizontal));
+});
+
+test('a copied Arabic line is right to left', () => {
+  assert.deepEqual(lineToCopy(line('ar', 'مرحبا بالعالم')), {
     text: 'مرحبا بالعالم',
     lang: 'ar',
     dir: 'rtl',
