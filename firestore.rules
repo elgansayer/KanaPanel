@@ -63,11 +63,13 @@ service cloud.firestore {
           'theme', 'showOriginalJp', 'showSpeakerLabels', 'showRomaji', 'showTranslation'
         ])
         && s.keys().hasOnly([
-          'kanaReading', 'wordSpacing', 'wordBoundaries', 'pronunciationSize',
+          'kanaReading', 'wordSpacing', 'wordBoundaries', 'pronunciationSize', 'pronunciationStroke',
           'fontSize', 'translationScale', 'lineHeight', 'letterSpacing', 'fontFamily',
           'theme', 'showOriginalJp', 'selectableText', 'showSpeakerLabels', 'showRomaji', 'showTranslation',
           'ttsVoice', 'ttsRate', 'panelSwipeNext', 'panelZoomToBubble', 'panelKeepControls',
           'wordRomaji', 'wordEnglish', 'sentenceRomaji', 'sentenceEnglish',
+          'showIpa', 'wordIpa', 'sentenceIpa',
+          'showPronunciationGuide', 'wordPronunciationGuide', 'sentencePronunciationGuide',
           'readerLanguage', 'menusInEnglish', 'letters', 'panelOrder', 'pageLayout', 'pageFit'
         ])
         && s.fontSize is number && s.fontSize >= 18 && s.fontSize <= 96
@@ -76,6 +78,7 @@ service cloud.firestore {
         && (!('wordSpacing' in s) || s.wordSpacing in ['original', 'small', 'wide'])
         && (!('wordBoundaries' in s) || s.wordBoundaries in ['off', 'alternate', 'colour', 'underline'])
         && (!('pronunciationSize' in s) || (s.pronunciationSize is int && s.pronunciationSize >= 13 && s.pronunciationSize <= 64))
+        && (!('pronunciationStroke' in s) || (s.pronunciationStroke is int && s.pronunciationStroke >= 1 && s.pronunciationStroke <= 5))
         && s.lineHeight is string && s.lineHeight in ['normal', 'relaxed', 'loose']
         && s.letterSpacing is string && s.letterSpacing in ['normal', 'wide', 'wider']
         && s.fontFamily is string && s.fontFamily in ['biz-udpgothic', 'noto-sans-jp', 'system-sans']
@@ -84,13 +87,19 @@ service cloud.firestore {
         && (!('selectableText' in s) || s.selectableText is bool)
         && s.showSpeakerLabels is bool
         && s.showRomaji is bool
+        && (!('showIpa' in s) || s.showIpa is bool)
+        && (!('showPronunciationGuide' in s) || s.showPronunciationGuide is bool)
         && s.showTranslation is bool
         && (!('ttsVoice' in s) || (s.ttsVoice is string && s.ttsVoice.size() <= 32 && s.ttsVoice in ['Kore', 'Zephyr', 'Puck', 'Charon', 'Fenrir']))
         && (!('panelSwipeNext' in s) || (s.panelSwipeNext is string && s.panelSwipeNext in ['left', 'right']))
         && (!('panelZoomToBubble' in s) || s.panelZoomToBubble is bool)
         && (!('wordRomaji' in s) || s.wordRomaji is bool)
+        && (!('wordIpa' in s) || s.wordIpa is bool)
+        && (!('wordPronunciationGuide' in s) || s.wordPronunciationGuide is bool)
         && (!('wordEnglish' in s) || s.wordEnglish is bool)
         && (!('sentenceRomaji' in s) || s.sentenceRomaji is bool)
+        && (!('sentenceIpa' in s) || s.sentenceIpa is bool)
+        && (!('sentencePronunciationGuide' in s) || s.sentencePronunciationGuide is bool)
         && (!('sentenceEnglish' in s) || s.sentenceEnglish is bool)
         && (!('panelKeepControls' in s) || s.panelKeepControls is bool)
         && (!('readerLanguage' in s) || isLanguage(s.readerLanguage))

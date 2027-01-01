@@ -124,6 +124,29 @@ test('sanitizeSettings preserves romaji and translation toggles and falls back s
   assert.equal(sanitizeSettings({ panelSwipeNext: 'right' }).panelSwipeNext, 'right');
 });
 
+test('legacy letter display migrates IPA once and keeps the new pronunciation controls independent', () => {
+  const older = sanitizeSettings({ showRomaji: true, wordRomaji: false, sentenceRomaji: true });
+  assert.equal(older.showIpa, true);
+  assert.equal(older.wordIpa, false);
+  assert.equal(older.sentenceIpa, true);
+  assert.equal(older.showPronunciationGuide, false);
+  assert.equal(older.wordPronunciationGuide, true);
+
+  const updated = sanitizeSettings({
+    ...older, showRomaji: false, wordIpa: true, wordPronunciationGuide: false,
+    sentenceRomaji: false, sentenceIpa: false, sentencePronunciationGuide: true, pronunciationStroke: 10,
+  });
+  assert.equal(updated.showRomaji, false);
+  assert.equal(updated.showIpa, true);
+  assert.equal(updated.wordRomaji, false);
+  assert.equal(updated.wordIpa, true);
+  assert.equal(updated.wordPronunciationGuide, false);
+  assert.equal(updated.sentenceIpa, false);
+  assert.equal(updated.sentencePronunciationGuide, true);
+  assert.equal(updated.pronunciationStroke, 5);
+  assert.equal(sanitizeSettings({ pronunciationStroke: NaN }).pronunciationStroke, DEFAULT_SETTINGS.pronunciationStroke);
+});
+
 test('sanitizeProgress preserves seriesSlug and readChapters and handles malformed payloads', () => {
   const valid = sanitizeProgress({
     seriesSlug: 'kaiju-no-8',

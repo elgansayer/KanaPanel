@@ -375,9 +375,16 @@ export async function ensureUserProfile(
       // Accounts saved by an older version miss newer settings, so this device's choice stays.
       return sanitizeSettings({
         selectableText: localSettings.selectableText,
+        pronunciationStroke: localSettings.pronunciationStroke,
+        showPronunciationGuide: localSettings.showPronunciationGuide,
+        showIpa: localSettings.showIpa,
         wordRomaji: localSettings.wordRomaji,
+        wordPronunciationGuide: localSettings.wordPronunciationGuide,
+        wordIpa: localSettings.wordIpa,
         wordEnglish: localSettings.wordEnglish,
         sentenceRomaji: localSettings.sentenceRomaji,
+        sentencePronunciationGuide: localSettings.sentencePronunciationGuide,
+        sentenceIpa: localSettings.sentenceIpa,
         sentenceEnglish: localSettings.sentenceEnglish,
         panelSwipeNext: localSettings.panelSwipeNext,
         panelZoomToBubble: localSettings.panelZoomToBubble,

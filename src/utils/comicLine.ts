@@ -9,12 +9,12 @@ import {
   shouldInsertSpaceBetweenTokens,
   type ResolvedWordToken,
 } from './japaneseLanguage';
-import { ENGLISH, inLatinLetters, isReadersLanguage, JAPANESE, textDirection, usesChineseCharacters, writesWithoutSpaces } from './languages';
+import { ENGLISH, inLatinLetters, isReadersLanguage, JAPANESE, textDirection, usesChineseCharacters, usesLatinLetters, writesWithoutSpaces } from './languages';
 import { lettersShown } from './letters';
 import type { SyncTokenInput } from './speechSync';
 import { pinyinToZhuyin } from './zhuyin';
 
-/** One line of a comic in any language: its words, its pronunciation and its translation. */
+/** One line of a comic in any language, with its words, romanization and translation. */
 
 export interface LineWord extends ResolvedWordToken {
   /** Whether the text has a space after this word. */
@@ -376,7 +376,7 @@ export function shownLine(line: DialogueEntry, settings: LetterSettings): { word
   // A manual split may leave the new words without a reading. Keep the corrected taps available.
   if (line.word_boundaries) return own;
   // The AI divided the sound in another way than the text, so nobody knows which word is which.
-  const sounds = linePronunciation(line).split(/\s+/).filter(Boolean);
+  const sounds = lineRomanization(line).split(/\s+/).filter(Boolean);
   if (sounds.length === 0) return own;
   return { words: sounds.map((text) => ({ text, isPunctuation: false, spaceAfter: true, word: null })), lang: inLatinLetters(language) };
 }
@@ -393,12 +393,21 @@ export function selectableLine(line: DialogueEntry): { text: string; lang: strin
   return { text: lineText(line, { showOriginalJp: true }), lang, dir: textDirection(lang) };
 }
 
-/** The pronunciation in Latin letters. Empty when it is not known, or when the text has Latin letters already. */
-export function linePronunciation(line: DialogueEntry): string {
+/** Romanization of the whole line, when available. */
+export function lineRomanization(line: DialogueEntry): string {
   const supplied = line.romaji?.trim();
   if (supplied) return supplied;
   if (lineLanguage(line) !== JAPANESE || /\p{Script=Han}/u.test(line.spaced_kana)) return '';
   return kanaToRomaji(line.spaced_kana);
+}
+
+/** The alternate script shown below the large text. Pinyin stays available with Zhuyin. */
+export function alternateLineText(line: DialogueEntry, lang: string, settings: LetterSettings): { text: string; lang: string } | undefined {
+  const language = lineLanguage(line);
+  if (usesLatinLetters(language)) return;
+  if (lang === inLatinLetters(language)) return { text: lineText(line, settings), lang: language };
+  const text = lineRomanization(line);
+  if (text) return { text, lang: inLatinLetters(language) };
 }
 
 export function lineTranslation(line: DialogueEntry, reader: string): string {
