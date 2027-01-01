@@ -175,7 +175,7 @@ export async function translateNextLines(
       : Promise.all(missing.map((text) => translateText({ kind: 'sentence', text, sentenceJp: text, source, target: reader })))
   );
   missing.forEach((text, index) => setLocalLineTranslation(lineCacheKey(text), fetched[index].translation));
-  const made = texts.map((text) => cached.get(text) || fetched[missing.indexOf(text)]);
+  const made: Array<CachedWordTranslation | undefined> = texts.map((text) => cached.get(text) || fetched[missing.indexOf(text)]);
   // An empty answer would be asked for again and again.
   if (!made.every((entry) => entry?.translation?.trim())) throw new MakerError('Translation unavailable right now.');
   const found = new Map(texts.map((text, i) => [text, made[i]]));
