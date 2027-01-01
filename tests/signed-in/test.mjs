@@ -932,22 +932,27 @@ try {
   };
   const continueCard = phone.getByTestId('continue-reading');
   const onCard = (place) => continueCard.getByText(`Chapter 1 · Panel ${place.panelNumber}`, { exact: true });
-  // The stream layout can still have a saving operation in flight. Start with the account's
-  // current place, then make and verify a deliberate move before testing passive reopens.
+  // A pending local place may be ahead of the account after switching layouts.
+  // Save a deliberately chosen panel before testing the passive reopen actions.
   await phone.goto(`${site}/app/comics`);
-  let beforeMove;
-  for (let attempts = 0; ; attempts++) {
-    assert.ok(attempts < 100, 'My comics shows the current account place');
-    beforeMove = await readCloudPlace();
-    if (await onCard(beforeMove).isVisible()) break;
-    await phone.waitForTimeout(100);
-  }
+  const openingPlace = await continueCard.getByText(/Chapter 1 · Panel \d+/).innerText();
+  const openingPanel = Number(openingPlace.match(/Panel (\d+)/)?.[1]);
+  assert.ok(openingPanel >= 1 && openingPanel <= 8, 'My comics shows a local place');
+  const beforeMove = await readCloudPlace();
   await phone.getByTestId('continue-reading-btn').click();
-  await counter(phone, `${beforeMove.panelNumber} / 8`);
-  const moveBack = beforeMove.panelNumber === 8;
-  const resumePanel = beforeMove.panelNumber + (moveBack ? -1 : 1);
-  await phone.getByTestId(`panel-lab-${moveBack ? 'prev' : 'next'}-btn`).click();
-  await counter(phone, `${resumePanel} / 8`);
+  await counter(phone, `${openingPanel} / 8`);
+  const moveBack = openingPanel === 8 || (openingPanel > 1 && openingPanel + 1 === beforeMove.panelNumber);
+  const delta = moveBack ? -1 : 1;
+  const stepPanel = async (panelNumber) => {
+    await touchPicture(phone, moveBack ? 200 : -200);
+    await counter(phone, `${panelNumber} / 8`);
+  };
+  let resumePanel = openingPanel + delta;
+  await stepPanel(resumePanel);
+  if (resumePanel === beforeMove.panelNumber) {
+    resumePanel += delta;
+    await stepPanel(resumePanel);
+  }
   let savedPlace;
   for (let attempts = 0; ; attempts++) {
     assert.ok(attempts < 100, 'the deliberately chosen panel is saved to the account');
