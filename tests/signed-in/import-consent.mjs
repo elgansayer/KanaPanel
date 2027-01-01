@@ -59,6 +59,13 @@ async function contextFor(name) {
   return context;
 }
 
+function serveMobile(context) {
+  return context.route('https://localhost/**', (route) => {
+    const file = `dist-mobile${new URL(route.request().url()).pathname.replace(/\/$/, '/index.html')}`;
+    return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: '' });
+  });
+}
+
 try {
   for (let attempt = 0; !(await fetch(`${site}/api/health`).then((response) => response.ok, () => false)); attempt += 1) {
     assert.ok(attempt < 80 && server.exitCode === null, log);
@@ -66,10 +73,7 @@ try {
   }
   assert.equal(await built, 0, 'mobile app must build');
   const phone = await contextFor('import-consent-phone');
-  await phone.route('https://localhost/**', (route) => {
-    const file = `dist-mobile${new URL(route.request().url()).pathname.replace(/\/$/, '/index.html')}`;
-    return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: '' });
-  });
+  await serveMobile(phone);
   const native = await phone.newPage();
   const requests = [];
   native.on('request', (request) => {
@@ -304,6 +308,24 @@ try {
   await abortOnAccountChange(false);
   await abortOnAccountChange(true);
   console.log('ok - account changes during token retrieval cancel queued processed and AI uploads');
+  const guest = await contextFor('import-consent-guest-transition');
+  await serveMobile(guest);
+  const guestTab = await guest.newPage();
+  await guestTab.goto('https://localhost/');
+  await guestTab.getByTestId('empty-add-comic').click();
+  const guestQueue = guestTab.getByTestId('add-comic');
+  await guestQueue.getByLabel('Choose comic files').setInputFiles(makeFile('Guest pages.webp', 'image/webp', picture));
+  await guestQueue.getByRole('radio', { name: 'Read with AI', exact: true }).check();
+  const guestRequests = [];
+  guestTab.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().includes('/api/upload/')) guestRequests.push(request.url());
+  });
+  await guestQueue.getByRole('button', { name: 'Sign in with Google', exact: true }).click();
+  await guestTab.getByTestId('account-btn').waitFor();
+  await guestQueue.waitFor({ state: 'detached' });
+  assert.deepEqual(guestRequests, [], 'signing in discards the guest queue and sends none of its pages');
+  await guest.close();
+  console.log('ok - signing in closes a queued guest import');
 } catch (error) {
   console.error(log);
   throw error;

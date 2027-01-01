@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { getFirebaseAuthHeaders } from '../firebase';
+import { assertFirebaseAccount, auth, getFirebaseAuthHeaders } from '../firebase';
 import { t } from '../i18n/messages';
 import { searchCatalogue } from '../utils/catalogue';
 import type { ComicIdentificationMetadata } from '../utils/identification';
@@ -10,6 +10,7 @@ interface Props {
   details: ComicIdentificationMetadata;
   onApply: (details: ComicIdentificationMetadata, source?: 'catalogue' | 'ai', confidence?: number) => void;
   cover?: string;
+  profileUid?: string | null;
   onApplyCover?: (cover: Blob) => void;
 }
 
@@ -50,7 +51,9 @@ function reasonLabel(reason: string) {
   }
 }
 
-export function IdentificationSearch({ details, onApply, cover, onApplyCover }: Props) {
+export function IdentificationSearch({ details, onApply, cover, onApplyCover, profileUid }: Props) {
+  const mountedUid = useRef(auth.currentUser?.uid ?? null);
+  const uid = profileUid === undefined ? mountedUid.current : profileUid;
   const id = useId();
   const initial = details.title || details.series || '';
   const [query, setQuery] = useState(initial);
@@ -67,7 +70,7 @@ export function IdentificationSearch({ details, onApply, cover, onApplyCover }: 
     setStatus('');
     setBusy(false);
     return () => request.current?.abort();
-  }, [initial, cover]);
+  }, [initial, cover, uid]);
 
   async function search(ai: boolean) {
     request.current?.abort();
@@ -85,20 +88,21 @@ export function IdentificationSearch({ details, onApply, cover, onApplyCover }: 
     }, 30000);
     signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
     try {
+      assertFirebaseAccount(uid, signal);
       if (ai && cover) {
-        const headers = await getFirebaseAuthHeaders();
-        if (signal.aborted) return;
-        if (!headers.Authorization) return setStatus(t('Sign in to identify a cover.'));
+        if (!uid) return setStatus(t('Sign in to identify a cover.'));
+        const headers = await getFirebaseAuthHeaders(uid, signal);
         const image = await sampleCover(cover);
+        assertFirebaseAccount(uid, signal);
         const response = await fetch(resolveApiUrl('/api/identify-cover'), {
           method: 'POST', signal, headers: { ...headers, 'Content-Type': 'application/json' },
           body: JSON.stringify({ image, consent: true }),
         });
-        if (signal.aborted) return;
+        assertFirebaseAccount(uid, signal);
         if (response.status === 429) return setStatus(t('Cover identification limit reached. Try again later.'));
         if (!response.ok) throw new Error();
         const { title } = await response.json();
-        if (signal.aborted) return;
+        assertFirebaseAccount(uid, signal);
         setSuggestion(title);
         setStatus(title ? t('Check the title suggested by Gemini.') : t('No title found.'));
       } else {

@@ -229,8 +229,9 @@ function directionLabel(direction: ComicIdentificationMetadata['direction']) {
     : direction === 'vertical' ? t('Vertical scrolling') : t('Unknown');
 }
 
-export function ImportPreview({ item, onChange, onSkip, duplicates, disabled, onPrepareCover }: {
+export function ImportPreview({ item, onChange, onSkip, duplicates, disabled, onPrepareCover, profileUid }: {
   item: ImportItem;
+  profileUid: string | null;
   onChange: (change: Partial<ImportItem> | ((item: ImportItem) => Partial<ImportItem>)) => void;
   onSkip: () => void;
   duplicates: ComicDuplicate[];
@@ -405,7 +406,7 @@ export function ImportPreview({ item, onChange, onSkip, duplicates, disabled, on
     </details>
     {!disabled && <details>
       <summary className="min-h-[44px] cursor-pointer font-bold">{t('Other matches')}</summary>
-      <IdentificationSearch details={info} onApply={catalogueApply} cover={details.coverDataUrl}
+      <IdentificationSearch profileUid={profileUid} details={info} onApply={catalogueApply} cover={details.coverDataUrl}
         onApplyCover={(cover) => void changeCover(Promise.resolve(cover))} />
     </details>}
   </section>;

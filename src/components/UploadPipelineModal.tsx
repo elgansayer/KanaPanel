@@ -425,7 +425,7 @@ export function UploadPipelineModal({
         {active && active.chapterCount !== undefined && active.state === 'ready' && <p role="status">
           {plural(active.chapterCount, '{count} chapter found', '{count} chapters found')}
         </p>}
-        {active && <ImportPreview key={active.id} item={active} duplicates={activeMatches} disabled={uploading}
+        {active && <ImportPreview profileUid={profileUid} key={active.id} item={active} duplicates={activeMatches} disabled={uploading}
           onChange={(change) => queue.patch(active.id, change)} onSkip={() => queue.skip(active.id)}
           onPrepareCover={(page) => importCoverPage(active, page)} />}
         {active?.state === 'ready' && canUseAi && <fieldset disabled={uploading} className="space-y-2">

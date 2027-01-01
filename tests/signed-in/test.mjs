@@ -1298,7 +1298,8 @@ try {
   await banglaPill.waitFor();
   await fits(guest, 'app-free-comics');
   await guest.getByTestId('comic-free-lost-hat-bn').getByRole('button').first().click();
-  await guest.getByTestId('gallery-guide-read').click();
+  await guest.waitForFunction(() => [...document.images].some(image =>
+    image.src.includes('/gallery/free-lost-hat-bn/panel_1.webp') && image.naturalWidth > 300));
   const bangla = guest.getByTestId('dialogue-text').first();
   await bangla.filter({ hasText: 'আমার' }).waitFor();
   assert.equal(await bangla.evaluate((el) => el.closest('[lang]').lang), 'bn');

@@ -1234,13 +1234,16 @@ export default function App() {
     };
 
     let events = 0;
+    let lastUid = auth.currentUser?.uid ?? null;
     const unsub = onAuthStateChanged(auth, (firebaseUser) => {
       const event = ++events;
-      if (normalizeProfileId(firebaseUser?.uid) !== hydratedProfileIdRef.current) {
+      const nextUid = firebaseUser?.uid ?? null;
+      if (nextUid !== lastUid || normalizeProfileId(nextUid) !== hydratedProfileIdRef.current) {
         setIsUploadModalOpen(false);
         setRelinkTarget(null);
         linkToConvertRef.current = null;
       }
+      lastUid = nextUid;
       if (!isNativeApp || !firebaseUser) {
         openProfile(firebaseUser);
         return;
@@ -3867,7 +3870,7 @@ export default function App() {
 
       if (user && profileReady) {
         // Save to user's private profile library
-        await publishUserSeriesAndChaptersAtomic(user.uid, series, publishInputs, undefined, true);
+        await publishUserSeriesAndChaptersAtomic(user.uid, series, publishInputs, undefined, true, signal);
         verify();
         for (const ch of result.chapters) {
           cloudChapterPanelsCacheRef.current.set(
@@ -3886,7 +3889,8 @@ export default function App() {
             const communityEntry = await publishCommunitySeriesAndChaptersAtomic(
               user,
               series,
-              publishInputs
+              publishInputs,
+              signal,
             );
             verify();
             finalActiveSlug = communityEntry.series_slug;
@@ -4002,7 +4006,7 @@ export default function App() {
             data_url: item.data_url,
             source_uri: item.source_uri,
             has_spaced_kana: item.panels.some((panel) => panel.dialogues.length > 0),
-          })));
+          })), undefined, false, signal);
           verify();
           setCloudSeries((previous) => [
             ...previous.filter((item) => item.series_slug !== series.series_slug),
@@ -5790,7 +5794,7 @@ export default function App() {
       {isUploadModalOpen && STORE_BUILD && (
         <Suspense fallback={null}>
           <AddComicModal
-            key={activeProfileId}
+            key={user?.uid ?? GUEST_PROFILE_ID}
             profileUid={user?.uid ?? null}
             initialMethod={relinkTarget ? 'plain' : uploadMode === 'python-folder' ? 'processed' : 'plain'}
             relink={relinkTarget ?? undefined}
@@ -5813,7 +5817,7 @@ export default function App() {
       {isUploadModalOpen && !STORE_BUILD && (
         <Suspense fallback={null}>
           <UploadPipelineModal
-            key={activeProfileId}
+            key={user?.uid ?? GUEST_PROFILE_ID}
             profileUid={user?.uid ?? null}
             initialMode={uploadMode}
             isSignedIn={Boolean(user && profileReady)}

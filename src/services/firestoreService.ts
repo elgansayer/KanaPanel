@@ -25,7 +25,7 @@ import {
   type QueryConstraint,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { assertFirebaseAccount, db, handleFirestoreError, OperationType } from '../firebase';
 import { deleteAiReportsOf } from './aiReports';
 import type {
   ChapterData,
@@ -204,6 +204,7 @@ export async function editComicDetails(uid: string, series: SeriesEntry, private
   };
   await runTransaction(db, async (transaction) => {
     const [personal, shared] = await Promise.all([transaction.get(privateRef), privateOnly ? undefined : transaction.get(publicRef)]);
+    assertFirebaseAccount(uid);
     const hasShare = shared?.exists() && shared.data().ownerId === uid && shared.data().seriesSlug === slug;
     if (privateOnly || !series.is_community ? !personal.exists() : !hasShare) throw new Error('Missing submission');
     if (personal.exists()) {
@@ -1046,7 +1047,9 @@ export async function publishUserSeriesAndChaptersAtomic(
   chapters: PublishChapterInput[] = [],
   existingChapterIds: ReadonlySet<string> = new Set(),
   requireNewUpload = false,
+  signal?: AbortSignal,
 ): Promise<void> {
+  assertFirebaseAccount(uid, signal);
   const slug = series.series_slug;
   if (!/^[a-z0-9-]{2,80}$/.test(slug)) {
     throw new Error('Invalid series slug format.');
@@ -1270,7 +1273,9 @@ export async function publishUserSeriesAndChaptersAtomic(
           }
         }
 
+        assertFirebaseAccount(uid, signal);
         await batch.commit();
+        assertFirebaseAccount(uid, signal);
         return createdPathsInBatch;
       });
     } catch (error) {
@@ -1416,9 +1421,11 @@ export async function loadCommunityChapterPanels(
 export async function publishCommunitySeriesAndChaptersAtomic(
   user: User,
   series: SeriesEntry,
-  chapters: PublishChapterInput[] = []
+  chapters: PublishChapterInput[] = [],
+  signal?: AbortSignal,
 ): Promise<SeriesEntry> {
   const uid = user.uid;
+  assertFirebaseAccount(uid, signal);
   const uploaderName = (user.displayName || 'Community Member').trim().slice(0, 80) || 'Community Member';
   const communityId = buildCommunitySeriesId(uid, series.series_slug);
   const seriesPath = `communitySeries/${communityId}`;
@@ -1623,7 +1630,9 @@ export async function publishCommunitySeriesAndChaptersAtomic(
       }
     }
 
+        assertFirebaseAccount(uid, signal);
         await batch.commit();
+        assertFirebaseAccount(uid, signal);
         return createdPathsInBatch;
       });
     } catch (error) {

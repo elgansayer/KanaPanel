@@ -349,7 +349,7 @@ export function AddComicModal({
         {active && active.chapterCount !== undefined && active.state === 'ready' && <p role="status">
           {plural(active.chapterCount, '{count} chapter found', '{count} chapters found')}
         </p>}
-        {active && <ImportPreview key={active.id} item={active} duplicates={activeMatches} disabled={committing}
+        {active && <ImportPreview profileUid={profileUid} key={active.id} item={active} duplicates={activeMatches} disabled={committing}
           onChange={(change) => queue.patch(active.id, change)} onSkip={() => queue.skip(active.id)}
           onPrepareCover={(page) => importCoverPage(active, page)} />}
         {active?.state === 'ready' && mayUseAi && <fieldset disabled={committing} className="space-y-2">
