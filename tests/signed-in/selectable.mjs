@@ -110,14 +110,20 @@ try {
   assert.equal(await tab.getByTestId('dialogue-selectable').count(), 0, 'selectable lines are off before the setting is turned on');
   step('before the setting is on, no selectable line is in the reader');
 
-  // Turn the setting on through the real switch in the Options window.
+  // Turn the setting on through the real switch in the Options window, with the keyboard.
   await tab.getByRole('button', { name: 'Options', exact: true }).first().click();
   await inWindow('options-text').click();
-  await inWindow('show-selectableText').click();
+  await inWindow('show-selectableText').focus();
+  await tab.keyboard.press('Space');
   assert.equal(await inWindow('show-selectableText').getAttribute('aria-checked'), 'true');
+  assert.equal(
+    await tab.evaluate(() => document.activeElement?.getAttribute('data-testid')),
+    'show-selectableText',
+    'the switch keeps the keyboard focus'
+  );
   await close();
   assert.ok(await tab.getByTestId('dialogue-selectable').count() > 0, 'the setting adds selectable lines to the reader');
-  step('turning on "Text you can select" adds a selectable line to each reader line');
+  step('turning on "Text you can select" with the keyboard adds a selectable line to each reader line');
 
   // The Japanese line is one continuous text run, the printed line, visible and selectable.
   const ja = await inspectSelectable(jaGroup);
@@ -133,16 +139,26 @@ try {
   assert.equal(ja.selected, expectedJa);
   step(`Japanese line copies as one text run: ${JSON.stringify(expectedJa)}`);
 
-  // KanaPanel's own word buttons still open word inspection, and Listen / Translate exist.
+  // KanaPanel's own word buttons still answer Tab and Enter, open word inspection, and keep Save and Listen.
   const jaText = jaGroup.getByTestId('dialogue-text');
-  await jaText.locator('.reader-word-btn').first().click();
+  const wordButtons = jaText.locator('.reader-word-btn');
+  const firstWord = wordButtons.first();
+  await firstWord.scrollIntoViewIfNeeded();
+  await firstWord.focus();
+  assert.equal(await firstWord.evaluate((el) => el === document.activeElement), true, 'a word button can take keyboard focus');
+  await tab.keyboard.press('Tab');
+  assert.equal(await wordButtons.nth(1).evaluate((el) => el === document.activeElement), true, 'Tab moves to the next word button');
+  await tab.keyboard.press('Shift+Tab');
+  await tab.keyboard.press('Enter');
   await tab.getByTestId('inspection-window').waitFor();
   await tab.getByTestId('inspect-kana').waitFor();
+  await tab.getByTestId('inspect-save-btn').click();
+  await tab.getByTestId('inspect-saved-note').getByText('Saved to island').waitFor();
   await tab.keyboard.press('Escape');
   assert.equal(await tab.getByTestId('inspection-window').count(), 0, 'Escape closes word inspection');
   await jaGroup.getByRole('button', { name: 'Listen' }).waitFor();
   await jaGroup.getByRole('button', { name: 'Translate' }).waitFor();
-  step('word buttons still open word inspection, and Listen and Translate are still there');
+  step('Tab reaches word buttons, Enter opens word inspection, Save adds the word, and Listen and Translate are still there');
 
   // An inflected word that spans two KanaPanel tokens: a dictionary sees the joined substring.
   const tokenTexts = await jaText.locator('.reader-word-btn').evaluateAll((nodes) => nodes.map((node) => node.textContent));
@@ -153,6 +169,9 @@ try {
   step('the inflected word はない spans the tokens は and ない in the selectable text');
 
   // Arabic: right-to-left language, logical order unchanged when copied.
+  // Changing the setting restarts the account save timer (1.5 s), and the next comic is a full page load.
+  // Let the choice reach the account so a stale cloud value cannot undo it on reload.
+  await tab.waitForTimeout(3000);
   await tab.goto(`${site}/app/comics`);
   await tab.getByTestId('comic-language-picker').selectOption('*');
   await tab.getByTestId('comic-language-picker').selectOption('ar');
