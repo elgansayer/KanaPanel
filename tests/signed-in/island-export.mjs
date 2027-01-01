@@ -175,7 +175,8 @@ try {
   // Use app navigation to remount the Island without clearing the previous reader's in-memory controls.
   await tab.getByRole('button', { name: /^My comics$/ }).first().click();
   await tab.getByRole('button', { name: /^Island/ }).first().click();
-  await tab.getByText('Second reader example 29', { exact: true }).waitFor();
+  await tab.getByText('Second reader example 29', { exact: true }).waitFor({ state: 'attached' });
+  assert.equal(await tab.getByText('Synthetic example 29', { exact: true }).count(), 0);
   await open();
   await languageFilter.locator('option[value="th"]').waitFor({ state: 'attached' });
   assert.equal(await languageFilter.inputValue(), '');

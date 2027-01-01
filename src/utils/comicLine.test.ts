@@ -5,6 +5,7 @@ import { mapCharIndexToTokenIndex } from './speechSync';
 import {
   alternateLineText,
   islandStudyLine,
+  islandStudyTranslation,
   lineRomanization,
   lineSyncTokens,
   lineText,
@@ -397,4 +398,19 @@ test('saved words use the matching source word type and pronunciation', () => {
   assert.equal(study.pronunciation, 'dèk');
   assert.equal(lineWords(study)[0].wordType, 'noun');
   assert.equal(islandStudyLine(item, { ...source, lang: 'en' }).pronunciation, undefined);
+});
+
+test('a saved sentence can be inspected with a translation added to its source later', () => {
+  const item: LanguageIslandItem = {
+    id: 'sentence', kind: 'sentence', lang: 'th', kana: 'เด็กสวมหมวก', originalJp: 'เด็กสวมหมวก',
+    translation: '', romaji: '', seriesTitle: '', chapterTitle: '', savedAt: 0,
+  };
+  const source = line('th', item.originalJp, 'เด็ก สวม หมวก', {
+    translation_en: 'The child wears a hat.',
+  });
+  const study = islandStudyLine(item, source);
+  assert.deepEqual(islandStudyTranslation(item, study, 'en'), { text: source.translation_en, lang: 'en' });
+  assert.deepEqual(islandStudyTranslation(item, study, 'ar'), { text: '', lang: 'ar' });
+  const translated = { ...item, translation: 'أين القبعة؟', translationLang: 'ar' };
+  assert.deepEqual(islandStudyTranslation(translated, study, 'en'), { text: translated.translation, lang: 'ar' });
 });

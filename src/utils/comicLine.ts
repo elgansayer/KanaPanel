@@ -499,6 +499,13 @@ export function islandStudyLine(item: LanguageIslandItem, source?: DialogueEntry
     : line;
 }
 
+/** Use the saved answer first. A matching source may have been translated since the sentence was saved. */
+export function islandStudyTranslation(item: LanguageIslandItem, line: DialogueEntry, readerLanguage: string) {
+  if (item.translation) return { text: item.translation, lang: item.translationLang ?? ENGLISH };
+  const text = item.kind === 'sentence' ? lineTranslation(line, readerLanguage) : '';
+  return { text, lang: readerLanguage };
+}
+
 /** The printed line as text to copy, with its language and direction. */
 export function lineToCopy(line: DialogueEntry): { text: string; lang: string; dir: 'ltr' | 'rtl' } {
   const { text, lang, dir } = selectableLine(line);
