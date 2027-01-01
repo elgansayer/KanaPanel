@@ -67,6 +67,7 @@ interface AccessibilityControlsProps {
   comicLanguage: string;
   /** Every language in the open chapter. */
   chapterLanguages?: string[];
+  previewLanguage?: string;
   previewLine?: DialogueEntry;
   onChange: (next: ReaderSettings) => void;
   onPreviewVoice?: (voice: VoiceId, rate: number) => void;
@@ -188,6 +189,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
   settings,
   comicLanguage,
   chapterLanguages,
+  previewLanguage = comicLanguage,
   previewLine,
   onChange,
   onPreviewVoice,
@@ -376,7 +378,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                 </div>
                 {key === 'fontWeight' && (
                   <div className="mt-3 rounded-xl border border-[var(--reader-border)] bg-[var(--reader-surface)] p-3">
-                    <ReadingPreview language={comicLanguage} line={previewLine} settings={settings} />
+                    <ReadingPreview language={previewLanguage} line={previewLine} settings={settings} />
                   </div>
                 )}
               </fieldset>

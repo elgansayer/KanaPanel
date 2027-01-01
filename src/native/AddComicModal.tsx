@@ -388,7 +388,7 @@ export function AddComicModal({
                   onChange={(event) => setLink(event.target.value)} disabled={committing}
                   className="w-full min-h-[52px] px-4 rounded-xl border text-base" style={fieldStyle} />
               </label>
-              <Button variant="primary" disabled={committing || !link.trim()} className="w-full min-h-[52px]">
+              <Button variant="primary" type="submit" disabled={committing || !link.trim()} className="w-full min-h-[52px]">
                 {episode && !isSignedIn ? t('Sign in with Google') : busy ? t('Opening link...') : t('Read this link')}
               </Button>
             </form>

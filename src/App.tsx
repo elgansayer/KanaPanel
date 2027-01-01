@@ -3118,13 +3118,15 @@ export default function App() {
   );
   const comicLanguage =
     (chapterData && mainLanguage(chapterData.panels)) || (activeSeries && seriesLanguage(activeSeries)) || JAPANESE;
+  const displayPreviewLanguage = activeSeries ? comicLanguage : readerSettings.readerLanguage;
   const displayPreviewLine = useMemo(() => {
+    if (chapterDataSlug !== activeSeries?.series_slug) return;
     for (const panel of chapterData?.panels ?? []) {
       const line = panel.dialogues.find((line) =>
-        lineLanguage(line) === comicLanguage && line.original_jp.trim() && line.original_jp.length <= 160);
+        lineLanguage(line) === displayPreviewLanguage && line.original_jp?.trim() && line.original_jp.length <= 160);
       if (line) return line;
     }
-  }, [chapterData, comicLanguage]);
+  }, [chapterData, chapterDataSlug, activeSeries?.series_slug, displayPreviewLanguage]);
 
   // Which kinds and languages of comics are read. Each comic counts once after every start.
   const countedComicsRef = useRef(new Set<string>());
@@ -6471,6 +6473,7 @@ export default function App() {
                 settings={readerSettings}
                 comicLanguage={comicLanguage}
                 chapterLanguages={chapterLanguages.length > 0 ? chapterLanguages : undefined}
+                previewLanguage={displayPreviewLanguage}
                 previewLine={displayPreviewLine}
                 onChange={changeReaderSettings}
                 onPreviewVoice={handlePreviewVoice}
@@ -6534,6 +6537,7 @@ export default function App() {
         settings={readerSettings}
         comicLanguage={comicLanguage}
         chapterLanguages={chapterLanguages.length > 0 ? chapterLanguages : undefined}
+        previewLanguage={displayPreviewLanguage}
         previewLine={displayPreviewLine}
         onChange={changeReaderSettings}
         onPreviewVoice={handlePreviewVoice}
