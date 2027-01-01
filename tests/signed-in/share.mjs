@@ -54,7 +54,8 @@ const comics = async (tab) => {
   await tab.getByTestId('comic-language-picker').selectOption('*');
 };
 const shareBox = (tab) => tab.getByRole('checkbox', { name: /^Share with other readers/ });
-async function upload(tab, file, share) {
+let checkedSmartConsent = false;
+async function checkSmartConsentReset(tab) {
   await tab.getByTestId('open-upload-pipeline-btn').click();
   const smart = tab.getByTestId('upload-tab-local-ocr');
   await smart.waitFor();
@@ -67,6 +68,7 @@ async function upload(tab, file, share) {
   await tab.getByTestId('local-account-save-consent').check();
   await tab.getByTestId('smart-fallback-empty-pages').check();
   await tab.getByTestId('smart-fallback-uncertain-pages').check();
+  await tab.getByTestId('smart-fallback-text-correction').check();
   await tab.getByTestId('upload-tab-offline').click();
   assert.equal(await tab.getByTestId('local-ocr-notice').getByText('Offline mode never sends page images to AI. Browser language data must be available on this device.').count(), 1);
   assert.equal(await tab.getByTestId('smart-fallback-empty-pages').count(), 0, 'offline mode has no cloud fallback control');
@@ -75,11 +77,26 @@ async function upload(tab, file, share) {
   assert.equal(await tab.getByTestId('local-account-save-consent').isChecked(), false, 'account consent resets when leaving Smart');
   assert.equal(await tab.getByTestId('smart-fallback-empty-pages').isChecked(), false, 'blank-page AI consent resets when leaving Smart');
   assert.equal(await tab.getByTestId('smart-fallback-uncertain-pages').isChecked(), false, 'unclear-page AI consent resets when leaving Smart');
+  assert.equal(await tab.getByTestId('smart-fallback-text-correction').isChecked(), false, 'text-only correction consent resets when leaving Smart');
+  await tab.getByRole('button', { name: 'Close' }).click();
+  await tab.getByTestId('upload-pipeline-modal').waitFor({ state: 'detached' });
+}
+async function upload(tab, file, title, share) {
+  if (!checkedSmartConsent) {
+    await checkSmartConsentReset(tab);
+    checkedSmartConsent = true;
+  }
+  await tab.getByTestId('open-upload-pipeline-btn').click();
   await tab.getByLabel('Choose comic files').setInputFiles(file);
+  await tab.waitForFunction((expected) => {
+    const input = document.querySelector('#upload-en-title');
+    return input?.value === expected && document.querySelector('[data-testid="upload-tab-python-folder"]')?.getAttribute('aria-selected') === 'true';
+  }, title);
   assert.equal(await shareBox(tab).isChecked(), false, 'sharing is the choice of the reader each time');
   if (share) await shareBox(tab).check();
   await tab.getByTestId('upload-submit-btn').click();
   await tab.getByTestId('upload-submit-btn').waitFor({ state: 'detached' });
+  await tab.getByText(title).first().waitFor();
 }
 
 let failed = false;
@@ -133,9 +150,9 @@ try {
   assert.equal(await writer.getByTestId('gallery-card-free-hello-cat-th').count(), 0);
   await writer.getByRole('button', { name: 'Remove tag Food' }).click();
   await writer.getByRole('button', { name: 'Clear collection filter' }).click();
-  await upload(writer, await comic('shared-cat', 'Shared Cat'), true);
+  await upload(writer, await comic('shared-cat', 'Shared Cat'), 'Shared Cat', true);
   await comics(writer);
-  await upload(writer, await comic('private-cat', 'Private Cat'), false);
+  await upload(writer, await comic('private-cat', 'Private Cat'), 'Private Cat', false);
   await comics(writer);
   await writer.getByText('Private Cat').first().waitFor();
   await writer.getByTestId('comic-tag-picker').selectOption('cats');
