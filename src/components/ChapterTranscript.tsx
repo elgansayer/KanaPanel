@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowUpRight, Search } from 'lucide-react';
 import type { ChapterData, DialogueEntry, PanelData, ReaderSettings } from '../types/reader';
-import { lineLanguage, lineText, shownTranslation, type LineWord } from '../utils/comicLine';
+import { lineLanguage, lineText, type LineWord } from '../utils/comicLine';
+import { searchTranscriptLines, transcriptLines, type TranscriptLine } from '../utils/chapterTranscript';
 import { textDirection } from '../utils/languages';
 import { ComicLine } from './ComicLine';
 import { t } from '../i18n/messages';
@@ -15,13 +16,6 @@ interface ChapterTranscriptProps {
   onJumpToPanel: (panel: PanelData, lineNumber: number) => void;
 }
 
-interface TranscriptLine {
-  panel: PanelData;
-  panelNumber: number;
-  line: DialogueEntry;
-  lineNumber: number;
-}
-
 export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
   chapter,
   settings,
@@ -31,26 +25,11 @@ export const ChapterTranscript: React.FC<ChapterTranscriptProps> = ({
   onJumpToPanel,
 }) => {
   const [query, setQuery] = useState('');
-  const lines = useMemo(
-    () => chapter.panels.flatMap((panel, index) => panel.dialogues.map((line, lineNumber) => ({
-      panel,
-      panelNumber: index + 1,
-      line,
-      lineNumber,
-    }))),
-    [chapter.panels]
+  const lines = useMemo(() => transcriptLines(chapter), [chapter.panels]);
+  const visibleLines = useMemo(
+    () => searchTranscriptLines(lines, query, settings),
+    [lines, query, settings.readerLanguage, settings.showTranslation, settings.showOriginalJp]
   );
-  const visibleLines = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase();
-    if (!needle) return lines;
-    return lines.filter(({ line }) => {
-      const searchable = [line.original_jp, line.spaced_kana];
-      if (settings.showTranslation) {
-        searchable.push(shownTranslation(line, settings.readerLanguage)?.text ?? '');
-      }
-      return searchable.some((value) => value.toLocaleLowerCase().includes(needle));
-    });
-  }, [lines, query, settings.readerLanguage, settings.showTranslation]);
 
   return (
     <section className="px-3 sm:px-6 py-5 space-y-5" aria-label={t('Chapter transcript')}>
