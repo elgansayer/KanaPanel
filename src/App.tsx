@@ -1012,10 +1012,6 @@ export default function App() {
       map.set(s.series_slug, { ...s, is_community: true, tag_suggestions: privateCopy?.tag_suggestions ?? s.tag_suggestions });
     }
     for (const s of cloudSeries) {
-      // Skip duplicate private copy if already represented by the uploader's published community entry
-      if (s.manifest_url && communityManifestUrls.has(s.manifest_url) && !map.has(s.series_slug)) {
-        continue;
-      }
       const prev = map.get(s.series_slug);
       if (!prev) {
         map.set(s.series_slug, s);
