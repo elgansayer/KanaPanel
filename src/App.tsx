@@ -303,8 +303,10 @@ import type { AccountLegalTab } from './components/AccountLegalModal';
 import type { UploadedPipelineResult } from './components/UploadPipelineModal';
 import { loadInitialSettings } from './utils/startSettings';
 import { SetupWizard, type SetupPreview } from './components/SetupWizard';
+import { applyAppearanceToDocument } from './utils/appAppearanceDom';
+import { STUDY_PLAN_KEY, loadStudyPlan, type StudyPlan } from './utils/studyPlan';
 import {
-  APPEARANCE_KEY, DEFAULT_APPEARANCE, SETUP_KEY, SETUP_THEME_KEY, STUDY_LANGUAGE_KEY, loadAppearance, loadStudyLanguage,
+  APPEARANCE_KEY, SETUP_KEY, SETUP_THEME_KEY, STUDY_LANGUAGE_KEY, loadAppearance, loadStudyLanguage,
   needsSetup, saveDevicePreference, type AppAppearance,
 } from './utils/appAppearance';
 import gallery from './gallery.json';
@@ -411,6 +413,7 @@ const PROFILE_STORAGE_KEYS = [
   WORD_BOUNDARY_STORAGE_KEY,
   COMIC_LANGUAGE_STORAGE_KEY,
   STUDY_LANGUAGE_KEY,
+  STUDY_PLAN_KEY,
   SETUP_THEME_KEY,
   VOCABULARY_STORAGE_KEY,
   SMART_COLLECTIONS_KEY,
@@ -641,6 +644,10 @@ function moveGuestProfile(profileId: string): boolean {
     if (studyLanguage && readScopedStorage(storage, STUDY_LANGUAGE_KEY, profileId) === null) {
       writeScopedStorage(storage, STUDY_LANGUAGE_KEY, profileId, studyLanguage);
     }
+    const studyPlan = loadStudyPlan(storage, GUEST_PROFILE_ID);
+    if ((studyPlan.level || studyPlan.goal || studyPlan.minutes) && readScopedStorage(storage, STUDY_PLAN_KEY, profileId) === null) {
+      save(STUDY_PLAN_KEY, studyPlan);
+    }
     if (!hasProfileData(guest)) return false;
     const inAccountFolder = (url: string) => url.replace(`${DEVICE_PREFIX}${GUEST_PROFILE_ID}/`, `${DEVICE_PREFIX}${profileId}/`);
     guest.comics = guest.comics.map((s) => ({
@@ -750,6 +757,7 @@ export default function App() {
   );
   const [appearance, setAppearance] = useState(() => loadAppearance(window.localStorage));
   const [studyLanguage, setStudyLanguage] = useState(() => loadStudyLanguage(window.localStorage, initialProfileIdRef.current));
+  const [studyPlan, setStudyPlan] = useState(() => loadStudyPlan(window.localStorage, initialProfileIdRef.current));
   const [showSetup, setShowSetup] = useState(() => needsSetup(window.localStorage, initialProfileIdRef.current));
   const [setupPreview, setSetupPreview] = useState<SetupPreview | null>(null);
   // Mark pending before settings are written on first launch, so reloading during setup still opens it.
@@ -764,9 +772,14 @@ export default function App() {
     setStudyLanguage(language);
     writeScopedStorage(window.localStorage, STUDY_LANGUAGE_KEY, activeProfileId, language);
   };
-  const finishSetup = (preview: SetupPreview, language: string) => {
+  const updateStudyPlan = (plan: StudyPlan) => {
+    setStudyPlan(plan);
+    writeScopedStorage(window.localStorage, STUDY_PLAN_KEY, activeProfileId, JSON.stringify(plan));
+  };
+  const finishSetup = (preview: SetupPreview, language: string, plan: StudyPlan) => {
     updateAppearance(preview.appearance);
     updateStudyLanguage(language);
+    updateStudyPlan(plan);
     if (user && preview.theme !== settings.theme) {
       // Keep the choice until it reaches the account, even if the app closes before the next sync.
       writeScopedStorage(window.localStorage, SETUP_THEME_KEY, activeProfileId, preview.theme);
@@ -1370,6 +1383,7 @@ export default function App() {
         settingsAtOpenRef.current = loadInitialSettings(nextProfileId);
         setSettings(settingsAtOpenRef.current);
         setStudyLanguage(loadStudyLanguage(window.localStorage, nextProfileId));
+        setStudyPlan(loadStudyPlan(window.localStorage, nextProfileId));
         setLocalIslandItems(loadSavedIsland(nextProfileId));
         setLocalBubbleCrop(loadSavedBubbleCrop(nextProfileId));
         setLocalBookmarks(loadSavedBookmarks(nextProfileId));
@@ -1857,18 +1871,31 @@ export default function App() {
   const visibleAppearance = setupPreview?.appearance ?? appearance;
   const visibleTheme = setupPreview?.theme ?? settings.theme;
   useLayoutEffect(() => {
-    const root = document.documentElement;
-    root.dataset.theme = visibleTheme;
-    root.dataset.density = visibleAppearance.density;
-    root.dataset.accent = visibleAppearance.accent;
-    if (visibleAppearance.menuScale === DEFAULT_APPEARANCE.menuScale) {
-      root.style.removeProperty('--app-text-scale');
-    } else {
-      root.style.setProperty('--app-text-scale', `${visibleAppearance.menuScale}%`);
-    }
-    const activeTheme = THEME_OPTIONS.find((theme) => theme.id === visibleTheme);
-    if (activeTheme) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', activeTheme.themeColor);
+    const preference = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => {
+      const light = applyAppearanceToDocument(visibleAppearance, visibleTheme, preference.matches);
+      applySystemBars(light ? 'light-hc' : 'dark-hc');
+    };
+    apply();
+    preference.addEventListener('change', apply);
+    return () => preference.removeEventListener('change', apply);
   }, [visibleAppearance, visibleTheme]);
+
+  const [inlineNavigation, setInlineNavigation] = useState(false);
+  useLayoutEffect(() => {
+    const layoutNavigation = () => {
+      const textSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      setInlineNavigation(window.innerWidth >= Math.max(640, 40 * textSize));
+    };
+    layoutNavigation();
+    window.addEventListener('resize', layoutNavigation);
+    const observer = new ResizeObserver(layoutNavigation);
+    observer.observe(document.body);
+    return () => {
+      window.removeEventListener('resize', layoutNavigation);
+      observer.disconnect();
+    };
+  }, [visibleAppearance]);
 
   // Persist settings scoped to activeProfileId & debounce sync to Firestore when signed in
   useEffect(() => {
@@ -2126,10 +2153,6 @@ export default function App() {
   }, [fetchLibrary]);
 
   useEffect(() => {
-    applySystemBars(settings.theme);
-  }, [settings.theme]);
-
-  useEffect(() => {
     // The phone app does not have this font and uses the one of the phone
     if (!STORE_BUILD && settings.fontFamily === 'noto-sans-jp') void import('./website/notoSansJp').catch(() => {});
   }, [settings.fontFamily]);
@@ -2150,6 +2173,16 @@ export default function App() {
 
   /** Wide screens show the display settings beside the comic, so the button for them would be a second copy. */
   const displaySettingsOnPage = activeView === 'reader' && Boolean(activeSeries || chapterData);
+  const readerGrid = [
+    appearance.tabletSplit && 'md:max-lg:grid md:max-lg:grid-cols-[minmax(0,1fr)_min(var(--app-sidebar-width),42%)] md:max-lg:gap-4',
+    appearance.desktopSidebar && 'lg:grid lg:grid-cols-[minmax(0,1fr)_min(var(--app-sidebar-width),42%)] lg:gap-8',
+  ].filter(Boolean).join(' ');
+  const sidebarVisibility = [
+    appearance.tabletSplit && 'md:max-lg:block', appearance.desktopSidebar && 'lg:block',
+  ].filter(Boolean).join(' ');
+  const hideDrawerButton = displaySettingsOnPage ? [
+    appearance.tabletSplit && 'md:max-lg:hidden', appearance.desktopSidebar && 'lg:hidden',
+  ].filter(Boolean).join(' ') : '';
 
   /** Nothing else can be seen or used while Panel Lab covers the screen. */
   const labCoversScreen =
@@ -4754,6 +4787,7 @@ export default function App() {
     setLocalIslandItems([]);
     setLocalBookmarks([]);
     setStudyLanguage('');
+    setStudyPlan(loadStudyPlan(window.localStorage, profileToClear));
     setLibraryDataVersion((version) => version + 1);
     if (!user) {
       setSettings({ ...DEFAULT_SETTINGS });
@@ -5676,6 +5710,8 @@ export default function App() {
     studyLanguage,
     studyLanguages,
     onStudyLanguageChange: updateStudyLanguage,
+    studyPlan,
+    onStudyPlanChange: updateStudyPlan,
   };
 
   const currentChapterIsRead = currentChapterId
@@ -5694,7 +5730,7 @@ export default function App() {
       {/* Top bar. The pages stay in the middle whatever stands at the right. On a phone they are at the bottom. */}
       <header
         inert={labCoversScreen}
-        className="sticky top-0 z-30 min-h-[var(--ui-nav-height)] border-b px-3 sm:px-6 flex sm:grid sm:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center justify-between gap-x-3 sm:gap-x-6 max-w-full"
+        className={`sticky top-0 z-30 min-h-[var(--ui-nav-height)] border-b px-3 sm:px-6 items-center justify-between gap-x-3 max-w-full ${inlineNavigation ? 'grid grid-cols-[minmax(0,1fr)_minmax(0,max-content)_minmax(0,1fr)]' : 'flex'}`}
         style={{
           backgroundColor: 'var(--reader-bg)',
           borderColor: 'var(--reader-border)',
@@ -5713,7 +5749,7 @@ export default function App() {
           <span className="block truncate">KanaPanel</span>
         </Button>
 
-        <nav aria-label={t('Primary navigation')} className="hidden sm:flex items-center gap-6 text-base font-semibold">
+        <nav aria-label={t('Primary navigation')} className={`${inlineNavigation ? 'flex' : 'hidden'} min-w-0 items-center justify-center gap-[var(--ui-space-small)] text-base font-semibold`}>
           {(
             [
               ['reader', t('Reader')],
@@ -5747,12 +5783,12 @@ export default function App() {
             onClick={() => setOptionsOpen('menu')}
             aria-label={t('Options')}
             className={`min-h-[48px] min-w-[48px] px-3 rounded-xl border-2 text-base font-bold flex items-center justify-center gap-2 en:whitespace-nowrap shrink-0 ${
-              displaySettingsOnPage ? 'lg:hidden' : ''
+              hideDrawerButton
             }`}
             style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
           >
             <SlidersHorizontal className="w-5 h-5 shrink-0" aria-hidden="true" />
-            <span className="hidden sm:inline">{t('Options')}</span>
+            <span className={inlineNavigation ? 'hidden xl:inline' : 'hidden'}>{t('Options')}</span>
           </Button>
 
           {user ? (
@@ -5876,6 +5912,7 @@ export default function App() {
               theme={settings.theme}
               language={studyLanguage}
               languages={studyLanguages}
+              plan={studyPlan}
               onPreview={setSetupPreview}
               onFinish={finishSetup}
               onSkip={() => setShowSetup(false)}
@@ -5902,6 +5939,7 @@ export default function App() {
                 seriesList={allSeries}
                 readerLanguage={settings.readerLanguage}
                 studyLanguage={studyLanguage}
+                libraryLayout={appearance.libraryLayout}
                 activeSeriesSlug={activeSeries?.series_slug ?? ''}
                 progressBySeries={progressBySeries}
                 onAddComic={() => openUploadModal()}
@@ -5932,6 +5970,8 @@ export default function App() {
               seriesList={allSeries}
               readerLanguage={settings.readerLanguage}
               studyLanguage={studyLanguage}
+              studyLevel={studyPlan.level}
+              libraryLayout={appearance.libraryLayout}
               activeSeriesSlug={activeSeries?.series_slug ?? ''}
               activePlace={
                 autoBookmark &&
@@ -6055,7 +6095,7 @@ export default function App() {
             }}
           />
         ) : (
-          <div className="w-full lg:max-w-6xl lg:mx-auto lg:px-6 lg:py-8 lg:grid lg:grid-cols-[minmax(0,1fr)_21.25rem] lg:gap-10 items-start">
+          <div className={`w-full mx-auto md:px-4 md:py-4 lg:px-6 lg:py-8 lg:max-w-[var(--app-reader-width)] items-start ${readerGrid}`}>
             {/* Primary Vertical Graphic-Novel Stream */}
             <div className="w-full min-w-0">
               {/* Chapter Title & Quick Controls Bar */}
@@ -6067,6 +6107,7 @@ export default function App() {
                 <ChapterBar
                   seriesTitle={activeSeries ? comicName(activeSeries.english_title) : t('My comics')}
                   chapterTitle={activeChapterTitle}
+                  onOpenText={() => setOptionsOpen('quick-text')}
                   language={comicLanguage}
                   chapterTitleStyle={{
                     fontFamily: getFontCssFamily(settings.fontFamily, comicLanguage),
@@ -6311,7 +6352,7 @@ export default function App() {
                       setChapterDrawerTab('chapters');
                       setIsChapterDrawerOpen(true);
                     }}
-                    onOpenDisplay={() => setOptionsOpen('text')}
+                    onOpenDisplay={() => setOptionsOpen('quick-text')}
                     onOpenStream={() => {
                       setLabFullScreen(false);
                       usualViewModeRef.current = 'stream';
@@ -6547,10 +6588,10 @@ export default function App() {
             </div>
 
             {/* Desktop Sticky Accessibility Controls Sidebar */}
-            <aside
+            {sidebarVisibility && <aside
               aria-label={t('Options beside the comic')}
               inert={labCoversScreen}
-              className="hidden lg:block sticky top-20 rounded-2xl border p-5 max-h-[calc(100vh-6rem)] overflow-y-auto"
+              className={`hidden ${sidebarVisibility} sticky top-20 rounded-2xl border p-[var(--ui-card-padding)] max-h-[calc(100dvh-6rem)] overflow-y-auto`}
               style={{
                 borderColor: 'var(--reader-border)',
                 backgroundColor: 'var(--reader-surface)',
@@ -6567,17 +6608,17 @@ export default function App() {
                 onPreviewVoice={handlePreviewVoice}
                 onOpenAccountLegal={handleOpenAccountLegal}
               />
-            </aside>
+            </aside>}
           </div>
         )}
       </main>
 
-      {/* Fixed Thumb-Zone Mobile Bottom Tab Bar (< 640px) */}
+      {/* Bottom navigation when the same links do not fit the header. */}
       <nav
         ref={trackTabBarHeight}
         inert={labCoversScreen}
         aria-label={t('Mobile navigation')}
-        className="sm:hidden fixed bottom-0 inset-x-0 z-30 border-t grid grid-flow-col auto-cols-fr"
+        className={`${inlineNavigation ? 'hidden' : 'grid'} fixed bottom-0 inset-x-0 z-30 border-t grid-flow-col auto-cols-fr`}
         style={{
           backgroundColor: 'var(--reader-bg)',
           borderColor: 'var(--reader-border)',
@@ -6609,7 +6650,7 @@ export default function App() {
                 color: 'var(--reader-text)',
               }}
             >
-              <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <Icon className="size-[var(--ui-control-icon-size)] shrink-0" aria-hidden="true" />
               <span className="max-w-full text-center text-sm font-bold leading-tight">
                 {tab.label}
               </span>

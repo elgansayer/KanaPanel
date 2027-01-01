@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./ui/foundations/tokens.css";
+@import "./ui/foundations/appAppearance.css";
 
 /* English labels are short enough to stay on one line. Those of other languages may need two. */
 @custom-variant en (&:where([lang="en"] *));

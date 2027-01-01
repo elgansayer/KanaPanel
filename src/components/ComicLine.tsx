@@ -51,7 +51,7 @@ export function ComicLineAids({ line, lang, settings, testId }: {
   const language = lineLanguage(line);
   const alternate = settings.showRomaji && alternateLineText(line, lang, settings);
   const kana = belowKana(line, settings, lang);
-  const textStyle = { color: 'var(--reader-text-muted)', fontSize: settings.pronunciationSize, lineHeight: 1.5 };
+  const textStyle = { color: 'var(--reader-text-muted)', fontSize: `calc(${settings.pronunciationSize}px * var(--app-furigana-scale, 1))`, lineHeight: 1.5 };
   return (
     <>
       {kana && (
@@ -176,7 +176,7 @@ export function ComicLineTranslation({ text, lang, settings, testId, as: Text = 
       dir={readingDirection(lang, text)}
       data-testid={`${testId}-translation`}
       className="reader-dialogue font-semibold"
-      style={{ color: 'var(--reader-text)', fontSize: `${translationPx(settings)}px`, lineHeight: 1.55 }}
+      style={{ color: 'var(--reader-text)', fontSize: `calc(${translationPx(settings)}px * var(--app-translation-scale, 1))`, lineHeight: `calc(1.55 * var(--app-line-spacing, 1))` }}
     >
       {text}
     </Text>
