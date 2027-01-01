@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { loadAdminAccounts, type AdminAccountPage } from '../services/administrators';
+import { Button } from '../ui/components';
 
 const date = (value: string | null) => value ? new Date(value).toLocaleDateString() : 'Unavailable';
 
@@ -27,11 +28,11 @@ export const AdminAccounts: React.FC = () => {
       <h2 id="admin-accounts-heading" className="text-xl font-bold">Reader accounts</h2>
       <p>Firebase accounts with registration and last sign-in dates. Readers who use KanaPanel without signing in do not have an account here.</p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="button" disabled={busy} onClick={() => void load(null)}>
+        <Button type="button" disabled={busy} onPress={() => void load(null)}>
           {page ? 'Reload from first page' : 'Load accounts'}
-        </button>
+        </Button>
         {page?.nextPageToken && (
-          <button type="button" className="button" disabled={busy} onClick={() => void load(page.nextPageToken)}>Next page</button>
+          <Button type="button" disabled={busy} onPress={() => void load(page.nextPageToken)}>Next page</Button>
         )}
       </div>
       <p role="status">

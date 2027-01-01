@@ -51,6 +51,7 @@ import { ReportProblem } from './ReportProblem';
 import { CAN_REPORT, count, useConsent } from '../utils/improve';
 import { useMakers } from '../utils/makers';
 import { menuLanguage, msg, t } from '../i18n/messages';
+import { Button, Select, Switch } from '../ui/components';
 
 export type OptionsPage = 'text' | 'colours' | 'voice' | 'translation' | 'panels' | 'improve';
 
@@ -342,11 +343,11 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                 <legend className="text-sm font-bold mb-3">{label}</legend>
                 <div className="flex flex-wrap gap-2">
                   {choices.map(([value, name]) => (
-                    <button
+                    <Button
                       key={value}
                       type="button"
                       aria-pressed={settings[key] === value}
-                      className="button flex-1 min-h-[48px] px-3 py-2 rounded-xl border"
+                      className="flex-1 min-h-[48px] px-3 py-2 rounded-xl border"
                       style={{
                         ...(settings[key] === value ? {
                           backgroundColor: 'var(--reader-accent)',
@@ -354,10 +355,10 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                         } : { borderColor: 'var(--reader-border)' }),
                         fontWeight: key === 'fontWeight' && typeof value === 'number' ? value : undefined,
                       }}
-                      onClick={() => update(key, value)}
+                      onPress={() => update(key, value)}
                     >
                       {name}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </fieldset>
@@ -374,7 +375,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                     <span className="font-bold" style={{ color: wordTypeColour(type, settings.wordTypeColours) }}>
                       {t(WORD_TYPES[type].label)}
                     </span>
-                    <select
+                    <Select
                       className="button min-h-12 w-full rounded-xl border px-3 py-2"
                       style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface-elevated)' }}
                       value={settings.wordTypeColours[type] ?? ''}
@@ -390,19 +391,18 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                       {Object.entries(WORD_COLOURS).map(([colour, label]) => (
                         <option key={colour} value={colour}>{t(label)}</option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                 ))}
               </div>
             </details>
           )}
 
-          <button
-            type="button"
-            role="switch"
+          <Switch
+            indicator={false}
             data-testid="show-selectableText"
-            aria-checked={settings.selectableText}
-            onClick={() => update('selectableText', !settings.selectableText)}
+            checked={settings.selectableText}
+            onChange={(checked) => update('selectableText', checked)}
             className="min-h-[52px] w-full px-3 py-2 rounded-xl border text-start text-sm font-bold flex items-center gap-2.5"
             style={{
               borderColor: settings.selectableText ? 'var(--reader-accent)' : 'var(--reader-border)',
@@ -416,7 +416,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               <EyeOff className="w-5 h-5 shrink-0" aria-hidden="true" />
             )}
             {t('Text you can select')}
-          </button>
+          </Switch>
 
           {/* 2b. Translation & Popup Font Scale (80% - 200%) */}
           <SliderControl
@@ -487,13 +487,12 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                   [ipa, t('International Phonetic Alphabet (IPA)')],
                   [translation, menuLanguageName(reader)],
                 ] as const).map(([key, label]) => (
-                  <button
+                  <Switch
+                    indicator={false}
                     key={key}
-                    type="button"
-                    role="switch"
                     data-testid={`show-${key}`}
-                    aria-checked={settings[key]}
-                    onClick={() => update(key, !settings[key])}
+                    checked={settings[key]}
+                    onChange={(checked) => update(key, checked)}
                     className="min-h-[52px] px-3 py-2 rounded-xl border text-start text-sm font-bold flex items-center gap-2.5"
                     style={{
                       borderColor: settings[key] ? 'var(--reader-accent)' : 'var(--reader-border)',
@@ -507,7 +506,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                       <EyeOff className="w-5 h-5 shrink-0" aria-hidden="true" />
                     )}
                     {label}
-                  </button>
+                  </Switch>
                 ))}
               </div>
             </section>
@@ -613,11 +612,10 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
             </div>
           </section>}
 
-          <button
-              type="button"
-              role="switch"
-              aria-checked={settings.showSpeakerLabels}
-              onClick={() => update('showSpeakerLabels', !settings.showSpeakerLabels)}
+          <Switch
+              indicator={false}
+              checked={settings.showSpeakerLabels}
+              onChange={(checked) => update('showSpeakerLabels', checked)}
               className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border flex items-center justify-between text-sm font-semibold"
               style={{
                 borderColor: 'var(--reader-border)',
@@ -626,8 +624,8 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               }}
             >
               <span>{t('Speaker names')}</span>
-              <span>{settings.showSpeakerLabels ? t('On') : t('Off')}</span>
-            </button>
+              <span aria-hidden="true">{settings.showSpeakerLabels ? t('On') : t('Off')}</span>
+            </Switch>
         </>
       )}
       {page === 'colours' && (
@@ -752,7 +750,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
             <label htmlFor={languageId} className="block text-sm font-bold" style={{ color: 'var(--reader-text-muted)' }}>
               {t('My language')}
             </label>
-            <select
+            <Select
               id={languageId}
               data-testid="reader-language"
               value={reader}
@@ -763,19 +761,18 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               {languages.mine.map(languageOption)}
               <optgroup label={t('More languages')}>{languages.withMenus.map(languageOption)}</optgroup>
               <optgroup label={t('For comics, not for menus yet')}>{languages.withoutMenus.map(languageOption)}</optgroup>
-            </select>
+            </Select>
             <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
               {MENU_LANGUAGES.includes(reader)
                 ? t('KanaPanel’s menus use this language, and comics in other languages are translated into it. Comics in your own language are not translated.')
                 : t('Comics in other languages are translated into this language. There are no menus in it yet.')}
             </p>
             {reader !== ENGLISH && (
-              <button
-                type="button"
-                role="switch"
+              <Switch
+                indicator={false}
                 data-testid="menus-in-english"
-                aria-checked={settings.menusInEnglish}
-                onClick={() => update('menusInEnglish', !settings.menusInEnglish)}
+                checked={settings.menusInEnglish}
+                onChange={(checked) => update('menusInEnglish', checked)}
                 className="w-full min-h-[52px] px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-start text-sm font-semibold"
                 style={{
                   borderColor: 'var(--reader-border)',
@@ -788,15 +785,14 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                   {t('Menus in English')}
                   {menuLanguage() !== ENGLISH && <span lang="en" dir="ltr"> (Menus in English)</span>}
                 </span>
-                <span>{settings.menusInEnglish ? t('On') : t('Off')}</span>
-              </button>
+                <span aria-hidden="true">{settings.menusInEnglish ? t('On') : t('Off')}</span>
+              </Switch>
             )}
-            <button
-              type="button"
-              role="switch"
+            <Switch
+              indicator={false}
               data-testid="translate-under-comic"
-              aria-checked={settings.showTranslation}
-              onClick={() => update('showTranslation', !settings.showTranslation)}
+              checked={settings.showTranslation}
+              onChange={(checked) => update('showTranslation', checked)}
               className="w-full min-h-[52px] px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-start text-sm font-semibold"
               style={{
                 borderColor: 'var(--reader-border)',
@@ -805,8 +801,8 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               }}
             >
               <span>{t('Show it under every line')}</span>
-              <span>{settings.showTranslation ? t('On') : t('Off')}</span>
-            </button>
+              <span aria-hidden="true">{settings.showTranslation ? t('On') : t('Off')}</span>
+            </Switch>
           </section>
           <section aria-labelledby="ctrl-translation-heading" className="space-y-3">
             <h3
@@ -853,12 +849,11 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
                 );
               })}
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={settings.panelZoomToBubble}
+            <Switch
+              indicator={false}
+              checked={settings.panelZoomToBubble}
               data-testid="panel-zoom-to-bubble"
-              onClick={() => update('panelZoomToBubble', !settings.panelZoomToBubble)}
+              onChange={(checked) => update('panelZoomToBubble', checked)}
               className="mt-2 w-full min-h-[48px] px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-start text-sm font-semibold"
               style={{
                 borderColor: 'var(--reader-border)',
@@ -867,14 +862,13 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               }}
             >
               <span>{t('Enlarge the bubble you tap')}</span>
-              <span>{settings.panelZoomToBubble ? t('On') : t('Off')}</span>
-            </button>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={settings.panelKeepControls}
+              <span aria-hidden="true">{settings.panelZoomToBubble ? t('On') : t('Off')}</span>
+            </Switch>
+            <Switch
+              indicator={false}
+              checked={settings.panelKeepControls}
               data-testid="panel-keep-controls"
-              onClick={() => update('panelKeepControls', !settings.panelKeepControls)}
+              onChange={(checked) => update('panelKeepControls', checked)}
               className="mt-2 w-full min-h-[48px] px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-start text-sm font-semibold"
               style={{
                 borderColor: 'var(--reader-border)',
@@ -883,8 +877,8 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
               }}
             >
               <span>{t('Keep controls visible')}</span>
-              <span>{settings.panelKeepControls ? t('On') : t('Off')}</span>
-            </button>
+              <span aria-hidden="true">{settings.panelKeepControls ? t('On') : t('Off')}</span>
+            </Switch>
           </section>
 
           {/* 8. The order of panels that were cut without AI */}
@@ -984,22 +978,22 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
           {!STORE_BUILD && <PWAInstallButton />}
 
           {onOpenAccountLegal && (
-            <button
+            <Button
               type="button"
-              onClick={() => onOpenAccountLegal('account')}
+              onPress={() => onOpenAccountLegal('account')}
               data-testid="open-account-legal-btn"
-              className="button w-full"
+              className="w-full"
             >
               <Shield aria-hidden="true" />
               <span>{t('Account and privacy')}</span>
-            </button>
+            </Button>
           )}
 
           {CAN_REPORT && (
-            <button type="button" onClick={() => setReporting(true)} data-testid="report-problem-btn" className="button w-full">
+            <Button type="button" onPress={() => setReporting(true)} data-testid="report-problem-btn" className="w-full">
               <CircleHelp aria-hidden="true" />
               <span>{t('Report a problem')}</span>
-            </button>
+            </Button>
           )}
           {reporting && <ReportProblem onClose={() => setReporting(false)} />}
 

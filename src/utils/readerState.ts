@@ -578,6 +578,12 @@ export function getAdjacentChapters(
   };
 }
 
+/** The final two panels, once the reader has reached most of the chapter. */
+export function isNearChapterEnd(panelNumber: number, panelCount: number): boolean {
+  return panelCount > 1 && panelNumber <= panelCount &&
+    panelNumber >= Math.max(2, panelCount - 1, Math.ceil(panelCount * 0.8));
+}
+
 export function isSafeImageUrl(url: string): boolean {
   const trimmed = url.trim();
   if (!trimmed) return false;

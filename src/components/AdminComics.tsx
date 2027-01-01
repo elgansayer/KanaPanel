@@ -7,6 +7,7 @@ import type { PanelData } from '../types/reader';
 import type { AdminComic, AdminLinkComic } from '../utils/adminComics';
 import { ConfirmButton } from './ConfirmButton';
 import { Sheet } from './Sheet';
+import { Button } from '../ui/components';
 
 /** How many comics to show before the button for more. */
 const AT_ONCE = 50;
@@ -242,7 +243,7 @@ export const AdminComics: React.FC = () => {
       {error && (
         <div role="alert" className="space-y-2">
           <p className="text-base font-bold">{error}</p>
-          <button type="button" onClick={() => void load()} className="button">Try again</button>
+          <Button type="button" onPress={() => void load()}>Try again</Button>
         </div>
       )}
       {comics && comics.length > 0 && (
@@ -272,14 +273,14 @@ export const AdminComics: React.FC = () => {
           >
             <h3 className="text-lg font-bold break-words">{titleOf(comic)}</h3>
             <Facts comic={comic} />
-            <button type="button" aria-label={`Look at ${titleOf(comic)}`} onClick={() => setOpen(comic)} className="button">
+            <Button type="button" aria-label={`Look at ${titleOf(comic)}`} onPress={() => setOpen(comic)}>
               Look at it
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
       {found.length > shown && (
-        <button type="button" onClick={() => setShown(shown + AT_ONCE)} className="button">Show more comics</button>
+        <Button type="button" onPress={() => setShown(shown + AT_ONCE)}>Show more comics</Button>
       )}
       {open && (
         <OneComic

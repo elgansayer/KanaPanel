@@ -4,6 +4,7 @@ import type { CommunityReportReason, SeriesEntry } from '../types/reader';
 import { COMMUNITY_REPORT_REASONS, validateCommunityReportInput } from '../utils/moderationHelper';
 import { Sheet } from './Sheet';
 import { t } from '../i18n/messages';
+import { Button } from '../ui/components';
 
 interface ReportContentModalProps {
   series: SeriesEntry;
@@ -79,13 +80,13 @@ export const ReportContentModal: React.FC<ReportContentModalProps> = ({
               <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
                 {t('Your report has been logged for moderation review. Copyright / DMCA takedown requests and unsafe content reports are prioritized for prompt removal.')}
               </p>
-              <button
+              <Button
                 type="button"
                 onClick={onClose}
-                className="button button-main"
+                variant="primary"
               >
                 {t('Done')}
-              </button>
+              </Button>
             </div>
           ) : !isSignedIn ? (
             <div
@@ -99,15 +100,15 @@ export const ReportContentModal: React.FC<ReportContentModalProps> = ({
               <p className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
                 {t('To prevent automated abuse of our moderation queue, please sign in with Google before flagging a community upload.')}
               </p>
-              <button
+              <Button
                 type="button"
                 data-testid="report-signin-btn"
                 onClick={onSignIn}
-                className="button button-main"
+                variant="primary"
               >
                 <LogIn aria-hidden="true" />
                 <span>{t('Sign in with Google')}</span>
-              </button>
+              </Button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -167,15 +168,15 @@ export const ReportContentModal: React.FC<ReportContentModalProps> = ({
                 </p>
               )}
 
-              <button
+              <Button
                 type="submit"
                 disabled={submitting}
                 data-testid="submit-community-report-btn"
-                className="button button-main w-full"
+                variant="primary" className="w-full"
               >
                 <Flag aria-hidden="true" />
                 <span>{submitting ? t('Sending...') : t('Send report')}</span>
-              </button>
+              </Button>
             </form>
           )}
     </Sheet>

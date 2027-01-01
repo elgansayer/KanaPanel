@@ -1,0 +1,42 @@
+.showcase {
+  display: grid;
+  gap: var(--ui-space-small);
+  max-inline-size: 56rem;
+  margin-inline: auto;
+  padding: 1rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.showcase-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ui-space-small);
+  padding: 1rem;
+  border: 1px solid var(--reader-border);
+  border-radius: var(--ui-control-radius);
+  background: var(--reader-surface);
+}
+
+.showcase h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.showcase h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.showcase-settings,
+.showcase-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--ui-space-small);
+}
+
+.showcase-settings > *,
+.showcase-actions > * {
+  max-inline-size: 100%;
+}
