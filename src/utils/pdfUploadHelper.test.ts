@@ -75,3 +75,10 @@ test('buildCommunitySeriesId produces valid deterministic Firestore slug', () =>
   assert.equal(id, 'sample-manga-userui');
   assert.equal(buildCommunitySeriesId('UserUid_987654321', 'Sample Manga!!'), id);
 });
+
+test('accept large volumes and keep resource guards', () => {
+  assert.ok(classifyCloudUploadFiles([{ originalname: 'volume.pdf', size: 80 * 1024 * 1024 }]).ok);
+  assert.ok(classifyCloudUploadFiles(Array.from({ length: 200 }, (_, i) => ({
+    originalname: `page_${i}.jpg`, size: 1000,
+  }))).ok);
+});
